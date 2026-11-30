@@ -81,26 +81,20 @@ class QuandoOSpawnVaiParaAFila(FilaCase):
         self.recursos(folga=False, motivo=SEM_MEMORIA, minutos=30)
         self.assertNotIn("queued", self.spawn())
 
-    def test_no_teto_do_pc_a_tarefa_espera_mesmo_com_folga(self):
-        for n in range(10):
+    def test_com_folga_nao_ha_numero_maximo_de_workers(self):
+        for n in range(12):
             self.add_worker(name="w%d" % n, pane="w4:p%d" % n)
-        feito = self.spawn()
-        self.assertTrue(feito["queued"])
-        self.assertIn("teto", feito["espera"])
-        self.assertIn("10", feito["espera"])
+        self.assertNotIn("queued", self.spawn())
 
-    def test_no_teto_da_vps_a_tarefa_espera(self):
+    def test_worker_recem_aberto_segura_a_maquina_ate_pesar_na_leitura(self):
         self.recursos("vps")
-        for n in range(6):
-            self.add_worker(name="w%d" % n, pane="w4:p%d" % n, host="vps")
+        self.add_worker(name="novo", pane="w4:p1", host="vps", started=minutes_ago(1))
         feito = self.spawn(host="vps")
         self.assertTrue(feito["queued"])
-        self.assertIn("teto", feito["espera"])
-        self.assertIn("6", feito["espera"])
+        self.assertIn("respiro: novo", feito["espera"])
 
-    def test_o_teto_de_uma_maquina_nao_segura_a_outra(self):
-        for n in range(6):
-            self.add_worker(name="w%d" % n, pane="w4:p%d" % n, host="vps")
+    def test_o_respiro_de_uma_maquina_nao_segura_a_outra(self):
+        self.add_worker(name="novo", pane="w4:p1", host="vps", started=minutes_ago(1))
         self.assertNotIn("queued", self.spawn())
 
     def test_vps_fora_do_ar_enfileira_em_vez_de_falhar(self):
@@ -147,12 +141,23 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.assertEqual(self.fila(), [])
         self.assertIn("spawned", self.kinds())
 
+    def passa_o_respiro(self):
+        for nome in os.listdir(self.state):
+            caminho = os.path.join(self.state, nome, "meta.json")
+            if os.path.isfile(caminho):
+                with open(caminho, encoding="utf-8") as f:
+                    meta = json.load(f)
+                meta["started"] = minutes_ago(10)
+                with open(caminho, "w", encoding="utf-8") as f:
+                    json.dump(meta, f)
+
     def test_abre_uma_por_volta(self):
         self.enfileirar("um")
         self.spawn("dois")
         self.recursos()
         self.watch()
         self.assertEqual(self.abertos(), ["t-um"])
+        self.passa_o_respiro()
         self.watch()
         self.assertEqual(self.abertos(), ["t-dois", "t-um"])
 
@@ -163,8 +168,10 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.recursos()
         self.watch()
         self.assertEqual(self.abertos(), ["t-revisao"])
+        self.passa_o_respiro()
         self.watch()
         self.assertEqual(sorted(self.abertos()), ["t-juntar", "t-revisao"])
+        self.passa_o_respiro()
         self.watch()
         self.assertEqual(sorted(self.abertos()), ["t-antiga", "t-juntar", "t-revisao"])
 
@@ -183,9 +190,8 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.watch()
         self.assertEqual(self.abertos(), ["t-job"])
 
-    def test_o_teto_segura_a_fila_ate_alguem_fechar(self):
-        for n in range(10):
-            self.add_worker(name="w%d" % n, pane="w4:p%d" % n)
+    def test_o_respiro_segura_a_fila_ate_passar(self):
+        self.add_worker(name="novo", pane="w4:p1", started=minutes_ago(1))
         self.spawn()
         self.watch()
         self.assertEqual(self.nomes_na_fila(), ["t-job"])

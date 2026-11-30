@@ -97,7 +97,7 @@ Aplicada no `crew.py spawn`, antes de abrir o painel, sobre a mediana das três 
 
 1. **Sem folga** se houver uma destas: memória livre abaixo de 3 GB; disco livre abaixo de 10 GB (disco cheio é uma das causas de parada de D41; ver [sinais-de-parada.md](sinais-de-parada.md)); processador saturado. No Linux, saturado é carga de 5 min acima de 2× os núcleos, ou pressão de processador `some avg60` acima de 80%. No Windows, é `PercentProcessorTime` médio acima de 90% ou fila acima de 2× os núcleos.
 2. **Histerese:** a máquina que perdeu a folga só a recupera com 4 GB livres, 15 GB de disco e carga abaixo de 1,5× os núcleos. Sem isso, a máquina entra e sai a cada leitura.
-3. **Onde abrir:** a VPS por padrão (D44). Se a VPS não tem folga e o PC tem, abrir no PC. Se nenhuma tem, o Worker vai para a fila de D43, e a Mesa o mostra como "esperando folga". O teto de 10 no PC e 6 na VPS vale por cima de tudo.
+3. **Onde abrir:** a VPS por padrão (D44). Se a VPS não tem folga e o PC tem, abrir no PC. Se nenhuma tem, o Worker vai para a fila de D43, e a Mesa o mostra como "esperando folga". Não há número máximo de Workers por máquina (dono, 30/11): depois de abrir um, a máquina espera 5 minutos (o respiro) para ele pesar na leitura antes de abrir outro.
 4. **Leitura velha** (mais de 5 min) conta como sem folga para a máquina remota, e o Vigia avisa. Na local, o `spawn` lê na hora.
 5. **O e2e não trava o `spawn`**, porque a trava já é a fila. Um Worker de revisão ou de prova que vai rodar e2e só deve ser aberto quando a fila tem no máximo uma pessoa esperando.
 6. **Anki e Mac não decidem o `spawn`.** Decidem a prova real: não rodar prova com Anki de verdade numa máquina com a 8766 ocupada (é o Anki do dono), nem no Mac com outra prova rodando.
