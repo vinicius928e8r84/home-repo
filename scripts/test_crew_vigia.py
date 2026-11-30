@@ -187,6 +187,13 @@ class PrsProntas(VigiaCase):
         self.prs = [verde_sem_registro("b" * 40)]
         self.assertEqual(len(self.rodada()), 2)
 
+    def test_commit_do_revisor_aberto_nao_pede_revisao(self):
+        self.add_worker("t-rev", pane="w4:p2", type="review", done_when="PRONTA PARA MESCLAR #12 <head>")
+        self.prs = [verde_sem_registro()]
+        self.assertEqual(self.rodada(), [])
+        self.prs = [verde_com_registro()]
+        self.assertIn("PR pronta para merge: Test#12", self.rodada()[0])
+
     def test_revisao_registrada_vira_pronta_para_merge(self):
         self.prs = [verde_sem_registro()]
         self.rodada()

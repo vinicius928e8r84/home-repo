@@ -132,9 +132,20 @@ def autores():
     return {(m["repo"], m["branch"]): m["name"] for m in crew.workers(True)}
 
 
+def revisando():
+    return {(m["repo"], m.get("done_when", "")) for m in crew.workers() if m.get("type") == "review"}
+
+
+def tem_revisor(revisores, repo, numero):
+    marca_pr = "#%d " % numero
+    return any(r == repo and marca_pr in feito + " " for r, feito in revisores)
+
+
 def avisar(achados):
-    nomes = autores()
+    nomes, revisores = autores(), revisando()
     for repo, pr in achados:
+        if pr["estado"] == "espera revisão" and tem_revisor(revisores, repo, pr["number"]):
+            continue
         quem = nomes.get((repo, pr["branch"]), "PR #%d" % pr["number"])
         crew.emit(AVISAM[pr["estado"]], quem, repo=repo, number=pr["number"], head=pr["head"], title=pr["title"])
 
