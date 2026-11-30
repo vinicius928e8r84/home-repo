@@ -161,6 +161,18 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.watch()
         self.assertEqual(self.abertos(), ["t-dois", "t-um"])
 
+    def test_duas_rodadas_com_a_mesma_leitura_abrem_a_tarefa_uma_vez(self):
+        self.enfileirar("job")
+        self.recursos()
+        fila = self.crew.module("crew_fila")
+        leitura = fila.ler_com_trava()
+        fila.ler_com_trava = lambda: [dict(tarefa) for tarefa in leitura]
+        fila.rodada()
+        self.passa_o_respiro()
+        fila.rodada()
+        self.assertEqual(self.abertos(), ["t-job"])
+        self.assertNotIn("spawn_failed", self.kinds())
+
     def test_merge_e_revisao_vao_a_frente(self):
         self.enfileirar("antiga", type="implement")
         self.spawn("revisao", type="review")
