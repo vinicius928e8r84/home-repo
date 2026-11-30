@@ -9,18 +9,23 @@ def pr_pronta(numero=12, head="a" * 40, worker="t-job"):
 
 
 class RevisaoNaoTemPr(VigiaCase):
-    def test_relatorio_de_revisao_nao_acorda(self):
-        self.add_worker(type="review")
+    def test_relatorio_de_revisao_de_pr_nao_acorda(self):
+        self.add_worker(type="review", done_when="PRONTA PARA MESCLAR #12 <head>")
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.assertEqual(self.rodada(), [])
 
-    def test_relatorio_de_revisao_vai_para_o_resumo(self):
-        self.add_worker(type="review")
+    def test_relatorio_de_revisao_de_pr_vai_para_o_resumo(self):
+        self.add_worker(type="review", done_when="PRONTA PARA MESCLAR #12 <head>")
         self.rodada(1)
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.rodada(31)
         with open(self.state + "/resumo.md", encoding="utf-8") as f:
-            self.assertIn("1 relatório de worker com PR ou de revisão", f.read())
+            self.assertIn("1 relatório de worker com PR ou de revisão de PR", f.read())
+
+    def test_relatorio_de_revisao_sem_pr_acorda(self):
+        self.add_worker(type="review", done_when="relatório HTML da arquitetura")
+        self.add_events([dict(kind="report_written", worker="t-job")])
+        self.assertIn("relatório sem PR: t-job", self.rodada()[0])
 
     def test_relatorio_de_implementacao_sem_pr_continua_acordando(self):
         self.add_worker(type="implement")
