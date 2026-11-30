@@ -14,7 +14,7 @@ except ImportError:
 Fail = None
 crew = None
 
-TETOS = {"pc": 10, "vps": 6}
+RESPIRO_MINUTOS = 5
 COM_PRIORIDADE = ("merge", "review")
 LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 60
@@ -91,8 +91,10 @@ def nome_de(host):
     return recursos().NOMES.get(maquina_de(host), host)
 
 
-def abertos(maquina):
-    return sum(1 for meta in crew.workers() if maquina_de(meta.get("host")) == maquina)
+def recem_aberto(maquina):
+    recentes = [meta["name"] for meta in crew.workers() if maquina_de(meta.get("host")) == maquina
+                and meta.get("started") and crew.minutes_since(meta["started"]) < RESPIRO_MINUTOS]
+    return recentes[0] if recentes else None
 
 
 def leitura_de(maquina):
@@ -116,9 +118,9 @@ def motivo_da_cota(tipo, liberada):
 
 def motivo_da_maquina(host):
     maquina = maquina_de(host)
-    teto = TETOS.get(maquina)
-    if teto and abertos(maquina) >= teto:
-        return "teto: %d Workers abertos no %s (máximo %d)" % (abertos(maquina), nome_de(host), teto)
+    recente = recem_aberto(maquina)
+    if recente:
+        return "respiro: %s abriu no %s há menos de %d min e ainda não pesa na leitura dos recursos" % (recente, nome_de(host), RESPIRO_MINUTOS)
     leitura = leitura_de(maquina)
     if leitura and not leitura.get("folga", True):
         return "sem Folga no %s: %s" % (nome_de(host), leitura.get("motivo"))
