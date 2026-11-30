@@ -29,7 +29,8 @@ class CeifadorSsh(unittest.TestCase):
     def caminho(self, *partes):
         return os.path.join(self.tmp, *partes).replace("\\", "/")
 
-    def processo(self, pid, nome, pai=1, trocas=10, inicio=500):
+    def processo(self, pid, nome, **campos):
+        pai, trocas, inicio = campos.get("pai", 1), campos.get("trocas", 10), campos.get("inicio", 500)
         pasta = os.path.join(self.proc, str(pid))
         os.makedirs(pasta, exist_ok=True)
         with open(os.path.join(pasta, "cmdline"), "wb") as f:
