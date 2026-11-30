@@ -228,6 +228,14 @@ class PrsProntas(VigiaCase):
         self.assertEqual(len(chamadas), 2)
 
 
+class WorkerDeOutraMaquina(VigiaCase):
+    def test_le_as_prs_pelo_clone_local_do_repos_json(self):
+        self.add_worker("t-vps", repo_path="/home/factory/sem-clone-aqui", branch="pi/vps")
+        self.prs = [pr(numero=31, headRefName="pi/vps")]
+        self.rodada()
+        self.assertEqual(self.modulo.com_pr(), {"t-vps"})
+
+
 class EstadoDaPr(unittest.TestCase):
     def estado(self, **campos):
         from scripts.crew_prs import estado
