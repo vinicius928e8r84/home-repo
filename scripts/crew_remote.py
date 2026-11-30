@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import time
 
@@ -59,9 +60,20 @@ print(json.dumps(out))
 '''
 
 
+def ssh_exe():
+    git = shutil.which("git") if os.name == "nt" else None
+    pasta = os.path.dirname(git) if git else None
+    while pasta and pasta != os.path.dirname(pasta):
+        candidato = os.path.join(pasta, "usr", "bin", "ssh.exe")
+        if os.path.exists(candidato):
+            return candidato
+        pasta = os.path.dirname(pasta)
+    return "ssh"
+
+
 def ssh_argv(host, *extra):
     custom = os.environ.get("CREW_SSH")
-    base = json.loads(custom) if custom and custom.startswith("[") else [custom or "ssh"]
+    base = json.loads(custom) if custom and custom.startswith("[") else [custom or ssh_exe()]
     options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]
     return base + options + list(extra) + [host]
 
