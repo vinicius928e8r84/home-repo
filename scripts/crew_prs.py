@@ -152,5 +152,7 @@ def refresh():
 
 
 def com_pr():
-    prs = crew.file_state(arquivo()).get("prs", {})
-    return {m["name"] for m in crew.workers(True) if any(p["branch"] == m["branch"] for p in prs.get(m["repo"], []))}
+    dados = crew.file_state(arquivo())
+    prs, erros = dados.get("prs", {}), dados.get("erros", {})
+    return {m["name"] for m in crew.workers(True)
+            if m["repo"] in erros or any(p["branch"] == m["branch"] for p in prs.get(m["repo"], []))}
