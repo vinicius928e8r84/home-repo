@@ -75,7 +75,19 @@ def listar(repo_path, estado_pedido, limite):
 
 
 def repos_abertos():
-    return {m["repo"]: m["repo_path"] for m in crew.workers() if os.path.isdir(m.get("repo_path", ""))}
+    abertos = {}
+    for m in crew.workers():
+        caminho = clone_local(m)
+        if caminho:
+            abertos[m["repo"]] = caminho
+    return abertos
+
+
+def clone_local(meta):
+    if os.path.isdir(meta.get("repo_path", "")):
+        return meta["repo_path"]
+    caminho = os.path.expanduser(crew.load("repos.json").get(meta["repo"], {}).get("path", ""))
+    return caminho if caminho and os.path.isdir(caminho) else None
 
 
 def ler_repos(anterior):
