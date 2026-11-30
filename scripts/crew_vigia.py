@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import types
 
 Fail = None
@@ -37,7 +38,7 @@ RESUMO = {
     "closed": ("worker fechado", "workers fechados"),
     "told": ("recado", "recados"),
     "decision_answered": ("decisão respondida", "decisões respondidas"),
-    "report_written": ("relatório de worker com PR ou de revisão", "relatórios de worker com PR ou de revisão"),
+    "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
 PEDIDOS = {"decision_needed", "question_for_chief"}
 PRS_PRONTAS = {"pr_ready_review", "pr_ready_merge"}
@@ -48,7 +49,8 @@ def arquivo(nome):
 
 
 def sem_pr_esperada():
-    return crew.module("crew_prs").com_pr() | {m["name"] for m in crew.workers(True) if m.get("type") == "review"}
+    revisando = {m["name"] for m in crew.workers(True) if m.get("type") == "review" and re.search(r"#\d+", m.get("done_when", ""))}
+    return crew.module("crew_prs").com_pr() | revisando
 
 
 def ciclo_de_vida(eventos):
