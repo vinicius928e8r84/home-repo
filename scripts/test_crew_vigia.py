@@ -235,6 +235,12 @@ class WorkerDeOutraMaquina(VigiaCase):
         self.rodada()
         self.assertEqual(self.modulo.com_pr(), {"t-vps"})
 
+    def test_gh_fora_do_ar_na_primeira_leitura_nao_acusa_sem_pr(self):
+        self.add_worker("t-vps", repo_path="/home/factory/sem-clone-aqui", branch="pi/vps")
+        self.gh_quebrado = True
+        self.rodada()
+        self.assertIn("t-vps", self.modulo.com_pr())
+
 
 class EstadoDaPr(unittest.TestCase):
     def estado(self, **campos):
