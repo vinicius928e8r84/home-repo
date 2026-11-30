@@ -219,12 +219,14 @@ def fechar_o_mais_antigo():
 def anotar_a_rodada(vistas, aberta):
     por_nome = {tarefa["name"]: tarefa for tarefa in vistas}
     with trava():
-        tarefas = [tarefa for tarefa in ler() if tarefa["name"] != aberta]
+        lidas = ler()
+        tarefas = [tarefa for tarefa in lidas if tarefa["name"] != aberta]
         for tarefa in tarefas:
             vista = por_nome.get(tarefa["name"], {})
             tarefa["espera"] = vista.get("espera", tarefa.get("espera"))
             tarefa["avisada"] = vista.get("avisada", tarefa.get("avisada", False))
         gravar(tarefas)
+    return len(tarefas) < len(lidas)
 
 
 def rodada():
@@ -238,8 +240,8 @@ def rodada():
         elif motivo:
             avisar_se_demorou(tarefa)
             espera_por_vaga = espera_por_vaga or not motivo.startswith("cota")
-    anotar_a_rodada(tarefas, proxima[0]["name"] if proxima else None)
-    if proxima:
+    tirada = anotar_a_rodada(tarefas, proxima[0]["name"] if proxima else None)
+    if proxima and tirada:
         abrir(*proxima)
     elif espera_por_vaga:
         fechar_o_mais_antigo()
