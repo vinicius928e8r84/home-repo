@@ -141,6 +141,14 @@ clone_or_fetch "$HOME/PerpetualMiner" PerpetualMiner
 step "herdr bridge for the PC machine (scripts/vps-ponte.sh from origin/main)"
 git -C "$HOME/home-repo" show origin/main:scripts/vps-ponte.sh | CREW_HOME="$CREW_HOME" bash
 
+step "ceifador de sessões sshd paradas (crontab de $USER, a cada 10 minutos; scripts/ceifador-ssh.sh from origin/main)"
+mkdir -p "$HOME/.cache/ceifador-ssh"
+git -C "$HOME/home-repo" show origin/main:scripts/ceifador-ssh.sh > "$CREW_HOME/bin/ceifador-ssh.new"
+chmod +x "$CREW_HOME/bin/ceifador-ssh.new"
+mv -f "$CREW_HOME/bin/ceifador-ssh.new" "$CREW_HOME/bin/ceifador-ssh"
+{ crontab -l 2>/dev/null | grep -v 'ceifador-ssh' || true; echo "*/10 * * * * $CREW_HOME/bin/ceifador-ssh >> $HOME/.cache/ceifador-ssh/log 2>&1"; } | crontab -
+crontab -l | grep 'ceifador-ssh'
+
 step "pi answers through $MODEL"
 reply="$(cd "$HOME" && timeout 180 "$PI" --model "$MODEL" -p 'Reply with exactly the word: pong' </dev/null 2>&1 | tail -5)"
 echo "$reply"
