@@ -1,6 +1,9 @@
 import datetime
 import json
 import os
+import re
+import signal
+import subprocess
 import threading
 import time
 
@@ -9,6 +12,7 @@ crew = None
 
 PULSO_SEGUNDOS = 5
 TRAVADO_MINUTOS = 10
+SOLTAR_A_TRAVA_SEGUNDOS = 15
 
 
 def instante(segundos):
@@ -64,18 +68,53 @@ def parado_ha(batida, agora):
     return (agora - marca).total_seconds() if marca else float("inf")
 
 
-def guardar(espera, vivo=None, agora=None):
+def linha_de_comando(pid):
+    if os.name == "nt":
+        argv = ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Process -Filter 'ProcessId=%d').CommandLine" % pid]
+        return subprocess.run(argv, capture_output=True, text=True, errors="replace", creationflags=0x08000000).stdout
+    return subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, errors="replace").stdout
+
+
+def e_o_vigia(pid):
+    return bool(re.search(r"crew\.py\W+watch\b", linha_de_comando(pid)))
+
+
+def matar(pid):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, creationflags=0x08000000)
+    else:
+        os.kill(pid, signal.SIGKILL)
+
+
+def registrar(evento):
+    os.makedirs(crew.STATE, exist_ok=True)
+    with open(os.path.join(crew.STATE, "watch.log"), "a", encoding="utf-8") as log:
+        log.write(json.dumps(dict(evento, at=crew.now()), ensure_ascii=False) + "\n")
+
+
+def derrubar_travado(pid, parado):
+    matar(pid)
+    limite = crew.time.time() + SOLTAR_A_TRAVA_SEGUNDOS
+    while crew.watcher_holds_lock():
+        if crew.time.time() > limite:
+            raise Fail("guard", "killed the stuck watcher (pid %d) but watch.lock is still held after %ds" % (pid, SOLTAR_A_TRAVA_SEGUNDOS))
+        crew.time.sleep(0.5)
+    registrar(dict(kind="watcher_killed", pid=pid, stuck_minutes=int(parado // 60)))
+
+
+def guardar(espera, agora=None):
     if not (crew.workers() or crew.module("crew_frota").abertos_nas_maquinas()) or crew.watcher_alive():
         return dict(ok=True, revived=False)
     batida = ultima_batida()
     pid = batida.get("pid")
-    if pid and (vivo or crew.module("crew_causa").vivo)(pid):
+    morto = None
+    if pid and e_o_vigia(pid):
         parado = parado_ha(batida, agora or datetime.datetime.now().astimezone())
         if parado < TRAVADO_MINUTOS * 60:
             return dict(ok=True, revived=False, note="the watcher (pid %d) is alive and finished a step %ds ago: waiting for it" % (pid, parado))
         if crew.watcher_holds_lock():
-            raise Fail("guard", "the watcher (pid %d) holds watch.lock but has not finished a step for %d min: it is stuck; end it "
-                                "(taskkill /PID %d /F) and the next guard restarts it" % (pid, parado // 60, pid))
+            derrubar_travado(pid, parado)
+            morto = pid
     if crew.watcher_holds_lock():
         return dict(ok=True, revived=False, note="a watcher holds watch.lock: it is busy in a long round, not dead")
     crew.start_watcher(crew.my_pane("guard"))
@@ -84,4 +123,4 @@ def guardar(espera, vivo=None, agora=None):
         if crew.time.time() > limite:
             raise Fail("guard", "the watcher was started but wrote no heartbeat in %ds; see %s" % (espera, crew.posix(os.path.join(crew.STATE, "watch.log"))))
         crew.time.sleep(0.5)
-    return dict(ok=True, revived=True)
+    return dict(ok=True, revived=True, **(dict(killed_stuck=morto) if morto else {}))
