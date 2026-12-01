@@ -2,8 +2,9 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
+
+from scripts.crew_pasta import pasta_temporaria
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 EXTENSION = os.path.join(os.path.dirname(SCRIPTS), ".pi", "extensions", "crew-state.ts")
@@ -87,8 +88,7 @@ SETTLE = dict(on="agent_settled", event=dict(aborted=False))
 @unittest.skipUnless(NODE, "node is not installed")
 class Sinais(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-teste-")
         self.state = os.path.join(self.tmp, "state.json")
 
     def run_steps(self, steps, mode="tui"):

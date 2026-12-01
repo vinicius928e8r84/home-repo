@@ -2,8 +2,9 @@ import os
 import shutil
 import stat
 import subprocess
-import tempfile
 import unittest
+
+from scripts.crew_pasta import pasta_temporaria
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 SH = shutil.which("sh")
@@ -15,8 +16,7 @@ HORA = 3600
 @unittest.skipUnless(SH, "sh is not installed")
 class CeifadorSsh(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-teste-")
         self.proc = self.caminho("proc")
         self.mortos = self.caminho("mortos")
         self.matar = self.caminho("matar.sh")

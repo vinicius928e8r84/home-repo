@@ -194,7 +194,7 @@ class Prova:
             pasta = None
         self.base.limpar()
         if pasta and "crew-drill-" in os.path.basename(pasta):
-            shutil.rmtree(pasta, ignore_errors=True)
+            crew.module("crew_pasta").apagar(pasta, tolerante=True)
         self.apagar_rastros_da_casa()
 
     def apagar_rastros_da_casa(self):

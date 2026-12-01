@@ -19,5 +19,12 @@
     "remote": "https://github.com/vinicius928e8r84/home-repo",
     "default_branch": "main",
     "branch": "pi/{task}"
+  },
+  "cloakbrowser-perfis": {
+    "short": "cb",
+    "path": "~/cloakbrowser-perfis",
+    "remote": "https://github.com/vinicius928e8r84/cloakbrowser-perfis",
+    "default_branch": "main",
+    "branch": "pi/{task}"
   }
 }

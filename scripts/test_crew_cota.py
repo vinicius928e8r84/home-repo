@@ -2,11 +2,11 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 
-from scripts.test_crew_vigia import VigiaCase
+from scripts.crew_pasta import pasta_temporaria
 from scripts.test_crew import utc_minutes_ago
+from scripts.test_crew_vigia import VigiaCase
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
@@ -73,8 +73,7 @@ QUOTA_AXI_COM_5H_E_EXTRA = {
 @unittest.skipUnless(NODE, "node is not installed")
 class Rodape(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-teste-")
         self.state = os.path.join(self.tmp, "state")
 
     def chamadas(self, respostas):

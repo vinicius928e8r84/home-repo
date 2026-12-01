@@ -2,9 +2,10 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
+
+from scripts.crew_pasta import pasta_temporaria
 
 ROOT = Path(__file__).resolve().parent.parent
 PANE = "w3:p3"
@@ -35,8 +36,7 @@ console.log(JSON.stringify({ sent, users, left }));
 @unittest.skipUnless(shutil.which("node"), "node não está instalado")
 class ExtensaoDeAviso(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="crew-aviso-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-aviso-")
         self.inbox = os.path.join(self.tmp, "state", "_chief", "chief.inbox")
 
     def entregar(self, extensao, linhas, falha=False, **opcoes):

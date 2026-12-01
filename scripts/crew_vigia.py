@@ -221,10 +221,17 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     if erro:
         print(json.dumps(dict(ok=False, step="retomada", error=erro)), flush=True)
     fechar_mesclados()
+    secondmates = crew.module("secondmate_vigia")
+    try:
+        feito = secondmates.rodada()
+        if not feito.get("ok"):
+            raise crew.Fail("secondmates", json.dumps(feito.get("falhas"), ensure_ascii=False))
+    except (crew.Fail, OSError, ValueError) as e:
+        print(json.dumps(dict(ok=False, step="secondmates", error=getattr(e, "error", str(e))), ensure_ascii=False), flush=True)
     eventos = crew.read_events()
     avisados = crew.notice_cursor(len(eventos))
     sem_pr = sem_pr_esperada()
-    linhas = agrupar([e for e in eventos[avisados:] if e], sem_pr, ciclo_de_vida(eventos))
+    linhas = agrupar(secondmates.para_o_chief([e for e in eventos[avisados:] if e]), sem_pr, ciclo_de_vida(eventos))
     if linhas and not avisar(chief, linhas):
         return
     crew.write_text(crew.NOTIFIED, str(len(eventos)))
