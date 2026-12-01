@@ -743,6 +743,14 @@ def cmd_watch(a):
         if watcher_alive():
             return dict(ok=True, already_running=True, chief=chief)
         return dict(ok=True, watcher_pid=start_watcher(chief, a.every, a.stall), chief=chief, log=posix(os.path.join(STATE, "watch.log")))
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, "watch.lock"), "a+b") as trava_do_vigia:
+        if not module("crew_fila").tentar_travar(trava_do_vigia):
+            return dict(ok=True, already_running=True, chief=a.chief)
+        return watch_loop(a)
+
+
+def watch_loop(a):
     chief = a.chief
     herdr("herdr", "pane", "get", chief)
     loops, quiet_since = 0, time.time()

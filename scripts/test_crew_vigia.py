@@ -4,7 +4,7 @@ import re
 import types
 import unittest
 
-from scripts.test_crew import CrewCase, minutes_ago
+from scripts.test_crew import CHIEF, CrewCase, minutes_ago
 
 CINZA = dict(__typename="CheckRun", status="IN_PROGRESS", conclusion=None)
 
@@ -318,3 +318,14 @@ class BuscaNoGh(VigiaCase):
         avisos = self.rodada()
         self.assertEqual(len(avisos), 1)
         self.assertIn("Test#380", avisos[0])
+
+
+class UmVigiaSo(VigiaCase):
+    def test_com_outro_vigia_vivo_o_segundo_sai_sem_rodar(self):
+        os.makedirs(self.state, exist_ok=True)
+        with open(os.path.join(self.state, "watch.lock"), "a+b") as do_outro:
+            self.assertTrue(self.crew.module("crew_fila").tentar_travar(do_outro))
+            args = types.SimpleNamespace(chief=CHIEF, every=0, stall=20, unstarted=4, rounds=1)
+            resposta = self.crew.cmd_watch(args)
+        self.assertTrue(resposta.get("already_running"))
+        self.assertFalse(os.path.exists(self.crew.HEARTBEAT))
