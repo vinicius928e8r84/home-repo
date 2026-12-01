@@ -158,8 +158,12 @@ class RevisaoComentada(unittest.TestCase):
 
 
 class Alta(unittest.TestCase):
-    def alta(self, corpo_extra="", repo="Repo", revisoes=None):
-        return decidir(repo, pr(atencao="ALTA", corpo_extra=corpo_extra, revisoes=revisoes or [revisao(risco="ALTA")]), REPOSITORIO)
+    def alta(self, corpo_extra="", repo="Repo", revisoes=None, **campos):
+        return decidir(repo, pr(atencao="ALTA", corpo_extra=corpo_extra, revisoes=revisoes or [revisao(risco="ALTA")], **campos), REPOSITORIO)
+
+    def da_cb(self, frase, *caminhos):
+        arquivos = [dict(path=c) for c in caminhos or ("backend/main.py",)]
+        return self.alta(prova(extra="\n" + frase), repo="cloakbrowser-perfis", files=arquivos)
 
     def test_alta_sem_prova_vai_para_o_lote(self):
         self.assertEqual(self.alta()["passo"], "precisa de prova")
@@ -186,6 +190,24 @@ class Alta(unittest.TestCase):
     def test_prova_da_cloakbrowser_com_lic_off_mescla(self):
         com_lic = prova(extra="\nRodei com LIC_OFF=1 e o navegador oficial baixado na hora.")
         self.assertTrue(self.alta(com_lic, repo="cloakbrowser-perfis")["pode"])
+
+    def test_prova_da_cloakbrowser_afirmativa_como_o_lote_escreve_mescla(self):
+        frase = "A corrida inteira foi feita com o gancho desligado (`LIC_OFF=1`) e o navegador oficial."
+        self.assertTrue(self.da_cb(frase, "backend/lote.py", "frontend/src/App.tsx")["pode"])
+
+    def test_prova_da_cloakbrowser_que_nega_lic_off_nao_vale(self):
+        for frase in ("Por isso não rodei o navegador: esta prova não foi feita com LIC_OFF=1 nem com o navegador oficial baixado na hora.",
+                      "Rodei sem LIC_OFF=1.", "Nem com `LIC_OFF=1` nem com o navegador oficial.", "LIC_OFF=1 não foi usado."):
+            self.assertEqual(self.da_cb(frase)["passo"], "precisa de prova", frase)
+
+    def test_prova_da_cloakbrowser_de_pr_so_de_ci_docs_e_testes_dispensa_lic_off(self):
+        frase = "A prova é o CI verde no head; esta prova não foi feita com LIC_OFF=1."
+        caminhos = (".github/workflows/ci.yml", "README.md", "docs/x.md", "backend/tests/test_lote.py", "frontend/src/components/Botao.test.tsx")
+        self.assertTrue(self.da_cb(frase, *caminhos)["pode"])
+
+    def test_prova_da_cloakbrowser_de_pr_que_toca_frontend_fora_de_teste_exige_lic_off(self):
+        frase = "A prova é o CI verde no head."
+        self.assertEqual(self.da_cb(frase, ".github/workflows/ci.yml", "frontend/src/App.tsx")["passo"], "precisa de prova")
 
 
 class Fora(unittest.TestCase):
