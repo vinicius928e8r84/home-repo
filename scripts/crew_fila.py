@@ -14,7 +14,7 @@ except ImportError:
 Fail = None
 crew = None
 
-RESPIRO_MINUTOS = 5
+RESPIRO_MINUTOS = 2
 COM_PRIORIDADE = ("merge", "review")
 LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 60
