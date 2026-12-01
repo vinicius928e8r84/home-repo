@@ -359,6 +359,7 @@ def cmd_spawn(a):
     if a.dry_run:
         return dict(ok=True, dry_run=True, **meta)
 
+    aviso = module("crew_compactacao").cuidar_do_spawn(model, load("model_routing.json"))
     herdr("herdr", "pane", "get", my_pane("herdr"))
     run("fetch", ["git", "-C", path, "fetch", "--quiet", "origin"])
     run("worktree", ["git", "-C", path, "worktree", "add", "-b", branch, worktree, base])
@@ -386,7 +387,7 @@ def cmd_spawn(a):
     emit("spawned", name, repo=a.repo, type=meta["type"], model="%s:%s" % (model, level))
     if not watcher_alive():
         start_watcher(my_pane("watch"))
-    return dict(ok=True, watching=True, **meta)
+    return dict(ok=True, watching=True, **meta, **(dict(compactacao=aviso) if aviso else {}))
 
 
 def minutes_since(stamp):

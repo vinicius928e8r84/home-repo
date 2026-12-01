@@ -138,6 +138,12 @@ clone_or_fetch "$HOME/home-repo" home-repo
 clone_or_fetch "$HOME/Nova-AI" Nova-AI
 clone_or_fetch "$HOME/PerpetualMiner" PerpetualMiner
 
+step "compaction override in $PI_AGENT_DIR/settings.json for every model of model_routing.json (scripts/crew_compactacao.py from origin/main)"
+routing="$(mktemp)"
+git -C "$HOME/home-repo" show origin/main:model_routing.json > "$routing"
+git -C "$HOME/home-repo" show origin/main:scripts/crew_compactacao.py | python3 - --pi "$PI" "$PI_AGENT_DIR" --roteamento "$routing"
+rm -f "$routing"
+
 step "herdr bridge for the PC machine (scripts/vps-ponte.sh from origin/main)"
 git -C "$HOME/home-repo" show origin/main:scripts/vps-ponte.sh | CREW_HOME="$CREW_HOME" bash
 

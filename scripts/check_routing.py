@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import shutil
@@ -9,7 +10,8 @@ LEVELS = {"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 USO = """Check model_routing.json against the models this machine's Pi can reach.
 
 Usage: python -I scripts/check_routing.py
-Exit 0 when every route names a model Pi lists and a valid thinking level; 1 otherwise.
+Exit 0 when every route names a model Pi lists and a valid thinking level, and the Pi
+settings.json the workers use here has a compaction override for each of them; 1 otherwise.
 """
 
 
@@ -52,6 +54,14 @@ def settings_problems(pi_settings, routes):
     return bad
 
 
+def compaction_problems(routing):
+    path = os.path.join(ROOT, "scripts", "crew_compactacao.py")
+    spec = importlib.util.spec_from_file_location("crew_compactacao", path)
+    compactacao = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(compactacao)
+    return compactacao.problemas(compactacao.pastas_do_pi(), compactacao.modelos_do_roteamento(routing))
+
+
 def main():
     if sys.argv[1:] and sys.argv[1] in ("-h", "--help"):
         print(USO, end="")
@@ -66,6 +76,7 @@ def main():
     bad += route_problems(routes, models)
     pi_settings = json.load(open(os.path.join(ROOT, ".pi", "settings.json"), encoding="utf-8"))
     bad += settings_problems(pi_settings, routes)
+    bad += compaction_problems(cfg)
     for line in bad:
         print("FAIL  " + line)
     sys.exit(1 if bad else 0)
