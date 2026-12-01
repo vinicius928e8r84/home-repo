@@ -736,13 +736,6 @@ def watcher_alive():
     return os.path.exists(HEARTBEAT) and time.time() - os.path.getmtime(HEARTBEAT) < 90
 
 
-def beat(chief):
-    """The watcher beats at the start of the round and again between its steps, so a long round never looks like a dead watcher."""
-    os.makedirs(STATE, exist_ok=True)
-    with open(HEARTBEAT, "w") as f:
-        f.write(json.dumps(dict(at=now(), pid=os.getpid(), chief=chief)))
-
-
 def watcher_holds_lock():
     """True when a live watcher holds watch.lock (the lock dies with its process, so it never outlives the watcher)."""
     os.makedirs(STATE, exist_ok=True)
@@ -791,10 +784,11 @@ def cmd_watch(a):
     with open(os.path.join(STATE, "watch.lock"), "a+b") as trava_do_vigia:
         if not module("crew_fila").tentar_travar(trava_do_vigia):
             return dict(ok=True, already_running=True, chief=a.chief)
-        return watch_loop(a)
+        with module("crew_coracao").Coracao(a.chief) as coracao:
+            return watch_loop(a, coracao.bater, coracao.calar)
 
 
-def watch_loop(a):
+def watch_loop(a, beat, calar):
     chief, maquina = a.chief, bool(module("crew_empurrar").destino())
     if not maquina:
         herdr("herdr", "pane", "get", chief)
@@ -806,7 +800,7 @@ def watch_loop(a):
         chief = chief if maquina else module("crew_chief").seguir(chief)
         if not chief:
             print(json.dumps(dict(ok=True, stopped="the chief's pane is gone")), flush=True)
-            os.remove(HEARTBEAT)
+            calar()
             return dict(ok=True, stopped="chief gone")
         sync_remote()
         beat(chief)
@@ -814,7 +808,7 @@ def watch_loop(a):
         if open_workers or module("crew_fila").pendentes() or module("crew_frota").abertos_nas_maquinas():
             quiet_since = time.time()
         elif time.time() - quiet_since > 600:
-            os.remove(HEARTBEAT)
+            calar()
             return dict(ok=True, stopped="no open workers for 10 minutes")
         for meta, snap in zip(open_workers, snapshots(open_workers, loops % 15 == 0, a.stall, a.unstarted)):
             beat(chief)
@@ -850,17 +844,7 @@ def watch_loop(a):
 
 
 def cmd_guard(a):
-    if not (workers() or module("crew_frota").abertos_nas_maquinas()) or watcher_alive():
-        return dict(ok=True, revived=False)
-    if watcher_holds_lock():
-        return dict(ok=True, revived=False, note="a watcher holds watch.lock: it is busy in a long round, not dead")
-    start_watcher(my_pane("guard"))
-    deadline = time.time() + a.wait
-    while not watcher_alive():
-        if time.time() > deadline:
-            raise Fail("guard", "the watcher was started but wrote no heartbeat in %ds; see %s" % (a.wait, posix(os.path.join(STATE, "watch.log"))))
-        time.sleep(0.5)
-    return dict(ok=True, revived=True)
+    return module("crew_coracao").guardar(a.wait)
 
 
 def main():
