@@ -26,6 +26,7 @@ prints JSON; a failure prints {"ok": false, "step": ..., "error": ...} and
 exits 1.
 """
 import argparse
+import concurrent.futures
 import datetime
 import importlib.util
 import json
@@ -45,6 +46,7 @@ DECISIONS = os.path.join(STATE, "decisions.jsonl")
 NOTIFIED = os.path.join(STATE, "notify.cursor")
 EXTENSION = os.path.join(ROOT, ".pi", "extensions", "crew-state.ts")
 UNSTARTED_MINUTES = 4
+SNAPSHOT_THREADS = 8  # ssh round trips overlap; sshd accepts 10 unauthenticated connections at once by default
 
 
 class Fail(Exception):
@@ -724,6 +726,38 @@ def watcher_alive():
     return os.path.exists(HEARTBEAT) and time.time() - os.path.getmtime(HEARTBEAT) < 90
 
 
+def beat(chief):
+    """The watcher beats at the start of the round and again between its steps, so a long round never looks like a dead watcher."""
+    os.makedirs(STATE, exist_ok=True)
+    with open(HEARTBEAT, "w") as f:
+        f.write(json.dumps(dict(at=now(), pid=os.getpid(), chief=chief)))
+
+
+def watcher_holds_lock():
+    """True when a live watcher holds watch.lock (the lock dies with its process, so it never outlives the watcher)."""
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, "watch.lock"), "a+b") as lock:
+        return not module("crew_fila").tentar_travar(lock)
+
+
+def fetch_once_per_repo(open_workers):
+    seen = {}
+    for meta in open_workers:
+        seen.setdefault(tuple(git_argv(meta)), meta)
+    with concurrent.futures.ThreadPoolExecutor(SNAPSHOT_THREADS) as pool:
+        list(pool.map(lambda meta: subprocess.run(git_argv(meta) + ["fetch", "--quiet", "origin"], capture_output=True), seen.values()))
+
+
+def snapshots(open_workers, fetch, stall, unstarted):
+    """The snapshots in the workers' order, taken in parallel: each worker on the VPS costs several ssh round trips, which queued up to minutes."""
+    if fetch:
+        fetch_once_per_repo(open_workers)
+    for name in ("crew_causa", "crew_alarmes", "crew_remote"):
+        module(name)
+    with concurrent.futures.ThreadPoolExecutor(SNAPSHOT_THREADS) as pool:
+        yield from pool.map(lambda meta: snapshot(meta, False, stall, unstarted), open_workers)
+
+
 def start_watcher(chief, every=20, stall=20):
     """Start the watch loop as a hidden background process; it inherits this pane's Herdr environment."""
     os.makedirs(STATE, exist_ok=True)
@@ -757,26 +791,25 @@ def watch_loop(a):
     notice_cursor(len(read_events()))
     print(json.dumps(dict(ok=True, watching=True, chief=chief, every=a.every, stall_minutes=a.stall)), flush=True)
     while True:
-        os.makedirs(STATE, exist_ok=True)
-        with open(HEARTBEAT, "w") as f:
-            f.write(json.dumps(dict(at=now(), pid=os.getpid(), chief=chief)))
+        beat(chief)
         chief = module("crew_chief").seguir(chief)
         if not chief:
             print(json.dumps(dict(ok=True, stopped="the chief's pane is gone")), flush=True)
             os.remove(HEARTBEAT)
             return dict(ok=True, stopped="chief gone")
         sync_remote()
+        beat(chief)
         open_workers = workers()
         if open_workers or module("crew_fila").pendentes():
             quiet_since = time.time()
         elif time.time() - quiet_since > 600:
             os.remove(HEARTBEAT)
             return dict(ok=True, stopped="no open workers for 10 minutes")
-        for meta in open_workers:
+        for meta, snap in zip(open_workers, snapshots(open_workers, loops % 15 == 0, a.stall, a.unstarted)):
+            beat(chief)
             name = meta["name"]
             seen_file = os.path.join(STATE, name, "watch.json")
             old = dict(BASELINE, **file_state(seen_file))
-            snap = snapshot(meta, loops % 15 == 0, a.stall, a.unstarted)
             new = []
             if snap["turns"] > old["turns"]:
                 new.append(emit("turn_ended", name, turns=snap["turns"]))
@@ -797,6 +830,7 @@ def watch_loop(a):
             write_text(seen_file, json.dumps(snap))
             for event in new:
                 print(json.dumps(event, ensure_ascii=False), flush=True)
+        beat(chief)
         module("crew_vigia").rodada(chief, getattr(a, "resumo", 30))
         loops += 1
         if a.rounds and loops >= a.rounds:
@@ -807,6 +841,8 @@ def watch_loop(a):
 def cmd_guard(a):
     if not workers() or watcher_alive():
         return dict(ok=True, revived=False)
+    if watcher_holds_lock():
+        return dict(ok=True, revived=False, note="a watcher holds watch.lock: it is busy in a long round, not dead")
     start_watcher(my_pane("guard"))
     deadline = time.time() + a.wait
     while not watcher_alive():
