@@ -223,7 +223,9 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     fechar_mesclados()
     secondmates = crew.module("secondmate_vigia")
     try:
-        secondmates.rodada()
+        feito = secondmates.rodada()
+        if not feito.get("ok"):
+            raise crew.Fail("secondmates", json.dumps(feito.get("falhas"), ensure_ascii=False))
     except (crew.Fail, OSError, ValueError) as e:
         print(json.dumps(dict(ok=False, step="secondmates", error=getattr(e, "error", str(e))), ensure_ascii=False), flush=True)
     eventos = crew.read_events()

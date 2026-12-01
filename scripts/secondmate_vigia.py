@@ -80,25 +80,26 @@ def acordar(meta, textos):
     try:
         crew.send("vigia", meta["pane"], linha(textos))
     except Fail as e:
-        print(json.dumps(dict(ok=False, step="vigia", worker=meta["name"], error=e.error), ensure_ascii=False), flush=True)
-        return False
+        return e.error
     crew.emit("secondmate_acordado", meta["name"], itens=len(textos))
-    return True
+    return None
 
 
 def entregar(achados, vistos, secondmates):
     por_repo = {}
     for repo, nome, atual, texto in achados:
         por_repo.setdefault(repo, []).append((nome, atual, texto))
-    acordados = []
+    acordados, falhas = [], []
     for repo, itens in por_repo.items():
         meta = secondmates.get(repo)
-        if meta and not acordar(meta, [texto for _, _, texto in itens]):
+        erro = meta and acordar(meta, [texto for _, _, texto in itens])
+        if erro:
+            falhas.append(dict(worker=meta["name"], error=erro))
             continue
         if meta:
             acordados.append(meta["name"])
         vistos.update({nome: atual for nome, atual, _ in itens if nome})
-    return acordados
+    return acordados, falhas
 
 
 def rodada():
@@ -118,6 +119,6 @@ def rodada_travada():
         achados = []
     else:
         achados = relatorios(vistos) + prs_avisadas(eventos, min(salvo.get("eventos", len(eventos)), len(eventos)))
-    acordados = entregar(achados, vistos, ativos()) if achados else []
+    acordados, falhas = entregar(achados, vistos, ativos()) if achados else ([], [])
     crew.write_text(arquivo_dos_vistos(), json.dumps(dict(relatorios=vistos, eventos=len(eventos)), ensure_ascii=False))
-    return dict(ok=True, novos=len(achados), acordados=acordados)
+    return dict(ok=not falhas, novos=len(achados), acordados=acordados, **(dict(falhas=falhas) if falhas else {}))

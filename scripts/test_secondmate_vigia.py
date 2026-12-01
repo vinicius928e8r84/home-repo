@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import unittest
 
@@ -33,6 +35,23 @@ class AcordaOCerto(SecondmateCase):
         self.assertIn("nova-t1", self.acordou(self.nova)[0])
         self.assertIn(self.worker["report"], self.acordou(self.nova)[0])
         self.assertEqual(self.acordou(self.pm), [])
+
+    def test_envio_que_falha_volta_na_rodada_sem_imprimir_e_tenta_de_novo(self):
+        self.vigia.rodada()
+        self.escrever(self.worker, "feito")
+        enviar = self.crew.send
+
+        def falhar(*argumentos):
+            raise self.crew.Fail("send", "painel ocupado")
+        self.crew.send = falhar
+        with contextlib.redirect_stdout(io.StringIO()) as saida:
+            feito = self.vigia.rodada()
+        self.crew.send = enviar
+        self.assertEqual(saida.getvalue(), "")
+        self.assertFalse(feito["ok"])
+        self.assertEqual(feito["falhas"], [dict(worker="nova-secondmate", error="painel ocupado")])
+        self.vigia.rodada()
+        self.assertEqual(len(self.acordou(self.nova)), 1)
 
     def test_o_mesmo_relatorio_nao_acorda_duas_vezes(self):
         self.vigia.rodada()
