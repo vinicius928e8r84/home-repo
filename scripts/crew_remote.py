@@ -311,8 +311,8 @@ def spawn(a, job):
 def cuidar_da_compactacao(host, home, job):
     compactacao = crew.module("crew_compactacao")
     corrige = job["model"] in compactacao.modelos_do_roteamento(crew.load("model_routing.json"))
-    pasta = absolute(CREW_HOME, home) + "/pi-agent"
-    comando = 'python3 - --cuidar "%s" %s %d' % (pasta, shlex.quote(job["model"]), corrige)
+    crew_home = absolute(CREW_HOME, home)
+    comando = 'python3 - --pi "%s/bin/pi" --cuidar "%s/pi-agent" %s %d' % (crew_home, crew_home, shlex.quote(job["model"]), corrige)
     resposta = ssh(host, comando, "compactacao", stdin=crew.file_text(compactacao.__file__))
     resultado = json.loads(resposta.strip().splitlines()[-1])
     return compactacao.mensagem(resultado, job["model"])

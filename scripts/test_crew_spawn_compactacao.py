@@ -3,12 +3,14 @@ import os
 import types
 import unittest
 
-from scripts import crew_compactacao as compactacao
+from scripts import pi_falso
 from scripts.test_crew import CrewCase
+from scripts.test_crew_compactacao import janelas_do_pi
 from scripts import test_crew_remote
 
 SONNET = "claude-bridge/claude-sonnet-5-5"
-FORA_DO_ROTEAMENTO = "outro/modelo-de-200k"
+FORA_DO_ROTEAMENTO = "outro/modelo-de-400k"
+JANELA_PEQUENA = "outro/modelo-de-128k"
 
 
 class SpawnLocal(CrewCase):
@@ -17,6 +19,9 @@ class SpawnLocal(CrewCase):
         for nome in ("PI_CODING_AGENT_DIR", "CREW_HOME"):
             os.environ.pop(nome, None)
         self.settings = os.path.join(self.home, ".pi", "agent", "settings.json")
+        bin = os.path.join(self.tmp, "bin")
+        pi_falso.instalar(bin, janelas_do_pi())
+        os.environ["PATH"] = bin + os.pathsep + os.environ["PATH"]
 
     def spawn(self, model=None, dry_run=False):
         args = types.SimpleNamespace(repo="Test", task="job", type=None, model=model, request="do it", request_file=None, done="done",
@@ -54,6 +59,11 @@ class SpawnLocal(CrewCase):
         self.assertIn("não tem override", result["compactacao"])
         self.assertFalse(os.path.exists(self.settings))
 
+    def test_modelo_de_janela_pequena_nao_ganha_override_nem_aviso(self):
+        result = self.spawn(model=JANELA_PEQUENA + ":high")
+        self.assertNotIn("compactacao", result)
+        self.assertFalse(os.path.exists(self.settings))
+
     def test_settings_ilegivel_avisa_e_nao_apaga(self):
         self.escrever("{")
         result = self.spawn()
@@ -72,6 +82,7 @@ class SpawnRemoto(unittest.TestCase):
         self.base = test_crew_remote.RemoteCrewTest("test_spawn_builds_the_worker_on_the_host")
         self.base.setUp()
         self.addCleanup(self.base.doCleanups)
+        pi_falso.instalar(self.base.vps + "/.local/share/crew/bin", janelas_do_pi())
         self.settings = self.base.vps + "/.local/share/crew/pi-agent/settings.json"
 
     def spawn(self, *extra):
@@ -94,7 +105,7 @@ class SpawnRemoto(unittest.TestCase):
         self.assertIn(SONNET, resultado["compactacao"])
         settings = json.loads(self.ler())
         self.assertEqual(settings["packages"], ["npm:pi-claude-bridge"])
-        self.assertEqual(settings["compaction"]["modelOverrides"][SONNET], dict(reserveTokens=compactacao.RESERVA))
+        self.assertEqual(settings["compaction"]["modelOverrides"][SONNET], dict(reserveTokens=850000))
 
     def test_nao_diz_nada_quando_o_override_ja_existe(self):
         antes = json.dumps(dict(compaction=dict(modelOverrides={SONNET: dict(reserveTokens=850000)})))
@@ -105,6 +116,10 @@ class SpawnRemoto(unittest.TestCase):
     def test_modelo_fora_do_roteamento_so_avisa(self):
         resultado = self.spawn("--model", FORA_DO_ROTEAMENTO + ":high")
         self.assertIn("não tem override", resultado["compactacao"])
+        self.assertFalse(os.path.exists(self.settings))
+
+    def test_modelo_de_janela_pequena_nao_ganha_override_nem_aviso(self):
+        self.assertNotIn("compactacao", self.spawn("--model", JANELA_PEQUENA + ":high"))
         self.assertFalse(os.path.exists(self.settings))
 
     def test_settings_ilegivel_avisa_e_nao_apaga(self):
