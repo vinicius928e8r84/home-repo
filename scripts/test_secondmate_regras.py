@@ -91,6 +91,16 @@ class Ci(unittest.TestCase):
     def test_registro_duplicado_com_uma_execucao_cancelada_nao_mescla(self):
         self.assertEqual(passo(pr(checks=verde() + [check("Registro da PR", "CANCELLED")])), "Registro vermelho")
 
+    def test_vale_a_execucao_mais_nova_de_cada_check(self):
+        velhos = [dict(check("Registro da PR", "FAILURE"), startedAt="2026-12-01T17:15:13Z"), dict(check("Testes", "FAILURE"), startedAt="2026-12-01T16:00:00Z")]
+        novos = [dict(check("Registro da PR"), startedAt="2026-12-01T17:36:59Z"), dict(check("Testes"), startedAt="2026-12-01T17:00:00Z")]
+        self.assertEqual(passo(pr(checks=velhos + novos)), "mesclar")
+
+    def test_execucao_nova_vermelha_vale_sobre_a_velha_verde(self):
+        checks = [dict(check("Testes"), startedAt="2026-12-01T16:00:00Z"), dict(check("Testes", "FAILURE"), startedAt="2026-12-01T17:00:00Z"),
+                  check("Registro da PR")]
+        self.assertEqual(passo(pr(checks=checks)), "CI falhou")
+
     def test_sem_check_do_registro_nao_mescla(self):
         self.assertEqual(passo(pr(checks=[check("Testes")])), "Registro vermelho")
 

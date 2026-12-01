@@ -37,8 +37,16 @@ def registros(pr):
     return [corpo for _, corpo in sorted(itens, key=lambda item: item[0])]
 
 
+def mais_novos(rollup):
+    ultimo = {}
+    for c in rollup:
+        nome, quando = c.get("name") or c.get("context") or "", c.get("startedAt") or ""
+        ultimo[nome] = max(ultimo.get(nome, ""), quando)
+    return [c for c in rollup if (c.get("startedAt") or "") == ultimo[c.get("name") or c.get("context") or ""]]
+
+
 def checks(pr):
-    vistos = [(c.get("name") or c.get("context") or "", crew_prs.veredito_do_check(c)) for c in pr.get("statusCheckRollup") or []]
+    vistos = [(c.get("name") or c.get("context") or "", crew_prs.veredito_do_check(c)) for c in mais_novos(pr.get("statusCheckRollup") or [])]
     outros = [(nome, v) for nome, v in vistos if nome != crew_prs.REGISTRO]
     do_registro = [v for nome, v in vistos if nome == crew_prs.REGISTRO]
     return outros, do_registro
