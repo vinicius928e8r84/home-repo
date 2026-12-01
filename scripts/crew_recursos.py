@@ -17,6 +17,7 @@ LOCAL = {"win32": "pc", "linux": "vps", "darwin": "mac"}
 HOSPEDEIRO = {"vps": "vps", "mac": "fm-mac"}
 LEITURAS_GUARDADAS = 3
 MEMORIA_MINIMA_GB = (3, 4)
+MEMORIA_MINIMA_GB_POR_MAQUINA = dict(pc=(2, 2))
 DISCO_MINIMO_GB = (10, 15)
 CARGA_MAXIMA = (2.0, 1.5)
 USO_MAXIMO = 90
@@ -206,14 +207,15 @@ def decimal(valor):
     return virgula("%.1f" % valor)
 
 
-def avaliar(nucleos, historico, tinha_folga):
+def avaliar(nucleos, historico, tinha_folga, maquina=None):
     i = 0 if tinha_folga else 1
+    minima = MEMORIA_MINIMA_GB_POR_MAQUINA.get(maquina, MEMORIA_MINIMA_GB)
     volta = "" if tinha_folga else "para voltar, "
     acima = (lambda valor, teto: valor > teto) if tinha_folga else (lambda valor, teto: valor >= teto)
     razoes, processador = [], []
     memoria, disco = mediana(historico, "livre_mb") / 1024, mediana(historico, "disco_livre_gb")
-    if memoria < MEMORIA_MINIMA_GB[i]:
-        razoes.append("memória: %s GB livres (%smínimo %d)" % (decimal(memoria), volta, MEMORIA_MINIMA_GB[i]))
+    if memoria < minima[i]:
+        razoes.append("memória: %s GB livres (%smínimo %d)" % (decimal(memoria), volta, minima[i]))
     if disco < DISCO_MINIMO_GB[i]:
         razoes.append("disco: %s GB livres (%smínimo %d)" % (decimal(disco), volta, DISCO_MINIMO_GB[i]))
     teto = CARGA_MAXIMA[i] * nucleos
@@ -238,7 +240,7 @@ def ler_arquivo(maquina):
 
 def montar(maquina, medida, antigo, travas):
     historico = (antigo.get("historico") or [])[-(LEITURAS_GUARDADAS - 1):] + [{c: medida.get(c) for c in CAMPOS_DA_LEITURA}]
-    folga, motivo = avaliar(medida["nucleos"], historico, antigo.get("folga", True))
+    folga, motivo = avaliar(medida["nucleos"], historico, antigo.get("folga", True), maquina)
     return dict(at=agora_utc(), host=maquina, sistema=SISTEMAS[maquina], alcancavel=True, nucleos=medida["nucleos"],
                 memoria=dict(livre_mb=medida["livre_mb"], total_mb=medida.get("total_mb"), mediana_mb=int(mediana(historico, "livre_mb"))),
                 cpu=dict(uso_pct=medida.get("uso_pct"), fila=medida.get("fila"), carga_5m=medida.get("carga_5m"), pressao_60s=medida.get("pressao_60s")),

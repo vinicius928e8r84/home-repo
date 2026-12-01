@@ -5,7 +5,7 @@ import subprocess
 import sys
 import uuid
 
-HOST = "main-vps-factory"
+HOST = "vps" if sys.platform == "win32" else "main-vps-factory"
 INBOX = "FM_HOME=/home/factory/firstmate /home/factory/firstmate/bin/fm-inbox.sh"
 TAG = "[home-repo] "
 USO = """firstmate: talk to the firstmate on the main VPS from the Home Repo.
@@ -28,8 +28,6 @@ Every command prints the VPS output as is and exits with its exit code."""
 
 
 def ssh_cmd():
-    if sys.platform == "win32":
-        return ["wsl.exe", "-e", "ssh"]
     return [shutil.which("ssh") or "ssh"]
 
 
