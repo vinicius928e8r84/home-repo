@@ -26,6 +26,7 @@ ACOES = {
     "sem atenção": "avise o chief: o corpo não diz a atenção",
     "precisa de prova": "ponha no próximo lote de prova",
     "Registro vermelho": "rode de novo, uma vez só, a execução vermelha do Registro da PR (gh run rerun) e espere",
+    "Registro velho": "rode secondmates.py mesclar: ele roda de novo um só run vermelho antigo do Registro da PR, espera e tenta de novo",
     "mesclar": "mescle com secondmates.py mesclar",
 }
 COM_WORKER = ("precisa de revisão", "precisa de prova")
@@ -93,6 +94,34 @@ def falta_da_prova(repo, pr):
     return ("precisa de prova", falta) if falta else None
 
 
+def run_de(check):
+    achado = re.search(r"/actions/runs/(\d+)", check.get("detailsUrl") or "")
+    return achado.group(1) if achado else None
+
+
+def do_registro(pr):
+    runs = [c for c in pr.get("statusCheckRollup") or [] if (c.get("name") or c.get("context")) == crew_prs.REGISTRO]
+    return sorted(runs, key=lambda c: c.get("startedAt") or "")
+
+
+def rerun_do_registro(pr):
+    runs = do_registro(pr)
+    vereditos = [crew_prs.veredito_do_check(c) for c in runs]
+    if "rodando" in vereditos or not vereditos or vereditos[-1] != "ok" or "falhou" not in vereditos:
+        return None
+    vermelhos = [c for c, v in zip(runs, vereditos) if v == "falhou"]
+    return dict(run=run_de(vermelhos[-1]), vermelhos=len(vermelhos))
+
+
+def falta_de_registro_velho(pr):
+    if "rodando" in [crew_prs.veredito_do_check(c) for c in do_registro(pr)]:
+        return "espera CI", "um run do Registro da PR está rodando"
+    velho = rerun_do_registro(pr)
+    if not velho:
+        return None
+    return "Registro velho", "o Registro da PR mais novo está verde, mas %d run(s) mais antigo(s) seguem vermelhos e o GitHub bloqueia o merge" % velho["vermelhos"]
+
+
 def falta_do_registro(do_registro):
     if do_registro and all(v == "ok" for v in do_registro):
         return None
@@ -127,7 +156,7 @@ def primeira_falta(repo, pr, base):
             return falta + (vista,)
     if not vista:
         return "sem atenção", sem_atencao, None
-    for falta in (vista == "ALTA" and falta_da_prova(repo, pr), falta_do_registro(do_registro)):
+    for falta in (vista == "ALTA" and falta_da_prova(repo, pr), falta_do_registro(do_registro), falta_de_registro_velho(pr)):
         if falta:
             return falta + (vista,)
     return "mesclar", None, vista
@@ -145,8 +174,9 @@ def comando(pr, repositorio):
 def decidir(repo, pr, repositorio, base="main"):
     passo, motivo, vista = primeira_falta(repo, pr, base)
     pode = passo == "mesclar"
+    velho = rerun_do_registro(pr) if passo == "Registro velho" else None
     return dict(repo=repo, number=pr["number"], head=pr.get("headRefOid"), atencao=vista, pode=pode, passo=passo, motivo=motivo,
-                comando=comando(pr, repositorio) if pode else None)
+                comando=comando(pr, repositorio) if pode else None, rerun=velho and velho["run"])
 
 
 def situacao(repo, pr, workers_da_pr, base="main"):

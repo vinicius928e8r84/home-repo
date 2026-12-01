@@ -5,7 +5,7 @@ import unittest
 
 from scripts import secondmates
 from scripts.test_crew import CrewCase
-from scripts.test_secondmate_regras import HEAD, pr
+from scripts.test_secondmate_regras import HEAD, check, com_registro_velho, pr, registro_em
 
 PROJETOS = ("cloakbrowser-perfis", "Nova-AI", "PerpetualMiner")
 
@@ -24,6 +24,11 @@ class SecondmatesCase(CrewCase):
         self.addCleanup(setattr, secondmates, "crew", self.original)
         self.chamadas = []
         self.pr = pr()
+        self.prs = []
+        self.tentativas = {}
+        self.sono_original = secondmates.dormir
+        secondmates.dormir = lambda segundos: None
+        self.addCleanup(setattr, secondmates, "dormir", self.sono_original)
         self.gh_original = secondmates.gh
         secondmates.gh = self.gh
         self.addCleanup(setattr, secondmates, "gh", self.gh_original)
@@ -31,7 +36,13 @@ class SecondmatesCase(CrewCase):
     def gh(self, *argumentos):
         self.chamadas.append(list(argumentos))
         if argumentos[:2] == ("pr", "view"):
+            if self.prs:
+                self.pr = self.prs.pop(0)
             return json.dumps(self.pr)
+        if argumentos[:2] == ("run", "view"):
+            return json.dumps(dict(attempt=self.tentativas.get(argumentos[2], 1), status="completed"))
+        if argumentos[:2] == ("run", "rerun"):
+            self.tentativas[argumentos[2]] = self.tentativas.get(argumentos[2], 1) + 1
         if argumentos[:2] == ("pr", "list"):
             return json.dumps([self.pr])
         return ""
@@ -55,6 +66,61 @@ class Mesclar(SecondmatesCase):
         feito = secondmates.cmd_mesclar(types.SimpleNamespace(repo="PerpetualMiner", numero=637))
         self.assertFalse(feito["mesclada"])
         self.assertFalse([c for c in self.chamadas if c[:2] == ["pr", "merge"]])
+
+
+class RerunDoRegistro(SecondmatesCase):
+    def mesclar(self):
+        return secondmates.cmd_mesclar(types.SimpleNamespace(repo="cloakbrowser-perfis", numero=12))
+
+    def comandos(self, *inicio):
+        return [c for c in self.chamadas if tuple(c[:len(inicio)]) == inicio]
+
+    def limpo(self):
+        return pr(checks=[check("Testes"), registro_em("SUCCESS", "2026-12-01T18:28:52Z", 103)])
+
+    def test_roda_de_novo_so_o_vermelho_mais_recente_espera_e_mescla(self):
+        self.prs = [pr(checks=com_registro_velho()), self.limpo()]
+        self.assertTrue(self.mesclar()["mesclada"])
+        self.assertEqual(self.comandos("run", "rerun"), [["run", "rerun", "102", "--repo", "dono/cloakbrowser-perfis"]])
+        self.assertEqual(len(self.comandos("pr", "merge")), 1)
+        self.assertIn("secondmate_rerun", [e["kind"] for e in self.events()])
+
+    def test_nunca_dois_reruns_juntos(self):
+        self.prs = [pr(checks=com_registro_velho()), pr(checks=com_registro_velho()), self.limpo()]
+        self.mesclar()
+        reruns = [i for i, c in enumerate(self.chamadas) if c[:2] == ["run", "rerun"]]
+        self.assertEqual(len(reruns), 2)
+        self.assertIn(["run", "view", "102", "--repo", "dono/cloakbrowser-perfis", "--json", "attempt,status"], self.chamadas[reruns[0] + 1:reruns[1]])
+
+    def test_desiste_depois_de_poucas_voltas_sem_mesclar(self):
+        self.prs = [pr(checks=com_registro_velho()) for _ in range(10)]
+        feito = self.mesclar()
+        self.assertEqual((feito["mesclada"], feito["passo"]), (False, "Registro velho"))
+        self.assertEqual(len(self.comandos("run", "rerun")), secondmates.VOLTAS_DO_RERUN)
+        self.assertFalse(self.comandos("pr", "merge"))
+
+    def test_run_que_nao_termina_falha_sem_mesclar(self):
+        self.prs = [pr(checks=com_registro_velho()) for _ in range(3)]
+        falso = self.gh
+        secondmates.gh = lambda *a: json.dumps(dict(attempt=2, status="in_progress")) if a[:2] == ("run", "view") else falso(*a)
+        with self.assertRaises(self.crew.Fail):
+            self.mesclar()
+        self.assertFalse(self.comandos("pr", "merge"))
+
+    def test_outro_mesclar_com_rerun_em_curso_na_mesma_pr_nao_roda_outro(self):
+        self.prs = [pr(checks=com_registro_velho())]
+        os.makedirs(secondmates.pasta(), exist_ok=True)
+        with open(secondmates.trava_do_rerun("cloakbrowser-perfis", 12), "a+b") as trava:
+            self.assertTrue(self.crew.module("crew_fila").tentar_travar(trava))
+            with self.assertRaises(self.crew.Fail):
+                self.mesclar()
+        self.assertFalse(self.comandos("run", "rerun"))
+
+    def test_pode_mesclar_nao_roda_nada(self):
+        self.pr = pr(checks=com_registro_velho())
+        feito = secondmates.cmd_pode(types.SimpleNamespace(repo="cloakbrowser-perfis", numero=12))
+        self.assertEqual((feito["passo"], feito["rerun"]), ("Registro velho", "102"))
+        self.assertFalse(self.comandos("run", "rerun"))
 
 
 class Prs(SecondmatesCase):

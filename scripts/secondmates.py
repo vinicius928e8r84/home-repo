@@ -31,6 +31,9 @@ Todo comando imprime JSON; uma falha imprime {"ok": false, ...} e sai com 1."""
 PRONTO = "Nunca termina: o secondmate fica no ar até `secondmates.py desligar`."
 PEDIDO = "cuide das PRs de {repo}: leia os relatórios dos workers, abra revisões, monte lotes de prova e mescle o que as regras deixam."
 ESPERA_DO_BATIMENTO = 90
+VOLTAS_DO_RERUN = 3
+ESPERA_DO_RERUN = 15
+LIMITE_DO_RERUN = 900
 PROVAS = {
     "Nova-AI": (
         "O merge espera só a prova do Mac: `python \"{home}/scripts/crew.py\" spawn Nova-AI prova-mac-<dia> --type review --request "
@@ -127,8 +130,48 @@ def cmd_pode(a):
     return dict(ok=True, **decidir(a))
 
 
+def dormir(segundos):
+    time.sleep(segundos)
+
+
+def trava_do_rerun(repo, numero):
+    return os.path.join(pasta(), "rerun-%s-%d.lock" % (repo, numero))
+
+
+def tentativa(repo, run):
+    return json.loads(gh("run", "view", run, "--repo", repositorio(repo), "--json", "attempt,status"))
+
+
+def esperar_o_rerun(repo, run, antes):
+    for _ in range(LIMITE_DO_RERUN // ESPERA_DO_RERUN):
+        dormir(ESPERA_DO_RERUN)
+        agora = tentativa(repo, run)
+        if agora.get("attempt", 0) > antes and agora.get("status") == "completed":
+            return
+    raise crew.Fail("rerun", "o run %s do Registro da PR não terminou em %d min" % (run, LIMITE_DO_RERUN // 60))
+
+
+def rerodar(repo, decisao):
+    run, numero = decisao["rerun"], decisao["number"]
+    if not run:
+        raise crew.Fail("rerun", "o run vermelho antigo do Registro da PR #%d não tem link de run: avise o chief" % numero)
+    os.makedirs(pasta(), exist_ok=True)
+    with open(trava_do_rerun(repo, numero), "a+b") as trava:
+        if not crew.module("crew_fila").tentar_travar(trava):
+            raise crew.Fail("rerun", "outro rerun do Registro da PR #%d está em curso: espere" % numero)
+        antes = tentativa(repo, run).get("attempt", 0)
+        gh("run", "rerun", run, "--repo", repositorio(repo))
+        crew.emit("secondmate_rerun", os.environ.get("CREW_AGENT_NAME") or "secondmates", repo=repo, number=numero, run=run)
+        esperar_o_rerun(repo, run, antes)
+
+
 def cmd_mesclar(a):
     decisao = decidir(a)
+    for _ in range(VOLTAS_DO_RERUN):
+        if decisao["passo"] != "Registro velho":
+            break
+        rerodar(a.repo, decisao)
+        decisao = decidir(a)
     if not decisao["pode"]:
         return dict(ok=False, mesclada=False, **decisao)
     gh(*decisao["comando"][1:])

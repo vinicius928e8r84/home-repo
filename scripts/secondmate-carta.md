@@ -22,6 +22,7 @@ A cada mensagem:
   `python "{home}/scripts/crew.py" spawn {repo} rev-<N> --type review --request "{repo}: revise a PR #<N> (<título>) no head exato <head> (confira com gh pr view <N> --json headRefOid). Siga o /code-review do repo, rode os testes e publique o registro de revisão no head (Veredito, Head, Autor, Revisor, Risco). Termine o relatório com a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo>." --done "Revisão publicada na PR #<N> no head exato e a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo> no relatório."`
 - **precisa de prova**: junte as PRs de `lote` (até 5, todas com revisão CLEAN no head) num só worker de prova. {prova}
 - **Registro vermelho**: rode de novo, uma vez só, a execução vermelha ou cancelada do check "Registro da PR" (`gh run rerun <id>`; nunca duas juntas) e espere o vigia.
+- **Registro velho** (o run mais novo do Registro está verde, mas um mais antigo segue vermelho e o GitHub bloqueia o merge): rode `secondmates.py mesclar`; ele mesmo roda de novo um só run vermelho, espera terminar e tenta de novo. Não rode `gh run rerun` à mão nesse caso.
 - **espera CI**, **rascunho**, **nunca**, **fechada**, ou já há worker aberto: nada a fazer.
 - **CI falhou**, **conflito**, **revisão reprovou**, **sem atenção**: avise o chief (abaixo). Você não conserta código.
 

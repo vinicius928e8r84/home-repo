@@ -33,6 +33,16 @@ def pr(numero=12, atencao="BAIXA", **campos):
     return dict(base, **campos)
 
 
+def registro_em(conclusao, quando, run, status="COMPLETED"):
+    return dict(check("Registro da PR", conclusao, status), startedAt=quando,
+                detailsUrl="https://github.com/dono/Repo/actions/runs/%d/job/9%d" % (run, run))
+
+
+def com_registro_velho():
+    return [check("Testes"), registro_em("FAILURE", "2026-12-01T16:54:07Z", 101), registro_em("CANCELLED", "2026-12-01T17:10:00Z", 102),
+            registro_em("SUCCESS", "2026-12-01T18:28:52Z", 103)]
+
+
 def passo(dados, repo="Repo"):
     return decidir(repo, dados, REPOSITORIO)["passo"]
 
@@ -92,9 +102,9 @@ class Ci(unittest.TestCase):
         self.assertEqual(passo(pr(checks=verde() + [check("Registro da PR", "CANCELLED")])), "Registro vermelho")
 
     def test_vale_a_execucao_mais_nova_de_cada_check(self):
-        velhos = [dict(check("Registro da PR", "FAILURE"), startedAt="2026-12-01T17:15:13Z"), dict(check("Testes", "FAILURE"), startedAt="2026-12-01T16:00:00Z")]
-        novos = [dict(check("Registro da PR"), startedAt="2026-12-01T17:36:59Z"), dict(check("Testes"), startedAt="2026-12-01T17:00:00Z")]
-        self.assertEqual(passo(pr(checks=velhos + novos)), "mesclar")
+        checks = [dict(check("Testes", "FAILURE"), startedAt="2026-12-01T16:00:00Z"), dict(check("Testes"), startedAt="2026-12-01T17:00:00Z"),
+                  check("Registro da PR")]
+        self.assertEqual(passo(pr(checks=checks)), "mesclar")
 
     def test_execucao_nova_vermelha_vale_sobre_a_velha_verde(self):
         checks = [dict(check("Testes"), startedAt="2026-12-01T16:00:00Z"), dict(check("Testes", "FAILURE"), startedAt="2026-12-01T17:00:00Z"),
@@ -103,6 +113,48 @@ class Ci(unittest.TestCase):
 
     def test_sem_check_do_registro_nao_mescla(self):
         self.assertEqual(passo(pr(checks=[check("Testes")])), "Registro vermelho")
+
+
+class RegistroVelho(unittest.TestCase):
+    def test_run_vermelho_antigo_ao_lado_do_verde_pede_rerun_do_vermelho_mais_recente(self):
+        decisao = decidir("Repo", pr(checks=com_registro_velho()), REPOSITORIO)
+        self.assertEqual((decisao["pode"], decisao["passo"], decisao["rerun"]), (False, "Registro velho", "102"))
+        self.assertIsNone(decisao["comando"])
+
+    def test_registro_rodando_em_qualquer_run_espera_sem_rerun(self):
+        checks = com_registro_velho() + [registro_em(None, "2026-12-01T16:00:00Z", 104, status="IN_PROGRESS")]
+        decisao = decidir("Repo", pr(checks=checks), REPOSITORIO)
+        self.assertEqual((decisao["passo"], decisao["rerun"]), ("espera CI", None))
+
+    def test_registro_so_verde_mescla_sem_rerun(self):
+        decisao = decidir("Repo", pr(checks=[check("Testes"), registro_em("SUCCESS", "2026-12-01T18:28:52Z", 103)]), REPOSITORIO)
+        self.assertEqual((decisao["passo"], decisao["rerun"]), ("mesclar", None))
+
+    def test_vermelho_mais_novo_que_o_verde_nao_e_velho(self):
+        checks = [check("Testes"), registro_em("SUCCESS", "2026-12-01T16:00:00Z", 103), registro_em("FAILURE", "2026-12-01T17:00:00Z", 104)]
+        self.assertEqual(passo(pr(checks=checks)), "Registro vermelho")
+
+    def test_run_velho_sem_link_de_run_fica_sem_rerun(self):
+        checks = [check("Testes"), dict(check("Registro da PR", "FAILURE"), startedAt="2026-12-01T16:00:00Z"),
+                  registro_em("SUCCESS", "2026-12-01T18:00:00Z", 103)]
+        decisao = decidir("Repo", pr(checks=checks), REPOSITORIO)
+        self.assertEqual((decisao["passo"], decisao["rerun"]), ("Registro velho", None))
+
+
+class RevisaoComentada(unittest.TestCase):
+    def comentada(self, veredito, head, quando):
+        return dict(revisao(veredito, head, quando=quando), state="COMMENTED", author=dict(login="vinicius928e8r84"), commit=dict(oid=head))
+
+    def test_revisao_commented_com_veredito_no_texto_vale_como_clean(self):
+        revisoes = [self.comentada("FINDINGS", VELHO, "2026-12-01T10:00:00Z"), self.comentada("CLEAN", HEAD, "2026-12-01T11:00:00Z")]
+        self.assertEqual(passo(pr(revisoes=revisoes)), "mesclar")
+
+    def test_revisao_commented_que_bloqueia_o_head_nao_mescla(self):
+        self.assertEqual(passo(pr(revisoes=[self.comentada("BLOQUEIA", HEAD, "2026-12-01T11:00:00Z")])), "revisão reprovou")
+
+    def test_revisao_commented_de_quem_nao_escreve_no_repo_nao_vale(self):
+        de_fora = dict(self.comentada("CLEAN", HEAD, "2026-12-01T11:00:00Z"), authorAssociation="NONE")
+        self.assertEqual(passo(pr(revisoes=[de_fora])), "precisa de revisão")
 
 
 class Alta(unittest.TestCase):
