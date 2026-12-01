@@ -1,0 +1,169 @@
+import unittest
+
+from scripts.secondmate_regras import decidir, situacao, slug
+
+HEAD = "a" * 40
+VELHO = "b" * 40
+REPOSITORIO = "dono/Repo"
+
+
+def check(nome, conclusao="SUCCESS", status="COMPLETED"):
+    return dict(__typename="CheckRun", name=nome, status=status, conclusion=conclusao)
+
+
+def verde(registro="SUCCESS"):
+    return [check("Testes"), check("Freios"), check("Registro da PR", registro)]
+
+
+def revisao(veredito="CLEAN", head=HEAD, risco="BAIXA", quando="2026-12-01T10:00:00Z"):
+    corpo = "Registro de revisão independente\n\nVeredito: %s\nHead: %s\nAutor: worker x-t1\nRevisor: worker x-rev-1\nRisco: %s\n" % (veredito, head, risco)
+    return dict(body=corpo, authorAssociation="OWNER", submittedAt=quando)
+
+
+def prova(head=HEAD, extra=""):
+    return "\n\n## Prova real\n\nPROVADO 100%% REAL\nHead: %s\n\nRodei o lote no Mac de prova e todos os itens do roteiro passaram.%s\n" % (head, extra)
+
+
+def pr(numero=12, atencao="BAIXA", **campos):
+    revisoes, checks = campos.pop("revisoes", None), campos.pop("checks", None)
+    corpo = "## Resumo\n\nMuda algo.\n\nAtenção: %s\n\nSem issue\n%s" % (atencao, campos.pop("corpo_extra", ""))
+    base = dict(number=numero, title="Titulo", state="OPEN", baseRefName="main", isDraft=False, mergeable="MERGEABLE", headRefOid=HEAD, body=corpo,
+                author=dict(login="dono"), comments=[], reviews=[revisao()] if revisoes is None else revisoes,
+                statusCheckRollup=verde() if checks is None else checks)
+    return dict(base, **campos)
+
+
+def passo(dados, repo="Repo"):
+    return decidir(repo, dados, REPOSITORIO)["passo"]
+
+
+class BaixaEMedia(unittest.TestCase):
+    def test_ci_verde_e_revisao_clean_no_head_mescla(self):
+        decisao = decidir("Repo", pr(), REPOSITORIO)
+        self.assertTrue(decisao["pode"])
+        self.assertEqual(decisao["comando"], ["gh", "pr", "merge", "12", "--merge", "--match-head-commit", HEAD, "--repo", REPOSITORIO])
+
+    def test_media_mescla_sem_prova(self):
+        self.assertEqual(passo(pr(atencao="MÉDIA", revisoes=[revisao(risco="MÉDIA")])), "mesclar")
+
+    def test_o_comando_nunca_leva_admin_nem_auto(self):
+        comando = decidir("cloakbrowser-perfis", pr(), REPOSITORIO)["comando"]
+        self.assertNotIn("--admin", comando)
+        self.assertNotIn("--auto", comando)
+
+    def test_sem_revisao_pede_revisao(self):
+        self.assertEqual(passo(pr(revisoes=[])), "precisa de revisão")
+
+    def test_revisao_clean_de_head_antigo_pede_revisao_nova(self):
+        self.assertEqual(passo(pr(revisoes=[revisao(head=VELHO)])), "precisa de revisão")
+
+    def test_revisao_que_bloqueia_o_head_nao_mescla(self):
+        decisao = decidir("Repo", pr(revisoes=[revisao(veredito="BLOQUEIA")]), REPOSITORIO)
+        self.assertEqual((decisao["pode"], decisao["passo"], decisao["comando"]), (False, "revisão reprovou", None))
+
+    def test_bloqueio_no_head_vale_mesmo_com_clean_depois(self):
+        revisoes = [revisao(veredito="BLOQUEIA"), revisao(quando="2026-12-01T11:00:00Z")]
+        self.assertEqual(passo(pr(revisoes=revisoes)), "revisão reprovou")
+
+    def test_revisao_de_quem_nao_e_do_repo_nao_conta(self):
+        estranha = dict(revisao(), authorAssociation="NONE")
+        self.assertEqual(passo(pr(revisoes=[estranha])), "precisa de revisão")
+
+    def test_revisao_em_comentario_tambem_conta(self):
+        comentario = dict(revisao(), createdAt="2026-12-01T10:00:00Z")
+        self.assertEqual(passo(pr(revisoes=[], comments=[comentario])), "mesclar")
+
+
+class Ci(unittest.TestCase):
+    def test_check_rodando_espera(self):
+        self.assertEqual(passo(pr(checks=[check("Testes", None, "IN_PROGRESS"), check("Registro da PR")])), "espera CI")
+
+    def test_sem_checks_espera(self):
+        self.assertEqual(passo(pr(checks=[])), "espera CI")
+
+    def test_check_vermelho_nao_mescla(self):
+        decisao = decidir("Repo", pr(checks=[check("Testes", "FAILURE"), check("Registro da PR")]), REPOSITORIO)
+        self.assertEqual((decisao["passo"], decisao["motivo"]), ("CI falhou", "checks vermelhos: Testes"))
+
+    def test_registro_vermelho_com_o_resto_certo_pede_um_rerun(self):
+        self.assertEqual(passo(pr(checks=verde("FAILURE"))), "Registro vermelho")
+
+    def test_registro_duplicado_com_uma_execucao_cancelada_nao_mescla(self):
+        self.assertEqual(passo(pr(checks=verde() + [check("Registro da PR", "CANCELLED")])), "Registro vermelho")
+
+    def test_sem_check_do_registro_nao_mescla(self):
+        self.assertEqual(passo(pr(checks=[check("Testes")])), "Registro vermelho")
+
+
+class Alta(unittest.TestCase):
+    def alta(self, corpo_extra="", repo="Repo", revisoes=None):
+        return decidir(repo, pr(atencao="ALTA", corpo_extra=corpo_extra, revisoes=revisoes or [revisao(risco="ALTA")]), REPOSITORIO)
+
+    def test_alta_sem_prova_vai_para_o_lote(self):
+        self.assertEqual(self.alta()["passo"], "precisa de prova")
+
+    def test_alta_com_prova_no_head_mescla(self):
+        self.assertTrue(self.alta(prova())["pode"])
+
+    def test_prova_de_head_antigo_nao_vale(self):
+        self.assertEqual(self.alta(prova(VELHO))["passo"], "precisa de prova")
+
+    def test_prova_com_nao_coberto_nao_vale(self):
+        self.assertEqual(self.alta(prova(extra="\nItem 3: NÃO COBERTO."))["passo"], "precisa de prova")
+
+    def test_prova_com_bloqueada_nao_vale(self):
+        self.assertEqual(self.alta(prova(extra="\nItem 4: BLOQUEADA pela trava."))["passo"], "precisa de prova")
+
+    def test_revisor_que_diz_alta_sobe_a_atencao_do_corpo(self):
+        decisao = decidir("Repo", pr(atencao="BAIXA", revisoes=[revisao(risco="ALTA")]), REPOSITORIO)
+        self.assertEqual((decisao["atencao"], decisao["passo"]), ("ALTA", "precisa de prova"))
+
+    def test_prova_da_cloakbrowser_sem_lic_off_nao_vale(self):
+        self.assertEqual(self.alta(prova(), repo="cloakbrowser-perfis")["passo"], "precisa de prova")
+
+    def test_prova_da_cloakbrowser_com_lic_off_mescla(self):
+        com_lic = prova(extra="\nRodei com LIC_OFF=1 e o navegador oficial baixado na hora.")
+        self.assertTrue(self.alta(com_lic, repo="cloakbrowser-perfis")["pode"])
+
+
+class Fora(unittest.TestCase):
+    def test_perpetualminer_637_e_380_nunca(self):
+        for numero in (637, 380):
+            decisao = decidir("PerpetualMiner", pr(numero=numero), REPOSITORIO)
+            self.assertEqual((decisao["pode"], decisao["passo"]), (False, "nunca"))
+
+    def test_o_mesmo_numero_em_outro_repo_mescla(self):
+        self.assertEqual(passo(pr(numero=637), repo="Nova-AI"), "mesclar")
+
+    def test_rascunho_conflito_e_fechada_nao_mesclam(self):
+        self.assertEqual(passo(pr(isDraft=True)), "rascunho")
+        self.assertEqual(passo(pr(mergeable="CONFLICTING")), "conflito")
+        self.assertEqual(passo(pr(state="MERGED")), "fechada")
+
+    def test_pr_empilhada_em_outra_branch_espera_a_base(self):
+        decisao = decidir("Repo", pr(baseRefName="agent/pi/outra"), REPOSITORIO)
+        self.assertEqual((decisao["pode"], decisao["passo"]), (False, "outra base"))
+
+    def test_base_padrao_vem_do_repo(self):
+        self.assertEqual(decidir("Repo", pr(baseRefName="master"), REPOSITORIO, "master")["passo"], "mesclar")
+
+    def test_corpo_sem_atencao_nao_mescla(self):
+        dados = pr(revisoes=[dict(revisao(), body=revisao()["body"].replace("Risco: BAIXA", "Risco: ?"))])
+        dados["body"] = "## Resumo\n\nSem issue\n"
+        self.assertFalse(decidir("Repo", dados, REPOSITORIO)["pode"])
+
+
+class Situacao(unittest.TestCase):
+    def test_worker_aberto_para_a_pr_troca_a_acao(self):
+        self.assertIn("nova-rev-12", situacao("Repo", pr(revisoes=[]), ["nova-rev-12"])["acao"])
+
+    def test_pronta_diz_para_mesclar(self):
+        self.assertEqual(situacao("Repo", pr(), [])["passo"], "mesclar")
+
+    def test_slug_do_remote(self):
+        self.assertEqual(slug("https://github.com/dono/Nova-AI"), "dono/Nova-AI")
+        self.assertEqual(slug("git@github.com:dono/Nova-AI.git"), "dono/Nova-AI")
+
+
+if __name__ == "__main__":
+    unittest.main()
