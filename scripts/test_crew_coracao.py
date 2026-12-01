@@ -8,7 +8,7 @@ import unittest
 from scripts.test_crew import CrewCase
 
 PID_VIVO = 4242
-VIGIA = "C:\\Python\\python.exe C:\\Users\\x\\home-repo\\scripts\\crew.py watch --chief w3:p3 --every 20 --stall 20"
+VIGIA = "C:\\Python\\python.exe %USERPROFILE%\\home-repo\\scripts\\crew.py watch --chief w3:p3 --every 20 --stall 20"
 
 
 class Coracao(CrewCase):
