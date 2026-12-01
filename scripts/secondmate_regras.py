@@ -11,7 +11,7 @@ NUNCA_MESCLAR = {
     ("PerpetualMiner", 380): "o dono disse para nunca mesclar a PerpetualMiner #380",
 }
 EXIGIDO_NA_PROVA = {
-    "cloakbrowser-perfis": ("LIC_OFF=1", "a PR toca backend/ ou frontend/ fora dos testes, e a Prova real da CloakBrowser só vale rodada com LIC_OFF=1 e o "
+    "cloakbrowser-perfis": ("LIC_OFF=1", "a PR toca backend/ ou frontend/ fora dos testes (ou a lista de arquivos não veio), e a Prova real da CloakBrowser só vale rodada com LIC_OFF=1 e o "
                                          "navegador oficial baixado na hora, mas nenhuma linha dela diz, sem negar, que rodou com LIC_OFF=1"),
 }
 PASTAS_DO_MOTOR = ("backend/", "frontend/")
