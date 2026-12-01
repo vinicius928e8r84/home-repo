@@ -21,12 +21,11 @@ def instante(segundos):
 
 class Coracao:
     def __init__(self, chief):
-        self.chief, self.volta = chief, time.time()
+        self.chief, self.volta = chief, None
         self.trava, self.fim = threading.Lock(), threading.Event()
         self.fio = threading.Thread(target=self.pulsar, daemon=True)
 
     def __enter__(self):
-        self.bater(self.chief)
         self.fio.start()
         return self
 
@@ -42,7 +41,7 @@ class Coracao:
     def pulsar(self):
         while not self.fim.wait(PULSO_SEGUNDOS):
             with self.trava:
-                if not self.fim.is_set() and time.time() - self.volta < TRAVADO_MINUTOS * 60:
+                if not self.fim.is_set() and self.volta and time.time() - self.volta < TRAVADO_MINUTOS * 60:
                     self.escrever()
 
     def escrever(self):

@@ -33,7 +33,8 @@ class Coracao(CrewCase):
             time.sleep(0.02)
 
     def test_a_thread_bate_enquanto_a_volta_demora(self):
-        with self.coracao.Coracao("w3:p3"):
+        with self.coracao.Coracao("w3:p3") as coracao:
+            coracao.bater("w3:p3")
             self.esperar_batida_nova(self.envelhecer())
             batida = self.batida()
         self.assertEqual(batida["pid"], os.getpid())
@@ -42,6 +43,7 @@ class Coracao(CrewCase):
 
     def test_com_a_volta_travada_a_thread_para_de_bater(self):
         with self.coracao.Coracao("w3:p3") as coracao:
+            coracao.bater("w3:p3")
             coracao.volta -= self.coracao.TRAVADO_MINUTOS * 60 + 1
             velho = self.envelhecer()
             time.sleep(0.3)
@@ -49,8 +51,14 @@ class Coracao(CrewCase):
 
     def test_ao_sair_o_vigia_cala_e_a_thread_nao_recria_a_batida(self):
         with self.coracao.Coracao("w3:p3") as coracao:
+            coracao.bater("w3:p3")
             coracao.calar()
             time.sleep(0.2)
+        self.assertFalse(os.path.exists(self.crew.HEARTBEAT))
+
+    def test_vigia_que_cai_antes_da_primeira_volta_nao_deixa_batida(self):
+        with self.coracao.Coracao("w3:p3"):
+            time.sleep(0.3)
         self.assertFalse(os.path.exists(self.crew.HEARTBEAT))
 
     def test_o_laco_do_vigia_sai_sem_deixar_a_thread_viva(self):
