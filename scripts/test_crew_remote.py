@@ -2,10 +2,8 @@ import json
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 
@@ -13,6 +11,8 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 CREW = os.path.join(SCRIPTS, "crew.py")
 sys.path.insert(0, SCRIPTS)
 import crew_remote
+
+from scripts.crew_pasta import pasta_temporaria
 
 FAKE_SSH = '''import os, shutil, subprocess, sys
 
@@ -95,8 +95,7 @@ def posix(path):
 
 class RemoteCrewTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = posix(tempfile.mkdtemp(prefix="crew-remote-"))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = posix(pasta_temporaria(self, "crew-remote-"))
         self.vps = self.tmp + "/vps/home"
         self.state = self.tmp + "/state"
         os.makedirs(self.vps + "/.local/share/crew/bin")

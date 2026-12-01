@@ -1,10 +1,8 @@
 import datetime
 import json
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 
@@ -14,6 +12,8 @@ import crew_painel
 import crew_remote
 import crew_sessao
 import test_crew_remote as remoto
+
+from scripts.crew_pasta import pasta_temporaria
 
 AGORA = None
 CATALOGO = {"anthropic": {"models": [{"id": "claude-opus-5-5", "name": "Claude Opus 5.5", "contextWindow": 1000000}]}}
@@ -57,8 +57,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         global AGORA
         AGORA = datetime.datetime.now().astimezone()
-        self.tmp = tempfile.mkdtemp(prefix="crew-painel-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-painel-")
         self.estado = os.path.join(self.tmp, "estado")
         self.pi = os.path.join(self.tmp, "pi")
         gravar(os.path.join(self.pi, "models-store.json"), json.dumps(CATALOGO))

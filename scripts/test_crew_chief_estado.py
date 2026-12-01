@@ -1,18 +1,16 @@
 import json
 import os
-import shutil
 import subprocess
-import tempfile
 import unittest
 
 from scripts.test_crew_sinais import HARNESS, NODE, START, EXTENSION
+from scripts.crew_pasta import pasta_temporaria
 
 
 @unittest.skipUnless(NODE, "node is not installed")
 class EstadoDoChief(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="crew-chief-estado-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-chief-estado-")
         self.casa = os.path.join(self.tmp, "casa")
         os.makedirs(os.path.join(self.casa, "scripts"))
         open(os.path.join(self.casa, "scripts", "crew.py"), "w").close()

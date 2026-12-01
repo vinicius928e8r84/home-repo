@@ -7,9 +7,10 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import types
 import unittest
+
+from scripts.crew_pasta import pasta_temporaria
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHIEF = "w3:p3"
@@ -127,8 +128,7 @@ class FakeHerdr:
 
 class CrewCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="crew-test-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-test-")
         self.state = os.path.join(self.tmp, "state")
         self.home = os.path.join(self.tmp, "home")
         os.makedirs(self.home)

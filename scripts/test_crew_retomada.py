@@ -3,8 +3,9 @@ import os
 import shutil
 import stat
 import subprocess
-import tempfile
 import unittest
+
+from scripts.crew_pasta import pasta_temporaria
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
@@ -39,8 +40,7 @@ console.log(JSON.stringify(calls));
 
 class Retomada(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-teste-")
 
     def run_extension(self, args, session_exists=True, session_name="sessao.jsonl"):
         session = os.path.join(self.tmp, session_name)
@@ -79,8 +79,7 @@ class Retomada(unittest.TestCase):
 @unittest.skipUnless(BASH, "bash is not installed")
 class Ponte(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = pasta_temporaria(self, "crew-teste-")
         self.home = os.path.join(self.tmp, "home")
         self.crew = os.path.join(self.home, ".local", "share", "crew")
         self.bin = os.path.join(self.tmp, "bin")

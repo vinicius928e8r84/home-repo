@@ -293,7 +293,7 @@ class Drill:
             return
         for caminho in estados + conversas + self.processos_do_claude():
             os.remove(caminho)
-        shutil.rmtree(projeto, ignore_errors=True)
+        crew.module("crew_pasta").apagar(projeto, tolerante=True)
         try:
             os.rmdir(pasta)
         except OSError:
@@ -323,7 +323,7 @@ class Drill:
         if self.servidor:
             self.parar_servidor()
         self.apagar_conversas()
-        shutil.rmtree(self.pasta, ignore_errors=True)
+        crew.module("crew_pasta").apagar(self.pasta, tolerante=True)
 
 
 SEQUENCIA = (
