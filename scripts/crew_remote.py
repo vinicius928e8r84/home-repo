@@ -291,6 +291,7 @@ def spawn(a, job):
     if a.dry_run:
         return dict(ok=True, dry_run=True, **meta)
 
+    aviso = cuidar_da_compactacao(host, home, job)
     create_worktree(job["repo"], meta)
     extension = upload(meta, home, job["context_block"])
     crew.write_meta(meta)
@@ -304,7 +305,17 @@ def spawn(a, job):
     crew.emit("spawned", name, repo=a.repo, type=meta["type"], model="%s:%s" % (job["model"], job["level"]), host=host)
     if not crew.watcher_alive() and os.environ.get("HERDR_PANE_ID"):
         crew.start_watcher(crew.my_pane("watch"))
-    return dict(ok=True, watching=bool(os.environ.get("HERDR_PANE_ID")), **meta)
+    return dict(ok=True, watching=bool(os.environ.get("HERDR_PANE_ID")), **meta, **(dict(compactacao=aviso) if aviso else {}))
+
+
+def cuidar_da_compactacao(host, home, job):
+    compactacao = crew.module("crew_compactacao")
+    corrige = job["model"] in compactacao.modelos_do_roteamento(crew.load("model_routing.json"))
+    pasta = absolute(CREW_HOME, home) + "/pi-agent"
+    comando = 'python3 - --cuidar "%s" %s %d' % (pasta, shlex.quote(job["model"]), corrige)
+    resposta = ssh(host, comando, "compactacao", stdin=crew.file_text(compactacao.__file__))
+    resultado = json.loads(resposta.strip().splitlines()[-1])
+    return compactacao.mensagem(resultado, job["model"])
 
 
 def workspace_tab(host, home, meta, herdr_bin):
