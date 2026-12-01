@@ -39,7 +39,6 @@ def mac(livre_pct=67, carga5="3.88", disco_kb=90525064, procs=""):
 PC_DA_PESQUISA = pc()
 VPS_DA_PESQUISA = vps(livre_kb=4509715, carga5="15.90", pressao="91.00")
 MAC_DA_PESQUISA = mac(livre_pct=41, carga5="2.09", disco_kb=20 * 1024 * 1024)
-MEMORIA_DO_PC_NA_PESQUISA_MB = [1190, 260, 2750, 2990, 2470, 2390]
 
 
 class RecursosCase(CrewCase):
@@ -69,7 +68,7 @@ class RegraDaFolga(RecursosCase):
         self.rodar()
         gravado = self.arquivo("pc")
         self.assertFalse(gravado["folga"])
-        for motivo in ("memória: 2,4 GB livres", "disco: 4,7 GB livres", "processador: fila 37"):
+        for motivo in ("disco: 4,7 GB livres", "processador: fila 37"):
             self.assertIn(motivo, gravado["motivo"])
         self.assertEqual(gravado["memoria"], dict(livre_mb=2473, total_mb=16103, mediana_mb=2473))
         self.assertEqual(gravado["cpu"], dict(uso_pct=65, fila=37, carga_5m=None, pressao_60s=None))
@@ -140,30 +139,33 @@ class RegraDaFolga(RecursosCase):
         self.assertEqual(len(self.arquivo("pc")["historico"]), 3)
         self.assertTrue(self.arquivo("pc")["folga"])
 
-    def test_a_serie_de_memoria_do_pc_da_pesquisa_nunca_da_folga(self):
-        for livre_mb in MEMORIA_DO_PC_NA_PESQUISA_MB:
-            self.leituras["pc"] = pc(livre_mb, 10, 1, 100)
-            self.rodar()
-            self.assertFalse(self.arquivo("pc")["folga"], livre_mb)
-
-    def test_sem_folga_a_maquina_so_volta_com_4_gb_de_memoria(self):
-        self.leituras["pc"] = pc(2000, 10, 1, 100)
+    def test_no_pc_a_margem_de_memoria_e_2_gb(self):
+        self.leituras["pc"] = pc(1900, 10, 1, 100)
         self.rodar()
-        self.leituras["pc"] = pc(3500, 10, 1, 100)
+        self.assertEqual(self.arquivo("pc")["motivo"], "memória: 1,9 GB livres (mínimo 2)")
+        self.leituras["pc"] = pc(2100, 10, 1, 100)
         for _ in range(3):
             self.rodar()
-        gravado = self.arquivo("pc")
+        self.assertTrue(self.arquivo("pc")["folga"])
+
+    def test_sem_folga_a_vps_so_volta_com_4_gb_de_memoria(self):
+        self.leituras["vps"] = vps(livre_kb=2000 * 1024)
+        self.rodar()
+        self.leituras["vps"] = vps(livre_kb=3500 * 1024)
+        for _ in range(3):
+            self.rodar()
+        gravado = self.arquivo("vps")
         self.assertFalse(gravado["folga"])
         self.assertEqual(gravado["motivo"], "memória: 3,4 GB livres (para voltar, mínimo 4)")
-        self.leituras["pc"] = pc(4200, 10, 1, 100)
+        self.leituras["vps"] = vps(livre_kb=4200 * 1024)
         for _ in range(3):
             self.rodar()
-        self.assertTrue(self.arquivo("pc")["folga"])
+        self.assertTrue(self.arquivo("vps")["folga"])
 
-    def test_com_folga_a_maquina_aguenta_3_gb_sem_perder_a_folga(self):
-        self.leituras["pc"] = pc(3500, 10, 1, 100)
+    def test_com_folga_a_vps_aguenta_3_gb_sem_perder_a_folga(self):
+        self.leituras["vps"] = vps(livre_kb=3500 * 1024)
         self.rodar()
-        self.assertTrue(self.arquivo("pc")["folga"])
+        self.assertTrue(self.arquivo("vps")["folga"])
 
     def test_sem_folga_o_disco_so_volta_com_15_gb(self):
         self.leituras["pc"] = pc(5000, 10, 1, 5)
