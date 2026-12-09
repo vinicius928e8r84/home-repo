@@ -1,0 +1,147 @@
+import contextlib
+import datetime
+import io
+import json
+import os
+import types
+import unittest
+from unittest import mock
+
+from scripts.test_crew import CHIEF
+from scripts.test_crew_vigia import VigiaCase
+
+GLOBAIS = {"STATE": "", "EVENTS": "events.jsonl", "CURSOR": "events.cursor", "HEARTBEAT": "watch.heartbeat",
+           "DECISIONS": "decisions.jsonl", "NOTIFIED": "notify.cursor"}
+SEM_ESPACO = dict(type="error", message="ENOSPC: no space left on device, write")
+
+
+class MaquinaEmpurra(VigiaCase):
+    def setUp(self):
+        super().setUp()
+        self.vps = os.path.join(self.tmp, "vps")
+        os.makedirs(self.vps)
+        with open(os.path.join(self.vps, "notify.cursor"), "w") as f:
+            f.write("0")
+        self.rede_caiu = False
+        self.pacotes = []
+        self.empurrar = self.crew.module("crew_empurrar")
+        os.environ["CREW_CHIEF_EM"] = "vps"
+        self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
+        mock.patch.object(self.empurrar, "enviar", self.enviar).start()
+        mock.patch.object(self.crew.module("crew_recursos"), "aqui", lambda: "pc").start()
+        self.addCleanup(mock.patch.stopall)
+
+    @contextlib.contextmanager
+    def na_vps(self):
+        antes = {nome: getattr(self.crew, nome) for nome in GLOBAIS}
+        for nome, arquivo in GLOBAIS.items():
+            setattr(self.crew, nome, os.path.join(self.vps, arquivo) if arquivo else self.vps)
+        with mock.patch.dict(os.environ, {"CREW_STATE_DIR": self.vps}):
+            os.environ.pop("CREW_CHIEF_EM", None)
+            try:
+                yield
+            finally:
+                os.environ["CREW_CHIEF_EM"] = "vps"
+                for nome, valor in antes.items():
+                    setattr(self.crew, nome, valor)
+
+    def enviar(self, pacote):
+        if self.rede_caiu:
+            raise OSError("ssh: connect to host vps: Network is unreachable")
+        self.pacotes.append(pacote)
+        with self.na_vps(), mock.patch("sys.stdin", io.StringIO(json.dumps(pacote))):
+            return self.crew.module("crew_maquinas").receber(types.SimpleNamespace(maquina="pc"))
+
+    def vigia_da_vps(self, minutos=1):
+        self.clock.now += minutos * 60
+        with self.na_vps(), contextlib.redirect_stdout(io.StringIO()):
+            self.crew.module("crew_vigia").rodada(CHIEF)
+        caixa = os.path.join(self.vps, "_chief", "chief.inbox")
+        if not os.path.exists(caixa):
+            return []
+        with open(caixa, encoding="utf-8") as f:
+            return [linha for linha in f.read().splitlines() if not linha.startswith("[resumo]")]
+
+    def parar(self, meta):
+        with open(meta["state_file"], "w", encoding="utf-8") as f:
+            json.dump(dict(state="idle", turns=2, pid=os.getpid(), outcome=SEM_ESPACO, at=datetime.datetime.now(datetime.timezone.utc).isoformat()), f)
+
+    def eventos_na_vps(self, kind):
+        with open(os.path.join(self.vps, "events.jsonl"), encoding="utf-8") as f:
+            return [e for e in map(json.loads, f) if e["kind"] == kind]
+
+
+class NenhumParouSePerde(MaquinaEmpurra):
+    def test_a_parada_no_pc_acorda_o_chief_na_vps_com_a_causa(self):
+        self.parar(self.add_worker("pc-job"))
+        self.watch()
+        self.assertEqual(self.told_chief(), [])
+        avisos = self.vigia_da_vps()
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("pc-job: parou, causa: disco", avisos[0])
+
+    def test_sem_rede_o_pc_guarda_e_reenvia_tudo_quando_volta(self):
+        primeiro, segundo = self.add_worker("pc-a", pane="w4:p1"), self.add_worker("pc-b", pane="w4:p2")
+        self.watch()
+        self.rede_caiu = True
+        self.parar(primeiro)
+        self.watch()
+        self.parar(segundo)
+        self.watch()
+        self.assertEqual(self.vigia_da_vps(5), [])
+        self.rede_caiu = False
+        self.watch()
+        self.assertEqual(sorted(e["worker"] for e in self.eventos_na_vps("stopped")), ["pc-a", "pc-b"])
+        avisos = " ".join(self.vigia_da_vps())
+        self.assertIn("pc-a: parou, causa: disco", avisos)
+        self.assertIn("pc-b: parou, causa: disco", avisos)
+
+    def test_pc_mudo_acorda_o_chief_e_a_parada_guardada_chega_depois(self):
+        meta = self.add_worker("pc-job")
+        self.watch()
+        self.rede_caiu = True
+        self.parar(meta)
+        self.watch()
+        self.assertIn("pc: não manda o estado há 11 min (workers abertos lá: pc-job)", " ".join(self.vigia_da_vps(11)))
+        self.rede_caiu = False
+        self.watch()
+        avisos = " ".join(self.vigia_da_vps())
+        self.assertIn("pc: voltou a mandar o estado", avisos)
+        self.assertIn("pc-job: parou, causa: disco", avisos)
+
+    def test_cada_evento_vai_uma_vez_so(self):
+        self.parar(self.add_worker("pc-job"))
+        self.watch(rounds=3)
+        self.assertEqual(len(self.eventos_na_vps("stopped")), 1)
+        self.assertEqual([p["desde"] for p in self.pacotes], [0, 2, 2])
+
+
+class OQueVai(MaquinaEmpurra):
+    def test_o_pacote_leva_o_estado_e_o_relatorio_dos_workers_abertos(self):
+        meta = self.add_worker("pc-job")
+        with open(meta["report"], "w", encoding="utf-8") as f:
+            f.write("feito")
+        self.watch()
+        with open(os.path.join(self.vps, "_maquinas", "pc", "workers.json"), encoding="utf-8") as f:
+            guardado = json.load(f)
+        self.assertEqual(guardado["pc-job"]["relatorio"], "feito")
+        self.assertEqual(guardado["pc-job"]["meta"]["name"], "pc-job")
+        self.assertEqual(self.pacotes[-1]["abertos"], ["pc-job"])
+
+    def test_vps_que_recusa_nao_avanca_o_cursor(self):
+        self.add_worker("pc-job")
+        with mock.patch.object(self.empurrar, "enviar", lambda pacote: dict(ok=False, error="pacote inválido")):
+            self.watch()
+        self.assertEqual(self.empurrar.pacote(0)["desde"], 0)
+        self.assertFalse(os.path.exists(self.empurrar.arquivo()))
+
+    def test_sem_o_destino_o_vigia_nao_empurra(self):
+        os.environ.pop("CREW_CHIEF_EM")
+        self.parar(self.add_worker("pc-job"))
+        self.watch()
+        self.assertEqual(self.pacotes, [])
+        self.assertEqual(len(self.told_chief()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
