@@ -205,7 +205,6 @@ def fechar_mesclados():
 def rodada(chief, minutos=RESUMO_MINUTOS):
     prs = crew.module("crew_prs")
     prs.refresh()
-    crew.module("crew_firstmate").refresh()
     crew.module("crew_cota").refresh()
     erro = crew.module("crew_recursos").refresh()
     if erro:
