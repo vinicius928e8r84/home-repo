@@ -209,7 +209,17 @@ def avisar_erro(passo, erro):
         print(json.dumps(dict(ok=False, step=passo, error=erro)), flush=True)
 
 
+def rodada_da_maquina():
+    avisar_erro("recursos", crew.module("crew_recursos").refresh())
+    avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
+    fechar_mesclados()
+    avisar_erro("empurrar", crew.module("crew_empurrar").rodada())
+
+
 def rodada(chief, minutos=RESUMO_MINUTOS):
+    if crew.module("crew_empurrar").destino():
+        rodada_da_maquina()
+        return
     prs = crew.module("crew_prs")
     prs.refresh()
     crew.module("crew_cota").refresh()

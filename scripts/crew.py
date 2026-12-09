@@ -786,14 +786,15 @@ def cmd_watch(a):
 
 
 def watch_loop(a):
-    chief = a.chief
-    herdr("herdr", "pane", "get", chief)
+    chief, maquina = a.chief, bool(module("crew_empurrar").destino())
+    if not maquina:
+        herdr("herdr", "pane", "get", chief)
     loops, quiet_since = 0, time.time()
     notice_cursor(len(read_events()))
     print(json.dumps(dict(ok=True, watching=True, chief=chief, every=a.every, stall_minutes=a.stall)), flush=True)
     while True:
         beat(chief)
-        chief = module("crew_chief").seguir(chief)
+        chief = chief if maquina else module("crew_chief").seguir(chief)
         if not chief:
             print(json.dumps(dict(ok=True, stopped="the chief's pane is gone")), flush=True)
             os.remove(HEARTBEAT)
