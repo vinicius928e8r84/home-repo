@@ -81,6 +81,9 @@ def guardar(maquina, pacote):
     antes = 0 if reiniciou else ficha.get("cursor", 0)
     cursor, novos = aceitar(antes, pacote)
     acrescentar(maquina, novos, antes)
+    frota = crew.module("crew_frota")
+    frota.receber_pedidos(maquina, pacote.get("pedidos"))
+    frota.receber_avisos(maquina, novos)
     if reiniciou:
         crew.emit("maquina_reiniciada", maquina, maquina=maquina)
     if ficha.get("muda"):

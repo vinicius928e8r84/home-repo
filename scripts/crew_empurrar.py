@@ -25,7 +25,8 @@ def maquina():
 
 def estado_de(meta):
     relatorio = crew.file_text(meta["report"]) if meta.get("report") else ""
-    return dict(meta=meta, state=crew.file_state(meta["state_file"]), relatorio=relatorio)
+    visto = crew.file_state(meta["state_file"])
+    return dict(meta=meta, state=visto, relatorio=relatorio, causa=crew.module("crew_causa").da_parada(visto))
 
 
 def ler_log():
@@ -50,7 +51,8 @@ def pacote(enviado):
     cursor = min(enviado.get("cursor", 0) if mesmo_log else 0, len(eventos))
     abertos = crew.workers()
     return dict(maquina=maquina(), log=log, desde=cursor, total=len(eventos), eventos=eventos[cursor:cursor + LOTE],
-                abertos=[m["name"] for m in abertos], workers={m["name"]: estado_de(m) for m in abertos})
+                abertos=[m["name"] for m in abertos], workers={m["name"]: estado_de(m) for m in abertos},
+                pedidos=[d for d in crew.decisions().values() if d.get("status") == "open"])
 
 
 def enviar(conteudo):
