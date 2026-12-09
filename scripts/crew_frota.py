@@ -64,31 +64,34 @@ def argv_do_spawn(a):
     if a.request_file:
         with open(a.request_file, encoding="utf-8") as f:
             pedido = f.read()
-    argv = ["spawn", a.repo, a.task, "--host", "local", "--start-timeout", str(a.start_timeout), "--prompt-timeout", str(a.prompt_timeout)]
+    argv = ["spawn", "--host=local", "--start-timeout=%s" % a.start_timeout, "--prompt-timeout=%s" % a.prompt_timeout]
     for opcao, valor in (("--type", a.type), ("--model", a.model), ("--request", pedido), ("--done", a.done), ("--frente", a.frente)):
-        argv += [opcao, valor] if valor else []
-    for item in a.context or []:
-        argv += ["--context", item]
-    return argv + (["--dry-run"] if a.dry_run else [])
+        argv += ["%s=%s" % (opcao, valor)] if valor else []
+    argv += ["--context=%s" % item for item in a.context or []]
+    return argv + (["--dry-run"] if a.dry_run else []) + ["--", a.repo, a.task]
 
 
 def argv_de(a):
     if a.cmd == "spawn":
         return argv_do_spawn(a)
     if a.cmd == "tell":
-        return ["tell", a.name, a.message]
+        return ["tell", "--", a.name, a.message]
     if a.cmd == "read":
-        return ["read", a.name, "--lines", str(a.lines)]
+        return ["read", "--lines=%s" % a.lines, "--", a.name]
     if a.cmd == "close":
-        return ["close", a.name] + (["--force"] if a.force else [])
-    return ["retomar", a.name, "--start-timeout", str(a.start_timeout), "--prompt-timeout", str(a.prompt_timeout)]
+        return ["close"] + (["--force"] if a.force else []) + ["--", a.name]
+    return ["retomar", "--start-timeout=%s" % a.start_timeout, "--prompt-timeout=%s" % a.prompt_timeout, "--", a.name]
 
 
-def repassar(maquina, argv):
+def espera_de(a):
+    return ESPERA + (a.start_timeout + a.prompt_timeout if a.cmd in ("spawn", "retomar") else 0)
+
+
+def repassar(maquina, argv, espera=ESPERA):
     destino = frota()[maquina]
     comando = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", destino["ssh"], destino["crew"] + " pela-vps"]
     try:
-        feito = subprocess.run(comando, input=json.dumps(dict(argv=argv), ensure_ascii=False), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=ESPERA)
+        feito = subprocess.run(comando, input=json.dumps(dict(argv=argv), ensure_ascii=False), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=espera)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Fail("frota", "%s: %s" % (maquina, e)) from None
     try:
@@ -105,7 +108,7 @@ def responder(a):
     maquina, local = maquina_do_pedido(a.id.upper())
     if not entrada or entrada.get("status") != "open":
         return a.fn(a)
-    resposta = repassar(maquina, ["answer", local, a.answer])
+    resposta = repassar(maquina, ["answer", "--", local, a.answer])
     crew.log_decision(dict(id=entrada["id"], status="answered", answered_at=crew.now(), answer=a.answer))
     crew.emit("decision_answered", entrada["worker"], id=entrada["id"], answer=a.answer)
     return dict(resposta, id=entrada["id"], na_maquina=local)
@@ -119,7 +122,20 @@ def roteador(a):
     maquina = maquina_do_host(a.host) if a.cmd == "spawn" else maquina_do_worker(a.name)
     if not maquina:
         return a.fn
-    return lambda a: repassar(maquina, argv_de(a))
+    return lambda a: ligar_o_vigia(a, repassar(maquina, argv_de(a), espera_de(a)))
+
+
+def ligar_o_vigia(a, resposta):
+    if a.cmd == "spawn" and not a.dry_run and not crew.watcher_alive() and os.environ.get("HERDR_PANE_ID"):
+        crew.start_watcher(crew.my_pane("watch"))
+    return resposta
+
+
+def abertos_nas_maquinas():
+    if not chief_aqui():
+        return []
+    maquinas = crew.module("crew_maquinas")
+    return [nome for m in frota() if m != aqui() for nome in maquinas.ficha_de(m).get("abertos") or []]
 
 
 def pela_vps(a):
@@ -149,10 +165,10 @@ def receber_pedidos(maquina, pedidos):
 
 
 def receber_avisos(maquina, eventos):
-    conversa = crew.module("crew_conversa")
+    conversa, chief = crew.module("crew_conversa"), crew.module("crew_chief")
     for evento in eventos:
         if evento.get("kind") == "told_chief":
-            conversa.wake("[crew] %s (%s) avisa o chief: %s" % (evento.get("worker"), maquina, evento.get("message", "")))
+            chief.avisar(conversa.chief_pane(), "[crew] %s (%s) avisa o chief: %s" % (evento.get("worker"), maquina, evento.get("message", "")))
 
 
 def linha_do_board(nome, dados, maquina):

@@ -805,7 +805,7 @@ def watch_loop(a):
         sync_remote()
         beat(chief)
         open_workers = workers()
-        if open_workers or module("crew_fila").pendentes():
+        if open_workers or module("crew_fila").pendentes() or module("crew_frota").abertos_nas_maquinas():
             quiet_since = time.time()
         elif time.time() - quiet_since > 600:
             os.remove(HEARTBEAT)
@@ -844,7 +844,7 @@ def watch_loop(a):
 
 
 def cmd_guard(a):
-    if not workers() or watcher_alive():
+    if not (workers() or module("crew_frota").abertos_nas_maquinas()) or watcher_alive():
         return dict(ok=True, revived=False)
     if watcher_holds_lock():
         return dict(ok=True, revived=False, note="a watcher holds watch.lock: it is busy in a long round, not dead")

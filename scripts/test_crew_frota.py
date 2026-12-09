@@ -31,6 +31,13 @@ class Repasse(MaquinaEmpurra):
         with self.na_vps(), mock.patch.object(self.frota.subprocess, "run", self.ssh):
             return self.frota.roteador(a)(a)
 
+    def analisar(self, argv):
+        visto = {}
+        fluxo = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with mock.patch("sys.argv", ["crew.py"] + argv), mock.patch("sys.stdout", fluxo), mock.patch("sys.stderr", fluxo),                 mock.patch.object(self.frota, "roteador", lambda a: visto.setdefault("a", a) and (lambda a: None)):
+            self.crew.main()
+        return visto["a"]
+
     def worker_no_pc(self, nome="pc-job"):
         self.add_worker(nome)
         self.watch()
@@ -42,8 +49,8 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
         resposta = self.na_vps_rodar("spawn", repo="home", task="tarefa", host="pc", request="faça x", done="x feito")
         comando, argv = self.enviados[0]
         self.assertEqual(comando[-2:], ["windows-pc", "python %USERPROFILE%/home-repo/scripts/crew.py pela-vps"])
-        self.assertEqual(argv[:5], ["spawn", "home", "tarefa", "--host", "local"])
-        self.assertIn("faça x", argv)
+        lido = self.analisar(argv)
+        self.assertEqual((lido.repo, lido.task, lido.host, lido.request, lido.done), ("home", "tarefa", "local", "faça x", "x feito"))
         self.assertEqual(resposta["maquina"], "pc")
 
     def test_tell_read_close_e_retomar_de_worker_do_pc_vao_ao_pc(self):
@@ -52,8 +59,37 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
         self.na_vps_rodar("read", name="pc-job", lines=5)
         self.na_vps_rodar("close", name="pc-job", force=True)
         self.na_vps_rodar("retomar", name="pc-job")
-        self.assertEqual([a[:2] for _, a in self.enviados], [["tell", "pc-job"], ["read", "pc-job"], ["close", "pc-job"], ["retomar", "pc-job"]])
-        self.assertIn("--force", self.enviados[2][1])
+        lidos = [self.analisar(argv) for _, argv in self.enviados]
+        self.assertEqual([(a.cmd, a.name) for a in lidos], [("tell", "pc-job"), ("read", "pc-job"), ("close", "pc-job"), ("retomar", "pc-job")])
+        self.assertEqual((lidos[0].message, lidos[1].lines, lidos[2].force), ("oi", 5, True))
+
+    def test_mensagem_que_comeca_com_traco_chega_inteira(self):
+        self.worker_no_pc()
+        self.na_vps_rodar("tell", name="pc-job", message="--force")
+        self.na_vps_rodar("spawn", repo="home", task="t", host="pc", request="-n", done="--lento")
+        self.assertEqual(self.analisar(self.enviados[0][1]).message, "--force")
+        lido = self.analisar(self.enviados[1][1])
+        self.assertEqual((lido.request, lido.done), ("-n", "--lento"))
+
+    def test_spawn_espera_o_tempo_do_spawn_alem_do_ssh(self):
+        esperas = []
+        self.ssh = lambda comando, input=None, timeout=None, **_: esperas.append(timeout) or subprocess.CompletedProcess(comando, 0, "{}", "")
+        self.na_vps_rodar("spawn", repo="home", task="t", host="pc", start_timeout=600)
+        self.assertEqual(esperas, [self.frota.ESPERA + 600 + 20])
+
+    def test_spawn_repassado_liga_o_vigia_da_vps(self):
+        ligados = []
+        with mock.patch.object(self.crew, "start_watcher", ligados.append), mock.patch.object(self.crew, "watcher_alive", lambda: False), mock.patch.dict(os.environ, {"HERDR_PANE_ID": "w2:p1"}):
+            self.na_vps_rodar("spawn", repo="home", task="t", host="pc")
+        self.assertEqual(ligados, ["w2:p1"])
+
+    def test_so_o_spawn_de_verdade_liga_o_vigia_da_vps(self):
+        self.worker_no_pc()
+        ligados = []
+        with mock.patch.object(self.crew, "start_watcher", ligados.append), mock.patch.object(self.crew, "watcher_alive", lambda: False), mock.patch.dict(os.environ, {"HERDR_PANE_ID": "w2:p1"}):
+            self.na_vps_rodar("spawn", repo="home", task="t", host="pc", dry_run=True)
+            self.na_vps_rodar("tell", name="pc-job", message="oi")
+        self.assertEqual(ligados, [])
 
     def test_sem_o_chief_aqui_nada_e_repassado(self):
         with mock.patch.dict(os.environ, {"CREW_CHIEF_AQUI": "0"}):
@@ -98,7 +134,8 @@ class PedidoDaMaquina(Repasse):
             na_vps = [d for d in self.crew.decisions().values() if d.get("status") == "open"]
         self.assertEqual(len(na_vps), 1)
         self.na_vps_rodar("answer", id=na_vps[0]["id"], answer="postgres")
-        self.assertEqual(self.enviados[-1][1], ["answer", local, "postgres"])
+        lido = self.analisar(self.enviados[-1][1])
+        self.assertEqual((lido.cmd, lido.id, lido.answer), ("answer", local, "postgres"))
         with self.na_vps():
             self.assertEqual(self.crew.decisions()[na_vps[0]["id"]]["status"], "answered")
 
@@ -133,6 +170,50 @@ class PedidoDaMaquina(Repasse):
         self.watch()
         with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
             self.assertIn("pc-job (pc) avisa o chief: sem variável", f.read())
+
+    def test_aviso_do_pc_chega_a_caixa_do_chief_mesmo_com_o_vigia_da_vps_parado(self):
+        self.add_worker("pc-job")
+        with mock.patch.dict(os.environ, {"CREW_AGENT_NAME": "pc-job"}):
+            self.crew.module("crew_conversa").tell(types.SimpleNamespace(message="vigia parado"))
+        self.watch()
+        with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
+            self.assertIn("pc-job (pc) avisa o chief: vigia parado", f.read())
+
+
+class VigiaDaVpsComWorkerSoNaMaquina(Repasse):
+    def vigia_da_vps(self):
+        args = types.SimpleNamespace(chief=CHIEF, every=700, stall=20, unstarted=4, rounds=2)
+        with self.na_vps(), contextlib.redirect_stdout(io.StringIO()):
+            return self.crew.cmd_watch(args)
+
+    def test_o_vigia_da_vps_continua_com_worker_aberto_so_no_pc(self):
+        self.worker_no_pc()
+        self.assertEqual(self.vigia_da_vps(), dict(ok=True, rounds=2))
+
+    def test_o_vigia_da_vps_para_quando_o_pc_ficou_sem_worker(self):
+        self.worker_no_pc()
+        maquinas = self.crew.module("crew_maquinas")
+        with self.na_vps():
+            maquinas.gravar_ficha("pc", dict(maquinas.ficha_de("pc"), abertos=[]))
+        self.assertEqual(self.vigia_da_vps()["stopped"], "no open workers for 10 minutes")
+
+    def abrir_no_pc(self):
+        self.add_worker("pc-job")
+        self.watch()
+
+    def test_o_vigia_da_vps_nao_para_com_worker_aberto_no_pc(self):
+        self.abrir_no_pc()
+        with self.na_vps():
+            self.assertEqual(self.frota.abertos_nas_maquinas(), ["pc-job"])
+            self.assertEqual(self.crew.workers(), [])
+
+    def test_guard_religa_o_vigia_da_vps_com_worker_aberto_no_pc(self):
+        self.abrir_no_pc()
+        ligados = []
+        with self.na_vps(), mock.patch.object(self.crew, "start_watcher", ligados.append),                 mock.patch.object(self.crew, "watcher_alive", lambda: bool(ligados)), mock.patch.dict(os.environ, {"HERDR_PANE_ID": "w2:p1"}):
+            resposta = self.crew.cmd_guard(types.SimpleNamespace(wait=1))
+        self.assertEqual((resposta["revived"], ligados), (True, ["w2:p1"]))
+
 
 class Board(Repasse):
     def test_o_board_da_vps_mostra_os_workers_do_pc_com_a_parada(self):
