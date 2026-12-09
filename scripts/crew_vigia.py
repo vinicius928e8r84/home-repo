@@ -15,6 +15,8 @@ ACORDAM = {
     "erro": {"spawn_failed", "never_started", "not_pi", "gone"},
     "parado": {"stalled"},
     "parou": {"stopped"},
+    "máquina muda": {"maquina_muda"},
+    "máquina de volta": {"maquina_voltou", "maquina_reiniciada"},
     "pedido": {"decision_needed", "question_for_chief"},
     "resposta do firstmate": {"firstmate_reply"},
     "PR pronta para revisão": {"pr_ready_review"},
@@ -74,7 +76,7 @@ def obsoleto(evento, ciclo):
     if tipo in PRS_PRONTAS:
         return (fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
     if tipo == "stopped":
-        return evento.get("cause") in crew.module("crew_retomada_auto").SEM_AVISO_NA_HORA
+        return not evento.get("maquina") and evento.get("cause") in crew.module("crew_retomada_auto").SEM_AVISO_NA_HORA
     if tipo in PEDIDOS:
         return crew.decisions().get(evento.get("id"), {}).get("status", "open") != "open"
     return False
@@ -121,7 +123,7 @@ def texto(evento):
         return "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (evento["worker"], evento.get("tentativas", 0), evento.get("causa"))
     if tipo.startswith("pr_ready"):
         return "%s#%s «%s» (%s)" % (evento.get("repo"), evento.get("number"), evento.get("title"), evento["worker"])
-    return "%s: %s" % (evento["worker"], TEXTOS.get(tipo, tipo))
+    return crew.module("crew_maquinas").texto(evento) if tipo.startswith("maquina_") else "%s: %s" % (evento["worker"], TEXTOS.get(tipo, tipo))
 
 
 def agrupar(eventos, sem_pr, ciclo):
@@ -202,24 +204,24 @@ def fechar_mesclados():
             fechar(meta["name"])
 
 
+def avisar_erro(passo, erro):
+    if erro:
+        print(json.dumps(dict(ok=False, step=passo, error=erro)), flush=True)
+
+
 def rodada(chief, minutos=RESUMO_MINUTOS):
     prs = crew.module("crew_prs")
     prs.refresh()
     crew.module("crew_firstmate").refresh()
     crew.module("crew_cota").refresh()
-    erro = crew.module("crew_recursos").refresh()
-    if erro:
-        print(json.dumps(dict(ok=False, step="recursos", error=erro)), flush=True)
-    erro = crew.module("crew_mesa").rodada(chief)
-    if erro:
-        print(json.dumps(dict(ok=False, step="mesa", error=erro)), flush=True)
+    avisar_erro("recursos", crew.module("crew_recursos").refresh())
+    avisar_erro("maquinas", crew.module("crew_maquinas").rodada())
+    avisar_erro("mesa", crew.module("crew_mesa").rodada(chief))
     try:
         crew.module("crew_fila").rodada()
     except crew.Fail as e:
         print(json.dumps(dict(ok=False, step="fila", error=e.error)), flush=True)
-    erro = crew.module("crew_retomada_auto").rodada()
-    if erro:
-        print(json.dumps(dict(ok=False, step="retomada", error=erro)), flush=True)
+    avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
     secondmates = crew.module("secondmate_vigia")
     try:
