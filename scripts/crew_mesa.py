@@ -14,6 +14,7 @@ PORTA = "4388"
 POLL_MS = "1000"
 LIMITE_DO_COMANDO = 90
 VERSAO_DO_LAVISH = "0.1.99"
+RODADAS_ENTRE_POLLS = 15
 RECIBO = "Recebido."
 CAUSAS_DO_DONO = ("crédito", "credencial")
 ANTIGAS = ("mesa.html", "geral.html", "d34-limite-de-linhas.html")
@@ -22,6 +23,7 @@ ESCAPES = {"n": "\n", "r": "\r", "t": "\t"}
 JANELAS = (("5h", "5 horas"), ("7d", "semana"))
 SITUACAO = {"allowed": "dentro do limite", "allowed_warning": "perto do limite", "rejected": "no limite"}
 ULTIMO_ERRO = {}
+SEM_POLL = {"rodadas": 0}
 
 ESTILO = """body{margin:0;background:#f6f7f9;color:#1b1f24;font:16px/1.45 system-ui,sans-serif}
 main{max-width:56rem;margin:0 auto;padding:1rem}
@@ -297,7 +299,27 @@ def gravar_pagina():
         crew.write_text(pagina(), nova)
 
 
+def sessao_da_mesa():
+    try:
+        sessoes = json.loads(crew.file_text(os.path.join(pasta(), "lavish", "state.json")) or "{}").get("sessions", {}).values()
+    except ValueError:
+        return None
+    alvo = pagina().replace("\\", "/").casefold()
+    return next((s for s in sessoes if str(s.get("file", "")).replace("\\", "/").casefold() == alvo), None)
+
+
+def deve_ouvir():
+    sessao = sessao_da_mesa()
+    SEM_POLL["rodadas"] += 1
+    if sessao and sessao.get("status") == "open" and not sessao.get("pending_prompts") and SEM_POLL["rodadas"] < RODADAS_ENTRE_POLLS:
+        return False
+    SEM_POLL["rodadas"] = 0
+    return True
+
+
 def ouvir(chief):
+    if not deve_ouvir():
+        return dar_recibo()
     resposta = ler_toon(lavish("poll", pagina(), "--timeout-ms", POLL_MS, "--owner", "vigia"))
     if resposta["codigo"] == "NOT_FOUND":
         lavish(pagina(), "--no-open")

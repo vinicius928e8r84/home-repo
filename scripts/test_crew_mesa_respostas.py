@@ -221,6 +221,57 @@ class VigiaParadoNoMeio(MesaCase):
         self.assertIn("usa o A", self.mensagens_da_mesa()[0])
 
 
+class PollSoQuandoPrecisa(MesaCase):
+    def estado(self, status="open", pendentes=0, arquivo=None):
+        pasta = os.path.join(self.state, "_mesa", "lavish")
+        os.makedirs(pasta, exist_ok=True)
+        with open(os.path.join(pasta, "state.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(sessions={"k": dict(file=arquivo or self.pagina, status=status, pending_prompts=pendentes)}), f)
+
+    def polls(self, rodadas):
+        for _ in range(rodadas):
+            self.rodada()
+        return len(self.lavish.com("poll"))
+
+    def test_mesa_aberta_e_sem_resposta_nao_chama_o_lavish_nas_voltas_seguintes(self):
+        self.add_worker()
+        self.estado()
+        self.assertEqual(self.polls(self.mesa.RODADAS_ENTRE_POLLS - 1), 0)
+        self.assertEqual(self.lavish.chamadas, [])
+
+    def test_a_cada_n_voltas_ouve_de_novo_mesmo_sem_resposta(self):
+        self.add_worker()
+        self.estado()
+        self.assertEqual(self.polls(self.mesa.RODADAS_ENTRE_POLLS * 2), 2)
+
+    def test_resposta_esperando_na_mesa_e_ouvida_na_volta_seguinte(self):
+        self.add_worker()
+        self.estado(status="feedback", pendentes=1)
+        self.assertEqual(self.polls(1), 1)
+
+    def test_sem_sessao_ou_encerrada_ou_sem_estado_a_mesa_ouve_para_abrir_ou_reabrir(self):
+        self.add_worker()
+        self.assertEqual(self.polls(1), 1)
+        self.estado(status="ended")
+        self.assertEqual(self.polls(1), 2)
+        self.estado(arquivo="/outra/pagina.html")
+        self.assertEqual(self.polls(1), 3)
+
+    def test_recibo_que_falhou_e_tentado_de_novo_mesmo_sem_poll(self):
+        self.add_worker()
+        self.decisao()
+        self.lavish.polls = [feedback(resposta("usa o A"))]
+        falhas = ["error: x\ncode: BUSY\n"]
+        executar = self.mesa.executar
+        self.mesa.executar = lambda argv, ambiente: falhas.pop(0) if argv[1] == "reply" and falhas else executar(argv, ambiente)
+        self.estado(status="feedback", pendentes=1)
+        self.rodada()
+        self.estado()
+        self.rodada()
+        self.assertEqual(len(self.lavish.com("reply")), 1)
+        self.assertEqual(len(self.lavish.com("poll")), 1)
+
+
 class EncerrarAMesa(MesaCase):
     def test_encerrada_a_mesa_reabre_na_volta_seguinte_sem_avisar_o_chief(self):
         self.add_worker()
