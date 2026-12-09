@@ -1,0 +1,83 @@
+# VPS antiga contra VPS nova
+
+A VPS antiga caiu e não dá para entrar nela. Este levantamento vem do que ficou escrito: `scripts/vps-setup.sh`, `AGENTS.md`, os docs de `docs/research/`, o histórico do git e as conversas do PC que citam a VPS. Não existe `state/crew/_chief/handoff.md` em lugar nenhum, então o que a antiga tinha **fora do que está escrito** não dá para saber. Quando uma linha diz "sem rastro", é isso.
+
+Fora de escopo por decisão do dono: o firstmate e o Time dele (desligados) e o CodeScene self-hosted (veja a nota no fim).
+
+A VPS nova refaz-se do zero com:
+
+```bash
+tr -d '\r' < scripts/vps-setup.sh | ssh vps bash -s
+```
+
+O script é idempotente. Rodado três vezes seguidas na VPS nova, a segunda e a terceira só confirmam o que já existe. A parte de pacotes, Node, uv, gh, Tailscale e Claude Code também foi rodada duas vezes num Ubuntu 24.04 limpo (container), que é o caminho do zero.
+
+## Ferramentas
+
+| Item | Antiga | Nova | Como a nova ficou |
+|---|---|---|---|
+| Node | versão não registrada | v24.24.0 | `vps-setup.sh` troca a fonte do nodesource para 24, a versão de todos os workflows de CI |
+| Python, pip, uv | python3 e uv | python 3.12, uv; Python 3.13 e 3.9 do uv | 3.13 vem do `anki-de-teste.py preparar` |
+| git, gh, curl, jq, rg, fd, tmux, ffmpeg, unzip, rsync, htop, lsof, make, gcc | sim | sim | `APT_PACKAGES` no script; `zip` e `xvfb` faltavam e foram instalados |
+| Claude Code | sim | 2.1.340 | instalado só se faltar |
+| Pi 1.6.0 e pi-claude-bridge | sim | sim | já no script |
+| Herdr 0.9.5 e a ponte do PC | sim | sim | já no script |
+| `quota-axi` | 0.1.60 | 0.1.69 | npm global em `~/.local`; `scripts/crew_cota.py` precisa dele |
+| `ruff` 0.17.6 | sem rastro | instalado | `uv tool install`; o freios roda `ruff` do PATH |
+| ESLint do freios | por checkout | por checkout | `npm ci --prefix scripts/freios` em cada clone; não é global |
+| `lavish-axi` | 0.1.98 pelo `npx` | pelo `npx -y` | roda sob demanda, não precisa instalar |
+| `gh-axi`, `tasks-axi`, `chrome-devtools-axi`, `agent-browser` | citados nos docs e no histórico | não instalados | não achei quem dependa deles na VPS; entram em Sugestões |
+| Tailscale | sim (as pontes SSH com o PC e o Mac passam por ele) | sim, com login feito | só instala; o login é do dono |
+| Docker | só para o CodeScene | sim | só serve ao CodeScene, fora do `vps-setup.sh` |
+| `cloudflared`, `wrangler` | sem rastro | não instalados | sem token do Cloudflare não há o que fazer com eles |
+
+## Navegador e provas
+
+| Item | Antiga | Nova | Como a nova ficou |
+|---|---|---|---|
+| Chromium do Playwright 1.63.0 | sim (citado em `Nova-AI/docs`) | `chromium-1243` (153) e `chromium_headless_shell` | `npm run setup` em `PerpetualMiner/e2e` |
+| Bibliotecas de sistema do Chromium | necessárias para o Chromium abrir | sim | `playwright install-deps chromium`, só quando o Chromium não abre (evita atualizar pacote à toa) |
+| Xvfb | sem rastro na antiga; os workflows de CI do PerpetualMiner usam para provas com janela | `Xvfb` e `xvfb-run` | pacote `xvfb` |
+| Fontes do e2e | pedidas pelo workflow de testes do PerpetualMiner | `fonts-dejavu-core` | pacote |
+| Anki de teste (Qt `offscreen`, aqt 26.9.4) | sim | `~/.cache/pm-anki-de-teste` | `anki-de-teste.py preparar` do PerpetualMiner |
+
+## Serviços, cron e configuração
+
+| Item | Antiga | Nova | Como a nova ficou |
+|---|---|---|---|
+| `crew-herdr.service` (systemd de usuário) com linger | sim | ativo | já no script |
+| Cron do ceifador de sessões sshd, a cada 10 min | sim | uma linha no crontab | já no script |
+| `~/.config/herdr/config.toml` com `resume_agents_on_restore = false` | sim | sim | já no script |
+| Override de compactação do Pi para cada modelo | sim | sim | já no script |
+| Clones de `home-repo`, `Nova-AI`, `PerpetualMiner` | sim | sim | já no script |
+| Firewall | sem rastro | ufw ativo: OpenSSH e a interface do Tailscale | já estava |
+| Backup | sem rastro | nenhum | nada no repo fala de backup da VPS; entra em Sugestões |
+| Vigia | sim | do trabalho do vigia | não é do `vps-setup.sh` |
+| Firstmate e Time | sim | desligados | fora de escopo |
+
+## Credenciais (caminho e modo, nunca o valor)
+
+| Caminho em `~` | Quem lê | Estado |
+|---|---|---|
+| `.claude/.credentials.json` | Claude Code, bridge, `quota-axi` | presente, 600 |
+| `.config/gh/hosts.yml` | `gh` e o git | presente, 600 |
+| `.config/perpetualminer/firebase-adminsdk.json` | conta de serviço do Firebase do PerpetualMiner | **copiada** do Mac do dono, 600. Nenhum código do repo lê esse caminho hoje; o caminho é escolha desta tarefa |
+| `.config/perpetualminer/openai-test.env` | chave da OpenAI para os testes do PerpetualMiner | falta. Caminho proposto |
+| `.config/firstmate-secrets/cloudflare.env` | skill `buy-domain` (`CF_API_TOKEN`); o nome da pasta é legado | falta |
+| `.config/aapanel/servers/prod.json` e `credentials/prod.password` | skills `aapanel` e `buy-domain` | faltam |
+| `.config/freios/nomes.txt` | freios `dados_pessoais` (lista de nomes, um por linha) | falta |
+| Chave privada do GitHub App do CodeScene | CodeScene | falta; veja a nota abaixo |
+
+O `vps-setup.sh` cria as pastas, põe modo 600 no que existir e imprime `ok` ou `MISSING` por caminho, sem abrir nenhum arquivo.
+
+## O que só o dono pode dar
+
+1. **Chave da OpenAI de teste** (de preferência de um projeto com limite de gasto, como pede o ADR 0012 do PerpetualMiner). No PC só existe `openai-wallpaper.env`, de outra finalidade; não copiei por palpite.
+2. **Token do Cloudflare** (`CF_API_TOKEN`) para `~/.config/firstmate-secrets/cloudflare.env`.
+3. **Arquivos do aaPanel**: `prod.json` e `prod.password`.
+4. **Lista de nomes do freios** (`nomes.txt`). Sem ela o freios só confere e-mail, IP e caminho de usuário.
+5. **Chave privada do GitHub App** do CodeScene, se o dono quiser mesmo o CodeScene.
+
+## Nota sobre o CodeScene
+
+O brief desta tarefa proíbe instalar ou copiar o CodeScene. O ADR 0002 (`docs/adr/0002-codescene-na-vps-nova.md`, PR #138, já na main) registra que o dono liberou subir o `opencleancode` de novo na VPS nova, e o container já roda lá, subido por outro trabalho. Este trabalho não o instalou, não o tocou e não o põe no `vps-setup.sh`; `scripts/vps-codescene.sh` segue como está. Quem decide qual dos dois vale é o dono.
