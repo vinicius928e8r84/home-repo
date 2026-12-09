@@ -39,10 +39,9 @@ def pacote(cursor):
 def enviar(conteudo):
     comando = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", destino(), "%s receber %s" % (COMANDO_NA_VPS, conteudo["maquina"])]
     feito = subprocess.run(comando, input=json.dumps(conteudo, ensure_ascii=False), capture_output=True, text=True, encoding="utf-8", timeout=ESPERA)
-    linhas = feito.stdout.strip().splitlines()
-    if not linhas:
+    if not feito.stdout.strip():
         raise ValueError("ssh %s saiu com %d: %s" % (destino(), feito.returncode, feito.stderr.strip()[-300:]))
-    return json.loads(linhas[-1])
+    return json.loads(feito.stdout)
 
 
 def rodada():
