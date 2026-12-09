@@ -13,6 +13,7 @@ FROTA = {
 APELIDOS = {"windows-pc": "pc", "fm-mac": "mac"}
 REPASSADOS = ("spawn", "tell", "read", "close", "retomar", "answer")
 ESPERA = 300
+AMBIENTE_DO_VIGIA = ("CREW_STATE_DIR", "CREW_REPOS", "CREW_CHIEF_EM", "CREW_CHIEF_CREW", "CREW_HERDR_SESSION")
 
 
 def frota():
@@ -118,7 +119,8 @@ def roteador(a):
 
 
 def pela_vps(a):
-    pedido = json.loads(sys.stdin.read() or "{}")
+    bruto = sys.stdin.buffer.read().decode("utf-8") if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+    pedido = json.loads(bruto or "{}")
     argv = pedido.get("argv") if isinstance(pedido, dict) else None
     if not isinstance(argv, list) or not argv or argv[0] not in REPASSADOS or not all(isinstance(p, str) for p in argv):
         raise Fail("pela-vps", "o pedido precisa de argv com um destes comandos: %s" % ", ".join(REPASSADOS))
@@ -170,6 +172,21 @@ def linhas_do_board():
         linhas += [linha_do_board(n, d, maquina) for n, d in sorted(workers.items())] or ["- nenhum worker aberto."]
         linhas.append("")
     return linhas
+
+
+def iniciar_vigia():
+    if os.name != "nt":
+        return crew.start_watcher("maquina")
+    ambiente = []
+    for chave in AMBIENTE_DO_VIGIA:
+        ambiente += ["--env", "%s=%s" % (chave, os.environ[chave])] if os.environ.get(chave) else []
+    aba = crew.herdr("vigia", "tab", "create", "--workspace", crew.crew_workspace(), "--cwd", crew.ROOT, "--label", "vigia-da-maquina", "--no-focus", *ambiente)
+    painel = crew.find(aba, ("pane_id",))
+    if not painel:
+        raise Fail("vigia", "Herdr did not return a pane id for the watcher")
+    crew_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crew.py")
+    crew.herdr("vigia", "pane", "run", painel, "%s %s watch --chief maquina" % (crew.posix(sys.executable), crew.posix(crew_py)))
+    return painel
 
 
 def registrar(sub):

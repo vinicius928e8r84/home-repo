@@ -145,5 +145,18 @@ class PelaVps(Repasse):
         self.assertEqual((vistos["env"]["CREW_CHIEF_EM"], vistos["env"]["CREW_HERDR_SESSION"]), ("vps", "crew"))
 
 
+class VigiaDaMaquina(Repasse):
+    def test_no_windows_o_vigia_roda_num_painel_do_herdr_para_sobreviver_ao_fim_do_ssh(self):
+        chamadas = []
+
+        def herdr(step, *args):
+            chamadas.append(args)
+            return {"result": {"workspaces": [{"label": "crew", "workspace_id": "w9"}], "pane": {"pane_id": "w9:p7"}}}
+        with mock.patch.object(self.frota.os, "name", "nt"), mock.patch.object(self.crew, "herdr", herdr):
+            self.assertEqual(self.frota.iniciar_vigia(), "w9:p7")
+        criar = next(c for c in chamadas if c[:2] == ("tab", "create"))
+        self.assertIn("CREW_CHIEF_EM=vps", criar)
+        self.assertTrue(chamadas[-1][-1].endswith("crew.py watch --chief maquina"))
+
 if __name__ == "__main__":
     unittest.main()

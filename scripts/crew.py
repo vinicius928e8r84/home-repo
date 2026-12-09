@@ -388,7 +388,7 @@ def cmd_spawn(a):
         raise Fail(e.step, "%s (worktree %s and state kept; fix and `close %s` before retrying)" % (e.error, meta["worktree"], name))
     emit("spawned", name, repo=a.repo, type=meta["type"], model="%s:%s" % (model, level))
     if not watcher_alive():
-        start_watcher("maquina" if module("crew_empurrar").destino() else my_pane("watch"))
+        module("crew_frota").iniciar_vigia() if module("crew_empurrar").destino() else start_watcher(my_pane("watch"))
     return dict(ok=True, watching=True, **meta, **(dict(compactacao=aviso) if aviso else {}))
 
 
