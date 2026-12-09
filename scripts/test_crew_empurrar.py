@@ -37,7 +37,7 @@ class MaquinaEmpurra(VigiaCase):
         antes = {nome: getattr(self.crew, nome) for nome in GLOBAIS}
         for nome, arquivo in GLOBAIS.items():
             setattr(self.crew, nome, os.path.join(self.vps, arquivo) if arquivo else self.vps)
-        with mock.patch.dict(os.environ, {"CREW_STATE_DIR": self.vps}):
+        with mock.patch.dict(os.environ, {"CREW_STATE_DIR": self.vps, "CREW_CHIEF_AQUI": os.environ.get("CREW_CHIEF_AQUI", "1")}):
             os.environ.pop("CREW_CHIEF_EM", None)
             self.lugar = "vps"
             try:

@@ -41,7 +41,7 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
     def test_spawn_com_host_pc_vai_pelo_ssh_ao_crew_do_pc(self):
         resposta = self.na_vps_rodar("spawn", repo="home", task="tarefa", host="pc", request="faça x", done="x feito")
         comando, argv = self.enviados[0]
-        self.assertEqual(comando[-2:], ["windows-pc", "python C:/Users/sadvi/home-repo/scripts/crew.py pela-vps"])
+        self.assertEqual(comando[-2:], ["windows-pc", "python %USERPROFILE%/home-repo/scripts/crew.py pela-vps"])
         self.assertEqual(argv[:5], ["spawn", "home", "tarefa", "--host", "local"])
         self.assertIn("faça x", argv)
         self.assertEqual(resposta["maquina"], "pc")
@@ -54,6 +54,13 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
         self.na_vps_rodar("retomar", name="pc-job")
         self.assertEqual([a[:2] for _, a in self.enviados], [["tell", "pc-job"], ["read", "pc-job"], ["close", "pc-job"], ["retomar", "pc-job"]])
         self.assertIn("--force", self.enviados[2][1])
+
+    def test_sem_o_chief_aqui_nada_e_repassado(self):
+        with mock.patch.dict(os.environ, {"CREW_CHIEF_AQUI": "0"}):
+            self.assertEqual(self.na_vps_rodar("spawn", repo="home", task="t", host="pc"), dict(ok=True, local=True))
+            with self.na_vps():
+                self.assertEqual(self.frota.local_se_aqui("vps"), "vps")
+        self.assertEqual(self.enviados, [])
 
     def test_worker_da_vps_fica_na_vps(self):
         self.assertEqual(self.na_vps_rodar("tell", name="vps-job", message="oi"), dict(ok=True, local=True))

@@ -7,7 +7,7 @@ Fail = None
 crew = None
 
 FROTA = {
-    "pc": dict(ssh="windows-pc", crew="python C:/Users/sadvi/home-repo/scripts/crew.py"),
+    "pc": dict(ssh="windows-pc", crew="python %USERPROFILE%/home-repo/scripts/crew.py"),
     "mac": dict(ssh="fm-mac", crew="/usr/bin/python3 ~/home-repo/scripts/crew.py"),
 }
 APELIDOS = {"windows-pc": "pc", "fm-mac": "mac"}
@@ -24,13 +24,17 @@ def aqui():
     return crew.module("crew_recursos").aqui()
 
 
+def chief_aqui():
+    return os.environ.get("CREW_CHIEF_AQUI") == "1"
+
+
 def maquina_do_host(host):
     maquina = APELIDOS.get(host, host)
     return maquina if maquina in frota() and maquina != aqui() else None
 
 
 def local_se_aqui(host):
-    return "local" if host and APELIDOS.get(host, host) == aqui() else host
+    return "local" if chief_aqui() and host and APELIDOS.get(host, host) == aqui() else host
 
 
 def pasta(maquina):
@@ -108,7 +112,7 @@ def responder(a):
 
 
 def roteador(a):
-    if a.cmd not in REPASSADOS:
+    if a.cmd not in REPASSADOS or not chief_aqui():
         return a.fn
     if a.cmd == "answer":
         return responder if maquina_do_pedido(a.id.upper())[0] else a.fn
@@ -164,7 +168,7 @@ def linhas_do_board():
     linhas = []
     for maquina in frota():
         ficha = crew.module("crew_maquinas").ficha_de(maquina)
-        if maquina == aqui() or not ficha:
+        if maquina == aqui() or not ficha or not chief_aqui():
             continue
         silencio = " (MUDA: sem estado novo)" if ficha.get("muda") else ""
         linhas.append("## %s: estado de %s%s" % (maquina.upper(), crew.ago(ficha.get("em")), silencio))
