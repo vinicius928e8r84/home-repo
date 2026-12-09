@@ -27,8 +27,23 @@ def estado_de(meta):
     return dict(meta=meta, state=crew.file_state(meta["state_file"]), relatorio=relatorio)
 
 
+def eventos_inteiros():
+    if not os.path.exists(crew.EVENTS):
+        return []
+    with open(crew.EVENTS, "rb") as f:
+        bruto = f.read()
+    linhas = bruto[:bruto.rfind(b"\n") + 1].decode("utf-8", "replace").split("\n")[:-1]
+    eventos = []
+    for linha in linhas:
+        try:
+            eventos.append(json.loads(linha))
+        except ValueError:
+            continue
+    return [e for e in eventos if isinstance(e, dict) and e.get("kind")]
+
+
 def pacote(cursor):
-    eventos = [e for e in crew.read_events() if isinstance(e, dict) and e.get("kind")]
+    eventos = eventos_inteiros()
     cursor = min(cursor, len(eventos))
     abertos = crew.workers()
     return dict(maquina=maquina(), desde=cursor, total=len(eventos), eventos=eventos[cursor:cursor + LOTE],

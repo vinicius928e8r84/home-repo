@@ -137,6 +137,21 @@ class LogDaMaquinaDanificado(MaquinaEmpurra):
         self.watch(rounds=2)
         self.assertEqual(sorted(e["worker"] for e in self.eventos_na_vps("stopped")), ["pc-a", "pc-b"])
 
+    def test_linha_pela_metade_no_fim_do_log_espera_ela_se_completar(self):
+        meia = json.dumps(dict(at="2026-01-01T00:00:00Z", kind="stopped", worker="pc-meio", cause="disco"))
+        self.escrever(meia[:-1].encode("utf-8"))
+        self.watch()
+        self.assertEqual(self.pacotes[-1]["total"], self.empurrar.pacote(0)["total"])
+        self.assertNotIn("pc-meio", json.dumps(self.pacotes[-1]["eventos"]))
+        self.escrever(meia[-1:].encode("utf-8") + b"\n")
+        self.watch()
+        self.assertEqual([e["worker"] for e in self.eventos_na_vps("stopped")], ["pc-meio"])
+        self.assertIn("pc-meio: parou, causa: disco", " ".join(self.vigia_da_vps()))
+
+    def test_linha_cortada_no_meio_de_uma_letra_nao_derruba_o_pacote(self):
+        self.escrever('{"kind": "stopped", "worker": "pc-ç'.encode("utf-8")[:-1])
+        self.assertEqual(self.empurrar.pacote(0)["total"], 0)
+
 
 class OQueVai(MaquinaEmpurra):
     def test_o_pacote_leva_o_estado_e_o_relatorio_dos_workers_abertos(self):
