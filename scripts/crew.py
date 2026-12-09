@@ -880,6 +880,7 @@ def main():
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
+    module("crew_maquinas").registrar(sub)
     s = sub.add_parser("ask", help="a worker asks the chief (default) or records a decision for the owner (--para dono), and keeps working")
     s.add_argument("question")
     s.add_argument("--recommend", required=True, help="what the worker would do, and why")
