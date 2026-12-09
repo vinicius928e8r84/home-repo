@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -27,26 +28,28 @@ def estado_de(meta):
     return dict(meta=meta, state=crew.file_state(meta["state_file"]), relatorio=relatorio)
 
 
-def eventos_inteiros():
+def ler_log():
     if not os.path.exists(crew.EVENTS):
-        return []
+        return None, []
     with open(crew.EVENTS, "rb") as f:
         bruto = f.read()
-    linhas = bruto[:bruto.rfind(b"\n") + 1].decode("utf-8", "replace").split("\n")[:-1]
+    inteiro = bruto[:bruto.rfind(b"\n") + 1]
     eventos = []
-    for linha in linhas:
+    for linha in inteiro.decode("utf-8", "replace").split("\n")[:-1]:
         try:
             eventos.append(json.loads(linha))
         except ValueError:
             continue
-    return [e for e in eventos if isinstance(e, dict) and e.get("kind")]
+    log = hashlib.sha256(inteiro.split(b"\n", 1)[0]).hexdigest()[:16] if inteiro.strip() else None
+    return log, [e for e in eventos if isinstance(e, dict) and e.get("kind")]
 
 
-def pacote(cursor):
-    eventos = eventos_inteiros()
-    cursor = min(cursor, len(eventos))
+def pacote(enviado):
+    log, eventos = ler_log()
+    mesmo_log = not enviado.get("log") or enviado["log"] == log
+    cursor = min(enviado.get("cursor", 0) if mesmo_log else 0, len(eventos))
     abertos = crew.workers()
-    return dict(maquina=maquina(), desde=cursor, total=len(eventos), eventos=eventos[cursor:cursor + LOTE],
+    return dict(maquina=maquina(), log=log, desde=cursor, total=len(eventos), eventos=eventos[cursor:cursor + LOTE],
                 abertos=[m["name"] for m in abertos], workers={m["name"]: estado_de(m) for m in abertos})
 
 
@@ -61,12 +64,12 @@ def enviar(conteudo):
 def rodada():
     if not destino() or maquina() not in crew.module("crew_maquinas").MAQUINAS:
         return None
-    conteudo = pacote(crew.file_state(arquivo()).get("cursor", 0))
+    conteudo = pacote(crew.file_state(arquivo()))
     try:
         resposta = enviar(conteudo)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return "não chegou à VPS (o que ficou vai na próxima rodada): %s" % e
     if not resposta.get("ok") or not isinstance(resposta.get("cursor"), int):
         return "a VPS recusou: %s" % resposta.get("error", resposta)
-    crew.write_text(arquivo(), json.dumps(dict(cursor=resposta["cursor"], em=crew.now())))
+    crew.write_text(arquivo(), json.dumps(dict(cursor=resposta["cursor"], log=conteudo["log"], em=crew.now())))
     return None

@@ -141,7 +141,7 @@ class LogDaMaquinaDanificado(MaquinaEmpurra):
         meia = json.dumps(dict(at="2026-01-01T00:00:00Z", kind="stopped", worker="pc-meio", cause="disco"))
         self.escrever(meia[:-1].encode("utf-8"))
         self.watch()
-        self.assertEqual(self.pacotes[-1]["total"], self.empurrar.pacote(0)["total"])
+        self.assertEqual(self.pacotes[-1]["total"], self.empurrar.pacote({})["total"])
         self.assertNotIn("pc-meio", json.dumps(self.pacotes[-1]["eventos"]))
         self.escrever(meia[-1:].encode("utf-8") + b"\n")
         self.watch()
@@ -150,7 +150,31 @@ class LogDaMaquinaDanificado(MaquinaEmpurra):
 
     def test_linha_cortada_no_meio_de_uma_letra_nao_derruba_o_pacote(self):
         self.escrever('{"kind": "stopped", "worker": "pc-ç'.encode("utf-8")[:-1])
-        self.assertEqual(self.empurrar.pacote(0)["total"], 0)
+        self.assertEqual(self.empurrar.pacote({})["total"], 0)
+
+
+class LogRefeito(MaquinaEmpurra):
+    def test_pc_com_o_log_refeito_entrega_as_paradas_do_log_novo(self):
+        self.parar(self.add_worker("pc-job"))
+        self.watch(rounds=3)
+        os.remove(self.crew.EVENTS)
+        self.crew.emit("stopped", "pc-x", cause="disco")
+        self.crew.emit("stopped", "pc-y", cause="rede")
+        self.empurrar.rodada()
+        avisos = " ".join(self.vigia_da_vps())
+        self.assertIn("pc-x: parou, causa: disco", avisos)
+        self.assertIn("pc-y: parou, causa: rede", avisos)
+        self.assertIn("perdeu o histórico", avisos)
+
+    def test_primeira_linha_pela_metade_nao_conta_como_log_refeito(self):
+        with open(self.crew.EVENTS, "wb") as f:
+            f.write(b'{"kind": "spaw')
+        self.watch()
+        with open(self.crew.EVENTS, "ab") as f:
+            f.write(b'ned", "worker": "pc-a"}\n')
+        self.watch()
+        self.assertEqual(self.eventos_na_vps("maquina_reiniciada"), [])
+        self.assertEqual([p["log"] for p in self.pacotes][0], None)
 
 
 class OQueVai(MaquinaEmpurra):
@@ -169,7 +193,7 @@ class OQueVai(MaquinaEmpurra):
         self.add_worker("pc-job")
         with mock.patch.object(self.empurrar, "enviar", lambda pacote: dict(ok=False, error="pacote inválido")):
             self.watch()
-        self.assertEqual(self.empurrar.pacote(0)["desde"], 0)
+        self.assertEqual(self.empurrar.pacote({})["desde"], 0)
         self.assertFalse(os.path.exists(self.empurrar.arquivo()))
 
     def test_sem_o_destino_o_vigia_nao_empurra(self):
