@@ -82,16 +82,16 @@ def guardar(maquina, pacote):
     cursor, novos = aceitar(antes, pacote)
     acrescentar(maquina, novos, antes)
     frota = crew.module("crew_frota")
-    frota.receber_pedidos(maquina, pacote.get("pedidos"))
+    frota.receber_pedidos(maquina, pacote.get("pedidos"), reiniciou)
     frota.receber_avisos(maquina, novos)
     if reiniciou:
         crew.emit("maquina_reiniciada", maquina, maquina=maquina)
     if ficha.get("muda"):
         crew.emit("maquina_voltou", maquina, maquina=maquina)
     crew.write_text(os.path.join(pasta(maquina), "workers.json"), json.dumps(limpar(pacote.get("workers"))))
-    abertos = [n for n in pacote.get("abertos") or [] if NOME_DE_WORKER.fullmatch(str(n))]
+    abertos, fila = ([n for n in pacote.get(c) or [] if NOME_DE_WORKER.fullmatch(str(n))] for c in ("abertos", "fila"))
     log = pacote.get("log") or ficha.get("log")
-    gravar_ficha(maquina, dict(cursor=cursor, log=log, recebido_em=crew.time.time(), em=crew.now(), abertos=abertos, muda=False))
+    gravar_ficha(maquina, dict(cursor=cursor, log=log, recebido_em=crew.time.time(), em=crew.now(), abertos=abertos, fila=fila, muda=False))
     return dict(ok=True, cursor=cursor, gravados=len(novos), reiniciou=reiniciou)
 
 

@@ -455,3 +455,11 @@ class QuandoAFilaEDaMaquinaDeTrabalho(FilaCase):
         self.watch()
         self.assertEqual((self.abertos(), self.fila()), (["t-job"], []))
         self.assertEqual(self.kinds().count("spawned"), 1)
+
+    def test_tarefa_que_entra_na_fila_pela_vps_liga_o_vigia_da_maquina(self):
+        ligados = []
+        os.environ.pop("HERDR_PANE_ID", None)
+        with mock.patch.object(self.crew.module("crew_frota"), "iniciar_vigia", lambda: ligados.append("maquina")),                 mock.patch.object(self.crew, "watcher_alive", lambda: False):
+            self.recursos(folga=False, motivo=SEM_MEMORIA)
+            self.assertTrue(self.spawn("job")["queued"])
+        self.assertEqual(ligados, ["maquina"])

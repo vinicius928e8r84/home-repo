@@ -307,7 +307,7 @@ def deliver_brief(meta, pane, wait, tries=3, text=None):
     raise Fail("prompt", "Pi did not start after %d sends of the brief (%ds each): the pane is open but idle" % (tries, wait))
 
 
-def cmd_spawn(a):
+def worker_name(a):
     repos = load("repos.json")
     repo = repos.get(a.repo)
     if not repo:
@@ -316,8 +316,14 @@ def cmd_spawn(a):
     name = ("%s-%s" % (repo.get("short", a.repo.lower()), task))[:32].rstrip("-")
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", name):
         raise Fail("name", "cannot build a Herdr agent name from %r" % name)
+    return repo, task, name
+
+
+def cmd_spawn(a):
+    repo, task, name = worker_name(a)
     if os.path.exists(meta_path(name)) and not read_meta(name).get("closed"):
         raise Fail("name", "worker %r already exists; `close` it or pick another task name" % name)
+    module("crew_frota").recusar_nome(name)
     model, level = route_for(a.type, a.model)
     request = a.request
     if a.request_file:

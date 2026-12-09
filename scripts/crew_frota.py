@@ -122,6 +122,8 @@ def roteador(a):
     maquina = maquina_do_host(a.host) if a.cmd == "spawn" else maquina_do_worker(a.name)
     if not maquina:
         return a.fn
+    if a.cmd == "spawn":
+        recusar_nome(nome_do_spawn(a), na_vps_tambem=True)
     return lambda a: ligar_o_vigia(a, repassar(maquina, argv_de(a), espera_de(a)))
 
 
@@ -134,8 +136,36 @@ def ligar_o_vigia(a, resposta):
 def abertos_nas_maquinas():
     if not chief_aqui():
         return []
-    maquinas = crew.module("crew_maquinas")
-    return [nome for m in frota() if m != aqui() for nome in maquinas.ficha_de(m).get("abertos") or []]
+    fichas = [crew.module("crew_maquinas").ficha_de(m) for m in frota() if m != aqui()]
+    return [nome for ficha in fichas for nome in (ficha.get("abertos") or []) + (ficha.get("fila") or [])]
+
+
+def nome_do_spawn(a):
+    try:
+        return crew.worker_name(a)[2]
+    except Fail:
+        return None
+
+
+def onde_esta(nome):
+    for maquina in frota():
+        ficha = crew.module("crew_maquinas").ficha_de(maquina)
+        if maquina != aqui() and nome in (ficha.get("abertos") or []) + (ficha.get("fila") or []) + list(workers_de(maquina)):
+            return maquina
+    return None
+
+
+def na_vps(nome):
+    aberto = os.path.exists(crew.meta_path(nome)) and not crew.read_meta(nome).get("closed")
+    return aberto or nome in [t["name"] for t in crew.module("crew_fila").ler()]
+
+
+def recusar_nome(nome, na_vps_tambem=False):
+    if not nome or not chief_aqui():
+        return
+    onde = onde_esta(nome) or (na_vps_tambem and na_vps(nome) and aqui())
+    if onde:
+        raise Fail("name", "worker %r já está aberto ou na Fila do %s: o mesmo nome em duas máquinas deixa um deles sem dono; espere-o fechar ou escolha outro nome" % (nome, onde))
 
 
 def pela_vps(a):
@@ -152,8 +182,10 @@ def pela_vps(a):
         return dict(ok=feito.returncode == 0, saida=feito.stdout.strip()[-4000:], erro=feito.stderr.strip()[-2000:])
 
 
-def receber_pedidos(maquina, pedidos):
-    mapa = pedidos_de(maquina)
+def receber_pedidos(maquina, pedidos, reiniciou=False):
+    mapa = {} if reiniciou else pedidos_de(maquina)
+    if reiniciou:
+        crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
     conversa = crew.module("crew_conversa")
     for pedido in pedidos if isinstance(pedidos, list) else []:
         if not isinstance(pedido, dict) or not pedido.get("id") or pedido["id"] in mapa or pedido.get("para") not in ("chief", "dono"):

@@ -139,6 +139,16 @@ class PedidoDaMaquina(Repasse):
         with self.na_vps():
             self.assertEqual(self.crew.decisions()[na_vps[0]["id"]]["status"], "answered")
 
+    def test_pedido_novo_da_maquina_que_refez_a_pasta_entra_mesmo_com_o_id_repetido(self):
+        self.pedir()
+        for arquivo in (self.crew.EVENTS, self.crew.DECISIONS):
+            os.remove(arquivo)
+        self.crew.module("crew_conversa").register("pc-job", "home", dict(question="segunda?"), "chief")
+        self.watch()
+        with self.na_vps():
+            perguntas = sorted(d["question"] for d in self.crew.decisions().values())
+        self.assertEqual(perguntas, ["[pc] qual banco?", "[pc] segunda?"])
+
     def test_o_mesmo_pedido_entra_uma_vez_so(self):
         self.pedir("dono")
         self.watch(rounds=3)
@@ -213,6 +223,47 @@ class VigiaDaVpsComWorkerSoNaMaquina(Repasse):
         with self.na_vps(), mock.patch.object(self.crew, "start_watcher", ligados.append),                 mock.patch.object(self.crew, "watcher_alive", lambda: bool(ligados)), mock.patch.dict(os.environ, {"HERDR_PANE_ID": "w2:p1"}):
             resposta = self.crew.cmd_guard(types.SimpleNamespace(wait=1))
         self.assertEqual((resposta["revived"], ligados), (True, ["w2:p1"]))
+
+
+class FilaDaMaquina(VigiaDaVpsComWorkerSoNaMaquina):
+    def na_fila_do_pc(self, nome="t-job"):
+        fila = self.crew.module("crew_fila")
+        fila.gravar([dict(name=nome, tipo="implement", t=self.clock.now, desde="agora", espera="sem Folga no PC", pedido=dict(repo="Test", task="job"))])
+        with mock.patch.object(fila, "rodada", lambda: None):
+            self.watch()
+
+    def spawn_na_vps(self):
+        a = types.SimpleNamespace(repo="Test", task="job", host="vps")
+        with self.na_vps(), self.assertRaises(self.crew.Fail) as erro:
+            self.crew.cmd_spawn(a)
+        return erro.exception.error
+
+    def test_o_vigia_da_vps_continua_com_tarefa_so_na_fila_do_pc(self):
+        self.na_fila_do_pc()
+        with self.na_vps():
+            self.assertEqual(self.frota.abertos_nas_maquinas(), ["t-job"])
+        self.assertEqual(self.vigia_da_vps(), dict(ok=True, rounds=2))
+
+    def test_a_vps_nao_abre_um_nome_que_espera_na_fila_do_pc(self):
+        self.na_fila_do_pc()
+        self.assertIn("'t-job' já está aberto ou na Fila do pc", self.spawn_na_vps())
+
+    def test_a_vps_nao_abre_um_nome_aberto_no_pc(self):
+        self.worker_no_pc("t-job")
+        self.assertIn("'t-job' já está aberto ou na Fila do pc", self.spawn_na_vps())
+
+    def test_o_spawn_repassado_recusa_nome_aberto_em_outra_maquina_ou_na_vps(self):
+        self.worker_no_pc("t-job")
+        with self.assertRaises(self.crew.Fail):
+            self.na_vps_rodar("spawn", repo="Test", task="job", host="mac")
+        with self.na_vps():
+            os.makedirs(os.path.dirname(self.crew.meta_path("t-outro")))
+            with open(self.crew.meta_path("t-outro"), "w", encoding="utf-8") as f:
+                json.dump(dict(name="t-outro"), f)
+        with self.assertRaises(self.crew.Fail) as erro:
+            self.na_vps_rodar("spawn", repo="Test", task="outro", host="pc")
+        self.assertIn("Fila do vps", erro.exception.error)
+        self.assertEqual(self.enviados, [])
 
 
 class Board(Repasse):

@@ -51,7 +51,7 @@ def pacote(enviado):
     cursor = min(enviado.get("cursor", 0) if mesmo_log else 0, len(eventos))
     abertos = crew.workers()
     return dict(maquina=maquina(), log=log, desde=cursor, total=len(eventos), eventos=eventos[cursor:cursor + LOTE],
-                abertos=[m["name"] for m in abertos], workers={m["name"]: estado_de(m) for m in abertos},
+                abertos=[m["name"] for m in abertos], fila=[t["name"] for t in crew.module("crew_fila").ler()], workers={m["name"]: estado_de(m) for m in abertos},
                 pedidos=[d for d in crew.decisions().values() if d.get("status") == "open"])
 
 

@@ -172,9 +172,20 @@ def entrar(a, name, request, espera):
             raise Fail("name", "worker %r já espera na Fila" % name)
         tarefas.append(dict(name=name, tipo=tipo, t=crew.time.time(), desde=crew.now(), espera=espera, pedido=pedido))
         gravar(tarefas)
-    if not crew.watcher_alive() and os.environ.get("HERDR_PANE_ID"):
-        crew.start_watcher(crew.my_pane("watch"))
+    try:
+        ligar_o_vigia()
+    except Fail as e:
+        return dict(resposta, lugar=len(tarefas), vigia_erro=e.error)
     return dict(resposta, lugar=len(tarefas))
+
+
+def ligar_o_vigia():
+    if crew.watcher_alive():
+        return
+    if crew.module("crew_empurrar").destino():
+        crew.module("crew_frota").iniciar_vigia()
+    elif os.environ.get("HERDR_PANE_ID"):
+        crew.start_watcher(crew.my_pane("watch"))
 
 
 def avisar_se_demorou(tarefa):
