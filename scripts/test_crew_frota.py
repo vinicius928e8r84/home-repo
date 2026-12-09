@@ -119,6 +119,21 @@ class PedidoDaMaquina(Repasse):
             self.assertIn("pc-job (pc) avisa o chief: terminei a parte 1", f.read())
 
 
+    def test_worker_aberto_sem_crew_chief_em_avisa_pelo_vigia_da_maquina(self):
+        self.add_worker("pc-job")
+        self.watch()
+        with mock.patch.dict(os.environ, {"CREW_AGENT_NAME": "pc-job"}):
+            os.environ.pop("CREW_CHIEF_EM", None)
+            with open(self.crew.HEARTBEAT, "w", encoding="utf-8") as f:
+                json.dump(dict(chief="maquina"), f)
+            self.crew.module("crew_conversa").tell(types.SimpleNamespace(message="sem variável"))
+        self.assertFalse(os.path.exists(os.path.join(self.crew.STATE, "_chief", "chief.inbox")))
+        with self.na_vps():
+            self.crew.beat(CHIEF)
+        self.watch()
+        with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
+            self.assertIn("pc-job (pc) avisa o chief: sem variável", f.read())
+
 class Board(Repasse):
     def test_o_board_da_vps_mostra_os_workers_do_pc_com_a_parada(self):
         self.parar(self.add_worker("pc-job"))
