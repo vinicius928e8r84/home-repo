@@ -20,6 +20,7 @@ docker run -d --name opencleancode --restart unless-stopped \
   -e CODESCENE_TIMEZONE=UTC \
   -e FEATURE_FLAGS__GOOGLE_REPO_PROJECTS=false \
   -v opencleancode:/opencleancode \
+  -v /opt/occ-personalizacoes:/opt/opencleancode/personalizacoes:ro \
   -v /var/lib/docker/volumes/opencleancode/_data/analysis:/codescene/analysis \
   -v codescene:/codescene \
   -v code-coverage-data:/code-coverage-data \
