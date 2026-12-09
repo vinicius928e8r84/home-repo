@@ -83,6 +83,32 @@ class NenhumParouSePerde(Receptor):
         self.assertIn("perdeu o histórico", " ".join(self.rodada()))
         self.assertEqual(self.empurrar([PARADA])["cursor"], 1)
 
+    def test_maquina_refeita_entrega_a_parada_que_veio_no_pacote(self):
+        self.empurrar([PARADA, PARADA, PARADA])
+        self.rodada()
+        resposta = self.empurrar([evento("stopped", worker="pc-novo", cause="disco")])
+        self.assertEqual((resposta["cursor"], resposta["gravados"], resposta["reiniciou"]), (1, 1, True))
+        avisos = " ".join(self.rodada())
+        self.assertIn("pc-novo: parou, causa: disco", avisos)
+        self.assertIn("perdeu o histórico", avisos)
+        self.assertEqual(self.empurrar([evento("turn_ended")], desde=1)["gravados"], 1)
+
+    def test_log_novo_do_tamanho_do_antigo_tambem_conta_como_refeito(self):
+        self.empurrar([PARADA], log="log-a")
+        self.rodada()
+        x, y = evento("stopped", worker="pc-x", cause="disco"), evento("stopped", worker="pc-y", cause="rede")
+        resposta = self.empurrar([x, y], log="log-b")
+        self.assertEqual((resposta["cursor"], resposta["gravados"], resposta["reiniciou"]), (2, 2, True))
+        avisos = " ".join(self.rodada())
+        self.assertIn("pc-x: parou, causa: disco", avisos)
+        self.assertIn("pc-y: parou, causa: rede", avisos)
+        self.assertIn("perdeu o histórico", avisos)
+
+    def test_mesmo_log_reenviado_nao_conta_como_refeito(self):
+        self.empurrar([PARADA], log="log-a")
+        resposta = self.empurrar([PARADA, evento("turn_ended")], log="log-a")
+        self.assertEqual((resposta["gravados"], resposta["reiniciou"]), (1, False))
+
     def test_receptor_ocupado_diz_o_cursor_e_nao_grava(self):
         self.empurrar([PARADA])
         with self.maquinas.trava("pc") as livre:

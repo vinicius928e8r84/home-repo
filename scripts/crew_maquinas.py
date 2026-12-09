@@ -41,18 +41,21 @@ def ler_pacote(maquina, bruto):
     eventos = pacote.get("eventos") if isinstance(pacote, dict) else None
     certo = isinstance(eventos, list) and all(isinstance(e, dict) and e.get("kind") for e in eventos)
     numeros = certo and all(isinstance(pacote.get(c), int) and pacote[c] >= 0 for c in ("desde", "total"))
-    if not numeros or pacote.get("maquina") != maquina:
-        raise Fail("receber", "pacote inválido: precisa de maquina=%s, desde, total e eventos (cada um com kind)" % maquina)
+    if not numeros or pacote.get("maquina") != maquina or not isinstance(pacote.get("log") or "", str):
+        raise Fail("receber", "pacote inválido: precisa de maquina=%s, desde, total e eventos (cada um com kind); log, se vier, é texto" % maquina)
     return pacote
 
 
+def refeita(ficha, pacote):
+    outro_log = bool(ficha.get("log") and pacote.get("log")) and ficha["log"] != pacote["log"]
+    return outro_log or pacote["total"] < ficha.get("cursor", 0)
+
+
 def aceitar(cursor, pacote):
-    desde, eventos, total = pacote["desde"], pacote["eventos"], pacote["total"]
-    if total < cursor:
-        return total, [], True
+    desde, eventos = pacote["desde"], pacote["eventos"]
     if desde > cursor:
-        return cursor, [], False
-    return max(cursor, desde + len(eventos)), eventos[cursor - desde:], False
+        return cursor, []
+    return max(cursor, desde + len(eventos)), eventos[cursor - desde:]
 
 
 def acrescentar(maquina, eventos, primeira):
@@ -74,8 +77,9 @@ def limpar(workers):
 
 def guardar(maquina, pacote):
     ficha = ficha_de(maquina)
-    antes = ficha.get("cursor", 0)
-    cursor, novos, reiniciou = aceitar(antes, pacote)
+    reiniciou = refeita(ficha, pacote)
+    antes = 0 if reiniciou else ficha.get("cursor", 0)
+    cursor, novos = aceitar(antes, pacote)
     acrescentar(maquina, novos, antes)
     if reiniciou:
         crew.emit("maquina_reiniciada", maquina, maquina=maquina)
@@ -83,7 +87,8 @@ def guardar(maquina, pacote):
         crew.emit("maquina_voltou", maquina, maquina=maquina)
     crew.write_text(os.path.join(pasta(maquina), "workers.json"), json.dumps(limpar(pacote.get("workers"))))
     abertos = [n for n in pacote.get("abertos") or [] if NOME_DE_WORKER.fullmatch(str(n))]
-    gravar_ficha(maquina, dict(cursor=cursor, recebido_em=crew.time.time(), em=crew.now(), abertos=abertos, muda=False))
+    log = pacote.get("log") or ficha.get("log")
+    gravar_ficha(maquina, dict(cursor=cursor, log=log, recebido_em=crew.time.time(), em=crew.now(), abertos=abertos, muda=False))
     return dict(ok=True, cursor=cursor, gravados=len(novos), reiniciou=reiniciou)
 
 
