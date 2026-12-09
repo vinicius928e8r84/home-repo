@@ -115,6 +115,28 @@ class NenhumParouSePerde(MaquinaEmpurra):
         self.assertEqual(len(self.eventos_na_vps("stopped")), 1)
         self.assertEqual([p["desde"] for p in self.pacotes], [0, 2, 2])
 
+class LogDaMaquinaDanificado(MaquinaEmpurra):
+    def escrever(self, bruto):
+        with open(self.crew.EVENTS, "ab") as f:
+            f.write(bruto)
+
+    def test_linha_ilegivel_no_log_do_pc_nao_derruba_o_vigia_da_vps(self):
+        self.escrever(b"{quebrada\n")
+        self.parar(self.add_worker("pc-job"))
+        self.watch()
+        avisos = self.vigia_da_vps()
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("pc-job: parou, causa: disco", avisos[0])
+        self.assertEqual(self.eventos_na_vps("linha_ilegivel"), [])
+
+    def test_linha_ilegivel_nao_desloca_o_que_vem_depois(self):
+        self.parar(self.add_worker("pc-a", pane="w4:p1"))
+        self.watch()
+        self.escrever(b"{quebrada\n")
+        self.parar(self.add_worker("pc-b", pane="w4:p2"))
+        self.watch(rounds=2)
+        self.assertEqual(sorted(e["worker"] for e in self.eventos_na_vps("stopped")), ["pc-a", "pc-b"])
+
 
 class OQueVai(MaquinaEmpurra):
     def test_o_pacote_leva_o_estado_e_o_relatorio_dos_workers_abertos(self):

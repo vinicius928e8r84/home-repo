@@ -8,7 +8,6 @@ crew = None
 COMANDO_NA_VPS = os.environ.get("CREW_CHIEF_CREW", "python3 ~/home-repo/scripts/crew.py")
 LOTE = 500
 ESPERA = 60
-ILEGIVEL = dict(kind="linha_ilegivel")
 
 
 def destino():
@@ -29,7 +28,7 @@ def estado_de(meta):
 
 
 def pacote(cursor):
-    eventos = [e if isinstance(e, dict) and e.get("kind") else ILEGIVEL for e in crew.read_events()]
+    eventos = [e for e in crew.read_events() if isinstance(e, dict) and e.get("kind")]
     cursor = min(cursor, len(eventos))
     abertos = crew.workers()
     return dict(maquina=maquina(), desde=cursor, total=len(eventos), eventos=eventos[cursor:cursor + LOTE],
