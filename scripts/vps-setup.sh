@@ -125,6 +125,15 @@ else
 fi
 "$PI" list </dev/null
 
+step "lavish-axi for the Mesa (global, in $HOME/.local/bin, so the vigia does not pay for npx on every round; keep in step with VERSAO_DO_LAVISH in scripts/crew_mesa.py)"
+LAVISH_VERSION="${LAVISH_VERSION:-0.1.99}"
+if [ "$(lavish-axi --version 2>/dev/null | tail -1 || true)" = "$LAVISH_VERSION" ]; then
+  echo "already there"
+else
+  npm install -g --silent --no-audit --no-fund --prefix "$HOME/.local" "lavish-axi@$LAVISH_VERSION" </dev/null
+fi
+lavish-axi --version | tail -1
+
 step "repos from repos.json"
 clone_or_fetch() {
   local dir="$1" name="$2"
