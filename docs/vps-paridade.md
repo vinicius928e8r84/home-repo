@@ -10,16 +10,18 @@ A VPS nova refaz-se do zero com:
 tr -d '\r' < scripts/vps-setup.sh | ssh vps bash -s
 ```
 
-O script é idempotente. Rodado três vezes seguidas na VPS nova, a segunda e a terceira só confirmam o que já existe. A parte de pacotes, Node, uv, gh, Tailscale e Claude Code também foi rodada duas vezes num Ubuntu 24.04 limpo (container), que é o caminho do zero.
+O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que já existe. A parte de pacotes, Node, uv, gh, Tailscale e Claude Code também foi rodada duas vezes num Ubuntu 24.04 limpo (container), que é o caminho do zero. A única coisa que ainda baixa e executa um instalador é o `setup_24.x` do NodeSource; uv, gh, Tailscale e Claude Code vêm de repositório apt assinado, de tarball com hash ou de versão fixa no npm.
 
 ## Ferramentas
 
 | Item | Antiga | Nova | Como a nova ficou |
 |---|---|---|---|
 | Node | versão não registrada | v24.24.0 | `vps-setup.sh` troca a fonte do nodesource para 24, a versão de todos os workflows de CI |
-| Python, pip, uv | python3 e uv | python 3.12, uv; Python 3.13 e 3.9 do uv | 3.13 vem do `anki-de-teste.py preparar` |
+| Python, pip | python3 | python 3.12 e pip | pacotes do apt |
+| uv | sim | 0.13.13 | tarball da versão fixa, com sha256 conferido (sem `curl \| sh`). O Python 3.13 vem do `anki-de-teste.py preparar`; o 3.9 já estava instalado pelo uv e não achei quem o peça |
+| cron | sim (o ceifador roda nele) | sim | pacote `cron`; sem ele o script do zero parava no `crontab` |
 | git, gh, curl, jq, rg, fd, tmux, ffmpeg, unzip, rsync, htop, lsof, make, gcc | sim | sim | `APT_PACKAGES` no script; `zip` e `xvfb` faltavam e foram instalados |
-| Claude Code | sim | 2.1.340 | instalado só se faltar |
+| Claude Code | sim | 2.1.340 | `npm install -g` da versão fixa (o npm confere a integridade), só se faltar |
 | Pi 1.6.0 e pi-claude-bridge | sim | sim | já no script |
 | Herdr 0.9.5 e a ponte do PC | sim | sim | já no script |
 | `quota-axi` | 0.1.60 | 0.1.69 | npm global em `~/.local`; `scripts/crew_cota.py` precisa dele |
@@ -27,7 +29,7 @@ O script é idempotente. Rodado três vezes seguidas na VPS nova, a segunda e a 
 | ESLint do freios | por checkout | por checkout | `npm ci --prefix scripts/freios` em cada clone; não é global |
 | `lavish-axi` | 0.1.98 pelo `npx` | pelo `npx -y` | roda sob demanda, não precisa instalar |
 | `gh-axi`, `tasks-axi`, `chrome-devtools-axi`, `agent-browser` | citados nos docs e no histórico | não instalados | não achei quem dependa deles na VPS; entram em Sugestões |
-| Tailscale | sim (as pontes SSH com o PC e o Mac passam por ele) | sim, com login feito | só instala; o login é do dono |
+| Tailscale | sim (as pontes SSH com o PC e o Mac passam por ele) | sim, com login feito | repositório apt oficial, com a chave assinada; o login é do dono |
 | Docker | só para o CodeScene | sim | só serve ao CodeScene, fora do `vps-setup.sh` |
 | `cloudflared`, `wrangler` | sem rastro | não instalados | sem token do Cloudflare não há o que fazer com eles |
 
@@ -54,6 +56,15 @@ O script é idempotente. Rodado três vezes seguidas na VPS nova, a segunda e a 
 | Backup | sem rastro | nenhum | nada no repo fala de backup da VPS; entra em Sugestões |
 | Vigia | sim | do trabalho do vigia | não é do `vps-setup.sh` |
 | Firstmate e Time | sim | desligados | fora de escopo |
+
+## Acesso a outras máquinas
+
+| Item | Antiga | Nova | Como a nova ficou |
+|---|---|---|---|
+| Apelidos SSH `windows-pc`, `fm-mac`, `iphone8` e `vps` em `~/.ssh/config` | o `crew_recursos.py` lê o Mac pelo `fm-mac` | os quatro existem | o script confere se cada `Host` está lá; não escreve o arquivo, porque ele leva endereços e usuários do dono |
+| Chaves privadas `id_ed25519` e `id_ed25519_iphone8` | sim | presentes | o script confere existência e modo 600 |
+| `id_ed25519_teste_socio` | sem rastro | presente | não é do `vps-setup.sh` |
+| `authorized_keys` | sim | presente | o dono acrescenta as máquinas que devem entrar |
 
 ## Credenciais (caminho e modo, nunca o valor)
 

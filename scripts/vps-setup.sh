@@ -12,9 +12,13 @@ GH_OWNER="${GH_OWNER:-vinicius928e8r84}"
 MODEL="${MODEL:-claude-bridge/claude-sonnet-5-5}"
 NODE_MAJOR="${NODE_MAJOR:-24}"
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.63.0}"
+UV_VERSION="${UV_VERSION:-0.13.13}"
+UV_SHA256_X86_64="f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
+UV_SHA256_AARCH64="0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e"
+CLAUDE_CODE_VERSION="${CLAUDE_CODE_VERSION:-2.1.340}"
 QUOTA_AXI_VERSION="${QUOTA_AXI_VERSION:-0.1.69}"
 RUFF_VERSION="${RUFF_VERSION:-0.17.6}"
-APT_PACKAGES="${APT_PACKAGES:-ca-certificates curl wget git jq ripgrep fd-find tmux ffmpeg unzip zip htop lsof rsync make build-essential python3 python3-pip python3-venv xvfb fonts-dejavu-core}"
+APT_PACKAGES="${APT_PACKAGES:-ca-certificates curl wget git jq ripgrep fd-find tmux ffmpeg unzip zip htop lsof rsync make build-essential cron python3 python3-pip python3-venv xvfb fonts-dejavu-core}"
 export PATH="$CREW_HOME/bin:$HOME/.local/bin:/opt/factory/toolchain/bin:$PATH"
 
 step() { printf '\n== %s\n' "$*"; }
@@ -46,8 +50,21 @@ else
 fi
 node -v
 
-step "uv, GitHub CLI, Tailscale and Claude Code (installed only when missing)"
-command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+step "uv $UV_VERSION (release tarball, sha256 checked), GitHub CLI and Tailscale (signed apt repositories), Claude Code $CLAUDE_CODE_VERSION (npm, version pinned); each only when missing"
+if ! command -v uv >/dev/null; then
+  case "$(uname -m)" in
+    x86_64) uv_target=x86_64-unknown-linux-gnu; uv_sum="$UV_SHA256_X86_64" ;;
+    aarch64) uv_target=aarch64-unknown-linux-gnu; uv_sum="$UV_SHA256_AARCH64" ;;
+    *) echo "no uv build for $(uname -m)" >&2; exit 1 ;;
+  esac
+  tmp="$(mktemp -d)"
+  curl -fsSL "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$uv_target.tar.gz" -o "$tmp/uv.tar.gz"
+  echo "$uv_sum  $tmp/uv.tar.gz" | sha256sum -c -
+  tar -xzf "$tmp/uv.tar.gz" -C "$tmp"
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$tmp/uv-$uv_target/uv" "$tmp/uv-$uv_target/uvx" "$HOME/.local/bin/"
+  rm -rf "$tmp"
+fi
 if ! command -v gh >/dev/null; then
   sudo -n mkdir -p -m 755 /etc/apt/keyrings
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo -n tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
@@ -55,8 +72,18 @@ if ! command -v gh >/dev/null; then
   sudo -n apt-get update -qq </dev/null
   sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gh </dev/null
 fi
-command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sudo -n sh
-command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
+if ! command -v tailscale >/dev/null; then
+  ts_id="$(. /etc/os-release && echo "$ID")"
+  ts_codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+  curl -fsSL "https://pkgs.tailscale.com/stable/$ts_id/$ts_codename.noarmor.gpg" | sudo -n tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
+  echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/$ts_id $ts_codename main" | sudo -n tee /etc/apt/sources.list.d/tailscale.list >/dev/null
+  sudo -n apt-get update -qq </dev/null
+  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tailscale </dev/null
+fi
+if ! command -v claude >/dev/null; then
+  mkdir -p "$HOME/.local"
+  npm install -g --silent --no-audit --no-fund --prefix "$HOME/.local" "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" </dev/null
+fi
 command -v uv gh tailscale claude
 
 step "directories"
@@ -217,7 +244,8 @@ e2e="$HOME/PerpetualMiner/e2e"
 chromium_starts() { (cd "$e2e" && node -e "require('@playwright/test').chromium.launch().then(b => b.close())") >/dev/null 2>&1; }
 chromium_starts || (cd "$e2e" && sudo -n env "PATH=$PATH" npx playwright install-deps chromium </dev/null >/dev/null)
 chromium_starts
-(cd "$e2e" && npx playwright --version)
+[ "$(cd "$e2e" && npx playwright --version)" = "Version $PLAYWRIGHT_VERSION" ] || { echo "FAILED: $e2e locks another Playwright than $PLAYWRIGHT_VERSION" >&2; exit 1; }
+echo "playwright $PLAYWRIGHT_VERSION"
 command -v xvfb-run Xvfb
 
 step "Anki of the PerpetualMiner proofs (Qt offscreen, ~/.cache/pm-anki-de-teste)"
@@ -225,15 +253,19 @@ step "Anki of the PerpetualMiner proofs (Qt offscreen, ~/.cache/pm-anki-de-teste
 
 step "credentials the repos expect (paths and modes only, never values)"
 mkdir -p "$HOME/.config/perpetualminer" "$HOME/.config/aapanel/servers" "$HOME/.config/aapanel/credentials" "$HOME/.config/firstmate-secrets" "$HOME/.config/freios"
-chmod 700 "$HOME/.config/perpetualminer" "$HOME/.config/aapanel" "$HOME/.config/aapanel/servers" "$HOME/.config/aapanel/credentials" "$HOME/.config/firstmate-secrets"
+chmod 700 "$HOME/.config/freios" "$HOME/.config/perpetualminer" "$HOME/.config/aapanel" "$HOME/.config/aapanel/servers" "$HOME/.config/aapanel/credentials" "$HOME/.config/firstmate-secrets"
 for rel in .claude/.credentials.json .config/gh/hosts.yml .config/perpetualminer/firebase-adminsdk.json .config/perpetualminer/openai-test.env \
-  .config/firstmate-secrets/cloudflare.env .config/aapanel/servers/prod.json .config/aapanel/credentials/prod.password .config/freios/nomes.txt; do
+  .config/firstmate-secrets/cloudflare.env .config/aapanel/servers/prod.json .config/aapanel/credentials/prod.password .config/freios/nomes.txt .ssh/id_ed25519 .ssh/id_ed25519_iphone8; do
   if [ -s "$HOME/$rel" ]; then
     chmod 600 "$HOME/$rel"
     echo "ok       ~/$rel ($(stat -c %a "$HOME/$rel"))"
   else
     echo "MISSING  ~/$rel (the owner provides it)"
   fi
+done
+
+for alias in windows-pc fm-mac iphone8 vps; do
+  if grep -q "^Host $alias\$" "$HOME/.ssh/config" 2>/dev/null; then echo "ok       ssh alias $alias"; else echo "MISSING  ssh alias $alias in ~/.ssh/config (the owner provides it)"; fi
 done
 
 step "pi answers through $MODEL"
