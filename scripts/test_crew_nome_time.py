@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scripts.crew_pasta import ambiente_isolado, apagar, pasta_temporaria
+from scripts.time_pasta import ambiente_isolado, apagar, pasta_temporaria
 from scripts.test_crew_aviso import HARNESS as HARNESS_DO_AVISO
 from scripts.test_crew_cota import HARNESS as HARNESS_DA_COTA, PONTE_SO_SEMANA
 
@@ -32,7 +32,7 @@ await handlers.session_shutdown();
 
 
 def carregar_crew():
-    spec = importlib.util.spec_from_file_location("crew_do_time", os.path.join(SCRIPTS, "crew.py"))
+    spec = importlib.util.spec_from_file_location("crew_do_time", os.path.join(SCRIPTS, "time_cli.py"))
     crew = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(crew)
     return crew
@@ -80,7 +80,7 @@ class AmbienteDoTime(unittest.TestCase):
 
     def test_o_drill_nao_herda_o_nome_time(self):
         os.environ["TIME_STATE_DIR"] = self.tmp
-        drill = carregar_crew().module("crew_drill").Drill("x/y:low")
+        drill = carregar_crew().module("time_drill").Drill("x/y:low")
         self.addCleanup(apagar, drill.pasta)
         self.assertFalse("TIME_STATE_DIR" in drill.env)
 
@@ -121,13 +121,13 @@ class PassaOsDois(unittest.TestCase):
         arquivo = os.path.join(self.tmp, "home-x", "state.json")
         os.makedirs(os.path.join(self.crew.STATE, "home-x"))
         meta = dict(name="home-x", worktree=self.tmp, state_file=arquivo)
-        self.crew.module("crew_retomada").abrir_painel(meta, "pi")
+        self.crew.module("time_retomada").abrir_painel(meta, "pi")
         passado = self.ambiente_passado(chamadas[0])
         self.assertEqual((passado["TIME_STATE_FILE"], passado["TIME_AGENT_NAME"]), (arquivo, "home-x"))
         self.assertEqual((passado["CREW_STATE_FILE"], passado["CREW_AGENT_NAME"]), (arquivo, "home-x"))
 
     def test_o_pedido_que_vem_da_vps_roda_com_os_dois_nomes(self):
-        frota, vistos = self.crew.module("crew_frota"), {}
+        frota, vistos = self.crew.module("time_frota"), {}
 
         def rodar(argv, env=None, **_):
             vistos.update(env=env)
@@ -142,7 +142,7 @@ class PassaOsDois(unittest.TestCase):
         os.makedirs(os.path.dirname(arquivo))
         script = os.path.join(self.tmp, "ask.py")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(self.crew.module("crew_remote").ASK_SCRIPT)
+            f.write(self.crew.module("time_remote").ASK_SCRIPT)
         env = {k: v for k, v in os.environ.items() if not k.startswith("CREW_")}
         feito = subprocess.run([sys.executable, "-I", script, "pergunta", "--recommend", "r"], env=dict(env, TIME_STATE_FILE=arquivo),
                                capture_output=True, text=True, encoding="utf-8")
@@ -163,13 +163,13 @@ class ExtensoesComONomeTime(unittest.TestCase):
 
     def test_o_worker_grava_o_estado_no_arquivo_do_nome_time(self):
         arquivo = os.path.join(self.tmp, "state.json")
-        self.node(HARNESS_DO_ESTADO, [os.path.join(EXTENSOES, "crew-state.ts"), self.tmp], dict(self.env, TIME_STATE_FILE=arquivo, TIME_AGENT_NAME="home-x"))
+        self.node(HARNESS_DO_ESTADO, [os.path.join(EXTENSOES, "time-state.ts"), self.tmp], dict(self.env, TIME_STATE_FILE=arquivo, TIME_AGENT_NAME="home-x"))
         with open(arquivo, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["state"], "gone")
 
     def aviso(self, linhas, **env):
         caixa = os.path.join(self.tmp, "time", "_chief", "chief.inbox")
-        args = [os.path.join(EXTENSOES, "crew-aviso.ts"), caixa, json.dumps(linhas), "0", "600", ROOT, "chief", ""]
+        args = [os.path.join(EXTENSOES, "time-aviso.ts"), caixa, json.dumps(linhas), "0", "600", ROOT, "chief", ""]
         env = dict(self.env, HERDR_ENV="1", HERDR_PANE_ID="w3:p3", TIME_STATE_DIR=os.path.join(self.tmp, "time"), CREW_STATE_DIR=os.path.join(self.tmp, "crew"),
                    TIME_AVISO_MS="30", **env)
         return json.loads(self.node(HARNESS_DO_AVISO, args, env).strip().splitlines()[-1])
@@ -183,7 +183,7 @@ class ExtensoesComONomeTime(unittest.TestCase):
         self.assertEqual((saida["sent"], saida["left"]), ([], "[time] erro: a\n"))
 
     def test_a_cota_vai_para_a_pasta_do_nome_time(self):
-        env = dict(self.env, EXTENSION=os.path.join(EXTENSOES, "crew-cota.ts"), PI_CWD=self.tmp, TIME_STATE_DIR=os.path.join(self.tmp, "time"),
+        env = dict(self.env, EXTENSION=os.path.join(EXTENSOES, "time-cota.ts"), PI_CWD=self.tmp, TIME_STATE_DIR=os.path.join(self.tmp, "time"),
                    RESPOSTAS=json.dumps([PONTE_SO_SEMANA]))
         self.node(HARNESS_DA_COTA, [], env)
         self.assertTrue(os.path.exists(os.path.join(self.tmp, "time", "_cota.json")))
@@ -197,7 +197,7 @@ class MensagensDoTime(unittest.TestCase):
         self.crew = carregar_crew()
 
     def test_o_drill_do_chief_reconhece_a_resposta_nas_duas_formas(self):
-        chief = self.crew.module("crew_drill_chief")
+        chief = self.crew.module("time_drill_chief")
         ensaio = chief.Prova.__new__(chief.Prova)
         linhas = [dict(type="custom_message", customType=tipo, content="[%s] marca %s\n[%s] outro" % (tipo, chief.PERGUNTA, tipo)) for tipo in ("crew", "time")]
         ensaio.conversa = lambda: "\n".join(json.dumps(linha) for linha in linhas)
@@ -206,20 +206,20 @@ class MensagensDoTime(unittest.TestCase):
     def test_o_aviso_automatico_do_vigia_vem_com_o_prefixo_time(self):
         ditos = []
         self.crew.tell_chief = lambda painel, texto: ditos.append(texto)
-        self.crew.module("crew_vigia").avisar("w3:p3", ["erro: a"])
+        self.crew.module("time_vigia").avisar("w3:p3", ["erro: a"])
         self.assertTrue(ditos[0].startswith("[time] aviso automático"), ditos)
 
     def test_o_aviso_do_worker_ao_chief_vem_com_o_prefixo_time(self):
-        conversa, ditos = self.crew.module("crew_conversa"), []
+        conversa, ditos = self.crew.module("time_conversa"), []
         conversa.chief_pane = lambda: "w3:p3"
         conversa.wake = lambda texto: ditos.append(texto) or True
         conversa.notice("home-x", "terminei")
         self.assertEqual(ditos, ["[time] home-x avisa o chief: terminei"])
 
     def test_a_volta_do_chief_vem_com_o_prefixo_time(self):
-        self.assertTrue(self.crew.module("crew_chief").mensagem_de_volta({}, "disco").startswith("[time] Retomada: "))
+        self.assertTrue(self.crew.module("time_chief").mensagem_de_volta({}, "disco").startswith("[time] Retomada: "))
 
     def test_nenhum_aviso_sai_mais_com_o_prefixo_crew(self):
         pastas = [(SCRIPTS, (".py",)), (EXTENSOES, (".ts",))]
-        antigos = [arquivo for arquivo, texto in codigo(pastas) if arquivo != "crew_drill_chief.py" and re.search(r'["`]\[crew\] ', texto)]
+        antigos = [arquivo for arquivo, texto in codigo(pastas) if arquivo != "time_drill_chief.py" and re.search(r'["`]\[crew\] ', texto)]
         self.assertEqual(antigos, [])

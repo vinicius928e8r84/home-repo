@@ -5,11 +5,11 @@ import stat
 import subprocess
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria, sem_o_time
+from scripts.time_pasta import pasta_temporaria, sem_o_time
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
-EXTENSION = os.path.join(ROOT, ".pi", "extensions", "crew-state.ts")
+EXTENSION = os.path.join(ROOT, ".pi", "extensions", "time-state.ts")
 BASH = shutil.which("bash")
 NODE = shutil.which("node")
 PONTE = os.path.join(SCRIPTS, "vps-ponte.sh").replace("\\", "/")
@@ -70,7 +70,7 @@ class Retomada(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "node is not installed")
     def test_the_extension_registers_no_resume_with_herdr(self):
-        calls, _ = self.run_extension(["--approve", "-e", "/crew/crew-state.ts", "--model", "claude/haiku:low", "--session-id", "ana"])
+        calls, _ = self.run_extension(["--approve", "-e", "/crew/time-state.ts", "--model", "claude/haiku:low", "--session-id", "ana"])
         sources = [call[call.index("--source") + 1] for call in calls if "--source" in call]
         self.assertEqual(sources, ["crew", "crew", "crew"])
         self.assertFalse([call for call in calls if "--agent-session-path" in call or "--seq" in call])

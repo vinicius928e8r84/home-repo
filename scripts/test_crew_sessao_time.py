@@ -9,7 +9,7 @@ import types
 import unittest
 from unittest import mock
 
-from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
+from scripts.time_pasta import ambiente_isolado, pasta_temporaria
 from scripts.test_crew_nome_time import carregar_crew
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
@@ -110,7 +110,7 @@ class SessaoNoPcENoMac(unittest.TestCase):
     def setUp(self):
         ambiente_isolado(self)
         self.crew = carregar_crew()
-        self.frota = self.crew.module("crew_frota")
+        self.frota = self.crew.module("time_frota")
 
     def ambiente_do_repasse(self, argv):
         vistos = {}

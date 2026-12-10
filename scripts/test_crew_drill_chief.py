@@ -27,7 +27,7 @@ class DrillDoChief(CrewCase):
 
     def rodar(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            return self.crew.module("crew_drill_chief").drill(types.SimpleNamespace(model="x/y:low"))
+            return self.crew.module("time_drill_chief").drill(types.SimpleNamespace(model="x/y:low"))
 
     def linhas(self, sufixo=""):
         with open(self.log + sufixo, encoding="utf-8") as f:
@@ -55,6 +55,6 @@ class DrillDoChief(CrewCase):
     def test_o_comando_falha_com_o_passo_que_falhou_no_erro(self):
         with self.assertRaises(self.crew.Fail) as caught:
             with contextlib.redirect_stdout(io.StringIO()):
-                self.crew.module("crew_drill_chief").comando(types.SimpleNamespace(model="x/y:low"))
+                self.crew.module("time_drill_chief").comando(types.SimpleNamespace(model="x/y:low"))
         self.assertEqual(caught.exception.step, "drill")
         self.assertIn("abrir o Worker de teste:", caught.exception.error)

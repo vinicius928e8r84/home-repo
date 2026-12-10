@@ -14,9 +14,9 @@ class DoisVigias(MaquinaEmpurra):
         self.retomados = []
         self.fechados = []
         self.mesclados = set()
-        mock.patch.object(self.crew.module("crew_retomada_auto"), "rede_voltou", lambda: True).start()
-        mock.patch.object(self.crew.module("crew_retomada"), "retomar", self.retomar).start()
-        vigia = self.crew.module("crew_vigia")
+        mock.patch.object(self.crew.module("time_retomada_auto"), "rede_voltou", lambda: True).start()
+        mock.patch.object(self.crew.module("time_retomada"), "retomar", self.retomar).start()
+        vigia = self.crew.module("time_vigia")
         mock.patch.object(vigia, "mesclado_com_relatorio", lambda meta: meta["name"] in self.mesclados).start()
         mock.patch.object(self.crew, "cmd_close", self.fechar).start()
 

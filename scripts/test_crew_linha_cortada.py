@@ -78,7 +78,7 @@ class LinhaCortada(CrewCase):
 
     def test_dono_add_com_linha_cortada_segue_a_numeracao_das_boas(self):
         self.escrever("dono.jsonl", self.linha(id="L1", at=minutes_ago(5), text="a", status="open"), CORTADA)
-        feito, _ = self.rodar(self.crew.module("crew_dono").comando, types.SimpleNamespace(acao="add", valor="b"))
+        feito, _ = self.rodar(self.crew.module("time_dono").comando, types.SimpleNamespace(acao="add", valor="b"))
         self.assertEqual(feito["id"], "L2")
 
     def test_answer_de_uma_decisao_boa_funciona_com_linha_cortada(self):

@@ -4,7 +4,7 @@ import os
 import types
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.time_pasta import pasta_temporaria
 from scripts.test_crew import CHIEF, CrewCase
 
 
@@ -13,11 +13,11 @@ class RecarregaOCodigo(CrewCase):
         super().setUp()
         self.add_worker()
         self.codigo = pasta_temporaria(self, "crew-codigo-")
-        for nome in ("crew.py", "crew_vigia.py", "test_crew.py"):
+        for nome in ("time_cli.py", "time_vigia.py", "test_crew.py"):
             self.escrever(nome, "antes")
-        self.crew.module("crew_recarga").PASTA = self.codigo
+        self.crew.module("time_recarga").PASTA = self.codigo
         self.mudar_na_volta = {}
-        vigia = self.crew.module("crew_vigia")
+        vigia = self.crew.module("time_vigia")
         self.rodada_real = vigia.rodada
         self.voltas = 0
 
@@ -37,7 +37,7 @@ class RecarregaOCodigo(CrewCase):
 
     def trava_livre(self):
         with open(os.path.join(self.state, "watch.lock"), "a+b") as trava:
-            return self.crew.module("crew_fila").tentar_travar(trava)
+            return self.crew.module("time_fila").tentar_travar(trava)
 
     def religar(self, *args):
         self.religados.append(dict(args=args, trava_livre=self.trava_livre(), batida=os.path.exists(self.crew.HEARTBEAT)))
@@ -49,7 +49,7 @@ class RecarregaOCodigo(CrewCase):
             return self.crew.cmd_watch(args)
 
     def test_o_crew_py_mudou_o_vigia_sai_e_abre_um_so_com_o_codigo_novo(self):
-        self.mudar_na_volta = {1: "crew.py"}
+        self.mudar_na_volta = {1: "time_cli.py"}
         resposta = self.vigiar(5)
         self.assertEqual(resposta["rounds"], 1)
         self.assertEqual(resposta["reload"], "the code changed")
@@ -57,16 +57,16 @@ class RecarregaOCodigo(CrewCase):
         self.assertEqual(self.religados, [dict(args=(CHIEF, 0, 20), trava_livre=True, batida=True)])
 
     def test_numa_maquina_o_vigia_novo_abre_como_o_spawn_abre(self):
-        self.crew.module("crew_empurrar").destino = lambda: "vps"
+        self.crew.module("time_empurrar").destino = lambda: "vps"
         self.rodada_real = lambda *args: None
-        self.crew.module("crew_frota").iniciar_vigia = lambda: self.religar() and "w9:p7"
-        self.mudar_na_volta = {1: "crew.py"}
+        self.crew.module("time_frota").iniciar_vigia = lambda: self.religar() and "w9:p7"
+        self.mudar_na_volta = {1: "time_cli.py"}
         resposta = self.vigiar(5)
         self.assertEqual(resposta["watcher"], "w9:p7")
         self.assertEqual(self.religados, [dict(args=(), trava_livre=True, batida=True)])
 
     def test_um_modulo_do_crew_mudou_tambem_recarrega(self):
-        self.mudar_na_volta = {2: "crew_vigia.py"}
+        self.mudar_na_volta = {2: "time_vigia.py"}
         resposta = self.vigiar(5)
         self.assertEqual(resposta["rounds"], 2)
         self.assertEqual(len(self.religados), 1)
@@ -81,11 +81,11 @@ class RecarregaOCodigo(CrewCase):
         self.assertEqual(self.religados, [])
 
     def test_sem_pasta_trocada_olha_o_codigo_de_verdade(self):
-        recarga = self.crew.module("crew_recarga")
+        recarga = self.crew.module("time_recarga")
         recarga.PASTA = os.path.dirname(os.path.abspath(self.crew.__file__))
         nomes = {os.path.basename(caminho) for caminho in recarga.carimbos()}
-        self.assertIn("crew.py", nomes)
-        self.assertIn("crew_vigia.py", nomes)
+        self.assertIn("time_cli.py", nomes)
+        self.assertIn("time_vigia.py", nomes)
         self.assertNotIn("test_crew.py", nomes)
 
 

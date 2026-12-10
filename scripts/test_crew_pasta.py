@@ -6,15 +6,15 @@ import types
 import unittest
 from unittest import mock
 
-from scripts import crew_pasta
-from scripts.crew_pasta import pasta_temporaria
+from scripts import time_pasta
+from scripts.time_pasta import pasta_temporaria
 from scripts.test_crew import CrewCase
 
 
 class Apagar(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="crew-pasta-")
-        self.addCleanup(crew_pasta.apagar, self.tmp, True)
+        self.addCleanup(time_pasta.apagar, self.tmp, True)
 
     def test_apaga_arquivo_so_de_leitura_e_um_repo_git(self):
         os.makedirs(os.path.join(self.tmp, "a", "b"))
@@ -25,19 +25,19 @@ class Apagar(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "--bare", os.path.join(self.tmp, "origem.git")], check=True)
         subprocess.run(["git", "-C", os.path.join(self.tmp, "origem.git"), "hash-object", "-w", "--stdin"], input="conteudo", text=True,
                        check=True, capture_output=True)
-        crew_pasta.apagar(self.tmp)
+        time_pasta.apagar(self.tmp)
         self.assertFalse(os.path.exists(self.tmp))
 
     def test_caminho_que_nao_existe_nao_e_erro(self):
-        crew_pasta.apagar(os.path.join(self.tmp, "nada"))
+        time_pasta.apagar(os.path.join(self.tmp, "nada"))
 
     def test_sem_tolerancia_o_erro_aparece(self):
-        original = crew_pasta.shutil
-        crew_pasta.shutil = types.SimpleNamespace(rmtree=self.falhar)
-        self.addCleanup(setattr, crew_pasta, "shutil", original)
+        original = time_pasta.shutil
+        time_pasta.shutil = types.SimpleNamespace(rmtree=self.falhar)
+        self.addCleanup(setattr, time_pasta, "shutil", original)
         with self.assertRaises(OSError):
-            crew_pasta.apagar(self.tmp)
-        crew_pasta.apagar(self.tmp, tolerante=True)
+            time_pasta.apagar(self.tmp)
+        time_pasta.apagar(self.tmp, tolerante=True)
         self.assertTrue(os.path.exists(self.tmp))
 
     def falhar(self, *argumentos, **opcoes):
@@ -71,7 +71,7 @@ class AmbienteDaMaquina(unittest.TestCase):
         class Caso(CrewCase):
             def test_nada(self):
                 self.visto = {nome: os.environ.get(nome) for nome in ("CREW_CHIEF_EM", "CREW_CHIEF_AQUI", "CREW_STATE_FILE")}
-                self.destino = self.crew.module("crew_empurrar").destino()
+                self.destino = self.crew.module("time_empurrar").destino()
 
         with mock.patch.dict(os.environ, CREW_CHIEF_EM="vps", CREW_CHIEF_AQUI="1", CREW_STATE_FILE="x"):
             caso = Caso("test_nada")

@@ -6,7 +6,7 @@ import re
 import types
 import unittest
 
-from scripts.crew_sessao import pasta_da_sessao
+from scripts.time_sessao import pasta_da_sessao
 from scripts.test_crew import CrewCase
 
 DISCO = dict(type="error", message="ENOSPC: no space left on device, write")
@@ -78,7 +78,7 @@ class Base(CrewCase):
     def retomar(self, nome="t-job"):
         args = types.SimpleNamespace(name=nome, start_timeout=5, prompt_timeout=10)
         with contextlib.redirect_stdout(io.StringIO()):
-            return self.crew.module("crew_retomada").retomar(args)
+            return self.crew.module("time_retomada").retomar(args)
 
 
 class Retomada(Base):

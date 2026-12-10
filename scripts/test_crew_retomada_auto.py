@@ -24,7 +24,7 @@ class Automatica(Base):
 
     def setUp(self):
         super().setUp()
-        self.auto = self.crew.module("crew_retomada_auto")
+        self.auto = self.crew.module("time_retomada_auto")
         self.rede = True
         self.auto.rede_voltou = lambda: self.rede
         self.meta = self.add_worker()
@@ -46,7 +46,7 @@ class Automatica(Base):
         return [mensagem for _, mensagem in self.mensagens if "Retomada" in mensagem]
 
     def disco(self, livre_gb):
-        recursos = self.crew.module("crew_recursos")
+        recursos = self.crew.module("time_recursos")
         leitura = dict(at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), disco=dict(livre_gb=livre_gb, total_gb=100))
         os.makedirs(self.state, exist_ok=True)
         with open(recursos.arquivo(recursos.aqui()), "w", encoding="utf-8") as f:
@@ -57,7 +57,7 @@ class Automatica(Base):
                        janelas={"5h": dict(usado=100, reset=texto_da_hora(self.clock.now + reset_em_minutos * 60), status="rejected"), "7d": None},
                        extra=dict(status="rejected"))
         os.makedirs(self.state, exist_ok=True)
-        with open(self.crew.module("crew_cota").arquivo(), "w", encoding="utf-8") as f:
+        with open(self.crew.module("time_cota").arquivo(), "w", encoding="utf-8") as f:
             json.dump(leitura, f)
 
     def decisoes(self):
@@ -193,7 +193,7 @@ class CreditoECredencial(Automatica):
             json.dump(dict(visto, pid=4242), f)
 
     def responder_com_o_pi(self, desfecho, vivo):
-        self.crew.module("crew_causa").vivo = lambda pid: vivo
+        self.crew.module("time_causa").vivo = lambda pid: vivo
         self.parar_com_o_pi(desfecho)
         self.rodar(1)
         abertos = dict(self.herdr.launched)
@@ -231,7 +231,7 @@ class SemRetomada(Automatica):
     def test_retomada_que_falha_volta_como_erro_sem_derrubar_o_ciclo(self):
         def falha(pedido):
             raise self.crew.Fail("retomada", "sem painel")
-        self.crew.module("crew_retomada").retomar = falha
+        self.crew.module("time_retomada").retomar = falha
         self.parar(API)
         self.clock.now += 200
         self.assertIn("sem painel", self.auto.rodada())

@@ -111,7 +111,7 @@ class RerunDoRegistro(SecondmatesCase):
         self.prs = [pr(checks=com_registro_velho())]
         os.makedirs(secondmates.pasta(), exist_ok=True)
         with open(secondmates.trava_do_rerun("cloakbrowser-perfis", 12), "a+b") as trava:
-            self.assertTrue(self.crew.module("crew_fila").tentar_travar(trava))
+            self.assertTrue(self.crew.module("time_fila").tentar_travar(trava))
             with self.assertRaises(self.crew.Fail):
                 self.mesclar()
         self.assertFalse(self.comandos("run", "rerun"))

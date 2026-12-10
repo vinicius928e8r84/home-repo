@@ -9,7 +9,7 @@ import types
 import unittest
 from unittest import mock
 
-from scripts import crew_causa
+from scripts import time_causa
 from scripts.test_crew import CrewCase
 
 CAUSAS = [
@@ -51,76 +51,76 @@ class UmaCausaPorTexto(unittest.TestCase):
         for causa, tipo, texto in CAUSAS:
             with self.subTest(texto=texto[:50]):
                 visto = estado(outcome=dict(type=tipo, message=texto))
-                self.assertEqual(crew_causa.da_parada(visto, AGORA), causa)
+                self.assertEqual(time_causa.da_parada(visto, AGORA), causa)
 
     def test_turno_bom_nao_e_parada(self):
-        self.assertIsNone(crew_causa.da_parada(estado(), AGORA))
+        self.assertIsNone(time_causa.da_parada(estado(), AGORA))
 
     def test_erro_de_um_turno_que_ainda_trabalha_nao_e_parada(self):
         visto = estado(state="working", outcome=dict(type="error", message="fetch failed"))
-        self.assertIsNone(crew_causa.da_parada(visto, AGORA))
+        self.assertIsNone(time_causa.da_parada(visto, AGORA))
 
     def test_estado_sem_pid_nem_batida_nao_diz_nada(self):
-        self.assertIsNone(crew_causa.da_parada(dict(state="starting"), AGORA))
+        self.assertIsNone(time_causa.da_parada(dict(state="starting"), AGORA))
 
 
 class PiVivoOuNao(unittest.TestCase):
     def test_pid_morto_diz_pi_saiu(self):
-        self.assertEqual(crew_causa.da_parada(estado(pid=pid_morto()), AGORA), "Pi saiu")
+        self.assertEqual(time_causa.da_parada(estado(pid=pid_morto()), AGORA), "Pi saiu")
 
     def test_pid_morto_diz_pi_saiu_mesmo_trabalhando(self):
-        self.assertEqual(crew_causa.da_parada(estado(state="working", pid=pid_morto()), AGORA), "Pi saiu")
+        self.assertEqual(time_causa.da_parada(estado(state="working", pid=pid_morto()), AGORA), "Pi saiu")
 
     def test_pid_vivo_com_batida_velha_diz_congelado(self):
-        visto = estado(beat=iso(crew_causa.BATIDA_VELHA_SEGUNDOS + 5))
-        self.assertEqual(crew_causa.da_parada(visto, AGORA), "congelado")
+        visto = estado(beat=iso(time_causa.BATIDA_VELHA_SEGUNDOS + 5))
+        self.assertEqual(time_causa.da_parada(visto, AGORA), "congelado")
 
     def test_pid_vivo_com_batida_recente_nao_parou(self):
-        visto = estado(beat=iso(crew_causa.BATIDA_VELHA_SEGUNDOS - 5))
-        self.assertIsNone(crew_causa.da_parada(visto, AGORA))
+        visto = estado(beat=iso(time_causa.BATIDA_VELHA_SEGUNDOS - 5))
+        self.assertIsNone(time_causa.da_parada(visto, AGORA))
 
     def test_pid_morto_com_batida_velha_diz_pi_saiu(self):
         visto = estado(pid=pid_morto(), beat=iso(3600))
-        self.assertEqual(crew_causa.da_parada(visto, AGORA), "Pi saiu")
+        self.assertEqual(time_causa.da_parada(visto, AGORA), "Pi saiu")
 
     def test_pi_que_saiu_depois_de_um_erro_guarda_a_causa_do_erro(self):
         visto = estado(pid=pid_morto(), outcome=dict(type="error", message="ENOSPC: no space left on device, write"))
-        self.assertEqual(crew_causa.da_parada(visto, AGORA), "disco")
+        self.assertEqual(time_causa.da_parada(visto, AGORA), "disco")
 
     def test_estado_gone_nao_e_causa(self):
-        self.assertIsNone(crew_causa.da_parada(estado(state="gone", pid=pid_morto()), AGORA))
+        self.assertIsNone(time_causa.da_parada(estado(state="gone", pid=pid_morto()), AGORA))
 
     def test_pid_estranho_nao_derruba_a_leitura(self):
         for pid in ("abc", 0, -4, None, True):
             with self.subTest(pid=pid):
-                self.assertIsNone(crew_causa.da_parada(estado(pid=pid), AGORA))
+                self.assertIsNone(time_causa.da_parada(estado(pid=pid), AGORA))
 
 
 class ConferirOPid(unittest.TestCase):
     def test_o_pid_deste_processo_esta_vivo(self):
-        self.assertTrue(crew_causa.vivo(os.getpid()))
+        self.assertTrue(time_causa.vivo(os.getpid()))
 
     def test_o_pid_de_um_filho_que_saiu_esta_morto(self):
-        self.assertFalse(crew_causa.vivo(pid_morto()))
+        self.assertFalse(time_causa.vivo(pid_morto()))
 
     def test_no_windows_a_lista_de_processos_decide_e_o_kill_nunca_roda(self):
         achado = '"python.exe","4242","Console","1","20.000 K"'
         vazio = "INFO: No tasks are running which match the specified criteria."
         with mock.patch("os.kill", side_effect=AssertionError("os.kill no Windows mata o processo")):
-            self.assertTrue(crew_causa.vivo(4242, "win32", lambda pid: achado))
-            self.assertFalse(crew_causa.vivo(4242, "win32", lambda pid: vazio))
-            self.assertFalse(crew_causa.vivo(4242, "win32", lambda pid: '"python.exe","4243","Console","1","20.000 K"'))
+            self.assertTrue(time_causa.vivo(4242, "win32", lambda pid: achado))
+            self.assertFalse(time_causa.vivo(4242, "win32", lambda pid: vazio))
+            self.assertFalse(time_causa.vivo(4242, "win32", lambda pid: '"python.exe","4243","Console","1","20.000 K"'))
 
     @unittest.skipUnless(sys.platform == "win32", "só no Windows")
     def test_no_windows_de_verdade_o_pid_deste_processo_vive_e_o_de_um_filho_morto_nao(self):
         with mock.patch("os.kill", side_effect=AssertionError("os.kill no Windows mata o processo")):
-            self.assertTrue(crew_causa.vivo(os.getpid()))
-            self.assertFalse(crew_causa.vivo(pid_morto()))
+            self.assertTrue(time_causa.vivo(os.getpid()))
+            self.assertFalse(time_causa.vivo(pid_morto()))
 
     @unittest.skipIf(sys.platform == "win32", "só no Linux e no Mac")
     def test_no_linux_o_kill_zero_so_confere(self):
         with mock.patch("os.kill") as kill:
-            self.assertTrue(crew_causa.vivo(4242, "linux"))
+            self.assertTrue(time_causa.vivo(4242, "linux"))
         kill.assert_called_once_with(4242, 0)
 
 

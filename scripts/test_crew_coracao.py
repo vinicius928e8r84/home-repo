@@ -14,7 +14,7 @@ VIGIA = "C:\\Python\\python.exe %USERPROFILE%\\home-repo\\scripts\\crew.py watch
 class Coracao(CrewCase):
     def setUp(self):
         super().setUp()
-        self.coracao = self.crew.module("crew_coracao")
+        self.coracao = self.crew.module("time_coracao")
         self.coracao.PULSO_SEGUNDOS = 0.05
 
     def batida(self):
@@ -76,7 +76,7 @@ class GuardaComPidVivo(CrewCase):
         self.crew.watcher_alive = lambda: False
         self.religados, self.mortos = [], []
         self.crew.start_watcher = self.religar
-        self.coracao = self.crew.module("crew_coracao")
+        self.coracao = self.crew.module("time_coracao")
         self.linha = VIGIA
         self.coracao.linha_de_comando = lambda pid: self.linha if pid == PID_VIVO else ""
         self.coracao.matar = self.matar
@@ -96,7 +96,7 @@ class GuardaComPidVivo(CrewCase):
     def prender_a_trava(self):
         self.trava_do_vigia = open(os.path.join(self.state, "watch.lock"), "a+b")
         self.addCleanup(self.trava_do_vigia.close)
-        self.assertTrue(self.crew.module("crew_fila").tentar_travar(self.trava_do_vigia))
+        self.assertTrue(self.crew.module("time_fila").tentar_travar(self.trava_do_vigia))
 
     def bater(self, minutos_atras, volta=True):
         marca = (self.agora - datetime.timedelta(minutes=minutos_atras)).isoformat(timespec="seconds")
@@ -183,13 +183,13 @@ class GuardaComPidVivo(CrewCase):
 
 class ReconheceOVigia(CrewCase):
     def test_le_a_linha_de_comando_de_um_processo_de_verdade(self):
-        coracao = self.crew.module("crew_coracao")
+        coracao = self.crew.module("time_coracao")
         self.assertIn("unittest", coracao.linha_de_comando(os.getpid()))
         self.assertFalse(coracao.e_o_vigia(os.getpid()))
 
     def test_reconhece_so_o_comando_watch_do_crew(self):
-        coracao = self.crew.module("crew_coracao")
-        for linha, vigia in [(VIGIA, True), ("python scripts/crew.py watch", True), ("python crew.py guard", False),
+        coracao = self.crew.module("time_coracao")
+        for linha, vigia in [(VIGIA, True), ("python scripts/crew.py watch", True), ("python scripts/time_cli.py watch", True), ("python crew.py guard", False),
                              ("python crew.py watcher", False), ("", False)]:
             coracao.linha_de_comando = lambda pid, linha=linha: linha
             self.assertEqual(coracao.e_o_vigia(1), vigia, linha)

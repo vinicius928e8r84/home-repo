@@ -44,7 +44,7 @@ MAC_DA_PESQUISA = mac(livre_pct=41, carga5="2.09", disco_kb=20 * 1024 * 1024)
 class RecursosCase(CrewCase):
     def setUp(self):
         super().setUp()
-        self.modulo = self.crew.module("crew_recursos")
+        self.modulo = self.crew.module("time_recursos")
         self.leituras = dict(pc=pc(5000, 10, 1, 100), vps=vps(), mac=mac())
         self.modulo.ler = self.ler
 
@@ -322,7 +322,7 @@ class Leitura:
 class NoVigia(VigiaCase):
     def setUp(self):
         super().setUp()
-        self.modulo = self.crew.module("crew_recursos")
+        self.modulo = self.crew.module("time_recursos")
         self.disparar_real = self.modulo.disparar_original
         self.disparos = []
         self.terminou = True
@@ -363,7 +363,7 @@ class NoVigia(VigiaCase):
         self.modulo.subprocess = types.SimpleNamespace(Popen=lambda argv, **kw: abertos.append(argv) or Leitura(False), DEVNULL=-3)
         self.disparar_real()
         self.assertEqual(len(abertos), 1)
-        self.assertEqual(os.path.basename(abertos[0][1]), "crew.py")
+        self.assertEqual(os.path.basename(abertos[0][1]), "time_cli.py")
         self.assertEqual(abertos[0][-1], "recursos")
 
 if __name__ == "__main__":

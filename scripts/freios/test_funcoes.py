@@ -48,9 +48,9 @@ class TesteDeFuncoes(unittest.TestCase):
         achados = self.verificar(arquivos, excecoes)
         self.assertEqual([a.arquivo for a in achados], ["scripts/outro.py"])
 
-    def test_a_excecao_do_crew_esta_na_configuracao_do_repo(self):
+    def test_a_excecao_do_time_cli_esta_na_configuracao_do_repo(self):
         ctx = contexto_de_memoria({})
-        self.assertTrue(ctx.excecao("funcoes", "scripts/crew.py"))
+        self.assertTrue(ctx.excecao("funcoes", "scripts/time_cli.py"))
         self.assertFalse(ctx.excecao("funcoes", "scripts/freios/freios.py"))
 
 

@@ -25,8 +25,8 @@ Quem chama diz o que quer, em palavras soltas:
 
 ## A volta das PRs
 
-1. Rode, na raiz do home-repo, `python -m scripts.crew_triagem`. Ele lista as PRs abertas de todo repo do `repos.json`, cada uma com o `estado` do Vigia (o mesmo do `crew.py board`), os checks que falharam com o link, o `autor` (o Worker do branch, e se ele já fechou) e os `revisores` (os Workers `--type review` abertos cujo `--done` cita `#<n> `). Um repo em `erros` não foi lido: diga isso no resultado em vez de supor que ele não tem PR.
-2. Rode `python scripts/crew.py board` para as Decisões abertas e o estado de cada Worker.
+1. Rode, na raiz do home-repo, `python -m scripts.time_triagem`. Ele lista as PRs abertas de todo repo do `repos.json`, cada uma com o `estado` do Vigia (o mesmo do `time_cli.py board`), os checks que falharam com o link, o `autor` (o Worker do branch, e se ele já fechou) e os `revisores` (os Workers `--type review` abertos cujo `--done` cita `#<n> `). Um repo em `erros` não foi lido: diga isso no resultado em vez de supor que ele não tem PR.
+2. Rode `python scripts/time_cli.py board` para as Decisões abertas e o estado de cada Worker.
 3. Dê a cada PR o primeiro estado da tabela abaixo, de cima para baixo, cujo sinal bate.
 4. Dê o passo de toda PR **parada**: o dono do passo é o Chief; ou é um Worker fechado, caído ou ocioso sem ter dado o passo; ou o passo é do Dono e a Decisão não foi registrada.
 5. Responda com uma linha por PR, `repo#n · estado · próximo passo · quem · atualizada`, e as paradas primeiro, com o passo que você deu em cada uma. Ao Dono vai só o que muda para ele: as PRs em "espera o dono".
@@ -51,10 +51,10 @@ Um "Registro da PR" vermelho velho ao lado de um verde no mesmo head não é fal
 
 ### O passo de cada dono
 
-- **Chief, falta revisor**: `python scripts/crew.py spawn <repo> rev-<n> --type review` com um `--done` que cite `#<n> ` (o número seguido de espaço): é por ele que o Vigia e esta volta reconhecem o revisor.
+- **Chief, falta revisor**: `python scripts/time_cli.py spawn <repo> rev-<n> --type review` com um `--done` que cite `#<n> ` (o número seguido de espaço): é por ele que o Vigia e esta volta reconhecem o revisor.
 - **Chief, falta prova em lote**: a prova segue as regras de prova do Dono na Wiki (`wiki/index.md`); uma corrida prova todas as PRs do lote naquela máquina.
-- **Chief, pronta para mesclar**: a regra de quem mescla o quê está na Wiki (`wiki/index.md`). Merge que é do Dono vira Decisão: `python scripts/crew.py ask "<a PR e o que ela muda>" --recommend "<mesclar ou não, e por quê>" --para dono`.
-- **Worker que não age**: aberto e parado, `python scripts/crew.py tell <nome> "<o passo>"`; caído, `python scripts/crew.py retomar <nome>`; fechado ou ausente, um Worker novo com o passo no `--request` e a PR no `--context`.
+- **Chief, pronta para mesclar**: a regra de quem mescla o quê está na Wiki (`wiki/index.md`). Merge que é do Dono vira Decisão: `python scripts/time_cli.py ask "<a PR e o que ela muda>" --recommend "<mesclar ou não, e por quê>" --para dono`.
+- **Worker que não age**: aberto e parado, `python scripts/time_cli.py tell <nome> "<o passo>"`; caído, `python scripts/time_cli.py retomar <nome>`; fechado ou ausente, um Worker novo com o passo no `--request` e a PR no `--context`.
 
 ## Issues
 
@@ -74,7 +74,7 @@ Issue sem rótulo vai para `needs-triage`; de lá, para um dos outros quatro. `n
 5. **Aplique**:
    - `ready-for-agent`: comente um brief de Worker, no formato de [AGENT-BRIEF.md](AGENT-BRIEF.md).
    - `ready-for-human`: o mesmo brief, dizendo por que um Worker não faz.
-   - `needs-info`: comente as notas de triagem (modelo abaixo); se quem responde é o Dono, registre também as perguntas como Decisão (`crew.py ask --para dono`).
+   - `needs-info`: comente as notas de triagem (modelo abaixo); se quem responde é o Dono, registre também as perguntas como Decisão (`time_cli.py ask --para dono`).
    - `wontfix`: feche com um comentário. Já feito: aponte onde vive no código. Recusado: dê o motivo que dura (escopo, limite técnico, escolha feita), não um "agora não".
    - `needs-triage`: só o rótulo, e um comentário se houve progresso.
 

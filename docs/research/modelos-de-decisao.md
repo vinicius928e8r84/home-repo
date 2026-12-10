@@ -5,7 +5,7 @@ Pesquisa pedida pelo Dono em 25/11/2026: onde "JEV e modelos de decisão como o 
 ## Resposta curta
 
 - "JEV" é o **Jev**, o modelo da **TypeSafe AI** lançado em setembro de 2026. Só achei essa leitura. Ele não escreve texto: recebe um estado e perguntas fechadas e devolve a resposta com a probabilidade, em cerca de 100 ms, por US$ 0,042 o milhão de tokens.
-- Ele não substitui o modelo de um Worker. Serve dentro do código do Time (`crew.py`, Vigia, checks), nos pontos em que hoje um regex, o Chief ou o Dono fazem um julgamento pequeno e repetido.
+- Ele não substitui o modelo de um Worker. Serve dentro do código do Time (`time_cli.py`, Vigia, checks), nos pontos em que hoje um regex, o Chief ou o Dono fazem um julgamento pequeno e repetido.
 - O que mais vale é o método, que não pede o Jev: o código decide, o modelo só responde perguntas pequenas e tipadas, e a probabilidade diz se o código age, confirma ou sobe. Duas das três primeiras oportunidades usam só o método.
 - O Jev entra primeiro em sombra, medido contra o nosso histórico. Ele pede conta, chave e texto nosso indo a um terceiro: decisões do Dono.
 - Quatro dos oito atritos de hoje são defeito de código e se consertam sem modelo.
@@ -91,8 +91,8 @@ De `decisions.jsonl` e `events.jsonl`, de 23/11 06:47 a 25/11 05:30:
 - Das 88 respostas a Decisões, 40 começam com "Chief": ele respondeu o que estava registrado para o Dono, com mediana de 1,7 min. As outras 48 levaram 13 min de mediana e 95 min no percentil 90.
 - A primeira Pergunta ao Chief é de 24/11 22:43 (commit `f92b8bd`). Depois dela ainda entraram 20 Decisões; das 16 já respondidas, 15 respostas começam com "Chief".
 - 10 pedidos são só um link de Rodada para repassar. 14 respostas dizem "como recomendado" ou equivalente. D81, D82 e D83 receberam a mesma resposta.
-- 29 alarmes de "parado" em 19 Workers; 6 Workers repetiram, um deles 5 vezes. A regra é um regex sobre 40 linhas da tela (`ESPERA` em `scripts/crew_alarmes.py`).
-- Já é decisão tipada e funciona: `Veredito`, `Risco`, `Head` e `Atenção` no Registro da PR, `decidir()` em `scripts/crew_prs.py` e o tipo da Tarefa em `model_routing.json`.
+- 29 alarmes de "parado" em 19 Workers; 6 Workers repetiram, um deles 5 vezes. A regra é um regex sobre 40 linhas da tela (`ESPERA` em `scripts/time_alarmes.py`).
+- Já é decisão tipada e funciona: `Veredito`, `Risco`, `Head` e `Atenção` no Registro da PR, `decidir()` em `scripts/time_prs.py` e o tipo da Tarefa em `model_routing.json`.
 
 ## 3. Onde encaixa em cada fase
 
@@ -129,7 +129,7 @@ Ordenadas pela relação entre o ganho e o custo somado ao risco. Motor: **C** �
 
 **Pronto quando**
 
-- [ ] `crew.py ask` exige `--tipo` com um valor de uma lista fechada (`escopo`, `gasto`, `irreversivel`, `acesso`, `tecnica`, `link`) e falha dizendo os válidos.
+- [ ] `time_cli.py ask` exige `--tipo` com um valor de uma lista fechada (`escopo`, `gasto`, `irreversivel`, `acesso`, `tecnica`, `link`) e falha dizendo os válidos.
 - [ ] Uma tabela, num arquivo só, liga cada tipo ao destinatário: `tecnica` e `link` vão ao Chief e os outros ao Dono. O brief deixa de pedir `--para`.
 - [ ] O Chief sobe uma Pergunta ao Dono com um comando, levando o texto e a recomendação.
 - [ ] O brief explica cada tipo em uma linha, com um exemplo.
@@ -143,7 +143,7 @@ Ordenadas pela relação entre o ganho e o custo somado ao risco. Motor: **C** �
 **Pronto quando**
 
 - [ ] O brief pede, em PR de Atenção ALTA, uma linha `Prova em:` com um valor de uma lista fechada, num arquivo só: `anki-windows`, `mac`, `iphone`, `navegador`, `github`, `vps`.
-- [ ] `scripts/crew_prs.py` lê a linha nas PRs abertas dos três repos, e o Quadro mostra, por recurso, as PRs ALTA que esperam prova.
+- [ ] `scripts/time_prs.py` lê a linha nas PRs abertas dos três repos, e o Quadro mostra, por recurso, as PRs ALTA que esperam prova.
 - [ ] Com duas ou mais no mesmo recurso, o Vigia avisa o Chief uma vez: "lote pronto".
 - [ ] PR ALTA sem a linha aparece como "recurso não dito".
 
@@ -171,7 +171,7 @@ A bancada só mede: nenhuma resposta dela chega a um Worker.
 | Atrito | Onde cai |
 |---|---|
 | Registro da PR vermelho até o rerun | Código: falta o gatilho ([#47](https://github.com/vinicius928e8r84/home-repo/issues/47)). |
-| IDs de Decisão repetidos | Código: `next_id` em `scripts/crew_conversa.py` soma 1 à quantidade de ids distintos; um número pulado faz a conta cair num id já usado, que sai de novo a cada pedido (D87 saiu 4 vezes). |
+| IDs de Decisão repetidos | Código: `next_id` em `scripts/time_conversa.py` soma 1 à quantidade de ids distintos; um número pulado faz a conta cair num id já usado, que sai de novo a cada pedido (D87 saiu 4 vezes). |
 | Teto de agentes | Código: fila e leitura de recursos ([#49](https://github.com/vinicius928e8r84/home-repo/issues/49)). |
 | Avisos do Vigia atrasados ou repetidos | Código na entrega; o "parado" repetido é a oportunidade 4. |
 | Quem decide: Dono, Chief ou Worker | Oportunidade 1; a 3 mede se um modelo faz melhor. |

@@ -14,7 +14,7 @@ from scripts.test_crew_empurrar import MaquinaEmpurra
 class Repasse(MaquinaEmpurra):
     def setUp(self):
         super().setUp()
-        self.frota = self.crew.module("crew_frota")
+        self.frota = self.crew.module("time_frota")
         self.enviados = []
         self.resposta = dict(ok=True)
 
@@ -34,7 +34,7 @@ class Repasse(MaquinaEmpurra):
     def analisar(self, argv):
         visto = {}
         fluxo = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
-        with mock.patch("sys.argv", ["crew.py"] + argv), mock.patch("sys.stdout", fluxo), mock.patch("sys.stderr", fluxo),                 mock.patch.object(self.frota, "roteador", lambda a: visto.setdefault("a", a) and (lambda a: None)):
+        with mock.patch("sys.argv", ["time_cli.py"] + argv), mock.patch("sys.stdout", fluxo), mock.patch("sys.stderr", fluxo),                 mock.patch.object(self.frota, "roteador", lambda a: visto.setdefault("a", a) and (lambda a: None)):
             self.crew.main()
         return visto["a"]
 
@@ -121,7 +121,7 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
 class PedidoDaMaquina(Repasse):
     def pedir(self, para="chief"):
         self.add_worker("pc-job")
-        conversa = self.crew.module("crew_conversa")
+        conversa = self.crew.module("time_conversa")
         local = conversa.register("pc-job", "home", dict(question="qual banco?", recommend="sqlite"), para)
         self.watch()
         return local["id"]
@@ -143,7 +143,7 @@ class PedidoDaMaquina(Repasse):
         self.pedir()
         for arquivo in (self.crew.EVENTS, self.crew.DECISIONS):
             os.remove(arquivo)
-        self.crew.module("crew_conversa").register("pc-job", "home", dict(question="segunda?"), "chief")
+        self.crew.module("time_conversa").register("pc-job", "home", dict(question="segunda?"), "chief")
         self.watch()
         with self.na_vps():
             perguntas = sorted(d["question"] for d in self.crew.decisions().values())
@@ -158,9 +158,9 @@ class PedidoDaMaquina(Repasse):
     def test_aviso_de_worker_do_pc_chega_ao_chief(self):
         self.add_worker("pc-job")
         with mock.patch.dict(os.environ, {"CREW_AGENT_NAME": "pc-job"}):
-            self.crew.module("crew_conversa").tell(types.SimpleNamespace(message="terminei a parte 1"))
+            self.crew.module("time_conversa").tell(types.SimpleNamespace(message="terminei a parte 1"))
         with self.na_vps():
-            self.crew.module("crew_coracao").Coracao(CHIEF).bater(CHIEF)
+            self.crew.module("time_coracao").Coracao(CHIEF).bater(CHIEF)
         self.watch()
         with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
             self.assertIn("pc-job (pc) avisa o chief: terminei a parte 1", f.read())
@@ -173,10 +173,10 @@ class PedidoDaMaquina(Repasse):
             os.environ.pop("CREW_CHIEF_EM", None)
             with open(self.crew.HEARTBEAT, "w", encoding="utf-8") as f:
                 json.dump(dict(chief="maquina"), f)
-            self.crew.module("crew_conversa").tell(types.SimpleNamespace(message="sem variável"))
+            self.crew.module("time_conversa").tell(types.SimpleNamespace(message="sem variável"))
         self.assertFalse(os.path.exists(os.path.join(self.crew.STATE, "_chief", "chief.inbox")))
         with self.na_vps():
-            self.crew.module("crew_coracao").Coracao(CHIEF).bater(CHIEF)
+            self.crew.module("time_coracao").Coracao(CHIEF).bater(CHIEF)
         self.watch()
         with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
             self.assertIn("pc-job (pc) avisa o chief: sem variável", f.read())
@@ -184,7 +184,7 @@ class PedidoDaMaquina(Repasse):
     def test_aviso_do_pc_chega_a_caixa_do_chief_mesmo_com_o_vigia_da_vps_parado(self):
         self.add_worker("pc-job")
         with mock.patch.dict(os.environ, {"CREW_AGENT_NAME": "pc-job"}):
-            self.crew.module("crew_conversa").tell(types.SimpleNamespace(message="vigia parado"))
+            self.crew.module("time_conversa").tell(types.SimpleNamespace(message="vigia parado"))
         self.watch()
         with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
             self.assertIn("pc-job (pc) avisa o chief: vigia parado", f.read())
@@ -202,7 +202,7 @@ class VigiaDaVpsComWorkerSoNaMaquina(Repasse):
 
     def test_o_vigia_da_vps_para_quando_o_pc_ficou_sem_worker(self):
         self.worker_no_pc()
-        maquinas = self.crew.module("crew_maquinas")
+        maquinas = self.crew.module("time_maquinas")
         with self.na_vps():
             maquinas.gravar_ficha("pc", dict(maquinas.ficha_de("pc"), abertos=[]))
         self.assertEqual(self.vigia_da_vps()["stopped"], "no open workers for 10 minutes")
@@ -227,7 +227,7 @@ class VigiaDaVpsComWorkerSoNaMaquina(Repasse):
 
 class FilaDaMaquina(VigiaDaVpsComWorkerSoNaMaquina):
     def na_fila_do_pc(self, nome="t-job"):
-        fila = self.crew.module("crew_fila")
+        fila = self.crew.module("time_fila")
         fila.gravar([dict(name=nome, tipo="implement", t=self.clock.now, desde="agora", espera="sem Folga no PC", pedido=dict(repo="Test", task="job"))])
         with mock.patch.object(fila, "rodada", lambda: None):
             self.watch()
@@ -310,7 +310,7 @@ class VigiaDaMaquina(Repasse):
             self.assertEqual(self.frota.iniciar_vigia(), "w9:p7")
         criar = next(c for c in chamadas if c[:2] == ("tab", "create"))
         self.assertIn("CREW_CHIEF_EM=vps", criar)
-        self.assertTrue(chamadas[-1][-1].endswith("crew.py watch --chief maquina"))
+        self.assertTrue(chamadas[-1][-1].endswith("time_cli.py watch --chief maquina"))
 
 if __name__ == "__main__":
     unittest.main()

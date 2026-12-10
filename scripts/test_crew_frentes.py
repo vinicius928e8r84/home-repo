@@ -7,7 +7,7 @@ import sys
 import types
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.time_pasta import pasta_temporaria
 from scripts.test_crew import HERE
 from scripts.test_crew_mesa import MesaCase
 
@@ -63,7 +63,7 @@ class FrentesCase(MesaCase):
             json.dump({"Test": dict(path=self.repo, remote="https://github.com/%s.git" % SLUG, short="t", branch="pi/{task}", default_branch="main")}, f)
         os.environ["CREW_REPOS"] = repos
         self.github = GitHubGravado()
-        self.crew.module("crew_frentes").gh_api = self.github
+        self.crew.module("time_frentes").gh_api = self.github
 
     def texto(self, **campos):
         saida = io.StringIO()
@@ -197,7 +197,7 @@ class BoardAindaFunciona(unittest.TestCase):
         ambiente = {k: v for k, v in os.environ.items() if not k.startswith(("CREW_", "TIME_")) and k != "HERDR_PANE_ID"}
         ambiente.update(CREW_STATE_DIR=os.path.join(pasta, "estado"), CREW_REPOS=repos, CREW_LAVISH_HOSTS="", HOME=pasta, USERPROFILE=pasta)
         for comando in ("mesa", "board"):
-            saida = subprocess.run([sys.executable, os.path.join(HERE, "crew.py"), comando, "--json"], capture_output=True, text=True,
+            saida = subprocess.run([sys.executable, os.path.join(HERE, "time_cli.py"), comando, "--json"], capture_output=True, text=True,
                                    encoding="utf-8", env=ambiente, timeout=60, check=False)
             self.assertEqual(saida.returncode, 0, saida.stderr)
             self.assertEqual(json.loads(saida.stdout)["frentes"], [])

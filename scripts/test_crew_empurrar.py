@@ -24,13 +24,13 @@ class MaquinaEmpurra(VigiaCase):
             f.write("0")
         self.rede_caiu = False
         self.pacotes = []
-        self.empurrar = self.crew.module("crew_empurrar")
+        self.empurrar = self.crew.module("time_empurrar")
         os.environ["CREW_CHIEF_EM"] = "vps"
         self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
         mock.patch.object(self.empurrar, "enviar", self.enviar).start()
         mock.patch.object(self.empurrar, "INTERVALO", 0).start()
         self.lugar = "pc"
-        mock.patch.object(self.crew.module("crew_recursos"), "aqui", lambda: self.lugar).start()
+        mock.patch.object(self.crew.module("time_recursos"), "aqui", lambda: self.lugar).start()
         self.addCleanup(mock.patch.stopall)
 
     @contextlib.contextmanager
@@ -54,12 +54,12 @@ class MaquinaEmpurra(VigiaCase):
             raise OSError("ssh: connect to host vps: Network is unreachable")
         self.pacotes.append(pacote)
         with self.na_vps(), mock.patch("sys.stdin", io.StringIO(json.dumps(pacote))):
-            return self.crew.module("crew_maquinas").receber(types.SimpleNamespace(maquina="pc"))
+            return self.crew.module("time_maquinas").receber(types.SimpleNamespace(maquina="pc"))
 
     def vigia_da_vps(self, minutos=1):
         self.clock.now += minutos * 60
         with self.na_vps(), contextlib.redirect_stdout(io.StringIO()):
-            self.crew.module("crew_vigia").rodada(CHIEF)
+            self.crew.module("time_vigia").rodada(CHIEF)
         caixa = os.path.join(self.vps, "_chief", "chief.inbox")
         if not os.path.exists(caixa):
             return []

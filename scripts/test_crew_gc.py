@@ -40,9 +40,9 @@ def listagem(procs=(), porta=(), travas=()):
 class GcCase(CrewCase):
     def setUp(self):
         super().setUp()
-        self.gc = self.crew.module("crew_gc")
+        self.gc = self.crew.module("time_gc")
         self.lugar = "vps"
-        mock.patch.object(self.crew.module("crew_recursos"), "aqui", lambda: self.lugar).start()
+        mock.patch.object(self.crew.module("time_recursos"), "aqui", lambda: self.lugar).start()
         self.addCleanup(mock.patch.stopall)
         self.leituras = dict(vps=listagem(), mac=listagem())
         self.mortos = []
@@ -278,7 +278,7 @@ class Leitura:
 class NoVigia(VigiaCase):
     def setUp(self):
         super().setUp()
-        self.modulo = self.crew.module("crew_gc")
+        self.modulo = self.crew.module("time_gc")
         self.disparos = []
         self.terminou = True
         self.modulo.disparar = lambda: self.disparos.append(self.clock.now) or Leitura(self.terminou)
@@ -296,7 +296,7 @@ class NoVigia(VigiaCase):
     def test_o_vigia_de_uma_maquina_de_trabalho_tambem_roda(self):
         os.environ["CREW_CHIEF_EM"] = "vps"
         self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
-        self.crew.module("crew_empurrar").rodada = lambda: None
+        self.crew.module("time_empurrar").rodada = lambda: None
         self.rodada()
         self.assertEqual(len(self.disparos), 1)
 
@@ -310,7 +310,7 @@ class NoVigia(VigiaCase):
         abertos = []
         self.modulo.subprocess = types.SimpleNamespace(Popen=lambda argv, **kw: abertos.append(argv) or Leitura(False), DEVNULL=-3)
         self.modulo.disparar_original()
-        self.assertEqual([os.path.basename(abertos[0][1]), abertos[0][-1]], ["crew.py", "gc"])
+        self.assertEqual([os.path.basename(abertos[0][1]), abertos[0][-1]], ["time_cli.py", "gc"])
 
 
 @unittest.skipUnless(sys.platform.startswith("linux") and all(shutil.which(p) for p in ("flock", "lslocks", "bash")), "o processo plantado usa bash, flock e lslocks do Linux")

@@ -11,7 +11,7 @@ import unittest
 from scripts.test_crew import CrewCase
 from scripts.test_crew_remote import FAKE_SSH
 
-CREW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crew.py")
+CREW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "time_cli.py")
 LINK_PC = "http://pc.exemplo:4387/session/aaaa111122223333"
 LINK_VPS = "http://vps.exemplo:4387/session/bbbb111122223333"
 TITULO = "## Precisa do dono"
@@ -66,10 +66,10 @@ class DonoCase(CrewCase):
 
     def decisao(self, pergunta="posso gastar?", para="dono"):
         args = dict(question=pergunta, recommend="sim", para=para, worker="t-job", repo=None)
-        return self.crew.module("crew_conversa").ask(types.SimpleNamespace(**args))
+        return self.crew.module("time_conversa").ask(types.SimpleNamespace(**args))
 
     def dono(self, acao, valor):
-        return self.crew.module("crew_dono").comando(types.SimpleNamespace(acao=acao, valor=valor))
+        return self.crew.module("time_dono").comando(types.SimpleNamespace(acao=acao, valor=valor))
 
 
 class SecaoNoTopo(DonoCase):

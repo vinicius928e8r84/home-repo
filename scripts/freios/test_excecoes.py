@@ -47,12 +47,12 @@ class TesteDoArquivoUnicoDeExcecoes(unittest.TestCase):
                 with self.subTest(categoria=categoria, glob=item["glob"]):
                     self.assertTrue(item["motivo"].strip())
 
-    def test_crew_py_e_a_excecao_do_dono_em_tamanho_comentarios_funcoes_e_ruff(self):
+    def test_time_cli_py_e_a_excecao_do_dono_em_tamanho_comentarios_funcoes_e_ruff(self):
         for categoria in ("tamanho", "comentarios", "funcoes", "ruff"):
-            self.assertIn("scripts/crew.py", globs(categoria))
+            self.assertIn("scripts/time_cli.py", globs(categoria))
 
     def test_o_contexto_usa_o_mesmo_arquivo(self):
-        self.assertTrue(contexto_de_memoria({}).excecao("ruff", "scripts/crew.py"))
+        self.assertTrue(contexto_de_memoria({}).excecao("ruff", "scripts/time_cli.py"))
 
 
 if __name__ == "__main__":

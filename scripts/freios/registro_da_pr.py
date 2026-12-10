@@ -30,6 +30,7 @@ SEM_ISSUE = "Sem issue"
 CAMINHOS_SENSIVEIS = (
     "scripts/freios/",
     ".github/",
+    "scripts/time_cli.py",
     "scripts/crew.py",
     ".pi/",
     "model_routing.json",

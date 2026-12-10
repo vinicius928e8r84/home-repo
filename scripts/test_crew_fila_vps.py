@@ -39,7 +39,7 @@ class QuandoOSpawnNaoFixaAMaquina(FilaCase):
         self.assertEqual(self.ssh_feitos, ["vps"])
 
     def test_na_vps_o_repo_sem_clone_espera_em_vez_de_cair_nela_mesma(self):
-        self.crew.module("crew_recursos").aqui = lambda: "vps"
+        self.crew.module("time_recursos").aqui = lambda: "vps"
         self.clonado = False
         feito = self.onde()
         self.assertTrue(feito["queued"])
@@ -65,7 +65,7 @@ class QuandoAFilaLeOsClonesNaVps(FilaCase):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
         for task in ("um", "dois", "tres"):
             self.spawn(task, host=None)
-        fila = self.crew.module("crew_fila")
+        fila = self.crew.module("time_fila")
         self.clock.now += 60
         self.ssh_feitos.clear()
         fila.rodada()

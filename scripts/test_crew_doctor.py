@@ -13,15 +13,15 @@ VERSAO_DO_LAVISH = "0.1.99"
 class DoctorCase(CrewCase):
     def setUp(self):
         super().setUp()
-        self.doctor = self.crew.module("crew_doctor")
-        self.recursos = self.crew.module("crew_recursos")
+        self.doctor = self.crew.module("time_doctor")
+        self.recursos = self.crew.module("time_recursos")
         self.maquina = "vps"
         self.leituras = dict(pc=pc(8000, 10, 1, 100), vps=vps())
         self.recursos.aqui = lambda: self.maquina
         self.recursos.ler = lambda maquina: self.leituras[maquina]
         self.fora = set()
         self.chamadas = []
-        self.crew.module("crew_remote").ssh = self.ssh
+        self.crew.module("time_remote").ssh = self.ssh
         self.config = os.path.join(self.tmp, "herdr.toml")
         self.escrever(self.config, "[session]\nresume_agents_on_restore = false\n")
         os.environ["HERDR_CONFIG_PATH"] = self.config
@@ -92,11 +92,11 @@ class TudoCerto(DoctorCase):
 class CadaFalha(DoctorCase):
     def test_disco_abaixo_do_minimo(self):
         self.leituras["vps"] = vps(disco_gb=4)
-        self.assertFalha("disco", "4,0 GB livres (mínimo 10)", "crew.py close")
+        self.assertFalha("disco", "4,0 GB livres (mínimo 10)", "time_cli.py close")
 
     def test_memoria_abaixo_do_minimo(self):
         self.leituras["vps"] = vps(livre_kb=2 * 1024 * 1024)
-        self.assertFalha("memória", "2,0 GB livres (mínimo 3)", "crew.py close")
+        self.assertFalha("memória", "2,0 GB livres (mínimo 3)", "time_cli.py close")
 
     def test_leitura_da_maquina_que_falha_aparece_no_disco_e_na_memoria(self):
         self.leituras["vps"] = "lixo"
@@ -104,7 +104,7 @@ class CadaFalha(DoctorCase):
         for coisa in ("disco", "memória"):
             achada = next(v for v in resposta["verificacoes"] if v["coisa"] == coisa)
             self.assertFalse(achada["ok"])
-            self.assertIn("crew.py recursos", achada["conserto"])
+            self.assertIn("time_cli.py recursos", achada["conserto"])
 
     def test_vps_fora_de_alcance(self):
         self.maquina = "pc"
@@ -118,7 +118,7 @@ class CadaFalha(DoctorCase):
     def test_vigia_parado_com_worker_aberto(self):
         self.crew.watcher_alive = lambda: False
         self.crew.workers = lambda include_closed=False: [dict(name="home-t1")]
-        self.assertFalha("Vigia", "home-t1", "crew.py guard")
+        self.assertFalha("Vigia", "home-t1", "time_cli.py guard")
 
     def test_herdr_com_o_restore_de_agentes_ligado(self):
         self.escrever(self.config, "[session]\nresume_agents_on_restore = true\n")

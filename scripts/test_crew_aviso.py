@@ -5,7 +5,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from scripts.crew_pasta import pasta_temporaria, sem_o_time
+from scripts.time_pasta import pasta_temporaria, sem_o_time
 
 ROOT = Path(__file__).resolve().parent.parent
 PANE = "w3:p3"
@@ -54,7 +54,7 @@ class ExtensaoDeAviso(unittest.TestCase):
         return json.loads(feito.stdout.strip().splitlines()[-1])
 
     def test_avisos_viram_uma_mensagem_invisivel_que_acorda(self):
-        saida = self.entregar("crew-aviso.ts", ["[crew] erro: a", "[crew] parado: b"])
+        saida = self.entregar("time-aviso.ts", ["[crew] erro: a", "[crew] parado: b"])
         self.assertEqual(len(saida["sent"]), 1)
         mensagem, opcoes = saida["sent"][0]
         self.assertEqual(mensagem, dict(customType="time", display=False, content="[crew] erro: a\n[crew] parado: b"))
@@ -63,47 +63,47 @@ class ExtensaoDeAviso(unittest.TestCase):
         self.assertIsNone(saida["left"])
 
     def test_resumo_entra_invisivel_sem_acordar(self):
-        saida = self.entregar("crew-aviso.ts", ["[resumo] Resumo 14:00–14:30: 3 turnos"])
+        saida = self.entregar("time-aviso.ts", ["[resumo] Resumo 14:00–14:30: 3 turnos"])
         self.assertEqual(len(saida["sent"]), 1)
         self.assertEqual(saida["sent"][0][1], dict(deliverAs="followUp", triggerTurn=False))
         self.assertFalse(saida["sent"][0][0]["display"])
 
     def test_resumo_e_avisos_vao_em_envios_separados(self):
-        saida = self.entregar("crew-aviso.ts", ["[resumo] r", "[crew] erro: a"])
+        saida = self.entregar("time-aviso.ts", ["[resumo] r", "[crew] erro: a"])
         self.assertEqual([envio[1]["triggerTurn"] for envio in saida["sent"]], [False, True])
 
     def test_falha_no_envio_devolve_as_linhas_para_a_caixa(self):
-        saida = self.entregar("crew-aviso.ts", ["[crew] erro: a"], falha=True)
+        saida = self.entregar("time-aviso.ts", ["[crew] erro: a"], falha=True)
         self.assertEqual(saida["sent"], [])
         self.assertIn("[crew] erro: a", saida["left"])
 
     def test_a_mensagem_de_volta_chega_antes_dos_avisos_da_caixa(self):
-        saida = self.entregar("crew-aviso.ts", ["[crew] erro: a"], volta="[crew] Retomada: voltou")
+        saida = self.entregar("time-aviso.ts", ["[crew] erro: a"], volta="[crew] Retomada: voltou")
         self.assertEqual(saida["sent"][0][0]["content"], "[crew] Retomada: voltou\n[crew] erro: a")
         self.assertFalse(os.path.exists(self.inbox.replace("inbox", "volta")))
 
     def test_conversa_que_nao_e_a_do_chief_nao_recebe_nada(self):
-        saida = self.entregar("crew-aviso.ts", ["[crew] erro: a"], conversa="teste-solto")
+        saida = self.entregar("time-aviso.ts", ["[crew] erro: a"], conversa="teste-solto")
         self.assertEqual(saida["sent"], [])
         self.assertIn("[crew] erro: a", saida["left"])
 
     def test_chief_aberto_a_moda_antiga_recebe_a_caixa_do_seu_painel(self):
-        saida = self.entregar("crew-aviso.ts", ["[crew] erro: a"], conversa="01a20882-antiga", caixa="w3_p3.inbox")
+        saida = self.entregar("time-aviso.ts", ["[crew] erro: a"], conversa="01a20882-antiga", caixa="w3_p3.inbox")
         self.assertEqual(saida["sent"][0][0]["content"], "[crew] erro: a")
         self.assertIsNone(saida["left"])
 
     def test_pi_de_teste_em_outro_painel_nao_recebe_a_caixa_do_chief_antigo(self):
-        saida = self.entregar("crew-aviso.ts", ["[crew] erro: a"], conversa="teste-solto", caixa="w3_p3.inbox", painel="w5:p9")
+        saida = self.entregar("time-aviso.ts", ["[crew] erro: a"], conversa="teste-solto", caixa="w3_p3.inbox", painel="w5:p9")
         self.assertEqual(saida["sent"], [])
         self.assertIn("[crew] erro: a", saida["left"])
 
     def test_painel_de_worker_nao_recebe_nada(self):
-        saida = self.entregar("crew-aviso.ts", ["[crew] erro: a"], worker=True)
+        saida = self.entregar("time-aviso.ts", ["[crew] erro: a"], worker=True)
         self.assertEqual(saida["sent"], [])
         self.assertIn("[crew] erro: a", saida["left"])
 
     def test_o_guarda_do_fim_de_turno_nao_digita_mais_na_caixa(self):
-        saida = self.entregar("crew-turnend-guard.ts", ["[crew] erro: a"])
+        saida = self.entregar("time-turnend-guard.ts", ["[crew] erro: a"])
         self.assertEqual(saida["users"], [])
         self.assertEqual(saida["sent"], [])
         self.assertIn("[crew] erro: a", saida["left"])

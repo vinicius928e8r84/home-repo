@@ -24,7 +24,7 @@ O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que
 | Claude Code | sim | 2.1.340, build nativo que se atualiza sozinho | quando falta, `npm install -g` da versão fixa 2.1.340 (o npm confere a integridade). Um Claude Code que já existe, como o nativo desta VPS, fica como está e o script só imprime a versão |
 | Pi 1.6.0 e pi-claude-bridge | sim | sim | já no script |
 | Herdr 0.9.5 e a ponte do PC | sim | sim | já no script |
-| `quota-axi` | 0.1.60 | 0.1.69 | npm global em `~/.local`; `scripts/crew_cota.py` precisa dele |
+| `quota-axi` | 0.1.60 | 0.1.69 | npm global em `~/.local`; `scripts/time_cota.py` precisa dele |
 | `ruff` 0.17.6 | sem rastro | instalado | `uv tool install` da versão fixa, com link em `/usr/local/bin`: o freios roda `ruff` do PATH, e um `ssh` sem login ou um serviço não têm `~/.local/bin` nele |
 | ESLint do freios | por checkout | por checkout | `npm ci --prefix scripts/freios` em cada clone; não é global |
 | `lavish-axi` | 0.1.98 pelo `npx` | pelo `npx -y` | roda sob demanda, não precisa instalar |
@@ -61,7 +61,7 @@ O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que
 
 | Item | Antiga | Nova | Como a nova ficou |
 |---|---|---|---|
-| Apelidos SSH `windows-pc`, `fm-mac`, `iphone8` e `vps` em `~/.ssh/config` | o `crew_recursos.py` lê o Mac pelo `fm-mac` | os quatro existem | o script confere se cada `Host` está lá; não escreve o arquivo, porque ele leva endereços e usuários do dono |
+| Apelidos SSH `windows-pc`, `fm-mac`, `iphone8` e `vps` em `~/.ssh/config` | o `time_recursos.py` lê o Mac pelo `fm-mac` | os quatro existem | o script confere se cada `Host` está lá; não escreve o arquivo, porque ele leva endereços e usuários do dono |
 | Chaves privadas `id_ed25519` e `id_ed25519_iphone8` | sim | presentes | o script confere existência e modo 600 |
 | `id_ed25519_teste_socio` | sem rastro | presente | não é do `vps-setup.sh` |
 | `authorized_keys` | sim | presente | o dono acrescenta as máquinas que devem entrar |

@@ -10,11 +10,11 @@ import unittest
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
-import crew_medida
-import crew_sessao
+import time_medida
+import time_sessao
 import test_crew_remote as remoto
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.time_pasta import pasta_temporaria
 from scripts.test_crew import CrewCase
 
 CORPO = """## Summary
@@ -87,7 +87,7 @@ class MedirTest(unittest.TestCase):
         gravar(os.path.join(self.pasta, "2.jsonl"), SEGUNDA)
 
     def test_as_somas_batem_com_a_conta_a_mao(self):
-        medida = crew_medida.medir([os.path.join(self.pasta, n) for n in ("1.jsonl", "2.jsonl")])
+        medida = time_medida.medir([os.path.join(self.pasta, n) for n in ("1.jsonl", "2.jsonl")])
         self.assertEqual((medida["entrada"], medida["saida"]), (2 + 3 + 1 + 4, 100 + 200 + 50 + 10))
         self.assertEqual((medida["cache_lido"], medida["cache_escrito"]), (1000 + 2000 + 3000 + 4000, 500 + 0 + 100 + 0))
         self.assertEqual(medida["turnos"], 3)
@@ -97,7 +97,7 @@ class MedirTest(unittest.TestCase):
         self.assertNotIn("cost", json.dumps(medida))
 
     def test_sem_arquivo_nada_soma(self):
-        medida = crew_medida.medir([os.path.join(self.pasta, "nao-existe.jsonl")])
+        medida = time_medida.medir([os.path.join(self.pasta, "nao-existe.jsonl")])
         self.assertEqual((medida["turnos"], medida["minutos"], medida["entrada"], medida["compactacoes"]), (0, 0, 0, []))
 
 
@@ -106,12 +106,12 @@ class Base(CrewCase):
         super().setUp()
         self.pi = os.path.join(self.tmp, "pi")
         os.environ["PI_CODING_AGENT_DIR"] = self.pi
-        self.metricas = self.crew.module("crew_metricas")
+        self.metricas = self.crew.module("time_metricas")
         self.prs = {}
         self.metricas.prs_da_branch = lambda meta: self.prs.get(meta["branch"], [])
 
     def sessao(self, meta, *arquivos):
-        pasta = os.path.join(self.pi, "sessions", crew_sessao.pasta_da_sessao(meta["worktree"]))
+        pasta = os.path.join(self.pi, "sessions", time_sessao.pasta_da_sessao(meta["worktree"]))
         for numero, linhas in enumerate(arquivos, 1):
             gravar(os.path.join(pasta, "%d.jsonl" % numero), linhas)
 
@@ -222,7 +222,7 @@ class TabelaTest(Base):
 
     def test_o_comando_imprime_a_tabela(self):
         self.escrever(self.linha("a", "recurso", "2026-12-01T10:00:00-03:00", (10, 100, 2)))
-        crew_py = os.path.join(SCRIPTS, "crew.py")
+        crew_py = os.path.join(SCRIPTS, "time_cli.py")
         saida = subprocess.run([sys.executable, "-I", crew_py, "metricas", "--por", "repo"], env=dict(os.environ), capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(saida.returncode, 0, saida.stderr)
         self.assertEqual([x.split()[:3] for x in saida.stdout.splitlines()], [["repo", "workers", "minutos"], ["Test", "1", "10"], ["total", "1", "10"]])
@@ -240,7 +240,7 @@ class HostTest(Base):
     def test_worker_da_vps_e_medido_la_e_a_linha_chega_aqui(self):
         vps = os.path.join(self.tmp, "vps", "home")
         trabalho = vps + "/worktrees/Test-v"
-        gravar(os.path.join(vps, ".local", "share", "crew", "pi-agent", "sessions", crew_sessao.pasta_da_sessao(trabalho), "1.jsonl"), PRIMEIRA)
+        gravar(os.path.join(vps, ".local", "share", "crew", "pi-agent", "sessions", time_sessao.pasta_da_sessao(trabalho), "1.jsonl"), PRIMEIRA)
         with open(os.path.join(self.tmp, "fake_ssh.py"), "w", encoding="utf-8") as f:
             f.write(remoto.FAKE_SSH)
         os.environ.update(FAKE_VPS_HOME=vps, CREW_SSH=json.dumps([sys.executable, "-I", os.path.join(self.tmp, "fake_ssh.py")]))

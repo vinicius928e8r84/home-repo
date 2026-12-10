@@ -12,7 +12,7 @@ O código ainda usa `usuário` (no `AGENTS.md`); renomear aos poucos.
 **Chief**:
 O agente com quem o Dono fala. Distribui o trabalho aos Workers e leva ao Dono só Decisões e resultados.
 _Avoid_: firstmate, orquestrador, chefe
-O código ainda usa `orquestrador` (no brief do `crew.py`); renomear aos poucos.
+O código ainda usa `orquestrador` (no brief do `time_cli.py`); renomear aos poucos.
 
 **Worker**:
 Agente que faz uma Tarefa num repo, numa cópia isolada, e nunca fala com o Dono.
@@ -21,7 +21,7 @@ _Avoid_: crewmate, subagente, tripulante
 **Time**:
 O Chief e os agentes que ele comanda: hoje os Workers, um dia também gerentes com os Workers deles. O Firstmate da VPS tem o seu próprio Time.
 _Avoid_: frota, fleet, crew, tripulação
-O código já diz Time; `crew.py`, `state/crew/`, a sessão `crew` e a unidade `crew-herdr` ainda carregam o nome antigo (#50).
+O código já diz Time; o atalho `crew.py`, `state/crew/`, a sessão `crew` e a unidade `crew-herdr` ainda carregam o nome antigo (#50).
 O grupo de um gerente: o Dono falou em equipe do gerente; sem nome fixo até haver gerentes.
 
 **Vigia**:
@@ -63,7 +63,7 @@ _Avoid_: dashboard, painel, visão geral
 **Quadro**:
 Um recorte da Mesa, como o Quadro de uma Frente.
 _Avoid_: board, bearings
-`crew.py mesa` é a Mesa em texto para o Chief; `crew.py mesa --frente #26` é o Quadro de uma Frente. `board` segue como apelido de `mesa` durante a troca.
+`time_cli.py mesa` é a Mesa em texto para o Chief; `time_cli.py mesa --frente #26` é o Quadro de uma Frente. `board` segue como apelido de `mesa` durante a troca.
 
 **Rodada**:
 Uma sessão de grilling numa página lavish: perguntas ao Dono, cada uma com a recomendação, respondidas de uma vez.

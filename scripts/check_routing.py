@@ -55,8 +55,8 @@ def settings_problems(pi_settings, routes):
 
 
 def compaction_problems(routing):
-    path = os.path.join(ROOT, "scripts", "crew_compactacao.py")
-    spec = importlib.util.spec_from_file_location("crew_compactacao", path)
+    path = os.path.join(ROOT, "scripts", "time_compactacao.py")
+    spec = importlib.util.spec_from_file_location("time_compactacao", path)
     compactacao = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(compactacao)
     return compactacao.problemas(compactacao.pastas_do_pi(), compactacao.modelos_do_roteamento(routing))

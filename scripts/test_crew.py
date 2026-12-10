@@ -10,7 +10,7 @@ import subprocess
 import types
 import unittest
 
-from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
+from scripts.time_pasta import ambiente_isolado, pasta_temporaria
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHIEF = "w3:p3"
@@ -139,7 +139,7 @@ class CrewCase(unittest.TestCase):
         ambiente_isolado(self)
         os.environ.update(CREW_STATE_DIR=self.state, CREW_REPOS=repos, CREW_HERDR_SESSION="test", HERDR_PANE_ID=CHIEF, CREW_LAVISH_HOSTS="",
                           HOME=self.home, USERPROFILE=self.home, **GIT_ENV)
-        spec = importlib.util.spec_from_file_location("crew_under_test", os.path.join(HERE, "crew.py"))
+        spec = importlib.util.spec_from_file_location("crew_under_test", os.path.join(HERE, "time_cli.py"))
         self.crew = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.crew)
         self.clock = Clock()
@@ -148,13 +148,13 @@ class CrewCase(unittest.TestCase):
         self.crew.herdr = self.herdr
         self.crew.start_watcher = lambda *a, **k: 0
         self.crew.watcher_alive = lambda: True
-        self.crew.module("crew_firstmate").ler_recibos = lambda: dict(handled=[], pending=[], replies=[])
-        self.crew.module("crew_cota").ler = lambda: dict(providers=[])
-        for nome in ("crew_recursos", "crew_gc"):
+        self.crew.module("time_firstmate").ler_recibos = lambda: dict(handled=[], pending=[], replies=[])
+        self.crew.module("time_cota").ler = lambda: dict(providers=[])
+        for nome in ("time_recursos", "time_gc"):
             fundo = self.crew.module(nome)
             fundo.disparar_original = fundo.disparar
             fundo.disparar = lambda: types.SimpleNamespace(poll=lambda: 0)
-        mesa = self.crew.module("crew_mesa")
+        mesa = self.crew.module("time_mesa")
         mesa.executar_original = mesa.executar
         mesa.executar = lambda argv, ambiente: ""
 
