@@ -787,7 +787,8 @@ def cmd_watch(a):
         with module("crew_coracao").Coracao(a.chief) as coracao:
             fim = watch_loop(a, coracao.bater, coracao.calar)
     if fim.get("reload"):
-        fim["watcher_pid"] = start_watcher(fim["chief"], a.every, a.stall)
+        maquina = module("crew_empurrar").destino()
+        fim["watcher"] = module("crew_frota").iniciar_vigia() if maquina else start_watcher(fim["chief"], a.every, a.stall)
     return fim
 
 

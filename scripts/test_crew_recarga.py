@@ -18,11 +18,11 @@ class RecarregaOCodigo(CrewCase):
         self.crew.module("crew_recarga").PASTA = self.codigo
         self.mudar_na_volta = {}
         vigia = self.crew.module("crew_vigia")
-        rodada_real = vigia.rodada
+        self.rodada_real = vigia.rodada
         self.voltas = 0
 
         def rodada_que_muda(*args):
-            rodada_real(*args)
+            self.rodada_real(*args)
             self.voltas += 1
             if self.voltas in self.mudar_na_volta:
                 self.escrever(self.mudar_na_volta[self.voltas], "depois de um git pull")
@@ -53,8 +53,17 @@ class RecarregaOCodigo(CrewCase):
         resposta = self.vigiar(5)
         self.assertEqual(resposta["rounds"], 1)
         self.assertEqual(resposta["reload"], "the code changed")
-        self.assertEqual(resposta["watcher_pid"], 4242)
+        self.assertEqual(resposta["watcher"], 4242)
         self.assertEqual(self.religados, [dict(args=(CHIEF, 0, 20), trava_livre=True, batida=True)])
+
+    def test_numa_maquina_o_vigia_novo_abre_como_o_spawn_abre(self):
+        self.crew.module("crew_empurrar").destino = lambda: "vps"
+        self.rodada_real = lambda *args: None
+        self.crew.module("crew_frota").iniciar_vigia = lambda: self.religar() and "w9:p7"
+        self.mudar_na_volta = {1: "crew.py"}
+        resposta = self.vigiar(5)
+        self.assertEqual(resposta["watcher"], "w9:p7")
+        self.assertEqual(self.religados, [dict(args=(), trava_livre=True, batida=True)])
 
     def test_um_modulo_do_crew_mudou_tambem_recarrega(self):
         self.mudar_na_volta = {2: "crew_vigia.py"}
