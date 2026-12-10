@@ -102,6 +102,16 @@ class RegraDaFolga(RecursosCase):
             self.assertRegex(gravado["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
             self.assertTrue(gravado["folga"], maquina)
 
+    def test_maquina_que_empurra_para_a_vps_le_so_a_si_mesma(self):
+        lidas = []
+        self.modulo.ler = lambda maquina: lidas.append(maquina) or self.leituras[maquina]
+        self.modulo.aqui = lambda: "pc"
+        os.environ["CREW_CHIEF_EM"] = "vps"
+        self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
+        self.assertEqual(list(self.rodar()["maquinas"]), ["pc"])
+        self.assertEqual(lidas, ["pc"])
+        self.assertFalse(os.path.exists(os.path.join(self.state, "_recursos-vps.json")))
+
     def test_disco_abaixo_de_10_gb_tira_a_folga(self):
         self.leituras["pc"] = pc(5000, 10, 1, 9.9)
         self.rodar()

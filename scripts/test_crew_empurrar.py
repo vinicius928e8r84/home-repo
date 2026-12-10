@@ -28,6 +28,7 @@ class MaquinaEmpurra(VigiaCase):
         os.environ["CREW_CHIEF_EM"] = "vps"
         self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
         mock.patch.object(self.empurrar, "enviar", self.enviar).start()
+        mock.patch.object(self.empurrar, "INTERVALO", 0).start()
         self.lugar = "pc"
         mock.patch.object(self.crew.module("crew_recursos"), "aqui", lambda: self.lugar).start()
         self.addCleanup(mock.patch.stopall)
@@ -205,6 +206,34 @@ class OQueVai(MaquinaEmpurra):
         self.watch()
         self.assertEqual(self.pacotes, [])
         self.assertEqual(len(self.told_chief()), 1)
+
+
+class UmEnvioPorMinuto(MaquinaEmpurra):
+    def setUp(self):
+        super().setUp()
+        mock.patch.object(self.empurrar, "INTERVALO", 60).start()
+
+    def voltas(self, quantas, segundos=20):
+        for _ in range(quantas):
+            self.watch()
+            self.clock.now += segundos
+
+    def test_o_pc_empurra_uma_vez_por_minuto_e_nao_a_cada_volta_de_20_s(self):
+        self.add_worker("pc-job")
+        self.voltas(3)
+        self.assertEqual(len(self.pacotes), 1)
+        self.voltas(3)
+        self.assertEqual(len(self.pacotes), 2)
+
+    def test_envio_que_falhou_espera_o_minuto_como_os_outros(self):
+        self.add_worker("pc-job")
+        self.rede_caiu = True
+        self.voltas(1)
+        self.rede_caiu = False
+        self.voltas(2)
+        self.assertEqual(self.pacotes, [])
+        self.voltas(1)
+        self.assertEqual(len(self.pacotes), 1)
 
 
 if __name__ == "__main__":
