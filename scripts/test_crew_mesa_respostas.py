@@ -151,6 +151,24 @@ class RespostaDoDono(MesaCase):
         self.assertEqual(self.crew.decisions()["D1"]["status"], "answered")
         self.assertIn("usa o A", self.mensagens_da_mesa()[0])
 
+    def test_entrega_que_falha_deixa_a_decisao_aberta_para_o_chief_reentregar(self):
+        self.add_worker()
+        self.decisao()
+        original = self.herdr.handlers[("pane", "send-text")]
+
+        def falha_no_worker(step, *args):
+            if args[2] == "w4:p1":
+                raise self.crew.Fail(step, "herdr pane send-text falhou")
+            return original(step, *args)
+        self.herdr.handlers[("pane", "send-text")] = falha_no_worker
+        self.lavish.polls = [feedback(resposta("usa o A"))]
+        self.rodada()
+        self.assertIn("não entrou", self.mensagens_da_mesa()[0])
+        self.assertEqual(self.crew.decisions()["D1"]["status"], "open")
+        self.herdr.handlers[("pane", "send-text")] = original
+        self.assertTrue(self.crew.cmd_answer(types.SimpleNamespace(id="D1", answer="usa o A"))["delivered"])
+        self.assertEqual(self.crew.decisions()["D1"]["status"], "answered")
+
 
 class VigiaParadoNoMeio(MesaCase):
     def cair_ao_avisar_o_chief(self):

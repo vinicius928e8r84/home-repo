@@ -145,6 +145,55 @@ class TellTheChief(ConversaCase):
         self.assertEqual(self.herdr.sent["w4:p1"], ["[chief] oi"])
 
 
+class AnswerDelivery(ConversaCase):
+    def answer(self, text="pode"):
+        return self.crew.cmd_answer(types.SimpleNamespace(id="D1", answer=text))
+
+    def break_the_pane(self):
+        def fails(step, *args):
+            raise self.crew.Fail(step, "herdr pane send-text failed")
+        original = self.herdr.handlers[("pane", "send-text")]
+        self.herdr.handlers[("pane", "send-text")] = fails
+        return original
+
+    def test_a_failed_send_leaves_the_decision_open_and_a_second_answer_delivers(self):
+        self.ask("posso gastar?", para="dono")
+        original = self.break_the_pane()
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.answer()
+        self.assertIn("send-text failed", caught.exception.error)
+        self.assertEqual(self.crew.decisions()["D1"]["status"], "open")
+        self.assertNotIn("decision_answered", self.kinds())
+        self.herdr.handlers[("pane", "send-text")] = original
+        self.assertTrue(self.answer()["delivered"])
+        self.assertEqual(self.herdr.sent["w4:p1"], ["[chief] Decisão D1 (posso gastar?): pode"])
+        self.assertEqual(self.crew.decisions()["D1"]["status"], "answered")
+        self.assertEqual(self.kinds().count("decision_answered"), 1)
+
+    def test_a_worker_without_meta_is_answered_without_delivery(self):
+        self.crew.log_decision(dict(id="D1", at=self.crew.now(), worker="home-velho", repo="Test", question="Q?", recommend="r", status="open", para="dono"))
+        result = self.answer("sim")
+        self.assertEqual((result["ok"], result["delivered"]), (True, False))
+        self.assertIn("not delivered", result["note"])
+        self.assertEqual(self.crew.decisions()["D1"]["status"], "answered")
+        self.assertIn("decision_answered", self.kinds())
+
+    def test_a_closed_worker_is_answered_without_delivery_as_before(self):
+        self.ask("posso gastar?", para="dono")
+        self.herdr.panes["w4:p1"]["alive"] = False
+        result = self.answer()
+        self.assertEqual((result["ok"], result["delivered"]), (True, False))
+        self.assertEqual(result["note"], "not delivered: the worker is closed or its Pi is gone")
+        self.assertEqual(self.crew.decisions()["D1"]["status"], "answered")
+        self.assertNotIn("w4:p1", self.herdr.sent)
+
+    def test_the_chiefs_own_decision_is_answered_as_before(self):
+        self.ask(worker=None, repo="Test")
+        result = self.answer()
+        self.assertEqual((result["worker"], result["delivered"]), ("chief", False))
+        self.assertEqual(self.crew.decisions()["D1"]["status"], "answered")
+
+
 class AskFromTheCommandLine(ConversaCase):
     def test_an_unknown_para_is_refused_by_the_parser(self):
         here = os.path.dirname(os.path.abspath(__file__))
