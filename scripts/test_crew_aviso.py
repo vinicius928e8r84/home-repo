@@ -57,7 +57,7 @@ class ExtensaoDeAviso(unittest.TestCase):
         saida = self.entregar("crew-aviso.ts", ["[crew] erro: a", "[crew] parado: b"])
         self.assertEqual(len(saida["sent"]), 1)
         mensagem, opcoes = saida["sent"][0]
-        self.assertEqual(mensagem, dict(customType="crew", display=False, content="[crew] erro: a\n[crew] parado: b"))
+        self.assertEqual(mensagem, dict(customType="time", display=False, content="[crew] erro: a\n[crew] parado: b"))
         self.assertEqual(opcoes, dict(deliverAs="followUp", triggerTurn=True))
         self.assertEqual(saida["users"], [])
         self.assertIsNone(saida["left"])

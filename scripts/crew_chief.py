@@ -89,7 +89,7 @@ def resumo_do_vigia(desde):
 
 def mensagem_de_volta(antes, causa):
     queda = crew.module("crew_causa").instante(antes.get("beat") or antes.get("at")) or datetime.datetime.now(datetime.timezone.utc)
-    return ("[crew] Retomada: você caiu e foi reaberto na mesma conversa. Causa da queda: %s. Caiu às %s e voltou às %s. "
+    return ("[time] Retomada: você caiu e foi reaberto na mesma conversa. Causa da queda: %s. Caiu às %s e voltou às %s. "
             "Resumo do Vigia enquanto você esteve fora: %s. Os avisos dessa fase estão na sua caixa de entrada, logo abaixo. "
             "Continue de onde parou." % (causa or "não registrada", hora(queda), hora(datetime.datetime.now()), resumo_do_vigia(queda)))
 

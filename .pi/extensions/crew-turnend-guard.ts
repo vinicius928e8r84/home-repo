@@ -30,7 +30,7 @@ export default function (pi: any) {
     followup = true;
     try {
       await pi.sendUserMessage(
-        encodeFirstmateOperationalInput("turn-end-guard", `[crew] O vigia está parado e há worker aberto; não consegui religá-lo, então este turno terminaria às cegas. Resultado de \`python scripts/crew.py guard\`: ${failure}`),
+        encodeFirstmateOperationalInput("turn-end-guard", `[time] O vigia está parado e há worker aberto; não consegui religá-lo, então este turno terminaria às cegas. Resultado de \`python scripts/crew.py guard\`: ${failure}`),
         { deliverAs: "followUp" },
       );
     } catch {

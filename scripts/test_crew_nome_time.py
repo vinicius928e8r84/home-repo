@@ -161,9 +161,9 @@ class ExtensoesComONomeTime(unittest.TestCase):
                    TIME_AVISO_MS="30", **env)
         return json.loads(self.node(HARNESS_DO_AVISO, args, env).strip().splitlines()[-1])
 
-    def test_o_chief_le_a_caixa_da_pasta_do_nome_time(self):
+    def test_o_chief_le_a_caixa_da_pasta_do_nome_time_e_o_aviso_tem_o_tipo_time(self):
         saida = self.aviso(["[time] erro: a"])
-        self.assertEqual(saida["sent"][0][0]["content"], "[time] erro: a")
+        self.assertEqual(saida["sent"][0][0], dict(customType="time", display=False, content="[time] erro: a"))
 
     def test_o_worker_com_o_nome_time_nao_le_a_caixa_do_chief(self):
         saida = self.aviso(["[time] erro: a"], TIME_STATE_FILE=os.path.join(self.tmp, "state.json"))
@@ -174,3 +174,39 @@ class ExtensoesComONomeTime(unittest.TestCase):
                    RESPOSTAS=json.dumps([PONTE_SO_SEMANA]))
         self.node(HARNESS_DA_COTA, [], env)
         self.assertTrue(os.path.exists(os.path.join(self.tmp, "time", "_cota.json")))
+
+
+class MensagensDoTime(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pasta_temporaria(self, "crew-time-")
+        ambiente_isolado(self)
+        os.environ["CREW_STATE_DIR"] = self.tmp
+        self.crew = carregar_crew()
+
+    def test_o_drill_do_chief_reconhece_a_resposta_nas_duas_formas(self):
+        chief = self.crew.module("crew_drill_chief")
+        ensaio = chief.Prova.__new__(chief.Prova)
+        linhas = [dict(type="custom_message", customType=tipo, content="[%s] marca %s\n[%s] outro" % (tipo, chief.PERGUNTA, tipo)) for tipo in ("crew", "time")]
+        ensaio.conversa = lambda: "\n".join(json.dumps(linha) for linha in linhas)
+        self.assertEqual(ensaio.chegou("marca"), ["marca %s" % chief.PERGUNTA] * 2)
+
+    def test_o_aviso_automatico_do_vigia_vem_com_o_prefixo_time(self):
+        ditos = []
+        self.crew.tell_chief = lambda painel, texto: ditos.append(texto)
+        self.crew.module("crew_vigia").avisar("w3:p3", ["erro: a"])
+        self.assertTrue(ditos[0].startswith("[time] aviso automático"), ditos)
+
+    def test_o_aviso_do_worker_ao_chief_vem_com_o_prefixo_time(self):
+        conversa, ditos = self.crew.module("crew_conversa"), []
+        conversa.chief_pane = lambda: "w3:p3"
+        conversa.wake = lambda texto: ditos.append(texto) or True
+        conversa.notice("home-x", "terminei")
+        self.assertEqual(ditos, ["[time] home-x avisa o chief: terminei"])
+
+    def test_a_volta_do_chief_vem_com_o_prefixo_time(self):
+        self.assertTrue(self.crew.module("crew_chief").mensagem_de_volta({}, "disco").startswith("[time] Retomada: "))
+
+    def test_nenhum_aviso_sai_mais_com_o_prefixo_crew(self):
+        pastas = [(SCRIPTS, (".py",)), (EXTENSOES, (".ts",))]
+        antigos = [arquivo for arquivo, texto in codigo(pastas) if arquivo != "crew_drill_chief.py" and re.search(r'["`]\[crew\] ', texto)]
+        self.assertEqual(antigos, [])

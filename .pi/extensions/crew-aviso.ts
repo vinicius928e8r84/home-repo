@@ -24,7 +24,7 @@ export default function (pi: any) {
   const send = async (inbox: string, lines: string[], triggerTurn: boolean) => {
     if (lines.length === 0) return;
     try {
-      await pi.sendMessage({ customType: "crew", display: false, content: lines.join("\n") }, { deliverAs: "followUp", triggerTurn });
+      await pi.sendMessage({ customType: "time", display: false, content: lines.join("\n") }, { deliverAs: "followUp", triggerTurn });
     } catch {
       fs.appendFileSync(inbox, lines.join("\n") + "\n");
     }

@@ -202,7 +202,7 @@ def receber_avisos(maquina, eventos):
     conversa, chief = crew.module("crew_conversa"), crew.module("crew_chief")
     for evento in eventos:
         if evento.get("kind") == "told_chief":
-            chief.avisar(conversa.chief_pane(), "[crew] %s (%s) avisa o chief: %s" % (evento.get("worker"), maquina, evento.get("message", "")))
+            chief.avisar(conversa.chief_pane(), "[time] %s (%s) avisa o chief: %s" % (evento.get("worker"), maquina, evento.get("message", "")))
 
 
 def linha_do_board(nome, dados, maquina):
