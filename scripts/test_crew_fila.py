@@ -99,6 +99,11 @@ class QuandoOSpawnVaiParaAFila(FilaCase):
         self.add_worker(name="novo", pane="w4:p1", host="vps", started=minutes_ago(1))
         self.assertNotIn("queued", self.spawn())
 
+    def test_o_respiro_vale_por_host_mesmo_fora_das_maquinas_conhecidas(self):
+        self.add_worker(name="novo", pane="w4:p1", host="rp1", started=minutes_ago(1))
+        self.assertNotIn("queued", self.spawn(host="rp2", dry_run=True))
+        self.assertIn("respiro: novo", self.spawn(host="rp1", dry_run=True)["espera"])
+
     def test_vps_fora_do_ar_enfileira_em_vez_de_falhar(self):
         self.recursos("vps", folga=False, motivo="VPS fora")
         feito = self.spawn(host="vps")
