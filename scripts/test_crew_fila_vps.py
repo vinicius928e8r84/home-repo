@@ -38,6 +38,13 @@ class QuandoOSpawnNaoFixaAMaquina(FilaCase):
         self.assertNotIn("host", self.onde())
         self.assertEqual(self.ssh_feitos, ["vps"])
 
+    def test_na_vps_o_repo_sem_clone_espera_em_vez_de_cair_nela_mesma(self):
+        self.crew.module("crew_recursos").aqui = lambda: "vps"
+        self.clonado = False
+        feito = self.onde()
+        self.assertTrue(feito["queued"])
+        self.assertIn("o repo não está clonado na VPS", feito["espera"])
+
     def test_host_local_prende_ao_pc_mesmo_com_a_vps_livre(self):
         self.assertNotIn("host", self.onde(host="local"))
 

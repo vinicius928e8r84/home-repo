@@ -93,8 +93,12 @@ def nome_de(host):
     return recursos().NOMES.get(maquina_de(host), host)
 
 
-def recem_aberto(maquina):
-    recentes = [meta["name"] for meta in crew.workers() if maquina_de(meta.get("host")) == maquina
+def lugar_de(host):
+    return maquina_de(host) or host
+
+
+def recem_aberto(lugar):
+    recentes = [meta["name"] for meta in crew.workers() if lugar_de(meta.get("host")) == lugar
                 and meta.get("started") and crew.minutes_since(meta["started"]) < RESPIRO_MINUTOS]
     return recentes[0] if recentes else None
 
@@ -119,11 +123,10 @@ def motivo_da_cota(tipo, liberada):
 
 
 def motivo_da_maquina(host):
-    maquina = maquina_de(host)
-    recente = recem_aberto(maquina)
+    recente = recem_aberto(lugar_de(host))
     if recente:
         return "respiro: %s abriu no %s há menos de %d min e ainda não pesa na leitura dos recursos" % (recente, nome_de(host), RESPIRO_MINUTOS)
-    leitura = leitura_de(maquina)
+    leitura = leitura_de(maquina_de(host))
     if leitura and not leitura.get("folga", True):
         return "sem Folga no %s: %s" % (nome_de(host), leitura.get("motivo"))
     return None
@@ -164,6 +167,8 @@ def escolher(a, repo, tipo, liberada=False):
     na_vps = motivo_da_maquina("vps") or sem_clone_na_vps(repo)
     if not na_vps:
         return "vps", None
+    if maquina_de("local") == "vps":
+        return None, "VPS: %s" % na_vps
     no_pc = motivo_da_maquina("local")
     if not no_pc:
         return "local", None
