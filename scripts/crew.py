@@ -4,13 +4,14 @@ Each worker is a Pi agent in its own Herdr tab, working in its own git
 worktree, started with written instructions (the brief). Run this from the
 chief's pane inside Herdr.
 
-  python scripts/crew.py board                      the whole Time: decisions waiting, running, to review
+  python scripts/crew.py mesa                       the whole Time: the Mesa as text, each Frente too (`board` still works)
+  python scripts/crew.py mesa --frente #26          the Quadro of one Frente
   python scripts/crew.py spawn <repo> <task> --type implement --request "..." --done "..."
   python scripts/crew.py spawn <repo> <task> --host vps ...   (the worker runs on that ssh host: scripts/crew_remote.py)
   python scripts/crew.py fila            (the Tarefas waiting for Folga; spawn queues a Tarefa instead of failing)
   python scripts/crew.py ask "question" --recommend "..." --para chief|dono   (a worker asks the chief or the owner)
   python scripts/crew.py answer D3 "the owner's answer"   (P3: the chief answers)
-  python scripts/crew.py dono add "text" | done L1   (the owner's own list, on top of `board`; kept outside the repo)
+  python scripts/crew.py dono add "text" | done L1   (the owner's own list, on top of `mesa`; kept outside the repo)
   python scripts/crew.py status
   python scripts/crew.py events
   python scripts/crew.py tell <name> "message"
@@ -470,7 +471,7 @@ def log_decision(entry):
 def cmd_answer(a):
     entry = decisions().get(a.id.upper())
     if not entry:
-        raise Fail("answer", "no decision %r (see `board`)" % a.id)
+        raise Fail("answer", "no decision %r (see `mesa`)" % a.id)
     if entry.get("status") != "open":
         raise Fail("answer", "%s was already answered: %s" % (entry["id"], entry.get("answer")))
     log_decision(dict(id=entry["id"], status="answered", answered_at=now(), answer=a.answer))
@@ -514,84 +515,12 @@ def result_of(meta):
     return first_line(found.group(1) if found else text)
 
 
-def cmd_board(a):
-    ensure_watcher()
-    everyone = workers(True)
-    open_all = [d for d in decisions().values() if d.get("status") == "open"]
-    open_decisions = module("crew_conversa").open_for_owner(open_all)
-    running, review, trouble = [], [], []
-    for meta in everyone:
-        if meta.get("closed"):
-            continue
-        snap = snapshot(meta, False, 20)
-        meta["_snap"], meta["_result"] = snap, result_of(meta)
-        waiting = [d["id"] for d in open_all if d["worker"] == meta["name"]]
-        if meta.get("error") or snap["state"] in ("gone", "starting") or snap["stalled"] or snap["not_pi"]:
-            trouble.append(meta)
-        elif snap["state"] == "working":
-            running.append(meta)
-        elif snap["report"]:
-            review.append(meta)
-        elif waiting:
-            running.append(meta)
-        else:
-            trouble.append(meta)
-    if a.json:
-        slim = lambda m: dict(name=m["name"], repo=m["repo"], type=m["type"], task=m["task"], state=m["_snap"]["state"], result=m["_result"], report=m["report"], branch=m["branch"], merged=m["_snap"]["merged"])
-        return dict(ok=True, decisions=open_decisions, questions=module("crew_conversa").open_questions(open_all), running=[slim(m) for m in running], review=[slim(m) for m in review], trouble=[slim(m) for m in trouble])
-
-    out = ["# Time: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
-    out += module("crew_dono").linhas(open_decisions)
-    out += module("crew_conversa").questions_lines(open_all)
-    out.append("## Decisões esperando por você (%d)" % len(open_decisions))
-    for d in sorted(open_decisions, key=lambda d: d["at"]):
-        out.append("- **%s** [%s · %s] %s" % (d["id"], d["repo"], d["worker"], d["question"]))
-        if d.get("recommend"):
-            out.append("  - recomendação do worker: %s" % d["recommend"])
-        out.append("  - pedida %s. Responder: `python scripts/crew.py answer %s \"...\"`" % (ago(d["at"]), d["id"]))
-    out.append("")
-    out.append("## Rodando agora (%d)" % len(running))
-    for m in running:
-        state = "trabalhando" if m["_snap"]["state"] == "working" else "parado, esperando a sua decisão"
-        out.append("- **%s** [%s · %s · %s] %s, aberto %s: %s" % (m["name"], m["repo"], m["type"], m["model"].split("/")[-1], state, ago(m["started"]), first_line(m.get("request", m["task"]))))
-    out.append("")
-    out.append("## Prontos para você revisar (%d)" % len(review))
-    for m in review:
-        out.append("- **%s** [%s] %s" % (m["name"], m["repo"], m["_result"]))
-        merged = "já entrou na base; pode fechar" if m["_snap"]["merged"] else "ainda não entrou na base"
-        out.append("  - relatório: `%s` · branch `%s` (%s)" % (m["report"], m["branch"], merged))
-    out.append("")
-    if trouble:
-        out.append("## Com problema (%d)" % len(trouble))
-        for m in trouble:
-            snap = m["_snap"]
-            why = ("erro ao abrir: %s" % m["error"]["error"]) if m.get("error") else "o painel fechou sem relatório" if snap["state"] == "gone" and not snap["report"] else "o painel fechou" if snap["state"] == "gone" else "o agente do painel é %s, não Pi" % snap["agent"] if snap["not_pi"] else "o painel abriu mas o Pi nunca começou (0 turnos)" if snap["unstarted"] else "sem progresso há mais de 20 min (a tela e os commits não mudaram)" if snap["stalled"] else "parou sem relatório e sem pedir decisão"
-            out.append("- **%s** [%s] %s" % (m["name"], m["repo"], why))
-        out.append("")
-    out += module("crew_frota").linhas_do_board()
-    out.append("## Onde você parou em cada projeto")
-    for repo in sorted(load("repos.json")):
-        mine = [m for m in everyone if m["repo"] == repo]
-        if not mine:
-            out.append("- **%s**: nenhum trabalho do Time ainda." % repo)
-            continue
-        live = [m for m in mine if not m.get("closed")]
-        done = sorted((m for m in mine if m.get("closed")), key=lambda m: m["closed"])
-        pending = len([d for d in open_decisions if d["repo"] == repo])
-        line = "- **%s**: %d aberto(s), %d decisão(ões) pendente(s)." % (repo, len(live), pending)
-        if done:
-            last = done[-1]
-            line += " Último fechado: %s (%s): %s" % (last["name"], ago(last["closed"]), result_of(last) or "sem relatório")
-        out.append(line)
-    out.append("")
-    out.append("## Cole no fim da sua mensagem ao dono")
-    out.append("")
-    out.append("**Suas decisões**" + ("" if open_decisions else ": nenhuma."))
-    for d in sorted(open_decisions, key=lambda d: d["at"]):
-        out.append("- **%s** [%s] %s" % (d["id"], d["repo"], d["question"]))
-        out.append("  - Recomendação: %s" % (d.get("recommend") or "nenhuma"))
-    print("\n".join(out))
-    return None
+def cmd_mesa(a):
+    saida = module("crew_quadro").mesa(a)
+    if isinstance(saida, str):
+        print(saida)
+        return None
+    return saida
 
 
 def ensure_watcher():
@@ -887,9 +816,7 @@ def main():
     s.add_argument("--prompt-timeout", type=int, default=20, help="seconds to wait, after each send, for Pi to start on the brief")
     s.add_argument("--dry-run", action="store_true", help="print the plan; create nothing")
     s.set_defaults(fn=cmd_spawn)
-    s = sub.add_parser("board", help="the whole Time in one view: decisions waiting for the owner, running, ready to review, where each repo stopped")
-    s.add_argument("--json", action="store_true", help="machine-readable instead of the text board")
-    s.set_defaults(fn=cmd_board)
+    module("crew_quadro").registrar(sub)
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
@@ -907,7 +834,7 @@ def main():
     s.add_argument("id")
     s.add_argument("answer")
     s.set_defaults(fn=cmd_answer)
-    s = sub.add_parser("dono", help="the list of what only the owner can do, shown first on `board`: `dono add \"text\"` adds an item, `dono done <id>` marks it done")
+    s = sub.add_parser("dono", help="the list of what only the owner can do, shown first on `mesa`: `dono add \"text\"` adds an item, `dono done <id>` marks it done")
     s.add_argument("acao", choices=("add", "done"))
     s.add_argument("valor", help="the text of the item (add) or its id (done)")
     s.set_defaults(fn=lambda a: module("crew_dono").comando(a))

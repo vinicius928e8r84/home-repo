@@ -319,7 +319,7 @@ class AgentIsPi(CrewCase):
     def test_board_lists_it_as_a_problem(self):
         self.add_worker(agent="claude")
         with contextlib.redirect_stdout(io.StringIO()):
-            board = self.crew.cmd_board(types.SimpleNamespace(json=True))
+            board = self.crew.cmd_mesa(types.SimpleNamespace(json=True))
         self.assertEqual([m["name"] for m in board["trouble"]], ["t-job"])
         self.assertEqual(board["running"], [])
 
