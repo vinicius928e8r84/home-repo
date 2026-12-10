@@ -46,8 +46,9 @@ def register(name, repo, ask, para):
     if para not in PARAS:
         raise ValueError("para must be one of %s" % ", ".join(PARAS))
     question, recommend = ask["question"], ask.get("recommend")
-    entry = dict(id=next_id(para), at=crew.now(), worker=name, repo=repo, question=question, recommend=recommend, status="open", para=para)
-    crew.log_decision(entry)
+    with crew.module("crew_fila").trancar(crew.DECISIONS, "ask", "a lista de perguntas está trancada"):
+        entry = dict(id=next_id(para), at=crew.now(), worker=name, repo=repo, question=question, recommend=recommend, status="open", para=para)
+        crew.log_decision(entry)
     crew.emit("decision_needed" if para == "dono" else "question_for_chief", name, id=entry["id"], question=question)
     return entry
 
