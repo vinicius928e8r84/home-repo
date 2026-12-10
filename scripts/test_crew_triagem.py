@@ -62,6 +62,12 @@ class TestTriagem(TriagemCase):
         linha = self.da_pr(7)
         self.assertEqual((linha["autor"], linha["autor_fechado"], linha["revisores"]), ("t-job", True, []))
 
+    def test_revisor_de_outro_repo_com_o_mesmo_numero_nao_conta(self):
+        self.worker("o-rev-7", repo="Outro", type="review", branch="pi/rev-7", done_when="registro na PR #7 no head")
+        self.abertas = {"dono/test": [pr(7)], "dono/outro": [pr(7, branch="pi/outro")]}
+        feito = {(p["repo"], p["number"]): p["revisores"] for p in self.modulo.triagem()["prs"]}
+        self.assertEqual(feito, {("Test", 7): [], ("Outro", 7): ["o-rev-7"]})
+
     def test_pr_sem_worker_aparece_e_repo_sem_acesso_vira_erro(self):
         self.abertas = {"dono/test": [pr(9, branch="de-fora")]}
         feito = self.modulo.triagem()

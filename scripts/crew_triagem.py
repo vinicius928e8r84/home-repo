@@ -29,7 +29,7 @@ def linha(repo, pr, workers):
     prs = crew.module("crew_prs")
     autor = sorted((m for m in workers if m["repo"] == repo and m.get("branch") == pr["headRefName"]), key=lambda m: not m.get("closed"))
     revisores = [m["name"] for m in workers if not m.get("closed") and m.get("type") == "review"
-                 and prs.tem_revisor({(repo, m.get("done_when", ""))}, repo, pr["number"])]
+                 and prs.tem_revisor({(m["repo"], m.get("done_when", ""))}, repo, pr["number"])]
     return dict(repo=repo, number=pr["number"], title=pr.get("title", ""), head=pr["headRefOid"], estado=prs.estado(pr),
                 falhos=falhos(pr), atualizada=pr.get("updatedAt"), autor=autor[-1]["name"] if autor else None,
                 autor_fechado=bool(autor and autor[-1].get("closed")), revisores=revisores)
