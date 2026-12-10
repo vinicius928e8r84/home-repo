@@ -130,7 +130,7 @@ def agrupar(eventos, sem_pr, ciclo):
     grupos = {}
     for evento in eventos:
         nome = motivo(evento, sem_pr, ciclo)
-        if nome:
+        if nome and texto(evento) not in grupos.get(nome, []):
             grupos.setdefault(nome, []).append(texto(evento))
     return ["%s: %s" % (nome, "; ".join(lista)) for nome, lista in grupos.items()]
 
