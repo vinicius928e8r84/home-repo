@@ -582,6 +582,8 @@ def show(result):
 def cmd_events(a):
     ensure_watcher()
     lines = jsonl_lines(EVENTS)
+    if lines and not lines[-1].endswith("\n"):
+        lines.pop()  # still being written: the cursor waits for its newline instead of skipping it for good
     start = 0
     if not a.all and os.path.exists(CURSOR):
         with open(CURSOR) as f:
