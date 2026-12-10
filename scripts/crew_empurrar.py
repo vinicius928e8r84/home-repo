@@ -9,6 +9,8 @@ crew = None
 COMANDO_NA_VPS = os.environ.get("CREW_CHIEF_CREW", "python3 ~/home-repo/scripts/crew.py")
 LOTE = 500
 ESPERA = 60
+INTERVALO = 60
+ULTIMO_ENVIO = {}
 
 
 def destino():
@@ -66,6 +68,10 @@ def enviar(conteudo):
 def rodada():
     if not destino() or maquina() not in crew.module("crew_maquinas").MAQUINAS:
         return None
+    agora = crew.time.time()
+    if agora - ULTIMO_ENVIO.get("t", agora - INTERVALO) < INTERVALO:
+        return None
+    ULTIMO_ENVIO["t"] = agora
     conteudo = pacote(crew.file_state(arquivo()))
     try:
         resposta = enviar(conteudo)

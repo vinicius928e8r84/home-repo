@@ -277,16 +277,23 @@ def medir(lidas):
     return medidas, erros
 
 
+def a_ler():
+    if crew.module("crew_empurrar").destino() and aqui() in MAQUINAS:
+        return (aqui(),)
+    return MAQUINAS
+
+
 def comando(a):
-    with concurrent.futures.ThreadPoolExecutor(len(MAQUINAS)) as pool:
-        lidas = list(pool.map(tentar_ler, MAQUINAS))
+    maquinas = a_ler()
+    with concurrent.futures.ThreadPoolExecutor(len(maquinas)) as pool:
+        lidas = list(pool.map(tentar_ler, maquinas))
     medidas, erros = medir(lidas)
     workers = crew.workers()
     travas = [dict(t, com=identificar(t["com"], workers), esperando=[identificar(e, workers) for e in t["esperando"]])
               for medida in medidas.values() for t in medida.get("travas", [])]
     os.makedirs(crew.STATE, exist_ok=True)
     resultado = {}
-    for maquina in MAQUINAS:
+    for maquina in maquinas:
         minhas = [t for t in travas if t["nome"] in TRAVAS_DA_MAQUINA[maquina]]
         leitura = fora(maquina, erros[maquina], minhas) if maquina in erros else montar(maquina, medidas[maquina], ler_arquivo(maquina), minhas)
         crew.write_text(arquivo(maquina), json.dumps(leitura, ensure_ascii=False))

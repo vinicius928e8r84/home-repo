@@ -87,7 +87,7 @@ O NAT entre o PC e a VPS perde o fim das conexões: no PC a conexão já fechou,
 
 Até o dono pôr `ClientAliveInterval` no sshd, quem segura o número é o ceifador (`scripts/ceifador-ssh.sh`). O cron do `factory` o roda a cada 5 min. Ele mata a sessão `sshd: factory@notty` que não tem filho e não teve atividade (troca de contexto) há 30 min. Sessão com filho, de outro usuário ou com terminal não é tocada. O log fica em `~/.cache/ceifador-ssh/log`. Para ver quantas sessões há agora: `pgrep -fc "sshd: factory@notty"`.
 
-O teto fica perto de 35 min de conexões do PC (30 min parada mais até 5 min até o cron passar). A 6 conexões por minuto, são cerca de 200 sessões. O que baixa isso é o `ClientAliveInterval` no sshd (item do dono) ou menos conexões do PC.
+O teto fica perto de 35 min de conexões do PC (30 min parada mais até 5 min até o cron passar). Por isso o Vigia do PC abre uma conexão por minuto à VPS: ele empurra o estado no máximo uma vez a cada 60 s e lê os recursos só do próprio PC (a VPS lê os dela e os do Mac). Dá cerca de 35 sessões; `scripts/test_crew_vigia_ssh.py` conta as conexões de 2 h de Vigia e reprova a partir de 50. O que zera o problema é o `ClientAliveInterval` no sshd (item do dono).
 
 ## O que só o dono pode dar
 
