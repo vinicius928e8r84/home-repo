@@ -31,3 +31,12 @@ Usadas pelo skill `wayfinder`. O **mapa** é uma issue só, com as **issues filh
 - **Fronteira**: as filhas abertas do mapa (`gh api repos/vinicius928e8r84/home-repo/issues/<mapa>/sub_issues`), sem bloqueador aberto (`issue_dependencies_summary.blocked_by` igual a 0) e sem responsável; vale a primeira na ordem do mapa.
 - **Pegar**: `gh issue edit <n> --add-assignee @me`, a primeira escrita da sessão.
 - **Resolver**: `gh issue comment <n> --body "<resposta>"`, `gh issue close <n>` e uma linha com o resumo e o link em Decisions so far do mapa.
+
+## Rótulos da triagem
+
+Usados pelo skill `triage` (`.agents/skills/triage/SKILL.md`). Os nomes do repo são os canônicos:
+
+- Categoria: `bug`, `enhancement`.
+- Estado: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
+
+PR não leva rótulo de estado: o estado dela sai dos checks e dos Workers a cada volta (`python -m scripts.crew_triagem`).
