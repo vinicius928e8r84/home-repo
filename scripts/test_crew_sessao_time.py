@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import shlex
@@ -95,6 +96,27 @@ class SessaoDoWorkerNoHost(unittest.TestCase):
     def test_o_workspace_dos_workers_se_chama_time(self):
         crew, _ = self.carregar()
         self.assertEqual(crew.CREW_WORKSPACE, "time")
+
+
+class SessaoNoPcENoMac(unittest.TestCase):
+    def setUp(self):
+        ambiente_isolado(self)
+        self.frota = carregar_crew().module("crew_frota")
+
+    def ambiente_do_repasse(self, argv):
+        vistos = {}
+
+        def rodar(comando, env=None, **_):
+            vistos.update(env=env)
+            return subprocess.CompletedProcess(comando, 0, '{"ok": true}', "")
+        with mock.patch("sys.stdin", io.StringIO(json.dumps({"argv": argv}))), mock.patch.object(self.frota.subprocess, "run", rodar):
+            self.frota.pela_vps(types.SimpleNamespace())
+        return vistos["env"]
+
+    def test_o_que_a_vps_repassa_ao_pc_e_ao_mac_segue_na_sessao_crew_deles(self):
+        for argv in (["spawn", "--host=local", "--", "home-repo", "x"], ["tell", "--", "pc-x", "oi"], ["retomar", "--", "pc-x"]):
+            env = self.ambiente_do_repasse(argv)
+            self.assertEqual((env["CREW_HERDR_SESSION"], env["TIME_HERDR_SESSION"]), ("crew", "crew"), argv)
 
 
 def bloco_da_unidade():
