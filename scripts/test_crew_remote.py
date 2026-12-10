@@ -130,7 +130,7 @@ class RemoteCrewTest(unittest.TestCase):
         with open(self.tmp + "/repos.json", "w", encoding="utf-8") as f:
             json.dump(repos, f)
         self.env = dict(os.environ, CREW_STATE_DIR=self.state, CREW_REPOS=self.tmp + "/repos.json", FAKE_VPS_HOME=self.vps,
-                        CREW_SSH=json.dumps([sys.executable, "-I", self.tmp + "/fake_ssh.py"]))
+                        HOME=self.tmp, USERPROFILE=self.tmp, CREW_SSH=json.dumps([sys.executable, "-I", self.tmp + "/fake_ssh.py"]))
         self.env.pop("HERDR_PANE_ID", None)
         self.env.pop("HERDR_ENV", None)
 
@@ -189,7 +189,7 @@ class RemoteCrewTest(unittest.TestCase):
         prompt = next(entry for entry in log if entry[:2] == ["pane", "send-text"])
         self.assertIn(self.vps + "/crew-state/home-toy/brief.md", prompt[3])
         self.assertTrue(os.path.isfile(self.state + "/home-toy/state.json"))
-        self.assertFalse(os.path.exists(os.path.expanduser("~/worktrees/home-repo-toy")))
+        self.assertFalse(os.path.exists(self.tmp + "/worktrees/home-repo-toy"))
         status, _ = self.crew("status")
         self.assertEqual([(w["name"], w["host"], w["state"]) for w in status["workers"]], [("home-toy", "vps", "idle")])
 
