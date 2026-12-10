@@ -209,8 +209,16 @@ def avisar_erro(passo, erro):
         print(json.dumps(dict(ok=False, step=passo, error=erro)), flush=True)
 
 
+def andar_a_fila():
+    try:
+        crew.module("crew_fila").rodada()
+    except crew.Fail as e:
+        print(json.dumps(dict(ok=False, step="fila", error=e.error)), flush=True)
+
+
 def rodada_da_maquina():
     avisar_erro("recursos", crew.module("crew_recursos").refresh())
+    andar_a_fila()
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
     avisar_erro("empurrar", crew.module("crew_empurrar").rodada())
@@ -226,10 +234,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     avisar_erro("recursos", crew.module("crew_recursos").refresh())
     avisar_erro("maquinas", crew.module("crew_maquinas").rodada())
     avisar_erro("mesa", crew.module("crew_mesa").rodada(chief))
-    try:
-        crew.module("crew_fila").rodada()
-    except crew.Fail as e:
-        print(json.dumps(dict(ok=False, step="fila", error=e.error)), flush=True)
+    andar_a_fila()
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
     secondmates = crew.module("secondmate_vigia")

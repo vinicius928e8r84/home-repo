@@ -307,7 +307,7 @@ def deliver_brief(meta, pane, wait, tries=3, text=None):
     raise Fail("prompt", "Pi did not start after %d sends of the brief (%ds each): the pane is open but idle" % (tries, wait))
 
 
-def cmd_spawn(a):
+def worker_name(a):
     repos = load("repos.json")
     repo = repos.get(a.repo)
     if not repo:
@@ -316,8 +316,14 @@ def cmd_spawn(a):
     name = ("%s-%s" % (repo.get("short", a.repo.lower()), task))[:32].rstrip("-")
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", name):
         raise Fail("name", "cannot build a Herdr agent name from %r" % name)
+    return repo, task, name
+
+
+def cmd_spawn(a):
+    repo, task, name = worker_name(a)
     if os.path.exists(meta_path(name)) and not read_meta(name).get("closed"):
         raise Fail("name", "worker %r already exists; `close` it or pick another task name" % name)
+    module("crew_frota").recusar_nome(name)
     model, level = route_for(a.type, a.model)
     request = a.request
     if a.request_file:
@@ -335,6 +341,7 @@ def cmd_spawn(a):
     if espera:
         return module("crew_fila").entrar(a, name, request, espera)
     frente = getattr(a, "frente", None)
+    host = module("crew_frota").local_se_aqui(host)
     if host and host != "local":
         job = dict(repo=repo, name=name, task=task, model=model, level=level, request=request,
                    context_block=context_block, host=host, frente=frente)
@@ -360,7 +367,8 @@ def cmd_spawn(a):
         return dict(ok=True, dry_run=True, **meta)
 
     aviso = module("crew_compactacao").cuidar_do_spawn(model, load("model_routing.json"))
-    herdr("herdr", "pane", "get", my_pane("herdr"))
+    if not module("crew_empurrar").destino():
+        herdr("herdr", "pane", "get", my_pane("herdr"))
     run("fetch", ["git", "-C", path, "fetch", "--quiet", "origin"])
     run("worktree", ["git", "-C", path, "worktree", "add", "-b", branch, worktree, base])
     meta["base_sha"] = run("worktree", ["git", "-C", worktree, "rev-parse", "HEAD"]).strip()
@@ -386,7 +394,7 @@ def cmd_spawn(a):
         raise Fail(e.step, "%s (worktree %s and state kept; fix and `close %s` before retrying)" % (e.error, meta["worktree"], name))
     emit("spawned", name, repo=a.repo, type=meta["type"], model="%s:%s" % (model, level))
     if not watcher_alive():
-        start_watcher(my_pane("watch"))
+        module("crew_frota").iniciar_vigia() if module("crew_empurrar").destino() else start_watcher(my_pane("watch"))
     return dict(ok=True, watching=True, **meta, **(dict(compactacao=aviso) if aviso else {}))
 
 
@@ -552,6 +560,7 @@ def cmd_board(a):
             why = ("erro ao abrir: %s" % m["error"]["error"]) if m.get("error") else "o painel fechou sem relatório" if snap["state"] == "gone" and not snap["report"] else "o painel fechou" if snap["state"] == "gone" else "o agente do painel é %s, não Pi" % snap["agent"] if snap["not_pi"] else "o painel abriu mas o Pi nunca começou (0 turnos)" if snap["unstarted"] else "sem progresso há mais de 20 min (a tela e os commits não mudaram)" if snap["stalled"] else "parou sem relatório e sem pedir decisão"
             out.append("- **%s** [%s] %s" % (m["name"], m["repo"], why))
         out.append("")
+    out += module("crew_frota").linhas_do_board()
     out.append("## Onde você parou em cada projeto")
     for repo in sorted(load("repos.json")):
         mine = [m for m in everyone if m["repo"] == repo]
@@ -802,7 +811,7 @@ def watch_loop(a):
         sync_remote()
         beat(chief)
         open_workers = workers()
-        if open_workers or module("crew_fila").pendentes():
+        if open_workers or module("crew_fila").pendentes() or module("crew_frota").abertos_nas_maquinas():
             quiet_since = time.time()
         elif time.time() - quiet_since > 600:
             os.remove(HEARTBEAT)
@@ -841,7 +850,7 @@ def watch_loop(a):
 
 
 def cmd_guard(a):
-    if not workers() or watcher_alive():
+    if not (workers() or module("crew_frota").abertos_nas_maquinas()) or watcher_alive():
         return dict(ok=True, revived=False)
     if watcher_holds_lock():
         return dict(ok=True, revived=False, note="a watcher holds watch.lock: it is busy in a long round, not dead")
@@ -882,6 +891,7 @@ def main():
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
     module("crew_maquinas").registrar(sub)
+    module("crew_frota").registrar(sub)
     s = sub.add_parser("ask", help="a worker asks the chief (default) or records a decision for the owner (--para dono), and keeps working")
     s.add_argument("question")
     s.add_argument("--recommend", required=True, help="what the worker would do, and why")
@@ -933,7 +943,7 @@ def main():
     s.set_defaults(fn=cmd_guard)
     a = p.parse_args()
     try:
-        result = a.fn(a)
+        result = module("crew_frota").roteador(a)(a)
         if result is not None:
             print(json.dumps(result, indent=2, ensure_ascii=False))
     except Fail as e:

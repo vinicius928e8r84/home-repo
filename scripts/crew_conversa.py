@@ -68,6 +68,9 @@ def ask(a):
 
 
 def notice(who, message):
+    if crew.module("crew_empurrar").destino() or chief_pane() == "maquina":
+        crew.emit("told_chief", who, message=message)
+        return
     if not chief_pane():
         raise Fail("tell", UNKNOWN_CHIEF)
     if not wake("[crew] %s avisa o chief: %s" % (who, message)):

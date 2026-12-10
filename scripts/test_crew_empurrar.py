@@ -28,7 +28,8 @@ class MaquinaEmpurra(VigiaCase):
         os.environ["CREW_CHIEF_EM"] = "vps"
         self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
         mock.patch.object(self.empurrar, "enviar", self.enviar).start()
-        mock.patch.object(self.crew.module("crew_recursos"), "aqui", lambda: "pc").start()
+        self.lugar = "pc"
+        mock.patch.object(self.crew.module("crew_recursos"), "aqui", lambda: self.lugar).start()
         self.addCleanup(mock.patch.stopall)
 
     @contextlib.contextmanager
@@ -36,12 +37,14 @@ class MaquinaEmpurra(VigiaCase):
         antes = {nome: getattr(self.crew, nome) for nome in GLOBAIS}
         for nome, arquivo in GLOBAIS.items():
             setattr(self.crew, nome, os.path.join(self.vps, arquivo) if arquivo else self.vps)
-        with mock.patch.dict(os.environ, {"CREW_STATE_DIR": self.vps}):
+        with mock.patch.dict(os.environ, {"CREW_STATE_DIR": self.vps, "CREW_CHIEF_AQUI": os.environ.get("CREW_CHIEF_AQUI", "1")}):
             os.environ.pop("CREW_CHIEF_EM", None)
+            self.lugar = "vps"
             try:
                 yield
             finally:
                 os.environ["CREW_CHIEF_EM"] = "vps"
+                self.lugar = "pc"
                 for nome, valor in antes.items():
                     setattr(self.crew, nome, valor)
 

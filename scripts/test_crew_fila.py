@@ -3,6 +3,7 @@ import io
 import json
 import os
 import types
+from unittest import mock
 
 from scripts.test_crew import CHIEF, minutes_ago, utc_minutes_ago
 from scripts.test_crew_vigia import VigiaCase
@@ -434,3 +435,31 @@ class QuandoOSpawnNaoFixaAMaquina(FilaCase):
             json.dump({"Test": dict(path=self.repo, remote="none", short="t", branch="pi/{task}", default_branch="main", host="vps")}, f)
         self.recursos("vps", folga=False, motivo=SEM_MEMORIA)
         self.assertTrue(self.onde()["queued"])
+
+
+class QuandoAFilaEDaMaquinaDeTrabalho(FilaCase):
+    def setUp(self):
+        super().setUp()
+        os.environ["CREW_CHIEF_EM"] = "vps"
+        self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
+        mock.patch.object(self.crew.module("crew_empurrar"), "enviar", lambda pacote: dict(ok=True, cursor=0)).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_o_vigia_da_maquina_anda_a_fila_local_quando_a_folga_volta(self):
+        self.recursos(folga=False, motivo=SEM_MEMORIA)
+        self.spawn("job")
+        self.clock.now += 60
+        self.watch()
+        self.assertEqual((self.abertos(), self.nomes_na_fila()), ([], ["t-job"]))
+        self.recursos()
+        self.watch()
+        self.assertEqual((self.abertos(), self.fila()), (["t-job"], []))
+        self.assertEqual(self.kinds().count("spawned"), 1)
+
+    def test_tarefa_que_entra_na_fila_pela_vps_liga_o_vigia_da_maquina(self):
+        ligados = []
+        os.environ.pop("HERDR_PANE_ID", None)
+        with mock.patch.object(self.crew.module("crew_frota"), "iniciar_vigia", lambda: ligados.append("maquina")),                 mock.patch.object(self.crew, "watcher_alive", lambda: False):
+            self.recursos(folga=False, motivo=SEM_MEMORIA)
+            self.assertTrue(self.spawn("job")["queued"])
+        self.assertEqual(ligados, ["maquina"])
