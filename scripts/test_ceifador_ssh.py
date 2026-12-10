@@ -10,7 +10,7 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 SH = shutil.which("sh")
 CEIFADOR = os.path.join(SCRIPTS, "ceifador-ssh.sh").replace("\\", "/")
 SESSAO = "sshd: factory@notty"
-HORA = 3600
+PARADO = 30 * 60
 
 
 @unittest.skipUnless(SH, "sh is not installed")
@@ -50,25 +50,25 @@ class CeifadorSsh(unittest.TestCase):
         with open(self.mortos, encoding="utf-8") as f:
             return f.read().split()
 
-    def test_session_with_no_child_and_no_activity_for_an_hour_is_killed(self):
+    def test_session_with_no_child_and_no_activity_for_30_minutes_is_killed(self):
         self.processo(100, SESSAO)
         self.assertEqual(self.rodar(), [])
-        self.assertEqual(self.rodar(HORA - 1), [])
-        self.assertEqual(self.rodar(HORA), ["100"])
+        self.assertEqual(self.rodar(PARADO - 1), [])
+        self.assertEqual(self.rodar(PARADO), ["100"])
 
-    def test_activity_restarts_the_hour(self):
+    def test_activity_restarts_the_count(self):
         self.processo(100, SESSAO, trocas=10)
         self.rodar()
         self.processo(100, SESSAO, trocas=11)
-        self.assertEqual(self.rodar(HORA - 1), [])
-        self.assertEqual(self.rodar(HORA + HORA - 2), [])
-        self.assertEqual(self.rodar(HORA + HORA - 1), ["100"])
+        self.assertEqual(self.rodar(PARADO - 1), [])
+        self.assertEqual(self.rodar(PARADO + PARADO - 2), [])
+        self.assertEqual(self.rodar(PARADO + PARADO - 1), ["100"])
 
     def test_session_with_a_child_is_never_touched(self):
         self.processo(100, SESSAO)
         self.processo(101, "bash -c sleep 9", pai=100)
         self.rodar()
-        self.assertEqual(self.rodar(10 * HORA), [])
+        self.assertEqual(self.rodar(10 * PARADO), [])
 
     def test_only_this_users_notty_sessions_are_candidates(self):
         self.processo(100, "sshd: factory")
@@ -76,21 +76,21 @@ class CeifadorSsh(unittest.TestCase):
         self.processo(102, "sshd: factory [priv]")
         self.processo(103, "sleep 99")
         self.rodar()
-        self.assertEqual(self.rodar(10 * HORA), [])
+        self.assertEqual(self.rodar(10 * PARADO), [])
 
     def test_a_reused_pid_does_not_inherit_the_old_idle_time(self):
         self.processo(100, SESSAO, inicio=500)
         self.rodar()
         self.processo(100, SESSAO, inicio=900)
-        self.assertEqual(self.rodar(HORA), [])
+        self.assertEqual(self.rodar(PARADO), [])
 
     def test_a_session_that_vanishes_is_forgotten(self):
         self.processo(100, SESSAO)
         self.rodar()
         shutil.rmtree(os.path.join(self.proc, "100"))
-        self.rodar(HORA - 1)
+        self.rodar(PARADO - 1)
         self.processo(100, SESSAO)
-        self.assertEqual(self.rodar(HORA), [])
+        self.assertEqual(self.rodar(PARADO), [])
 
 
 if __name__ == "__main__":
