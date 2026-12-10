@@ -10,6 +10,7 @@ REAL="${TIME_HOME:-${CREW_HOME:-$HOME/.local/share/crew}}/bin/herdr"
 session=default
 if [ "${1:-}" = "--session" ]; then session="${2:-default}"; fi
 case "$session" in
+  time) unit=time-herdr ;;
   crew) unit=crew-herdr ;;
   *) unit="crew-herdr-$session" ;;
 esac

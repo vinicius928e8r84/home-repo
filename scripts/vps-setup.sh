@@ -2,7 +2,7 @@
 set -euo pipefail
 HERDR_VERSION="${HERDR_VERSION:-0.9.5}"
 PI_VERSION="${PI_VERSION:-1.6.0}"
-SESSION="${TIME_REMOTE_SESSION:-${CREW_REMOTE_SESSION:-crew}}"
+SESSION="${TIME_REMOTE_SESSION:-${CREW_REMOTE_SESSION:-time}}"
 CREW_HOME="${TIME_HOME:-${CREW_HOME:-$HOME/.local/share/crew}}"
 HERDR="$CREW_HOME/bin/herdr"
 PI="$CREW_HOME/bin/pi"
@@ -131,7 +131,7 @@ with open(path, "w", encoding="utf-8") as f:
 PY
 "$HERDR" config check
 
-step "systemd user service crew-herdr (session $SESSION)"
+step "systemd user service time-herdr (session $SESSION), in place of crew-herdr"
 cat > "$CREW_HOME/bin/crew-herdr-run" <<'EOF'
 #!/usr/bin/env bash
 herdr="$1"
@@ -145,9 +145,9 @@ done
 exec "$herdr" --session "$session" server
 EOF
 chmod +x "$CREW_HOME/bin/crew-herdr-run"
-cat > "$HOME/.config/systemd/user/crew-herdr.service" <<EOF
+cat > "$HOME/.config/systemd/user/time-herdr.service" <<EOF
 [Unit]
-Description=Herdr headless server for crew workers (session $SESSION)
+Description=Herdr headless server for the Time workers (session $SESSION)
 
 [Service]
 Type=simple
@@ -162,11 +162,14 @@ RestartSec=5
 WantedBy=default.target
 EOF
 systemctl --user daemon-reload
-systemctl --user enable crew-herdr.service
+if [ -f "$HOME/.config/systemd/user/crew-herdr.service" ]; then
+  systemctl --user disable --now crew-herdr.service
+fi
+systemctl --user enable time-herdr.service
 if [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" != "yes" ]; then
   loginctl enable-linger "$USER" || echo "WARNING: could not enable linger; the server will stop when the last login ends" >&2
 fi
-systemctl --user start crew-herdr.service
+systemctl --user start time-herdr.service
 for _ in $(seq 1 20); do
   "$HERDR" --session "$SESSION" status server 2>/dev/null | grep -q 'status: running' && break
   sleep 1
@@ -289,4 +292,4 @@ if ! printf '%s' "$reply" | grep -qi pong; then
 fi
 
 step "done"
-echo "crew session: $HERDR --session $SESSION"
+echo "time session: $HERDR --session $SESSION"
