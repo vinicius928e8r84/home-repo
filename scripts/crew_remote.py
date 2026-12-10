@@ -10,7 +10,8 @@ import time
 Fail = None
 crew = None
 
-SESSION = os.environ.get("CREW_REMOTE_SESSION", "crew")
+SESSION = os.environ.get("CREW_REMOTE_SESSION", "time")
+SESSAO_ANTIGA = "crew"
 CREW_HOME = os.environ.get("CREW_REMOTE_HOME", "$HOME/.local/share/crew")
 STATE_DIR = os.environ.get("CREW_REMOTE_DIR", "$HOME/crew-state")
 GIT_TIMEOUT = os.environ.get("CREW_REMOTE_GIT_TIMEOUT", "120")
@@ -121,8 +122,13 @@ def pane_on_host(args):
     return None, args
 
 
-def herdr(host, step, *args):
-    command = " ".join(['"%s/bin/herdr"' % CREW_HOME, "--session", shlex.quote(SESSION)] + [shlex.quote(str(a)) for a in args])
+def sessao_de(painel):
+    donos = sorted((m for m in crew.workers() if m.get("pane") == painel), key=lambda m: m.get("started", ""))
+    return donos[-1].get("session", SESSAO_ANTIGA) if donos else SESSAO_ANTIGA
+
+
+def herdr(host, step, *args, sessao=SESSION):
+    command = " ".join(['"%s/bin/herdr"' % CREW_HOME, "--session", shlex.quote(sessao)] + [shlex.quote(str(a)) for a in args])
     text = ssh(host, command, step)
     try:
         return json.loads(text)
@@ -234,7 +240,7 @@ def describe(a, job, home):
     repo, task = job["repo"], job["task"]
     remote_dir = absolute(STATE_DIR, home) + "/" + job["name"]
     folder = os.path.join(crew.STATE, job["name"])
-    return dict(name=job["name"], repo=a.repo, host=job["host"], repo_path=absolute(repo["path"], home), task=task,
+    return dict(name=job["name"], repo=a.repo, host=job["host"], session=SESSION, repo_path=absolute(repo["path"], home), task=task,
                 type=a.type or crew.load("model_routing.json").get("default"), model=job["model"], thinking=job["level"],
                 worktree="%s/worktrees/%s-%s" % (home, a.repo, task),
                 branch=repo.get("branch", "{task}").format(task=task, date=datetime.date.today().strftime("%Y%m%d")),
@@ -337,16 +343,17 @@ def cuidar_da_compactacao(host, home, job):
 
 
 def workspace_tab(host, home, meta, herdr_bin):
-    listed = herdr(host, "pane", "workspace", "list")
+    sessao = meta["session"]
+    listed = herdr(host, "pane", "workspace", "list", sessao=sessao)
     workspace = None
     for ws in (listed.get("result", {}).get("workspaces", []) if isinstance(listed, dict) else []):
         if ws.get("label") == crew.CREW_WORKSPACE:
             workspace = ws["workspace_id"]
     if not workspace:
-        made = herdr(host, "pane", "workspace", "create", "--label", crew.CREW_WORKSPACE, "--cwd", home, "--no-focus")
+        made = herdr(host, "pane", "workspace", "create", "--label", crew.CREW_WORKSPACE, "--cwd", home, "--no-focus", sessao=sessao)
         workspace = crew.find(made, ("workspace_id",))
     if not workspace:
         raise Fail("pane", "Herdr on %s did not return the id of the `%s` workspace" % (host, crew.CREW_WORKSPACE))
     return herdr(host, "pane", "tab", "create", "--workspace", workspace, "--cwd", meta["worktree"], "--label", meta["name"], "--no-focus",
                  *crew.os_dois("STATE_FILE", meta["remote_state_file"]), *crew.os_dois("AGENT_NAME", meta["name"]),
-                 *crew.os_dois("HERDR_BIN", herdr_bin))
+                 *crew.os_dois("HERDR_BIN", herdr_bin), sessao=sessao)

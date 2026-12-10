@@ -157,7 +157,7 @@ def herdr(step, *args):
     if len(args) > 2 and str(args[2]).startswith("@"):
         host, plain = remote().pane_on_host(args)
         if host:
-            return remote().herdr(host, step, *plain)
+            return remote().herdr(host, step, *plain, sessao=remote().sessao_de(args[2]))
     session = os.environ.get("CREW_HERDR_SESSION")
     if not session and os.environ.get("HERDR_ENV") != "1":
         raise Fail(step, "not inside a Herdr pane (HERDR_ENV is not 1): open Herdr and run the chief from a pane")
@@ -183,7 +183,7 @@ def passthrough():
     return out
 
 
-CREW_WORKSPACE = "crew"
+CREW_WORKSPACE = "time"
 
 
 def crew_workspace():
