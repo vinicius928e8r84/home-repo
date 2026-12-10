@@ -2,11 +2,11 @@
 
 Ponto de partida do agente: os skills que valem em qualquer repo e os ponteiros para os outros repos.
 
-Na primeira mensagem de cada sessão, rode `python scripts/crew.py mesa` e resuma ao usuário onde paramos: decisões pendentes, o que roda e o que travou.
+Na primeira mensagem de cada sessão, rode `python scripts/crew.py mesa` e resuma ao dono onde paramos: decisões pendentes, o que roda e o que travou.
 
 ## Skills
 
-Os skills daqui valem para qualquer repo; o que serve a um repo só vive nele. Skill novo entra aqui quando o usuário pedir.
+Os skills daqui valem para qualquer repo; o que serve a um repo só vive nele. Skill novo entra aqui quando o dono pedir.
 
 Um skill daqui age no repo do trabalho: glossário, ADRs, specs, tickets e pesquisas vão para o repo de que a tarefa trata, seguindo o `docs/agents/` dele quando existir. Ficam neste repo (`GLOSSARY.md` no lugar de `CONTEXT.md`) só quando a tarefa é sobre ele ou cruza repos.
 
@@ -16,7 +16,7 @@ Um skill daqui age no repo do trabalho: glossário, ADRs, specs, tickets e pesqu
 
 ## Wiki
 
-`wiki/index.md` lista o que se sabe sobre o usuário e o trabalho dele fora do código. Consulte-o antes de perguntar algo ao usuário e grave lá o que ele ensinar de duradouro.
+`wiki/index.md` lista o que se sabe sobre o dono e o trabalho dele fora do código. Consulte-o antes de perguntar algo ao dono e grave lá o que ele ensinar de duradouro.
 
 ## Outros repos
 
