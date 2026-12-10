@@ -137,7 +137,7 @@ def agrupar(eventos, sem_pr, ciclo):
 
 def avisar(chief, linhas):
     try:
-        crew.tell_chief(chief, "[crew] aviso automático, ninguém pediu nada: %s. (O estado completo está em `python scripts/crew.py board`.)" % " | ".join(linhas))
+        crew.tell_chief(chief, "[crew] aviso automático, ninguém pediu nada: %s. (O estado completo está em `python scripts/crew.py mesa`.)" % " | ".join(linhas))
     except OSError as e:
         print(json.dumps(dict(ok=False, step="notify", error=str(e))), flush=True)
         return False
@@ -230,6 +230,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
         return
     prs = crew.module("crew_prs")
     prs.refresh()
+    crew.module("crew_frentes").refresh()
     crew.module("crew_cota").refresh()
     avisar_erro("recursos", crew.module("crew_recursos").refresh())
     avisar_erro("maquinas", crew.module("crew_maquinas").rodada())

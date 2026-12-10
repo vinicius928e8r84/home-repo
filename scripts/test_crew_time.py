@@ -13,11 +13,11 @@ class TimeNaSaida(CrewCase):
     def board_text(self):
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
-            self.crew.cmd_board(types.SimpleNamespace(json=False))
+            self.crew.cmd_mesa(types.SimpleNamespace(json=False))
         return saida.getvalue()
 
-    def test_o_quadro_se_chama_time(self):
-        self.assertTrue(self.board_text().startswith("# Time: "))
+    def test_a_mesa_em_texto_se_chama_mesa(self):
+        self.assertTrue(self.board_text().startswith("# Mesa: "))
 
     def test_repo_sem_trabalho_fala_do_time(self):
         self.assertIn("nenhum trabalho do Time ainda", self.board_text())

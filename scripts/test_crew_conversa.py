@@ -29,12 +29,12 @@ class ConversaCase(VigiaCase):
 
     def board(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            return self.crew.cmd_board(types.SimpleNamespace(json=True))
+            return self.crew.cmd_mesa(types.SimpleNamespace(json=True))
 
     def board_text(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.crew.cmd_board(types.SimpleNamespace(json=False))
+            self.crew.cmd_mesa(types.SimpleNamespace(json=False))
         return out.getvalue()
 
 

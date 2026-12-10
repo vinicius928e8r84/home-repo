@@ -41,7 +41,7 @@ def comando(a):
         return dict(ok=True, id=ident)
     ident = a.valor.upper()
     if ident not in itens:
-        raise Fail("dono", "não há item %s na lista (veja `board`)" % a.valor)
+        raise Fail("dono", "não há item %s na lista (veja `mesa`)" % a.valor)
     if itens[ident]["status"] != "open":
         raise Fail("dono", "%s já estava feito" % ident)
     gravar(dict(id=ident, status="done", done_at=crew.now()))

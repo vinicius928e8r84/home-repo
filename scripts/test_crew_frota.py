@@ -272,7 +272,7 @@ class Board(Repasse):
         self.watch()
         saida = io.StringIO()
         with self.na_vps(), contextlib.redirect_stdout(saida):
-            self.crew.cmd_board(types.SimpleNamespace(json=False))
+            self.crew.cmd_mesa(types.SimpleNamespace(json=False))
         texto = saida.getvalue()
         self.assertIn("## PC: estado de", texto)
         self.assertIn("**pc-job** [", texto)

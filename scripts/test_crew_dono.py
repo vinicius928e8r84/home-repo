@@ -55,7 +55,7 @@ class DonoCase(CrewCase):
     def texto(self):
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
-            self.crew.cmd_board(types.SimpleNamespace(json=False))
+            self.crew.cmd_mesa(types.SimpleNamespace(json=False))
         return saida.getvalue()
 
     def secao(self):
@@ -82,7 +82,7 @@ class SecaoNoTopo(DonoCase):
         texto = self.texto()
         for depois in ("## Perguntas ao chief", "## Decisões esperando", "## Rodando agora"):
             self.assertLess(texto.index(TITULO), texto.index(depois))
-        self.assertEqual(texto.splitlines()[0][:7], "# Time:")
+        self.assertEqual(texto.splitlines()[0][:7], "# Mesa:")
         self.assertEqual(texto.splitlines()[2], TITULO)
 
 

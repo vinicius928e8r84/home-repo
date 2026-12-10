@@ -227,11 +227,11 @@ def bloco_dos_parados(linhas):
     return secao("Parados", lista(parados), "alerta" if parados else "")
 
 
-def bloco_da_cota():
+def itens_da_cota():
     cota = crew.module("crew_cota")
     leitura = cota.ler_arquivo()
     if not leitura:
-        return secao("Cota", lista(["sem leitura da cota"]))
+        return ["sem leitura da cota"]
     itens = []
     for chave, nome in JANELAS:
         janela = (leitura.get("janelas") or {}).get(chave)
@@ -239,7 +239,11 @@ def bloco_da_cota():
             itens.append("%s: %s%% usado, volta em %s" % (nome, janela.get("usado"), quando(janela.get("reset"))))
     itens.append("situação: %s" % SITUACAO.get(leitura.get("status"), leitura.get("status")))
     itens.append("lida às %s%s" % (quando(leitura.get("at")), " (leitura velha)" if cota.velha(leitura) else ""))
-    return secao("Cota", lista(esc(i) for i in itens))
+    return itens
+
+
+def bloco_da_cota():
+    return secao("Cota", lista(esc(i) for i in itens_da_cota()))
 
 
 def dono_da_trava(quem):
@@ -270,6 +274,24 @@ def bloco_das_maquinas():
     return secao("Máquinas", lista(esc(linha_da_maquina(m)) for m in crew.module("crew_recursos").MAQUINAS))
 
 
+def item_da_frente(v):
+    quadro = crew.module("crew_quadro")
+    tarefas = " · Tarefas: %s" % ", ".join(quadro.nome_da_tarefa(t) for t in v["tarefas"]) if v["tarefas"] else ""
+    return "<b>%s</b> %s %s<br><small>próximo passo: %s · espera: %s%s</small>" % (
+        esc(v["titulo"]), esc(quadro.cabecalho(v)), esc(v["estado"]), esc(v["proximo"]), esc(v["espera"]), esc(tarefas))
+
+
+def bloco_das_frentes():
+    quadro = crew.module("crew_quadro")
+    vistas, avulsas = quadro.visao()
+    itens = [item_da_frente(v) for v in vistas]
+    if avulsas:
+        itens.append("<b>Avulsas</b>: %s" % esc(", ".join(quadro.nome_da_tarefa(t) for t in avulsas)))
+    if not crew.module("crew_frentes").lidas():
+        itens.append(esc(quadro.FALTA))
+    return secao("Frentes", lista(itens))
+
+
 def esteira_de_prs():
     prs = crew.file_state(crew.module("crew_prs").arquivo()).get("prs", {})
     return ["%s PR #%s «%s»: %s" % (repo, pr["number"], pr["title"], pr["estado"]) for repo, lista_do_repo in prs.items() for pr in lista_do_repo
@@ -286,7 +308,8 @@ def abas(linhas):
 
 def montar_pagina():
     linhas = crew_painel().linhas(crew.workers(True), crew.decisions(), crew.STATE)
-    corpo = "<h1>Mesa</h1>" + bloco_do_dono(linhas) + bloco_dos_parados(linhas) + bloco_da_cota() + bloco_das_maquinas() + abas(linhas)
+    corpo = "<h1>Mesa</h1>" + bloco_do_dono(linhas) + bloco_dos_parados(linhas) + bloco_da_cota() + bloco_das_maquinas() + bloco_das_frentes()
+    corpo += abas(linhas)
     return ('<!doctype html><html lang="pt-BR" data-lavish-annotate="off"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Mesa</title><style>%s</style></head>'
             "<body><main>%s</main><script>%s</script></body></html>") % (ESTILO, corpo, TABS)

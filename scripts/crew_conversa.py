@@ -8,7 +8,7 @@ PARAS = ("chief", "dono")
 LABEL = {"chief": "Pergunta", "dono": "Decisão"}
 LETTER = {"chief": "P", "dono": "D"}
 NEXT = "keep working on everything that does not depend on this; the answer arrives as a [chief] message"
-UNKNOWN_CHIEF = "the chief's pane is unknown because the watcher is not running; the chief learns it from `board`"
+UNKNOWN_CHIEF = "the chief's pane is unknown because the watcher is not running; the chief learns it from `mesa`"
 
 
 def para_of(entry):
