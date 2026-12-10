@@ -30,15 +30,19 @@ def gravar(entrada):
         f.write(json.dumps(entrada, ensure_ascii=False) + "\n")
 
 
-def comando(a):
-    itens = itens_locais()
-    if a.acao == "add":
-        texto = " ".join(a.valor.split())
-        if not texto:
-            raise Fail("dono", "o texto está vazio: diga o que o dono precisa fazer")
-        ident = "L%d" % (len(itens) + 1)
+def adicionar(texto):
+    if not texto:
+        raise Fail("dono", "o texto está vazio: diga o que o dono precisa fazer")
+    with crew.module("crew_fila").trancar(arquivo(), "dono", "a lista do dono está trancada"):
+        ident = "L%d" % (len(itens_locais()) + 1)
         gravar(dict(id=ident, at=crew.now(), text=texto, status="open"))
-        return dict(ok=True, id=ident)
+    return dict(ok=True, id=ident)
+
+
+def comando(a):
+    if a.acao == "add":
+        return adicionar(" ".join(a.valor.split()))
+    itens = itens_locais()
     ident = a.valor.upper()
     if ident not in itens:
         raise Fail("dono", "não há item %s na lista (veja `mesa`)" % a.valor)

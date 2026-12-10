@@ -41,13 +41,13 @@ def tentar_travar(arquivo_da_trava):
 
 
 @contextlib.contextmanager
-def trava():
-    os.makedirs(crew.STATE, exist_ok=True)
+def trancar(caminho, passo, trancado):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
     limite = time.monotonic() + ESPERA_DA_TRAVA_SEGUNDOS
-    with open(arquivo() + ".lock", "a+b") as arquivo_da_trava:
+    with open(caminho + ".lock", "a+b") as arquivo_da_trava:
         while not tentar_travar(arquivo_da_trava):
             if time.monotonic() > limite:
-                raise Fail("fila", "a Fila está trancada há mais de %ds por outro processo; tente de novo" % ESPERA_DA_TRAVA_SEGUNDOS)
+                raise Fail(passo, "%s há mais de %ds por outro processo; tente de novo" % (trancado, ESPERA_DA_TRAVA_SEGUNDOS))
             time.sleep(0.05)
         try:
             yield
@@ -55,6 +55,10 @@ def trava():
             arquivo_da_trava.seek(0)
             if not fcntl:
                 msvcrt.locking(arquivo_da_trava.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def trava():
+    return trancar(arquivo(), "fila", "a Fila está trancada")
 
 
 def ler():
