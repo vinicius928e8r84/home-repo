@@ -167,6 +167,8 @@ def escolher(a, repo, tipo, liberada=False):
     na_vps = motivo_da_maquina("vps") or sem_clone_na_vps(repo)
     if not na_vps:
         return "vps", None
+    if maquina_de("local") == "vps":
+        return None, "VPS: %s" % na_vps
     no_pc = motivo_da_maquina("local")
     if not no_pc:
         return "local", None
