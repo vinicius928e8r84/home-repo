@@ -20,6 +20,8 @@ SAIDA_DO_PC = 3
 RECUSA = "Nada foi publicado"
 ROTEIROS = Path("scripts/prova/roteiros")
 LINHAS_DA_SAIDA = 30
+TENTATIVAS = 3
+ESPERA = 20
 DESCRICAO = (
     "Prova em lote: cria um branch a partir da origin/main, mescla o head exato de cada PR (o que o GitHub diz "
     "agora), roda numa só árvore o trecho de prova de cada uma (<roteiros>/<PR>.sh, com bash, na raiz do lote) "
@@ -173,21 +175,28 @@ def nota_de(lote, item, roteiro):
     return "\n".join(linhas)
 
 
+def registrar(cliente, pedidos, nota):
+    falhas = ""
+    for tentativa in range(1, TENTATIVAS + 1):
+        saida = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(saida):
+                registrar_na_pr.executar(cliente, pedidos, nota)
+            return falhas + saida.getvalue(), RECUSA not in saida.getvalue()
+        except ErroDoGitHub as erro:
+            falhas += f"{saida.getvalue()}✗ {erro} (tentativa {tentativa} de {TENTATIVAS})\n"
+            time.sleep(ESPERA * tentativa if tentativa < TENTATIVAS else 0)
+    return falhas, False
+
+
 def publicar(cliente, args, lote, item):
     cobertura = "total" if item.resultado == PASSOU else "parcial"
     argv = ["prova", "--pr", item.pr, "--head", item.head, "--cobertura", cobertura]
     pedidos = registrar_na_pr.ler_argumentos(argv + (["--publicar"] if args.publicar else []))
     nota = nota_de(lote, item, roteiro_de(args, lote, item).name)
-    saida = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(saida):
-            registrar_na_pr.executar(cliente, pedidos, nota)
-    except ErroDoGitHub as erro:
-        saida.write(f"✗ {erro}\n")
-    texto = saida.getvalue()
+    texto, aceita = registrar(cliente, pedidos, nota)
     print(texto, flush=True)
-    recusada = RECUSA in texto or texto.startswith("✗")
-    item.publicacao = "recusada" if recusada else ("publicada" if args.publicar else "ensaio")
+    item.publicacao = "recusada" if not aceita else ("publicada" if args.publicar else "ensaio")
 
 
 def tabela(itens):
@@ -214,7 +223,8 @@ def executar_lote(cliente, args, raiz):
         rodar_trecho(args, lote, item)
     for item in para_rodar:
         publicar(cliente, args, lote, item)
-    print(f"Árvore do lote: {lote.arvore} (logs em {lote.pasta})\n\n{tabela(itens)}")
+    print(f"Árvore do lote: {lote.arvore} (logs em {lote.pasta}); para apagar: "
+          f"git worktree remove --force {lote.arvore} && git branch -D {lote.branch}\n\n{tabela(itens)}")
     tudo_certo = all(item.resultado == PASSOU and item.publicacao != "recusada" for item in itens)
     return (0 if tudo_certo else 1), itens
 

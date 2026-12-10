@@ -45,6 +45,16 @@ class ClienteFalso:
         return []
 
 
+class ClienteQueFalhaUmaVez(ClienteFalso):
+    leituras = 0
+
+    def pedir(self, metodo, caminho, corpo=None):
+        self.leituras += 1
+        if self.leituras == 2:
+            raise ErroDoGitHub("o GitHub respondeu 503")
+        return super().pedir(metodo, caminho, corpo)
+
+
 class Origem:
     def __init__(self, pasta):
         self.bare = pasta / "origem.git"
@@ -95,8 +105,8 @@ class Lote(unittest.TestCase):
         self.addCleanup(ambiente.stop)
         self.origem = Origem(self.pasta)
 
-    def rodar(self, heads, *extra):
-        cliente = ClienteFalso(heads)
+    def rodar(self, heads, *extra, cliente=None):
+        cliente = (cliente or ClienteFalso)(heads)
         clone = self.origem.clonar()
         argv = ["--prs", ",".join(heads), "--pasta", str(self.pasta / "lote"), *extra]
         saida = io.StringIO()
@@ -182,11 +192,31 @@ class Lote(unittest.TestCase):
 
     def test_erro_do_github_ao_publicar_vira_publicacao_recusada(self):
         a = self.origem.pr(7, {"a.txt": "a\n", "scripts/prova/roteiros/7.sh": roteiro(0)})
-        with mock.patch.object(ClienteFalso, "pedir", side_effect=[{"head": {"sha": a}}, ErroDoGitHub("o GitHub respondeu 503")]):
+        erro = ErroDoGitHub("o GitHub respondeu 503")
+        respostas = [{"head": {"sha": a}}, erro, erro, erro]
+        with mock.patch.object(ClienteFalso, "pedir", side_effect=respostas), mock.patch.object(prova_em_lote, "ESPERA", 0):
             codigo, itens, _, saida = self.rodar({"7": a}, "--publicar")
         self.assertEqual(codigo, 1)
         self.assertEqual((itens["7"].resultado, itens["7"].publicacao), ("passou", "recusada"))
-        self.assertIn("503", saida)
+        self.assertIn("503 (tentativa 3 de 3)", saida)
+
+    def test_erro_passageiro_do_github_tenta_de_novo_e_publica(self):
+        a = self.origem.pr(7, {"a.txt": "a\n", "scripts/prova/roteiros/7.sh": roteiro(0)})
+        with mock.patch.object(prova_em_lote, "ESPERA", 0):
+            codigo, itens, cliente, saida = self.rodar({"7": a}, "--publicar", cliente=ClienteQueFalhaUmaVez)
+        self.assertEqual(codigo, 0, saida)
+        self.assertEqual(itens["7"].publicacao, "publicada")
+        self.assertIn("tentativa 1 de 3", saida)
+        self.assertEqual([numero for numero, _ in cliente.escritas], ["7"])
+
+
+    def test_prova_que_o_registrador_recusa_nao_e_publicada(self):
+        a = self.origem.pr(7, {"a.txt": "a\n", "scripts/prova/roteiros/7.sh": roteiro(0, "item bloqueado")})
+        codigo, itens, cliente, saida = self.rodar({"7": a}, "--publicar")
+        self.assertEqual(codigo, 1)
+        self.assertEqual((itens["7"].resultado, itens["7"].publicacao), ("passou", "recusada"))
+        self.assertEqual(cliente.escritas, [])
+        self.assertIn("Nada foi publicado na PR 7", saida)
 
 
 class Argumentos(unittest.TestCase):
