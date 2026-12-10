@@ -5,7 +5,7 @@ import stat
 import subprocess
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import pasta_temporaria, sem_o_time
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
@@ -51,7 +51,7 @@ class Retomada(unittest.TestCase):
         with open(harness, "w", encoding="utf-8") as f:
             f.write(HARNESS)
         env = dict(
-            os.environ,
+            sem_o_time(os.environ),
             HERDR_ENV="1",
             HERDR_PANE_ID="w1:p2",
             CREW_STATE_FILE=os.path.join(self.tmp, "state.json"),
@@ -104,7 +104,7 @@ class Ponte(unittest.TestCase):
         return path.replace("\\", "/")
 
     def env(self):
-        return dict(os.environ, HOME=self.posix(self.home), CREW_HOME=self.posix(self.crew), PATH=self.posix(self.bin) + os.pathsep + os.environ["PATH"])
+        return dict(sem_o_time(os.environ), HOME=self.posix(self.home), CREW_HOME=self.posix(self.crew), PATH=self.posix(self.bin) + os.pathsep + os.environ["PATH"])
 
     def install(self):
         done = subprocess.run([BASH, PONTE], env=self.env(), capture_output=True, text=True, timeout=60)

@@ -85,6 +85,19 @@ class AmbienteDoTime(unittest.TestCase):
         self.assertFalse("TIME_STATE_DIR" in drill.env)
 
 
+class SuiteNoPainelDeUmWorkerNovo(unittest.TestCase):
+    def test_os_testes_que_abrem_processos_ignoram_as_time_do_painel(self):
+        alvo = pasta_temporaria(self, "crew-time-alvo-")
+        herdado = {"TIME_" + nome: os.path.join(alvo, nome) for nome in ("STATE_FILE", "STATE_DIR", "REPOS", "HERDR_BIN", "CHIEF_DIR", "HOME")}
+        herdado.update(TIME_AGENT_NAME="alvo", TIME_CHIEF_EM="alvo", TIME_CHIEF_CREW="false", TIME_HERDR_SESSION="alvo")
+        modulos = ["scripts." + nome for nome in ("test_crew_aviso", "test_crew_chief_estado", "test_crew_cota", "test_crew_painel", "test_crew_sinais",
+                                                  "test_crew_frentes", "test_crew_retomada")]
+        feito = subprocess.run([sys.executable, "-m", "unittest", *modulos], cwd=ROOT, env=dict(os.environ, **herdado), capture_output=True, text=True,
+                               encoding="utf-8", timeout=600)
+        self.assertEqual(feito.returncode, 0, feito.stderr[-3000:])
+        self.assertEqual(os.listdir(alvo), [])
+
+
 class PassaOsDois(unittest.TestCase):
     def setUp(self):
         self.tmp = pasta_temporaria(self, "crew-time-")
