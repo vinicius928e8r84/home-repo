@@ -26,4 +26,3 @@ Para delegar a agentes, cada um no seu worktree: `python scripts/crew.py --help`
 
 - Nova-AI (port do Nova AI para macOS + iPhone, em Electron).
 - PerpetualMiner (extensão Chrome que minera frases e as envia ao Anki).
-- Firstmate: desativado (morreu com a VPS velha); o vigia não o consulta mais.

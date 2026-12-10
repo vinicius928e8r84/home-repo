@@ -148,7 +148,6 @@ class CrewCase(unittest.TestCase):
         self.crew.herdr = self.herdr
         self.crew.start_watcher = lambda *a, **k: 0
         self.crew.watcher_alive = lambda: True
-        self.crew.module("crew_firstmate").ler_recibos = lambda: dict(handled=[], pending=[], replies=[])
         self.crew.module("crew_cota").ler = lambda: dict(providers=[])
         recursos = self.crew.module("crew_recursos")
         recursos.disparar_original = recursos.disparar

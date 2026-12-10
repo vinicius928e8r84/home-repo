@@ -33,10 +33,6 @@
       "motivo": "script de linha de comando que chama main() ao ser carregado, sem o ponto de entrada; imprimir o resultado da conferência é o trabalho dele"
     },
     {
-      "glob": "scripts/crew_firstmate.py",
-      "motivo": "módulo que o crew.py carrega e que responde ao orquestrador com linhas JSON na saída; imprimir é o protocolo dele"
-    },
-    {
       "glob": "scripts/crew_vigia.py",
       "motivo": "módulo que o crew.py carrega e que responde ao orquestrador com linhas JSON na saída; imprimir é o protocolo dele"
     },

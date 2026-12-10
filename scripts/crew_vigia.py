@@ -10,7 +10,6 @@ crew = None
 
 RESUMO_MINUTOS = 30
 TITULO_MAXIMO = 80
-RESPOSTA_MAXIMA = 1500
 ACORDAM = {
     "erro": {"spawn_failed", "never_started", "not_pi", "gone"},
     "parado": {"stalled"},
@@ -18,7 +17,6 @@ ACORDAM = {
     "máquina muda": {"maquina_muda"},
     "máquina de volta": {"maquina_voltou", "maquina_reiniciada"},
     "pedido": {"decision_needed", "question_for_chief"},
-    "resposta do firstmate": {"firstmate_reply"},
     "PR pronta para revisão": {"pr_ready_review"},
     "PR pronta para merge": {"pr_ready_merge"},
     "branch mesclada": {"merged"},
@@ -113,8 +111,6 @@ def texto(evento):
             evento["worker"], evento.get("agent"))
     if tipo in ("decision_needed", "question_for_chief"):
         return texto_do_pedido(evento)
-    if tipo == "firstmate_reply":
-        return "respondeu à nota «%s»: %s" % (" ".join(evento.get("note", "").split())[:TITULO_MAXIMO], " ".join(evento.get("reply", "").split())[:RESPOSTA_MAXIMA])
     if tipo == "fila_espera":
         return "%s: espera na Fila há %d min (%s)" % (evento["worker"], evento.get("minutos", 0), evento.get("motivo"))
     if tipo == "stopped":
