@@ -8,8 +8,13 @@ export function chiefFolder(here: string): string | undefined {
   return chief && fs.existsSync(path.join(here, "scripts", "crew.py")) ? here : undefined;
 }
 
+export function stateFolder(folder: string): string {
+  const time = path.join(folder, "state", "time");
+  return fs.statSync(time, { throwIfNoEntry: false })?.isDirectory() ? time : path.join(folder, "state", "crew");
+}
+
 export function chiefDir(folder: string): string {
-  return path.join(process.env.TIME_STATE_DIR || process.env.CREW_STATE_DIR || path.join(folder, "state", "crew"), "_chief");
+  return path.join(process.env.TIME_STATE_DIR || process.env.CREW_STATE_DIR || stateFolder(folder), "_chief");
 }
 
 export function inboxOf(folder: string, sessionId: string | undefined): string {

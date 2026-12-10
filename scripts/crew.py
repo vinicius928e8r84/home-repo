@@ -55,9 +55,14 @@ def os_dois(nome, valor):
     return ["--env", "CREW_%s=%s" % (nome, valor), "--env", "TIME_%s=%s" % (nome, valor)]
 
 
+def pasta_do_estado(raiz):
+    time_ = os.path.join(raiz, "state", "time")
+    return time_ if os.path.isdir(time_) else os.path.join(raiz, "state", "crew")
+
+
 ler_o_time(os.environ)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATE = os.environ.get("CREW_STATE_DIR") or os.path.join(ROOT, "state", "crew")  # the override isolates tests
+STATE = os.environ.get("CREW_STATE_DIR") or pasta_do_estado(ROOT)  # the override isolates tests
 EVENTS = os.path.join(STATE, "events.jsonl")
 CURSOR = os.path.join(STATE, "events.cursor")
 HEARTBEAT = os.path.join(STATE, "watch.heartbeat")

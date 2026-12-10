@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { stateFolder } from "./lib/crew-chief.ts";
 
 const PREFIX = "anthropic-ratelimit-unified-";
 const WINDOWS = ["5h", "7d"];
@@ -20,7 +21,7 @@ type Quota = {
 function stateDir(cwd: string): string | undefined {
   const pasta = process.env.TIME_STATE_DIR || process.env.CREW_STATE_DIR;
   if (pasta) return pasta;
-  return fs.existsSync(path.join(cwd, "scripts", "crew.py")) ? path.join(cwd, "state", "crew") : undefined;
+  return fs.existsSync(path.join(cwd, "scripts", "crew.py")) ? stateFolder(cwd) : undefined;
 }
 
 function replaceFile(target: string, text: string): void {
