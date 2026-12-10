@@ -48,7 +48,7 @@ O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que
 | Item | Antiga | Nova | Como a nova ficou |
 |---|---|---|---|
 | `crew-herdr.service` (systemd de usuário) com linger | sim | ativo | já no script |
-| Cron do ceifador de sessões sshd, a cada 10 min | sim | uma linha no crontab | já no script |
+| Cron do ceifador de sessões sshd, a cada 5 min | sim | uma linha no crontab | já no script; veja [Sessões ssh penduradas](#sessões-ssh-penduradas) |
 | `~/.config/herdr/config.toml` com `resume_agents_on_restore = false` | sim | sim | já no script |
 | Override de compactação do Pi para cada modelo | sim | sim | já no script |
 | Clones de `home-repo`, `Nova-AI`, `PerpetualMiner` | sim | sim | já no script |
@@ -80,6 +80,14 @@ O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que
 | Chave privada do GitHub App do CodeScene | CodeScene | falta; veja a nota abaixo |
 
 O `vps-setup.sh` cria as pastas, põe modo 600 no que existir e imprime `ok` ou `MISSING` por caminho, sem abrir nenhum arquivo.
+
+## Sessões ssh penduradas
+
+O NAT entre o PC e a VPS perde o fim das conexões: no PC a conexão já fechou, e na VPS a sessão `sshd: factory@notty` segue aberta, sem processo filho. Sem `ClientAliveInterval` no sshd da VPS, cada uma só cai pelo keepalive do TCP, depois de umas 2 h. O Vigia do PC abre umas 6 conexões por minuto à VPS, e em 27/11 havia cerca de 780 delas, com mais de 1,5 GB de memória (issue #108).
+
+Até o dono pôr `ClientAliveInterval` no sshd, quem segura o número é o ceifador (`scripts/ceifador-ssh.sh`). O cron do `factory` o roda a cada 5 min. Ele mata a sessão `sshd: factory@notty` que não tem filho e não teve atividade (troca de contexto) há 30 min. Sessão com filho, de outro usuário ou com terminal não é tocada. O log fica em `~/.cache/ceifador-ssh/log`. Para ver quantas sessões há agora: `pgrep -fc "sshd: factory@notty"`.
+
+O teto fica perto de 35 min de conexões do PC (30 min parada mais até 5 min até o cron passar). A 6 conexões por minuto, são cerca de 200 sessões. O que baixa isso é o `ClientAliveInterval` no sshd (item do dono) ou menos conexões do PC.
 
 ## O que só o dono pode dar
 

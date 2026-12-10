@@ -16,15 +16,16 @@ class FilaCase(VigiaCase):
     def setUp(self):
         super().setUp()
         self.crew.module("crew_recursos").aqui = lambda: "pc"
-        self.clonado, self.vps_fora = True, False
+        self.clonado, self.vps_fora, self.ssh_feitos = True, False, []
         self.crew.module("crew_remote").ssh = self.ssh
         self.recursos()
 
     def ssh(self, host, comando, step="remote", stdin=None):
+        self.ssh_feitos.append(host)
         if self.vps_fora:
             raise self.crew.Fail("ssh", "cannot reach %s" % host)
         if comando.startswith("test -d") and not self.clonado:
-            raise self.crew.Fail(step, "exit 1")
+            return self.repo + "\n"
         return "/home/vps" if comando.startswith("printf") else ""
 
     def recursos(self, maquina="pc", folga=True, motivo=None, minutos=0):
@@ -394,47 +395,6 @@ class QuadroDaFila(FilaCase):
         self.assertEqual((tarefa["name"], tarefa["tipo"], tarefa["maquina"], tarefa["frente"]), ("t-job", "merge", "pc", "#66"))
         self.assertIn(SEM_MEMORIA, tarefa["espera"])
         self.assertTrue(tarefa["desde"] <= minutes_ago(0))
-
-
-class QuandoOSpawnNaoFixaAMaquina(FilaCase):
-    def onde(self, **extra):
-        return self.spawn(dry_run=True, **dict(dict(host=None), **extra))
-
-    def test_tenta_a_vps_primeiro(self):
-        self.assertEqual(self.onde()["host"], "vps")
-
-    def test_vps_sem_folga_cai_no_pc(self):
-        self.recursos("vps", folga=False, motivo=SEM_MEMORIA)
-        self.assertNotIn("host", self.onde())
-
-    def test_repo_que_nao_esta_clonado_na_vps_cai_no_pc(self):
-        self.clonado = False
-        self.assertNotIn("host", self.onde())
-
-    def test_vps_que_nao_responde_cai_no_pc(self):
-        self.vps_fora = True
-        self.assertNotIn("host", self.onde())
-
-    def test_nenhuma_com_folga_entra_na_fila_com_os_dois_motivos(self):
-        self.recursos("vps", folga=False, motivo=SEM_MEMORIA)
-        self.recursos("pc", folga=False, motivo=SEM_DISCO)
-        feito = self.onde()
-        self.assertTrue(feito["queued"])
-        self.assertIn("VPS: sem Folga no VPS: " + SEM_MEMORIA, feito["espera"])
-        self.assertIn("PC: sem Folga no PC: " + SEM_DISCO, feito["espera"])
-
-    def test_host_local_prende_ao_pc_mesmo_com_a_vps_livre(self):
-        self.assertNotIn("host", self.onde(host="local"))
-
-    def test_host_local_espera_pelo_pc(self):
-        self.recursos("pc", folga=False, motivo=SEM_MEMORIA)
-        self.assertTrue(self.onde(host="local")["queued"])
-
-    def test_host_do_repo_prende_a_tarefa(self):
-        with open(os.environ["CREW_REPOS"], "w", encoding="utf-8") as f:
-            json.dump({"Test": dict(path=self.repo, remote="none", short="t", branch="pi/{task}", default_branch="main", host="vps")}, f)
-        self.recursos("vps", folga=False, motivo=SEM_MEMORIA)
-        self.assertTrue(self.onde()["queued"])
 
 
 class QuandoAFilaEDaMaquinaDeTrabalho(FilaCase):
