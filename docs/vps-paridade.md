@@ -18,10 +18,10 @@ O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que
 |---|---|---|---|
 | Node | versão não registrada | v24.24.0 | `vps-setup.sh` troca a fonte do nodesource para 24, a versão de todos os workflows de CI |
 | Python, pip | python3 | python 3.12 e pip | pacotes do apt |
-| uv | sim | 0.13.13 | tarball da versão fixa, com sha256 conferido (sem `curl \| sh`). O Python 3.13 vem do `anki-de-teste.py preparar`; o 3.9 já estava instalado pelo uv e não achei quem o peça |
+| uv | sim | 0.13.13 | quando falta, instala o tarball da versão fixa, com sha256 conferido (sem `curl \| sh`); um uv que já existe fica como está. O Python 3.13 vem do `anki-de-teste.py preparar`; o 3.9 já estava instalado pelo uv e não achei quem o peça |
 | cron | sim (o ceifador roda nele) | sim | pacote `cron`; sem ele o script do zero parava no `crontab` |
 | git, gh, curl, jq, rg, fd, tmux, ffmpeg, unzip, rsync, htop, lsof, make, gcc | sim | sim | `APT_PACKAGES` no script; `zip` e `xvfb` faltavam e foram instalados |
-| Claude Code | sim | 2.1.340 | `npm install -g` da versão fixa (o npm confere a integridade), só se faltar |
+| Claude Code | sim | 2.1.340, build nativo que se atualiza sozinho | quando falta, `npm install -g` da versão fixa 2.1.340 (o npm confere a integridade). Um Claude Code que já existe, como o nativo desta VPS, fica como está e o script só imprime a versão |
 | Pi 1.6.0 e pi-claude-bridge | sim | sim | já no script |
 | Herdr 0.9.5 e a ponte do PC | sim | sim | já no script |
 | `quota-axi` | 0.1.60 | 0.1.69 | npm global em `~/.local`; `scripts/crew_cota.py` precisa dele |

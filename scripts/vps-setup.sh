@@ -50,7 +50,7 @@ else
 fi
 node -v
 
-step "uv $UV_VERSION (release tarball, sha256 checked), GitHub CLI and Tailscale (signed apt repositories), Claude Code $CLAUDE_CODE_VERSION (npm, version pinned); each only when missing"
+step "uv $UV_VERSION (release tarball, sha256 checked), GitHub CLI and Tailscale (signed apt repositories), Claude Code $CLAUDE_CODE_VERSION (npm, version pinned); each installed only when missing, an existing install is kept as it is"
 if ! command -v uv >/dev/null; then
   case "$(uname -m)" in
     x86_64) uv_target=x86_64-unknown-linux-gnu; uv_sum="$UV_SHA256_X86_64" ;;
@@ -85,6 +85,8 @@ if ! command -v claude >/dev/null; then
   npm install -g --silent --no-audit --no-fund --prefix "$HOME/.local" "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" </dev/null
 fi
 command -v uv gh tailscale claude
+uv --version
+claude --version
 
 step "directories"
 mkdir -p "$CREW_HOME/bin" "$PI_AGENT_DIR" "$STATE_DIR" "$HOME/worktrees" "$HOME/.config/systemd/user"
@@ -265,7 +267,7 @@ for rel in .claude/.credentials.json .config/gh/hosts.yml .config/perpetualminer
 done
 
 for alias in windows-pc fm-mac iphone8 vps; do
-  if grep -q "^Host $alias\$" "$HOME/.ssh/config" 2>/dev/null; then echo "ok       ssh alias $alias"; else echo "MISSING  ssh alias $alias in ~/.ssh/config (the owner provides it)"; fi
+  if grep -Eq "^[[:space:]]*Host([[:space:]]+[^#]*)?[[:space:]]$alias([[:space:]]|\$)" "$HOME/.ssh/config" 2>/dev/null; then echo "ok       ssh alias $alias"; else echo "MISSING  ssh alias $alias in ~/.ssh/config (the owner provides it)"; fi
 done
 
 step "pi answers through $MODEL"
