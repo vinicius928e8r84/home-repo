@@ -14,6 +14,7 @@ from scripts.freios.registro_da_pr import (
     categorias_desde,
     conferir,
     falta_da_issue,
+    instante,
     marca_de_prova_parcial,
     risco_do_revisor,
 )
@@ -336,7 +337,8 @@ class Categoria(unittest.TestCase):
     def test_a_lista_chega_a_base_na_hora_do_merge(self):
         repo = repositorio_com_a_lista("2026-02-02T12:00:00Z")
         self.addCleanup(repo.limpar)
-        self.assertEqual(categorias_desde("main", str(repo.raiz)), "2026-02-02T12:00:00+00:00")
+        merge = instante("2026-02-02T12:00:00Z")
+        self.assertEqual(instante(categorias_desde("main", str(repo.raiz))), merge)
         self.assertEqual(categorias_desde("outra", str(repo.raiz)), "")
         self.assertEqual(categorias_desde(None, str(repo.raiz)), "")
 
