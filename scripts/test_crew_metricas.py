@@ -250,5 +250,36 @@ class HostTest(Base):
         self.assertIsNone(self.metricas.medida(dict(meta, worktree=vps + "/worktrees/outro")))
 
 
+class FechaNoHostTest(unittest.TestCase):
+    setUp = remoto.RemoteCrewTest.setUp
+    crew = remoto.RemoteCrewTest.crew
+    spawn = remoto.RemoteCrewTest.spawn
+
+    def test_o_close_de_um_worker_de_outro_host_grava_a_linha_no_estado_do_chief(self):
+        self.spawn()
+        pasta = self.vps + "/.local/share/crew/pi-agent/sessions/--" + (self.vps + "/worktrees/home-repo-toy").lstrip("/").replace("/", "-").replace(":", "-") + "--"
+        os.makedirs(pasta)
+        uso = dict(input=3, output=40, cacheRead=500, cacheWrite=60)
+        agora = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=1)
+        em = [(agora + datetime.timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%S.000Z") for m in (0, 4, 5)]
+        sessao = [dict(type="message", timestamp=em[0], message=dict(role="user")),
+                  dict(type="message", timestamp=em[1], message=dict(role="assistant", usage=uso)),
+                  dict(type="compaction", timestamp=em[2], tokensBefore=150000)]
+        with open(pasta + "/1.jsonl", "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(x) + "\n" for x in sessao))
+        os.makedirs(self.tmp + "/bin")
+        with open(self.tmp + "/bin/gh", "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\necho '[]'\n")
+        os.chmod(self.tmp + "/bin/gh", 0o755)
+        self.env["PATH"] = self.tmp + "/bin" + os.pathsep + self.env["PATH"]
+        closed, _ = self.crew("close", "home-toy", "--force")
+        self.assertTrue(closed["ok"], closed)
+        self.assertEqual(closed.get("notes"), [], closed)
+        with open(self.state + "/metricas.jsonl", encoding="utf-8") as f:
+            [linha] = [json.loads(x) for x in f.read().splitlines()]
+        self.assertEqual((linha["worker"], linha["turnos"], linha["minutos"], linha["entrada"], linha["saida"]), ("home-toy", 1, 5, 3, 40))
+        self.assertEqual((linha["cache_lido"], linha["cache_escrito"], linha["compactacoes"]), (500, 60, [dict(em=em[2], tokensBefore=150000)]))
+
+
 if __name__ == "__main__":
     unittest.main()
