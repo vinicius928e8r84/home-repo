@@ -150,9 +150,10 @@ class CrewCase(unittest.TestCase):
         self.crew.watcher_alive = lambda: True
         self.crew.module("crew_firstmate").ler_recibos = lambda: dict(handled=[], pending=[], replies=[])
         self.crew.module("crew_cota").ler = lambda: dict(providers=[])
-        recursos = self.crew.module("crew_recursos")
-        recursos.disparar_original = recursos.disparar
-        recursos.disparar = lambda: types.SimpleNamespace(poll=lambda: 0)
+        for nome in ("crew_recursos", "crew_gc"):
+            fundo = self.crew.module(nome)
+            fundo.disparar_original = fundo.disparar
+            fundo.disparar = lambda: types.SimpleNamespace(poll=lambda: 0)
         mesa = self.crew.module("crew_mesa")
         mesa.executar_original = mesa.executar
         mesa.executar = lambda argv, ambiente: ""
