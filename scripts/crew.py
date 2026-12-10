@@ -803,14 +803,18 @@ def cmd_watch(a):
         if not module("crew_fila").tentar_travar(trava_do_vigia):
             return dict(ok=True, already_running=True, chief=a.chief)
         with module("crew_coracao").Coracao(a.chief) as coracao:
-            return watch_loop(a, coracao.bater, coracao.calar)
+            fim = watch_loop(a, coracao.bater, coracao.calar)
+    if fim.get("reload"):
+        maquina = module("crew_empurrar").destino()
+        fim["watcher"] = module("crew_frota").iniciar_vigia() if maquina else start_watcher(fim["chief"], a.every, a.stall)
+    return fim
 
 
 def watch_loop(a, beat, calar):
     chief, maquina = a.chief, bool(module("crew_empurrar").destino())
     if not maquina:
         herdr("herdr", "pane", "get", chief)
-    loops, quiet_since = 0, time.time()
+    loops, quiet_since, codigo = 0, time.time(), module("crew_recarga").carimbos()
     notice_cursor(len(read_events()))
     print(json.dumps(dict(ok=True, watching=True, chief=chief, every=a.every, stall_minutes=a.stall)), flush=True)
     while True:
@@ -859,6 +863,8 @@ def watch_loop(a, beat, calar):
         loops += 1
         if a.rounds and loops >= a.rounds:
             return dict(ok=True, rounds=loops)
+        if module("crew_recarga").carimbos() != codigo:
+            return dict(ok=True, reload="the code changed", chief=chief, rounds=loops)
         time.sleep(a.every)
 
 
