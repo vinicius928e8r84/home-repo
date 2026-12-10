@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
 
-const POLL_MS = Number(process.env.CREW_AVISO_MS) || 2000;
+const POLL_MS = Number(process.env.TIME_AVISO_MS || process.env.CREW_AVISO_MS) || 2000;
 const RESUMO = "[resumo]";
 
 const sessionIdOf = (ctx: any): string | undefined => ctx?.sessionManager?.getSessionId?.();

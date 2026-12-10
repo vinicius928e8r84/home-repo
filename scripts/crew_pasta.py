@@ -33,5 +33,5 @@ def pasta_temporaria(caso, prefixo):
 def ambiente_isolado(caso):
     guardado = dict(os.environ)
     caso.addCleanup(lambda: (os.environ.clear(), os.environ.update(guardado)))
-    for nome in [nome for nome in os.environ if nome.startswith("CREW_")]:
+    for nome in [nome for nome in os.environ if nome.startswith(("CREW_", "TIME_"))]:
         del os.environ[nome]

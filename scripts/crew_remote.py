@@ -33,7 +33,7 @@ parser.add_argument("--para", choices=["chief", "dono", "aviso"], default="chief
 args = parser.parse_args()
 if args.para != "aviso" and not args.recommend:
     parser.error("--recommend is required")
-state_file = os.environ.get("CREW_STATE_FILE")
+state_file = os.environ.get("TIME_STATE_FILE") or os.environ.get("CREW_STATE_FILE")
 if not state_file:
     print(json.dumps(dict(ok=False, step="ask", error="CREW_STATE_FILE is not set: run this from the worker's own pane")))
     sys.exit(1)
@@ -348,5 +348,5 @@ def workspace_tab(host, home, meta, herdr_bin):
     if not workspace:
         raise Fail("pane", "Herdr on %s did not return the id of the `%s` workspace" % (host, crew.CREW_WORKSPACE))
     return herdr(host, "pane", "tab", "create", "--workspace", workspace, "--cwd", meta["worktree"], "--label", meta["name"], "--no-focus",
-                 "--env", "CREW_STATE_FILE=" + meta["remote_state_file"], "--env", "CREW_AGENT_NAME=" + meta["name"],
-                 "--env", "CREW_HERDR_BIN=" + herdr_bin)
+                 *crew.os_dois("STATE_FILE", meta["remote_state_file"]), *crew.os_dois("AGENT_NAME", meta["name"]),
+                 *crew.os_dois("HERDR_BIN", herdr_bin))

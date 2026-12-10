@@ -18,7 +18,8 @@ type Quota = {
 };
 
 function stateDir(cwd: string): string | undefined {
-  if (process.env.CREW_STATE_DIR) return process.env.CREW_STATE_DIR;
+  const pasta = process.env.TIME_STATE_DIR || process.env.CREW_STATE_DIR;
+  if (pasta) return pasta;
   return fs.existsSync(path.join(cwd, "scripts", "crew.py")) ? path.join(cwd, "state", "crew") : undefined;
 }
 
