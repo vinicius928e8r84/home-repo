@@ -36,41 +36,28 @@ class SessaoDoWorkerNoHost(unittest.TestCase):
         self.comandos.append((host, shlex.split(comando)))
         return json.dumps(RESPOSTA)
 
-    def worker(self, crew, nome, painel, started="2026-12-10T10:00:00+00:00", **extra):
-        os.makedirs(os.path.join(self.estado, nome))
-        crew.write_meta(dict(name=nome, pane=painel, host="vps", started=started, **extra))
-
     def sessoes(self):
         return [palavras[2] for _, palavras in self.comandos]
 
     def test_o_worker_sem_sessao_no_meta_segue_na_sessao_crew(self):
         crew, _ = self.carregar()
-        self.worker(crew, "home-velho", "@vps:w1:p2")
         crew.herdr("tell", "pane", "send-text", "@vps:w1:p2", "oi")
         crew.pane_info("@vps:w1:p2")
         self.assertEqual(self.sessoes(), ["crew", "crew"])
         self.assertEqual(self.comandos[0][1][3:], ["pane", "send-text", "w1:p2", "oi"])
 
-    def test_o_worker_acha_a_sessao_gravada_no_meta(self):
+    def test_o_worker_acha_a_sessao_gravada_no_painel_do_meta(self):
         crew, _ = self.carregar()
-        self.worker(crew, "home-novo", "@vps:w1:p3", session="time")
-        self.worker(crew, "home-antigo", "@vps:w1:p4", session="crew")
-        crew.herdr("read", "pane", "read", "@vps:w1:p3")
-        crew.herdr("read", "pane", "read", "@vps:w1:p4")
+        crew.herdr("read", "pane", "read", "@vps:time/w1:p3")
+        crew.herdr("read", "pane", "read", "@vps:crew/w1:p4")
         self.assertEqual(self.sessoes(), ["time", "crew"])
+        self.assertEqual([palavras[5] for _, palavras in self.comandos], ["w1:p3", "w1:p4"])
 
-    def test_um_painel_sem_worker_vai_a_sessao_crew(self):
+    def test_o_mesmo_painel_nas_duas_sessoes_vai_cada_um_a_sua(self):
         crew, _ = self.carregar()
-        crew.herdr("pane", "pane", "get", "@vps:w9:p9")
-        self.assertEqual(self.sessoes(), ["crew"])
-
-    def test_o_mesmo_painel_reusado_na_sessao_time_segue_o_worker_mais_novo(self):
-        crew, _ = self.carregar()
-        self.worker(crew, "home-fechado", "@vps:w1:p2", closed="2026-12-10T09:00:00+00:00")
-        self.worker(crew, "home-zumbi", "@vps:w1:p2", started="2026-12-09T10:00:00+00:00")
-        self.worker(crew, "home-novo", "@vps:w1:p2", session="time")
         crew.herdr("close", "pane", "close", "@vps:w1:p2")
-        self.assertEqual(self.sessoes(), ["time"])
+        crew.herdr("close", "pane", "close", "@vps:time/w1:p2")
+        self.assertEqual([(palavras[2], palavras[5]) for _, palavras in self.comandos], [("crew", "w1:p2"), ("time", "w1:p2")])
 
     def test_o_worker_novo_grava_time_no_meta_e_abre_a_aba_no_workspace_time(self):
         _, remoto = self.carregar()
@@ -89,7 +76,7 @@ class SessaoDoWorkerNoHost(unittest.TestCase):
         os.environ["TIME_REMOTE_SESSION"] = "outra"
         crew, remoto = self.carregar()
         self.assertEqual(remoto.SESSION, "outra")
-        self.worker(crew, "home-velho", "@vps:w1:p2")
+        self.assertEqual(remoto.no_host("vps", remoto.SESSION, "w1:p2"), "@vps:outra/w1:p2")
         crew.herdr("tell", "pane", "send-keys", "@vps:w1:p2", "enter")
         self.assertEqual(self.sessoes(), ["crew"])
 

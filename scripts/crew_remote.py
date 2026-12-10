@@ -15,7 +15,7 @@ SESSAO_ANTIGA = "crew"
 CREW_HOME = os.environ.get("CREW_REMOTE_HOME", "$HOME/.local/share/crew")
 STATE_DIR = os.environ.get("CREW_REMOTE_DIR", "$HOME/crew-state")
 GIT_TIMEOUT = os.environ.get("CREW_REMOTE_GIT_TIMEOUT", "120")
-PANE_ON_HOST = re.compile(r"@([A-Za-z0-9_.@-]+):(\S+)")
+PANE_ON_HOST = re.compile(r"@([A-Za-z0-9_.@-]+):(?:([A-Za-z0-9_.-]+)/)?(\S+)")
 PANE_VERBS = {"get", "run", "read", "send-text", "send-keys", "close"}
 ASK_COMMAND = re.compile(r'python3? "[^"]*crew\.py" ask')
 TELL_COMMAND = re.compile(r'python3? "[^"]*crew\.py" tell chief')
@@ -117,14 +117,18 @@ def pane_on_host(args):
     if len(args) > 2 and args[0] == "pane" and args[1] in PANE_VERBS:
         found = PANE_ON_HOST.fullmatch(str(args[2]))
         if found:
-            args[2] = found.group(2)
+            args[2] = found.group(3)
             return found.group(1), args
     return None, args
 
 
+def no_host(host, sessao, painel):
+    return "@%s:%s/%s" % (host, sessao, painel)
+
+
 def sessao_de(painel):
-    donos = sorted((m for m in crew.workers() if m.get("pane") == painel), key=lambda m: m.get("started", ""))
-    return donos[-1].get("session", SESSAO_ANTIGA) if donos else SESSAO_ANTIGA
+    found = PANE_ON_HOST.fullmatch(str(painel))
+    return (found and found.group(2)) or SESSAO_ANTIGA
 
 
 def herdr(host, step, *args, sessao=SESSION):
@@ -297,7 +301,7 @@ def start_pi(a, meta, home, extension):
     pane = crew.find(workspace_tab(host, home, meta, crew_home + "/bin/herdr"), ("pane_id",))
     if not pane:
         raise Fail("pane", "Herdr on %s did not return a pane id" % host)
-    pane = "@%s:%s" % (host, pane)
+    pane = no_host(host, meta["session"], pane)
     meta["pane"] = pane
     crew.write_meta(meta)
     launch = 'export PATH="%s/bin:$PATH" && "%s/bin/pi" --session-id %s --approve -e "%s" --model %s:%s'

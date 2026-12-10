@@ -165,7 +165,7 @@ class RemoteCrewTest(unittest.TestCase):
 
     def test_spawn_builds_the_worker_on_the_host(self):
         result = self.spawn()
-        self.assertEqual(result["pane"], "@vps:w1:p2")
+        self.assertEqual(result["pane"], "@vps:time/w1:p2")
         self.assertTrue(os.path.isdir(self.vps + "/worktrees/home-repo-toy"))
         self.assertEqual(git("-C", self.vps + "/worktrees/home-repo-toy", "branch", "--show-current"), "pi/toy")
         with open(self.vps + "/crew-state/home-toy/brief.md", encoding="utf-8") as f:
