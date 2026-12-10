@@ -81,7 +81,7 @@ class Rodape(unittest.TestCase):
         with open(harness, "w", encoding="utf-8") as f:
             f.write(HARNESS)
         env = dict(os.environ, EXTENSION=EXTENSION, PI_CWD=self.tmp, CREW_STATE_DIR=self.state, RESPOSTAS=json.dumps(respostas))
-        feito = subprocess.run([NODE, harness], env=env, capture_output=True, text=True, timeout=60)
+        feito = subprocess.run([NODE, harness], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(feito.returncode, 0, feito.stderr)
         return json.loads(feito.stdout.strip().splitlines()[-1])
 
