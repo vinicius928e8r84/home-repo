@@ -10,11 +10,12 @@ import time
 Fail = None
 crew = None
 
-SESSION = os.environ.get("CREW_REMOTE_SESSION", "crew")
+SESSION = os.environ.get("CREW_REMOTE_SESSION", "time")
+SESSAO_ANTIGA = "crew"
 CREW_HOME = os.environ.get("CREW_REMOTE_HOME", "$HOME/.local/share/crew")
 STATE_DIR = os.environ.get("CREW_REMOTE_DIR", "$HOME/crew-state")
 GIT_TIMEOUT = os.environ.get("CREW_REMOTE_GIT_TIMEOUT", "120")
-PANE_ON_HOST = re.compile(r"@([A-Za-z0-9_.@-]+):(\S+)")
+PANE_ON_HOST = re.compile(r"@([A-Za-z0-9_.@-]+):(?:([A-Za-z0-9_.-]+)/)?(\S+)")
 PANE_VERBS = {"get", "run", "read", "send-text", "send-keys", "close"}
 ASK_COMMAND = re.compile(r'python3? "[^"]*crew\.py" ask')
 TELL_COMMAND = re.compile(r'python3? "[^"]*crew\.py" tell chief')
@@ -116,13 +117,22 @@ def pane_on_host(args):
     if len(args) > 2 and args[0] == "pane" and args[1] in PANE_VERBS:
         found = PANE_ON_HOST.fullmatch(str(args[2]))
         if found:
-            args[2] = found.group(2)
+            args[2] = found.group(3)
             return found.group(1), args
     return None, args
 
 
-def herdr(host, step, *args):
-    command = " ".join(['"%s/bin/herdr"' % CREW_HOME, "--session", shlex.quote(SESSION)] + [shlex.quote(str(a)) for a in args])
+def no_host(host, sessao, painel):
+    return "@%s:%s/%s" % (host, sessao, painel)
+
+
+def sessao_de(painel):
+    found = PANE_ON_HOST.fullmatch(str(painel))
+    return (found and found.group(2)) or SESSAO_ANTIGA
+
+
+def herdr(host, step, *args, sessao=SESSION):
+    command = " ".join(['"%s/bin/herdr"' % CREW_HOME, "--session", shlex.quote(sessao)] + [shlex.quote(str(a)) for a in args])
     text = ssh(host, command, step)
     try:
         return json.loads(text)
@@ -234,7 +244,7 @@ def describe(a, job, home):
     repo, task = job["repo"], job["task"]
     remote_dir = absolute(STATE_DIR, home) + "/" + job["name"]
     folder = os.path.join(crew.STATE, job["name"])
-    return dict(name=job["name"], repo=a.repo, host=job["host"], repo_path=absolute(repo["path"], home), task=task,
+    return dict(name=job["name"], repo=a.repo, host=job["host"], session=SESSION, repo_path=absolute(repo["path"], home), task=task,
                 type=a.type or crew.load("model_routing.json").get("default"), model=job["model"], thinking=job["level"],
                 worktree="%s/worktrees/%s-%s" % (home, a.repo, task),
                 branch=repo.get("branch", "{task}").format(task=task, date=datetime.date.today().strftime("%Y%m%d")),
@@ -291,7 +301,7 @@ def start_pi(a, meta, home, extension):
     pane = crew.find(workspace_tab(host, home, meta, crew_home + "/bin/herdr"), ("pane_id",))
     if not pane:
         raise Fail("pane", "Herdr on %s did not return a pane id" % host)
-    pane = "@%s:%s" % (host, pane)
+    pane = no_host(host, meta["session"], pane)
     meta["pane"] = pane
     crew.write_meta(meta)
     launch = 'export PATH="%s/bin:$PATH" && "%s/bin/pi" --session-id %s --approve -e "%s" --model %s:%s'
@@ -337,16 +347,18 @@ def cuidar_da_compactacao(host, home, job):
 
 
 def workspace_tab(host, home, meta, herdr_bin):
-    listed = herdr(host, "pane", "workspace", "list")
+    sessao = meta["session"]
+    rotulo = crew.workspace_da(sessao)
+    listed = herdr(host, "pane", "workspace", "list", sessao=sessao)
     workspace = None
     for ws in (listed.get("result", {}).get("workspaces", []) if isinstance(listed, dict) else []):
-        if ws.get("label") == crew.CREW_WORKSPACE:
+        if ws.get("label") == rotulo:
             workspace = ws["workspace_id"]
     if not workspace:
-        made = herdr(host, "pane", "workspace", "create", "--label", crew.CREW_WORKSPACE, "--cwd", home, "--no-focus")
+        made = herdr(host, "pane", "workspace", "create", "--label", rotulo, "--cwd", home, "--no-focus", sessao=sessao)
         workspace = crew.find(made, ("workspace_id",))
     if not workspace:
-        raise Fail("pane", "Herdr on %s did not return the id of the `%s` workspace" % (host, crew.CREW_WORKSPACE))
+        raise Fail("pane", "Herdr on %s did not return the id of the `%s` workspace" % (host, rotulo))
     return herdr(host, "pane", "tab", "create", "--workspace", workspace, "--cwd", meta["worktree"], "--label", meta["name"], "--no-focus",
                  *crew.os_dois("STATE_FILE", meta["remote_state_file"]), *crew.os_dois("AGENT_NAME", meta["name"]),
-                 *crew.os_dois("HERDR_BIN", herdr_bin))
+                 *crew.os_dois("HERDR_BIN", herdr_bin), sessao=sessao)

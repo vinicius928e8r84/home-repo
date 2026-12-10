@@ -46,7 +46,7 @@ FAKE_HERDR = '''import json, os, sys
 
 home = os.environ["HOME"]
 args = sys.argv[1:]
-assert args[:2] == ["--session", "crew"], args
+assert args[:2] == ["--session", "time"], args
 args = args[2:]
 with open(os.path.join(home, "herdr.log"), "a", encoding="utf-8") as f:
     f.write(json.dumps(args) + "\\n")
@@ -57,7 +57,7 @@ def reply(result):
 
 
 if args[:2] == ["workspace", "list"]:
-    reply(dict(workspaces=[dict(workspace_id="w1", label="crew")]))
+    reply(dict(workspaces=[dict(workspace_id="w1", label="time")]))
 elif args[:2] == ["tab", "create"]:
     env = [a.split("=", 1)[1] for a in args if a.startswith("CREW_STATE_FILE=")]
     with open(os.path.join(home, "state-file"), "w", encoding="utf-8") as f:
@@ -165,7 +165,7 @@ class RemoteCrewTest(unittest.TestCase):
 
     def test_spawn_builds_the_worker_on_the_host(self):
         result = self.spawn()
-        self.assertEqual(result["pane"], "@vps:w1:p2")
+        self.assertEqual(result["pane"], "@vps:time/w1:p2")
         self.assertTrue(os.path.isdir(self.vps + "/worktrees/home-repo-toy"))
         self.assertEqual(git("-C", self.vps + "/worktrees/home-repo-toy", "branch", "--show-current"), "pi/toy")
         with open(self.vps + "/crew-state/home-toy/brief.md", encoding="utf-8") as f:

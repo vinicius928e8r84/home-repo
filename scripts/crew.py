@@ -157,7 +157,7 @@ def herdr(step, *args):
     if len(args) > 2 and str(args[2]).startswith("@"):
         host, plain = remote().pane_on_host(args)
         if host:
-            return remote().herdr(host, step, *plain)
+            return remote().herdr(host, step, *plain, sessao=remote().sessao_de(args[2]))
     session = os.environ.get("CREW_HERDR_SESSION")
     if not session and os.environ.get("HERDR_ENV") != "1":
         raise Fail(step, "not inside a Herdr pane (HERDR_ENV is not 1): open Herdr and run the chief from a pane")
@@ -183,18 +183,24 @@ def passthrough():
     return out
 
 
-CREW_WORKSPACE = "crew"
+CREW_WORKSPACE = "time"
+WORKSPACE_ANTIGO = "crew"
+
+
+def workspace_da(sessao):
+    return WORKSPACE_ANTIGO if sessao == WORKSPACE_ANTIGO else CREW_WORKSPACE
 
 
 def crew_workspace():
+    rotulo = workspace_da(os.environ.get("CREW_HERDR_SESSION") or os.environ.get("HERDR_SESSION"))
     listed = herdr("pane", "workspace", "list")
     for ws in (listed.get("result", {}).get("workspaces", []) if isinstance(listed, dict) else []):
-        if ws.get("label") == CREW_WORKSPACE:
+        if ws.get("label") == rotulo:
             return ws["workspace_id"]
-    made = herdr("pane", "workspace", "create", "--label", CREW_WORKSPACE, "--cwd", ROOT, "--no-focus")
+    made = herdr("pane", "workspace", "create", "--label", rotulo, "--cwd", ROOT, "--no-focus")
     ws = find(made, ("workspace_id",))
     if not ws:
-        raise Fail("pane", "Herdr did not return the id of the `%s` workspace" % CREW_WORKSPACE)
+        raise Fail("pane", "Herdr did not return the id of the `%s` workspace" % rotulo)
     return ws
 
 

@@ -85,7 +85,7 @@ class FakeHerdr:
         return {}
 
     def workspace_list(self, step, *args):
-        return {"result": {"workspaces": [{"label": "crew", "workspace_id": "w9"}]}}
+        return {"result": {"workspaces": [{"label": "time", "workspace_id": "w9"}]}}
 
     def tab_create(self, step, *args):
         self.next_pane += 1

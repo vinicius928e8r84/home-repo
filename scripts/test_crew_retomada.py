@@ -147,6 +147,15 @@ class Ponte(unittest.TestCase):
         self.assertIn("systemctl --user start crew-herdr.service", self.lines())
         self.assertEqual(self.lines()[-1], "real --session crew remote-client-bridge --idle-timeout-v1")
 
+    def test_the_bridge_starts_the_time_unit_for_the_time_session(self):
+        ponte = self.install()
+        self.touch("unit-works")
+        done = subprocess.run([BASH, ponte, "--session", "time", "remote-client-bridge", "--idle-timeout-v1"], env=self.env(), capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("systemctl --user start time-herdr.service", self.lines())
+        self.assertNotIn("crew-herdr", " ".join(self.lines()))
+        self.assertEqual(self.lines()[-1], "real --session time remote-client-bridge --idle-timeout-v1")
+
     def test_the_bridge_never_starts_a_server_of_its_own(self):
         ponte = self.install()
         with open(ponte, encoding="utf-8") as f:
