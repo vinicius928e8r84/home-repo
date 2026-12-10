@@ -197,7 +197,8 @@ class Alta(unittest.TestCase):
 
     def test_prova_da_cloakbrowser_que_nega_lic_off_nao_vale(self):
         for frase in ("Por isso não rodei o navegador: esta prova não foi feita com LIC_OFF=1 nem com o navegador oficial baixado na hora.",
-                      "Rodei sem LIC_OFF=1.", "Nem com `LIC_OFF=1` nem com o navegador oficial.", "LIC_OFF=1 não foi usado."):
+                      "Rodei sem LIC_OFF=1.", "Nem com `LIC_OFF=1` nem com o navegador oficial.", "LIC_OFF=1 não foi usado.",
+                      "Rodei sem-LIC_OFF=1.", "Nunca usei LIC_OFF=1.", "Rodei com LIC_OFF=10."):
             self.assertEqual(self.da_cb(frase)["passo"], "precisa de prova", frase)
 
     def test_prova_da_cloakbrowser_de_pr_so_de_ci_docs_e_testes_dispensa_lic_off(self):
@@ -208,6 +209,10 @@ class Alta(unittest.TestCase):
     def test_prova_da_cloakbrowser_de_pr_que_toca_frontend_fora_de_teste_exige_lic_off(self):
         frase = "A prova é o CI verde no head."
         self.assertEqual(self.da_cb(frase, ".github/workflows/ci.yml", "frontend/src/App.tsx")["passo"], "precisa de prova")
+
+    def test_prova_da_cloakbrowser_de_pr_que_toca_o_resto_do_app_exige_lic_off(self):
+        for caminho in ("run.py", "app_entry.py", "Dockerfile", "entrypoint.sh", "packaging/manager.spec", "pyproject.toml", "scripts/prova/roteiro.py"):
+            self.assertEqual(self.da_cb("A prova é o CI verde no head.", "README.md", caminho)["passo"], "precisa de prova", caminho)
 
 
 class Fora(unittest.TestCase):

@@ -11,12 +11,12 @@ NUNCA_MESCLAR = {
     ("PerpetualMiner", 380): "o dono disse para nunca mesclar a PerpetualMiner #380",
 }
 EXIGIDO_NA_PROVA = {
-    "cloakbrowser-perfis": ("LIC_OFF=1", "a PR toca backend/ ou frontend/ fora dos testes (ou a lista de arquivos não veio), e a Prova real da CloakBrowser só vale rodada com LIC_OFF=1 e o "
+    "cloakbrowser-perfis": ("LIC_OFF=1", "a PR toca algo além de .github/, README, docs/ e testes (ou a lista de arquivos não veio), e a Prova real da CloakBrowser só vale rodada com LIC_OFF=1 e o "
                                          "navegador oficial baixado na hora, mas nenhuma linha dela diz, sem negar, que rodou com LIC_OFF=1"),
 }
-PASTAS_DO_MOTOR = ("backend/", "frontend/")
+DISPENSADOS = re.compile(r"^(\.github|docs)/|(^|/)README[^/]*$")
 DE_TESTE = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$")
-NEGACOES = {"não", "nao", "sem", "nem"}
+NEGACOES = {"não", "nao", "sem", "nem", "nunca"}
 ACOES = {
     "nunca": "nada: fica fora dos merges",
     "fechada": "nada: a PR não está aberta",
@@ -88,12 +88,12 @@ def toca_o_motor(pr):
     arquivos = pr.get("files")
     if arquivos is None:
         return True
-    return any(a["path"].startswith(PASTAS_DO_MOTOR) and not DE_TESTE.search(a["path"]) for a in arquivos)
+    return any(not DISPENSADOS.search(a["path"]) and not DE_TESTE.search(a["path"]) for a in arquivos)
 
 
 def afirma(linha, exigido):
-    for achado in re.finditer(re.escape(exigido), linha):
-        perto = linha[:achado.start()].split()[-8:] + linha[achado.end():].split()[:3]
+    for achado in re.finditer(re.escape(exigido) + r"(?!\d)", linha):
+        perto = re.findall(r"[^\s-]+", linha[:achado.start()])[-8:] + re.findall(r"[^\s-]+", linha[achado.end():])[:3]
         if not NEGACOES & {palavra.strip("`*_()[],.;:!?\"'").lower() for palavra in perto}:
             return True
     return False
