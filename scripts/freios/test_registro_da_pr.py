@@ -1,11 +1,20 @@
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
+from scripts.freios import registro_da_pr
+from scripts.freios.apoio_de_teste import RepositorioTemporario
 from scripts.freios.registro_da_pr import (
     CAMINHOS_SENSIVEIS,
     Pr,
     caminhos_sensiveis,
+    categorias_desde,
     conferir,
     falta_da_issue,
+    instante,
     marca_de_prova_parcial,
     risco_do_revisor,
 )
@@ -16,6 +25,7 @@ OUTRO = "b" * 40
 REPO = "vinicius928e8r84/home-repo"
 ISSUE = f"https://github.com/{REPO}/issues/12"
 FECHA = f"Closes {ISSUE}"
+CATEGORIA = "Categoria: recurso"
 CAMINHOS_DE_TESTE = (
     "scripts/freios/freios.py",
     ".github/workflows/freios.yml",
@@ -50,9 +60,24 @@ def prova(head):
     )
 
 
-def pr(corpo, **mudancas):
+def repositorio_com_a_lista(merge_em):
+    repo = RepositorioTemporario()
+    repo.adicionar("README.md", "x\n")
+    repo.commitar("início")
+    repo.git("checkout", "-q", "-b", "categorias")
+    repo.adicionar("scripts/freios/categorias.json", "[]\n")
+    with mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"}):
+        repo.commitar("lista")
+    repo.git("checkout", "-q", "main")
+    with mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": merge_em}):
+        repo.git("merge", "-q", "--no-ff", "categorias", "-m", "merge")
+    repo.git("update-ref", "refs/remotes/origin/main", "main")
+    return repo
+
+
+def pr(corpo, categoria=CATEGORIA, **mudancas):
     base = {
-        "corpo": corpo,
+        "corpo": f"{categoria}\n{corpo}" if categoria else corpo,
         "head": HEAD,
         "registros": [revisao(HEAD)],
         "arquivos": ["wiki/index.md"],
@@ -252,6 +277,83 @@ class ProvaFalha(unittest.TestCase):
     def test_prova_de_secao_posterior_nao_vaza_para_a_anterior(self):
         corpo = f"## Prova real\n\n## Outra\n\nPROVADO 100% REAL\nHead: {HEAD}\n"
         self.falha(corpo, "não tem a linha PROVADO 100% REAL")
+
+
+class Categoria(unittest.TestCase):
+    CORPO = f"Atenção: BAIXA\n{FECHA}\n"
+
+    def conferir(self, categoria, **mudancas):
+        return conferir(pr(self.CORPO, categoria=categoria, **mudancas))
+
+    def falha(self, categoria, trecho, **mudancas):
+        ok, mensagem = self.conferir(categoria, **mudancas)
+        self.assertFalse(ok, mensagem)
+        self.assertIn(trecho, mensagem)
+        self.assertIn("freio, conserto, recurso, limpeza, refatoração, plano, pesquisa", mensagem)
+
+    def test_a_lista_do_arquivo(self):
+        lista = json.loads(Path(registro_da_pr.CATEGORIAS).read_text(encoding="utf-8"))
+        self.assertEqual(lista, ["freio", "conserto", "recurso", "limpeza", "refatoração", "plano", "pesquisa"])
+
+    def test_sem_linha(self):
+        self.falha("", "não tem a linha de categoria")
+        self.falha("<!-- Categoria: freio -->", "não tem a linha de categoria")
+        self.falha("**Categoria:**", "não tem a linha de categoria")
+
+    def test_duas_linhas(self):
+        self.falha("Categoria: freio\nCategoria: plano", "mais de uma linha de categoria (freio e plano)")
+        self.falha("Categoria: freio\nCategoria: freio", "mais de uma linha de categoria")
+
+    def test_valor_fora_da_lista(self):
+        self.falha("Categoria: melhoria", "a categoria \"melhoria\" não está na lista")
+        self.falha("Categoria: freio e plano", "não está na lista")
+
+    def test_sem_diferenca_de_caixa_nem_acento(self):
+        for valor in ("refatoração", "Refatoracao", "REFATORAÇÃO", "**Categoria:** Pésquisa", "Categoria: FREIO."):
+            linha = valor if "Categoria" in valor else f"Categoria: {valor}"
+            with self.subTest(linha=linha):
+                ok, mensagem = self.conferir(linha)
+                self.assertTrue(ok, mensagem)
+
+    def test_lista_trocada_no_arquivo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            outra = Path(pasta) / "categorias.json"
+            outra.write_text(json.dumps(["manutenção", "experimento"]), encoding="utf-8")
+            with mock.patch.object(registro_da_pr, "CATEGORIAS", outra):
+                ok, mensagem = self.conferir("Categoria: Manutencao")
+                self.assertTrue(ok, mensagem)
+                ok, mensagem = self.conferir("Categoria: freio")
+                self.assertFalse(ok, mensagem)
+                self.assertIn("as válidas, de scripts/freios/categorias.json: manutenção, experimento", mensagem)
+
+    def test_so_vale_para_a_pr_aberta_depois_que_a_lista_chegou_a_base(self):
+        desde = "2026-12-10T15:00:00-03:00"
+        ok, mensagem = self.conferir("", criada="2026-12-10T17:59:59Z", categorias_desde=desde)
+        self.assertTrue(ok, mensagem)
+        for criada in ("2026-12-10T18:00:00Z", "2026-12-11T00:00:00Z"):
+            with self.subTest(criada=criada):
+                self.falha("", "não tem a linha de categoria", criada=criada, categorias_desde=desde)
+
+    def test_a_lista_chega_a_base_na_hora_do_merge(self):
+        repo = repositorio_com_a_lista("2026-02-02T12:00:00Z")
+        self.addCleanup(repo.limpar)
+        merge = instante("2026-02-02T12:00:00Z")
+        self.assertEqual(instante(categorias_desde("main", str(repo.raiz))), merge)
+        self.assertEqual(categorias_desde("outra", str(repo.raiz)), "")
+        self.assertEqual(categorias_desde(None, str(repo.raiz)), "")
+
+    def test_base_sem_a_lista_nao_tem_data(self):
+        repo = RepositorioTemporario()
+        self.addCleanup(repo.limpar)
+        repo.adicionar("README.md", "x\n")
+        repo.commitar("início")
+        repo.git("update-ref", "refs/remotes/origin/main", "main")
+        self.assertEqual(categorias_desde("main", str(repo.raiz)), "")
+
+    def test_sem_saber_quando_a_lista_chegou_exige(self):
+        for desde in (None, "", "lixo"):
+            with self.subTest(desde=desde):
+                self.falha("", "não tem a linha de categoria", criada="2020-01-01T00:00:00Z", categorias_desde=desde)
 
 
 class Ajudantes(unittest.TestCase):

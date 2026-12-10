@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 from scripts.freios import instalar
+from scripts.freios.registro_da_pr import falta_da_categoria, ler_categorias
+from scripts.freios.registro_texto import linhas_que_valem
 
 SLUG = "dono/alvo"
 
@@ -200,6 +202,11 @@ class Comando(unittest.TestCase):
         self.assertEqual(escritas[0][:2], ["git", "push"])
         self.assertEqual(escritas[1][:3], ["gh", "pr", "create"])
         self.assertEqual(escritas[2:], [["gh", "api", "-X", "PATCH", f"repos/{SLUG}", "--input", "-"]])
+
+    def test_o_corpo_da_pr_tem_uma_categoria_da_lista(self):
+        corpo = instalar.corpo_da_pr(instalar.Plano(SLUG, Path("."), "main", ["scripts/freios/freios.py"]))
+        textos = [linha.texto for linha in linhas_que_valem(corpo)]
+        self.assertIsNone(falta_da_categoria(textos, ler_categorias()))
 
     def test_com_a_pr_dos_freios_aberta_nao_abre_outra(self):
         gh = GhFalso(prs=[{"headRefName": "freios/instalar-2026-01-01", "url": "https://x/pull/1"}])

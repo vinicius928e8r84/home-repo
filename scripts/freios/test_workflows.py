@@ -172,10 +172,12 @@ class ModeloDaPr(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("não tem a linha de atenção", mensagem)
         self.assertIn("não tem a URL completa da issue", mensagem)
+        self.assertIn("não tem a linha de categoria", mensagem)
 
     def test_o_modelo_preenchido_passa(self):
         texto = MODELO.read_text(encoding="utf-8")
         texto = texto.replace("**Atenção:**", "**Atenção:** BAIXA", 1)
+        texto = texto.replace("**Categoria:**", "**Categoria:** recurso", 1)
         texto = texto.replace("issues/N", "issues/3", 1)
         ok, mensagem = self.conferir(texto)
         self.assertTrue(ok, mensagem)
@@ -183,6 +185,7 @@ class ModeloDaPr(unittest.TestCase):
     def test_o_modelo_com_sem_issue_passa(self):
         texto = MODELO.read_text(encoding="utf-8")
         texto = texto.replace("**Atenção:**", "**Atenção:** MÉDIA", 1)
+        texto = texto.replace("**Categoria:**", "**Categoria:** Pesquisa", 1)
         texto = FECHAMENTO_DO_MODELO.sub("Sem issue", texto, count=1)
         ok, mensagem = self.conferir(texto)
         self.assertTrue(ok, mensagem)

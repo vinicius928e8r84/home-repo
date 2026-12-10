@@ -10,6 +10,8 @@
 
 **Atenção:**
 
+**Categoria:**
+
 Closes https://github.com/vinicius928e8r84/home-repo/issues/N
 
 <!--
@@ -18,12 +20,15 @@ O que está em comentário de HTML, em bloco de código ou em citação (>) não
 
 1. Atenção: uma linha "Atenção: BAIXA", "Atenção: MÉDIA" ou "Atenção: ALTA" (o valor sozinho na linha).
    ALTA é obrigatória se a PR mexe em scripts/freios/, .github/, scripts/crew.py, .pi/, model_routing.json, repos.json,
-   AGENTS.md, CLAUDE.md ou .agents/skills/ (CAMINHOS_SENSIVEIS em scripts/freios/registro_da_pr.py), e exige a seção "Prova real" (item 4).
+   AGENTS.md, CLAUDE.md ou .agents/skills/ (CAMINHOS_SENSIVEIS em scripts/freios/registro_da_pr.py), e exige a seção "Prova real" (item 5).
 
-2. Issue: uma linha "Closes <URL completa da issue>" por issue (https://github.com/vinicius928e8r84/home-repo/issues/<N>;
+2. Categoria: uma única linha "Categoria: <valor>", com um dos valores da lista em scripts/freios/categorias.json
+   (sem diferença de caixa nem acento). Vale para as PRs abertas depois que essa lista chegou à base.
+
+3. Issue: uma linha "Closes <URL completa da issue>" por issue (https://github.com/vinicius928e8r84/home-repo/issues/<N>;
    o número solto não fecha nada), ou "Sem issue" sozinho na linha. Troque a linha Closes de cima por uma dessas.
 
-3. Revisão independente: um comentário de revisão da PR, de quem pode escrever no repositório, com as linhas
+4. Revisão independente: um comentário de revisão da PR, de quem pode escrever no repositório, com as linhas
 
    Veredito: CLEAN
    Head: <SHA inteiro do head, 40 caracteres: git rev-parse HEAD>
@@ -36,7 +41,7 @@ O que está em comentário de HTML, em bloco de código ou em citação (>) não
    comentário ou como revisão, roda o check de novo sozinho; para publicá-lo com o head lido do GitHub:
    python -m scripts.freios.registrar_na_pr revisao --pr <número> --head <SHA> --autor <quem> --revisor <quem> --risco baixa|media|alta --publicar
 
-4. Prova real, com atenção ALTA: a seção abaixo, com uma única linha Head: com o SHA inteiro e uma explicação de pelo menos
+5. Prova real, com atenção ALTA: a seção abaixo, com uma única linha Head: com o SHA inteiro e uma explicação de pelo menos
    40 caracteres do que foi rodado de verdade e do que apareceu. NÃO COBERTO e BLOQUEADA invalidam a seção.
 
    ## Prova real

@@ -7,9 +7,9 @@ from pathlib import Path
 from scripts.freios import registrar_na_pr
 from scripts.freios.registro_da_pr import Pr, conferir
 from scripts.freios.registrar_na_pr import corpo_com_a_prova, ler_argumentos, secao_da_prova
-from scripts.freios.test_registro_da_pr import FECHA, HEAD, OUTRO, REPO, prova, revisao
+from scripts.freios.test_registro_da_pr import CATEGORIA, FECHA, HEAD, OUTRO, REPO, prova, revisao
 
-CORPO = f"Atenção: BAIXA\n\n{FECHA}\n"
+CORPO = f"Atenção: BAIXA\n{CATEGORIA}\n\n{FECHA}\n"
 
 
 class ClienteFalso:
@@ -125,7 +125,7 @@ def conferir_com(registro):
 
 
 class Prova(unittest.TestCase):
-    ALTA = f"Atenção: ALTA\n\n{FECHA}\n"
+    ALTA = f"Atenção: ALTA\n{CATEGORIA}\n\n{FECHA}\n"
     NOTA = "Rodei o workflow numa PR de teste e o check apareceu verde no head.\n"
 
     def test_publicar_troca_o_corpo_com_a_secao_e_o_head(self):
