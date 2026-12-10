@@ -88,7 +88,7 @@ class Retomada(Base):
         resultado = self.retomar()
         self.assertFalse(self.herdr.panes["w4:p1"]["alive"])
         comando = self.herdr.launched[resultado["pane"]]
-        self.assertRegex(comando, r'^pi --session-id t-job --approve -e "[^"]+crew-state\.ts"$')
+        self.assertRegex(comando, r'^pi --session-id t-job --approve -e "[^"]+time-state\.ts"$')
         self.assertNotIn("--model", comando)
         self.assertEqual(self.crew.read_meta("t-job")["pane"], resultado["pane"])
 

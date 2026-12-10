@@ -99,8 +99,8 @@ class TesteDosComentarios(BaseDosTestes):
         self.assertEqual(codigo, 0, saida)
 
     def test_arquivo_na_excecao_cresce_sem_barrar(self):
-        self.na_main({"scripts/crew.py": DOIS})
-        self.repo.adicionar("scripts/crew.py", TRES + "# quatro" + NL)
+        self.na_main({"scripts/time_cli.py": DOIS})
+        self.repo.adicionar("scripts/time_cli.py", TRES + "# quatro" + NL)
         codigo, saida = self.rodar()
         self.assertEqual(codigo, 0, saida)
 
@@ -156,8 +156,8 @@ class TesteDoTamanho(BaseDosTestes):
         self.assertIn("1300 contra 1200", saida)
 
     def test_arquivo_na_excecao_cresce_sem_barrar(self):
-        self.na_main({"scripts/crew.py": linhas_de(1100)})
-        self.repo.adicionar("scripts/crew.py", linhas_de(1500))
+        self.na_main({"scripts/time_cli.py": linhas_de(1100)})
+        self.repo.adicionar("scripts/time_cli.py", linhas_de(1500))
         self.assertEqual(self.rodar()[0], 0)
 
 
