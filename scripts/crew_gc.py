@@ -1,5 +1,6 @@
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -20,8 +21,16 @@ echo '##travas'; %s
 true
 '''
 TRAVAS = {
-    "vps": r'''lslocks -n -r -o PID,MODE,PATH 2>/dev/null | grep -E '/crew-state/(e2e|mac)\.lock$' | while read p m c; do case "$m" in *'*') ;; *) echo "$p|$(ps -o etime= -p "$p" | tr -d ' ')|$c";; esac; done''',
-    "mac": r'''for p in $(lsof -t %s 2>/dev/null); do echo "$p|$(ps -o etime= -p "$p" | tr -d ' ')|%s"; done''',
+    "vps": r'''if saida=$(lslocks -n -r -o PID,MODE,PATH 2>&1); then
+  printf '%s\n' "$saida" | grep -E '/crew-state/(e2e|mac)\.lock$' | while read p m c; do case "$m" in *'*') ;; *) echo "$p|$(ps -o etime= -p "$p" | tr -d ' ')|$c";; esac; done
+else echo '##erro'; echo "lslocks falhou: $saida"; fi''',
+    "mac": r'''f=%s
+if [ -e "$f" ]; then
+  saida=$(lsof -w -t "$f" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ] || { [ "$rc" -eq 1 ] && [ -z "$saida" ]; }; then
+    for p in $saida; do echo "$p|$(ps -o etime= -p "$p" | tr -d ' ')|$f"; done
+  else echo '##erro'; echo "lsof falhou ($rc): $saida"; fi
+fi''',
 }
 MATAR = "kill -TERM %s 2>/dev/null; sleep 3; kill -KILL %s 2>/dev/null; true\n"
 
@@ -33,7 +42,7 @@ def recursos():
 def script(maquina):
     if maquina == "mac":
         trava = recursos().TRAVA_DO_MAC_NO_MAC
-        return LISTAR % (TRAVAS["mac"] % (trava, trava))
+        return LISTAR % (TRAVAS["mac"] % shlex.quote(trava))
     return LISTAR % TRAVAS["vps"]
 
 
@@ -78,6 +87,8 @@ def trava(linha):
 
 def entender(texto):
     achadas = recursos().secoes(texto)
+    if "erro" in achadas:
+        raise Fail("gc", "não li quem tem a trava, nada foi morto: " + " ".join(achadas["erro"]))
     return dict(procs=[processo(linha) for linha in achadas.get("procs", [])],
                 porta={int(linha) for linha in achadas.get("porta", []) if linha.strip().isdigit()},
                 travas=[trava(linha) for linha in achadas.get("travas", [])])
@@ -169,11 +180,32 @@ def branch_da_pasta(pasta):
     return linhas[1]
 
 
+def saida_do_git(pasta, *args):
+    feito = subprocess.run(["git", "-C", pasta, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return feito.stdout.strip() if feito.returncode == 0 else None
+
+
+def trabalho_na_pasta(pasta, branch):
+    if branch_da_pasta(pasta) != branch:
+        return "não é um repositório git na branch %s" % branch
+    if saida_do_git(pasta, "status", "--porcelain") != "":
+        return "tem mudança sem commit"
+    if saida_do_git(pasta, "rev-list", "HEAD", "--not", "--remotes") != "":
+        return "tem commit não empurrado"
+    return None
+
+
 def pasta_sobrando(meta, abertos):
     pasta = meta.get("worktree")
-    if not pasta or not os.path.isdir(pasta) or any(dentro(pasta, m["worktree"]) or dentro(m["worktree"], pasta) for m in abertos):
-        return False
-    return branch_da_pasta(pasta) in (None, meta["branch"])
+    return bool(pasta) and os.path.isdir(pasta) and not any(dentro(pasta, m["worktree"]) or dentro(m["worktree"], pasta) for m in abertos)
+
+
+def cuidar_da_pasta(meta, ver, feito):
+    motivo = trabalho_na_pasta(meta["worktree"], meta["branch"])
+    if motivo:
+        feito["notas"].append("pasta %s de %s fica: %s" % (crew.posix(meta["worktree"]), meta["name"], motivo))
+    else:
+        apagar_pasta(meta, ver, feito)
 
 
 def fechar_painel(meta, ver, feito):
@@ -203,7 +235,7 @@ def limpar_workers(ver):
         if painel_sobrando(meta, abertos):
             fechar_painel(meta, ver, feito)
         if pasta_sobrando(meta, abertos):
-            apagar_pasta(meta, ver, feito)
+            cuidar_da_pasta(meta, ver, feito)
     return feito
 
 

@@ -11,7 +11,7 @@ import unittest
 import uuid
 from unittest import mock
 
-from scripts.test_crew import CrewCase
+from scripts.test_crew import CrewCase, git
 from scripts.test_crew_vigia import VigiaCase
 
 HORA = 3600
@@ -237,6 +237,35 @@ class WorkersFechados(GcCase):
         self.assertTrue(self.herdr.panes["w4:p7"]["alive"])
         self.assertTrue(os.path.isdir(meta["worktree"]))
 
+    def pasta_fica(self, meta, motivo):
+        resultado = self.rodar()
+        self.assertEqual(resultado["pastas"], [])
+        self.assertTrue(os.path.isdir(meta["worktree"]))
+        self.assertTrue(any(motivo in nota for nota in resultado["notas"]), resultado["notas"])
+
+    def test_pasta_com_arquivo_sem_commit_fica(self):
+        meta = self.fechado("t-velho", "w4:p7", "velho")
+        with open(os.path.join(meta["worktree"], "rascunho.txt"), "w") as f:
+            f.write("trabalho")
+        self.pasta_fica(meta, "sem commit")
+        self.assertTrue(os.path.isfile(os.path.join(meta["worktree"], "rascunho.txt")))
+
+    def test_pasta_com_commit_nao_empurrado_fica(self):
+        meta = self.fechado("t-velho", "w4:p7", "velho")
+        with open(os.path.join(meta["worktree"], "feito.txt"), "w") as f:
+            f.write("trabalho")
+        git(meta["worktree"], "add", ".")
+        git(meta["worktree"], "commit", "-q", "-m", "feito")
+        self.pasta_fica(meta, "não empurrado")
+
+    def test_pasta_que_nao_e_um_repositorio_git_fica(self):
+        meta = self.fechado("t-velho", "w4:p7", "velho")
+        git(self.repo, "worktree", "remove", "--force", meta["worktree"])
+        os.makedirs(meta["worktree"])
+        with open(os.path.join(meta["worktree"], "notas.txt"), "w") as f:
+            f.write("trabalho")
+        self.pasta_fica(meta, "repositório git")
+
 
 class Leitura:
     def __init__(self, terminou):
@@ -296,7 +325,7 @@ class ProcessoPlantadoDeVerdade(GcCase):
         if maquina == "mac":
             return listagem()
         texto = self.ler_real(maquina)
-        return "".join(linha for linha in texto.splitlines(True) if linha.startswith("##") or self.marca in linha or self.tmp in linha)
+        return "".join(linha for linha in texto.splitlines(True) if linha.startswith("##") or self.marca in linha or self.tmp in linha or "falhou" in linha)
 
     def plantar(self, *antes, trava=None):
         processo = subprocess.Popen(list(antes) + ["bash", "-c", 'exec -a "Google Chrome for Testing %s" sleep 600' % self.marca], start_new_session=True)
@@ -328,6 +357,20 @@ class ProcessoPlantadoDeVerdade(GcCase):
         self.assertEqual(resultado["processos"]["vps"]["mortos"], [])
         motivos = sorted(p["motivo"].split(" ")[0] for p in resultado["processos"]["vps"]["poupados"])
         self.assertEqual(motivos, ["abriu", "tem"])
+        self.assertIsNone(processo.poll())
+
+    def test_a_sobra_de_quem_tem_a_trava_fica_mesmo_com_o_lslocks_quebrado(self):
+        trava = os.path.join(self.home, "crew-state", "e2e.lock")
+        os.makedirs(os.path.dirname(trava))
+        processo = self.plantar("flock", trava, trava=trava)
+        quebrado = os.path.join(self.tmp, "lslocks-quebrado")
+        os.makedirs(quebrado)
+        with open(os.path.join(quebrado, "lslocks"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(os.path.join(quebrado, "lslocks"), 0o755)
+        with mock.patch.dict(os.environ, PATH=quebrado + os.pathsep + os.environ["PATH"]):
+            resultado = self.rodar(horas=0)
+        self.assertIn("lslocks", resultado["processos"]["vps"]["erro"])
         self.assertIsNone(processo.poll())
 
 
