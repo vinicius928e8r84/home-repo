@@ -75,6 +75,7 @@ class LinhaCortada(CrewCase):
         self.assertEqual(feito["id"], "L2")
 
     def test_answer_de_uma_decisao_boa_funciona_com_linha_cortada(self):
+        self.add_worker()
         self.decisao_boa()
         feito, _ = self.rodar(self.crew.cmd_answer, types.SimpleNamespace(id="D1", answer="pode"))
         self.assertTrue(feito["ok"])

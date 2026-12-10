@@ -451,14 +451,36 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
 BASELINE = dict(state="starting", turns=0, report=False, merged=False, stalled=False, unstarted=False, agent=None, not_pi=False, cause=None)
 
 
+WARNED = set()
+
+
+def jsonl_entries(path, lines):
+    """The readable entries of lines of a state .jsonl and how many were not: a line cut short (a full disk, two appends at once
+    on Windows) is skipped and warned about on stderr once per command, so the good lines around it still count."""
+    out, bad = [], 0
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            bad += bool(line.strip())
+    if bad and path not in WARNED:
+        WARNED.add(path)
+        print("crew: skipped %d unreadable line(s) of %s" % (bad, path), file=sys.stderr)
+    return out, bad
+
+
+def jsonl_lines(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.readlines()
+    except FileNotFoundError:
+        return []
+
+
 def decisions():
     out = {}
-    if os.path.exists(DECISIONS):
-        with open(DECISIONS, encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    entry = json.loads(line)
-                    out.setdefault(entry["id"], {}).update(entry)
+    for entry in jsonl_entries(DECISIONS, jsonl_lines(DECISIONS))[0]:
+        out.setdefault(entry["id"], {}).update(entry)
     return out
 
 
@@ -559,18 +581,16 @@ def show(result):
 
 def cmd_events(a):
     ensure_watcher()
-    lines = []
-    if os.path.exists(EVENTS):
-        with open(EVENTS, encoding="utf-8") as f:
-            lines = f.readlines()
+    lines = jsonl_lines(EVENTS)
     start = 0
     if not a.all and os.path.exists(CURSOR):
         with open(CURSOR) as f:
             start = int(f.read().strip() or 0)
+    events, bad = jsonl_entries(EVENTS, lines[start:])
     os.makedirs(STATE, exist_ok=True)
     with open(CURSOR, "w") as f:
         f.write(str(len(lines)))
-    return dict(ok=True, events=[json.loads(line) for line in lines[start:]])
+    return dict(ok=True, events=events, ilegiveis=bad)
 
 
 def cmd_tell(a):

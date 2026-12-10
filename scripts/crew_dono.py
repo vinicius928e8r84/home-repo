@@ -17,10 +17,8 @@ def arquivo():
 
 def itens_locais():
     out = {}
-    for linha in crew.file_text(arquivo()).splitlines():
-        if linha.strip():
-            entrada = json.loads(linha)
-            out.setdefault(entrada["id"], {}).update(entrada)
+    for entrada in crew.jsonl_entries(arquivo(), crew.jsonl_lines(arquivo()))[0]:
+        out.setdefault(entrada["id"], {}).update(entrada)
     return out
 
 
