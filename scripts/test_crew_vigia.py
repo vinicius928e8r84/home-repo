@@ -99,6 +99,14 @@ class QuemAcorda(VigiaCase):
         self.assertEqual(len(avisos), 1)
         self.assertEqual(avisos[0].count("parado:"), 1)
 
+    def test_a_mesma_pr_repetida_aparece_uma_vez_no_aviso(self):
+        self.add_worker()
+        pronta = dict(kind="pr_ready_review", worker="t-job", repo="Nova-AI", number=350, head="a" * 40, title="Titulo")
+        self.add_events([pronta, dict(kind="stalled", worker="b"), pronta])
+        avisos = self.rodada()
+        self.assertEqual(len(avisos), 1)
+        self.assertEqual(avisos[0].count("Nova-AI#350"), 1)
+
     def test_rotina_nao_acorda(self):
         self.add_worker()
         self.add_events([dict(kind=k) for k in ("spawned", "closed", "told", "turn_ended", "decision_answered")])

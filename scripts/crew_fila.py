@@ -20,6 +20,8 @@ LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 60
 OCIOSO_MINUTOS = 60
 ESPERA_DA_TRAVA_SEGUNDOS = 30
+CLONES_VALEM_SEGUNDOS = 60
+CLONES_NA_VPS = {}
 
 
 def arquivo():
@@ -127,14 +129,27 @@ def motivo_da_maquina(host):
     return None
 
 
+def teste_do_clone(caminho):
+    pasta = '"$HOME"/%s' % shlex.quote(caminho[2:]) if caminho.startswith("~/") else shlex.quote(caminho)
+    return "test -d %s/.git || echo %s" % (pasta, shlex.quote(caminho))
+
+
+def ler_os_clones_na_vps(caminho):
+    caminhos = sorted({repo.get("path", "") for repo in crew.load("repos.json").values()} | {caminho})
+    try:
+        saida, erro = crew.module("crew_remote").ssh("vps", "; ".join(map(teste_do_clone, caminhos)) + "; true", "clone"), None
+    except Fail as e:
+        saida, erro = "", "a VPS não respondeu: %s" % e.error
+    CLONES_NA_VPS.update(t=crew.time.time(), vistos=set(caminhos), faltam=set(saida.splitlines()), erro=erro)
+
+
 def sem_clone_na_vps(repo):
     caminho = repo.get("path", "")
-    verificar = 'test -d "$HOME"/%s/.git' % shlex.quote(caminho[2:]) if caminho.startswith("~/") else "test -d %s/.git" % shlex.quote(caminho)
-    try:
-        crew.module("crew_remote").ssh("vps", verificar, "clone")
-    except Fail as e:
-        return "a VPS não respondeu: %s" % e.error if e.step == "ssh" else "o repo não está clonado na VPS"
-    return None
+    if crew.time.time() - CLONES_NA_VPS.get("t", 0) >= CLONES_VALEM_SEGUNDOS or caminho not in CLONES_NA_VPS["vistos"]:
+        ler_os_clones_na_vps(caminho)
+    if CLONES_NA_VPS["erro"]:
+        return CLONES_NA_VPS["erro"]
+    return "o repo não está clonado na VPS" if caminho in CLONES_NA_VPS["faltam"] else None
 
 
 def escolher(a, repo, tipo, liberada=False):

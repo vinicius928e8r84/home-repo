@@ -15,7 +15,8 @@ chief's pane inside Herdr.
   python scripts/crew.py events
   python scripts/crew.py tell <name> "message"
   python scripts/crew.py read <name>
-  python scripts/crew.py close <name>
+  python scripts/crew.py close <name>     (also records the worker's numbers in state/crew/metricas.jsonl)
+  python scripts/crew.py metricas [--por tarefa|tipo|categoria|repo|modelo] [--desde AAAA-MM-DD] [--abertos] [--recolher]
   python scripts/crew.py retomar <name>   (reopen a stopped worker in the same conversation and tell it why it stopped)
   python scripts/crew.py drill            (prove the Retomada with real Herdr and Pi, in a disposable Herdr session; run it on the VPS)
   python scripts/crew.py watch          (spawn starts it by itself, hidden)
@@ -80,6 +81,10 @@ def remote():
 
 def git_argv(meta):
     return remote().git_argv(meta) if meta.get("host") else ["git", "-C", meta["repo_path"]]
+
+
+def host_fora(meta):
+    return bool(meta.get("host")) and remote().fora(meta["host"])
 
 
 def worktree_present(meta):
@@ -428,6 +433,9 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
     before = file_state(os.path.join(STATE, meta["name"], "watch.json"))
     snap["had_turn"] = bool(snap["turns"] or before.get("turns") or before.get("had_turn"))
     snap["unstarted"] = module("crew_alarmes").nunca_comecou(meta, dict(seen, state=state), before, unstarted_minutes)
+    if host_fora(meta):
+        snap.update({k: before[k] for k in ("merged", "stalled", "progress") if k in before})
+        return snap
     if fetch:
         subprocess.run(git_argv(meta) + ["fetch", "--quiet", "origin"], capture_output=True)
     head = subprocess.run(git_argv(meta) + ["rev-parse", meta["branch"]], capture_output=True, text=True).stdout.strip()
@@ -612,6 +620,14 @@ def cmd_time(a):
     print(crew_painel.painel(workers(True), decisions(), STATE, a.fechados))
 
 
+def show(result):
+    """A command that answers with text (a table) has it printed as is; the others answer JSON."""
+    if isinstance(result, str):
+        print(result)
+        return None
+    return result
+
+
 def cmd_events(a):
     ensure_watcher()
     lines = []
@@ -690,6 +706,7 @@ def cmd_close(a):
             drop_folder(meta, notes)
     meta["closed"] = now()
     write_meta(meta)
+    notes += module("crew_metricas").no_close(meta, snap["merged"])
     emit("closed", meta["name"], merged=snap["merged"])
     return dict(ok=True, worker=meta["name"], merged=snap["merged"], branch_kept=meta["branch"], notes=notes)
 
@@ -746,7 +763,8 @@ def watcher_holds_lock():
 def fetch_once_per_repo(open_workers):
     seen = {}
     for meta in open_workers:
-        seen.setdefault(tuple(git_argv(meta)), meta)
+        if not host_fora(meta):
+            seen.setdefault(tuple(git_argv(meta)), meta)
     with concurrent.futures.ThreadPoolExecutor(SNAPSHOT_THREADS) as pool:
         list(pool.map(lambda meta: subprocess.run(git_argv(meta) + ["fetch", "--quiet", "origin"], capture_output=True), seen.values()))
 
@@ -802,6 +820,7 @@ def watch_loop(a, beat, calar):
             print(json.dumps(dict(ok=True, stopped="the chief's pane is gone")), flush=True)
             calar()
             return dict(ok=True, stopped="chief gone")
+        remote().abrir_volta()
         sync_remote()
         beat(chief)
         open_workers = workers()
@@ -877,6 +896,7 @@ def main():
     module("crew_maquinas").registrar(sub)
     module("crew_frota").registrar(sub)
     module("crew_doctor").registrar(sub)
+    module("crew_metricas").registrar(sub)
     s = sub.add_parser("ask", help="a worker asks the chief (default) or records a decision for the owner (--para dono), and keeps working")
     s.add_argument("question")
     s.add_argument("--recommend", required=True, help="what the worker would do, and why")
