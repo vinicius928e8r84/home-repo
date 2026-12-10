@@ -12,7 +12,7 @@ CREW = os.path.join(SCRIPTS, "crew.py")
 sys.path.insert(0, SCRIPTS)
 import crew_remote
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
 
 FAKE_SSH = '''import os, shutil, subprocess, sys
 
@@ -95,6 +95,7 @@ def posix(path):
 
 class RemoteCrewTest(unittest.TestCase):
     def setUp(self):
+        ambiente_isolado(self)
         self.tmp = posix(pasta_temporaria(self, "crew-remote-"))
         self.vps = self.tmp + "/vps/home"
         self.state = self.tmp + "/state"
@@ -132,7 +133,6 @@ class RemoteCrewTest(unittest.TestCase):
                         CREW_SSH=json.dumps([sys.executable, "-I", self.tmp + "/fake_ssh.py"]))
         self.env.pop("HERDR_PANE_ID", None)
         self.env.pop("HERDR_ENV", None)
-        self.env.pop("CREW_HERDR_SESSION", None)
 
     def crew(self, *args):
         out = subprocess.run([sys.executable, "-I", CREW, *args], env=self.env, capture_output=True, text=True, encoding="utf-8")

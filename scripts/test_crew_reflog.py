@@ -13,7 +13,7 @@ class ReflogComAcento(CrewCase):
         self.commit(path, "Índice da ÁREA")
         git(path, "push", "-q", "origin", "HEAD:main")
         meta = self.add_worker(branch="pi/job", base_sha=base)
-        with mock.patch("locale.getencoding", return_value="cp1252"):
+        with mock.patch("locale.getencoding", return_value="cp1252", create=True):
             self.assertTrue(self.crew.has_own_commit(meta))
             self.assertTrue(self.crew.snapshot(meta, True)["merged"])
 

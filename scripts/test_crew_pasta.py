@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 from scripts import crew_pasta
 from scripts.crew_pasta import pasta_temporaria
@@ -63,3 +64,19 @@ class NadaSobra(unittest.TestCase):
         caso = Caso("test_nada")
         self.assertTrue(caso.run().wasSuccessful())
         self.assertFalse(os.path.exists(caso.pasta))
+
+
+class AmbienteDaMaquina(unittest.TestCase):
+    def test_o_crew_da_maquina_nao_vaza_para_o_teste_e_volta_no_fim(self):
+        class Caso(CrewCase):
+            def test_nada(self):
+                self.visto = {nome: os.environ.get(nome) for nome in ("CREW_CHIEF_EM", "CREW_CHIEF_AQUI", "CREW_STATE_FILE")}
+                self.destino = self.crew.module("crew_empurrar").destino()
+
+        with mock.patch.dict(os.environ, CREW_CHIEF_EM="vps", CREW_CHIEF_AQUI="1", CREW_STATE_FILE="x"):
+            caso = Caso("test_nada")
+            resultado = caso.run()
+            self.assertEqual(os.environ["CREW_CHIEF_EM"], "vps")
+        self.assertTrue(resultado.wasSuccessful(), resultado.errors + resultado.failures)
+        self.assertEqual(caso.visto, dict(CREW_CHIEF_EM=None, CREW_CHIEF_AQUI=None, CREW_STATE_FILE=None))
+        self.assertIsNone(caso.destino)

@@ -10,7 +10,7 @@ import subprocess
 import types
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHIEF = "w3:p3"
@@ -136,8 +136,7 @@ class CrewCase(unittest.TestCase):
         repos = os.path.join(self.tmp, "repos.json")
         with open(repos, "w") as f:
             json.dump({"Test": dict(path=self.repo, remote="none", short="t", branch="pi/{task}", default_branch="main")}, f)
-        saved = dict(os.environ)
-        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+        ambiente_isolado(self)
         os.environ.update(CREW_STATE_DIR=self.state, CREW_REPOS=repos, CREW_HERDR_SESSION="test", HERDR_PANE_ID=CHIEF, CREW_LAVISH_HOSTS="",
                           HOME=self.home, USERPROFILE=self.home, **GIT_ENV)
         spec = importlib.util.spec_from_file_location("crew_under_test", os.path.join(HERE, "crew.py"))
