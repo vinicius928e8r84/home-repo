@@ -333,8 +333,13 @@ def cmd_spawn(a):
     model, level = route_for(a.type, a.model)
     request = a.request
     if a.request_file:
-        with open(a.request_file, encoding="utf-8") as f:
-            request = f.read().strip()
+        try:
+            with open(a.request_file, encoding="utf-8") as f:
+                request = f.read().strip()
+        except UnicodeDecodeError as e:
+            raise Fail("request", "cannot read --request-file %s: not UTF-8 (%s)" % (a.request_file, e)) from None
+        except OSError as e:
+            raise Fail("request", "cannot read --request-file %s: %s" % (a.request_file, e.strerror or e)) from None
     if not request:
         raise Fail("request", "give --request or --request-file")
     if not a.done:
