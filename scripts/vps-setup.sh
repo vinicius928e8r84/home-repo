@@ -238,7 +238,7 @@ mv -f "$CREW_HOME/bin/ceifador-ssh.new" "$CREW_HOME/bin/ceifador-ssh"
 { crontab -l 2>/dev/null | grep -v 'ceifador-ssh' || true; echo "*/10 * * * * $CREW_HOME/bin/ceifador-ssh >> $HOME/.cache/ceifador-ssh/log 2>&1"; } | crontab -
 crontab -l | grep 'ceifador-ssh'
 
-step "quota-axi $QUOTA_AXI_VERSION (reads the Claude quota for scripts/crew_cota.py) and ruff $RUFF_VERSION (freios)"
+step "quota-axi $QUOTA_AXI_VERSION (reads the Claude quota for scripts/crew_cota.py) and ruff $RUFF_VERSION (freios; ruff is linked into /usr/local/bin)"
 if [ "$(quota-axi --version 2>/dev/null || true)" = "$QUOTA_AXI_VERSION" ]; then
   echo "quota-axi already there"
 else
@@ -246,7 +246,8 @@ else
 fi
 quota-axi --version
 uv tool install "ruff==$RUFF_VERSION" >/dev/null
-ruff --version
+[ "$(readlink /usr/local/bin/ruff 2>/dev/null || true)" = "$HOME/.local/bin/ruff" ] || sudo -n ln -sf "$HOME/.local/bin/ruff" /usr/local/bin/ruff
+env -i PATH=/usr/local/bin:/usr/bin:/bin ruff --version
 
 step "Chromium $PLAYWRIGHT_VERSION for the proofs (Playwright, system libraries, Xvfb) and the PerpetualMiner e2e"
 e2e="$HOME/PerpetualMiner/e2e"
