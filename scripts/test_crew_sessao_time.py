@@ -66,7 +66,7 @@ class SessaoDoWorkerNoHost(unittest.TestCase):
     def test_o_mesmo_painel_reusado_na_sessao_time_segue_o_worker_mais_novo(self):
         crew, _ = self.carregar()
         self.worker(crew, "home-fechado", "@vps:w1:p2", closed="2026-12-10T09:00:00+00:00")
-        self.worker(crew, "home-esquecido", "@vps:w1:p2", started="2026-12-09T10:00:00+00:00")
+        self.worker(crew, "home-zumbi", "@vps:w1:p2", started="2026-12-09T10:00:00+00:00")
         self.worker(crew, "home-novo", "@vps:w1:p2", session="time")
         crew.herdr("close", "pane", "close", "@vps:w1:p2")
         self.assertEqual(self.sessoes(), ["time"])
