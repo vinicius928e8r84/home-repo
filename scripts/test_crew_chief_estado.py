@@ -4,7 +4,7 @@ import subprocess
 import unittest
 
 from scripts.test_crew_sinais import HARNESS, NODE, START, EXTENSION
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import pasta_temporaria, sem_o_time
 
 
 @unittest.skipUnless(NODE, "node is not installed")
@@ -20,7 +20,7 @@ class EstadoDoChief(unittest.TestCase):
         harness = os.path.join(self.tmp, "harness.mjs")
         with open(harness, "w", encoding="utf-8") as f:
             f.write(HARNESS)
-        env = {k: v for k, v in os.environ.items() if k != "CREW_STATE_FILE"}
+        env = {k: v for k, v in sem_o_time(os.environ).items() if k != "CREW_STATE_FILE"}
         env.update(HERDR_ENV="1", HERDR_PANE_ID=painel, CREW_STATE_DIR=self.estado, CREW_HERDR_BIN="herdr-de-mentira", EXTENSION=EXTENSION,
                    PI_CWD=self.casa, PI_MODE="tui", PI_SESSION_ID=conversa, STEPS=json.dumps(START))
         feito = subprocess.run([NODE, harness], env=env, capture_output=True, text=True, timeout=60)

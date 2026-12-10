@@ -30,6 +30,10 @@ def pasta_temporaria(caso, prefixo):
     return pasta
 
 
+def sem_o_time(ambiente):
+    return {nome: valor for nome, valor in ambiente.items() if not nome.startswith("TIME_")}
+
+
 def ambiente_isolado(caso):
     guardado = dict(os.environ)
     caso.addCleanup(lambda: (os.environ.clear(), os.environ.update(guardado)))

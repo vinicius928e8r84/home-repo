@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import pasta_temporaria, sem_o_time
 from scripts.test_crew import utc_minutes_ago
 from scripts.test_crew_vigia import VigiaCase
 
@@ -80,7 +80,7 @@ class Rodape(unittest.TestCase):
         harness = os.path.join(self.tmp, "harness.mjs")
         with open(harness, "w", encoding="utf-8") as f:
             f.write(HARNESS)
-        env = dict(os.environ, EXTENSION=EXTENSION, PI_CWD=self.tmp, CREW_STATE_DIR=self.state, RESPOSTAS=json.dumps(respostas))
+        env = dict(sem_o_time(os.environ), EXTENSION=EXTENSION, PI_CWD=self.tmp, CREW_STATE_DIR=self.state, RESPOSTAS=json.dumps(respostas))
         feito = subprocess.run([NODE, harness], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(feito.returncode, 0, feito.stderr)
         return json.loads(feito.stdout.strip().splitlines()[-1])
