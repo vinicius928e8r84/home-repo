@@ -17,6 +17,17 @@ BASH = shutil.which("bash")
 RESPOSTA = dict(result=dict(workspaces=[], workspace=dict(workspace_id="w5"), pane=dict(pane_id="w5:p1")))
 
 
+def workspace_criado(crew, **ambiente):
+    pedidos = []
+
+    def herdr(_step, *args):
+        pedidos.append(args)
+        return RESPOSTA
+    with mock.patch.dict(os.environ, ambiente, clear=True), mock.patch.object(crew, "herdr", herdr):
+        crew.crew_workspace()
+    return pedidos[1][pedidos[1].index("--label") + 1]
+
+
 class SessaoDoWorkerNoHost(unittest.TestCase):
     def setUp(self):
         ambiente_isolado(self)
@@ -80,15 +91,26 @@ class SessaoDoWorkerNoHost(unittest.TestCase):
         crew.herdr("tell", "pane", "send-keys", "@vps:w1:p2", "enter")
         self.assertEqual(self.sessoes(), ["crew"])
 
-    def test_o_workspace_dos_workers_se_chama_time(self):
+    def test_o_worker_no_host_na_sessao_crew_fica_no_workspace_crew(self):
+        os.environ["TIME_REMOTE_SESSION"] = "crew"
+        _, remoto = self.carregar()
+        meta = dict(name="home-t", session=remoto.SESSION, worktree="/w", remote_state_file="/s")
+        remoto.workspace_tab("vps", "/home/f", meta, "/home/f/.local/share/crew/bin/herdr")
+        criar = self.comandos[1][1]
+        self.assertEqual((self.sessoes()[1], criar[criar.index("--label") + 1]), ("crew", "crew"))
+
+    def test_o_workspace_segue_a_sessao_do_herdr(self):
         crew, _ = self.carregar()
-        self.assertEqual(crew.CREW_WORKSPACE, "time")
+        casos = [(dict(CREW_HERDR_SESSION="time"), "time"), (dict(CREW_HERDR_SESSION="crew"), "crew"), (dict(HERDR_ENV="1", HERDR_SESSION="time"), "time"),
+                 (dict(HERDR_ENV="1", HERDR_SESSION="crew"), "crew"), (dict(HERDR_ENV="1"), "time"), (dict(CREW_HERDR_SESSION="drill-1"), "time")]
+        self.assertEqual([workspace_criado(crew, **ambiente) for ambiente, _ in casos], [rotulo for _, rotulo in casos])
 
 
 class SessaoNoPcENoMac(unittest.TestCase):
     def setUp(self):
         ambiente_isolado(self)
-        self.frota = carregar_crew().module("crew_frota")
+        self.crew = carregar_crew()
+        self.frota = self.crew.module("crew_frota")
 
     def ambiente_do_repasse(self, argv):
         vistos = {}
@@ -104,6 +126,10 @@ class SessaoNoPcENoMac(unittest.TestCase):
         for argv in (["spawn", "--host=local", "--", "home-repo", "x"], ["tell", "--", "pc-x", "oi"], ["retomar", "--", "pc-x"]):
             env = self.ambiente_do_repasse(argv)
             self.assertEqual((env["CREW_HERDR_SESSION"], env["TIME_HERDR_SESSION"]), ("crew", "crew"), argv)
+
+    def test_o_spawn_e_a_retomada_no_pc_e_no_mac_seguem_no_workspace_crew(self):
+        env = self.ambiente_do_repasse(["spawn", "--host=local", "--", "home-repo", "x"])
+        self.assertEqual(workspace_criado(self.crew, **env), "crew")
 
 
 def bloco_da_unidade():

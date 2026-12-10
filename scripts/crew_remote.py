@@ -348,16 +348,17 @@ def cuidar_da_compactacao(host, home, job):
 
 def workspace_tab(host, home, meta, herdr_bin):
     sessao = meta["session"]
+    rotulo = crew.workspace_da(sessao)
     listed = herdr(host, "pane", "workspace", "list", sessao=sessao)
     workspace = None
     for ws in (listed.get("result", {}).get("workspaces", []) if isinstance(listed, dict) else []):
-        if ws.get("label") == crew.CREW_WORKSPACE:
+        if ws.get("label") == rotulo:
             workspace = ws["workspace_id"]
     if not workspace:
-        made = herdr(host, "pane", "workspace", "create", "--label", crew.CREW_WORKSPACE, "--cwd", home, "--no-focus", sessao=sessao)
+        made = herdr(host, "pane", "workspace", "create", "--label", rotulo, "--cwd", home, "--no-focus", sessao=sessao)
         workspace = crew.find(made, ("workspace_id",))
     if not workspace:
-        raise Fail("pane", "Herdr on %s did not return the id of the `%s` workspace" % (host, crew.CREW_WORKSPACE))
+        raise Fail("pane", "Herdr on %s did not return the id of the `%s` workspace" % (host, rotulo))
     return herdr(host, "pane", "tab", "create", "--workspace", workspace, "--cwd", meta["worktree"], "--label", meta["name"], "--no-focus",
                  *crew.os_dois("STATE_FILE", meta["remote_state_file"]), *crew.os_dois("AGENT_NAME", meta["name"]),
                  *crew.os_dois("HERDR_BIN", herdr_bin), sessao=sessao)

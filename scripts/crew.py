@@ -184,17 +184,23 @@ def passthrough():
 
 
 CREW_WORKSPACE = "time"
+WORKSPACE_ANTIGO = "crew"
+
+
+def workspace_da(sessao):
+    return WORKSPACE_ANTIGO if sessao == WORKSPACE_ANTIGO else CREW_WORKSPACE
 
 
 def crew_workspace():
+    rotulo = workspace_da(os.environ.get("CREW_HERDR_SESSION") or os.environ.get("HERDR_SESSION"))
     listed = herdr("pane", "workspace", "list")
     for ws in (listed.get("result", {}).get("workspaces", []) if isinstance(listed, dict) else []):
-        if ws.get("label") == CREW_WORKSPACE:
+        if ws.get("label") == rotulo:
             return ws["workspace_id"]
-    made = herdr("pane", "workspace", "create", "--label", CREW_WORKSPACE, "--cwd", ROOT, "--no-focus")
+    made = herdr("pane", "workspace", "create", "--label", rotulo, "--cwd", ROOT, "--no-focus")
     ws = find(made, ("workspace_id",))
     if not ws:
-        raise Fail("pane", "Herdr did not return the id of the `%s` workspace" % CREW_WORKSPACE)
+        raise Fail("pane", "Herdr did not return the id of the `%s` workspace" % rotulo)
     return ws
 
 
