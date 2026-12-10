@@ -82,6 +82,10 @@ def git_argv(meta):
     return remote().git_argv(meta) if meta.get("host") else ["git", "-C", meta["repo_path"]]
 
 
+def host_fora(meta):
+    return bool(meta.get("host")) and remote().fora(meta["host"])
+
+
 def worktree_present(meta):
     if meta.get("host"):
         return remote().path_exists(meta["host"], meta["worktree"], "-d")
@@ -428,6 +432,9 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
     before = file_state(os.path.join(STATE, meta["name"], "watch.json"))
     snap["had_turn"] = bool(snap["turns"] or before.get("turns") or before.get("had_turn"))
     snap["unstarted"] = module("crew_alarmes").nunca_comecou(meta, dict(seen, state=state), before, unstarted_minutes)
+    if host_fora(meta):
+        snap.update({k: before[k] for k in ("merged", "stalled", "progress") if k in before})
+        return snap
     if fetch:
         subprocess.run(git_argv(meta) + ["fetch", "--quiet", "origin"], capture_output=True)
     head = subprocess.run(git_argv(meta) + ["rev-parse", meta["branch"]], capture_output=True, text=True).stdout.strip()
@@ -746,7 +753,8 @@ def watcher_holds_lock():
 def fetch_once_per_repo(open_workers):
     seen = {}
     for meta in open_workers:
-        seen.setdefault(tuple(git_argv(meta)), meta)
+        if not host_fora(meta):
+            seen.setdefault(tuple(git_argv(meta)), meta)
     with concurrent.futures.ThreadPoolExecutor(SNAPSHOT_THREADS) as pool:
         list(pool.map(lambda meta: subprocess.run(git_argv(meta) + ["fetch", "--quiet", "origin"], capture_output=True), seen.values()))
 
@@ -802,6 +810,7 @@ def watch_loop(a, beat, calar):
             print(json.dumps(dict(ok=True, stopped="the chief's pane is gone")), flush=True)
             calar()
             return dict(ok=True, stopped="chief gone")
+        remote().abrir_volta()
         sync_remote()
         beat(chief)
         open_workers = workers()

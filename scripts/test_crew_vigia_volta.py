@@ -1,5 +1,7 @@
+import json
 import os
 import subprocess
+import sys
 import threading
 import time
 import types
@@ -9,6 +11,15 @@ from unittest import mock
 from scripts.test_crew import CrewCase
 
 UMA_HORA = 3600
+DEMORA_DO_SSH = 2
+SSH_MUDO = '''import sys, time
+
+with open(sys.argv[1], "a", encoding="utf-8") as f:
+    f.write(" ".join(sys.argv[2:]) + "\\n")
+time.sleep(%d)
+sys.stderr.write("ssh: connect to host vps port 22: Connection timed out\\n")
+sys.exit(255)
+''' % DEMORA_DO_SSH
 
 
 class VoltaLonga(CrewCase):
@@ -57,6 +68,48 @@ class VoltaLonga(CrewCase):
         with mock.patch.object(subprocess, "run", contando):
             self.watch()
         self.assertEqual(len(buscas), 1)
+
+
+class VpsFora(CrewCase):
+    def setUp(self):
+        super().setUp()
+        self.ligacoes = os.path.join(self.tmp, "ssh.log")
+        mudo = os.path.join(self.tmp, "ssh_mudo.py")
+        with open(mudo, "w", encoding="utf-8") as f:
+            f.write(SSH_MUDO)
+        os.environ["CREW_SSH"] = json.dumps([sys.executable, "-I", mudo, self.ligacoes])
+        for n in range(3):
+            self.add_worker(name="t-vps%d" % n, pane="@vps:w1:p%d" % (n + 1), host="vps", remote_dir="/home/f/crew-state/t-vps%d" % n)
+        remoto, falso = self.crew.module("crew_remote"), self.crew.herdr
+
+        def herdr(step, *args):
+            host, sem_host = remoto.pane_on_host(args)
+            return remoto.herdr(host, step, *sem_host) if host else falso(step, *args)
+
+        self.crew.herdr = herdr
+
+    def ligacoes_ao_ssh(self):
+        with open(self.ligacoes, encoding="utf-8") as f:
+            return f.read().splitlines()
+
+    def test_com_o_host_fora_a_volta_tenta_uma_vez_e_termina_logo(self):
+        inicio = time.monotonic()
+        self.watch()
+        self.assertLess(time.monotonic() - inicio, 2 * DEMORA_DO_SSH)
+        self.assertEqual(len(self.ligacoes_ao_ssh()), 1)
+
+    def test_o_que_so_o_host_sabe_fica_como_estava(self):
+        visto = os.path.join(self.state, "t-vps0", "watch.json")
+        with open(visto, "w", encoding="utf-8") as f:
+            json.dump(dict(turns=1, merged=True, stalled=True, progress=dict(mark="marca", at="2026-12-10T10:00:00+00:00")), f)
+        self.watch()
+        with open(visto, encoding="utf-8") as f:
+            depois = json.load(f)
+        self.assertEqual((depois["merged"], depois["stalled"], depois["progress"]["mark"]), (True, True, "marca"))
+
+    def test_a_volta_seguinte_tenta_o_host_de_novo(self):
+        self.watch(rounds=2)
+        self.assertEqual(len(self.ligacoes_ao_ssh()), 2)
 
 
 class GuardaComVigiaOcupado(CrewCase):
