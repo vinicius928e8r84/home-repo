@@ -4,6 +4,7 @@ force-exclude = true
 target-version = "py39"
 extend-exclude = [
   "scripts/crew.py",
+  "scripts/time_cli.py",
 ]
 
 [lint]
