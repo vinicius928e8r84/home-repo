@@ -6,9 +6,10 @@ import tempfile
 import types
 
 from scripts.test_crew import CHIEF, CrewCase
-from scripts.test_crew_drill import HERDR_DE_MENTIRA
+from scripts.test_crew_drill import HERDR_DE_MENTIRA, SEM_HERDR_DE_MENTIRA
 
 
+@SEM_HERDR_DE_MENTIRA
 class DrillDoChief(CrewCase):
 
     def setUp(self):

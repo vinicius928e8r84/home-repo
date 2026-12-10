@@ -22,8 +22,10 @@ case "$1 $2" in
   *) echo "herdr de mentira: $*" >&2; exit 1 ;;
 esac
 """
+SEM_HERDR_DE_MENTIRA = unittest.skipIf(os.name == "nt", "o Herdr de mentira do drill é um script sh, que o Windows não executa: o drill se prova na VPS")
 
 
+@SEM_HERDR_DE_MENTIRA
 class Drill(CrewCase):
 
     def setUp(self):
