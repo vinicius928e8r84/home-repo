@@ -204,6 +204,8 @@ def receber_avisos(maquina, eventos):
 
 
 def linha_do_board(nome, dados, maquina):
+    if dados.get("ilegivel"):
+        return "- **%s** [%s] %s" % (nome, maquina, dados["ilegivel"])
     meta, visto = dados.get("meta") or {}, dados.get("state") or {}
     causa = dados.get("causa")
     estado = "parou, causa: %s" % causa if causa else "trabalhando" if visto.get("state") == "working" else visto.get("state") or "?"

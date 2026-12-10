@@ -266,23 +266,32 @@ def write_meta(meta):
 UNREADABLE_WARNED = set()
 
 
-def workers(include_closed=False):
-    """The workers whose meta.json reads; an unreadable one is skipped, with one warning per process on stderr."""
-    if not os.path.isdir(STATE):
-        return []
-    out = []
-    for name in sorted(os.listdir(STATE)):
+def scan_metas():
+    """Every worker folder with a meta.json: the metas that read, and for the rest the folder name, the path and the error."""
+    metas, unreadable = [], []
+    for name in sorted(os.listdir(STATE)) if os.path.isdir(STATE) else []:
         if os.path.isfile(meta_path(name)):
             try:
-                meta = read_meta(name)
+                metas.append(read_meta(name))
             except Fail as e:
-                if os.path.exists(meta_path(name)) and e.error not in UNREADABLE_WARNED:
-                    UNREADABLE_WARNED.add(e.error)
-                    print(e.error, file=sys.stderr, flush=True)
-                continue
-            if include_closed or not meta.get("closed"):
-                out.append(meta)
-    return out
+                if os.path.exists(meta_path(name)):
+                    unreadable.append(dict(name=name, caminho=meta_path(name), ilegivel=e.error))
+    return metas, unreadable
+
+
+def workers(include_closed=False):
+    """The workers whose meta.json reads; an unreadable one is skipped, with one warning per process on stderr."""
+    metas, unreadable = scan_metas()
+    for item in unreadable:
+        if item["ilegivel"] not in UNREADABLE_WARNED:
+            UNREADABLE_WARNED.add(item["ilegivel"])
+            print(item["ilegivel"], file=sys.stderr, flush=True)
+    return [m for m in metas if include_closed or not m.get("closed")]
+
+
+def ilegiveis():
+    """The worker folders whose meta.json does not read, for the Mesa, `time` and the board to show as needing attention."""
+    return scan_metas()[1]
 
 
 def emit(kind, name, **extra):
@@ -572,7 +581,7 @@ def cmd_status(a):
 def cmd_time(a):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import crew_painel
-    print(crew_painel.painel(workers(True), decisions(), STATE, a.fechados))
+    print(crew_painel.painel(workers(True) + ilegiveis(), decisions(), STATE, a.fechados))
 
 
 def show(result):
