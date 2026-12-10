@@ -84,4 +84,6 @@ def ler_pr(cliente, numero):
         "head": pr["head"]["sha"],
         "arquivos": caminhos_dos_arquivos(cliente.todas(f"pulls/{numero}/files")),
         "autor": (pr.get("user") or {}).get("login"),
+        "criada": pr.get("created_at"),
+        "base": (pr.get("base") or {}).get("ref"),
     }

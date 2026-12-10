@@ -16,6 +16,7 @@ from scripts.freios.registro_da_pr import (
     conferir,
     falta_da_prova,
     falta_da_revisao,
+    pr_lida,
 )
 from scripts.freios.registro_texto import SHA_INTEIRO, fim_da_secao, indice_da_secao, linhas_do_corpo, sem_caixa_nem_acento
 
@@ -135,7 +136,7 @@ def mostrar(args, plano):
 
 
 def executar(cliente, args, nota):
-    pr = Pr(repositorio=cliente.repositorio, **ler_pr(cliente, args.pr))
+    pr = pr_lida(ler_pr(cliente, args.pr), cliente.repositorio, ".")
     if args.comando == "conferir":
         plano = {"depois": pr}
     else:

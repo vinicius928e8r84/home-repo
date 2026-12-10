@@ -7,11 +7,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from scripts.freios import registro_da_pr
 from scripts.freios.github_api import Cliente, ErroDoGitHub, corpos_em_ordem, ler_pr
+from scripts.freios.test_registro_da_pr import repositorio_com_a_lista
 
 HEAD = "c" * 40
 REPO = "dono/repo"
 REVISAO = f"Veredito: CLEAN\nHead: {HEAD}\nAutor: agente-a\nRevisor: agente-b\nRisco: BAIXA\n"
-CORPO = f"Atenção: BAIXA\nCloses https://github.com/{REPO}/issues/1\n"
+CORPO = f"Atenção: BAIXA\nCategoria: freio\nCloses https://github.com/{REPO}/issues/1\n"
 
 
 class Servidor:
@@ -52,9 +53,12 @@ class Servidor:
         self.http.server_close()
 
 
-def rotas_da_pr(arquivos):
+def rotas_da_pr(arquivos, corpo=CORPO):
     return {
-        f"/repos/{REPO}/pulls/7": {"body": CORPO, "head": {"sha": HEAD}, "user": {"login": "dono"}},
+        f"/repos/{REPO}/pulls/7": {
+            "body": corpo, "head": {"sha": HEAD}, "user": {"login": "dono"}, "created_at": "2026-03-01T00:00:00Z",
+            "base": {"ref": "main"},
+        },
         f"/repos/{REPO}/issues/7/comments": [
             {"body": REVISAO, "author_association": "OWNER", "created_at": "2026-01-02T00:00:00Z"},
             {"body": "fingi ser revisão", "author_association": "NONE", "created_at": "2026-01-03T00:00:00Z"},
@@ -91,6 +95,8 @@ class LeituraDoGitHub(unittest.TestCase):
         self.assertEqual(pr["autor"], "dono")
         self.assertEqual(pr["registros"], [REVISAO])
         self.assertEqual(pr["arquivos"], ["novo.py", "velho.py"])
+        self.assertEqual(pr["criada"], "2026-03-01T00:00:00Z")
+        self.assertEqual(pr["base"], "main")
 
     def test_manda_o_token_como_bearer(self):
         with Servidor(rotas_da_pr([])) as servidor:
@@ -131,6 +137,15 @@ class MainDoRegistro(unittest.TestCase):
             codigo, saida = rodar_main(ambiente(servidor))
         self.assertEqual(codigo, 0, saida)
         self.assertIn("registro da PR ok", saida)
+
+    def test_categoria_vale_so_para_a_pr_aberta_depois_que_a_lista_chegou_a_base(self):
+        sem_categoria = rotas_da_pr([{"filename": "wiki/index.md"}], CORPO.replace("Categoria: freio\n", ""))
+        for merge_em, codigo_esperado in (("2026-03-02T00:00:00Z", 0), ("2026-02-28T20:00:00-03:00", 1)):
+            repo = repositorio_com_a_lista(merge_em)
+            self.addCleanup(repo.limpar)
+            with self.subTest(merge_em=merge_em), Servidor(sem_categoria) as servidor:
+                codigo, saida = rodar_main(ambiente(servidor, GITHUB_WORKSPACE=str(repo.raiz)))
+                self.assertEqual(codigo, codigo_esperado, saida)
 
     def test_falha_com_caminho_sensivel_e_corpo_baixa(self):
         with Servidor(rotas_da_pr([{"filename": ".github/workflows/freios.yml"}])) as servidor:

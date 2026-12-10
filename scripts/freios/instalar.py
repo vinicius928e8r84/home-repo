@@ -238,7 +238,7 @@ def corpo_da_pr(plano):
         ficam = "\nFicam como estão, por serem próprios deste repo (não são nenhuma versão do home-repo):\n\n" + ficam
     return (
         "## Summary\n\nOs freios do home-repo, postos por `scripts/freios/instalar.py`:\n\n" + lista + "\n" + ficam + "\n"
-        "## Merge Danger\n\nAtenção: ALTA\n\nSem issue\n\n"
+        "## Merge Danger\n\nAtenção: ALTA\n\nCategoria: freio\n\nSem issue\n\n"
         "## Prova real\n\nFalta: rode `python scripts/freios/freios.py --tudo` num clone desta branch e cole a saída.\n"
     )
 

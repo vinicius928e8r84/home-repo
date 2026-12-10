@@ -1,7 +1,11 @@
+import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional
 
 from scripts.freios import saida_utf8
@@ -36,6 +40,8 @@ CAMINHOS_SENSIVEIS = (
 )
 MINIMO_DA_PROVA = 40
 MODELO = ".github/PULL_REQUEST_TEMPLATE.md"
+CATEGORIAS = Path(__file__).with_name("categorias.json")
+LISTA_DE_CATEGORIAS = "scripts/freios/categorias.json"
 PUBLICADOR = "scripts.freios.registrar_na_pr"
 MARCAS_DE_PROVA_PARCIAL = re.compile(r"\b(nao[\s-]+cobert[oa]s?|bloquead[oa]s?)\b")
 LINHA_DE_FECHAMENTO = re.compile(r"^closes\s+(\S.*)$", re.I)
@@ -57,6 +63,9 @@ class Pr:
     arquivos: list = field(default_factory=list)
     autor: Optional[str] = None
     repositorio: Optional[str] = None
+    criada: Optional[str] = None
+    base: Optional[str] = None
+    categorias_desde: Optional[str] = None
 
 
 @dataclass
@@ -92,6 +101,48 @@ def atencao_de(textos):
     if len(ditas) > 1:
         return None, f"o corpo diz mais de uma atenção ({' e '.join(ditas)})"
     return None, f"a atenção \"{ditas[0]}\" do corpo não é {' nem '.join(ATENCOES)} (o valor sozinho na linha)"
+
+
+def ler_categorias():
+    return json.loads(CATEGORIAS.read_text(encoding="utf-8"))
+
+
+def falta_da_categoria(textos, categorias):
+    ditas = valores_de(textos, "Categoria")
+    validas = f"as válidas, de {LISTA_DE_CATEGORIAS}: {', '.join(categorias)}"
+    if not ditas:
+        return f"o corpo não tem a linha de categoria (uma linha \"Categoria: <valor>\"; {validas})"
+    if len(ditas) > 1:
+        return f"o corpo tem mais de uma linha de categoria ({' e '.join(ditas)}); deixe uma só ({validas})"
+    if not any(igual(categoria, ditas[0]) for categoria in categorias):
+        return f"a categoria \"{ditas[0]}\" não está na lista ({validas})"
+    return None
+
+
+def categorias_desde(base, pasta):
+    if not base:
+        return ""
+    comando = ["git", "-C", pasta, "log", "--first-parent", "--diff-filter=A", "-1", "--format=%cI", f"origin/{base}"]
+    feito = subprocess.run([*comando, "--", LISTA_DE_CATEGORIAS], capture_output=True, text=True, check=False)
+    return feito.stdout.strip() if feito.returncode == 0 else ""
+
+
+def pr_lida(dados, repositorio, pasta):
+    desde = categorias_desde(dados.get("base"), pasta)
+    return Pr(repositorio=repositorio, categorias_desde=desde, **dados)
+
+
+def instante(texto):
+    try:
+        lido = datetime.fromisoformat((texto or "").strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return lido if lido.tzinfo else lido.replace(tzinfo=timezone.utc)
+
+
+def exige_categoria(pr):
+    desde, criada = instante(pr.categorias_desde), instante(pr.criada)
+    return not (desde and criada and criada < desde)
 
 
 def falta_da_issue(linhas, repositorio):
@@ -257,9 +308,11 @@ def mensagem_de_falha(pr, faltas):
 
 def conferir(pr):
     linhas = linhas_que_valem(pr.corpo)
-    quadro = montar_quadro([linha.texto for linha in linhas], pr)
+    textos = [linha.texto for linha in linhas]
+    quadro = montar_quadro(textos, pr)
     faltas = [
         quadro.falta,
+        exige_categoria(pr) and falta_da_categoria(textos, ler_categorias()),
         falta_do_caminho_sensivel(quadro),
         falta_da_issue(linhas, pr.repositorio),
         falta_da_revisao(pr.registros, pr.head, pr.autor),
@@ -274,7 +327,7 @@ def conferir(pr):
 
 def ler_da_api(env):
     dados = ler_pr(Cliente(env), env["PR"])
-    return Pr(repositorio=env["GITHUB_REPOSITORY"], **dados)
+    return pr_lida(dados, env["GITHUB_REPOSITORY"], env.get("GITHUB_WORKSPACE") or ".")
 
 
 def main(env):
