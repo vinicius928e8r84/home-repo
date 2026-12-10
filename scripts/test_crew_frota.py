@@ -160,7 +160,7 @@ class PedidoDaMaquina(Repasse):
         with mock.patch.dict(os.environ, {"CREW_AGENT_NAME": "pc-job"}):
             self.crew.module("crew_conversa").tell(types.SimpleNamespace(message="terminei a parte 1"))
         with self.na_vps():
-            self.crew.beat(CHIEF)
+            self.crew.module("crew_coracao").Coracao(CHIEF).bater(CHIEF)
         self.watch()
         with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
             self.assertIn("pc-job (pc) avisa o chief: terminei a parte 1", f.read())
@@ -176,7 +176,7 @@ class PedidoDaMaquina(Repasse):
             self.crew.module("crew_conversa").tell(types.SimpleNamespace(message="sem variável"))
         self.assertFalse(os.path.exists(os.path.join(self.crew.STATE, "_chief", "chief.inbox")))
         with self.na_vps():
-            self.crew.beat(CHIEF)
+            self.crew.module("crew_coracao").Coracao(CHIEF).bater(CHIEF)
         self.watch()
         with open(os.path.join(self.vps, "_chief", "chief.inbox"), encoding="utf-8") as f:
             self.assertIn("pc-job (pc) avisa o chief: sem variável", f.read())
