@@ -39,6 +39,8 @@ def separar(everyone, abertas):
 
 
 def enxuto(m):
+    if m.get("ilegivel"):
+        return dict(name=m["name"], state="ilegível", meta=m["caminho"], error=m["ilegivel"])
     return dict(name=m["name"], repo=m["repo"], type=m["type"], task=m["task"], state=m["_snap"]["state"], result=m["_result"], report=m["report"],
                 branch=m["branch"], merged=m["_snap"]["merged"], frente=m.get("frente"))
 
@@ -65,6 +67,12 @@ def linhas_das_decisoes(decisoes):
     return out + [""]
 
 
+def linha_com_problema(m):
+    if m.get("ilegivel"):
+        return "- **%s** %s" % (m["name"], m["ilegivel"])
+    return "- **%s** [%s] %s" % (m["name"], m["repo"], por_que(m))
+
+
 def linhas_dos_workers(grupos):
     out = ["## Rodando agora (%d)" % len(grupos["running"])]
     for m in grupos["running"]:
@@ -78,7 +86,7 @@ def linhas_dos_workers(grupos):
     out.append("")
     if grupos["trouble"]:
         out.append("## Com problema (%d)" % len(grupos["trouble"]))
-        out += ["- **%s** [%s] %s" % (m["name"], m["repo"], por_que(m)) for m in grupos["trouble"]]
+        out += [linha_com_problema(m) for m in grupos["trouble"]]
         out.append("")
     return out
 
@@ -116,6 +124,7 @@ def texto(a, frentes):
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
     decisoes = crew.module("crew_conversa").open_for_owner(abertas)
     grupos = separar(everyone, abertas)
+    grupos["trouble"] += crew.ilegiveis()
     if a.json:
         return como_json(grupos, abertas, decisoes, frentes)
     out = ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]

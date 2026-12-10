@@ -116,7 +116,13 @@ def pr_de(meta, contexto):
     return "PR #%d %s %s" % (pr["number"], pr["head"][:7], pr.get("estado", ""))
 
 
+def linha_ilegivel(meta):
+    return dict(nome=meta["name"], marca="!", estado=meta["ilegivel"], aberto="", ocioso=False, texto="! %s  %s" % (meta["name"], meta["ilegivel"]))
+
+
 def linha_de(meta, contexto):
+    if meta.get("ilegivel"):
+        return linha_ilegivel(meta)
     sessao = sessao_do(meta, contexto)
     marca, estado = estado_de(meta, contexto, sessao)
     partes = ["%s %s" % (marca, meta["name"]), "%s · %s" % (meta["repo"], meta.get("type", "?")), modelo_e_esforco(meta, sessao, contexto), estado,

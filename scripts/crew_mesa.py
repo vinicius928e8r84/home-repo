@@ -307,7 +307,7 @@ def abas(linhas):
 
 
 def montar_pagina():
-    linhas = crew_painel().linhas(crew.workers(True), crew.decisions(), crew.STATE)
+    linhas = crew_painel().linhas(crew.workers(True) + crew.ilegiveis(), crew.decisions(), crew.STATE)
     corpo = "<h1>Mesa</h1>" + bloco_do_dono(linhas) + bloco_dos_parados(linhas) + bloco_da_cota() + bloco_das_maquinas() + bloco_das_frentes()
     corpo += abas(linhas)
     return ('<!doctype html><html lang="pt-BR" data-lavish-annotate="off"><head><meta charset="utf-8">'
