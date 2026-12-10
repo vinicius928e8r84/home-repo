@@ -613,6 +613,14 @@ def cmd_time(a):
     print(crew_painel.painel(workers(True), decisions(), STATE, a.fechados))
 
 
+def show(result):
+    """A command that answers with text (a table) has it printed as is; the others answer JSON."""
+    if isinstance(result, str):
+        print(result)
+        return None
+    return result
+
+
 def cmd_events(a):
     ensure_watcher()
     lines = []

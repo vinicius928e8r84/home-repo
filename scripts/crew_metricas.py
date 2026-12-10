@@ -192,8 +192,7 @@ def comando(a):
         return recolher()
     linhas = gravadas() + (abertas() if a.abertos else [])
     linhas = [linha for linha in linhas if not a.desde or (linha.get("aberto") or "")[:10] >= a.desde]
-    print(tabela(linhas, a.por) if linhas else "nenhuma métrica: os workers gravam a linha deles no close (`metricas --recolher` grava os já fechados)")
-    return None
+    return tabela(linhas, a.por) if linhas else "nenhuma métrica: os workers gravam a linha deles no close (`metricas --recolher` grava os já fechados)"
 
 
 def data(texto):
@@ -209,4 +208,4 @@ def registrar(sub):
     s.add_argument("--desde", type=data, help="only the workers opened on or after this day (AAAA-MM-DD)")
     s.add_argument("--abertos", action="store_true", help="also the open workers, measured now (not recorded)")
     s.add_argument("--recolher", action="store_true", help="record the closed workers that have no line yet and whose Pi session is still on disk")
-    s.set_defaults(fn=comando)
+    s.set_defaults(fn=lambda a: crew.show(comando(a)))

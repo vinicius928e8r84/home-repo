@@ -3,6 +3,7 @@ import datetime
 import io
 import json
 import os
+import subprocess
 import sys
 import types
 import unittest
@@ -132,10 +133,8 @@ class Base(CrewCase):
 
     def metricas_cmd(self, **opcoes):
         a = types.SimpleNamespace(**dict(dict(por=None, desde=None, abertos=False, recolher=False), **opcoes))
-        saida = io.StringIO()
-        with contextlib.redirect_stdout(saida):
-            resultado = self.metricas.comando(a)
-        return resultado, saida.getvalue()
+        resultado = self.metricas.comando(a)
+        return resultado, resultado if isinstance(resultado, str) else ""
 
 
 class CloseTest(Base):
@@ -220,6 +219,13 @@ class TabelaTest(Base):
         self.assertEqual(tabela[3], ["total", "3", "16", "3", "157", "3", "0", "0", "2"])
         _, texto = self.metricas_cmd(desde="2026-12-02")
         self.assertEqual(texto.splitlines()[-1].split(), ["total", "2", "6", "2", "57", "2", "0", "0", "0"])
+
+    def test_o_comando_imprime_a_tabela(self):
+        self.escrever(self.linha("a", "recurso", "2026-12-01T10:00:00-03:00", (10, 100, 2)))
+        crew_py = os.path.join(SCRIPTS, "crew.py")
+        saida = subprocess.run([sys.executable, "-I", crew_py, "metricas", "--por", "repo"], env=dict(os.environ), capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(saida.returncode, 0, saida.stderr)
+        self.assertEqual([x.split()[:3] for x in saida.stdout.splitlines()], [["repo", "workers", "minutos"], ["Test", "1", "10"], ["total", "1", "10"]])
 
     def test_abertos_entram_medidos_agora_sem_gravar(self):
         self.sessao(self.worker("e"), PRIMEIRA)
