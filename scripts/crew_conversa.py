@@ -78,6 +78,18 @@ def notice(who, message):
     crew.emit("told_chief", who, message=message)
 
 
+def entregar(entry, answer):
+    if entry["worker"] == "chief":
+        return "a decision of the chief's own: act on it"
+    if not os.path.exists(crew.meta_path(entry["worker"])):
+        return "not delivered: the worker no longer exists (no meta.json)"
+    meta = crew.read_meta(entry["worker"])
+    if meta.get("closed") or crew.worker_state(meta) == "gone" or (not meta.get("host") and crew.module("crew_causa").morto(crew.file_state(meta["state_file"]))):
+        return "not delivered: the worker is closed or its Pi is gone"
+    crew.send("prompt", meta["pane"], "[chief] %s %s (%s): %s" % (label(entry), entry["id"], entry["question"], answer))
+    return None
+
+
 def tell(a):
     notice(os.environ.get("CREW_AGENT_NAME") or "chief", a.message)
     return dict(ok=True, para="chief", delivered=True, note="a notice only; to get an answer use `ask --para chief`")

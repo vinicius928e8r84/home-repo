@@ -474,18 +474,10 @@ def cmd_answer(a):
         raise Fail("answer", "no decision %r (see `mesa`)" % a.id)
     if entry.get("status") != "open":
         raise Fail("answer", "%s was already answered: %s" % (entry["id"], entry.get("answer")))
+    note = module("crew_conversa").entregar(entry, a.answer)
     log_decision(dict(id=entry["id"], status="answered", answered_at=now(), answer=a.answer))
     emit("decision_answered", entry["worker"], id=entry["id"], answer=a.answer)
-    if entry["worker"] == "chief":
-        return dict(ok=True, id=entry["id"], worker="chief", delivered=False, note="a decision of the chief's own: act on it")
-    meta = read_meta(entry["worker"])
-    delivered, note = False, None
-    if meta.get("closed") or worker_state(meta) == "gone" or (not meta.get("host") and module("crew_causa").morto(file_state(meta["state_file"]))):
-        note = "not delivered: the worker is closed or its Pi is gone"
-    else:
-        send("prompt", meta["pane"], "[chief] %s %s (%s): %s" % (module("crew_conversa").label(entry), entry["id"], entry["question"], a.answer))
-        delivered = True
-    return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=delivered, note=note)
+    return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=note is None, note=note)
 
 
 def ago(stamp):
