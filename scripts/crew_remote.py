@@ -18,6 +18,7 @@ PANE_ON_HOST = re.compile(r"@([A-Za-z0-9_.@-]+):(\S+)")
 PANE_VERBS = {"get", "run", "read", "send-text", "send-keys", "close"}
 ASK_COMMAND = re.compile(r'python3? "[^"]*crew\.py" ask')
 TELL_COMMAND = re.compile(r'python3? "[^"]*crew\.py" tell chief')
+FORA_NA_VOLTA = None
 
 ASK_SCRIPT = '''import argparse
 import datetime
@@ -78,16 +79,33 @@ def ssh_argv(host, *extra):
     return base + options + list(extra) + [host]
 
 
+def abrir_volta():
+    global FORA_NA_VOLTA
+    FORA_NA_VOLTA = {}
+
+
+def fora(host):
+    return FORA_NA_VOLTA is not None and host in FORA_NA_VOLTA
+
+
+def cair(host, erro):
+    if FORA_NA_VOLTA is not None:
+        FORA_NA_VOLTA.setdefault(host, erro)
+    return Fail("ssh", erro)
+
+
 def ssh(host, command, step="remote", stdin=None):
+    if fora(host):
+        raise Fail("ssh", "skipped: %s already failed this round (%s)" % (host, FORA_NA_VOLTA[host]))
     kwargs = dict(input=stdin.encode("utf-8")) if stdin is not None else dict(stdin=subprocess.DEVNULL)
     try:
         out = subprocess.run(ssh_argv(host) + [command], capture_output=True, timeout=180, **kwargs)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise Fail("ssh", "cannot run ssh to %s: %s" % (host, e)) from e
+        raise cair(host, "cannot run ssh to %s: %s" % (host, e)) from e
     text = out.stdout.decode("utf-8", "replace")
     error = out.stderr.decode("utf-8", "replace").strip()
     if out.returncode == 255:
-        raise Fail("ssh", "cannot reach %s: %s" % (host, error or "ssh exit 255"))
+        raise cair(host, "cannot reach %s: %s" % (host, error or "ssh exit 255"))
     if out.returncode != 0:
         raise Fail(step, error or text.strip() or "exit %d on %s" % (out.returncode, host))
     return text
