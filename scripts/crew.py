@@ -644,6 +644,20 @@ def cmd_close(a):
         raise Fail("close", "branch %s is not merged into %s; merge it first or pass --force to drop the worktree anyway" % (meta["branch"], meta["base"]))
     meta["closing"] = now()
     write_meta(meta)
+    try:
+        notes = take_down(meta, a.force)
+    except BaseException:
+        meta.pop("closing", None)
+        write_meta(meta)
+        raise
+    meta["closed"] = now()
+    write_meta(meta)
+    notes += module("crew_metricas").no_close(meta, snap["merged"])
+    emit("closed", meta["name"], merged=snap["merged"])
+    return dict(ok=True, worker=meta["name"], merged=snap["merged"], branch_kept=meta["branch"], notes=notes)
+
+
+def take_down(meta, force):
     notes = []
     if meta.get("pane"):
         try:
@@ -651,19 +665,15 @@ def cmd_close(a):
         except Fail as e:
             notes.append("pane: " + e.error)
     if worktree_present(meta):
-        cmd = git_argv(meta) + ["worktree", "remove", meta["worktree"]] + (["--force"] if a.force else [])
+        cmd = git_argv(meta) + ["worktree", "remove", meta["worktree"]] + (["--force"] if force else [])
         try:
             run("worktree", cmd)
         except Fail as e:
-            if not a.force or meta.get("host"):
+            if not force or meta.get("host"):
                 raise
             notes.append("worktree: " + e.error)
             drop_folder(meta, notes)
-    meta["closed"] = now()
-    write_meta(meta)
-    notes += module("crew_metricas").no_close(meta, snap["merged"])
-    emit("closed", meta["name"], merged=snap["merged"])
-    return dict(ok=True, worker=meta["name"], merged=snap["merged"], branch_kept=meta["branch"], notes=notes)
+    return notes
 
 
 def file_text(path):
@@ -801,7 +811,9 @@ def watch_loop(a, beat, calar):
             new = []
             if snap["turns"] > old["turns"]:
                 new.append(emit("turn_ended", name, turns=snap["turns"]))
-            if snap["state"] == "gone" and old["state"] != "gone" and not read_meta(name).get("closing"):
+            if read_meta(name).get("closing"):
+                snap = dict(snap, state=old["state"], cause=old["cause"])
+            if snap["state"] == "gone" and old["state"] != "gone":
                 new.append(emit("gone", name))
             if snap["report"] and not old["report"]:
                 new.append(emit("report_written", name, report=meta["report"]))
@@ -811,7 +823,7 @@ def watch_loop(a, beat, calar):
                 new.append(emit("stalled", name, minutes=a.stall))
             if snap["not_pi"] and not old["not_pi"]:
                 new.append(emit("not_pi", name, agent=snap["agent"]))
-            if snap["cause"] and snap["cause"] != old["cause"] and not read_meta(name).get("closing"):
+            if snap["cause"] and snap["cause"] != old["cause"]:
                 new.append(emit("stopped", name, cause=snap["cause"]))
             if snap["unstarted"] and not old["unstarted"]:
                 new.append(emit("never_started", name, minutes=a.unstarted))
