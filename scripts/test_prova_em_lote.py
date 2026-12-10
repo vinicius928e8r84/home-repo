@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts import prova_em_lote
+from scripts.freios.github_api import ErroDoGitHub
 from scripts.freios.registro_da_pr import FRASE
 
 REPO = "dono/repo"
@@ -118,7 +119,7 @@ class Lote(unittest.TestCase):
         self.assertIn(f"Head: {b}", corpos["9"])
         self.assertIn("a ok", corpos["7"])
         self.assertIn(f"#7 {a}", corpos["9"])
-        self.assertIn(f"| #7 | {a} | passou |", saida)
+        self.assertIn(f"| #7 | {a} | passou |  | publicada |", saida)
 
     def test_trecho_que_falha_publica_bloqueada_com_o_motivo_so_naquela_pr(self):
         a = self.origem.pr(7, {"a.txt": "a\n", "scripts/prova/roteiros/7.sh": roteiro(0)})
@@ -177,6 +178,15 @@ class Lote(unittest.TestCase):
         self.assertEqual(itens["7"].resultado, "passou")
         self.assertEqual(cliente.escritas, [])
         self.assertIn("ensaio", saida)
+
+
+    def test_erro_do_github_ao_publicar_vira_publicacao_recusada(self):
+        a = self.origem.pr(7, {"a.txt": "a\n", "scripts/prova/roteiros/7.sh": roteiro(0)})
+        with mock.patch.object(ClienteFalso, "pedir", side_effect=[{"head": {"sha": a}}, ErroDoGitHub("o GitHub respondeu 503")]):
+            codigo, itens, _, saida = self.rodar({"7": a}, "--publicar")
+        self.assertEqual(codigo, 1)
+        self.assertEqual((itens["7"].resultado, itens["7"].publicacao), ("passou", "recusada"))
+        self.assertIn("503", saida)
 
 
 class Argumentos(unittest.TestCase):

@@ -13,13 +13,14 @@ trap restaurar EXIT
 sudo -n rm -f /usr/local/bin/ruff
 if env -i PATH=$minimo bash -c 'command -v ruff'; then echo "sem o link, um shell com PATH=$minimo ainda acha um ruff"; exit 1; fi
 echo "1. sem o link, um shell com PATH=$minimo não acha o ruff"
-rodar() { RUFF_VERSION=$versao bash -euo pipefail -c "$trecho" 2>&1; }
-saida=$(rodar)
+erros=$(mktemp)
+rodar() { RUFF_VERSION=$versao bash -euo pipefail -c "$trecho" 2>"$erros" || { tail -n 5 "$erros"; echo "o passo do ruff saiu com erro"; return 1; }; }
+saida=$(rodar) || { echo "$saida"; exit 1; }
 [ "$saida" = "ruff $versao" ] || { echo "a primeira rodada do passo disse \"$saida\", não \"ruff $versao\""; exit 1; }
 [ "$(readlink /usr/local/bin/ruff)" = "$HOME/.local/bin/ruff" ] || { echo "o link não aponta para $HOME/.local/bin/ruff"; exit 1; }
 echo "2. a primeira rodada do passo saiu com 0, disse \"$saida\" e criou /usr/local/bin/ruff -> $HOME/.local/bin/ruff"
 antes=$(stat -c '%i %Y' /usr/local/bin/ruff)
-saida=$(rodar)
+saida=$(rodar) || { echo "$saida"; exit 1; }
 [ "$saida" = "ruff $versao" ] && [ "$(stat -c '%i %Y' /usr/local/bin/ruff)" = "$antes" ] || { echo "a segunda rodada mudou o link ou disse \"$saida\""; exit 1; }
 echo "3. a segunda rodada saiu com 0, disse \"$saida\" e não recriou o link (mesmo inode e mtime)"
 achado=$(env -i PATH=$minimo bash -c 'command -v ruff')

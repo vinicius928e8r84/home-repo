@@ -191,8 +191,8 @@ def publicar(cliente, args, lote, item):
 
 
 def tabela(itens):
-    linhas = ["| PR | head | resultado | motivo |", "| --- | --- | --- | --- |"]
-    linhas += [f"| #{item.pr} | {item.head} | {item.resultado} | {item.motivo} |" for item in itens]
+    linhas = ["| PR | head | resultado | motivo | publicação |", "| --- | --- | --- | --- | --- |"]
+    linhas += [f"| #{item.pr} | {item.head} | {item.resultado} | {item.motivo} | {item.publicacao or '-'} |" for item in itens]
     return "\n".join(linhas)
 
 
