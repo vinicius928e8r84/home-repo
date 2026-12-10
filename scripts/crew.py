@@ -249,25 +249,37 @@ def meta_path(name):
 
 
 def read_meta(name):
+    path = meta_path(name)
     try:
-        with open(meta_path(name), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, ValueError):
+    except FileNotFoundError:
         raise Fail("lookup", "no worker named %r (see `status`)" % name)
+    except (OSError, ValueError) as e:
+        raise Fail("lookup", "meta.json ilegível em %s: %s" % (path, e))
 
 
 def write_meta(meta):
-    with open(meta_path(meta["name"]), "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2, ensure_ascii=False)
+    write_text(meta_path(meta["name"]), json.dumps(meta, indent=2, ensure_ascii=False))
+
+
+UNREADABLE_WARNED = set()
 
 
 def workers(include_closed=False):
+    """The workers whose meta.json reads; an unreadable one is skipped, with one warning per process on stderr."""
     if not os.path.isdir(STATE):
         return []
     out = []
     for name in sorted(os.listdir(STATE)):
         if os.path.isfile(meta_path(name)):
-            meta = read_meta(name)
+            try:
+                meta = read_meta(name)
+            except Fail as e:
+                if os.path.exists(meta_path(name)) and e.error not in UNREADABLE_WARNED:
+                    UNREADABLE_WARNED.add(e.error)
+                    print(e.error, file=sys.stderr, flush=True)
+                continue
             if include_closed or not meta.get("closed"):
                 out.append(meta)
     return out
@@ -653,9 +665,14 @@ BRIEF = file_text(os.path.join(ROOT, "scripts", "crew-brief.md")) + "\n"
 
 def write_text(path, text):
     tmp = "%s.%d.tmp" % (path, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except OSError:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 def read_events():
