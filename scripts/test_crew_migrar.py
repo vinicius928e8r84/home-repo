@@ -1,9 +1,12 @@
 import importlib.util
+import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import unittest
+from unittest import mock
 
 from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
 from scripts.test_crew_cota import HARNESS as HARNESS_DA_COTA, PONTE_SO_SEMANA
@@ -94,6 +97,92 @@ class PastaDoEstadoNasExtensoes(unittest.TestCase):
         self.node(HARNESS_DA_COTA, EXTENSION=COTA, PI_CWD=self.casa, RESPOSTAS=json.dumps([PONTE_SO_SEMANA]))
         self.assertTrue(os.path.isfile(os.path.join(self.casa, "state", "time", "_cota.json")))
         self.assertFalse(os.path.exists(os.path.join(self.casa, "state", "crew")))
+
+
+class MigrarEstado(unittest.TestCase):
+    def setUp(self):
+        self.casa = pasta_temporaria(self, "crew-casa-")
+        ambiente_isolado(self)
+        os.environ["CREW_STATE_DIR"] = os.path.join(self.casa, "nao-usada")
+        self.crew = carregar_crew()
+        self.migrar = self.crew.module("crew_migrar")
+        self.estado = os.path.join(self.casa, "state")
+        self.velho, self.novo = os.path.join(self.estado, "crew"), os.path.join(self.estado, "time")
+
+    def com_estado_velho(self):
+        gravar(os.path.join(self.velho, "events.jsonl"), "{}\n")
+        gravar(os.path.join(self.velho, "_chief", "chief.inbox"), "aviso\n")
+
+    def test_a_troca_move_state_crew_para_state_time_e_deixa_o_nome_velho_como_link(self):
+        self.com_estado_velho()
+        feito = self.migrar.trocar(self.estado)
+        self.assertTrue(feito["trocado"])
+        self.assertEqual(ler(os.path.join(self.novo, "_chief", "chief.inbox")), "aviso\n")
+        self.assertEqual(os.path.realpath(self.velho), os.path.realpath(self.novo))
+        gravar(os.path.join(self.velho, "_cota.json"), "pelo caminho velho")
+        self.assertEqual(ler(os.path.join(self.novo, "_cota.json")), "pelo caminho velho")
+
+    def test_rodar_de_novo_nao_mexe_em_nada(self):
+        self.com_estado_velho()
+        self.migrar.trocar(self.estado)
+        feito = self.migrar.trocar(self.estado)
+        self.assertFalse(feito["trocado"])
+        self.assertIn("já", feito["nota"])
+        self.assertEqual(os.path.realpath(self.velho), os.path.realpath(self.novo))
+
+    def test_sem_state_crew_nao_ha_o_que_trocar(self):
+        feito = self.migrar.trocar(self.estado)
+        self.assertFalse(feito["trocado"])
+        self.assertFalse(os.path.exists(self.novo))
+
+    def test_com_o_vigia_segurando_a_trava_a_troca_recusa_e_nada_muda(self):
+        self.com_estado_velho()
+        with open(os.path.join(self.velho, "watch.lock"), "a+b") as trava:
+            self.assertTrue(self.crew.module("crew_fila").tentar_travar(trava))
+            with self.assertRaises(self.crew.Fail) as recusa:
+                self.migrar.trocar(self.estado)
+        self.assertIn("vigia", recusa.exception.error)
+        self.assertFalse(os.path.islink(self.velho))
+        self.assertFalse(os.path.exists(self.novo))
+
+    def test_com_state_time_de_verdade_ao_lado_a_troca_recusa_e_nada_muda(self):
+        self.com_estado_velho()
+        gravar(os.path.join(self.novo, "events.jsonl"), "outro\n")
+        with self.assertRaises(self.crew.Fail) as recusa:
+            self.migrar.trocar(self.estado)
+        self.assertIn("state/time", recusa.exception.error)
+        self.assertEqual(ler(os.path.join(self.velho, "events.jsonl")), "{}\n")
+        self.assertEqual(ler(os.path.join(self.novo, "events.jsonl")), "outro\n")
+
+    def test_no_windows_o_link_e_uma_juncao(self):
+        self.com_estado_velho()
+        chamadas = []
+        self.crew.run = lambda passo, argv, cwd=None: chamadas.append(argv) or ""
+        with mock.patch.object(self.migrar, "WINDOWS", True):
+            self.migrar.trocar(self.estado)
+        self.assertEqual(chamadas, [["cmd", "/c", "mklink", "/J", self.velho, self.novo]])
+
+    def test_se_o_link_falha_state_crew_volta_ao_lugar(self):
+        self.com_estado_velho()
+
+        def falha(passo, argv, cwd=None):
+            raise self.crew.Fail(passo, "Acesso negado.")
+
+        self.crew.run = falha
+        with mock.patch.object(self.migrar, "WINDOWS", True), self.assertRaises(self.crew.Fail):
+            self.migrar.trocar(self.estado)
+        self.assertEqual(ler(os.path.join(self.velho, "events.jsonl")), "{}\n")
+        self.assertFalse(os.path.lexists(self.novo))
+
+    def test_o_comando_troca_a_pasta_state_do_repo(self):
+        self.com_estado_velho()
+        self.crew.ROOT = self.casa
+        saida = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with mock.patch.object(sys, "argv", ["crew.py", "migrar-estado"]), mock.patch("sys.stdout", saida), mock.patch("sys.stderr", saida):
+            self.crew.main()
+        saida.seek(0)
+        self.assertTrue(json.loads(saida.read())["trocado"])
+        self.assertEqual(os.path.realpath(self.velho), os.path.realpath(self.novo))
 
 
 if __name__ == "__main__":
