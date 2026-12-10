@@ -363,11 +363,11 @@ class MesaDeVerdade(MesaCase):
         self.addCleanup(self.parar_servidor)
 
     def executar_real(self, argv, ambiente):
-        feito = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", env=ambiente, timeout=90)
+        feito = subprocess.run([shutil.which(argv[0]) or argv[0]] + argv[1:], capture_output=True, text=True, encoding="utf-8", errors="replace", env=ambiente, timeout=90)
         return feito.stdout
 
     def parar_servidor(self):
-        subprocess.run(["lavish-axi", "stop"], capture_output=True, env=self.mesa.ambiente(), timeout=60)
+        subprocess.run([shutil.which("lavish-axi"), "stop"], capture_output=True, env=self.mesa.ambiente(), timeout=60)
 
     def sessao(self):
         with open(os.path.join(self.state, "_mesa", "lavish", "state.json"), encoding="utf-8") as f:
