@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import pasta_temporaria, sem_o_time
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 EXTENSION = os.path.join(os.path.dirname(SCRIPTS), ".pi", "extensions", "crew-state.ts")
@@ -95,7 +95,7 @@ class Sinais(unittest.TestCase):
         harness = os.path.join(self.tmp, "harness.mjs")
         with open(harness, "w", encoding="utf-8") as f:
             f.write(HARNESS)
-        env = dict(os.environ, HERDR_ENV="1", HERDR_PANE_ID="w1:p2", CREW_STATE_FILE=self.state, CREW_AGENT_NAME="ana",
+        env = dict(sem_o_time(os.environ), HERDR_ENV="1", HERDR_PANE_ID="w1:p2", CREW_STATE_FILE=self.state, CREW_AGENT_NAME="ana",
                    CREW_HERDR_BIN="herdr-de-mentira", EXTENSION=EXTENSION, PI_CWD=self.tmp, PI_MODE=mode, STEPS=json.dumps(steps))
         done = subprocess.run([NODE, harness], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)

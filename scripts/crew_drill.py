@@ -60,7 +60,7 @@ class Drill:
         self.servidor = None
         self.copia = None
         self.parar_batida = threading.Event()
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("HERDR_", "CREW_"))}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("HERDR_", "CREW_", "TIME_"))}
         self.env.update(CREW_STATE_DIR=self.estado, CREW_REPOS=os.path.join(self.pasta, "repos.json"), CREW_HERDR_SESSION=self.sessao,
                         XDG_CONFIG_HOME=os.path.join(self.pasta, "xdg"), SHELL=os.path.join(self.pasta, "shell"))
         self.socket = os.path.join(self.env["XDG_CONFIG_HOME"], "herdr", "sessions", self.sessao, "herdr.sock")

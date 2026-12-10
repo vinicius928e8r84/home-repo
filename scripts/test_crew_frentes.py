@@ -194,7 +194,7 @@ class BoardAindaFunciona(unittest.TestCase):
         repos = os.path.join(pasta, "repos.json")
         with open(repos, "w", encoding="utf-8") as f:
             json.dump({"Test": dict(path=pasta, remote="none")}, f)
-        ambiente = {k: v for k, v in os.environ.items() if not k.startswith("CREW_") and k != "HERDR_PANE_ID"}
+        ambiente = {k: v for k, v in os.environ.items() if not k.startswith(("CREW_", "TIME_")) and k != "HERDR_PANE_ID"}
         ambiente.update(CREW_STATE_DIR=os.path.join(pasta, "estado"), CREW_REPOS=repos, CREW_LAVISH_HOSTS="", HOME=pasta, USERPROFILE=pasta)
         for comando in ("mesa", "board"):
             saida = subprocess.run([sys.executable, os.path.join(HERE, "crew.py"), comando, "--json"], capture_output=True, text=True,

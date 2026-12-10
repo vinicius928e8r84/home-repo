@@ -74,7 +74,7 @@ def notice(who, message):
         return
     if not chief_pane():
         raise Fail("tell", UNKNOWN_CHIEF)
-    if not wake("[crew] %s avisa o chief: %s" % (who, message)):
+    if not wake("[time] %s avisa o chief: %s" % (who, message)):
         raise Fail("tell", "could not write to the chief's inbox")
     crew.emit("told_chief", who, message=message)
 

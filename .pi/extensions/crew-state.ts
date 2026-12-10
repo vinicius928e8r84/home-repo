@@ -48,7 +48,8 @@ function replaceFile(target: string, text: string): void {
 }
 
 function locate(cwd: string, pane: string | undefined, sessionId: string | undefined): { file?: string; name?: string } {
-  if (process.env.CREW_STATE_FILE) return { file: process.env.CREW_STATE_FILE, name: process.env.CREW_AGENT_NAME };
+  const file = process.env.TIME_STATE_FILE || process.env.CREW_STATE_FILE;
+  if (file) return { file, name: process.env.TIME_AGENT_NAME || process.env.CREW_AGENT_NAME };
   if (!pane || !isHomeRepo(cwd) || sessionId !== CHIEF_SESSION) return {};
   return { file: path.join(chiefDir(cwd), "chief.json"), name: "chief" };
 }
@@ -103,7 +104,7 @@ export default function (pi: any) {
 
   const herdr = (args: string[], done?: () => void) => {
     withoutBreakingTheSession(() => {
-      execFile(process.env.CREW_HERDR_BIN || "herdr", args, { windowsHide: true }, () => done?.());
+      execFile(process.env.TIME_HERDR_BIN || process.env.CREW_HERDR_BIN || "herdr", args, { windowsHide: true }, () => done?.());
     });
   };
 

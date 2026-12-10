@@ -137,7 +137,7 @@ def agrupar(eventos, sem_pr, ciclo):
 
 def avisar(chief, linhas):
     try:
-        crew.tell_chief(chief, "[crew] aviso automático, ninguém pediu nada: %s. (O estado completo está em `python scripts/crew.py mesa`.)" % " | ".join(linhas))
+        crew.tell_chief(chief, "[time] aviso automático, ninguém pediu nada: %s. (O estado completo está em `python scripts/crew.py mesa`.)" % " | ".join(linhas))
     except OSError as e:
         print(json.dumps(dict(ok=False, step="notify", error=str(e))), flush=True)
         return False

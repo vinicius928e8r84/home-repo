@@ -5,7 +5,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import pasta_temporaria, sem_o_time
 
 ROOT = Path(__file__).resolve().parent.parent
 PANE = "w3:p3"
@@ -42,7 +42,7 @@ class ExtensaoDeAviso(unittest.TestCase):
     def entregar(self, extensao, linhas, falha=False, **opcoes):
         worker, conversa, volta = opcoes.get("worker", False), opcoes.get("conversa", "chief"), opcoes.get("volta", "")
         self.inbox = os.path.join(self.tmp, "state", "_chief", opcoes.get("caixa", "chief.inbox"))
-        env = {k: v for k, v in os.environ.items() if k not in ("CREW_STATE_FILE", "HERDR_ENV", "HERDR_PANE_ID")}
+        env = {k: v for k, v in sem_o_time(os.environ).items() if k not in ("CREW_STATE_FILE", "HERDR_ENV", "HERDR_PANE_ID")}
         env.update(HERDR_ENV="1", HERDR_PANE_ID=opcoes.get("painel", PANE), CREW_STATE_DIR=os.path.join(self.tmp, "state"), CREW_AVISO_MS="30")
         if worker:
             env["CREW_STATE_FILE"] = os.path.join(self.tmp, "state.json")
@@ -57,7 +57,7 @@ class ExtensaoDeAviso(unittest.TestCase):
         saida = self.entregar("crew-aviso.ts", ["[crew] erro: a", "[crew] parado: b"])
         self.assertEqual(len(saida["sent"]), 1)
         mensagem, opcoes = saida["sent"][0]
-        self.assertEqual(mensagem, dict(customType="crew", display=False, content="[crew] erro: a\n[crew] parado: b"))
+        self.assertEqual(mensagem, dict(customType="time", display=False, content="[crew] erro: a\n[crew] parado: b"))
         self.assertEqual(opcoes, dict(deliverAs="followUp", triggerTurn=True))
         self.assertEqual(saida["users"], [])
         self.assertIsNone(saida["left"])

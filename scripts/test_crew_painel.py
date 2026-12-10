@@ -13,7 +13,7 @@ import crew_remote
 import crew_sessao
 import test_crew_remote as remoto
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.crew_pasta import pasta_temporaria, sem_o_time
 
 AGORA = None
 CATALOGO = {"anthropic": {"models": [{"id": "claude-opus-5-5", "name": "Claude Opus 5.5", "contextWindow": 1000000}]}}
@@ -237,7 +237,7 @@ class ComandoTest(Base):
         self.sessao("home-x", "1", cabeca(50), resposta(40, lido=88000))
         meta = self.worker("home-x", "working")
         gravar(os.path.join(self.estado, "home-x", "meta.json"), json.dumps(meta))
-        env = dict(os.environ, CREW_STATE_DIR=self.estado, PI_CODING_AGENT_DIR=self.pi)
+        env = dict(sem_o_time(os.environ), CREW_STATE_DIR=self.estado, PI_CODING_AGENT_DIR=self.pi)
         saida = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "crew.py"), "time"], env=env, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(saida.returncode, 0, saida.stderr)
         self.assertIn("home-x  home-repo · implement  Opus 5.5 medium  trabalhando", saida.stdout)

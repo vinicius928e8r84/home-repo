@@ -4,12 +4,12 @@ import * as path from "node:path";
 export const CHIEF_SESSION = "chief";
 
 export function chiefFolder(here: string): string | undefined {
-  const chief = process.env.HERDR_ENV === "1" && process.env.HERDR_PANE_ID && !process.env.CREW_STATE_FILE;
+  const chief = process.env.HERDR_ENV === "1" && process.env.HERDR_PANE_ID && !process.env.TIME_STATE_FILE && !process.env.CREW_STATE_FILE;
   return chief && fs.existsSync(path.join(here, "scripts", "crew.py")) ? here : undefined;
 }
 
 export function chiefDir(folder: string): string {
-  return path.join(process.env.CREW_STATE_DIR || path.join(folder, "state", "crew"), "_chief");
+  return path.join(process.env.TIME_STATE_DIR || process.env.CREW_STATE_DIR || path.join(folder, "state", "crew"), "_chief");
 }
 
 export function inboxOf(folder: string, sessionId: string | undefined): string {

@@ -13,7 +13,7 @@ FROTA = {
 APELIDOS = {"windows-pc": "pc", "fm-mac": "mac"}
 REPASSADOS = ("spawn", "tell", "read", "close", "retomar", "answer")
 ESPERA = 300
-AMBIENTE_DO_VIGIA = ("CREW_STATE_DIR", "CREW_REPOS", "CREW_CHIEF_EM", "CREW_CHIEF_CREW", "CREW_HERDR_SESSION")
+AMBIENTE_DO_VIGIA = ("STATE_DIR", "REPOS", "CHIEF_EM", "CHIEF_CREW", "HERDR_SESSION")
 
 
 def frota():
@@ -174,7 +174,9 @@ def pela_vps(a):
     argv = pedido.get("argv") if isinstance(pedido, dict) else None
     if not isinstance(argv, list) or not argv or argv[0] not in REPASSADOS or not all(isinstance(p, str) for p in argv):
         raise Fail("pela-vps", "o pedido precisa de argv com um destes comandos: %s" % ", ".join(REPASSADOS))
-    ambiente = dict(os.environ, CREW_CHIEF_EM=os.environ.get("CREW_CHIEF_EM") or "vps", CREW_HERDR_SESSION=os.environ.get("CREW_HERDR_SESSION") or "crew")
+    ambiente = dict(os.environ)
+    for nome, padrao in (("CHIEF_EM", "vps"), ("HERDR_SESSION", "crew")):
+        ambiente["CREW_" + nome] = ambiente["TIME_" + nome] = os.environ.get("CREW_" + nome) or padrao
     feito = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "crew.py")] + argv, env=ambiente, capture_output=True, text=True, encoding="utf-8", errors="replace")
     try:
         return json.loads(feito.stdout)
@@ -200,7 +202,7 @@ def receber_avisos(maquina, eventos):
     conversa, chief = crew.module("crew_conversa"), crew.module("crew_chief")
     for evento in eventos:
         if evento.get("kind") == "told_chief":
-            chief.avisar(conversa.chief_pane(), "[crew] %s (%s) avisa o chief: %s" % (evento.get("worker"), maquina, evento.get("message", "")))
+            chief.avisar(conversa.chief_pane(), "[time] %s (%s) avisa o chief: %s" % (evento.get("worker"), maquina, evento.get("message", "")))
 
 
 def linha_do_board(nome, dados, maquina):
@@ -233,7 +235,7 @@ def iniciar_vigia():
         return crew.start_watcher("maquina")
     ambiente = []
     for chave in AMBIENTE_DO_VIGIA:
-        ambiente += ["--env", "%s=%s" % (chave, os.environ[chave])] if os.environ.get(chave) else []
+        ambiente += crew.os_dois(chave, os.environ["CREW_" + chave]) if os.environ.get("CREW_" + chave) else []
     aba = crew.herdr("vigia", "tab", "create", "--workspace", crew.crew_workspace(), "--cwd", crew.ROOT, "--label", "vigia-da-maquina", "--no-focus", *ambiente)
     painel = crew.find(aba, ("pane_id",))
     if not painel:

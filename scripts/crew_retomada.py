@@ -109,7 +109,7 @@ def comando_do_pi(conversa, modelo=None):
 
 def abrir_painel(meta, comando):
     aba = crew.herdr("pane", "tab", "create", "--workspace", crew.crew_workspace(), "--cwd", os.path.normpath(meta["worktree"]), "--label", meta["name"], "--no-focus",
-                     "--env", "CREW_STATE_FILE=" + meta["state_file"], "--env", "CREW_AGENT_NAME=" + meta["name"], *crew.passthrough())
+                     *crew.os_dois("STATE_FILE", meta["state_file"]), *crew.os_dois("AGENT_NAME", meta["name"]), *crew.passthrough())
     pane = crew.find(aba, ("pane_id",))
     if not pane:
         raise Fail("pane", "Herdr did not return a pane id")

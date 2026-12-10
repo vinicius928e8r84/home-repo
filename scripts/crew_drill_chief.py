@@ -58,8 +58,8 @@ class Prova:
         for linha in self.conversa().splitlines():
             entrada = json.loads(linha)
             texto = str(entrada.get("content", ""))
-            trecho = texto[texto.find(marca):].split("\n[crew] ")[0] if marca in texto else ""
-            if entrada.get("type") == "custom_message" and entrada.get("customType") == "crew" and PERGUNTA in trecho:
+            trecho = re.split(r"\n\[(?:crew|time)\] ", texto[texto.find(marca):])[0] if marca in texto else ""
+            if entrada.get("type") == "custom_message" and entrada.get("customType") in ("crew", "time") and PERGUNTA in trecho:
                 mensagens.append(" ".join(trecho.split())[:400])
         return mensagens
 

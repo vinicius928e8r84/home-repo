@@ -39,6 +39,23 @@ import subprocess
 import sys
 import time
 
+AMBIENTE = ("STATE_DIR", "STATE_FILE", "AGENT_NAME", "HOME", "REPOS", "CHIEF_AQUI", "CHIEF_EM", "CHIEF_CREW", "CHIEF_DIR", "HERDR_SESSION", "HERDR_BIN",
+            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT")
+
+
+def ler_o_time(ambiente):
+    """TIME_X wins over CREW_X and is copied onto it, so the code that still reads CREW_X sees it (home-repo#50)."""
+    for nome in AMBIENTE:
+        if ambiente.get("TIME_" + nome):
+            ambiente["CREW_" + nome] = ambiente["TIME_" + nome]
+    return ambiente
+
+
+def os_dois(nome, valor):
+    return ["--env", "CREW_%s=%s" % (nome, valor), "--env", "TIME_%s=%s" % (nome, valor)]
+
+
+ler_o_time(os.environ)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.environ.get("CREW_STATE_DIR") or os.path.join(ROOT, "state", "crew")  # the override isolates tests
 EVENTS = os.path.join(STATE, "events.jsonl")
@@ -155,9 +172,9 @@ def tell_chief(pane, text):
 
 def passthrough():
     out = []
-    for key in ("CREW_STATE_DIR", "CREW_REPOS"):
-        if os.environ.get(key):
-            out += ["--env", "%s=%s" % (key, os.environ[key])]
+    for nome in ("STATE_DIR", "REPOS"):
+        if os.environ.get("CREW_" + nome):
+            out += os_dois(nome, os.environ["CREW_" + nome])
     return out
 
 

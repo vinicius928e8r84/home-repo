@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
 
-const POLL_MS = Number(process.env.CREW_AVISO_MS) || 2000;
+const POLL_MS = Number(process.env.TIME_AVISO_MS || process.env.CREW_AVISO_MS) || 2000;
 const RESUMO = "[resumo]";
 
 const sessionIdOf = (ctx: any): string | undefined => ctx?.sessionManager?.getSessionId?.();
@@ -24,7 +24,7 @@ export default function (pi: any) {
   const send = async (inbox: string, lines: string[], triggerTurn: boolean) => {
     if (lines.length === 0) return;
     try {
-      await pi.sendMessage({ customType: "crew", display: false, content: lines.join("\n") }, { deliverAs: "followUp", triggerTurn });
+      await pi.sendMessage({ customType: "time", display: false, content: lines.join("\n") }, { deliverAs: "followUp", triggerTurn });
     } catch {
       fs.appendFileSync(inbox, lines.join("\n") + "\n");
     }

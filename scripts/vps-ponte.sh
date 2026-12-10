@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-CREW_HOME="${CREW_HOME:-$HOME/.local/share/crew}"
+CREW_HOME="${TIME_HOME:-${CREW_HOME:-$HOME/.local/share/crew}}"
 PONTE="$CREW_HOME/ponte"
 
 mkdir -p "$PONTE"
 cat > "$PONTE/herdr.new" <<'WRAPPER'
 #!/usr/bin/env bash
-REAL="${CREW_HOME:-$HOME/.local/share/crew}/bin/herdr"
+REAL="${TIME_HOME:-${CREW_HOME:-$HOME/.local/share/crew}}/bin/herdr"
 session=default
 if [ "${1:-}" = "--session" ]; then session="${2:-default}"; fi
 case "$session" in
