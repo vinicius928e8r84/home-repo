@@ -39,4 +39,4 @@ Usados pelo skill `triage` (`.agents/skills/triage/SKILL.md`). Os nomes do repo 
 - Categoria: `bug`, `enhancement`.
 - Estado: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
 
-PR não leva rótulo de estado: o estado dela sai dos checks e dos Workers a cada volta (`python -m scripts.crew_triagem`).
+PR não leva rótulo de estado: o estado dela sai dos checks e dos Workers a cada volta (`python -m scripts.time_triagem`).

@@ -6,7 +6,7 @@ import {
   type CalmWorkingShipColor,
   type CalmWorkingShipRun,
   type CalmWorkingShipSprite,
-} from "./crew-calm-robot-sprite.ts";
+} from "./time-calm-robot-sprite.ts";
 
 export { CALM_WORKING_SHIP_TICK_MS, CALM_WORKING_SHIP_TICKS_PER_MOVE };
 

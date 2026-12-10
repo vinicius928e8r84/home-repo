@@ -46,7 +46,7 @@ class Drill(CrewCase):
 
     def rodar(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            return self.crew.module("crew_drill").drill(types.SimpleNamespace(model="x/y:low"))
+            return self.crew.module("time_drill").drill(types.SimpleNamespace(model="x/y:low"))
 
     def linhas(self, sufixo=""):
         with open(self.log + sufixo, encoding="utf-8") as f:
@@ -60,7 +60,7 @@ class Drill(CrewCase):
     def test_the_command_fails_with_the_failed_step_in_the_error(self):
         with self.assertRaises(self.crew.Fail) as caught:
             with contextlib.redirect_stdout(io.StringIO()):
-                self.crew.module("crew_drill").comando(types.SimpleNamespace(model="x/y:low"))
+                self.crew.module("time_drill").comando(types.SimpleNamespace(model="x/y:low"))
         self.assertEqual(caught.exception.step, "drill")
         self.assertIn("preparar a sessão descartável: ok; abrir o Worker de teste:", caught.exception.error)
 

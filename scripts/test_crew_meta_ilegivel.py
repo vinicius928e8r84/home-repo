@@ -31,7 +31,7 @@ class MetaIlegivel(CrewCase):
 
     def rodar(self, *argv):
         saida, erro, codigo = Saida(), Saida(), 0
-        with unittest.mock.patch.object(sys, "argv", ["crew.py", *argv]), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
+        with unittest.mock.patch.object(sys, "argv", ["time_cli.py", *argv]), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
             try:
                 self.crew.main()
             except SystemExit as e:
@@ -101,7 +101,7 @@ class IlegivelPrecisaDeAtencao(MetaIlegivel):
 
     def test_a_pagina_da_mesa_poe_o_ilegivel_nos_parados(self):
         with contextlib.redirect_stderr(io.StringIO()):
-            pagina = self.crew.module("crew_mesa").montar_pagina()
+            pagina = self.crew.module("time_mesa").montar_pagina()
         parados = pagina[pagina.index("Parados"):pagina.index("Cota")]
         self.assertIn("t-torta", parados)
         self.assertIn("meta.json ilegível em", parados)

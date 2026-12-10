@@ -2,7 +2,7 @@
 
 Ponto de partida do agente: os skills que valem em qualquer repo e os ponteiros para os outros repos.
 
-Na primeira mensagem de cada sessão, rode `python scripts/crew.py mesa` e resuma ao usuário onde paramos: decisões pendentes, o que roda e o que travou.
+Na primeira mensagem de cada sessão, rode `python scripts/time_cli.py mesa` e resuma ao usuário onde paramos: decisões pendentes, o que roda e o que travou.
 
 ## Skills
 
@@ -22,7 +22,7 @@ Um skill daqui age no repo do trabalho: glossário, ADRs, specs, tickets e pesqu
 
 Antes de trabalhar em um deles, rode `git pull` (o clone local fica atrás do GitHub) e leia o AGENTS.md dele. Os skills de um repo não carregam aqui: quando a tarefa pedir um, leia o `SKILL.md` dele em `.claude/skills/<nome>/` como arquivo e siga-o.
 
-Para delegar a agentes, cada um no seu worktree: `python scripts/crew.py --help`. Os caminhos e remotes dos repos estão em `repos.json`. O chief e o vigia rodam na VPS (`CREW_CHIEF_AQUI=1`): sem `--host`, a Tarefa fica lá e, sem Folga, entra na Fila (`python scripts/crew.py fila`). PC e Mac são máquinas de trabalho: o vigia de cada uma empurra o estado para a VPS (`CREW_CHIEF_EM=vps`) e o board mostra os workers delas. `--host pc` ou `--host mac` só para prova que precisa da máquina; os comandos desses workers vão por ssh ao `crew.py` dela. A VPS se refaz do zero com `tr -d '\r' < scripts/vps-setup.sh | ssh vps bash -s`.
+Para delegar a agentes, cada um no seu worktree: `python scripts/time_cli.py --help`. Os caminhos e remotes dos repos estão em `repos.json`. O chief e o vigia rodam na VPS (`CREW_CHIEF_AQUI=1`): sem `--host`, a Tarefa fica lá e, sem Folga, entra na Fila (`python scripts/time_cli.py fila`). PC e Mac são máquinas de trabalho: o vigia de cada uma empurra o estado para a VPS (`CREW_CHIEF_EM=vps`) e o board mostra os workers delas. `--host pc` ou `--host mac` só para prova que precisa da máquina; os comandos desses workers vão por ssh ao `time_cli.py` dela. A VPS se refaz do zero com `tr -d '\r' < scripts/vps-setup.sh | ssh vps bash -s`.
 
 - Nova-AI (port do Nova AI para macOS + iPhone, em Electron).
 - PerpetualMiner (extensão Chrome que minera frases e as envia ao Anki).

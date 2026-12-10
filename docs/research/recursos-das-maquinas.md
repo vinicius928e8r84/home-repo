@@ -5,7 +5,7 @@ Pesquisa do ticket [Como o chief lê os recursos do PC e da VPS para decidir](ht
 ## Resposta curta
 
 - **Não existe nada pronto que leia os recursos.** O quota-axi só lê cota de provedores, não há `recurso-axi` nem nada parecido no npm, e o `psutil` não está instalado nem no PC nem na VPS. Os comandos do sistema bastam, e todos dão número ou JSON.
-- **Formato:** um `crew.py recursos [--json]` em Python, só com a biblioteca padrão, como o resto do `crew.py`. Cada máquina grava a sua leitura em `state/crew/_recursos.json`, ao lado do `_cota.json`, e o chief lê o arquivo do PC e o da VPS. Um pacote axi novo não se paga para três máquinas que já sabemos ler.
+- **Formato:** um `time_cli.py recursos [--json]` em Python, só com a biblioteca padrão, como o resto do `time_cli.py`. Cada máquina grava a sua leitura em `state/crew/_recursos.json`, ao lado do `_cota.json`, e o chief lê o arquivo do PC e o da VPS. Um pacote axi novo não se paga para três máquinas que já sabemos ler.
 - **Regra:** não abrir agente numa máquina com menos de 3 GB de memória livre, menos de 10 GB de disco ou o processador saturado (Linux: carga de 5 min acima de 2× os núcleos; Windows: média de 1 min acima de 90% ou fila acima de 2× os núcleos). Vale a mediana das três últimas leituras, e a máquina só volta a receber agentes com folga (4 GB, 15 GB de disco, 1,5×). O teto de D43 continua por cima.
 - **Hoje a regra fecha as duas máquinas.** O PC estava com 2,4 a 3,0 GB livres, 4,7 GB no C: e fila de processador de 15 a 37 em 16 núcleos. A VPS estava com carga de 19,8 a 32,7 em 4 núcleos, o processador esperando 91% do tempo e a troca cheia. O que fazer quando nenhuma máquina tem folga é decisão do dono (ticket novo abaixo).
 
@@ -70,7 +70,7 @@ readlink /proc/2288803/cwd  →  /home/factory/worktrees/PerpetualMiner-rev-t3/e
 
 ## 4. Formato proposto
 
-`crew.py recursos` lê a máquina local (Linux por `/proc`, Windows pelo PowerShell acima, macOS por `sysctl`) e grava `state/crew/_recursos.json`. O Vigia de cada máquina o roda a cada minuto, fora da volta de 20 s. O da VPS também lê o Mac (o `fm-mac` está no ssh da VPS). O chief lê o arquivo local e, no `sync_remote`, traz o da VPS. Cada arquivo tem um só escritor, a própria máquina; a cota, que é da conta, continua num arquivo só.
+`time_cli.py recursos` lê a máquina local (Linux por `/proc`, Windows pelo PowerShell acima, macOS por `sysctl`) e grava `state/crew/_recursos.json`. O Vigia de cada máquina o roda a cada minuto, fora da volta de 20 s. O da VPS também lê o Mac (o `fm-mac` está no ssh da VPS). O chief lê o arquivo local e, no `sync_remote`, traz o da VPS. Cada arquivo tem um só escritor, a própria máquina; a cota, que é da conta, continua num arquivo só.
 
 ```json
 {
@@ -89,11 +89,11 @@ readlink /proc/2288803/cwd  →  /home/factory/worktrees/PerpetualMiner-rev-t3/e
 }
 ```
 
-Na VPS, `cpu` traz `carga_5m` e `pressao_60s`, e `e2e` vem como `{"com": {"pid": 2288803, "worktree": "PerpetualMiner-rev-t3", "ha_s": 57}, "esperando": []}`. O Mac vem dentro do arquivo da VPS, em `"mac": {"alcancavel": true, "memoria_livre_pct": 41, "carga_1m": 1.35, "nucleos": 8, "disco_livre_gb": 20, "anki_8766": {"ocupada": false}, "testes": ["chrome-for-testing nova-p16 há 4 dias"]}`. `folga` e `motivo` são a regra já aplicada, para o `crew.py spawn` e a Mesa só lerem.
+Na VPS, `cpu` traz `carga_5m` e `pressao_60s`, e `e2e` vem como `{"com": {"pid": 2288803, "worktree": "PerpetualMiner-rev-t3", "ha_s": 57}, "esperando": []}`. O Mac vem dentro do arquivo da VPS, em `"mac": {"alcancavel": true, "memoria_livre_pct": 41, "carga_1m": 1.35, "nucleos": 8, "disco_livre_gb": 20, "anki_8766": {"ocupada": false}, "testes": ["chrome-for-testing nova-p16 há 4 dias"]}`. `folga` e `motivo` são a regra já aplicada, para o `time_cli.py spawn` e a Mesa só lerem.
 
 ## 5. Regra de decisão para abrir agentes
 
-Aplicada no `crew.py spawn`, antes de abrir o painel, sobre a mediana das três últimas leituras da máquina:
+Aplicada no `time_cli.py spawn`, antes de abrir o painel, sobre a mediana das três últimas leituras da máquina:
 
 1. **Sem folga** se houver uma destas: memória livre abaixo de 3 GB; disco livre abaixo de 10 GB (disco cheio é uma das causas de parada de D41; ver [sinais-de-parada.md](sinais-de-parada.md)); processador saturado. No Linux, saturado é carga de 5 min acima de 2× os núcleos, ou pressão de processador `some avg60` acima de 80%. No Windows, é `PercentProcessorTime` médio acima de 90% ou fila acima de 2× os núcleos.
 2. **Histerese:** a máquina que perdeu a folga só a recupera com 4 GB livres, 15 GB de disco e carga abaixo de 1,5× os núcleos. Sem isso, a máquina entra e sai a cada leitura.

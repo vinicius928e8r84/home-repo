@@ -23,7 +23,7 @@ class VigiaDoPcNaVps(VigiaCase):
         self.run_real = subprocess.run
         os.environ["CREW_CHIEF_EM"] = "vps"
         self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
-        recursos = self.crew.module("crew_recursos")
+        recursos = self.crew.module("time_recursos")
         mock.patch.object(recursos, "aqui", lambda: "pc").start()
         mock.patch.object(recursos, "disparar", self.ler_os_recursos_ja).start()
         mock.patch("subprocess.run", self.processo).start()
@@ -31,7 +31,7 @@ class VigiaDoPcNaVps(VigiaCase):
         self.add_worker("pc-job")
 
     def ler_os_recursos_ja(self):
-        self.crew.module("crew_recursos").comando(types.SimpleNamespace())
+        self.crew.module("time_recursos").comando(types.SimpleNamespace())
         return types.SimpleNamespace(poll=lambda: 0)
 
     def processo(self, argv, *args, **kwargs):
@@ -52,7 +52,7 @@ class VigiaDoPcNaVps(VigiaCase):
         self.sessoes = [aberta for aberta in self.sessoes if self.clock.now - aberta < CEIFADOR_PARADO]
 
     def ligar_o_vigia(self, segundos):
-        vigia = self.crew.module("crew_vigia")
+        vigia = self.crew.module("time_vigia")
         fim = self.clock.now + segundos
         while self.clock.now < fim:
             vigia.rodada(CHIEF)

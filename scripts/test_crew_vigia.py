@@ -32,7 +32,7 @@ class VigiaCase(CrewCase):
         super().setUp()
         self.prs = []
         self.gh_quebrado = False
-        self.modulo = self.crew.module("crew_prs")
+        self.modulo = self.crew.module("time_prs")
         self.buscar_real = self.modulo.buscar
         self.modulo.buscar = self.buscar
         os.makedirs(self.state, exist_ok=True)
@@ -259,7 +259,7 @@ class WorkerDeOutraMaquina(VigiaCase):
 
 class EstadoDaPr(unittest.TestCase):
     def estado(self, **campos):
-        from scripts.crew_prs import estado
+        from scripts.time_prs import estado
         return estado(pr(**campos))
 
     def test_cada_caso(self):
@@ -332,7 +332,7 @@ class UmVigiaSo(VigiaCase):
     def test_com_outro_vigia_vivo_o_segundo_sai_sem_rodar(self):
         os.makedirs(self.state, exist_ok=True)
         with open(os.path.join(self.state, "watch.lock"), "a+b") as do_outro:
-            self.assertTrue(self.crew.module("crew_fila").tentar_travar(do_outro))
+            self.assertTrue(self.crew.module("time_fila").tentar_travar(do_outro))
             args = types.SimpleNamespace(chief=CHIEF, every=0, stall=20, unstarted=4, rounds=1)
             resposta = self.crew.cmd_watch(args)
         self.assertTrue(resposta.get("already_running"))

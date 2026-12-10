@@ -1,6 +1,6 @@
 import re
 
-from scripts import crew_prs
+from scripts import time_prs
 from scripts.freios import registro_da_pr as registro
 from scripts.freios.github_api import QUEM_REGISTRA
 from scripts.freios.registro_texto import linhas_do_corpo, linhas_que_valem, trecho_da_secao
@@ -51,9 +51,9 @@ def mais_novos(rollup):
 
 
 def checks(pr):
-    vistos = [(c.get("name") or c.get("context") or "", crew_prs.veredito_do_check(c)) for c in mais_novos(pr.get("statusCheckRollup") or [])]
-    outros = [(nome, v) for nome, v in vistos if nome != crew_prs.REGISTRO]
-    do_registro = [v for nome, v in vistos if nome == crew_prs.REGISTRO]
+    vistos = [(c.get("name") or c.get("context") or "", time_prs.veredito_do_check(c)) for c in mais_novos(pr.get("statusCheckRollup") or [])]
+    outros = [(nome, v) for nome, v in vistos if nome != time_prs.REGISTRO]
+    do_registro = [v for nome, v in vistos if nome == time_prs.REGISTRO]
     return outros, do_registro
 
 
@@ -119,13 +119,13 @@ def run_de(check):
 
 
 def do_registro(pr):
-    runs = [c for c in pr.get("statusCheckRollup") or [] if (c.get("name") or c.get("context")) == crew_prs.REGISTRO]
+    runs = [c for c in pr.get("statusCheckRollup") or [] if (c.get("name") or c.get("context")) == time_prs.REGISTRO]
     return sorted(runs, key=lambda c: c.get("startedAt") or "")
 
 
 def rerun_do_registro(pr):
     runs = do_registro(pr)
-    vereditos = [crew_prs.veredito_do_check(c) for c in runs]
+    vereditos = [time_prs.veredito_do_check(c) for c in runs]
     if "rodando" in vereditos or not vereditos or vereditos[-1] != "ok" or "falhou" not in vereditos:
         return None
     vermelhos = [c for c, v in zip(runs, vereditos) if v == "falhou"]
@@ -133,7 +133,7 @@ def rerun_do_registro(pr):
 
 
 def falta_de_registro_velho(pr):
-    if "rodando" in [crew_prs.veredito_do_check(c) for c in do_registro(pr)]:
+    if "rodando" in [time_prs.veredito_do_check(c) for c in do_registro(pr)]:
         return "espera CI", "um run do Registro da PR está rodando"
     velho = rerun_do_registro(pr)
     if not velho:

@@ -57,7 +57,7 @@ class MesaCase(VigiaCase):
     def setUp(self):
         super().setUp()
         self.lavish = LavishFalso()
-        self.mesa = self.crew.module("crew_mesa")
+        self.mesa = self.crew.module("time_mesa")
         self.mesa.executar = self.lavish
         self.pagina = os.path.join(self.state, "_mesa", "mesa.html")
 
@@ -76,7 +76,7 @@ class MesaCase(VigiaCase):
             json.dump(dict(state="idle", turns=1, pid=os.getpid(), at=agora, beat=agora, outcome=dict(type="error", message=mensagem)), f)
 
     def decisao(self, pergunta="Qual banco usamos?", worker="t-job"):
-        return self.crew.module("crew_conversa").register(worker, "Test", dict(question=pergunta, recommend="o A, é mais simples"), "dono")
+        return self.crew.module("time_conversa").register(worker, "Test", dict(question=pergunta, recommend="o A, é mais simples"), "dono")
 
     def mensagens_da_mesa(self):
         return [linha for linha in self.told_chief() if linha.startswith("[mesa]")]

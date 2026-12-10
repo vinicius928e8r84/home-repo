@@ -50,8 +50,8 @@ class ChiefCase(VigiaCase):
         self.herdr.panes[CHIEF] = dict(alive=True, agent="pi")
         self.crew.herdr = self.herdr
         self.vivos = {NOVO, os.getpid()}
-        self.crew.module("crew_causa").vivo = lambda pid: pid in self.vivos
-        self.chief = self.crew.module("crew_chief")
+        self.crew.module("time_causa").vivo = lambda pid: pid in self.vivos
+        self.chief = self.crew.module("time_chief")
 
     def watch(self, rounds=1):
         painel = self.herdr.painel_novo or CHIEF

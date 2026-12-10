@@ -4,7 +4,7 @@ import subprocess
 import unittest
 
 from scripts.test_crew_sinais import HARNESS, NODE, START, EXTENSION
-from scripts.crew_pasta import pasta_temporaria, sem_o_time
+from scripts.time_pasta import pasta_temporaria, sem_o_time
 
 
 @unittest.skipUnless(NODE, "node is not installed")
@@ -13,7 +13,7 @@ class EstadoDoChief(unittest.TestCase):
         self.tmp = pasta_temporaria(self, "crew-chief-estado-")
         self.casa = os.path.join(self.tmp, "casa")
         os.makedirs(os.path.join(self.casa, "scripts"))
-        open(os.path.join(self.casa, "scripts", "crew.py"), "w").close()
+        open(os.path.join(self.casa, "scripts", "time_cli.py"), "w").close()
         self.estado = os.path.join(self.tmp, "estado")
 
     def abrir(self, conversa, painel="w1:p2"):

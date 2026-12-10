@@ -19,7 +19,7 @@ class LeituraDaTrava(GcCase):
         self.bin = os.path.join(self.tmp, "bin-falso")
         os.makedirs(self.bin)
         self.trava = os.path.join(self.tmp, "fm-mac.lock")
-        mock.patch.object(self.crew.module("crew_recursos"), "TRAVA_DO_MAC_NO_MAC", self.trava).start()
+        mock.patch.object(self.crew.module("time_recursos"), "TRAVA_DO_MAC_NO_MAC", self.trava).start()
         mock.patch.dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"]).start()
 
     def falso(self, nome, corpo):

@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from scripts import crew_compactacao as compactacao
+from scripts import time_compactacao as compactacao
 from scripts.test_crew_compactacao import CLI, FABLE, OPUS, SONNET, ROTEAMENTO, PastaDoPi
 
 PEQUENO = "outro/modelo-de-128k"

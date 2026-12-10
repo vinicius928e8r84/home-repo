@@ -4,10 +4,10 @@ import shutil
 import subprocess
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria, sem_o_time
+from scripts.time_pasta import pasta_temporaria, sem_o_time
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
-EXTENSION = os.path.join(os.path.dirname(SCRIPTS), ".pi", "extensions", "crew-state.ts")
+EXTENSION = os.path.join(os.path.dirname(SCRIPTS), ".pi", "extensions", "time-state.ts")
 NODE = shutil.which("node")
 
 HARNESS = '''import cp from "node:child_process";

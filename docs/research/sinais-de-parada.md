@@ -4,7 +4,7 @@ Pesquisa do ticket [Que sinais dizem por que um worker parou](https://github.com
 
 ## Resposta curta
 
-O Pi entrega a causa da parada a uma extensão, mas não no evento que o `crew-state.ts` usa hoje. O `agent_settled` só traz `aborted`. O desfecho (`completed`, `aborted`, `error`) vem no `agent_before_settle`, e a mensagem de erro vem na última resposta do modelo, que chega no `turn_end` (`event.message.stopReason` e `event.message.errorMessage`). Toda causa vista desde 23/11 está nesse `errorMessage`, como texto: o Pi não tem um código de erro tipado. Morte do processo não passa por evento nenhum. Para pegá-la, a extensão precisa gravar o `process.pid` e uma batida de tempo em tempo, e o vigia confere as duas.
+O Pi entrega a causa da parada a uma extensão, mas não no evento que o `time-state.ts` usa hoje. O `agent_settled` só traz `aborted`. O desfecho (`completed`, `aborted`, `error`) vem no `agent_before_settle`, e a mensagem de erro vem na última resposta do modelo, que chega no `turn_end` (`event.message.stopReason` e `event.message.errorMessage`). Toda causa vista desde 23/11 está nesse `errorMessage`, como texto: o Pi não tem um código de erro tipado. Morte do processo não passa por evento nenhum. Para pegá-la, a extensão precisa gravar o `process.pid` e uma batida de tempo em tempo, e o vigia confere as duas.
 
 ## 1. Sinais que uma extensão recebe
 
@@ -38,9 +38,9 @@ Quais erros o Pi repete sozinho: `isRetryableAssistantError` em `pi-ai/dist/util
 - Conferir o pid no Windows exige cuidado: no Windows, `os.kill(pid, sig)` com qualquer sinal que não seja `CTRL_C_EVENT` ou `CTRL_BREAK_EVENT` mata o processo via `TerminateProcess` ([docs do Python, `os.kill`](https://docs.python.org/3/library/os.html#os.kill)). `os.kill(pid, 0)` só serve na VPS (Linux). No PC, use `tasklist /FI "PID eq <pid>"` ou `OpenProcess` pelo `ctypes`.
 - O pid sozinho engana quando o Windows reaproveita o número. Pid **e** batida recente juntos dizem "vivo". Pid morto diz "o Pi saiu". Pid vivo com batida velha diz "congelado".
 
-### O que o `crew-state.ts` faz hoje
+### O que o `time-state.ts` faz hoje
 
-`.pi/extensions/crew-state.ts` grava `idle` no `agent_settled` sem olhar `aborted` nem a última resposta. Por isso o turno que morreu com `ENOSPC` grava o mesmo `{"state": "idle"}` de um turno que terminou bem. O painel do time (`scripts/crew_sessao.py`, `resumo`) já lê o `errorMessage` da última resposta no arquivo da sessão e mostra `ERRO: …`. O `state.json` e o vigia não leem.
+`.pi/extensions/time-state.ts` grava `idle` no `agent_settled` sem olhar `aborted` nem a última resposta. Por isso o turno que morreu com `ENOSPC` grava o mesmo `{"state": "idle"}` de um turno que terminou bem. O painel do time (`scripts/time_sessao.py`, `resumo`) já lê o `errorMessage` da última resposta no arquivo da sessão e mostra `ERRO: …`. O `state.json` e o vigia não leem.
 
 ## 2. Mensagens reais desde 23/11, por causa
 
@@ -76,6 +76,6 @@ O "401" que aparece no painel do time e nos planos de 23/11 não vem de sessão 
 - `@earendil-works/pi-ai`: `dist/types.d.ts` (`StopReason`, `AssistantMessage.errorMessage`); `dist/utils/retry.js` (`isRetryableAssistantError`).
 - `pi-claude-bridge` 0.13.0 (commit [`5ea9bb8`](https://github.com/elidickinson/pi-claude-bridge/blob/5ea9bb88bd54395c1fe38cc95ec2ce1dbdcf15cc/)): [`src/index.ts`](https://github.com/elidickinson/pi-claude-bridge/blob/5ea9bb88bd54395c1fe38cc95ec2ce1dbdcf15cc/src/index.ts) (`describeRateLimitFailure`, `rate_limit_event`, `failStream`); [`src/session-transcript.ts`](https://github.com/elidickinson/pi-claude-bridge/blob/5ea9bb88bd54395c1fe38cc95ec2ce1dbdcf15cc/src/session-transcript.ts).
 - `~/.pi/agent/extensions/herdr-agent-state.ts` (integração do Herdr, versão 9) e `herdr pane get`.
-- [`.pi/extensions/crew-state.ts`](../../.pi/extensions/crew-state.ts) e [`scripts/crew_sessao.py`](../../scripts/crew_sessao.py) deste repo.
+- [`.pi/extensions/time-state.ts`](../../.pi/extensions/time-state.ts) e [`scripts/time_sessao.py`](../../scripts/time_sessao.py) deste repo.
 - [Python, `os.kill`](https://docs.python.org/3/library/os.html#os.kill).
 - As sessões citadas em cada linha da tabela.

@@ -27,16 +27,16 @@ Só isso conta como pronto. Verifique rodando de verdade (teste, comando, leitur
 Dúvida de trabalho (qual abordagem, o que o pedido quis dizer, algo que o chief sabe): pergunte ao chief. A pergunta vai para a caixa dele e nunca para o dono.
 
 ```
-python "{home}/scripts/crew.py" ask "a pergunta, com o contexto que o chief precisa para responder sem abrir o código" --recommend "o que você faria e por quê" --para chief
+python "{home}/scripts/time_cli.py" ask "a pergunta, com o contexto que o chief precisa para responder sem abrir o código" --recommend "o que você faria e por quê" --para chief
 ```
 
 Escopo, gasto, algo irreversível, ou duas saídas boas entre as quais só o dono escolhe: registre a decisão, com a sua recomendação.
 
 ```
-python "{home}/scripts/crew.py" ask "a pergunta, com o contexto que ele precisa para responder sem abrir o código" --recommend "o que você faria e por quê" --para dono
+python "{home}/scripts/time_cli.py" ask "a pergunta, com o contexto que ele precisa para responder sem abrir o código" --recommend "o que você faria e por quê" --para dono
 ```
 
-Siga com tudo o que não depende da resposta. Para só avisar o chief, sem esperar resposta: `python "{home}/scripts/crew.py" tell chief "o aviso"`.
+Siga com tudo o que não depende da resposta. Para só avisar o chief, sem esperar resposta: `python "{home}/scripts/time_cli.py" tell chief "o aviso"`.
 
 A resposta chega como uma mensagem começando com `[chief]`. Toda mensagem `[chief]` vem do orquestrador e tem prioridade sobre o que você está fazendo.
 

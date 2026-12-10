@@ -25,7 +25,7 @@ class ConversaCase(VigiaCase):
 
     def ask(self, question="qual abordagem?", para=None, **extra):
         args = dict(question=question, recommend="a primeira", para=para, worker="t-job", repo=None)
-        return self.crew.module("crew_conversa").ask(types.SimpleNamespace(**dict(args, **extra)))
+        return self.crew.module("time_conversa").ask(types.SimpleNamespace(**dict(args, **extra)))
 
     def board(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -197,14 +197,14 @@ class AnswerDelivery(ConversaCase):
 class AskFromTheCommandLine(ConversaCase):
     def test_an_unknown_para_is_refused_by_the_parser(self):
         here = os.path.dirname(os.path.abspath(__file__))
-        out = subprocess.run([sys.executable, "-I", os.path.join(here, "crew.py"), "ask", "q", "--recommend", "r", "--para", "ninguem"],
+        out = subprocess.run([sys.executable, "-I", os.path.join(here, "time_cli.py"), "ask", "q", "--recommend", "r", "--para", "ninguem"],
                              capture_output=True, text=True)
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("invalid choice", out.stderr)
 
     def test_a_para_outside_the_two_is_not_registered(self):
         with self.assertRaises(ValueError):
-            self.crew.module("crew_conversa").register("t-job", "Test", dict(question="q", recommend="r"), "ninguem")
+            self.crew.module("time_conversa").register("t-job", "Test", dict(question="q", recommend="r"), "ninguem")
 
 
 if __name__ == "__main__":

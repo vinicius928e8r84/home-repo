@@ -23,7 +23,7 @@ O símbolo global que cada adaptador usa para não aplicar o patch duas vezes ca
 ## Entrada operacional (`fm-operational-input.ts`, `fm-calm-operational-user-layout.ts`)
 
 - O adaptador de linha do usuário muda só a apresentação e nunca a entrega da mensagem.
-- A marca é o caractere invisível U+2063, o tipo e outro U+2063 na frente do texto. Codificar é concatenar e classificar é ler a marca, sem processo filho: o `bin/fm-operational-input.sh` que o Firstmate chamava não existe neste repo, e sem ele a classificação falhava e nada ficava escondido. Quem manda um aviso do vigia ou do guarda de fim de turno (`crew-turnend-guard.ts`) o codifica com `watcher` ou `turn-end-guard`.
+- A marca é o caractere invisível U+2063, o tipo e outro U+2063 na frente do texto. Codificar é concatenar e classificar é ler a marca, sem processo filho: o `bin/fm-operational-input.sh` que o Firstmate chamava não existe neste repo, e sem ele a classificação falhava e nada ficava escondido. Quem manda um aviso do vigia ou do guarda de fim de turno (`time-turnend-guard.ts`) o codifica com `watcher` ou `turn-end-guard`.
 - O Calm esconde, além dos tipos operacionais atuais, só uma forma operacional legada. O conjunto legado maior de `classify` fica de fora, porque suas formas "nuas" são texto que o capitão pode digitar, e esconder isso esconderia entrada real.
 - Uma função única responde "o Calm pode esconder esta entrada exata?". Os adaptadores de linha do transcrito e de linha enfileirada a compartilham, para nunca discordarem sobre uma mensagem. Texto sem o marcador U+2063 nunca é escondido.
 
@@ -42,9 +42,9 @@ O símbolo global que cada adaptador usa para não aplicar o patch duas vezes ca
 - Se o Pi recusa antes de registrar o prompt, porque não consegue iniciar o turno, a mensagem é enfileirada de novo em vez de perdida.
 - Um alternar de `/calm` redesenha a listagem na hora, para as linhas já listadas seguirem a nova escolha sem esperar a próxima mudança da fila.
 
-## Animação de trabalho (`fm-calm-working-ship*.ts`, `crew-calm-robot-sprite.ts`)
+## Animação de trabalho (`fm-calm-working-ship*.ts`, `time-calm-robot-sprite.ts`)
 
-- A animação do Home Repo é um robô numa correnteza de bits (`crew-calm-robot-sprite.ts`). Ela substitui o barco do Firstmate (`fm-calm-working-ship-sprite.ts`, mantido sem mudança de código) e exporta os mesmos nomes e o mesmo contrato de sprite, então `fm-calm-working-ship.ts` troca de um para o outro mudando um caminho de importação. Para voltar ao barco, importe dele e restaure as duas cores: água azul (34) e barco amarelo (33).
+- A animação do Home Repo é um robô numa correnteza de bits (`time-calm-robot-sprite.ts`). Ela substitui o barco do Firstmate (`fm-calm-working-ship-sprite.ts`, mantido sem mudança de código) e exporta os mesmos nomes e o mesmo contrato de sprite, então `fm-calm-working-ship.ts` troca de um para o outro mudando um caminho de importação. Para voltar ao barco, importe dele e restaure as duas cores: água azul (34) e barco amarelo (33).
 - A cena do robô: ele quica ao longo de uma corrente de 0s e 1s; o suor voa da cabeça para trás e a antena faísca; um `$` à frente troca os olhos por `$_$`, e a moeda gasta volta na varredura seguinte; um bug no meio da pista faz o robô mostrar `[x_x]` sob um `404` e sair com `[>_<]` e um "ops". O suor que voa da cabeça fica atrás do robô.
 - Todo glifo ocupa uma coluna do terminal, então larguras são contagens simples de caracteres. Quem dirige toda mudança são os ticks, e não o relógio de parede: um sprite congelado retoma exatamente de onde parou, e o tempo pode ser avançado com exatidão.
 - O módulo de sprite não importa nenhum harness e é dono da geometria, da pista de quique, das duas cadências ligadas e do estado de congelar e retomar. Ele pinta cada quadro como linhas de trechos marcados com cor, nunca como bytes, e `fm-calm-working-ship.ts` os desenha no widget do Pi com escapes ANSI padrão: sem tema, sem variante brilhante e sem 256/RGB. O robô usa verde (32), ciano (36), amarelo (33), vermelho (31), azul (34) e cinza (90).
@@ -59,7 +59,7 @@ O símbolo global que cada adaptador usa para não aplicar o patch duas vezes ca
 - O Pi descarta o componente anterior antes de instalar um substituto sob a mesma chave e quando limpa os widgets de extensão, então o único agendador que dirige as duas cadências não sobrevive ao widget nem se duplica. O temporizador usa `unref` para a animação nunca manter vivo o processo do Pi sozinha. Cada quadro é remontado de códigos ANSI fixos, então não há cache a invalidar.
 - `fm-calm.ts` decide quando a apresentação é instalada e removida e continua sendo o único chamador de `setWorkingVisible()`.
 
-## Estado da sessão do Pi (`crew-state.ts`)
+## Estado da sessão do Pi (`time-state.ts`)
 
 - Uma sessão de worker recebe o caminho do arquivo de estado por `CREW_STATE_FILE`. Uma sessão iniciada no Home Repo, dentro de um painel do Herdr e sem essa variável, é um chief e escreve `state/crew/_chief/<painel>.json`, um arquivo por painel, para uma segunda sessão do Pi na mesma pasta (um teste, uma execução sem cabeça) nunca sobrescrever o estado do chief.
 - O mesmo estado é informado pela CLI do Herdr, e a sessão aparece na lista de agentes do Herdr sob `CREW_AGENT_NAME` (o chief aparece como "chief"). A integração própria do Herdr com o Pi não alcança o servidor no Windows; a CLI alcança.

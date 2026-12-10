@@ -4,13 +4,13 @@ import shutil
 import subprocess
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria, sem_o_time
+from scripts.time_pasta import pasta_temporaria, sem_o_time
 from scripts.test_crew import utc_minutes_ago
 from scripts.test_crew_vigia import VigiaCase
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
-EXTENSION = os.path.join(ROOT, ".pi", "extensions", "crew-cota.ts")
+EXTENSION = os.path.join(ROOT, ".pi", "extensions", "time-cota.ts")
 NODE = shutil.which("node")
 
 HARNESS = '''import { pathToFileURL } from "node:url";
@@ -140,7 +140,7 @@ class Rodape(unittest.TestCase):
 class Vigia(VigiaCase):
     def setUp(self):
         super().setUp()
-        self.cota = self.crew.module("crew_cota")
+        self.cota = self.crew.module("time_cota")
         self.leituras = []
         self.quota_axi = QUOTA_AXI
         self.cota.ler = self.ler

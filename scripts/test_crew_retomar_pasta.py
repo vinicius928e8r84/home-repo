@@ -2,7 +2,7 @@ import json
 import os
 import unittest
 
-from scripts.crew_sessao import pasta_da_sessao
+from scripts.time_sessao import pasta_da_sessao
 from scripts.test_crew import CrewCase
 
 DAS_SESSOES = "/router/sessions"
@@ -13,7 +13,7 @@ class PastaDasConversas(CrewCase):
 
     def setUp(self):
         super().setUp()
-        self.retomada = self.crew.module("crew_retomada")
+        self.retomada = self.crew.module("time_retomada")
         self.meta = self.add_worker()
         self.ambiente_do_pi = {}
         self.retomada.ambiente_do_pi = lambda pid: self.ambiente_do_pi
@@ -74,7 +74,7 @@ class PastaDasConversas(CrewCase):
         self.assertEqual(achadas, ["D_t-job-10.jsonl", "D_t-job-2.jsonl", "D_t-job.jsonl"])
 
     def test_le_o_ambiente_de_um_processo(self):
-        leitor = self.crew.module("crew_retomada")
+        leitor = self.crew.module("time_retomada")
         self.assertEqual(leitor.ler_ambiente("A=1\0PI_CODING_AGENT_SESSION_DIR=/x=y\0\0"), {"A": "1", "PI_CODING_AGENT_SESSION_DIR": "/x=y"})
 
 

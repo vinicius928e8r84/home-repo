@@ -8,13 +8,13 @@ import sys
 import unittest
 from unittest import mock
 
-from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
+from scripts.time_pasta import ambiente_isolado, pasta_temporaria
 from scripts.test_crew_cota import HARNESS as HARNESS_DA_COTA, PONTE_SO_SEMANA
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
-LIB_DO_CHIEF = os.path.join(ROOT, ".pi", "extensions", "lib", "crew-chief.ts")
-COTA = os.path.join(ROOT, ".pi", "extensions", "crew-cota.ts")
+LIB_DO_CHIEF = os.path.join(ROOT, ".pi", "extensions", "lib", "time-chief.ts")
+COTA = os.path.join(ROOT, ".pi", "extensions", "time-cota.ts")
 NODE = shutil.which("node")
 HARNESS_DO_CHIEF = """
 const { pathToFileURL } = await import("node:url");
@@ -24,7 +24,7 @@ console.log(JSON.stringify(lib.chiefDir(process.argv[3])));
 
 
 def carregar_crew(scripts=SCRIPTS):
-    spec = importlib.util.spec_from_file_location("crew_migrado", os.path.join(scripts, "crew.py"))
+    spec = importlib.util.spec_from_file_location("crew_migrado", os.path.join(scripts, "time_cli.py"))
     crew = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(crew)
     return crew
@@ -50,7 +50,7 @@ class PastaDoEstado(unittest.TestCase):
         self.casa = pasta_temporaria(self, "crew-casa-")
         ambiente_isolado(self)
         os.makedirs(os.path.join(self.casa, "scripts"))
-        shutil.copy(os.path.join(SCRIPTS, "crew.py"), os.path.join(self.casa, "scripts", "crew.py"))
+        shutil.copy(os.path.join(SCRIPTS, "time_cli.py"), os.path.join(self.casa, "scripts", "time_cli.py"))
 
     def test_sem_state_time_o_crew_py_usa_state_crew(self):
         os.makedirs(os.path.join(self.casa, "state", "crew"))
@@ -71,7 +71,7 @@ class PastaDoEstado(unittest.TestCase):
 class PastaDoEstadoNasExtensoes(unittest.TestCase):
     def setUp(self):
         self.casa = pasta_temporaria(self, "crew-casa-")
-        gravar(os.path.join(self.casa, "scripts", "crew.py"), "")
+        gravar(os.path.join(self.casa, "scripts", "time_cli.py"), "")
 
     def node(self, harness, *argv, **ambiente):
         arquivo = os.path.join(self.casa, "harness.mjs")
@@ -105,7 +105,7 @@ class MigrarEstado(unittest.TestCase):
         ambiente_isolado(self)
         os.environ["CREW_STATE_DIR"] = os.path.join(self.casa, "nao-usada")
         self.crew = carregar_crew()
-        self.migrar = self.crew.module("crew_migrar")
+        self.migrar = self.crew.module("time_migrar")
         self.estado = os.path.join(self.casa, "state")
         self.velho, self.novo = os.path.join(self.estado, "crew"), os.path.join(self.estado, "time")
 
@@ -138,7 +138,7 @@ class MigrarEstado(unittest.TestCase):
     def test_com_o_vigia_segurando_a_trava_a_troca_recusa_e_nada_muda(self):
         self.com_estado_velho()
         with open(os.path.join(self.velho, "watch.lock"), "a+b") as trava:
-            self.assertTrue(self.crew.module("crew_fila").tentar_travar(trava))
+            self.assertTrue(self.crew.module("time_fila").tentar_travar(trava))
             with self.assertRaises(self.crew.Fail) as recusa:
                 self.migrar.trocar(self.estado)
         self.assertIn("vigia", recusa.exception.error)
@@ -178,7 +178,7 @@ class MigrarEstado(unittest.TestCase):
         self.com_estado_velho()
         self.crew.ROOT = self.casa
         saida = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
-        with mock.patch.object(sys, "argv", ["crew.py", "migrar-estado"]), mock.patch("sys.stdout", saida), mock.patch("sys.stderr", saida):
+        with mock.patch.object(sys, "argv", ["time_cli.py", "migrar-estado"]), mock.patch("sys.stdout", saida), mock.patch("sys.stderr", saida):
             self.crew.main()
         saida.seek(0)
         self.assertTrue(json.loads(saida.read())["trocado"])

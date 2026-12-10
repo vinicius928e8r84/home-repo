@@ -8,11 +8,11 @@ import time
 import unittest
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
-CREW = os.path.join(SCRIPTS, "crew.py")
+CREW = os.path.join(SCRIPTS, "time_cli.py")
 sys.path.insert(0, SCRIPTS)
-import crew_remote
+import time_remote
 
-from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
+from scripts.time_pasta import ambiente_isolado, pasta_temporaria
 
 FAKE_SSH = '''import os, shutil, subprocess, sys
 
@@ -173,7 +173,7 @@ class RemoteCrewTest(unittest.TestCase):
         self.assertIn(self.vps + "/crew-state/home-toy/report.md", brief)
         self.assertIn(self.vps + "/crew-state/home-toy/ask.py", brief)
         self.assertNotIn(self.state, brief)
-        self.assertTrue(os.path.isfile(self.vps + "/crew-state/crew-state.ts"))
+        self.assertTrue(os.path.isfile(self.vps + "/crew-state/time-state.ts"))
         self.assertTrue(os.path.isfile(self.vps + "/crew-state/home-toy/ask.py"))
         log = self.herdr_log()
         tab = next(entry for entry in log if entry[:2] == ["tab", "create"])
@@ -182,7 +182,7 @@ class RemoteCrewTest(unittest.TestCase):
         run = next(entry for entry in log if entry[:2] == ["pane", "run"])
         self.assertEqual(run[2], "w1:p2")
         self.assertIn(self.vps + "/.local/share/crew/bin/pi", run[3])
-        self.assertIn(self.vps + "/crew-state/crew-state.ts", run[3])
+        self.assertIn(self.vps + "/crew-state/time-state.ts", run[3])
         self.assertIn("claude-bridge/claude-sonnet-5-5:high", run[3])
         self.assertIn("--session-id home-toy ", run[3])
         self.assertTrue(run[3].startswith('export PATH="%s/.local/share/crew/bin:$PATH" && ' % self.vps), run[3])
@@ -195,7 +195,7 @@ class RemoteCrewTest(unittest.TestCase):
 
     def test_spawn_uploads_the_local_files_the_extension_imports(self):
         self.spawn()
-        with open(SCRIPTS + "/../.pi/extensions/crew-state.ts", encoding="utf-8") as f:
+        with open(SCRIPTS + "/../.pi/extensions/time-state.ts", encoding="utf-8") as f:
             names = re.findall(r'from "\./([^"]+)"', f.read())
         self.assertTrue(names)
         for name in names:
@@ -234,7 +234,7 @@ class RemoteCrewTest(unittest.TestCase):
         remote = self.vps + "/crew-state/home-toy"
         with open(remote + "/brief.md", encoding="utf-8") as f:
             brief = f.read()
-        self.assertNotIn("crew.py\" tell chief", brief)
+        self.assertNotIn("time_cli.py\" tell chief", brief)
         command = re.search(r'python3 "[^"]*ask\.py" --para aviso "o aviso"', brief).group(0)
         os.makedirs(self.state, exist_ok=True)
         with open(self.state + "/watch.heartbeat", "w", encoding="utf-8") as f:
@@ -349,7 +349,7 @@ class RemoteCrewTest(unittest.TestCase):
             self.assertEqual(f.read(), "4")
 
     def test_git_over_ssh_is_bounded_and_does_not_read_stdin(self):
-        argv = crew_remote.git_argv(dict(host="vps", repo_path="/srv/my repo"))
+        argv = time_remote.git_argv(dict(host="vps", repo_path="/srv/my repo"))
         self.assertIn("-n", argv[:argv.index("vps")])
         self.assertIn("ServerAliveInterval=5", argv)
         self.assertEqual(argv[argv.index("vps") + 1:], ["timeout", "120", "git", "-C", "'/srv/my repo'"])
@@ -368,9 +368,9 @@ class RemoteCrewTest(unittest.TestCase):
         self.assertEqual(status["workers"][0]["state"], "idle")
 
     def test_only_the_pane_argument_is_routed_to_a_host(self):
-        self.assertEqual(crew_remote.pane_on_host(["pane", "send-text", "w1:p2", "@joao:veja"]), (None, ["pane", "send-text", "w1:p2", "@joao:veja"]))
-        self.assertEqual(crew_remote.pane_on_host(["pane", "send-text", "@vps:w1:p2", "@joao:veja"]), ("vps", ["pane", "send-text", "w1:p2", "@joao:veja"]))
-        self.assertEqual(crew_remote.pane_on_host(["tab", "create", "--label", "@joao:veja"]), (None, ["tab", "create", "--label", "@joao:veja"]))
+        self.assertEqual(time_remote.pane_on_host(["pane", "send-text", "w1:p2", "@joao:veja"]), (None, ["pane", "send-text", "w1:p2", "@joao:veja"]))
+        self.assertEqual(time_remote.pane_on_host(["pane", "send-text", "@vps:w1:p2", "@joao:veja"]), ("vps", ["pane", "send-text", "w1:p2", "@joao:veja"]))
+        self.assertEqual(time_remote.pane_on_host(["tab", "create", "--label", "@joao:veja"]), (None, ["tab", "create", "--label", "@joao:veja"]))
         self.spawn()
         told, _ = self.crew("tell", "home-toy", "@joao:veja")
         self.assertTrue(told["ok"], told)
@@ -385,8 +385,8 @@ class RemoteCrewTest(unittest.TestCase):
             self.assertIn("$CREW_HOME/bin:$HOME/.local/bin", line)
 
     def test_pane_ids_carry_their_host(self):
-        self.assertEqual(crew_remote.pane_on_host(["pane", "get", "@vps:w1:p2"]), ("vps", ["pane", "get", "w1:p2"]))
-        self.assertEqual(crew_remote.pane_on_host(["pane", "get", "w1:p2"]), (None, ["pane", "get", "w1:p2"]))
+        self.assertEqual(time_remote.pane_on_host(["pane", "get", "@vps:w1:p2"]), ("vps", ["pane", "get", "w1:p2"]))
+        self.assertEqual(time_remote.pane_on_host(["pane", "get", "w1:p2"]), (None, ["pane", "get", "w1:p2"]))
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ from scripts.test_crew_fila import SEM_MEMORIA, FilaCase
 
 class QuandoOSpawnEOVigiaGravamJuntos(FilaCase):
     def fila_modulo(self):
-        return self.crew.module("crew_fila")
+        return self.crew.module("time_fila")
 
     def entrar_no_meio_da_rodada(self, nova, folga_depois):
         fila = self.fila_modulo()

@@ -7,8 +7,8 @@ Numa issue, o brief diz o que construir. Numa PR, diz o que falta fazer no diff 
 ## Princípios
 
 - **Dura mais que o código.** A issue pode esperar dias, e o código muda nesse meio-tempo. Descreva interfaces, tipos, contratos de comportamento, comandos e formatos de configuração pelo nome. Caminho de arquivo e número de linha envelhecem: fique com o nome do conceito.
-- **Comportamento, não receita.** Diga o que o sistema faz ao final; o Worker explora o código e escolhe o como. Bom: "`crew.py board` mostra, por PR aberta, o próximo passo e quem cuida dele". Ruim: "acrescente um if na função de montar o quadro".
-- **Critérios de aceite conferíveis.** Cada um se confere sozinho, com um comando ou uma leitura. Bom: "`python -m scripts.crew_triagem` lista uma PR de repo sem Worker aberto". Ruim: "a triagem funciona".
+- **Comportamento, não receita.** Diga o que o sistema faz ao final; o Worker explora o código e escolhe o como. Bom: "`time_cli.py board` mostra, por PR aberta, o próximo passo e quem cuida dele". Ruim: "acrescente um if na função de montar o quadro".
+- **Critérios de aceite conferíveis.** Cada um se confere sozinho, com um comando ou uma leitura. Bom: "`python -m scripts.time_triagem` lista uma PR de repo sem Worker aberto". Ruim: "a triagem funciona".
 - **Fronteira dita.** Diga o que fica de fora, para o Worker não alargar o pedido nem supor o vizinho.
 
 ## Modelo
@@ -46,7 +46,7 @@ O que acontece quando o trabalho acabar, com os casos de borda e os erros.
 ## Brief de Worker
 
 **Categoria:** enhancement
-**Resumo:** Terminar a coluna "Próximo passo" do `crew.py board` que a PR começou
+**Resumo:** Terminar a coluna "Próximo passo" do `time_cli.py board` que a PR começou
 
 **Hoje:**
 A PR mostra, por PR aberta, o próximo passo e quem cuida dele, e o caso comum funciona. Faltam duas coisas: a PR de um repo sem Worker aberto não aparece, e a coluna nova não tem teste.

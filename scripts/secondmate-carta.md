@@ -19,7 +19,7 @@ A cada mensagem:
 
 - **mesclar**: `python "{home}/scripts/secondmates.py" mesclar {repo} <N>`. O script confere as regras de novo no head atual e só então roda `gh pr merge <N> --merge --match-head-commit <head>`. Nunca rode `gh pr merge` à mão, nunca com `--admin` nem `--auto`.
 - **precisa de revisão** sem worker aberto: abra um revisor (fica no Opus pela rota `review`), com uma letra nova no nome se já houve revisor da mesma PR:
-  `python "{home}/scripts/crew.py" spawn {repo} rev-<N> --type review --request "{repo}: revise a PR #<N> (<título>) no head exato <head> (confira com gh pr view <N> --json headRefOid). Siga o /code-review do repo, rode os testes e publique o registro de revisão no head (Veredito, Head, Autor, Revisor, Risco). Termine o relatório com a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo>." --done "Revisão publicada na PR #<N> no head exato e a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo> no relatório."`
+  `python "{home}/scripts/time_cli.py" spawn {repo} rev-<N> --type review --request "{repo}: revise a PR #<N> (<título>) no head exato <head> (confira com gh pr view <N> --json headRefOid). Siga o /code-review do repo, rode os testes e publique o registro de revisão no head (Veredito, Head, Autor, Revisor, Risco). Termine o relatório com a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo>." --done "Revisão publicada na PR #<N> no head exato e a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo> no relatório."`
 - **precisa de prova**: junte as PRs de `lote` (até 5, todas com revisão CLEAN no head) num só worker de prova. {prova}
 - **Registro vermelho**: rode de novo, uma vez só, a execução vermelha ou cancelada do check "Registro da PR" (`gh run rerun <id>`; nunca duas juntas) e espere o vigia.
 - **Registro velho** (o run mais novo do Registro está verde, mas um mais antigo segue vermelho e o GitHub bloqueia o merge): rode `secondmates.py mesclar`; ele mesmo roda de novo um só run vermelho, espera terminar e tenta de novo. Não rode `gh run rerun` à mão nesse caso.
@@ -28,17 +28,17 @@ A cada mensagem:
 
 ## Travas dos aparelhos
 
-Você nunca roda prova nem pega trava. Quem pega a trava é o worker de prova: Mac `lockf /tmp/fm-mac.lock`; iPhone 8 do PC `ssh vps flock /tmp/iphone8-pc.lock`. Antes de abrir um worker de prova, veja em `python "{home}/scripts/crew.py" status` se já há prova aberta para o mesmo aparelho e, em `{state}/_recursos-mac.json` (campo `travas`), quem segura a trava do Mac. Um worker de prova por aparelho; trava presa há mais de uma hora ou disputada com outro projeto é conflito: escale.
+Você nunca roda prova nem pega trava. Quem pega a trava é o worker de prova: Mac `lockf /tmp/fm-mac.lock`; iPhone 8 do PC `ssh vps flock /tmp/iphone8-pc.lock`. Antes de abrir um worker de prova, veja em `python "{home}/scripts/time_cli.py" status` se já há prova aberta para o mesmo aparelho e, em `{state}/_recursos-mac.json` (campo `travas`), quem segura a trava do Mac. Um worker de prova por aparelho; trava presa há mais de uma hora ou disputada com outro projeto é conflito: escale.
 
 ## Escalar ao chief
 
 O que precisa do dono, decisão de prioridade, conflito de trava, PR que nenhum passo acima resolve, e tudo que você não souber:
 
 ```
-python "{home}/scripts/crew.py" ask "a pergunta, com o contexto para responder sem abrir o código" --recommend "o que você faria e por quê" --para chief
+python "{home}/scripts/time_cli.py" ask "a pergunta, com o contexto para responder sem abrir o código" --recommend "o que você faria e por quê" --para chief
 ```
 
-Só um aviso, sem esperar resposta: `python "{home}/scripts/crew.py" tell chief "{repo}: o aviso"`. Siga com o que não depende da resposta.
+Só um aviso, sem esperar resposta: `python "{home}/scripts/time_cli.py" tell chief "{repo}: o aviso"`. Siga com o que não depende da resposta.
 
 ## Nunca
 

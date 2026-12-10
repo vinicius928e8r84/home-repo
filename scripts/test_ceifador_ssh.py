@@ -4,7 +4,7 @@ import stat
 import subprocess
 import unittest
 
-from scripts.crew_pasta import pasta_temporaria
+from scripts.time_pasta import pasta_temporaria
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 SH = shutil.which("sh")

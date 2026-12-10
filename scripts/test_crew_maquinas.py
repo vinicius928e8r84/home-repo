@@ -17,7 +17,7 @@ def evento(kind, **campos):
 class Receptor(VigiaCase):
     def setUp(self):
         super().setUp()
-        self.maquinas = self.crew.module("crew_maquinas")
+        self.maquinas = self.crew.module("time_maquinas")
 
     def empurrar(self, eventos=(), desde=0, maquina="pc", **extra):
         eventos = list(eventos)

@@ -23,7 +23,7 @@ class TimeNaSaida(CrewCase):
         self.assertIn("nenhum trabalho do Time ainda", self.board_text())
 
     def test_a_ajuda_fala_do_time_e_nao_da_frota(self):
-        ajuda = subprocess.run([sys.executable, os.path.join(HERE, "crew.py"), "--help"], capture_output=True, text=True, encoding="utf-8").stdout
+        ajuda = subprocess.run([sys.executable, os.path.join(HERE, "time_cli.py"), "--help"], capture_output=True, text=True, encoding="utf-8").stdout
         self.assertIn("the whole Time:", ajuda)
         self.assertIn("the whole Time in one view", ajuda)
         self.assertNotIn("fleet", ajuda.lower())

@@ -8,7 +8,7 @@ O vigia de cada máquina chama o `lavish-axi` para ouvir a Mesa. Sem o programa 
 - **PC:** `npm install -g lavish-axi@0.1.99`. O programa vai para `%APPDATA%\npm`, que já está no PATH.
 - **Outra máquina:** o mesmo comando do PC, com o npm dela.
 
-A versão tem de ser a de `VERSAO_DO_LAVISH` em `scripts/crew_mesa.py`. O vigia usa o programa que achar no PATH e só cai no `npx` se ele faltar.
+A versão tem de ser a de `VERSAO_DO_LAVISH` em `scripts/time_mesa.py`. O vigia usa o programa que achar no PATH e só cai no `npx` se ele faltar.
 
 ## Quando o vigia chama o lavish-axi
 

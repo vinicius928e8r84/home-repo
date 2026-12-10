@@ -29,6 +29,7 @@ CATEGORIA = "Categoria: recurso"
 CAMINHOS_DE_TESTE = (
     "scripts/freios/freios.py",
     ".github/workflows/freios.yml",
+    "scripts/time_cli.py",
     "scripts/crew.py",
     ".pi/extensions/fm-calm.ts",
     "model_routing.json",

@@ -13,7 +13,7 @@ Os testes rodaram numa sessão Herdr à parte (`herdr --session crewtest server`
 - **O Pi já abre com id fixo.** `pi --session-id <id>` abre a sessão com esse id da pasta atual ou a cria se não existe. O modelo e o nível de raciocínio voltam da própria sessão. Extensões (`-e`), `--approve` e as variáveis de ambiente não ficam na sessão: quem reabre tem de passá-las de novo.
 - **O restore do Herdr reabre o worker pela metade.** Ele digita `pi --session '<caminho>'` no shell do painel, na mesma pasta e com o mesmo id de painel. Não passa `-e` nem `--approve` e não refaz as variáveis do `--env` (`CREW_STATE_FILE`, `CREW_AGENT_NAME`), que o `session.json` não guarda.
 - **O report do crew não prevalece.** Enquanto a integração `herdr:pi` é dona da sessão do painel, o Herdr descarta os reports com `--source crew`. Mandar um comando de retomada por eles dá `resume_not_accepted`. Só um report com a fonte `herdr:pi` consegue gravar o comando, e a doc reserva esse prefixo ao próprio Herdr.
-- **Recomendação:** desligar `resume_agents_on_restore` no PC e deixar o crew reabrir (D40), sempre com o mesmo comando do spawn mais `--session-id <nome>`. Para um `pi` rodado dentro do painel não gravar no estado do pai, o `crew-state.ts` só grava quando o id da sessão é o `CREW_AGENT_NAME`.
+- **Recomendação:** desligar `resume_agents_on_restore` no PC e deixar o crew reabrir (D40), sempre com o mesmo comando do spawn mais `--session-id <nome>`. Para um `pi` rodado dentro do painel não gravar no estado do pai, o `time-state.ts` só grava quando o id da sessão é o `CREW_AGENT_NAME`.
 
 ## 1. O Pi: id fixo, o que volta e o que não volta
 
@@ -36,7 +36,7 @@ Fonte: [`docs/cli.md` (*Sessions*)](https://github.com/earendil-works/pi/blob/v1
 
 ### O que não volta
 
-- **Extensões.** O `-e <arquivo>` vale só para o processo. Na retomada, o Pi carrega as extensões globais (`~/.pi/agent/extensions`) e as do projeto (`.pi/extensions`, se a pasta for confiável), e não o `crew-state.ts` do home-repo, que entra por `-e` nos outros repos.
+- **Extensões.** O `-e <arquivo>` vale só para o processo. Na retomada, o Pi carrega as extensões globais (`~/.pi/agent/extensions`) e as do projeto (`.pi/extensions`, se a pasta for confiável), e não o `time-state.ts` do home-repo, que entra por `-e` nos outros repos.
 - **`--approve`.** "Trusts project-local configuration and resources for this process" ([`docs/cli.md`](https://github.com/earendil-works/pi/blob/v1.6.0/packages/coding-agent/docs/cli.md)). Sem ele, o Pi segue o `~/.pi/agent/trust.json` ([`docs/security.md`, *How Pi chooses a trust decision*](https://github.com/earendil-works/pi/blob/v1.6.0/packages/coding-agent/docs/security.md#how-pi-chooses-a-trust-decision)):
   - No PC, `%USERPROFILE%\worktrees` está confiável, e a decisão da pasta-mãe vale para as filhas. Por isso a falta do `--approve` não trava o worker lá.
   - Na VPS, o `trust.json` não tem `~/worktrees`. Sem `--approve`, o Pi pergunta (no modo TUI) e o worker fica parado na pergunta.
@@ -57,7 +57,7 @@ Fontes: [Session state and restore](https://raw.githubusercontent.com/herdrdev/h
 
 - Ficam no `session.json` só `cwd`, `agent_name`, `agent_session` (`source`, `agent`, `kind`, `value`) e, quando houver, `agent_resume`. Isso vale para as 13 abas da sessão padrão e também se conferiu na sessão de teste.
 - **O `--env` da aba não fica.** Uma aba criada com `--env CREW_STATE_FILE=…` voltou só com `cwd`. É por isso que o worker volta sem `CREW_STATE_FILE`.
-- **O `crew-state.ts` também não volta.** O comando restaurado não tem `-e`. Num worktree do home-repo, o `crew-state.ts` ainda carrega como extensão do projeto, mas sem `CREW_STATE_FILE` ele cai no ramo do chief (`pane && isHomeRepo(cwd)`): grava em `state/crew/_chief/<painel>.json` e renomeia o painel para `chief`.
+- **O `time-state.ts` também não volta.** O comando restaurado não tem `-e`. Num worktree do home-repo, o `time-state.ts` ainda carrega como extensão do projeto, mas sem `CREW_STATE_FILE` ele cai no ramo do chief (`pane && isHomeRepo(cwd)`): grava em `state/crew/_chief/<painel>.json` e renomeia o painel para `chief`.
 - **O id do painel continua o mesmo.** O `session.json` guarda `public_pane_numbers` e o id da área de trabalho. No teste, `w1:p1` e `w1:p2` voltaram com os mesmos ids. O `meta["pane"]` do crew continua valendo.
 - **Uma referência velha cai.** Uma referência que não existe mais volta como shell comum ("Unsupported, missing, invalid, duplicated, or stale session references restore as normal shells").
 
@@ -68,7 +68,7 @@ Não houve como reproduzir aqui. O código e a doc dão duas causas prováveis, 
 - A referência da sessão não vale mais: o `.jsonl` foi apagado, ou o worker caiu antes da primeira mensagem e o arquivo nunca existiu. O painel volta como shell.
 - O Herdr apaga o agente do painel quando "the pane is back at its idle shell prompt" ([`add-herdr-support.mdx`, *Release on exit*](https://raw.githubusercontent.com/herdrdev/herdr/v0.9.5/docs/next/website/src/content/docs/add-herdr-support.mdx)). Entre o shell voltar e o pi subir, `herdr pane get` não diz `pi`.
 
-O vigia lê o `agent` do painel (`worker_view` em [`scripts/crew.py`](../../scripts/crew.py)) e marca `not_pi` quando ele vem diferente de `pi`.
+O vigia lê o `agent` do painel (`worker_view` em [`scripts/time_cli.py`](../../scripts/time_cli.py)) e marca `not_pi` quando ele vem diferente de `pi`.
 
 ### O report do crew prevalece sobre o da integração?
 
@@ -85,7 +85,7 @@ O motivo está no código:
 - Em `set_hook_authority_at` ([linha 743](https://github.com/herdrdev/herdr/blob/v0.9.5/src/terminal/state.rs#L743)), um report de outra fonte só toma o painel se `agent_resume::plan(source, …)` existir para ela. Esse plano só existe para as fontes oficiais `herdr:*` (`agent_resume.rs`, `plan`, primeira linha). Para `crew`, o report é ignorado.
 - `can_record_reported_resume` ([linha 1933](https://github.com/herdrdev/herdr/blob/v0.9.5/src/terminal/state.rs#L1933)) só aceita um comando da fonte que segura o painel.
 
-Consequência para hoje: os `report-agent` e `release-agent` com `--source crew` que o `crew-state.ts` manda não fazem nada nos painéis em que a integração pi roda. O estado na barra lateral vem da integração. O `herdr agent rename` funciona, porque roda no retorno do report, dê o report certo ou não.
+Consequência para hoje: os `report-agent` e `release-agent` com `--source crew` que o `time-state.ts` manda não fazem nada nos painéis em que a integração pi roda. O estado na barra lateral vem da integração. O `herdr agent rename` funciona, porque roda no retorno do report, dê o report certo ou não.
 
 **O que prevalece, testado:** um `report-agent-session` com `--source herdr:pi --agent pi`, o caminho da sessão atual e `-- pi --session-id crewtest-a --approve`.
 
@@ -104,7 +104,7 @@ Com ele desligado, o Herdr ainda restaura áreas de trabalho, abas, painéis, pa
 
 - Todo processo filho herda o ambiente do painel. Num shell do worker (o `bash` do próprio Pi), estão `CREW_STATE_FILE`, `CREW_AGENT_NAME`, `HERDR_ENV=1` e `HERDR_PANE_ID`: conferido com `env` neste painel.
 - O Pi só troca as variáveis da sessão: a ferramenta `bash` apaga e regrava `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL` e `PI_REASONING_LEVEL` (`dist/core/tools/bash.js` linha 161; [`src/core/tools/bash.ts`](https://github.com/earendil-works/pi/blob/v1.6.0/packages/coding-agent/src/core/tools/bash.ts)). As do crew passam intactas.
-- O `crew-state.ts` lê `process.env.CREW_STATE_FILE` no `session_start`. Um `pi -p` rodado de dentro do worker grava `idle` e depois `gone` no `state.json` do worker, e o vigia o vê fechado.
+- O `time-state.ts` lê `process.env.CREW_STATE_FILE` no `session_start`. Um `pi -p` rodado de dentro do worker grava `idle` e depois `gone` no `state.json` do worker, e o vigia o vê fechado.
 - `PI_CODING_AGENT` não serve de sinal: o Pi o põe em `true` no próprio processo ao subir (`dist/cli/setup.js` linha 5; [`src/cli/setup.ts`](https://github.com/earendil-works/pi/blob/v1.6.0/packages/coding-agent/src/cli/setup.ts)), seja ele filho ou não.
 - A integração do Herdr já se protege: ela só reporta no modo TUI (`if (ctx?.mode !== "tui") return;` em `herdr-agent-state.ts`), e um `pi -p` filho não é TUI.
 
@@ -119,13 +119,13 @@ O spawn passa a abrir com o id fixo, e a retomada usa o mesmo comando:
 
 ```
 # no worktree do worker, num painel com --env CREW_STATE_FILE=… --env CREW_AGENT_NAME=<nome>
-pi --session-id <nome> --approve -e "<home-repo>/.pi/extensions/crew-state.ts" --model <modelo>:<nível>
+pi --session-id <nome> --approve -e "<home-repo>/.pi/extensions/time-state.ts" --model <modelo>:<nível>
 ```
 
 - **Na retomada, sem `--model`.** O modelo e o raciocínio voltam da sessão (seção 1), e assim uma troca feita no meio do trabalho não se perde.
-- **Painel.** Se o painel restaurado ainda existe (mesmo id, shell no worktree), o crew não consegue lhe devolver o `--env`. Feche-o e abra uma aba nova com `--env`, como no spawn, e atualize `meta["pane"]`. A alternativa é o `crew-state.ts` deduzir o arquivo de estado do id da sessão, sem variável.
+- **Painel.** Se o painel restaurado ainda existe (mesmo id, shell no worktree), o crew não consegue lhe devolver o `--env`. Feche-o e abra uma aba nova com `--env`, como no spawn, e atualize `meta["pane"]`. A alternativa é o `time-state.ts` deduzir o arquivo de estado do id da sessão, sem variável.
 - **Sem reenviar o brief.** A conversa já o tem. Mande só um aviso curto de que o worker voltou.
-- **VPS.** O mesmo comando, com o `PATH`/`pi` de `crew_remote.py`. Lá o `--approve` é obrigatório (seção 1).
+- **VPS.** O mesmo comando, com o `PATH`/`pi` de `time_remote.py`. Lá o `--approve` é obrigatório (seção 1).
 - **Herdr do PC.** `[session] resume_agents_on_restore = false`, para que só o crew reabra e não haja dois donos.
 - **Nome que se repete.** `--session-id` reabre qualquer sessão antiga com o mesmo id na mesma pasta. Se uma tarefa for refeita com o mesmo nome e o mesmo caminho de worktree, o spawn tem de checar antes que não existe sessão com esse id, ou apagá-la no `close`.
 
@@ -136,4 +136,4 @@ pi --session-id <nome> --approve -e "<home-repo>/.pi/extensions/crew-state.ts" -
 3. **Reinício do PC.** Pelo caminho da D42 (tarefa do Agendador no logon), com o crew reabrindo chief e workers.
 4. **VPS.** `--session-id` no Pi 1.5.2 e retomada depois de reiniciar o `crew-herdr.service`. Lá não há integração pi nem comando de retomada no Herdr 0.9.1.
 5. **`not_pi` depois do restore.** Reproduzir para ver qual das duas causas da seção 2 acontece, ou se é outra.
-6. **Os dois guardas do `crew-state.ts` da seção 3.** Um `pi -p` dentro de um worker não pode mexer no `state.json` dele, e o chief tem de continuar gravando.
+6. **Os dois guardas do `time-state.ts` da seção 3.** Um `pi -p` dentro de um worker não pode mexer no `state.json` dele, e o chief tem de continuar gravando.

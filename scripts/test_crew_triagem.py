@@ -18,7 +18,7 @@ class TriagemCase(CrewCase):
     def setUp(self):
         super().setUp()
         self.abertas = {}
-        self.modulo = self.crew.module("crew_triagem")
+        self.modulo = self.crew.module("time_triagem")
         self.modulo.listar = self.listar
         repos = os.environ["CREW_REPOS"]
         with open(repos, "w") as f:

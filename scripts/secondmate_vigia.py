@@ -105,7 +105,7 @@ def entregar(achados, vistos, secondmates):
 def rodada():
     os.makedirs(pasta(), exist_ok=True)
     with open(os.path.join(pasta(), "vigia.lock"), "a+b") as trava:
-        if not crew.module("crew_fila").tentar_travar(trava):
+        if not crew.module("time_fila").tentar_travar(trava):
             return dict(ok=True, ocupado=True)
         return rodada_travada()
 

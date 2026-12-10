@@ -41,7 +41,7 @@ class IdsDeChamadasSimultaneas(DonoCase):
 
 class TravaPresa(DonoCase):
     def segurar(self, caminho):
-        fila = self.crew.module("crew_fila")
+        fila = self.crew.module("time_fila")
         fila.ESPERA_DA_TRAVA_SEGUNDOS = 0.3
         pronta, solta = threading.Event(), threading.Event()
 

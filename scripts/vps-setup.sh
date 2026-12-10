@@ -202,7 +202,7 @@ else
 fi
 "$PI" list </dev/null
 
-step "lavish-axi for the Mesa (global, in $HOME/.local/bin, so the vigia does not pay for npx on every round; keep in step with VERSAO_DO_LAVISH in scripts/crew_mesa.py)"
+step "lavish-axi for the Mesa (global, in $HOME/.local/bin, so the vigia does not pay for npx on every round; keep in step with VERSAO_DO_LAVISH in scripts/time_mesa.py)"
 LAVISH_VERSION="${LAVISH_VERSION:-0.1.99}"
 if [ "$(lavish-axi --version 2>/dev/null | tail -1 || true)" = "$LAVISH_VERSION" ]; then
   echo "already there"
@@ -224,10 +224,10 @@ clone_or_fetch "$HOME/home-repo" home-repo
 clone_or_fetch "$HOME/Nova-AI" Nova-AI
 clone_or_fetch "$HOME/PerpetualMiner" PerpetualMiner
 
-step "compaction override in $PI_AGENT_DIR/settings.json for every model of model_routing.json (scripts/crew_compactacao.py from origin/main)"
+step "compaction override in $PI_AGENT_DIR/settings.json for every model of model_routing.json (scripts/time_compactacao.py from origin/main)"
 routing="$(mktemp)"
 git -C "$HOME/home-repo" show origin/main:model_routing.json > "$routing"
-git -C "$HOME/home-repo" show origin/main:scripts/crew_compactacao.py | python3 - --pi "$PI" "$PI_AGENT_DIR" --roteamento "$routing"
+git -C "$HOME/home-repo" show origin/main:scripts/time_compactacao.py | python3 - --pi "$PI" "$PI_AGENT_DIR" --roteamento "$routing"
 rm -f "$routing"
 
 step "herdr bridge for the PC machine (scripts/vps-ponte.sh from origin/main)"
@@ -241,7 +241,7 @@ mv -f "$CREW_HOME/bin/ceifador-ssh.new" "$CREW_HOME/bin/ceifador-ssh"
 { crontab -l 2>/dev/null | grep -v 'ceifador-ssh' || true; echo "*/5 * * * * $CREW_HOME/bin/ceifador-ssh >> $HOME/.cache/ceifador-ssh/log 2>&1"; } | crontab -
 crontab -l | grep 'ceifador-ssh'
 
-step "quota-axi $QUOTA_AXI_VERSION (reads the Claude quota for scripts/crew_cota.py) and ruff $RUFF_VERSION (freios; ruff is linked into /usr/local/bin)"
+step "quota-axi $QUOTA_AXI_VERSION (reads the Claude quota for scripts/time_cota.py) and ruff $RUFF_VERSION (freios; ruff is linked into /usr/local/bin)"
 if [ "$(quota-axi --version 2>/dev/null || true)" = "$QUOTA_AXI_VERSION" ]; then
   echo "quota-axi already there"
 else

@@ -8,12 +8,12 @@ import unittest
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
-import crew_painel
-import crew_remote
-import crew_sessao
+import time_painel
+import time_remote
+import time_sessao
 import test_crew_remote as remoto
 
-from scripts.crew_pasta import pasta_temporaria, sem_o_time
+from scripts.time_pasta import pasta_temporaria, sem_o_time
 
 AGORA = None
 CATALOGO = {"anthropic": {"models": [{"id": "claude-opus-5-5", "name": "Claude Opus 5.5", "contextWindow": 1000000}]}}
@@ -67,7 +67,7 @@ class Base(unittest.TestCase):
         return os.path.join(self.tmp, "worktrees", nome)
 
     def sessao(self, nome, arquivo, *linhas):
-        pasta = crew_sessao.pasta_da_sessao(self.worktree(nome))
+        pasta = time_sessao.pasta_da_sessao(self.worktree(nome))
         gravar(os.path.join(self.pi, "sessions", pasta, arquivo + ".jsonl"), "\n".join(linhas) + "\n")
 
     def worker(self, nome, estado="idle", minutos=5, **campos):
@@ -80,13 +80,13 @@ class Base(unittest.TestCase):
     def painel(self, metas, decisoes=None, fechados=False):
         os.environ["PI_CODING_AGENT_DIR"] = self.pi
         self.addCleanup(os.environ.pop, "PI_CODING_AGENT_DIR", None)
-        return crew_painel.painel(metas, decisoes or {}, self.estado, fechados).splitlines()
+        return time_painel.painel(metas, decisoes or {}, self.estado, fechados).splitlines()
 
 
 class SessaoTest(Base):
     def test_contexto_e_modelo_da_ultima_resposta(self):
         self.sessao("a", "1", cabeca(50), resposta(40, 2, 100, lido=1000, escrito=500), resposta(30, 2, 300, lido=50000, escrito=1000))
-        achado = crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))
+        achado = time_sessao.resumo(self.pi, self.worktree("a"), iso(60))
         self.assertEqual((achado["modelo"], achado["nome"], achado["esforco"]), ("claude-opus-5-5", "Claude Opus 5.5", "medium"))
         self.assertEqual(achado["contexto"], 2 + 300 + 50000 + 1000)
         self.assertEqual(achado["compacta_em"], 150000)
@@ -94,17 +94,17 @@ class SessaoTest(Base):
     def test_o_ajuste_do_worktree_vence_o_global(self):
         gravar(os.path.join(self.worktree("a"), ".pi", "settings.json"), json.dumps({"compaction": {"modelOverrides": {"claude-bridge/claude-opus-5-5": {"reserveTokens": 900000}}}}))
         self.sessao("a", "1", cabeca(50), resposta(40))
-        self.assertEqual(crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))["compacta_em"], 100000)
+        self.assertEqual(time_sessao.resumo(self.pi, self.worktree("a"), iso(60))["compacta_em"], 100000)
 
     def test_sem_ajuste_vale_a_reserva_padrao_do_pi(self):
         os.remove(os.path.join(self.pi, "settings.json"))
         self.sessao("a", "1", cabeca(50), resposta(40))
-        self.assertEqual(crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))["compacta_em"], 1000000 - crew_sessao.RESERVA_PADRAO)
+        self.assertEqual(time_sessao.resumo(self.pi, self.worktree("a"), iso(60))["compacta_em"], 1000000 - time_sessao.RESERVA_PADRAO)
 
     def test_new_abre_outro_arquivo_e_compactacoes_somam(self):
         self.sessao("a", "1", cabeca(50), resposta(45, lido=140000), compactacao(44, 150000), resposta(43, lido=20000))
         self.sessao("a", "2", cabeca(30), resposta(25, lido=90000), compactacao(20, 151000))
-        achado = crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))
+        achado = time_sessao.resumo(self.pi, self.worktree("a"), iso(60))
         self.assertEqual(achado["sessoes"], 2)
         self.assertEqual([c["antes"] for c in achado["compactacoes"]], [150000, 151000])
         self.assertTrue(achado["depois_de_compactar"])
@@ -113,16 +113,16 @@ class SessaoTest(Base):
     def test_sessao_anterior_a_abertura_do_worker_nao_conta(self):
         self.sessao("a", "velha", cabeca(500), resposta(499, lido=900), compactacao(498, 1))
         self.sessao("a", "nova", cabeca(50), resposta(40, lido=10))
-        achado = crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))
+        achado = time_sessao.resumo(self.pi, self.worktree("a"), iso(60))
         self.assertEqual((achado["sessoes"], achado["compactacoes"], achado["contexto"]), (1, [], 112))
 
     def test_resposta_com_erro_guarda_a_mensagem_e_o_contexto_anterior(self):
         self.sessao("a", "1", cabeca(50), resposta(40, lido=7000), resposta(30, 0, 0, parou="error", errorMessage="401 authentication_error"))
-        achado = crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))
+        achado = time_sessao.resumo(self.pi, self.worktree("a"), iso(60))
         self.assertEqual((achado["erro"], achado["contexto"]), ("401 authentication_error", 7102))
 
     def test_sem_sessao_nao_quebra(self):
-        achado = crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))
+        achado = time_sessao.resumo(self.pi, self.worktree("a"), iso(60))
         self.assertEqual((achado["sessoes"], achado["modelo"], achado["contexto"]), (0, None, None))
 
 
@@ -131,17 +131,17 @@ class PainelTest(Base):
         self.sessao("home-x", "1", cabeca(50), resposta(40, lido=88000))
         linhas = self.painel([self.worker("home-x", "working", 12)])
         self.assertEqual(linhas[0], "Time: 1 workers · 0 precisam de atenção")
-        self.assertIn("home-x  home-repo · implement  Opus 5.5 medium  trabalhando · turno 12 min  aberto %s  faltam 62k até compactar" % crew_painel.hora(iso(60)), linhas[1])
+        self.assertIn("home-x  home-repo · implement  Opus 5.5 medium  trabalhando · turno 12 min  aberto %s  faltam 62k até compactar" % time_painel.hora(iso(60)), linhas[1])
 
     def test_compactacoes_aparecem_com_a_hora(self):
         self.sessao("home-x", "1", cabeca(50), resposta(40, lido=140000), compactacao(30, 150000), resposta(20, lido=30000), compactacao(10, 151000), resposta(5, lido=20000))
         texto = self.painel([self.worker("home-x", "working")])[1]
-        self.assertIn("faltam 130k até compactar · 2 compactações (%s, %s)" % (crew_painel.hora(utc(30)), crew_painel.hora(utc(10))), texto)
+        self.assertIn("faltam 130k até compactar · 2 compactações (%s, %s)" % (time_painel.hora(utc(30)), time_painel.hora(utc(10))), texto)
 
     def test_logo_apos_compactar_diz_a_hora_em_vez_do_resto(self):
         self.sessao("home-x", "1", cabeca(50), resposta(40, lido=140000), compactacao(3, 150000))
         texto = self.painel([self.worker("home-x", "working")])[1]
-        self.assertIn("compactou às %s · 1 compactação (%s)" % (crew_painel.hora(utc(3)), crew_painel.hora(utc(3))), texto)
+        self.assertIn("compactou às %s · 1 compactação (%s)" % (time_painel.hora(utc(3)), time_painel.hora(utc(3))), texto)
 
     def test_sem_resposta_ainda_usa_o_meta_e_modelo_fora_do_catalogo_leva_o_id(self):
         self.assertIn("Opus 5.5 medium", self.painel([self.worker("home-x")])[1])
@@ -215,7 +215,7 @@ class PainelTest(Base):
 
     def test_worker_da_vps_le_a_sessao_espelhada(self):
         self.sessao("home-v", "1", cabeca(50), resposta(40, lido=100000))
-        gravar(os.path.join(self.estado, "home-v", "session.json"), json.dumps(crew_sessao.resumo(self.pi, self.worktree("home-v"), iso(60))))
+        gravar(os.path.join(self.estado, "home-v", "session.json"), json.dumps(time_sessao.resumo(self.pi, self.worktree("home-v"), iso(60))))
         os.rename(os.path.join(self.pi, "sessions"), os.path.join(self.pi, "sessoes-da-vps"))
         meta = self.worker("home-v", "working", host="vps")
         self.assertIn("faltam 50k até compactar", self.painel([meta])[1])
@@ -238,7 +238,7 @@ class ComandoTest(Base):
         meta = self.worker("home-x", "working")
         gravar(os.path.join(self.estado, "home-x", "meta.json"), json.dumps(meta))
         env = dict(sem_o_time(os.environ), CREW_STATE_DIR=self.estado, PI_CODING_AGENT_DIR=self.pi)
-        saida = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "crew.py"), "time"], env=env, capture_output=True, text=True, encoding="utf-8")
+        saida = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "time_cli.py"), "time"], env=env, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(saida.returncode, 0, saida.stderr)
         self.assertIn("home-x  home-repo · implement  Opus 5.5 medium  trabalhando", saida.stdout)
         self.assertIn("faltam 62k até compactar", saida.stdout)
@@ -250,13 +250,13 @@ class PuxarSessaoDaVpsTest(Base):
         pi = os.path.join(vps, ".local", "share", "crew", "pi-agent")
         gravar(os.path.join(pi, "models-store.json"), json.dumps(CATALOGO))
         trabalho = os.path.join(vps, "worktrees", "home-repo-v")
-        gravar(os.path.join(pi, "sessions", crew_sessao.pasta_da_sessao(trabalho), "1.jsonl"), "\n".join([cabeca(50), resposta(40, lido=120000)]) + "\n")
+        gravar(os.path.join(pi, "sessions", time_sessao.pasta_da_sessao(trabalho), "1.jsonl"), "\n".join([cabeca(50), resposta(40, lido=120000)]) + "\n")
         gravar(os.path.join(self.tmp, "fake_ssh.py"), remoto.FAKE_SSH)
         os.environ.update(FAKE_VPS_HOME=vps, CREW_SSH=json.dumps([sys.executable, "-I", os.path.join(self.tmp, "fake_ssh.py")]))
         self.addCleanup(lambda: [os.environ.pop(k, None) for k in ("FAKE_VPS_HOME", "CREW_SSH")])
         gravar(os.path.join(vps, "crew-state", "home-v", "state.json"), "{}")
         meta = dict(remote_dir=os.path.join(vps, "crew-state", "home-v"), worktree=trabalho, started=iso(60))
-        achado = json.loads(crew_remote.pull("vps", [meta])[meta["remote_dir"]]["session"])
+        achado = json.loads(time_remote.pull("vps", [meta])[meta["remote_dir"]]["session"])
         self.assertEqual((achado["nome"], achado["contexto"], achado["compacta_em"]), ("Claude Opus 5.5", 120102, 983616))
 
 

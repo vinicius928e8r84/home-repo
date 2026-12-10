@@ -11,7 +11,7 @@ Usar os dois, cada um no que faz melhor:
 - **Cabeçalhos do bridge** para o rodapé do Pi e para gravar a cota a cada chamada de modelo. Não custam nada e chegam no mesmo instante em que o uso muda, mas só existem enquanto alguma sessão está chamando o modelo.
 - **quota-axi** (ou a mesma chamada que ele faz) no vigia, de tempos em tempos, para a leitura não envelhecer quando a frota está parada e para os detalhes do Extra Usage, que os cabeçalhos não trazem.
 
-Os dois gravam o mesmo arquivo, `state/crew/_cota.json`, no formato da seção [Formato de leitura](#formato-de-leitura). Quem lê (o vigia, `crew.py time`, a olhada do dono) só lê esse arquivo.
+Os dois gravam o mesmo arquivo, `state/crew/_cota.json`, no formato da seção [Formato de leitura](#formato-de-leitura). Quem lê (o vigia, `time_cli.py time`, a olhada do dono) só lê esse arquivo.
 
 ## 1. O que o quota-axi mede e de onde lê
 
@@ -57,8 +57,8 @@ No mesmo minuto, `/api/oauth/usage` deu `seven_day.utilization: 41.0` e reset `2
 ## 3. Como mostrar no Pi do chief e onde gravar
 
 - O Pi dá `ctx.ui.setStatus(chave, texto)` para uma linha de status no rodapé, `setWidget` para linhas acima ou abaixo do editor e `setFooter` para trocar o rodapé inteiro. Fonte: [`docs/extensions.md` do Pi, seção "Widgets, Status, and Footer"](https://github.com/earendil-works/pi/blob/v1.6.0/packages/coding-agent/docs/extensions.md#widgets-status-and-footer). O `after_provider_response` dá `event.status` e `event.headers`, e "a disponibilidade dos cabeçalhos depende do provedor" ([mesma doc, seção do hook](https://github.com/earendil-works/pi/blob/v1.6.0/packages/coding-agent/docs/extensions.md#after_provider_response)). Toda a frota roda pelo `claude-bridge` ([`model_routing.json`](../../model_routing.json)), que os entrega.
-- Recomendação: `setStatus("cota", "sem 41% · 5h —")`, não `setFooter`, que apagaria o rodapé atual. O lugar natural é o `crew-state.ts` (já carregado no chief e em cada worker) ou uma extensão nova ao lado em `.pi/extensions/`.
-- A mesma extensão grava `state/crew/_cota.json` a cada cabeçalho, junto do `_chief/` que o `crew-state.ts` já usa. Como a cota é da conta, não do worker, o arquivo é um só: quem grava por último ganha, e o campo `at` diz a idade.
+- Recomendação: `setStatus("cota", "sem 41% · 5h —")`, não `setFooter`, que apagaria o rodapé atual. O lugar natural é o `time-state.ts` (já carregado no chief e em cada worker) ou uma extensão nova ao lado em `.pi/extensions/`.
+- A mesma extensão grava `state/crew/_cota.json` a cada cabeçalho, junto do `_chief/` que o `time-state.ts` já usa. Como a cota é da conta, não do worker, o arquivo é um só: quem grava por último ganha, e o campo `at` diz a idade.
 - O vigia, quando o arquivo passar de uns 30 min sem atualizar, roda `quota-axi --provider claude --json` e regrava o arquivo com `fonte: "quota-axi"`.
 
 ## Formato de leitura

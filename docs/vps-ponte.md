@@ -42,7 +42,7 @@ Conferência, na VPS: `ps -eo pid,ppid,args | grep 'herdr.*server'` deve mostrar
 
 ## Retomada dos panes
 
-O spawn abre o Worker com `pi --session-id <nome do Worker>`, então a Retomada acha a mesma conversa pelo nome. O `crew-state.ts` não registra mais no Herdr o comando que reabre o pane: o caminho para reabrir é um só, o comando do spawn.
+O spawn abre o Worker com `pi --session-id <nome do Worker>`, então a Retomada acha a mesma conversa pelo nome. O `time-state.ts` não registra mais no Herdr o comando que reabre o pane: o caminho para reabrir é um só, o comando do spawn.
 
 Para o Herdr não reabrir os panes por conta própria (e perder o contexto, como em 23/11), o Herdr do PC e o da VPS ficam com o restore de agentes desligado, no `config.toml` de cada um:
 

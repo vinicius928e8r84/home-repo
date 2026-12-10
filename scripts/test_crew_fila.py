@@ -15,9 +15,9 @@ SEM_DISCO = "disco: 0,2 GB livres (mínimo 10)"
 class FilaCase(VigiaCase):
     def setUp(self):
         super().setUp()
-        self.crew.module("crew_recursos").aqui = lambda: "pc"
+        self.crew.module("time_recursos").aqui = lambda: "pc"
         self.clonado, self.vps_fora, self.ssh_feitos = True, False, []
-        self.crew.module("crew_remote").ssh = self.ssh
+        self.crew.module("time_remote").ssh = self.ssh
         self.recursos()
 
     def ssh(self, host, comando, step="remote", stdin=None):
@@ -48,7 +48,7 @@ class FilaCase(VigiaCase):
     def fila(self, **extra):
         campos = dict(liberar=None, andar=False)
         with contextlib.redirect_stdout(io.StringIO()):
-            return self.crew.module("crew_fila").comando(types.SimpleNamespace(**dict(campos, **extra)))["fila"]
+            return self.crew.module("time_fila").comando(types.SimpleNamespace(**dict(campos, **extra)))["fila"]
 
     def nomes_na_fila(self):
         return [t["name"] for t in self.fila()]
@@ -171,7 +171,7 @@ class QuandoOVigiaAbreAFila(FilaCase):
     def test_duas_rodadas_com_a_mesma_leitura_abrem_a_tarefa_uma_vez(self):
         self.enfileirar("job")
         self.recursos()
-        fila = self.crew.module("crew_fila")
+        fila = self.crew.module("time_fila")
         leitura = fila.ler_com_trava()
         fila.ler_com_trava = lambda: [dict(tarefa) for tarefa in leitura]
         fila.rodada()
@@ -407,7 +407,7 @@ class QuandoAFilaEDaMaquinaDeTrabalho(FilaCase):
         super().setUp()
         os.environ["CREW_CHIEF_EM"] = "vps"
         self.addCleanup(os.environ.pop, "CREW_CHIEF_EM", None)
-        mock.patch.object(self.crew.module("crew_empurrar"), "enviar", lambda pacote: dict(ok=True, cursor=0)).start()
+        mock.patch.object(self.crew.module("time_empurrar"), "enviar", lambda pacote: dict(ok=True, cursor=0)).start()
         self.addCleanup(mock.patch.stopall)
 
     def test_o_vigia_da_maquina_anda_a_fila_local_quando_a_folga_volta(self):
@@ -424,7 +424,7 @@ class QuandoAFilaEDaMaquinaDeTrabalho(FilaCase):
     def test_tarefa_que_entra_na_fila_pela_vps_liga_o_vigia_da_maquina(self):
         ligados = []
         os.environ.pop("HERDR_PANE_ID", None)
-        with mock.patch.object(self.crew.module("crew_frota"), "iniciar_vigia", lambda: ligados.append("maquina")),                 mock.patch.object(self.crew, "watcher_alive", lambda: False):
+        with mock.patch.object(self.crew.module("time_frota"), "iniciar_vigia", lambda: ligados.append("maquina")),                 mock.patch.object(self.crew, "watcher_alive", lambda: False):
             self.recursos(folga=False, motivo=SEM_MEMORIA)
             self.assertTrue(self.spawn("job")["queued"])
         self.assertEqual(ligados, ["maquina"])

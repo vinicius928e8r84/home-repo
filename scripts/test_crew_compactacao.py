@@ -6,12 +6,12 @@ import sys
 import tempfile
 import unittest
 
-from scripts import crew_compactacao as compactacao
+from scripts import time_compactacao as compactacao
 from scripts import pi_falso
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
-CLI = os.path.join(SCRIPTS, "crew_compactacao.py")
+CLI = os.path.join(SCRIPTS, "time_compactacao.py")
 OPUS, SONNET, FABLE = "claude-bridge/claude-opus-5-5", "claude-bridge/claude-sonnet-5-5", "claude-bridge/claude-fable-5-2"
 ROTEAMENTO = dict(
     routes=dict(plan=dict(model=OPUS, thinking="medium"), implement=dict(model=SONNET, thinking="high"), review=dict(model=OPUS, thinking="low")),
@@ -64,10 +64,10 @@ class Modelos(PastaDoPi):
         self.assertTrue(all("/" in modelo for modelo in modelos))
 
     def test_a_reserva_e_lida_como_o_painel_le(self):
-        from scripts import crew_sessao
+        from scripts import time_sessao
         compactacao.garantir(self.pasta, [SONNET], self.pi)
         provedor, modelo = SONNET.split("/")
-        self.assertEqual(crew_sessao.reserva_de(self.pasta, self.pasta, provedor, modelo), 850000)
+        self.assertEqual(time_sessao.reserva_de(self.pasta, self.pasta, provedor, modelo), 850000)
         self.assertTrue(compactacao.tem_reserva(compactacao.ler_settings(self.pasta), SONNET))
 
 
@@ -210,7 +210,7 @@ class LinhaDeComando(PastaDoPi):
         self.assertEqual(self.ler(), settings_com(FABLE, OPUS, SONNET))
 
     def test_le_o_script_da_entrada_padrao_como_o_vps_setup_faz(self):
-        with open(os.path.join(SCRIPTS, "crew_compactacao.py"), encoding="utf-8") as f:
+        with open(os.path.join(SCRIPTS, "time_compactacao.py"), encoding="utf-8") as f:
             codigo = f.read()
         saida = self.rodar("-", "--pi", self.pi, self.pasta, OPUS, entrada=codigo)
         self.assertEqual(saida.returncode, 0, saida.stderr)
@@ -246,7 +246,7 @@ class SetupDoVps(PastaDoPi):
         repo = os.path.join(casa, "home-repo")
         os.makedirs(os.path.join(repo, "scripts"))
         shutil.copy(os.path.join(ROOT, "model_routing.json"), repo)
-        shutil.copy(os.path.join(SCRIPTS, "crew_compactacao.py"), os.path.join(repo, "scripts"))
+        shutil.copy(os.path.join(SCRIPTS, "time_compactacao.py"), os.path.join(repo, "scripts"))
         ambiente = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
         for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "main"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
             subprocess.run(["git", "-C", repo, *argv], env=ambiente, check=True, capture_output=True)

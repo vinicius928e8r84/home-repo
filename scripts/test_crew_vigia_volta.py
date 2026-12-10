@@ -80,7 +80,7 @@ class VpsFora(CrewCase):
         os.environ["CREW_SSH"] = json.dumps([sys.executable, "-I", mudo, self.ligacoes])
         for n in range(3):
             self.add_worker(name="t-vps%d" % n, pane="@vps:w1:p%d" % (n + 1), host="vps", remote_dir="/home/f/crew-state/t-vps%d" % n)
-        remoto, falso = self.crew.module("crew_remote"), self.crew.herdr
+        remoto, falso = self.crew.module("time_remote"), self.crew.herdr
 
         def herdr(step, *args):
             host, sem_host = remoto.pane_on_host(args)
@@ -123,7 +123,7 @@ class GuardaComVigiaOcupado(CrewCase):
 
     def test_vigia_vivo_numa_volta_longa_nao_reprova_nem_e_religado(self):
         with open(os.path.join(self.state, "watch.lock"), "a+b") as do_vigia:
-            self.assertTrue(self.crew.module("crew_fila").tentar_travar(do_vigia))
+            self.assertTrue(self.crew.module("time_fila").tentar_travar(do_vigia))
             resposta = self.crew.cmd_guard(self.args)
         self.assertTrue(resposta["ok"])
         self.assertFalse(resposta["revived"])
@@ -135,7 +135,7 @@ class GuardaComVigiaOcupado(CrewCase):
         self.assertEqual(self.religados, ["w3:p3"])
         self.assertIn("wrote no heartbeat", caiu.exception.error)
         with open(os.path.join(self.state, "watch.lock"), "a+b") as depois:
-            self.assertTrue(self.crew.module("crew_fila").tentar_travar(depois))
+            self.assertTrue(self.crew.module("time_fila").tentar_travar(depois))
 
 
 if __name__ == "__main__":
