@@ -44,6 +44,13 @@ class LinhaCortada(CrewCase):
         segundo = self.eventos()
         self.assertEqual((segundo["events"], segundo["ilegiveis"]), ([], 0))
 
+    def test_events_espera_a_ultima_linha_que_ainda_esta_sendo_escrita(self):
+        self.escrever("events.jsonl", self.linha(kind="a"), '{"kind": "b", "worker": "t-j')
+        primeiro = self.eventos()
+        self.assertEqual(([e["kind"] for e in primeiro["events"]], primeiro["ilegiveis"]), (["a"], 0))
+        self.escrever("events.jsonl", 'ob"}\n')
+        self.assertEqual([e["kind"] for e in self.eventos()["events"]], ["b"])
+
     def test_events_que_falha_no_meio_nao_anda_o_cursor(self):
         self.escrever("events.jsonl", self.linha(kind="a"))
         self.eventos()
