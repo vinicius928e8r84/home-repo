@@ -5,14 +5,18 @@ from scripts.freios import registro_da_pr as registro
 from scripts.freios.github_api import QUEM_REGISTRA
 from scripts.freios.registro_texto import linhas_do_corpo, linhas_que_valem, trecho_da_secao
 
-CAMPOS = "number,title,state,isDraft,mergeable,baseRefName,headRefOid,body,author,comments,reviews,statusCheckRollup"
+CAMPOS = "number,title,state,isDraft,mergeable,baseRefName,headRefOid,body,author,comments,reviews,statusCheckRollup,files"
 NUNCA_MESCLAR = {
     ("PerpetualMiner", 637): "o dono disse para nunca mesclar a PerpetualMiner #637",
     ("PerpetualMiner", 380): "o dono disse para nunca mesclar a PerpetualMiner #380",
 }
 EXIGIDO_NA_PROVA = {
-    "cloakbrowser-perfis": ("LIC_OFF=1", "a Prova real da CloakBrowser só vale rodada com LIC_OFF=1 e o navegador oficial baixado na hora, e não diz LIC_OFF=1"),
+    "cloakbrowser-perfis": ("LIC_OFF=1", "a PR toca algo além de .github/, README, docs/ e testes (ou a lista de arquivos não veio), e a Prova real da CloakBrowser só vale rodada com LIC_OFF=1 e o "
+                                         "navegador oficial baixado na hora, mas nenhuma linha dela diz, sem negar, que rodou com LIC_OFF=1"),
 }
+DISPENSADOS = re.compile(r"^(\.github|docs)/|(^|/)README[^/]*$")
+DE_TESTE = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$")
+NEGACOES = {"não", "nao", "sem", "nem", "nunca"}
 ACOES = {
     "nunca": "nada: fica fora dos merges",
     "fechada": "nada: a PR não está aberta",
@@ -80,17 +84,32 @@ def falta_da_revisao(pr, regs):
     return ("precisa de revisão", falta) if falta else None
 
 
-def falta_exigida_na_prova(repo, corpo):
+def toca_o_motor(pr):
+    arquivos = pr.get("files")
+    if arquivos is None:
+        return True
+    return any(not DISPENSADOS.search(a["path"]) and not DE_TESTE.search(a["path"]) for a in arquivos)
+
+
+def afirma(linha, exigido):
+    for achado in re.finditer(re.escape(exigido) + r"(?!\d)", linha):
+        perto = re.findall(r"[^\s-]+", linha[:achado.start()])[-8:] + re.findall(r"[^\s-]+", linha[achado.end():])[:3]
+        if not NEGACOES & {palavra.strip("`*_()[],.;:!?\"'").lower() for palavra in perto}:
+            return True
+    return False
+
+
+def falta_exigida_na_prova(repo, pr):
     exigido = EXIGIDO_NA_PROVA.get(repo)
-    if not exigido:
+    if not exigido or not toca_o_motor(pr):
         return None
-    trecho = trecho_da_secao(linhas_do_corpo(corpo), registro.SECAO_DA_PROVA) or []
-    return None if exigido[0] in "\n".join(linha.crua for linha in trecho) else exigido[1]
+    trecho = trecho_da_secao(linhas_do_corpo(pr.get("body") or ""), registro.SECAO_DA_PROVA) or []
+    return None if any(afirma(linha.crua, exigido[0]) for linha in trecho) else exigido[1]
 
 
 def falta_da_prova(repo, pr):
     corpo = pr.get("body") or ""
-    falta = registro.falta_da_prova(corpo, pr["headRefOid"]) or falta_exigida_na_prova(repo, corpo)
+    falta = registro.falta_da_prova(corpo, pr["headRefOid"]) or falta_exigida_na_prova(repo, pr)
     return ("precisa de prova", falta) if falta else None
 
 
