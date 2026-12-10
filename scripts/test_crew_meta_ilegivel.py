@@ -3,9 +3,11 @@ import io
 import json
 import os
 import sys
+import types
 import unittest.mock
 
 from scripts.test_crew import CrewCase
+from scripts.test_crew_empurrar import MaquinaEmpurra
 
 
 class Saida(io.StringIO):
@@ -13,14 +15,19 @@ class Saida(io.StringIO):
         pass
 
 
+def cortar(estado, nome="t-torta"):
+    pasta = os.path.join(estado, nome)
+    os.makedirs(pasta)
+    with open(os.path.join(pasta, "meta.json"), "w", encoding="utf-8") as f:
+        f.write('{"name": "%s", "repo": "Test"' % nome)
+    return pasta
+
+
 class MetaIlegivel(CrewCase):
     def setUp(self):
         super().setUp()
         self.bom = self.add_worker(name="t-bom", pane="w4:p1")
-        self.torta = os.path.join(self.state, "t-torta")
-        os.makedirs(self.torta)
-        with open(os.path.join(self.torta, "meta.json"), "w", encoding="utf-8") as f:
-            f.write('{"name": "t-torta", "repo": "Test"')
+        self.torta = cortar(self.state)
 
     def rodar(self, *argv):
         saida, erro, codigo = Saida(), Saida(), 0
@@ -65,6 +72,55 @@ class MetaIlegivel(CrewCase):
         codigo, saida, _ = self.rodar("read", "t-ninguem")
         self.assertEqual(codigo, 1)
         self.assertIn("no worker named", json.loads(saida)["error"])
+
+
+class IlegivelPrecisaDeAtencao(MetaIlegivel):
+    def caminho(self):
+        return os.path.join(self.torta, "meta.json")
+
+    def test_o_time_mostra_o_ilegivel_com_o_caminho_e_o_conta_na_atencao(self):
+        codigo, saida, _ = self.rodar("time")
+        self.assertEqual(codigo, 0, saida)
+        linhas = saida.splitlines()
+        self.assertEqual(linhas[0], "Time: 2 workers · 1 precisam de atenção")
+        self.assertTrue(linhas[1].startswith("! t-torta"), linhas[1])
+        self.assertIn("meta.json ilegível em %s" % self.caminho(), linhas[1])
+
+    def test_a_mesa_em_texto_poe_o_ilegivel_em_com_problema(self):
+        codigo, saida, _ = self.rodar("mesa")
+        self.assertEqual(codigo, 0, saida)
+        problemas = saida[saida.index("## Com problema (1)"):]
+        self.assertIn("- **t-torta** meta.json ilegível em %s" % self.caminho(), problemas.split("\n\n")[0])
+
+    def test_a_mesa_json_leva_o_ilegivel_em_trouble(self):
+        _, saida, _ = self.rodar("mesa", "--json")
+        problemas = json.loads(saida)["trouble"]
+        self.assertEqual([p["name"] for p in problemas], ["t-torta"])
+        self.assertEqual(problemas[0]["meta"], self.caminho())
+        self.assertIn("meta.json ilegível em %s" % self.caminho(), problemas[0]["error"])
+
+    def test_a_pagina_da_mesa_poe_o_ilegivel_nos_parados(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            pagina = self.crew.module("crew_mesa").montar_pagina()
+        parados = pagina[pagina.index("Parados"):pagina.index("Cota")]
+        self.assertIn("t-torta", parados)
+        self.assertIn("meta.json ilegível em", parados)
+
+
+class IlegivelChegaAoBoardDaVps(MaquinaEmpurra):
+    def test_o_estado_empurrado_leva_o_ilegivel_e_o_board_da_vps_o_mostra(self):
+        self.add_worker("pc-job")
+        torta = cortar(self.state, "pc-torta")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.watch()
+        self.assertIn("pc-torta", self.pacotes[-1]["workers"])
+        saida = io.StringIO()
+        with self.na_vps(), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(io.StringIO()):
+            self.crew.cmd_mesa(types.SimpleNamespace(json=False))
+        board = saida.getvalue()
+        board = board[board.index("## PC: estado de"):]
+        self.assertIn("**pc-job** [", board)
+        self.assertIn("- **pc-torta** [pc] meta.json ilegível em %s" % os.path.join(torta, "meta.json"), board)
 
 
 class DiscoCheio:
