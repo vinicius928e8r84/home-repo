@@ -15,7 +15,7 @@ class IdsDeChamadasSimultaneas(DonoCase):
         processos = [subprocess.Popen([sys.executable, "-I", CREW, *args(i)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
                      for i in range(JUNTOS)]
         saidas = [p.communicate(timeout=60) + (p.returncode,) for p in processos]
-        for saida, erro, codigo in saidas:
+        for _, erro, codigo in saidas:
             self.assertEqual(codigo, 0, erro)
         return [json.loads(saida)["id"] for saida, _, _ in saidas]
 
