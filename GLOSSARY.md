@@ -63,7 +63,7 @@ _Avoid_: dashboard, painel, visão geral
 **Quadro**:
 Um recorte da Mesa, como o Quadro de uma Frente.
 _Avoid_: board, bearings
-O código ainda usa `board` para o texto do `crew.py board`, que mostra tudo de uma vez; o que ele vira fica para a spec.
+`crew.py mesa` é a Mesa em texto para o Chief; `crew.py mesa --frente #26` é o Quadro de uma Frente. `board` segue como apelido de `mesa` durante a troca.
 
 **Rodada**:
 Uma sessão de grilling numa página lavish: perguntas ao Dono, cada uma com a recomendação, respondidas de uma vez.

@@ -2,7 +2,7 @@
 
 Ponto de partida do agente: os skills que valem em qualquer repo e os ponteiros para os outros repos.
 
-Na primeira mensagem de cada sessão, rode `python scripts/crew.py board` e resuma ao usuário onde paramos: decisões pendentes, o que roda e o que travou.
+Na primeira mensagem de cada sessão, rode `python scripts/crew.py mesa` e resuma ao usuário onde paramos: decisões pendentes, o que roda e o que travou.
 
 ## Skills
 
