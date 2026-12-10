@@ -222,6 +222,7 @@ def rodada_da_maquina():
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
     avisar_erro("empurrar", crew.module("crew_empurrar").rodada())
+    avisar_erro("gc", crew.module("crew_gc").refresh())
 
 
 def rodada(chief, minutos=RESUMO_MINUTOS):
@@ -238,6 +239,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     andar_a_fila()
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
+    avisar_erro("gc", crew.module("crew_gc").refresh())
     secondmates = crew.module("secondmate_vigia")
     try:
         feito = secondmates.rodada()

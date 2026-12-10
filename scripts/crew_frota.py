@@ -248,3 +248,4 @@ def iniciar_vigia():
 def registrar(sub):
     s = sub.add_parser("pela-vps", help="on the PC or the Mac: run a spawn, tell, read, close, retomar or answer the chief on the VPS sends over ssh, as JSON on stdin ({\"argv\": [...]})")
     s.set_defaults(fn=pela_vps)
+    crew.module("crew_gc").registrar(sub)
