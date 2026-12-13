@@ -64,6 +64,8 @@ def ask(a):
     para = a.para or ("dono" if name == "chief" else "chief")
     if name == "chief" and para == "chief":
         raise Fail("ask", "the chief has no one above it but the owner: use --para dono")
+    if para == "dono":
+        crew.module("logins").barrar(a.question)
     entry = register(name, repo, dict(question=a.question, recommend=a.recommend), para)
     return dict(ok=True, id=entry["id"], para=para, next=NEXT)
 

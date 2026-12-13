@@ -1,0 +1,303 @@
+import datetime
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+
+Fail = None
+crew = None
+
+OK, FALTA, NAO = "ok", "falta", "não conferido"
+TTL = 3600
+TTL_SEM_CONFERIR = 300
+PEDIDO_DE_LOGIN = re.compile(r"login|logar|logou|senha|token|segredo")
+SESSAO_DO_PC = "no perfil Edge do chief no PC"
+
+SCRIPT_DO_PC = '''import datetime, json, os, shutil, sqlite3, subprocess, sys, tempfile
+
+arquivo, dominios = sys.argv[1], sys.argv[2:]
+if not os.path.exists(arquivo):
+    print(json.dumps(dict(arquivo=False)))
+    sys.exit(0)
+pasta = tempfile.mkdtemp()
+copia = os.path.join(pasta, "c")
+
+
+def dia(webkit):
+    return (datetime.datetime(1601, 1, 1) + datetime.timedelta(microseconds=webkit)).date().isoformat()
+
+
+def casa(host, dominio):
+    host = host.lstrip(".")
+    return dominio == host or dominio.endswith("." + host)
+
+
+try:
+    try:
+        shutil.copyfile(arquivo, copia)
+    except OSError:
+        subprocess.run(["esentutl", "/y", arquivo, "/vss", "/d", copia], capture_output=True, check=True)
+    ligacao = sqlite3.connect(copia)
+    linhas = ligacao.execute("select host_key, creation_utc, expires_utc, has_expires from cookies").fetchall()
+    ligacao.close()
+    agora = (datetime.datetime.utcnow() - datetime.datetime(1601, 1, 1)).total_seconds() * 1000000
+    saida = {}
+    for dominio in dominios:
+        dele = [l for l in linhas if casa(l[0], dominio)]
+        vivos = [l for l in dele if not l[3] or l[2] > agora]
+        saida[dominio] = dict(n=len(dele), vivos=len(vivos), criado=dia(max(l[1] for l in dele)) if dele else None,
+                              expira=dia(max(l[2] for l in vivos if l[3])) if any(l[3] for l in vivos) else None)
+    print(json.dumps(dict(arquivo=True, dominios=saida)))
+except Exception as e:
+    print(json.dumps(dict(erro=type(e).__name__)))
+finally:
+    shutil.rmtree(pasta, ignore_errors=True)
+'''
+
+
+class Indisponivel(Exception):
+    pass
+
+
+def itens():
+    return crew.load("config/logins.json")["itens"]
+
+
+def id_do_item(item):
+    if item["tipo"] == "segredo":
+        return "segredo:%s/%s/%s" % (item["repo"], item["environment"], item["nome"])
+    return "sessao:" + item["dominio"]
+
+
+def rotulo(item):
+    return item["nome"] if item["tipo"] == "segredo" else "sessão " + item["dominio"]
+
+
+def onde(item):
+    if item["tipo"] == "segredo":
+        return "segredo %s no Environment %s do repo %s" % (item["nome"], item["environment"], item["repo"])
+    return "sessão de %s %s" % (item["dominio"], SESSAO_DO_PC)
+
+
+def gh(argv):
+    try:
+        saida = subprocess.run(["gh", "api"] + argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=40)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Indisponivel("gh: %s" % e) from e
+    return saida.returncode, saida.stdout, saida.stderr
+
+
+def slug_do_repo(repo):
+    return crew.load("repos.json")[repo]["remote"].split("github.com/")[-1]
+
+
+def nomes_dos_segredos(repo, environment):
+    slug = slug_do_repo(repo)
+    codigo, saida, erro = gh(["repos/%s/environments/%s/secrets" % (slug, environment), "--jq", ".secrets[].name"])
+    if codigo == 0:
+        return saida.split()
+    if "404" in erro and gh(["repos/" + slug, "--jq", ".full_name"])[0] == 0:
+        return []
+    raise Indisponivel("gh api %s/%s: %s" % (repo, environment, erro.strip() or "falhou"))
+
+
+def cookies_do_pc(host, arquivo, dominios):
+    comando = 'python -I - "%s" %s' % (arquivo, " ".join(dominios))
+    try:
+        texto = crew.module("crew_remote").ssh(host, comando, "logins", stdin=SCRIPT_DO_PC)
+    except Fail as e:
+        raise Indisponivel("ssh %s: %s" % (host, e.error)) from e
+    linhas = [linha for linha in texto.splitlines() if linha.strip()]
+    try:
+        lido = json.loads(linhas[-1])
+    except (IndexError, ValueError) as e:
+        raise Indisponivel("resposta ilegível do PC") from e
+    if lido.get("erro"):
+        raise Indisponivel("o PC não conseguiu ler os cookies (%s)" % lido["erro"])
+    return lido
+
+
+def sem_rede():
+    def indisponivel(*_):
+        raise Indisponivel("sem rede")
+
+    global nomes_dos_segredos, cookies_do_pc
+    nomes_dos_segredos = cookies_do_pc = indisponivel
+
+
+def resultado(estado, item, **extra):
+    return dict(extra, estado=estado, rotulo=rotulo(item), onde=onde(item))
+
+
+def conferir_segredos(lista):
+    achado = {}
+    for item in lista:
+        chave = (item["repo"], item["environment"])
+        if chave not in achado:
+            try:
+                achado[chave] = set(nomes_dos_segredos(*chave))
+            except Indisponivel as e:
+                achado[chave] = str(e)
+    saida = {}
+    for item in lista:
+        nomes = achado[(item["repo"], item["environment"])]
+        if isinstance(nomes, str):
+            saida[id_do_item(item)] = resultado(NAO, item, detalhe=nomes)
+        else:
+            saida[id_do_item(item)] = resultado(OK if item["nome"] in nomes else FALTA, item)
+    return saida
+
+
+def sessao(item, lido):
+    achada = (lido.get("dominios") or {}).get(item["dominio"]) or {}
+    if not lido.get("arquivo") or not achada.get("n"):
+        return resultado(FALTA, item, detalhe="sem cookie desse domínio")
+    if not achada.get("vivos"):
+        return resultado(FALTA, item, detalhe="só cookies vencidos")
+    return resultado(OK, item, criado=achada["criado"], expira=achada["expira"])
+
+
+def conferir_sessoes(lista, perfil):
+    if not lista:
+        return {}
+    try:
+        lido = cookies_do_pc(perfil["host"], perfil["cookies"], [i["dominio"] for i in lista])
+    except Indisponivel as e:
+        return {id_do_item(i): resultado(NAO, i, detalhe=str(e)) for i in lista}
+    return {id_do_item(i): sessao(i, lido) for i in lista}
+
+
+def conferir():
+    config = crew.load("config/logins.json")
+    todos = config["itens"]
+    achado = conferir_segredos([i for i in todos if i["tipo"] == "segredo"])
+    achado.update(conferir_sessoes([i for i in todos if i["tipo"] == "sessao"], config["perfil"]))
+    return dict(em=crew.now(), itens=achado)
+
+
+def arquivo_do_cache():
+    return os.path.join(crew.STATE, "_logins.json")
+
+
+def ler_cache():
+    try:
+        with open(arquivo_do_cache(), encoding="utf-8") as f:
+            lido = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return lido if isinstance(lido, dict) and isinstance(lido.get("itens"), dict) else None
+
+
+def gravar_cache(cache):
+    os.makedirs(crew.STATE, exist_ok=True)
+    provisorio = arquivo_do_cache() + ".tmp"
+    with open(provisorio, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False, indent=1)
+    os.replace(provisorio, arquivo_do_cache())
+
+
+def idade(cache):
+    try:
+        return (datetime.datetime.now().astimezone() - datetime.datetime.fromisoformat(cache["em"])).total_seconds()
+    except (KeyError, ValueError, TypeError):
+        return float("inf")
+
+
+def valido(cache):
+    if not cache or any(id_do_item(i) not in cache["itens"] for i in itens()):
+        return False
+    sem_conferir = any(r.get("estado") == NAO for r in cache["itens"].values())
+    return idade(cache) < (TTL_SEM_CONFERIR if sem_conferir else TTL)
+
+
+def estado(forcar=False):
+    cache = ler_cache()
+    if forcar or not valido(cache):
+        cache = conferir()
+        gravar_cache(cache)
+    return cache
+
+
+def por_estado(cache):
+    grupos = {OK: [], FALTA: [], NAO: []}
+    for r in cache["itens"].values():
+        grupos.setdefault(r.get("estado"), []).append(r["rotulo"])
+    return grupos
+
+
+def resumo(cache):
+    grupos = por_estado(cache)
+    partes = ["%s: %s" % (nome, ", ".join(grupos[nome])) for nome in (OK, FALTA, NAO) if grupos[nome]]
+    return "Logins: " + " · ".join(partes)
+
+
+def linha():
+    try:
+        return resumo(estado())
+    except (Fail, OSError, ValueError, KeyError) as e:
+        return "Logins: não conferido (%s)" % getattr(e, "error", e)
+
+
+def linhas_do_estado(cache):
+    out = []
+    for r in cache["itens"].values():
+        extra = " (cookie de %s)" % r["criado"] if r.get("criado") else ""
+        extra += " [%s]" % r["detalhe"] if r.get("detalhe") else ""
+        out.append("%s  %s: %s%s" % (r["estado"], r["rotulo"], r["onde"], extra))
+    return out
+
+
+def servicos(cache):
+    por_servico = {}
+    for item in itens():
+        achado = cache["itens"].get(id_do_item(item)) or {}
+        por_servico.setdefault(item["servico"], dict(palavras=set(), sessoes=[], segredos=[]))
+        dele = por_servico[item["servico"]]
+        dele["palavras"].update(item.get("palavras", ()))
+        dele["sessoes" if item["tipo"] == "sessao" else "segredos"].append(achado)
+    return por_servico
+
+
+def onde_ja_existe(dele):
+    sessoes = [r["onde"] for r in dele["sessoes"] if r.get("estado") == OK]
+    if sessoes:
+        return sessoes[0]
+    if dele["segredos"] and all(r.get("estado") == OK for r in dele["segredos"]):
+        return "; ".join(r["onde"] for r in dele["segredos"])
+    return None
+
+
+def barrar(pergunta):
+    texto = pergunta.lower()
+    cache = ler_cache()
+    if not cache or not PEDIDO_DE_LOGIN.search(texto):
+        return
+    for dele in servicos(cache).values():
+        achado = onde_ja_existe(dele) if any(p in texto for p in dele["palavras"]) else None
+        if achado:
+            raise Fail("ask", "já existe: %s" % achado)
+
+
+def principal(argv):
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location("crew", os.path.join(pasta, "crew.py"))
+    todo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(todo)
+    modulo = todo.module("logins")
+    forcar = "--forcar" in argv
+    try:
+        cache = modulo.estado(forcar)
+    except todo.Fail as e:
+        print("não conferido: %s" % e.error, file=sys.stderr)
+        return 1
+    print("\n".join(modulo.linhas_do_estado(cache)))
+    print(modulo.resumo(cache))
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] != ["estado"]:
+        sys.exit("uso: python scripts/logins.py estado [--forcar]")
+    sys.exit(principal(sys.argv[1:]))

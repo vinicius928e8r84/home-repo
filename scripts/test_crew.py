@@ -150,6 +150,7 @@ class CrewCase(unittest.TestCase):
         self.crew.watcher_alive = lambda: True
         self.crew.module("crew_firstmate").ler_recibos = lambda: dict(handled=[], pending=[], replies=[])
         self.crew.module("crew_cota").ler = lambda: dict(providers=[])
+        self.crew.module("logins").sem_rede()
         for nome in ("crew_recursos", "crew_gc"):
             fundo = self.crew.module(nome)
             fundo.disparar_original = fundo.disparar
