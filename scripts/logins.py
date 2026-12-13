@@ -90,7 +90,10 @@ def gh(argv):
 
 
 def slug_do_repo(repo):
-    return crew.load("repos.json")[repo]["remote"].split("github.com/")[-1]
+    try:
+        return crew.load("repos.json")[repo]["remote"].split("github.com/")[-1]
+    except KeyError as e:
+        raise Indisponivel("o repo %s não está em repos.json" % repo) from e
 
 
 def nomes_dos_segredos(repo, environment):
@@ -123,8 +126,8 @@ def sem_rede():
     def indisponivel(*_):
         raise Indisponivel("sem rede")
 
-    global nomes_dos_segredos, cookies_do_pc
-    nomes_dos_segredos = cookies_do_pc = indisponivel
+    global gh, cookies_do_pc
+    gh = cookies_do_pc = indisponivel
 
 
 def resultado(estado, item, **extra):

@@ -127,7 +127,7 @@ def texto(a, frentes):
     grupos["trouble"] += crew.ilegiveis()
     if a.json:
         return como_json(grupos, abertas, decisoes, frentes)
-    out = ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
+    out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
     out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""] + crew.module("crew_conversa").questions_lines(abertas)
     out += linhas_das_decisoes(decisoes) + crew.module("crew_quadro").linhas_das_frentes(*frentes) + linhas_dos_workers(grupos)
     out += crew.module("crew_frota").linhas_do_board() + linhas_da_cota_e_das_maquinas()
