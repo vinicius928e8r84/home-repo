@@ -1,7 +1,7 @@
 {
   "perfil": {
     "host": "windows-pc",
-    "cookies": "C:\\Users\\sadvi\\.chief-navegador\\Default\\Network\\Cookies"
+    "cookies": "%USERPROFILE%\\.chief-navegador\\Default\\Network\\Cookies"
   },
   "itens": [
     {"tipo": "segredo", "servico": "AnkiWeb", "nome": "ANKIWEB_USUARIO", "repo": "PerpetualMiner", "environment": "publicacao", "palavras": ["ankiweb", "anki web"]},

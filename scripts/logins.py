@@ -17,7 +17,7 @@ SESSAO_DO_PC = "no perfil Edge do chief no PC"
 
 SCRIPT_DO_PC = '''import datetime, json, os, shutil, sqlite3, subprocess, sys, tempfile
 
-arquivo, dominios = sys.argv[1], sys.argv[2:]
+arquivo, dominios = os.path.expandvars(sys.argv[1]), sys.argv[2:]
 if not os.path.exists(arquivo):
     print(json.dumps(dict(arquivo=False)))
     sys.exit(0)
