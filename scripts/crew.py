@@ -915,6 +915,7 @@ def main():
     s.add_argument("question")
     s.add_argument("--recommend", required=True, help="what the worker would do, and why")
     s.add_argument("--para", choices=("chief", "dono"), help="who answers: chief (default) or dono; the chief's own asks are dono")
+    s.add_argument("--login-mudou", metavar="MOTIVO", help="with --para dono: the login the Time already has changed (expired, revoked, replaced), so the ask is not blocked by the \"já existe\" brake; the reason is recorded in the decision")
     s.add_argument("--worker", help="default: this pane's worker")
     s.add_argument("--repo", help="for a decision the chief itself needs, with no worker: the repo (or `geral`) it is about")
     s.set_defaults(fn=lambda a: module("crew_conversa").ask(a))

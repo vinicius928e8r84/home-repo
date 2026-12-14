@@ -31,8 +31,13 @@ def avisar(abertas, avisadas):
             crew.emit(EVENTO, REPO, repo=REPO, number=issue["number"], title=issue["title"])
 
 
+def ler():
+    dados = crew.file_state(arquivo())
+    return dados if isinstance(dados, dict) else {}
+
+
 def refresh():
-    anterior = crew.file_state(arquivo())
+    anterior = ler()
     if crew.time.time() - anterior.get("t", 0) < INTERVALO:
         return anterior
     try:
@@ -48,12 +53,12 @@ def refresh():
 
 
 def aberta(numero):
-    return any(i["number"] == numero for i in crew.file_state(arquivo()).get("abertas", []))
+    return any(i["number"] == numero for i in ler().get("abertas", []))
 
 
 def linhas():
-    try:
-        abertas = refresh().get("abertas", [])
-    except (OSError, ValueError, KeyError):
-        return []
+    dados = ler()
+    if crew.time.time() - dados.get("t", 0) >= INTERVALO:
+        crew.module("logins").atualizar_em_segundo_plano()
+    abertas = dados.get("abertas", [])
     return ["ATRASO NO LEAD: " + ", ".join("#%d" % i["number"] for i in abertas), ""] if abertas else []

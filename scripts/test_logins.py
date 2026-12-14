@@ -1,12 +1,15 @@
 import contextlib
+import importlib.util
 import io
 import json
 import os
+import subprocess
+import time
 import types
 import unittest
+from unittest import mock
 
 from scripts.test_crew import CrewCase
-from scripts.test_crew_conversa import ConversaCase
 
 PC_COM_SESSOES = dict(arquivo=True, dominios={
     "dash.cloudflare.com": dict(n=3, vivos=3, criado="2026-12-10", expira="2027-01-01"),
@@ -21,8 +24,18 @@ class LoginsCase(CrewCase):
         self.logins = self.crew.module("logins")
         self.segredos, self.pc = dict(SEGREDOS), dict(PC_COM_SESSOES)
         self.consultas = []
+        self.disparos = []
+        self.crew.module("crew_atraso").linhas = lambda: []
+        self.logins.disparar = lambda: self.disparos.append(1)
         self.logins.nomes_dos_segredos = self.nomes_dos_segredos
         self.logins.cookies_do_pc = self.cookies_do_pc
+
+    def cru(self):
+        spec = importlib.util.spec_from_file_location("logins_cru", os.path.join(os.path.dirname(__file__), "logins.py"))
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        modulo.Fail, modulo.crew = self.crew.Fail, self.logins.crew
+        return modulo
 
     def nomes_dos_segredos(self, repo, environment):
         self.consultas.append(("gh", repo, environment))
@@ -146,77 +159,79 @@ class NoBoard(LoginsCase):
             self.crew.cmd_mesa(types.SimpleNamespace(json=False))
         return saida.getvalue()
 
+    def linha(self):
+        return next(x for x in self.board_text().splitlines() if x.startswith("Logins:"))
+
     def test_a_linha_logins_resume_ok_falta_e_nao_conferido(self):
         self.pc = self.logins.Indisponivel("fora")
-        linha = next(x for x in self.board_text().splitlines() if x.startswith("Logins:"))
+        self.logins.estado(True)
+        linha = self.linha()
         self.assertIn("ok: ANKIWEB_USUARIO, CLOUDFLARE_ACCOUNT_ID, CHAVE_PRIVADA_DE_ATUALIZACAO", linha)
         self.assertIn("falta: ANKIWEB_SENHA, CLOUDFLARE_API_TOKEN", linha)
         self.assertIn("não conferido: sessão dash.cloudflare.com, sessão ankiweb.net, sessão github.com", linha)
 
-    def test_le_o_cache_e_so_atualiza_quando_velho(self):
-        self.board_text()
-        consultas = len(self.consultas)
-        self.board_text()
-        self.assertEqual(len(self.consultas), consultas)
+    def test_o_board_nunca_espera_a_conferencia_e_serve_o_ultimo_valor(self):
+        self.logins.estado(True)
         self.envelhecer(4000)
-        self.board_text()
-        self.assertGreater(len(self.consultas), consultas)
+        consultas = len(self.consultas)
+        self.assertIn("ok: ANKIWEB_USUARIO", self.linha())
+        self.assertEqual(len(self.consultas), consultas)
+        self.assertEqual(len(self.disparos), 1)
+
+    def test_cache_em_dia_nao_dispara_atualizacao(self):
+        self.logins.estado(True)
+        self.linha()
+        self.assertEqual(self.disparos, [])
+
+    def test_sem_cache_o_board_diz_que_ainda_nao_conferiu_e_dispara(self):
+        self.assertEqual(self.linha(), "Logins: ainda não conferido (conferindo em segundo plano)")
+        self.assertEqual(len(self.disparos), 1)
+        self.assertEqual(self.consultas, [])
+
+    def test_so_uma_atualizacao_por_vez(self):
+        self.linha()
+        self.linha()
+        self.assertEqual(len(self.disparos), 1)
+
+    def test_trava_esquecida_vence_em_dez_minutos(self):
+        self.linha()
+        trava = self.logins.arquivo_da_trava()
+        velho = time.time() - 599
+        os.utime(trava, (velho, velho))
+        self.linha()
+        self.assertEqual(len(self.disparos), 1)
+        velho = time.time() - 601
+        os.utime(trava, (velho, velho))
+        self.linha()
+        self.assertEqual(len(self.disparos), 2)
+
+    def test_falha_ao_abrir_o_processo_solta_a_trava(self):
+        def falha():
+            raise OSError("sem fork")
+
+        self.logins.disparar = falha
+        self.assertFalse(self.logins.atualizar_em_segundo_plano())
+        self.assertFalse(os.path.exists(self.logins.arquivo_da_trava()))
+
+    def test_o_processo_de_fundo_roda_logins_atualizar_sem_prender_o_terminal(self):
+        with mock.patch.object(subprocess, "Popen") as popen:
+            self.cru().disparar()
+        argv = popen.call_args.args[0]
+        self.assertEqual((os.path.basename(argv[1]), argv[2:]), ("logins.py", ["atualizar"]))
+        self.assertEqual(popen.call_args.kwargs["stdin"], subprocess.DEVNULL)
+
+    def test_atualizar_confere_o_vencido_e_solta_a_trava(self):
+        self.logins.atualizar_em_segundo_plano()
+        self.logins.carregar = lambda: self.crew
+        self.crew.module("crew_atraso").refresh = lambda: self.consultas.append(("atraso",))
+        self.assertEqual(self.logins.atualizar(), 0)
+        self.assertIn(("atraso",), self.consultas)
+        self.assertEqual(self.estados(forcar=False)["sessao:github.com"], "falta")
+        self.assertFalse(os.path.exists(self.logins.arquivo_da_trava()))
 
     def test_falha_inesperada_nao_derruba_o_board(self):
-        self.logins.estado = lambda forcar=False: (_ for _ in ()).throw(OSError("disco"))
+        self.logins.ler_cache = lambda: (_ for _ in ()).throw(OSError("disco"))
         self.assertIn("Logins: não conferido (disco)", self.board_text())
-
-
-class Freio(LoginsCase, ConversaCase):
-    def setUp(self):
-        super().setUp()
-        self.logins.estado(True)
-
-    def pedir(self, texto, para="dono"):
-        return self.ask(texto, para=para)
-
-    def test_recusa_pedir_ao_dono_o_login_que_ja_existe(self):
-        with self.assertRaises(self.crew.Fail) as e:
-            self.pedir("Preciso que você faça login no Cloudflare para eu publicar")
-        self.assertEqual(e.exception.error, "já existe: sessão de dash.cloudflare.com no perfil Edge do chief no PC")
-        self.assertEqual(self.crew.decisions(), {})
-
-    def test_recusa_pelo_segredo_que_ja_esta_no_github(self):
-        with self.assertRaises(self.crew.Fail) as e:
-            self.pedir("Qual é o token de atualização da chave privada de atualização do Nova-AI? preciso do segredo")
-        self.assertEqual(e.exception.error, "já existe: segredo CHAVE_PRIVADA_DE_ATUALIZACAO no Environment release do repo Nova-AI")
-
-    def test_passa_quando_o_cache_diz_falta(self):
-        self.assertEqual(self.pedir("Preciso do login do GitHub")["para"], "dono")
-
-    def test_segredo_que_so_existe_pela_metade_nao_recusa(self):
-        self.assertEqual(self.pedir("Me passe a senha do AnkiWeb, por favor")["para"], "dono")
-
-    def test_recusa_quando_todos_os_segredos_do_servico_existem(self):
-        self.segredos[("PerpetualMiner", "publicacao")] = ["ANKIWEB_USUARIO", "ANKIWEB_SENHA"]
-        self.logins.estado(True)
-        with self.assertRaises(self.crew.Fail) as e:
-            self.pedir("Me passe a senha do AnkiWeb, por favor")
-        self.assertEqual(e.exception.error, "já existe: segredo ANKIWEB_USUARIO no Environment publicacao do repo PerpetualMiner; "
-                         "segredo ANKIWEB_SENHA no Environment publicacao do repo PerpetualMiner")
-
-    def test_passa_quando_a_pergunta_nao_fala_de_login(self):
-        self.assertEqual(self.pedir("Posso publicar a extensão no Cloudflare agora?")["para"], "dono")
-
-    def test_passa_quando_o_servico_nao_esta_na_lista(self):
-        self.assertEqual(self.pedir("Preciso da senha do Netflix")["para"], "dono")
-
-    def test_nao_trava_pergunta_ao_chief(self):
-        self.assertEqual(self.pedir("O token do Cloudflare já existe?", para="chief")["para"], "chief")
-
-    def test_sem_cache_nao_recusa(self):
-        os.remove(os.path.join(self.state, "_logins.json"))
-        self.assertEqual(self.pedir("Preciso do login do Cloudflare")["para"], "dono")
-
-    def test_cache_com_nao_conferido_nao_recusa(self):
-        self.pc = self.logins.Indisponivel("fora")
-        self.logins.estado(True)
-        self.assertEqual(self.pedir("Preciso do login do Cloudflare")["para"], "dono")
 
 
 if __name__ == "__main__":

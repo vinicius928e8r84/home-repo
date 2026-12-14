@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 Fail = None
 crew = None
@@ -12,7 +13,9 @@ crew = None
 OK, FALTA, NAO = "ok", "falta", "não conferido"
 TTL = 3600
 TTL_SEM_CONFERIR = 300
-PEDIDO_DE_LOGIN = re.compile(r"login|logar|logou|senha|token|segredo")
+PEDIDO_DE_LOGIN = re.compile(r"\b(login|logar|logou|senha|token|segredo)\b")
+LOGIN_MUDOU = re.compile(r"\b(expir\w*|revog\w*|troc\w*|rotacion\w*|venc\w*|renov\w*)\b")
+TRAVA_VELHA = 600
 SESSAO_DO_PC = "no perfil Edge do chief no PC"
 
 SCRIPT_DO_PC = '''import datetime, json, os, shutil, sqlite3, subprocess, sys, tempfile
@@ -89,6 +92,12 @@ def gh(argv):
     return saida.returncode, saida.stdout, saida.stderr
 
 
+def disparar():
+    argv = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "logins.py"), "atualizar"]
+    extra = dict(creationflags=0x08000000 | 0x00000200) if os.name == "nt" else dict(start_new_session=True)
+    return subprocess.Popen(argv, cwd=crew.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
+
+
 def slug_do_repo(repo):
     try:
         return crew.load("repos.json")[repo]["remote"].split("github.com/")[-1]
@@ -117,6 +126,8 @@ def cookies_do_pc(host, arquivo, dominios):
         lido = json.loads(linhas[-1])
     except (IndexError, ValueError) as e:
         raise Indisponivel("resposta ilegível do PC") from e
+    if not isinstance(lido, dict):
+        raise Indisponivel("resposta ilegível do PC")
     if lido.get("erro"):
         raise Indisponivel("o PC não conseguiu ler os cookies (%s)" % lido["erro"])
     return lido
@@ -126,8 +137,9 @@ def sem_rede():
     def indisponivel(*_):
         raise Indisponivel("sem rede")
 
-    global gh, cookies_do_pc
+    global gh, cookies_do_pc, disparar
     gh = cookies_do_pc = indisponivel
+    disparar = lambda: None
 
 
 def resultado(estado, item, **extra):
@@ -238,9 +250,48 @@ def resumo(cache):
 
 def linha():
     try:
-        return resumo(estado())
+        cache = ler_cache()
+        if not valido(cache):
+            atualizar_em_segundo_plano()
+        return resumo(cache) if cache else "Logins: ainda não conferido (conferindo em segundo plano)"
     except (Fail, OSError, ValueError, KeyError) as e:
         return "Logins: não conferido (%s)" % getattr(e, "error", e)
+
+
+def arquivo_da_trava():
+    return os.path.join(crew.STATE, "_logins.lock")
+
+
+def pegar_a_trava():
+    os.makedirs(crew.STATE, exist_ok=True)
+    try:
+        if time.time() - os.path.getmtime(arquivo_da_trava()) > TRAVA_VELHA:
+            os.remove(arquivo_da_trava())
+    except OSError:
+        pass
+    try:
+        os.close(os.open(arquivo_da_trava(), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        return False
+    return True
+
+
+def soltar_a_trava():
+    try:
+        os.remove(arquivo_da_trava())
+    except OSError:
+        pass
+
+
+def atualizar_em_segundo_plano():
+    if not pegar_a_trava():
+        return False
+    try:
+        disparar()
+    except OSError:
+        soltar_a_trava()
+        return False
+    return True
 
 
 def linhas_do_estado(cache):
@@ -272,22 +323,53 @@ def onde_ja_existe(dele):
     return None
 
 
-def barrar(pergunta):
+def cita_item_que_falta(texto, cache):
+    for item in itens():
+        if (cache["itens"].get(id_do_item(item)) or {}).get("estado") != FALTA:
+            continue
+        nome = item["nome"] if item["tipo"] == "segredo" else item["dominio"]
+        if nome.lower() in texto or nome.lower().replace("_", " ") in texto:
+            return True
+    return False
+
+
+def barrar(pergunta, login_mudou=None):
+    if login_mudou is not None:
+        if not login_mudou.strip():
+            raise Fail("ask", "--login-mudou pede o motivo: o que mudou no login (expirou, foi revogado, trocou)")
+        return
     texto = pergunta.lower()
     cache = ler_cache()
-    if not cache or not PEDIDO_DE_LOGIN.search(texto):
+    if not cache or not PEDIDO_DE_LOGIN.search(texto) or LOGIN_MUDOU.search(texto) or cita_item_que_falta(texto, cache):
         return
     for dele in servicos(cache).values():
         achado = onde_ja_existe(dele) if any(p in texto for p in dele["palavras"]) else None
         if achado:
-            raise Fail("ask", "já existe: %s" % achado)
+            raise Fail("ask", "já existe: %s. Se o login mudou (expirou, foi revogado, trocou), repita com --login-mudou 'motivo'" % achado)
 
 
-def principal(argv):
+def carregar():
     pasta = os.path.dirname(os.path.abspath(__file__))
     spec = importlib.util.spec_from_file_location("crew", os.path.join(pasta, "crew.py"))
     todo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(todo)
+    return todo
+
+
+def atualizar():
+    todo = carregar()
+    try:
+        todo.module("logins").estado()
+        todo.module("crew_atraso").refresh()
+    except (todo.Fail, OSError, ValueError, KeyError):
+        pass
+    finally:
+        todo.module("logins").soltar_a_trava()
+    return 0
+
+
+def principal(argv):
+    todo = carregar()
     modulo = todo.module("logins")
     forcar = "--forcar" in argv
     try:
@@ -301,6 +383,8 @@ def principal(argv):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["atualizar"]:
+        sys.exit(atualizar())
     if sys.argv[1:2] != ["estado"]:
-        sys.exit("uso: python scripts/logins.py estado [--forcar]")
+        sys.exit("uso: python scripts/logins.py estado [--forcar] | atualizar")
     sys.exit(principal(sys.argv[1:]))
