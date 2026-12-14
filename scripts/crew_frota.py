@@ -13,6 +13,7 @@ FROTA = {
 APELIDOS = {"windows-pc": "pc", "fm-mac": "mac"}
 REPASSADOS = ("spawn", "tell", "read", "close", "retomar", "answer")
 ESPERA = 300
+RECUSADO = "recusado"
 AMBIENTE_DO_VIGIA = ("STATE_DIR", "REPOS", "CHIEF_EM", "CHIEF_CREW", "HERDR_SESSION")
 
 
@@ -184,6 +185,14 @@ def pela_vps(a):
         return dict(ok=feito.returncode == 0, saida=feito.stdout.strip()[-4000:], erro=feito.stderr.strip()[-2000:])
 
 
+def recusar_pedido(maquina, pedido, erro):
+    try:
+        repassar(maquina, ["answer", "--", pedido["id"], "Pedido recusado: %s" % erro])
+    except Fail:
+        return False
+    return True
+
+
 def receber_pedidos(maquina, pedidos, reiniciou=False):
     mapa = {} if reiniciou else pedidos_de(maquina)
     if reiniciou:
@@ -192,8 +201,16 @@ def receber_pedidos(maquina, pedidos, reiniciou=False):
     for pedido in pedidos if isinstance(pedidos, list) else []:
         if not isinstance(pedido, dict) or not pedido.get("id") or pedido["id"] in mapa or pedido.get("para") not in ("chief", "dono"):
             continue
+        motivo = pedido.get("login_mudou") if isinstance(pedido.get("login_mudou"), str) else None
+        try:
+            conversa.freio(pedido["para"], str(pedido.get("question", "")), motivo)
+        except Fail as e:
+            if recusar_pedido(maquina, pedido, e.error):
+                mapa[pedido["id"]] = RECUSADO
+                crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
+            continue
         pergunta = "[%s] %s" % (maquina, pedido.get("question", ""))
-        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend"), login_mudou=pedido.get("login_mudou")), pedido["para"])
+        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend"), login_mudou=motivo), pedido["para"])
         mapa[pedido["id"]] = entrada["id"]
         crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
 

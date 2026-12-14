@@ -55,6 +55,11 @@ def register(name, repo, ask, para):
     return entry
 
 
+def freio(para, pergunta, login_mudou):
+    if para == "dono":
+        crew.module("logins").barrar(pergunta, login_mudou)
+
+
 def ask(a):
     name = a.worker or os.environ.get("CREW_AGENT_NAME")
     if name:
@@ -66,8 +71,7 @@ def ask(a):
     para = a.para or ("dono" if name == "chief" else "chief")
     if name == "chief" and para == "chief":
         raise Fail("ask", "the chief has no one above it but the owner: use --para dono")
-    if para == "dono":
-        crew.module("logins").barrar(a.question, getattr(a, "login_mudou", None))
+    freio(para, a.question, getattr(a, "login_mudou", None))
     entry = register(name, repo, dict(question=a.question, recommend=a.recommend, login_mudou=getattr(a, "login_mudou", None)), para)
     return dict(ok=True, id=entry["id"], para=para, next=NEXT)
 

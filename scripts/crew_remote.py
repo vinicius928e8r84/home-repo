@@ -31,14 +31,19 @@ parser = argparse.ArgumentParser()
 parser.add_argument("question")
 parser.add_argument("--recommend")
 parser.add_argument("--para", choices=["chief", "dono", "aviso"], default="chief")
+parser.add_argument("--login-mudou", metavar="MOTIVO")
 args = parser.parse_args()
 if args.para != "aviso" and not args.recommend:
     parser.error("--recommend is required")
+if args.login_mudou is not None and (args.para != "dono" or not args.login_mudou.strip()):
+    parser.error("--login-mudou needs --para dono and the reason: what changed in the login (expired, revoked, replaced)")
 state_file = os.environ.get("TIME_STATE_FILE") or os.environ.get("CREW_STATE_FILE")
 if not state_file:
     print(json.dumps(dict(ok=False, step="ask", error="CREW_STATE_FILE is not set: run this from the worker's own pane")))
     sys.exit(1)
 entry = dict(at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), question=args.question, recommend=args.recommend, para=args.para)
+if args.login_mudou:
+    entry["login_mudou"] = args.login_mudou
 with open(os.path.join(os.path.dirname(state_file), "asks.jsonl"), "a", encoding="utf-8") as f:
     f.write(json.dumps(entry, ensure_ascii=False) + "\\n")
 print(json.dumps(dict(ok=True, next="keep working on everything that does not depend on this; the answer arrives as a [chief] message")))
@@ -178,8 +183,14 @@ def register_ask(meta, line):
     conversa = crew.module("crew_conversa")
     if ask.get("para") == "aviso":
         conversa.notice(meta["name"], ask["question"])
-    else:
-        conversa.register(meta["name"], meta["repo"], dict(question=ask["question"], recommend=ask.get("recommend")), ask.get("para", "dono"))
+        return
+    para, motivo = ask.get("para", "dono"), ask.get("login_mudou")
+    try:
+        conversa.freio(para, ask["question"], motivo)
+    except Fail as e:
+        crew.send("prompt", meta["pane"], "[chief] Pedido recusado (%s): %s" % (ask["question"], e.error))
+        return
+    conversa.register(meta["name"], meta["repo"], dict(question=ask["question"], recommend=ask.get("recommend"), login_mudou=motivo), para)
 
 
 def register_asks(meta, text):
