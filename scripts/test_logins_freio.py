@@ -65,7 +65,6 @@ class Freio(LoginsCase, ConversaCase):
         for texto in (
             "O Cloudflare Workers AI cobra por tokens; posso gastar US$ 5?",
             "Os logins do GitHub Actions estão falhando; reviso amanhã?",
-            "O chief deslogou do AnkiWeb (sessão caiu); você loga de novo?",
         ):
             with self.subTest(texto):
                 self.assertEqual(self.pedir(texto)["para"], "dono")
@@ -89,6 +88,7 @@ class Freio(LoginsCase, ConversaCase):
             "Preciso trocar o token do Cloudflare: o atual não tem permissão de Pages",
             "O token do Cloudflare foi revogado; você gera outro?",
             "A chave do Nova-AI venceu; você rotaciona o segredo?",
+            "O chief deslogou do AnkiWeb (sessão caiu); você loga de novo?",
         ):
             with self.subTest(texto):
                 with self.assertRaises(self.crew.Fail) as e:
@@ -101,7 +101,7 @@ class Freio(LoginsCase, ConversaCase):
         self.tudo_ok()
         self.segredos[("Nova-AI", "release")] = []
         self.logins.estado(True)
-        self.assertEqual(self.pedir("Falta o segredo CHAVE_PRIVADA_DE_ATUALIZACAO no repo Nova-AI do GitHub; você gera?")["para"], "dono")
+        self.assertEqual(self.pedir("Falta o segredo CHAVE_PRIVADA_DE_ATUALIZACAO no repo Nova-AI; você gera?")["para"], "dono")
         self.assertEqual(self.pedir("Falta a chave privada de atualização no Nova-AI: me passe o segredo")["para"], "dono")
         with self.assertRaises(self.crew.Fail):
             self.pedir("Me passe o segredo do GitHub")

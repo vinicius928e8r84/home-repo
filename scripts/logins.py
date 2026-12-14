@@ -13,7 +13,8 @@ crew = None
 OK, FALTA, NAO = "ok", "falta", "não conferido"
 TTL = 3600
 TTL_SEM_CONFERIR = 300
-PEDIDO_DE_LOGIN = re.compile(r"\b(login|logar|logou|senha|token|segredo)\b")
+PEDIDO_DE_LOGIN = re.compile(r"\b(login|logar|logou|loga|logue|relogar|relogue|senhas?|tokens?|segredos?|chaves?|credenciais|credencial)\b")
+NAO_E_LOGIN = re.compile(r"\bchaves?\s+(primária|primaria|estrangeira|composta)s?\b|\b(por|mil|milh\w+|\d+|limite de|cota de|custo de|gasto de|consumo de|uso de|janela de)\s+tokens?\b|\btokens?\s+(por|de entrada|de saída|de saida|de contexto)\b")
 TRAVA_VELHA = 600
 SESSAO_DO_PC = "no perfil Edge do chief no PC"
 
@@ -302,14 +303,20 @@ def linhas_do_estado(cache):
     return out
 
 
-def servicos(cache):
+def citado(item, texto):
+    nome = (item["nome"] if item["tipo"] == "segredo" else item["dominio"]).lower()
+    return nome in texto or nome.replace("_", " ") in texto
+
+
+def servicos(cache, texto):
     por_servico = {}
     for item in itens():
         achado = cache["itens"].get(id_do_item(item)) or {}
-        por_servico.setdefault(item["servico"], dict(palavras=set(), sessoes=[], segredos=[]))
+        por_servico.setdefault(item["servico"], dict(palavras=set(), sessoes=[], segredos=[], falta_citada=False))
         dele = por_servico[item["servico"]]
         dele["palavras"].update(item.get("palavras", ()))
         dele["sessoes" if item["tipo"] == "sessao" else "segredos"].append(achado)
+        dele["falta_citada"] = dele["falta_citada"] or (achado.get("estado") == FALTA and citado(item, texto))
     return por_servico
 
 
@@ -322,14 +329,8 @@ def onde_ja_existe(dele):
     return None
 
 
-def cita_item_que_falta(texto, cache):
-    for item in itens():
-        if (cache["itens"].get(id_do_item(item)) or {}).get("estado") != FALTA:
-            continue
-        nome = item["nome"] if item["tipo"] == "segredo" else item["dominio"]
-        if nome.lower() in texto or nome.lower().replace("_", " ") in texto:
-            return True
-    return False
+def fala_do_servico(dele, texto):
+    return any(re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(p), texto) for p in dele["palavras"])
 
 
 def barrar(pergunta, login_mudou=None):
@@ -339,10 +340,10 @@ def barrar(pergunta, login_mudou=None):
         return
     texto = pergunta.lower()
     cache = ler_cache()
-    if not cache or not PEDIDO_DE_LOGIN.search(texto) or cita_item_que_falta(texto, cache):
+    if not cache or not PEDIDO_DE_LOGIN.search(NAO_E_LOGIN.sub(" ", texto)):
         return
-    for dele in servicos(cache).values():
-        achado = onde_ja_existe(dele) if any(p in texto for p in dele["palavras"]) else None
+    for dele in servicos(cache, texto).values():
+        achado = None if dele["falta_citada"] or not fala_do_servico(dele, texto) else onde_ja_existe(dele)
         if achado:
             raise Fail("ask", "já existe: %s. Se o login mudou (expirou, foi revogado, trocou), repita com --login-mudou 'motivo'" % achado)
 

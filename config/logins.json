@@ -4,13 +4,13 @@
     "cookies": "%USERPROFILE%\\.chief-navegador\\Default\\Network\\Cookies"
   },
   "itens": [
-    {"tipo": "segredo", "servico": "AnkiWeb", "nome": "ANKIWEB_USUARIO", "repo": "PerpetualMiner", "environment": "publicacao", "palavras": ["ankiweb", "anki web"]},
-    {"tipo": "segredo", "servico": "AnkiWeb", "nome": "ANKIWEB_SENHA", "repo": "PerpetualMiner", "environment": "publicacao", "palavras": ["ankiweb", "anki web"]},
+    {"tipo": "segredo", "servico": "AnkiWeb", "nome": "ANKIWEB_USUARIO", "repo": "PerpetualMiner", "environment": "publicacao", "palavras": ["ankiweb", "anki web", "anki"]},
+    {"tipo": "segredo", "servico": "AnkiWeb", "nome": "ANKIWEB_SENHA", "repo": "PerpetualMiner", "environment": "publicacao", "palavras": ["ankiweb", "anki web", "anki"]},
     {"tipo": "segredo", "servico": "Cloudflare", "nome": "CLOUDFLARE_API_TOKEN", "repo": "PerpetualMiner", "environment": "publicacao", "palavras": ["cloudflare"]},
     {"tipo": "segredo", "servico": "Cloudflare", "nome": "CLOUDFLARE_ACCOUNT_ID", "repo": "PerpetualMiner", "environment": "publicacao", "palavras": ["cloudflare"]},
-    {"tipo": "segredo", "servico": "Nova-AI", "nome": "CHAVE_PRIVADA_DE_ATUALIZACAO", "repo": "Nova-AI", "environment": "release", "palavras": ["nova-ai", "chave de atualização", "chave privada de atualização"]},
+    {"tipo": "segredo", "servico": "Nova-AI", "nome": "CHAVE_PRIVADA_DE_ATUALIZACAO", "repo": "Nova-AI", "environment": "release", "palavras": ["nova-ai", "nova ai", "chave de atualização", "chave privada de atualização"]},
     {"tipo": "sessao", "servico": "Cloudflare", "dominio": "dash.cloudflare.com", "palavras": ["cloudflare"]},
-    {"tipo": "sessao", "servico": "AnkiWeb", "dominio": "ankiweb.net", "palavras": ["ankiweb", "anki web"]},
+    {"tipo": "sessao", "servico": "AnkiWeb", "dominio": "ankiweb.net", "palavras": ["ankiweb", "anki web", "anki"]},
     {"tipo": "sessao", "servico": "GitHub", "dominio": "github.com", "palavras": ["github"]}
   ]
 }
