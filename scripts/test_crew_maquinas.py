@@ -124,6 +124,14 @@ class QuemEntra(Receptor):
         self.assertEqual(resposta["cursor"], 3)
         self.assertEqual([e["kind"] for e in self.da_maquina()], ["stopped"])
 
+    def test_pedido_da_maquina_chega_na_vps_com_o_motivo_de_login_mudou(self):
+        base = dict(para="dono", worker="pc-job", repo="home", recommend="r", status="open")
+        pedidos = [dict(base, id="D1", question="com", login_mudou="a senha foi trocada ontem"), dict(base, id="D2", question="sem")]
+        self.empurrar([], pedidos=pedidos)
+        vistos = {d["question"]: d for d in self.crew.decisions().values()}
+        self.assertEqual(vistos["[pc] com"]["login_mudou"], "a senha foi trocada ontem")
+        self.assertNotIn("login_mudou", vistos["[pc] sem"])
+
     def test_pacote_de_outra_maquina_ou_torto_e_recusado(self):
         for torto in ("nao e json", json.dumps([1]), json.dumps(dict(maquina="mac", desde=0, total=0, eventos=[])),
                       json.dumps(dict(maquina="pc", desde=0, total=0, eventos=[dict(sem="kind")]))):

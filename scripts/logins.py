@@ -14,7 +14,6 @@ OK, FALTA, NAO = "ok", "falta", "não conferido"
 TTL = 3600
 TTL_SEM_CONFERIR = 300
 PEDIDO_DE_LOGIN = re.compile(r"\b(login|logar|logou|senha|token|segredo)\b")
-LOGIN_MUDOU = re.compile(r"\b(expir\w*|revog\w*|troc\w*|rotacion\w*|venc\w*|renov\w*)\b")
 TRAVA_VELHA = 600
 SESSAO_DO_PC = "no perfil Edge do chief no PC"
 
@@ -340,7 +339,7 @@ def barrar(pergunta, login_mudou=None):
         return
     texto = pergunta.lower()
     cache = ler_cache()
-    if not cache or not PEDIDO_DE_LOGIN.search(texto) or LOGIN_MUDOU.search(texto) or cita_item_que_falta(texto, cache):
+    if not cache or not PEDIDO_DE_LOGIN.search(texto) or cita_item_que_falta(texto, cache):
         return
     for dele in servicos(cache).values():
         achado = onde_ja_existe(dele) if any(p in texto for p in dele["palavras"]) else None

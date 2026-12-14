@@ -193,7 +193,7 @@ def receber_pedidos(maquina, pedidos, reiniciou=False):
         if not isinstance(pedido, dict) or not pedido.get("id") or pedido["id"] in mapa or pedido.get("para") not in ("chief", "dono"):
             continue
         pergunta = "[%s] %s" % (maquina, pedido.get("question", ""))
-        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend")), pedido["para"])
+        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend"), login_mudou=pedido.get("login_mudou")), pedido["para"])
         mapa[pedido["id"]] = entrada["id"]
         crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
 
