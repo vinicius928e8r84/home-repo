@@ -174,6 +174,16 @@ class ComoAMaquinaEmpurraPedidos(unittest.TestCase):
         self.assertEqual((feito.returncode, resposta["ok"]), (1, False), feito)
         self.assertIn("--login-mudou pede o motivo", resposta["error"])
 
+    def test_ask_do_chief_pega_o_segredo_pelo_nome_e_o_token_por_favor_e_deixa_passar_o_consumo_de_tokens(self):
+        for texto in ("Me passe o segredo CLOUDFLARE_API_TOKEN", "Preciso do token por favor: o do Cloudflare"):
+            resposta, feito = self.perguntar_aqui(texto)
+            self.assertEqual((feito.returncode, resposta["ok"]), (1, False), (texto, feito))
+            self.assertTrue(resposta["error"].startswith(JA_EXISTE), resposta)
+        for texto in ("Quantos tokens o Nova AI gasta por pergunta?", "O Anki aceita chaves duplicadas no deck?"):
+            resposta, feito = self.perguntar_aqui(texto)
+            self.assertEqual((feito.returncode, resposta["ok"]), (0, True), (texto, feito))
+        self.assertEqual(len(self.decisoes()), 2)
+
     def test_pedido_de_login_que_ja_existe_nao_vira_decisao_e_a_maquina_recebe_a_recusa(self):
         self.empurrar(self.pedido("D4", "Preciso do login do Cloudflare"))
         self.assertEqual(self.decisoes(), [])

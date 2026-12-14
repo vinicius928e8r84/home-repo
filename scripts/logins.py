@@ -13,8 +13,18 @@ crew = None
 OK, FALTA, NAO = "ok", "falta", "não conferido"
 TTL = 3600
 TTL_SEM_CONFERIR = 300
-PEDIDO_DE_LOGIN = re.compile(r"\b(login|logar|logou|loga|logue|relogar|relogue|senhas?|tokens?|segredos?|chaves?|credenciais|credencial)\b")
-NAO_E_LOGIN = re.compile(r"\bchaves?\s+(primária|primaria|estrangeira|composta)s?\b|\b(por|mil|milh\w+|\d+|limite de|cota de|custo de|gasto de|consumo de|uso de|janela de)\s+tokens?\b|\btokens?\s+(por|de entrada|de saída|de saida|de contexto)\b")
+PEDIDO_DE_LOGIN = re.compile(r"\b(login|logar|logou|loga|logue|relogar|relogue|senhas?|segredos?|credenciais|credencial)\b")
+PEDIDO_FRACO = r"\b(?:tokens?|chaves?)\b(?:\s+[^\s;?!]+){0,3}?\s+d[aeo]s?\s+(?:[ao]s?\s+)?"
+MULTIPLICADOR = r"(?:k|m|mil|milh\w+)"
+NAO_E_LOGIN = re.compile(
+    r"\bchaves?\s+(?:primária|primaria|estrangeira|composta)s?\b"
+    r"|\bcobr\w+\s+por\s+tokens?\b"
+    r"|\b(?:limite|cota|custo|gasto|consumo|uso|janela|preço)s?\s+de\s+tokens?\b"
+    r"|\b\d[\d.,]*\s*" + MULTIPLICADOR + r"\b\s*(?:de\s+)?tokens?\b"
+    r"|\b(?:quantos|quantas)\s+tokens?\b"
+    r"|\btokens?\s+por\s+(?:dia|mês|mes|hora|minuto|segundo|pergunta|requisição|requisicao|chamada)\b"
+    r"|\btokens?\s+de\s+(?:saída|saida|contexto)\b"
+)
 TRAVA_VELHA = 600
 SESSAO_DO_PC = "no perfil Edge do chief no PC"
 
@@ -329,8 +339,16 @@ def onde_ja_existe(dele):
     return None
 
 
+def palavra(p):
+    return r"(?<![^\W_])%s(?![^\W_])" % re.escape(p)
+
+
 def fala_do_servico(dele, texto):
-    return any(re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(p), texto) for p in dele["palavras"])
+    return any(re.search(palavra(p), texto) for p in dele["palavras"])
+
+
+def pede_o_login(dele, texto):
+    return any(re.search(PEDIDO_FRACO + palavra(p), texto) or (p.startswith("chave") and re.search(palavra(p), texto)) for p in dele["palavras"])
 
 
 def barrar(pergunta, login_mudou=None):
@@ -340,10 +358,14 @@ def barrar(pergunta, login_mudou=None):
         return
     texto = pergunta.lower()
     cache = ler_cache()
-    if not cache or not PEDIDO_DE_LOGIN.search(NAO_E_LOGIN.sub(" ", texto)):
+    if not cache:
         return
+    sem_cobranca = NAO_E_LOGIN.sub(" ", texto)
+    pede = PEDIDO_DE_LOGIN.search(sem_cobranca)
     for dele in servicos(cache, texto).values():
-        achado = None if dele["falta_citada"] or not fala_do_servico(dele, texto) else onde_ja_existe(dele)
+        if dele["falta_citada"] or not fala_do_servico(dele, texto) or not (pede or pede_o_login(dele, sem_cobranca)):
+            continue
+        achado = onde_ja_existe(dele)
         if achado:
             raise Fail("ask", "já existe: %s. Se o login mudou (expirou, foi revogado, trocou), repita com --login-mudou 'motivo'" % achado)
 

@@ -70,6 +70,37 @@ class Deteccao(TudoOk):
                 resposta = self.pedir_mudou(texto, "o dono trocou")
                 self.assertEqual(self.crew.decisions()[resposta["id"]]["login_mudou"], "o dono trocou")
 
+    def test_pedir_pelo_nome_do_segredo_barra_mesmo_com_o_servico_colado_a_underline(self):
+        self.barradas(
+            "Me passe o segredo CLOUDFLARE_API_TOKEN",
+            "Preciso do ANKIWEB_SENHA de novo, qual é a senha?",
+            "Me passe o segredo CloudFlare_API",
+            "Preciso do token do Cloudflare-Pages",
+        )
+
+    def test_token_com_por_favor_ou_numero_pequeno_nao_apaga_o_pedido(self):
+        self.barradas(
+            "Preciso do token por favor: o do Cloudflare",
+            "Me manda o token por mensagem, o do Cloudflare",
+            "Preciso de 1 token do Cloudflare",
+            "Gera 2 tokens do Cloudflare para mim?",
+            "Me passa o token de entrada do Cloudflare",
+        )
+
+    def test_consumo_de_tokens_e_chave_de_dado_nao_sao_pedido_de_login(self):
+        self.passam(
+            "Quantos tokens o Nova AI gasta por pergunta?",
+            "O modelo do Nova AI tem janela de 200k tokens; troco?",
+            "A tradução da chave 'title' no Nova AI está errada; corrijo?",
+            "O Anki aceita chaves duplicadas no deck?",
+            "Gastei 2 milhões de tokens no Cloudflare; sigo?",
+            "Gastei 2 milhões de tokens do Cloudflare; sigo?",
+            "O Nova AI usa 5 mil tokens por pergunta; limito?",
+        )
+
+    def test_chave_de_atualizacao_do_nova_ai_continua_barrando(self):
+        self.barradas("Me passa a chave de atualização", "Me passa a chave privada de atualização do Nova AI")
+
 
 class CitarOQueFalta(TudoOk):
     def setUp(self):
@@ -79,6 +110,12 @@ class CitarOQueFalta(TudoOk):
 
     def test_citar_o_item_que_falta_libera_so_o_servico_dele(self):
         self.assertEqual(self.pedir("Falta o segredo CLOUDFLARE_ACCOUNT_ID no Cloudflare; você cria?")["para"], "dono")
+
+    def test_citar_pelo_nome_um_item_que_esta_ok_nao_libera_o_servico(self):
+        for texto in ("Me passe a senha do AnkiWeb, o ANKIWEB_SENHA de novo", "Preciso do CLOUDFLARE_API_TOKEN do Cloudflare: me passe o segredo"):
+            with self.subTest(texto), self.assertRaises(self.crew.Fail) as e:
+                self.pedir(texto)
+            self.assertTrue(e.exception.error.startswith("já existe: "))
 
     def test_o_item_que_falta_nao_libera_a_pergunta_sobre_outro_servico(self):
         for texto in (
