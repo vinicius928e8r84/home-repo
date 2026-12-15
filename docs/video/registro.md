@@ -34,6 +34,7 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 | `publicacao` | `envio`, `numeros` | link, título, miniatura, degrau; depois, os números do YouTube |
 | `retro` | `mudanca`, `regra` | a mudança proposta, a medida que decide, o resultado; a regra ou checagem que nasceu de um comentário do dono |
 | qualquer | `sessao` | o worker, o modelo, as horas e os tokens da sessão |
+| qualquer | `pedido` | o que `assistir` mandou, a que modelo, a resposta crua e o custo em dólar |
 
 `variante` marca o lado de um teste A/B (por exemplo `cena-inteira` contra `ponto-a-ponto`).
 
