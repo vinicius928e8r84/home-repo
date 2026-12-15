@@ -28,7 +28,7 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 |---|---|---|
 | `ensaio` | `tentativa` | exercício, `unidade` (parágrafo, frase, trecho, três palavras, palavra), `padrao` treinado, cena ou termo, `medidas`, o que a máquina ouviu |
 | `gravacao` | `tomada` | arquivo, trecho, número da tomada, `intencao` (segura, conversacional, expressiva), `medidas`, `checagem` |
-| `takes` | `candidata`, `escolha` | a tentativa e as medidas; na escolha, a letra, o motivo, quem julgou, a folha lida |
+| `takes` | `candidata`, `escolha` | a tentativa e as medidas; na escolha, a letra ou a emenda (os trechos, em ordem), o motivo, quem julgou e o pedido que respondeu |
 | `edicao` | `decisao`, `versao` | o corte, o zoom, a peça revelada, a velocidade; na versão, o arquivo |
 | `revisao` | `comentario` | `nivel` (automática, IA, dono), quem comentou, minutagem, texto, a versão que resolveu ou o motivo da recusa; `repetido`, quando o dono já tinha dito o mesmo numa parte anterior |
 | `publicacao` | `envio`, `numeros` | link, título, miniatura, degrau; depois, os números do YouTube |
@@ -64,4 +64,4 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 1. **Agora, as medidas de dentro:** o inglês (clareza, termos, os cinco padrões de pronúncia), a fluência (ritmo, recomeços, trecho limpo) e o custo (minutos gravando por minuto pronto, horas e tokens de agente por parte). Um gráfico por medida, um ponto por gravação e por minuto diário.
 2. **Depois, as medidas de fora:** quando as de dentro virarem o padrão, entram inscritos, visualizações, retenção e receita de cada vídeo, lidos do YouTube.
 
-O painel mostra também o laço da revisão (os comentários do dono por parte e quantos se repetiram, com meta de zero), a intenção de tomada que mais foi para o corte e o resultado de cada teste A/B, com a medida que o decidiu.
+O painel mostra também o laço da revisão (os comentários do dono por parte e quantos se repetiram, com meta de zero), a intenção de tomada que mais foi para o corte, as emendas por parte e o resultado de cada teste A/B, com a medida que o decidiu.

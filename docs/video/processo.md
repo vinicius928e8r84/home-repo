@@ -26,7 +26,7 @@ O alvo é o tempo do dono numa parte de 6 a 7 minutos: 2h45 no total.
 | 2 Roteiro e mapa | Um worker escreve; `voz` confere; o dono comenta | `ideia.md`, a transcrição do áudio, o perfil de voz, a lista de termos difíceis | O mapa de fala e o mapa em passos no tldraw | `voz` dá zero problemas; cada termo difícil tem dica e saída segura; cada cena do mapa abre em tela cheia; o dono aprova em até 2 rodadas | 45 min |
 | 3 Ensaio | O dono; a página de ensaio ouve e registra | O mapa de fala, com as marcas de fala | O registro do ensaio e os termos que ainda não saem | Cada cena saiu inteira uma vez, sem recomeçar; cada termo difícil foi entendido em 2 de 3 tentativas | 25 min |
 | 4 Gravação | O dono; `cena` confere cada cena | O mapa de fala, o mapa em passos e o OBS no padrão | Um arquivo por tomada, o registro, a lista de cobertura | Toda cena tem uma tomada verde; nenhuma passou de 3 tomadas; a cobertura não acusa cena faltando | 45 min |
-| 5 Takes | `candidatas`, `medir` e `folhas` preparam; o julgador escolhe; `checar` aprova | Os arquivos e o registro da gravação | `escolhas.json` e `regravar.md` | As 3 regras do dono passam e toda folha foi aberta | 0 min |
+| 5 Takes | `candidatas`, `medir` e `folhas` preparam; o Gemini 4 Neon escolhe, por `assistir`; `checar` aprova | Os arquivos e o registro da gravação | `escolhas.json` e `regravar.md` | As 3 regras do dono passam e toda cena ou frase tem uma escolha com motivo | 0 min |
 | 6 Edição | `montar`, com o padrão de edição; o editor escreve só a lista de revelação | `escolhas.json`, o padrão, o mapa | Vídeo 1080p, legenda, capítulos, rascunho de newsletter e artigo | `montar` terminou sem violação das 3 regras | 0 min |
 | 7 Revisão | `conferir`, depois o revisor por IA, depois o dono | O vídeo montado | Os comentários de cada nível e a versão final | `conferir` verde; cada comentário do revisor resolvido ou recusado com motivo; o dono aprova em até 2 rodadas | 20 min |
 | 8 Publicação | `publicar` envia; o dono libera, no degrau 1 | Vídeo, título, descrição com capítulos, legenda, miniatura | O link do YouTube | O vídeo está público | 10 min |
@@ -147,9 +147,13 @@ As 3 regras do dono, que `checar` confere:
 2. toda frase do roteiro que foi gravada está no corte;
 3. o corte espera o dono concluir a frase: 0,30 s de folga depois da última palavra.
 
-`candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços), `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado. O julgador abre cada folha, escolhe a letra e escreve o motivo. `checar` também reprova folha que o log da sessão não mostra aberta e número sem origem no registro.
+`candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços), `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado.
 
-**Quem julga.** Hoje, o GPT 6.3 Astra pelas folhas. O candidato a assumir é o Gemini 4 Neon: `assistir` manda a ele os recortes de cada frase com o contexto completo (roteiro, mapa, notas de edição, as 3 regras e um trecho da edição de referência), e ele vê e ouve cada tentativa. A troca depende da votação às cegas do dono no teste de 15/12 (ADR 0003, decisão 7).
+**Quem garimpa.** O Gemini 4 Neon, com o contexto completo. `assistir` manda a ele os recortes de cada cena ou frase com o roteiro, o mapa, as notas de edição, as 3 regras e um trecho da edição de referência. Ele vê e ouve cada tentativa, escolhe a letra e escreve o motivo. O dono decidiu isso na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7; a do Astra pelas folhas, em 2; e a do Astra com vídeo, em 3 das 5 em que rodou (`/home/factory/video-dados/gemini-teste/votos-dono-1512.md`).
+
+**Emenda.** Quando nenhuma tentativa serve inteira, a escolha junta trechos de tentativas diferentes: o final bem falado de uma com a segunda metade de outra. A emenda é a exceção e segue as 3 regras: cada trecho termina com a palavra inteira, a junção cai numa pausa, e os dois trechos mostram a mesma tela. `checar` mede isso em cada emenda, e o painel conta as emendas por parte.
+
+**O worker da etapa** roda os comandos, grava cada escolha no registro e abre a folha de toda frase em que `checar` acusa a resposta do Neon: letra que não existe, trecho fora da tentativa, frase do roteiro incompleta, emenda fora de pausa. `checar` também reprova frase sem pedido respondido e número sem origem no registro.
 
 `regravar.md` lista as cenas sem tomada verde e até 3 momentos da parte que ganham com mais personalidade.
 
@@ -191,7 +195,7 @@ Comparação em paralelo custa tokens e horas. Ela vale no começo, enquanto o p
 | Teste aberto | Lados | O que decide |
 |---|---|---|
 | Jeito de gravar | Metade das cenas inteira, metade ponto a ponto, na próxima gravação | Minutos gravando por minuto pronto, recomeços, clareza |
-| Quem escolhe os takes | Astra pelas folhas contra Gemini 4 Neon assistindo | A votação às cegas do dono |
+| Como o garimpo recebe a gravação | Recortes por frase contra o bruto da cena inteira, que empataram em 7 a 7 na votação de 15/12 | Escolhas que o dono confirma, custo por parte e tentativas atribuídas à frase errada |
 | Quem revisa por IA | Astra, Gemini 4 Neon e Fable | Quantos comentários do dono cada um antecipa |
 | Intenção da tomada | Segura, conversacional, expressiva | Qual intenção vai para o corte, por cena |
 
@@ -211,7 +215,7 @@ Cada lado é marcado no campo `variante` do registro.
 | `folhas` | Uma folha por cena ou frase, com quadros e medidas lado a lado |
 | `assistir` | Manda recortes ou o vídeo, com o contexto, a um modelo que vê e ouve pela API; grava a resposta e o custo no registro e para no teto de gasto |
 | `registrar` | Grava uma decisão ou um comentário do agente no registro |
-| `checar` | As 3 regras do dono e a auditoria das folhas; reprovado, a montagem não roda |
+| `checar` | As 3 regras do dono, as emendas e a auditoria das escolhas; reprovado, a montagem não roda |
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
 | `conferir` | Transcreve o vídeo pronto de volta e roda as checagens da edição |
 | `publicar` | Envia ao YouTube no degrau em vigor, com capítulos, legenda e miniatura |
