@@ -1,12 +1,12 @@
 ---
 disable-model-invocation: true
 name: video
-description: Trabalhar numa etapa de um vídeo do dono (roteiro, ensaio, gravação, takes, edição, publicação, retro) seguindo o processo único.
+description: Trabalhar numa etapa de um vídeo do dono (roteiro, ensaio, gravação, takes, edição, revisão, publicação, retro) seguindo o processo único.
 ---
 
 # Vídeo
 
-Você recebeu uma **etapa** de um vídeo do dono. O processo é um só e está em `docs/video/processo.md` do home-repo. Você faz a sua etapa, do arquivo de entrada ao arquivo de saída, e fecha.
+Você recebeu uma **etapa** de um vídeo do dono. O processo é um só e está em `docs/video/processo.md` do home-repo. Você faz a sua etapa, do arquivo de entrada ao arquivo de saída, e fecha: uma sessão, uma etapa.
 
 ## Passos
 
@@ -15,18 +15,19 @@ Você recebeu uma **etapa** de um vídeo do dono. O processo é um só e está e
 2. **Rode o comando da etapa.** A seção "Os comandos" de `docs/video/processo.md` diz onde a ferramenta mora e o que cada comando faz. O comando faz o trabalho repetível: inventário, candidatas, medidas, folhas, montagem, conferência. Se falta um comando ou ele falha, conserte ou crie dentro da ferramenta, com teste, e commite. Pronto quando a saída do comando está na pasta da parte.
 
 3. **Julgue, e só julgue.** O seu trabalho é o que o comando deixa em aberto:
+   - **Roteiro:** escreva as três âncoras de cada cena com as palavras do áudio do dono, em tom de conversa, e marque a palavra forte, as ligações e os termos difíceis.
    - **Takes:** abra cada folha com a ferramenta de leitura, compare as tentativas, escolha a letra e escreva o motivo em uma frase, citando o que viu ou a medida. Toda folha, sem exceção.
    - **Edição:** escreva a lista de revelação (que peça do mapa entra em que palavra), seguindo `docs/video/estilo.md`.
-   - **Roteiro:** escreva as três âncoras de cada cena com as palavras do áudio do dono.
-   - **Retro:** proponha uma mudança, com a medida que vai julgá-la.
+   - **Revisão por IA:** comente o vídeo por minutagem contra o roteiro, `docs/video/estilo.md` e os comentários do dono nas partes anteriores, que estão no registro.
+   - **Retro:** transforme cada comentário do dono em regra ou checagem, e proponha uma mudança, com a medida que vai julgá-la.
 
    Pronto quando cada item da etapa tem uma decisão e um motivo.
 
 4. **Registre.** Cada decisão é uma linha do registro, no formato de `docs/video/registro.md`, gravada pelo comando `registrar`. Todo número que você citar vem do registro ou da saída de um comando. Pronto quando o registro tem uma linha por decisão.
 
-5. **Cheque.** Rode `checar` (takes) ou `conferir` (edição). Vermelho volta ao passo 3. O vídeo, a escolha ou o roteiro só segue para o dono com tudo verde. Pronto quando o comando termina em verde e a saída dele está no relatório.
+5. **Cheque.** Rode `voz` (roteiro), `checar` (takes) ou `conferir` (edição). Vermelho volta ao passo 3. O vídeo só segue para o dono com tudo verde e com a revisão por IA feita. Pronto quando o comando termina em verde e a saída dele está no relatório.
 
-6. **Relate.** Diga o que o dono tem agora, o comando que provou e o que você deixou de verificar. Você trabalhou por quadros, transcrição e medidas: escreva isso, e aponte os trechos que pedem o ouvido dele.
+6. **Relate.** Diga o que o dono tem agora, o comando que provou e o que você deixou de verificar. Escreva por onde você trabalhou (quadros, transcrição, medidas ou o vídeo com som) e aponte os trechos que pedem o ouvido dele.
 
 ## Onde está o material
 
