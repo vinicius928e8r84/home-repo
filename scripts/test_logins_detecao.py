@@ -47,6 +47,33 @@ class Deteccao(TudoOk):
         self.assertIn("--login-mudou 'motivo'", e.exception.error)
         self.barradas("Você loga no GitHub para mim?", "Pode relogar no Cloudflare?")
 
+    def test_imperativo_de_entrega_ou_troca_barra_e_a_flag_libera(self):
+        pedidos = (
+            "Crie um token novo do Cloudflare", "Gere outro token do Cloudflare", "Troque a senha do AnkiWeb", "Atualize a chave do Nova AI",
+            "Renove o token do Cloudflare", "Rotacione o token do Cloudflare", "Consiga a senha do AnkiWeb",
+            "Ponha a senha do AnkiWeb no arquivo", "Coloque o token do Cloudflare no cofre", "Guarde a senha do AnkiWeb na VPS",
+            "Cadastre o token do Cloudflare no Environment",
+        )
+        self.barradas(*pedidos)
+        for texto in pedidos:
+            with self.subTest(texto):
+                self.assertEqual(self.pedir_mudou(texto, "o dono trocou")["para"], "dono")
+
+    def test_todo_verbo_de_entrega_barra_no_imperativo_e_depois_de_pode(self):
+        imperativos = "mande envie cole entregue forneça informe compartilhe logue relogue".split()
+        self.barradas(*("%s o token do Cloudflare" % v.capitalize() for v in imperativos))
+        duas_caras = ("passar manda mandar envia enviar cola colar entrega entregar fornece fornecer informa informar compartilha compartilhar cria criar "
+                      "gera gerar troca trocar atualiza atualizar renova renovar rotaciona rotacionar consegue conseguir põe pôr coloca colocar guarda guardar "
+                      "cadastra cadastrar").split()
+        self.barradas(*("Pode %s o token do Cloudflare?" % v for v in duas_caras))
+        self.barradas("Você dá a senha do AnkiWeb?")
+        self.passam("O workflow passa o token do Cloudflare ao job; mudo?")
+
+    def test_a_recusa_diz_como_liberar_quando_a_credencial_e_de_outro_sistema(self):
+        with self.assertRaises(self.crew.Fail) as e:
+            self.pedir("Preciso do token do Cloudflare")
+        self.assertIn("--login-mudou 'não é Cloudflare'", e.exception.error)
+
     def test_perguntas_normais_com_as_palavras_novas_passam(self):
         self.passam(
             "O Cloudflare Workers AI cobra por tokens; posso gastar US$ 5?",

@@ -15,14 +15,20 @@ TTL = 3600
 TTL_SEM_CONFERIR = 300
 FRASE = re.compile(r"[.?!]+(?:\s+|$)|\n+")
 CREDENCIAL = r"(?<![^\W_])(?:tokens?|chaves?|senhas?|logins?|logar|loga|logue|relogar|relogue|segredos?|credenciais|credencial|api\s*keys?|apikeys?)(?![^\W_])"
+ARTIGO = r"(?:(?:[ao]s?|seus?|suas?|teus?|tuas?|nossos?|nossas?)\s+){1,2}"
 VERBO_DE_PEDIDO = (
-    r"\b(?:logar|loga|logue|relogar|relogue|passe|mande|envie|cole|entregue|forneça|informe|compartilhe|crie|gere|troque|atualize|renove|rotacione|consiga)\b"
-    r"|\b(?:preciso|precisamos|necessito|quero|queria|gostaria)\s+(?:de|d[aeo]s?|que|uma?|uns|umas|[ao]s?|\d+)\b"
+    r"\b(?:logar|loga|logue|relogar|relogue|passe|mande|envie|cole|entregue|forneça|informe|compartilhe|crie|gere|troque|atualize|renove|rotacione|consiga|ponha|coloque|guarde|cadastre)\b"
+    r"|\bfa(?:z|ça|çam|zer|zendo|ria)\s+(?:o\s+|um\s+)?login\b"
+    r"|\b(?:(?:vou|vamos)\s+precisar|precis(?:o|amos)|necessit(?:o|amos)|quer(?:o|emos)|queria|gostaria)\s+(?:de|d[aeo]s?|que|uma?|uns|umas|[ao]s?)\b"
+    r"|(?:^|\b(?:eu|nós|então|entao|mas|e|aí|ai|agora|também|tambem)\s+)(?:precisaria|necessitaria|precisar[ií]amos)\s+(?:de|d[aeo]s?|que|uma?|uns|umas|[ao]s?)\b"
     r"|\bfaltam?\s+(?:d[aeo]s?|uma?|[ao]s?)\b"
-    r"|\bqua(?:l|is)\b(?:\s+(?:é|e|são|sao|era|eram|seria|seriam))?\s+[ao]s?\s+" + CREDENCIAL
-    + r"|(?:^|[,:(\-–—]\s*|\b(?:me|nos|você|voce|vc|pode|poderia|podem|queira|favor|então|entao|preciso|precisamos|quero|queria|gostaria|consegue)\s+)"
+    r"|\bqua(?:l|is)\b(?:\s+(?:é|e|são|sao|era|eram|seria|seriam))?\s+" + ARTIGO + CREDENCIAL
+    + r"|\b(?:cad[êe]|onde\s+(?:est[áa]|estão|estao|fica|ficam|ficou|ficaram|guardou|anotou|salvou|colocou))\s+" + ARTIGO + CREDENCIAL
+    + r"|\b(?:você|voce|vc)\s+(?:ainda\s+|também\s+)?(?:tem|teria|possui|guarda)\s+" + ARTIGO + CREDENCIAL
+    + r"|(?:^|\b(?:me|nos|você|voce|vc|pode|poderia|podem|queira|favor|então|entao|preciso|precisamos|quero|queria|gostaria|consegue|tem\s+como|d[aá]\s+(?:pra|para))\s+)"
     r"(?:passa|passar|manda|mandar|envia|enviar|cola|colar|entrega|entregar|dá|fornece|fornecer|informa|informar|compartilha|compartilhar"
-    r"|cria|criar|gera|gerar|troca|trocar|atualiza|atualizar|renova|renovar|rotaciona|rotacionar|consegue|conseguir)\b"
+    r"|cria|criar|gera|gerar|troca|trocar|atualiza|atualizar|renova|renovar|rotaciona|rotacionar|consegue|conseguir"
+    r"|põe|pôr|coloca|colocar|guarda|guardar|cadastra|cadastrar)\b"
     r"|\bme\s+d[aá]\b"
 )
 TRAVA_VELHA = 600
@@ -365,12 +371,12 @@ def barrar(pergunta, login_mudou=None):
     cache = ler_cache()
     if not cache or not pede_o_login(texto):
         return
-    for dele in servicos(cache, texto).values():
+    for nome, dele in servicos(cache, texto).items():
         if dele["falta_citada"] or not fala_do_servico(dele, texto):
             continue
         achado = onde_ja_existe(dele)
         if achado:
-            raise Fail("ask", "já existe: %s. Se o login mudou (expirou, foi revogado, trocou), repita com --login-mudou 'motivo'" % achado)
+            raise Fail("ask", "já existe: %s. Se o login mudou (expirou, foi revogado, trocou), repita com --login-mudou 'motivo'. Se a credencial pedida é de outro sistema, repita com --login-mudou 'não é %s'" % (achado, nome))
 
 
 def carregar():

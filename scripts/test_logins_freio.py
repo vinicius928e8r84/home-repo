@@ -17,7 +17,8 @@ class Freio(LoginsCase, ConversaCase):
         with self.assertRaises(self.crew.Fail) as e:
             self.pedir("Preciso que você faça login no Cloudflare para eu publicar")
         self.assertEqual(e.exception.error, "já existe: sessão de dash.cloudflare.com no perfil Edge do chief no PC. "
-                         "Se o login mudou (expirou, foi revogado, trocou), repita com --login-mudou 'motivo'")
+                         "Se o login mudou (expirou, foi revogado, trocou), repita com --login-mudou 'motivo'. "
+                         "Se a credencial pedida é de outro sistema, repita com --login-mudou 'não é Cloudflare'")
         self.assertEqual(self.crew.decisions(), {})
 
     def test_recusa_pelo_segredo_que_ja_esta_no_github(self):
@@ -38,7 +39,7 @@ class Freio(LoginsCase, ConversaCase):
             self.pedir("Me passe a senha do AnkiWeb, por favor")
         self.assertEqual(e.exception.error, "já existe: segredo ANKIWEB_USUARIO no Environment publicacao do repo PerpetualMiner; "
                          "segredo ANKIWEB_SENHA no Environment publicacao do repo PerpetualMiner. Se o login mudou (expirou, foi revogado, trocou), "
-                         "repita com --login-mudou 'motivo'")
+                         "repita com --login-mudou 'motivo'. Se a credencial pedida é de outro sistema, repita com --login-mudou 'não é AnkiWeb'")
 
     def test_passa_quando_a_pergunta_nao_fala_de_login(self):
         self.assertEqual(self.pedir("Posso publicar a extensão no Cloudflare agora?")["para"], "dono")
