@@ -18,7 +18,7 @@ Você recebeu uma **etapa** de um vídeo do dono. O processo é um só e está e
    - **Roteiro:** escreva as três âncoras de cada cena com as palavras do áudio do dono, em tom de conversa, e marque a palavra forte, as ligações e os termos difíceis.
    - **Takes:** abra cada folha com a ferramenta de leitura, compare as tentativas, escolha a letra e escreva o motivo em uma frase, citando o que viu ou a medida. Toda folha, sem exceção.
    - **Edição:** escreva a lista de revelação (que peça do mapa entra em que palavra), seguindo `docs/video/estilo.md`.
-   - **Revisão por IA:** comente o vídeo por minutagem contra o roteiro, `docs/video/estilo.md` e os comentários do dono nas partes anteriores, que estão no registro.
+   - **Revisão por IA:** leia o que `assistir` devolveu e fique com os comentários que valem contra o roteiro, `docs/video/estilo.md` e os comentários do dono nas partes anteriores, que estão no registro. Cada um com a minutagem.
    - **Retro:** transforme cada comentário do dono em regra ou checagem, e proponha uma mudança, com a medida que vai julgá-la.
 
    Pronto quando cada item da etapa tem uma decisão e um motivo.

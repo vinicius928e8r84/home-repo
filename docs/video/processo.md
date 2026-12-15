@@ -149,7 +149,7 @@ As 3 regras do dono, que `checar` confere:
 
 `candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços), `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado. O julgador abre cada folha, escolhe a letra e escreve o motivo. `checar` também reprova folha que o log da sessão não mostra aberta e número sem origem no registro.
 
-**Quem julga.** Hoje, o GPT 6.3 Astra pelas folhas. O candidato a assumir é o Gemini 4 Neon, que assiste e ouve os recortes de cada frase com o contexto completo (roteiro, mapa, notas de edição, as 3 regras e um trecho da edição de referência). A troca depende da votação às cegas do dono no teste de 15/12 (ADR 0003, decisão 7).
+**Quem julga.** Hoje, o GPT 6.3 Astra pelas folhas. O candidato a assumir é o Gemini 4 Neon: `assistir` manda a ele os recortes de cada frase com o contexto completo (roteiro, mapa, notas de edição, as 3 regras e um trecho da edição de referência), e ele vê e ouve cada tentativa. A troca depende da votação às cegas do dono no teste de 15/12 (ADR 0003, decisão 7).
 
 `regravar.md` lista as cenas sem tomada verde e até 3 momentos da parte que ganham com mais personalidade.
 
@@ -164,7 +164,7 @@ A edição deixa o vídeo denso: saem os falsos começos e as tomadas repetidas,
 São três níveis, nesta ordem. Cada comentário, de qualquer nível, é uma linha do registro.
 
 1. **Automática.** `conferir` transcreve o vídeo pronto de volta e reprova: legenda diferente da fala, anúncio de tomada que sobrou, quadro parado ou preto, volume fora do alvo e qualquer regra de [`estilo.md`](estilo.md) quebrada.
-2. **Por IA.** Um modelo que assiste e ouve revê o vídeo contra o roteiro, o guia de estilo e os comentários que o dono já fez em partes anteriores, e comenta por minutagem. O editor resolve cada comentário ou recusa com motivo.
+2. **Por IA.** `assistir` manda o vídeo a um modelo que vê e ouve, com o roteiro, o guia de estilo e os comentários que o dono já fez em partes anteriores, e o modelo comenta por minutagem. O editor resolve cada comentário ou recusa com motivo.
 3. **Do dono.** Ele recebe uma página com o vídeo e comenta por minutagem, em até 2 rodadas.
 
 **Quem revisa por IA.** Nas primeiras partes, o Astra, o Gemini 4 Neon e o Fable reveem o mesmo vídeo, e o registro compara os comentários de cada um com os do dono. Fica como revisor o que mais antecipa o que o dono aponta.
@@ -209,6 +209,7 @@ Cada lado é marcado no campo `variante` do registro.
 | `candidatas` | Acha todas as tentativas de cada cena ou frase |
 | `medir` | As medidas de fala de um trecho, iguais em toda etapa |
 | `folhas` | Uma folha por cena ou frase, com quadros e medidas lado a lado |
+| `assistir` | Manda recortes ou o vídeo, com o contexto, a um modelo que vê e ouve pela API; grava a resposta e o custo no registro e para no teto de gasto |
 | `registrar` | Grava uma decisão ou um comentário do agente no registro |
 | `checar` | As 3 regras do dono e a auditoria das folhas; reprovado, a montagem não roda |
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
@@ -219,7 +220,7 @@ Cada lado é marcado no campo `variante` do registro.
 ## Onde cada coisa roda
 
 - **PC do dono:** gravação, `cena`, a cópia leve em 480p e `montar`, fora do horário de gravação. Os originais ficam lá.
-- **VPS:** os agentes, que julgam pela cópia leve e pelas folhas; o registro e o painel.
+- **VPS:** os agentes, que julgam pela cópia leve e pelas folhas; `assistir`, que envia a cópia leve; o registro e o painel.
 - **Mac:** reserva de `montar`.
 
 ## Mudar o processo
