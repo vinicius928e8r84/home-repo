@@ -1,0 +1,35 @@
+---
+disable-model-invocation: true
+name: video
+description: Trabalhar numa etapa de um vídeo do dono (roteiro, ensaio, gravação, takes, edição, publicação, retro) seguindo o processo único.
+---
+
+# Vídeo
+
+Você recebeu uma **etapa** de um vídeo do dono. O processo é um só e está em `docs/video/processo.md` do home-repo. Você faz a sua etapa, do arquivo de entrada ao arquivo de saída, e fecha.
+
+## Passos
+
+1. **Ache a sua etapa.** O brief diz a série, a parte e a etapa. Leia a linha dela na tabela "As nove etapas" de `docs/video/processo.md` e a seção da etapa. Pronto quando você sabe dizer o arquivo de entrada, o de saída e o critério de pronto, e os três existem ou têm caminho.
+
+2. **Rode o comando da etapa.** A seção "Os comandos" de `docs/video/processo.md` diz onde a ferramenta mora e o que cada comando faz. O comando faz o trabalho repetível: inventário, candidatas, medidas, folhas, montagem, conferência. Se falta um comando ou ele falha, conserte ou crie dentro da ferramenta, com teste, e commite. Pronto quando a saída do comando está na pasta da parte.
+
+3. **Julgue, e só julgue.** O seu trabalho é o que o comando deixa em aberto:
+   - **Takes:** abra cada folha com a ferramenta de leitura, compare as tentativas, escolha a letra e escreva o motivo em uma frase, citando o que viu ou a medida. Toda folha, sem exceção.
+   - **Edição:** escreva a lista de revelação (que peça do mapa entra em que palavra), seguindo `docs/video/estilo.md`.
+   - **Roteiro:** escreva as três âncoras de cada cena com as palavras do áudio do dono.
+   - **Retro:** proponha uma mudança, com a medida que vai julgá-la.
+
+   Pronto quando cada item da etapa tem uma decisão e um motivo.
+
+4. **Registre.** Cada decisão é uma linha do registro, no formato de `docs/video/registro.md`, gravada pelo comando `registrar`. Todo número que você citar vem do registro ou da saída de um comando. Pronto quando o registro tem uma linha por decisão.
+
+5. **Cheque.** Rode `checar` (takes) ou `conferir` (edição). Vermelho volta ao passo 3. O vídeo, a escolha ou o roteiro só segue para o dono com tudo verde. Pronto quando o comando termina em verde e a saída dele está no relatório.
+
+6. **Relate.** Diga o que o dono tem agora, o comando que provou e o que você deixou de verificar. Você trabalhou por quadros, transcrição e medidas: escreva isso, e aponte os trechos que pedem o ouvido dele.
+
+## Onde está o material
+
+- Os originais ficam no PC do dono, só para leitura. Trabalhe pela cópia leve; a montagem final roda no PC.
+- Os dados da parte ficam em `video-dados/<serie>/parte-<n>/`. Arquivo de trabalho também vai para lá, em `trabalho/`.
+- O perfil de voz (`conteudo/voz-vinicius.md`) é local e fica fora de commit, PR e página.
