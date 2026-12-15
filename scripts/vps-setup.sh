@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 HERDR_VERSION="${HERDR_VERSION:-0.9.5}"
-PI_VERSION="${PI_VERSION:-1.6.0}"
+PI_VERSION="${PI_VERSION:-1.10.0}"
 SESSION="${TIME_REMOTE_SESSION:-${CREW_REMOTE_SESSION:-time}}"
 CREW_HOME="${TIME_HOME:-${CREW_HOME:-$HOME/.local/share/crew}}"
 HERDR="$CREW_HOME/bin/herdr"

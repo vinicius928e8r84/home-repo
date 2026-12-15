@@ -22,7 +22,7 @@ O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que
 | cron | sim (o ceifador roda nele) | sim | pacote `cron`; sem ele o script do zero parava no `crontab` |
 | git, gh, curl, jq, rg, fd, tmux, ffmpeg, unzip, rsync, htop, lsof, make, gcc | sim | sim | `APT_PACKAGES` no script; `zip` e `xvfb` faltavam e foram instalados |
 | Claude Code | sim | 2.1.340, build nativo que se atualiza sozinho | quando falta, `npm install -g` da versão fixa 2.1.340 (o npm confere a integridade). Um Claude Code que já existe, como o nativo desta VPS, fica como está e o script só imprime a versão |
-| Pi 1.6.0 e pi-claude-bridge | sim | sim | já no script |
+| Pi 1.10.0 e pi-claude-bridge | sim | sim | já no script |
 | Herdr 0.9.5 e a ponte do PC | sim | sim | já no script |
 | `quota-axi` | 0.1.60 | 0.1.69 | npm global em `~/.local`; `scripts/crew_cota.py` precisa dele |
 | `ruff` 0.17.6 | sem rastro | instalado | `uv tool install` da versão fixa, com link em `/usr/local/bin`: o freios roda `ruff` do PATH, e um `ssh` sem login ou um serviço não têm `~/.local/bin` nele |
