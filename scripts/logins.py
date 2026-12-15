@@ -13,17 +13,17 @@ crew = None
 OK, FALTA, NAO = "ok", "falta", "não conferido"
 TTL = 3600
 TTL_SEM_CONFERIR = 300
-PEDIDO_DE_LOGIN = re.compile(r"\b(login|logar|logou|loga|logue|relogar|relogue|senhas?|segredos?|credenciais|credencial)\b")
-PEDIDO_FRACO = r"\b(?:tokens?|chaves?)\b(?:\s+[^\s;?!]+){0,3}?\s+d[aeo]s?\s+(?:[ao]s?\s+)?"
-MULTIPLICADOR = r"(?:k|m|mil|milh\w+)"
-NAO_E_LOGIN = re.compile(
-    r"\bchaves?\s+(?:primária|primaria|estrangeira|composta)s?\b"
-    r"|\bcobr\w+\s+por\s+tokens?\b"
-    r"|\b(?:limite|cota|custo|gasto|consumo|uso|janela|preço)s?\s+de\s+tokens?\b"
-    r"|\b\d[\d.,]*\s*" + MULTIPLICADOR + r"\b\s*(?:de\s+)?tokens?\b"
-    r"|\b(?:quantos|quantas)\s+tokens?\b"
-    r"|\btokens?\s+por\s+(?:dia|mês|mes|hora|minuto|segundo|pergunta|requisição|requisicao|chamada)\b"
-    r"|\btokens?\s+de\s+(?:saída|saida|contexto)\b"
+FRASE = re.compile(r"[.?!]+(?:\s+|$)|\n+")
+CREDENCIAL = r"(?<![^\W_])(?:tokens?|chaves?|senhas?|logins?|logar|loga|logue|relogar|relogue|segredos?|credenciais|credencial|api\s*keys?|apikeys?)(?![^\W_])"
+VERBO_DE_PEDIDO = (
+    r"\b(?:logar|loga|logue|relogar|relogue|passe|mande|envie|cole|entregue|forneça|informe|compartilhe|crie|gere|troque|atualize|renove|rotacione|consiga)\b"
+    r"|\b(?:preciso|precisamos|necessito|quero|queria|gostaria)\s+(?:de|d[aeo]s?|que|uma?|uns|umas|[ao]s?|\d+)\b"
+    r"|\bfaltam?\s+(?:d[aeo]s?|uma?|[ao]s?)\b"
+    r"|\bqua(?:l|is)\b(?:\s+(?:é|e|são|sao|era|eram|seria|seriam))?\s+[ao]s?\s+" + CREDENCIAL
+    + r"|(?:^|[,:(\-–—]\s*|\b(?:me|nos|você|voce|vc|pode|poderia|podem|queira|favor|então|entao|preciso|precisamos|quero|queria|gostaria|consegue)\s+)"
+    r"(?:passa|passar|manda|mandar|envia|enviar|cola|colar|entrega|entregar|dá|fornece|fornecer|informa|informar|compartilha|compartilhar"
+    r"|cria|criar|gera|gerar|troca|trocar|atualiza|atualizar|renova|renovar|rotaciona|rotacionar|consegue|conseguir)\b"
+    r"|\bme\s+d[aá]\b"
 )
 TRAVA_VELHA = 600
 SESSAO_DO_PC = "no perfil Edge do chief no PC"
@@ -347,8 +347,13 @@ def fala_do_servico(dele, texto):
     return any(re.search(palavra(p), texto) for p in dele["palavras"])
 
 
-def pede_o_login(dele, texto):
-    return any(re.search(PEDIDO_FRACO + palavra(p), texto) or (p.startswith("chave") and re.search(palavra(p), texto)) for p in dele["palavras"])
+def pede_credencial(frase):
+    frase = frase.strip()
+    return bool(re.search(VERBO_DE_PEDIDO, frase) and re.search(CREDENCIAL, frase))
+
+
+def pede_o_login(texto):
+    return any(pede_credencial(frase) for frase in FRASE.split(texto))
 
 
 def barrar(pergunta, login_mudou=None):
@@ -358,12 +363,10 @@ def barrar(pergunta, login_mudou=None):
         return
     texto = pergunta.lower()
     cache = ler_cache()
-    if not cache:
+    if not cache or not pede_o_login(texto):
         return
-    sem_cobranca = NAO_E_LOGIN.sub(" ", texto)
-    pede = PEDIDO_DE_LOGIN.search(sem_cobranca)
     for dele in servicos(cache, texto).values():
-        if dele["falta_citada"] or not fala_do_servico(dele, texto) or not (pede or pede_o_login(dele, sem_cobranca)):
+        if dele["falta_citada"] or not fala_do_servico(dele, texto):
             continue
         achado = onde_ja_existe(dele)
         if achado:
