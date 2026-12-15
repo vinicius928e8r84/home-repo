@@ -1,16 +1,36 @@
 # Guia de estilo do vídeo
 
-As regras que fazem o vídeo ter a cara do dono. A referência é o corte 3 da parte 1 (na VPS, `/home/factory/gravacoes/parte-1-ref/corte-3.mp4`). Os valores exatos (cores, letras, tamanhos, tempos) vivem em `estilo.json`, lido por `montar`; aqui fica a regra e como `conferir` a confere.
+As regras que fazem o vídeo ter a cara do dono. O dono aprovou este guia como base em 15/12/2026.
+
+A referência é o corte 3 da parte 1 (na VPS, `/home/factory/gravacoes/parte-1-ref/corte-3.mp4`): é a edição de que ele mais gostou e a direção da identidade dele, ainda com o que iterar. O que ele destacou nela: os motion do mapa, que já revelam aos poucos; muita demonstração; o vídeo dinâmico, que nunca fica parado; a música baixa; a legenda, que melhora a cada parte; e ele explicando.
+
+Aqui fica a regra e como `conferir` a confere. Os valores exatos (cores, letras, tamanhos, tempos) são os do padrão de edição que `montar` lê; até `montar` entrar em `scripts/video/`, o padrão é `/home/factory/edicao-padrao/padrao-de-edicao.md`.
+
+## Regras em vigor
 
 | Princípio | Regra | Como `conferir` confere |
 |---|---|---|
-| 1 Revelar aos poucos | Cada caixa, seta e número do mapa entra na palavra que dá nome a ele. Uma peça nova por frase. O que já foi explicado fica apagado. No fim da cena, o mapa inteiro fica 1,5 s na tela | Toda peça da lista de revelação aponta para uma palavra da fala; reprova peça que entra mais de 0,3 s antes dela |
-| 2 O que é dito é o que mais brilha | A peça da vez fica na cor de destaque. O zoom alterna entre 100% e 112% a cada troca de tomada. A tela muda pelo menos a cada 8 s | Mede o maior trecho sem mudança de imagem |
-| 3 Rosto para opinião, mapa para estrutura | Opinião ou pergunta: o dono em tela cheia. Estrutura: o mapa com o rosto pequeno. Rosto em tela cheia pelo menos 3 vezes por parte | Conta os trechos de rosto em tela cheia |
-| 4 Prova real nos primeiros 10 s | A abertura é a promessa em uma frase e a coisa real na tela: o PR, o repositório, a fábrica rodando | A lista de cortes tem uma tela real antes dos 10 s |
-| 5 Legenda calma | Blocos de 3 a 7 palavras, pelo menos 1,2 s na tela, quebrados nas pausas. Termos principais e números em cor | Mede tamanho e duração de cada bloco; compara o texto com a fala transcrita de volta |
-| 6 Ritmo que dá para entender | Pausas internas de 0,15 a 0,20 s e de 0,45 s na troca de cena. Depois da frase âncora, pausa de 0,5 s ou mais. Aceleração só até a fala chegar a 165 palavras por minuto, com teto de 1,09 vez | Mede palavras por minuto e pausas do vídeo final |
-| 7 O número na tela | Todo número dito aparece em algarismo grande na hora em que é dito | Cada número da transcrição tem um cartão na lista de revelação |
-| 8 A pergunta de quem assiste | Uma vez por cena, a dúvida do espectador entra como cartão e o dono responde curto. Termo novo ganha uma linha de explicação na tela | Todo termo da lista de termos novos do roteiro tem um cartão |
-| 9 Som e marca | Voz em -14 LUFS, música baixa, whoosh só na troca de cena, etiqueta de cena no canto. Uma frase de efeito do dono por parte, em cartão com a letra do mapa | Mede volume e pico; confere a etiqueta em toda cena |
-| 10 Onde estamos na série | Cada parte abre e fecha com 3 s do mapa da série, a parte atual acesa e a próxima anunciada | A lista de cortes tem os dois trechos |
+| 1 Revelar aos poucos | O mapa acontece junto com a fala: cada caixa, seta e linha entra na palavra que dá nome a ela, na ordem em que o dono fala. Na gravação ele avança o mapa por tecla; na edição `montar` acerta o tempo de cada peça pela deixa | Toda peça da lista de revelação aponta para uma palavra da fala; reprova peça que entra mais de 0,3 s antes dela |
+| 2 Sempre em movimento | A imagem muda pelo menos a cada 8 s: uma peça que entra, um zoom, uma troca de plano. O zoom alterna entre 100% e 112% a cada tomada nova | Mede o maior trecho sem mudança de imagem |
+| 3 O rosto na reação | Opinião, piada ou reação: aproximação no rosto do dono. Estrutura: o mapa, com o rosto pequeno. Pelo menos 3 aproximações no rosto por parte | Conta os trechos de rosto aproximado ou em tela cheia |
+| 4 Demonstração | O vídeo mostra a coisa real: o PR, o repositório, a fábrica rodando. A abertura traz a promessa em uma frase e a coisa real nos primeiros 10 s. Código na tela entra com zoom na linha de que ele fala | A lista de cortes tem uma tela real antes dos 10 s; todo trecho de código tem zoom |
+| 5 Legenda calma, com ênfase | Blocos de frase, de até 2 linhas, parados na tela por pelo menos 1,1 s e quebrados na pontuação. A cor de destaque vai nos números e nas palavras fortes da fala | Mede tamanho e duração de cada bloco; compara o texto com a fala transcrita de volta |
+| 6 Ritmo com silêncio | Hesitação vira pausa curta. Depois da frase âncora e da piada fica um silêncio de 0,5 s ou mais, para a frase assentar. A aceleração vai só até a fala chegar a 165 palavras por minuto, com teto de 1,09 vez | Mede palavras por minuto e as pausas do vídeo final; confere a pausa depois de cada âncora |
+| 7 Denso | Saem os falsos começos e as tomadas repetidas. Uma definição é dita uma vez. O que repete o que já foi explicado sai, desde que a frase do roteiro continue no corte | Compara a transcrição do vídeo com o roteiro e acusa trecho repetido |
+| 8 Som e marca | Voz em -14 LUFS, música baixa e contínua, whoosh só na troca de cena, etiqueta de cena no canto | Mede volume e pico; confere a etiqueta em toda cena |
+
+## A testar em amostra
+
+O padrão de 15/12 revela só o próprio desenho do mapa, sem texto novo por cima. As regras abaixo põem elementos novos na tela. Cada uma entra em vigor depois de uma amostra de cerca de 40 s que o dono aprove.
+
+| Princípio | Regra | Como `conferir` confere |
+|---|---|---|
+| 9 O número na tela | Todo número dito aparece em algarismo grande na hora em que é dito | Cada número da transcrição tem uma entrada na lista de revelação |
+| 10 A pergunta de quem assiste | Uma vez por cena, a dúvida do espectador entra na tela e o dono responde curto. Termo novo ganha uma linha de explicação | Todo termo da lista de termos novos do roteiro tem uma entrada |
+| 11 Anotação com humor | Um comentário curto do editor na tela, no tom do dono, onde a fala pede uma piada. No máximo um por cena | Conta as anotações por cena |
+| 12 Onde estamos na série | Cada parte abre e fecha com 3 s do mapa da série, a parte atual acesa e a próxima anunciada | A lista de cortes tem os dois trechos |
+| 13 A frase de efeito | A frase de efeito da parte aparece escrita, com a letra do mapa, quando ele a diz | A lista de revelação tem a frase |
+
+## Como o guia muda
+
+Um comentário do dono na revisão vira regra aqui ou checagem em `conferir`, na retro da parte. Uma regra em teste sobe para "em vigor" quando o dono aprova a amostra.
