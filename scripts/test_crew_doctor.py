@@ -6,7 +6,7 @@ import unittest
 from scripts.test_crew import CrewCase
 from scripts.test_crew_recursos import pc, vps
 
-VERSAO_DO_PI = "1.6.0"
+VERSAO_DO_PI = "1.10.0"
 VERSAO_DO_LAVISH = "0.1.99"
 
 
