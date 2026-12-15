@@ -1,0 +1,100 @@
+# As travas de cada etapa
+
+Uma trava é uma checagem que roda por código, reprova sozinha, para a etapa e diz o conserto. O dono pediu em 16/12 travas em todas as etapas, com a prosódia como eixo (`/home/factory/video-dados/retro-respostas/checagens-video-1612.md`). O processo está em [`processo.md`](processo.md); aqui fica a lista do que cada comando confere.
+
+## O que vale para todas
+
+- **Script, sem IA.** A checagem de 30 segundos e toda trava de fala, de prosódia e de imagem rodam na máquina, sem chamar modelo: transcrição local (faster-whisper), alinhamento por palavra, e altura, energia e duração da voz (Praat, pela biblioteca parselmouth). Custam zero token e US$0 por tomada.
+- **Contra o mapa congelado.** A prosódia é comparada com `roteiro/prosodia.json`, o mapa que a IA propôs uma vez e o dono aprovou. A trava não pede opinião a ninguém.
+- **A mesma conta em toda etapa.** `medir` calcula as medidas do ensaio, da gravação, dos takes e do vídeo pronto. Os campos estão em [`registro.md`](registro.md).
+- **Limite é valor de partida.** O número que separa verde de vermelho sai da primeira medição e é acertado com o ouvido do dono.
+
+## A prosódia, medida por script
+
+| O que o mapa marca | O que o script mede na fala | Campo |
+|---|---|---|
+| A palavra forte | A altura, a energia e a duração dela contra as vizinhas do mesmo bloco | `enfase_pct` |
+| Os blocos e as pausas | Se as pausas caíram entre os blocos, e não dentro deles | `pausas_no_lugar_pct` |
+| A entonação do fim | Se a altura da voz subiu ou desceu no fim da frase, como marcado | `contorno_pct` |
+| A voz que varia | A faixa de tom da frase, em semitons | `tom_faixa_st` |
+| O ritmo | Palavras por minuto | `ppm` |
+
+As cinco medidas dão a cor da frase: verde, amarela ou vermelha.
+
+A emoção marcada no mapa não tem medida própria. O script mede o que a carrega (a faixa de tom, a energia, o ritmo), e o resto fica com o ouvido do dono, nos 10 trechos de 5 s de cada parte.
+
+## 2 Roteiro e mapa: `voz`
+
+- Frase de até 25 palavras.
+- Duração estimada do roteiro, a 150 a 165 palavras por minuto, dentro da meta da parte.
+- Gramática: "a" e "an", o "s" do verbo e do plural, o tempo do verbo. Cada erro sai com a sugestão.
+- Tom de conversa: contrações, perguntas, "you", frases curtas. Acusa a frase com cara de apresentação.
+- Mapa de prosódia completo em toda frase escrita. Falta de palavra forte, de blocos, de entonação ou de emoção reprova.
+- Todo termo difícil com dica de pronúncia e saída segura.
+- Toda frase diz a tela que mostra (mapa, câmera ou terminal), e a peça do mapa em passos que ela pede existe.
+
+## 3 Ensaio: a página de ensaio
+
+- A página só abre quando toda frase tem as fatias 1 a 6 do áudio modelo (a palavra, três palavras, o bloco, a frase isolada, as palavras fortes, os três jeitos).
+- Cada fatia começa e termina no limite de uma palavra, pelo alinhamento, sem partir sílaba.
+- Cada tentativa é medida contra o mapa e vira uma linha do registro.
+
+## 4 Gravação: `cena` e `inventario`
+
+Antes da primeira tomada:
+
+- OBS na cena certa, em 1080p e 30 quadros, com o nome do arquivo no padrão.
+- Microfone ativo e câmera com imagem.
+- 10 s de teste: ruído de fundo, volume e estouro do som.
+- Espaço livre no disco.
+
+Depois de cada tomada, em até 30 s:
+
+- Cobertura: cada frase escrita da cena tem uma tentativa completa.
+- Prosódia de cada frase contra o mapa, com a cor da frase e a lista das vermelhas para regravar.
+- Articulação: os termos difíceis, e as palavras do roteiro que a máquina ouviu como outra, separadas em consoante final, vogal e terminação.
+- Imagem e som: sem quadro preto nem parado, som e imagem juntos, a tela esperada, o microfone só com a voz do dono.
+- No máximo 3 tomadas por cena.
+
+No carimbo da sessão:
+
+- Cada arquivo com duração e sha256, e a cópia confirmada.
+- Uma linha do registro por tentativa.
+- A cobertura do roteiro na sessão e a lista do que regravar.
+
+## 5 Takes: `checar`
+
+- As 3 regras do dono: a tela só troca quando o roteiro pede; toda frase gravada está no corte; 0,30 s de folga depois da última palavra.
+- 0,15 s de folga antes da primeira palavra, medidos no som.
+- Toda frase tem escolha, e nenhum trecho cai sobre outro.
+- A duração do trecho combina com o número de palavras.
+- Desempate por prosódia: entre tentativas completas, a escolhida é a de melhor prosódia, ou o motivo diz por que não.
+- A frase difícil foi pedida duas vezes, e as duas respostas batem ou o worker decidiu.
+- Emenda: cada trecho termina com a palavra inteira, a junção cai numa pausa, e os dois trechos mostram a mesma tela.
+- Auditoria: letra que existe, trecho dentro da tentativa, pedido respondido, número com origem no registro.
+
+## 6 Edição e 7 Revisão: `montar` e `conferir`
+
+`montar` para se as 3 regras do dono falham. `conferir` roda no vídeo pronto:
+
+- As 3 regras do dono, de novo.
+- Só os originais em 1080p entram, nunca a cópia leve.
+- Som: voz em -14 LUFS, pico abaixo de -1 dBFS, sem salto de volume entre um trecho e o seguinte.
+- Som e imagem com menos de 40 ms de diferença em cada trecho.
+- Emenda sem estalo no som e sem pulo na imagem.
+- Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque.
+- Nenhum anúncio de tomada sobrou; nenhum quadro preto ou parado.
+- Ritmo: a imagem muda pelo menos a cada 8 s, e cada peça do mapa entra na palavra dela.
+- Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
+- Cada regra em vigor de [`estilo.md`](estilo.md).
+- O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
+
+## 8 Publicação: `publicar`
+
+- O arquivo final abre e tem a resolução, o codec e a duração esperados.
+- Título, descrição, miniatura e legenda `.srt` existem; os capítulos batem com as cenas.
+- A privacidade está declarada no envio.
+
+## Como uma trava nasce
+
+Na retro da parte, o comentário do dono que o código podia ter pegado vira uma linha deste arquivo e uma checagem no comando da etapa.

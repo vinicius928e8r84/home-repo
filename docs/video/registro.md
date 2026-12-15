@@ -1,6 +1,6 @@
 # Registro, medidas e painel
 
-Tudo o que acontece na produção de um vídeo vira uma linha de um registro único. Os dados ficam no repositório privado `video-dados`, uma pasta por parte, só texto. Os vídeos ficam no PC do dono; o repositório guarda `originais.json`, com nome, tamanho, duração e sha256 de cada arquivo.
+Tudo o que acontece na produção de um vídeo vira uma linha de um registro único. Os dados ficam no repositório privado `video-dados`, uma pasta por parte, só texto. Os vídeos ficam no PC do dono; o repositório guarda `originais.json`, com nome, tamanho, duração e sha256 de cada arquivo. Em `roteiro/` ficam o mapa de fala e `prosodia.json`, o mapa de prosódia congelado.
 
 ```
 video-dados/<serie>/parte-<n>/
@@ -17,7 +17,9 @@ Uma linha JSON por acontecimento, em `registro.jsonl`. O arquivo só cresce.
  "arquivo": "sf-v3 2026-12-12 20-30-11.mp4", "inicio_s": 4.2, "fim_s": 51.8,
  "tomada": 2, "intencao": "conversacional", "variante": "cena-inteira",
  "medidas": {"ppm": 152, "recomecos": 1, "clareza_pct": 4.1, "pausas_05": 3,
-             "tom_hz": 128, "tom_faixa_st": 6.4, "termos": {"callers": "colors"}},
+             "tom_hz": 128, "tom_faixa_st": 6.4, "enfase_pct": 60,
+             "termos": {"callers": "colors"}},
+ "prosodia": {"verde": 4, "amarela": 1, "vermelha": 1},
  "checagem": {"ancora": true, "camera": true, "tela": true, "som_do_treino": false},
  "ferramenta": "video 0.1.0"}
 ```
@@ -26,21 +28,21 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 
 | Etapa | Tipo | O que a linha guarda |
 |---|---|---|
-| `ensaio` | `tentativa` | exercício, `unidade` (parágrafo, frase, trecho, três palavras, palavra), `padrao` treinado, cena ou termo, `medidas`, o que a máquina ouviu |
-| `gravacao` | `tomada` | arquivo, trecho, número da tomada, `intencao` (segura, conversacional, expressiva), `medidas`, `checagem` |
+| `ensaio` | `tentativa` | exercício, `unidade` (palavra, três palavras, bloco, frase, palavras fortes, parágrafo), `jeito` da voz modelo (neutra, enfática, emotiva), `padrao` treinado, cena ou termo, `medidas`, `prosodia`, o que a máquina ouviu |
+| `gravacao` | `ambiente`, `tomada`, `carimbo` | no ambiente, o teste de 10 s e o OBS; na tomada, arquivo, trecho, número da tomada, `intencao` (segura, conversacional, expressiva), `medidas`, `prosodia` (a cor de cada frase), `checagem` e os segundos que a checagem levou; no carimbo, a cobertura da sessão |
 | `takes` | `candidata`, `escolha` | a tentativa e as medidas; na escolha, a letra ou a emenda (os trechos, em ordem), o motivo, quem julgou e o pedido que respondeu |
 | `edicao` | `decisao`, `versao` | o corte, o zoom, a peça revelada, a velocidade; na versão, o arquivo |
 | `revisao` | `comentario` | `nivel` (automática, IA, dono), quem comentou, minutagem, texto, a versão que resolveu ou o motivo da recusa; `repetido`, quando o dono já tinha dito o mesmo numa parte anterior |
 | `publicacao` | `envio`, `numeros` | link, título, miniatura, degrau; depois, os números do YouTube |
-| `retro` | `mudanca`, `regra` | a mudança proposta, a medida que decide, o resultado; a regra ou checagem que nasceu de um comentário do dono |
+| `retro` | `mudanca`, `regra` | a mudança proposta, a medida que decide, o resultado; o `destino` de cada comentário do dono (trava, estilo ou exercício) e o que nasceu dele |
 | qualquer | `sessao` | o worker, o modelo, as horas e os tokens da sessão |
-| qualquer | `pedido` | o que `assistir` mandou, a que modelo, a resposta crua e o custo em dólar |
+| qualquer | `pedido` | o que `assistir` mandou, a que modelo, por que caminho (assinatura ou API), a resposta crua, a cota gasta e o custo em dólar, que pela assinatura é zero |
 
 `variante` marca o lado de um teste A/B (por exemplo `cena-inteira` contra `ponto-a-ponto`).
 
 ## As medidas de fala
 
-`medir` calcula as mesmas medidas no ensaio, na gravação e no vídeo final. Medida que falha sai como `null` com o motivo em `erro`, e `checar` reprova a etapa.
+`medir` calcula as mesmas medidas no ensaio, na gravação e no vídeo final, por script, sem modelo de IA. Medida que falha sai como `null` com o motivo em `erro`, e `checar` reprova a etapa.
 
 | Medida | Campo | O que é | Alvo de partida |
 |---|---|---|---|
@@ -51,7 +53,10 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 | Trecho limpo | `limpo_max`, `limpo_mediana` | palavras seguidas sem recomeçar | mediana acima de 15 |
 | Pausas | `pausas_05`, `silencios_30` | pausas de 0,5 s ou mais; silêncios acima de 30 s | zero silêncio longo |
 | Entonação | `tom_hz`, `tom_faixa_st` | altura da voz e a faixa dela, por cena; cobre pitch variation | gancho acima do resto |
-| Ênfase | `enfase_pct` | parte das palavras fortes marcadas no mapa de fala que saíram mais fortes que as vizinhas; cobre sentence stress | a definir na primeira medição |
+| Ênfase | `enfase_pct` | parte das palavras fortes do mapa de prosódia que saíram mais altas, mais fortes e mais longas que as vizinhas; cobre sentence stress | a definir na primeira medição |
+| Pausas no lugar | `pausas_no_lugar_pct` | parte das pausas que caíram entre os blocos do mapa | a definir na primeira medição |
+| Fim da frase | `contorno_pct` | parte das frases em que a voz subiu ou desceu no fim como o mapa marca | a definir na primeira medição |
+| Trocas | `trocas` | palavras do roteiro que a máquina ouviu como outra, por mil, separadas em consoante final, vogal e terminação | caindo a cada parte |
 | Gramática | `gramatica` | erros conhecidos do dono, por mil palavras; cobre grammatical endings | caindo a cada parte |
 | Custo | `min_por_min`, `tomada` | minutos gravando por minuto pronto; tomadas por cena | até 4; até 3 |
 
@@ -59,9 +64,22 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 
 ## O painel
 
-`painel` lê os registros de todas as partes e escreve uma página, com a parte nova ao lado da anterior. O que ele mostra muda com a fase:
+`painel` lê os registros de todas as partes e escreve uma página, com a parte nova ao lado da anterior. No alto ficam os três números da retro curta (o tempo do dono por minuto pronto, os comentários dele e o custo) e a prosódia média da gravação. O que ele mostra muda com a fase:
 
-1. **Agora, as medidas de dentro:** o inglês (clareza, termos, os cinco padrões de pronúncia), a fluência (ritmo, recomeços, trecho limpo) e o custo (minutos gravando por minuto pronto, horas e tokens de agente por parte). Um gráfico por medida, um ponto por gravação e por minuto diário.
+1. **Agora, as medidas de dentro:** o inglês (clareza, termos, os cinco padrões de pronúncia, a prosódia contra o mapa), a fluência (ritmo, recomeços, trecho limpo) e o custo (minutos gravando por minuto pronto, horas e tokens de agente por parte). Um gráfico por medida, um ponto por gravação e por minuto diário.
 2. **Depois, as medidas de fora:** quando as de dentro virarem o padrão, entram inscritos, visualizações, retenção e receita de cada vídeo, lidos do YouTube.
 
-O painel mostra também o laço da revisão (os comentários do dono por parte e quantos se repetiram, com meta de zero), a intenção de tomada que mais foi para o corte, as emendas por parte e o resultado de cada teste A/B, com a medida que o decidiu.
+O painel mostra também o laço da revisão (os comentários do dono por parte, o destino de cada um e quantos se repetiram, com meta de zero), a intenção de tomada que mais foi para o corte, as emendas por parte e o resultado de cada teste A/B, com a medida que o decidiu.
+
+## Testes A/B
+
+Comparação em paralelo custa tokens e horas. Ela vale no começo, enquanto o processo se forma, e quando algo grande muda, como um modelo novo. Decidido o teste, o processo segue por um caminho só.
+
+| Teste aberto | Lados | O que decide |
+|---|---|---|
+| Jeito de gravar | Metade das cenas inteira, metade ponto a ponto, na próxima gravação | Minutos gravando por minuto pronto, recomeços, clareza |
+| Como o garimpo recebe a gravação | Recortes por frase contra o bruto da cena inteira, que empataram em 7 a 7 na votação de 15/12 | Escolhas que o dono confirma, custo por parte e tentativas atribuídas à frase errada |
+| Quem revisa por IA (adiado pelo dono em 16/12) | Astra, Gemini 4 Neon e Fable | Quantos comentários do dono cada um antecipa |
+| Intenção da tomada | Segura, conversacional, expressiva | Qual intenção vai para o corte, por cena |
+
+Cada lado é marcado no campo `variante` do registro.
