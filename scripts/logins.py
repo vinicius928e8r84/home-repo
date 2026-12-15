@@ -17,7 +17,7 @@ FRASE = re.compile(r"[.?!]+(?:\s+|$)|\n+")
 CREDENCIAL = r"(?<![^\W_])(?:tokens?|chaves?|senhas?|logins?|logar|loga|logue|relogar|relogue|segredos?|credenciais|credencial|api\s*keys?|apikeys?)(?![^\W_])"
 ARTIGO = r"(?:(?:[ao]s?|seus?|suas?|teus?|tuas?|nossos?|nossas?)\s+){1,2}"
 VERBO_DE_PEDIDO = (
-    r"\b(?:logar|loga|logue|relogar|relogue|passe|mande|envie|cole|entregue|forneça|informe|compartilhe|crie|gere|troque|atualize|renove|rotacione|consiga|ponha|coloque|guarde|cadastre)\b"
+    r"\b(?:logar|loga|logue|relogar|relogue|passe|mande|envie|cole|entregue|forneça|informe|compartilhe|crie|gere|troque|atualize|renove|rotacione|consiga|ponha|coloque|guarde|cadastre|diga|mostre|digite|copie|encaminhe|disponibilize|providencie)\b"
     r"|\bfa(?:z|ça|çam|zer|zendo|ria)\s+(?:o\s+|um\s+)?login\b"
     r"|\b(?:(?:vou|vamos)\s+precisar|precis(?:o|amos)|necessit(?:o|amos)|quer(?:o|emos)|queria|gostaria)\s+(?:de|d[aeo]s?|que|uma?|uns|umas|[ao]s?)\b"
     r"|(?:^|\b(?:eu|nós|então|entao|mas|e|aí|ai|agora|também|tambem)\s+)(?:precisaria|necessitaria|precisar[ií]amos)\s+(?:de|d[aeo]s?|que|uma?|uns|umas|[ao]s?)\b"
@@ -28,8 +28,10 @@ VERBO_DE_PEDIDO = (
     + r"|(?:^|\b(?:me|nos|você|voce|vc|pode|poderia|podem|queira|favor|então|entao|preciso|precisamos|quero|queria|gostaria|consegue|tem\s+como|d[aá]\s+(?:pra|para))\s+)"
     r"(?:passa|passar|manda|mandar|envia|enviar|cola|colar|entrega|entregar|dá|fornece|fornecer|informa|informar|compartilha|compartilhar"
     r"|cria|criar|gera|gerar|troca|trocar|atualiza|atualizar|renova|renovar|rotaciona|rotacionar|consegue|conseguir"
-    r"|põe|pôr|coloca|colocar|guarda|guardar|cadastra|cadastrar)\b"
-    r"|\bme\s+d[aá]\b"
+    r"|põe|pôr|coloca|colocar|guarda|guardar|cadastra|cadastrar"
+    r"|diz|dizer|mostra|mostrar|digita|digitar|copia|copiar|encaminha|encaminhar|disponibiliza|disponibilizar|providencia|providenciar)\b"
+    r"|[,:(\-–—]\s*(?:passa|passar|manda|mandar|envia|enviar|cola|colar|entrega|entregar|dá|fornece|fornecer|informa|informar|compartilha|compartilhar)\s+(?:" + ARTIGO + r")?" + CREDENCIAL
+    + r"|\bme\s+d[aá]\b"
 )
 TRAVA_VELHA = 600
 SESSAO_DO_PC = "no perfil Edge do chief no PC"

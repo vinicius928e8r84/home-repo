@@ -81,6 +81,23 @@ FRASES = [
     ("duas caras", "Cloudflare: gera erro 403 com o token atual; investigo?", PASSA),
     ("duas caras", "Nova AI - cria a chave de atualização sozinho no build?", PASSA),
     ("duas caras", "O Cloudflare (gera o token sozinho no deploy) falhou; sigo?", PASSA),
+    ("separador", "Cloudflare: passa o token de novo", BARRA),
+    ("separador", "Sobre o AnkiWeb, manda a senha de novo?", BARRA),
+    ("separador", "Uma coisa - manda o token do Cloudflare", BARRA),
+    ("separador", "Cloudflare, envia a chave de API", BARRA),
+    ("separador", "Cloudflare: gera o relatório com o token atual; sigo?", PASSA),
+    ("dizer e afins", "Me diz a senha do AnkiWeb", BARRA),
+    ("dizer e afins", "Me mostra o token do Cloudflare", BARRA),
+    ("dizer e afins", "Pode digitar a senha do AnkiWeb no Edge do chief?", BARRA),
+    ("dizer e afins", "Pode copiar o token do Cloudflare para a VPS?", BARRA),
+    ("dizer e afins", "Pode encaminhar o token do Cloudflare?", BARRA),
+    ("dizer e afins", "Pode disponibilizar a senha do AnkiWeb na VPS?", BARRA),
+    ("dizer e afins", "Pode providenciar o token do Cloudflare?", BARRA),
+    ("dizer e afins", "Diga a senha do AnkiWeb", BARRA),
+    ("dizer e afins", "Digite a senha do AnkiWeb no Edge do chief", BARRA),
+    ("dizer e afins", "O painel do Cloudflare mostra o token como ativo; sigo?", PASSA),
+    ("dizer e afins", "O log mostra a senha do AnkiWeb mascarada; publico?", PASSA),
+    ("dizer e afins", "O teste copia o token do Cloudflare para o cache; mantenho?", PASSA),
 ]
 
 
