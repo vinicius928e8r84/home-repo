@@ -48,9 +48,16 @@ def register(name, repo, ask, para):
     question, recommend = ask["question"], ask.get("recommend")
     with crew.module("crew_fila").trancar(crew.DECISIONS, "ask", "a lista de perguntas está trancada"):
         entry = dict(id=next_id(para), at=crew.now(), worker=name, repo=repo, question=question, recommend=recommend, status="open", para=para)
+        if ask.get("login_mudou"):
+            entry["login_mudou"] = ask["login_mudou"]
         crew.log_decision(entry)
     crew.emit("decision_needed" if para == "dono" else "question_for_chief", name, id=entry["id"], question=question)
     return entry
+
+
+def freio(para, pergunta, login_mudou):
+    if para == "dono":
+        crew.module("logins").barrar(pergunta, login_mudou)
 
 
 def ask(a):
@@ -64,7 +71,8 @@ def ask(a):
     para = a.para or ("dono" if name == "chief" else "chief")
     if name == "chief" and para == "chief":
         raise Fail("ask", "the chief has no one above it but the owner: use --para dono")
-    entry = register(name, repo, dict(question=a.question, recommend=a.recommend), para)
+    freio(para, a.question, getattr(a, "login_mudou", None))
+    entry = register(name, repo, dict(question=a.question, recommend=a.recommend, login_mudou=getattr(a, "login_mudou", None)), para)
     return dict(ok=True, id=entry["id"], para=para, next=NEXT)
 
 

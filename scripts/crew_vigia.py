@@ -24,6 +24,7 @@ ACORDAM = {
     "branch mesclada": {"merged"},
     "Tarefa esperando Folga": {"fila_espera"},
     "Retomada sem sucesso": {"retomada_esgotada"},
+    "ATRASO NO LEAD": {"atraso_no_lead"},
 }
 SEM_PR = "relatório sem PR"
 TEXTOS = {
@@ -77,6 +78,8 @@ def obsoleto(evento, ciclo):
         return (fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
     if tipo == "stopped":
         return not evento.get("maquina") and evento.get("cause") in crew.module("crew_retomada_auto").SEM_AVISO_NA_HORA
+    if tipo == "atraso_no_lead":
+        return not crew.module("crew_atraso").aberta(evento.get("number"))
     if tipo in PEDIDOS:
         return crew.decisions().get(evento.get("id"), {}).get("status", "open") != "open"
     return False
@@ -121,7 +124,7 @@ def texto(evento):
         return "%s: parou, causa: %s" % (evento["worker"], evento.get("cause"))
     if tipo == "retomada_esgotada":
         return "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (evento["worker"], evento.get("tentativas", 0), evento.get("causa"))
-    if tipo.startswith("pr_ready"):
+    if tipo.startswith("pr_ready") or tipo == "atraso_no_lead":
         return "%s#%s «%s» (%s)" % (evento.get("repo"), evento.get("number"), evento.get("title"), evento["worker"])
     return crew.module("crew_maquinas").texto(evento) if tipo.startswith("maquina_") else "%s: %s" % (evento["worker"], TEXTOS.get(tipo, tipo))
 
@@ -231,6 +234,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
         return
     prs = crew.module("crew_prs")
     prs.refresh()
+    crew.module("crew_atraso").refresh()
     crew.module("crew_frentes").refresh()
     crew.module("crew_cota").refresh()
     avisar_erro("recursos", crew.module("crew_recursos").refresh())

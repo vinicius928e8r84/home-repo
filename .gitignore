@@ -3,5 +3,6 @@ __pycache__/
 .env
 state/
 .lavish/
-config/
+config/*
+!config/logins.json
 node_modules/
