@@ -145,5 +145,18 @@
   "prosodia": {
     "trechos": 10,
     "trecho_s": 5.0
+  },
+  "ultima_palavra": {
+    "passo_s": 0.01,
+    "percentil": 90,
+    "abaixo_do_trecho_db": 25.0,
+    "confirma_s": 0.03,
+    "procura_s": 3.0,
+    "rajada_maxima_s": 4.0,
+    "silencio_da_rajada_s": 0.15,
+    "volta_antes_de_s": 0.45,
+    "rajada_ate_s": 0.6,
+    "pausa_de_s": 1.0,
+    "cobertura_s": 0.03
   }
 }

@@ -3,7 +3,7 @@ import unittest
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video.conferir import fala, test_bordas, test_compressao, test_cortes, test_fala, test_sincronia, test_som, test_telas
+    from scripts.video.conferir import fala, test_bordas, test_compressao, test_cortes, test_fala, test_sincronia, test_som, test_telas, test_ultima_palavra
     from scripts.video.conferir.base import Relatorio
 
 
@@ -42,6 +42,12 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(estados(caso.conferencia(caso.trecho(1.0, 3.0), [(1.05, 2.9), (3.1, 4.0)]).itens), ["falha", "falha"])
         self.assertEqual(estados(caso.conferencia(caso.trecho(1.0, 3.0, ","), [(1.2, 2.9), (3.1, 4.0)]).itens), ["falha", "ok"])
         self.rodar_todos(test_bordas.Folgas, test_cortes.Trechos, test_cortes.Enxerto)
+
+    def test_mutante_cauda_da_frase_fora_do_corte(self):
+        caso = test_ultima_palavra.Cauda("test_cada_caso_da_tabela_tem_a_resposta_dele")
+        for nome, db, fim, esperado in test_ultima_palavra.CASOS:
+            self.assertEqual(caso.conferir(db, ((1.0, fim),))["estado"], esperado, nome)
+        self.rodar_todos(test_ultima_palavra.Cauda)
 
     def test_mutante_compressao_fora_do_padrao(self):
         caso = test_compressao.Trava("test_arquivo_no_padrao_passa_as_tres")
