@@ -89,7 +89,7 @@ A informação do mapa aparece aos poucos, no ritmo da fala: **o que aparece é 
 Em 16/12 o dono pediu a mistura: a revelação do mapa, descrita aqui, mais o motion design do corte 3 (etiquetas, as três
 partes se juntando, o cartão de crédito), que este padrão tinha deixado de fora. As animações aprovadas estão em
 `roteiro/aprovado.json` ([`aprovado.md`](aprovado.md)) e a regra é a 14 de [`estilo.md`](estilo.md). O `montar` ainda não as
-desenha: é a issue da trava `animacao-aprovada`.
+desenha; a trava `animacao-aprovada` de [`travas.md`](travas.md) reprova a edição que sai sem elas.
 
 - Cada elemento do desenho (título, caixa, seta, linha de texto) tem uma caixa e uma **deixa**: as palavras da fala em que
   ele entra. Antes da deixa o elemento fica **oculto** (coberto pela cor exata do fundo) ou **apagado** (22% do brilho,

@@ -60,7 +60,7 @@ Antes de montar, leia o arquivo: toda fala, toda animação e todo visual que es
 
 ## Como a edição declara que cumpriu
 
-A lista de cortes da parte ganha, em cada peça que cumpre uma entrada, a chave `aprovado` com o `lista/id`. `conferir` procura a deixa na transcrição do vídeo pronto e confere que a peça está na tela naquele tempo, pelo tempo mínimo.
+A lista de cortes da parte ganha, em cada peça que cumpre uma entrada, a chave `aprovado` com o `lista/id`. `conferir` procura a deixa na transcrição do vídeo pronto e confere que a peça está na tela naquele tempo, pelo tempo mínimo, e que a área dela muda no vídeo quando ela entra.
 
 ## Quando o arquivo cresce
 
