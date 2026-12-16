@@ -1,0 +1,89 @@
+import argparse
+import os
+import sys
+import tempfile
+
+from scripts.video import votar_navegador, votar_regras
+from scripts.video.votar_mutantes import FIXTURES, PASTA, mutante
+
+USO = "python -m scripts.video.votar"
+
+
+def escrever(texto, destino=None):
+    (destino or sys.stdout).write(texto + "\n")
+
+
+def verificar(origem):
+    with votar_navegador.endereco_da_pagina(origem) as url:
+        return votar_navegador.com_pagina(url, votar_regras.percorrer, not votar_navegador.escrita_permitida(origem))
+
+
+def relatorio(origem, resultado):
+    linhas = [f"votar: {origem}", f"  itens no contrato: {resultado['itens']}; votos dados: {resultado['votos']}"]
+    if resultado["escritas_barradas"]:
+        linhas.append(f"  {len(resultado['escritas_barradas'])} envio(s) ao servidor barrados (a trava nunca grava voto de verdade)")
+    for problema in resultado["problemas"]:
+        linhas.append(f"  reprovado: {problema}")
+    if resultado["problemas"] and resultado["escritas_barradas"]:
+        linhas.append("  dica: se o resumo depende da resposta do servidor, rode a trava numa cópia local da página (http://127.0.0.1:<porta>/...), onde o envio passa")
+    linhas.append("reprovado" if resultado["problemas"] else "aprovado: votou até o fim e o resumo lista todos os itens")
+    return "\n".join(linhas)
+
+
+def comando_verificar(origens):
+    saida = 0
+    for origem in origens:
+        try:
+            resultado = verificar(origem)
+        except (FileNotFoundError, votar_navegador.AmbienteSemNavegador) as erro:
+            escrever(f"votar: {erro}", sys.stderr)
+            return 2
+        escrever(relatorio(origem, resultado))
+        saida = max(saida, 1 if resultado["problemas"] else 0)
+    return saida
+
+
+def casos_do_autoteste(pasta):
+    for nome, texto in FIXTURES.items():
+        yield f"{nome} (página boa)", os.path.join(pasta, f"{nome}.html"), texto, True
+        defeituoso = mutante(nome, texto)
+        yield f"{nome} (resumo nunca mostrado)", os.path.join(pasta, f"{nome}-mutante.html"), defeituoso, False
+
+
+def comando_autoteste():
+    erros = 0
+    with tempfile.TemporaryDirectory() as pasta:
+        for descricao, arquivo, texto, deve_passar in casos_do_autoteste(pasta):
+            with open(arquivo, "w", encoding="utf-8") as saida:
+                saida.write(texto)
+            resultado = verificar(arquivo)
+            passou = not resultado["problemas"]
+            certo = passou == deve_passar
+            erros += 0 if certo else 1
+            escrever(f"{'ok ' if certo else 'ERRO'} {descricao}: {'passou' if passou else 'reprovou'}; esperado: {'passar' if deve_passar else 'reprovar'}")
+    escrever("autoteste: tudo certo" if not erros else f"autoteste: {erros} caso(s) errado(s)")
+    return 1 if erros else 0
+
+
+def construir_parser():
+    parser = argparse.ArgumentParser(prog=USO, description="Vota até o fim numa página de voto do dono e exige o resumo (docs/pagina-de-voto.md)")
+    parser.add_argument("origens", nargs="*", help="URL, pasta (com index.html) ou arquivo .html da página de voto")
+    parser.add_argument("--autoteste", action="store_true", help=f"prova a trava no Chromium com as páginas de {PASTA}: a boa passa e o defeito de 16/12 reprova")
+    return parser
+
+
+def main(argv):
+    os.nice(19)
+    args = construir_parser().parse_args(argv)
+    if not args.autoteste and not args.origens:
+        escrever(f"votar: diga a página ({USO} <url|pasta>) ou use --autoteste", sys.stderr)
+        return 2
+    try:
+        return comando_autoteste() if args.autoteste else comando_verificar(args.origens)
+    except votar_navegador.AmbienteSemNavegador as erro:
+        escrever(f"votar: {erro}", sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

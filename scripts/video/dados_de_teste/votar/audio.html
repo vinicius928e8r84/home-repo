@@ -1,0 +1,32 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Página de voto de teste: votar, avançar, ver o resultado</title>
+<main id="julgar">
+<p id="progresso"></p>
+<div data-voto-itens='["c01","c02","c03"]'>
+<button data-voto-opcao="a">Prefiro A</button>
+<button data-voto-opcao="iguais">Iguais</button>
+<button data-voto-opcao="b">Prefiro B</button>
+</div>
+<button id="proximo" data-voto-avancar>Próximo</button>
+<button id="resultado" data-voto-concluir disabled>Ver o resultado</button>
+</main>
+<section id="final" hidden><h2>Resultado</h2><pre data-voto-resumo></pre></section>
+<script>
+const ids = JSON.parse(document.querySelector('[data-voto-itens]').dataset.votoItens);
+const votos = {};
+let atual = 0;
+const el = id => document.getElementById(id);
+function mostrar() {
+  el('progresso').textContent = `Item ${atual + 1} de ${ids.length}`;
+  el('proximo').disabled = atual === ids.length - 1;
+  el('resultado').disabled = Object.keys(votos).length !== ids.length;
+}
+document.querySelectorAll('[data-voto-opcao]').forEach(b => b.onclick = () => { votos[ids[atual]] = b.dataset.votoOpcao; mostrar(); });
+el('proximo').onclick = () => { atual += 1; mostrar(); };
+el('resultado').onclick = () => {
+  const final = el('final');
+  el('julgar').hidden = true;
+  final.hidden = false;
+  final.querySelector('pre').textContent = ids.map(id => `${id}: ${votos[id]}`).join('\n');
+};
+mostrar();
+</script></html>
