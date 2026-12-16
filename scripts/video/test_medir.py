@@ -65,6 +65,13 @@ class MedirUmaGravacao(unittest.TestCase):
         self.assertEqual(validar(linha), [])
 
 
+    def test_gravacao_que_acaba_antes_da_anterior_nao_zera_as_medidas(self):
+        textos = iter([falas(TEXTO, comeco=500.0), falas(TEXTO, comeco=0.0)])
+        resultado = rodar(["a.mp4", "b.mp4"], falar=lambda m, w, d: next(textos))
+        self.assertEqual(resultado["medidas"]["palavras"], 20)
+        self.assertIsNotNone(resultado["medidas"]["ppm"])
+
+
 class Enfase(unittest.TestCase):
     def test_sem_palavras_fortes_fica_nula_com_o_motivo(self):
         medidas = rodar(["a.mp4"])["medidas"]

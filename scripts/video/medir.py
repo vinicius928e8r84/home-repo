@@ -46,7 +46,7 @@ def calcular_enfase(entradas, fortes):
 
 def medidas_de(entradas, fortes):
     grupos = [e["palavras"] for e in entradas]
-    if not any(grupos) or fala.tempo_de_fala([p for g in grupos for p in g]) <= 0:
+    if sum(fala.tempo_de_fala(g) for g in grupos) <= 0:
         return anuladas(SEM_FALA)
     medidas = fala.medidas_de_fala(grupos)
     medidas["gramatica"] = gramatica.por_mil_palavras(grupos)
