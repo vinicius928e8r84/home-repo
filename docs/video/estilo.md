@@ -4,7 +4,7 @@ As regras que fazem o vídeo ter a cara do dono. O dono aprovou este guia como b
 
 A referência é o corte 3 da parte 1 (na VPS, `/home/factory/gravacoes/parte-1-ref/corte-3.mp4`): é a edição de que ele mais gostou e a direção da identidade dele, ainda com o que iterar. O que ele destacou nela: os motion do mapa, que já revelam aos poucos; muita demonstração; o vídeo dinâmico, que nunca fica parado; a música baixa; a legenda, que melhora a cada parte; e ele explicando.
 
-Aqui fica a regra e como `conferir` a confere. Os valores exatos (cores, letras, tamanhos, tempos) são os do padrão de edição que `montar` lê; até `montar` entrar em `scripts/video/`, o padrão é `/home/factory/edicao-padrao/padrao-de-edicao.md`.
+Aqui fica a regra e como `conferir` a confere. Os valores exatos (cores, letras, tamanhos, tempos) são os do padrão de edição que `montar` lê; o padrão é [`padrao-de-edicao.md`](padrao-de-edicao.md), e o `montar` o lê de `scripts/video/montar/padrao.json`.
 
 ## Regras em vigor
 

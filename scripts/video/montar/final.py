@@ -1,0 +1,65 @@
+import json
+from pathlib import Path
+
+from scripts.video.montar.audio import lufs
+from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, mmss, rodar
+from scripts.video.montar.filtro import clipe_de
+from scripts.video.montar.plano import plano
+from scripts.video.montar.video import na_janela
+
+FONTES = Path(__file__).resolve().parent.parent / "fontes-tipo"
+
+
+def conferir(P, arq):
+    r = rodar(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,r_frame_rate,bit_rate,sample_rate:format=duration,size", "-of", "json", str(arq)],
+              capture_output=True, text=True)
+    j = json.loads(r.stdout)
+    v = next(s for s in j["streams"] if s["codec_name"] == "h264")
+    a = next(s for s in j["streams"] if s["codec_name"] == "aac")
+    dizer(f"{arq}: {v['width']}x{v['height']} {v['r_frame_rate']} h264 {int(v['bit_rate']) // 1000} kbps, aac {int(a['bit_rate']) // 1000} kbps, "
+          f"{mmss(float(j['format']['duration']))}, {int(j['format']['size']) / 1e6:.1f} MB, {lufs(arq)} LUFS")
+    if (v["width"], v["height"]) != (P.pd.quadro.largura, P.pd.quadro.altura):
+        raise ErroDeMontagem("o final nao saiu em 1080p")
+
+
+def _clipes_da_saida(P, segs, janela):
+    de, ate = janela
+    usar = segs if de is None else [p for p in segs if na_janela(P, p, de, ate)]
+    for p in usar:
+        p["arq"] = clipe_de(P, p)[0]
+    falta = [p["arq"].name for p in usar if not p["arq"].exists()]
+    if falta:
+        raise ErroDeMontagem(f"faltam clipes (rode video): {falta[:5]}")
+    return usar
+
+
+def _filtro_e_som(P, usar, total, janela):
+    de, ate = janela
+    pd = P.pd
+    t0 = usar[0]["t"]
+    filtro = f"[0:v]setpts=(PTS+{t0:.6f}/TB)/{pd.ritmo.velocidade},fps={pd.quadro.fps},ass=legendas.ass:fontsdir={FONTES}"
+    if de is None:
+        return filtro, ["-i", "som.wav"], total / pd.ritmo.velocidade
+    filtro += f",trim=start={de:.3f}:end={ate:.3f},setpts=PTS-STARTPTS"
+    return filtro, ["-ss", f"{de:.3f}", "-t", f"{ate - de:.3f}", "-i", "som.wav"], ate - de
+
+
+def final(P, de=None, ate=None):
+    segs, total = plano(P)
+    usar = _clipes_da_saida(P, segs, (de, ate))
+    if not (P.trab / "legendas.ass").exists() or not (P.trab / "som.wav").exists():
+        raise ErroDeMontagem("rode antes: legendas e som")
+    lista = P.trab / ("clipes.txt" if de is None else "clipes-amostra.txt")
+    lista.write_text("".join(f"file 'clipes/{p['arq'].name}'\n" for p in usar), encoding="utf-8")
+    saida = P.saida if de is None else P.saida.with_name(P.saida.stem + "-amostra.mp4")
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    tmp = saida.with_name(saida.stem + ".tmp.mp4")
+    filtro, entrada_som, dur = _filtro_e_som(P, usar, total, (de, ate))
+    cmd = (FF + ["-y", "-f", "concat", "-safe", "0", "-i", lista.name] + entrada_som +
+           ["-filter_complex", filtro + "[v]", "-map", "[v]", "-map", "1:a:0"] + final_video(P.pd) + list(P.pd.codificacao.final_audio) +
+           ["-movflags", "+faststart", "-t", f"{dur:.3f}", str(tmp)])
+    if rodar(cmd, cwd=str(P.trab)).returncode:
+        raise ErroDeMontagem("falhou o final")
+    tmp.replace(saida)
+    conferir(P, saida)
+    return saida

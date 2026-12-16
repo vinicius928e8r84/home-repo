@@ -15,6 +15,8 @@ from scripts.video import (
     voz,
     voz_congelar,
 )
+from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
+from scripts.video.montar.uso import USO as USO_DE_MONTAR
 
 USO = "python -m scripts.video"
 
@@ -34,6 +36,14 @@ def construir_parser():
     inv.add_argument("pasta", help="pasta da gravação: uma subpasta por sessão")
     inv.add_argument("--saida", help="grava o inventário neste arquivo (originais.json da parte)")
     inv.add_argument("--copia", help="pasta onde está a cópia; confere tamanho e sha256 de cada arquivo")
+    mon = comandos.add_parser("montar", help="monta uma parte do vídeo a partir da lista de cortes", description=USO_DE_MONTAR,
+                              formatter_class=argparse.RawDescriptionHelpFormatter)
+    mon.add_argument("parte", help="lista de cortes da parte (JSON), por exemplo partes/parte-1.json")
+    mon.add_argument("etapa", choices=COMANDOS_DE_MONTAR, metavar="comando")
+    mon.add_argument("extras", nargs="*", help="amostra: A B (segundos da saída); folha: [arquivo] [passo]")
+    mon.add_argument("--raiz", default=".", help="pasta de trabalho com partes/, trabalho/ e folhas/ (padrão: a atual)")
+    mon.add_argument("--padrao", default=None, help="JSON com valores que trocam os do padrao.json (só as chaves a trocar)")
+    mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
     med = comandos.add_parser("medir", help="mede a fala de um trecho (ppm, recomeços, pausas, ênfase, gramática)")
     med.add_argument("arquivos", nargs="+", help="gravação(ões); com várias, as medidas somam os tempos de fala")
     med.add_argument("--faixa", type=int, default=1, help="faixa de áudio da voz (padrão 1: 0:a:1 do sf-v3)")
@@ -106,6 +116,19 @@ def ler_mapa_de_prosodia(caminho):
     return tuple(entradas), None
 
 
+def comando_montar(args):
+    from scripts.video.montar.base import ErroDeMontagem
+    from scripts.video.montar.comando import montar
+    try:
+        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "padrao": args.padrao})
+    except ErroDeMontagem as erro:
+        escrever(str(erro), sys.stderr)
+        return 1
+    except ModuleNotFoundError as erro:
+        escrever(f"o montar precisa de numpy, scipy e Pillow (falta {erro.name}); use o Python do ambiente de edição", sys.stderr)
+        return 2
+
+
 def comando_medir(args):
     ausentes = [a for a in args.arquivos + [x for x in (args.roteiro, args.prosodia) if x] if not os.path.isfile(a)]
     if ausentes:
@@ -171,7 +194,7 @@ def comando_folhas(args):
 
 COMANDOS = {
     "registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir,
-    "candidatas": comando_candidatas, "folhas": comando_folhas,
+    "candidatas": comando_candidatas, "folhas": comando_folhas, "montar": comando_montar,
 }
 
 
