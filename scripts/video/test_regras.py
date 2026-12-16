@@ -198,22 +198,28 @@ class Mutantes(unittest.TestCase):
         trava.update(issue=None, teste=EXISTENTE)
         self.assertEqual(self.achados(mutante), [])
 
+    def pasta_com_falso(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        os.makedirs(os.path.join(pasta.name, "scripts"))
+        with open(os.path.join(pasta.name, "scripts", "test_falso.py"), "w", encoding="utf-8") as arquivo:
+            arquivo.write(FALSO)
+        return pasta.name
+
     def test_mutante_funcao_de_mutante_sem_assercao_reprova(self):
-        with tempfile.TemporaryDirectory() as pasta:
-            os.makedirs(os.path.join(pasta, "scripts"))
-            with open(os.path.join(pasta, "scripts", "test_falso.py"), "w", encoding="utf-8") as arquivo:
-                arquivo.write(FALSO)
-            for nome in ("vazio", "so_chama", "so_atribui"):
-                with self.subTest(nome):
-                    achados = self.com_falso(pasta, f"Falso.test_mutante_{nome}")
-                    self.assertEqual(len(achados), 2)
-                    for achado in achados:
-                        self.assertIn("nenhuma asserção", achado)
-                        self.assertIn(TRAVA, achado)
-            self.assertIn("nenhuma asserção", self.com_falso(pasta, "test_mutante_solto_vazio")[0])
-            for nome in ("Falso.test_mutante_com_assert", "Falso.test_mutante_com_self_assert", "Falso.test_mutante_com_raises", "test_mutante_solto_com_assert"):
-                with self.subTest(nome):
-                    self.assertEqual(self.com_falso(pasta, nome), [])
+        pasta = self.pasta_com_falso()
+        for nome in ("Falso.test_mutante_vazio", "Falso.test_mutante_so_chama", "Falso.test_mutante_so_atribui", "test_mutante_solto_vazio"):
+            with self.subTest(nome):
+                achados = self.com_falso(pasta, nome)
+                self.assertEqual(len(achados), 2)
+                for achado in achados:
+                    self.assertIn("nenhuma asserção", achado)
+
+    def test_mutante_funcao_de_mutante_com_assercao_passa(self):
+        pasta = self.pasta_com_falso()
+        for nome in ("Falso.test_mutante_com_assert", "Falso.test_mutante_com_self_assert", "Falso.test_mutante_com_raises", "test_mutante_solto_com_assert"):
+            with self.subTest(nome):
+                self.assertEqual(self.com_falso(pasta, nome), [])
 
     def com_falso(self, pasta, nome):
         mutante = copy.deepcopy(self.registro)

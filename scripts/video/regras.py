@@ -69,18 +69,17 @@ def defeito_da_assercao(tem):
     return None if tem else "a função de mutante não tem nenhuma asserção (assert ou self.assert*)"
 
 
-def defeito_do_teste(raiz, teste):
-    caminho, separador, alvo = teste.partition("::")
-    partes = alvo.split(".")
-    if not separador or not alvo or len(partes) > 2 or not all(partes):
-        return "o teste deve ter a forma arquivo.py::Classe.test_mutante_x"
+def defeito_do_formato(raiz, caminho, partes):
     if not caminho.endswith(".py") or not dentro_da_raiz(raiz, caminho):
         return "o arquivo do teste deve ser um .py dentro do repositório"
     if not partes[-1].startswith(PREFIXO):
         return f"o nome da função de mutante deve começar com {PREFIXO}"
-    arquivo = os.path.join(raiz, caminho)
-    if not os.path.isfile(arquivo):
+    if not os.path.isfile(os.path.join(raiz, caminho)):
         return "o arquivo do teste não existe"
+    return None
+
+
+def defeito_da_funcao(arquivo, partes):
     try:
         soltas, classes = funcoes_do_arquivo(arquivo)
     except (SyntaxError, ValueError):
@@ -94,6 +93,14 @@ def defeito_do_teste(raiz, teste):
     if partes[1] not in classes[partes[0]]:
         return "a função do teste não existe na classe"
     return defeito_da_assercao(classes[partes[0]][partes[1]])
+
+
+def defeito_do_teste(raiz, teste):
+    caminho, separador, alvo = teste.partition("::")
+    partes = alvo.split(".")
+    if not separador or not alvo or len(partes) > 2 or not all(partes):
+        return "o teste deve ter a forma arquivo.py::Classe.test_mutante_x"
+    return defeito_do_formato(raiz, caminho, partes) or defeito_da_funcao(os.path.join(raiz, caminho), partes)
 
 
 def defeitos_da_regra(regra, vistos):
