@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from scripts.video import inventario, medir, registro
+from scripts.video import inventario, medir, registro, voz
 
 USO = "python -m scripts.video"
 
@@ -33,6 +33,7 @@ def construir_parser():
     med.add_argument("--termos", default="", help="termos difíceis da parte, separados por vírgula (precisam estar no --roteiro)")
     med.add_argument("--threads", type=int, default=medir.transcricao.THREADS, help="threads do faster-whisper")
     med.add_argument("--saida", help="grava o resultado completo (com as palavras) neste arquivo JSON")
+    comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     return parser
 
 
@@ -96,5 +97,7 @@ COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario, "m
 
 def main(argv):
     os.nice(19)
+    if argv[:1] == ["voz"]:
+        return voz.main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)
