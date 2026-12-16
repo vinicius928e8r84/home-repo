@@ -40,10 +40,19 @@
     "apagado": 0.22,
     "nota_minima": 0.55
   },
+  "motion": {
+    "antes": 0.1,
+    "depois": 0.25,
+    "saida": 0.3,
+    "duracao": 0.38,
+    "adianto": 0.1,
+    "borda_do_furo": 18
+  },
   "regras": {
     "cobertura_minima": 0.6,
     "janela_por_palavra": 2.2,
-    "janela_minima": 10
+    "janela_minima": 10,
+    "parado_sem_dono": 6.0
   },
   "folha": {
     "passo_curto": 2.0,
@@ -51,12 +60,10 @@
     "passo_longo_acima_de": 120
   },
   "legenda": {
-    "linha": 26,
-    "bloco": 46,
+    "bloco": 28,
     "minimo": 1.1,
     "resto": 0.45,
     "vao": 0.7,
-    "peso_da_linha": 0.35,
     "entra_antes": 0.03,
     "emenda_ate": 0.3,
     "fonte": "Noto Sans ExtraBold",

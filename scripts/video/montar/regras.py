@@ -1,5 +1,6 @@
 from scripts.video.montar.base import dizer, mmss
 from scripts.video.montar.frases import regra_frases
+from scripts.video.montar.parado import regra_parado
 from scripts.video.montar.plano import emenda_solta, plano
 from scripts.video.montar.telas import regra_telas
 
@@ -78,7 +79,7 @@ def _texto_das_regras(P, achados):
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     folga, pre = P.pd.ritmo.folga, P.pd.ritmo.pre
     minimo = P.cfg.get("cobertura_minima", P.pd.regras.cobertura_minima)
-    txt = [f"# {P.cfg.get('titulo', P.nome)}: as três regras do dono", "",
+    txt = [f"# {P.cfg.get('titulo', P.nome)}: as regras do dono", "",
            f"Gerado por `python -m scripts.video montar {P.arq_curto} regras`. Violações: regra 1, {len(v1)}; regra 2, {len(v2)}; regra 3, {len(v3)}.", "",
            "## Regra 1: nunca trocar de tela se o roteiro não pede", ""]
     txt += [f"- VIOLAÇÃO: {x}" for x in v1] or ["Nenhuma violação."]
@@ -97,14 +98,24 @@ def _texto_das_regras(P, achados):
     return txt
 
 
+def _texto_do_parado(P, achado):
+    v4, l4 = achado
+    txt = [f"## Regra 4: sem imagem parada e sem o dono por mais de {P.pd.regras.parado_sem_dono:.0f} s", "",
+           "Conta cada trecho em que o dono não aparece (mapa em tela cheia, painel de motion por cima da câmera ou do terminal). Dentro dele, "
+           "a imagem tem de mudar (peça que entra, sai, pulsa, ou vídeo rodando) antes de o limite passar. O limite é `regras.parado_sem_dono`.", ""]
+    txt += [f"- VIOLAÇÃO: {x}" for x in v4] or ["Nenhuma violação."]
+    return txt + ["", *l4, ""]
+
+
 def regras(P):
     achados = (regra_telas(P), regra_frases(P), regra_folga(P))
-    txt = _texto_das_regras(P, achados)
+    parado = regra_parado(P)
+    txt = _texto_das_regras(P, achados) + _texto_do_parado(P, parado)
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "regras.md").write_text("\n".join(txt), encoding="utf-8")
     (v1, _), (v2, a2, _), (a3_, _, _) = achados
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     dizer(f"regras: regra 1 (telas) {len(v1)} violacoes; regra 2 (frases) {len(v2)} violacoes e {len(a2)} frases sem gravacao; "
           f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(c3)} comecos curtos e {len(a3)} bordas estendidas "
-          f"-> {P.trab / 'regras.md'}")
-    return len(v1) + len(v2) + len(v3)
+          f"; regra 4 (tela parada sem o dono) {len(parado[0])} violacoes -> {P.trab / 'regras.md'}")
+    return len(v1) + len(v2) + len(v3) + len(parado[0])

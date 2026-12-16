@@ -2,7 +2,7 @@ import re
 
 import numpy as np
 
-from scripts.video.montar.base import dizer, norm
+from scripts.video.montar.base import ErroDeMontagem, dizer, norm
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -88,12 +88,9 @@ def _falas(P, pal):
 
 
 def _linhas(b, pd):
-    lg = pd.legenda
-    modo = (lg.peso_da_linha, False)
-    linhas = partir(b, lg.linha, pd, modo) if _tam(b) > lg.linha else [b]
-    if len(linhas) > 2:
-        linhas = partir(b, int(np.ceil(_tam(b) / 2)) + 4, pd, modo)
-    return linhas
+    if _tam(b) > pd.legenda.bloco:
+        raise ErroDeMontagem(f"legenda: o bloco “{' '.join(w['w'] for w in b)}” passa de {pd.legenda.bloco} caracteres e nao cabe numa linha so")
+    return [b]
 
 
 def _palavra_no_texto(w, destaques, lg):
