@@ -14,17 +14,17 @@ Cada comentário da revisão vira uma regra em [`regras.json`](regras.json), com
 
 Quando ele elogia uma animação, pede uma imagem por nome ou diz que uma fala fica, a entrada vai também para `roteiro/aprovado.json` ([`aprovado.md`](aprovado.md)).
 
-**Na mesma rodada.** A regra é escrita antes de o comentário ser aplicado no vídeo. A trava `regra-com-trava` (a construir, #216) vai reprovar no CI a regra sem trava e sem motivo, e no `conferir` a entrega com ponto do comentário sem regra. Enquanto ela não roda, o revisor confere ponto a ponto e reprova a entrega com ponto sem regra.
+**Na mesma rodada.** A regra é escrita antes de o comentário ser aplicado no vídeo. A trava `regra-com-trava` (#216) reprova no CI a regra sem trava e sem motivo (`scripts/video/test_regras.py`). A outra metade, a entrega com ponto do comentário sem regra no `conferir`, está a construir; enquanto ela não roda, o revisor confere ponto a ponto e reprova a entrega com ponto sem regra.
 
 O painel conta os comentários que se repetem de uma parte para outra, e a meta é zero.
 
 ## O registro das regras do dono
 
-Toda regra dele tem uma entrada em [`regras.json`](regras.json): o `id`, a `frase` dele, a `data`, a `fonte` e as `travas` que a garantem. Cada trava traz o `teste` de mutante que a prova, ou a `issue` enquanto está a construir. O teste de mutante estraga a entrada e exige que a trava reprove; o nome dele começa com `test_mutante_` e ele roda no CI da issue que constrói a trava.
+Toda regra dele tem uma entrada em [`regras.json`](regras.json): o `id`, a `frase` dele, a `data`, a `fonte` e as `travas` que a garantem. Cada trava traz o `teste` de mutante que a prova, ou a `issue` enquanto está a construir. O teste de mutante estraga a entrada e exige que a trava reprove; o nome dele começa com `test_mutante_` e ele roda no CI da issue que constrói a trava; o CI reprova o teste citado que não existe.
 
 O que o código não mede fica na regra como `so_ouvido`, com o motivo escrito. Hoje são três: se a mistura de mapa e motion ficou boa, quando o tempo de tela de uma animação passa a ser exagero, e se o motion novo das cinco etapas agrada.
 
-Um comentário novo do dono vira, na mesma rodada, uma regra no registro e a linha da trava na tabela de [`travas-retro.md`](travas-retro.md). Quando o dono confirma um número, ele entra em [`limiares.md`](limiares.md), o único lugar onde os números ficam. A regra sem trava e sem motivo vai reprovar no CI quando a `regra-com-trava` existir (a construir, #216); até lá, o revisor confere.
+Um comentário novo do dono vira, na mesma rodada, uma regra no registro e a linha da trava na tabela de [`travas-retro.md`](travas-retro.md). Quando o dono confirma um número, ele entra em [`limiares.md`](limiares.md), o único lugar onde os números ficam. A regra sem trava e sem motivo reprova no CI (`regra-com-trava`, #216).
 
 ## A retro é curta
 
