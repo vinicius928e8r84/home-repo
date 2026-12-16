@@ -3,27 +3,66 @@ const { AudioContext, MediaRecorder, Blob, fetch, navigator, performance } = glo
 const RAMPA_S = 0.012;
 const ATRASO_S = 0.03;
 const TAMANHO_DA_JANELA = 1024;
+const LADO = { modelo: -1, voce: 1 };
+const CANAIS = Object.keys(LADO);
 
 let contexto = null;
-let saida = null;
+let barra = null;
 let entrada = null;
-let fonte = null;
 let fluxo = null;
 let gravador = null;
+let grupo = null;
 let vez = 0;
-let agora = null;
+const medidores = {};
+const canais = {};
 const buffers = new Map();
 export const toques = [];
+export const mistura = { modelo: 1, voce: 1, separar: false };
+
+function medidor(origem) {
+  const no = contexto.createAnalyser();
+  no.fftSize = TAMANHO_DA_JANELA;
+  origem.connect(no);
+  return no;
+}
+
+function montar() {
+  contexto = new AudioContext();
+  barra = contexto.createGain();
+  barra.connect(contexto.destination);
+  medidores.saida = medidor(barra);
+  const ouvidos = contexto.createChannelSplitter(2);
+  barra.connect(ouvidos);
+  ['esquerda', 'direita'].forEach((nome, lado) => {
+    medidores[nome] = contexto.createAnalyser();
+    medidores[nome].fftSize = TAMANHO_DA_JANELA;
+    ouvidos.connect(medidores[nome], lado);
+  });
+  for (const canal of CANAIS) {
+    const ganho = contexto.createGain();
+    const lado = contexto.createStereoPanner();
+    ganho.connect(lado).connect(barra);
+    medidores[canal] = medidor(ganho);
+    canais[canal] = { ganho, lado };
+  }
+}
 
 function ligar() {
-  if (!contexto) {
-    contexto = new AudioContext();
-    saida = contexto.createAnalyser();
-    saida.fftSize = TAMANHO_DA_JANELA;
-    saida.connect(contexto.destination);
-  }
+  if (!contexto) montar();
   if (contexto.state === 'suspended') contexto.resume();
   return contexto;
+}
+
+function aplicar(juntos) {
+  for (const canal of CANAIS) {
+    canais[canal].ganho.gain.value = juntos ? mistura[canal] : 1;
+    canais[canal].lado.pan.value = juntos && mistura.separar ? LADO[canal] : 0;
+  }
+}
+
+export function misturar(nova) {
+  Object.assign(mistura, nova);
+  if (contexto && grupo) aplicar(grupo.juntos);
 }
 
 async function baixar(url) {
@@ -44,12 +83,13 @@ export async function carregar(url) {
 
 export function parar() {
   vez += 1;
-  if (!fonte) return;
-  const { no, terminar } = fonte;
-  fonte = null;
-  agora = null;
-  no.onended = null;
-  no.stop();
+  if (!grupo) return;
+  const { nos, terminar } = grupo;
+  grupo = null;
+  for (const { no } of nos) {
+    no.onended = null;
+    no.stop();
+  }
   terminar(false);
 }
 
@@ -61,48 +101,70 @@ function envelope(ganho, inicio, duracao) {
   ganho.gain.linearRampToValueAtTime(0, inicio + duracao);
 }
 
-function disparar(buffer, trecho, toque) {
-  const c = ligar();
-  const no = c.createBufferSource();
-  const ganho = c.createGain();
-  const inicio = c.currentTime + ATRASO_S;
-  no.buffer = buffer;
-  envelope(ganho, inicio, trecho.ate - trecho.de);
-  no.connect(ganho).connect(saida);
-  no.start(inicio, trecho.de, trecho.ate - trecho.de);
-  agora = { inicio, de: trecho.de, ate: trecho.ate };
-  return new Promise(resolver => {
-    fonte = { no, terminar: resolver };
-    no.onended = () => {
-      fonte = null;
-      agora = null;
-      toque.terminou = true;
-      toque.durou_s = (performance.now() - toque.quando) / 1000;
-      toque.soou_s = c.currentTime - inicio;
-      resolver(true);
-    };
+function soar(faixa, zero) {
+  const no = contexto.createBufferSource();
+  const ganho = contexto.createGain();
+  const comeco = zero + faixa.atraso;
+  no.buffer = faixa.buffer;
+  envelope(ganho, comeco, faixa.ate - faixa.de);
+  no.connect(ganho).connect(canais[faixa.canal].ganho);
+  no.start(comeco, faixa.de, faixa.ate - faixa.de);
+  const toque = {
+    url: faixa.url, canal: faixa.canal, de: faixa.de, ate: faixa.ate, ancora: faixa.ancora ?? null, comeco,
+    juntos: faixa.juntos, quando: performance.now(), terminou: false,
+  };
+  toques.push(toque);
+  return { no, toque, canal: faixa.canal, de: faixa.de, ate: faixa.ate, comeco };
+}
+
+function acabou(soando, meu) {
+  Object.assign(soando.toque, {
+    terminou: true, durou_s: (performance.now() - soando.toque.quando) / 1000, soou_s: contexto.currentTime - soando.comeco,
+  });
+  if (grupo !== meu) return;
+  meu.faltam -= 1;
+  if (meu.faltam > 0) return;
+  grupo = null;
+  meu.terminar(true);
+}
+
+function disparar(faixas, juntos) {
+  const zero = ligar().currentTime + ATRASO_S;
+  aplicar(juntos);
+  return new Promise(terminar => {
+    const nos = faixas.map(faixa => soar({ ...faixa, juntos }, zero));
+    const meu = { nos, terminar, juntos, faltam: nos.length };
+    grupo = meu;
+    for (const soando of nos) soando.no.onended = () => acabou(soando, meu);
   });
 }
 
-export async function tocar(url, de, ate) {
+function aparar(faixa, buffer) {
+  const de = Math.max(0, faixa.de ?? 0);
+  return { ...faixa, buffer, de, ate: Math.min(buffer.duration, faixa.ate ?? buffer.duration), atraso: faixa.atraso ?? 0 };
+}
+
+export async function tocar(faixas, juntos = false) {
   parar();
   const minha = vez;
-  const buffer = await carregar(url);
+  const prontos = await Promise.all(faixas.map(faixa => carregar(faixa.url)));
   if (minha !== vez) return false;
-  const trecho = { de: Math.max(0, de ?? 0), ate: Math.min(buffer.duration, ate ?? buffer.duration) };
-  if (trecho.ate - trecho.de <= 0) return false;
-  const toque = { url, ...trecho, quando: performance.now(), terminou: false };
-  toques.push(toque);
-  return disparar(buffer, trecho, toque);
+  const aparadas = faixas.map((faixa, k) => aparar(faixa, prontos[k])).filter(faixa => faixa.ate - faixa.de > 0);
+  return aparadas.length ? disparar(aparadas, juntos) : false;
 }
 
-export function posicao() {
-  if (!agora || !contexto) return null;
-  const t = agora.de + (contexto.currentTime - agora.inicio);
-  return Math.min(Math.max(t, agora.de), agora.ate);
+export function posicoes() {
+  const achadas = {};
+  if (!grupo) return achadas;
+  for (const { canal, de, ate, comeco } of grupo.nos) {
+    const t = de + (contexto.currentTime - comeco);
+    if (t >= de && t <= ate) achadas[canal] = t;
+  }
+  return achadas;
 }
 
-function nivelDe(analisador) {
+export function nivel(nome) {
+  const analisador = nome === 'microfone' ? entrada : medidores[nome];
   if (!analisador) return 0;
   const amostras = new Float32Array(analisador.fftSize);
   analisador.getFloatTimeDomainData(amostras);
@@ -110,9 +172,6 @@ function nivelDe(analisador) {
   for (const a of amostras) soma += a * a;
   return Math.sqrt(soma / amostras.length);
 }
-
-export const nivelDaSaida = () => nivelDe(saida);
-export const nivelDoMicrofone = () => nivelDe(entrada);
 
 async function microfone() {
   if (fluxo) return fluxo;
@@ -145,5 +204,3 @@ export function pararDeGravar() {
     novo.stop();
   });
 }
-
-export const gravando = () => gravador !== null;

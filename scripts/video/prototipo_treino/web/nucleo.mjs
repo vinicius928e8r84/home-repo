@@ -1,15 +1,18 @@
 import * as som from './som.mjs';
 
-const { fetch, URL, location, history, setTimeout, performance } = globalThis;
+const { fetch, URL, URLSearchParams, location, history, setTimeout, performance, localStorage } = globalThis;
 
 const PALAVRAS_MAXIMAS = 3;
 const GRAVACAO_MINIMA_S = 0.4;
 const INTERVALO_MS = 700;
 const FOLGA_DA_VOZ_S = 0.2;
+const FOLGA_DO_RECORTE_S = 0.1;
+const ESCOPOS = ['frase', 'ponto'];
+const CHAVE_DA_MISTURA = 'treino-mistura';
 
 export const estado = {
-  dados: null, frases: [], porId: new Map(), atual: null, selecao: null, tentativas: [], fixada: null,
-  pendentes: [], tocando: null, gravando: null, aviso: '',
+  dados: null, frases: [], pontos: [], porId: new Map(), atual: null, escopo: 'frase', selecao: null, tentativas: [], leituras: [],
+  fixada: null, pendentes: [], tocando: null, gravando: null, aviso: '', mistura: som.mistura,
 };
 const ouvintes = new Set();
 
@@ -32,75 +35,171 @@ async function ler(url) {
   return resposta.json();
 }
 
+function trechoDaVoz(inicio, fim, piso = 0, teto = Infinity) {
+  if (inicio == null) return null;
+  return { de: Math.max(piso, inicio - FOLGA_DA_VOZ_S), ate: Math.min(teto, fim + FOLGA_DA_VOZ_S) };
+}
+
+function partesDoPonto(tentativa, ordem) {
+  const ouvidas = tentativa.frases.filter(parte => parte.inicio != null);
+  return tentativa.frases.map(parte => {
+    const k = ouvidas.indexOf(parte);
+    const toca = trechoDaVoz(parte.inicio, parte.fim, ouvidas[k - 1]?.fim ?? 0, ouvidas[k + 1]?.inicio);
+    return { ...parte, id: `${tentativa.id}/${parte.frase}`, arquivo: tentativa.arquivo, doPonto: tentativa.id, ordem, toca };
+  });
+}
+
+function leiturasDe(tentativa, ordem) {
+  if (tentativa.frases) return partesDoPonto(tentativa, ordem);
+  return [{ ...tentativa, ordem, toca: trechoDaVoz(tentativa.contorno.inicio, tentativa.contorno.fim) }];
+}
+
+function refazer() {
+  estado.leituras = estado.tentativas.flatMap(leiturasDe);
+}
+
+function misturaGuardada() {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_DA_MISTURA)) ?? {};
+  } catch (erro) {
+    return {};
+  }
+}
+
 export async function iniciar() {
   estado.dados = await ler('/dados.json');
   estado.frases = achatar(estado.dados);
+  estado.pontos = estado.dados.cenas.flatMap(cena => cena.pontos);
   estado.porId = new Map(estado.frases.map(f => [f.id, f]));
-  estado.tentativas = (await ler('/api/tentativas')).filter(t => estado.porId.has(t.frase));
-  const pedida = new URL(location.href).searchParams.get('f');
-  estado.atual = estado.porId.has(pedida) ? pedida : estado.frases[0].id;
+  const pontos = new Set(estado.pontos.map(ponto => ponto.id));
+  estado.tentativas = (await ler('/api/tentativas')).filter(t => estado.porId.has(t.frase) || pontos.has(t.ponto));
+  refazer();
+  const pedido = new URL(location.href).searchParams;
+  estado.atual = estado.porId.has(pedido.get('f')) ? pedido.get('f') : estado.frases[0].id;
+  estado.escopo = ESCOPOS.includes(pedido.get('e')) ? pedido.get('e') : 'frase';
+  som.misturar(misturaGuardada());
   avisar();
 }
 
 export const frase = () => estado.porId.get(estado.atual);
 export const doPonto = () => frase().ponto.frases.map(f => estado.porId.get(f.id));
-export const faixa = () => estado.selecao ?? { de: 0, ate: frase().palavras.length };
+export const emPonto = () => estado.escopo === 'ponto';
 export const inteira = () => estado.selecao === null;
-export const tentativasDaFrase = (id = estado.atual) => estado.tentativas.filter(t => t.frase === id);
+export const pontoInteiro = () => emPonto() && inteira();
+export const linhas = () => (emPonto() ? doPonto() : [frase()]);
+export const alvos = () => (pontoInteiro() ? doPonto() : [frase()]);
+export const faixaDe = alvo => (alvo.id === estado.atual && estado.selecao) || { de: 0, ate: alvo.palavras.length };
+export const faixa = () => faixaDe(frase());
+export const tentativasDoPonto = () => estado.tentativas.filter(t => t.ponto === frase().ponto.id);
 
-function daFaixa(item, alvo) {
-  return item.frase === estado.atual && item.de === alvo.de && item.ate === alvo.ate;
+function cobre(leitura, alvo, pedida) {
+  if (leitura.frase !== alvo.id) return false;
+  const exata = leitura.de === pedida.de && leitura.ate === pedida.ate;
+  return exata || (leitura.de === 0 && leitura.ate === alvo.palavras.length);
 }
 
-export const tentativasDaFaixa = () => estado.tentativas.filter(t => daFaixa(t, faixa()));
-export const pendente = () => estado.pendentes.find(p => daFaixa(p, faixa())) ?? null;
+export const candidatas = alvo => estado.leituras.filter(leitura => cobre(leitura, alvo, faixaDe(alvo)));
 
-export function tentativaAtual() {
-  if (estado.fixada && daFaixa(estado.fixada, faixa())) return estado.fixada;
-  return tentativasDaFaixa().at(-1) ?? null;
+function recortar(leitura, pedida) {
+  if (leitura.de === pedida.de && leitura.ate === pedida.ate) return leitura;
+  const palavras = leitura.palavras.slice(pedida.de, pedida.ate);
+  const ouvidas = palavras.filter(p => p.inicio != null);
+  const toca = ouvidas.length
+    ? { de: Math.max(0, ouvidas[0].inicio - FOLGA_DO_RECORTE_S), ate: ouvidas.at(-1).fim + FOLGA_DO_RECORTE_S }
+    : null;
+  const pontos = leitura.contorno.pontos.filter(([t]) => toca && t >= toca.de && t <= toca.ate);
+  return {
+    ...leitura, ...pedida, palavras, toca, recorte: true, voce: null, modelo: null, semelhanca: null, aviso: null,
+    contorno: { ...leitura.contorno, pontos }, pausas: leitura.pausas.filter(i => i >= pedida.de && i < pedida.ate - 1),
+  };
 }
+
+function doPontoGravado(alvo, lista) {
+  if (!emPonto() || (alvo.id === estado.atual && estado.selecao)) return undefined;
+  const ultima = tentativasDoPonto().at(-1);
+  return ultima && lista.findLast(leitura => leitura.doPonto === ultima.id);
+}
+
+export function leituraDe(alvo) {
+  const lista = candidatas(alvo);
+  const fixada = lista.find(leitura => leitura.id === estado.fixada || leitura.doPonto === estado.fixada);
+  const escolhida = fixada ?? doPontoGravado(alvo, lista) ?? lista.at(-1);
+  return escolhida ? recortar(escolhida, faixaDe(alvo)) : null;
+}
+
+export function opcoes() {
+  if (!pontoInteiro()) {
+    const ativa = leituraDe(frase())?.id;
+    return candidatas(frase()).map(l => ({ id: l.id, ouvido: l.ouvido, doPonto: Boolean(l.doPonto), ativa: l.id === ativa }));
+  }
+  const lista = tentativasDoPonto();
+  const ativa = lista.find(t => t.id === estado.fixada) ?? lista.at(-1);
+  return lista.map(t => ({ id: t.id, ouvido: t.ouvido, doPonto: true, ativa: t === ativa }));
+}
+
+function daFaixa(item) {
+  if (pontoInteiro()) return item.ponto === frase().ponto.id;
+  const atual = faixa();
+  return item.frase === estado.atual && item.de === atual.de && item.ate === atual.ate;
+}
+
+export const pendente = () => estado.pendentes.find(daFaixa) ?? null;
 
 function guardarNoEndereco() {
   const url = new URL(location.href);
   url.searchParams.set('f', estado.atual);
+  url.searchParams.set('e', estado.escopo);
   history.replaceState(null, '', url);
 }
 
-export function irPara(id, manterSom = false) {
+export function irPara(id, escopo = estado.escopo) {
   if (!estado.porId.has(id) || estado.gravando) return;
-  if (!manterSom) pararSom();
-  Object.assign(estado, { atual: id, selecao: null, fixada: null, aviso: '' });
+  pararSom();
+  const fica = estado.porId.get(id).ponto === frase().ponto && escopo === estado.escopo;
+  Object.assign(estado, { atual: id, escopo, selecao: null, aviso: '', fixada: fica ? estado.fixada : null });
   guardarNoEndereco();
   avisar();
 }
 
+export const alternarEscopo = () => irPara(estado.atual, emPonto() ? 'frase' : 'ponto');
+
 export function passo(direcao) {
-  const proxima = estado.frases[frase().ordem + direcao];
-  if (proxima) irPara(proxima.id);
+  if (!emPonto()) return irPara(estado.frases[frase().ordem + direcao]?.id);
+  const vizinho = estado.pontos[estado.pontos.indexOf(frase().ponto) + direcao];
+  return irPara(vizinho?.frases[0].id);
 }
 
-export function selecionar(a, b) {
-  if (estado.gravando) return;
+export function selecionar(id, a, b) {
+  if (estado.gravando || !estado.porId.has(id)) return;
   const de = Math.min(a, b);
   const ate = Math.min(Math.max(a, b) + 1, de + PALAVRAS_MAXIMAS);
-  if (estado.selecao && estado.selecao.de === de && estado.selecao.ate === ate) return;
-  Object.assign(estado, { selecao: { de, ate }, fixada: null });
+  const igual = estado.atual === id && estado.selecao && estado.selecao.de === de && estado.selecao.ate === ate;
+  if (igual) return;
+  Object.assign(estado, { atual: id, selecao: { de, ate } });
+  guardarNoEndereco();
   avisar();
 }
 
 export function limparSelecao() {
   if (estado.selecao === null || estado.gravando) return;
-  Object.assign(estado, { selecao: null, fixada: null });
+  estado.selecao = null;
   avisar();
 }
 
 export function fixar(id) {
-  const tentativa = estado.tentativas.find(t => t.id === id);
-  if (!tentativa || estado.gravando) return;
-  const todas = tentativa.de === 0 && tentativa.ate === estado.porId.get(tentativa.frase).palavras.length;
-  const selecao = todas ? null : { de: tentativa.de, ate: tentativa.ate };
-  Object.assign(estado, { atual: tentativa.frase, selecao, fixada: tentativa });
+  if (estado.gravando) return;
+  estado.fixada = id;
   avisar();
+}
+
+export function ajustarMistura(nova) {
+  som.misturar(nova);
+  try {
+    localStorage.setItem(CHAVE_DA_MISTURA, JSON.stringify(som.mistura));
+  } catch (erro) {
+    return false;
+  }
+  return true;
 }
 
 export function pararSom() {
@@ -111,56 +210,10 @@ export function pararSom() {
   }
 }
 
-function falhar(erro) {
+export function falhar(erro) {
   Object.assign(estado, { tocando: null, gravando: null, aviso: String(erro.message ?? erro) });
   avisar();
   return false;
-}
-
-async function tocarTrecho(marca, url, trecho) {
-  estado.tocando = marca;
-  avisar();
-  try {
-    const inteiro = await som.tocar(url, trecho.inicio, trecho.fim);
-    if (estado.tocando === marca) {
-      estado.tocando = null;
-      avisar();
-    }
-    return inteiro;
-  } catch (erro) {
-    return falhar(erro);
-  }
-}
-
-export function ouvirModelo() {
-  if (estado.gravando) return Promise.resolve(false);
-  const alvo = frase();
-  const { de, ate } = faixa();
-  const trecho = { inicio: alvo.cortes[de], fim: alvo.cortes[ate] };
-  return tocarTrecho({ quem: 'modelo', frase: alvo.id, de, ate, ...trecho }, `/${alvo.audio}`, trecho);
-}
-
-export function ouvirVoce() {
-  const tentativa = tentativaAtual();
-  if (!tentativa || estado.gravando) return Promise.resolve(false);
-  const voz = tentativa.contorno;
-  const trecho = voz.inicio === null ? {} : { inicio: Math.max(0, voz.inicio - FOLGA_DA_VOZ_S), fim: voz.fim + FOLGA_DA_VOZ_S };
-  const marca = { quem: 'voce', frase: tentativa.frase, de: tentativa.de, ate: tentativa.ate, tentativa, ...trecho };
-  return tocarTrecho(marca, `/gravacoes/${tentativa.arquivo}`, trecho);
-}
-
-export async function ouvirOsDois() {
-  if (await ouvirModelo()) await ouvirVoce();
-}
-
-export async function ouvirPonto() {
-  if (estado.gravando) return;
-  const partida = estado.atual;
-  for (const alvo of doPonto()) {
-    irPara(alvo.id, true);
-    if (!(await ouvirModelo())) return;
-  }
-  irPara(partida, true);
 }
 
 export async function alternarGravacao() {
@@ -199,16 +252,17 @@ async function acompanhar(item) {
 }
 
 async function enviar(blob) {
-  const item = { frase: estado.atual, ...faixa(), desde: performance.now(), previa: null, costuma: null, etapa: 'enviando' };
+  const alvo = pontoInteiro() ? { ponto: frase().ponto.id } : { frase: estado.atual, ...faixa() };
+  const item = { ...alvo, desde: performance.now(), previa: null, costuma: null, etapa: 'enviando' };
   estado.pendentes.push(item);
   avisar();
   try {
-    const url = `/api/tentativa?frase=${item.frase}&de=${item.de}&ate=${item.ate}`;
-    const resposta = await fetch(url, { method: 'POST', body: blob });
+    const resposta = await fetch(`/api/tentativa?${new URLSearchParams(alvo)}`, { method: 'POST', body: blob });
     const recibo = await resposta.json();
     if (!resposta.ok) throw new Error(recibo.erro);
     item.id = recibo.id;
     estado.tentativas.push(await acompanhar(item));
+    refazer();
   } catch (erro) {
     estado.aviso = `A medida falhou: ${erro.message ?? erro}`;
   }

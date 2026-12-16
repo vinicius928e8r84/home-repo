@@ -9,8 +9,22 @@ from unittest import mock
 from scripts.video.prototipo_treino import config, servidor
 
 SOM = bytes(range(256)) * 40
-FRASE = {"id": "c9-p1-f1", "palavras": [{"t": "the"}, {"t": "Chrome"}, {"t": "extension."}]}
-DADOS = {"cenas": [{"pontos": [{"frases": [FRASE]}]}]}
+
+
+def do_modelo(texto, inicio, tom_st):
+    return {"t": texto, "inicio": inicio, "fim": inicio + 0.2, "tom_st": tom_st, "saiu_forte": False, "proeminencia": {"altura": 0.0}}
+
+
+FRASE = {"id": "c9-p1-f1", "palavras": [do_modelo("the", 0.0, 0.0), do_modelo("Chrome", 0.3, 0.0), do_modelo("extension.", 0.6, 0.0)]}
+OUTRA = {"id": "c9-p1-f2", "palavras": [do_modelo("Here", 0.0, 0.0), do_modelo("on", 0.3, 0.0)]}
+PONTO = {"id": "c9-p1", "frases": [FRASE, OUTRA]}
+DADOS = {"cenas": [{"pontos": [PONTO]}]}
+SUAS = [
+    {"estado": "clara", "inicio": 0.0, "fim": 0.2, "tom_st": 0.0, "forte": False, "proeminencia": {"altura": 0.0}},
+    {"estado": "clara", "inicio": 0.3, "fim": 0.5, "tom_st": 9.0, "forte": False, "proeminencia": {"altura": 0.0}},
+    {"estado": "clara", "inicio": 0.6, "fim": 0.8, "tom_st": 0.0, "forte": False, "proeminencia": {"altura": 0.0}},
+]
+MEDIDA = {"id": "t1", "frase": "c9-p1-f1", "de": 0, "ate": 3, "palavras": SUAS}
 
 
 class FilaFalsa:
@@ -21,6 +35,8 @@ class FilaFalsa:
         self.pedidos.append(pedido)
 
     def estado(self, identidade):
+        if identidade == "t1":
+            return {"estado": "pronto", "resultado": json.loads(json.dumps(MEDIDA))}
         return {"estado": "na fila"} if any(p["id"] == identidade for p in self.pedidos) else None
 
 
@@ -79,7 +95,7 @@ class Servidor(unittest.TestCase):
         self.assertEqual((resposta.status, resposta.getheader("Content-Length"), corpo), (200, str(len(SOM)), b""))
 
     def test_paginas_e_modulos_saem_sem_cache(self):
-        for rota in ("/", "/voto", "/web/app.mjs", "/web/a.css", "/dados.json"):
+        for rota in ("/", "/web/app.mjs", "/web/a.css", "/web/escuta.mjs", "/dados.json"):
             resposta, corpo = self.pedir("GET", rota)
             self.assertEqual((resposta.status, resposta.getheader("Cache-Control")), (200, "no-store"), rota)
             self.assertTrue(corpo)
@@ -87,6 +103,11 @@ class Servidor(unittest.TestCase):
     def test_rota_fora_das_pastas_servidas_nao_existe(self):
         for rota in ("/voz/../dados.json", "/web/../config.py", "/tentativas.jsonl", "/voz/outra.mp3", "/gravacoes/x.webm"):
             self.assertEqual(self.json("GET", rota), (404, {"erro": "não existe"}), rota)
+
+    def test_as_variantes_que_sairam_e_o_voto_nao_sao_mais_servidos(self):
+        for rota in ("/voto", "/web/b.mjs", "/web/c.mjs", "/web/voto.mjs", "/api/votos", "/capturas/a.png"):
+            self.assertEqual(self.json("GET", rota), (404, {"erro": "não existe"}), rota)
+        self.assertEqual(self.json("POST", "/api/voto", b'{"variante": "a"}'), (404, {"erro": "não existe"}))
 
     def test_gravacao_e_guardada_e_entra_na_fila_com_o_trecho(self):
         status, resposta = self.json("POST", "/api/tentativa?frase=c9-p1-f1&de=1&ate=3", b"w" * 4000)
@@ -104,8 +125,9 @@ class Servidor(unittest.TestCase):
 
     def test_gravacao_recusada_diz_por_que(self):
         casos = {
-            "/api/tentativa?frase=c1-p1-f1": "frase desconhecida", "/api/tentativa?frase=c9-p1-f1&de=2&ate=9": "trecho fora da frase",
-            "/api/tentativa?frase=c9-p1-f1&de=x": "trecho fora da frase", "/api/tentativa?frase=c9-p1-f1&de=0&ate=1": "gravação vazia",
+            "/api/tentativa?frase=c1-p1-f1": "ponto ou frase desconhecida", "/api/tentativa?ponto=c1-p1": "ponto ou frase desconhecida",
+            "/api/tentativa?frase=c9-p1-f1&de=2&ate=9": "trecho fora da frase", "/api/tentativa?frase=c9-p1-f1&de=x": "trecho fora da frase",
+            "/api/tentativa?frase=c9-p1-f1&de=0&ate=1": "gravação vazia", "/api/tentativa?ponto=c9-p1": "gravação vazia",
         }
         for rota, erro in casos.items():
             corpo = b"w" * (10 if erro == "gravação vazia" else 4000)
@@ -115,16 +137,27 @@ class Servidor(unittest.TestCase):
     def test_tentativa_desconhecida(self):
         self.assertEqual(self.json("GET", "/api/tentativa?id=nada"), (404, {"erro": "tentativa desconhecida"}))
 
-    def test_voto_e_guardado_e_listado(self):
-        status, _ = self.json("POST", "/api/voto", json.dumps({"variante": "b", "comentario": "a lista ajuda"}).encode())
-        self.assertEqual(status, 200)
-        _, votos = self.json("GET", "/api/votos")
-        self.assertEqual([(v["variante"], v["comentario"]) for v in votos], [("b", "a lista ajuda")])
+    def test_gravacao_do_ponto_inteiro_entra_na_fila_com_as_frases_do_ponto(self):
+        status, resposta = self.json("POST", "/api/tentativa?ponto=c9-p1", b"w" * 4000)
+        pedido = self.fila.pedidos[0]
+        self.assertEqual((status, pedido["id"], pedido["ponto"]["id"]), (202, resposta["id"], "c9-p1"))
+        self.assertEqual([f["id"] for f in pedido["ponto"]["frases"]], ["c9-p1-f1", "c9-p1-f2"])
+        self.assertTrue(pedido["id"].endswith("-c9-p1"))
+        self.assertTrue(os.path.exists(pedido["gravacao"]))
 
-    def test_voto_em_variante_que_nao_existe_e_recusado(self):
-        self.assertEqual(self.json("POST", "/api/voto", b'{"variante": "z"}'), (400, {"erro": "variante desconhecida"}))
-        self.assertEqual(self.json("POST", "/api/voto", b"sem json"), (400, {"erro": "voto ilegível"}))
-        self.assertEqual(self.json("GET", "/api/votos"), (200, []))
+    def test_tentativa_pronta_sai_com_a_divergencia_marcada_em_cada_palavra(self):
+        status, estado = self.json("GET", "/api/tentativa?id=t1")
+        marcas = [p["diverge"] for p in estado["resultado"]["palavras"]]
+        self.assertEqual((status, [sorted(m) for m in marcas]), (200, [["tom"], ["tom"], ["tom"]]))
+        self.assertEqual((marcas[1]["tom"]["d"], marcas[1]["tom"]["grau"]), (6.0, 2))
+
+    def test_tentativas_guardadas_saem_com_a_divergencia_sem_mudar_o_que_esta_guardado(self):
+        with open(os.path.join(self.pasta, "tentativas.jsonl"), "w", encoding="utf-8") as arquivo:
+            arquivo.write(json.dumps(MEDIDA) + "\n")
+        _, tentativas = self.json("GET", "/api/tentativas")
+        self.assertEqual([p["diverge"]["tom"]["grau"] for p in tentativas[0]["palavras"]], [1, 2, 1])
+        with open(os.path.join(self.pasta, "tentativas.jsonl"), encoding="utf-8") as arquivo:
+            self.assertEqual(json.loads(arquivo.readline()), MEDIDA)
 
 
 if __name__ == "__main__":

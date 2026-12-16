@@ -1,87 +1,87 @@
+import * as pauta from './a.mjs';
+import * as escuta from './escuta.mjs';
+import { linhasDeDivergencia } from './marcas.mjs';
 import * as nucleo from './nucleo.mjs';
+import { leitura, palavrasParaVer, relogio } from './partes.mjs';
 import * as som from './som.mjs';
-import { leitura, palavraNoTempo, palavrasParaVer, relogio } from './partes.mjs';
 
-const { document, location, history, URL, requestAnimationFrame, performance } = globalThis;
+const { document, requestAnimationFrame, performance } = globalThis;
 
-const VARIANTES = {
-  a: { nome: 'Pauta', modulo: () => import('./a.mjs') },
-  b: { nome: 'Estúdio', modulo: () => import('./b.mjs') },
-  c: { nome: 'Palco', modulo: () => import('./c.mjs') },
-};
-const CHAVES = Object.keys(VARIANTES);
 const ACOES = {
-  modelo: () => nucleo.ouvirModelo(), voce: () => nucleo.ouvirVoce(), dois: () => nucleo.ouvirOsDois(),
-  ponto: () => nucleo.ouvirPonto(), gravar: () => nucleo.alternarGravacao(), limpar: () => nucleo.limparSelecao(),
-  parar: () => nucleo.pararSom(), frase: alvo => nucleo.irPara(alvo.dataset.id), tentativa: alvo => nucleo.fixar(alvo.dataset.id),
-  anterior: () => nucleo.passo(-1), proxima: () => nucleo.passo(1), variante: alvo => trocar(Number(alvo.dataset.passo)),
+  modelo: () => escuta.ouvir('modelo'), voce: () => escuta.ouvir('voce'), dois: () => escuta.ouvir('dois'),
+  juntos: () => escuta.ouvir('juntos'), gravar: () => nucleo.alternarGravacao(), limpar: () => nucleo.limparSelecao(),
+  parar: () => nucleo.pararSom(), frase: alvo => nucleo.irPara(alvo.dataset.id), escolher: alvo => nucleo.irPara(alvo.dataset.id, 'frase'),
+  escopo: alvo => nucleo.irPara(nucleo.estado.atual, alvo.dataset.escopo), alternar: () => nucleo.alternarEscopo(),
+  tentativa: alvo => nucleo.fixar(alvo.dataset.id), anterior: () => nucleo.passo(-1), proxima: () => nucleo.passo(1),
+  palavra: alvo => escolherPalavra(alvo),
 };
 const TECLAS = {
-  Enter: ACOES.modelo, m: ACOES.modelo, v: ACOES.voce, d: ACOES.dois, t: ACOES.ponto,
+  Enter: ACOES.modelo, m: ACOES.modelo, v: ACOES.voce, d: ACOES.dois, s: ACOES.juntos, t: ACOES.alternar,
   ArrowUp: ACOES.anterior, ArrowDown: ACOES.proxima, Escape: sair,
   ArrowLeft: evento => andar(-1, evento.shiftKey), ArrowRight: evento => andar(1, evento.shiftKey),
-  1: () => ir('a'), 2: () => ir('b'), 3: () => ir('c'),
 };
 
-const pedida = new URL(location.href).searchParams.get('variant');
-const chave = CHAVES.includes(pedida) ? pedida : 'a';
 const palco = document.getElementById('palco');
-let variante = null;
 let arrasto = null;
-
-function ir(nova) {
-  const url = new URL(location.href);
-  url.searchParams.set('variant', nova);
-  location.assign(url);
-}
-
-function trocar(passo) {
-  ir(CHAVES[(CHAVES.indexOf(chave) + passo + CHAVES.length) % CHAVES.length]);
-}
 
 function sair() {
   if (nucleo.estado.tocando) nucleo.pararSom();
   else nucleo.limparSelecao();
 }
 
+function escolherPalavra(alvo) {
+  const i = Number(alvo.dataset.de);
+  nucleo.selecionar(alvo.dataset.id, i, i);
+  escuta.ouvir(escuta.temVoz() ? 'juntos' : 'modelo');
+}
+
 function andar(passo, estender) {
-  const total = nucleo.frase().palavras.length;
+  const { id, palavras } = nucleo.frase();
+  const total = palavras.length;
   const atual = nucleo.estado.selecao;
-  if (!atual) return nucleo.selecionar(passo > 0 ? 0 : total - 1, passo > 0 ? 0 : total - 1);
-  if (estender) return nucleo.selecionar(atual.de, Math.min(total - 1, Math.max(atual.de, atual.ate - 1 + passo)));
+  if (!atual) return nucleo.selecionar(id, passo > 0 ? 0 : total - 1, passo > 0 ? 0 : total - 1);
+  if (estender) return nucleo.selecionar(id, atual.de, Math.min(total - 1, Math.max(atual.de, atual.ate - 1 + passo)));
   const de = Math.min(total - 1, Math.max(0, atual.de + passo));
-  return nucleo.selecionar(de, de);
+  return nucleo.selecionar(id, de, de);
+}
+
+function linhaDe(alvo) {
+  const { estado } = nucleo;
+  const faixa = nucleo.faixaDe(alvo);
+  const tentativa = nucleo.leituraDe(alvo);
+  const ativa = alvo.id === estado.atual;
+  const palavras = palavrasParaVer(alvo, tentativa, faixa);
+  const medidas = [...leitura(alvo, tentativa, estado.dados, faixa), ...linhasDeDivergencia(palavras, tentativa, estado.dados)];
+  return { frase: alvo, faixa, tentativa, ativa, palavras, leitura: medidas, trecho: ativa && estado.selecao !== null };
 }
 
 function contexto() {
-  const estado = nucleo.estado;
-  const frase = nucleo.frase();
-  const faixa = nucleo.faixa();
-  const tentativa = nucleo.tentativaAtual();
+  const { estado } = nucleo;
+  const linhas = nucleo.linhas().map(linhaDe);
   return {
-    estado, frase, faixa, tentativa, inteira: nucleo.inteira(), pendente: nucleo.pendente(),
-    palavras: palavrasParaVer(frase, tentativa, faixa), leitura: leitura(frase, tentativa, estado.dados, faixa),
-    daFaixa: nucleo.tentativasDaFaixa(), daFrase: nucleo.tentativasDaFrase(),
-    feitas: new Set(estado.tentativas.map(t => t.frase)),
+    estado, linhas, frase: nucleo.frase(), atual: linhas.find(linha => linha.ativa), emPonto: nucleo.emPonto(),
+    pontoInteiro: nucleo.pontoInteiro(), inteira: nucleo.inteira(), pendente: nucleo.pendente(), opcoes: nucleo.opcoes(),
+    temVoz: escuta.temVoz(), feitas: new Set(estado.leituras.map(l => l.frase)),
+    avisoDoPonto: nucleo.tentativasDoPonto().find(t => linhas.some(linha => linha.tentativa?.doPonto === t.id))?.aviso ?? '',
   };
 }
 
 function pintar() {
-  if (!variante || !nucleo.estado.dados) return;
+  if (!nucleo.estado.dados) return;
   const ctx = contexto();
   document.documentElement.dataset.modo = ctx.estado.gravando ? 'gravando' : ctx.pendente ? 'medindo' : 'livre';
-  variante.pintar(palco, ctx);
+  document.documentElement.dataset.ouvindo = ctx.estado.tocando?.modo ?? '';
+  pauta.pintar(palco, ctx);
 }
 
 function nivel({ tocando, gravando }) {
-  if (gravando) return som.nivelDoMicrofone();
-  return tocando ? som.nivelDaSaida() : 0;
+  if (gravando) return som.nivel('microfone');
+  return tocando ? som.nivel('saida') : 0;
 }
 
 function animar() {
-  const { tocando, gravando } = nucleo.estado;
-  const ativa = palavraNoTempo(tocando, nucleo.frase(), som.posicao());
-  for (const el of palco.querySelectorAll('[data-i]')) el.classList.toggle('soando', Number(el.dataset.i) === ativa);
+  const { gravando } = nucleo.estado;
+  pauta.animar(palco, escuta.cursores());
   document.documentElement.style.setProperty('--nivel', Math.min(1, nivel(nucleo.estado) * 6).toFixed(3));
   const desde = gravando?.desde ?? nucleo.pendente()?.desde;
   for (const el of palco.querySelectorAll('[data-relogio]')) el.textContent = desde ? relogio(performance.now() - desde) : '';
@@ -101,26 +101,36 @@ function aoClicar(evento) {
 
 function palavraDe(evento) {
   const alvo = evento.target.closest('[data-i]');
-  return alvo ? Number(alvo.dataset.i) : null;
+  return alvo ? { id: alvo.closest('[data-frase]').dataset.frase, i: Number(alvo.dataset.i) } : null;
 }
 
 function aoApertar(evento) {
-  const i = palavraDe(evento);
-  if (i === null || evento.button !== 0) return;
+  const palavra = palavraDe(evento);
+  if (palavra === null || evento.button !== 0) return;
   evento.preventDefault();
-  arrasto = i;
-  nucleo.selecionar(i, i);
+  arrasto = palavra;
+  nucleo.selecionar(palavra.id, palavra.i, palavra.i);
 }
 
 function aoPassar(evento) {
-  const i = palavraDe(evento);
-  if (arrasto !== null && i !== null) nucleo.selecionar(arrasto, i);
+  const palavra = palavraDe(evento);
+  if (arrasto !== null && palavra !== null && palavra.id === arrasto.id) nucleo.selecionar(arrasto.id, arrasto.i, palavra.i);
 }
 
 function aoSoltar() {
   if (arrasto === null) return;
   arrasto = null;
-  nucleo.ouvirModelo();
+  escuta.ouvir('modelo');
+}
+
+function aoAjustar(evento) {
+  const alvo = evento.target;
+  if (alvo.dataset.volume) {
+    nucleo.ajustarMistura({ [alvo.dataset.volume]: Number(alvo.value) / 100 });
+    alvo.nextElementSibling.textContent = `${alvo.value}%`;
+  }
+  if ('separar' in alvo.dataset) nucleo.ajustarMistura({ separar: alvo.checked });
+  if (evento.type === 'change') alvo.blur();
 }
 
 function foraDoTreino(evento) {
@@ -136,27 +146,13 @@ function aoTeclar(evento) {
   acao(evento);
 }
 
-function barra() {
-  const el = document.getElementById('prototipo');
-  el.innerHTML = `<button data-acao="variante" data-passo="-1" aria-label="variante anterior">←</button>
-    <span><b>${chave.toUpperCase()}</b> ${VARIANTES[chave].nome}</span>
-    <button data-acao="variante" data-passo="1" aria-label="próxima variante">→</button>
-    <a href="/voto">votar</a>`;
-  el.addEventListener('click', aoClicar);
-}
-
 async function iniciar() {
-  document.documentElement.dataset.variante = chave;
-  const url = new URL(location.href);
-  url.searchParams.set('variant', chave);
-  history.replaceState(null, '', url);
-  document.getElementById('estilo').href = `/web/${chave}.css`;
-  barra();
-  variante = await VARIANTES[chave].modulo();
   nucleo.assinar(pintar);
   palco.addEventListener('click', aoClicar);
   palco.addEventListener('mousedown', aoApertar);
   palco.addEventListener('mouseover', aoPassar);
+  palco.addEventListener('input', aoAjustar);
+  palco.addEventListener('change', aoAjustar);
   document.addEventListener('mouseup', aoSoltar);
   document.addEventListener('keydown', aoTeclar);
   globalThis.addEventListener('resize', pintar);
@@ -164,7 +160,7 @@ async function iniciar() {
   await document.fonts.ready;
   pintar();
   requestAnimationFrame(quadro);
-  globalThis.treino = { nucleo, som };
+  globalThis.treino = { nucleo, som, escuta };
 }
 
 iniciar().catch(erro => {

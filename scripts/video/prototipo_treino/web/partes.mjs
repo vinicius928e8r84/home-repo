@@ -5,7 +5,7 @@ const ENTIDADES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 export const classes = mapa => Object.keys(mapa).filter(nome => mapa[nome]).join(' ');
 export const esc = texto => String(texto ?? '').replace(/[&<>"]/g, c => ENTIDADES[c]);
 export const virgula = (valor, casas = 1) => valor.toFixed(casas).replace('.', ',');
-export const sinal = valor => (valor > 0 ? '+' : valor < 0 ? '−' : '') + virgula(Math.abs(valor));
+export const sinal = (valor, casas = 1) => (valor > 0 ? '+' : valor < 0 ? '−' : '') + virgula(Math.abs(valor), casas);
 
 export function relogio(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -75,17 +75,6 @@ export function ajustarLinha(linha, maximo, minimo) {
   linha.style.fontSize = `${maximo}px`;
   const sobra = linha.clientWidth / linha.scrollWidth;
   if (sobra < 1) linha.style.fontSize = `${Math.max(minimo, Math.floor(maximo * sobra * 10) / 10)}px`;
-}
-
-export function palavraNoTempo(tocando, frase, t) {
-  if (t == null || !tocando) return null;
-  if (tocando.quem === 'modelo') {
-    for (let i = tocando.de; i < tocando.ate; i += 1) if (t < frase.cortes[i + 1]) return i;
-    return tocando.ate - 1;
-  }
-  const ditas = tocando.tentativa.palavras;
-  const k = ditas.findIndex(p => p.inicio != null && t >= p.inicio - 0.03 && t < p.fim + 0.03);
-  return k < 0 ? null : tocando.de + k;
 }
 
 function pronuncia(tentativa) {
@@ -194,10 +183,16 @@ const ROTULOS = {
 
 export const rotulo = p => ROTULOS[p.estado]?.(p) ?? '';
 
+const avisoDe = ctx => ctx.estado.aviso || (ctx.pontoInteiro ? ctx.avisoDoPonto : ctx.atual.tentativa?.aviso);
+
+function parada(ctx, textos) {
+  if (!ctx.inteira) return textos.trecho(ctx.atual.tentativa);
+  return ctx.emPonto ? textos.ponto(ctx.linhas.length) : textos.livre;
+}
+
 export function situacao(ctx, textos) {
   if (ctx.estado.gravando) return textos.gravando;
   if (ctx.pendente) return textos.medindo(ctx.pendente.costuma ? Math.round(ctx.pendente.costuma) : null);
-  const aviso = ctx.estado.aviso || ctx.tentativa?.aviso;
-  if (aviso) return esc(aviso);
-  return ctx.inteira ? textos.livre : textos.trecho;
+  const aviso = avisoDe(ctx);
+  return aviso ? esc(aviso) : parada(ctx, textos);
 }

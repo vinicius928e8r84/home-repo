@@ -6,7 +6,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from scripts.video.prototipo_treino import comparar, config, escuta
+from scripts.video.prototipo_treino import comparar, config, divergencia, escuta
 
 TIPOS = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -14,17 +14,15 @@ TIPOS = {
     ".png": "image/png", ".svg": "image/svg+xml",
 }
 SEM_CACHE = (".html", ".css", ".mjs", ".json")
-PAGINAS = {"/": "index.html", "/voto": "voto.html"}
+PAGINAS = {"/": "index.html"}
 PASTAS = (
     (re.compile(r"/web/([\w-]+\.(?:html|css|mjs|svg))"), lambda: config.WEB),
     (re.compile(r"/(dados\.json)"), lambda: config.PASTA),
     (re.compile(r"/voz/([\w-]+\.mp3)"), lambda: config.caminho("voz")),
     (re.compile(r"/fontes/([\w-]+\.woff2)"), lambda: config.caminho("fontes")),
-    (re.compile(r"/capturas/([\w-]+\.png)"), lambda: config.caminho("capturas")),
     (re.compile(r"/gravacoes/([\w-]+\.webm)"), lambda: config.caminho("gravacoes")),
 )
 FAIXA = re.compile(r"bytes=(\d*)-(\d*)")
-VARIANTES = ("a", "b", "c")
 
 
 def arquivo_da_rota(rota):
@@ -53,8 +51,12 @@ def inteiro(consulta, chave, padrao):
     return int(valor) if valor.isdigit() else None
 
 
+def pontos_por_id(dados):
+    return {p["id"]: p for c in dados["cenas"] for p in c["pontos"]}
+
+
 def frases_por_id(dados):
-    return {f["id"]: f for c in dados["cenas"] for p in c["pontos"] for f in p["frases"]}
+    return {f["id"]: f for p in pontos_por_id(dados).values() for f in p["frases"]}
 
 
 def ler_dados():
@@ -62,18 +64,11 @@ def ler_dados():
         return json.load(arquivo)
 
 
-def linhas_de(nome):
-    destino = config.caminho(nome)
-    if not os.path.exists(destino):
-        return []
-    with open(destino, encoding="utf-8") as arquivo:
-        return [json.loads(linha) for linha in arquivo if linha.strip()]
-
-
 class Treino(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     fila = None
     frases = {}
+    pontos = {}
 
     def log_message(self, *argumentos):
         pass
@@ -116,11 +111,11 @@ class Treino(BaseHTTPRequestHandler):
         consulta = parse_qs(endereco.query)
         if endereco.path == "/api/tentativa":
             estado = self.fila.estado(consulta.get("id", [""])[0])
+            if estado and estado.get("resultado"):
+                divergencia.anexar(estado["resultado"], self.frases)
             return self.enviar_json(200 if estado else 404, estado or {"erro": "tentativa desconhecida"})
         if endereco.path == "/api/tentativas":
-            return self.enviar_json(200, escuta.guardadas())
-        if endereco.path == "/api/votos":
-            return self.enviar_json(200, linhas_de("votos.jsonl"))
+            return self.enviar_json(200, [divergencia.anexar(t, self.frases) for t in escuta.guardadas()])
         destino = arquivo_da_rota(endereco.path)
         if destino is None or not os.path.isfile(destino):
             return self.enviar_json(404, {"erro": "não existe"})
@@ -137,48 +132,41 @@ class Treino(BaseHTTPRequestHandler):
         corpo = self.corpo()
         if endereco.path == "/api/tentativa":
             return self.receber_tentativa(parse_qs(endereco.query), corpo)
-        if endereco.path == "/api/voto":
-            return self.receber_voto(corpo)
         return self.enviar_json(404, {"erro": "não existe"})
 
-    def receber_tentativa(self, consulta, corpo):
+    def pedido_da_consulta(self, consulta):
+        ponto = self.pontos.get(consulta.get("ponto", [""])[0])
+        if ponto is not None:
+            return {"ponto": ponto}, ponto["id"], None
         frase = self.frases.get(consulta.get("frase", [""])[0])
         if frase is None:
-            return self.enviar_json(400, {"erro": "frase desconhecida"})
+            return None, None, "ponto ou frase desconhecida"
         de = inteiro(consulta, "de", 0)
         ate = inteiro(consulta, "ate", len(frase["palavras"]))
         if not comparar.faixa_valida(frase, de, ate):
-            return self.enviar_json(400, {"erro": "trecho fora da frase"})
+            return None, None, "trecho fora da frase"
+        return {"frase": frase, "faixa": (de, ate)}, f"{frase['id']}-{de}-{ate}", None
+
+    def receber_tentativa(self, consulta, corpo):
+        pedido, alvo, erro = self.pedido_da_consulta(consulta)
+        if erro:
+            return self.enviar_json(400, {"erro": erro})
         if len(corpo) < config.GRAVACAO_MINIMA_BYTES:
             return self.enviar_json(400, {"erro": "gravação vazia"})
         quando = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-        identidade = f"{time.strftime('%Y%m%d-%H%M%S')}-{frase['id']}-{de}-{ate}"
+        identidade = f"{time.strftime('%Y%m%d-%H%M%S')}-{alvo}"
         os.makedirs(config.caminho("gravacoes"), exist_ok=True)
         gravacao = config.caminho("gravacoes", identidade + ".webm")
         with open(gravacao, "wb") as arquivo:
             arquivo.write(corpo)
-        self.fila.pedir({"id": identidade, "quando": quando, "gravacao": gravacao, "frase": frase, "faixa": (de, ate)})
+        self.fila.pedir({"id": identidade, "quando": quando, "gravacao": gravacao, **pedido})
         return self.enviar_json(202, {"id": identidade})
-
-    def receber_voto(self, corpo):
-        try:
-            voto = json.loads(corpo.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
-            return self.enviar_json(400, {"erro": "voto ilegível"})
-        if not isinstance(voto, dict) or voto.get("variante") not in VARIANTES:
-            return self.enviar_json(400, {"erro": "variante desconhecida"})
-        linha = {
-            "quando": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "variante": voto["variante"],
-            "comentario": str(voto.get("comentario") or "")[:2000],
-        }
-        with open(config.caminho("votos.jsonl"), "a", encoding="utf-8") as arquivo:
-            arquivo.write(json.dumps(linha, ensure_ascii=False) + "\n")
-        return self.enviar_json(200, linha)
 
 
 def criar(porta, fila):
     Treino.fila = fila
-    Treino.frases = frases_por_id(ler_dados())
+    dados = ler_dados()
+    Treino.pontos, Treino.frases = pontos_por_id(dados), frases_por_id(dados)
     return ThreadingHTTPServer(("127.0.0.1", porta), Treino)
 
 
