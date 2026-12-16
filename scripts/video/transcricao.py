@@ -8,6 +8,7 @@ BAIXAR = (
     f"download_model('{MODELO}', revision='{REVISAO}')\""
 )
 THREADS = 2
+COMPUTE_TYPE = "float32"
 LINGUA = "en"
 VOCABULARIO = (
     "Software Factory, PerpetualMiner, HITL, AFK, slop cannon, agents, triggers, brakes, "
@@ -30,7 +31,7 @@ def carregar_modelo(threads):
         ) from erro
     try:
         return WhisperModel(
-            MODELO, device="cpu", compute_type="int8", cpu_threads=threads, revision=REVISAO, local_files_only=True,
+            MODELO, device="cpu", compute_type=COMPUTE_TYPE, cpu_threads=threads, revision=REVISAO, local_files_only=True,
         )
     except (OSError, RuntimeError, ValueError) as erro:
         raise ErroDeTranscricao(

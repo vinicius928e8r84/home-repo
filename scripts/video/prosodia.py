@@ -47,8 +47,12 @@ NOTAS = {
 }
 
 
+def notas_por_medida(frase):
+    return {campo: NOTAS[campo](frase[campo]) for campo in NOTAS if frase[campo] is not None}
+
+
 def cor_da_frase(frase):
-    pontos = [NOTAS[campo](frase[campo]) for campo in NOTAS if frase[campo] is not None]
+    pontos = list(notas_por_medida(frase).values())
     if not pontos:
         return None, None
     total = sum(pontos)
@@ -77,7 +81,7 @@ def avaliar_frase(palavras, entrada):
     inicio, fim = round(casada.palavras[0]["inicio"], 3), round(casada.palavras[-1]["fim"], 3)
     return {
         "frase": texto, "inicio": inicio, "fim": fim, "achado": casada.achado, **valores,
-        "notas": notas, "pontos": pontos, "cor": cor,
+        "notas": notas, "pontos": pontos, "pontos_por_medida": notas_por_medida(valores), "cor": cor,
     }
 
 

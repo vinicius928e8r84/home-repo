@@ -6,7 +6,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from scripts.video import cli, inventario, medir, registro, voz_congelar
+from scripts.video import cli, inventario, medir, prosodia, registro, voz_congelar
+from scripts.video.test_prosodia import fala
 
 BOA = {"duracao_s": 60.0, "largura": 1920, "altura": 1080, "erro": None}
 DADOS = json.dumps({"arquivo": "a.mp4", "inicio_s": 1, "fim_s": 9, "tomada": 1, "intencao": "segura"})
@@ -196,14 +197,17 @@ class Medir(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertIn("ainda não foi aprovado", erro)
 
-    def test_frase_vermelha_e_aviso_e_sai_com_0(self):
-        caminho, _ = self.mapa_aprovado()
-        vermelha = {"frase": "See the callers.", "cor": "vermelha", "notas": {"forte": 2, "contorno": 2}}
-        resposta = {"medidas": {"ppm": 150, "prosodia": {"verde": 0, "amarela": 0, "vermelha": 1}, "erro": {}}, "arquivos": [{"frases": [vermelha]}]}
+    def test_frase_vermelha_e_aviso_e_sai_com_0_mostrando_as_medidas(self):
+        caminho, entradas = self.mapa_aprovado()
+        frase = prosodia.avaliar(fala({}, pausa=0.0), [{**entradas[0], "frase": "The callers are the files that use it."}])[0]
+        self.assertEqual(frase["cor"], "vermelha")
+        resposta = {"medidas": {"ppm": 150, "prosodia": {"verde": 0, "amarela": 0, "vermelha": 1}, "erro": {}}, "arquivos": [{"frases": [frase]}]}
         with mock.patch.object(medir, "medir", return_value=resposta):
             codigo, saida, _ = rodar("medir", self.arquivo, "--prosodia", caminho)
         self.assertEqual(codigo, 0)
-        self.assertIn("vermelha: See the callers.", saida)
+        self.assertIn("vermelha: The callers are the files that use it.", saida)
+        self.assertIn("fora: palavra forte saiu em 0 de 1", saida)
+        self.assertNotIn("{}", "\n".join(saida.splitlines()[1:]))
 
     def test_mapa_que_nao_existe_sai_com_2(self):
         codigo, _, erro = rodar("medir", self.arquivo, "--prosodia", os.path.join(self.tmp.name, "x.json"))

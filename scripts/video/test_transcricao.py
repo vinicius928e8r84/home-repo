@@ -20,7 +20,7 @@ class ModeloFixo(unittest.TestCase):
         with biblioteca_falsa(modelo):
             transcricao.carregar_modelo(2)
         modelo.assert_called_once_with(
-            "large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=2,
+            "large-v3-turbo", device="cpu", compute_type="float32", cpu_threads=2,
             revision=REVISAO_FIXADA, local_files_only=True,
         )
 

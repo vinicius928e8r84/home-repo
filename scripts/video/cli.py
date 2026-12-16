@@ -10,6 +10,7 @@ from scripts.video import (
     folhas_imagem,
     inventario,
     medir,
+    prosodia_texto,
     registro,
     voz,
     voz_congelar,
@@ -105,11 +106,6 @@ def ler_mapa_de_prosodia(caminho):
     return tuple(entradas), None
 
 
-def linhas_das_frases(resultado):
-    frases = [f for a in resultado["arquivos"] for f in a["frases"] if f["cor"] != "verde"]
-    return [f"{f['cor'] or 'sem medida'}: {f['frase']} {json.dumps(f['notas'], ensure_ascii=False, default=medir.nativo)}" for f in frases]
-
-
 def comando_medir(args):
     ausentes = [a for a in args.arquivos + [x for x in (args.roteiro, args.prosodia) if x] if not os.path.isfile(a)]
     if ausentes:
@@ -130,7 +126,7 @@ def comando_medir(args):
     if args.saida:
         medir.escrever(resultado, args.saida)
     escrever(json.dumps(resultado["medidas"], ensure_ascii=False, default=medir.nativo), sys.stdout)
-    for linha in linhas_das_frases(resultado) if mapa else []:
+    for linha in prosodia_texto.linhas_das_frases(resultado) if mapa else []:
         escrever(linha, sys.stdout)
     return 1 if resultado["medidas"].get("ppm") is None else 0
 
