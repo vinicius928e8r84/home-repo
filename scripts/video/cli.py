@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from scripts.video import inventario, registro
+from scripts.video import inventario, registro, voz
 
 USO = "python -m scripts.video"
 
@@ -23,6 +23,7 @@ def construir_parser():
     inv.add_argument("pasta", help="pasta da gravação: uma subpasta por sessão")
     inv.add_argument("--saida", help="grava o inventário neste arquivo (originais.json da parte)")
     inv.add_argument("--copia", help="pasta onde está a cópia; confere tamanho e sha256 de cada arquivo")
+    comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     return parser
 
 
@@ -67,5 +68,7 @@ COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario}
 
 def main(argv):
     os.nice(19)
+    if argv[:1] == ["voz"]:
+        return voz.main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)
