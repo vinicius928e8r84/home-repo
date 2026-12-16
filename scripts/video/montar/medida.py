@@ -51,6 +51,8 @@ def _ultimo_som_dado(db, lim, t):
 
 
 def _ultimo_som(db, lim, t, ws):
+    if t.get("recorte"):
+        return _indice(float(t["fala_fim"]), len(db)) - 1, False
     if t["fala_fim"] is not None:
         return _ultimo_som_dado(db, lim, t), False
     i = _indice(_referencia_do_fim(t, ws) - 0.15, len(db))

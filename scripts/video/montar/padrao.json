@@ -52,7 +52,10 @@
     "cobertura_minima": 0.6,
     "janela_por_palavra": 2.2,
     "janela_minima": 10,
-    "parado_sem_dono": 6.0
+    "parado_sem_dono": 6.0,
+    "mapa_sem_peca": 12.0,
+    "ultima_peca": 1.5,
+    "motion_cheio": 0.4
   },
   "folha": {
     "passo_curto": 2.0,

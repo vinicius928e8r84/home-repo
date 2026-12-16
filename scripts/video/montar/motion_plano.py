@@ -44,6 +44,7 @@ def _elemento(ctx, e, m, onde):
     if efeito not in motion.EFEITOS:
         raise ErroDeMontagem(f"motion {onde}: efeito desconhecido {efeito!r}; os que existem: {', '.join(motion.EFEITOS)}")
     t = hora(ctx, {k: e[k] for k in ("na", "vez", "depois", "fim") if k in e}, onde) - (0.0 if e["na"].startswith("@") else mp.adianto)
+    t = ctx.a if ctx.a - mp.adianto - 1e-6 <= t < ctx.a else t
     if not ctx.a - 1e-6 <= t <= ctx.b:
         raise ErroDeMontagem(f"motion {onde}: a deixa {e['na']!r} cai fora da janela do motion ({t:.2f} s; a janela vai de {ctx.a:.2f} a {ctx.b:.2f})")
     fim = hora(ctx, e["sai"], onde) if e.get("sai") else (None if m.get("painel") else ctx.b - mp.saida)
