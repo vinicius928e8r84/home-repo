@@ -21,12 +21,12 @@ O mapa de prosódia mora em roteiro/prosodia.json (ou no arquivo de --prosodia),
   {"frase": "o texto exato", "forte": ["palavra forte"], "blocos": ["pedaço,", "pedaço."],
    "entonacao": "desce|sobe|pergunta|lista|contraste",
    "intencao": "segura|conversacional|expressiva|empolgada|ironica", "ligacoes": [["look", "at"]], "tela": "terminal"}
-Os blocos juntos refazem a frase inteira; "ligacoes" e "tela" são opcionais. Sem o arquivo, vale a chave "prosodia" do
-ponto, só por compatibilidade. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
+Os blocos juntos refazem a frase inteira; "ligacoes" e "tela" são opcionais. Sem o arquivo, a falta de prosódia é trava;
+a chave "prosodia" dentro do mapa_fala.json não é lida. O caminho padrão é relativo à pasta do mapa_fala.json. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
 Cada termo difícil é um item de "en.say" e leva "respell" (a dica) e "saida_segura" (outra forma de dizer a mesma coisa).
 Falta de qualquer marca é trava.
 Depois da aprovação do dono, "--aprovar" congela o mapa (grava o sha256 ao lado, em roteiro/prosodia.sha256), e só se não
-houver acusação de prosódia nem de tela. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
+houver problema das regras antigas nem acusação de prosódia ou de tela. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
 
 Sai com 0 sem nenhuma acusação e com 1 quando há alguma."""
 PROSODIA_PADRAO = "roteiro/prosodia.json"
@@ -62,10 +62,8 @@ def _regras_do_ponto(onde, ponto):
 
 def _regras_novas_do_ponto(onde, ponto, prosodia):
     frases = frases_do_ponto(ponto)
-    propria = ponto.get("prosodia") or []
     achados = voz_marcas.termos_do_ponto(onde, ponto)
-    achados += voz_marcas.prosodia_do_ponto(onde, frases, [*propria, *prosodia])
-    achados += voz_marcas.prosodia_sobrando(onde, frases, propria)
+    achados += voz_marcas.prosodia_do_ponto(onde, frases, prosodia)
     for frase in frases:
         achados += voz_texto.contracao(onde, frase) + voz_texto.frase_longa(onde, frase) + voz_texto.apresentacao(onde, frase)
     return achados
@@ -75,8 +73,7 @@ def _regras_da_cena(cena, prosodia):
     frases = [frase for ponto in cena["pontos"] for frase in frases_do_ponto(ponto)]
     achados = voz_cena.conversa_da_cena(f"c{cena['cena']}", frases)
     for numero, ponto in enumerate(cena["pontos"], 1):
-        entradas = [*(ponto.get("prosodia") or []), *prosodia]
-        por_frase = {voz_marcas.chave(e["frase"]): e for e in entradas if isinstance(e, dict) and isinstance(e.get("frase"), str)}
+        por_frase = {voz_marcas.chave(e["frase"]): e for e in prosodia if isinstance(e, dict) and isinstance(e.get("frase"), str)}
         for frase in frases_do_ponto(ponto):
             telas = ((por_frase.get(voz_marcas.chave(frase)) or {}).get("tela"), ponto.get("tela"), cena.get("tela"))
             achados += voz_cena.tela_da_frase(f"c{cena['cena']}-p{numero}", frase, telas)
@@ -185,12 +182,12 @@ def main(argv=None):
     analisador.add_argument("mapa", help="mapa_fala.json da parte")
     analisador.add_argument("--transcricao", action="append", default=[], help="transcrição das gravações dele (repetível)")
     analisador.add_argument("--roteiro", help="roteiro aprovado, cenas.json")
-    analisador.add_argument("--prosodia", help=f"mapa de prosódia congelado (padrão: {PROSODIA_PADRAO})")
+    analisador.add_argument("--prosodia", help=f"mapa de prosódia congelado (padrão: {PROSODIA_PADRAO} ao lado do mapa_fala.json)")
     analisador.add_argument("--meta", nargs=2, type=float, metavar=("MIN", "MAX"), help="meta de duração da parte, em minutos")
     analisador.add_argument("--aprovar", action="store_true", help="congela o mapa de prosódia depois da aprovação do dono")
     argumentos = analisador.parse_args(argv)
     conhecidas = palavras_conhecidas(argumentos.transcricao, argumentos.roteiro)
-    caminho = argumentos.prosodia or PROSODIA_PADRAO
+    caminho = argumentos.prosodia or os.path.join(os.path.dirname(os.path.abspath(argumentos.mapa)), PROSODIA_PADRAO)
     prosodia = ler_prosodia(caminho, bool(argumentos.prosodia))
     resultado = conferir(_ler(argumentos.mapa), conhecidas, prosodia, argumentos.meta)
     if argumentos.aprovar:
