@@ -78,10 +78,10 @@ def ler_mapa_de_prosodia(caminho):
     entradas = voz.ler_prosodia(caminho, True)
     mudou = voz_congelar.conferir(caminho, entradas)
     if mudou:
-        raise SystemExit(f"medir: {mudou[0].detalhe}")
+        return None, f"medir: {mudou[0].detalhe}"
     if not os.path.exists(voz_congelar.caminho_da_aprovacao(caminho)):
         escrever(f"medir: o mapa de prosódia {caminho} ainda não foi aprovado (voz --aprovar)", sys.stderr)
-    return tuple(entradas)
+    return tuple(entradas), None
 
 
 def linhas_das_frases(resultado):
@@ -94,7 +94,10 @@ def comando_medir(args):
     if ausentes:
         escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
         return 2
-    mapa = ler_mapa_de_prosodia(args.prosodia) if args.prosodia else ()
+    mapa, congelado = ler_mapa_de_prosodia(args.prosodia) if args.prosodia else ((), None)
+    if congelado:
+        escrever(congelado, sys.stderr)
+        return 2
     fortes = tuple(f.strip() for f in args.fortes.split(",") if f.strip())
     termos = tuple(t.strip() for t in args.termos.split(",") if t.strip())
     texto = ""

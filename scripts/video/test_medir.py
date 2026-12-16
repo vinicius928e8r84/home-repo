@@ -15,7 +15,7 @@ def falas(texto, comeco=0.0, tom=120.0):
 
 def com_prosodia(palavras):
     for p in palavras:
-        p.update(tom_hz=120.0, energia_db=60.0, duracao_s=0.3)
+        p.update(tom_hz=120.0, tom_max_hz=120.0, energia_db=60.0, energia_max_db=60.0, duracao_s=0.3)
     return palavras
 
 
@@ -81,7 +81,7 @@ class Enfase(unittest.TestCase):
     def test_com_palavras_fortes_mede(self):
         def realcar(palavras, wav, deslocamento):
             com_prosodia(palavras)
-            palavras[-1].update(tom_hz=200.0, energia_db=70.0, duracao_s=0.9)
+            palavras[-1].update(tom_hz=200.0, tom_max_hz=200.0, energia_db=70.0, energia_max_db=70.0, duracao_s=0.9)
             return palavras
         medidas = rodar(["a.mp4"], medir.Opcoes(fortes=("real",)), anexar=realcar)["medidas"]
         self.assertEqual(medidas["enfase_pct"], 100)
@@ -173,7 +173,7 @@ MAPA = (
 
 def com_real_forte(palavras, wav, deslocamento):
     com_prosodia(palavras)
-    palavras[-1].update(tom_hz=200.0, energia_db=70.0, duracao_s=0.9, tom_ini_hz=130.0, tom_fim_hz=100.0)
+    palavras[-1].update(tom_hz=200.0, tom_max_hz=200.0, energia_db=70.0, energia_max_db=70.0, duracao_s=0.9, tom_ini_hz=130.0, tom_fim_hz=100.0)
     return palavras
 
 

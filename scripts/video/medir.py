@@ -4,7 +4,7 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-from scripts.video import acustica, audio, enfase, fala, gramatica, prosodia, roteiro, transcricao
+from scripts.video import acustica, audio, enfase, fala, gramatica, limiares, prosodia, roteiro, transcricao
 from scripts.video.registro import FERRAMENTA
 
 CAMPOS = (
@@ -66,7 +66,7 @@ def calcular_roteiro(entradas, opcoes):
 
 
 def calcular_prosodia(entradas, opcoes):
-    medidas = prosodia.agregar([f for e in entradas for f in e["frases"]])
+    medidas = prosodia.agregar([f for e in entradas for f in e.get("frases", ())])
     if not opcoes.prosodia:
         medidas = {campo: (None, prosodia.SEM_MAPA) for campo in medidas}
     if opcoes.fortes or not opcoes.prosodia:
@@ -136,6 +136,7 @@ def resultado(entradas, opcoes):
         "modelo_revisao": transcricao.REVISAO,
         "faixa_de_audio": opcoes.faixa,
         "medidas": medidas_de(entradas, opcoes),
+        "limiares": limiares.LIMIARES,
         "segundos": {etapa: round(sum(e["segundos"][etapa] for e in entradas), 2) for etapa in ETAPAS},
         "arquivos": por_arquivo,
     }

@@ -3,19 +3,16 @@ from statistics import median
 
 from scripts.video import prosodia_medidas as medidas
 from scripts.video import roteiro
+from scripts.video.limiares import LIMIARES
 from scripts.video.prosodia_alinhar import casar
 
 CORES = ("verde", "amarela", "vermelha")
 SEM_MAPA = "sem mapa de prosódia: passe --prosodia roteiro/prosodia.json, o mapa aprovado da parte"
 SEM_FRASE = "nenhuma frase do mapa de prosódia foi achada na fala"
-FAIXA_VERDE_ST = 4.0
-FAIXA_AMARELA_ST = 2.5
-PAUSAS_VERDE_PCT = 80
-PAUSAS_AMARELA_PCT = 50
-RITMO_VERDE = (135, 180)
-RITMO_AMARELO = (120, 200)
-PONTOS_VERDE_ATE = 1
-PONTOS_AMARELA_ATE = 3
+FAIXA = LIMIARES["faixa_de_tom"]
+PAUSAS_COR = LIMIARES["pausas_na_cor"]
+RITMO = LIMIARES["ritmo"]
+COR = LIMIARES["cor"]
 
 
 def nota_de_forte(forte):
@@ -24,12 +21,12 @@ def nota_de_forte(forte):
 
 
 def nota_de_faixa(faixa):
-    return 0 if faixa >= FAIXA_VERDE_ST else 1 if faixa >= FAIXA_AMARELA_ST else 2
+    return 0 if faixa >= FAIXA["verde_st"] else 1 if faixa >= FAIXA["amarela_st"] else 2
 
 
 def nota_de_pausas(pausas):
     pct = 100 * pausas["no_lugar"] / pausas["n"]
-    return 0 if pct >= PAUSAS_VERDE_PCT else 1 if pct >= PAUSAS_AMARELA_PCT else 2
+    return 0 if pct >= PAUSAS_COR["verde_pct"] else 1 if pct >= PAUSAS_COR["amarela_pct"] else 2
 
 
 def nota_de_contorno(contorno):
@@ -39,9 +36,9 @@ def nota_de_contorno(contorno):
 
 
 def nota_de_ritmo(ppm):
-    if RITMO_VERDE[0] <= ppm <= RITMO_VERDE[1]:
+    if RITMO["verde_ppm"][0] <= ppm <= RITMO["verde_ppm"][1]:
         return 0
-    return 1 if RITMO_AMARELO[0] <= ppm <= RITMO_AMARELO[1] else 2
+    return 1 if RITMO["amarelo_ppm"][0] <= ppm <= RITMO["amarelo_ppm"][1] else 2
 
 
 NOTAS = {
@@ -55,7 +52,7 @@ def cor_da_frase(frase):
     if not pontos:
         return None, None
     total = sum(pontos)
-    return total, CORES[0 if total <= PONTOS_VERDE_ATE else 1 if total <= PONTOS_AMARELA_ATE else 2]
+    return total, CORES[0 if total <= COR["verde_ate_pontos"] else 1 if total <= COR["amarela_ate_pontos"] else 2]
 
 
 def medidas_da_frase(casada, entrada, formas):

@@ -13,16 +13,17 @@ BOM = {
 }
 
 
-def fala(forte, **por_palavra):
-    base = {"tom_hz": 120.0, "energia_db": 60.0, "duracao_s": 0.25, "tom_ini_hz": 120.0, "tom_fim_hz": 120.0}
+def fala(forte, pausa=0.3, **por_palavra):
+    base = {"tom_hz": 120.0, "tom_max_hz": 120.0, "energia_max_db": 60.0, "duracao_s": 0.25, "tom_ini_hz": 120.0, "tom_fim_hz": 120.0}
     palavras = []
     for i, texto in enumerate(TEXTO.split()):
         medidas = {**base, **(forte if texto == "callers" else {}), **por_palavra.get(texto, {})}
-        palavras.append({"palavra": texto, "inicio": i * 0.4, "fim": i * 0.4 + 0.25, **medidas})
+        inicio = i * 0.4 + (pausa if i > 2 else 0)
+        palavras.append({"palavra": texto, "inicio": inicio, "fim": inicio + 0.25, **medidas})
     return palavras
 
 
-MARCADA = {"tom_hz": 180.0, "energia_db": 70.0, "duracao_s": 0.4}
+MARCADA = {"tom_hz": 180.0, "tom_max_hz": 180.0, "energia_max_db": 70.0, "duracao_s": 0.4}
 DESCE = {"tom_ini_hz": 130.0, "tom_fim_hz": 100.0}
 
 
@@ -68,7 +69,7 @@ class Avaliar(unittest.TestCase):
         self.assertEqual(frase["forte"], {"ok": 1, "de": 1})
         self.assertEqual(frase["contorno"], {"dito": "desce", "esperado": "desce"})
         self.assertEqual((frase["cor"], frase["pontos"]), ("verde", 0))
-        self.assertEqual((frase["inicio"], frase["fim"], frase["achado"]), (0.0, 3.05, 1.0))
+        self.assertEqual((frase["inicio"], frase["fim"], frase["achado"]), (0.0, 3.35, 1.0))
 
     def test_voz_sem_destaque_nem_variacao_nem_queda_fica_vermelha(self):
         frase = prosodia.avaliar(fala({}), [ENTRADA])[0]
@@ -83,7 +84,7 @@ class Avaliar(unittest.TestCase):
         self.assertEqual(prosodia.avaliar(fala(MARCADA), [{"forte": ["x"]}, "texto", None]), [])
 
     def test_palavras_sem_medida_de_tom_dizem_o_motivo_e_nao_quebram(self):
-        sem = [{k: v for k, v in p.items() if k not in ("tom_hz", "tom_ini_hz", "tom_fim_hz")} for p in fala({})]
+        sem = [{k: v for k, v in p.items() if k not in ("tom_hz", "tom_max_hz", "tom_ini_hz", "tom_fim_hz")} for p in fala({})]
         frase = prosodia.avaliar(sem, [ENTRADA])[0]
         self.assertIsNone(frase["forte"])
         self.assertIn("forte", frase["notas"])
@@ -107,7 +108,8 @@ class Agregar(unittest.TestCase):
         self.assertTrue(all(v is None and m == prosodia.SEM_FRASE for v, m in agregado.values()))
 
     def test_medida_que_nenhuma_frase_teve_diz_o_motivo_da_frase(self):
-        agregado = prosodia.agregar(self.frases())
+        um_bloco = {**ENTRADA, "blocos": [ENTRADA["frase"]]}
+        agregado = prosodia.agregar(prosodia.avaliar(fala(MARCADA, pausa=0.0), [um_bloco]))
         self.assertIsNone(agregado["pausas_no_lugar_pct"][0])
         self.assertIn("pausa", agregado["pausas_no_lugar_pct"][1])
 

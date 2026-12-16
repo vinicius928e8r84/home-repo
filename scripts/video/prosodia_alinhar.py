@@ -3,9 +3,10 @@ from typing import NamedTuple
 
 from scripts.video import roteiro
 from scripts.video.fala import normalizar
+from scripts.video.limiares import LIMIARES
 
-ACHADO_MINIMO = 0.7
-PALAVRAS_MINIMAS = 3
+ACHADO_MINIMO = LIMIARES["alinhamento"]["achado_minimo"]
+PALAVRAS_MINIMAS = LIMIARES["alinhamento"]["palavras_minimas"]
 
 
 class Casada(NamedTuple):

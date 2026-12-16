@@ -40,15 +40,22 @@ def pontas_do_tom(vozeados):
     return round(float(median(vozeados[:terco])), 1), round(float(median(vozeados[-terco:])), 1)
 
 
+def percentil(valores, fracao):
+    ordenados = sorted(valores)
+    return ordenados[int(fracao * (len(ordenados) - 1))]
+
+
 def medir_palavra(c, inicio, fim):
     vozeados = [v for v in dentro(c["tom_t"], c["tom_hz"], inicio, fim) if v > 0]
     energias = dentro(c["energia_t"], c["energia_db"], inicio, fim)
     tom_ini, tom_fim = pontas_do_tom(vozeados)
     return {
         "tom_hz": round(float(median(vozeados)), 1) if vozeados else None,
+        "tom_max_hz": round(float(percentil(vozeados, 0.9)), 1) if vozeados else None,
         "tom_ini_hz": tom_ini,
         "tom_fim_hz": tom_fim,
         "energia_db": round(float(sum(energias) / len(energias)), 1) if energias else None,
+        "energia_max_db": round(float(max(energias)), 1) if energias else None,
         "duracao_s": round(fim - inicio, 3),
     }
 

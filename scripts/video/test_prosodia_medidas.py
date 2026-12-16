@@ -12,13 +12,13 @@ def casada(inicios=None, **por_palavra):
     palavras = []
     for i, texto in enumerate(TEXTO.split()):
         inicio = inicios[i] if inicios else i * 0.3
-        base = {"palavra": texto, "inicio": inicio, "fim": inicio + 0.25, "tom_hz": 120.0, "energia_db": 60.0, "duracao_s": 0.25}
+        base = {"palavra": texto, "inicio": inicio, "fim": inicio + 0.25, "tom_hz": 120.0, "tom_max_hz": 120.0, "energia_max_db": 60.0, "duracao_s": 0.25}
         base.update(tom_ini_hz=120.0, tom_fim_hz=120.0)
         palavras.append({**base, **por_palavra.get(texto, {})})
     return Casada(palavras, list(range(len(palavras))), 1.0)
 
 
-FORTE = {"callers": {"tom_hz": 180.0, "energia_db": 70.0, "duracao_s": 0.4}}
+FORTE = {"callers": {"tom_hz": 180.0, "tom_max_hz": 180.0, "energia_max_db": 70.0, "duracao_s": 0.4}}
 
 
 class Fortes(unittest.TestCase):
@@ -29,15 +29,15 @@ class Fortes(unittest.TestCase):
         self.assertEqual(medidas.fortes(casada(), FORMAS, ["callers"])[0], {"ok": 0, "de": 1})
 
     def test_um_pouquinho_acima_nao_basta(self):
-        quase = {"callers": {"tom_hz": 120.5, "energia_db": 60.2, "duracao_s": 0.26}}
+        quase = {"callers": {"tom_max_hz": 120.5, "energia_max_db": 60.2, "duracao_s": 0.26}}
         self.assertEqual(medidas.fortes(casada(**quase), FORMAS, ["callers"])[0], {"ok": 0, "de": 1})
 
     def test_duas_fortes_contam_cada_uma(self):
-        dois = {**FORTE, "files": {"tom_hz": 90.0}}
+        dois = {**FORTE, "files": {"tom_max_hz": 90.0}}
         self.assertEqual(medidas.fortes(casada(**dois), FORMAS, ["callers", "files"])[0], {"ok": 1, "de": 2})
 
     def test_forte_de_duas_palavras_exige_as_duas(self):
-        dupla = {**FORTE, "are": {"tom_hz": 180.0, "energia_db": 70.0, "duracao_s": 0.4}}
+        dupla = {**FORTE, "are": FORTE["callers"]}
         self.assertEqual(medidas.fortes(casada(**dupla), FORMAS, ["callers are"])[0], {"ok": 1, "de": 1})
         self.assertEqual(medidas.fortes(casada(**FORTE), FORMAS, ["callers are"])[0], {"ok": 0, "de": 1})
 
@@ -58,10 +58,26 @@ class Pausas(unittest.TestCase):
 
     def test_pausa_dentro_do_bloco_cai_fora_do_lugar(self):
         inicios = [0, 0.3, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0]
-        self.assertEqual(medidas.pausas(casada(inicios), self.BLOCOS, 8), ({"n": 1, "no_lugar": 0}, None))
+        self.assertEqual(medidas.pausas(casada(inicios), self.BLOCOS, 8), ({"n": 2, "no_lugar": 0}, None))
 
-    def test_sem_pausa_diz_o_motivo(self):
-        self.assertEqual(medidas.pausas(casada(), self.BLOCOS, 8), (None, medidas.SEM_PAUSA))
+    def test_falta_de_pausa_entre_os_blocos_conta_como_fora_do_lugar(self):
+        self.assertEqual(medidas.pausas(casada(), self.BLOCOS, 8), ({"n": 1, "no_lugar": 0}, None))
+
+    def test_pausa_curta_de_bloco_conta_quando_passa_do_dobro_das_de_dentro(self):
+        inicios = [0, 0.3, 0.6, 1.05, 1.35, 1.65, 1.95, 2.25]
+        self.assertEqual(medidas.pausas(casada(inicios), self.BLOCOS, 8)[0], {"n": 1, "no_lugar": 1})
+
+    def test_pausa_de_bloco_que_nao_passa_das_de_dentro_nao_conta(self):
+        inicios = [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4, 2.8]
+        self.assertEqual(medidas.pausas(casada(inicios), self.BLOCOS, 8)[0], {"n": 1, "no_lugar": 0})
+
+    def test_frase_de_um_bloco_sem_pausa_nao_tem_o_que_medir(self):
+        um_bloco = [TEXTO]
+        self.assertEqual(medidas.pausas(casada(), um_bloco, 8), (None, medidas.SEM_PAUSA))
+
+    def test_frase_de_um_bloco_com_pausa_no_meio_conta_a_pausa_como_fora(self):
+        inicios = [0, 0.3, 0.6, 1.8, 2.1, 2.4, 2.7, 3.0]
+        self.assertEqual(medidas.pausas(casada(inicios), [TEXTO], 8)[0], {"n": 1, "no_lugar": 0})
 
     def test_blocos_que_nao_refazem_a_frase_nao_servem(self):
         valor, motivo = medidas.pausas(casada(), ["the callers"], 8)

@@ -1,0 +1,19 @@
+{
+  "estado": "provisorio: valores de partida, a calibrar com o ouvido do dono (docs/video/travas.md)",
+  "alinhamento": {"achado_minimo": 0.7, "palavras_minimas": 3},
+  "forte": {
+    "janela_de_palavras": 2,
+    "quebra_na_pausa_s": 0.5,
+    "palavras_para_a_linha": 4,
+    "altura_acima_da_linha_st": 1.0,
+    "energia_acima_db": 1.0,
+    "duracao_acima_vezes": 1.1,
+    "apoios_minimos": 1
+  },
+  "pausas": {"entre_blocos_s": 0.15, "entre_blocos_vezes_a_de_dentro": 2.0, "dentro_do_bloco_s": 0.3},
+  "contorno": {"mudanca_do_fim_st": 1.0},
+  "faixa_de_tom": {"palavras_minimas": 3, "verde_st": 4.0, "amarela_st": 2.5},
+  "pausas_na_cor": {"verde_pct": 80, "amarela_pct": 50},
+  "ritmo": {"verde_ppm": [135, 180], "amarelo_ppm": [120, 200]},
+  "cor": {"verde_ate_pontos": 1, "amarela_ate_pontos": 3}
+}

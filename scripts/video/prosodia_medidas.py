@@ -1,13 +1,16 @@
 import math
 
+from statistics import median
+
 from scripts.video import enfase, roteiro
-from scripts.video.fala import PAUSA_MINIMA_S
+from scripts.video.limiares import LIMIARES
 from scripts.video.registro import simplificar
 
 SEM_TOM = "a palavra ficou sem medida de tom"
-SEM_PAUSA = "nenhuma pausa de meio segundo na frase"
-TOM_PALAVRAS_MINIMAS = 3
-MUDANCA_DO_FIM_ST = 1.0
+SEM_PAUSA = "a frase tem um bloco só e foi dita sem pausa"
+TOM_PALAVRAS_MINIMAS = LIMIARES["faixa_de_tom"]["palavras_minimas"]
+MUDANCA_DO_FIM_ST = LIMIARES["contorno"]["mudanca_do_fim_st"]
+PAUSAS = LIMIARES["pausas"]
 SOBE = {"sobe", "pergunta"}
 DESCE = {"desce", "lista", "contraste"}
 
@@ -19,7 +22,7 @@ def semitons(de_hz, para_hz):
 def forte_da_palavra(casada, posicao):
     if posicao is None:
         return None
-    return enfase.saiu_forte(casada.palavras[posicao], enfase.vizinhas(casada.palavras, posicao))
+    return enfase.saiu_forte(casada.palavras, posicao)
 
 
 def forte_na_ocorrencia(casada, inicio, tamanho):
@@ -56,25 +59,38 @@ def fins_de_bloco(blocos, n_palavras):
     return fins
 
 
-def frase_antes_de_cada_palavra(casada):
-    achada = {j: i for i, j in enumerate(casada.posicoes) if j is not None}
-    atual, antes = None, []
-    for j in range(len(casada.palavras)):
-        atual = achada.get(j, atual)
-        antes.append(atual)
-    return antes
+def lacunas(palavras):
+    return [b["inicio"] - a["fim"] for a, b in zip(palavras, palavras[1:])]
+
+
+def trechos_de_fronteira(casada, fins):
+    trechos = []
+    for fim in sorted(fins):
+        seguintes = [j for j in casada.posicoes[fim + 1:] if j is not None]
+        if casada.posicoes[fim] is not None and seguintes:
+            trechos.append(range(casada.posicoes[fim], seguintes[0]))
+    return trechos
+
+
+def pausa_marcada(folgas, referencia):
+    piso = max(PAUSAS["entre_blocos_s"], PAUSAS["entre_blocos_vezes_a_de_dentro"] * referencia)
+    return max(folgas) >= piso
 
 
 def pausas(casada, blocos, n_palavras):
     fins = fins_de_bloco(blocos, n_palavras)
     if fins is None:
         return None, "os blocos do mapa não refazem a frase"
-    antes = frase_antes_de_cada_palavra(casada)
-    pares = zip(casada.palavras, casada.palavras[1:], antes)
-    caidas = [i for a, b, i in pares if b["inicio"] - a["fim"] >= PAUSA_MINIMA_S]
-    if not caidas:
+    folgas = lacunas(casada.palavras)
+    trechos = trechos_de_fronteira(casada, fins)
+    de_fronteira = {k for trecho in trechos for k in trecho}
+    de_dentro = [g for k, g in enumerate(folgas) if k not in de_fronteira]
+    referencia = median(de_dentro) if de_dentro else 0.0
+    fora = sum(1 for g in de_dentro if g >= PAUSAS["dentro_do_bloco_s"])
+    if not trechos and not fora:
         return None, SEM_PAUSA
-    return {"n": len(caidas), "no_lugar": sum(1 for i in caidas if i in fins)}, None
+    marcadas = sum(pausa_marcada([folgas[k] for k in trecho], referencia) for trecho in trechos)
+    return {"n": len(trechos) + fora, "no_lugar": marcadas}, None
 
 
 def faixa_de_tom(casada):
