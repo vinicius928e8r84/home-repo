@@ -1,0 +1,19 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Página de voto de teste: voto único</title>
+<form id="escolha" data-voto-itens='["Voto registrado"]'>
+<label><input type="radio" name="variante" value="a" data-voto-opcao="a"> A</label>
+<label><input type="radio" name="variante" value="b" data-voto-opcao="b"> B</label>
+<label><input type="radio" name="variante" value="c" data-voto-opcao="c"> C</label>
+<button type="submit" data-voto-avancar disabled>Votar</button>
+<p id="estado" data-voto-resumo role="status"></p>
+</form>
+<script>
+const form = document.getElementById('escolha');
+const botao = form.querySelector('button');
+form.addEventListener('change', () => { botao.disabled = false; });
+form.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  const escolha = new FormData(form).get('variante');
+  await fetch('/api/voto', { method: 'POST', body: JSON.stringify({ variante: escolha }) });
+  document.getElementById('estado').textContent = `Voto registrado: ${escolha.toUpperCase()}.`;
+});
+</script></html>

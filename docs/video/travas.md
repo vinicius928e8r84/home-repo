@@ -88,15 +88,49 @@ No carimbo da sessão:
   - imagem h264, perfil High, 1920×1080 a 30 quadros;
   - na linha de opções que o x264 grava no arquivo, `crf=14.0`, os valores do `slow` (`subme=8`, `ref=5`, `trellis=2`, `rc_lookahead=50`) e os do `tune film` (`deblock=1:-1:-1`, `psy_rd=1.00:0.15`);
   - som AAC estéreo a 48 kHz, com taxa medida de pelo menos 256k. A taxa lida fica abaixo da pedida: 320k pedidos deram 275k lidos em 30 s do som do corte 3. Os 320k são conferidos no comando de `montar`, gravado no registro.
-- Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte.
-- Som e imagem com menos de 40 ms de diferença em cada trecho.
+- Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte (um trecho todo baixo, ou mudo por mais de 1 s, também reprova).
+- Som e imagem com menos de 40 ms de diferença em cada trecho. O `conferir` mede também o início de cada faixa no arquivo (`start_time`): som atrasado por `-itsoffset` ou por lista de edição reprova mesmo que as amostras estejam no lugar, e a conta do som do vídeo já leva esse atraso.
 - Emenda sem estalo no som e sem pulo na imagem.
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só (`legenda-uma-linha`, abaixo).
-- Nenhum anúncio de tomada sobrou; nenhum quadro preto ou parado.
+- Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
 - Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, a construir, #211).
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
+
+### Como rodar `conferir`
+
+```
+python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz . \
+    --prosodia roteiro/prosodia.json --trechos trechos/ --relatorio relatorio.md --saida relatorio.json
+```
+
+- Sai com 0 se nenhuma trava reprova, 1 se alguma reprova, 2 se falta arquivo. Cada linha do relatório diz o que passou, o que reprovou e o que ficou sem medida (por exemplo, sem `--parte` não há como saber o original de cada peça).
+- Os limites ficam em `scripts/video/conferir/limites.json`, não no código. A lista de cortes (`--parte`) é a mesma do `montar`: dela vêm as trocas de tela, as peças e as palavras esperadas.
+- Estilo 6 (pausa depois da âncora) ainda não é medida: o `conferir` a lista como não medida até a issue #208. Estilo 8 (etiqueta de cena) é trava: a caixa roxa tem de aparecer no canto em toda cena que o `montar` põe etiqueta.
+- `--so compressao,som,regras,sincronia,estilo,fala,prosodia` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita nas rodadas seguintes.
+- A folga de fim vale em todo corte, também no meio da frase (emenda `,`): o corte que deixa a fala colada reprova; só não vale onde o trecho seguinte continua a mesma gravação sem cortar nada. O tom de sala listado é o que o vídeo tem de fato (todo fim que ganhou enxerto, com os segundos).
+- As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova e vai listado com a minutagem; o `montar` só o lista como "começo curto", o `conferir` o reprova. Folga de fim completada com tom de sala do próprio original passa e vem listada.
+- Só a cor da prosódia é aviso. O trecho repetido na fala (estilo 7) é trava: reprova a sequência de 7 palavras dita duas vezes.
+- As travas que o `conferir` já roda estão em [`regras.json`](regras.json), cada uma com o teste de mutante dela em `scripts/video/conferir/test_mutantes.py` (nome `test_mutante_…`): troca de tela, frase do roteiro, as duas folgas, compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e que não vire aviso.
+- Ainda não medido, com issue: tela parada fora da faixa da legenda (#211), legenda de uma linha só (#214, hoje confere até 2 linhas), pausa depois da âncora (#208). As outras travas de [`travas-retro.md`](travas-retro.md) seguem a construir, cada uma na sua issue.
+- `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
+- Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.
+
+### As travas do `conferir` que já rodam
+
+Cada uma está em [`regras.json`](regras.json) com o teste de mutante dela; o teste roda no CI e reprova se a trava virar aviso, for desligada ou deixar passar o defeito.
+
+| Trava | O erro que ela impede | O que mede | Limiar | Teste de mutante |
+|---|---|---|---|---|
+| `conferir-troca-de-tela` (#207) | O vídeo troca do mapa para o terminal, ou para outra tela, onde o roteiro não pede | A tela de cada trecho do vídeo pronto contra a tela que a lista de cortes e o roteiro pedem naquele tempo | Nenhuma troca de tela fora do tempo que o roteiro pede | A troca na hora certa passa; a mesma troca 16 s depois, a troca que o roteiro pede e não acontece e a violação da lista de cortes reprovam (`test_mutante_troca_de_tela_fora_do_roteiro`) |
+| `conferir-frase-do-roteiro` (#207) | Uma frase gravada do roteiro não está no vídeo pronto | Cada frase do roteiro procurada na transcrição do vídeo pronto | Toda frase do roteiro presente | As duas frases presentes passam; uma frase trocada por outra reprova (`test_mutante_frase_do_roteiro_some_do_video`) |
+| `conferir-folgas` (#207) | A fala é cortada rente: falta folga antes da primeira palavra ou depois da última | A folga antes e a folga depois de cada trecho, medidas no som do vídeo | 0,15 s antes e 0,30 s depois, de `docs/video/limiares.md`/regra 3 do dono | Folgas de 0,2 s e 0,5 s passam; de 0,05 s e 0,1 s reprovam (`test_mutante_folga_de_fim_e_de_comeco`) |
+| `conferir-compressao` (#207) | O arquivo sai com compressão fora do padrão do dono | h264 High 1080p30, `crf=14.0`, os valores do `slow` e do `tune film` na linha do x264, AAC estéreo a 48 kHz e o comando de `montar` do registro | O padrão do dono, sem tolerância | O arquivo no padrão passa nas três conferências; `cabac=1`, 1280 px, mono e `-preset fast` reprovam nas três (`test_mutante_compressao_fora_do_padrao`) |
+| `conferir-volume` (#207) | A voz sai mais baixa ou mais alta que o padrão, ou com pico estourado | Volume integrado em LUFS e pico em dBFS do vídeo pronto | -14 LUFS com tolerância de 1; pico abaixo de -1 dBFS | -14 LUFS e pico -3 passam; -16 LUFS e pico 0,5 reprovam (`test_mutante_volume_fora_de_menos_14_e_pico_acima_de_menos_1`) |
+| `conferir-salto-de-volume` (#207) | O volume muda de repente de um trecho para o outro, ou um trecho sai baixo demais | O volume de cada trecho contra o dos vizinhos, e contra o volume geral | Salto e trecho baixo dentro do limite de `scripts/video/conferir/limites.json` | Trechos de -20, -21,5 e -20,5 passam; um trecho a -26 reprova; um trecho a -36 reprova (`test_mutante_salto_de_volume_entre_trechos`) |
+| `conferir-sincronia` (#207) | Som e imagem fora de sincronia | A diferença entre som e imagem em cada trecho, por correlação, e o início das duas faixas no arquivo | Menos de 40 ms | Diferença 0 passa nas duas conferências; o som 98 ms atrasado no arquivo reprova a do início das faixas, e uma peça com 50 ms de diferença reprova a de cada trecho, nunca como aviso (`test_mutante_som_e_imagem_fora_de_sincronia`) |
+| `conferir-sem-trecho-repetido` (#207) | Um falso começo ou uma tomada repetida fica no vídeo | A transcrição do vídeo pronto procurada por trechos de palavras repetidos | Nenhum trecho repetido; reprova, e não só avisa | Fala sem repetição passa; a mesma frase dita duas vezes reprova como falha, nunca como aviso (`test_mutante_trecho_repetido_na_fala_reprova_e_nao_avisa`) |
 
 ## 8 Publicação: `publicar`
 

@@ -23,12 +23,12 @@ para ali se houver violação (só segue com `--seguir`, e nesse caso as violaç
 |---|---|---|
 | 1 | **Nunca trocar do mapa para o terminal ou outra tela se o roteiro não pede.** | Cada cena declara em `telas` a sequência que o roteiro pede (por exemplo `["mapa"]` ou `["mapa", "vscode", "mapa"]`). O `montar` olha três quadros de cada trecho no original, reconhece a tela pela cor de fundo (`prova`) e compara a sequência que o corte mostra com a pedida. Tela a mais, tela a menos ou tela diferente da declarada é violação. Quando a gravação mostra a tela errada, o trecho só passa se estiver coberto pelo mapa em tela cheia (seção 5). |
 | 2 | **Nenhuma frase gravada do roteiro pode sumir.** | Cada frase do roteiro é procurada no corte pelas palavras de conteúdo (o dono fala do jeito dele: conta como dita com 60% ou mais dessas palavras). A frase que falta é procurada em todas as gravações da mesma cena. Se foi gravada e não está no corte, é violação. Se nunca foi dita assim em nenhuma gravação, vira aviso ("sem gravação igual"). |
-| 3 | **Nunca cortar antes de ele concluir a frase: 0,30 s de folga depois da última palavra e 0,15 s antes da primeira.** | O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Se a lista termina com menos de 0,30 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"); se a gravação não tem os 0,30 s de silêncio, completa com tom de sala (seção 3) e avisa. É violação quando não dá para estender: a lista emenda no meio da frase com a fala em curso, a fala seguinte vem colada, ou a borda é fixa e tem menos de 0,30 s. Um começo com menos de 0,15 s, porque a gravação não tem, não é violação: vai listado como "começo curto". Os cortes de pausa dentro de uma tomada seguem a mesma folga. |
+| 3 | **Nunca cortar antes de ele concluir a frase: 0,30 s de folga depois da última palavra e 0,15 s antes da primeira.** | O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Se a lista termina com menos de 0,30 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"); se a gravação não tem os 0,30 s de silêncio, completa com tom de sala (seção 3) e avisa. É violação quando não dá para estender: a lista emenda no meio da frase com a fala em curso, a fala seguinte vem colada, ou a borda é fixa e tem menos de 0,30 s. Um começo com menos de 0,15 s, porque a gravação não tem, não é violação para o `montar`: vai listado como "começo curto" (o `conferir` o reprova). Os cortes de pausa dentro de uma tomada seguem a mesma folga. |
 
 O `montar` nunca troca uma tomada por outra: ele só estende bordas dentro da mesma tomada. Troca de tomada é decisão de quem
 escolhe os takes.
 
-Regras 4 e 5, recorte por dentro do take e motion: [`padrao-de-motion.md`](padrao-de-motion.md).
+Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-motion.md).
 
 ## 2. Fontes e qualidade
 
@@ -111,7 +111,7 @@ desenha; a trava `animacao-aprovada` de [`travas-retro.md`](travas-retro.md) rep
 **Legenda** (a fala, em inglês):
 
 - **Blocos de frase**, não palavra por palavra, **em uma linha só, nunca duas** (regra do dono de 16/12), de até 28
-  caracteres. O bloco inteiro aparece de uma vez e fica parado. Bloco que não cabe em uma linha é erro do `montar`.
+  caracteres. O bloco inteiro aparece de uma vez e fica parado. Bloco maior é erro do `montar`.
 - Cada bloco fica **no mínimo 1,10 s** na tela (a média fica perto de 2,1 s) e continua 0,45 s depois da última palavra;
   só some antes disso se o próximo bloco chegar. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
@@ -211,7 +211,7 @@ O código do `montar` fica em `scripts/video/montar/`, em módulos pequenos (cad
 `padrao.json`), `parte` e `fonte` (lista de cortes e originais), `medida` e `texto` (fim da fala no nível do microfone, frases),
 `tempo`, `plano` e `cobertura` (peças, zoom, ritmo, mapa em tela cheia), `geo`, `filtro` e `revelacao` (dono, desenho e
 revelação no mapa gravado), `video`, `legenda`, `ass`, `som`, `audio`, `final` (clipes sem perda, legendas, som e codificação),
-`frases`, `telas`, `parado`, `pecas` e `regras` (as regras do dono), os `motion*` e `desenho` (o motion), `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
+`frases`, `telas`, `parado`, `pecas` e `regras` (as regras), os `motion*` e `desenho`, `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
 
 Para trocar um número só numa execução (uma prova, por exemplo), `--padrao ARQ.json` com só as chaves a trocar:
 `{"ritmo": {"pre": 0.08}}`.

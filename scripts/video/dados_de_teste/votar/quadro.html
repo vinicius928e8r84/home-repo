@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Página de voto de teste: um item por vez</title>
+<style>#fim{display:none}</style>
+<div id="voto" data-voto-itens='["par-01","par-02","par-03"]'>
+<p id="progresso"></p>
+<button data-voto-opcao="A">A ajuda mais</button>
+<button data-voto-opcao="B">B ajuda mais</button>
+<button data-voto-opcao="iguais">iguais</button>
+</div>
+<div id="fim"><h2>Resultado</h2><textarea id="resumo" data-voto-resumo readonly></textarea></div>
+<script>
+const ids = JSON.parse(document.getElementById('voto').dataset.votoItens);
+const votos = {};
+let atual = 0;
+const el = id => document.getElementById(id);
+function mostrar() {
+  el('voto').style.display = ''; el('fim').style.display = 'none';
+  el('progresso').textContent = `Item ${atual + 1} de ${ids.length}`;
+}
+function fim() {
+  el('voto').style.display = 'none'; el('fim').style.display = 'block';
+  el('resumo').value = ids.map(id => `${id}: ${votos[id] || 'sem voto'}`).join('\n');
+}
+document.querySelectorAll('[data-voto-opcao]').forEach(b => b.onclick = () => {
+  votos[ids[atual]] = b.dataset.votoOpcao;
+  atual += 1;
+  if (atual >= ids.length) fim(); else mostrar();
+});
+mostrar();
+</script></html>
