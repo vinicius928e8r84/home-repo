@@ -1,6 +1,6 @@
 # Registro, medidas e painel
 
-Tudo o que acontece na produção de um vídeo vira uma linha de um registro único. Os dados ficam no repositório privado `video-dados`, uma pasta por parte, só texto. Os vídeos ficam no PC do dono; o repositório guarda `originais.json`, com nome, tamanho, duração e sha256 de cada arquivo. Em `roteiro/` ficam o mapa de fala e `prosodia.json`, o mapa de prosódia congelado.
+Tudo o que acontece na produção de um vídeo vira uma linha de um registro único. Os dados ficam no repositório privado `video-dados`, uma pasta por parte, só texto. Vídeo, áudio e imagem nunca entram nele, e a voz do dono nunca vai ao GitHub. Os vídeos ficam no PC do dono, e o repositório guarda `originais.json`, com nome, tamanho, duração e sha256 de cada arquivo. Os áudios do ensaio ficam na VPS, fora do git, numa lista do mesmo tipo. Em `roteiro/` ficam o mapa de fala e `prosodia.json`, o mapa de prosódia congelado.
 
 ```
 video-dados/<serie>/parte-<n>/

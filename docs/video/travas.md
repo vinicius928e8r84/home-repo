@@ -54,7 +54,7 @@ Depois de cada tomada, em até 30 s:
 - Prosódia de cada frase contra o mapa, com a cor da frase e a lista das vermelhas para regravar.
 - Articulação: os termos difíceis, e as palavras do roteiro que a máquina ouviu como outra, separadas em consoante final, vogal e terminação.
 - Imagem e som: sem quadro preto nem parado, som e imagem juntos, a tela esperada, o microfone só com a voz do dono.
-- No máximo 3 tomadas por cena.
+- No máximo 3 tomadas por cena. No lado ponto a ponto do teste do jeito de gravar, 3 por ponto.
 
 No carimbo da sessão:
 
@@ -78,8 +78,11 @@ No carimbo da sessão:
 
 - As 3 regras do dono, de novo, com as duas folgas medidas no som do vídeo.
 - Só os originais em 1080p entram, nunca a cópia leve.
-- Uma compressão só, no padrão do dono, lida do arquivo pelo ffprobe: h264 em 1920×1080 a 30 quadros; na linha de configuração que o x264 grava, `crf=14.0` e os valores de `tune film`; som AAC a 320k.
-- Som: voz em -14 LUFS, pico abaixo de -1 dBFS, sem salto de volume entre um trecho e o seguinte.
+- Uma compressão só, no padrão do dono. A trava confere o que dá para ler no arquivo, pelo ffprobe:
+  - imagem h264, perfil High, 1920×1080 a 30 quadros;
+  - na linha de opções que o x264 grava no arquivo, `crf=14.0`, os valores do `slow` (`subme=8`, `ref=5`, `trellis=2`, `rc_lookahead=50`) e os do `tune film` (`deblock=1:-1:-1`, `psy_rd=1.00:0.15`);
+  - som AAC estéreo a 48 kHz, com taxa medida de pelo menos 256k. A taxa lida fica abaixo da pedida: 320k pedidos deram 275k lidos em 30 s do som do corte 3. Os 320k são conferidos no comando de `montar`, gravado no registro.
+- Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte.
 - Som e imagem com menos de 40 ms de diferença em cada trecho.
 - Emenda sem estalo no som e sem pulo na imagem.
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque.

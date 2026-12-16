@@ -53,13 +53,7 @@ O resto da cena o dono diz na hora.
 
 O texto soa como o dono contando a um amigo. `voz` roda em todo roteiro e reprova o que soa a apresentação: frase com mais de 25 palavras, forma sem contração, construção de texto escrito, erro de gramática.
 
-Cada frase escrita tem um **mapa de prosódia**: a palavra forte, os blocos, a entonação, a emoção, as ligações e os termos difíceis, cada um com saída segura. Ele nasce assim:
-
-1. Uma IA propõe o mapa, uma vez por roteiro, pela assinatura.
-2. `voz` confere por código que ele está completo.
-3. O dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`.
-
-Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. O tom de conversa e o mapa de prosódia estão descritos em [`fala.md`](fala.md).
+Cada frase escrita tem um **mapa de prosódia**: a palavra forte, os blocos, a entonação, a emoção, as ligações e os termos difíceis, cada um com saída segura. Uma IA propõe o mapa, uma vez por roteiro, pela assinatura; `voz` confere por código que ele está completo; o dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`. Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. O tom de conversa e o mapa de prosódia estão descritos em [`fala.md`](fala.md).
 
 Termo que quem assiste não conhece entra na lista de termos novos do roteiro, e ganha explicação na edição.
 
@@ -72,21 +66,21 @@ O mapa no tldraw é preparado para a gravação:
 
 ## 3 Ensaio
 
-O ensaio é onde o inglês melhora. A página de ensaio toca a voz modelo com o áudio fatiado, em laço: a palavra, três palavras, o bloco, a frase isolada, as palavras fortes e a mesma frase em três jeitos. Ela ouve o dono, mede cada tentativa contra o mapa de prosódia, pela mesma conta da gravação, e grava uma linha do registro por tentativa.
+O ensaio é onde o inglês melhora. A página de ensaio toca a voz modelo com o áudio fatiado, em laço, da palavra sozinha à frase em três jeitos. Ela ouve o dono, mede cada tentativa contra o mapa de prosódia, pela mesma conta da gravação, e grava uma linha do registro por tentativa.
 
-A página só abre quando toda frase tem as fatias geradas e conferidas. A voz modelo toca só no ensaio: na gravação, as palavras são as do dono.
+A página só abre quando toda frase tem as fatias geradas e conferidas. A voz modelo toca só no ensaio: na gravação, as palavras são as do dono. A única exceção é o teste da etapa 4.
 
 O shadowing, os cinco padrões de pronúncia e os exercícios estão em [`fala.md`](fala.md).
 
 ## 4 Gravação
 
-Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP de 16 a 18), um arquivo por tomada, microfone em faixa própria. A página de ensaio fica fechada. O mapa em passos está aberto na primeira cena.
+Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP de 16 a 18), um arquivo por tomada, microfone em faixa própria. A página de ensaio fica fechada, salvo no teste descrito abaixo. O mapa em passos está aberto na primeira cena.
 
-**Antes da primeira tomada,** `cena` confere o ambiente: o OBS na cena certa, em 1080p e 30 quadros; o microfone ativo; a câmera com imagem; o disco com espaço; o nome do arquivo no padrão. Depois grava 10 s de teste e mede o ruído de fundo, o volume e o estouro do som.
+**Antes da primeira tomada,** `cena` confere o ambiente (OBS, microfone, câmera, disco e nome do arquivo) e grava 10 s de teste, em que mede o ruído de fundo, o volume e o estouro do som.
 
 O dono grava a cena inteira e avança o mapa pela tecla enquanto fala. Errou no meio: recomeça a cena, nunca a frase.
 
-**O teste da próxima gravação.** O dono escolheu testar antes de adotar (decisão 1 do ADR). Nas cenas 9 a 12 da parte 2, metade das cenas é gravada do jeito novo, ensaiada antes e inteira, e a outra metade do jeito antigo, ponto a ponto, atrás da frase modelo. Cada tomada leva a `variante` no registro. No lado ponto a ponto, `cena` conta as 3 tomadas por ponto. A retro compara os dois lados, e o jeito que ganhar vira o padrão.
+**O teste da próxima gravação.** O dono escolheu testar antes de adotar (decisão 1 do ADR). Nas cenas 9 a 12 da parte 2, metade das cenas é gravada do jeito novo, ensaiada antes e inteira, e a outra metade do jeito antigo, ponto a ponto, atrás da frase modelo. Só nessas cenas a página de ensaio fica aberta: a frase modelo toca antes de cada ponto, no fone, para o microfone seguir só com a voz do dono, e `cena` conta 3 tomadas por ponto. Cada tomada leva a `variante` no registro. A retro compara os dois lados, e o jeito que ganhar vira o padrão.
 
 Cada tomada tem uma **intenção**, anunciada por `cena` e gravada no registro:
 
@@ -98,10 +92,7 @@ Cada tomada tem uma **intenção**, anunciada por `cena` e gravada no registro:
 
 Depois de cada tomada, `cena` roda no PC e responde em até 30 s. É script, do começo ao fim: transcrição local (faster-whisper), alinhamento por palavra, e a altura, a energia e a duração de cada palavra (Praat, pela biblioteca parselmouth). Nenhum modelo de IA é chamado, e a tomada custa US$0.
 
-- **Cobertura:** cada frase escrita da cena tem uma tentativa completa.
-- **Prosódia,** frase por frase, contra o mapa congelado: a palavra forte saiu mais forte que as vizinhas, a voz variou, as pausas caíram entre os blocos, o fim da frase subiu ou desceu como marcado, e o ritmo ficou na faixa. Cada frase sai verde, amarela ou vermelha.
-- **Articulação:** os termos difíceis, as consoantes finais, as vogais e as terminações "s" e "ed".
-- **Imagem e som:** a câmera seguiu viva, sem quadro preto nem parado; som e imagem andam juntos; a tela é a esperada; o microfone só tem a voz dele.
+Ela confere quatro coisas, detalhadas em [`travas.md`](travas.md): a **cobertura** (cada frase escrita tem uma tentativa completa); a **prosódia**, frase por frase, contra o mapa congelado, e cada frase sai verde, amarela ou vermelha; a **articulação** (termos difíceis, consoantes finais, vogais, terminações); e a **imagem e o som**.
 
 A tomada é verde quando a cobertura, os termos difíceis, a imagem e o som passam. A prosódia não reprova a tomada: ela aponta as frases vermelhas para o dono regravar ainda no clima, e desempata a escolha na etapa de takes. Na 3ª tomada, `cena` manda seguir, e a cena vai para `regravar.md` se nenhuma ficou verde. As etapas 5 e 6 seguem com as cenas verdes; a parte só vai à revisão do dono com `regravar.md` sem cena faltando, ou com a cena cortada por ele.
 
@@ -109,11 +100,7 @@ Os limites de verde, amarelo e vermelho são valores de partida, acertados com o
 
 ### O carimbo da gravação
 
-No fim da sessão, `inventario` fecha a gravação:
-
-- lista cada arquivo com duração, sha256 e onde está, e confirma a cópia;
-- grava no registro uma linha por tentativa: a frase, o tempo, a intenção anunciada, a prosódia e a articulação medidas;
-- compara o gravado com o roteiro e escreve a cobertura da sessão e a lista do que regravar.
+No fim da sessão, `inventario` fecha a gravação: lista cada arquivo com duração, sha256 e onde está, e confirma a cópia; grava no registro uma linha por tentativa, com a frase, o tempo, a intenção anunciada e as medidas; e compara o gravado com o roteiro, para escrever a cobertura da sessão e a lista do que regravar.
 
 ## 5 Takes
 
@@ -127,9 +114,11 @@ As 3 regras do dono, que `checar` confere:
 
 `candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços), `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado.
 
-**Quem garimpa.** O Gemini 4 Neon, com o contexto completo, pela assinatura do dono. `assistir` manda a ele os recortes de cada cena ou frase com o roteiro, o mapa, as notas de edição, as 3 regras e um trecho da edição de referência. Ele vê e ouve cada tentativa, escolhe a letra e escreve o motivo. O dono decidiu isso na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7; a do Astra pelas folhas, em 2; e a do Astra com vídeo, em 3 das 5 em que rodou (`/home/factory/video-dados/gemini-teste/votos-dono-1512.md`).
+**Quem garimpa.** O Gemini 4 Neon, com o contexto completo, pela assinatura do dono. `assistir` manda a ele os recortes de cada cena ou frase com o roteiro, o mapa, as notas de edição, as 3 regras e um trecho da edição de referência. Ele vê e ouve cada tentativa, escolhe a letra e escreve o motivo. O dono decidiu isso na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7, e a do Astra pelas folhas, sem som, em 2 (`/home/factory/video-dados/gemini-teste/votos-dono-1512.md`).
 
-**Pela assinatura, sem API.** O teste de 15/12 rodou pela API paga. Em 16/12 o dono decidiu zero API: o Gemini é usado pela assinatura dele (Google AI Ultra). O caminho (Gemini CLI com login Google, Antigravity ou outro) está em pesquisa, e o relatório sai em `/home/factory/video-dados/gemini-assinatura/relatorio.md`. API paga só como último recurso, com o ok do dono.
+**Pela assinatura, sem API.** O teste de 15/12 rodou pela API paga. Em 16/12 o dono decidiu zero API: o Gemini é usado pela assinatura dele (Google AI Ultra). A pesquisa (`/home/factory/video-dados/gemini-assinatura/relatorio.md`) achou o caminho: o Antigravity CLI, chamado inteiro e sem janela (`agy -p`), sem copiar o token, o que os termos proíbem. O Gemini CLI deixou de usar a assinatura. Faltam o login do dono e um piloto que prove que o som do vídeo chega ao modelo. Se não chegar, o plano B é mandar pelo `agy` os quadros e a transcrição feita na máquina; julgar sem som foi o que perdeu a votação, e por isso o plano B só entra com o ok do dono. A API paga só com decisão dele, e só enquanto durar o saldo que já existe no OpenRouter.
+
+**Antes de `assistir` existir,** o worker chama o Neon à mão, por esse mesmo caminho e com o mesmo contexto, e grava o pedido e a resposta no registro. O `pede.py` de `/home/factory/video-dados/gemini-teste/` é referência do pedido, não o caminho: chama a API paga. Sem caminho pela assinatura, a etapa para e a decisão vai ao dono. O worker nunca escolhe no lugar do Neon.
 
 **Desempate por prosódia.** As medidas de prosódia de cada tentativa vão no pedido. Entre tentativas completas vale a de melhor prosódia, e o motivo cita a medida. A frase difícil, com muitas tentativas ou com emenda, é pedida duas vezes; se as duas respostas diferem, `checar` acusa a frase.
 
@@ -143,7 +132,7 @@ As 3 regras do dono, que `checar` confere:
 
 Só os originais, numa única compressão: libx264 `slow`, CRF 14, `tune film`, AAC 320k, voz em -14 LUFS. `montar` lê a lista de cortes e o padrão de edição; mudar o estilo é mudar o padrão. O editor é o Claude Fable.
 
-A edição deixa o vídeo denso: saem os falsos começos e as tomadas repetidas, e a definição que o dono repetiu fica uma vez só.
+A edição deixa o vídeo denso, como pede a regra 7 de [`estilo.md`](estilo.md).
 
 A prosódia segue até o vídeo pronto: a legenda destaca a palavra forte de cada frase, tirada do mapa de prosódia, e a aceleração preserva a altura da voz, sem achatar a entonação.
 
@@ -151,7 +140,7 @@ A prosódia segue até o vídeo pronto: a legenda destaca a palavra forte de cad
 
 São três níveis, nesta ordem. Cada comentário, de qualquer nível, é uma linha do registro.
 
-1. **Automática.** `conferir` transcreve o vídeo pronto de volta e roda nele as travas da edição: as 3 regras do dono, a legenda igual à fala, o som, a sincronia, as emendas, o ritmo e cada regra de [`estilo.md`](estilo.md). A lista está em [`travas.md`](travas.md). Sai também o relatório de prosódia do vídeo: as palavras fortes acertadas, os trechos monótonos, as pausas, e os 10 trechos de 5 s que o dono ouve para calibrar a máquina.
+1. **Automática.** `conferir` transcreve o vídeo pronto de volta e roda nele as travas da edição, listadas em [`travas.md`](travas.md), e cada regra de [`estilo.md`](estilo.md). Sai também o relatório de prosódia do vídeo: as palavras fortes acertadas, os trechos monótonos, as pausas, e os 10 trechos de 5 s que o dono ouve para calibrar a máquina.
 2. **Por IA.** Um modelo que vê e ouve recebe o vídeo com o roteiro, o guia de estilo e os comentários que o dono já fez em partes anteriores, e comenta por minutagem. O editor resolve cada comentário ou recusa com motivo. **O revisor ainda não foi escolhido:** o dono adiou em 16/12 o teste entre Astra, Gemini 4 Neon e Fable. Até lá, o vídeo segue para o dono com o nível 1 verde.
 3. **Do dono.** Ele recebe uma página com o vídeo e comenta por minutagem, em até 2 rodadas.
 
@@ -178,7 +167,7 @@ O painel conta os comentários que se repetem de uma parte para outra, e a meta 
 
 **A retro é curta.** Três números da parte ao lado dos da anterior: o tempo do dono por minuto pronto, os comentários dele e o custo. Junto vai a prosódia média da gravação. E três listas: o que entra, o que sai e o que testar.
 
-**Uma mudança por volta.** Fora as travas novas, a parte seguinte muda uma coisa só, com a medida que vai julgá-la. Assim dá para saber o que melhorou.
+**Uma mudança por volta.** Fora as travas novas, a parte seguinte muda uma coisa só, com a medida que vai julgá-la.
 
 Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. Os testes abertos estão em [`registro.md`](registro.md).
 
@@ -206,7 +195,7 @@ Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. O
 
 - **PC do dono:** gravação, `cena` com a transcrição e as medidas locais, a cópia leve em 480p e `montar`, fora do horário de gravação. Os originais ficam lá.
 - **VPS:** os agentes, que julgam pela cópia leve e pelas folhas; o registro e o painel.
-- **`assistir`** roda na máquina em que o login da assinatura estiver; a pesquisa de 16/12 diz qual.
+- **`assistir`** roda na VPS, onde o login da assinatura fica guardado.
 - **Mac:** reserva de `montar`.
 
 ## Mudar o processo

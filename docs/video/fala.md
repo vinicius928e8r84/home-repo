@@ -59,7 +59,7 @@ A página de ensaio só abre quando toda frase tem as fatias 1 a 6 geradas e con
 
 Em cada fatia a página mostra o mapa de prosódia da frase, e o dono imita a música dela: o ritmo, a entonação, a emoção. A cada tentativa a página mede a prosódia contra o mapa, pela mesma conta da gravação, e pinta a frase de verde, amarelo ou vermelho.
 
-O shadowing treina o som. As palavras da cena continuam sendo as dele, e por isso a voz modelo toca só no ensaio.
+O shadowing treina o som. As palavras da cena continuam sendo as dele, e por isso a voz modelo toca só no ensaio. A única exceção é o teste do jeito de gravar, descrito em "4 Gravação" de [`processo.md`](processo.md).
 
 A página abre a sessão pelos termos e padrões em que ele mais errou nas últimas gravações, tirados do registro.
 
