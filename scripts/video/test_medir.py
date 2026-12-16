@@ -144,6 +144,15 @@ class TermosETrocas(unittest.TestCase):
         resultado = rodar(["a.mp4", "b.mp4"], opcoes, falar=lambda m, w, d: falas(next(textos)))
         self.assertEqual([a["medidas"]["trocas"]["n"] for a in resultado["arquivos"]], [0, 1])
 
+    def test_duas_tomadas_iguais_dao_as_mesmas_trocas_por_mil_de_uma(self):
+        falado = "Take one. but first but first I want to show the colors of this lip"
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers",))
+        uma = rodar(["a.mp4"], opcoes, falar=dizer(falado))["medidas"]
+        duas = rodar(["a.mp4", "b.mp4"], opcoes, falar=dizer(falado))["medidas"]
+        self.assertEqual(duas["trocas"]["por_mil"], uma["trocas"]["por_mil"])
+        self.assertEqual((uma["trocas"]["n"], duas["trocas"]["n"]), (2, 4))
+        self.assertEqual(duas["termos"], {"callers": "colors"})
+
     def test_medidas_com_termos_e_trocas_passam_no_registro(self):
         opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers",))
         medidas = rodar(["a.mp4"], opcoes)["medidas"]

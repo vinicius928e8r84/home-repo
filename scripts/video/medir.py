@@ -51,7 +51,7 @@ def calcular_roteiro(entradas, opcoes):
     if not opcoes.roteiro:
         return {"termos": (None, SEM_ROTEIRO), "trocas": (None, SEM_ROTEIRO)}
     previstas = roteiro.formas_do_texto(opcoes.roteiro)
-    ditas = roteiro.formas_das_palavras([p for e in entradas for p in e["palavras"]])
+    ditas = [d for d in (roteiro.formas_das_palavras(e["palavras"]) for e in entradas) if d]
     trocas = roteiro.trocas(previstas, ditas)
     if not opcoes.termos:
         return {"termos": (None, SEM_TERMOS), "trocas": (trocas, None)}

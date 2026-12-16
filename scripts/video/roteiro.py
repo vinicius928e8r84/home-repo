@@ -43,16 +43,21 @@ def alinhar(formas_do_roteiro, formas_ditas):
     return SequenceMatcher(None, formas_do_roteiro, formas_ditas, autojunk=False).get_opcodes()
 
 
-def trocas(formas_do_roteiro, formas_ditas):
-    pares = [
+def pares_trocados(formas_do_roteiro, formas_ditas):
+    return [
         (formas_do_roteiro[i1], formas_ditas[j1])
         for tag, i1, i2, j1, j2 in alinhar(formas_do_roteiro, formas_ditas)
         if tag == "replace" and i2 - i1 == 1 and j2 - j1 == 1
     ]
+
+
+def trocas(formas_do_roteiro, tomadas):
+    pares = [p for ditas in tomadas for p in pares_trocados(formas_do_roteiro, ditas)]
     achadas = {categoria: [] for categoria in CATEGORIAS}
     for roteiro, dito in pares:
         achadas[categoria_da_troca(roteiro, dito)].append({"roteiro": roteiro, "dito": dito})
-    return {"por_mil": round(1000 * len(pares) / len(formas_ditas), 1), "n": len(pares), **achadas}
+    total = sum(len(ditas) for ditas in tomadas)
+    return {"por_mil": round(1000 * len(pares) / total, 1), "n": len(pares), **achadas}
 
 
 def trecho_dito_de_cada_palavra(formas_do_roteiro, formas_ditas):
@@ -76,14 +81,19 @@ def dito_do_termo(formas_ditas, trechos, inicio, tamanho):
     return " ".join(formas_ditas[min(t[0] for t in achados):max(t[1] for t in achados)])
 
 
-def termos(formas_do_roteiro, formas_ditas, lista):
+def termo_na_tomada(formas_do_roteiro, formas_ditas, termo):
     trechos = trecho_dito_de_cada_palavra(formas_do_roteiro, formas_ditas)
+    posicoes = posicoes_do_termo(formas_do_roteiro, termo)
+    ditos = (dito_do_termo(formas_ditas, trechos, i, len(termo)) for i in posicoes)
+    return next((d for d in ditos if d), None)
+
+
+def termos(formas_do_roteiro, tomadas, lista):
     achados = {}
     for texto in lista:
         termo = formas_do_texto(texto)
-        posicoes = posicoes_do_termo(formas_do_roteiro, termo) if termo else []
-        if not posicoes:
+        if not termo or not posicoes_do_termo(formas_do_roteiro, termo):
             raise ValueError(f"o termo {texto!r} não aparece no roteiro")
-        ditos = (dito_do_termo(formas_ditas, trechos, i, len(termo)) for i in posicoes)
+        ditos = (termo_na_tomada(formas_do_roteiro, ditas, termo) for ditas in tomadas)
         achados[" ".join(termo)] = next((d for d in ditos if d), None)
     return achados
