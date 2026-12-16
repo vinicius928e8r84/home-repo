@@ -1,0 +1,165 @@
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import fala, ouvidos
+    from scripts.video.conferir.base import Relatorio
+
+ASS = """[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.50,0:00:03.50,Cena,,0,0,0,,{\\fad(200,300)}01  ·  WHAT IT IS
+Dialogue: 0,0:00:00.00,0:00:02.30,Fala960,,0,0,0,,{\\fad(80,60)}I built {\\c&H38CCFA&}three{\\c&HFFFFFF&} tools\\Nin public,
+Dialogue: 0,0:00:02.30,0:00:03.00,Fala960,,0,0,0,,{\\fad(80,60)}and shipped one 12
+"""
+
+
+def palavras(texto, t0=0.0, passo=0.4):
+    return [{"palavra": w, "inicio": t0 + i * passo, "fim": t0 + i * passo + 0.3} for i, w in enumerate(texto.split())]
+
+
+@exige_numpy
+class Texto(unittest.TestCase):
+    def test_repeticao_de_sete_palavras_e_achada(self):
+        ouvido = {"palavras": palavras("so the map shows every step you take now. later the map shows every step you take now again")}
+        self.assertEqual(len(fala.repetidos(ouvido)), 1)
+        self.assertEqual(fala.repetidos({"palavras": palavras("one two three four five six seven eight")}), [])
+
+    def test_semelhanca_da_legenda_com_a_fala(self):
+        pal = palavras("I built three tools in public")
+        self.assertGreater(fala.semelhanca("I built three tools in public", pal, 0, 3), 0.95)
+        self.assertLess(fala.semelhanca("completely different words here", pal, 0, 3), 0.3)
+
+    def test_anuncio_de_tomada_sobrando_reprova(self):
+        c = SimpleNamespace(rel=Relatorio())
+        fala.conferir_denso(c, {"palavras": palavras("a b c"), "ditas": 5})
+        self.assertEqual(c.rel.itens[1]["estado"], "falha")
+
+
+@exige_numpy
+class Legenda(unittest.TestCase):
+    def conferir(self, ass, ouvido):
+        with tempfile.TemporaryDirectory() as pasta:
+            arq = Path(pasta) / "l.ass"
+            arq.write_text(ass, encoding="utf-8")
+            c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(pd=SimpleNamespace(legenda=SimpleNamespace(minimo=1.1))))
+            return c, fala.conferir_legenda(c, ouvido, arq)
+
+    def test_le_so_os_blocos_de_fala(self):
+        c, blocos = self.conferir(ASS, {"palavras": palavras("I built three tools in public and shipped one twelve")})
+        self.assertEqual(len(blocos), 2)
+        estados = {i["nome"]: i["estado"] for i in c.rel.itens}
+        self.assertEqual(estados["5 legenda em blocos de até 2 linhas e 1,1 s na tela"], "falha")
+        self.assertEqual(estados["5 número em destaque na legenda"], "falha")
+
+    def test_texto_diferente_da_fala_reprova(self):
+        c, _ = self.conferir(ASS, {"palavras": palavras("nothing like that at all today friends")})
+        self.assertEqual({i["nome"]: i["estado"] for i in c.rel.itens}["legenda igual à fala, palavra por palavra"], "falha")
+
+
+@exige_numpy
+class Trechos(unittest.TestCase):
+    def test_dez_trechos_com_as_piores_primeiro(self):
+        frases = [{"frase": f"f{i}", "inicio": i * 10.0, "fim": i * 10.0 + 4, "cor": "vermelha" if i == 7 else "verde", "pontos": 5 if i == 7 else 0, "pontos_por_medida": {}} for i in range(30)]
+        escolhidos = ouvidos.escolher_trechos({"frases": frases, "palavras": palavras("a b c")}, 300.0)
+        self.assertEqual(len(escolhidos), 10)
+        self.assertIn("f7", [f["frase"] for f in escolhidos])
+        self.assertEqual(escolhidos, sorted(escolhidos, key=lambda f: f["inicio"]))
+
+    def test_sem_mapa_espalha_pelo_video(self):
+        pal = palavras(" ".join(["w"] * 200), passo=1.0)
+        escolhidos = ouvidos.escolher_trechos({"frases": [], "palavras": pal}, 200.0)
+        self.assertEqual(len(escolhidos), 10)
+
+
+@exige_numpy
+class Frases(unittest.TestCase):
+    TRECHOS = [{"cena": 1, "t0": 0.0, "t1": 8.0}, {"cena": 2, "t0": 8.0, "t1": 16.0}]
+
+    def conferir(self, cena1, cena2, avisadas=()):
+        P = SimpleNamespace(cfg={"cobertura_minima": 0.6}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6, janela_minima=8, janela_por_palavra=1.5)))
+        c = SimpleNamespace(parte=P, rel=Relatorio())
+        frases = [(1, "t", "The factory keeps working while you sleep."), (2, "t", "Brakes matter more than prompts here.")]
+        ouvido = {"palavras": palavras(cena1, 0.0) + palavras(cena2, 8.0)}
+        with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=self.TRECHOS), \
+                mock.patch.object(fala, "regra_frases", return_value=([], list(avisadas), [])):
+            fala.conferir_frases(c, ouvido)
+        return c.rel.itens
+
+    def test_frase_dita_com_erro_de_transcricao_ainda_conta(self):
+        itens = self.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")
+        self.assertEqual([i["estado"] for i in itens], ["ok", "ok"])
+
+    def test_frase_que_some_do_video_reprova(self):
+        itens = self.conferir("the factory keeps working while you sleep", "and that is all")
+        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertIn("cena 2", itens[0]["detalhes"][0])
+
+    def test_frase_dita_so_na_cena_vizinha_reprova(self):
+        itens = self.conferir("the factory keeps working while you sleep brakes matter more than prompts here", "and that is all")
+        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertIn("cena 2", itens[0]["detalhes"][0])
+
+    def test_frase_que_perde_o_final_reprova_mesmo_com_o_resto_da_cena_por_perto(self):
+        longa = SimpleNamespace(cfg={}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6)))
+        frases = [(1, "t", "An accelerator with no brakes is a slop cannon: a lot of bad code, very fast.")]
+        dito = "an accelerator with no brakes is just a super slop cannon machine you know " + "so on we go with other things " * 3 + "bad code very fast"
+        c = SimpleNamespace(parte=longa, rel=Relatorio())
+        with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=[{"cena": 1, "t0": 0.0, "t1": 20.0}]), \
+                mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
+            fala.conferir_frases(c, {"palavras": palavras(dito)})
+        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+
+    def test_frase_com_palavras_de_fora_da_cena_nao_chega_a_60_por_cento(self):
+        itens = self.conferir("the factory keeps working while you sleep brakes matter", "more than here")
+        self.assertEqual(itens[0]["estado"], "falha")
+
+    def test_frase_dita_mais_de_1_s_depois_da_cena_dela_reprova(self):
+        ouvido = {"palavras": palavras("the factory keeps working while you sleep", 9.2, 0.05)}
+        c = SimpleNamespace(parte=SimpleNamespace(cfg={"cobertura_minima": 0.6}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6))), rel=Relatorio())
+        frases = [(1, "t", "The factory keeps working while you sleep.")]
+        with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=self.TRECHOS), \
+                mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
+            fala.conferir_frases(c, ouvido)
+        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+
+    def test_cena_sem_nenhum_trecho_reprova_a_frase(self):
+        with mock.patch.object(Frases, "TRECHOS", [{"cena": 1, "t0": 0.0, "t1": 8.0}]):
+            itens = self.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")
+        self.assertEqual(itens[0]["estado"], "falha")
+
+    def test_frase_que_o_montar_ja_avisou_vira_aviso(self):
+        itens = self.conferir("the factory keeps working while you sleep", "and that is all", ["cena 2, “Brakes matter more than prompts here.”: no corte só 0%"])
+        self.assertEqual([i["estado"] for i in itens], ["ok", "aviso"])
+
+    def test_frase_ja_avisada_que_some_de_vez_do_video_reprova(self):
+        aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 60% das palavras-chave"
+        itens = self.conferir("the factory keeps working while you sleep", "and that is all", [aviso])
+        self.assertEqual(itens[0]["estado"], "falha")
+
+    def test_frase_ja_avisada_que_perde_mais_do_que_o_montar_viu_reprova(self):
+        aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 80% das palavras-chave"
+        itens = self.conferir("the factory keeps working while you sleep", "brakes and that is all", [aviso])
+        self.assertEqual(itens[0]["estado"], "falha")
+
+
+@exige_numpy
+class LegendaDoPlano(unittest.TestCase):
+    def conferir(self, feitos):
+        pedidos = [{"ini": 1.0, "puro": "I built three / tools"}, {"ini": 3.0, "puro": "and shipped one"}]
+        c = SimpleNamespace(parte=object(), rel=Relatorio())
+        with mock.patch.object(fala, "blocos_do_plano", return_value=pedidos):
+            fala.legenda_do_plano(c, feitos)
+        return c.rel.itens[0]
+
+    def test_texto_e_tempo_iguais_passam_com_etiquetas_de_cor(self):
+        feitos = [{"ini": 1.0, "texto": "I {\\c&H38CCFA&}built{\\c&HFFFFFF&} three\\Ntools"}, {"ini": 3.02, "texto": "and shipped one"}]
+        self.assertEqual(self.conferir(feitos)["estado"], "ok")
+
+    def test_palavra_trocada_e_bloco_fora_do_tempo_reprovam(self):
+        feitos = [{"ini": 1.0, "texto": "I built tree tools"}, {"ini": 3.5, "texto": "and shipped one"}]
+        self.assertEqual(len(self.conferir(feitos)["detalhes"]), 2)
