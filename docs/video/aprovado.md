@@ -1,0 +1,75 @@
+# O que o dono aprovou e não pode sumir
+
+Cada parte tem um arquivo, `roteiro/aprovado.json`, ao lado do mapa de fala e do mapa de prosódia. Ele guarda o que o dono já viu numa edição e aprovou, e o que ele pediu por nome: as falas, as animações e as imagens que uma fala pede. A edição seguinte tem de trazer tudo o que está nele. As travas que leem o arquivo estão em [`travas-retro.md`](travas-retro.md); os números delas, em [`limiares.md`](limiares.md).
+
+O arquivo nasceu da retro da parte 1 v2. A edição nova tinha perdido 32 trechos de fala do corte 3, e 31 deles não estavam no roteiro: a regra "toda frase do roteiro está no corte" não protegia nenhum. O editor notou que as animações do corte 3 tinham saído e escreveu isso nas notas; nenhuma trava parou a entrega.
+
+## Quem muda o arquivo
+
+Só a palavra do dono. Toda entrada tem `fonte`: o caminho do arquivo com a resposta dele e a data. `conferir` reprova entrada sem `fonte`, e `fonte` que aponta para arquivo que não existe.
+
+Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, pergunte ao dono; a resposta dele vira uma linha em `remocoes`.
+
+## As cinco listas
+
+```json
+{
+  "edicao_aprovada": {
+    "arquivo": "/home/factory/gravacoes/parte-1-ref/corte-3.mp4",
+    "sha256": "cf22a163a323cdb4f69663c17fb6ce5e5fdf0262679cd28e18c8a29f69373f67",
+    "falas": "falas-aprovadas.json",
+    "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "quando": "2026-12-16"}
+  },
+  "soltas": [
+    {"id": "what-the-hell", "cena": 2, "texto": "So what the hell is a Software Factory?",
+     "original": {"de": 759.30, "ate": 761.22}, "depois_da_frase": 5,
+     "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 2, "quando": "2026-12-16"}}
+  ],
+  "animacoes": [
+    {"id": "tres-partes-juntas", "cena": 4, "deixa": "The three parts together",
+     "mostra": "Agents + Triggers + Brakes viram Software Factory; sem Brakes, slop cannon",
+     "origem": "corte-3 02:26,2–02:32,6; cenas3.py, juntas()",
+     "min_s": 6.4, "assenta_s": 1.5, "materiais": [],
+     "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 11, "quando": "2026-12-16"}}
+  ],
+  "visuais": [
+    {"id": "logo-perpetualminer", "deixa": "PerpetualMiner", "peca": "logo", "quando": "primeira citação da cena",
+     "min_s": 2.0, "materiais": [{"arquivo": "…/icone.svg", "sha256": "…"}],
+     "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 14, "quando": "2026-12-16"}}
+  ],
+  "remocoes": [
+    {"alvo": "soltas/what-the-hell", "motivo": "…", "fonte": {"arquivo": "…", "quando": "…"}}
+  ]
+}
+```
+
+| Lista | O que guarda | Quem lê |
+|---|---|---|
+| `edicao_aprovada` | A última edição que o dono aprovou: o arquivo, o sha256 e `falas`, a transcrição dela frase a frase, feita uma vez pelo `conferir` e congelada | `nada-some` |
+| `soltas` | As falas fora do roteiro que ficam: perguntas, comentários, o crédito dito. Fala fora do roteiro não sai sem decisão registrada (trava `fala-solta-decidida`, #222). Cada uma com o texto, o tempo no original e a frase do roteiro que vem antes dela | `nada-some`; `candidatas`, que passa a achar as tentativas dela; o pedido do garimpo |
+| `animacoes` | As animações que o dono aprovou, cada uma presa a uma `deixa` (as palavras da fala em que ela entra), com o que mostra, de onde veio, o tempo mínimo na tela (`min_s`), o tempo que a última peça fica antes de sair (`assenta_s`) e os arquivos de que precisa (`materiais`, cada um com sha256). A revelação do mapa de uma cena também é uma animação: no lugar de `min_s`, ela diz quantas `pecas` tem | `animacao-aprovada`, `material-presente` |
+| `visuais` | O que uma fala cita e pede imagem: a logo do produto citado (só na primeira citação de cada cena; nas seguintes, pelo menos uma com visual variado), a demonstração do produto explicado, a peça de crédito | `visual-da-mencao`, `material-presente` |
+| `remocoes` | O que o dono mandou tirar. `alvo` é `lista/id`, ou `falas/<n>` para uma fala da edição aprovada | Todas: o que está aqui não reprova |
+
+## O que o editor faz com ele
+
+Antes de montar, leia o arquivo: toda fala, toda animação e todo visual que está nele entra na edição.
+
+- **Falta um arquivo de `materiais`.** Pare e peça o arquivo. Não siga sem a animação e não troque a fonte por outra.
+- **A edição nova fica sem algo que a anterior tinha.** Pergunte ao dono antes da entrega. Uma nota no relatório não basta: na parte 1 v2 o editor anotou que as animações do corte 3 tinham saído e entregou, e o dono achou o vídeo pior nesses pontos.
+
+## Como a edição declara que cumpriu
+
+A lista de cortes da parte ganha, em cada peça que cumpre uma entrada, a chave `aprovado` com o `lista/id`. `conferir` procura a deixa na transcrição do vídeo pronto e confere que a peça está na tela naquele tempo, pelo tempo mínimo, e que a área dela muda no vídeo quando ela entra.
+
+## Quando o arquivo cresce
+
+- O dono aprova uma edição: `edicao_aprovada` passa a ser ela, e as falas dela são congeladas.
+- O dono elogia uma animação ou pede uma imagem: entra em `animacoes` ou `visuais`, na mesma rodada do comentário.
+- O dono diz que uma fala fica: entra em `soltas`.
+
+## A parte 1
+
+A semente da parte 1, tirada do corte 3, da v2 e do comentário de 16/12, está em `/home/factory/video-dados/retro-respostas/aprovado-parte-1.json`: 9 falas soltas, 8 animações (5 do corte 3, 3 da v2) e 3 visuais. Ela vai para `roteiro/aprovado.json` quando a pasta da parte existir em `video-dados`.
+
+O dono disse que as animações do corte 3 são "quase todas muito boas" e citou cinco por nome. As outras 12 estão na semente em `a_decidir_pelo_dono`, fora das listas: entram em `animacoes` as que ele marcar.

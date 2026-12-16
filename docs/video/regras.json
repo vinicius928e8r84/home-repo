@@ -1,0 +1,408 @@
+{
+ "nota": "Registro único das regras do dono para os vídeos. Formato e uso em docs/video/retro.md, seção 'O registro das regras do dono'. Os números dos limiares ficam só em docs/video/limiares.md. Cada regra tem pelo menos uma trava, ou 'so_ouvido' com o motivo. 'teste' é o teste de mutante que prova a trava (arquivo::Classe.teste); fica vazio, com a issue, enquanto a trava está a construir.",
+ "regras": [
+  {
+   "id": "nada-do-aprovado-piora",
+   "frase": "Coisas ficaram piores que na primeira edição. Transformar esses erros em impossíveis de acontecer de novo, com checks automáticos e coisas que forcem o mesmo nível de qualidade.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "secao": "Geral"
+   },
+   "travas": [
+    {
+     "id": "nada-some",
+     "issue": 209,
+     "teste": null
+    },
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    },
+    {
+     "id": "material-presente",
+     "issue": 215,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "falas-soltas-ficam",
+   "frase": "As perguntas e falas soltas trazem a personalidade dele e a naturalidade; cortar isso tira o que o vídeo tem de dele.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "travas": [
+    {
+     "id": "nada-some",
+     "issue": 209,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "credito-poteto",
+   "frase": "Os créditos à Potato (Laura Tan, engenheira principal da SpaceX): a fala e o motion design bonito dela, \"que não deve ser trocado\". O 'Vida do Lago' não existe.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     1
+    ]
+   },
+   "travas": [
+    {
+     "id": "nada-some",
+     "issue": 209,
+     "teste": null
+    },
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    },
+    {
+     "id": "material-presente",
+     "issue": 215,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "ultima-palavra-inteira",
+   "frase": "\"turn one on\": o \"on\" foi cortado nesta versão.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     7
+    ]
+   },
+   "travas": [
+    {
+     "id": "ultima-palavra",
+     "issue": 210,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "sem-tela-parada",
+   "frase": "A imagem fica muito tempo parada, sem mostrar o dono nem nada. Na primeira edição a abertura ficou ~20 s com ele falando de fundo e imagem parada, também ruim.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     8
+    ]
+   },
+   "travas": [
+    {
+     "id": "tela-parada",
+     "issue": 211,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "mapa-e-motion-juntos",
+   "frase": "Onde brilha é a MISTURA de motion design com o mapa original em progressive disclosure, nenhum dos dois sozinho. Combinar as duas coisas.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     9,
+     10
+    ]
+   },
+   "travas": [
+    {
+     "id": "mapa-e-motion",
+     "issue": 217,
+     "teste": null
+    },
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    },
+    {
+     "id": "nada-some",
+     "issue": 209,
+     "teste": null
+    }
+   ],
+   "so_ouvido": {
+    "o_que": "se a mistura ficou boa",
+    "motivo": "O código conta que cada cena de mapa tem a revelação e o motion; se os dois juntos ficam bonitos é gosto, e não há número que diga."
+   }
+  },
+  {
+   "id": "motion-com-tempo-de-tela",
+   "frase": "Aparece rápido demais: deve ficar mais tempo na tela (não muito, mas o suficiente).",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     11
+    ]
+   },
+   "travas": [
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    }
+   ],
+   "so_ouvido": {
+    "o_que": "o teto: quando o tempo de tela passa a ser exagero",
+    "motivo": "O piso tem número (o limiar de última peça de docs/video/limiares.md). Para o teto o dono só disse 'não muito'; o número sai quando ele vir a animação com o tempo novo."
+   }
+  },
+  {
+   "id": "cinco-etapas-com-motion",
+   "frase": "\"Todas as cinco etapas passam pelo mesmo processo\": merece um motion design também.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     12
+    ]
+   },
+   "travas": [
+    {
+     "id": "visual-da-mencao",
+     "issue": 212,
+     "teste": null
+    }
+   ],
+   "so_ouvido": {
+    "o_que": "se o motion novo agrada",
+    "motivo": "É uma peça que ainda não existe e que ele nunca viu. O código garante que ela está na frase; aprovar o desenho é dele."
+   }
+  },
+  {
+   "id": "where-you-end-up-fica",
+   "frase": "Gostou da animação em \"where you end up\" (fica).",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     13
+    ]
+   },
+   "travas": [
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "perpetualminer-com-logo",
+   "frase": "Quando fala do PerpetualMiner, não mostra a logo, nem animação.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     14
+    ]
+   },
+   "travas": [
+    {
+     "id": "visual-da-mencao",
+     "issue": 212,
+     "teste": null
+    },
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "produto-funcionando",
+   "frase": "Quando explica o que é (salvar as frases etc.), seria bom mostrar o PerpetualMiner funcionando, uma demo.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     15
+    ]
+   },
+   "travas": [
+    {
+     "id": "visual-da-mencao",
+     "issue": 212,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "legenda-uma-linha",
+   "frase": "Legenda em UMA linha só, nunca duas.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "16h"
+   },
+   "travas": [
+    {
+     "id": "legenda-uma-linha",
+     "issue": 214,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "comentario-vira-regra",
+   "frase": "Todo comentário dele vira regra escrita, para nunca repetir. Todo feedback do dono gera, na mesma rodada, a linha correspondente.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "15h50"
+   },
+   "travas": [
+    {
+     "id": "regra-com-trava",
+     "issue": 216,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "regra-com-trava-provada",
+   "frase": "Wiki/docs é contar com a sorte; o que garante é check/script determinístico PROVADO (mutante que reprova no CI).",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "16h50"
+   },
+   "travas": [
+    {
+     "id": "regra-com-trava",
+     "issue": 216,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "limiares-confirmados",
+   "frase": "Os limiares de tela sem mudança, de mapa sem peça nova, de última peça de uma animação e de motion em tela cheia estão confirmados; deixam de ser valores de partida. Os números ficam só em docs/video/limiares.md.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Decisões do dono depois do veredito da revisão da PR #218"
+   },
+   "travas": [
+    {
+     "id": "tela-parada",
+     "issue": 211,
+     "teste": null
+    },
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    },
+    {
+     "id": "mapa-e-motion",
+     "issue": 217,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "logo-so-na-primeira-citacao",
+   "frase": "Logo do PerpetualMiner só na primeira citação de cada cena; nas seguintes, pelo menos uma com visual variado (logo, demonstração ou animação).",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Decisões do dono depois do veredito da revisão da PR #218"
+   },
+   "travas": [
+    {
+     "id": "visual-da-mencao",
+     "issue": 212,
+     "teste": null
+    }
+   ],
+   "refina": "perpetualminer-com-logo"
+  },
+  {
+   "id": "take-bom-sujo-recorte-interno",
+   "frase": "Take bom com sujeira (falso começo, gaguejo, palavra repetida) não se descarta: recorte interno, e fica uma ocorrência limpa.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Decisões do dono depois do veredito da revisão da PR #218"
+   },
+   "travas": [
+    {
+     "id": "take-limpo",
+     "issue": 221,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "fala-fora-do-roteiro-decidida",
+   "frase": "Fala fora do roteiro não sai sem decisão registrada: o garimpo julga também as falas soltas.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Decisões do dono depois do veredito da revisão da PR #218"
+   },
+   "travas": [
+    {
+     "id": "fala-solta-decidida",
+     "issue": 222,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "voto-so-depois-do-teste",
+   "frase": "A página de voto ao dono só sai depois do teste que vota até o fim e exige o resumo.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Decisões do dono depois do veredito da revisão da PR #218"
+   },
+   "travas": [
+    {
+     "id": "pagina-de-voto",
+     "issue": 219,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "fase-do-dono-no-garimpo",
+   "frase": "O garimpo, e depois a edição, decide sozinho o que tem certeza; o que não sabe (take duvidoso, fala solta, recorte de sujeira, corte de cena) vai para o dono numa página curta, e as decisões dele viram dados, para o sistema perguntar cada vez menos.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Fase do dono no garimpo e na edição (16/12, issue #223)"
+   },
+   "travas": [
+    {
+     "id": "decisao-do-dono",
+     "issue": 223,
+     "teste": null
+    }
+   ]
+  }
+ ]
+}
