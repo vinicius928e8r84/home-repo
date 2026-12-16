@@ -3,7 +3,16 @@ import json
 import os
 import sys
 
-from scripts.video import inventario, medir, registro, voz
+from scripts.video import (
+    candidatas,
+    candidatas_entrada,
+    folhas,
+    folhas_imagem,
+    inventario,
+    medir,
+    registro,
+    voz,
+)
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
 
@@ -43,6 +52,17 @@ def construir_parser():
     med.add_argument("--termos", default="", help="termos difíceis da parte, separados por vírgula (precisam estar no --roteiro)")
     med.add_argument("--threads", type=int, default=medir.transcricao.THREADS, help="threads do faster-whisper")
     med.add_argument("--saida", help="grava o resultado completo (com as palavras) neste arquivo JSON")
+    cand = comandos.add_parser("candidatas", help="acha todas as tentativas de cada frase do roteiro na transcrição de uma gravação")
+    cand.add_argument("roteiro", help="o mapa_fala.json da parte, ou o roteiro com cenas, falas e texto")
+    cand.add_argument("palavras", help="a transcrição por palavra: a lista {s, e, w, p} ou o resultado de medir --saida")
+    cand.add_argument("--arquivo", help="nome do original de onde vêm as palavras, para o registro")
+    cand.add_argument("--saida", help="grava o resultado neste arquivo JSON (candidatas.json da parte)")
+    fol = comandos.add_parser("folhas", help="uma folha de comparação por frase, com quadros e medidas de cada tentativa")
+    fol.add_argument("candidatas", help="o candidatas.json (o de candidatas ou o antigo da parte 1)")
+    fol.add_argument("palavras", help="a mesma transcrição por palavra que deu as tentativas")
+    fol.add_argument("--video", required=True, help="a cópia leve (480p) da gravação, de onde saem os quadros")
+    fol.add_argument("--pasta", required=True, help="pasta das folhas; recebe cNN-f01.jpg e folhas.json")
+    fol.add_argument("--parte", help="pasta da parte: grava uma linha candidata de cada tentativa no registro")
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     return parser
 
@@ -115,7 +135,48 @@ def comando_medir(args):
     return 1 if resultado["medidas"].get("ppm") is None else 0
 
 
-COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir, "montar": comando_montar}
+def comando_candidatas(args):
+    ausentes = [a for a in (args.roteiro, args.palavras) if not os.path.isfile(a)]
+    if ausentes:
+        escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
+        return 2
+    try:
+        frases = candidatas_entrada.ler_roteiro(args.roteiro)
+        palavras = candidatas_entrada.ler_palavras(args.palavras)
+    except ValueError as erro:
+        escrever(str(erro), sys.stderr)
+        return 2
+    resultado = candidatas.encontrar(frases, palavras, args.arquivo, os.path.abspath(args.palavras))
+    if args.saida:
+        candidatas.escrever(resultado, args.saida)
+    escrever(candidatas.resumo(resultado), sys.stdout)
+    return 0
+
+
+def comando_folhas(args):
+    ausentes = [a for a in (args.candidatas, args.palavras, args.video) if not os.path.isfile(a)]
+    if ausentes:
+        escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
+        return 2
+    try:
+        achadas = candidatas_entrada.ler_json(args.candidatas)
+        avaliadas = folhas.avaliar(achadas, candidatas_entrada.ler_palavras(args.palavras))
+        folhas.gerar(avaliadas, args.video, args.pasta)
+    except (ValueError, KeyError, folhas_imagem.ErroDeFolha) as erro:
+        escrever(f"folhas: {erro}", sys.stderr)
+        return 2
+    corpo = folhas.escrever(avaliadas, achadas, args.pasta)
+    escrever(folhas.resumo(corpo), sys.stdout)
+    erros = folhas.registrar(args.parte, avaliadas, folhas.nome_do_arquivo(achadas)) if args.parte else []
+    for erro in erros:
+        escrever(f"registro reprovado: {erro}", sys.stderr)
+    return 1 if erros else 0
+
+
+COMANDOS = {
+    "registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir,
+    "candidatas": comando_candidatas, "folhas": comando_folhas, "montar": comando_montar,
+}
 
 
 def main(argv):
