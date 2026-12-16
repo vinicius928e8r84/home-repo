@@ -2,7 +2,7 @@ import re
 
 import numpy as np
 
-from scripts.video.montar.base import ErroDeMontagem, dizer, norm
+from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -118,6 +118,12 @@ def _acertar_fins(out, total_na_tela, lg):
             a["fim"] = b["ini"]
 
 
+def _visiveis(out, lg):
+    curtos = [f"“{b['puro']}” ({b['fim'] - b['ini']:.2f} s, em {mmss(b['ini'])})" for b in out if b["fim"] - b["ini"] < lg.na_tela_minimo - 1e-6]
+    if curtos:
+        raise ErroDeMontagem(f"legenda: bloco com menos de {lg.na_tela_minimo} s na tela, nao da para ler (as palavras do trecho estao fora de ordem no tempo?):\n  " + "\n  ".join(curtos))
+
+
 def blocos(P):
     segs, total = plano(P)
     pal = palavras_no_corte(P)
@@ -128,4 +134,5 @@ def blocos(P):
     destaques = {norm(x) for x in P.cfg.get("destaques", [])}
     out = [_bloco(P, b, (segs, destaques)) for fala in falas for b in partir(fala, P.pd.legenda.bloco, P.pd, (1.0, True))]
     _acertar_fins(out, total / P.pd.ritmo.velocidade, P.pd.legenda)
+    _visiveis(out, P.pd.legenda)
     return out

@@ -65,6 +65,7 @@
   "legenda": {
     "bloco": 28,
     "minimo": 1.1,
+    "na_tela_minimo": 0.25,
     "resto": 0.45,
     "vao": 0.7,
     "entra_antes": 0.03,
