@@ -2,17 +2,17 @@ import json
 from pathlib import Path
 
 from scripts.video.montar import medida, padrao
-from scripts.video.montar.base import caminho_de
+from scripts.video.montar.base import ErroDeMontagem, caminho_de
 from scripts.video.montar.fonte import Fonte
 from scripts.video.montar.texto import texto_no_tempo
 
 
 class Parte:
-    def __init__(self, caminho, raiz="."):
+    def __init__(self, caminho, raiz=".", sobre=None):
         self.raiz = Path(raiz).resolve()
         self.arq = Path(caminho).resolve()
         c = self.cfg = json.loads(self.arq.read_text(encoding="utf-8"))
-        self.pd = padrao.carregar()
+        self.pd = padrao.carregar(sobre)
         self.nome = self.arq.stem
         self.trab = self.raiz / "trabalho" / self.nome
         self.clipes_dir = self.trab / "clipes"
@@ -43,11 +43,19 @@ class Parte:
         return bruto["trechos"] if isinstance(bruto, dict) else bruto
 
     def _carregar_trechos(self, bruto):
-        usados = [t for t in bruto if t.get("usar", True)]
+        usados = [dict(t) for t in bruto if t.get("usar", True)]
+        self._ajustar(usados)
         self.guardados = [t for t in bruto if not t.get("usar", True)]
         for i, t in enumerate(usados):
             prox = usados[i + 1] if i + 1 < len(usados) else None
             self.trechos.append(self._trecho(i, t, prox))
+
+    def _ajustar(self, usados):
+        for aj in self.cfg.get("ajustes", []):
+            alvo = usados[int(aj["trecho"]) - 1]
+            if abs(float(alvo["inicio"]) - float(aj["inicio"])) >= 0.005:
+                raise ErroDeMontagem(f"ajuste do trecho {aj['trecho']}: o trecho mudou ({alvo['inicio']})")
+            alvo.update(aj["muda"])
 
     def _trecho(self, i, t, prox):
         f = self.fonte(t["arquivo"])
@@ -57,7 +65,8 @@ class Parte:
         assert tela in self.telas, f"trecho {i}: tela desconhecida {tela!r}"
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
-                "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre))}
+                "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
+                "inicio_fixo": bool(t.get("inicio_fixo"))}
 
     def _tela_de(self, t):
         nome, meio = Path(t["arquivo"]).name, (float(t["inicio"]) + float(t["fim"])) / 2

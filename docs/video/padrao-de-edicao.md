@@ -23,7 +23,7 @@ para ali se houver violação (só segue com `--seguir`, e nesse caso as violaç
 |---|---|---|
 | 1 | **Nunca trocar do mapa para o terminal ou outra tela se o roteiro não pede.** | Cada cena declara em `telas` a sequência que o roteiro pede (por exemplo `["mapa"]` ou `["mapa", "vscode", "mapa"]`). O `montar` olha três quadros de cada trecho no original, reconhece a tela pela cor de fundo (`prova`) e compara a sequência que o corte mostra com a pedida. Tela a mais, tela a menos ou tela diferente da declarada é violação. Quando a gravação mostra a tela errada, o trecho só passa se estiver coberto pelo mapa em tela cheia (seção 5). |
 | 2 | **Nenhuma frase gravada do roteiro pode sumir.** | Cada frase do roteiro é procurada no corte pelas palavras de conteúdo (o dono fala do jeito dele: conta como dita com 60% ou mais dessas palavras). A frase que falta é procurada em todas as gravações da mesma cena. Se foi gravada e não está no corte, é violação. Se nunca foi dita assim em nenhuma gravação, vira aviso ("sem gravação igual"). |
-| 3 | **Nunca cortar antes de ele concluir a frase: 0,30 s de folga depois da última palavra.** | O fim da fala é medido no nível do microfone, não na transcrição. Se a lista termina com menos de 0,30 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"). É violação quando não dá para estender: a lista emenda no meio da frase, a fala seguinte vem colada, ou há menos de 0,30 s de silêncio antes da próxima palavra. Os cortes de pausa dentro de uma tomada seguem a mesma folga. |
+| 3 | **Nunca cortar antes de ele concluir a frase: 0,30 s de folga depois da última palavra e 0,15 s antes da primeira.** | O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Se a lista termina com menos de 0,30 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"); se a gravação não tem os 0,30 s de silêncio, completa com tom de sala (seção 3) e avisa. É violação quando não dá para estender: a lista emenda no meio da frase com a fala em curso, a fala seguinte vem colada, ou a borda é fixa e tem menos de 0,30 s. Um começo com menos de 0,15 s, porque a gravação não tem, não é violação: vai listado como "começo curto". Os cortes de pausa dentro de uma tomada seguem a mesma folga. |
 
 O `montar` nunca troca uma tomada por outra: ele só estende bordas dentro da mesma tomada. Troca de tomada é decisão de quem
 escolhe os takes.
@@ -42,11 +42,17 @@ escolhe os takes.
 ## 3. Ritmo
 
 - **Velocidade**: o vídeo inteiro a 1,09x, com a voz no mesmo tom.
-- **Começo de trecho**: 0,08 s de silêncio antes da primeira palavra. Um trecho pode pedir mais com `antes` (as duas
-  metades de uma emenda de tentativas diferentes usam 0,15 s, para a colagem não soar atropelada).
+- **Começo de trecho**: 0,15 s de silêncio antes da primeira palavra (regra do dono, `ritmo.pre`). Um trecho pode pedir outro
+  valor com `antes`. A segunda metade de uma emenda de tentativas diferentes usa pelo menos 0,15 s (`ritmo.emenda_antes`). Se a
+  gravação não tem esses 0,15 s (a sílaba anterior vem colada), entra o silêncio que houver, sem a sílaba anterior, e o
+  `regras.md` lista o "começo curto".
 - **Fim de trecho**: 0,30 s depois da última palavra (regra 3); mais 0,15 s no fim de uma cena e mais 0,50 s no fim do vídeo.
-- **Pausas dentro da tomada**: hesitação de mais de 0,26 s no meio da frase vira 0,15 s; pausa depois de fim de frase vira
-  0,38 s (0,30 s de folga + 0,08 s de entrada). Nada de fala é cortado: só silêncio.
+  Se a gravação tem menos silêncio que isso antes da fala seguinte, a imagem segue a gravação e o som do que falta é **tom de
+  sala** do próprio original (um trecho quieto da mesma gravação, com 15 ms de transição), sem pegar a sílaba seguinte. O
+  som corta na hora exata do começo e do fim, e a imagem no quadro (1/30 s).
+- **Pausas dentro da tomada**: hesitação de mais de 0,26 s no meio da frase vira 0,15 s (0,07 s de saída + 0,08 s de entrada,
+  `hesitacao_depois` e `hesitacao_antes`); pausa depois de fim de frase vira 0,45 s (0,30 s de folga + 0,15 s de entrada).
+  Nada de fala é cortado: só silêncio.
 - **Transição**: corte seco. Entre cenas, um whoosh curto (seção 8) e a etiqueta de cena. Sem fusão, sem deslizar.
 
 ## 4. Zoom
@@ -145,16 +151,17 @@ Chaves da parte (o `montar` lê a lista de cortes pelo caminho dado, relativo à
 | `palavras_de` | Pasta com transcrições já feitas (opcional; sem ela o `preparar` transcreve). |
 | `telas` | As telas da parte. Cada uma: `zoom` (`quadro`, `dono` ou `nenhum`), `legenda_x`, `zooms` e `ancora` (só se fugirem do padrão), `prova` (cor de fundo e caixa onde olhar, para a regra 1), `conta_como` (o mapa em tela cheia conta como o mapa). |
 | `tela_padrao`, `tela_de` | Qual tela cada trecho mostra: por arquivo e intervalo de tempo. |
-| `pintar` | Por arquivo, as caixas da moldura a pintar com a cor do fundo. |
+| `pintar` | Por arquivo, as caixas da moldura a pintar com a cor do fundo; na cobertura, as caixas do tldraw a apagar do mapa. |
+| `ajustes` | Conserto de borda feito na montagem, sem mexer no arquivo de takes: `trecho` (número), `inicio` (confere que o trecho é o mesmo) e `muda` (as chaves a trocar). |
 | `cenas` | Por número: `nome`, `telas` (a sequência que o roteiro pede), `revelar` (referência + elementos com `caixa` e deixa `na`), `nao_gravada`. |
 | `coberturas` | Mapas em tela cheia: `cena`, deixas `de` e `ate`, `imagem`, `de_caixa`, `para_caixa`, `elementos`. |
 | `destaques` | Palavras-chave que ficam em amarelo na legenda. |
-| `etiqueta_base`, `primeira_sem_etiqueta` | Numeração da etiqueta de cena. |
+| `etiqueta_base`, `primeira_sem_etiqueta` | Numeração da etiqueta de cena; em `cenas`, `sem_etiqueta` tira a etiqueta de uma cena. |
 | `musica` | Arquivo de música (opcional). |
 
 Chaves de cada trecho: `arquivo` (o original 1080p), `inicio` e `fim` (segundos do original), `cena`, `texto` (a fala, como
 deve aparecer na legenda), `emenda` (`.` fim de frase, `,` meio de frase, `#` fim de cena), `usar` (`false` guarda o trecho
-sem montar), `tela` (só se fugir da regra de `tela_de`), `antes` (silêncio antes da primeira palavra, se não for 0,08 s).
+sem montar), `tela` (só se fugir da regra de `tela_de`), `antes` (silêncio antes da primeira palavra, se não for 0,15 s), `inicio_fixo` (o começo vale a borda da lista, para fala anterior colada), `fala_fim` (fim da fala dado à mão).
 
 **Cena ainda não gravada**: a cena fica declarada com `nao_gravada: true` e os trechos de ponte ficam na lista com
 `usar: false`. Quando a gravação chegar, basta acrescentar os trechos, pôr `usar: true` na ponte e tirar `nao_gravada`.
@@ -173,7 +180,7 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 | Seção do `padrao.json` | O que define | Seção deste texto |
 |---|---|---|
 | `quadro` | 1920x1080, 30 quadros por segundo, áudio a 48 kHz | 2 |
-| `ritmo` | velocidade 1,09x, folga de 0,30 s, silêncio antes (0,08 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
+| `ritmo` | velocidade 1,09x, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
 | `zoom` | níveis 100% e 112%, âncora, avanço do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
 | `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%) | 6 |
 | `legenda` | blocos, linhas, tempos, fonte, contorno, margens, cor de destaque, palavras fracas e números | 7 |
@@ -189,8 +196,13 @@ O código do `montar` fica em `scripts/video/montar/`, em módulos pequenos (cad
 revelação no mapa gravado), `video`, `legenda`, `ass`, `som`, `audio`, `final` (clipes sem perda, legendas, som e codificação),
 `frases`, `telas` e `regras` (as três regras), `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
 
-A mesma lista de cortes que gerou `amostra-parte-1.mp4` com o script antigo gera, com este código, o mesmo arquivo bit a bit
-(com o mesmo número de fios): ver o relatório do ticket 11.
+Para trocar um número só numa execução (uma prova, por exemplo), `--padrao ARQ.json` com só as chaves a trocar:
+`{"ritmo": {"pre": 0.08}}`.
+
+Prova de que o código novo faz o mesmo que o script: a mesma lista de cortes (`amostra-parte-1`) gera, com este código, o mesmo
+`amostra-parte-1.mp4` bit a bit que o `montar.py` de `edicao-padrao` (sha256 `b86613838f8f…`), com o mesmo número de fios. Contra a
+cópia de segurança antiga (`b9592aa7d7e8…`, `pre` 0,08), o resultado era idêntico no commit que só portou o código; a partir
+das regras novas (tom de sala, emenda solta, começo de 0,15 s) os trechos afetados mudam de propósito.
 
 ## 13. Fontes de tipo
 

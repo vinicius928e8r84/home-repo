@@ -1,7 +1,8 @@
+import json
 import subprocess
 import threading
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, sem_perda
 from scripts.video.montar.tempo import alfa_do_elemento, deixa, deixa_fim, fim_das_cenas, palavras_em
@@ -32,7 +33,8 @@ def _cobertura(P, c, contexto):
     pal, fim_cena = contexto
     a, b = _janela(pal, c, fim_cena, P.pd.quadro.fps)
     return {"imagem": str(caminho_de(P.raiz, c["imagem"])), "de_caixa": c["de_caixa"], "para_caixa": c.get("para_caixa", c["de_caixa"]),
-            "a": a, "b": b, "els": _elementos(pal, c, P.pd.revelacao), "tela": c.get("tela", "mapa"), "fundo": c.get("fundo", [12, 12, 12])}
+            "a": a, "b": b, "els": _elementos(pal, c, P.pd.revelacao), "tela": c.get("tela", "mapa"), "fundo": c.get("fundo", [12, 12, 12]),
+            "pintar": c.get("pintar", [])}
 
 
 def _partir(segs, i, borda, fps):
@@ -68,14 +70,17 @@ def cobrir(P, segs):
     _marcar_pecas(P, segs)
 
 
-def _mapa_com_margem(caminho, fundo):
+def _mapa_com_margem(caminho, fundo, pintar):
+    chave = caminho + json.dumps(pintar)
     with TRAVA:
-        if caminho not in IMAGENS:
+        if chave not in IMAGENS:
             m0 = Image.open(caminho).convert("RGB")
             im = Image.new("RGB", (m0.width + 2 * MARGEM, m0.height + 2 * MARGEM), fundo)
+            for cx in pintar:
+                ImageDraw.Draw(m0).rectangle(cx, fill=fundo)
             im.paste(m0, (MARGEM, MARGEM))
-            IMAGENS[caminho] = im
-    return IMAGENS[caminho]
+            IMAGENS[chave] = im
+    return IMAGENS[chave]
 
 
 def _caixa_em(P, c, u):
@@ -107,7 +112,7 @@ def _processo(P, destino_arq):
 
 def gravar_cobertura(P, p, destino_arq):
     c, q = P.coberturas[p["cob"]], P.pd.quadro
-    im = _mapa_com_margem(c["imagem"], tuple(c["fundo"]))
+    im = _mapa_com_margem(c["imagem"], tuple(c["fundo"]), c["pintar"])
     proc = _processo(P, destino_arq)
     base, estado = None, None
     for i in range(p["n"]):

@@ -9,5 +9,17 @@ def _como_objeto(dados):
     return SimpleNamespace(**{k: _como_objeto(v) if isinstance(v, dict) else v for k, v in dados.items()})
 
 
-def carregar():
-    return _como_objeto(json.loads(ARQUIVO.read_text(encoding="utf-8")))
+def _mesclar(base, sobre):
+    for k, v in sobre.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _mesclar(base[k], v)
+        else:
+            base[k] = v
+    return base
+
+
+def carregar(sobre=None):
+    dados = json.loads(ARQUIVO.read_text(encoding="utf-8"))
+    if sobre:
+        dados = _mesclar(dados, json.loads(Path(sobre).read_text(encoding="utf-8")))
+    return _como_objeto(dados)

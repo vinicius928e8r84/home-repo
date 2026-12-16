@@ -47,7 +47,7 @@ def _etiquetas(P, segs):
     base = int(P.cfg.get("etiqueta_base", 0))
     ev = []
     for n, c in enumerate(sorted(ini)):
-        if n == 0 and P.cfg.get("primeira_sem_etiqueta", False):
+        if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
             continue
         ev.append(f"Dialogue: 1,{ass_t(ini[c] + et.entra_depois)},{ass_t(ini[c] + et.sai_depois)},Cena,,0,0,0,,"
                   f"{{\\fad({et.fade_entra},{et.fade_sai})}}{base + c:02d}  ·  {P.cenas[c]['nome'].upper()}")

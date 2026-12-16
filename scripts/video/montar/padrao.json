@@ -8,7 +8,8 @@
   "ritmo": {
     "velocidade": 1.09,
     "folga": 0.3,
-    "pre": 0.08,
+    "pre": 0.15,
+    "emenda_antes": 0.15,
     "fim_de_cena": 0.15,
     "fim_do_video": 0.5,
     "pausa_longa": 0.26,

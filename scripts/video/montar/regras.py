@@ -1,9 +1,9 @@
 from scripts.video.montar.base import dizer, mmss
 from scripts.video.montar.frases import regra_frases
-from scripts.video.montar.plano import plano
+from scripts.video.montar.plano import emenda_solta, plano
 from scripts.video.montar.telas import regra_telas
 
-CABECA_FOLGA = ["| # | Cena | Original | Fim da fala | Fim na lista (folga) | Fim usado (folga) | |", "|---|---|---|---|---|---|---|"]
+CABECA_FOLGA = ["| # | Cena | Original | Antes da 1ª palavra | Fim da fala | Fim na lista (folga) | Fim usado (folga) | |", "|---|---|---|---|---|---|---|---|"]
 
 
 def _como_continua(P, t, prox):
@@ -15,45 +15,68 @@ def _como_continua(P, t, prox):
 
 
 def _quem(P, t):
-    return f"trecho {t['i'] + 1} (cena {t['cena']}, `{P.fontes[t['fonte']].video.name}` {mmss(t['inicio'])} – {mmss(t['fim'])}, “…{t['texto'][-42:]}”)"
+    return f"trecho {t['i'] + 1} (cena {t['cena']}, `{P.fontes[t['fonte']].video.name}` {mmss(t['inicio'])} – {mmss(t['fim'])}, “…{t['texto'].strip()[-42:]}”)"
+
+
+def _comeco_curto(P, t, m, pri):
+    pre, pedido = pri.get("pre"), P.pd.ritmo.pre
+    if pre is None:
+        return "borda da lista (emenda)", None
+    if pre >= pedido - 0.005:
+        return f"{pre:.2f} s", None
+    colado = m["som_antes"] >= m["ini_som"] - 0.015
+    como = ("a fala anterior vem colada, sem pausa: o corte fica na borda da lista" if colado else
+            f"a gravação só tem {m['ini_som'] - m['som_antes']:.2f} s de silêncio ali (o som anterior acaba em {mmss(m['som_antes'])})")
+    return f"**{pre:.2f} s**", f"{_quem(P, t)}: {pre:.2f} s antes da primeira palavra, em vez de {pedido:.2f} s; {como}"
 
 
 def _avaliar_folga(P, t, m, medidas):
-    fl, fu, usado = medidas
+    fl, fu, usado, ult = medidas
     folga = P.pd.ritmo.folga
     quem = _quem(P, t)
-    if t["emenda"] == ",":
+    if t["emenda"] == "," and not emenda_solta(P, t):
         prox = P.trechos[t["i"] + 1] if t["i"] + 1 < len(P.trechos) else None
         como = _como_continua(P, t, prox)
-        return "**emenda no meio da frase**", f"{quem}: a lista corta no meio da frase (emenda `,`), {fl:+.2f} s em relação ao fim da última palavra; {como}; não há fim de frase onde pôr a folga", None
+        return "**emenda no meio da frase**", {"viol": f"{quem}: a lista corta no meio da frase (emenda `,`), {fl:+.2f} s em relação ao fim da última palavra; {como}; não há fim de frase onde pôr a folga"}
     if m["colada"]:
-        return "**fala colada**", f"{quem}: ele continua falando sem pausa depois do fim da lista; não há silêncio onde pôr a folga", None
+        return "**fala colada**", {"viol": f"{quem}: ele continua falando sem pausa depois do fim da lista; não há silêncio onde pôr a folga"}
     if fu < folga - 0.005:
-        return f"**só {fu:.2f} s**", f"{quem}: só há {fu:.2f} s de silêncio depois da última palavra (a fala seguinte começa em {mmss(m['som_depois'])})", None
+        return f"**só {fu:.2f} s**", {"viol": f"{quem}: só há {fu:.2f} s depois da última palavra (borda fixa)"}
+    if "tom" in ult and ult["gravado"] - 0.02 < folga - 0.005:
+        g = ult["tom"] - m["fim_som"]
+        return f"tom de sala (gravados {g:.2f} s)", {"sala": f"{quem}: a gravação só tem {ult['gravado']:.2f} s de silêncio depois da última palavra (a fala seguinte começa em {mmss(m['som_depois'])}); "
+                                                     f"ficam {g:.2f} s da gravação e o resto da folga, até {fu:.2f} s, é tom de sala do próprio original"}
     if fl < folga - 0.005:
-        return "borda estendida", None, f"{quem}: a lista terminava {fl:.2f} s depois da última palavra; a borda foi estendida de {mmss(t['fim'])} para {mmss(usado)} (folga {fu:.2f} s), na mesma tomada"
-    return "", None, None
+        return "borda estendida", {"aviso": f"{quem}: a lista terminava {fl:.2f} s depois da última palavra; a borda foi estendida de {mmss(t['fim'])} para {mmss(usado)} (folga {fu:.2f} s), na mesma tomada"}
+    return "", {}
 
 
 def regra_folga(P):
     segs, _ = plano(P)
     fps = P.pd.quadro.fps
-    viol, avisos, linhas = [], [], list(CABECA_FOLGA)
+    achados = {"viol": [], "aviso": [], "sala": [], "curto": []}
+    linhas = list(CABECA_FOLGA)
     for t in P.trechos:
         m = P.medida(t)
-        ult = [p for p in segs if p["k"] == t["i"]][-1]
-        usado = (ult["f0"] + ult["n"]) / fps
+        meus = [p for p in segs if p["k"] == t["i"]]
+        usado = (meus[-1]["f0"] + meus[-1]["n"]) / fps
         fl, fu = t["fim"] - m["fim_som"], usado - m["fim_som"]
-        nota, v, a = _avaliar_folga(P, t, m, (fl, fu, usado))
-        viol += [v] if v else []
-        avisos += [a] if a else []
-        linhas.append(f"| {t['i'] + 1} | {t['cena']} | `{P.fontes[t['fonte']].video.name[6:-4]}` | {mmss(m['fim_som'])} | {mmss(t['fim'])} ({fl:+.2f}) | {mmss(usado)} ({fu:+.2f}) | {nota} |")
-    return viol, avisos, linhas, len([p for p in segs if p["fim"] == "f"])
+        antes, curto = _comeco_curto(P, t, m, meus[0])
+        nota, achado = _avaliar_folga(P, t, m, (fl, fu, usado, meus[-1]))
+        if curto:
+            achados["curto"].append(curto)
+        for tipo, texto in achado.items():
+            achados[tipo].append(texto)
+        if t["emenda"] == "," and emenda_solta(P, t) and t["i"] + 1 < len(P.trechos):
+            nota = (nota + "; " if nota else "") + "emenda entre tentativas, com folga"
+        linhas.append(f"| {t['i'] + 1} | {t['cena']} | `{P.fontes[t['fonte']].video.name[6:-4]}` | {antes} | {mmss(m['fim_som'])} | {mmss(t['fim'])} ({fl:+.2f}) | {mmss(usado)} ({fu:+.2f}) | {nota} |")
+    return achados, linhas, len([p for p in segs if p["fim"] == "f"])
 
 
 def _texto_das_regras(P, achados):
-    (v1, l1), (v2, a2, l2), (v3, a3, l3, dentro) = achados
-    folga = P.pd.ritmo.folga
+    (v1, l1), (v2, a2, l2), (a3_, l3, dentro) = achados
+    v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
+    folga, pre = P.pd.ritmo.folga, P.pd.ritmo.pre
     minimo = P.cfg.get("cobertura_minima", 0.6)
     txt = [f"# {P.cfg.get('titulo', P.nome)}: as três regras do dono", "",
            f"Gerado por `python -m scripts.video montar {P.arq_curto} regras`. Violações: regra 1, {len(v1)}; regra 2, {len(v2)}; regra 3, {len(v3)}.", "",
@@ -64,10 +87,12 @@ def _texto_das_regras(P, achados):
             "ou mais das palavras). O que falta é procurado em todas as gravações da mesma cena.", ""]
     txt += [f"- VIOLAÇÃO (gravada e fora do corte): {x}" for x in v2] or ["Nenhuma frase gravada ficou fora do corte."]
     txt += [""] + [f"- Sem trecho igual e sem gravação igual: {x}" for x in a2]
-    txt += ["", *l2, "", f"## Regra 3: nunca cortar antes do fim da frase ({folga:.2f} s de folga)", "",
-            f"O fim da fala é medido no nível do microfone, não na transcrição. Dentro das tomadas, os {dentro} cortes de pausa depois de fim de frase "
-            f"também deixam {folga:.2f} s depois da última palavra.", ""]
+    txt += ["", *l2, "", f"## Regra 3: nunca cortar antes do fim da frase ({folga:.2f} s depois da última palavra, {pre:.2f} s antes da primeira)", "",
+            f"O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Dentro das tomadas, os {dentro} cortes de pausa depois de fim de "
+            f"frase também deixam {folga:.2f} s depois da última palavra e {pre:.2f} s antes da seguinte.", ""]
     txt += [f"- VIOLAÇÃO: {x}" for x in v3] or ["Nenhuma violação."]
+    txt += [""] + [f"- Folga completada com tom de sala: {x}" for x in s3]
+    txt += [""] + [f"- Começo curto: {x}" for x in c3]
     txt += [""] + [f"- Corrigido: {x}" for x in a3] + ["", *l3, ""]
     return txt
 
@@ -77,7 +102,9 @@ def regras(P):
     txt = _texto_das_regras(P, achados)
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "regras.md").write_text("\n".join(txt), encoding="utf-8")
-    (v1, _), (v2, a2, _), (v3, a3, _, _) = achados
+    (v1, _), (v2, a2, _), (a3_, _, _) = achados
+    v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     dizer(f"regras: regra 1 (telas) {len(v1)} violacoes; regra 2 (frases) {len(v2)} violacoes e {len(a2)} frases sem gravacao; "
-          f"regra 3 (folga) {len(v3)} violacoes e {len(a3)} bordas estendidas -> {P.trab / 'regras.md'}")
+          f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(c3)} comecos curtos e {len(a3)} bordas estendidas "
+          f"-> {P.trab / 'regras.md'}")
     return len(v1) + len(v2) + len(v3)

@@ -4,9 +4,8 @@ import numpy as np
 
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
-from scripts.video.montar.plano import plano
+from scripts.video.montar.plano import plano, quietos
 from scripts.video.montar.tempo import inicio_das_cenas
-
 
 def _microfones(P):
     sr = P.pd.quadro.amostragem
@@ -20,11 +19,50 @@ def _microfones(P):
     return mics
 
 
-def _peca_de_voz(p, mic, spf, sr):
+def _nota_do_silencio(db, perto):
+    def nota(q):
+        return (round(float(db[int(round(q[0] * 100)):int(round(q[1] * 100))].max()) / 3), abs((q[0] + q[1]) / 2 - perto))
+    return nota
+
+
+def tom_de_sala(sr, f, mic, trecho):
+    perto, n = trecho
+    dur = n / sr + 0.08
+    for raio in (60.0, 600.0, 1e9):
+        qs = quietos(f.db, f.limiar, (max(0.0, perto - raio), perto + raio), dur)
+        if qs:
+            break
+    if not qs:
+        raise ErroDeMontagem(f"{f.nome}: nao ha {dur:.2f} s de silencio para servir de tom de sala")
+    qa, qb = min(qs, key=_nota_do_silencio(f.db, perto))
+    i = int(((qa + qb) / 2) * sr) - n // 2
+    return np.array(mic[i:i + n], dtype=np.float32) / 32768
+
+
+def _completar_com_tom(P, p, mic, x):
+    sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
+    i0 = max(0, int(round((p["tom"] - p["f0"] / fps) * sr)))
+    if i0 >= len(x):
+        return
+    larg = min(int(0.015 * sr), i0)
+    sala = tom_de_sala(sr, P.fontes[p["fonte"]], mic, (p["tom"], larg + len(x) - i0))
+    rampa = np.linspace(0.0, 1.0, larg, dtype=np.float32)
+    x[i0 - larg:i0] = x[i0 - larg:i0] * (1 - rampa) + sala[:larg] * rampa
+    x[i0:] = sala[larg:]
+
+
+def _peca_de_voz(P, p, mic):
+    q = P.pd.quadro
+    sr, fps = q.amostragem, q.fps
+    spf = sr // fps
     x = np.array(mic[p["f0"] * spf:(p["f0"] + p["n"]) * spf], dtype=np.float32) / 32768
     x = np.pad(x, (0, p["n"] * spf - len(x)))
+    if "tom" in p:
+        _completar_com_tom(P, p, mic, x)
+    ia = int(round((p["a"] - p["f0"] / fps) * sr)) if "a" in p else 0
+    ib = max(int(round((p["b"] - p["f0"] / fps) * sr)), ia + 1) if "b" in p else len(x)
     k = np.arange(len(x))
-    x *= np.clip(k / (0.010 * sr), 0, 1) * np.clip((len(x) - k) / (0.020 * sr), 0, 1)
+    x *= np.clip((k - ia) / (0.010 * sr), 0, 1) * np.clip((ib - k) / (0.020 * sr), 0, 1)
     return x
 
 
@@ -35,12 +73,10 @@ def _forca_da_peca(x, limiar):
 
 
 def _cortar_o_microfone(P, segs):
-    q = P.pd.quadro
-    spf = q.amostragem // q.fps
     mics = _microfones(P)
     partes, forca = [], {}
     for p in segs:
-        x = _peca_de_voz(p, mics[p["fonte"]], spf, q.amostragem)
+        x = _peca_de_voz(P, p, mics[p["fonte"]])
         partes.append(x)
         fala = _forca_da_peca(x, P.fontes[p["fonte"]].limiar)
         a = forca.setdefault(p["k"], [0.0, 0])

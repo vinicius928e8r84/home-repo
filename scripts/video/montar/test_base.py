@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -30,6 +31,8 @@ class Padrao(unittest.TestCase):
         self.assertEqual((self.pd.quadro.largura, self.pd.quadro.altura, self.pd.quadro.fps), (1920, 1080, 30))
         self.assertEqual(self.pd.ritmo.velocidade, 1.09)
         self.assertEqual(self.pd.ritmo.folga, 0.30)
+        self.assertEqual((self.pd.ritmo.pre, self.pd.ritmo.emenda_antes), (0.15, 0.15))
+        self.assertEqual((self.pd.ritmo.hesitacao_depois, self.pd.ritmo.hesitacao_antes), (0.07, 0.08))
         self.assertEqual(list(self.pd.zoom.niveis), [1.0, 1.12])
         self.assertEqual(self.pd.som.lufs_final, -14.0)
 
@@ -39,6 +42,14 @@ class Padrao(unittest.TestCase):
         self.assertEqual(final_video(self.pd)[-2:], ["-threads", str(self.pd.codificacao.fios_final)])
         self.assertIn("-qp", sem_perda(self.pd))
         self.assertIn("-crf", final_video(self.pd))
+
+    def test_sobrescrita_troca_so_a_chave_pedida(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "prova.json"
+            arq.write_text('{"ritmo": {"pre": 0.08}}', encoding="utf-8")
+            pd = padrao.carregar(arq)
+        self.assertEqual((pd.ritmo.pre, pd.ritmo.folga, pd.ritmo.velocidade), (0.08, 0.30, 1.09))
+        self.assertEqual(padrao.carregar().ritmo.pre, 0.15)
 
     def test_cada_carga_e_independente(self):
         self.pd.ritmo.velocidade = 2

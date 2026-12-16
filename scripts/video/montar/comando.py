@@ -75,7 +75,7 @@ def montar(parte, comando, extras=(), opcoes=None):
     arq = arq if arq.exists() else raiz / arq
     if not arq.is_file():
         raise ErroDeMontagem(f"nao achei a lista de cortes {parte}")
-    P = _modulo("parte").Parte(arq, raiz)
+    P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
     if comando == "amostra" and len(extras) < 2:
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     return executar(P, comando, list(extras), bool(opcoes.get("seguir")))

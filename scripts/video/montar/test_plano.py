@@ -14,6 +14,66 @@ class Pecas(unittest.TestCase):
         self.assertEqual(quietos(db, -40.0, (0.0, 2.2), 0.3), [(1.0, 1.4)])
         self.assertEqual(len(quietos(db, -40.0, (0.0, 2.2), 0.05)), 2)
 
+    def _parte(self, trechos, medidas):
+        from types import SimpleNamespace
+
+        from scripts.video.montar import padrao
+        return SimpleNamespace(pd=padrao.carregar(), trechos=trechos, medida=lambda t: medidas[t["i"]])
+
+    def _trecho(self, i, **mais):
+        base = {"i": i, "emenda": ".", "fixa": False, "inicio": 10.0, "fim": 12.0, "antes": 0.15}
+        return {**base, **mais}
+
+    def test_comeco_tem_o_pre_antes_da_primeira_palavra(self):
+        from scripts.video.montar.plano import _comeco
+        m = {"ini_som": 10.5, "som_antes": 9.0, "ini_fixo": False}
+        P = self._parte([self._trecho(0)], [m])
+        a, pre = _comeco(P, 0, P.trechos[0])
+        self.assertAlmostEqual(a, 10.35)
+        self.assertAlmostEqual(pre, 0.15)
+
+    def test_comeco_curto_quando_a_gravacao_nao_tem_o_pre(self):
+        from scripts.video.montar.plano import _comeco
+        m = {"ini_som": 10.5, "som_antes": 10.42, "ini_fixo": False}
+        P = self._parte([self._trecho(0)], [m])
+        a, pre = _comeco(P, 0, P.trechos[0])
+        self.assertAlmostEqual(a, 10.44)
+        self.assertLess(pre, 0.15)
+
+    def test_emenda_firme_continua_na_borda_da_lista(self):
+        from scripts.video.montar.plano import _comeco, emenda_solta
+        ms = [{"ini_som": 10.5, "fim_som": 11.0, "colada": False}, {"ini_som": 10.5, "som_antes": 9.0, "ini_fixo": False}]
+        P = self._parte([self._trecho(0, emenda=",", fim=10.9), self._trecho(1)], ms)
+        self.assertFalse(emenda_solta(P, P.trechos[0]))
+        self.assertEqual(_comeco(P, 1, P.trechos[1]), (10.0, None))
+
+    def test_fim_com_folga_e_tom_de_sala_quando_o_som_vem_logo(self):
+        from scripts.video.montar.plano import _fim
+        m = {"fim_som": 11.0, "som_depois": 11.2, "colada": False}
+        P = self._parte([self._trecho(0), self._trecho(1)], [m, m])
+        b, fixo, tom = _fim(P, 0, P.trechos[0])
+        self.assertAlmostEqual(b, 11.30)
+        self.assertFalse(fixo)
+        self.assertAlmostEqual(tom, 11.18)
+
+    def test_fim_com_gravacao_suficiente_nao_pede_tom(self):
+        from scripts.video.montar.plano import _fim
+        m = {"fim_som": 11.0, "som_depois": 13.0, "colada": False}
+        P = self._parte([self._trecho(0), self._trecho(1)], [m, m])
+        self.assertEqual(_fim(P, 0, P.trechos[0])[2], None)
+
+    def test_medida_ignora_estalo_solto_depois_da_fala(self):
+        import numpy as np
+
+        from scripts.video.montar.medida import fim_da_fala
+        db = np.full(600, -60.0, dtype=np.float32)
+        db[100:300] = -20.0
+        db[320] = -20.0
+        db[400:500] = -20.0
+        t = {"fala_fim": None, "fim": 3.0}
+        fim, depois, colada = fim_da_fala(db, -40.0, t, [{"s": 1.0, "e": 2.9}])
+        self.assertEqual((fim, depois, colada), (3.0, 4.0, False))
+
     def test_particao_da_legenda_respeita_o_teto(self):
         from scripts.video.montar import padrao
         from scripts.video.montar.legenda import partir
