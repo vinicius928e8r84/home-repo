@@ -1,0 +1,35 @@
+{
+  "fundo": "#0c0c0c",
+  "quadro": {"x0": 80, "y0": 80, "passo": 2400, "largura": 1920, "altura": 1080},
+  "cenas": [
+    {
+      "cena": 11,
+      "quadro": 8,
+      "nome": "Test coverage",
+      "pecas": [
+        {"nome": "Tests go through the interface", "caixas": [[893, 411, 724, 184]]},
+        {"nome": "Inside changes, tests still pass", "caixas": [[893, 616, 909, 76]]},
+        {"nome": "Baseline and bar 1", "caixas": [[131, 811, 120, 125], [110, 934, 710, 13]]},
+        {"nome": "Bar 2", "caixas": [[266, 710, 120, 225]]},
+        {"nome": "Bar 3", "caixas": [[402, 599, 120, 336]]},
+        {"nome": "Bar 4", "caixas": [[537, 490, 120, 445]]},
+        {"nome": "Bar 5", "caixas": [[673, 379, 120, 556]]},
+        {"nome": "Old tests of the shallow pieces: deleted", "caixas": [[891, 729, 899, 187]]}
+      ]
+    },
+    {
+      "cena": 12,
+      "quadro": 9,
+      "nome": "Next: make it testable",
+      "pecas": [
+        {"nome": "What it is", "caixas": [[116, 372, 500, 84]]},
+        {"nome": "Improve the codebase", "caixas": [[116, 480, 958, 99]]},
+        {"nome": "Make it testable", "caixas": [[116, 588, 816, 92]]},
+        {"nome": "The arrow: next", "caixas": [[965, 588, 428, 92]]},
+        {"nome": "Keep it deep", "caixas": [[116, 696, 590, 99]]},
+        {"nome": "Feedback loops", "caixas": [[116, 804, 690, 99]]},
+        {"nome": "The factory", "caixas": [[116, 912, 550, 98]]}
+      ]
+    }
+  ]
+}

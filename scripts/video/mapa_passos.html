@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mapa em passos</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: __FUNDO__; cursor: none; user-select: none; }
+#palco { position: absolute; left: 0; top: 0; width: __LARGURA__px; height: __ALTURA__px; transform-origin: 0 0; }
+.cena { position: absolute; inset: 0; display: none; }
+.cena.ativa { display: block; }
+.cena img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.capa { position: absolute; background: __FUNDO__; opacity: 1; transition: opacity 0.38s ease; }
+.capa.some { opacity: 0; }
+.quieto .capa { transition: none; }
+#ajuda { position: fixed; left: 24px; bottom: 24px; padding: 14px 18px; display: none; font: 18px/1.5 system-ui, sans-serif; color: #f2f2f2; background: #222; border-radius: 10px; }
+#ajuda.aberta { display: block; }
+</style>
+</head>
+<body class="quieto">
+<div id="palco"></div>
+<div id="ajuda">
+  <b>Peças:</b> → ou espaço ou PageDown entra a próxima; ← ou PageUp tira a última<br>
+  <b>Cena:</b> ↓ ou N a seguinte; ↑ ou P a anterior; 1 a 9 vai direto<br>
+  <b>Tela:</b> F tela cheia; ? esta ajuda
+</div>
+<script id="dados" type="application/json">__DADOS__</script>
+<script>
+const DADOS = JSON.parse(document.getElementById("dados").textContent);
+const palco = document.getElementById("palco");
+const ajuda = document.getElementById("ajuda");
+const estado = { i: 0, passos: DADOS.cenas.map(() => 0) };
+
+function criarCena(cena) {
+  const secao = document.createElement("div");
+  secao.className = "cena";
+  const imagem = document.createElement("img");
+  imagem.src = cena.imagem;
+  secao.appendChild(imagem);
+  const capas = cena.pecas.map((peca) =>
+    peca.caixas.map(([x, y, w, h]) => {
+      const capa = document.createElement("div");
+      capa.className = "capa";
+      capa.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+      secao.appendChild(capa);
+      return capa;
+    })
+  );
+  return { secao, capas };
+}
+
+const cenas = DADOS.cenas.map(criarCena);
+cenas.forEach(({ secao }) => palco.appendChild(secao));
+
+function encaixar() {
+  const escala = Math.min(innerWidth / DADOS.largura, innerHeight / DADOS.altura);
+  const x = (innerWidth - DADOS.largura * escala) / 2;
+  const y = (innerHeight - DADOS.altura * escala) / 2;
+  palco.style.transform = `translate(${x}px, ${y}px) scale(${escala})`;
+}
+
+function desenhar(animar) {
+  document.body.classList.toggle("quieto", !animar);
+  cenas.forEach(({ secao, capas }, i) => {
+    secao.classList.toggle("ativa", i === estado.i);
+    capas.forEach((caixas, p) => caixas.forEach((capa) => capa.classList.toggle("some", p < estado.passos[i])));
+  });
+  const cena = DADOS.cenas[estado.i];
+  document.title = `cena ${cena.cena} · ${estado.passos[estado.i]}/${cena.pecas.length}`;
+  history.replaceState(null, "", `#cena=${cena.cena}&passo=${estado.passos[estado.i]}`);
+}
+
+function irParaCena(i, animar) {
+  estado.i = Math.max(0, Math.min(DADOS.cenas.length - 1, i));
+  desenhar(animar);
+}
+
+function mudarPasso(delta) {
+  const total = DADOS.cenas[estado.i].pecas.length;
+  estado.passos[estado.i] = Math.max(0, Math.min(total, estado.passos[estado.i] + delta));
+  desenhar(true);
+}
+
+function lerHash() {
+  const partes = new URLSearchParams(location.hash.slice(1));
+  const i = DADOS.cenas.findIndex((c) => String(c.cena) === partes.get("cena"));
+  if (i < 0) return;
+  const total = DADOS.cenas[i].pecas.length;
+  estado.passos[i] = Math.max(0, Math.min(total, Number(partes.get("passo")) || 0));
+  irParaCena(i, false);
+}
+
+const ACOES = {
+  ArrowRight: () => mudarPasso(1),
+  " ": () => mudarPasso(1),
+  PageDown: () => mudarPasso(1),
+  ArrowLeft: () => mudarPasso(-1),
+  PageUp: () => mudarPasso(-1),
+  ArrowDown: () => irParaCena(estado.i + 1, false),
+  n: () => irParaCena(estado.i + 1, false),
+  ArrowUp: () => irParaCena(estado.i - 1, false),
+  p: () => irParaCena(estado.i - 1, false),
+  f: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
+  "?": () => ajuda.classList.toggle("aberta"),
+};
+
+addEventListener("keydown", (evento) => {
+  if (evento.repeat || evento.ctrlKey || evento.altKey || evento.metaKey) return;
+  const tecla = evento.key.length === 1 ? evento.key.toLowerCase() : evento.key;
+  const numero = Number(tecla);
+  const acao = ACOES[tecla] || (numero >= 1 && numero <= 9 ? () => irParaCena(numero - 1, false) : null);
+  if (!acao) return;
+  evento.preventDefault();
+  acao();
+});
+addEventListener("resize", encaixar);
+addEventListener("hashchange", lerHash);
+encaixar();
+lerHash();
+desenhar(false);
+</script>
+</body>
+</html>
