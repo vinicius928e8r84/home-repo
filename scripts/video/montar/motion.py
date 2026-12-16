@@ -82,15 +82,17 @@ def linha(tamanho, pontos, c="cinza", traco=4):
     return im
 
 
-def forma(tamanho, raio, fundo, poligonos, lado=None):
+def forma(tamanho, poligonos, estilo=None):
+    e = {"raio": 0, "fundo": "fundo", "lado": None, **(estilo or {})}
     k = 4
     w, h = tamanho
+    lado = e["lado"] or w
     im = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, w * k - 1, h * k - 1), raio * k, fill=cor(fundo) + (255,))
+    d.rounded_rectangle((0, 0, w * k - 1, h * k - 1), e["raio"] * k, fill=cor(e["fundo"]) + (255,))
     for p in poligonos:
         d.polygon([(x * k, y * k) for x, y in p["pontos"]], fill=cor(p["cor"]) + (255,))
-    return im.resize((lado or w, round((lado or w) * h / w)), Image.LANCZOS)
+    return im.resize((lado, round(lado * h / w)), Image.LANCZOS)
 
 
 def suave(p):

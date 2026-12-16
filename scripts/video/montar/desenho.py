@@ -50,7 +50,7 @@ def _barra(d, raiz):
 
 
 def _forma(d, raiz):
-    return motion.forma(d["tamanho"], d.get("raio", 0), d.get("fundo", "fundo"), d["poligonos"], d.get("lado"))
+    return motion.forma(d["tamanho"], d["poligonos"], {k: d[k] for k in ("raio", "fundo", "lado") if k in d})
 
 
 def _cartao(d, raiz):

@@ -82,25 +82,33 @@ def resolver(P, m, contexto):
             "ancora": m.get("ancora"), "tela": m.get("tela"), "furo": m.get("furo_margem", [140, 30]), "fundido": float(m.get("fundido", 0.0)), "els": els}
 
 
+def _partir_nas_bordas(segs, m, fps):
+    i = 0
+    while i < len(segs):
+        for borda in (m["a"], m["b"]):
+            _partir(segs, i, borda, fps)
+        i += 1
+
+
+def _marcar_um(s, mi, m, fps):
+    a, b = s["t"], s["t"] + s["n"] / fps
+    if a >= m["b"] - 1e-6 or b <= m["a"] + 1e-6:
+        return
+    if s.get("cob") is not None:
+        raise ErroDeMontagem(f"motion {m['nome']}: cai em cima de um mapa em tela cheia (cobertura) na cena {s['cena']}")
+    s.setdefault("mot", []).append(mi)
+    if m["tela"] and m["a"] - 1e-6 <= a and b <= m["b"] + 1e-6:
+        s["tela"] = m["tela"]
+
+
 def _marcar(P, segs):
     fps = P.pd.quadro.fps
     for m in P.motions:
         if m["tela"] or m["painel"]:
-            i = 0
-            while i < len(segs):
-                for borda in (m["a"], m["b"]):
-                    _partir(segs, i, borda, fps)
-                i += 1
+            _partir_nas_bordas(segs, m, fps)
     for s in segs:
-        a, b = s["t"], s["t"] + s["n"] / fps
         for mi, m in enumerate(P.motions):
-            if a >= m["b"] - 1e-6 or b <= m["a"] + 1e-6:
-                continue
-            if s.get("cob") is not None:
-                raise ErroDeMontagem(f"motion {m['nome']}: cai em cima de um mapa em tela cheia (cobertura) na cena {s['cena']}")
-            s.setdefault("mot", []).append(mi)
-            if m["tela"] and m["a"] - 1e-6 <= a and b <= m["b"] + 1e-6:
-                s["tela"] = m["tela"]
+            _marcar_um(s, mi, m, fps)
 
 
 def animar(P, segs):

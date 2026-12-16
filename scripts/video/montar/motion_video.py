@@ -107,7 +107,8 @@ class Pintor:
             self.imgs[chave] = desenho.imagem_de(d, self.P.raiz)
         return self.imgs[chave]
 
-    def _por(self, quadro, m, e, img, st):
+    def _por(self, quadro, peca, img, st):
+        m, e = peca
         p, pul, niv = st
         img, dx, dy, alfa, esc = motion.entrada(img, e["efeito"], p)
         w0, h0 = img.size
@@ -124,31 +125,39 @@ class Pintor:
             x, y = x + self.g["dx"], y + self.g["dy"]
         _colar(quadro, img, x, y)
 
-    def quadro(self, t):
+    def _estado(self, t):
         ativos, estado = [], []
         for mi, m in enumerate(self.ms):
             if not m["a"] - 1e-6 <= t < m["b"] - 1e-6:
                 continue
             ativos.append((mi, m))
             estado.append(("painel", mi, self._quanto(m, t)) if m["painel"] else ())
-            for ei, e in enumerate(m["els"]):
+            for e in m["els"]:
                 st = estado_de(e, t)
                 estado.append(st if e["d"].get("tipo") != "video" or st is None else st + (t,))
+        return ativos, estado
+
+    def _pintar_um(self, quadro, ativo, estados, t):
+        mi, m = ativo
+        if m["painel"]:
+            quadro.alpha_composite(self._fundido(self._painel(mi, m), m, t))
+        for ei, (e, st) in enumerate(zip(m["els"], estados)):
+            if st is None:
+                continue
+            img = self._img((mi, ei), e, t)
+            if img is not None:
+                self._por(quadro, (m, e), img, st[:3])
+
+    def quadro(self, t):
+        ativos, estado = self._estado(t)
         if estado == self.ultimo[0]:
             return self.ultimo[1]
         quadro = Image.new("RGBA", (self.q.largura, self.q.altura), (0, 0, 0, 0))
         k = 0
         for mi, m in ativos:
-            if m["painel"]:
-                quadro.alpha_composite(self._fundido(self._painel(mi, m), m, t))
-            k += 1
-            for ei, e in enumerate(m["els"]):
-                st, k = estado[k], k + 1
-                if st is None:
-                    continue
-                img = self._img((mi, ei), e, t)
-                if img is not None:
-                    self._por(quadro, m, e, img, st[:3])
+            n = len(m["els"])
+            self._pintar_um(quadro, (mi, m), estado[k + 1:k + 1 + n], t)
+            k += 1 + n
         self.ultimo = (estado, quadro.tobytes())
         return self.ultimo[1]
 
