@@ -13,7 +13,7 @@ Nesta ordem: o dono **espontâneo** na câmera, com a personalidade dele; o **in
 ## As quatro regras-base
 
 1. **Ensaiar e gravar são sessões separadas.** O ensaio repete à vontade e é onde o inglês melhora. A gravação só captura: a cena inteira, com as palavras do dono, em no máximo 3 tomadas.
-2. **Uma ferramenta só.** Todo passo repetível é um comando de `scripts/video/`. O agente julga (qual tomada, que peça revelar) e registra o motivo; ele escreve código só dentro de `scripts/video/`, com teste.
+2. **Uma ferramenta só.** Todo passo repetível é um comando de `scripts/video/`. O agente julga (qual tomada, que peça revelar) e registra o motivo; ele escreve código só dentro de `scripts/video/`, com teste. Comando novo nasce por ticket.
 3. **Trava em toda etapa.** Do roteiro à publicação, cada etapa tem checagens que reprovam sozinhas, param a etapa e dizem o conserto. A lista está em [`travas.md`](travas.md). Nada chega ao dono com erro que o código consegue achar.
 4. **Medir é trabalho de script.** As travas de fala e de imagem rodam por código, na máquina, sem modelo de IA e sem custo por tomada. A IA entra onde há julgamento: propor o mapa de prosódia uma vez por roteiro, escolher os takes, editar.
 
@@ -26,7 +26,7 @@ O alvo é o tempo do dono numa parte de 6 a 7 minutos: 2h45 no total.
 | 1 Ideia | O dono fala; a IA resume | Um áudio do dono de 5 a 10 min | `ideia.md`: a promessa em 1 frase, para quem é, de 5 a 8 cenas com 1 linha cada, a prova real que aparece | O dono aprova a promessa e a ordem | 15 min |
 | 2 Roteiro e mapa | Um worker escreve; `voz` confere; o dono comenta | `ideia.md`, a transcrição do áudio, o perfil de voz, a lista de termos difíceis | O mapa de fala, o mapa de prosódia e o mapa em passos no tldraw | `voz` dá zero problemas; toda frase escrita tem o mapa de prosódia completo; cada termo difícil tem dica e saída segura; cada cena do mapa abre em tela cheia; o dono aprova o roteiro e o mapa de prosódia em até 2 rodadas | 45 min |
 | 3 Ensaio | O dono; a página de ensaio ouve e registra | O mapa de fala e o mapa de prosódia aprovado, com o áudio fatiado | O registro do ensaio e os termos que ainda não saem | Cada cena saiu inteira uma vez, sem recomeçar; cada termo difícil foi entendido em 2 de 3 tentativas | 25 min |
-| 4 Gravação | O dono; `cena` confere o ambiente e cada tomada; `inventario` carimba a sessão | O mapa de fala, o mapa de prosódia, o mapa em passos e o OBS no padrão | Um arquivo por tomada, o registro, o carimbo da sessão | Toda cena tem uma tomada verde; nenhuma passou de 3 tomadas; o carimbo não acusa cena faltando | 45 min |
+| 4 Gravação | O dono; `cena` confere o ambiente e cada tomada; `inventario` carimba a sessão | O mapa de fala, o mapa de prosódia, o mapa em passos e o OBS no padrão | Um arquivo por tomada, o registro, o carimbo da sessão | Toda cena tem uma tomada verde ou está em `regravar.md`; nenhuma passou de 3 tomadas; o carimbo não acusa cena faltando | 45 min |
 | 5 Takes | `candidatas`, `medir` e `folhas` preparam; o Gemini 4 Neon escolhe, por `assistir`, pela assinatura do dono; `checar` aprova | Os arquivos e o registro da gravação | `escolhas.json` e `regravar.md` | As 3 regras do dono passam e toda cena ou frase tem uma escolha com motivo | 0 min |
 | 6 Edição | `montar`, com o padrão de edição; o editor escreve só a lista de revelação | `escolhas.json`, o padrão, o mapa | Vídeo 1080p, legenda, capítulos, rascunho de newsletter e artigo | `montar` terminou sem violação das 3 regras | 0 min |
 | 7 Revisão | `conferir`; o revisor por IA, quando houver um escolhido; depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
@@ -59,9 +59,7 @@ Cada frase escrita tem um **mapa de prosódia**: a palavra forte, os blocos, a e
 2. `voz` confere por código que ele está completo.
 3. O dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`.
 
-Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. O que o dono diz na hora, fora das frases escritas, não tem mapa: é medido pela faixa de tom, pelo ritmo e pelas pausas.
-
-O tom de conversa e o mapa de prosódia estão descritos em [`fala.md`](fala.md).
+Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. O tom de conversa e o mapa de prosódia estão descritos em [`fala.md`](fala.md).
 
 Termo que quem assiste não conhece entra na lista de termos novos do roteiro, e ganha explicação na edição.
 
@@ -86,7 +84,11 @@ Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP d
 
 **Antes da primeira tomada,** `cena` confere o ambiente: o OBS na cena certa, em 1080p e 30 quadros; o microfone ativo; a câmera com imagem; o disco com espaço; o nome do arquivo no padrão. Depois grava 10 s de teste e mede o ruído de fundo, o volume e o estouro do som.
 
-O dono grava a cena inteira e avança o mapa pela tecla enquanto fala. Errou no meio: recomeça a cena, nunca a frase. Cada tomada tem uma **intenção**, anunciada por `cena` e gravada no registro:
+O dono grava a cena inteira e avança o mapa pela tecla enquanto fala. Errou no meio: recomeça a cena, nunca a frase.
+
+**O teste da próxima gravação.** O dono escolheu testar antes de adotar (decisão 1 do ADR). Nas cenas 9 a 12 da parte 2, metade das cenas é gravada do jeito novo, ensaiada antes e inteira, e a outra metade do jeito antigo, ponto a ponto, atrás da frase modelo. Cada tomada leva a `variante` no registro. No lado ponto a ponto, `cena` conta as 3 tomadas por ponto. A retro compara os dois lados, e o jeito que ganhar vira o padrão.
+
+Cada tomada tem uma **intenção**, anunciada por `cena` e gravada no registro:
 
 1. **segura**: as âncoras como estão no mapa de fala;
 2. **conversacional**: como ele contaria a um amigo;
@@ -101,7 +103,7 @@ Depois de cada tomada, `cena` roda no PC e responde em até 30 s. É script, do 
 - **Articulação:** os termos difíceis, as consoantes finais, as vogais e as terminações "s" e "ed".
 - **Imagem e som:** a câmera seguiu viva, sem quadro preto nem parado; som e imagem andam juntos; a tela é a esperada; o microfone só tem a voz dele.
 
-A tomada é verde quando a cobertura, os termos difíceis, a imagem e o som passam. A prosódia não reprova a tomada: ela aponta as frases vermelhas para o dono regravar ainda no clima, e desempata a escolha na etapa de takes. Na 3ª tomada, `cena` manda seguir, e a cena vai para `regravar.md` se nenhuma ficou verde.
+A tomada é verde quando a cobertura, os termos difíceis, a imagem e o som passam. A prosódia não reprova a tomada: ela aponta as frases vermelhas para o dono regravar ainda no clima, e desempata a escolha na etapa de takes. Na 3ª tomada, `cena` manda seguir, e a cena vai para `regravar.md` se nenhuma ficou verde. As etapas 5 e 6 seguem com as cenas verdes; a parte só vai à revisão do dono com `regravar.md` sem cena faltando, ou com a cena cortada por ele.
 
 Os limites de verde, amarelo e vermelho são valores de partida, acertados com o ouvido do dono na primeira gravação.
 
@@ -119,9 +121,9 @@ As 3 regras do dono, que `checar` confere:
 
 1. a tela só troca (do mapa para o terminal ou outra janela) quando o roteiro pede;
 2. toda frase do roteiro que foi gravada está no corte;
-3. o corte espera o dono concluir a frase: 0,30 s de folga depois da última palavra.
+3. o corte respeita a frase inteira: 0,15 s de folga antes da primeira palavra e 0,30 s depois da última, medidos no som.
 
-`checar` confere também, pelo som e pelos tempos das palavras: toda frase tem escolha e nenhum trecho cai sobre outro; há 0,15 s de folga antes da primeira palavra; e a duração do trecho combina com o número de palavras, porque trecho longo demais esconde tentativa repetida.
+`checar` confere também, pelo som e pelos tempos das palavras: toda frase tem escolha e nenhum trecho cai sobre outro; e a duração do trecho combina com o número de palavras, porque trecho longo demais esconde tentativa repetida.
 
 `candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços), `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado.
 
@@ -129,11 +131,11 @@ As 3 regras do dono, que `checar` confere:
 
 **Pela assinatura, sem API.** O teste de 15/12 rodou pela API paga. Em 16/12 o dono decidiu zero API: o Gemini é usado pela assinatura dele (Google AI Ultra). O caminho (Gemini CLI com login Google, Antigravity ou outro) está em pesquisa, e o relatório sai em `/home/factory/video-dados/gemini-assinatura/relatorio.md`. API paga só como último recurso, com o ok do dono.
 
-**Desempate por prosódia.** As medidas de prosódia de cada tentativa vão no pedido. Entre tentativas completas vale a de melhor prosódia, e o motivo cita a medida. A frase difícil, com muitas tentativas ou com emenda, é pedida duas vezes; se as duas respostas diferem, o worker da etapa decide pela folha.
+**Desempate por prosódia.** As medidas de prosódia de cada tentativa vão no pedido. Entre tentativas completas vale a de melhor prosódia, e o motivo cita a medida. A frase difícil, com muitas tentativas ou com emenda, é pedida duas vezes; se as duas respostas diferem, `checar` acusa a frase.
 
-**Emenda.** Quando nenhuma tentativa serve inteira, a escolha junta trechos de tentativas diferentes: o final bem falado de uma com a segunda metade de outra. A emenda é a exceção e segue as 3 regras: cada trecho termina com a palavra inteira, a junção cai numa pausa, e os dois trechos mostram a mesma tela. `checar` mede isso em cada emenda, e o painel conta as emendas por parte.
+**Emenda.** Quando nenhuma tentativa serve inteira, a escolha junta trechos de tentativas diferentes: o final bem falado de uma com a segunda metade de outra. A emenda é a exceção. Ela passa nas 3 regras do dono e em mais três: cada trecho termina com a palavra inteira, a junção cai numa pausa, e os dois trechos mostram a mesma tela. `checar` mede isso em cada emenda, e o painel conta as emendas por parte.
 
-**O worker da etapa** roda os comandos, grava cada escolha no registro e abre a folha de toda frase em que `checar` acusa a resposta do Neon: letra que não existe, trecho fora da tentativa, frase do roteiro incompleta, emenda fora de pausa, tentativa completa de prosódia melhor deixada de lado sem motivo. `checar` também reprova frase sem pedido respondido e número sem origem no registro.
+**O worker da etapa não escolhe.** Ele roda os comandos e grava cada escolha no registro. Quando `checar` acusa a resposta do Neon (letra que não existe, trecho fora da tentativa, frase do roteiro incompleta, emenda fora de pausa, tentativa completa de prosódia melhor deixada de lado sem motivo, duas respostas diferentes), ele devolve a frase ao Neon com o motivo. Se a resposta nova também reprova, a frase vai ao dono, com as tentativas lado a lado, ou para `regravar.md`. A folha é apoio e auditoria: mostra quadros e medidas, sem som, e não decide escolha. `checar` também reprova frase sem pedido respondido e número sem origem no registro.
 
 `regravar.md` lista as cenas sem tomada verde e até 3 momentos da parte que ganham com mais personalidade.
 
@@ -155,7 +157,7 @@ São três níveis, nesta ordem. Cada comentário, de qualquer nível, é uma li
 
 ## 8 Publicação
 
-Antes de enviar, `publicar` confere o arquivo final (resolução, codec e duração) e o que vai com ele: título, descrição, capítulos que batem com as cenas, miniatura e legenda `.srt`. Ele envia pela API do YouTube e sempre declara a privacidade, porque a API publica como público quando o campo falta. A publicação sobe uma escada de dois degraus:
+Antes de enviar, `publicar` confere o arquivo final (resolução, compressão e duração) e o que vai com ele: título, descrição, capítulos que batem com as cenas, miniatura e legenda `.srt`. Ele envia pela API do YouTube e sempre declara a privacidade, porque a API publica como público quando o campo falta. A publicação sobe uma escada de dois degraus:
 
 1. **O dono libera.** O vídeo sobe como não listado; o dono confere o link e torna público.
 2. **Agendado.** O vídeo sobe privado com data e hora de publicação (`publishAt`) e sai sozinho.
@@ -164,12 +166,7 @@ O processo começa no degrau 1. O dono passa ao degrau 2 quando as publicações
 
 ## 9 Retro da parte e o ciclo
 
-Cada parte é uma volta do ciclo, e cada volta muda a seguinte:
-
-```
-roteiro → ensaio → gravação e carimbo → takes → edição → travas
-→ revisão → publicação → retro curta → uma mudança na próxima parte
-```
+Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte.
 
 **Toda correção do dono ganha um destino.** Na retro, cada comentário dele na revisão é classificado:
 

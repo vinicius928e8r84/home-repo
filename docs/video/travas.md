@@ -64,21 +64,21 @@ No carimbo da sessão:
 
 ## 5 Takes: `checar`
 
-- As 3 regras do dono: a tela só troca quando o roteiro pede; toda frase gravada está no corte; 0,30 s de folga depois da última palavra.
-- 0,15 s de folga antes da primeira palavra, medidos no som.
+- As 3 regras do dono: a tela só troca quando o roteiro pede; toda frase gravada está no corte; 0,15 s de folga antes da primeira palavra e 0,30 s depois da última, medidos no som.
 - Toda frase tem escolha, e nenhum trecho cai sobre outro.
 - A duração do trecho combina com o número de palavras.
 - Desempate por prosódia: entre tentativas completas, a escolhida é a de melhor prosódia, ou o motivo diz por que não.
-- A frase difícil foi pedida duas vezes, e as duas respostas batem ou o worker decidiu.
+- A frase difícil foi pedida duas vezes, e as duas respostas batem. Frase acusada volta ao Neon com o motivo; reprovada de novo, vai ao dono ou para `regravar.md`.
 - Emenda: cada trecho termina com a palavra inteira, a junção cai numa pausa, e os dois trechos mostram a mesma tela.
 - Auditoria: letra que existe, trecho dentro da tentativa, pedido respondido, número com origem no registro.
 
 ## 6 Edição e 7 Revisão: `montar` e `conferir`
 
-`montar` para se as 3 regras do dono falham. `conferir` roda no vídeo pronto:
+`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3. `conferir` roda no vídeo pronto:
 
-- As 3 regras do dono, de novo.
+- As 3 regras do dono, de novo, com as duas folgas medidas no som do vídeo.
 - Só os originais em 1080p entram, nunca a cópia leve.
+- Uma compressão só, no padrão do dono, lida do arquivo pelo ffprobe: h264 em 1920×1080 a 30 quadros; na linha de configuração que o x264 grava, `crf=14.0` e os valores de `tune film`; som AAC a 320k.
 - Som: voz em -14 LUFS, pico abaixo de -1 dBFS, sem salto de volume entre um trecho e o seguinte.
 - Som e imagem com menos de 40 ms de diferença em cada trecho.
 - Emenda sem estalo no som e sem pulo na imagem.
@@ -91,9 +91,9 @@ No carimbo da sessão:
 
 ## 8 Publicação: `publicar`
 
-- O arquivo final abre e tem a resolução, o codec e a duração esperados.
+- O arquivo final abre, tem a duração esperada e passa de novo na trava da compressão.
 - Título, descrição, miniatura e legenda `.srt` existem; os capítulos batem com as cenas.
-- A privacidade está declarada no envio.
+- A privacidade está declarada no envio. No degrau 1, ela é "não listado": nada fica público sem o dono.
 
 ## Como uma trava nasce
 
