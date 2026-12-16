@@ -33,7 +33,8 @@ def amostrar(video, provas, taxa):
     cmd = FF + ["-i", str(video), "-an", "-vf", f"fps={taxa},scale={LARGURA}:{ALTURA}:flags=area", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     tamanho = LARGURA * ALTURA * 3
-    classes, mudou, escuro, anterior = [], [], [], None
+    classes, mudou, escuro, canto, anterior = [], [], [], [], None
+    y0, x0 = int(ALTURA * LIMITES["imagem"]["canto_y"]), int(LARGURA * LIMITES["imagem"]["canto_x"])
     while True:
         b = p.stdout.read(tamanho)
         if len(b) < tamanho:
@@ -43,12 +44,13 @@ def amostrar(video, provas, taxa):
         classes.append(classificar(q, provas))
         mudou.append(0.0 if anterior is None else float((np.abs(g - anterior) > 20).mean()))
         escuro.append(float(g.mean()))
+        canto.append(float(g[y0:, x0:].std()))
         anterior = g
     p.stdout.close()
     p.wait()
     if not classes:
         raise ErroDeConferencia(f"não consegui ler as imagens de {video}")
-    return {"taxa": taxa, "classes": classes, "mudou": np.array(mudou), "brilho": np.array(escuro)}
+    return {"taxa": taxa, "classes": classes, "mudou": np.array(mudou), "brilho": np.array(escuro), "canto": np.array(canto)}
 
 
 def corridas(mascara, taxa):
@@ -65,8 +67,8 @@ def corridas(mascara, taxa):
 def quadros_ruins(imagem):
     lim = LIMITES["imagem"]
     t = imagem["taxa"]
-    camera = [c == "camera" for c in imagem["classes"]]
-    quieto = [camera[i] and imagem["mudou"][i] < lim["fracao_congelado"] for i in range(len(camera))]
+    com_rosto = [c == "camera" or (c in lim["classes_com_rosto"] and imagem["canto"][i] >= lim["rosto_no_canto_dp"]) for i, c in enumerate(imagem["classes"])]
+    quieto = [com_rosto[i] and imagem["mudou"][i] < lim["fracao_congelado"] for i in range(len(com_rosto))]
     congelado = [(a, b) for a, b in corridas(quieto, t) if b - a >= lim["parado_s"]]
     preto = [(a, b) for a, b in corridas(imagem["brilho"] < lim["brilho_preto"], t) if b - a >= lim["preto_s"]]
     return preto, congelado

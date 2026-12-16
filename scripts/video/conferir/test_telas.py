@@ -39,10 +39,39 @@ class Classe(unittest.TestCase):
         import numpy as np
 
         self.assertEqual(imagem.corridas([False, True, True, False, True], 2), [(0.5, 1.5), (2.0, 2.5)])
-        im = {"taxa": 2, "mudou": np.array([0.1, 0.0, 0.0, 0.0, 0.1]), "classes": ["camera"] * 5, "brilho": np.full(5, 100.0)}
+        im = {"taxa": 2, "mudou": np.array([0.1, 0.0, 0.0, 0.0, 0.1]), "classes": ["camera"] * 5, "brilho": np.full(5, 100.0), "canto": np.full(5, 50.0)}
         self.assertEqual(imagem.maior_parado(im), (0.5, 2.0))
         preto, congelado = imagem.quadros_ruins({**im, "brilho": np.full(5, 1.0)})
         self.assertEqual(len(preto), 1)
+
+
+@exige_numpy
+class Congelado(unittest.TestCase):
+    def imagem(self, classe, mudou, canto):
+        import numpy as np
+
+        n = len(mudou)
+        return {"taxa": 1, "mudou": np.array(mudou), "classes": [classe] * n, "brilho": np.full(n, 100.0), "canto": np.full(n, canto)}
+
+    def test_camera_parada_por_3_s_e_congelada(self):
+        _, congelado = imagem.quadros_ruins(self.imagem("camera", [0.1, 0.0, 0.0, 0.0, 0.0, 0.1], 5.0))
+        self.assertEqual(congelado, [(1.0, 5.0)])
+
+    def test_mapa_com_rosto_no_canto_e_imagem_toda_igual_por_3_s_e_congelado(self):
+        _, congelado = imagem.quadros_ruins(self.imagem("mapa", [0.1, 0.0, 0.0, 0.0, 0.0, 0.1], 50.0))
+        self.assertEqual(congelado, [(1.0, 5.0)])
+
+    def test_mapa_com_rosto_que_se_mexe_nao_e_congelado(self):
+        self.assertEqual(imagem.quadros_ruins(self.imagem("mapa", [0.01] * 6, 50.0))[1], [])
+
+    def test_slide_sem_rosto_no_canto_parado_por_muito_tempo_nao_e_congelado(self):
+        self.assertEqual(imagem.quadros_ruins(self.imagem("mapa", [0.0] * 8, 3.0))[1], [])
+
+    def test_terminal_parado_nao_conta_mesmo_com_o_canto_cheio(self):
+        self.assertEqual(imagem.quadros_ruins(self.imagem("terminal", [0.0] * 8, 50.0))[1], [])
+
+    def test_menos_de_2_s_nao_chega_a_congelar(self):
+        self.assertEqual(imagem.quadros_ruins(self.imagem("mapa", [0.1, 0.0, 0.1], 50.0))[1], [])
 
 
 @exige_numpy
@@ -111,3 +140,20 @@ class TrocaNoTempoCerto(unittest.TestCase):
             item = self.conferir(quando)
             self.assertEqual(item["estado"], "falha", quando)
             self.assertTrue(any("o roteiro não pede troca aí" in d for d in item["detalhes"]))
+
+
+@exige_numpy
+class Rostos(unittest.TestCase):
+    def conferir(self, quantos):
+        c = SimpleNamespace(parte=SimpleNamespace(telas=TELAS), rel=Relatorio())
+        achados = [("rosto", float(i), 1.0) for i in range(quantos)]
+        with mock.patch.object(telas, "rostos", return_value=achados), mock.patch.object(telas, "reais_antes_dos_10s", return_value=[]), \
+                mock.patch.object(telas, "codigo_sem_zoom", return_value=[]), mock.patch.object(telas.img, "maior_parado", return_value=(0.0, 1.0)), \
+                mock.patch.object(telas.img, "quadros_ruins", return_value=([], [])):
+            telas.conferir_estilo_de_imagem(c, {})
+        return c.rel.itens[0]
+
+    def test_tres_trechos_de_rosto_passam_e_dois_reprovam(self):
+        self.assertEqual(self.conferir(3)["estado"], "ok")
+        self.assertEqual(self.conferir(2)["estado"], "falha")
+        self.assertEqual(self.conferir(0)["estado"], "falha")

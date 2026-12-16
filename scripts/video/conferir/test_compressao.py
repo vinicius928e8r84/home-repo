@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
+from types import SimpleNamespace
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
@@ -50,3 +51,40 @@ class Lidos(unittest.TestCase):
 
     def test_comando_do_padrao_do_montar_traz_tudo(self):
         self.assertEqual(compressao.problemas_do_comando(Namespace(comando_montar=None)), [])
+
+
+@exige_numpy
+class Trava(unittest.TestCase):
+    def conferir(self, linha=LINHA, imagem=IMAGEM, som=SOM, comando=None):
+        from scripts.video.conferir.base import Relatorio
+
+        with tempfile.TemporaryDirectory() as pasta:
+            arq = Path(pasta) / "v.mp4"
+            arq.write_bytes(b"x264 - core 164 - options: " + linha.encode() + b"\x00")
+            c = SimpleNamespace(rel=Relatorio(), video=arq, op=Namespace(comando_montar=comando), sonda=lambda: {"streams": [imagem, som]})
+            compressao.conferir_compressao(c)
+        return [i["estado"] for i in c.rel.itens]
+
+    def test_arquivo_no_padrao_passa_as_tres(self):
+        self.assertEqual(self.conferir(), ["ok", "ok", "ok"])
+
+    def test_crf_18_reprova_a_imagem_e_so_ela(self):
+        self.assertEqual(self.conferir(linha=LINHA.replace("crf=14.0", "crf=18.0")), ["falha", "ok", "ok"])
+
+    def test_som_a_128k_reprova_o_som_e_so_ele(self):
+        self.assertEqual(self.conferir(som={**SOM, "bit_rate": "130000"}), ["ok", "falha", "ok"])
+
+    def test_comando_com_192k_reprova_o_comando(self):
+        self.assertEqual(self.conferir(comando="-preset slow -crf 14 -tune film -b:a 192k"), ["ok", "ok", "falha"])
+
+    def test_nunca_vira_aviso(self):
+        estados = self.conferir(linha="cabac=1", imagem={**IMAGEM, "width": 1280}, som={**SOM, "channels": 1}, comando="-preset fast")
+        self.assertEqual(estados, ["falha", "falha", "falha"])
+
+    def test_cada_valor_do_x264_que_o_dono_pediu_e_conferido(self):
+        from scripts.video.conferir.base import LIMITES
+
+        pedidos = LIMITES["compressao"]["x264"]
+        self.assertEqual(set(pedidos), {"crf", "subme", "ref", "trellis", "rc_lookahead", "deblock", "psy_rd"})
+        for chave, valor in pedidos.items():
+            self.assertEqual(self.conferir(linha=LINHA.replace(f"{chave}={valor}", f"{chave}=0")), ["falha", "ok", "ok"], chave)

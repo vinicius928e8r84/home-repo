@@ -78,7 +78,7 @@ class Salto(unittest.TestCase):
 
         from scripts.video.conferir.base import Relatorio
         c = SimpleNamespace(parte=object(), rel=Relatorio())
-        with mock.patch.object(som, "nivel_por_trecho", return_value=[(i + 1, n) for i, n in enumerate(niveis)]):
+        with mock.patch.object(som, "nivel_por_trecho", return_value=[(i + 1, n, 3.0) for i, n in enumerate(niveis)]):
             som.conferir_salto(c)
         return c.rel.itens[0]
 
@@ -94,3 +94,45 @@ class Salto(unittest.TestCase):
         from scripts.video.conferir.base import LIMITES
         self.assertEqual(LIMITES["som"]["salto_db"], 3.0)
         self.assertEqual(self.conferir([-20.0, -23.5])["estado"], "falha")
+
+
+@exige_numpy
+class TrechoBaixo(unittest.TestCase):
+    def db(self, nivel_do_terceiro):
+        import numpy as np
+
+        db = np.full(4000, -60.0)
+        db[0:600] = -15.0
+        db[800:1400] = -16.0
+        db[1600:2200] = nivel_do_terceiro
+        return db
+
+    def medir(self, nivel):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from scripts.video.conferir.base import Relatorio
+        trechos = [{"num": n, "t0": a, "t1": a + 3.0} for n, a in ((1, 0.0), (2, 4.0), (3, 8.0))]
+        c = SimpleNamespace(parte=object(), rel=Relatorio(), db=lambda: self.db(nivel))
+        with mock.patch.object(som, "trechos_no_video", return_value=trechos):
+            som.conferir_salto(c)
+        return c.rel.itens[0]
+
+    def test_trecho_inteiro_a_20_db_abaixo_reprova_em_vez_de_sumir_da_conta(self):
+        item = self.medir(-36.0)
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("do trecho 2 para o 3", item["detalhes"][0])
+
+    def test_trecho_com_o_mesmo_volume_passa(self):
+        self.assertEqual(self.medir(-16.5)["estado"], "ok")
+
+    def test_trecho_de_mais_de_1_s_sem_fala_que_se_meça_reprova_e_diz_qual(self):
+        from unittest import mock
+
+        db = self.db(-60.0)
+        db[1600:2200] = -60.0
+        db[1600:1630] = -20.0
+        with mock.patch.object(TrechoBaixo, "db", return_value=db):
+            item = self.medir(-60.0)
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("trecho 3 (3.0 s): sem fala que dê para medir", item["detalhes"][0])

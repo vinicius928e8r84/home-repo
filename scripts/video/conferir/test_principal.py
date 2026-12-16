@@ -31,3 +31,17 @@ class Principal(unittest.TestCase):
         item = next(i for i in c.rel.itens if i["nome"].startswith("6 pausa"))
         self.assertEqual(item["estado"], SEM)
         self.assertIn("#208", item["texto"])
+
+
+@exige_numpy
+class SemLista(unittest.TestCase):
+    def test_sem_a_lista_de_cortes_o_que_depende_dela_sai_como_nao_medido_em_cada_grupo(self):
+        c = SimpleNamespace(rel=Relatorio(), quer=lambda g: True)
+        principal.sem_lista_de_cortes(c)
+        self.assertEqual([(i["grupo"], i["estado"]) for i in c.rel.itens], [(g, SEM) for g in ("som", "regras", "sincronia", "fala")])
+        self.assertIn("--parte", c.rel.itens[0]["texto"])
+
+    def test_grupo_nao_pedido_nao_aparece(self):
+        c = SimpleNamespace(rel=Relatorio(), quer=lambda g: g == "som")
+        principal.sem_lista_de_cortes(c)
+        self.assertEqual([i["grupo"] for i in c.rel.itens], ["som"])

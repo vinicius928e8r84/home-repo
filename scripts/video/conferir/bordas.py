@@ -37,7 +37,7 @@ def _medir(fala, tr):
 
 def _linha(tr, valores):
     antes, depois, _ = valores
-    return f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t0'])}): {antes:.2f} s antes da fala e {depois:.2f} s depois"
+    return f"trecho {tr['num']} (cena {tr['cena']}, corte em {mmss(tr['t1'])}): {antes:.2f} s antes da fala e {depois:.2f} s depois"
 
 
 def comeco_curto(tr, antes, pre, tol):

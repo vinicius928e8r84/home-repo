@@ -56,6 +56,13 @@ class Som(unittest.TestCase):
                 sincronia.conferir_sincronia(c)
             self.assertEqual(c.rel.itens[0]["estado"], esperado, audio)
 
+    def test_o_atraso_e_o_do_som_menos_o_da_imagem(self):
+        for audio, video, esperado in ((0.080, 0.050, "ok"), (0.100, 0.098, "ok"), (0.050, 0.100, "falha"), (0.098, 0.0, "falha")):
+            c = SimpleNamespace(parte=object(), rel=Relatorio(), sonda=lambda a=audio, v=video: self.sonda(a, v))
+            with mock.patch.object(sincronia, "medir_pecas", return_value=[{"t": 1.0, "trecho": 1, "som": 1.0, "corr": 0.9, "imagem": 1.0}]):
+                sincronia.conferir_sincronia(c)
+            self.assertEqual(c.rel.itens[0]["estado"], esperado, (audio, video))
+
     def test_diferenca_acima_de_40_ms_reprova(self):
         c = SimpleNamespace(parte=object(), rel=Relatorio(), sonda=lambda: self.sonda(0.0))
         medidas = [{"t": 10.0, "trecho": 3, "som": 55.0, "corr": 0.9, "imagem": 5.0}, {"t": 20.0, "trecho": 4, "som": 8.0, "corr": 0.9, "imagem": 2.0}]

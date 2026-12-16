@@ -41,14 +41,21 @@ def conferir_volume(c):
     c.rel.trava("som", "pico abaixo de −1 dBFS", altos, f"pico {pico:.1f} dBFS (verdadeiro e de amostra, o maior dos dois)")
 
 
+def mediana_da_fala(seg, corte):
+    fala = seg[seg >= corte]
+    return float(np.median(fala)) if len(fala) > LIMITES["som"]["quadros_minimos"] else None
+
+
 def nivel_por_trecho(c):
     db = c.db()
     corte = limiar_de_fala(db)
     saida = []
     for tr in trechos_no_video(c.parte):
         seg = db[int(tr["t0"] / PASSO):int(tr["t1"] / PASSO)]
-        seg = seg[seg >= corte]
-        saida.append((tr["num"], float(np.median(seg)) if len(seg) > 40 else None))
+        nivel = mediana_da_fala(seg, corte)
+        if nivel is None and len(seg):
+            nivel = mediana_da_fala(seg, limiar_de_fala(seg))
+        saida.append((tr["num"], nivel, tr["t1"] - tr["t0"]))
     return saida
 
 
@@ -56,11 +63,13 @@ def conferir_salto(c):
     if c.parte is None:
         c.rel.sem_medida("som", "sem salto de volume entre trechos", "sem a lista de cortes (--parte) não sei onde cada trecho começa")
         return
-    niveis = [n for n in nivel_por_trecho(c) if n[1] is not None]
-    teto = LIMITES["som"]["salto_db"]
+    todos = nivel_por_trecho(c)
+    niveis = [n for n in todos if n[1] is not None]
+    teto, minimo = LIMITES["som"]["salto_db"], LIMITES["som"]["trecho_sem_fala_s"]
+    mudos = [f"trecho {n[0]} ({n[2]:.1f} s): sem fala que dê para medir" for n in todos if n[1] is None and n[2] >= minimo]
     saltos = [f"do trecho {a[0]} para o {b[0]}: {abs(b[1] - a[1]):.1f} dB (mediana da fala {a[1]:.1f} → {b[1]:.1f} dB)" for a, b in zip(niveis, niveis[1:]) if abs(b[1] - a[1]) > teto]
     maior = max((abs(b[1] - a[1]) for a, b in zip(niveis, niveis[1:])), default=0.0)
-    c.rel.trava("som", f"sem salto de volume maior que {teto:.0f} dB entre trechos", saltos, f"maior diferença entre trechos vizinhos {maior:.1f} dB, em {len(niveis)} trechos")
+    c.rel.trava("som", f"sem salto de volume maior que {teto:.0f} dB entre trechos", saltos + mudos, f"maior diferença entre trechos vizinhos {maior:.1f} dB, em {len(niveis)} trechos")
 
 
 def estalos(x, i0, i1):

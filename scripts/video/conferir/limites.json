@@ -41,7 +41,9 @@
     "abaixo_do_forte_whoosh_db": 10.0,
     "whoosh_depois_s": 0.35,
     "whoosh_antes_s": 0.35,
-    "fala_na_emenda_s": 0.03
+    "fala_na_emenda_s": 0.03,
+    "quadros_minimos": 40,
+    "trecho_sem_fala_s": 1.0
   },
   "bordas": {
     "tolerancia_s": 0.03,
@@ -108,7 +110,14 @@
       120,
       1300,
       700
-    ]
+    ],
+    "classes_com_rosto": [
+      "camera",
+      "mapa"
+    ],
+    "canto_x": 0.7,
+    "canto_y": 0.6,
+    "rosto_no_canto_dp": 20.0
   },
   "fala": {
     "ppm_maximo": 165,

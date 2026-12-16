@@ -41,6 +41,10 @@ class Trechos(unittest.TestCase):
         saida = self.listar([trecho("a", 1.0, 3.0, ","), trecho("a", 3.01, 5.0)], [seg(0, 0.0, 30, f0=0), seg(1, 1.0, 30, f0=30)])
         self.assertEqual([t["continua"] for t in saida], [True, False])
 
+    def test_corte_com_enxerto_de_tom_de_sala_nao_continua_mesmo_com_o_vao_de_0_02_s(self):
+        saida = self.listar([trecho("a", 1.0, 3.0), trecho("a", 3.0199, 5.0)], [seg(0, 0.0, 30, f0=0, tom=0.75), seg(1, 1.0, 30, f0=30)])
+        self.assertEqual([t["continua"] for t in saida], [False, False])
+
     def test_corte_de_verdade_ou_outra_gravacao_nao_continua(self):
         saida = self.listar([trecho("a", 1.0, 3.0, ","), trecho("a", 3.5, 5.0), trecho("b", 5.0, 6.0)], [seg(0, 0.0, 30, f0=0), seg(1, 1.0, 30, f0=30), seg(2, 2.0, 30, f0=60)])
         self.assertEqual([t["continua"] for t in saida], [False, False, False])

@@ -86,11 +86,11 @@ No carimbo da sessão:
   - imagem h264, perfil High, 1920×1080 a 30 quadros;
   - na linha de opções que o x264 grava no arquivo, `crf=14.0`, os valores do `slow` (`subme=8`, `ref=5`, `trellis=2`, `rc_lookahead=50`) e os do `tune film` (`deblock=1:-1:-1`, `psy_rd=1.00:0.15`);
   - som AAC estéreo a 48 kHz, com taxa medida de pelo menos 256k. A taxa lida fica abaixo da pedida: 320k pedidos deram 275k lidos em 30 s do som do corte 3. Os 320k são conferidos no comando de `montar`, gravado no registro.
-- Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte.
+- Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte (um trecho todo baixo, ou mudo por mais de 1 s, também reprova).
 - Som e imagem com menos de 40 ms de diferença em cada trecho. O `conferir` mede também o início de cada faixa no arquivo (`start_time`): som atrasado por `-itsoffset` ou por lista de edição reprova mesmo que as amostras estejam no lugar, e a conta do som do vídeo já leva esse atraso.
 - Emenda sem estalo no som e sem pulo na imagem.
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque.
-- Nenhum anúncio de tomada sobrou; nenhum quadro preto ou parado.
+- Nenhum anúncio de tomada sobrou; nenhum quadro preto ou parado (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
 - Ritmo: a imagem muda pelo menos a cada 8 s, e cada peça do mapa entra na palavra dela.
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](estilo.md).

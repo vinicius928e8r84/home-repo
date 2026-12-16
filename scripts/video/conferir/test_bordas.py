@@ -72,7 +72,7 @@ class Folgas(unittest.TestCase):
     def test_corte_no_meio_da_frase_sem_silencio_depois_reprova(self):
         rel = self.conferencia(self.trecho(1.0, 3.0, ","), [(1.2, 2.95), (3.0, 4.0)])
         self.assertEqual(rel.itens[0]["estado"], "falha")
-        self.assertIn("trecho 1", rel.itens[0]["detalhes"][0])
+        self.assertIn("trecho 1 (cena 1, corte em 00:03.00)", rel.itens[0]["detalhes"][0])
 
     def test_virgula_com_silencio_de_30_cs_passa(self):
         rel = self.conferencia(self.trecho(1.0, 3.0, ","), [(1.2, 2.5), (6.0, 7.0)])

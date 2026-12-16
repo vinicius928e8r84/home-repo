@@ -20,7 +20,7 @@ def trechos_no_video(P):
         t = P.trechos[k]
         prox = P.trechos[k + 1] if k + 1 < len(P.trechos) else None
         saida.append({
-            "continua": prox is not None and prox["fonte"] == t["fonte"] and abs(prox["inicio"] - t["fim"]) < LIMITES["bordas"]["continua_s"],
+            "continua": prox is not None and prox["fonte"] == t["fonte"] and "tom" not in ss[-1] and abs(prox["inicio"] - t["fim"]) < LIMITES["bordas"]["continua_s"],
             "k": k, "num": k + 1, "cena": t["cena"], "emenda": t["emenda"], "tela": t["tela"], "texto": t["texto"],
             "t0": ss[0]["t"] / vel, "t1": (ss[-1]["t"] + ss[-1]["n"] / fps) / vel, "pre_plano": ss[0].get("pre"),
             "gravado_depois": ss[-1].get("gravado"), "enxerto": enxerto_de_tom(ss[-1], fps),
