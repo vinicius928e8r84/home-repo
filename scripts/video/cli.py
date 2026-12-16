@@ -29,7 +29,6 @@ def construir_parser():
     med.add_argument("--inicio", type=float, default=0.0, help="início do trecho, em segundos")
     med.add_argument("--fim", type=float, help="fim do trecho, em segundos")
     med.add_argument("--fortes", default="", help="palavras que devem sair fortes, separadas por vírgula")
-    med.add_argument("--modelo", default=medir.transcricao.MODELO)
     med.add_argument("--threads", type=int, default=medir.transcricao.THREADS, help="threads do faster-whisper")
     med.add_argument("--saida", help="grava o resultado completo (com as palavras) neste arquivo JSON")
     return parser
@@ -77,7 +76,7 @@ def comando_medir(args):
         escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
         return 2
     fortes = tuple(f.strip() for f in args.fortes.split(",") if f.strip())
-    opcoes = medir.Opcoes(args.faixa, args.inicio, args.fim, args.modelo, args.threads, fortes)
+    opcoes = medir.Opcoes(args.faixa, args.inicio, args.fim, args.threads, fortes)
     resultado = medir.medir(args.arquivos, opcoes)
     if args.saida:
         medir.escrever(resultado, args.saida)

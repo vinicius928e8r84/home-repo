@@ -25,7 +25,6 @@ class Opcoes:
     faixa: int = 1
     inicio: float = 0.0
     fim: Optional[float] = None
-    modelo: str = transcricao.MODELO
     threads: int = transcricao.THREADS
     fortes: tuple = ()
 
@@ -71,7 +70,7 @@ def processar_arquivo(arquivo, motor, opcoes, pasta):
 
 
 def entradas_de(arquivos, opcoes):
-    motor = transcricao.carregar_modelo(opcoes.modelo, opcoes.threads)
+    motor = transcricao.carregar_modelo(opcoes.threads)
     with audio.pasta_de_trabalho() as pasta:
         return [processar_arquivo(a, motor, opcoes, pasta) for a in arquivos]
 
@@ -80,7 +79,8 @@ def resultado(entradas, opcoes):
     por_arquivo = [{**e, "medidas": medidas_de([e], opcoes.fortes)} for e in entradas]
     return {
         "ferramenta": FERRAMENTA,
-        "modelo": opcoes.modelo,
+        "modelo": transcricao.MODELO,
+        "modelo_revisao": transcricao.REVISAO,
         "faixa_de_audio": opcoes.faixa,
         "medidas": medidas_de(entradas, opcoes.fortes),
         "arquivos": por_arquivo,
