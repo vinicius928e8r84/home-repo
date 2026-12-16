@@ -2,8 +2,9 @@ import re
 
 import numpy as np
 
-from scripts.video.montar.base import norm
+from scripts.video.montar.base import dizer, norm
 from scripts.video.montar.plano import palavras_no_corte, plano
+from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
 
 SEM_CUSTO = 1e17
@@ -96,7 +97,7 @@ def _linhas(b, pd):
 
 
 def _palavra_no_texto(w, destaques, lg):
-    if norm(w["w"]) in destaques or re.search(r"\d", w["w"]) or norm(w["w"]) in set(lg.numeros):
+    if w.get("forte") or norm(w["w"]) in destaques or re.search(r"\d", w["w"]) or norm(w["w"]) in set(lg.numeros):
         return "{\\c" + lg.destaque + "}" + w["w"] + "{\\c&HFFFFFF&}"
     return w["w"]
 
@@ -109,7 +110,7 @@ def _bloco(P, b, contexto):
     tela = next((s["tela"] for s in segs if s["t"] <= b[0]["t"] < s["t"] + s["n"] / fps), segs[-1]["tela"])
     txt = [" ".join(_palavra_no_texto(w, destaques, lg) for w in ln) for ln in linhas]
     return {"ini": b[0]["t"] / vel - lg.entra_antes, "fim": b[-1]["e"] / vel + lg.resto, "texto": "\\N".join(txt), "tela": tela,
-            "puro": " / ".join(" ".join(w["w"] for w in ln) for ln in linhas)}
+            "puro": " / ".join(" ".join(w["w"] for w in ln) for ln in linhas), "fortes": sum(1 for w in b if w.get("forte"))}
 
 
 def _acertar_fins(out, total_na_tela, lg):
@@ -122,7 +123,11 @@ def _acertar_fins(out, total_na_tela, lg):
 
 def blocos(P):
     segs, total = plano(P)
-    falas = _falas(P, palavras_no_corte(P))
+    pal = palavras_no_corte(P)
+    achadas = marcar_fortes(P, pal)
+    if achadas and achadas[1] < achadas[0]:
+        dizer(f"prosodia: {achadas[0] - achadas[1]} de {achadas[0]} frases do mapa nao foram achadas no corte (sem destaque de palavra forte nelas)")
+    falas = _falas(P, pal)
     destaques = {norm(x) for x in P.cfg.get("destaques", [])}
     out = [_bloco(P, b, (segs, destaques)) for fala in falas for b in partir(fala, P.pd.legenda.bloco, P.pd, (1.0, True))]
     _acertar_fins(out, total / P.pd.ritmo.velocidade, P.pd.legenda)

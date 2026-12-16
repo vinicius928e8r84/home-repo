@@ -25,10 +25,11 @@ def _nota_do_silencio(db, perto):
     return nota
 
 
-def tom_de_sala(sr, f, mic, trecho):
+def tom_de_sala(P, f, mic, trecho):
     perto, n = trecho
-    dur = n / sr + 0.08
-    for raio in (60.0, 600.0, 1e9):
+    sr, tz = P.pd.quadro.amostragem, P.pd.som.tom_de_sala
+    dur = n / sr + tz.folga
+    for raio in tz.raios:
         qs = quietos(f.db, f.limiar, (max(0.0, perto - raio), perto + raio), dur)
         if qs:
             break
@@ -44,8 +45,8 @@ def _completar_com_tom(P, p, mic, x):
     i0 = max(0, int(round((p["tom"] - p["f0"] / fps) * sr)))
     if i0 >= len(x):
         return
-    larg = min(int(0.015 * sr), i0)
-    sala = tom_de_sala(sr, P.fontes[p["fonte"]], mic, (p["tom"], larg + len(x) - i0))
+    larg = min(int(P.pd.som.tom_de_sala.transicao * sr), i0)
+    sala = tom_de_sala(P, P.fontes[p["fonte"]], mic, (p["tom"], larg + len(x) - i0))
     rampa = np.linspace(0.0, 1.0, larg, dtype=np.float32)
     x[i0 - larg:i0] = x[i0 - larg:i0] * (1 - rampa) + sala[:larg] * rampa
     x[i0:] = sala[larg:]
@@ -62,7 +63,7 @@ def _peca_de_voz(P, p, mic):
     ia = int(round((p["a"] - p["f0"] / fps) * sr)) if "a" in p else 0
     ib = max(int(round((p["b"] - p["f0"] / fps) * sr)), ia + 1) if "b" in p else len(x)
     k = np.arange(len(x))
-    x *= np.clip((k - ia) / (0.010 * sr), 0, 1) * np.clip((ib - k) / (0.020 * sr), 0, 1)
+    x *= np.clip((k - ia) / (P.pd.som.rampa_entra * sr), 0, 1) * np.clip((ib - k) / (P.pd.som.rampa_sai * sr), 0, 1)
     return x
 
 

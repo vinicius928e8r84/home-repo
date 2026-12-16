@@ -109,7 +109,7 @@ def _filtro_de_mapa(P, t, p):
     cad = [f"drawbox={x0}:{y0}:{x1 - x0}:{y1 - y0}:{cor}:t=fill"
            for c in pintar_de(P, P.fontes[t["fonte"]].video) for x0, y0, x1, y1 in cortar_caixa(c, perfil)]
     rev = revelacoes(P).get(p["cena"])
-    if rev and g["nota"] is not None and g["nota"] >= P.cfg.get("nota_minima", 0.55):
+    if rev and g["nota"] is not None and g["nota"] >= P.cfg.get("nota_minima", P.pd.revelacao.nota_minima):
         cad += _da_revelacao(P, p, (g, perfil, cor, rev))
     if d is None or z == 1.0 or not g["zoom_ok"]:
         return ",".join(cad) or "null"

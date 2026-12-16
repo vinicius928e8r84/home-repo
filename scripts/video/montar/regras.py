@@ -77,7 +77,7 @@ def _texto_das_regras(P, achados):
     (v1, l1), (v2, a2, l2), (a3_, l3, dentro) = achados
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     folga, pre = P.pd.ritmo.folga, P.pd.ritmo.pre
-    minimo = P.cfg.get("cobertura_minima", 0.6)
+    minimo = P.cfg.get("cobertura_minima", P.pd.regras.cobertura_minima)
     txt = [f"# {P.cfg.get('titulo', P.nome)}: as três regras do dono", "",
            f"Gerado por `python -m scripts.video montar {P.arq_curto} regras`. Violações: regra 1, {len(v1)}; regra 2, {len(v2)}; regra 3, {len(v3)}.", "",
            "## Regra 1: nunca trocar de tela se o roteiro não pede", ""]

@@ -62,7 +62,8 @@ def _folha(P, arq, lote, fonte):
 def folha(P, arq=None, passo=None):
     arq = Path(arq) if arq else P.saida
     dur = _duracao(arq)
-    passo = passo or (5.0 if dur > 120 else 2.0)
+    fl = P.pd.folha
+    passo = passo or (fl.passo_longo if dur > fl.passo_longo_acima_de else fl.passo_curto)
     fonte = ImageFont.truetype(str(FONTES / "NotoSans-SemiBold.ttf"), 18)
     ts = [passo / 2 + i * passo for i in range(int(dur / passo))] or [dur / 2]
     pasta = P.raiz / "folhas" / P.nome

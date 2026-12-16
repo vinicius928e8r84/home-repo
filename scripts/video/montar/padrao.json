@@ -29,13 +29,26 @@
     ],
     "cobertura_z0": 1.16,
     "cobertura_avanco": 0.035,
+    "cobertura_antes": 0.1,
+    "cobertura_depois": 0.25,
     "rodape": 190,
     "em_cima_max": 400
   },
   "revelacao": {
     "duracao": 0.38,
     "adianto": 0.1,
-    "apagado": 0.22
+    "apagado": 0.22,
+    "nota_minima": 0.55
+  },
+  "regras": {
+    "cobertura_minima": 0.6,
+    "janela_por_palavra": 2.2,
+    "janela_minima": 10
+  },
+  "folha": {
+    "passo_curto": 2.0,
+    "passo_longo": 5.0,
+    "passo_longo_acima_de": 120
   },
   "legenda": {
     "linha": 26,
@@ -49,6 +62,7 @@
     "fonte": "Noto Sans ExtraBold",
     "tamanho": 58,
     "contorno": 4.5,
+    "sombra": 2,
     "margem_lado": 60,
     "margem_baixo": 58,
     "fade_entra": 80,
@@ -130,6 +144,17 @@
     "lufs_musica": -35.5,
     "lufs_final": -14.0,
     "lufs_antes_do_limite": -14.3,
+    "tom_de_sala": {
+      "transicao": 0.015,
+      "raios": [
+        60.0,
+        600.0,
+        1000000000.0
+      ],
+      "folga": 0.08
+    },
+    "rampa_entra": 0.01,
+    "rampa_sai": 0.02,
     "whoosh_pico": 0.22,
     "whoosh_antes": 0.3,
     "voz_no_mix": 0.7071,

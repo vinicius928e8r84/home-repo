@@ -48,7 +48,9 @@ escolhe os takes.
   `regras.md` lista o "começo curto".
 - **Fim de trecho**: 0,30 s depois da última palavra (regra 3); mais 0,15 s no fim de uma cena e mais 0,50 s no fim do vídeo.
   Se a gravação tem menos silêncio que isso antes da fala seguinte, a imagem segue a gravação e o som do que falta é **tom de
-  sala** do próprio original (um trecho quieto da mesma gravação, com 15 ms de transição), sem pegar a sílaba seguinte. O
+  sala** do próprio original: um trecho quieto da mesma gravação, procurado a até 60 s do corte (depois a até 600 s, depois em
+  toda a gravação), com 15 ms de transição, sem pegar a sílaba seguinte. O tom nunca vem de outra gravação, e um estalo solto
+  (menos de 30 ms) depois da fala não conta como sílaba vizinha. Esses números são `som.tom_de_sala`. O
   som corta na hora exata do começo e do fim, e a imagem no quadro (1/30 s).
 - **Pausas dentro da tomada**: hesitação de mais de 0,26 s no meio da frase vira 0,15 s (0,07 s de saída + 0,08 s de entrada,
   `hesitacao_depois` e `hesitacao_antes`); pausa depois de fim de frase vira 0,45 s (0,30 s de folga + 0,15 s de entrada).
@@ -76,7 +78,8 @@ escolhe os takes.
   (regra 1); ou quando o roteiro pede um detalhe do mapa que na gravação ficou pequeno demais para ler.
 - No mapa em tela cheia o quadro entra em até 116% do tamanho que caberia, e **avança 3,5%** devagar, da caixa de partida
   à de chegada, do começo ao fim do trecho. Os 190 px de baixo ficam livres para a legenda.
-- A cobertura começa 0,10 s antes da palavra de entrada e acaba 0,25 s depois da palavra de saída (ou no fim da cena).
+- A cobertura começa 0,10 s antes da palavra de entrada e acaba 0,25 s depois da palavra de saída (ou no fim da cena)
+  (`zoom.cobertura_antes` e `zoom.cobertura_depois`).
 - Câmera em tela cheia só onde o roteiro pede "só eu" (a abertura).
 
 ## 6. Revelação progressiva
@@ -94,7 +97,7 @@ próprio desenho do mapa**.
   reaparece quando a imagem troca.
 - No mapa gravado, as caixas são desenhadas uma vez, sobre um quadro de referência da cena. Em cada tomada o `montar` mede
   quanto o desenho está deslocado em relação à referência (nota de encaixe de 0 a 1) e leva as caixas junto. Com nota
-  abaixo de 0,55 a tomada fica sem revelação (tudo à vista), para nunca tapar o lugar errado. As caixas nunca passam por
+  abaixo de 0,55 (`revelacao.nota_minima`) a tomada fica sem revelação (tudo à vista), para nunca tapar o lugar errado. As caixas nunca passam por
   cima do dono.
 
 ## 7. Legenda e etiqueta de cena
@@ -106,11 +109,16 @@ próprio desenho do mapa**.
 - Cada bloco fica **no mínimo 1,10 s** na tela (a média fica perto de 2,1 s) e continua 0,45 s depois da última palavra;
   só some antes disso se o próximo bloco chegar. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
-- Fonte **Noto Sans ExtraBold, 58 px**, branca, contorno preto de 4,5 px e sombra de 2 px. Entrada de 0,08 s e saída de
+- Fonte **Noto Sans ExtraBold, 58 px**, branca, contorno preto de 4,5 px e sombra de 2 px (`legenda.sombra`). Entrada de 0,08 s e saída de
   0,06 s.
 - Posição: embaixo, a 58 px da borda, centrada na tela. Quando o dono está no canto direito (mapa gravado, navegador,
   VS Code), o centro vai para x = 800 (`legenda_x`), para não passar por cima dele.
-- **Uma só cor de destaque**: amarelo (250, 204, 56) nos números e nas palavras-chave da parte (lista `destaques`).
+- **Uma só cor de destaque**: amarelo (250, 204, 56) nos números, nas palavras-chave da parte (lista `destaques`) e na **palavra
+  forte** de cada frase, tirada do mapa de prosódia congelado (`prosodia.json`, formato do `voz`). O mapa é o arquivo da chave
+  `prosodia` da lista de cortes ou, sem ela, o `prosodia.json` ao lado do arquivo `roteiro`. Cada frase do mapa é procurada no
+  corte pelas palavras de conteúdo (a mesma busca da regra 2, com a mesma cobertura mínima) e as palavras de `forte` dentro
+  dela ficam em destaque. Sem mapa, a legenda sai igual à de antes; um mapa pedido que não existe é erro. O `legendas` avisa
+  quantas frases do mapa não foram achadas no corte.
 
 **Etiqueta de cena**:
 
@@ -156,6 +164,7 @@ Chaves da parte (o `montar` lê a lista de cortes pelo caminho dado, relativo à
 | `cenas` | Por número: `nome`, `telas` (a sequência que o roteiro pede), `revelar` (referência + elementos com `caixa` e deixa `na`), `nao_gravada`. |
 | `coberturas` | Mapas em tela cheia: `cena`, deixas `de` e `ate`, `imagem`, `de_caixa`, `para_caixa`, `elementos`. |
 | `destaques` | Palavras-chave que ficam em amarelo na legenda. |
+| `prosodia` | Mapa de prosódia congelado (opcional): as palavras de `forte` de cada frase ficam em amarelo. Padrão: `prosodia.json` ao lado do `roteiro`. |
 | `etiqueta_base`, `primeira_sem_etiqueta` | Numeração da etiqueta de cena; em `cenas`, `sem_etiqueta` tira a etiqueta de uma cena. |
 | `musica` | Arquivo de música (opcional). |
 
@@ -169,7 +178,7 @@ sem montar), `tela` (só se fugir da regra de `tela_de`), `antes` (silêncio ant
 ## 10. Conferência antes de entregar
 
 1. `regras`: zero violações, ou cada violação listada em `notas.md` para decisão.
-2. `folha`: folhas de contato em `folhas/<parte>/` (um quadro a cada 5 s); olhar zoom, legenda, etiqueta e revelação.
+2. `folha`: folhas de contato em `folhas/<parte>/` (um quadro a cada 2 s; 5 s se o vídeo passa de 120 s); olhar zoom, legenda, etiqueta e revelação.
 3. `final` imprime resolução, taxa e volume: tem de dar 1920x1080, 30 quadros por segundo e -14 LUFS (±0,3).
 4. `lista`: `<saida>-lista-de-cortes.md` com o arquivo de origem de cada trecho.
 
@@ -181,11 +190,13 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 |---|---|---|
 | `quadro` | 1920x1080, 30 quadros por segundo, áudio a 48 kHz | 2 |
 | `ritmo` | velocidade 1,09x, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
-| `zoom` | níveis 100% e 112%, âncora, avanço do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
-| `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%) | 6 |
-| `legenda` | blocos, linhas, tempos, fonte, contorno, margens, cor de destaque, palavras fracas e números | 7 |
+| `zoom` | níveis 100% e 112%, âncora, avanço e janela (0,10 s antes, 0,25 s depois) do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
+| `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%), nota mínima do encaixe (0,55) | 6 |
+| `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase | 1 |
+| `folha` | passo da folha de contato (2 s; 5 s quando o vídeo passa de 120 s) | 10 |
+| `legenda` | blocos, linhas, tempos, fonte, contorno, margens, sombra, cor de destaque, palavras fracas e números | 7 |
 | `etiqueta` | fonte, cor roxa, margens, entrada, saída, duração | 7 |
-| `som` | níveis da voz e da música, ganhos por tomada, whoosh, filtros de voz, limitador, base da música gerada | 8 |
+| `som` | níveis da voz e da música, ganhos por tomada, tom de sala (transição de 15 ms, raios de 60 s, 600 s e toda a gravação), rampas da borda do som, whoosh, filtros de voz, limitador, base da música gerada | 8 |
 | `codificacao` | fios, clipes por vez, parâmetros do x264 sem perda e do final, áudio AAC | 2 |
 
 ## 12. Código

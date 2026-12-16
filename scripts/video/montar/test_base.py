@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from scripts.video.montar import padrao
-from scripts.video.montar.base import caminho_de, final_video, mmss, norm, par, sem_perda
+from scripts.video.montar.base import ErroDeMontagem, caminho_de, final_video, mmss, norm, par, sem_perda
 from scripts.video.montar.texto import conteudo, fim_de_frase, melhor_janela
 
 
@@ -50,6 +50,14 @@ class Padrao(unittest.TestCase):
             pd = padrao.carregar(arq)
         self.assertEqual((pd.ritmo.pre, pd.ritmo.folga, pd.ritmo.velocidade), (0.08, 0.30, 1.09))
         self.assertEqual(padrao.carregar().ritmo.pre, 0.15)
+
+    def test_sobrescrita_com_chave_que_nao_existe_e_recusada(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "prova.json"
+            arq.write_text('{"ritmo": {"pree": 0.08}}', encoding="utf-8")
+            with self.assertRaises(ErroDeMontagem) as erro:
+                padrao.carregar(arq)
+        self.assertIn("ritmo.pree", str(erro.exception))
 
     def test_cada_carga_e_independente(self):
         self.pd.ritmo.velocidade = 2

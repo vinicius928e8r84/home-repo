@@ -66,7 +66,7 @@ def _contexto(P):
     for i, w in enumerate(pal):
         por_cena.setdefault(w["cena"], []).append(i)
     return SimpleNamespace(P=P, segs=segs, pal=pal, fluxo=[conteudo(w["w"]) for w in pal], por_cena=por_cena,
-                           grav=_gravacoes(P), minimo=float(P.cfg.get("cobertura_minima", 0.6)))
+                           grav=_gravacoes(P), minimo=float(P.cfg.get("cobertura_minima", P.pd.regras.cobertura_minima)))
 
 
 def _no_corte(x, c, alvo, jan):
@@ -122,7 +122,8 @@ def regra_frases(P):
         alvo = set(conteudo(fr))
         if not alvo:
             continue
-        jan = max(10, int(2.2 * len(fr.split())))
+        rg = P.pd.regras
+        jan = max(rg.janela_minima, int(rg.janela_por_palavra * len(fr.split())))
         cob, onde = _no_corte(x, c, alvo, jan)
         if cob >= x.minimo:
             linhas.append(f"| {c} | {fr} | {cob:.0%} | {onde} | |")

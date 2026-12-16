@@ -33,7 +33,7 @@ def _estilos(P):
     estilos = []
     for cx in centros:
         ml, mr = (0, largura - 2 * cx) if cx <= meio else (2 * cx - largura, 0)
-        estilos.append(f"Style: Fala{cx},{lg.fonte},{lg.tamanho},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,{lg.contorno},2,2,"
+        estilos.append(f"Style: Fala{cx},{lg.fonte},{lg.tamanho},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,{lg.contorno},{lg.sombra},2,"
                        f"{ml + lg.margem_lado},{mr + lg.margem_lado},{lg.margem_baixo},1")
     et = P.pd.etiqueta
     estilos.append(f"Style: Cena,{et.fonte},{et.tamanho},&H00FFFFFF,&H00FFFFFF,{et.cor},{et.cor},0,0,0,0,100,100,{et.espacamento},0,3,{et.contorno},0,9,"
@@ -73,4 +73,6 @@ def legendas(P):
     (P.trab / "legendas.ass").write_text(cab + "\n".join(ev) + "\n", encoding="utf-8")
     dur = [b["fim"] - b["ini"] for b in bs]
     maior = max(len(x) for b in bs for x in b["puro"].split(" / "))
-    dizer(f"legendas: {len(bs)} blocos, {np.mean(dur):.2f} s na tela em media (o menor {min(dur):.2f} s), ate {maior} caracteres por linha")
+    fortes = sum(b["fortes"] for b in bs)
+    mapa = f", {fortes} palavras fortes do mapa de prosodia em destaque" if fortes else ""
+    dizer(f"legendas: {len(bs)} blocos, {np.mean(dur):.2f} s na tela em media (o menor {min(dur):.2f} s), ate {maior} caracteres por linha{mapa}")
