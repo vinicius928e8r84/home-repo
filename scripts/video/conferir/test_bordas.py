@@ -2,9 +2,11 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts.video.conferir import bordas
-from scripts.video.conferir.base import Relatorio
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import bordas
+    from scripts.video.conferir.base import Relatorio
 
 
 def db_com_fala(trechos, n=2000):

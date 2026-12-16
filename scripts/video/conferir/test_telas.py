@@ -2,9 +2,11 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts.video.conferir import imagem, telas
-from scripts.video.conferir.base import Relatorio
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import imagem, telas
+    from scripts.video.conferir.base import Relatorio
 
 TELAS = {"camera": {"zoom": "quadro"}, "mapa": {"zoom": "dono", "prova": {"rgb": [11, 11, 11], "caixa": [400, 6, 1600, 34], "min": 0.9}},
          "mapa cheio": {"zoom": "nenhum", "conta_como": "mapa"}, "terminal": {"zoom": "quadro", "conta_como": "terminal"}}
@@ -38,6 +40,7 @@ class Classe(unittest.TestCase):
         self.assertEqual(len(preto), 1)
 
 
+@exige_numpy
 class Trocas(unittest.TestCase):
     def test_esperado_junta_pecas_da_mesma_tela(self):
         P = SimpleNamespace(telas=TELAS)
@@ -70,6 +73,7 @@ class Trocas(unittest.TestCase):
             self.assertEqual(telas.reais_antes_dos_10s(c, im), [])
 
 
+@exige_numpy
 class SemLista(unittest.TestCase):
     def test_rostos_vistos_pelas_classes_do_video(self):
         im = {"taxa": 6, "classes": ["camera"] * 60 + ["mapa"] * 600 + ["camera"] * 3 + ["mapa"] * 20}

@@ -4,9 +4,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts.video.conferir import fala, ouvidos
-from scripts.video.conferir.base import Relatorio
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import fala, ouvidos
+    from scripts.video.conferir.base import Relatorio
 
 ASS = """[Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -20,6 +22,7 @@ def palavras(texto, t0=0.0, passo=0.4):
     return [{"palavra": w, "inicio": t0 + i * passo, "fim": t0 + i * passo + 0.3} for i, w in enumerate(texto.split())]
 
 
+@exige_numpy
 class Texto(unittest.TestCase):
     def test_repeticao_de_sete_palavras_e_achada(self):
         ouvido = {"palavras": palavras("so the map shows every step you take now. later the map shows every step you take now again")}
@@ -37,6 +40,7 @@ class Texto(unittest.TestCase):
         self.assertEqual(c.rel.itens[1]["estado"], "falha")
 
 
+@exige_numpy
 class Legenda(unittest.TestCase):
     def conferir(self, ass, ouvido):
         with tempfile.TemporaryDirectory() as pasta:
@@ -72,6 +76,7 @@ class Trechos(unittest.TestCase):
         self.assertEqual(len(escolhidos), 10)
 
 
+@exige_numpy
 class Frases(unittest.TestCase):
     def conferir(self, falado, avisadas=()):
         P = SimpleNamespace(cfg={"cobertura_minima": 0.6}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6, janela_minima=8, janela_por_palavra=1.5)))
@@ -96,6 +101,7 @@ class Frases(unittest.TestCase):
         self.assertEqual([i["estado"] for i in itens], ["ok", "aviso"])
 
 
+@exige_numpy
 class LegendaDoPlano(unittest.TestCase):
     def conferir(self, feitos):
         pedidos = [{"ini": 1.0, "puro": "I built three / tools"}, {"ini": 3.0, "puro": "and shipped one"}]

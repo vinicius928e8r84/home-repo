@@ -1,9 +1,12 @@
 import unittest
 
-from scripts.video.conferir.base import FALHA, OK, SEM, Relatorio, indice, limiar_de_fala, mmss, nivel_db
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir.base import FALHA, OK, SEM, Relatorio, indice, limiar_de_fala, mmss, nivel_db
 
 
+@exige_numpy
 class Relatorios(unittest.TestCase):
     def test_trava_sem_problema_passa_e_com_problema_reprova(self):
         r = Relatorio()

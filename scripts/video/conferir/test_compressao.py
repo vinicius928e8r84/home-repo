@@ -3,8 +3,10 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
-from scripts.video.conferir import compressao
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import compressao
 
 LINHA = "cabac=1 ref=5 deblock=1:-1:-1 subme=8 psy_rd=1.00:0.15 trellis=2 rc_lookahead=50 crf=14.0 qcomp=0.60"
 IMAGEM = {"codec_type": "video", "codec_name": "h264", "profile": "High", "width": 1920, "height": 1080, "r_frame_rate": "30/1"}

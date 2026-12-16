@@ -5,9 +5,11 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts.video.conferir import altura, ouvir, sincronia
-from scripts.video.conferir.base import Relatorio
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import altura, ouvir, sincronia
+    from scripts.video.conferir.base import Relatorio
 
 
 @exige_numpy
@@ -45,6 +47,7 @@ class Som(unittest.TestCase):
         self.assertEqual(len(c.rel.itens[0]["detalhes"]), 1)
 
 
+@exige_numpy
 class Velocidade(unittest.TestCase):
     def conferir(self, ppm, real):
         c = SimpleNamespace(parte=object(), rel=Relatorio(), duracao=lambda: 100.0)
@@ -66,6 +69,7 @@ class Velocidade(unittest.TestCase):
         self.assertEqual(self.conferir(150, 1.2)["estado"], "falha")
 
 
+@exige_numpy
 class Ouvido(unittest.TestCase):
     def test_le_o_cache_sem_transcrever(self):
         with tempfile.TemporaryDirectory() as pasta:
