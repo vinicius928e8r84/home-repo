@@ -124,13 +124,26 @@ class SemLista(unittest.TestCase):
 
 @exige_numpy
 class TrocaNoTempoCerto(unittest.TestCase):
-    def conferir(self, quando):
+    def conferir(self, quando, violacoes=()):
         classes = ["camera"] * quando + ["mapa"] * (40 - quando)
+        return self.conferir_classes(classes, violacoes)
+
+    def conferir_classes(self, classes, violacoes=()):
         c = SimpleNamespace(parte=SimpleNamespace(telas=TELAS), rel=Relatorio())
         pecas = [peca("camera", 0, 9), peca("mapa", 9, 40)]
-        with mock.patch.object(telas, "pecas_no_video", return_value=pecas), mock.patch.object(telas, "regra_telas", return_value=([], [])):
+        with mock.patch.object(telas, "pecas_no_video", return_value=pecas), mock.patch.object(telas, "regra_telas", return_value=(list(violacoes), [])):
             telas.conferir_telas(c, {"taxa": 1, "classes": classes})
         return c.rel.itens[0]
+
+    def test_troca_que_o_roteiro_pede_e_a_imagem_nao_faz_reprova(self):
+        item = self.conferir_classes(["camera"] * 40)
+        self.assertEqual(item["estado"], "falha")
+        self.assertTrue(any("a imagem não troca" in d for d in item["detalhes"]))
+
+    def test_violacao_que_o_montar_acha_na_lista_de_cortes_reprova(self):
+        item = self.conferir(9, ["cena 2: tela “terminal” que o roteiro não pede"])
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("terminal", item["detalhes"][0])
 
     def test_troca_na_hora_passa(self):
         self.assertEqual(self.conferir(9)["estado"], "ok")
