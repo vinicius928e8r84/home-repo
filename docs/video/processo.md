@@ -1,6 +1,6 @@
 # Processo de vídeo: da ideia ao YouTube
 
-Fonte única de como um vídeo do dono é feito. Quem trabalha numa etapa lê a seção dela e segue; o porquê de cada escolha está em [`docs/adr/0003-processo-de-video.md`](../adr/0003-processo-de-video.md). A voz, a prosódia e o ensaio estão em [`fala.md`](fala.md), o estilo da edição em [`estilo.md`](estilo.md), as travas de cada etapa em [`travas.md`](travas.md) e o registro, as medidas e o painel em [`registro.md`](registro.md).
+Fonte única de como um vídeo do dono é feito. Quem trabalha numa etapa lê a seção dela e segue; o porquê de cada escolha está em [`docs/adr/0003-processo-de-video.md`](../adr/0003-processo-de-video.md). A voz, a prosódia e o ensaio estão em [`fala.md`](fala.md), o estilo da edição em [`estilo.md`](estilo.md), as travas de cada etapa em [`travas.md`](travas.md), o que o dono já aprovou e a edição seguinte não pode perder em [`aprovado.md`](aprovado.md), e o registro, as medidas e o painel em [`registro.md`](registro.md).
 
 A ferramenta `scripts/video/` é o contrato descrito aqui: um comando passa a existir quando o ticket dele fecha, e até lá a etapa é feita à mão seguindo a mesma entrada, saída e critério de pronto.
 
@@ -31,7 +31,7 @@ O alvo é o tempo do dono numa parte de 6 a 7 minutos: 2h45 no total.
 | 6 Edição | `montar`, com o padrão de edição; o editor escreve só a lista de revelação | `escolhas.json`, o padrão, o mapa | Vídeo 1080p, legenda, capítulos, rascunho de newsletter e artigo | `montar` terminou sem violação das 3 regras | 0 min |
 | 7 Revisão | `conferir`; o revisor por IA, quando houver um escolhido; depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
 | 8 Publicação | `publicar` envia; o dono libera, no degrau 1 | Vídeo, título, descrição com capítulos, legenda, miniatura | O link do YouTube | O vídeo está público | 10 min |
-| 9 Retro da parte | `painel` compara; a IA propõe | O registro da parte, com os comentários do dono | O painel, a retro curta, um destino para cada comentário do dono e uma mudança para a parte seguinte | Cada comentário do dono virou trava, regra de estilo ou exercício, ou foi recusado com motivo; o dono escolheu a mudança | 5 min |
+| 9 Retro da parte | `painel` compara; a IA propõe | O registro da parte, com os comentários do dono | O painel, a retro curta, um destino para cada comentário do dono e uma mudança para a parte seguinte | Cada comentário do dono virou trava, regra de estilo, página da wiki ou exercício, na mesma rodada, ou foi recusado com motivo; o dono escolheu a mudança | 5 min |
 
 Cada etapa é uma tarefa curta, com arquivo de entrada e de saída. Um worker faz uma etapa e fecha; nenhuma sessão atravessa etapas. O registro guarda as horas e os tokens de cada sessão, e o painel mostra o custo por parte.
 
@@ -47,7 +47,7 @@ Por cena, três **âncoras** e o que aparece na tela:
 - o **exemplo** do dono: um PR, um número, um erro que aconteceu;
 - a **ponte** para a cena seguinte.
 
-O resto da cena o dono diz na hora.
+O resto da cena o dono diz na hora. As perguntas e as falas soltas que ele diz fora do roteiro são dele e ficam no vídeo: as que ele aprova entram em `soltas`, no `roteiro/aprovado.json` da parte ([`aprovado.md`](aprovado.md)).
 
 ### A voz e a prosódia
 
@@ -112,7 +112,7 @@ As 3 regras do dono, que `checar` confere:
 
 `checar` confere também, pelo som e pelos tempos das palavras: toda frase tem escolha e nenhum trecho cai sobre outro; e a duração do trecho combina com o número de palavras, porque trecho longo demais esconde tentativa repetida.
 
-`candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços), `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado.
+`candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços) e de cada fala de `soltas`, `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado.
 
 **Quem garimpa.** O Gemini 4 Neon, com o contexto completo, pela assinatura do dono. `assistir` manda a ele os recortes de cada cena ou frase com o roteiro, o mapa, as notas de edição, as 3 regras e um trecho da edição de referência. Ele vê e ouve cada tentativa, escolhe a letra e escreve o motivo. O dono decidiu isso na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7, e a do Astra pelas folhas, sem som, em 2 (`/home/factory/video-dados/gemini-teste/votos-dono-1512.md`).
 
@@ -133,6 +133,8 @@ As 3 regras do dono, que `checar` confere:
 Só os originais, numa única compressão: libx264 `slow`, CRF 14, `tune film`, AAC 320k, voz em -14 LUFS. `montar` lê a lista de cortes e o padrão de edição; mudar o estilo é mudar o padrão. O editor é o Claude Fable.
 
 A edição deixa o vídeo denso, como pede a regra 7 de [`estilo.md`](estilo.md).
+
+**A edição nova parte do que já foi aprovado.** Antes de montar, o editor lê `roteiro/aprovado.json`: tudo o que está nele entra na edição, e o que faltar vira pergunta ao dono antes da entrega ([`aprovado.md`](aprovado.md)).
 
 A prosódia segue até o vídeo pronto: a legenda destaca a palavra forte de cada frase, tirada do mapa de prosódia, e a aceleração preserva a altura da voz, sem achatar a entonação.
 
@@ -155,19 +157,7 @@ O processo começa no degrau 1. O dono passa ao degrau 2 quando as publicações
 
 ## 9 Retro da parte e o ciclo
 
-Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte.
-
-**Toda correção do dono ganha um destino.** Na retro, cada comentário dele na revisão é classificado:
-
-- o código podia ter pegado: vira uma trava nova em [`travas.md`](travas.md), e ele não vê aquele erro de novo;
-- é gosto: vira regra em [`estilo.md`](estilo.md);
-- vem da gravação: vira exercício do ensaio.
-
-O painel conta os comentários que se repetem de uma parte para outra, e a meta é zero.
-
-**A retro é curta.** Três números da parte ao lado dos da anterior: o tempo do dono por minuto pronto, os comentários dele e o custo. Junto vai a prosódia média da gravação. E três listas: o que entra, o que sai e o que testar.
-
-**Uma mudança por volta.** Fora as travas novas, a parte seguinte muda uma coisa só, com a medida que vai julgá-la.
+Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte. Como a retro é feita está em [`retro.md`](retro.md): todo comentário do dono vira regra escrita na mesma rodada (trava, regra de estilo, wiki ou exercício), a retro traz três números, e a parte seguinte muda uma coisa só.
 
 Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. Os testes abertos estão em [`registro.md`](registro.md).
 
