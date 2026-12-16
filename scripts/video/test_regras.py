@@ -221,7 +221,8 @@ class Mutantes(unittest.TestCase):
             for trava in regra["travas"]:
                 if trava["id"] == TRAVA:
                     trava["teste"] = f"scripts/test_falso.py::{nome}"
-        return regras.problemas(mutante, self.tabelas, raiz=pasta)
+        achados = regras.problemas(mutante, self.tabelas, raiz=pasta)
+        return [achado for achado in achados if f"/{TRAVA}:" in achado]
 
     def test_mutante_trava_construida_sem_mutante_reprova(self):
         achados = self.construida_sem_mutante()
