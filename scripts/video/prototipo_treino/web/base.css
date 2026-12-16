@@ -1,0 +1,28 @@
+@font-face { font-family: "Inter"; src: url("/fontes/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Fraunces"; src: url("/fontes/fraunces-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Fraunces"; src: url("/fontes/fraunces-latin-wght-italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url("/fontes/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fontes/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+[data-i] { cursor: pointer; user-select: none; }
+[hidden] { display: none !important; }
+
+#prototipo {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 4px; padding: 4px 6px;
+  font: 500 12px/1 "Inter", system-ui, sans-serif; letter-spacing: 0.01em;
+  color: #f4f4f5; background: rgba(17, 17, 20, 0.92); border-radius: 999px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px); opacity: 0.55; transition: opacity 0.2s;
+}
+#prototipo:hover, #prototipo:focus-within { opacity: 1; }
+#prototipo button { width: 26px; height: 26px; border-radius: 999px; color: #f4f4f5; }
+#prototipo button:hover { background: rgba(255, 255, 255, 0.14); }
+#prototipo span { padding: 0 6px; white-space: nowrap; color: #d4d4d8; }
+#prototipo b { color: #fff; font-weight: 700; margin-right: 4px; }
+#prototipo a { color: #111114; background: #f4f4f5; text-decoration: none; padding: 6px 10px; border-radius: 999px; font-weight: 600; }
