@@ -15,7 +15,9 @@ class Leitor:
         self.w, self.h = d["largura"], d["altura"]
         vel, fps = float(d.get("velocidade", 1.0)), P.pd.quadro.fps
         ss = float(d.get("inicio", 0.0)) + max(0.0, desde) * vel
-        filtro = f"setpts=PTS/{vel},fps={fps},scale={self.w}:{self.h}:flags=lanczos"
+        x0, y0, x1, y1 = d.get("corte") or (0, 0, 0, 0)
+        corte = f"crop={x1 - x0}:{y1 - y0}:{x0}:{y0}," if d.get("corte") else ""
+        filtro = f"{corte}setpts=PTS/{vel},fps={fps},scale={self.w}:{self.h}:flags=lanczos"
         cmd = FF + ["-threads", str(P.pd.codificacao.fios), "-ss", f"{ss:.4f}", "-i", str(caminho_de(P.raiz, d["arquivo"])), "-an", "-vf", filtro,
                     "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
@@ -76,6 +78,8 @@ class Pintor:
         if mi not in self.paineis:
             tam = (self.q.largura, self.q.altura)
             im = Image.new("RGBA", tam, tuple(m["fundo"]) + (255,))
+            if m.get("imagem"):
+                im.alpha_composite(desenho.imagem_de({"tipo": "imagem", **m["imagem"]}, self.P.raiz).resize(tam))
             furo = self._furo(m)
             if furo:
                 raio = self.P.pd.motion.borda_do_furo

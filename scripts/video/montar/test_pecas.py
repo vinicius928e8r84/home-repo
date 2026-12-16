@@ -89,6 +89,11 @@ class RitmoDasPecas(unittest.TestCase):
         viol, partes = motion_cheio(P, [_seg(0, 0.0, 4, mot=[0]), _seg(0, 4.0, 6)])
         self.assertEqual((viol, partes), ([], {1: 0.4}))
 
+    def test_painel_com_o_mapa_de_fundo_nao_conta_como_motion_em_tela_cheia(self):
+        from scripts.video.montar.pecas import motion_cheio
+        P = _P([{**_motion("dono"), "imagem": {"arquivo": "mapa.png"}}])
+        self.assertEqual(motion_cheio(P, [_seg(0, 0.0, 9, mot=[0]), _seg(0, 9.0, 1)]), ([], {}))
+
     def _mapa(self, segs, motions=(), rev=None):
         from scripts.video.montar import pecas
         with mock.patch.object(pecas, "revelacoes", return_value=rev or {}):

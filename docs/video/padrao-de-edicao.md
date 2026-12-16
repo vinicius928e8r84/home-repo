@@ -28,6 +28,8 @@ para ali se houver violação (só segue com `--seguir`, e nesse caso as violaç
 O `montar` nunca troca uma tomada por outra: ele só estende bordas dentro da mesma tomada. Troca de tomada é decisão de quem
 escolhe os takes.
 
+O comando `regras` confere mais duas regras, de ritmo da imagem (4 e 5), e aceita o recorte por dentro do take: tudo em [`padrao-de-motion.md`](padrao-de-motion.md).
+
 ## 2. Fontes e qualidade
 
 - A imagem e o som vêm **só dos originais 1080p** (`sf-v3 AAAA-MM-DD HH-MM-SS.mp4`). Proxy 480p, prévia ou corte anterior
@@ -104,8 +106,8 @@ próprio desenho do mapa**.
 
 **Legenda** (a fala, em inglês):
 
-- **Blocos de frase**, não palavra por palavra: até 2 linhas de 26 caracteres (46 por bloco). O bloco inteiro aparece de
-  uma vez e fica parado; nada pisca dentro dele.
+- **Blocos de frase**, não palavra por palavra: uma linha só, de até 28 caracteres (`legenda.bloco`). O bloco inteiro aparece de
+  uma vez e fica parado; nada pisca dentro dele. Bloco que não cabe em uma linha é erro do `montar`, não vira segunda linha.
 - Cada bloco fica **no mínimo 1,10 s** na tela (a média fica perto de 2,1 s) e continua 0,45 s depois da última palavra;
   só some antes disso se o próximo bloco chegar. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
@@ -192,7 +194,8 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 | `ritmo` | velocidade 1,09x, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
 | `zoom` | níveis 100% e 112%, âncora, avanço e janela (0,10 s antes, 0,25 s depois) do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
 | `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%), nota mínima do encaixe (0,55) | 6 |
-| `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase | 1 |
+| `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase; limites das regras 4 e 5 | 1 |
+| `motion` | janela, entrada, saída e adianto das peças de motion | [`padrao-de-motion.md`](padrao-de-motion.md) |
 | `folha` | passo da folha de contato (2 s; 5 s quando o vídeo passa de 120 s) | 10 |
 | `legenda` | blocos, linhas, tempos, fonte, contorno, margens, sombra, cor de destaque, palavras fracas e números | 7 |
 | `etiqueta` | fonte, cor roxa, margens, entrada, saída, duração | 7 |
@@ -205,7 +208,8 @@ O código do `montar` fica em `scripts/video/montar/`, em módulos pequenos (cad
 `padrao.json`), `parte` e `fonte` (lista de cortes e originais), `medida` e `texto` (fim da fala no nível do microfone, frases),
 `tempo`, `plano` e `cobertura` (peças, zoom, ritmo, mapa em tela cheia), `geo`, `filtro` e `revelacao` (dono, desenho e
 revelação no mapa gravado), `video`, `legenda`, `ass`, `som`, `audio`, `final` (clipes sem perda, legendas, som e codificação),
-`frases`, `telas` e `regras` (as três regras), `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
+`frases`, `telas`, `parado`, `pecas` e `regras` (as regras do dono), `motion`, `desenho`, `motion_plano` e `motion_video` (o motion
+gráfico), `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
 
 Para trocar um número só numa execução (uma prova, por exemplo), `--padrao ARQ.json` com só as chaves a trocar:
 `{"ritmo": {"pre": 0.08}}`.

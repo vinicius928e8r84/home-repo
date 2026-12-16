@@ -105,6 +105,28 @@ class JanelaDoMotion(unittest.TestCase):
         r, _ = self._resolver({"cena": 1})
         self.assertEqual((r["a"], r["b"], r["els"], r["nome"]), (10.0, 20.0, [], "da cena 1"))
 
+    def test_painel_pode_ter_uma_imagem_de_fundo(self):
+        r, _ = self._resolver({"cena": 1, "painel": "dono", "imagem": {"arquivo": "motion/mapa.png"}})
+        self.assertEqual((r["painel"], r["imagem"]), ("dono", {"arquivo": "motion/mapa.png"}))
+        self.assertIsNone(self._resolver({"cena": 1})[0]["imagem"])
+
+    def test_imagem_do_painel_cobre_o_quadro_e_o_furo_mostra_o_dono(self):
+        import tempfile
+        from pathlib import Path
+        from PIL import Image
+        from scripts.video.montar.motion_video import Pintor
+        pd = _pd()
+        tam = (pd.quadro.largura, pd.quadro.altura)
+        with tempfile.TemporaryDirectory() as d:
+            Image.new("RGB", (192, 108), (200, 10, 10)).save(Path(d) / "mapa.png")
+            pintor = Pintor.__new__(Pintor)
+            pintor.P, pintor.q, pintor.paineis = SimpleNamespace(pd=pd, raiz=Path(d)), pd.quadro, {}
+            pintor.p, pintor.g = {"zoom": 1.0}, {"dono": [1344, 698, 1920, 1080], "zoom_ok": False}
+            im = pintor._painel(0, {"fundo": [12, 12, 12], "painel": "dono", "furo": [140, 30], "imagem": {"arquivo": "mapa.png"}})
+        self.assertEqual(im.size, tam)
+        self.assertEqual(im.getpixel((100, 100)), (200, 10, 10, 255))
+        self.assertEqual(im.getpixel((1700, 900))[3], 0)
+
     def test_janela_falada_ganha_as_margens_do_padrao(self):
         r, pd = self._resolver({"cena": 1, "nome": "m", "de": "issue", "ate": "label", "elementos": [{"tipo": "texto", "texto": "a", "x": 0, "y": 0, "na": "label"}]})
         fps, mp = pd.quadro.fps, pd.motion
@@ -237,6 +259,19 @@ class EfeitosDoMotion(unittest.TestCase):
         pts = [[5.0, 1.0], [6.0, 0.2]]
         self.assertEqual((motion.nivel(1.0, []), motion.nivel(4.0, pts), motion.nivel(9.0, pts)), (1.0, 1.0, 0.2))
         self.assertAlmostEqual(motion.nivel(5.5, pts), 0.6)
+
+    def test_video_do_motion_pode_ser_cortado_antes_de_caber_na_caixa(self):
+        from unittest import mock
+        from scripts.video.montar import motion_video
+        P = SimpleNamespace(pd=_pd(), raiz=None)
+        d = {"arquivo": "/x/demo.mp4", "largura": 1408, "altura": 762}
+        with mock.patch.object(motion_video.subprocess, "Popen") as popen:
+            motion_video.Leitor(P, {**d, "corte": [0, 0, 1916, 1036], "velocidade": 1.09}, 2.0)
+            motion_video.Leitor(P, d, 0.0)
+        com, sem = [c.args[0] for c in popen.call_args_list]
+        self.assertEqual(com[com.index("-vf") + 1], "crop=1916:1036:0:0,setpts=PTS/1.09,fps=30,scale=1408:762:flags=lanczos")
+        self.assertEqual(com[com.index("-ss") + 1], "2.1800")
+        self.assertEqual(sem[sem.index("-vf") + 1], "setpts=PTS/1.0,fps=30,scale=1408:762:flags=lanczos")
 
     def test_estado_da_peca_em_cada_hora(self):
         from scripts.video.montar.motion_video import SAIDA, estado_de

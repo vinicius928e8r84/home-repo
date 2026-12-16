@@ -78,7 +78,7 @@ No carimbo da sessão:
 
 ## 6 Edição e 7 Revisão: `montar` e `conferir`
 
-`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3. `conferir` roda no vídeo pronto:
+`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3, ou se falham as duas regras de ritmo da imagem (tela parada sem o dono por mais de 6 s; mapa com o dono no canto por mais de 12 s sem peça nova, última peça de um motion com menos de 1,5 s em tela, motion em tela cheia acima de 40% da cena). Os limites e as contas estão no [padrão de edição](padrao-de-edicao.md). `conferir` roda no vídeo pronto:
 
 - As 3 regras do dono, de novo, com as duas folgas medidas no som do vídeo.
 - Só os originais em 1080p entram, nunca a cópia leve.

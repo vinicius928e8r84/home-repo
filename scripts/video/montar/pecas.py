@@ -22,7 +22,7 @@ def motion_cheio(P, segs):
     cena, cheio = {}, {}
     for s in segs:
         cena[s["cena"]] = cena.get(s["cena"], 0.0) + s["n"] / fps
-        if any(P.motions[i]["painel"] for i in s.get("mot", [])):
+        if any(P.motions[i]["painel"] and not P.motions[i].get("imagem") for i in s.get("mot", [])):
             cheio[s["cena"]] = cheio.get(s["cena"], 0.0) + s["n"] / fps
     partes = {c: cheio[c] / cena[c] for c in sorted(cheio)}
     viol = [f"cena {c}: o motion em tela cheia toma {p:.0%} da cena (o teto é {teto:.0%})" for c, p in partes.items() if p > teto + 1e-6]
