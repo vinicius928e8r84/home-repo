@@ -1,0 +1,179 @@
+import io
+import tempfile
+import unittest
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.test_pecas import _motion, _P, _seg
+from scripts.video.montar.test_portadas import _padrao
+
+VEL = 1.09
+LINK = "youtube.com/watch?v=O_zcc6Xl12g"
+PAROU = "ha violacao das regras do dono"
+
+
+def _calado(pilha):
+    pilha.enter_context(redirect_stdout(io.StringIO()))
+    pilha.enter_context(redirect_stderr(io.StringIO()))
+
+
+@exige_numpy
+class RegrasQueParamAMontagem(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.motions = []
+
+    def _tudo(self, segs, comando="tudo"):
+        from scripts.video.montar import comando as cm
+        from scripts.video.montar import parado, pecas, regras
+        P = _P(self.motions, [{"els": []}])
+        P.trab, P.cfg, P.nome, P.arq_curto = Path(self.tmp.name), {}, "parte", "parte.json"
+        folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
+        resto = mock.MagicMock()
+        trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
+                  (parado, "plano", (segs, None)), (pecas, "plano", (segs, None)), (pecas, "revelacoes", {}))
+        with ExitStack() as pilha:
+            _calado(pilha)
+            for modulo, nome, valor in trocas:
+                pilha.enter_context(mock.patch.object(modulo, nome, return_value=valor))
+            pilha.enter_context(mock.patch.object(cm, "_modulo", side_effect=lambda nome: regras if nome == "regras" else resto))
+            saida = cm._despachar(P, comando, [], False)
+        return saida, resto, (P.trab / "regras.md").read_text(encoding="utf-8")
+
+    def _montar(self, segs):
+        from scripts.video.montar.base import ErroDeMontagem
+        codigo, _, texto = self._tudo(segs, "regras")
+        try:
+            resto = self._tudo(segs)[1]
+            fim = "gravou" if resto.video.call_count == 1 and resto.final.call_count == 1 else "nao gravou"
+        except ErroDeMontagem as erro:
+            fim = str(erro).split(":")[0]
+        return fim, codigo, texto.split("## Regra ")
+
+    def test_mutante_tela_parada_e_mapa_sem_peca_param_a_montagem(self):
+        self.assertEqual(self._montar([_seg(0, 0.0, 5.8 * VEL, cob=0)])[:2], ("gravou", 0))
+        fim, codigo, regras = self._montar([_seg(0, 0.0, 6.3 * VEL, cob=0)])
+        self.assertEqual((fim, codigo), (PAROU, 1))
+        self.assertIn("VIOLAÇÃO: cena 1: 6.3 s de imagem parada sem o dono", regras[4])
+        self.assertEqual(self._montar([_seg(0, 0.0, 11.6 * VEL)])[:2], ("gravou", 0))
+        fim, codigo, regras = self._montar([_seg(0, 0.0, 12.5 * VEL)])
+        self.assertEqual((fim, codigo), (PAROU, 1))
+        self.assertIn("VIOLAÇÃO: mapa com o dono no canto: 12.5 s sem peça nova", regras[5])
+
+    def test_mutante_ultima_peca_e_motion_em_tela_cheia_param_a_montagem(self):
+        curto = [_seg(0, 0.0, 5)]
+        self.motions = [_motion(els=[(11.0, None), (20.0 - 1.6 * VEL, None)])]
+        self.assertEqual(self._montar(curto)[:2], ("gravou", 0))
+        self.motions = [_motion(els=[(11.0, None), (20.0 - 1.4 * VEL, None)])]
+        fim, codigo, regras = self._montar(curto)
+        self.assertEqual((fim, codigo), (PAROU, 1))
+        self.assertIn("VIOLAÇÃO: motion m: a última peça fica 1.40 s em tela", regras[5])
+        self.motions = [_motion("cheio")]
+        self.assertEqual(self._montar([_seg(0, 0.0, 4, mot=[0]), _seg(0, 4.0, 6)])[:2], ("gravou", 0))
+        fim, codigo, regras = self._montar([_seg(0, 0.0, 4.5, mot=[0]), _seg(0, 4.5, 5.5)])
+        self.assertEqual((fim, codigo), (PAROU, 1))
+        self.assertIn("VIOLAÇÃO: cena 1: o motion em tela cheia toma 45% da cena", regras[5])
+
+
+@exige_numpy
+class LegendaQueSeLe(unittest.TestCase):
+    FRASE = "With automated checks, automated review, lint rules, CI, CD and human review before you press merge."
+
+    def _blocos(self, palavras):
+        from scripts.video.montar import legenda
+        pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in palavras]
+        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}])
+        with ExitStack() as pilha:
+            _calado(pilha)
+            pilha.enter_context(mock.patch.object(legenda, "plano", return_value=([{"t": 0.0, "n": 3000, "tela": "camera"}], 40.0)))
+            pilha.enter_context(mock.patch.object(legenda, "palavras_no_corte", return_value=pal))
+            return legenda.blocos(P)
+
+    def _seguidas(self, texto):
+        return [(w, i * 0.4) for i, w in enumerate(texto.split())]
+
+    def test_mutante_legenda_em_uma_linha_de_ate_28_caracteres(self):
+        from scripts.video.montar.base import ErroDeMontagem
+        blocos = self._blocos(self._seguidas(self.FRASE))
+        self.assertEqual(" ".join(b["puro"] for b in blocos), self.FRASE)
+        self.assertGreater(len(blocos), 3)
+        for b in blocos:
+            self.assertLessEqual(len(b["puro"]), 28)
+            self.assertNotIn("\\N", b["texto"])
+            self.assertNotIn(" / ", b["puro"])
+        duas = "a" * 28 + " " + "b" * 28
+        self.assertEqual([b["puro"] for b in self._blocos(self._seguidas(duas))], duas.split())
+        with self.assertRaisesRegex(ErroDeMontagem, "a palavra “youtube.com/watch.v=O_zcc6Xl12g” tem 31 caracteres e nao cabe numa linha de 28"):
+            self._blocos(self._seguidas(f"The talk is at {LINK} if you want it."))
+        with self.assertRaisesRegex(ErroDeMontagem, "tem 31 caracteres"):
+            self._blocos([(LINK, 0.0)])
+
+    def _duas_frases(self, vao):
+        return self._blocos([("Don't", 5.0), ("fire.", 5.1), ("Your", 5.0 + vao * VEL), ("engineer.", 5.6 + vao * VEL)])
+
+    def test_mutante_bloco_que_nao_da_para_ler_para_a_montagem(self):
+        from scripts.video.montar.base import ErroDeMontagem
+        self.assertEqual([b["puro"] for b in self._duas_frases(0.3)], ["Don't fire.", "Your engineer."])
+        with self.assertRaisesRegex(ErroDeMontagem, r"bloco com menos de 0.25 s na tela, nao da para ler.*\n  “Don't fire.” \(0.20 s, em 00:04"):
+            self._duas_frases(0.2)
+        with self.assertRaisesRegex(ErroDeMontagem, r"“Don't fire.” \(-0.02 s"):
+            self._duas_frases(-0.02)
+
+
+@exige_numpy
+class RecorteComVolumeCasadoESemClique(unittest.TestCase):
+    SR = 48000
+
+    def _cena(self, recorte="is that the, the", **trocas):
+        import numpy as np
+        mic = np.random.default_rng(7).normal(0, 40, 20 * self.SR).astype(np.int16)
+        mic[:5 * self.SR] = (8000 * np.sin(2 * np.pi * 220.5 * np.arange(5 * self.SR) / self.SR)).astype(np.int16)
+        db = np.full(2000, -58.3, dtype=np.float32)
+        db[:500] = -15.3
+        P = SimpleNamespace(pd=_padrao(**trocas), fontes={"a": SimpleNamespace(db=db, limiar=-40.0, nome="a")}, trechos=[{"recorte": recorte}])
+        return P, {"fonte": "a", "f0": 0, "n": 30, "tom": 0.5, "k": 0}, mic
+
+    def _cortar(self, cena, vezes=None):
+        from scripts.video.montar import som
+        P, peca, mic = cena
+        saida, sala = io.StringIO(), som.tom_de_sala
+        with ExitStack() as pilha:
+            pilha.enter_context(redirect_stdout(saida))
+            pilha.enter_context(mock.patch.object(som, "_microfones", return_value={"a": mic}))
+            if vezes is not None:
+                pilha.enter_context(mock.patch.object(som, "tom_de_sala", side_effect=lambda *a: sala(*a) * vezes))
+            som._cortar_o_microfone(P, [peca])
+        return saida.getvalue()
+
+    def _fim_da_fala(self, **mais):
+        import numpy as np
+        from scripts.video.montar.medida import fim_da_fala
+        db = np.full(500, -60.0, dtype=np.float32)
+        db[100:300] = -20.0
+        return fim_da_fala(db, -40.0, {"fala_fim": 2.7, "fim": 3.0, **mais}, [{"s": 1.0, "e": 2.9}])[0]
+
+    def test_mutante_recorte_com_volume_casado_e_sem_clique(self):
+        from scripts.video.montar.base import ErroDeMontagem
+        from scripts.video.montar.test_pecas import RecortePorDentro
+        self.assertEqual((self._fim_da_fala(), self._fim_da_fala(recorte="is that the, the")), (3.0, 2.7))
+        with self.assertRaisesRegex(ErroDeMontagem, "trecho 1: o recorte por dentro .* precisa de fala_fim"):
+            RecortePorDentro()._parte()._trecho(0, {**RecortePorDentro.BRUTO, "recorte": "is that the, the"}, None)
+        self.assertRegex(self._cortar(self._cena()), r"recorte por dentro do trecho 1: tom de sala em -58\.\d dB, a sala em volta em -58\.3 dB; maior degrau")
+        self.assertIn("recorte por dentro", self._cortar(self._cena(), 1.4))
+        with self.assertRaisesRegex(ErroDeMontagem, r"trecho 1, recorte por dentro: o tom de sala .* esta em -46\.\d dB e a sala em volta em -58\.3 dB.*o volume nao casa"):
+            self._cortar(self._cena(), 4.0)
+        with self.assertRaisesRegex(ErroDeMontagem, r"esta em -120\.0 dB e a sala em volta em -58\.3 dB.*o volume nao casa"):
+            self._cortar(self._cena(), 0.0)
+        with self.assertRaisesRegex(ErroDeMontagem, r"trecho 1, recorte por dentro: clique na emenda, um degrau de 0\.24\d\d entre duas amostras"):
+            self._cortar(self._cena(som__tom_de_sala__transicao=0.0))
+        with self.assertRaisesRegex(ErroDeMontagem, r"clique na emenda, um degrau de 0\.03\d\d entre duas amostras; o maior do resto da peca e 0\.0079"):
+            self._cortar(self._cena(som__tom_de_sala__transicao=0.0002))
+        self.assertEqual(self._cortar(self._cena(recorte=None), 4.0), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

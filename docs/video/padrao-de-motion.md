@@ -23,6 +23,11 @@ exatamente no `fala_fim`, os 0,30 s de folga são completados com tom de sala do
 antes da palavra dele. A regra 3 não acusa "fala colada" nesse trecho, mas lista o recorte em `regras.md` ("Recorte por dentro do
 take"), e cada um vai para as marcas do dono.
 
+O `som` mede cada recorte no som cortado e para a montagem se a emenda não estiver limpa (`som.tom_de_sala` de `padrao.json`): o tom
+de sala que completa a folga tem de estar a até `volume` dB da sala em volta (abaixo de `piso` os dois contam como silêncio), e o
+maior degrau entre duas amostras na emenda não pode passar de `clique` vezes o maior do resto da peça. A medida sai na saída do
+`som`, uma linha por recorte.
+
 ## 3. Motion
 
 O motion gráfico é a chave `motions` da lista de cortes: peças desenhadas pelo `montar` (sem programa de fora), cada uma com a

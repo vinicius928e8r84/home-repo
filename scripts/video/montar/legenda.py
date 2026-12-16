@@ -56,11 +56,14 @@ class Divisor:
                 self._relaxar(b, j)
 
     def dividir(self):
-        k = int(np.ceil(_tam(self.ws) / self.teto))
-        self._tabela(k)
-        while self.custo[k][self.n] >= SEM_CUSTO:
-            k += 1
+        for k in range(min(int(np.ceil(_tam(self.ws) / self.teto)), self.n), self.n + 1):
             self._tabela(k)
+            if self.custo[k][self.n] < SEM_CUSTO:
+                break
+        else:
+            longa = max((w["w"] for w in self.ws), key=len)
+            raise ErroDeMontagem(f"legenda: a palavra “{longa}” tem {len(longa)} caracteres e nao cabe numa linha de {self.teto}; "
+                                 "escreva-a mais curta no texto do trecho")
         out, j = [], self.n
         for b in range(k, 0, -1):
             i = self.volta[b][j]
