@@ -387,6 +387,22 @@
      "teste": null
     }
    ]
+  },
+  {
+   "id": "fase-do-dono-no-garimpo",
+   "frase": "O garimpo, e depois a edição, decide sozinho o que tem certeza; o que não sabe (take duvidoso, fala solta, recorte de sujeira, corte de cena) vai para o dono numa página curta, e as decisões dele viram dados, para o sistema perguntar cada vez menos.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Fase do dono no garimpo e na edição (16/12, issue #223)"
+   },
+   "travas": [
+    {
+     "id": "decisao-do-dono",
+     "issue": 223,
+     "teste": null
+    }
+   ]
   }
  ]
 }
