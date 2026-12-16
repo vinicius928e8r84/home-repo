@@ -40,28 +40,50 @@ def _linha(tr, valores):
     return f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t0'])}): {antes:.2f} s antes da fala e {depois:.2f} s depois"
 
 
+def comeco_curto(tr, antes, pre, tol):
+    plano_diz = tr.get("pre_plano")
+    if plano_diz is not None and plano_diz < pre - 0.005:
+        return f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t0'])}): {plano_diz:.2f} s antes da primeira palavra na gravação, pedido {pre:.2f} s"
+    if antes < pre - tol:
+        return f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t0'])}): {antes:.2f} s antes da fala medidos no som do vídeo, pedido {pre:.2f} s"
+    return None
+
+
+def folga_de_tom_de_sala(tr, folga):
+    gravado = tr.get("gravado_depois")
+    if gravado is None or gravado - 0.02 >= folga - 0.005:
+        return None
+    return (f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t1'])}): a gravação só tem {gravado:.2f} s de silêncio depois da última palavra; "
+            f"o resto dos {folga:.2f} s é tom de sala do próprio original")
+
+
 def medir_bordas(c):
     P = c.parte
     fala = mascara_de_fala(c.db(), trocas_de_cena(P))
     pre, folga = P.pd.ritmo.pre, P.pd.ritmo.folga
     tol = LIMITES["bordas"]["tolerancia_s"]
-    curtos, violacoes = [], []
+    curtos, violacoes, salas = [], [], []
     for tr in trechos_no_video(P):
         v = _medir(fala, tr)
-        if v[0] < pre - tol:
-            curtos.append(f"{_linha(tr, v)}; pedido {pre:.2f} s")
+        curto = comeco_curto(tr, v[0], pre, tol)
+        if curto:
+            curtos.append(curto)
         if tr["emenda"] != "," and v[1] < folga - tol:
             violacoes.append(f"{_linha(tr, v)}; pedido {folga:.2f} s depois")
+        elif folga_de_tom_de_sala(tr, folga):
+            salas.append(folga_de_tom_de_sala(tr, folga))
         violacoes += [f"corte de pausa em {mmss(t)} (trecho {tr['num']}): {s:.2f} s de silêncio, pedido {folga + pre:.2f} s"
                       for t, s in v[2] if s < folga + pre - tol]
-    return curtos, violacoes
+    return curtos, violacoes, salas
 
 
 def conferir_bordas(c):
     if c.parte is None:
         c.rel.sem_medida("regras", "3 folgas medidas no som", "sem a lista de cortes (--parte) não sei onde cada trecho começa e termina")
         return
-    curtos, violacoes = medir_bordas(c)
+    curtos, violacoes, salas = medir_bordas(c)
     pre, folga = c.parte.pd.ritmo.pre, c.parte.pd.ritmo.folga
     c.rel.trava("regras", f"3 folga de {folga:.2f} s depois da última palavra", violacoes, "todo fim de frase tem a folga, medida no som do vídeo")
-    c.rel.aviso("regras", f"3 folga de {pre:.2f} s antes da primeira palavra", curtos, "todo começo tem a folga, medida no som do vídeo")
+    if not violacoes and salas:
+        c.rel.itens[-1]["detalhes"] = salas
+    c.rel.trava("regras", f"3 folga de {pre:.2f} s antes da primeira palavra", curtos, "todo começo tem a folga, medida no som do vídeo")

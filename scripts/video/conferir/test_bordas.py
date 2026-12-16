@@ -41,9 +41,33 @@ class Folgas(unittest.TestCase):
         rel = self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)])
         self.assertEqual([i["estado"] for i in rel.itens], ["ok", "ok"])
 
-    def test_fim_com_menos_de_30_cs_reprova_e_comeco_curto_avisa(self):
+    def test_fim_com_menos_de_30_cs_e_comeco_curto_reprovam_os_dois(self):
         rel = self.conferencia(self.trecho(1.0, 3.0), [(1.05, 2.9), (3.1, 4.0)])
-        self.assertEqual([i["estado"] for i in rel.itens], ["falha", "aviso"])
+        self.assertEqual([i["estado"] for i in rel.itens], ["falha", "falha"])
+        self.assertIn("antes da fala medidos no som", rel.itens[1]["detalhes"][0])
+
+    def test_comeco_curto_so_pelo_plano_tambem_reprova(self):
+        trecho = {**self.trecho(1.0, 3.0), "pre_plano": 0.0}
+        rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual([i["estado"] for i in rel.itens], ["ok", "falha"])
+        self.assertIn("0.00 s antes da primeira palavra na gravação", rel.itens[1]["detalhes"][0])
+
+    def test_comeco_curto_nunca_vira_aviso(self):
+        rel = self.conferencia(self.trecho(1.0, 3.0), [(1.02, 2.5), (6.0, 7.0)])
+        self.assertNotIn("aviso", [i["estado"] for i in rel.itens])
+        self.assertEqual(len(rel.falhas()), 1)
+
+    def test_fim_com_silencio_gravado_suficiente_nao_entra_na_lista_de_tom_de_sala(self):
+        trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.32}
+        rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual(rel.itens[0]["detalhes"], [])
+
+    def test_fim_completado_com_tom_de_sala_passa_e_e_listado(self):
+        trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.12}
+        rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual(rel.itens[0]["estado"], "ok")
+        self.assertIn("tom de sala", rel.itens[0]["detalhes"][0])
+        self.assertIn("0.12", rel.itens[0]["detalhes"][0])
 
     def test_virgula_nao_exige_folga_no_fim(self):
         rel = self.conferencia(self.trecho(1.0, 3.0, ","), [(1.2, 2.95), (3.0, 4.0)])

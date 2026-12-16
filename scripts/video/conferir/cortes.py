@@ -14,6 +14,7 @@ def trechos_no_video(P):
         saida.append({
             "k": k, "num": k + 1, "cena": t["cena"], "emenda": t["emenda"], "tela": t["tela"], "texto": t["texto"],
             "t0": ss[0]["t"] / vel, "t1": (ss[-1]["t"] + ss[-1]["n"] / fps) / vel, "pre_plano": ss[0].get("pre"),
+            "gravado_depois": ss[-1].get("gravado"),
             "internos": [(s["t"] / vel, ss[j]["fim"]) for j, s in enumerate(ss[1:])],
             "inicio_de_cena": k == 0 or P.trechos[k - 1]["cena"] != t["cena"],
         })
