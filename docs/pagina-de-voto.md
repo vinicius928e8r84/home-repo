@@ -15,8 +15,8 @@ Cinco atributos `data-voto-*`. Os três primeiros são obrigatórios.
 | Atributo | Onde | O que diz |
 |---|---|---|
 | `data-voto-itens` | um elemento qualquer | Lista JSON com o texto de cada item a votar, na ordem: `'["en-hubble-04", "en-tos-01"]'`. O número de itens é o número de votos que a trava dá. Cada texto tem de aparecer no resumo. |
-| `data-voto-opcao` | cada botão ou opção que registra um voto | O valor é livre. A trava clica em uma opção visível e habilitada por item, girando entre elas. |
-| `data-voto-resumo` | o bloco ou caixa de texto com o resumo que o dono copia | Tem de estar visível depois do último voto e conter todos os itens de `data-voto-itens`, mesmo os sem voto. |
+| `data-voto-opcao` | cada botão ou opção que registra um voto | O valor é livre, mas é ele que o resumo escreve na linha do item (`par-01: A`; pode vir com mais texto, como `par-01: quadro (voto A)`). A trava clica em uma opção visível e habilitada por item, girando entre elas, e anota o valor votado em cada item. |
+| `data-voto-resumo` | o bloco ou caixa de texto com o resumo que o dono copia | Só aparece (visível e preenchido) depois do último voto. Depois dele, está visível e tem, para cada item de `data-voto-itens`, uma linha com o item e o valor votado nele. Com um item só, pode já estar visível antes. |
 | `data-voto-avancar` | o botão que confirma ou avança depois de votar, quando o voto não avança sozinho (opcional) | Clicado depois de cada voto, se estiver visível e habilitado. |
 | `data-voto-concluir` | o botão que abre o resultado (opcional) | Clicado depois do último voto, se estiver visível e habilitado. |
 
@@ -41,7 +41,9 @@ Páginas de exemplo, uma de cada forma (um item por vez; votar, avançar e ver o
 1. O contrato: `data-voto-itens` é uma lista JSON de textos distintos; existe `data-voto-opcao`; existe `data-voto-resumo`. Se falta mais de um, a trava diz todos de uma vez.
 2. Em cada item há uma opção visível e habilitada, e o clique nela funciona (botão coberto por outro elemento reprova).
 3. Depois do último voto, o `data-voto-resumo` está visível. É o defeito de 16/12: o CSS escondia o painel e o código não o mostrava.
-4. O resumo não está vazio e lista todos os itens (um item só conta se aparece inteiro: `c1` não é achado dentro de `c10`).
+4. Antes do último voto (quando há mais de um item), o resumo não está visível e preenchido. Um resumo sempre à mostra esconderia a página que trava no meio.
+5. O resumo não está vazio e lista todos os itens (um item só conta se aparece inteiro: `c1` não é achado dentro de `c10`).
+6. Cada item recebeu o voto que a trava deu: a linha do item no resumo traz o valor da opção votada nele. Página que para de avançar no meio deixa itens sem o voto, e reprova dizendo quais.
 
 Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato reprova com a lista do que pôr.
 
@@ -51,16 +53,17 @@ Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato repr
 - **Não prova que o servidor guarda o voto.** Prova que a página, depois de votar, mostra o resumo.
 - **Não julga a aparência.** Um resumo visível mas fora da tela, ilegível ou em cinza claro passa.
 - **A ordem dos itens** não é conferida: a trava vota no que a página oferece e confere o resumo no fim.
+- **O que o dono vê numa página que trava** não é julgado além disso: a trava só sabe que o voto não chegou ao resumo.
 
 ## Onde roda
 
-O Chromium e o Playwright de Python só existem na VPS (`/home/factory/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py` e `test_votar.py`, que cobrem as regras, o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
+O Chromium e o Playwright de Python só existem na VPS (`/home/factory/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py` e `test_votar.py`, que cobrem as regras (com os mutantes `test_mutante_*`), o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
 
 ```
 /home/factory/video-venv/bin/python -m scripts.video.votar --autoteste
 ```
 
-Cada página de teste vota até o fim e deve passar, e a mesma página com o painel do fim escondido (para `quadro`, exatamente o defeito de 16/12) deve reprovar. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
+Cada página de teste vota até o fim e deve passar, e cada defeito plantado nela deve reprovar: o painel do fim escondido (na `quadro`, exatamente o de 16/12), a página que trava no meio com o resumo sempre visível, o voto trocado no resumo e o resumo nunca escrito. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
 
 A trava roda com `nice 19`, em até 2 núcleos, e leva de 1 a 2 s por item.
 

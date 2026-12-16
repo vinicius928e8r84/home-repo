@@ -4,7 +4,7 @@ import sys
 import tempfile
 
 from scripts.video import votar_navegador, votar_regras
-from scripts.video.votar_mutantes import FIXTURES, PASTA, mutante
+from scripts.video.votar_mutantes import DEFEITOS, FIXTURES, PASTA, mutante
 
 USO = "python -m scripts.video.votar"
 
@@ -46,8 +46,8 @@ def comando_verificar(origens):
 def casos_do_autoteste(pasta):
     for nome, texto in FIXTURES.items():
         yield f"{nome} (página boa)", os.path.join(pasta, f"{nome}.html"), texto, True
-        defeituoso = mutante(nome, texto)
-        yield f"{nome} (resumo nunca mostrado)", os.path.join(pasta, f"{nome}-mutante.html"), defeituoso, False
+        for indice, (rotulo, trocas) in enumerate(DEFEITOS[nome].items()):
+            yield f"{nome} ({rotulo})", os.path.join(pasta, f"{nome}-mutante{indice}.html"), mutante(texto, trocas), False
 
 
 def comando_autoteste():

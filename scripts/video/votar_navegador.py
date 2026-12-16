@@ -101,11 +101,13 @@ class AlvoPlaywright:
 
     def votar(self, indice):
         alvo = self.prontas()[indice]
+        valor = alvo.get_attribute(OPCAO)
         try:
             alvo.click(timeout=ESPERA_MS)
         except Exception as erro:
             raise ErroDeClique(str(erro).splitlines()[0]) from erro
         self.pagina.wait_for_timeout(ASSENTAMENTO_MS)
+        return valor
 
     def clicar_se_pronto(self, atributo):
         controle = self.pagina.locator(f"[{atributo}]")
@@ -123,6 +125,9 @@ class AlvoPlaywright:
     def resumo(self):
         self.esperar_visivel(f"[{RESUMO}]", ESPERA_MS)
         self.pagina.wait_for_timeout(ASSENTAMENTO_MS)
+        return self.resumo_agora()
+
+    def resumo_agora(self):
         alvo = self.pagina.locator(f"[{RESUMO}]").first
         return alvo.is_visible(), alvo.evaluate(LER_TEXTO)
 

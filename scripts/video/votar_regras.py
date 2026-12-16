@@ -52,12 +52,25 @@ def faltas_do_contrato(alvo):
     return faltas
 
 
+def contem(texto, termo):
+    return re.search(rf"(?<![\w-]){re.escape(termo)}(?![\w-])", texto, re.IGNORECASE)
+
+
 def itens_que_faltam(texto, itens):
-    achados = (re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", texto, re.IGNORECASE) for i in itens)
-    return [i for i, achado in zip(itens, achados) if not achado]
+    return [i for i in itens if not contem(texto, i)]
 
 
-def conferir_resumo(visivel, texto, itens):
+def voto_na_linha(linhas, item, valor):
+    return any(contem(linha.replace(item, " "), valor) for linha in linhas if contem(linha, item))
+
+
+def votos_que_faltam(texto, votos):
+    linhas = texto.splitlines()
+    return [item for item, valor in votos if not voto_na_linha(linhas, item, valor)]
+
+
+def conferir_resumo(visivel, texto, votos):
+    itens = [item for item, _ in votos]
     if not visivel:
         return [reprovar(
             "depois do último voto, o resumo para copiar não ficou visível",
@@ -72,22 +85,38 @@ def conferir_resumo(visivel, texto, itens):
             f"o resumo não lista {len(faltam)} de {len(itens)} itens: {', '.join(faltam[:6])}",
             f"liste todos os itens de {ITENS} no resumo, mesmo os sem voto",
         )]
+    erradas = votos_que_faltam(texto, votos)
+    if erradas:
+        return [reprovar(
+            f"o resumo não mostra o voto dado em {len(erradas)} de {len(itens)} itens: {', '.join(erradas[:6])}",
+            f"escreva na linha de cada item o valor do {OPCAO} votado; se o voto não avançou o item, o clique não valeu",
+        )]
     return []
+
+
+def resumo_antes_do_fim(alvo):
+    visivel, texto = alvo.resumo_agora()
+    if visivel and texto.strip():
+        return reprovar(
+            "o resumo já está visível e preenchido antes do último voto",
+            f"o elemento {RESUMO} só aparece depois do último item votado; um resumo sempre à mostra esconde a página que travou no meio",
+        )
+    return None
 
 
 def votar_no_item(alvo, indice):
     prontas = alvo.opcoes_prontas()
     if not prontas:
-        return reprovar(
+        return None, reprovar(
             f"no item {indice + 1} nenhuma opção {OPCAO} ficou visível e habilitada",
             "confira se o passo anterior avançou e se o botão não ficou desabilitado ou escondido",
         )
     try:
-        alvo.votar(indice % prontas)
+        valor = alvo.votar(indice % prontas)
     except ErroDeClique as erro:
-        return reprovar(f"no item {indice + 1} o clique no voto falhou: {erro}", "o botão precisa estar visível e livre de sobreposição")
+        return None, reprovar(f"no item {indice + 1} o clique no voto falhou: {erro}", "o botão precisa estar visível e livre de sobreposição")
     alvo.clicar_se_pronto(AVANCAR)
-    return None
+    return valor, None
 
 
 def percorrer(alvo):
@@ -95,10 +124,14 @@ def percorrer(alvo):
     faltas = ([erro] if erro else []) + faltas_do_contrato(alvo)
     if faltas:
         return {"itens": len(itens), "votos": 0, "problemas": faltas}
-    for indice in range(len(itens)):
-        problema = votar_no_item(alvo, indice)
+    votos = []
+    for indice, item in enumerate(itens):
+        ultimo_de_varios = indice == len(itens) - 1 and indice > 0
+        problema = resumo_antes_do_fim(alvo) if ultimo_de_varios else None
+        valor, problema = (None, problema) if problema else votar_no_item(alvo, indice)
         if problema:
-            return {"itens": len(itens), "votos": indice, "problemas": [problema]}
+            return {"itens": len(itens), "votos": len(votos), "problemas": [problema]}
+        votos.append((item, valor))
     alvo.clicar_se_pronto(CONCLUIR)
     visivel, texto = alvo.resumo()
-    return {"itens": len(itens), "votos": len(itens), "problemas": conferir_resumo(visivel, texto, itens)}
+    return {"itens": len(itens), "votos": len(votos), "problemas": conferir_resumo(visivel, texto, votos)}

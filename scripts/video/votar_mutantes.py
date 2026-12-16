@@ -2,9 +2,21 @@ import os
 
 PASTA = "scripts/video/dados_de_teste/votar"
 DEFEITOS = {
-    "quadro": ("el('fim').style.display = 'block'", "el('fim').style.display = ''"),
-    "audio": ("final.hidden = false;", "final.hidden = true;"),
-    "unico": ("document.getElementById('estado').textContent = ", "void "),
+    "quadro": {
+        "resumo escondido (16/12)": (("el('fim').style.display = 'block'", "el('fim').style.display = ''"),),
+        "trava no meio, resumo sempre visível": (
+            ("atual += 1;", "atual = Math.min(atual + 1, 1);"),
+            ("el('fim').style.display = 'none';", "el('fim').style.display = 'block';"),
+            ("mostrar();\n</script>", "fim(); mostrar();\n</script>"),
+        ),
+    },
+    "audio": {
+        "resumo escondido": (("final.hidden = false;", "final.hidden = true;"),),
+        "voto trocado no resumo": (("${id}: ${votos[id]}", "${id}: a"),),
+    },
+    "unico": {
+        "resumo nunca escrito": (("document.getElementById('estado').textContent = ", "void "),),
+    },
 }
 
 
@@ -20,8 +32,9 @@ def ler_fixtures():
 FIXTURES = ler_fixtures()
 
 
-def mutante(nome, texto):
-    antes, depois = DEFEITOS[nome]
-    if texto.count(antes) != 1:
-        raise ValueError(f"o defeito de {nome} não acha o trecho {antes!r} exatamente uma vez")
-    return texto.replace(antes, depois)
+def mutante(texto, trocas):
+    for antes, depois in trocas:
+        if texto.count(antes) != 1:
+            raise ValueError(f"o defeito não acha o trecho {antes!r} exatamente uma vez")
+        texto = texto.replace(antes, depois)
+    return texto

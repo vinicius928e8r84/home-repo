@@ -44,27 +44,31 @@ class PaginasDeTeste(unittest.TestCase):
                 self.assertGreaterEqual(leitor.contagem[votar_regras.OPCAO], 2)
                 self.assertEqual(leitor.contagem[votar_regras.RESUMO], 1)
 
-    def test_o_defeito_muda_a_pagina_e_so_ela(self):
+    def test_cada_defeito_muda_a_pagina_e_so_o_comportamento(self):
         for nome, texto in votar_mutantes.FIXTURES.items():
-            with self.subTest(nome=nome):
-                defeituosa = votar_mutantes.mutante(nome, texto)
-                self.assertNotEqual(defeituosa, texto)
-                self.assertEqual(contrato_de(defeituosa).contagem, contrato_de(texto).contagem)
+            for rotulo, trocas in votar_mutantes.DEFEITOS[nome].items():
+                with self.subTest(nome=nome, defeito=rotulo):
+                    defeituosa = votar_mutantes.mutante(texto, trocas)
+                    self.assertNotEqual(defeituosa, texto)
+                    self.assertEqual(contrato_de(defeituosa).contagem, contrato_de(texto).contagem)
 
     def test_defeito_de_16_12_e_o_css_escondendo_e_o_codigo_sem_mostrar(self):
         texto = votar_mutantes.FIXTURES["quadro"]
+        trocas = votar_mutantes.DEFEITOS["quadro"]["resumo escondido (16/12)"]
+        defeituosa = votar_mutantes.mutante(texto, trocas)
         self.assertIn("#fim{display:none}", texto)
         self.assertIn("el('fim').style.display = 'block'", texto)
-        self.assertIn("el('fim').style.display = ''", votar_mutantes.mutante("quadro", texto))
-        self.assertIn("#fim{display:none}", votar_mutantes.mutante("quadro", texto))
+        self.assertIn("el('fim').style.display = ''", defeituosa)
+        self.assertIn("#fim{display:none}", defeituosa)
 
     def test_defeito_que_nao_acha_o_trecho_reclama(self):
         with self.assertRaises(ValueError):
-            votar_mutantes.mutante("quadro", "<html></html>")
+            votar_mutantes.mutante("<html></html>", (("nada", "x"),))
 
     def test_fixtures_cobrem_todos_os_defeitos(self):
         self.assertEqual(set(votar_mutantes.FIXTURES), set(votar_mutantes.DEFEITOS))
         self.assertEqual(len(votar_mutantes.FIXTURES), 3)
+        self.assertEqual(sum(len(d) for d in votar_mutantes.DEFEITOS.values()), 5)
 
 
 class Navegador(unittest.TestCase):
@@ -184,20 +188,21 @@ class Comando(unittest.TestCase):
         def navegador(arquivo):
             with open(arquivo, encoding="utf-8") as pagina:
                 paginas[os.path.basename(arquivo)] = pagina.read()
-            return resultado(["reprovada"] if arquivo.endswith("-mutante.html") else [])
+            return resultado(["reprovada"] if "-mutante" in arquivo else [])
 
         codigo, saida, _ = self.rodar(["--autoteste"], verificar=navegador)
         self.assertEqual(codigo, 0)
         for nome, texto in votar_mutantes.FIXTURES.items():
             self.assertEqual(paginas[f"{nome}.html"], texto)
-            self.assertEqual(paginas[f"{nome}-mutante.html"], votar_mutantes.mutante(nome, texto))
-        self.assertEqual(saida.count("ok "), 6)
+            for indice, trocas in enumerate(votar_mutantes.DEFEITOS[nome].values()):
+                self.assertEqual(paginas[f"{nome}-mutante{indice}.html"], votar_mutantes.mutante(texto, trocas))
+        self.assertEqual(saida.count("ok "), 8)
         self.assertIn("autoteste: tudo certo", saida)
 
     def test_autoteste_reprova_se_o_defeito_passar(self):
         codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo: resultado())
         self.assertEqual(codigo, 1)
-        self.assertEqual(saida.count("ERRO"), 3)
+        self.assertEqual(saida.count("ERRO"), 5)
 
     def test_autoteste_reprova_se_a_pagina_boa_reprovar(self):
         codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo: resultado(["x"]))
