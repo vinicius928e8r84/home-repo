@@ -7,12 +7,12 @@ from pathlib import Path
 
 from scripts.video import voz
 
-FRASE = "So look at this, it's real."
+FRASE = "So look at this, do you see it?"
 PROSODIA = {
     "frase": FRASE,
-    "forte": ["real"],
-    "blocos": ["So look at this,", "it's real."],
-    "entonacao": "desce",
+    "forte": ["see"],
+    "blocos": ["So look at this,", "do you see it?"],
+    "entonacao": "pergunta",
     "intencao": "segura",
 }
 
@@ -21,8 +21,8 @@ def ponto(modelo=(FRASE,), ponte=None, prosodia=(PROSODIA,), termos=()):
     return {"modelo": list(modelo), "ponte": ponte, "prosodia": list(prosodia), "en": {"say": list(termos)}}
 
 
-def mapa(*pontos):
-    return [{"cena": 1, "titulo": "Hook", "pontos": list(pontos)}]
+def mapa(*pontos, tela="Mapa, quadro 1"):
+    return [{"cena": 1, "titulo": "Hook", "tela": tela, "pontos": list(pontos)}]
 
 
 def rodar(argv):
@@ -36,7 +36,7 @@ class TesteDoConferir(unittest.TestCase):
     def test_mapa_limpo_e_completo_nao_acusa_nada(self):
         resultado = voz.conferir(mapa(ponto()))
         self.assertEqual(resultado.achados, [])
-        self.assertEqual((resultado.n_frases, resultado.n_palavras), (1, 6))
+        self.assertEqual((resultado.n_frases, resultado.n_palavras), (1, 8))
 
     def test_a_ponte_conta_como_frase_e_precisa_de_prosodia(self):
         resultado = voz.conferir(mapa(ponto(ponte="And now, look at the map.")))
@@ -59,8 +59,46 @@ class TesteDoConferir(unittest.TestCase):
 
     def test_palavras_fora_do_que_ele_disse_so_aparecem_quando_ha_o_que_comparar(self):
         self.assertEqual(voz.conferir(mapa(ponto())).novas, {})
-        novas = voz.conferir(mapa(ponto()), {"so", "look", "at", "this", "it's"}).novas
-        self.assertEqual(novas, {"real": ["c1-p1"]})
+        novas = voz.conferir(mapa(ponto()), {"so", "look", "at", "this", "do", "you", "it"}).novas
+        self.assertEqual(novas, {"see": ["c1-p1"]})
+
+
+class TesteDasRegrasNovasDoMapa(unittest.TestCase):
+    def regras(self, mapa_, **opcoes):
+        return [(a.onde, a.regra) for a in voz.conferir(mapa_, **opcoes).achados]
+
+    def test_cena_sem_pergunta_e_cena_sem_you_reprovam(self):
+        seco = ponto(modelo=("So run it, and fix it later.",), prosodia=())
+        regras = self.regras(mapa(seco))
+        self.assertIn(("c1", "conversa"), regras)
+        self.assertEqual(regras.count(("c1", "conversa")), 2)
+
+    def test_tela_da_frase_vem_da_entrada_do_ponto_ou_da_cena(self):
+        self.assertEqual(self.regras(mapa(ponto(), tela="")), [("c1-p1", "tela")])
+        self.assertEqual(self.regras(mapa({**ponto(), "tela": "Terminal"}, tela="")), [])
+        entrada = {**PROSODIA, "tela": "camera"}
+        self.assertEqual(self.regras(mapa(ponto(prosodia=(entrada,)), tela="")), [])
+
+    def test_prosodia_do_arquivo_vale_no_lugar_da_chave_do_ponto(self):
+        sem_chave = ponto(prosodia=())
+        self.assertEqual(self.regras(mapa(sem_chave), prosodia=[PROSODIA]), [])
+        sobra = {**PROSODIA, "frase": "Another one."}
+        self.assertEqual(self.regras(mapa(sem_chave), prosodia=[PROSODIA, sobra]), [("prosodia.json", "prosodia")])
+
+    def test_frase_de_apresentacao_reprova(self):
+        texto = ponto(modelo=("So in this video, do you see it?",), prosodia=())
+        self.assertIn(("c1-p1", "apresentacao"), self.regras(mapa(texto)))
+
+    def test_duracao_estimada_a_150_e_165_palavras_por_minuto(self):
+        resultado = voz.conferir(mapa(ponto(modelo=(" ".join(["so"] * 330),), prosodia=())))
+        self.assertEqual(resultado.duracao, (330 / 165, 330 / 150))
+        self.assertNotIn("duracao", [a.regra for a in resultado.achados])
+
+    def test_duracao_fora_da_meta_reprova_e_dentro_passa(self):
+        longa = mapa(ponto(modelo=(" ".join(["so"] * 330),), prosodia=()))
+        self.assertIn(("parte", "duracao"), self.regras(longa, meta=(1, 2)))
+        self.assertNotIn(("parte", "duracao"), self.regras(longa, meta=(1.9, 2.3)))
+        self.assertIn(("parte", "duracao"), self.regras(longa, meta=(2.1, 3)))
 
 
 class TesteDoComando(unittest.TestCase):
@@ -84,13 +122,47 @@ class TesteDoComando(unittest.TestCase):
         self.assertIn("REGRAS NOVAS: 1 acusações (prosodia 1)", texto)
         self.assertIn(f"c1-p1: [prosodia] sem mapa de prosódia: {FRASE}", texto)
 
+    def test_o_mapa_de_prosodia_e_lido_do_arquivo_roteiro_prosodia_json(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = self.escrever(pasta, "prosodia.json", [PROSODIA])
+            codigo, texto = rodar([self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=()))), "--prosodia", caminho])
+        self.assertEqual((codigo, "REGRAS NOVAS: 0 acusações" in texto), (0, True))
+
+    def test_o_arquivo_aceita_a_chave_frases_e_um_arquivo_pedido_que_falta_e_erro(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = self.escrever(pasta, "prosodia.json", {"frases": [PROSODIA]})
+            codigo, _ = rodar([self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=()))), "--prosodia", caminho])
+            self.assertEqual(codigo, 0)
+            with self.assertRaises(SystemExit):
+                rodar([self.escrever(pasta, "mapa.json", mapa(ponto())), "--prosodia", str(Path(pasta) / "nao-existe.json")])
+
+    def test_sem_o_arquivo_padrao_a_falta_de_prosodia_e_trava(self):
+        with tempfile.TemporaryDirectory() as pasta, contextlib.chdir(pasta):
+            codigo, texto = rodar([self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=())))])
+        self.assertEqual(codigo, 1)
+        self.assertIn("sem mapa de prosódia", texto)
+
+    def test_o_arquivo_padrao_roteiro_prosodia_json_e_achado_na_pasta_da_parte(self):
+        with tempfile.TemporaryDirectory() as pasta, contextlib.chdir(pasta):
+            Path("roteiro").mkdir()
+            self.escrever(pasta, "roteiro/prosodia.json", [PROSODIA])
+            codigo, _ = rodar([self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=())))])
+        self.assertEqual(codigo, 0)
+
+    def test_meta_fora_do_alcance_sai_com_um_e_a_duracao_aparece(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            codigo, texto = rodar([self.escrever(pasta, "mapa.json", mapa(ponto())), "--meta", "6", "7"])
+        self.assertEqual(codigo, 1)
+        self.assertIn("duração estimada: 0.0 a 0.1 min (150 a 165 palavras por minuto)", texto)
+        self.assertIn("fora da meta de 6 a 7 min", texto)
+
     def test_transcricao_e_roteiro_entram_nas_palavras_conhecidas(self):
         with tempfile.TemporaryDirectory() as pasta:
             transcricao = self.escrever(pasta, "g1.json", {"frases": [{"texto": "So look at this"}]})
-            roteiro = self.escrever(pasta, "cenas.json", [{"fala_esperada": "it's"}])
+            roteiro = self.escrever(pasta, "cenas.json", [{"fala_esperada": "do you it"}])
             argv = [self.escrever(pasta, "mapa.json", mapa(ponto())), "--transcricao", transcricao, "--roteiro", roteiro]
             _, texto = rodar(argv)
-        self.assertIn("{'real': ['c1-p1']}", texto)
+        self.assertIn("{'see': ['c1-p1']}", texto)
 
 
 if __name__ == "__main__":

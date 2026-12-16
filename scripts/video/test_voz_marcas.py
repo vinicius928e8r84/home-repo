@@ -62,10 +62,19 @@ class TesteDaProsodia(unittest.TestCase):
         self.assertEqual(len(defeitos(com(ligacoes=[["look", "this"]]))), 1)
         self.assertEqual(len(defeitos(com(ligacoes=["look at"]))), 1)
 
-    def test_entrada_de_frase_que_nao_esta_no_ponto_e_acusada(self):
-        achados = voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], [COMPLETA, com(frase="Another one.")])
+    def test_entrada_de_frase_que_nao_esta_no_roteiro_e_acusada(self):
+        achados = voz_marcas.prosodia_sobrando("c1-p1", [FRASE], [COMPLETA, com(frase="Another one.")])
         self.assertEqual(len(achados), 1)
-        self.assertIn("frase que não está no ponto: Another one.", achados[0].detalhe)
+        self.assertIn("frase que não está no roteiro: Another one.", achados[0].detalhe)
+
+    def test_duas_entradas_para_a_mesma_frase_sao_acusadas(self):
+        achados = voz_marcas.prosodia_sobrando("c1-p1", [FRASE], [COMPLETA, com(forte=["this"])])
+        self.assertEqual([a.detalhe for a in achados], [f"duas entradas de prosódia para a mesma frase: {FRASE}"])
+
+    def test_entrada_que_nao_e_objeto_e_acusada_sem_derrubar_o_comando(self):
+        achados = voz_marcas.prosodia_sobrando("c1-p1", [FRASE], ["texto solto"])
+        self.assertEqual(len(achados), 1)
+        self.assertEqual(len(voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], ["texto solto"])), 1)
 
     def test_espacos_a_mais_na_frase_nao_atrapalham_o_casamento(self):
         self.assertEqual(voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], [com(frase="Look at  this, it is real.")]), [])
@@ -90,6 +99,10 @@ class TesteDosTermos(unittest.TestCase):
     def test_saida_segura_que_repete_o_termo_nao_vale(self):
         termo = {"word": "callers", "respell": "KAW-lerz", "saida_segura": "the Callers"}
         self.assertEqual(len(voz_marcas.termos_do_ponto("c1-p1", self.ponto(termo))), 1)
+
+    def test_termo_que_veio_como_texto_e_acusado_sem_derrubar_o_comando(self):
+        achados = voz_marcas.termos_do_ponto("c1-p1", self.ponto("callers"))
+        self.assertEqual([a.regra for a in achados], ["termo"])
 
     def test_ponto_sem_termos_nao_acusa_nada(self):
         self.assertEqual(voz_marcas.termos_do_ponto("c0-p1", {"titulo": "x"}), [])

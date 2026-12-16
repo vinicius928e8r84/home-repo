@@ -37,3 +37,14 @@ COMECO_DE_ORACAO = r"(?:^|[,.:;?!]\s*|(?<![a-z'])(?:and|but|so|because|when|then
 
 ENTONACOES = frozenset({"desce", "sobe", "pergunta", "lista", "contraste"})
 INTENCOES = frozenset({"segura", "conversacional", "expressiva", "empolgada", "ironica"})
+
+PPM_MINIMO = 150
+PPM_MAXIMO = 165
+VOCE = re.compile(r"(?<![a-z'])you(?:'re|'ll|'ve|'d|r|rs|rself)?(?![a-z'])", re.IGNORECASE)
+CARA_DE_APRESENTACAO = (
+    "in this video", "in this section", "in today's video", "as you can see", "as we can see", "as mentioned",
+    "welcome to", "let us", "let's dive", "dive into", "in order to", "it is important to", "it is worth",
+    "in conclusion", "to summarize", "firstly", "secondly", "thirdly", "additionally", "therefore", "thus", "hence",
+    "however", "utilize", "regarding", "the purpose of", "we will explore", "we will see", "we will discuss",
+    "moving on", "without further ado",
+)

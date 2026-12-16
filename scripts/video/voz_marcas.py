@@ -1,4 +1,5 @@
 import unicodedata
+from collections import Counter
 
 from scripts.video import voz_regras as regras
 from scripts.video.voz_texto import Achado, palavras, tem_sequencia
@@ -57,27 +58,44 @@ def defeitos_da_prosodia(entrada, frase):
     )
 
 
-def _chave(frase):
+def chave(frase):
     return " ".join(frase.split())
 
 
+def _por_frase(entradas):
+    return {chave(e.get("frase") or ""): e for e in entradas if isinstance(e, dict)}
+
+
 def prosodia_do_ponto(onde, frases, entradas):
-    por_frase = {_chave(e.get("frase") or ""): e for e in entradas if isinstance(e, dict)}
+    por_frase = _por_frase(entradas)
     achados = []
     for frase in frases:
-        entrada = por_frase.get(_chave(frase))
+        entrada = por_frase.get(chave(frase))
         defeitos = ["sem mapa de prosódia"] if entrada is None else defeitos_da_prosodia(entrada, frase)
         achados += [Achado(onde, "prosodia", f"{defeito}: {frase}") for defeito in defeitos]
-    dos_pontos = {_chave(frase) for frase in frases}
+    return achados
+
+
+def prosodia_sobrando(onde, frases, entradas):
+    validas = {chave(frase) for frase in frases}
+    achados = [Achado(onde, "prosodia", f"entrada do mapa de prosódia que não é um objeto: {e!r}") for e in entradas if not isinstance(e, dict)]
+    chaves = [chave(e.get("frase") or "") for e in entradas if isinstance(e, dict)]
     achados += [
-        Achado(onde, "prosodia", f"mapa de prosódia de frase que não está no ponto: {sobra}")
-        for sobra in por_frase
-        if sobra not in dos_pontos
+        Achado(onde, "prosodia", f"mapa de prosódia de frase que não está no roteiro: {chave}")
+        for chave in dict.fromkeys(chaves)
+        if chave not in validas
+    ]
+    achados += [
+        Achado(onde, "prosodia", f"duas entradas de prosódia para a mesma frase: {chave}")
+        for chave, vezes in Counter(chaves).items()
+        if vezes > 1
     ]
     return achados
 
 
 def _defeitos_do_termo(termo):
+    if not isinstance(termo, dict):
+        return [f"termo que não é um objeto: {termo!r}"]
     palavra = str(termo.get("word") or "").strip()
     saida = str(termo.get("saida_segura") or "").strip()
     defeitos = []

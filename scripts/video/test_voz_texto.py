@@ -16,6 +16,11 @@ class TesteDasRegrasAntigas(unittest.TestCase):
         achado = voz_texto.nunca_diria("c2-p3", "Hey, look at this.")[0]
         self.assertEqual((achado.onde, achado.detalhe), ("c2-p3", "nunca diria 'hey'"))
 
+    def test_nunca_diria_nao_acusa_palavra_que_so_termina_ou_comeca_igual(self):
+        self.assertEqual(voz_texto.nunca_diria("c1-p1", "The screw is loose."), [])
+        self.assertEqual(voz_texto.nunca_diria("c1-p1", "A crewman helped."), [])
+        self.assertEqual(regras(voz_texto.nunca_diria("c1-p1", "The crew helped.")), ["nunca-diria"])
+
     def test_sinais_e_emoji(self):
         self.assertEqual(regras(voz_texto.sinais("c1-p1", "Look (here); wow! 🙂")), ["sinal", "sinal", "sinal", "sinal", "emoji"])
         self.assertEqual(voz_texto.sinais("c1-p1", "Look here, it works."), [])
@@ -27,6 +32,9 @@ class TesteDasRegrasAntigas(unittest.TestCase):
     def test_frase_telegrafica_so_sem_conectivo_e_ate_quatro_palavras(self):
         self.assertEqual(regras(voz_texto.telegrafica("c1-p1", "Run it now please.")), [])
         self.assertEqual(regras(voz_texto.telegrafica("c1-p1", "Run it fast.")), ["telegrafica"])
+        self.assertEqual(regras(voz_texto.telegrafica("c1-p1", "Run it very fast.")), ["telegrafica"])
+        self.assertEqual(voz_texto.telegrafica("c1-p1", "Read this file very slowly."), [])
+        self.assertEqual(voz_texto.telegrafica("c1-p1", "Run it very fast, please."), [])
         self.assertEqual(voz_texto.telegrafica("c1-p1", "So run it."), [])
         self.assertEqual(voz_texto.telegrafica("c1-p1", "Run it all the time."), [])
 
@@ -70,6 +78,12 @@ class TesteDasRegrasDeConversa(unittest.TestCase):
     def test_forma_afirmativa_no_fim_da_oracao_nao_pode_contrair(self):
         self.assertEqual(voz_texto.contracao("c1-p1", "Is it real? Yes, it is."), [])
         self.assertEqual(voz_texto.contracao("c1-p1", "And I think you are, okay."), [])
+
+    def test_cara_de_apresentacao_acusa_a_expressao_e_nao_a_fala_normal(self):
+        achado = voz_texto.apresentacao("c1-p1", "In order to win, we run it.")[0]
+        self.assertEqual((achado.regra, "'in order to'" in achado.detalhe), ("apresentacao", True))
+        self.assertEqual(voz_texto.apresentacao("c1-p1", "You see these orange files? That's a report button."), [])
+        self.assertEqual(voz_texto.apresentacao("c1-p1", "The thusly typed thing."), [])
 
     def test_frase_longa_passa_com_25_palavras_e_reprova_com_26(self):
         self.assertEqual(voz_texto.frase_longa("c1-p1", " ".join(["word"] * 25)), [])

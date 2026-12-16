@@ -4,7 +4,6 @@ from typing import NamedTuple
 from scripts.video import voz_regras as regras
 
 ANTIGAS = ("nunca-diria", "sinal", "emoji", "conectivo", "telegrafica", "folego", "lista-falada")
-NOVAS_DE_CONVERSA = ("contracao", "frase-longa")
 
 
 class Achado(NamedTuple):
@@ -37,6 +36,9 @@ def _padrao_de_afirmacao(forma, depois_de=r"(?<![a-z'])"):
 
 NUNCA_PADROES = tuple(
     (frase, re.compile(r"(?<![a-z])" + re.escape(frase) + r"(?![a-z])")) for frase in regras.NUNCA_DIRIA
+)
+APRESENTACAO_PADROES = tuple(
+    (frase, re.compile(r"(?<![a-z'])" + _unir(frase) + r"(?![a-z'])", re.IGNORECASE)) for frase in regras.CARA_DE_APRESENTACAO
 )
 CONTRACOES = tuple(
     [(curta, _padrao_de_negacao(forma)) for forma, curta in regras.NEGACOES.items()]
@@ -105,3 +107,11 @@ def frase_longa(onde, frase):
     if tamanho > regras.FRASE_LONGA_ACIMA_DE:
         return [Achado(onde, "frase-longa", f"frase de {tamanho} palavras, acima de {regras.FRASE_LONGA_ACIMA_DE}: {frase}")]
     return []
+
+
+def apresentacao(onde, frase):
+    return [
+        Achado(onde, "apresentacao", f"cara de apresentação, '{expressao}': {frase}")
+        for expressao, padrao in APRESENTACAO_PADROES
+        if padrao.search(frase)
+    ]
