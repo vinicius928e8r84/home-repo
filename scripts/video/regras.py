@@ -5,10 +5,12 @@ import re
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REGISTRO = os.path.join("docs", "video", "regras.json")
+REGISTROS = (REGISTRO, os.path.join("docs", "video", "regras-antes-da-edicao.json"))
 TABELAS = (os.path.join("docs", "video", "travas.md"), os.path.join("docs", "video", "travas-retro.md"))
 PREFIXO = "test_mutante_"
 LETRAS_DO_MOTIVO = 40
 CAMPOS = ("id", "frase", "data", "fonte")
+ETAPAS = ("roteiro", "prosodia", "treino", "teleprompter", "mapa-tldraw", "processo", "edicao")
 LINHA_DE_TRAVA = re.compile(r"^\| `([a-z0-9-]+)` \(#\d+[^|]*\|(.*)\|\s*$", re.M)
 LETRAS_DA_LINHA = 20
 
@@ -19,7 +21,9 @@ def ler(raiz, relativo):
 
 
 def carregar(raiz=RAIZ):
-    registro = json.loads(ler(raiz, REGISTRO))
+    registro, *outros = [json.loads(ler(raiz, caminho)) for caminho in REGISTROS]
+    for outro in outros:
+        registro["regras"] = registro["regras"] + outro["regras"]
     tabelas = "".join(ler(raiz, caminho) for caminho in TABELAS)
     return registro, tabelas
 
@@ -127,6 +131,17 @@ def defeitos_do_motivo(regra):
     return []
 
 
+def defeitos_da_etapa(regra):
+    nome = regra.get("id") or "(sem id)"
+    achados = []
+    if "etapa" in regra and regra["etapa"] not in ETAPAS:
+        achados.append(f"{nome}: etapa '{regra['etapa']}' fora da lista. Conserto: use uma de {', '.join(ETAPAS)}")
+    vezes = regra.get("vezes", 1)
+    if isinstance(vezes, bool) or not isinstance(vezes, int) or vezes < 1:
+        achados.append(f"{nome}: vezes deve ser um número inteiro de 1 para cima. Conserto: conte as vezes que o dono disse a regra")
+    return achados
+
+
 def defeitos_da_garantia(regra):
     nome = regra.get("id") or "(sem id)"
     ouvido = regra.get("so_ouvido")
@@ -179,6 +194,7 @@ def problemas(registro, tabelas, raiz=RAIZ):
         achados.extend(defeitos_da_regra(regra, vistos))
         achados.extend(defeitos_da_garantia(regra))
         achados.extend(defeitos_do_motivo(regra))
+        achados.extend(defeitos_da_etapa(regra))
     achados.extend(defeitos_das_travas(raiz, regras))
     achados.extend(defeitos_das_tabelas(regras, tabelas))
     return achados

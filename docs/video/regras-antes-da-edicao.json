@@ -1,0 +1,534 @@
+{
+ "nota": "Regras do dono para as etapas antes da edição: roteiro, prosódia, treino, teleprompter (cola) e mapa no tldraw, garimpadas em 17/12. Mesmo formato e mesmas travas de docs/video/regras.json, que é a outra metade do registro, mais dois campos: 'etapa' (roteiro, prosodia, treino, teleprompter, mapa-tldraw, processo ou edicao) e 'vezes', quantas vezes o dono disse a regra. As frases dele, com a fonte de cada vez, estão no arquivo de garimpo citado em 'fonte'.",
+ "regras": [
+  {
+   "id": "roteiro-com-a-minha-voz",
+   "etapa": "roteiro",
+   "vezes": 3,
+   "frase": "O roteiro tem que extrair mais da minha voz: mais conversacional, sem essa cara de apresentação, mais natural.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_cena_sem_pergunta_ou_sem_you_reprova"
+    },
+    {
+     "id": "perfil-de-voz",
+     "issue": 233,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "frase-com-conectivo",
+   "etapa": "roteiro",
+   "vezes": 2,
+   "frase": "Os textos soam a IA: frases cortadas, sem conectivos e sem ligação entre as ideias; parecem texto escrito, não fala.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_cortada_sem_conectivo_reprova"
+    }
+   ]
+  },
+  {
+   "id": "frase-curta",
+   "etapa": "roteiro",
+   "vezes": 1,
+   "frase": "Frase de até umas 25 palavras, uma ideia por frase; frase comprida eu não consigo gravar.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_longa_reprova"
+    }
+   ]
+  },
+  {
+   "id": "contracao-como-eu-falo",
+   "etapa": "roteiro",
+   "vezes": 1,
+   "frase": "Eu falo com contração: don't, it's, there's; a forma cheia soa texto escrito.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_forma_cheia_e_cara_de_apresentacao_reprovam"
+    }
+   ]
+  },
+  {
+   "id": "palavra-que-eu-nunca-diria",
+   "etapa": "roteiro",
+   "vezes": 1,
+   "frase": "Nada de agent fleet, fleet ou swarm: é sempre software factory.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_palavra_que_ele_nunca_diria_reprova"
+    }
+   ]
+  },
+  {
+   "id": "meu-termo-fica",
+   "etapa": "roteiro",
+   "vezes": 2,
+   "frase": "Em vez de falar words, prefiro falar language: o termo que eu escolhi fica, sem sinônimo.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "termo-do-dono-fixo",
+     "issue": 233,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "roteiro-le-a-minha-voz",
+   "etapa": "roteiro",
+   "vezes": 1,
+   "frase": "Quem escreve o roteiro lê o meu perfil de voz antes de escrever.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "pedido-de-roteiro-cita-a-voz",
+     "issue": 233,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "explica-antes-de-usar",
+   "etapa": "roteiro",
+   "vezes": 4,
+   "frase": "O cara não sabe o que é o panel, nem o book, nem o pop-up: explica o termo antes de usar.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "termo-explicado-antes",
+     "issue": 234,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "sem-explicacao-repetida",
+   "etapa": "roteiro",
+   "vezes": 3,
+   "frase": "Aqui precisa melhorar para não ficar repetido.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "roteiro-sem-repeticao",
+     "issue": 234,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "um-video-so",
+   "etapa": "roteiro",
+   "vezes": 2,
+   "frase": "Vai ser gravado em partes mas vai ser um vídeo só; não precisa salientar no roteiro as partes.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "um-video-so",
+     "issue": 234,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "explica-e-mostra",
+   "etapa": "roteiro",
+   "vezes": 4,
+   "frase": "A gente explica o que é, depois mostra fazendo, para não ficar um exemplo solto falado.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_sem_tela_reprova"
+    },
+    {
+     "id": "ponto-com-tela-aponte-marque",
+     "issue": 236,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "mapa-de-fala-no-lugar-do-roteiro",
+   "etapa": "roteiro",
+   "vezes": 2,
+   "frase": "O mapa serve assim: ideia, o que precisa aparecer e ponte; frase exata só na abertura e nos fechos.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "mapa-de-fala-completo",
+     "issue": 236,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "duas-rodadas-de-roteiro",
+   "etapa": "processo",
+   "vezes": 2,
+   "frase": "O roteiro nasce do meu áudio, um worker, até duas rodadas.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "rodadas-do-roteiro",
+     "issue": 238,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "comentario-de-roteiro-vira-trava",
+   "etapa": "processo",
+   "vezes": 4,
+   "frase": "Cada comentário meu no roteiro vira trava para o próximo, até eu só dar o ok para gravar.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Roteiro"
+   },
+   "travas": [
+    {
+     "id": "comentario-de-roteiro-vira-candidata",
+     "issue": 238,
+     "teste": null
+    },
+    {
+     "id": "roteiro-passa-antes-do-dono",
+     "issue": 238,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "prosodia-marcada",
+   "etapa": "prosodia",
+   "vezes": 3,
+   "frase": "No shadowing, focar na prosódia, na palavra tônica e na emoção, com o connected speech marcado.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Prosódia"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_prosodia_incompleta_reprova"
+    },
+    {
+     "id": "ligacoes-marcadas",
+     "issue": 235,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "pronuncia-das-palavras-chave",
+   "etapa": "prosodia",
+   "vezes": 2,
+   "frase": "Em cada ponto, a pronúncia das palavras-chave e das palavras que eu mais erro.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Prosódia"
+   },
+   "travas": [
+    {
+     "id": "voz-do-roteiro",
+     "issue": 233,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_termo_sem_dica_de_pronuncia_reprova"
+    },
+    {
+     "id": "palavra-que-erro-tem-dica",
+     "issue": 235,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "padroes-do-treino",
+   "etapa": "prosodia",
+   "vezes": 2,
+   "frase": "Outro padrão para os treinos: sentence stress, final consonants, vowel precision, grammatical endings e pitch variation.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Prosódia"
+   },
+   "travas": [
+    {
+     "id": "alvos-de-pronuncia",
+     "issue": 235,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "shadowing-fatiado",
+   "etapa": "treino",
+   "vezes": 3,
+   "frase": "Ouvir a frase toda, o parágrafo todo, trechos, palavra por palavra, conjuntos de três palavras.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Treino"
+   },
+   "travas": [
+    {
+     "id": "treino-com-fatias",
+     "issue": 235,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "treino-sem-bug",
+   "etapa": "treino",
+   "vezes": 2,
+   "frase": "A função de ouvir frase por frase às vezes buga; eu não conseguia isolar só um áudio.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Treino"
+   },
+   "travas": [
+    {
+     "id": "treino-ouve-frase-por-frase",
+     "issue": 235,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "treino-limpo-uma-linha",
+   "etapa": "treino",
+   "vezes": 2,
+   "frase": "UX bonita, limpa, sem ruído; legenda e texto em uma linha.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Treino"
+   },
+   "travas": [
+    {
+     "id": "treino-frase-uma-linha",
+     "issue": 235,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "toda-cena-em-tudo",
+   "etapa": "treino",
+   "vezes": 1,
+   "frase": "Faltou a cena 12.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Treino"
+   },
+   "travas": [
+    {
+     "id": "cenas-batem",
+     "issue": 236,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "cola-legivel",
+   "etapa": "teleprompter",
+   "vezes": 2,
+   "frase": "Deixar a nossa cola mais fácil de ler, com mais espaçamento, as frases no máximo em duas linhas.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Cola (teleprompter) e mapa de gravação"
+   },
+   "travas": [
+    {
+     "id": "cola-duas-linhas",
+     "issue": 236,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "tela-aponte-marque",
+   "etapa": "teleprompter",
+   "vezes": 3,
+   "frase": "Cada ponto mostra o que está na tela, para onde eu aponto e o que eu marco ou clico, com o print de verdade.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Cola (teleprompter) e mapa de gravação"
+   },
+   "travas": [
+    {
+     "id": "ponto-com-tela-aponte-marque",
+     "issue": 236,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "mapa-de-gravacao-em-ingles",
+   "etapa": "teleprompter",
+   "vezes": 2,
+   "frase": "Os mapas têm que ser em inglês porque o vídeo vai ser em inglês.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Cola (teleprompter) e mapa de gravação"
+   },
+   "travas": [
+    {
+     "id": "mapa-em-ingles",
+     "issue": 236,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "tudo-aberto-para-gravar",
+   "etapa": "teleprompter",
+   "vezes": 3,
+   "frase": "No fim abra o tldraw pra mim já no mapa certo, a cola do lado e o VS Code já no exemplo.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Cola (teleprompter) e mapa de gravação"
+   },
+   "travas": [
+    {
+     "id": "abrir-no-pc-completo",
+     "issue": 236,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "mapa-em-partes-tela-cheia",
+   "etapa": "mapa-tldraw",
+   "vezes": 3,
+   "frase": "Cada parte do mapa em tela cheia, 100%, sem eu precisar ficar arrastando as bordas.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Mapa no tldraw"
+   },
+   "travas": [
+    {
+     "id": "quadro-tela-cheia",
+     "issue": 237,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "mapa-com-a-forca-do-motion",
+   "etapa": "mapa-tldraw",
+   "vezes": 3,
+   "frase": "No motion é muito mais bonito, as cores mais vivas; quando volta para o tldraw parece que perde a força.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Mapa no tldraw"
+   },
+   "travas": [
+    {
+     "id": "paleta-do-mapa",
+     "issue": 237,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "mapa-revela-com-a-fala",
+   "etapa": "mapa-tldraw",
+   "vezes": 3,
+   "frase": "O mapa acontece gradativamente, enquanto eu falo, e não de uma vez.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Mapa no tldraw"
+   },
+   "travas": [
+    {
+     "id": "peca-do-mapa-tem-fala",
+     "issue": 237,
+     "teste": null
+    }
+   ]
+  }
+ ]
+}

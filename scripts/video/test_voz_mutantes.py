@@ -1,0 +1,77 @@
+import unittest
+
+from scripts.video import voz
+
+PERGUNTA = "So look at this, do you see it?"
+TERMO = {"word": "callers", "respell": "KAW-lerz", "saida_segura": "the files that use it"}
+
+
+def entrada(frase, **mudancas):
+    primeira = frase.split()[0].strip(",.?").lower()
+    return {"frase": frase, "forte": [primeira], "blocos": [frase], "entonacao": "desce", "intencao": "conversacional", **mudancas}
+
+
+def ponto(*frases, termos=()):
+    return {"modelo": list(frases), "ponte": None, "en": {"say": list(termos)}}
+
+
+def regras_do(pontos, prosodia=None, tela="Mapa, quadro 1"):
+    frases = [frase for p in pontos for frase in p["modelo"]]
+    prosodia = prosodia if prosodia is not None else [entrada(frase) for frase in frases]
+    mapa = [{"cena": 1, "titulo": "Hook", "tela": tela, "pontos": list(pontos)}]
+    return {achado.regra for achado in voz.conferir(mapa, prosodia=prosodia).achados}
+
+
+def com_a_base(*frases, termos=()):
+    return regras_do([ponto(PERGUNTA), ponto(*frases, termos=termos)])
+
+
+LIMPA = "And then you open the repo, so you see every file."
+
+
+class MutantesDoRoteiro(unittest.TestCase):
+    def test_a_base_limpa_passa(self):
+        self.assertEqual(com_a_base(LIMPA, termos=[TERMO]), set())
+
+    def test_mutante_frase_longa_reprova(self):
+        vinte_e_cinco = "So you open the repo, and you look at the files, then you pick one, because one is enough, and you read it right now."
+        self.assertEqual(len(vinte_e_cinco.split()), 25)
+        self.assertEqual(com_a_base(vinte_e_cinco), set())
+        self.assertEqual(com_a_base(vinte_e_cinco[:-1] + " again."), {"frase-longa"})
+
+    def test_mutante_cena_sem_pergunta_ou_sem_you_reprova(self):
+        self.assertEqual(regras_do([ponto("So look at this, do you see it.")]), {"conversa"})
+        self.assertEqual(regras_do([ponto("So look at this, do we see it?")]), {"conversa"})
+
+    def test_mutante_forma_cheia_e_cara_de_apresentacao_reprovam(self):
+        self.assertEqual(com_a_base("So you do not need a magic prompt."), {"contracao"})
+        self.assertEqual(com_a_base("So in this video you see the repo."), {"apresentacao"})
+        self.assertEqual(com_a_base("So you don't need a magic prompt."), set())
+
+    def test_mutante_frase_cortada_sem_conectivo_reprova(self):
+        self.assertTrue({"conectivo", "telegrafica"} <= com_a_base("Open the repo.", "Read every file."))
+        self.assertEqual(com_a_base("Open the repo, and read every file."), set())
+
+    def test_mutante_palavra_que_ele_nunca_diria_reprova(self):
+        self.assertEqual(com_a_base("So you leverage the agent fleet."), {"nunca-diria"})
+        self.assertEqual(com_a_base("So you build the software factory."), set())
+
+    def test_mutante_prosodia_incompleta_reprova(self):
+        frase = "So you build the software factory."
+        base = [ponto(PERGUNTA), ponto(frase)]
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase)]), set())
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, forte=[])]), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, entonacao="plana")]), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA)]), {"prosodia"})
+
+    def test_mutante_termo_sem_dica_de_pronuncia_reprova(self):
+        self.assertEqual(com_a_base(LIMPA, termos=[{**TERMO, "respell": ""}]), {"termo"})
+        self.assertEqual(com_a_base(LIMPA, termos=[{**TERMO, "saida_segura": ""}]), {"termo"})
+
+    def test_mutante_frase_sem_tela_reprova(self):
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Mapa, quadro 1"), set())
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela=""), {"tela"})
+
+
+if __name__ == "__main__":
+    unittest.main()
