@@ -111,14 +111,14 @@ class TesteDoComando(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             codigo, texto = rodar([self.escrever(pasta, "mapa.json", mapa(ponto()))])
         self.assertEqual(codigo, 0)
-        self.assertIn("REGRAS ANTIGAS: 0 problemas", texto)
+        self.assertIn("PROBLEMAS: 0 (regras antigas)", texto)
         self.assertIn("REGRAS NOVAS: 0 acusações", texto)
 
     def test_mapa_sem_prosodia_sai_com_um_e_diz_a_frase(self):
         with tempfile.TemporaryDirectory() as pasta:
             codigo, texto = rodar([self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=())))])
         self.assertEqual(codigo, 1)
-        self.assertIn("REGRAS ANTIGAS: 0 problemas", texto)
+        self.assertIn("PROBLEMAS: 0 (regras antigas)", texto)
         self.assertIn("REGRAS NOVAS: 1 acusações (prosodia 1)", texto)
         self.assertIn(f"c1-p1: [prosodia] sem mapa de prosódia: {FRASE}", texto)
 
@@ -148,6 +148,38 @@ class TesteDoComando(unittest.TestCase):
             self.escrever(pasta, "roteiro/prosodia.json", [PROSODIA])
             codigo, _ = rodar([self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=())))])
         self.assertEqual(codigo, 0)
+
+    def test_aprovar_congela_o_mapa_e_mapa_mudado_sem_nova_aprovacao_reprova(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = self.escrever(pasta, "prosodia.json", [PROSODIA])
+            parte = self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=())))
+            self.assertEqual(rodar([parte, "--prosodia", caminho])[0], 0)
+            self.assertEqual(rodar([parte, "--prosodia", caminho, "--aprovar"])[0], 0)
+            self.assertTrue((Path(pasta) / "prosodia.sha256").exists())
+            self.assertEqual(rodar([parte, "--prosodia", caminho])[0], 0)
+            mudado = {**PROSODIA, "forte": ["look"]}
+            self.escrever(pasta, "prosodia.json", [mudado])
+            codigo, texto = rodar([parte, "--prosodia", caminho])
+            self.assertEqual(codigo, 1)
+            self.assertIn("[congelado]", texto)
+            self.assertEqual(rodar([parte, "--prosodia", caminho, "--aprovar"])[0], 0)
+            self.assertEqual(rodar([parte, "--prosodia", caminho])[0], 0)
+
+    def test_aprovar_com_acusacao_de_prosodia_em_aberto_nao_congela(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            incompleta = {k: v for k, v in PROSODIA.items() if k != "forte"}
+            caminho = self.escrever(pasta, "prosodia.json", [incompleta])
+            parte = self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=())))
+            codigo, texto = rodar([parte, "--prosodia", caminho, "--aprovar"])
+            self.assertEqual(codigo, 1)
+            self.assertIn("não congelei", texto)
+            self.assertFalse((Path(pasta) / "prosodia.sha256").exists())
+
+    def test_aprovar_sem_mapa_nao_congela_nada(self):
+        with tempfile.TemporaryDirectory() as pasta, contextlib.chdir(pasta):
+            codigo, texto = rodar([self.escrever(pasta, "mapa.json", mapa(ponto(prosodia=()))), "--aprovar"])
+        self.assertEqual(codigo, 1)
+        self.assertIn("nada a congelar", texto)
 
     def test_meta_fora_do_alcance_sai_com_um_e_a_duracao_aparece(self):
         with tempfile.TemporaryDirectory() as pasta:

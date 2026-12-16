@@ -6,13 +6,13 @@ from collections import Counter
 from typing import NamedTuple
 
 from scripts.freios import saida_utf8
-from scripts.video import voz_cena, voz_marcas, voz_texto
+from scripts.video import voz_cena, voz_congelar, voz_marcas, voz_texto
 from scripts.video import voz_regras as regras
 from scripts.video.voz_texto import ANTIGAS, palavras
 
 USO = """Confere o mapa de fala de uma parte contra o perfil de voz do dono, frase por frase.
 
-Regras antigas (as do conferidor do resgate): nunca diria, sinais, emoji, conectivo, frase telegráfica, fôlego, lista falada.
+Regras antigas (as do conferidor do resgate, contadas em PROBLEMAS): nunca diria, sinais, emoji, conectivo, frase telegráfica, fôlego, lista falada.
 Regras novas: contração, frase longa, cara de apresentação, pergunta e "you" em cada cena, a tela de cada frase, a duração
 estimada da parte (150 a 165 palavras por minuto) contra a meta, termo difícil com dica e saída segura, e o mapa de prosódia.
 
@@ -25,6 +25,8 @@ Os blocos juntos refazem a frase inteira; "ligacoes" e "tela" são opcionais. Se
 ponto, só por compatibilidade. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
 Cada termo difícil é um item de "en.say" e leva "respell" (a dica) e "saida_segura" (outra forma de dizer a mesma coisa).
 Falta de qualquer marca é trava.
+Depois da aprovação do dono, "--aprovar" congela o mapa (grava o sha256 ao lado, em roteiro/prosodia.sha256), e só se não
+houver acusação de prosódia nem de tela. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
 
 Sai com 0 sem nenhuma acusação e com 1 quando há alguma."""
 PROSODIA_PADRAO = "roteiro/prosodia.json"
@@ -172,7 +174,7 @@ def relatorio(resultado):
     linhas.append(f"duração estimada: {menor:.1f} a {maior:.1f} min ({regras.PPM_MINIMO} a {regras.PPM_MAXIMO} palavras por minuto)")
     if resultado.novas:
         linhas.append(f"palavras que não estão nas gravações dele nem no roteiro aprovado: {dict(sorted(resultado.novas.items()))}")
-    linhas += [f"REGRAS ANTIGAS: {len(antigas)} problemas", *_linhas(antigas)]
+    linhas += [f"PROBLEMAS: {len(antigas)} (regras antigas)", *_linhas(antigas)]
     linhas += [f"REGRAS NOVAS: {len(novas)} acusações" + (f" ({por_regra})" if por_regra else ""), *_linhas(novas)]
     return linhas
 
@@ -185,10 +187,17 @@ def main(argv=None):
     analisador.add_argument("--roteiro", help="roteiro aprovado, cenas.json")
     analisador.add_argument("--prosodia", help=f"mapa de prosódia congelado (padrão: {PROSODIA_PADRAO})")
     analisador.add_argument("--meta", nargs=2, type=float, metavar=("MIN", "MAX"), help="meta de duração da parte, em minutos")
+    analisador.add_argument("--aprovar", action="store_true", help="congela o mapa de prosódia depois da aprovação do dono")
     argumentos = analisador.parse_args(argv)
     conhecidas = palavras_conhecidas(argumentos.transcricao, argumentos.roteiro)
-    prosodia = ler_prosodia(argumentos.prosodia or PROSODIA_PADRAO, bool(argumentos.prosodia))
+    caminho = argumentos.prosodia or PROSODIA_PADRAO
+    prosodia = ler_prosodia(caminho, bool(argumentos.prosodia))
     resultado = conferir(_ler(argumentos.mapa), conhecidas, prosodia, argumentos.meta)
+    if argumentos.aprovar:
+        aprovado, linhas = voz_congelar.aprovar(caminho, prosodia, resultado.achados)
+        print("\n".join([*relatorio(resultado), *linhas]))
+        return 0 if aprovado else 1
+    resultado.achados.extend(voz_congelar.conferir(caminho, prosodia))
     print("\n".join(relatorio(resultado)))
     return 1 if resultado.achados else 0
 
