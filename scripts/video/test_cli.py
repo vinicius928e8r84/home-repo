@@ -196,6 +196,15 @@ class Medir(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertIn("ainda não foi aprovado", erro)
 
+    def test_frase_vermelha_e_aviso_e_sai_com_0(self):
+        caminho, _ = self.mapa_aprovado()
+        vermelha = {"frase": "See the callers.", "cor": "vermelha", "notas": {"forte": 2, "contorno": 2}}
+        resposta = {"medidas": {"ppm": 150, "prosodia": {"verde": 0, "amarela": 0, "vermelha": 1}, "erro": {}}, "arquivos": [{"frases": [vermelha]}]}
+        with mock.patch.object(medir, "medir", return_value=resposta):
+            codigo, saida, _ = rodar("medir", self.arquivo, "--prosodia", caminho)
+        self.assertEqual(codigo, 0)
+        self.assertIn("vermelha: See the callers.", saida)
+
     def test_mapa_que_nao_existe_sai_com_2(self):
         codigo, _, erro = rodar("medir", self.arquivo, "--prosodia", os.path.join(self.tmp.name, "x.json"))
         self.assertEqual(codigo, 2)

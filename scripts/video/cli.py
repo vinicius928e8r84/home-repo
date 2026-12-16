@@ -86,7 +86,7 @@ def ler_mapa_de_prosodia(caminho):
 
 def linhas_das_frases(resultado):
     frases = [f for a in resultado["arquivos"] for f in a["frases"] if f["cor"] != "verde"]
-    return [f"{f['cor'] or 'sem medida'}: {f['frase']} {json.dumps(f['notas'], ensure_ascii=False)}" for f in frases]
+    return [f"{f['cor'] or 'sem medida'}: {f['frase']} {json.dumps(f['notas'], ensure_ascii=False, default=medir.nativo)}" for f in frases]
 
 
 def comando_medir(args):
@@ -108,7 +108,7 @@ def comando_medir(args):
     resultado = medir.medir(args.arquivos, opcoes)
     if args.saida:
         medir.escrever(resultado, args.saida)
-    escrever(json.dumps(resultado["medidas"], ensure_ascii=False), sys.stdout)
+    escrever(json.dumps(resultado["medidas"], ensure_ascii=False, default=medir.nativo), sys.stdout)
     for linha in linhas_das_frases(resultado) if mapa else []:
         escrever(linha, sys.stdout)
     return 1 if resultado["medidas"].get("ppm") is None else 0

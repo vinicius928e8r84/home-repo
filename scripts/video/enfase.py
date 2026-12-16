@@ -41,7 +41,7 @@ def inclinacao(palavras):
     pontos = sorted((meio(p), semitons(p)) for p in palavras if p.get("tom_max_hz"))
     if len(pontos) < F["palavras_para_a_linha"]:
         return 0.0
-    declives = [(y2 - y1) / (x2 - x1) for (x1, y1), (x2, y2) in combinations(pontos, 2) if x2 - x1 >= 0.2]
+    declives = [(y2 - y1) / (x2 - x1) for (x1, y1), (x2, y2) in combinations(pontos, 2) if x2 - x1 >= F["distancia_minima_na_linha_s"]]
     return min(median(declives), 0.0) if declives else 0.0
 
 
@@ -73,7 +73,7 @@ def proeminencias(palavras, i):
 
 
 def passou(proeminencia, limiar):
-    return proeminencia is not None and proeminencia >= limiar
+    return proeminencia is not None and bool(proeminencia >= limiar)
 
 
 def saiu_forte(palavras, i):
@@ -86,7 +86,7 @@ def saiu_forte(palavras, i):
     if not medidos:
         return None
     limiares = {"energia": F["energia_acima_db"], "duracao": F["duracao_acima_vezes"]}
-    return sum(passou(prom[eixo], limiares[eixo]) for eixo in APOIOS) >= F["apoios_minimos"]
+    return bool(sum(passou(prom[eixo], limiares[eixo]) for eixo in APOIOS) >= F["apoios_minimos"])
 
 
 def avaliar(grupos, fortes):

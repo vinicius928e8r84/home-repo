@@ -1,3 +1,6 @@
+import json
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -233,6 +236,33 @@ class EntradaSemFrases(unittest.TestCase):
         medidas = medir.medidas_de([entrada], medir.Opcoes(roteiro="Take one."))
         self.assertIsNotNone(medidas["ppm"])
         self.assertIsNone(medidas["prosodia"])
+
+
+class Saida(unittest.TestCase):
+    def test_grava_tipos_do_numpy_como_json_nativo(self):
+        import numpy
+        resultado = {"n": numpy.int64(3), "x": numpy.float64(1.5), "f": numpy.float32(0.5), "ok": numpy.bool_(True), "l": [numpy.int64(1)]}
+        with tempfile.TemporaryDirectory() as tmp:
+            destino = os.path.join(tmp, "r.json")
+            medir.escrever(resultado, destino)
+            with open(destino, encoding="utf-8") as arquivo:
+                self.assertEqual(json.load(arquivo), {"n": 3, "x": 1.5, "f": 0.5, "ok": True, "l": [1]})
+
+    def test_tipo_que_nao_e_do_numpy_continua_falhando_alto(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(TypeError):
+            medir.escrever({"x": object()}, os.path.join(tmp, "r.json"))
+
+    def test_saida_da_prosodia_com_forte_do_numpy_grava(self):
+        import numpy
+        palavras = com_prosodia(falas("See the callers in the file now"))
+        for p in palavras:
+            p.update({k: numpy.float64(v) for k, v in p.items() if isinstance(v, float)})
+        palavras[2].update(tom_max_hz=numpy.float64(200.0), energia_max_db=numpy.float64(70.0), duracao_s=numpy.float64(0.9))
+        mapa = ({"frase": "See the callers in the file now", "forte": ["callers"], "blocos": ["See the callers", "in the file now"], "entonacao": "desce"},)
+        entrada = {"arquivo": "a.mp4", "palavras": palavras, "erro_acustico": None, "segundos": {e: 0.0 for e in medir.ETAPAS}}
+        entrada["frases"] = medir.prosodia.avaliar(palavras, list(mapa))
+        with tempfile.TemporaryDirectory() as tmp:
+            medir.escrever({"arquivos": [entrada], "medidas": medir.medidas_de([entrada], medir.Opcoes(prosodia=mapa))}, os.path.join(tmp, "r.json"))
 
 
 class Falhas(unittest.TestCase):

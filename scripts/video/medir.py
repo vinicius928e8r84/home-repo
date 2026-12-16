@@ -150,8 +150,14 @@ def medir(arquivos, opcoes):
     return resultado(entradas, opcoes)
 
 
+def nativo(valor):
+    if hasattr(valor, "item"):
+        return valor.item()
+    raise TypeError(f"{type(valor).__name__} não vai para o JSON")
+
+
 def escrever(resultado, destino):
     os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
     with open(destino, "w", encoding="utf-8") as arquivo:
-        json.dump(resultado, arquivo, ensure_ascii=False, indent=1)
+        json.dump(resultado, arquivo, ensure_ascii=False, indent=1, default=nativo)
         arquivo.write("\n")

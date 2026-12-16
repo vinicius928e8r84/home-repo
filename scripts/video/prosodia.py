@@ -17,7 +17,7 @@ COR = LIMIARES["cor"]
 
 def nota_de_forte(forte):
     razao = forte["ok"] / forte["de"]
-    return 0 if razao == 1 else 1 if razao >= 0.5 else 2
+    return 0 if razao == 1 else 1 if razao >= COR["forte_amarela_a_partir_de"] else 2
 
 
 def nota_de_faixa(faixa):

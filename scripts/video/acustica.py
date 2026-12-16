@@ -1,5 +1,7 @@
 from statistics import median
 
+from scripts.video.limiares import LIMIARES
+
 TOM_MINIMO_HZ = 75
 TOM_MAXIMO_HZ = 350
 PASSO_S = 0.01
@@ -51,7 +53,7 @@ def medir_palavra(c, inicio, fim):
     tom_ini, tom_fim = pontas_do_tom(vozeados)
     return {
         "tom_hz": round(float(median(vozeados)), 1) if vozeados else None,
-        "tom_max_hz": round(float(percentil(vozeados, 0.9)), 1) if vozeados else None,
+        "tom_max_hz": round(float(percentil(vozeados, LIMIARES["forte"]["pico_de_altura_percentil"])), 1) if vozeados else None,
         "tom_ini_hz": tom_ini,
         "tom_fim_hz": tom_fim,
         "energia_db": round(float(sum(energias) / len(energias)), 1) if energias else None,

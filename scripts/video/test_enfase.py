@@ -32,6 +32,15 @@ class SaiuForte(unittest.TestCase):
         frase[2].update(energia_max_db=60.0, duracao_s=0.3)
         self.assertEqual(enfase.enfase_pct([frase], ["real"]), 0)
 
+    def test_com_numeros_do_numpy_o_veredito_e_bool_nativo(self):
+        import numpy
+        frase = [{k: (numpy.float64(v) if isinstance(v, float) else v) for k, v in w.items()} for w in FRASE]
+        for w in frase:
+            w.update({k: numpy.float64(v) for k, v in w.items() if k in FORTE})
+        veredito = enfase.saiu_forte(frase, 2)
+        self.assertIs(type(veredito), bool)
+        self.assertIs(type(enfase.saiu_forte(frase, 0)), bool)
+
     def test_pouco_acima_nao_basta(self):
         frase = [dict(w) for w in FRASE]
         frase[2].update(tom_max_hz=124.0, energia_max_db=60.5, duracao_s=0.31)
