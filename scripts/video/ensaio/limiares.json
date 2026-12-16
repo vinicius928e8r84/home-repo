@@ -1,0 +1,40 @@
+{
+  "estado": "provisorio: valores de partida, a calibrar com o ouvido do dono",
+  "corte": {
+    "janela_s": 0.02,
+    "passo_s": 0.01,
+    "busca_s": 0.12,
+    "lado_s": 0.12,
+    "vale_db": 6.0,
+    "silencio_db_abaixo_do_pico": 30.0,
+    "margem_s": 0.04
+  },
+  "voz": "en-US-AndrewNeural",
+  "jeitos": {
+    "neutra": {
+      "rate": "-20%",
+      "pitch": "+0Hz",
+      "volume": "+0%"
+    },
+    "enfatica": {
+      "rate": "-35%",
+      "pitch": "+20Hz",
+      "volume": "+40%"
+    },
+    "emotiva": {
+      "rate": "+10%",
+      "pitch": "+30Hz",
+      "volume": "+10%"
+    }
+  },
+  "diferenca_entre_jeitos": {
+    "duracao_pct": 10.0,
+    "energia_db": 1.5,
+    "tom_st": 1.0,
+    "medidas_minimas": 2
+  },
+  "ordem": {
+    "tom_faixa_baixa_st": 7.0,
+    "linhas_lidas": 400
+  }
+}
