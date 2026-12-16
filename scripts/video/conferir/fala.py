@@ -4,6 +4,7 @@ from functools import lru_cache
 from itertools import accumulate
 
 from scripts.video.conferir.base import LIMITES, mmss
+from scripts.video.conferir.cortes import trechos_no_video
 from scripts.video.montar.frases import frases_do_roteiro, regra_frases
 from scripts.video.montar.legenda import blocos as blocos_do_plano
 from scripts.video.montar.texto import conteudo
@@ -32,10 +33,18 @@ def melhor_trecho(alvo, fluxo, janela):
     return melhor
 
 
+def janelas_das_cenas(P):
+    folga = LIMITES["fala"]["janela_cena_folga_s"]
+    por = {}
+    for tr in trechos_no_video(P):
+        a, z = por.get(tr["cena"], (tr["t0"], tr["t1"]))
+        por[tr["cena"]] = (min(a, tr["t0"]), max(z, tr["t1"]))
+    return {cena: (a - folga, z + folga) for cena, (a, z) in por.items()}
+
+
 def sumidas_do_video(c, ouvido):
     P = c.parte
-    pal = ouvido["palavras"]
-    fluxo = [conteudo(p["palavra"]) for p in pal]
+    janelas = janelas_das_cenas(P)
     minimo = float(P.cfg.get("cobertura_minima", P.pd.regras.cobertura_minima))
     achados, total = [], 0
     for cena, _, fr in frases_do_roteiro(P):
@@ -43,19 +52,29 @@ def sumidas_do_video(c, ouvido):
         if not alvo:
             continue
         total += 1
-        jan = max(P.pd.regras.janela_minima, int(P.pd.regras.janela_por_palavra * len(fr.split())))
-        cob, i = melhor_trecho(alvo, fluxo, jan)
+        a, z = janelas.get(cena, (0.0, -1.0))
+        pal = [p for p in ouvido["palavras"] if a <= p["inicio"] <= z]
+        jan = max(LIMITES["fala"]["janela_minima"], int(LIMITES["fala"]["janela_por_palavra"] * len(fr.split())))
+        cob, i = melhor_trecho(alvo, [conteudo(p["palavra"]) for p in pal], jan) if pal else (0.0, 0)
         if cob < minimo:
             onde = mmss(pal[i]["inicio"]) if cob >= 0.5 else "—"
-            achados.append((f"cena {cena}, “{fr}”", f"só {cob:.0%} das palavras-chave ouvidas no vídeo (melhor trecho perto de {onde})"))
+            achados.append((f"cena {cena}, “{fr}”", cob, f"só {cob:.0%} das palavras-chave ouvidas na cena dela no vídeo ({mmss(a)} a {mmss(z)}; melhor trecho perto de {onde})"))
     return achados, total, minimo
+
+
+def avisadas_pelo_montar(P):
+    return {a.split(": no corte")[0]: int(re.search(r"no corte só (\d+)%", a).group(1)) / 100 for a in regra_frases(P)[1]}
 
 
 def conferir_frases(c, ouvido):
     achados, total, minimo = sumidas_do_video(c, ouvido)
-    avisadas = {a.split(": no corte")[0] for a in regra_frases(c.parte)[1]}
-    sumidas = [f"{quem}: {texto}" for quem, texto in achados if quem not in avisadas]
-    sem_gravar = [f"{quem}: {texto}; o montar já avisou que as gravações não têm a frase inteira" for quem, texto in achados if quem in avisadas]
+    avisadas, folga = avisadas_pelo_montar(c.parte), LIMITES["fala"]["sem_gravar_folga"]
+    sumidas, sem_gravar = [], []
+    for quem, cob, texto in achados:
+        if quem in avisadas and cob >= avisadas[quem] - folga:
+            sem_gravar.append(f"{quem}: {texto}; o montar já avisou que as gravações não têm a frase inteira")
+        else:
+            sumidas.append(f"{quem}: {texto}")
     c.rel.trava("regras", "2 nenhuma frase do roteiro some do vídeo", sumidas, f"as {total - len(sem_gravar)} frases com gravação estão no som do vídeo (mínimo {minimo:.0%} das palavras-chave, achadas na transcrição dele)")
     c.rel.aviso("regras", "2 frase do roteiro que nunca foi gravada inteira", sem_gravar, "nenhuma frase do roteiro ficou sem gravação inteira")
 
@@ -102,21 +121,22 @@ def semelhanca(legenda, palavras, ini, fim):
 
 
 def conferir_legenda(c, ouvido, caminho):
-    lim, lg = LIMITES["fala"], c.parte.pd.legenda
+    lim = LIMITES["fala"]
+    minimo = lim["legenda_bloco_minimo_s"]
     blocos = [b for b in blocos_da_legenda(caminho) if b["estilo"].startswith("Fala")]
     formato, diferentes, destaque = [], [], []
     for b in blocos:
         puro = TAG.sub("", b["texto"])
         linhas = puro.split("\\N")
-        if len(linhas) > lim["legenda_linhas"] or b["fim"] - b["ini"] < lg.minimo - 0.03:
-            formato.append(f"bloco de {mmss(b['ini'])}: {len(linhas)} linha(s), {b['fim'] - b['ini']:.2f} s na tela (pedido até {lim['legenda_linhas']} linhas, no mínimo {lg.minimo} s)")
+        if len(linhas) > lim["legenda_linhas"] or b["fim"] - b["ini"] < minimo - 0.03:
+            formato.append(f"bloco de {mmss(b['ini'])}: {len(linhas)} linha(s), {b['fim'] - b['ini']:.2f} s na tela (pedido até {lim['legenda_linhas']} linhas, no mínimo {minimo} s)")
         r = semelhanca(puro.replace("\\N", " "), ouvido["palavras"], b["ini"], b["fim"])
         if r < lim["legenda_semelhanca"]:
             diferentes.append(f"bloco de {mmss(b['ini'])}: “{puro.replace(chr(92) + 'N', ' ')}” confere {r:.0%} com o que se ouve")
         marcados = {t for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
         sem = [t for t in tokens(puro) if re.search(r"\d", t) and t not in marcados]
         destaque += [f"bloco de {mmss(b['ini'])}: o número “{t}” sem destaque" for t in sem]
-    c.rel.trava("estilo", "5 legenda em blocos de até 2 linhas e 1,1 s na tela", formato, f"{len(blocos)} blocos, todos com até 2 linhas e pelo menos {lg.minimo} s")
+    c.rel.trava("estilo", "5 legenda em blocos de até 2 linhas e 1,1 s na tela", formato, f"{len(blocos)} blocos, todos com até 2 linhas e pelo menos {minimo} s")
     c.rel.trava("estilo", "legenda igual à fala, palavra por palavra", diferentes, f"{len(blocos)} blocos comparados com a fala transcrita de volta, todos acima de {lim['legenda_semelhanca']:.0%}")
     c.rel.trava("estilo", "5 número em destaque na legenda", destaque, "todo número tem a cor de destaque")
     return blocos

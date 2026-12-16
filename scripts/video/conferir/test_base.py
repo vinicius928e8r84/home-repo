@@ -33,3 +33,16 @@ class Niveis(unittest.TestCase):
         self.assertAlmostEqual(float(db.mean()), -23.0, delta=0.3)
         self.assertLess(limiar_de_fala(db), float(db.max()))
         self.assertEqual(indice(0.01), 2)
+
+
+class Limites(unittest.TestCase):
+    def test_toda_chave_de_limites_json_tem_leitor_no_codigo(self):
+        import json
+        import re
+        from pathlib import Path
+
+        pasta = Path(__file__).parent
+        codigo = "\n".join(p.read_text(encoding="utf-8") for p in pasta.glob("*.py") if not p.name.startswith("test_"))
+        dados = json.loads((pasta / "limites.json").read_text(encoding="utf-8"))
+        sem_leitor = [f"{g}.{k}" for g, v in dados.items() for k in v if not re.search(r"""["']""" + re.escape(k) + r"""["']""", codigo)]
+        self.assertEqual(sem_leitor, [])

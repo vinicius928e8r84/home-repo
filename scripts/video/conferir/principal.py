@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import medir
-from scripts.video.conferir import altura, bordas, compressao, cortes, fala, imagem, ouvidos, ouvir, som, sincronia, telas
+from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, som, sincronia, telas
 from scripts.video.conferir.base import FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -80,6 +80,16 @@ def etapa_do_corte(c):
             telas.conferir_telas(c, im)
             telas.conferir_revelacao(c)
         telas.conferir_estilo_de_imagem(c, im)
+        if c.quer("estilo"):
+            etiqueta.conferir_etiqueta(c)
+
+
+def destaque_das_fortes(c, ouvido_e_blocos, mapa, tem_mapa):
+    nome = "5 palavra forte do mapa em destaque"
+    if not tem_mapa:
+        c.rel.sem_medida("estilo", nome, "sem o mapa de prosódia congelado (--prosodia) não sei qual é a palavra forte de cada frase")
+        return
+    c.rel.trava("estilo", nome, fala.destaque_do_mapa(c, *ouvido_e_blocos, mapa), "toda palavra forte do mapa tem a cor de destaque")
 
 
 def etapa_da_fala(c, op):
@@ -98,10 +108,11 @@ def etapa_da_fala(c, op):
         if ass.is_file():
             blocos = fala.conferir_legenda(c, ouvido, ass)
             fala.legenda_do_plano(c, blocos)
-            falta = fala.destaque_do_mapa(c, ouvido, blocos, mapa) if op.prosodia else []
-            c.rel.trava("estilo", "5 palavra forte do mapa em destaque", falta, "toda palavra forte do mapa tem a cor de destaque")
+            destaque_das_fortes(c, (ouvido, blocos), mapa, bool(op.prosodia))
         else:
             c.rel.sem_medida("estilo", "legenda: blocos, texto e destaque", f"não achei {ass}; rode montar legendas ou passe --legendas")
+    if c.quer("estilo"):
+        c.rel.sem_medida("estilo", "6 pausa de 0,5 s depois da frase âncora", "a construir (issue #208): o roteiro não marca qual frase é âncora")
     if c.quer("prosodia"):
         trechos = ouvidos.conferir_prosodia(c, ouvido, medidas, mapa)
         if op.trechos_saida:

@@ -24,15 +24,21 @@ def pico_amostra(estereo):
     return float(20 * np.log10(max(float(np.abs(estereo).max()), 1e-9)))
 
 
-def conferir_volume(c):
+def julgar_volume(lufs, pico):
     lim = LIMITES["som"]
-    lufs, faixa, pico_real = loudness(c.video)
-    pico = max(pico_real if pico_real is not None else -99.0, pico_amostra(c.estereo()))
     erros = []
     if abs(lufs - lim["lufs"]) > lim["tolerancia_lufs"]:
         erros.append(f"volume integrado {lufs:.1f} LUFS, pedido {lim['lufs']:.0f} ±{lim['tolerancia_lufs']:.0f}")
+    altos = [f"pico {pico:.1f} dBFS"] if not pico < lim["pico_dbfs"] else []
+    return erros, altos
+
+
+def conferir_volume(c):
+    lufs, faixa, pico_real = loudness(c.video)
+    pico = max(pico_real if pico_real is not None else -99.0, pico_amostra(c.estereo()))
+    erros, altos = julgar_volume(lufs, pico)
     c.rel.trava("som", "volume −14 LUFS ±1", erros, f"{lufs:.1f} LUFS medidos no arquivo (faixa de volume {faixa} LU)")
-    c.rel.trava("som", "pico abaixo de −1 dBFS", [f"pico {pico:.1f} dBFS"] if not pico < lim["pico_dbfs"] else [], f"pico {pico:.1f} dBFS (verdadeiro e de amostra, o maior dos dois)")
+    c.rel.trava("som", "pico abaixo de −1 dBFS", altos, f"pico {pico:.1f} dBFS (verdadeiro e de amostra, o maior dos dois)")
 
 
 def nivel_por_trecho(c):

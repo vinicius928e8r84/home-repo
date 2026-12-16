@@ -105,6 +105,7 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 
 - Sai com 0 se nenhuma trava reprova, 1 se alguma reprova, 2 se falta arquivo. Cada linha do relatório diz o que passou, o que reprovou e o que ficou sem medida (por exemplo, sem `--parte` não há como saber o original de cada peça).
 - Os limites ficam em `scripts/video/conferir/limites.json`, não no código. A lista de cortes (`--parte`) é a mesma do `montar`: dela vêm as trocas de tela, as peças e as palavras esperadas.
+- Estilo 6 (pausa depois da âncora) ainda não é medida: o `conferir` a lista como não medida até a issue #208. Estilo 8 (etiqueta de cena) é trava: a caixa roxa tem de aparecer no canto em toda cena que o `montar` põe etiqueta.
 - `--so compressao,som,regras,sincronia,estilo,fala,prosodia` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita nas rodadas seguintes.
 - As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova e vai listado com a minutagem; o `montar` só o lista como "começo curto", o `conferir` o reprova. Folga de fim completada com tom de sala do próprio original passa e vem listada.
 - A cor da prosódia é aviso. `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.

@@ -78,27 +78,64 @@ class Trechos(unittest.TestCase):
 
 @exige_numpy
 class Frases(unittest.TestCase):
-    def conferir(self, falado, avisadas=()):
+    TRECHOS = [{"cena": 1, "t0": 0.0, "t1": 8.0}, {"cena": 2, "t0": 8.0, "t1": 16.0}]
+
+    def conferir(self, cena1, cena2, avisadas=()):
         P = SimpleNamespace(cfg={"cobertura_minima": 0.6}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6, janela_minima=8, janela_por_palavra=1.5)))
         c = SimpleNamespace(parte=P, rel=Relatorio())
         frases = [(1, "t", "The factory keeps working while you sleep."), (2, "t", "Brakes matter more than prompts here.")]
-        ouvido = {"palavras": palavras(falado)}
-        with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "regra_frases", return_value=([], list(avisadas), [])):
+        ouvido = {"palavras": palavras(cena1, 0.0) + palavras(cena2, 8.0)}
+        with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=self.TRECHOS), \
+                mock.patch.object(fala, "regra_frases", return_value=([], list(avisadas), [])):
             fala.conferir_frases(c, ouvido)
         return c.rel.itens
 
     def test_frase_dita_com_erro_de_transcricao_ainda_conta(self):
-        itens = self.conferir("the factory keeps working while you sleep brakes matter more than prompts here")
+        itens = self.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")
         self.assertEqual([i["estado"] for i in itens], ["ok", "ok"])
 
     def test_frase_que_some_do_video_reprova(self):
-        itens = self.conferir("the factory keeps working while you sleep and that is all")
+        itens = self.conferir("the factory keeps working while you sleep", "and that is all")
         self.assertEqual(itens[0]["estado"], "falha")
         self.assertIn("cena 2", itens[0]["detalhes"][0])
 
+    def test_frase_dita_so_na_cena_vizinha_reprova(self):
+        itens = self.conferir("the factory keeps working while you sleep brakes matter more than prompts here", "and that is all")
+        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertIn("cena 2", itens[0]["detalhes"][0])
+
+    def test_frase_que_perde_o_final_reprova_mesmo_com_o_resto_da_cena_por_perto(self):
+        longa = SimpleNamespace(cfg={}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6)))
+        frases = [(1, "t", "An accelerator with no brakes is a slop cannon: a lot of bad code, very fast.")]
+        dito = "an accelerator with no brakes is just a super slop cannon machine you know " + "so on we go with other things " * 3 + "bad code very fast"
+        c = SimpleNamespace(parte=longa, rel=Relatorio())
+        with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=[{"cena": 1, "t0": 0.0, "t1": 20.0}]), \
+                mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
+            fala.conferir_frases(c, {"palavras": palavras(dito)})
+        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+
+    def test_frase_com_palavras_de_fora_da_cena_nao_chega_a_60_por_cento(self):
+        itens = self.conferir("the factory keeps working while you sleep brakes matter", "more than here")
+        self.assertEqual(itens[0]["estado"], "falha")
+
+    def test_cena_sem_nenhum_trecho_reprova_a_frase(self):
+        with mock.patch.object(Frases, "TRECHOS", [{"cena": 1, "t0": 0.0, "t1": 8.0}]):
+            itens = self.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")
+        self.assertEqual(itens[0]["estado"], "falha")
+
     def test_frase_que_o_montar_ja_avisou_vira_aviso(self):
-        itens = self.conferir("the factory keeps working while you sleep and that is all", ["cena 2, “Brakes matter more than prompts here.”: no corte só 0%"])
+        itens = self.conferir("the factory keeps working while you sleep", "and that is all", ["cena 2, “Brakes matter more than prompts here.”: no corte só 0%"])
         self.assertEqual([i["estado"] for i in itens], ["ok", "aviso"])
+
+    def test_frase_ja_avisada_que_some_de_vez_do_video_reprova(self):
+        aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 60% das palavras-chave"
+        itens = self.conferir("the factory keeps working while you sleep", "and that is all", [aviso])
+        self.assertEqual(itens[0]["estado"], "falha")
+
+    def test_frase_ja_avisada_que_perde_mais_do_que_o_montar_viu_reprova(self):
+        aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 80% das palavras-chave"
+        itens = self.conferir("the factory keeps working while you sleep", "brakes and that is all", [aviso])
+        self.assertEqual(itens[0]["estado"], "falha")
 
 
 @exige_numpy
