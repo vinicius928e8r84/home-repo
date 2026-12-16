@@ -383,8 +383,8 @@
    "travas": [
     {
      "id": "pagina-de-voto",
-     "issue": 219,
-     "teste": null
+     "estado": "construída",
+     "teste": "scripts/video/test_votar_regras.py::Percorrer.test_mutante_resumo_escondido_no_fim"
     }
    ]
   },
