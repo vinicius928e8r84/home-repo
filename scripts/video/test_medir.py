@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from scripts.video import acustica, audio, medir, transcricao
+from scripts.video import acustica, audio, medir, prosodia, transcricao
 from scripts.video.registro import validar
 
 
@@ -159,6 +159,70 @@ class TermosETrocas(unittest.TestCase):
         linha = {
             "quando": "2026-12-12T20:31:07-03:00", "serie": "sf", "parte": 2, "etapa": "takes", "tipo": "candidata",
             "quem": "agente", "ferramenta": "video 0.1.0", "arquivo": "a.mp4", "medidas": medidas,
+        }
+        self.assertEqual(validar(linha), [])
+
+
+MAPA = (
+    {
+        "frase": "I want to show something real.", "forte": ["real"], "blocos": ["I want to show", "something real."],
+        "entonacao": "desce", "intencao": "segura",
+    },
+)
+
+
+def com_real_forte(palavras, wav, deslocamento):
+    com_prosodia(palavras)
+    palavras[-1].update(tom_hz=200.0, energia_db=70.0, duracao_s=0.9, tom_ini_hz=130.0, tom_fim_hz=100.0)
+    return palavras
+
+
+class Prosodia(unittest.TestCase):
+    def test_sem_mapa_os_campos_da_prosodia_ficam_nulos_com_o_motivo(self):
+        medidas = rodar(["a.mp4"])["medidas"]
+        for campo in ("pausas_no_lugar_pct", "contorno_pct", "tom_faixa_st", "prosodia"):
+            self.assertIsNone(medidas[campo], campo)
+            self.assertEqual(medidas["erro"][campo], prosodia.SEM_MAPA)
+
+    def test_com_mapa_sai_a_cor_das_frases_e_as_medidas(self):
+        resultado = rodar(["a.mp4"], medir.Opcoes(prosodia=MAPA), anexar=com_real_forte)
+        medidas = resultado["medidas"]
+        self.assertEqual(medidas["enfase_pct"], 100)
+        self.assertEqual(medidas["contorno_pct"], 100)
+        self.assertEqual(sum(medidas["prosodia"].values()), 1)
+        self.assertNotIn("enfase_pct", medidas["erro"])
+        self.assertEqual(resultado["arquivos"][0]["frases"][0]["frase"], "I want to show something real.")
+
+    def test_fortes_da_linha_de_comando_ganham_do_mapa(self):
+        opcoes = medir.Opcoes(prosodia=MAPA, fortes=("never",))
+        medidas = rodar(["a.mp4"], opcoes, anexar=com_real_forte)["medidas"]
+        self.assertEqual(medidas["erro"]["enfase_pct"], medir.SEM_VIZINHAS)
+
+    def test_frase_do_mapa_que_nao_foi_dita_deixa_tudo_nulo_com_o_motivo(self):
+        outra = ({**MAPA[0], "frase": "Delete it and the callers call the next one."},)
+        medidas = rodar(["a.mp4"], medir.Opcoes(prosodia=outra), anexar=com_real_forte)["medidas"]
+        self.assertIsNone(medidas["prosodia"])
+        self.assertEqual(medidas["erro"]["prosodia"], prosodia.SEM_FRASE)
+
+    def test_cada_arquivo_traz_as_proprias_frases_e_o_resultado_os_segundos(self):
+        resultado = rodar(["a.mp4", "b.mp4"], medir.Opcoes(prosodia=MAPA), anexar=com_real_forte)
+        self.assertEqual([len(a["frases"]) for a in resultado["arquivos"]], [1, 1])
+        self.assertEqual(set(resultado["segundos"]), set(medir.ETAPAS))
+        self.assertEqual(sum(resultado["medidas"]["prosodia"].values()), 2)
+
+    def test_falha_da_acustica_deixa_a_prosodia_sem_forte_e_sem_quebrar(self):
+        def quebrar(palavras, wav, deslocamento):
+            raise acustica.ErroAcustico("falta a parselmouth")
+        medidas = rodar(["a.mp4"], medir.Opcoes(prosodia=MAPA), anexar=quebrar)["medidas"]
+        self.assertIsNone(medidas["enfase_pct"])
+        self.assertIn("nenhuma palavra forte", medidas["erro"]["enfase_pct"])
+
+    def test_medidas_com_prosodia_passam_no_registro(self):
+        medidas = rodar(["a.mp4"], medir.Opcoes(prosodia=MAPA), anexar=com_real_forte)["medidas"]
+        linha = {
+            "quando": "2026-12-12T20:31:07-03:00", "serie": "sf", "parte": 2, "etapa": "gravacao", "tipo": "tomada",
+            "quem": "agente", "ferramenta": "video 0.1.0", "arquivo": "a.mp4", "inicio_s": 0, "fim_s": 9, "tomada": 1,
+            "intencao": "segura", "medidas": medidas, "prosodia": medidas["prosodia"],
         }
         self.assertEqual(validar(linha), [])
 

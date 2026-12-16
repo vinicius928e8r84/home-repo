@@ -4,6 +4,9 @@ from scripts.video.fala import PAUSA_MINIMA_S, normalizar
 
 JANELA = 2
 EIXOS = ("tom_hz", "energia_db", "duracao_s")
+MARGEM_TOM = 2 ** (1 / 12)
+MARGEM_ENERGIA_DB = 1.0
+MARGEM_DURACAO = 1.1
 
 
 def lado(palavras, i, passo):
@@ -21,12 +24,18 @@ def vizinhas(palavras, i):
     return lado(palavras, i, -1) + lado(palavras, i, 1)
 
 
+def passou_da_mediana(eixo, valor, mediana):
+    if eixo == "energia_db":
+        return valor >= mediana + MARGEM_ENERGIA_DB
+    return valor >= mediana * (MARGEM_TOM if eixo == "tom_hz" else MARGEM_DURACAO)
+
+
 def saiu_forte(palavra, vizinhos):
     for eixo in EIXOS:
         valores = [v[eixo] for v in vizinhos if v.get(eixo) is not None]
         if palavra.get(eixo) is None or not valores:
             return None
-        if palavra[eixo] <= median(valores):
+        if not passou_da_mediana(eixo, palavra[eixo], median(valores)):
             return False
     return True
 

@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from scripts.video import inventario, medir, registro, voz
+from scripts.video import inventario, medir, registro, voz, voz_congelar
 
 USO = "python -m scripts.video"
 
@@ -31,6 +31,7 @@ def construir_parser():
     med.add_argument("--fortes", default="", help="palavras que devem sair fortes, separadas por vírgula")
     med.add_argument("--roteiro", help="arquivo de texto com as frases que ele devia dizer; dá as trocas (palavra do roteiro x palavra dita)")
     med.add_argument("--termos", default="", help="termos difíceis da parte, separados por vírgula (precisam estar no --roteiro)")
+    med.add_argument("--prosodia", help="roteiro/prosodia.json, o mapa de prosódia aprovado; dá a cor de cada frase")
     med.add_argument("--threads", type=int, default=medir.transcricao.THREADS, help="threads do faster-whisper")
     med.add_argument("--saida", help="grava o resultado completo (com as palavras) neste arquivo JSON")
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
@@ -73,22 +74,40 @@ def comando_inventario(args):
     return 1 if inventario.tem_problema(resultado) else 0
 
 
+def ler_mapa_de_prosodia(caminho):
+    entradas = voz.ler_prosodia(caminho, True)
+    mudou = voz_congelar.conferir(caminho, entradas)
+    if mudou:
+        raise SystemExit(f"medir: {mudou[0].detalhe}")
+    if not os.path.exists(voz_congelar.caminho_da_aprovacao(caminho)):
+        escrever(f"medir: o mapa de prosódia {caminho} ainda não foi aprovado (voz --aprovar)", sys.stderr)
+    return tuple(entradas)
+
+
+def linhas_das_frases(resultado):
+    frases = [f for a in resultado["arquivos"] for f in a["frases"] if f["cor"] != "verde"]
+    return [f"{f['cor'] or 'sem medida'}: {f['frase']} {json.dumps(f['notas'], ensure_ascii=False)}" for f in frases]
+
+
 def comando_medir(args):
-    ausentes = [a for a in args.arquivos + ([args.roteiro] if args.roteiro else []) if not os.path.isfile(a)]
+    ausentes = [a for a in args.arquivos + [x for x in (args.roteiro, args.prosodia) if x] if not os.path.isfile(a)]
     if ausentes:
         escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
         return 2
+    mapa = ler_mapa_de_prosodia(args.prosodia) if args.prosodia else ()
     fortes = tuple(f.strip() for f in args.fortes.split(",") if f.strip())
     termos = tuple(t.strip() for t in args.termos.split(",") if t.strip())
     texto = ""
     if args.roteiro:
         with open(args.roteiro, encoding="utf-8") as arquivo:
             texto = arquivo.read()
-    opcoes = medir.Opcoes(args.faixa, args.inicio, args.fim, args.threads, fortes, texto, termos)
+    opcoes = medir.Opcoes(args.faixa, args.inicio, args.fim, args.threads, fortes, texto, termos, mapa)
     resultado = medir.medir(args.arquivos, opcoes)
     if args.saida:
         medir.escrever(resultado, args.saida)
     escrever(json.dumps(resultado["medidas"], ensure_ascii=False), sys.stdout)
+    for linha in linhas_das_frases(resultado) if mapa else []:
+        escrever(linha, sys.stdout)
     return 1 if resultado["medidas"].get("ppm") is None else 0
 
 
