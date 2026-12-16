@@ -3,7 +3,7 @@ from scripts.video import prosodia_medidas as medidas
 from scripts.video.fala import FUNCIONAIS, normalizar
 from scripts.video.limiares import LIMIARES
 from scripts.video.prosodia_alinhar import Casada
-from scripts.video.prototipo_treino import config, curva
+from scripts.video.prototipo_treino import config, curva, divergencia
 
 PAUSA_S = LIMIARES["pausas"]["entre_blocos_s"]
 
@@ -75,6 +75,12 @@ def limpa(palavra):
     return {c: (round(float(v), 3) if isinstance(v, float) else v) for c, v in palavra.items() if c != "palavra"}
 
 
+def com_forca(palavras):
+    marcas = [(enfase.saiu_forte(palavras, i), divergencia.proeminencia(palavras, i)) for i in range(len(palavras))]
+    for palavra, (forte, proeminencia) in zip(palavras, marcas):
+        palavra.update(saiu_forte=forte, proeminencia=proeminencia)
+
+
 def medir(texto, marcas, wav):
     palavras = palavras_do_texto(texto, marcas)
     som = acustica.carregar_som(wav)
@@ -85,6 +91,7 @@ def medir(texto, marcas, wav):
     entrada = mapa(texto, palavras)
     avaliada = prosodia.avaliar_frase(palavras, entrada)
     fortes_i = fortes(palavras)
+    com_forca(palavras)
     return {
         "texto": texto,
         "duracao": round(float(som.duration), 3),

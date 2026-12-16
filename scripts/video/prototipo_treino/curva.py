@@ -86,9 +86,11 @@ def semelhanca(modelo, dito):
     return None if r is None else {"r": r, "n": len(pares)}
 
 
-def contorno(curvas, base_hz=None):
+def contorno(curvas, base_hz=None, inicio=None, fim=None):
     liso = alisado(sem_trechos_curtos(curvas["tom_hz"]))
     pares = [(float(t), hz) for t, hz in zip(curvas["tom_t"], liso) if hz > 0]
+    if inicio is not None:
+        pares = [(t, hz) for t, hz in pares if inicio <= t <= fim]
     if not pares:
         return {"base_hz": None, "inicio": None, "fim": None, "pontos": []}
     base = base_hz or float(median(hz for _, hz in pares))

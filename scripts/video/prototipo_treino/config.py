@@ -2,12 +2,13 @@ import os
 
 PASTA = os.environ.get("TREINO_V2_PASTA", os.path.expanduser("~/video-dados/treino-v2"))
 WEB = os.path.join(os.path.dirname(__file__), "web")
-CENAS = (9, 10, 11)
+CENAS = (9, 10, 11, 12)
 VOZ = "en-US-AndrewNeural"
 VELOCIDADE = "-20%"
 PORTA = 4396
 TENTATIVAS_DE_SINTESE = 6
 FOLGA_DO_TRECHO_S = 0.12
+FOLGA_DA_VOZ_S = 0.2
 PONTOS_DA_CURVA = 4
 QUADROS_MINIMOS_DO_PONTO = 2
 PALAVRAS_MAXIMAS_DO_TRECHO = 3

@@ -18,6 +18,13 @@ def medir_palavras(ditas, curvas):
         palavra.update(acustica.medir_palavra(curvas, palavra["inicio"], palavra["fim"]))
 
 
+def contorno_da_parte(curvas, parte):
+    if parte["inicio"] is None:
+        return curva.contorno({"tom_t": [], "tom_hz": []})
+    folga = config.FOLGA_DA_VOZ_S
+    return curva.contorno(curvas, parte["tom_base_hz"], parte["inicio"] - folga, parte["fim"] + folga)
+
+
 def medir_tentativa(motor, pedido, ao_ter_previa):
     segundos = {}
     with audio.pasta_de_trabalho() as pasta:
@@ -27,6 +34,8 @@ def medir_tentativa(motor, pedido, ao_ter_previa):
         ditas = medir.cronometrar(segundos, "transcricao", transcricao.transcrever, motor, wav)
         medir.cronometrar(segundos, "acustica", medir_palavras, ditas, curvas)
         resultado = medir.cronometrar(segundos, "comparacao", comparar.comparar, ditas, curvas, pedido)
+        for parte in resultado.get("frases", []):
+            parte["contorno"] = contorno_da_parte(curvas, parte)
     return {**resultado, "contorno": previa, "segundos": segundos}
 
 

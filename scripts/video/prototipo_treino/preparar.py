@@ -5,7 +5,7 @@ import sys
 
 from scripts.video import audio, fala, transcricao
 from scripts.video.limiares import LIMIARES
-from scripts.video.prototipo_treino import config, referencia, sintese
+from scripts.video.prototipo_treino import config, divergencia, referencia, sintese
 
 ORIGEM = ("antiga", "dados.json")
 MAPA_DE_FALA = ("antiga", "mapa_fala.json")
@@ -63,7 +63,7 @@ async def montar(falante=sintese.falante_do_edge):
     return {
         "prototipo": "treino de fala v2, descartável", "voz": config.VOZ, "velocidade": config.VELOCIDADE,
         "escuta": {"modelo": transcricao.MODELO, "conta": transcricao.COMPUTE_TYPE, "certeza_minima": fala.CERTEZA_MINIMA},
-        "limiares": LIMIARES, "cenas": cenas,
+        "limiares": LIMIARES, "divergencia": divergencia.LIMIARES_USADOS, "cenas": cenas,
     }
 
 
