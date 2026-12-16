@@ -1,0 +1,203 @@
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+from typing import NamedTuple
+
+from scripts.freios import saida_utf8
+from scripts.video import voz_cena, voz_congelar, voz_marcas, voz_texto
+from scripts.video import voz_regras as regras
+from scripts.video.voz_texto import ANTIGAS, palavras
+
+USO = """Confere o mapa de fala de uma parte contra o perfil de voz do dono, frase por frase.
+
+Regras antigas (as do conferidor do resgate, contadas em PROBLEMAS): nunca diria, sinais, emoji, conectivo, frase telegráfica, fôlego, lista falada.
+Regras novas: contração, frase longa, cara de apresentação, pergunta e "you" em cada cena, a tela de cada frase, a duração
+estimada da parte (150 a 165 palavras por minuto) contra a meta, termo difícil com dica e saída segura, e o mapa de prosódia.
+
+O mapa de prosódia mora em roteiro/prosodia.json, ao lado do mapa_fala.json (ou no arquivo de --prosodia), uma lista com uma entrada por frase de
+"modelo" e "ponte", ligada pelo texto exato da frase:
+  {"frase": "o texto exato", "forte": ["palavra forte"], "blocos": ["pedaço,", "pedaço."],
+   "entonacao": "desce|sobe|pergunta|lista|contraste",
+   "intencao": "segura|conversacional|expressiva|empolgada|ironica", "ligacoes": [["look", "at"]], "tela": "terminal"}
+Os blocos juntos refazem a frase inteira; "ligacoes" e "tela" são opcionais. Sem o arquivo, a falta de prosódia é trava;
+a chave "prosodia" dentro do mapa_fala.json não é lida. O caminho padrão é prosodia.json na pasta do mapa_fala.json. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
+Cada termo difícil é um item de "en.say" e leva "respell" (a dica) e "saida_segura" (outra forma de dizer a mesma coisa).
+Falta de qualquer marca é trava.
+Depois da aprovação do dono, "--aprovar" congela o mapa (grava o sha256 ao lado, em prosodia.sha256), e só se não
+houver nenhuma acusação, de regra antiga ou nova. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
+
+Sai com 0 sem nenhuma acusação e com 1 quando há alguma; com --aprovar, sai com 0 só se congelou."""
+PROSODIA_PADRAO = "prosodia.json"
+
+
+class Resultado(NamedTuple):
+    achados: list
+    n_frases: int
+    n_palavras: int
+    maior_folego: tuple
+    novas: dict
+    duracao: tuple
+
+
+def frases_do_ponto(ponto):
+    return list(ponto["modelo"]) + ([ponto["ponte"]] if ponto["ponte"] else [])
+
+
+def pontos_do_mapa(mapa):
+    for cena in mapa:
+        for numero, ponto in enumerate(cena["pontos"], 1):
+            yield f"c{cena['cena']}-p{numero}", ponto
+
+
+def _regras_do_ponto(onde, ponto):
+    frases = frases_do_ponto(ponto)
+    junto = " ".join(frases)
+    achados = voz_texto.nunca_diria(onde, junto) + voz_texto.sinais(onde, junto) + voz_texto.sem_conectivo(onde, junto)
+    for frase in frases:
+        achados += voz_texto.telegrafica(onde, frase) + voz_texto.folego(onde, frase)
+    return achados + voz_texto.lista_falada(onde, ponto["modelo"])
+
+
+def _regras_novas_do_ponto(onde, ponto, prosodia):
+    frases = frases_do_ponto(ponto)
+    achados = voz_marcas.termos_do_ponto(onde, ponto)
+    achados += voz_marcas.prosodia_do_ponto(onde, frases, prosodia)
+    for frase in frases:
+        achados += voz_texto.contracao(onde, frase) + voz_texto.frase_longa(onde, frase) + voz_texto.apresentacao(onde, frase)
+    return achados
+
+
+def _regras_da_cena(cena, prosodia):
+    frases = [frase for ponto in cena["pontos"] for frase in frases_do_ponto(ponto)]
+    achados = voz_cena.conversa_da_cena(f"c{cena['cena']}", frases)
+    for numero, ponto in enumerate(cena["pontos"], 1):
+        por_frase = {voz_marcas.chave(e["frase"]): e for e in prosodia if isinstance(e, dict) and isinstance(e.get("frase"), str)}
+        for frase in frases_do_ponto(ponto):
+            telas = ((por_frase.get(voz_marcas.chave(frase)) or {}).get("tela"), ponto.get("tela"), cena.get("tela"))
+            achados += voz_cena.tela_da_frase(f"c{cena['cena']}-p{numero}", frase, telas)
+    return achados
+
+
+def frases_do_mapa(mapa):
+    for onde, ponto in pontos_do_mapa(mapa):
+        for frase in frases_do_ponto(ponto):
+            yield onde, frase
+
+
+def _palavras_novas(mapa, conhecidas):
+    novas = {}
+    if conhecidas is None:
+        return novas
+    for onde, frase in frases_do_mapa(mapa):
+        for palavra in palavras(frase):
+            if palavra not in conhecidas and not palavra.isdigit():
+                novas.setdefault(palavra, []).append(onde)
+    return novas
+
+
+def _medidas(mapa, conhecidas):
+    n_frases = n_palavras = 0
+    maior = (0, "")
+    for _onde, frase in frases_do_mapa(mapa):
+        n_frases += 1
+        n_palavras += len(palavras(frase))
+        maior = max([maior, *voz_texto.pedacos_de_folego(frase)], key=lambda par: par[0])
+    return n_frases, n_palavras, maior, _palavras_novas(mapa, conhecidas)
+
+
+def conferir(mapa, conhecidas=None, prosodia=None, meta=None):
+    prosodia = prosodia or []
+    achados = []
+    for onde, ponto in pontos_do_mapa(mapa):
+        achados += _regras_do_ponto(onde, ponto)
+    for onde, ponto in pontos_do_mapa(mapa):
+        achados += _regras_novas_do_ponto(onde, ponto, prosodia)
+    for cena in mapa:
+        achados += _regras_da_cena(cena, prosodia)
+    todas = [frase for _onde, frase in frases_do_mapa(mapa)]
+    achados += voz_marcas.prosodia_sobrando("prosodia.json", todas, prosodia)
+    n_frases, n_palavras, maior, novas = _medidas(mapa, conhecidas)
+    duracao = voz_cena.duracao_estimada(n_palavras)
+    if meta:
+        achados += voz_cena.duracao_fora_da_meta(duracao, meta)
+    return Resultado(achados, n_frases, n_palavras, maior, novas, duracao)
+
+
+def _ler(caminho):
+    with open(caminho, encoding="utf-8") as arquivo:
+        return json.load(arquivo)
+
+
+def palavras_conhecidas(transcricoes, roteiro):
+    if not transcricoes and not roteiro:
+        return None
+    conhecidas = set()
+    for caminho in transcricoes:
+        for frase in _ler(caminho)["frases"]:
+            conhecidas |= set(palavras(frase["texto"]))
+    for cena in _ler(roteiro) if roteiro else []:
+        conhecidas |= set(palavras(cena["fala_esperada"]))
+    return conhecidas
+
+
+def ler_prosodia(caminho, explicito):
+    if not os.path.exists(caminho):
+        if explicito:
+            raise SystemExit(f"voz: não achei o mapa de prosódia {caminho}")
+        return []
+    dados = _ler(caminho)
+    entradas = dados.get("frases") if isinstance(dados, dict) else dados
+    if not isinstance(entradas, list):
+        raise SystemExit(f'voz: {caminho} precisa ser uma lista de entradas ou {{"frases": [...]}}')
+    return entradas
+
+
+def _linhas(achados):
+    return [f"  {a.onde}: [{a.regra}] {a.detalhe}" for a in achados]
+
+
+def relatorio(resultado):
+    antigas = [a for a in resultado.achados if a.regra in ANTIGAS]
+    novas = [a for a in resultado.achados if a.regra not in ANTIGAS]
+    por_regra = ", ".join(f"{regra} {n}" for regra, n in sorted(Counter(a.regra for a in novas).items()))
+    media = resultado.n_palavras / resultado.n_frases if resultado.n_frases else 0
+    linhas = [
+        f"{resultado.n_frases} frases, {resultado.n_palavras} palavras; média {media:.1f} por frase;"
+        f" maior fôlego: {resultado.maior_folego}"
+    ]
+    menor, maior = resultado.duracao
+    linhas.append(f"duração estimada: {menor:.1f} a {maior:.1f} min ({regras.PPM_MINIMO} a {regras.PPM_MAXIMO} palavras por minuto)")
+    if resultado.novas:
+        linhas.append(f"palavras que não estão nas gravações dele nem no roteiro aprovado: {dict(sorted(resultado.novas.items()))}")
+    linhas += [f"PROBLEMAS: {len(antigas)} (regras antigas)", *_linhas(antigas)]
+    linhas += [f"REGRAS NOVAS: {len(novas)} acusações" + (f" ({por_regra})" if por_regra else ""), *_linhas(novas)]
+    return linhas
+
+
+def main(argv=None):
+    saida_utf8.configurar()
+    analisador = argparse.ArgumentParser(prog="voz", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
+    analisador.add_argument("mapa", help="mapa_fala.json da parte")
+    analisador.add_argument("--transcricao", action="append", default=[], help="transcrição das gravações dele (repetível)")
+    analisador.add_argument("--roteiro", help="roteiro aprovado, cenas.json")
+    analisador.add_argument("--prosodia", help=f"mapa de prosódia congelado (padrão: {PROSODIA_PADRAO} na pasta do mapa_fala.json)")
+    analisador.add_argument("--meta", nargs=2, type=float, metavar=("MIN", "MAX"), help="meta de duração da parte, em minutos")
+    analisador.add_argument("--aprovar", action="store_true", help="congela o mapa de prosódia depois da aprovação do dono")
+    argumentos = analisador.parse_args(argv)
+    conhecidas = palavras_conhecidas(argumentos.transcricao, argumentos.roteiro)
+    caminho = argumentos.prosodia or os.path.join(os.path.dirname(os.path.abspath(argumentos.mapa)), PROSODIA_PADRAO)
+    prosodia = ler_prosodia(caminho, bool(argumentos.prosodia))
+    resultado = conferir(_ler(argumentos.mapa), conhecidas, prosodia, argumentos.meta)
+    if argumentos.aprovar:
+        aprovado, linhas = voz_congelar.aprovar(caminho, prosodia, resultado.achados)
+        print("\n".join([*relatorio(resultado), *linhas]))
+        return 0 if aprovado else 1
+    resultado.achados.extend(voz_congelar.conferir(caminho, prosodia))
+    print("\n".join(relatorio(resultado)))
+    return 1 if resultado.achados else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
