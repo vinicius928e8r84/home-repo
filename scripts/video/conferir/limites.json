@@ -44,11 +44,10 @@
     "fala_na_emenda_s": 0.03
   },
   "bordas": {
-    "tolerancia_s": 0.03
+    "tolerancia_s": 0.03,
+    "continua_s": 0.02
   },
   "imagem": {
-    "largura": 320,
-    "altura": 180,
     "fracao_minima": 0.25,
     "corrida_minima_s": 0.7,
     "maior_sem_mudanca_s": 8.0,
@@ -103,13 +102,18 @@
       215
     ],
     "etiqueta_tolerancia": 14,
-    "etiqueta_minima": 0.03
+    "etiqueta_minima": 0.03,
+    "caixa_padrao": [
+      100,
+      120,
+      1300,
+      700
+    ]
   },
   "fala": {
     "ppm_maximo": 165,
     "velocidade_maxima": 1.09,
     "altura_maxima_st": 0.5,
-    "cobertura_minima": 0.6,
     "legenda_bloco_minimo_s": 1.1,
     "legenda_linhas": 2,
     "repeticao_palavras": 7,

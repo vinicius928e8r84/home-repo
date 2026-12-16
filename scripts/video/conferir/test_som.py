@@ -68,3 +68,29 @@ class Volume(unittest.TestCase):
         self.assertEqual(self.conferir(-14.0, 0.5)[1], "falha")
         self.assertEqual(self.conferir(-14.0, -1.0)[1], "falha")
         self.assertEqual(self.conferir(-14.0, -1.2)[1], "ok")
+
+
+@exige_numpy
+class Salto(unittest.TestCase):
+    def conferir(self, niveis):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from scripts.video.conferir.base import Relatorio
+        c = SimpleNamespace(parte=object(), rel=Relatorio())
+        with mock.patch.object(som, "nivel_por_trecho", return_value=[(i + 1, n) for i, n in enumerate(niveis)]):
+            som.conferir_salto(c)
+        return c.rel.itens[0]
+
+    def test_trechos_com_o_mesmo_volume_passam(self):
+        self.assertEqual(self.conferir([-20.0, -21.5, -20.5])["estado"], "ok")
+
+    def test_salto_de_5_db_entre_vizinhos_reprova_e_diz_quais(self):
+        item = self.conferir([-20.0, -20.5, -26.0])
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("do trecho 2 para o 3", item["detalhes"][0])
+
+    def test_o_teto_e_o_do_dono_3_db(self):
+        from scripts.video.conferir.base import LIMITES
+        self.assertEqual(LIMITES["som"]["salto_db"], 3.0)
+        self.assertEqual(self.conferir([-20.0, -23.5])["estado"], "falha")

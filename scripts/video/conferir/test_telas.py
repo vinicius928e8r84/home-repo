@@ -30,6 +30,11 @@ class Classe(unittest.TestCase):
         self.assertEqual(imagem.classificar(self.quadro((11, 11, 11)), provas), "mapa")
         self.assertEqual(imagem.classificar(self.quadro((200, 90, 40)), provas), "camera")
 
+    def test_prova_sem_caixa_usa_a_caixa_padrao_do_montar(self):
+        provas = imagem.provas_da_parte(SimpleNamespace(telas={"pr": {"zoom": "quadro", "prova": {"rgb": [12, 16, 22]}}}))
+        self.assertEqual(imagem.classificar(self.quadro((12, 16, 22)), provas), "pr")
+        self.assertEqual(imagem.classificar(self.quadro((200, 90, 40)), provas), "camera")
+
     def test_corridas_e_maior_parado(self):
         import numpy as np
 
@@ -86,3 +91,23 @@ class SemLista(unittest.TestCase):
         achados = telas.reais_antes_dos_10s(c, im)
         self.assertEqual(len(achados), 1)
         self.assertIn("00:15.00", achados[0])
+
+
+@exige_numpy
+class TrocaNoTempoCerto(unittest.TestCase):
+    def conferir(self, quando):
+        classes = ["camera"] * quando + ["mapa"] * (40 - quando)
+        c = SimpleNamespace(parte=SimpleNamespace(telas=TELAS), rel=Relatorio())
+        pecas = [peca("camera", 0, 9), peca("mapa", 9, 40)]
+        with mock.patch.object(telas, "pecas_no_video", return_value=pecas), mock.patch.object(telas, "regra_telas", return_value=([], [])):
+            telas.conferir_telas(c, {"taxa": 1, "classes": classes})
+        return c.rel.itens[0]
+
+    def test_troca_na_hora_passa(self):
+        self.assertEqual(self.conferir(9)["estado"], "ok")
+
+    def test_troca_adiantada_ou_atrasada_demais_reprova_nas_duas_pontas(self):
+        for quando in (3, 16, 25):
+            item = self.conferir(quando)
+            self.assertEqual(item["estado"], "falha", quando)
+            self.assertTrue(any("o roteiro não pede troca aí" in d for d in item["detalhes"]))

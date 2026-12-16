@@ -118,6 +118,15 @@ class Frases(unittest.TestCase):
         itens = self.conferir("the factory keeps working while you sleep brakes matter", "more than here")
         self.assertEqual(itens[0]["estado"], "falha")
 
+    def test_frase_dita_mais_de_1_s_depois_da_cena_dela_reprova(self):
+        ouvido = {"palavras": palavras("the factory keeps working while you sleep", 9.2, 0.05)}
+        c = SimpleNamespace(parte=SimpleNamespace(cfg={"cobertura_minima": 0.6}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6))), rel=Relatorio())
+        frases = [(1, "t", "The factory keeps working while you sleep.")]
+        with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=self.TRECHOS), \
+                mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
+            fala.conferir_frases(c, ouvido)
+        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+
     def test_cena_sem_nenhum_trecho_reprova_a_frase(self):
         with mock.patch.object(Frases, "TRECHOS", [{"cena": 1, "t0": 0.0, "t1": 8.0}]):
             itens = self.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")

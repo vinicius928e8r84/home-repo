@@ -87,7 +87,7 @@ No carimbo da sessão:
   - na linha de opções que o x264 grava no arquivo, `crf=14.0`, os valores do `slow` (`subme=8`, `ref=5`, `trellis=2`, `rc_lookahead=50`) e os do `tune film` (`deblock=1:-1:-1`, `psy_rd=1.00:0.15`);
   - som AAC estéreo a 48 kHz, com taxa medida de pelo menos 256k. A taxa lida fica abaixo da pedida: 320k pedidos deram 275k lidos em 30 s do som do corte 3. Os 320k são conferidos no comando de `montar`, gravado no registro.
 - Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte.
-- Som e imagem com menos de 40 ms de diferença em cada trecho.
+- Som e imagem com menos de 40 ms de diferença em cada trecho. O `conferir` mede também o início de cada faixa no arquivo (`start_time`): som atrasado por `-itsoffset` ou por lista de edição reprova mesmo que as amostras estejam no lugar, e a conta do som do vídeo já leva esse atraso.
 - Emenda sem estalo no som e sem pulo na imagem.
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque.
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto ou parado.
@@ -107,6 +107,7 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 - Os limites ficam em `scripts/video/conferir/limites.json`, não no código. A lista de cortes (`--parte`) é a mesma do `montar`: dela vêm as trocas de tela, as peças e as palavras esperadas.
 - Estilo 6 (pausa depois da âncora) ainda não é medida: o `conferir` a lista como não medida até a issue #208. Estilo 8 (etiqueta de cena) é trava: a caixa roxa tem de aparecer no canto em toda cena que o `montar` põe etiqueta.
 - `--so compressao,som,regras,sincronia,estilo,fala,prosodia` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita nas rodadas seguintes.
+- A folga de fim vale em todo corte, também no meio da frase (emenda `,`): o corte que deixa a fala colada reprova; só não vale onde o trecho seguinte continua a mesma gravação sem cortar nada. O tom de sala listado é o que o vídeo tem de fato (todo fim que ganhou enxerto, com os segundos).
 - As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova e vai listado com a minutagem; o `montar` só o lista como "começo curto", o `conferir` o reprova. Folga de fim completada com tom de sala do próprio original passa e vem listada.
 - A cor da prosódia é aviso. `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
 - Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.

@@ -16,7 +16,7 @@ def provas_da_parte(P):
 def classificar(q, provas):
     notas = {}
     for n, pv in provas.items():
-        x0, y0, x1, y1 = [v // 4 for v in pv["caixa"]]
+        x0, y0, x1, y1 = [v // 4 for v in pv.get("caixa", LIMITES["imagem"]["caixa_padrao"])]
         alvo = np.array(pv["rgb"])
         notas[n] = (float((np.abs(q[y0:y1, x0:x1].astype(int) - alvo).max(axis=2) <= pv.get("tol", 2)).mean()),
                     float((np.abs(q.astype(int) - alvo).max(axis=2) <= pv.get("tol", 2)).mean()))

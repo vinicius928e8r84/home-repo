@@ -35,14 +35,68 @@ class Niveis(unittest.TestCase):
         self.assertEqual(indice(0.01), 2)
 
 
+def grupo_de(n):
+    import ast
+
+    if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "LIMITES" and isinstance(n.slice, ast.Constant):
+        return n.slice.value
+    return None
+
+
+def apelidos(escopo):
+    import ast
+
+    achados = {}
+    for n in ast.walk(escopo):
+        if not isinstance(n, ast.Assign):
+            continue
+        alvos, vals = n.targets, [n.value]
+        if isinstance(n.targets[0], ast.Tuple) and isinstance(n.value, ast.Tuple):
+            alvos, vals = n.targets[0].elts, n.value.elts
+        achados.update({t.id: grupo_de(v) for t, v in zip(alvos, vals) if isinstance(t, ast.Name) and grupo_de(v)})
+    return achados
+
+
+def chave_lida(n, ap):
+    import ast
+
+    if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant):
+        dono, chave = n.value, n.slice.value
+    elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and n.args and isinstance(n.args[0], ast.Constant):
+        dono, chave = n.func.value, n.args[0].value
+    else:
+        return None
+    g = grupo_de(dono) or (ap.get(dono.id) if isinstance(dono, ast.Name) else None)
+    return (g, chave) if g else None
+
+
+def chaves_lidas(pasta):
+    import ast
+
+    saida = set()
+    for arquivo in pasta.glob("*.py"):
+        if arquivo.name.startswith("test_"):
+            continue
+        arv = ast.parse(arquivo.read_text(encoding="utf-8"))
+        for esc in [arv] + [n for n in ast.walk(arv) if isinstance(n, ast.FunctionDef)]:
+            ap = apelidos(esc)
+            saida |= {x for x in (chave_lida(n, ap) for n in ast.walk(esc)) if x}
+    return saida
+
+
 class Limites(unittest.TestCase):
-    def test_toda_chave_de_limites_json_tem_leitor_no_codigo(self):
+    def test_toda_chave_de_limites_json_e_lida_no_grupo_dela(self):
         import json
-        import re
         from pathlib import Path
 
         pasta = Path(__file__).parent
-        codigo = "\n".join(p.read_text(encoding="utf-8") for p in pasta.glob("*.py") if not p.name.startswith("test_"))
         dados = json.loads((pasta / "limites.json").read_text(encoding="utf-8"))
-        sem_leitor = [f"{g}.{k}" for g, v in dados.items() for k in v if not re.search(r"""["']""" + re.escape(k) + r"""["']""", codigo)]
-        self.assertEqual(sem_leitor, [])
+        lidas = chaves_lidas(pasta)
+        self.assertEqual([f"{g}.{k}" for g, v in dados.items() for k in v if (g, k) not in lidas], [])
+
+    def test_o_leitor_nao_aceita_o_nome_de_outro_grupo(self):
+        import ast
+
+        arv = ast.parse('def f():\n    a = LIMITES["som"]\n    return a["lufs"]\n\ndef g():\n    return {"imagem": 1}["largura"]\n')
+        lidas = {x for esc in [arv] + [n for n in ast.walk(arv) if isinstance(n, ast.FunctionDef)] for x in (chave_lida(n, apelidos(esc)) for n in ast.walk(esc)) if x}
+        self.assertEqual(lidas, {("som", "lufs")})

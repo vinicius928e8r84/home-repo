@@ -3,7 +3,7 @@ import wave
 
 import numpy as np
 
-from scripts.video.conferir.base import LIMITES, TAXA, mmss, rodar
+from scripts.video.conferir.base import LIMITES, TAXA, fluxo, mmss, rodar
 from scripts.video.conferir.cortes import pecas_no_video
 
 REGIAO = (1400, 640, 500, 360)
@@ -117,11 +117,19 @@ def medir_pecas(c):
     return saida
 
 
+def inicio_das_faixas(c):
+    sonda = c.sonda()
+    ini = {t: float((fluxo(sonda, t) or {}).get("start_time", 0.0)) for t in ("video", "audio")}
+    return (ini["audio"] - ini["video"]) * 1000
+
+
 def conferir_sincronia(c):
     lim = LIMITES["sincronia"]
     if c.parte is None:
         c.rel.sem_medida("sincronia", "som e imagem com menos de 40 ms de diferença", "sem a lista de cortes (--parte) não sei qual original cada peça veio")
         return
+    atraso = inicio_das_faixas(c)
+    c.rel.trava("sincronia", f"faixa de som começa junto com a de imagem (menos de {lim['maximo_ms']} ms)", [f"o som começa {atraso:+.0f} ms depois da imagem no arquivo (start_time das faixas)"] if abs(atraso) >= lim["maximo_ms"] else [], f"as duas faixas começam com {atraso:+.1f} ms de diferença")
     medidas = medir_pecas(c)
     diferencas = [(m, m["som"] - m["imagem"]) for m in medidas if m["imagem"] is not None]
     if not diferencas:

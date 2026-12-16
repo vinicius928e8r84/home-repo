@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from scripts.video.conferir.base import ErroDeConferencia, Relatorio, decodificar_som, nivel_db, sondar
+from scripts.video.conferir.base import ErroDeConferencia, Relatorio, atraso_do_som, decodificar_som, nivel_db, sondar
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.parte import Parte
 
@@ -31,7 +31,7 @@ class Conferencia:
         return self.lembrar("sonda", lambda: sondar(self.video))
 
     def estereo(self):
-        return self.lembrar("estereo", lambda: decodificar_som(self.video))
+        return self.lembrar("estereo", lambda: decodificar_som(self.video, 2, atraso_do_som(self.sonda())))
 
     def voz(self):
         return self.lembrar("voz", lambda: self.estereo().mean(axis=1))

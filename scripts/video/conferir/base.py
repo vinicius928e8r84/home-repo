@@ -68,12 +68,27 @@ def fluxo(sonda, tipo):
     return next((s for s in sonda["streams"] if s.get("codec_type") == tipo), None)
 
 
-def decodificar_som(caminho, canais=2):
+def atraso_do_som(sonda):
+    faixa = fluxo(sonda, "audio")
+    try:
+        return float(faixa.get("start_time", 0.0)) if faixa else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def com_atraso(x, atraso, taxa=TAXA):
+    n = int(round(atraso * taxa))
+    if n > 0:
+        return np.concatenate([np.zeros((n,) + x.shape[1:], dtype=x.dtype), x])
+    return x[-n:] if n < 0 else x
+
+
+def decodificar_som(caminho, canais=2, atraso=0.0):
     cmd = FF + ["-i", str(caminho), "-map", "0:a:0", "-ac", str(canais), "-ar", str(TAXA), "-f", "f32le", "-"]
     r = rodar(cmd, capture_output=True)
     if r.returncode or not r.stdout:
         raise ErroDeConferencia(f"não consegui decodificar o som de {caminho}")
-    return np.frombuffer(r.stdout, dtype="<f4").astype(np.float32).reshape(-1, canais)
+    return com_atraso(np.frombuffer(r.stdout, dtype="<f4").astype(np.float32).reshape(-1, canais), atraso)
 
 
 def nivel_db(x):

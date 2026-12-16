@@ -1,15 +1,28 @@
 import json
 import os
+import wave
 
 from scripts.video import audio, fala, medir, prosodia, transcricao
-from scripts.video.conferir.base import ErroDeConferencia
+from scripts.video.conferir.base import ErroDeConferencia, atraso_do_som, sondar
+
+
+def adiar_wav(caminho, atraso):
+    with wave.open(caminho) as w:
+        parametros, dados = w.getparams(), w.readframes(w.getnframes())
+    vazio = b"\0" * (int(round(atraso * parametros.framerate)) * parametros.sampwidth * parametros.nchannels)
+    with wave.open(caminho, "wb") as w:
+        w.setparams(parametros)
+        w.writeframes(vazio + dados)
 
 
 def ouvir_o_video(video, mapa, threads):
+    atraso = atraso_do_som(sondar(video))
     try:
         motor = transcricao.carregar_modelo(threads)
         with audio.pasta_de_trabalho() as pasta:
             wav = audio.extrair(str(video), os.path.join(pasta, "voz.wav"), 0, (0.0, None))
+            if atraso > 0:
+                adiar_wav(wav, atraso)
             ditas = transcricao.transcrever(motor, wav, 0.0)
             palavras = fala.sem_anuncio_de_tomada(ditas)
             erro = medir.anexar_acustica(palavras, wav, 0.0)

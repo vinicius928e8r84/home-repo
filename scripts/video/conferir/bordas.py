@@ -50,11 +50,12 @@ def comeco_curto(tr, antes, pre, tol):
 
 
 def folga_de_tom_de_sala(tr, folga):
-    gravado = tr.get("gravado_depois")
-    if gravado is None or gravado - 0.02 >= folga - 0.005:
+    enxerto = tr.get("enxerto")
+    if enxerto is None:
         return None
-    return (f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t1'])}): a gravação só tem {gravado:.2f} s de silêncio depois da última palavra; "
-            f"o resto dos {folga:.2f} s é tom de sala do próprio original")
+    gravado = tr.get("gravado_depois")
+    dito = f"a gravação só tem {gravado:.2f} s de silêncio depois da última palavra; " if gravado is not None else ""
+    return f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t1'])}): {dito}o fim leva {enxerto:.2f} s de tom de sala do próprio original (folga pedida {folga:.2f} s)"
 
 
 def medir_bordas(c):
@@ -68,9 +69,9 @@ def medir_bordas(c):
         curto = comeco_curto(tr, v[0], pre, tol)
         if curto:
             curtos.append(curto)
-        if tr["emenda"] != "," and v[1] < folga - tol:
+        if not tr["continua"] and v[1] < folga - tol:
             violacoes.append(f"{_linha(tr, v)}; pedido {folga:.2f} s depois")
-        elif folga_de_tom_de_sala(tr, folga):
+        elif not tr["continua"] and folga_de_tom_de_sala(tr, folga):
             salas.append(folga_de_tom_de_sala(tr, folga))
         violacoes += [f"corte de pausa em {mmss(t)} (trecho {tr['num']}): {s:.2f} s de silêncio, pedido {folga + pre:.2f} s"
                       for t, s in v[2] if s < folga + pre - tol]

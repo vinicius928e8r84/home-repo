@@ -35,7 +35,7 @@ class Folgas(unittest.TestCase):
         return c.rel
 
     def trecho(self, t0, t1, emenda="."):
-        return {"num": 1, "cena": 1, "t0": t0, "t1": t1, "emenda": emenda, "internos": []}
+        return {"num": 1, "cena": 1, "t0": t0, "t1": t1, "emenda": emenda, "internos": [], "continua": False}
 
     def test_folgas_certas_passam(self):
         rel = self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)])
@@ -57,18 +57,39 @@ class Folgas(unittest.TestCase):
         self.assertNotIn("aviso", [i["estado"] for i in rel.itens])
         self.assertEqual(len(rel.falhas()), 1)
 
-    def test_fim_com_silencio_gravado_suficiente_nao_entra_na_lista_de_tom_de_sala(self):
+    def test_fim_sem_enxerto_nao_entra_na_lista_de_tom_de_sala(self):
         trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.32}
         rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
         self.assertEqual(rel.itens[0]["detalhes"], [])
 
     def test_fim_completado_com_tom_de_sala_passa_e_e_listado(self):
-        trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.12}
+        trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.12, "enxerto": 0.18}
         rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
         self.assertEqual(rel.itens[0]["estado"], "ok")
         self.assertIn("tom de sala", rel.itens[0]["detalhes"][0])
         self.assertIn("0.12", rel.itens[0]["detalhes"][0])
 
-    def test_virgula_nao_exige_folga_no_fim(self):
+    def test_corte_no_meio_da_frase_sem_silencio_depois_reprova(self):
         rel = self.conferencia(self.trecho(1.0, 3.0, ","), [(1.2, 2.95), (3.0, 4.0)])
+        self.assertEqual(rel.itens[0]["estado"], "falha")
+        self.assertIn("trecho 1", rel.itens[0]["detalhes"][0])
+
+    def test_virgula_com_silencio_de_30_cs_passa(self):
+        rel = self.conferencia(self.trecho(1.0, 3.0, ","), [(1.2, 2.5), (6.0, 7.0)])
         self.assertEqual(rel.itens[0]["estado"], "ok")
+
+    def test_trecho_que_continua_na_mesma_gravacao_sem_corte_nao_pede_folga(self):
+        rel = self.conferencia({**self.trecho(1.0, 3.0, ","), "continua": True}, [(1.2, 2.95), (3.0, 4.0)])
+        self.assertEqual(rel.itens[0]["estado"], "ok")
+
+    def test_tolerancia_e_de_3_cs_nos_dois_lados(self):
+        self.assertEqual(self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.72), (6.0, 7.0)]).itens[0]["estado"], "ok")
+        self.assertEqual(self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.76), (6.0, 7.0)]).itens[0]["estado"], "falha")
+        self.assertEqual(self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)]).itens[1]["estado"], "ok")
+        self.assertEqual(self.conferencia(self.trecho(1.0, 3.0), [(1.09, 2.5), (6.0, 7.0)]).itens[1]["estado"], "falha")
+
+    def test_tom_de_sala_vem_do_enxerto_que_o_video_tem(self):
+        trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.32, "enxerto": 0.02}
+        rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual(rel.itens[0]["estado"], "ok")
+        self.assertIn("0.02 s de tom de sala", rel.itens[0]["detalhes"][0])
