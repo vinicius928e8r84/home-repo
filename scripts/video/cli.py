@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from scripts.video import inventario, registro
+from scripts.video import inventario, medir, registro
 
 USO = "python -m scripts.video"
 
@@ -23,6 +23,15 @@ def construir_parser():
     inv.add_argument("pasta", help="pasta da gravação: uma subpasta por sessão")
     inv.add_argument("--saida", help="grava o inventário neste arquivo (originais.json da parte)")
     inv.add_argument("--copia", help="pasta onde está a cópia; confere tamanho e sha256 de cada arquivo")
+    med = comandos.add_parser("medir", help="mede a fala de um trecho (ppm, recomeços, pausas, ênfase, gramática)")
+    med.add_argument("arquivos", nargs="+", help="gravação(ões); com várias, as medidas somam os tempos de fala")
+    med.add_argument("--faixa", type=int, default=1, help="faixa de áudio da voz (padrão 1: 0:a:1 do sf-v3)")
+    med.add_argument("--inicio", type=float, default=0.0, help="início do trecho, em segundos")
+    med.add_argument("--fim", type=float, help="fim do trecho, em segundos")
+    med.add_argument("--fortes", default="", help="palavras que devem sair fortes, separadas por vírgula")
+    med.add_argument("--modelo", default=medir.transcricao.MODELO)
+    med.add_argument("--threads", type=int, default=medir.transcricao.THREADS, help="threads do faster-whisper")
+    med.add_argument("--saida", help="grava o resultado completo (com as palavras) neste arquivo JSON")
     return parser
 
 
@@ -62,7 +71,21 @@ def comando_inventario(args):
     return 1 if resultado["totais"]["sem_duracao"] else 0
 
 
-COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario}
+def comando_medir(args):
+    ausentes = [a for a in args.arquivos if not os.path.isfile(a)]
+    if ausentes:
+        escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
+        return 2
+    fortes = tuple(f.strip() for f in args.fortes.split(",") if f.strip())
+    opcoes = medir.Opcoes(args.faixa, args.inicio, args.fim, args.modelo, args.threads, fortes)
+    resultado = medir.medir(args.arquivos, opcoes)
+    if args.saida:
+        medir.escrever(resultado, args.saida)
+    escrever(json.dumps(resultado["medidas"], ensure_ascii=False), sys.stdout)
+    return 1 if resultado["medidas"].get("ppm") is None else 0
+
+
+COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir}
 
 
 def main(argv):

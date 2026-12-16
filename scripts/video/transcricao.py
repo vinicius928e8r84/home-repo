@@ -1,0 +1,57 @@
+import wave
+
+MODELO = "large-v3-turbo"
+THREADS = 2
+LINGUA = "en"
+VOCABULARIO = (
+    "Software Factory, PerpetualMiner, HITL, AFK, slop cannon, agents, triggers, brakes, "
+    "deep module, shallow module, interface, implementation, deletion test, caller, GitHub Actions. "
+    "Um, uh, so, okay."
+)
+VAD = {"min_silence_duration_ms": 300, "speech_pad_ms": 200}
+
+
+class ErroDeTranscricao(Exception):
+    pass
+
+
+def carregar_modelo(nome, threads):
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as erro:
+        raise ErroDeTranscricao(
+            "faltam as bibliotecas locais: pip install -r scripts/video/requirements.txt (faster-whisper e praat-parselmouth)"
+        ) from erro
+    try:
+        return WhisperModel(nome, device="cpu", compute_type="int8", cpu_threads=threads)
+    except (OSError, RuntimeError, ValueError) as erro:
+        raise ErroDeTranscricao(f"não consegui carregar o modelo {nome} do faster-whisper: {erro}") from erro
+
+
+def ler_wav(caminho):
+    import numpy
+
+    with wave.open(caminho) as arquivo:
+        bruto = arquivo.readframes(arquivo.getnframes())
+    return numpy.frombuffer(bruto, dtype=numpy.int16).astype(numpy.float32) / 32768
+
+
+def palavra_do_modelo(palavra, deslocamento):
+    return {
+        "inicio": round(palavra.start + deslocamento, 3),
+        "fim": round(palavra.end + deslocamento, 3),
+        "palavra": palavra.word.strip(),
+        "certeza": round(palavra.probability, 3),
+    }
+
+
+def transcrever(motor, caminho_wav, deslocamento=0.0):
+    try:
+        segmentos, _ = motor.transcribe(
+            ler_wav(caminho_wav), language=LINGUA, word_timestamps=True, condition_on_previous_text=False,
+            vad_filter=True, vad_parameters=VAD, beam_size=1, temperature=0.0,
+            compression_ratio_threshold=None, initial_prompt=VOCABULARIO,
+        )
+        return [palavra_do_modelo(p, deslocamento) for s in segmentos for p in (s.words or [])]
+    except (OSError, RuntimeError, ValueError) as erro:
+        raise ErroDeTranscricao(f"o faster-whisper falhou em {caminho_wav}: {erro}") from erro

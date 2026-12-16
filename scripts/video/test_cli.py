@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from scripts.video import cli, inventario, registro
+from scripts.video import cli, inventario, medir, registro
 
 DADOS = json.dumps({"arquivo": "a.mp4", "inicio_s": 1, "fim_s": 9, "tomada": 1, "intencao": "segura"})
 
@@ -93,6 +93,37 @@ class Inventario(unittest.TestCase):
 
     def test_pasta_que_nao_existe_sai_com_2(self):
         codigo, _, erro = rodar("inventario", os.path.join(self.tmp.name, "nao-existe"))
+        self.assertEqual(codigo, 2)
+        self.assertIn("não existe", erro)
+
+
+class Medir(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.arquivo = os.path.join(self.tmp.name, "a.mp4")
+        with open(self.arquivo, "wb") as arquivo:
+            arquivo.write(b"a")
+
+    def resposta(self, ppm):
+        return {"medidas": {"ppm": ppm, "erro": {}}, "arquivos": []}
+
+    def test_imprime_as_medidas_e_grava_o_resultado_completo(self):
+        saida = os.path.join(self.tmp.name, "out", "medidas.json")
+        with mock.patch.object(medir, "medir", return_value=self.resposta(150)) as chamada:
+            codigo, texto, _ = rodar("medir", self.arquivo, "--inicio", "5", "--fim", "20", "--fortes", "real, never", "--saida", saida)
+        self.assertEqual(codigo, 0)
+        self.assertEqual(json.loads(texto)["ppm"], 150)
+        opcoes = chamada.call_args[0][1]
+        self.assertEqual((opcoes.inicio, opcoes.fim, opcoes.fortes, opcoes.faixa), (5.0, 20.0, ("real", "never"), 1))
+        self.assertTrue(os.path.exists(saida))
+
+    def test_sem_ppm_sai_com_1(self):
+        with mock.patch.object(medir, "medir", return_value=self.resposta(None)):
+            self.assertEqual(rodar("medir", self.arquivo)[0], 1)
+
+    def test_arquivo_que_nao_existe_sai_com_2(self):
+        codigo, _, erro = rodar("medir", os.path.join(self.tmp.name, "x.mp4"))
         self.assertEqual(codigo, 2)
         self.assertIn("não existe", erro)
 
