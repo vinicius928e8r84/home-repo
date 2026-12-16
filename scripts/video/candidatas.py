@@ -2,14 +2,17 @@ import json
 import os
 from datetime import datetime
 
+from scripts.video import candidatas_limiares as limiares
 from scripts.video import candidatas_texto as texto
+from scripts.video.candidatas_divisao import dividir
+from scripts.video.candidatas_limiares import (
+    COBERTURA_MINIMA,
+    COMPLETA_PCT,
+    PAUSA_S,
+    SILENCIO_S,
+)
 from scripts.video.registro import FERRAMENTA
 
-PAUSA_S = 0.7
-SILENCIO_S = 10.0
-ACEITACAO = 0.45
-COBERTURA_MINIMA = 0.4
-COMPLETA_PCT = 70
 LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -21,14 +24,6 @@ def trechos_de_fala(palavras, pausa=PAUSA_S):
             atual = []
         atual.append(p)
     return achados + ([atual] if atual else [])
-
-
-def frase_do_trecho(vocab, ditas):
-    pontos = [(texto.peso_igual(vocab, previstas, ditas), i) for i, previstas in enumerate(vocab.frases)]
-    melhor, i = max(pontos, key=lambda par: (par[0], -par[1]))
-    previstas = vocab.frases[i]
-    necessario = ACEITACAO * min(vocab.peso_total(previstas), vocab.peso_total(ditas))
-    return i if melhor >= necessario and melhor > 0 else None
 
 
 class Acumulador:
@@ -88,7 +83,8 @@ def tentativa_de(bruta, vocab, letra):
 def agrupar(frases, palavras, vocab):
     acumulador = Acumulador(vocab)
     for trecho in trechos_de_fala(palavras):
-        acumulador.receber(frase_do_trecho(vocab, vocab.formas_ditas(trecho)), trecho)
+        for frase, parte in dividir(vocab, trecho):
+            acumulador.receber(frase, parte)
     por_frase = {f["id"]: [] for f in frases}
     for bruta in acumulador.concluir():
         previstas, ditas = vocab.frases[bruta["frase"]], vocab.formas_ditas(palavras_da_tentativa(bruta))
@@ -114,6 +110,7 @@ def encontrar(frases, palavras, arquivo=None, fonte=None):
         "gerado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
         "arquivo": arquivo,
         "fonte_transcricao": fonte,
+        "limiares": limiares.todos(),
         "frases_total": len(frases),
         "tentativas_total": sum(len(c["tentativas"]) for c in cenas),
         "frases_sem_tentativa": [c["id"] for c in cenas if not c["tentativas"]],

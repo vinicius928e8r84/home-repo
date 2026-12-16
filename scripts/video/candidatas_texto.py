@@ -3,12 +3,11 @@ import re
 from collections import Counter
 from difflib import SequenceMatcher, get_close_matches
 
+from scripts.video.candidatas_limiares import PESO_FUNCIONAL, SEMELHANCA_MINIMA
 from scripts.video.fala import FUNCIONAIS, normalizar
 
 CONTRACOES = {"can't": ("can", "not"), "won't": ("will", "not")}
 SUFIXOS = {"'ll": "will", "'re": "are", "'ve": "have", "n't": "not", "'m": "am", "'s": "is", "'d": "would"}
-PESO_FUNCIONAL = 0.15
-SEMELHANCA_MINIMA = 0.8
 TAMANHO_MINIMO_DA_PARECENCA = 4
 FRASE_CURTA = 3
 
@@ -61,7 +60,15 @@ class Vocabulario:
         return self.cache[forma]
 
     def formas_ditas(self, palavras):
-        return [self.parecida(f) for p in palavras for f in formas_simples(p["palavra"])]
+        return self.formas_e_posicoes(palavras)[0]
+
+    def formas_e_posicoes(self, palavras):
+        formas, posicoes = [], []
+        for i, p in enumerate(palavras):
+            achadas = [self.parecida(f) for f in formas_simples(p["palavra"])]
+            formas += achadas
+            posicoes += [i] * len(achadas)
+        return formas, posicoes
 
 
 def blocos(previstas, ditas):

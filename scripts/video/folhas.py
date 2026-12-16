@@ -3,10 +3,9 @@ import os
 
 from scripts.video import candidatas_texto as texto
 from scripts.video import folhas_imagem, medir, registro
-from scripts.video.candidatas import COMPLETA_PCT
+from scripts.video.candidatas_limiares import COMPLETA_PCT, FOLGA_S
 from scripts.video.registro import FERRAMENTA
 
-FOLGA_S = 0.05
 SEM_PROSODIA = "a prosódia contra o mapa congelado entra com o ticket 18 (medir por palavra forte, pausas e contorno); até lá não há medida"
 SEM_PALAVRAS = "nenhuma palavra transcrita no trecho"
 CHAVE_DO_ARQUIVO = ("arquivo", "arquivo_final_referenciado")
@@ -56,7 +55,10 @@ def avaliar(candidatas, palavras):
 
 
 def numero(valor, casas=1):
-    return "sem medida" if valor is None else f"{valor:.{casas}f}".rstrip("0").rstrip(".")
+    if valor is None:
+        return "sem medida"
+    escrito = f"{valor:.{casas}f}"
+    return escrito.rstrip("0").rstrip(".") if casas else escrito
 
 
 def rotulo_da_tentativa(t):
