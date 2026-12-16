@@ -1,6 +1,6 @@
 # O que o dono aprovou e não pode sumir
 
-Cada parte tem um arquivo, `roteiro/aprovado.json`, ao lado do mapa de fala e do mapa de prosódia. Ele guarda o que o dono já viu numa edição e aprovou, e o que ele pediu por nome: as falas, as animações e as imagens que uma fala pede. A edição seguinte tem de trazer tudo o que está nele. As travas que leem o arquivo estão em [`travas.md`](travas.md), em "Travas da retro de 16/12".
+Cada parte tem um arquivo, `roteiro/aprovado.json`, ao lado do mapa de fala e do mapa de prosódia. Ele guarda o que o dono já viu numa edição e aprovou, e o que ele pediu por nome: as falas, as animações e as imagens que uma fala pede. A edição seguinte tem de trazer tudo o que está nele. As travas que leem o arquivo estão em [`travas.md`](travas.md), em "Travas da retro de 16/12"; os números delas, em [`limiares.md`](limiares.md).
 
 O arquivo nasceu da retro da parte 1 v2. A edição nova tinha perdido 32 trechos de fala do corte 3, e 31 deles não estavam no roteiro: a regra "toda frase do roteiro está no corte" não protegia nenhum. O editor notou que as animações do corte 3 tinham saído e escreveu isso nas notas; nenhuma trava parou a entrega.
 
@@ -33,7 +33,7 @@ Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, per
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 11, "quando": "2026-12-16"}}
   ],
   "visuais": [
-    {"id": "logo-perpetualminer", "deixa": "PerpetualMiner", "peca": "logo", "quando": "toda citação",
+    {"id": "logo-perpetualminer", "deixa": "PerpetualMiner", "peca": "logo", "quando": "primeira citação da cena",
      "min_s": 2.0, "materiais": [{"arquivo": "…/icone.svg", "sha256": "…"}],
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 14, "quando": "2026-12-16"}}
   ],
@@ -46,9 +46,9 @@ Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, per
 | Lista | O que guarda | Quem lê |
 |---|---|---|
 | `edicao_aprovada` | A última edição que o dono aprovou: o arquivo, o sha256 e `falas`, a transcrição dela frase a frase, feita uma vez pelo `conferir` e congelada | `nada-some` |
-| `soltas` | As falas fora do roteiro que ficam: perguntas, comentários, o crédito dito. Cada uma com o texto, o tempo no original e a frase do roteiro que vem antes dela | `nada-some`; `candidatas`, que passa a achar as tentativas dela; o pedido do garimpo |
+| `soltas` | As falas fora do roteiro que ficam: perguntas, comentários, o crédito dito. Fala fora do roteiro não sai sem decisão registrada (trava `fala-solta-decidida`, #222). Cada uma com o texto, o tempo no original e a frase do roteiro que vem antes dela | `nada-some`; `candidatas`, que passa a achar as tentativas dela; o pedido do garimpo |
 | `animacoes` | As animações que o dono aprovou, cada uma presa a uma `deixa` (as palavras da fala em que ela entra), com o que mostra, de onde veio, o tempo mínimo na tela (`min_s`), o tempo que a última peça fica antes de sair (`assenta_s`) e os arquivos de que precisa (`materiais`, cada um com sha256). A revelação do mapa de uma cena também é uma animação: no lugar de `min_s`, ela diz quantas `pecas` tem | `animacao-aprovada`, `material-presente` |
-| `visuais` | O que uma fala cita e pede imagem: a logo do produto citado, a demonstração do produto explicado, a peça de crédito | `visual-da-mencao`, `material-presente` |
+| `visuais` | O que uma fala cita e pede imagem: a logo do produto citado (só na primeira citação de cada cena; nas seguintes, pelo menos uma com visual variado), a demonstração do produto explicado, a peça de crédito | `visual-da-mencao`, `material-presente` |
 | `remocoes` | O que o dono mandou tirar. `alvo` é `lista/id`, ou `falas/<n>` para uma fala da edição aprovada | Todas: o que está aqui não reprova |
 
 ## O que o editor faz com ele

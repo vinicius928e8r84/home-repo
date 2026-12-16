@@ -18,6 +18,14 @@ Quando ele elogia uma animação, pede uma imagem por nome ou diz que uma fala f
 
 O painel conta os comentários que se repetem de uma parte para outra, e a meta é zero.
 
+## O registro das regras do dono
+
+Toda regra dele tem uma entrada em [`regras.json`](regras.json): o `id`, a `frase` dele, a `data`, a `fonte` e as `travas` que a garantem. Cada trava traz o `teste` de mutante que a prova, ou a `issue` enquanto está a construir. O teste de mutante estraga a entrada e exige que a trava reprove; o nome dele começa com `test_mutante_` e ele roda no CI.
+
+O que o código não mede fica na regra como `so_ouvido`, com o motivo escrito. Hoje são três: se a mistura de mapa e motion ficou boa, quando o tempo de tela de uma animação passa a ser exagero, e se o motion novo das cinco etapas agrada.
+
+Um comentário novo do dono vira, na mesma rodada, uma regra no registro e a linha da trava na tabela de [`travas.md`](travas.md). Quando o dono confirma um número, ele entra em [`limiares.md`](limiares.md), o único lugar onde os números ficam. A regra sem trava e sem motivo reprova no CI (`regra-com-trava`).
+
 ## A retro é curta
 
 Três números da parte ao lado dos da anterior: o tempo do dono por minuto pronto, os comentários dele e o custo. Junto vai a prosódia média da gravação. E três listas: o que entra, o que sai e o que testar.
