@@ -92,6 +92,16 @@ class FrasesColadas(unittest.TestCase):
         self.assertEqual([len(achadas[i]) for i in (1, 2, 3)], [1, 0, 0])
         self.assertIn("brakes keep the", achadas[1][0]["texto_transcrito"])
 
+    def test_vizinha_com_cobertura_boa_mas_sem_o_fim_dito_nao_se_separa(self):
+        palavras = fala(ABERTURA + " brakes keep garbage", 3.0)
+        achadas = tentativas(palavras)
+        self.assertEqual([len(achadas[i]) for i in (1, 2, 3)], [1, 0, 0])
+        self.assertIn("brakes keep garbage", achadas[1][0]["texto_transcrito"])
+        vocab = vocabulario()
+        ditas = vocab.formas_ditas(fala("brakes keep garbage", 0.0))
+        self.assertGreater(candidatas_texto.cobertura(vocab, vocab.frases[2], ditas), 0.4)
+        self.assertFalse(candidatas_texto.fecha_a_frase(vocab.frases[2], ditas))
+
     def test_a_mesma_frase_dita_de_novo_sem_pausa_continua_uma_tentativa(self):
         achadas = tentativas(fala(ABERTURA + " " + ABERTURA, 3.0))
         self.assertEqual([len(achadas[i]) for i in (1, 2, 3)], [1, 0, 0])
