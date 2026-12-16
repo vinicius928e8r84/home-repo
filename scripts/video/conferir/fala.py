@@ -95,7 +95,7 @@ def repetidos(ouvido):
 
 
 def conferir_denso(c, ouvido):
-    c.rel.aviso("estilo", "7 sem trecho repetido na fala", repetidos(ouvido), "nenhuma sequência de 7 palavras dita duas vezes")
+    c.rel.trava("estilo", "7 sem trecho repetido na fala", repetidos(ouvido), "nenhuma sequência de 7 palavras dita duas vezes")
     ditas, ficaram = ouvido["ditas"], len(ouvido["palavras"])
     c.rel.trava("regras", "nenhum anúncio de tomada sobrou", [f"{ditas - ficaram} palavra(s) de anúncio de tomada na fala"] if ditas != ficaram else [], "nenhum “take N” dito no vídeo")
 

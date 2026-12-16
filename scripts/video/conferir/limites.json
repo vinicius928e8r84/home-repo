@@ -52,7 +52,7 @@
   "imagem": {
     "fracao_minima": 0.25,
     "corrida_minima_s": 0.7,
-    "maior_sem_mudanca_s": 8.0,
+    "maior_sem_mudanca_s": 6.0,
     "rostos_minimos": 3,
     "rosto_minimo_s": 1.0,
     "tela_real_ate_s": 10.0,

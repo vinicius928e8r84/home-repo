@@ -1,0 +1,66 @@
+import unittest
+
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import fala, test_bordas, test_compressao, test_fala, test_sincronia, test_som, test_telas
+    from scripts.video.conferir.base import Relatorio
+
+
+def estados(itens):
+    return [i["estado"] for i in itens]
+
+
+@exige_numpy
+class MutantesDasTravas(unittest.TestCase):
+    def test_mutante_troca_de_tela_fora_do_roteiro(self):
+        caso = test_telas.TrocaNoTempoCerto("test_troca_na_hora_passa")
+        self.assertEqual(caso.conferir(9)["estado"], "ok")
+        self.assertEqual(caso.conferir(25)["estado"], "falha")
+
+    def test_mutante_frase_do_roteiro_some_do_video(self):
+        caso = test_fala.Frases("test_frase_que_some_do_video_reprova")
+        self.assertEqual(estados(caso.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")), ["ok", "ok"])
+        self.assertEqual(caso.conferir("the factory keeps working while you sleep", "and that is all")[0]["estado"], "falha")
+
+    def test_mutante_folga_de_fim_e_de_comeco(self):
+        caso = test_bordas.Folgas("test_folgas_certas_passam")
+        self.assertEqual(estados(caso.conferencia(caso.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)]).itens), ["ok", "ok"])
+        self.assertEqual(estados(caso.conferencia(caso.trecho(1.0, 3.0), [(1.05, 2.9), (3.1, 4.0)]).itens), ["falha", "falha"])
+
+    def test_mutante_compressao_fora_do_padrao(self):
+        caso = test_compressao.Trava("test_arquivo_no_padrao_passa_as_tres")
+        self.assertEqual(caso.conferir(), ["ok", "ok", "ok"])
+        ruim = caso.conferir(linha="cabac=1", imagem={**test_compressao.IMAGEM, "width": 1280}, som={**test_compressao.SOM, "channels": 1}, comando="-preset fast")
+        self.assertEqual(ruim, ["falha", "falha", "falha"])
+
+    def test_mutante_volume_fora_de_menos_14_e_pico_acima_de_menos_1(self):
+        caso = test_som.Volume("test_menos_14_passa")
+        self.assertEqual(caso.conferir(-14.0, -3.0), ["ok", "ok"])
+        self.assertEqual(caso.conferir(-16.0, 0.5), ["falha", "falha"])
+
+    def test_mutante_salto_de_volume_entre_trechos(self):
+        caso = test_som.Salto("test_trechos_com_o_mesmo_volume_passam")
+        self.assertEqual(caso.conferir([-20.0, -21.5, -20.5])["estado"], "ok")
+        self.assertEqual(caso.conferir([-20.0, -20.5, -26.0])["estado"], "falha")
+        baixo = test_som.TrechoBaixo("test_trecho_com_o_mesmo_volume_passa")
+        self.assertEqual(baixo.medir(-16.0)["estado"], "ok")
+        self.assertEqual(baixo.medir(-36.0)["estado"], "falha")
+
+    def test_mutante_som_e_imagem_fora_de_sincronia(self):
+        caso = test_sincronia.Som("test_diferenca_acima_de_40_ms_reprova")
+        for audio, video, esperado in ((0.0, 0.0, "ok"), (0.098, 0.0, "falha")):
+            c = test_sincronia.SimpleNamespace(parte=object(), rel=Relatorio(), sonda=lambda a=audio, v=video: caso.sonda(a, v))
+            medidas = [{"t": 1.0, "trecho": 1, "som": 1.0, "corr": 0.9, "imagem": 1.0}]
+            with test_sincronia.mock.patch.object(test_sincronia.sincronia, "medir_pecas", return_value=medidas):
+                test_sincronia.sincronia.conferir_sincronia(c)
+            self.assertEqual(c.rel.itens[0]["estado"], esperado)
+
+    def test_mutante_trecho_repetido_na_fala_reprova_e_nao_avisa(self):
+        repetido = "so the map shows every step you take now. later the map shows every step you take now again"
+        for texto, esperado in (("one two three four five six seven eight", "ok"), (repetido, "falha")):
+            palavras = test_fala.palavras(texto)
+            c = test_fala.SimpleNamespace(rel=Relatorio())
+            fala.conferir_denso(c, {"palavras": palavras, "ditas": len(palavras)})
+            self.assertEqual(c.rel.itens[0]["estado"], esperado)
+            self.assertNotEqual(c.rel.itens[0]["estado"], "aviso")
