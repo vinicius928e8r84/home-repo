@@ -29,6 +29,8 @@ def construir_parser():
     med.add_argument("--inicio", type=float, default=0.0, help="início do trecho, em segundos")
     med.add_argument("--fim", type=float, help="fim do trecho, em segundos")
     med.add_argument("--fortes", default="", help="palavras que devem sair fortes, separadas por vírgula")
+    med.add_argument("--roteiro", help="arquivo de texto com as frases que ele devia dizer; dá as trocas (palavra do roteiro x palavra dita)")
+    med.add_argument("--termos", default="", help="termos difíceis da parte, separados por vírgula (precisam estar no --roteiro)")
     med.add_argument("--threads", type=int, default=medir.transcricao.THREADS, help="threads do faster-whisper")
     med.add_argument("--saida", help="grava o resultado completo (com as palavras) neste arquivo JSON")
     return parser
@@ -71,12 +73,17 @@ def comando_inventario(args):
 
 
 def comando_medir(args):
-    ausentes = [a for a in args.arquivos if not os.path.isfile(a)]
+    ausentes = [a for a in args.arquivos + ([args.roteiro] if args.roteiro else []) if not os.path.isfile(a)]
     if ausentes:
         escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
         return 2
     fortes = tuple(f.strip() for f in args.fortes.split(",") if f.strip())
-    opcoes = medir.Opcoes(args.faixa, args.inicio, args.fim, args.threads, fortes)
+    termos = tuple(t.strip() for t in args.termos.split(",") if t.strip())
+    texto = ""
+    if args.roteiro:
+        with open(args.roteiro, encoding="utf-8") as arquivo:
+            texto = arquivo.read()
+    opcoes = medir.Opcoes(args.faixa, args.inicio, args.fim, args.threads, fortes, texto, termos)
     resultado = medir.medir(args.arquivos, opcoes)
     if args.saida:
         medir.escrever(resultado, args.saida)

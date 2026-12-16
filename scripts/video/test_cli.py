@@ -146,6 +146,20 @@ class Medir(unittest.TestCase):
         self.assertEqual((opcoes.inicio, opcoes.fim, opcoes.fortes, opcoes.faixa), (5.0, 20.0, ("real", "never"), 1))
         self.assertTrue(os.path.exists(saida))
 
+    def test_roteiro_e_termos_chegam_as_opcoes(self):
+        roteiro = os.path.join(self.tmp.name, "roteiro.txt")
+        with open(roteiro, "w", encoding="utf-8") as arquivo:
+            arquivo.write("See the callers")
+        with mock.patch.object(medir, "medir", return_value=self.resposta(150)) as chamada:
+            rodar("medir", self.arquivo, "--roteiro", roteiro, "--termos", "callers, lib")
+        opcoes = chamada.call_args[0][1]
+        self.assertEqual((opcoes.roteiro, opcoes.termos), ("See the callers", ("callers", "lib")))
+
+    def test_roteiro_que_nao_existe_sai_com_2(self):
+        codigo, _, erro = rodar("medir", self.arquivo, "--roteiro", os.path.join(self.tmp.name, "x.txt"))
+        self.assertEqual(codigo, 2)
+        self.assertIn("x.txt não existe", erro)
+
     def test_sem_ppm_sai_com_1(self):
         with mock.patch.object(medir, "medir", return_value=self.resposta(None)):
             self.assertEqual(rodar("medir", self.arquivo)[0], 1)

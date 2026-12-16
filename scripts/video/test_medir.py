@@ -100,6 +100,60 @@ class Enfase(unittest.TestCase):
         self.assertEqual(medidas["erro"]["enfase_pct"], medir.SEM_VIZINHAS)
 
 
+ROTEIRO = "Take one. but first but first I want to show the callers of this lib"
+
+
+def dizer(texto):
+    return lambda motor, wav, deslocamento: falas(texto)
+
+
+class TermosETrocas(unittest.TestCase):
+    def test_sem_roteiro_os_dois_ficam_nulos_com_o_motivo(self):
+        medidas = rodar(["a.mp4"])["medidas"]
+        for campo in ("termos", "trocas"):
+            self.assertIsNone(medidas[campo], campo)
+            self.assertEqual(medidas["erro"][campo], medir.SEM_ROTEIRO)
+
+    def test_com_roteiro_sem_termos_so_os_termos_ficam_nulos(self):
+        medidas = rodar(["a.mp4"], medir.Opcoes(roteiro=ROTEIRO))["medidas"]
+        self.assertEqual(medidas["trocas"]["n"], 0)
+        self.assertIsNone(medidas["termos"])
+        self.assertEqual(medidas["erro"]["termos"], medir.SEM_TERMOS)
+        self.assertNotIn("trocas", medidas["erro"])
+
+    def test_com_roteiro_e_termos_mede_a_troca_e_o_termo(self):
+        falado = "Take one. but first but first I want to show the colors of this lip"
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers", "lib"))
+        medidas = rodar(["a.mp4"], opcoes, falar=dizer(falado))["medidas"]
+        self.assertEqual(medidas["termos"], {"callers": "colors", "lib": "lip"})
+        self.assertEqual(medidas["trocas"]["vogal"], [{"roteiro": "callers", "dito": "colors"}])
+        self.assertEqual(medidas["trocas"]["consoante_final"], [{"roteiro": "lib", "dito": "lip"}])
+        self.assertEqual(medidas["trocas"]["por_mil"], 153.8)
+        self.assertFalse({"termos", "trocas"} & set(medidas["erro"]))
+
+    def test_termo_fora_do_roteiro_anula_so_os_termos_com_o_motivo(self):
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("seam",))
+        medidas = rodar(["a.mp4"], opcoes)["medidas"]
+        self.assertIsNone(medidas["termos"])
+        self.assertIn("'seam' não aparece no roteiro", medidas["erro"]["termos"])
+        self.assertIsNotNone(medidas["trocas"])
+
+    def test_cada_arquivo_traz_as_proprias_trocas(self):
+        textos = iter([ROTEIRO, "Take one. but first but first I want to show the colors of this lib"])
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers",))
+        resultado = rodar(["a.mp4", "b.mp4"], opcoes, falar=lambda m, w, d: falas(next(textos)))
+        self.assertEqual([a["medidas"]["trocas"]["n"] for a in resultado["arquivos"]], [0, 1])
+
+    def test_medidas_com_termos_e_trocas_passam_no_registro(self):
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers",))
+        medidas = rodar(["a.mp4"], opcoes)["medidas"]
+        linha = {
+            "quando": "2026-12-12T20:31:07-03:00", "serie": "sf", "parte": 2, "etapa": "takes", "tipo": "candidata",
+            "quem": "agente", "ferramenta": "video 0.1.0", "arquivo": "a.mp4", "medidas": medidas,
+        }
+        self.assertEqual(validar(linha), [])
+
+
 class Falhas(unittest.TestCase):
     def test_sem_fala_tudo_vira_null_com_motivo(self):
         medidas = rodar(["a.mp4"], falar=lambda m, w, d: [])["medidas"]
