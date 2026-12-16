@@ -1,9 +1,19 @@
 import os
+import re
 import unittest
 
 from scripts.video import limiares, medir
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DOCS = os.path.join(RAIZ, "docs", "video")
+ESPERADO = {
+    "tela sem mudança": "6 s",
+    "mapa sem peça nova": "12 s",
+    "última peça": "1,5 s ou mais",
+    "motion em tela cheia": "até 40% da cena",
+}
+NUMEROS = r"(?<![\d,.])(?:6|8|12) s\b|(?<![\d,.])1,5 s\b|(?<![\d,.])40 ?%"
+LEITORES = ("estilo.md", "travas.md", "travas-retro.md", "aprovado.md", "retro.md", "regras.json")
 SECOES = {"alinhamento", "forte", "pausas", "contorno", "faixa_de_tom", "pausas_na_cor", "ritmo", "cor"}
 
 
@@ -28,6 +38,43 @@ class Limiares(unittest.TestCase):
             texto = arquivo.read()
         self.assertIn("prosodia-limiares.json", texto)
         self.assertIn("provisórios", texto)
+
+
+def ler(nome):
+    with open(os.path.join(DOCS, nome), encoding="utf-8") as arquivo:
+        return arquivo.read()
+
+
+def limiares_do_dono():
+    achados = {}
+    for linha in ler("limiares.md").splitlines():
+        colunas = [c.strip() for c in linha.strip("|").split("|")]
+        for chave in ESPERADO:
+            if linha.startswith("|") and colunas[0].lower().startswith(chave):
+                achados[chave] = colunas[1]
+    return achados
+
+
+def numeros_repetidos(texto):
+    return re.findall(NUMEROS, texto)
+
+
+class LimiaresDoDono(unittest.TestCase):
+    def test_o_lugar_canonico_traz_os_quatro_limiares_confirmados(self):
+        self.assertEqual(limiares_do_dono(), ESPERADO)
+
+    def test_nenhum_outro_documento_repete_o_numero(self):
+        for nome in LEITORES:
+            with self.subTest(nome):
+                self.assertEqual(numeros_repetidos(ler(nome)), [])
+
+    def test_mutante_numero_repetido_em_outro_documento_reprova(self):
+        texto = ler("estilo.md") + "\nA imagem muda a cada 8 s.\n"
+        self.assertEqual(numeros_repetidos(texto), ["8 s"])
+        self.assertEqual(numeros_repetidos("tela parada: 6 s, mapa 12 s, peça 1,5 s, motion 40%"), ["6 s", "12 s", "1,5 s", "40%"])
+
+    def test_medidas_de_exemplo_nao_contam_como_limiar(self):
+        self.assertEqual(numeros_repetidos("13,7 s em 00:43,0 e 0,6 s e 4,3 s e 126 de 150"), [])
 
 
 if __name__ == "__main__":

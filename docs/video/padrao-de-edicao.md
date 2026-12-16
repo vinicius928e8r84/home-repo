@@ -28,7 +28,7 @@ para ali se houver violação (só segue com `--seguir`, e nesse caso as violaç
 O `montar` nunca troca uma tomada por outra: ele só estende bordas dentro da mesma tomada. Troca de tomada é decisão de quem
 escolhe os takes.
 
-O comando `regras` confere mais duas regras, de ritmo da imagem (4 e 5), e aceita o recorte por dentro do take: tudo em [`padrao-de-motion.md`](padrao-de-motion.md).
+Regras 4 e 5, recorte por dentro do take e motion: [`padrao-de-motion.md`](padrao-de-motion.md).
 
 ## 2. Fontes e qualidade
 
@@ -86,8 +86,12 @@ O comando `regras` confere mais duas regras, de ritmo da imagem (4 e 5), e aceit
 
 ## 6. Revelação progressiva
 
-A informação do mapa aparece aos poucos, no ritmo da fala. Não há cartões nem textos novos por cima: **o que aparece é o
-próprio desenho do mapa**.
+A informação do mapa aparece aos poucos, no ritmo da fala: **o que aparece é o próprio desenho do mapa**.
+
+Em 16/12 o dono pediu a mistura: a revelação do mapa, descrita aqui, mais o motion design do corte 3 (etiquetas, as três
+partes se juntando, o cartão de crédito), que este padrão tinha deixado de fora. As animações aprovadas estão em
+`roteiro/aprovado.json` ([`aprovado.md`](aprovado.md)) e a regra é a 14 de [`estilo.md`](estilo.md). O `montar` ainda não as
+desenha; a trava `animacao-aprovada` de [`travas-retro.md`](travas-retro.md) reprova a edição que sai sem elas.
 
 - Cada elemento do desenho (título, caixa, seta, linha de texto) tem uma caixa e uma **deixa**: as palavras da fala em que
   ele entra. Antes da deixa o elemento fica **oculto** (coberto pela cor exata do fundo) ou **apagado** (22% do brilho,
@@ -106,8 +110,8 @@ próprio desenho do mapa**.
 
 **Legenda** (a fala, em inglês):
 
-- **Blocos de frase**, não palavra por palavra: uma linha só, de até 28 caracteres (`legenda.bloco`). O bloco inteiro aparece de
-  uma vez e fica parado; nada pisca dentro dele. Bloco que não cabe em uma linha é erro do `montar`, não vira segunda linha.
+- **Blocos de frase**, não palavra por palavra, **em uma linha só, nunca duas** (regra do dono de 16/12), de até 28
+  caracteres. O bloco inteiro aparece de uma vez e fica parado. Bloco que não cabe em uma linha é erro do `montar`.
 - Cada bloco fica **no mínimo 1,10 s** na tela (a média fica perto de 2,1 s) e continua 0,45 s depois da última palavra;
   só some antes disso se o próximo bloco chegar. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
@@ -194,8 +198,7 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 | `ritmo` | velocidade 1,09x, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
 | `zoom` | níveis 100% e 112%, âncora, avanço e janela (0,10 s antes, 0,25 s depois) do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
 | `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%), nota mínima do encaixe (0,55) | 6 |
-| `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase; limites das regras 4 e 5 | 1 |
-| `motion` | janela, entrada, saída e adianto das peças de motion | [`padrao-de-motion.md`](padrao-de-motion.md) |
+| `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase | 1 |
 | `folha` | passo da folha de contato (2 s; 5 s quando o vídeo passa de 120 s) | 10 |
 | `legenda` | blocos, linhas, tempos, fonte, contorno, margens, sombra, cor de destaque, palavras fracas e números | 7 |
 | `etiqueta` | fonte, cor roxa, margens, entrada, saída, duração | 7 |
@@ -208,8 +211,7 @@ O código do `montar` fica em `scripts/video/montar/`, em módulos pequenos (cad
 `padrao.json`), `parte` e `fonte` (lista de cortes e originais), `medida` e `texto` (fim da fala no nível do microfone, frases),
 `tempo`, `plano` e `cobertura` (peças, zoom, ritmo, mapa em tela cheia), `geo`, `filtro` e `revelacao` (dono, desenho e
 revelação no mapa gravado), `video`, `legenda`, `ass`, `som`, `audio`, `final` (clipes sem perda, legendas, som e codificação),
-`frases`, `telas`, `parado`, `pecas` e `regras` (as regras do dono), `motion`, `desenho`, `motion_plano` e `motion_video` (o motion
-gráfico), `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
+`frases`, `telas`, `parado`, `pecas` e `regras` (as regras do dono), os `motion*` e `desenho` (o motion), `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
 
 Para trocar um número só numa execução (uma prova, por exemplo), `--padrao ARQ.json` com só as chaves a trocar:
 `{"ritmo": {"pre": 0.08}}`.

@@ -69,6 +69,8 @@ No carimbo da sessão:
 ## 5 Takes: `checar`
 
 - As 3 regras do dono: a tela só troca quando o roteiro pede; toda frase gravada está no corte; 0,15 s de folga antes da primeira palavra e 0,30 s depois da última, medidos no som.
+- Toda fala de `soltas`, em `roteiro/aprovado.json`, tem escolha, como as frases do roteiro (a construir com `nada-some`).
+- O som logo depois do fim de cada trecho não traz a cauda da frase (`ultima-palavra`, a construir).
 - Toda frase tem escolha, e nenhum trecho cai sobre outro.
 - A duração do trecho combina com o número de palavras.
 - Desempate por prosódia: entre tentativas completas, a escolhida é a de melhor prosódia, ou o motivo diz por que não.
@@ -78,7 +80,7 @@ No carimbo da sessão:
 
 ## 6 Edição e 7 Revisão: `montar` e `conferir`
 
-`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3, ou se falham as duas regras de ritmo da imagem (tela parada sem o dono por mais de 6 s; mapa com o dono no canto por mais de 12 s sem peça nova, última peça de um motion com menos de 1,5 s em tela, motion em tela cheia acima de 40% da cena). Os limites e as contas estão no [padrão de edição](padrao-de-edicao.md). `conferir` roda no vídeo pronto:
+`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3, ou se falham as duas regras de ritmo da imagem (tela parada sem o dono; mapa com o dono no canto sem peça nova, última peça de um motion com pouco tempo em tela, motion em tela cheia demais na cena), com os limiares de [`limiares.md`](limiares.md). As contas estão no [padrão de motion](padrao-de-motion.md). `conferir` roda no vídeo pronto:
 
 - As 3 regras do dono, de novo, com as duas folgas medidas no som do vídeo.
 - Só os originais em 1080p entram, nunca a cópia leve.
@@ -89,9 +91,9 @@ No carimbo da sessão:
 - Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte.
 - Som e imagem com menos de 40 ms de diferença em cada trecho.
 - Emenda sem estalo no som e sem pulo na imagem.
-- Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque.
+- Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só (`legenda-uma-linha`, abaixo).
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto ou parado.
-- Ritmo: a imagem muda pelo menos a cada 8 s, e cada peça do mapa entra na palavra dela.
+- Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, a construir, #211).
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
@@ -102,6 +104,10 @@ No carimbo da sessão:
 - Título, descrição, miniatura e legenda `.srt` existem; os capítulos batem com as cenas.
 - A privacidade está declarada no envio. No degrau 1, ela é "não listado": nada fica público sem o dono.
 
+## Travas da retro de 16/12
+
+As travas que saíram do comentário do dono sobre a parte 1 v2 estão em [`travas-retro.md`](travas-retro.md), uma tabela só, para este arquivo ficar dentro do teto de 20.000 bytes. Valem como as daqui.
+
 ## Como uma trava nasce
 
-Na retro da parte, o comentário do dono que o código podia ter pegado vira uma linha deste arquivo e uma checagem no comando da etapa.
+Todo comentário do dono que o código pode pegar vira uma linha deste arquivo, na mesma rodada em que ele comenta, e uma checagem no comando da etapa. A linha nasce com o erro que impede, a medida, o limiar de partida e o teste de mutante; enquanto a checagem não existe, a linha diz "a construir" e aponta a issue.
