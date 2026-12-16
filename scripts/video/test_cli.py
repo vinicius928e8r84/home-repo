@@ -8,6 +8,7 @@ from unittest import mock
 
 from scripts.video import cli, inventario, medir, registro
 
+BOA = {"duracao_s": 60.0, "largura": 1920, "altura": 1080, "erro": None}
 DADOS = json.dumps({"arquivo": "a.mp4", "inicio_s": 1, "fim_s": 9, "tomada": 1, "intencao": "segura"})
 
 
@@ -69,27 +70,54 @@ class Inventario(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         os.makedirs(os.path.join(self.tmp.name, "s1"))
-        with open(os.path.join(self.tmp.name, "s1", "a.mp4"), "wb") as arquivo:
+        with open(os.path.join(self.tmp.name, "s1", "sf-v3 a.mp4"), "wb") as arquivo:
             arquivo.write(b"a")
 
     def test_imprime_o_resumo_e_grava_o_arquivo(self):
         saida = os.path.join(self.tmp.name, "out", "originais.json")
-        with mock.patch.object(inventario, "duracao_s", return_value=(60.0, None)):
+        with mock.patch.object(inventario, "sondar", return_value=BOA):
             codigo, texto, _ = rodar("inventario", self.tmp.name, "--saida", saida)
         self.assertEqual(codigo, 0)
         self.assertEqual(texto.strip(), "1 sessões, 1 arquivos, 1,0 min (1 min 0 s)")
         self.assertTrue(os.path.exists(saida))
 
     def test_sem_saida_nao_escreve_nada(self):
-        with mock.patch.object(inventario, "duracao_s", return_value=(60.0, None)):
+        with mock.patch.object(inventario, "sondar", return_value=BOA):
             rodar("inventario", self.tmp.name)
         self.assertEqual(os.listdir(self.tmp.name), ["s1"])
 
     def test_arquivo_sem_duracao_sai_com_1(self):
-        with mock.patch.object(inventario, "duracao_s", return_value=(None, "quebrado")):
+        with mock.patch.object(inventario, "sondar", return_value={**BOA, "duracao_s": None, "largura": None, "altura": None, "erro": "quebrado"}):
             codigo, texto, _ = rodar("inventario", self.tmp.name)
         self.assertEqual(codigo, 1)
-        self.assertIn("sem duração: " + os.path.join("s1", "a.mp4"), texto)
+        self.assertIn("sem duração: " + os.path.join("s1", "sf-v3 a.mp4"), texto)
+
+    def test_original_fora_de_1920x1080_sai_com_1_e_diz_o_motivo(self):
+        pequeno = {**BOA, "largura": 1280, "altura": 720}
+        with mock.patch.object(inventario, "sondar", return_value=pequeno):
+            codigo, texto, _ = rodar("inventario", self.tmp.name)
+        self.assertEqual(codigo, 1)
+        self.assertIn("o original precisa ter 1920x1080 e este tem 1280x720", texto)
+
+    def test_copia_errada_sai_com_1(self):
+        copia = tempfile.TemporaryDirectory()
+        self.addCleanup(copia.cleanup)
+        os.makedirs(os.path.join(copia.name, "s1"))
+        with open(os.path.join(copia.name, "s1", "sf-v3 a.mp4"), "wb") as arquivo:
+            arquivo.write(b"b")
+        with mock.patch.object(inventario, "sondar", return_value=BOA):
+            codigo, texto, _ = rodar("inventario", self.tmp.name, "--copia", copia.name)
+        self.assertEqual(codigo, 1)
+        self.assertIn("cópia não confirmada", texto)
+
+    def test_copia_certa_sai_com_0(self):
+        copia = tempfile.TemporaryDirectory()
+        self.addCleanup(copia.cleanup)
+        os.makedirs(os.path.join(copia.name, "s1"))
+        with open(os.path.join(copia.name, "s1", "sf-v3 a.mp4"), "wb") as arquivo:
+            arquivo.write(b"a")
+        with mock.patch.object(inventario, "sondar", return_value=BOA):
+            self.assertEqual(rodar("inventario", self.tmp.name, "--copia", copia.name)[0], 0)
 
     def test_pasta_que_nao_existe_sai_com_2(self):
         codigo, _, erro = rodar("inventario", os.path.join(self.tmp.name, "nao-existe"))

@@ -19,7 +19,7 @@ def construir_parser():
     reg.add_argument("--json", default="{}", help="os outros campos da linha, em JSON; '-' lê da entrada padrão")
     reg.add_argument("--serie", help="quando a pasta não se chama parte-<n> dentro da série")
     reg.add_argument("--parte-n", type=int, help="o número da parte, quando a pasta não se chama parte-<n>")
-    inv = comandos.add_parser("inventario", help="lista os arquivos de uma pasta de gravação, com duração e sha256")
+    inv = comandos.add_parser("inventario", help="lista os originais sf-v3 (1920x1080) de uma pasta de gravação, com duração, resolução e sha256")
     inv.add_argument("pasta", help="pasta da gravação: uma subpasta por sessão")
     inv.add_argument("--saida", help="grava o inventário neste arquivo (originais.json da parte)")
     inv.add_argument("--copia", help="pasta onde está a cópia; confere tamanho e sha256 de cada arquivo")
@@ -68,7 +68,7 @@ def comando_inventario(args):
     if args.saida:
         inventario.escrever(resultado, args.saida)
     escrever(inventario.resumo(resultado), sys.stdout)
-    return 1 if resultado["totais"]["sem_duracao"] else 0
+    return 1 if inventario.tem_problema(resultado) else 0
 
 
 def comando_medir(args):
