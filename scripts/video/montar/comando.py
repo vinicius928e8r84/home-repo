@@ -1,0 +1,81 @@
+import importlib
+from pathlib import Path
+
+from scripts.video.montar.base import ErroDeMontagem
+
+
+def _modulo(nome):
+    return importlib.import_module(f"scripts.video.montar.{nome}")
+
+
+def _amostra(P, de, ate):
+    _modulo("geo").geo(P, falar=False)
+    _modulo("video").video(P, de, ate)
+    _modulo("ass").legendas(P)
+    _modulo("som").som(P)
+    saida = _modulo("final").final(P, de, ate)
+    _modulo("relatorio").folha(P, saida, 2.0)
+
+
+def _tudo(P, seguir):
+    if _modulo("regras").regras(P) and not seguir:
+        raise ErroDeMontagem("ha violacao das regras do dono: veja regras.md; para montar mesmo assim, --seguir")
+    _modulo("plano").plano(P, falar=True)
+    _modulo("geo").geo(P)
+    _modulo("video").video(P)
+    _modulo("ass").legendas(P)
+    _modulo("som").som(P)
+    _modulo("final").final(P)
+    _modulo("relatorio").lista(P)
+    _modulo("relatorio").folha(P)
+
+
+def _folha(P, extras):
+    arq = extras[0] if extras else None
+    passo = float(extras[1]) if len(extras) > 1 else None
+    _modulo("relatorio").folha(P, arq, passo)
+
+
+def _simples(P, comando):
+    modulo, funcao = {"geo": ("geo", "geo"), "video": ("video", "video"), "legendas": ("ass", "legendas"), "som": ("som", "som"),
+                      "final": ("final", "final"), "lista": ("relatorio", "lista")}[comando]
+    getattr(_modulo(modulo), funcao)(P)
+
+
+def _despachar(P, comando, extras, seguir):
+    if comando == "regras":
+        return 1 if _modulo("regras").regras(P) and not seguir else 0
+    if comando == "plano":
+        _modulo("plano").plano(P, falar=True)
+    elif comando == "folha":
+        _folha(P, extras)
+    elif comando == "amostra":
+        _amostra(P, float(extras[0]), float(extras[1]))
+    elif comando == "tudo":
+        _tudo(P, seguir)
+    else:
+        _simples(P, comando)
+    return 0
+
+
+def executar(P, comando, extras, seguir=False):
+    if comando == "preparar":
+        _modulo("preparar").preparar(P)
+        return 0
+    falta = [f.nome for f in P.fontes.values() if not (f.pasta / "palavras.json").exists()]
+    if falta:
+        raise ErroDeMontagem(f"rode antes: preparar (faltam {len(falta)} originais, o primeiro e {falta[0]})")
+    return _despachar(P, comando, extras, seguir)
+
+
+def montar(parte, comando, extras=(), opcoes=None):
+    opcoes = opcoes or {}
+    raiz = Path(opcoes.get("raiz", ".")).resolve()
+    arq = Path(parte)
+    arq = arq if arq.exists() else raiz / arq
+    if not arq.is_file():
+        raise ErroDeMontagem(f"nao achei a lista de cortes {parte}")
+    P = _modulo("parte").Parte(arq, raiz)
+    if comando == "amostra" and len(extras) < 2:
+        raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
+    return executar(P, comando, list(extras), bool(opcoes.get("seguir")))

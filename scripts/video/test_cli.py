@@ -97,5 +97,21 @@ class Inventario(unittest.TestCase):
         self.assertIn("não existe", erro)
 
 
+class Montar(unittest.TestCase):
+    def test_o_comando_montar_esta_no_parser(self):
+        args = cli.construir_parser().parse_args(["montar", "partes/p.json", "amostra", "10", "25", "--raiz", "x", "--seguir"])
+        self.assertEqual((args.comando, args.parte, args.etapa, args.extras, args.raiz, args.seguir), ("montar", "partes/p.json", "amostra", ["10", "25"], "x", True))
+
+    def test_comando_desconhecido_e_recusado(self):
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            cli.construir_parser().parse_args(["montar", "p.json", "dancar"])
+
+    def test_lista_de_cortes_que_nao_existe_da_erro_claro(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            codigo, _, erro = rodar("montar", "partes/nao-existe.json", "plano", "--raiz", pasta)
+        self.assertEqual(codigo, 1)
+        self.assertIn("nao achei a lista de cortes", erro)
+
+
 if __name__ == "__main__":
     unittest.main()

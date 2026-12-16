@@ -4,6 +4,8 @@ import os
 import sys
 
 from scripts.video import inventario, registro
+from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
+from scripts.video.montar.uso import USO as USO_DE_MONTAR
 
 USO = "python -m scripts.video"
 
@@ -23,6 +25,13 @@ def construir_parser():
     inv.add_argument("pasta", help="pasta da gravação: uma subpasta por sessão")
     inv.add_argument("--saida", help="grava o inventário neste arquivo (originais.json da parte)")
     inv.add_argument("--copia", help="pasta onde está a cópia; confere tamanho e sha256 de cada arquivo")
+    mon = comandos.add_parser("montar", help="monta uma parte do vídeo a partir da lista de cortes", description=USO_DE_MONTAR,
+                              formatter_class=argparse.RawDescriptionHelpFormatter)
+    mon.add_argument("parte", help="lista de cortes da parte (JSON), por exemplo partes/parte-1.json")
+    mon.add_argument("etapa", choices=COMANDOS_DE_MONTAR, metavar="comando")
+    mon.add_argument("extras", nargs="*", help="amostra: A B (segundos da saída); folha: [arquivo] [passo]")
+    mon.add_argument("--raiz", default=".", help="pasta de trabalho com partes/, trabalho/ e folhas/ (padrão: a atual)")
+    mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
     return parser
 
 
@@ -62,7 +71,20 @@ def comando_inventario(args):
     return 1 if resultado["totais"]["sem_duracao"] else 0
 
 
-COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario}
+def comando_montar(args):
+    from scripts.video.montar.base import ErroDeMontagem
+    from scripts.video.montar.comando import montar
+    try:
+        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir})
+    except ErroDeMontagem as erro:
+        escrever(str(erro), sys.stderr)
+        return 1
+    except ModuleNotFoundError as erro:
+        escrever(f"o montar precisa de numpy, scipy e Pillow (falta {erro.name}); use o Python do ambiente de edição", sys.stderr)
+        return 2
+
+
+COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario, "montar": comando_montar}
 
 
 def main(argv):
