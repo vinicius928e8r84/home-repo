@@ -89,6 +89,8 @@ Cada eixo traz o diagnóstico, a medida que passa a valer e a proposta. Nenhuma 
 
 **7. Tempo até o vídeo pronto.** 63 min de relógio por minuto pronto, contra uns 11 do alvo de `processo.md`. Medida: relógio de ensaio mais gravação por minuto pronto, tirado das datas dos arquivos. Proposta: os desenhos abaixo.
 
+**8. O que a edição compensa** (acréscimo do dono, 16/12 à noite). Está em [`retro-gravacao-edicao.md`](retro-gravacao-edicao.md): o que cada recurso de edição rende, o risco de soar falso, a trava, e a regra de medir a evolução do inglês só no cru.
+
 ## O que a pesquisa diz
 
 Conferi o resumo de cada artigo abaixo na fonte (Crossref e OpenAlex), menos o de Ericsson, citado de memória.
@@ -142,10 +144,11 @@ Os tempos e os efeitos da tabela são estimativa, não medida. O experimento exi
 1. A pauta de cada cena: por ponto, a ideia e as âncoras, tiradas de `treino-v2/dados.json`. Uma tela por cena, sem a frase modelo.
 2. A lista dos termos difíceis de cada cena, no máximo 3, dos erros do registro.
 3. A base medida das cenas 1 a 8 (a tabela deste documento).
+4. O mapa de cena (pedido do dono, 16/12): uma imagem por cena com a direção dela: onde ele está na tela, o que faz, o que segura ou mostra, para onde aponta e quando avança o mapa. Entra no kit de cada roteiro, junto do treino e do mapa no tldraw. Efeito esperado na fricção, sem medida ainda: ele decide a cena antes de ligar o OBS, e não no meio da tomada; é palpite que parte dos 26% do tempo fora das duas ferramentas fosse isso. No dia, fica ao lado da pauta, na mesma tela.
 
 **No dia (o dono), por cena:**
 
-1. Lê a pauta e ouve a cena modelo inteira, uma vez. 1 min.
+1. Lê a pauta e o mapa de cena e ouve a cena modelo inteira, uma vez. 1 min.
 2. Shadow dos termos difíceis da cena, em laço. Até 2 min. Sem gravar o próprio áudio.
 3. Fecha a página. Liga o OBS uma vez.
 4. Passada 1, com o texto à vista. Passada 2, só com a pauta. Passada 3, livre. Errou no meio: segue em frente; o garimpo resolve. Só recomeça a passada se perdeu o fio.
@@ -193,3 +196,6 @@ Estão na página de voto, com a recomendação em cada uma.
 4. Quando ele quer ver a nota de articulação.
 5. O shadow de 10 min por dia, fora da gravação.
 6. A nota de esforço, de 1 a 5, das noites de 12 e 13/12, para servir de base.
+7. O teto da aceleração, de ouvido, com o mesmo trecho em cinco velocidades.
+8. Se a edição pode trocar um bloco de frase pelo de outra passada.
+9. Se o tratamento de voz muda.
