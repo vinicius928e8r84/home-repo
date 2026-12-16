@@ -69,6 +69,8 @@ No carimbo da sessão:
 ## 5 Takes: `checar`
 
 - As 3 regras do dono: a tela só troca quando o roteiro pede; toda frase gravada está no corte; 0,15 s de folga antes da primeira palavra e 0,30 s depois da última, medidos no som.
+- Toda fala de `soltas`, em `roteiro/aprovado.json`, tem escolha, como as frases do roteiro (a construir com `nada-some`).
+- O som logo depois do fim de cada trecho não traz a cauda da frase (`ultima-palavra`, a construir).
 - Toda frase tem escolha, e nenhum trecho cai sobre outro.
 - A duração do trecho combina com o número de palavras.
 - Desempate por prosódia: entre tentativas completas, a escolhida é a de melhor prosódia, ou o motivo diz por que não.
@@ -89,12 +91,35 @@ No carimbo da sessão:
 - Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte.
 - Som e imagem com menos de 40 ms de diferença em cada trecho.
 - Emenda sem estalo no som e sem pulo na imagem.
-- Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque.
+- Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só (`legenda-uma-linha`, abaixo).
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto ou parado.
-- Ritmo: a imagem muda pelo menos a cada 8 s, e cada peça do mapa entra na palavra dela.
+- Ritmo: a imagem muda pelo menos a cada 8 s, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, abaixo).
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
+
+## Travas da retro de 16/12
+
+O dono comentou a parte 1 v2 em 15 pontos (`/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md`) e pediu que nenhum deles possa acontecer de novo. A causa de cada ponto está em `/home/factory/video-dados/retro-respostas/retro-parte-1-v2-1612.md`.
+
+**Estado: a construir no `conferir` (#207).** Nenhuma das travas abaixo roda ainda. Cada uma tem uma issue de construção, e a prova da issue é a parte 1 v2 reprovar nos pontos do comentário que a trava cobre. Até a issue fechar, quem edita confere a trava à mão e escreve no relatório como conferiu.
+
+Todas rodam por código, sem modelo de IA. As que leem `roteiro/aprovado.json` seguem o formato de [`aprovado.md`](aprovado.md). Os limiares são valores de partida, medidos na v2 e no corte 3, e valem até o dono calibrar.
+
+| Trava | O erro que ela impede | O que mede | Limiar de partida | Teste de mutante |
+|---|---|---|---|---|
+| `nada-some` | Uma fala que o dono já aprovou some na edição nova. Na v2 sumiram 32 trechos do corte 3; 31 estavam fora do roteiro, e a regra 2 do dono só olha o roteiro | Cada fala da edição aprovada (`edicao_aprovada.falas`) e cada fala de `soltas` é procurada na transcrição do vídeo novo, por trios de palavras seguidas. Fala ausente reprova, a não ser que esteja em `remocoes` | Presente com 50% dos trios ou mais; fala de 1 ou 2 palavras, a sequência inteira | Tirar um trecho da lista de cortes de uma edição que passa: reprova e diz a fala. Pôr a fala em `remocoes`: passa |
+| `ultima-palavra` | O corte termina antes da última palavra do dono. Na v2, o trecho 5 perdeu o "on" de "turn one on": a folga foi medida sobre a transcrição, que não ouviu a palavra | No som do original, logo depois do fim de cada trecho: a fala volta, numa rajada curta, e depois vem uma pausa longa. É a cauda da frase que ficou de fora | Reprova se a fala volta em menos de 0,45 s, a rajada dura até 0,60 s e a pausa depois dela tem 1,0 s ou mais | Num trecho que passa, puxar o fim para antes da última palavra: reprova. Voltar o fim: passa |
+| `tela-parada` | A tela fica parada, sem o dono e sem nada se mexendo. Na v2, 13,7 s em 00:43,0–00:56,7. A medida de quadro inteiro não pega: a troca da legenda conta como mudança, e ela dá 4,0 s | Diferença entre quadros seguidos do vídeo pronto, a 6 quadros por segundo, fora da faixa da legenda (os 22% de baixo). O maior trecho em que nenhuma parte da imagem muda | 6 s. O corte 3 dá 4,3 s; a v2 dá 13,7 s e 9,0 s | Congelar 7 s de imagem com a legenda trocando por cima: reprova. Com 5 s: passa |
+| `visual-da-mencao` | A fala cita uma coisa que pede imagem, e a imagem não vem. Na v2: PerpetualMiner sem a logo, o produto explicado sem demonstração, as cinco etapas sem motion | Cada item de `visuais` tem a deixa procurada na transcrição do vídeo; a lista de cortes precisa de uma peça com `aprovado` igual ao item, na tela naquele tempo | A peça entra até 0,3 s antes ou depois da deixa e fica pelo menos o `min_s` do item | Tirar a peça da lista de cortes: reprova e diz a deixa e o tempo. Encurtar a peça para menos de `min_s`: reprova |
+| `animacao-aprovada` | Uma animação que o dono aprovou não está na edição nova, ou passa rápido demais. Na v2 faltam as etiquetas dos triggers e dos brakes, as três partes se juntando, o crédito da Lauren Tan e o cartão do PerpetualMiner | Cada item de `animacoes` tem a deixa procurada na transcrição; a lista de cortes precisa de uma peça com `aprovado` igual ao item naquele tempo. Mede a duração da peça e o tempo entre a entrada da última peça e a saída. Na revelação do mapa, conta as peças | Duração de pelo menos `min_s`; a última peça fica `assenta_s` (1,5 s) ou mais; na revelação, o número de `pecas` do item | Tirar a peça: reprova. Encurtar para menos de `min_s`: reprova. Fazer a última peça entrar 0,5 s antes do fim: reprova |
+| `legenda-uma-linha` | A legenda sai em duas linhas. Na v2, 126 dos 150 blocos têm duas | Cada bloco de fala do arquivo de legenda: quebra de linha dentro do bloco, e a largura do texto, medida com a fonte do padrão, contra a largura livre da tela | Zero blocos com quebra; nenhum bloco mais largo que a área livre | Pôr uma quebra num bloco: reprova. Alongar um bloco além da largura: reprova |
+| `material-presente` | Um arquivo de que a edição precisa não está na máquina, e a edição segue sem ele ou com outro no lugar. Na v2, a pasta com a fonte Shantell Sans, o avatar e o quadro da palestra não estava na VPS: a letra virou Noto Sans e as animações do corte 3 ficaram de fora | Cada arquivo de `materiais`, em `animacoes` e `visuais`, e cada fonte do padrão de edição: existe e tem o sha256 gravado. `montar` roda a mesma conferência antes de começar | Todo arquivo presente e igual | Renomear um arquivo de `materiais`: `montar` para antes de montar e diz qual falta |
+| `feedback-com-destino` | Um comentário do dono é aplicado no vídeo sem virar regra escrita, e o erro volta na parte seguinte | Cada ponto numerado do arquivo de comentários da parte tem uma linha em `destinos.json`: o destino (trava, estilo, wiki ou exercício), o arquivo e o identificador da regra. O identificador tem de existir no arquivo apontado | Todos os pontos com destino que existe | Tirar uma linha de `destinos.json`: reprova e diz o ponto. Apontar para uma regra que não existe: reprova |
+
+O que as travas não julgam e fica com o dono: se a mistura de mapa e motion ficou boa (regra 14 de [`estilo.md`](estilo.md)), se o tempo de tela de uma animação é o suficiente, e se o motion novo das cinco etapas agrada.
+
+`destinos.json` fica em `video-dados/<serie>/parte-<n>/`, ao lado do arquivo de comentários, com uma linha por ponto: `{"ponto": 7, "destino": "trava", "onde": "docs/video/travas.md", "regra": "ultima-palavra"}`.
 
 ## 8 Publicação: `publicar`
 
@@ -104,4 +129,4 @@ No carimbo da sessão:
 
 ## Como uma trava nasce
 
-Na retro da parte, o comentário do dono que o código podia ter pegado vira uma linha deste arquivo e uma checagem no comando da etapa.
+Todo comentário do dono que o código pode pegar vira uma linha deste arquivo, na mesma rodada em que ele comenta, e uma checagem no comando da etapa. A linha nasce com o erro que impede, a medida, o limiar de partida e o teste de mutante; enquanto a checagem não existe, a linha diz "a construir" e aponta a issue.
