@@ -2,9 +2,7 @@ import hashlib
 import json
 import os
 
-from scripts.video.voz_texto import ANTIGAS, Achado
-
-REGRAS_DA_APROVACAO = (*ANTIGAS, "prosodia", "tela")
+from scripts.video.voz_texto import Achado
 
 
 def impressao(entradas):
@@ -33,11 +31,10 @@ def conferir(caminho, entradas):
 
 
 def aprovar(caminho, entradas, achados):
-    abertos = [a for a in achados if a.regra in REGRAS_DA_APROVACAO]
     if not entradas:
         return False, [f"sem mapa de prosódia em {caminho}: nada a congelar"]
-    if abertos:
-        return False, [f"não congelei: {len(abertos)} problemas das regras antigas ou acusações de prosódia ou tela em aberto"]
+    if achados:
+        return False, [f"não congelei: {len(achados)} acusações em aberto, de regra antiga ou nova"]
     aprovacao = caminho_da_aprovacao(caminho)
     with open(aprovacao, "w", encoding="utf-8") as arquivo:
         arquivo.write(impressao(entradas) + "\n")

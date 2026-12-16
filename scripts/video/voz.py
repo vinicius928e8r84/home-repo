@@ -16,20 +16,20 @@ Regras antigas (as do conferidor do resgate, contadas em PROBLEMAS): nunca diria
 Regras novas: contração, frase longa, cara de apresentação, pergunta e "you" em cada cena, a tela de cada frase, a duração
 estimada da parte (150 a 165 palavras por minuto) contra a meta, termo difícil com dica e saída segura, e o mapa de prosódia.
 
-O mapa de prosódia mora em roteiro/prosodia.json (ou no arquivo de --prosodia), uma lista com uma entrada por frase de
+O mapa de prosódia mora em roteiro/prosodia.json, ao lado do mapa_fala.json (ou no arquivo de --prosodia), uma lista com uma entrada por frase de
 "modelo" e "ponte", ligada pelo texto exato da frase:
   {"frase": "o texto exato", "forte": ["palavra forte"], "blocos": ["pedaço,", "pedaço."],
    "entonacao": "desce|sobe|pergunta|lista|contraste",
    "intencao": "segura|conversacional|expressiva|empolgada|ironica", "ligacoes": [["look", "at"]], "tela": "terminal"}
 Os blocos juntos refazem a frase inteira; "ligacoes" e "tela" são opcionais. Sem o arquivo, a falta de prosódia é trava;
-a chave "prosodia" dentro do mapa_fala.json não é lida. O caminho padrão é relativo à pasta do mapa_fala.json. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
+a chave "prosodia" dentro do mapa_fala.json não é lida. O caminho padrão é prosodia.json na pasta do mapa_fala.json. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
 Cada termo difícil é um item de "en.say" e leva "respell" (a dica) e "saida_segura" (outra forma de dizer a mesma coisa).
 Falta de qualquer marca é trava.
-Depois da aprovação do dono, "--aprovar" congela o mapa (grava o sha256 ao lado, em roteiro/prosodia.sha256), e só se não
-houver problema das regras antigas nem acusação de prosódia ou de tela. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
+Depois da aprovação do dono, "--aprovar" congela o mapa (grava o sha256 ao lado, em prosodia.sha256), e só se não
+houver nenhuma acusação, de regra antiga ou nova. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
 
-Sai com 0 sem nenhuma acusação e com 1 quando há alguma."""
-PROSODIA_PADRAO = "roteiro/prosodia.json"
+Sai com 0 sem nenhuma acusação e com 1 quando há alguma; com --aprovar, sai com 0 só se congelou."""
+PROSODIA_PADRAO = "prosodia.json"
 
 
 class Resultado(NamedTuple):
@@ -182,7 +182,7 @@ def main(argv=None):
     analisador.add_argument("mapa", help="mapa_fala.json da parte")
     analisador.add_argument("--transcricao", action="append", default=[], help="transcrição das gravações dele (repetível)")
     analisador.add_argument("--roteiro", help="roteiro aprovado, cenas.json")
-    analisador.add_argument("--prosodia", help=f"mapa de prosódia congelado (padrão: {PROSODIA_PADRAO} ao lado do mapa_fala.json)")
+    analisador.add_argument("--prosodia", help=f"mapa de prosódia congelado (padrão: {PROSODIA_PADRAO} na pasta do mapa_fala.json)")
     analisador.add_argument("--meta", nargs=2, type=float, metavar=("MIN", "MAX"), help="meta de duração da parte, em minutos")
     analisador.add_argument("--aprovar", action="store_true", help="congela o mapa de prosódia depois da aprovação do dono")
     argumentos = analisador.parse_args(argv)

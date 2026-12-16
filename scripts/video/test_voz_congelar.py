@@ -18,16 +18,16 @@ class TesteDoCongelamento(unittest.TestCase):
     def test_aprovar_e_conferir(self):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = str(Path(pasta) / "prosodia.json")
-            aprovado, _ = voz_congelar.aprovar(caminho, [{"a": 1}], [Achado("c1", "contracao", "x")])
+            aprovado, _ = voz_congelar.aprovar(caminho, [{"a": 1}], [])
             self.assertTrue(aprovado)
             self.assertEqual(voz_congelar.conferir(caminho, [{"a": 1}]), [])
             achado = voz_congelar.conferir(caminho, [{"a": 2}])[0]
             self.assertEqual(achado.regra, "congelado")
 
-    def test_nao_aprova_com_acusacao_de_prosodia_ou_de_tela_nem_sem_entradas(self):
+    def test_nao_aprova_com_acusacao_de_qualquer_regra_nem_sem_entradas(self):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = str(Path(pasta) / "prosodia.json")
-            for regra in ("prosodia", "tela"):
+            for regra in ("prosodia", "tela", "contracao", "nunca-diria", "termo", "conversa", "duracao"):
                 self.assertFalse(voz_congelar.aprovar(caminho, [{"a": 1}], [Achado("c1", regra, "x")])[0])
             self.assertFalse(voz_congelar.aprovar(caminho, [], [])[0])
             self.assertFalse(Path(voz_congelar.caminho_da_aprovacao(caminho)).exists())

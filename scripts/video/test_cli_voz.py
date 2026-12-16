@@ -27,11 +27,12 @@ def rodar(argv):
 
 class TesteDoComandoVoz(unittest.TestCase):
     def mapa(self, pasta, com_prosodia):
-        Path(pasta, "mapa.json").write_text(json.dumps(MAPA), encoding="utf-8")
+        roteiro = Path(pasta, "roteiro")
+        roteiro.mkdir()
+        (roteiro / "mapa_fala.json").write_text(json.dumps(MAPA), encoding="utf-8")
         if com_prosodia:
-            Path(pasta, "roteiro").mkdir()
-            Path(pasta, "roteiro", "prosodia.json").write_text(json.dumps([PROSODIA]), encoding="utf-8")
-        return str(Path(pasta, "mapa.json"))
+            (roteiro / "prosodia.json").write_text(json.dumps([PROSODIA]), encoding="utf-8")
+        return str(roteiro / "mapa_fala.json")
 
     def test_voz_pendurado_no_esqueleto_sai_com_zero_num_mapa_completo(self):
         with tempfile.TemporaryDirectory() as pasta:
