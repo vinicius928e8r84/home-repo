@@ -1,0 +1,129 @@
+{
+  "compressao": {
+    "codec": "h264",
+    "perfil": "High",
+    "largura": 1920,
+    "altura": 1080,
+    "quadros": 30,
+    "x264": {
+      "crf": "14.0",
+      "subme": "8",
+      "ref": "5",
+      "trellis": "2",
+      "rc_lookahead": "50",
+      "deblock": "1:-1:-1",
+      "psy_rd": "1.00:0.15"
+    },
+    "audio_codec": "aac",
+    "canais": 2,
+    "taxa_hz": 48000,
+    "kbps_minimo": 256,
+    "comando": [
+      "-preset slow",
+      "-crf 14",
+      "-tune film",
+      "-profile:v high",
+      "-b:a 320k",
+      "-ar 48000"
+    ],
+    "bytes_para_procurar": 134217728
+  },
+  "som": {
+    "lufs": -14.0,
+    "tolerancia_lufs": 1.0,
+    "pico_dbfs": -1.0,
+    "salto_db": 3.0,
+    "percentil_forte": 97,
+    "abaixo_do_forte_db": 13.0,
+    "bloco_minimo_s": 0.4,
+    "estalo_razao": 12.0,
+    "estalo_minimo": 0.08,
+    "estalo_janela_s": 0.005,
+    "abaixo_do_forte_whoosh_db": 10.0,
+    "whoosh_depois_s": 0.35,
+    "whoosh_antes_s": 0.35,
+    "fala_na_emenda_s": 0.03
+  },
+  "bordas": {
+    "tolerancia_s": 0.03,
+    "pausa_s": 0.45
+  },
+  "imagem": {
+    "taxa_classe": 6,
+    "largura": 320,
+    "altura": 180,
+    "cor_tolerancia": 2,
+    "fracao_minima": 0.25,
+    "fracao_terminal": 0.08,
+    "corrida_minima_s": 0.7,
+    "mudanca_media": 1.5,
+    "maior_sem_mudanca_s": 8.0,
+    "rostos_minimos": 3,
+    "rosto_minimo_s": 1.0,
+    "tela_real_ate_s": 10.0,
+    "preto_s": 0.3,
+    "parado_s": 2.0,
+    "quadro_s": 0.001,
+    "fracao_parado": 0.004,
+    "brilho_preto": 8.0,
+    "fracao_congelado": 0.0005,
+    "folga_troca_s": 0.8,
+    "provas_padrao": {
+      "mapa": {
+        "rgb": [
+          11,
+          11,
+          11
+        ],
+        "caixa": [
+          400,
+          6,
+          1600,
+          34
+        ],
+        "min": 0.9
+      },
+      "terminal": {
+        "rgb": [
+          51,
+          51,
+          51
+        ],
+        "caixa": [
+          400,
+          6,
+          1600,
+          34
+        ],
+        "min": 0.5
+      }
+    }
+  },
+  "fala": {
+    "ppm_maximo": 165,
+    "velocidade_maxima": 1.09,
+    "altura_maxima_st": 0.5,
+    "cobertura_minima": 0.6,
+    "legenda_cobertura": 0.6,
+    "legenda_bloco_minimo_s": 1.1,
+    "legenda_linhas": 2,
+    "repeticao_palavras": 7,
+    "repeticao_semelhanca": 0.85,
+    "pausa_ancora_s": 0.5,
+    "legenda_semelhanca": 0.6,
+    "parecida_minima": 0.7,
+    "legenda_tempo_s": 0.06
+  },
+  "sincronia": {
+    "maximo_ms": 40,
+    "pecas": 14,
+    "correlacao_minima": 0.6
+  },
+  "revelacao": {
+    "adianto_maximo_s": 0.3
+  },
+  "prosodia": {
+    "trechos": 10,
+    "trecho_s": 5.0
+  }
+}

@@ -1,0 +1,140 @@
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+from scripts.video import medir
+from scripts.video.conferir import altura, bordas, compressao, cortes, fala, imagem, ouvidos, ouvir, som, sincronia, telas
+from scripts.video.conferir.base import FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
+from scripts.video.conferir.contexto import Conferencia
+from scripts.video.montar.frases import frases_do_roteiro
+
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia")
+
+
+@dataclass
+class Opcoes:
+    parte: Optional[str] = None
+    raiz: str = "."
+    comando_montar: Optional[str] = None
+    prosodia: tuple = ()
+    so: tuple = ()
+    ouvido: Optional[str] = None
+    legendas: Optional[str] = None
+    trechos_saida: Optional[str] = None
+    threads: int = 2
+
+
+def mapa_do_roteiro(P):
+    return tuple({"frase": f} for _, _, f in frases_do_roteiro(P))
+
+
+def conferir_originais(c):
+    achados = []
+    for fonte in c.parte.fontes.values():
+        try:
+            v = next(s for s in sondar(fonte.video)["streams"] if s.get("codec_type") == "video")
+        except (ErroDeConferencia, StopIteration):
+            achados.append(f"o original {fonte.video} não abre")
+            continue
+        if (v.get("width"), v.get("height")) != (1920, 1080) or "leve" in fonte.video.parts:
+            achados.append(f"{fonte.video.name} é {v.get('width')}x{v.get('height')}: só o original em 1080p entra, nunca a cópia leve")
+    c.rel.trava("regras", "só os originais em 1080p entram", achados, f"{len(c.parte.fontes)} originais usados, todos 1920x1080")
+
+
+def etapa_do_arquivo(c):
+    if c.quer("compressao"):
+        compressao.conferir_compressao(c)
+    if c.quer("som"):
+        som.conferir_volume(c)
+
+
+def sem_lista_de_cortes(c):
+    for g in ("som", "regras", "sincronia", "fala"):
+        if c.quer(g):
+            c.rel.sem_medida(g, "conferências que dependem da lista de cortes", "passe --parte e --raiz")
+
+
+def etapa_do_som_e_da_fala_no_corte(c):
+    if c.quer("som"):
+        som.conferir_salto(c)
+        som.conferir_emendas(c)
+    if c.quer("regras"):
+        bordas.conferir_bordas(c)
+        conferir_originais(c)
+    if c.quer("sincronia"):
+        sincronia.conferir_sincronia(c)
+    if c.quer("fala"):
+        altura.conferir_altura(c)
+
+
+def etapa_do_corte(c):
+    if c.parte is None:
+        sem_lista_de_cortes(c)
+    else:
+        etapa_do_som_e_da_fala_no_corte(c)
+    if c.quer("regras") or c.quer("estilo"):
+        im = c.lembrar("imagem", lambda: imagem.amostrar(c.video, imagem.provas_da_parte(c.parte), 6))
+        if c.parte is not None:
+            telas.conferir_telas(c, im)
+            telas.conferir_revelacao(c)
+        telas.conferir_estilo_de_imagem(c, im)
+
+
+def etapa_da_fala(c, op):
+    P = c.parte
+    mapa = tuple(op.prosodia) or (mapa_do_roteiro(P) if P else ())
+    texto = "\n".join(e["frase"] for e in mapa)
+    ouvido = ouvir.ouvido(c.video, mapa, op.threads, op.ouvido)
+    medidas = ouvir.medidas_do_ouvido(ouvido, mapa, texto)
+    if P is not None and c.quer("regras"):
+        fala.conferir_frases(c, ouvido)
+        fala.conferir_denso(c, ouvido)
+    if c.quer("fala"):
+        altura.conferir_velocidade(c, medidas.get("ppm"))
+    if P is not None and c.quer("estilo"):
+        ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
+        if ass.is_file():
+            blocos = fala.conferir_legenda(c, ouvido, ass)
+            fala.legenda_do_plano(c, blocos)
+            falta = fala.destaque_do_mapa(c, ouvido, blocos, mapa) if op.prosodia else []
+            c.rel.trava("estilo", "5 palavra forte do mapa em destaque", falta, "toda palavra forte do mapa tem a cor de destaque")
+        else:
+            c.rel.sem_medida("estilo", "legenda: blocos, texto e destaque", f"não achei {ass}; rode montar legendas ou passe --legendas")
+    if c.quer("prosodia"):
+        trechos = ouvidos.conferir_prosodia(c, ouvido, medidas, mapa)
+        if op.trechos_saida:
+            ouvidos.cortar(c.video, trechos, op.trechos_saida)
+
+
+def conferir(video, op):
+    c = Conferencia(video, op)
+    etapa_do_arquivo(c)
+    etapa_do_corte(c)
+    if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia"):
+        etapa_da_fala(c, op)
+    return c.rel
+
+
+def texto_do_relatorio(rel, video):
+    cont = rel.contagem()
+    linhas = [f"# Conferência de {Path(video).name}", "", f"{cont[OK]} passaram, {cont[FALHA]} reprovaram, {cont['aviso']} avisos, {cont[SEM]} não medidos.", ""]
+    for grupo in GRUPOS:
+        itens = [i for i in rel.itens if i["grupo"] == grupo]
+        if itens:
+            linhas += [f"## {grupo}", ""]
+        for i in itens:
+            linhas.append(f"- **{ROTULOS[i['estado']]}** — {i['nome']}: {i['texto']}")
+            linhas += [f"    - {d}" for d in i["detalhes"]]
+    return "\n".join(linhas)
+
+
+def gravar(rel, video, destino):
+    os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
+    with open(destino, "w", encoding="utf-8") as arquivo:
+        json.dump({"video": str(video), "contagem": rel.contagem(), "itens": rel.itens}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
+        arquivo.write("\n")
+
+
+__all__ = ["Opcoes", "conferir", "texto_do_relatorio", "gravar", "cortes"]

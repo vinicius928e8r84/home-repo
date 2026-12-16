@@ -96,6 +96,20 @@ No carimbo da sessão:
 - Cada regra em vigor de [`estilo.md`](estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
 
+### Como rodar `conferir`
+
+```
+python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz . \
+    --prosodia roteiro/prosodia.json --trechos trechos/ --relatorio relatorio.md --saida relatorio.json
+```
+
+- Sai com 0 se nenhuma trava reprova, 1 se alguma reprova, 2 se falta arquivo. Cada linha do relatório diz o que passou, o que reprovou e o que ficou sem medida (por exemplo, sem `--parte` não há como saber o original de cada peça).
+- Os limites ficam em `scripts/video/conferir/limites.json`, não no código. A lista de cortes (`--parte`) é a mesma do `montar`: dela vêm as trocas de tela, as peças e as palavras esperadas.
+- `--so compressao,som,regras,sincronia,estilo,fala,prosodia` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita nas rodadas seguintes.
+- A folga de 0,30 s depois da última palavra é trava. A de 0,15 s antes da primeira é aviso: o plano do `montar` encurta o começo de um trecho quando a palavra do trecho anterior está colada, e o relatório lista esses trechos com a folga medida.
+- A cor da prosódia é aviso. `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
+- Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.
+
 ## 8 Publicação: `publicar`
 
 - O arquivo final abre, tem a duração esperada e passa de novo na trava da compressão.
