@@ -31,7 +31,7 @@ O alvo é o tempo do dono numa parte de 6 a 7 minutos: 2h45 no total.
 | 6 Edição | `montar`, com o padrão de edição; o editor escreve só a lista de revelação | `escolhas.json`, o padrão, o mapa | Vídeo 1080p, legenda, capítulos, rascunho de newsletter e artigo | `montar` terminou sem violação das 3 regras | 0 min |
 | 7 Revisão | `conferir`; o revisor por IA, quando houver um escolhido; depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
 | 8 Publicação | `publicar` envia; o dono libera, no degrau 1 | Vídeo, título, descrição com capítulos, legenda, miniatura | O link do YouTube | O vídeo está público | 10 min |
-| 9 Retro da parte | `painel` compara; a IA propõe | O registro da parte, com os comentários do dono | O painel, a retro curta, um destino para cada comentário do dono e uma mudança para a parte seguinte | Cada comentário do dono virou trava, regra de estilo, página da wiki ou exercício, na mesma rodada, ou foi recusado com motivo; o dono escolheu a mudança | 5 min |
+| 9 Retro da parte | `painel` compara; a IA propõe | O registro da parte, com os comentários do dono | O painel, a retro curta, um destino para cada comentário do dono e uma mudança para a parte seguinte | Cada comentário do dono virou regra com trava por código, ou com o motivo de não ter, na mesma rodada; o dono escolheu a mudança | 5 min |
 
 Cada etapa é uma tarefa curta, com arquivo de entrada e de saída. Um worker faz uma etapa e fecha; nenhuma sessão atravessa etapas. O registro guarda as horas e os tokens de cada sessão, e o painel mostra o custo por parte.
 
@@ -157,7 +157,7 @@ O processo começa no degrau 1. O dono passa ao degrau 2 quando as publicações
 
 ## 9 Retro da parte e o ciclo
 
-Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte. Como a retro é feita está em [`retro.md`](retro.md): todo comentário do dono vira regra escrita na mesma rodada (trava, regra de estilo, wiki ou exercício), a retro traz três números, e a parte seguinte muda uma coisa só.
+Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte. Como a retro é feita está em [`retro.md`](retro.md): todo comentário do dono vira regra com trava por código na mesma rodada, a retro traz três números, e a parte seguinte muda uma coisa só.
 
 Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. Os testes abertos estão em [`registro.md`](registro.md).
 
