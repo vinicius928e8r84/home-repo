@@ -227,6 +227,14 @@ class Prosodia(unittest.TestCase):
         self.assertEqual(validar(linha), [])
 
 
+class EntradaSemFrases(unittest.TestCase):
+    def test_medidas_de_aceita_a_entrada_so_com_palavras_como_a_das_folhas(self):
+        entrada = {"palavras": falas("Take one. I want to show it"), "erro_acustico": None}
+        medidas = medir.medidas_de([entrada], medir.Opcoes(roteiro="Take one."))
+        self.assertIsNotNone(medidas["ppm"])
+        self.assertIsNone(medidas["prosodia"])
+
+
 class Falhas(unittest.TestCase):
     def test_sem_fala_tudo_vira_null_com_motivo(self):
         medidas = rodar(["a.mp4"], falar=lambda m, w, d: [])["medidas"]
