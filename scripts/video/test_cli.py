@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from scripts.video import cli, inventario, registro
+from scripts.video import cli, inventario, medir, registro
 
 BOA = {"duracao_s": 60.0, "largura": 1920, "altura": 1080, "erro": None}
 DADOS = json.dumps({"arquivo": "a.mp4", "inicio_s": 1, "fim_s": 9, "tomada": 1, "intencao": "segura"})
@@ -139,6 +139,51 @@ class Montar(unittest.TestCase):
             codigo, _, erro = rodar("montar", "partes/nao-existe.json", "plano", "--raiz", pasta)
         self.assertEqual(codigo, 1)
         self.assertIn("nao achei a lista de cortes", erro)
+
+
+class Medir(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.arquivo = os.path.join(self.tmp.name, "a.mp4")
+        with open(self.arquivo, "wb") as arquivo:
+            arquivo.write(b"a")
+
+    def resposta(self, ppm):
+        return {"medidas": {"ppm": ppm, "erro": {}}, "arquivos": []}
+
+    def test_imprime_as_medidas_e_grava_o_resultado_completo(self):
+        saida = os.path.join(self.tmp.name, "out", "medidas.json")
+        with mock.patch.object(medir, "medir", return_value=self.resposta(150)) as chamada:
+            codigo, texto, _ = rodar("medir", self.arquivo, "--inicio", "5", "--fim", "20", "--fortes", "real, never", "--saida", saida)
+        self.assertEqual(codigo, 0)
+        self.assertEqual(json.loads(texto)["ppm"], 150)
+        opcoes = chamada.call_args[0][1]
+        self.assertEqual((opcoes.inicio, opcoes.fim, opcoes.fortes, opcoes.faixa), (5.0, 20.0, ("real", "never"), 1))
+        self.assertTrue(os.path.exists(saida))
+
+    def test_roteiro_e_termos_chegam_as_opcoes(self):
+        roteiro = os.path.join(self.tmp.name, "roteiro.txt")
+        with open(roteiro, "w", encoding="utf-8") as arquivo:
+            arquivo.write("See the callers")
+        with mock.patch.object(medir, "medir", return_value=self.resposta(150)) as chamada:
+            rodar("medir", self.arquivo, "--roteiro", roteiro, "--termos", "callers, lib")
+        opcoes = chamada.call_args[0][1]
+        self.assertEqual((opcoes.roteiro, opcoes.termos), ("See the callers", ("callers", "lib")))
+
+    def test_roteiro_que_nao_existe_sai_com_2(self):
+        codigo, _, erro = rodar("medir", self.arquivo, "--roteiro", os.path.join(self.tmp.name, "x.txt"))
+        self.assertEqual(codigo, 2)
+        self.assertIn("x.txt não existe", erro)
+
+    def test_sem_ppm_sai_com_1(self):
+        with mock.patch.object(medir, "medir", return_value=self.resposta(None)):
+            self.assertEqual(rodar("medir", self.arquivo)[0], 1)
+
+    def test_arquivo_que_nao_existe_sai_com_2(self):
+        codigo, _, erro = rodar("medir", os.path.join(self.tmp.name, "x.mp4"))
+        self.assertEqual(codigo, 2)
+        self.assertIn("não existe", erro)
 
 
 if __name__ == "__main__":
