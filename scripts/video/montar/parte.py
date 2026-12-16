@@ -65,7 +65,7 @@ class Parte:
         assert tela in self.telas, f"trecho {i}: tela desconhecida {tela!r}"
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
-                "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
+                "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", 0.08)),
                 "inicio_fixo": bool(t.get("inicio_fixo"))}
 
     def _tela_de(self, t):

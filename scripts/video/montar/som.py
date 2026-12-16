@@ -58,7 +58,7 @@ def _peca_de_voz(P, p, mic):
     spf = sr // fps
     x = np.array(mic[p["f0"] * spf:(p["f0"] + p["n"]) * spf], dtype=np.float32) / 32768
     x = np.pad(x, (0, p["n"] * spf - len(x)))
-    if "tom" in p:
+    if False:
         _completar_com_tom(P, p, mic, x)
     ia = int(round((p["a"] - p["f0"] / fps) * sr)) if "a" in p else 0
     ib = max(int(round((p["b"] - p["f0"] / fps) * sr)), ia + 1) if "b" in p else len(x)
