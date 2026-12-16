@@ -1,4 +1,4 @@
-from scripts.video.montar.base import norm
+from scripts.video.montar.base import ErroDeMontagem, norm
 
 
 def no_corte(segs, k, s, fps):
@@ -57,3 +57,12 @@ def fim_das_cenas(segs, fps):
 
 def alfa_do_elemento(e, apagado):
     return 1.0 if e.get("antes", "oculto") == "oculto" else 1.0 - apagado
+
+
+def janela_da_cobertura(pal, c, fim_cena, pd):
+    a = deixa(pal, c["cena"], c["de"], c.get("vez", 1))
+    b = deixa_fim(pal, c["cena"], c["ate"], c.get("vez_ate", 1)) if c.get("ate") else fim_cena.get(c["cena"])
+    if a is None or b is None:
+        raise ErroDeMontagem(f"mapa em tela cheia: a deixa {c['de']!r} ou {c.get('ate')!r} nao e dita na cena {c['cena']}")
+    fps, z = pd.quadro.fps, pd.zoom
+    return round((a - z.cobertura_antes) * fps) / fps, round((b + z.cobertura_depois) * fps) / fps

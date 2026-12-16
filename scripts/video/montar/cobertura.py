@@ -5,7 +5,7 @@ import threading
 from PIL import Image, ImageDraw
 
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, sem_perda
-from scripts.video.montar.tempo import alfa_do_elemento, deixa, deixa_fim, fim_das_cenas, palavras_em
+from scripts.video.montar.tempo import alfa_do_elemento, deixa, fim_das_cenas, janela_da_cobertura, palavras_em
 
 IMAGENS, TRAVA = {}, threading.Lock()
 MARGEM = 1500
@@ -21,18 +21,9 @@ def _elementos(pal, c, rv):
     return els
 
 
-def _janela(pal, c, fim_cena, pd):
-    a = deixa(pal, c["cena"], c["de"], c.get("vez", 1))
-    b = deixa_fim(pal, c["cena"], c["ate"], c.get("vez_ate", 1)) if c.get("ate") else fim_cena.get(c["cena"])
-    if a is None or b is None:
-        raise ErroDeMontagem(f"mapa em tela cheia: a deixa {c['de']!r} ou {c.get('ate')!r} nao e dita na cena {c['cena']}")
-    fps, z = pd.quadro.fps, pd.zoom
-    return round((a - z.cobertura_antes) * fps) / fps, round((b + z.cobertura_depois) * fps) / fps
-
-
 def _cobertura(P, c, contexto):
     pal, fim_cena = contexto
-    a, b = _janela(pal, c, fim_cena, P.pd)
+    a, b = janela_da_cobertura(pal, c, fim_cena, P.pd)
     return {"imagem": str(caminho_de(P.raiz, c["imagem"])), "de_caixa": c["de_caixa"], "para_caixa": c.get("para_caixa", c["de_caixa"]),
             "a": a, "b": b, "els": _elementos(pal, c, P.pd.revelacao), "tela": c.get("tela", "mapa"), "fundo": c.get("fundo", [12, 12, 12]),
             "pintar": c.get("pintar", [])}

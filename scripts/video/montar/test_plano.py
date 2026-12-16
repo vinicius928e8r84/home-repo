@@ -1,10 +1,9 @@
-import importlib.util
 import unittest
 
-TEM_NUMPY = importlib.util.find_spec("numpy") is not None
+from scripts.video.montar.exige_numpy import exige_numpy
 
 
-@unittest.skipUnless(TEM_NUMPY, "precisa de numpy (ambiente do montar)")
+@exige_numpy
 class Pecas(unittest.TestCase):
     def test_quietos_acha_os_silencios_com_o_minimo(self):
         import numpy as np

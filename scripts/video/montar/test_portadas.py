@@ -1,4 +1,3 @@
-import importlib.util
 import io
 import json
 import tempfile
@@ -7,9 +6,7 @@ from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
-
-TEM_AMBIENTE = all(importlib.util.find_spec(m) is not None for m in ("numpy", "scipy", "PIL"))
-PRECISA = unittest.skipUnless(TEM_AMBIENTE, "precisa de numpy, scipy e Pillow (ambiente do montar)")
+from scripts.video.montar.exige_numpy import exige_numpy
 
 
 def _padrao(**trocas):
@@ -32,7 +29,7 @@ def _parte_vazia(pd, cfg=None):
     return P
 
 
-@PRECISA
+@exige_numpy
 class TrechoDaParte(unittest.TestCase):
     BRUTO = {"arquivo": "a.mp4", "cena": 1, "inicio": 1.0, "fim": 2.0}
 
@@ -62,7 +59,7 @@ class TrechoDaParte(unittest.TestCase):
             P._ajustar([{"inicio": 1.0, "fim": 2.0}])
 
 
-@PRECISA
+@exige_numpy
 class PlanoDoPadrao(unittest.TestCase):
     def _P(self, pd, trechos, medidas, db=None):
         import numpy as np
@@ -132,7 +129,7 @@ class PlanoDoPadrao(unittest.TestCase):
         self.assertEqual(self._cortes(_padrao(ritmo__folga=0.4, ritmo__pre=0.1), "done."), [])
 
 
-@PRECISA
+@exige_numpy
 class MedidaDoPadrao(unittest.TestCase):
     def _db(self):
         import numpy as np
@@ -158,7 +155,7 @@ class MedidaDoPadrao(unittest.TestCase):
         self.assertFalse(inicio_da_fala(self._db(), -40.0, {"inicio": 1.0, "inicio_fixo": False}, ws)[2])
 
 
-@PRECISA
+@exige_numpy
 class TomDeSalaNoSom(unittest.TestCase):
     SR = 48000
 
@@ -201,16 +198,16 @@ class TomDeSalaNoSom(unittest.TestCase):
             _peca_de_voz(P, peca, mic)
 
 
-@PRECISA
+@exige_numpy
 class NumerosDoPadrao(unittest.TestCase):
     def test_cobertura_do_mapa_comeca_e_acaba_pelo_padrao(self):
-        from scripts.video.montar.cobertura import _janela
+        from scripts.video.montar.tempo import janela_da_cobertura
         pal = [{"cena": 1, "w": "hello", "t": 5.0, "e": 5.4}, {"cena": 1, "w": "bye", "t": 8.0, "e": 8.4}]
         c = {"cena": 1, "de": "hello", "ate": "bye"}
-        a, b = _janela(pal, c, {}, _padrao())
+        a, b = janela_da_cobertura(pal, c, {}, _padrao())
         self.assertAlmostEqual(a, 4.9, delta=1 / 30)
         self.assertAlmostEqual(b, 8.65, delta=1 / 30)
-        a, b = _janela(pal, c, {}, _padrao(zoom__cobertura_antes=0.5, zoom__cobertura_depois=1.0))
+        a, b = janela_da_cobertura(pal, c, {}, _padrao(zoom__cobertura_antes=0.5, zoom__cobertura_depois=1.0))
         self.assertAlmostEqual(a, 4.5, delta=1 / 30)
         self.assertAlmostEqual(b, 9.4, delta=1 / 30)
 
@@ -232,7 +229,7 @@ class NumerosDoPadrao(unittest.TestCase):
         self.assertEqual((pd.folha.passo_curto, pd.folha.passo_longo, pd.folha.passo_longo_acima_de), (2.0, 5.0, 120))
 
 
-@PRECISA
+@exige_numpy
 class PalavraForteDaLegenda(unittest.TestCase):
     FRASE = "I will never do that again."
     PALAVRAS = [("I", 0.0), ("will", 0.3), ("never", 0.6), ("do", 1.0), ("that", 1.3), ("again.", 1.6)]
