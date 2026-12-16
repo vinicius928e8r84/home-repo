@@ -84,8 +84,12 @@ escolhe os takes.
 
 ## 6. Revelação progressiva
 
-A informação do mapa aparece aos poucos, no ritmo da fala. Não há cartões nem textos novos por cima: **o que aparece é o
-próprio desenho do mapa**.
+A informação do mapa aparece aos poucos, no ritmo da fala: **o que aparece é o próprio desenho do mapa**.
+
+Em 16/12 o dono pediu a mistura: a revelação do mapa, descrita aqui, mais o motion design do corte 3 (etiquetas, as três
+partes se juntando, o cartão de crédito), que este padrão tinha deixado de fora. As animações aprovadas estão em
+`roteiro/aprovado.json` ([`aprovado.md`](aprovado.md)) e a regra é a 14 de [`estilo.md`](estilo.md). O `montar` ainda não as
+desenha; a trava `animacao-aprovada` de [`travas-retro.md`](travas-retro.md) reprova a edição que sai sem elas.
 
 - Cada elemento do desenho (título, caixa, seta, linha de texto) tem uma caixa e uma **deixa**: as palavras da fala em que
   ele entra. Antes da deixa o elemento fica **oculto** (coberto pela cor exata do fundo) ou **apagado** (22% do brilho,
@@ -104,8 +108,9 @@ próprio desenho do mapa**.
 
 **Legenda** (a fala, em inglês):
 
-- **Blocos de frase**, não palavra por palavra: até 2 linhas de 26 caracteres (46 por bloco). O bloco inteiro aparece de
-  uma vez e fica parado; nada pisca dentro dele.
+- **Blocos de frase**, não palavra por palavra, **em uma linha só, nunca duas** (regra do dono de 16/12). O bloco inteiro
+  aparece de uma vez e fica parado; nada pisca dentro dele. O `padrao.json` ainda corta em 2 linhas de 26 caracteres (46 por
+  bloco); a mudança para uma linha é a issue da trava `legenda-uma-linha`.
 - Cada bloco fica **no mínimo 1,10 s** na tela (a média fica perto de 2,1 s) e continua 0,45 s depois da última palavra;
   só some antes disso se o próximo bloco chegar. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
