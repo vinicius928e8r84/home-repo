@@ -13,6 +13,41 @@ TRAVA = "regra-com-trava"
 EXISTENTE = f"{ESTE}::Mutantes.test_mutante_os_tres_defeitos_reprovam"
 
 
+FALSO = """
+import unittest
+
+
+class Falso(unittest.TestCase):
+    def test_mutante_vazio(self):
+        pass
+
+    def test_mutante_so_chama(self):
+        len([])
+
+    def test_mutante_so_atribui(self):
+        resultado = 1 + 1
+        return resultado
+
+    def test_mutante_com_assert(self):
+        assert 1 + 1 == 2
+
+    def test_mutante_com_self_assert(self):
+        self.assertEqual(1 + 1, 2)
+
+    def test_mutante_com_raises(self):
+        with self.assertRaises(ZeroDivisionError):
+            1 / 0
+
+
+def test_mutante_solto_vazio():
+    pass
+
+
+def test_mutante_solto_com_assert():
+    assert True
+"""
+
+
 def regra_de(registro, id_da_regra):
     return next(r for r in registro["regras"] if r["id"] == id_da_regra)
 
@@ -43,12 +78,11 @@ class RegistroDeHoje(unittest.TestCase):
         self.assertEqual(teste, EXISTENTE)
         self.assertIsNone(regras.defeito_do_teste(regras.RAIZ, teste))
 
-    def test_as_travas_a_construir_trazem_a_issue(self):
+    def test_a_trava_sem_teste_traz_a_issue(self):
         registro, _ = regras.carregar()
         for regra in registro["regras"]:
             for trava in regra["travas"]:
-                if trava["id"] != TRAVA:
-                    self.assertFalse(trava["teste"], trava["id"])
+                if not trava["teste"]:
                     self.assertTrue(trava["issue"], trava["id"])
 
 
@@ -157,6 +191,37 @@ class Mutantes(unittest.TestCase):
     def test_mutante_controle_teste_que_existe_passa(self):
         self.assertEqual(self.com_teste(EXISTENTE), [])
         self.assertEqual(self.com_teste(f"{ESTE}::Mutantes.test_mutante_controle_teste_que_existe_passa"), [])
+
+    def test_mutante_trava_construida_com_teste_e_sem_issue_passa(self):
+        mutante = copy.deepcopy(self.registro)
+        trava = trava_de(mutante, "nada-some")
+        trava.update(issue=None, teste=EXISTENTE)
+        self.assertEqual(self.achados(mutante), [])
+
+    def test_mutante_funcao_de_mutante_sem_assercao_reprova(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            os.makedirs(os.path.join(pasta, "scripts"))
+            with open(os.path.join(pasta, "scripts", "test_falso.py"), "w", encoding="utf-8") as arquivo:
+                arquivo.write(FALSO)
+            for nome in ("vazio", "so_chama", "so_atribui"):
+                with self.subTest(nome):
+                    achados = self.com_falso(pasta, f"Falso.test_mutante_{nome}")
+                    self.assertEqual(len(achados), 2)
+                    for achado in achados:
+                        self.assertIn("nenhuma asserção", achado)
+                        self.assertIn(TRAVA, achado)
+            self.assertIn("nenhuma asserção", self.com_falso(pasta, "test_mutante_solto_vazio")[0])
+            for nome in ("Falso.test_mutante_com_assert", "Falso.test_mutante_com_self_assert", "Falso.test_mutante_com_raises", "test_mutante_solto_com_assert"):
+                with self.subTest(nome):
+                    self.assertEqual(self.com_falso(pasta, nome), [])
+
+    def com_falso(self, pasta, nome):
+        mutante = copy.deepcopy(self.registro)
+        for regra in mutante["regras"]:
+            for trava in regra["travas"]:
+                if trava["id"] == TRAVA:
+                    trava["teste"] = f"scripts/test_falso.py::{nome}"
+        return regras.problemas(mutante, self.tabelas, raiz=pasta)
 
     def test_mutante_trava_construida_sem_mutante_reprova(self):
         achados = self.construida_sem_mutante()

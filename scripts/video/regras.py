@@ -41,16 +41,32 @@ def dentro_da_raiz(raiz, relativo):
     return alvo.startswith(base + os.sep)
 
 
+def tem_assercao(funcao):
+    for no in ast.walk(funcao):
+        if isinstance(no, ast.Assert):
+            return True
+        if isinstance(no, ast.Call):
+            alvo = no.func
+            nome = alvo.attr if isinstance(alvo, ast.Attribute) else getattr(alvo, "id", "")
+            if nome.startswith("assert"):
+                return True
+    return False
+
+
 def funcoes_do_arquivo(caminho):
     with open(caminho, encoding="utf-8") as arquivo:
         arvore = ast.parse(arquivo.read())
-    soltas = {no.name for no in arvore.body if isinstance(no, ast.FunctionDef)}
+    soltas = {no.name: tem_assercao(no) for no in arvore.body if isinstance(no, ast.FunctionDef)}
     classes = {
-        no.name: {filho.name for filho in no.body if isinstance(filho, ast.FunctionDef)}
+        no.name: {filho.name: tem_assercao(filho) for filho in no.body if isinstance(filho, ast.FunctionDef)}
         for no in arvore.body
         if isinstance(no, ast.ClassDef)
     }
     return soltas, classes
+
+
+def defeito_da_assercao(tem):
+    return None if tem else "a função de mutante não tem nenhuma asserção (assert ou self.assert*)"
 
 
 def defeito_do_teste(raiz, teste):
@@ -70,10 +86,14 @@ def defeito_do_teste(raiz, teste):
     except (SyntaxError, ValueError):
         return "o arquivo do teste não é Python válido"
     if len(partes) == 1:
-        return None if partes[0] in soltas else "a função do teste não existe no arquivo"
+        if partes[0] not in soltas:
+            return "a função do teste não existe no arquivo"
+        return defeito_da_assercao(soltas[partes[0]])
     if partes[0] not in classes:
         return "a classe do teste não existe no arquivo"
-    return None if partes[1] in classes[partes[0]] else "a função do teste não existe na classe"
+    if partes[1] not in classes[partes[0]]:
+        return "a função do teste não existe na classe"
+    return defeito_da_assercao(classes[partes[0]][partes[1]])
 
 
 def defeitos_da_regra(regra, vistos):
