@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from scripts.video import inventario, registro
+from scripts.video import inventario, registro, voz
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
 
@@ -33,6 +33,7 @@ def construir_parser():
     mon.add_argument("--raiz", default=".", help="pasta de trabalho com partes/, trabalho/ e folhas/ (padrão: a atual)")
     mon.add_argument("--padrao", default=None, help="JSON com valores que trocam os do padrao.json (só as chaves a trocar)")
     mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
+    comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     return parser
 
 
@@ -90,5 +91,7 @@ COMANDOS = {"registrar": comando_registrar, "inventario": comando_inventario, "m
 
 def main(argv):
     os.nice(19)
+    if argv[:1] == ["voz"]:
+        return voz.main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)
