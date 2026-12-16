@@ -1,0 +1,92 @@
+import json
+from pathlib import Path
+
+from scripts.video.montar import medida, padrao
+from scripts.video.montar.base import ErroDeMontagem, caminho_de
+from scripts.video.montar.fonte import Fonte
+from scripts.video.montar.texto import texto_no_tempo
+
+
+class Parte:
+    def __init__(self, caminho, raiz=".", sobre=None):
+        self.raiz = Path(raiz).resolve()
+        self.arq = Path(caminho).resolve()
+        c = self.cfg = json.loads(self.arq.read_text(encoding="utf-8"))
+        self.pd = padrao.carregar(sobre)
+        self.nome = self.arq.stem
+        self.trab = self.raiz / "trabalho" / self.nome
+        self.clipes_dir = self.trab / "clipes"
+        self.saida = self.rel(c["saida"])
+        self.cenas = {int(k): v for k, v in c["cenas"].items()}
+        self.telas = c.get("telas", {"camera": {"zoom": "quadro"}})
+        self.fontes, self.trechos = {}, []
+        self.guardados = []
+        self._carregar_trechos(self._bruto())
+        self.geo_arq = self.trab / "geo.json"
+        self._medidas = {}
+
+    @property
+    def arq_curto(self):
+        try:
+            return self.arq.relative_to(self.raiz)
+        except ValueError:
+            return self.arq
+
+    def rel(self, p):
+        return caminho_de(self.raiz, p)
+
+    def _bruto(self):
+        bruto = self.cfg.get("trechos")
+        if bruto is not None:
+            return bruto
+        bruto = json.loads(self.rel(self.cfg["takes"]).read_text(encoding="utf-8"))
+        return bruto["trechos"] if isinstance(bruto, dict) else bruto
+
+    def _carregar_trechos(self, bruto):
+        usados = [dict(t) for t in bruto if t.get("usar", True)]
+        self._ajustar(usados)
+        self.guardados = [t for t in bruto if not t.get("usar", True)]
+        for i, t in enumerate(usados):
+            prox = usados[i + 1] if i + 1 < len(usados) else None
+            self.trechos.append(self._trecho(i, t, prox))
+
+    def _ajustar(self, usados):
+        for aj in self.cfg.get("ajustes", []):
+            alvo = usados[int(aj["trecho"]) - 1]
+            if abs(float(alvo["inicio"]) - float(aj["inicio"])) >= 0.005:
+                raise ErroDeMontagem(f"ajuste do trecho {aj['trecho']}: o trecho mudou ({alvo['inicio']})")
+            alvo.update(aj["muda"])
+
+    def _trecho(self, i, t, prox):
+        f = self.fonte(t["arquivo"])
+        fim_de_cena = prox is None or int(prox["cena"]) != int(t["cena"])
+        emenda = t.get("emenda") or ("#" if fim_de_cena else ".")
+        tela = t.get("tela") or self._tela_de(t)
+        assert tela in self.telas, f"trecho {i}: tela desconhecida {tela!r}"
+        return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
+                "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
+                "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
+                "inicio_fixo": bool(t.get("inicio_fixo"))}
+
+    def _tela_de(self, t):
+        nome, meio = Path(t["arquivo"]).name, (float(t["inicio"]) + float(t["fim"])) / 2
+        for r in self.cfg.get("tela_de", []):
+            if r.get("arquivo", "") in nome and r.get("de", -1e9) <= meio < r.get("ate", 1e9):
+                return r["tela"]
+        return self.cfg.get("tela_padrao", "camera")
+
+    def fonte(self, video):
+        f = Fonte(video, self.raiz)
+        return self.fontes.setdefault(f.nome, f)
+
+    def palavras_do(self, t):
+        f = self.fontes[t["fonte"]]
+        ate = (t["fala_fim"] if t["fala_fim"] is not None else t["fim"]) + 0.05
+        ws = [w for w in f.palavras if t["inicio"] - 0.05 <= (w["s"] + w["e"]) / 2 < ate]
+        return texto_no_tempo(ws, t["texto"], t["inicio"], ate) if t["texto"] else ws
+
+    def medida(self, t):
+        if t["i"] not in self._medidas:
+            f = self.fontes[t["fonte"]]
+            self._medidas[t["i"]] = medida.medir_trecho(f.db, f.limiar, t, self.palavras_do(t))
+        return self._medidas[t["i"]]
