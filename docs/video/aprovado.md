@@ -1,6 +1,6 @@
 # O que o dono aprovou e não pode sumir
 
-Cada parte tem um arquivo, `roteiro/aprovado.json`, ao lado do mapa de fala e do mapa de prosódia. Ele guarda o que o dono já viu numa edição e aprovou, e o que ele pediu por nome: as falas, as animações e as imagens que uma fala pede. A edição seguinte tem de trazer tudo o que está nele. As travas que leem o arquivo estão em [`travas.md`](travas.md), em "Travas da retro de 16/12"; os números delas, em [`limiares.md`](limiares.md).
+Cada parte tem um arquivo, `roteiro/aprovado.json`, ao lado do mapa de fala e do mapa de prosódia. Ele guarda o que o dono já viu numa edição e aprovou, e o que ele pediu por nome: as falas, as animações e as imagens que uma fala pede. A edição seguinte tem de trazer tudo o que está nele. As travas que leem o arquivo estão em [`travas-retro.md`](travas-retro.md); os números delas, em [`limiares.md`](limiares.md).
 
 O arquivo nasceu da retro da parte 1 v2. A edição nova tinha perdido 32 trechos de fala do corte 3, e 31 deles não estavam no roteiro: a regra "toda frase do roteiro está no corte" não protegia nenhum. O editor notou que as animações do corte 3 tinham saído e escreveu isso nas notas; nenhuma trava parou a entrega.
 

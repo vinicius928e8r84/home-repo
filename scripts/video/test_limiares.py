@@ -13,7 +13,7 @@ ESPERADO = {
     "motion em tela cheia": "até 40% da cena",
 }
 NUMEROS = r"(?<![\d,.])(?:6|8|12) s\b|(?<![\d,.])1,5 s\b|(?<![\d,.])40 ?%"
-LEITORES = ("estilo.md", "travas.md", "aprovado.md", "retro.md", "regras.json")
+LEITORES = ("estilo.md", "travas.md", "travas-retro.md", "aprovado.md", "retro.md", "regras.json")
 SECOES = {"alinhamento", "forte", "pausas", "contorno", "faixa_de_tom", "pausas_na_cor", "ritmo", "cor"}
 
 
