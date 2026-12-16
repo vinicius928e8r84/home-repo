@@ -6,7 +6,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from scripts.video import cli, inventario, medir, registro
+from scripts.video import cli, inventario, medir, prosodia, registro, voz_congelar
+from scripts.video.test_prosodia import fala
 
 BOA = {"duracao_s": 60.0, "largura": 1920, "altura": 1080, "erro": None}
 DADOS = json.dumps({"arquivo": "a.mp4", "inicio_s": 1, "fim_s": 9, "tomada": 1, "intencao": "segura"})
@@ -175,6 +176,59 @@ class Medir(unittest.TestCase):
         codigo, _, erro = rodar("medir", self.arquivo, "--roteiro", os.path.join(self.tmp.name, "x.txt"))
         self.assertEqual(codigo, 2)
         self.assertIn("x.txt não existe", erro)
+
+    def mapa_aprovado(self):
+        caminho = os.path.join(self.tmp.name, "prosodia.json")
+        entradas = [{"frase": "See the callers.", "forte": ["callers"], "blocos": ["See the callers."], "entonacao": "desce"}]
+        with open(caminho, "w", encoding="utf-8") as arquivo:
+            json.dump(entradas, arquivo)
+        with open(voz_congelar.caminho_da_aprovacao(caminho), "w", encoding="utf-8") as arquivo:
+            arquivo.write(voz_congelar.impressao(entradas) + "\n")
+        return caminho, entradas
+
+    def test_mapa_aprovado_chega_as_opcoes(self):
+        caminho, entradas = self.mapa_aprovado()
+        with mock.patch.object(medir, "medir", return_value=self.resposta(150)) as chamada:
+            codigo, _, _ = rodar("medir", self.arquivo, "--prosodia", caminho)
+        self.assertEqual(codigo, 0)
+        self.assertEqual(chamada.call_args[0][1].prosodia, tuple(entradas))
+
+    def test_mapa_mudado_depois_de_aprovado_para_antes_de_medir(self):
+        caminho, entradas = self.mapa_aprovado()
+        entradas[0]["forte"] = ["see"]
+        with open(caminho, "w", encoding="utf-8") as arquivo:
+            json.dump(entradas, arquivo)
+        with mock.patch.object(medir, "medir", return_value=self.resposta(150)) as chamada:
+            codigo, saida, erro = rodar("medir", self.arquivo, "--prosodia", caminho)
+        self.assertEqual(codigo, 2)
+        self.assertEqual(saida, "")
+        self.assertIn("mudou depois de aprovado", erro)
+        chamada.assert_not_called()
+
+    def test_mapa_sem_aprovacao_roda_e_avisa(self):
+        caminho, _ = self.mapa_aprovado()
+        os.remove(voz_congelar.caminho_da_aprovacao(caminho))
+        with mock.patch.object(medir, "medir", return_value=self.resposta(150)):
+            codigo, _, erro = rodar("medir", self.arquivo, "--prosodia", caminho)
+        self.assertEqual(codigo, 0)
+        self.assertIn("ainda não foi aprovado", erro)
+
+    def test_frase_vermelha_e_aviso_e_sai_com_0_mostrando_as_medidas(self):
+        caminho, entradas = self.mapa_aprovado()
+        frase = prosodia.avaliar(fala({}, pausa=0.0), [{**entradas[0], "frase": "The callers are the files that use it."}])[0]
+        self.assertEqual(frase["cor"], "vermelha")
+        resposta = {"medidas": {"ppm": 150, "prosodia": {"verde": 0, "amarela": 0, "vermelha": 1}, "erro": {}}, "arquivos": [{"frases": [frase]}]}
+        with mock.patch.object(medir, "medir", return_value=resposta):
+            codigo, saida, _ = rodar("medir", self.arquivo, "--prosodia", caminho)
+        self.assertEqual(codigo, 0)
+        self.assertIn("vermelha: The callers are the files that use it.", saida)
+        self.assertIn("fora: palavra forte saiu em 0 de 1", saida)
+        self.assertNotIn("{}", "\n".join(saida.splitlines()[1:]))
+
+    def test_mapa_que_nao_existe_sai_com_2(self):
+        codigo, _, erro = rodar("medir", self.arquivo, "--prosodia", os.path.join(self.tmp.name, "x.json"))
+        self.assertEqual(codigo, 2)
+        self.assertIn("x.json não existe", erro)
 
     def test_sem_ppm_sai_com_1(self):
         with mock.patch.object(medir, "medir", return_value=self.resposta(None)):
