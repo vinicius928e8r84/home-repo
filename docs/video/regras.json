@@ -277,7 +277,7 @@
     {
      "id": "regra-com-trava",
      "issue": 216,
-     "teste": null
+     "teste": "scripts/video/test_regras.py::Mutantes.test_mutante_os_tres_defeitos_reprovam"
     }
    ]
   },
@@ -293,7 +293,7 @@
     {
      "id": "regra-com-trava",
      "issue": 216,
-     "teste": null
+     "teste": "scripts/video/test_regras.py::Mutantes.test_mutante_os_tres_defeitos_reprovam"
     }
    ]
   },
