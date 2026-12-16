@@ -2,6 +2,11 @@ import unittest
 
 from scripts.video import enfase
 
+try:
+    import numpy
+except ImportError:
+    numpy = None
+
 
 def p(palavra, inicio, **medidas):
     base = {"tom_max_hz": 120.0, "energia_max_db": 60.0, "duracao_s": 0.3, **medidas}
@@ -32,8 +37,8 @@ class SaiuForte(unittest.TestCase):
         frase[2].update(energia_max_db=60.0, duracao_s=0.3)
         self.assertEqual(enfase.enfase_pct([frase], ["real"]), 0)
 
+    @unittest.skipIf(numpy is None, "falta o numpy (pip install -r scripts/video/requirements.txt)")
     def test_com_numeros_do_numpy_o_veredito_e_bool_nativo(self):
-        import numpy
         frase = [{k: (numpy.float64(v) if isinstance(v, float) else v) for k, v in w.items()} for w in FRASE]
         for w in frase:
             w.update({k: numpy.float64(v) for k, v in w.items() if k in FORTE})

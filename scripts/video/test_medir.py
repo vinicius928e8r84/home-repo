@@ -7,6 +7,19 @@ from unittest import mock
 from scripts.video import acustica, audio, medir, prosodia, transcricao
 from scripts.video.registro import validar
 
+try:
+    import numpy
+except ImportError:
+    numpy = None
+
+
+class Escalar:
+    def __init__(self, valor):
+        self.valor = valor
+
+    def item(self):
+        return self.valor
+
 
 def falas(texto, comeco=0.0, tom=120.0):
     achadas = []
@@ -239,8 +252,16 @@ class EntradaSemFrases(unittest.TestCase):
 
 
 class Saida(unittest.TestCase):
+    def test_grava_escalar_com_item_como_json_nativo(self):
+        resultado = {"n": Escalar(3), "ok": Escalar(True), "l": [Escalar(1.5)]}
+        with tempfile.TemporaryDirectory() as tmp:
+            destino = os.path.join(tmp, "r.json")
+            medir.escrever(resultado, destino)
+            with open(destino, encoding="utf-8") as arquivo:
+                self.assertEqual(json.load(arquivo), {"n": 3, "ok": True, "l": [1.5]})
+
+    @unittest.skipIf(numpy is None, "falta o numpy (pip install -r scripts/video/requirements.txt)")
     def test_grava_tipos_do_numpy_como_json_nativo(self):
-        import numpy
         resultado = {"n": numpy.int64(3), "x": numpy.float64(1.5), "f": numpy.float32(0.5), "ok": numpy.bool_(True), "l": [numpy.int64(1)]}
         with tempfile.TemporaryDirectory() as tmp:
             destino = os.path.join(tmp, "r.json")
@@ -252,8 +273,8 @@ class Saida(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(TypeError):
             medir.escrever({"x": object()}, os.path.join(tmp, "r.json"))
 
+    @unittest.skipIf(numpy is None, "falta o numpy (pip install -r scripts/video/requirements.txt)")
     def test_saida_da_prosodia_com_forte_do_numpy_grava(self):
-        import numpy
         palavras = com_prosodia(falas("See the callers in the file now"))
         for p in palavras:
             p.update({k: numpy.float64(v) for k, v in p.items() if isinstance(v, float)})
