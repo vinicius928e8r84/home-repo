@@ -22,15 +22,14 @@ class Principal(unittest.TestCase):
             principal.destaque_das_fortes(c, ({}, []), ("m",), True)
         self.assertEqual(c.rel.itens[0]["estado"], "falha")
 
-    def test_pausa_depois_da_ancora_aparece_como_a_construir_com_a_issue(self):
-        c = SimpleNamespace(rel=Relatorio(), parte=None, video="v.mp4", quer=lambda g: g == "estilo")
-        op = SimpleNamespace(prosodia=(), threads=1, ouvido=None, legendas=None, trechos_saida=None)
-        with mock.patch.object(principal.ouvir, "ouvido", return_value={}), mock.patch.object(principal.ouvir, "medidas_do_ouvido", return_value={}), \
-                mock.patch.object(principal.altura, "conferir_velocidade"):
-            principal.etapa_da_fala(c, op)
-        item = next(i for i in c.rel.itens if i["nome"].startswith("6 pausa"))
-        self.assertEqual(item["estado"], SEM)
-        self.assertIn("#208", item["texto"])
+    def test_pausa_depois_da_ancora_e_conferida_so_no_grupo_estilo(self):
+        for quer, vezes in ((lambda g: g == "estilo", 1), (lambda g: g == "som", 0)):
+            c = SimpleNamespace(rel=Relatorio(), parte=None, video="v.mp4", quer=quer)
+            op = SimpleNamespace(prosodia=(), threads=1, ouvido=None, legendas=None, trechos_saida=None)
+            with mock.patch.object(principal.ouvir, "ouvido", return_value={}), mock.patch.object(principal.ouvir, "medidas_do_ouvido", return_value={}), \
+                    mock.patch.object(principal.altura, "conferir_velocidade"), mock.patch.object(principal.pausa, "conferir_pausa") as pausa:
+                principal.etapa_da_fala(c, op)
+            self.assertEqual(pausa.call_count, vezes)
 
 
 @exige_numpy

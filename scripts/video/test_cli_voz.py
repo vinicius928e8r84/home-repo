@@ -16,7 +16,7 @@ PROSODIA = {
     "entonacao": "pergunta",
     "intencao": "segura",
 }
-MAPA = [{"cena": 1, "titulo": "Hook", "tela": "Mapa", "pontos": [{"modelo": [FRASE], "ponte": None, "en": {"say": []}}]}]
+MAPA = [{"cena": 1, "titulo": "Hook", "tela": "Map", "pontos": [{"modelo": [FRASE], "ponte": None, "en": {"say": []}}]}]
 
 
 def rodar(argv):
@@ -42,9 +42,16 @@ class TesteDoComandoVoz(unittest.TestCase):
 
     def test_voz_sai_com_um_quando_falta_a_prosodia(self):
         with tempfile.TemporaryDirectory() as pasta:
-            codigo, texto = rodar(["voz", self.mapa(pasta, False)])
+            codigo, texto = rodar(["voz", self.mapa(pasta, False), "--prosodia-completa"])
         self.assertEqual(codigo, 1)
         self.assertIn("sem mapa de prosódia", texto)
+
+    def test_voz_sem_a_chave_so_pede_a_fala_corrida_e_a_falta_dela_e_so_experimental(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            codigo, texto = rodar(["voz", self.mapa(pasta, False)])
+        self.assertEqual(codigo, 0)
+        self.assertIn("experimental: reprovaria: 2 acusações", texto)
+        self.assertIn("[ligacao]", texto)
 
     def test_as_opcoes_do_voz_passam_inteiras(self):
         with tempfile.TemporaryDirectory() as pasta:
