@@ -153,13 +153,18 @@ def som(P):
     n = int(round(dur * sr))
     voz, ganhos = _voz_cortada(P, segs, total)
     v = _voz_pronta(P, voz, n, segs)
+    del voz
     mus = _musica(P, dur, n)
-    mix = np.stack([v, v], axis=1) * sm.voz_no_mix + mus
+    mix = np.stack([v, v], axis=1).astype(mus.dtype, copy=False)
+    del v
+    mix *= sm.voz_no_mix
+    mix += mus
+    del mus
     trocas = _whooshes(P, segs, mix)
     arq = P.trab / "som.wav"
     gravar_wav(arq, mix, sr)
     mix *= 10 ** ((sm.lufs_final - lufs(arq)) / 20)
-    pico = float(np.abs(mix).max())
+    pico = float(max(mix.max(), -mix.min()))
     if not pico < sm.pico_maximo:
         raise ErroDeMontagem(f"pico {pico:.2f}: o limitador da voz nao segurou")
     gravar_wav(arq, mix, sr)
