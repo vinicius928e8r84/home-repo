@@ -7,7 +7,8 @@ import sys
 from scripts.video import comentarios_lavish, regras
 
 USO = "python -m scripts.video.comentarios"
-CANDIDATAS = os.path.join(regras.RAIZ, "docs", "video", "regras-candidatas.json")
+CANDIDATAS = os.path.join(regras.RAIZ, "docs", "video", "candidatas")
+POR_ARQUIVO = 8
 ESTADOS = ("candidata", "promovida", "decisao-de-conteudo")
 FONTE = ("sessao", "uid", "hora")
 LETRAS_DO_TRECHO = 140
@@ -48,7 +49,9 @@ def erros_da_candidata(item, regras_existentes):
     erros = []
     if not isinstance(fonte, dict) or any(not str(fonte.get(c, "")).strip() for c in FONTE):
         erros.append(f"{onde}: sem fonte (precisa de {', '.join(FONTE)}): o comentário não se acha na sessão")
-    if not str(item.get("texto", "")).strip():
+    if not re.search(r"-\d+$", str(item.get("id"))):
+        erros.append(f"{onde}: id sem o número do comentário no fim (<sessão>-<nn>)")
+    if not isinstance(item.get("texto"), str) or not item["texto"].strip():
         erros.append(f"{onde}: sem o texto do dono")
     if item.get("etapa") not in regras.ETAPAS:
         erros.append(f"{onde}: etapa {item.get('etapa')!r} fora de {', '.join(regras.ETAPAS)}")
@@ -70,11 +73,15 @@ def comentarios_sem_candidata(candidatas, esperadas):
     return [c["id"] for c in esperadas if c["id"] not in feitas]
 
 
-def ler_registro(caminho):
-    if not os.path.exists(caminho):
+def ler_registro(pasta):
+    if not os.path.isdir(pasta):
         return []
-    with open(caminho, encoding="utf-8") as arquivo:
-        return json.load(arquivo)["candidatas"]
+    itens = []
+    for nome in sorted(os.listdir(pasta)):
+        if nome.endswith(".json"):
+            with open(os.path.join(pasta, nome), encoding="utf-8") as arquivo:
+                itens += json.load(arquivo)["candidatas"]
+    return itens
 
 
 def juntar(existentes, novas):
@@ -84,11 +91,20 @@ def juntar(existentes, novas):
     return sorted(por_id.values(), key=lambda c: (c["fonte"]["sessao"], c["id"]))
 
 
-def escrever(caminho, itens):
-    linhas = ",\n".join(" " + json.dumps(item, ensure_ascii=False) for item in itens)
-    texto = '{"candidatas": [\n' + linhas + "\n]}\n"
-    with open(caminho, "w", encoding="utf-8") as arquivo:
-        arquivo.write(texto)
+def arquivo_da_candidata(item):
+    ordem = int(item["id"].rsplit("-", 1)[1])
+    return f"{item['fonte']['sessao']}-{(ordem - 1) // POR_ARQUIVO + 1}.json"
+
+
+def escrever(pasta, itens):
+    arquivos = {}
+    for item in itens:
+        arquivos.setdefault(arquivo_da_candidata(item), []).append(item)
+    os.makedirs(pasta, exist_ok=True)
+    for nome, grupo in arquivos.items():
+        linhas = ",\n".join(" " + json.dumps(item, ensure_ascii=False) for item in grupo)
+        with open(os.path.join(pasta, nome), "w", encoding="utf-8") as arquivo:
+            arquivo.write('{"candidatas": [\n' + linhas + "\n]}\n")
 
 
 def ids_das_regras():
@@ -100,7 +116,7 @@ def construir_parser():
     parser = argparse.ArgumentParser(prog=USO, description="Comentário do dono numa página de roteiro vira regra candidata (docs/video/travas/antes-tldraw-e-laco.md)")
     parser.add_argument("sessao", nargs="?", help="log da sessão do Lavish (~/.lavish-axi/ponte-<página>.log)")
     parser.add_argument("--etapa", default="roteiro", help="etapa da candidata (padrão: roteiro)")
-    parser.add_argument("--saida", default=CANDIDATAS, help="registro das candidatas (padrão: docs/video/regras-candidatas.json)")
+    parser.add_argument("--saida", default=CANDIDATAS, help=f"pasta das candidatas, um arquivo por sessão e por {POR_ARQUIVO} comentários (padrão: docs/video/candidatas)")
     parser.add_argument("--conferir", action="store_true", help="não grava: reprova se algum comentário da sessão está sem candidata com fonte")
     parser.add_argument("--validar", action="store_true", help="confere o registro inteiro (fonte, etapa, estado, regra promovida)")
     return parser

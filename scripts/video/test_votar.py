@@ -185,7 +185,7 @@ class Comando(unittest.TestCase):
     def test_autoteste_passa_quando_a_boa_passa_e_o_defeito_reprova(self):
         paginas = {}
 
-        def navegador(arquivo):
+        def navegador(arquivo, **_):
             with open(arquivo, encoding="utf-8") as pagina:
                 paginas[os.path.basename(arquivo)] = pagina.read()
             return resultado(["reprovada"] if "-mutante" in arquivo else [])
@@ -200,12 +200,12 @@ class Comando(unittest.TestCase):
         self.assertIn("autoteste: tudo certo", saida)
 
     def test_autoteste_reprova_se_o_defeito_passar(self):
-        codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo: resultado())
+        codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo, **_: resultado())
         self.assertEqual(codigo, 1)
         self.assertEqual(saida.count("ERRO"), 8)
 
     def test_autoteste_reprova_se_a_pagina_boa_reprovar(self):
-        codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo: resultado(["x"]))
+        codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo, **_: resultado(["x"]))
         self.assertEqual(codigo, 1)
         self.assertEqual(saida.count("ERRO"), 4)
 

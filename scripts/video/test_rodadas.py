@@ -27,7 +27,7 @@ def painel_de(pasta):
 
 
 class Mutantes(unittest.TestCase):
-    def test_mutante_terceira_rodada_de_uma_parte_reprova(self):
+    def confere_a_terceira_rodada(self):
         with tempfile.TemporaryDirectory() as pasta:
             self.assertEqual(registro.anexar(pasta, linha(1)), [])
             self.assertEqual(registro.anexar(pasta, linha(2)), [])
@@ -37,26 +37,49 @@ class Mutantes(unittest.TestCase):
             self.assertIn("retro da rodada", erros[0])
             self.assertEqual(len(rodadas.linhas_do_arquivo(os.path.join(pasta, "registro.jsonl"))), 2)
             self.assertIn("a próxima é a 1", registro.anexar(pasta, linha(2, parte=3))[0])
+            self.assertEqual(registro.anexar(pasta, linha(1, parte=3)), [])
+            self.assertEqual(registro.anexar(pasta, linha(1, serie="outra-serie")), [])
 
+    def confere_so_conta_rodada_da_mesma_serie_e_parte(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            registro.anexar(pasta, linha(1))
+            registro.anexar(pasta, linha(1, serie="outra-serie"))
+            outras = [{"tipo": "tentativa", "serie": "software-factory", "parte": 2}, {"serie": "software-factory", "parte": 2}]
+            caminho = os.path.join(pasta, "registro.jsonl")
+            with open(caminho, "a", encoding="utf-8") as arquivo:
+                arquivo.writelines(json.dumps(x) + "\n" for x in outras)
+            self.assertEqual(len(rodadas.rodadas_da_parte(rodadas.linhas_do_arquivo(caminho), "software-factory", 2)), 1)
+            self.assertEqual(registro.anexar(pasta, linha(2)), [])
+            self.assertIn("só tem até 2 rodadas", registro.anexar(pasta, linha(3))[0])
 
-    def test_mutante_rodada_fora_de_ordem_ou_repetida_reprova(self):
+    def confere_rodada_fora_de_ordem_ou_repetida(self):
         with tempfile.TemporaryDirectory() as pasta:
             self.assertIn("a próxima é a 1", registro.anexar(pasta, linha(2))[0])
             self.assertEqual(registro.anexar(pasta, linha(1)), [])
             self.assertIn("a próxima é a 2", registro.anexar(pasta, linha(1))[0])
 
-    def test_mutante_rodada_sem_horas_ou_comentarios_reprova(self):
+    def confere_rodada_sem_horas_ou_comentarios(self):
         for campo in ("saiu", "respondeu", "comentarios", "rodada"):
             mutante = {k: v for k, v in linha(1).items() if k != campo}
-            with self.subTest(campo=campo):
-                self.assertTrue(any(campo in e for e in registro.validar(mutante)))
-        self.assertTrue(rodadas.erros_da_rodada(linha(1, saiu="ontem")))
-        self.assertTrue(rodadas.erros_da_rodada(linha(1, saiu="2026-12-10T09:28:00")))
-        self.assertTrue(rodadas.erros_da_rodada(linha(1, respondeu="2026-12-10T08:00:00-03:00")))
-        self.assertTrue(rodadas.erros_da_rodada(linha(0)))
-        self.assertTrue(rodadas.erros_da_rodada(linha(1, comentarios=-1)))
-        self.assertTrue(rodadas.erros_da_rodada(linha(True)))
+            self.assertTrue(any(campo in e for e in registro.validar(mutante)), campo)
         self.assertEqual(rodadas.erros_da_rodada(linha(1)), [])
+        ruins = (linha(1, saiu="ontem"), linha(1, saiu="2026-12-10T09:28:00"), linha(1, respondeu="2026-12-10T08:00:00-03:00"),
+                 linha(1, respondeu="amanhã"), linha(0), linha(1, comentarios=-1), linha(True), linha(1, comentarios=True), linha(1, comentarios="3"))
+        with tempfile.TemporaryDirectory() as pasta:
+            for ruim in ruins:
+                self.assertTrue(rodadas.erros_da_rodada(ruim), ruim)
+                self.assertTrue(rodadas.erros(os.path.join(pasta, "registro.jsonl"), ruim), ruim)
+                self.assertTrue(registro.anexar(pasta, ruim), ruim)
+            self.assertFalse(os.path.exists(os.path.join(pasta, "registro.jsonl")))
+            self.assertEqual(registro.anexar(pasta, linha(1, comentarios=0)), [])
+            self.assertEqual(rodadas.erros(os.path.join(pasta, "registro.jsonl"), {"tipo": "tentativa", "rodada": "x"}), [])
+
+    def test_mutante_terceira_rodada_de_uma_parte_reprova(self):
+        self.confere_a_terceira_rodada()
+        self.confere_so_conta_rodada_da_mesma_serie_e_parte()
+        self.confere_rodada_fora_de_ordem_ou_repetida()
+        self.confere_rodada_sem_horas_ou_comentarios()
+        self.assertEqual(rodadas.LIMITE, 2)
 
 
 class Painel(unittest.TestCase):

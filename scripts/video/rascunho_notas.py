@@ -1,11 +1,18 @@
+import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 
 AUDIOS = (".wav", ".m4a", ".mp3", ".mp4", ".ogg", ".flac", ".webm", ".mkv")
 CARIMBO = re.compile(r"^\s*\[[\d:.\s-]+\]\s*")
 FIM_DE_FRASE = re.compile(r"(?<=[.!?])\s+")
 MINIMO_DE_PALAVRAS = 4
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+TETO_DO_WHISPER = ("systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "nice", "-n", "19")
+MAXIMO_DE_THREADS = 2
 
 
 class ErroDeNotas(Exception):
@@ -23,11 +30,24 @@ def texto_do_json(dados):
     return "\n".join(pedacos) if any(" " in p for p in pedacos) else " ".join(pedacos)
 
 
+def comando_do_whisper(caminho, faixa, threads):
+    return [*TETO_DO_WHISPER, sys.executable, "-m", "scripts.video.rascunho_notas", caminho, "--faixa", str(faixa), "--threads", str(min(threads, MAXIMO_DE_THREADS))]
+
+
 def transcrever(caminho, faixa, threads):
+    if not shutil.which("systemd-run"):
+        raise ErroDeNotas("sem systemd-run: o Whisper só roda com teto de 2 GB de memória; transcreva o áudio em outra máquina e passe o texto das notas")
+    feito = subprocess.run(comando_do_whisper(caminho, faixa, threads), capture_output=True, text=True, cwd=RAIZ, check=False)
+    if feito.returncode:
+        raise ErroDeNotas(f"o Whisper falhou (saída {feito.returncode}): {feito.stderr.strip()[-300:]}")
+    return feito.stdout.strip()
+
+
+def transcrever_aqui(caminho, faixa, threads):
     from scripts.video import audio, transcricao
 
     try:
-        motor = transcricao.carregar_modelo(threads)
+        motor = transcricao.carregar_modelo(min(threads, MAXIMO_DE_THREADS))
         with audio.pasta_de_trabalho() as pasta:
             wav = audio.extrair(caminho, os.path.join(pasta, "voz.wav"), faixa)
             palavras = transcricao.transcrever(motor, wav)
@@ -66,3 +86,21 @@ def frases_das_notas(texto):
             saida.append(frase)
     chaves = [normalizar(f) for f in saida]
     return [f for f, c in zip(saida, chaves) if not any(c != outra and c in outra for outra in chaves)]
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="python -m scripts.video.rascunho_notas", description="Transcreve o áudio do dono (roda sob systemd-run pelo rascunho)")
+    parser.add_argument("audio")
+    parser.add_argument("--faixa", type=int, default=0)
+    parser.add_argument("--threads", type=int, default=MAXIMO_DE_THREADS)
+    args = parser.parse_args(argv)
+    try:
+        sys.stdout.write(transcrever_aqui(args.audio, args.faixa, args.threads) + "\n")
+    except ErroDeNotas as erro:
+        sys.stderr.write(f"rascunho_notas: {erro}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

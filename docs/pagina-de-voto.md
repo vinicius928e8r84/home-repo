@@ -44,7 +44,7 @@ Uma página que mostra o roteiro ao dono (`data-pagina="roteiro"` no elemento pr
 <p data-voz-resultado data-acusacoes="0" data-mapa-sha256="<64 letras hexadecimais do mapa>">voz: 0 acusações</p>
 ```
 
-O `votar` reprova a página de roteiro sem esse elemento, com `data-acusacoes` acima de 0 ou sem número, ou com um sha256 que não tenha 64 letras hexadecimais. `votar --mapa <mapa_fala.json>` também compara o sha256 da página com o do arquivo: se o mapa mudou depois do `voz`, reprova. O worker roda a página de roteiro sempre com `--roteiro` (ou `--mapa`), que a trata como de roteiro mesmo sem a marca `data-pagina`.
+O selo é só o que a página diz: ele não vale por si. Por isso a página de roteiro é votada sempre com `--mapa <mapa_fala.json>`: o `votar` roda o `portao` nesse mapa e reprova se o `voz` acusa qualquer coisa nele, seja qual for o `data-acusacoes` da página. Também reprova a página sem o elemento, com `data-acusacoes` acima de 0 ou sem número, com um sha256 que não tenha 64 letras hexadecimais ou que não seja o do arquivo (o mapa mudou depois do `voz`, ou o selo é de outro mapa). Página de roteiro (com `data-pagina="roteiro"`, ou votada com `--roteiro` ou `--mapa`) votada sem `--mapa` reprova: o selo não pode ser conferido. O autoteste usa o mapa limpo de `scripts/video/dados_de_teste/votar/mapa-do-roteiro/`.
 
 ## O que a trava confere
 

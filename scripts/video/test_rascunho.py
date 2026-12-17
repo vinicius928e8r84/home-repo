@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.video import rascunho, rascunho_notas, rascunho_plano, registro
 from scripts.video.laco_dados import gravar_json, gravar_texto
@@ -35,6 +36,40 @@ def rodar(argv):
     with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
         codigo = rascunho.main(argv)
     return codigo, saida.getvalue(), erro.getvalue()
+
+
+class Whisper(unittest.TestCase):
+    def test_o_audio_roda_sob_systemd_run_com_teto_de_memoria_nice_e_no_maximo_2_threads(self):
+        feito = mock.Mock(returncode=0, stdout="so this is my idea\n", stderr="")
+        with mock.patch("shutil.which", return_value="/usr/bin/systemd-run"), mock.patch("subprocess.run", return_value=feito) as roda:
+            texto = rascunho_notas.transcrever("ideia.m4a", 1, 8)
+        comando = roda.call_args.args[0]
+        self.assertEqual(texto, "so this is my idea")
+        self.assertEqual(comando[:9], ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=4G", "nice", "-n", "19"])
+        self.assertEqual(comando[-7:], ["-m", "scripts.video.rascunho_notas", "ideia.m4a", "--faixa", "1", "--threads", "2"])
+        self.assertEqual(comando[comando.index("--threads") + 1], "2")
+
+    def test_sem_systemd_run_ou_com_o_whisper_falhando_reclama(self):
+        with mock.patch("shutil.which", return_value=None):
+            with self.assertRaisesRegex(rascunho_notas.ErroDeNotas, "sem systemd-run"):
+                rascunho_notas.transcrever("ideia.m4a", 0, 2)
+        falha = mock.Mock(returncode=3, stdout="", stderr="boom")
+        with mock.patch("shutil.which", return_value="/usr/bin/systemd-run"), mock.patch("subprocess.run", return_value=falha):
+            with self.assertRaisesRegex(rascunho_notas.ErroDeNotas, "falhou.*boom"):
+                rascunho_notas.transcrever("ideia.m4a", 0, 2)
+
+    def test_o_audio_chega_ao_ler_texto_pelo_whisper_sob_teto(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            audio = gravar_texto(pasta, "ideia.m4a", "x")
+            with mock.patch.object(rascunho_notas, "transcrever", return_value="texto") as feito:
+                self.assertEqual(rascunho_notas.ler_texto(audio, 2, 4), "texto")
+        self.assertEqual(feito.call_args.args[1:], (2, 4))
+
+    def test_o_comando_do_whisper_imprime_o_texto(self):
+        saida = io.StringIO()
+        with mock.patch.object(rascunho_notas, "transcrever_aqui", return_value="one two") as feito, contextlib.redirect_stdout(saida):
+            self.assertEqual(rascunho_notas.main(["a.m4a", "--threads", "9"]), 0)
+        self.assertEqual((saida.getvalue(), feito.call_args.args), ("one two\n", ("a.m4a", 0, 9)))
 
 
 class Notas(unittest.TestCase):

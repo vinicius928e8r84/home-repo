@@ -61,7 +61,7 @@ class Selo(unittest.TestCase):
         self.assertNotIn(portao.SELO, saida)
         faltas = votar_roteiro.faltas_do_selo(atributos_do(portao.trecho_da_pagina(selo)), selo["sha256"])
         self.assertEqual(len(faltas), 1)
-        self.assertIn("acusou", faltas[0])
+        self.assertIn("declara", faltas[0])
 
     def test_mapa_sem_prosodia_acusa_cada_frase(self):
         with tempfile.TemporaryDirectory() as pasta:

@@ -1,0 +1,24 @@
+[
+ {
+  "frase": "So look at this, do you see it?",
+  "forte": [
+   "so"
+  ],
+  "blocos": [
+   "So look at this, do you see it?"
+  ],
+  "entonacao": "desce",
+  "intencao": "conversacional"
+ },
+ {
+  "frase": "And then you open the repo, so you see every file.",
+  "forte": [
+   "and"
+  ],
+  "blocos": [
+   "And then you open the repo, so you see every file."
+  ],
+  "entonacao": "desce",
+  "intencao": "conversacional"
+ }
+]
