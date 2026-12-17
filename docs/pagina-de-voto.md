@@ -36,6 +36,16 @@ Voto único (uma escolha e um botão Votar): `data-voto-itens` com um texto só,
 
 Páginas de exemplo, uma de cada forma (um item por vez; votar, avançar e ver o resultado; voto único): `scripts/video/dados_de_teste/votar/`.
 
+## A página de roteiro e o selo do `voz`
+
+Uma página que mostra o roteiro ao dono (`data-pagina="roteiro"` no elemento principal) tem de trazer o resultado do `voz`. `python -m scripts.video.portao <mapa_fala.json>` roda o `voz` e a prosódia congelada, e só com 0 acusações imprime o trecho a colar:
+
+```html
+<p data-voz-resultado data-acusacoes="0" data-mapa-sha256="<64 letras hexadecimais do mapa>">voz: 0 acusações</p>
+```
+
+O selo é só o que a página diz: ele não vale por si. Por isso a página de roteiro é votada sempre com `--mapa <mapa_fala.json>`: o `votar` roda o `portao` nesse mapa e reprova se o `voz` acusa qualquer coisa nele, seja qual for o `data-acusacoes` da página. Também reprova a página sem o elemento, com `data-acusacoes` acima de 0 ou sem número, com um sha256 que não tenha 64 letras hexadecimais ou que não seja o do arquivo (o mapa mudou depois do `voz`, ou o selo é de outro mapa). Página de roteiro (com `data-pagina="roteiro"`, ou votada com `--roteiro` ou `--mapa`) votada sem `--mapa` reprova: o selo não pode ser conferido. O autoteste usa o mapa limpo de `scripts/video/dados_de_teste/votar/mapa-do-roteiro/`.
+
 ## O que a trava confere
 
 1. O contrato: `data-voto-itens` é uma lista JSON de textos distintos; existe `data-voto-opcao`; existe `data-voto-resumo`. Se falta mais de um, a trava diz todos de uma vez.
@@ -63,7 +73,7 @@ O Chromium e o Playwright de Python só existem na VPS (`/home/factory/video-ven
 /home/factory/video-venv/bin/python -m scripts.video.votar --autoteste
 ```
 
-Cada página de teste vota até o fim e deve passar, e cada defeito plantado nela deve reprovar: o painel do fim escondido (na `quadro`, exatamente o de 16/12), a página que trava no meio com o resumo sempre visível, o voto trocado no resumo e o resumo nunca escrito. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
+Cada página de teste vota até o fim e deve passar, e cada defeito plantado nela deve reprovar: o painel do fim escondido (na `quadro`, exatamente o de 16/12), a página que trava no meio com o resumo sempre visível, o voto trocado no resumo, o resumo nunca escrito e, na `roteiro`, o selo do `voz` ausente, com acusações ou com o sha256 quebrado. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
 
 A trava roda com `nice 19`, em até 2 núcleos, e leva de 1 a 2 s por item.
 

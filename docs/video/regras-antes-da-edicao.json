@@ -242,7 +242,7 @@
     {
      "id": "rodadas-do-roteiro",
      "issue": 238,
-     "teste": null
+     "teste": "scripts/video/test_rodadas.py::Mutantes.test_mutante_terceira_rodada_de_uma_parte_reprova"
     }
    ]
   },
@@ -260,12 +260,12 @@
     {
      "id": "comentario-de-roteiro-vira-candidata",
      "issue": 238,
-     "teste": null
+     "teste": "scripts/video/test_comentarios.py::Mutantes.test_mutante_sessao_com_tres_comentarios_gera_tres_candidatas_e_sem_fonte_reprova"
     },
     {
      "id": "roteiro-passa-antes-do-dono",
      "issue": 238,
-     "teste": null
+     "teste": "scripts/video/test_votar_roteiro.py::Mutantes.test_mutante_pagina_com_acusacao_reprova"
     }
    ]
   },
