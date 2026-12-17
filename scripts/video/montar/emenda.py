@@ -27,12 +27,13 @@ def rampa(larg):
     return np.linspace(0.0, 1.0, larg, dtype=np.float32)
 
 
-def degrau_da_sala(P, f, mic, perto, raio):
+def degrau_da_sala(P, p, mic):
+    f, tz = P.fontes[p["fonte"]], P.pd.som.tom_de_sala
     n = P.pd.quadro.amostragem // 100
-    a, b = max(0, int((perto - raio) * 100)), int((perto + raio) * 100)
+    a, b = max(0, int((p["tom"] - tz.raios[0]) * 100)), int((p["tom"] + tz.raios[0]) * 100)
     quietas = np.flatnonzero(f.db[a:b] < f.limiar) + a
     passos = [_degrau(np.asarray(mic[j * n:(j + 1) * n], dtype=np.float32) / 32768) for j in quietas]
-    return float(np.percentile(passos, P.pd.som.tom_de_sala.percentil_sala)) if passos else 0.0
+    return float(np.percentile(passos, tz.percentil_sala)) if passos else 0.0
 
 
 def _pior_degrau(P, x, i0, larg, sala):
@@ -51,7 +52,7 @@ def _pior_degrau(P, x, i0, larg, sala):
 def medir(P, p, x, mic):
     i0, larg = borda_do_tom(P, p, len(x))
     f, tz = P.fontes[p["fonte"]], P.pd.som.tom_de_sala
-    emenda, aceito = _pior_degrau(P, x, i0, larg, degrau_da_sala(P, f, mic, p["tom"], tz.raios[0]))
+    emenda, aceito = _pior_degrau(P, x, i0, larg, degrau_da_sala(P, p, mic))
     return {"tom": _nivel(x[i0:]), "sala": sala_em_volta(f, p["tom"], tz.raios[0]), "emenda": emenda, "aceito": aceito}
 
 
