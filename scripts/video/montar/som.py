@@ -4,6 +4,7 @@ import numpy as np
 
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
+from scripts.video.montar.emenda import borda_do_tom, conferir_recorte, rampa
 from scripts.video.montar.plano import plano, quietos
 from scripts.video.montar.tempo import inicio_das_cenas
 
@@ -41,14 +42,12 @@ def tom_de_sala(P, f, mic, trecho):
 
 
 def _completar_com_tom(P, p, mic, x):
-    sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
-    i0 = max(0, int(round((p["tom"] - p["f0"] / fps) * sr)))
+    i0, larg = borda_do_tom(P, p, len(x))
     if i0 >= len(x):
         return
-    larg = min(int(P.pd.som.tom_de_sala.transicao * sr), i0)
     sala = tom_de_sala(P, P.fontes[p["fonte"]], mic, (p["tom"], larg + len(x) - i0))
-    rampa = np.linspace(0.0, 1.0, larg, dtype=np.float32)
-    x[i0 - larg:i0] = x[i0 - larg:i0] * (1 - rampa) + sala[:larg] * rampa
+    r = rampa(larg)
+    x[i0 - larg:i0] = x[i0 - larg:i0] * (1 - r) + sala[:larg] * r
     x[i0:] = sala[larg:]
 
 
@@ -78,6 +77,10 @@ def _cortar_o_microfone(P, segs):
     partes, forca = [], {}
     for p in segs:
         x = _peca_de_voz(P, p, mics[p["fonte"]])
+        if "tom" in p and P.trechos[p["k"]].get("recorte"):
+            m = conferir_recorte(P, p, x, mics[p["fonte"]])
+            dizer(f"recorte por dentro do trecho {p['k'] + 1}: tom de sala em {m['tom']:.1f} dB, a sala em volta em {m['sala']:.1f} dB; "
+                  f"maior degrau na emenda {m['emenda']:.4f}, aceito {m['aceito']:.4f}")
         partes.append(x)
         fala = _forca_da_peca(x, P.fontes[p["fonte"]].limiar)
         a = forca.setdefault(p["k"], [0.0, 0])

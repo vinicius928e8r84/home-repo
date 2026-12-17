@@ -5,6 +5,7 @@ from scripts.video.montar.cobertura import gravar_cobertura
 from scripts.video.montar.filtro import clipe_de
 from scripts.video.montar.geo import geo
 from scripts.video.montar.imagem import quantos_quadros
+from scripts.video.montar.motion_video import gravar_motion
 from scripts.video.montar.plano import plano
 
 
@@ -16,7 +17,12 @@ def na_janela(P, p, de, ate):
 def _gravar_um(P, item):
     p, arq, cmd = item
     tmp = arq.with_suffix(".tmp.mp4")
-    ok = gravar_cobertura(P, p, tmp) if cmd is None else rodar(cmd + [str(tmp)]).returncode == 0
+    if cmd is None:
+        ok = gravar_cobertura(P, p, tmp)
+    elif p.get("mot"):
+        ok = gravar_motion(P, p, cmd + [str(tmp)])
+    else:
+        ok = rodar(cmd + [str(tmp)]).returncode == 0
     if ok and quantos_quadros(tmp) == p["n"]:
         tmp.rename(arq)
         return None

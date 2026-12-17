@@ -84,6 +84,20 @@ class Texto(unittest.TestCase):
         cob, _, _ = melhor_janela({"a", "c"}, fluxo, 3)
         self.assertEqual(cob, 0.5)
 
+    def test_texto_no_tempo_poe_em_ordem_a_palavra_que_o_whisper_comecou_antes_do_trecho(self):
+        from scripts.video.montar.texto import texto_no_tempo
+        ws = [{"s": 9.5, "e": 11.0, "w": "your"}, {"s": 11.0, "e": 11.6, "w": "engineer,"}]
+        saida = texto_no_tempo(ws, "Don't fire your engineer,", 10.0, 12.0)
+        self.assertEqual([w["w"] for w in saida], ["Don't", "fire", "your", "engineer,"])
+        self.assertEqual((saida[0]["s"], saida[2]["e"], saida[3]["s"]), (10.0, 11.0, 11.0))
+        self.assertTrue(all(a["s"] < b["s"] and a["e"] <= b["s"] + 1e-9 for a, b in zip(saida, saida[1:])))
+        self.assertGreater(saida[2]["s"] - saida[0]["s"], 0.5)
+
+    def test_texto_no_tempo_nao_mexe_no_que_ja_esta_em_ordem(self):
+        from scripts.video.montar.texto import texto_no_tempo
+        ws = [{"s": 1.0, "e": 1.4, "w": "one"}, {"s": 1.5, "e": 1.9, "w": "two"}]
+        self.assertEqual(texto_no_tempo(ws, "One two", 0.9, 2.0), [{"s": 1.0, "e": 1.4, "w": "One"}, {"s": 1.5, "e": 1.9, "w": "two"}])
+
     def test_melhor_janela_sem_marcas(self):
         self.assertEqual(melhor_janela({"a"}, [["z"]], 5)[0], 0.0)
 

@@ -3,6 +3,7 @@ import json
 
 from scripts.video.montar.base import FF, par, sem_perda
 from scripts.video.montar.geo import destino, geo_do, pintar_de
+from scripts.video.montar.motion_video import chave_do_motion
 from scripts.video.montar.revelacao import revelacoes
 
 PADRAO_DE_GEO = {"fundo": 12, "dono": None, "perfil": [], "zoom_ok": False, "dx": 0, "dy": 0, "nota": None}
@@ -129,11 +130,24 @@ def _clipe_de_cobertura(P, p):
     return P.clipes_dir / f"cob-{hashlib.sha1(chave.encode()).hexdigest()[:16]}.mp4", None
 
 
+def _clipe_com_motion(P, p, filtro):
+    f, q = P.fontes[p["fonte"]], P.pd.quadro
+    chave = f"{f.video}|{p['f0']}|{p['n']}|{filtro}|{chave_do_motion(P, p)}"
+    arq = P.clipes_dir / f"mot-{hashlib.sha1(chave.encode()).hexdigest()[:16]}.mp4"
+    ss = int(p["f0"] * 1e6 / q.fps) / 1e6
+    cmd = FF + ["-y", "-threads", str(P.pd.codificacao.fios), "-ss", f"{ss:.6f}", "-i", str(f.video), "-f", "rawvideo", "-pix_fmt", "rgba",
+                "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-frames:v", str(p["n"]), "-filter_threads", "1", "-filter_complex",
+                f"[0:v]{filtro},fps={q.fps}[b];[b][1:v]overlay=format=auto:eof_action=repeat,format=yuv420p[v]", "-map", "[v]"] + sem_perda(P.pd)
+    return arq, cmd
+
+
 def clipe_de(P, p):
     if p.get("cob") is not None:
         return _clipe_de_cobertura(P, p)
     f, fps = P.fontes[p["fonte"]], P.pd.quadro.fps
     filtro = filtro_da(P, p)
+    if p.get("mot"):
+        return _clipe_com_motion(P, p, filtro)
     chave = f"{f.video}|{p['f0']}|{p['n']}|{filtro}"
     arq = P.clipes_dir / f"{f.nome[-19:]}-{p['f0']:06d}-{p['n']:04d}-{hashlib.sha1(chave.encode()).hexdigest()[:10]}.mp4"
     ss = int(p["f0"] * 1e6 / fps) / 1e6

@@ -2,7 +2,7 @@ import re
 
 import numpy as np
 
-from scripts.video.montar.base import dizer, norm
+from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -56,11 +56,14 @@ class Divisor:
                 self._relaxar(b, j)
 
     def dividir(self):
-        k = int(np.ceil(_tam(self.ws) / self.teto))
-        self._tabela(k)
-        while self.custo[k][self.n] >= SEM_CUSTO:
-            k += 1
+        for k in range(min(int(np.ceil(_tam(self.ws) / self.teto)), self.n), self.n + 1):
             self._tabela(k)
+            if self.custo[k][self.n] < SEM_CUSTO:
+                break
+        else:
+            longa = max((w["w"] for w in self.ws), key=len)
+            raise ErroDeMontagem(f"legenda: a palavra “{longa}” tem {len(longa)} caracteres e nao cabe numa linha de {self.teto}; "
+                                 "escreva-a mais curta no texto do trecho")
         out, j = [], self.n
         for b in range(k, 0, -1):
             i = self.volta[b][j]
@@ -88,12 +91,9 @@ def _falas(P, pal):
 
 
 def _linhas(b, pd):
-    lg = pd.legenda
-    modo = (lg.peso_da_linha, False)
-    linhas = partir(b, lg.linha, pd, modo) if _tam(b) > lg.linha else [b]
-    if len(linhas) > 2:
-        linhas = partir(b, int(np.ceil(_tam(b) / 2)) + 4, pd, modo)
-    return linhas
+    if _tam(b) > pd.legenda.bloco:
+        raise ErroDeMontagem(f"legenda: o bloco “{' '.join(w['w'] for w in b)}” passa de {pd.legenda.bloco} caracteres e nao cabe numa linha so")
+    return [b]
 
 
 def _palavra_no_texto(w, destaques, lg):
@@ -121,6 +121,12 @@ def _acertar_fins(out, total_na_tela, lg):
             a["fim"] = b["ini"]
 
 
+def _visiveis(out, lg):
+    curtos = [f"“{b['puro']}” ({b['fim'] - b['ini']:.2f} s, em {mmss(b['ini'])})" for b in out if b["fim"] - b["ini"] < lg.na_tela_minimo - 1e-6]
+    if curtos:
+        raise ErroDeMontagem(f"legenda: bloco com menos de {lg.na_tela_minimo} s na tela, nao da para ler (as palavras do trecho estao fora de ordem no tempo?):\n  " + "\n  ".join(curtos))
+
+
 def blocos(P):
     segs, total = plano(P)
     pal = palavras_no_corte(P)
@@ -131,4 +137,5 @@ def blocos(P):
     destaques = {norm(x) for x in P.cfg.get("destaques", [])}
     out = [_bloco(P, b, (segs, destaques)) for fala in falas for b in partir(fala, P.pd.legenda.bloco, P.pd, (1.0, True))]
     _acertar_fins(out, total / P.pd.ritmo.velocidade, P.pd.legenda)
+    _visiveis(out, P.pd.legenda)
     return out

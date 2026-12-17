@@ -46,6 +46,18 @@ def _aplicar(saida, toks, ws, op):
         _espalhar(saida, toks, (ws[i1]["s"], ws[i2 - 1]["e"]), (j1, j2))
 
 
+def _em_ordem(saida):
+    for i in range(1, len(saida)):
+        j = i
+        while j and saida[j - 1]["s"] >= saida[i]["s"]:
+            j -= 1
+        if j < i:
+            nova = []
+            _espalhar(nova, [w["w"] for w in saida], (saida[j]["s"], max(saida[i]["e"], saida[j]["s"] + 0.12 * (i + 1 - j))), (j, i + 1))
+            saida[j:i + 1] = nova
+    return saida
+
+
 def texto_no_tempo(ws, texto, a0, b0):
     toks = texto.split()
     if not ws or not toks:
@@ -59,7 +71,7 @@ def texto_no_tempo(ws, texto, a0, b0):
             _inserir(saida, toks, (antes, depois), (op[3], op[4]))
         else:
             _aplicar(saida, toks, ws, op)
-    return saida
+    return _em_ordem(saida)
 
 
 def _junta_dezena(toks, i, w):

@@ -22,8 +22,12 @@ def _elementos(pal, c, rv):
 
 
 def _cobertura(P, c, contexto):
-    pal, fim_cena = contexto
+    pal, fim_cena, fim_trecho = contexto
     a, b = janela_da_cobertura(pal, c, fim_cena, P.pd)
+    n = c.get("ate_trecho")
+    if n is not None and n not in fim_trecho:
+        raise ErroDeMontagem(f"mapa em tela cheia: o trecho {n} (ate_trecho) nao esta no corte")
+    b = b if n is None else fim_trecho[n]
     return {"imagem": str(caminho_de(P.raiz, c["imagem"])), "de_caixa": c["de_caixa"], "para_caixa": c.get("para_caixa", c["de_caixa"]),
             "a": a, "b": b, "els": _elementos(pal, c, P.pd.revelacao), "tela": c.get("tela", "mapa"), "fundo": c.get("fundo", [12, 12, 12]),
             "pintar": c.get("pintar", [])}
@@ -56,7 +60,8 @@ def cobrir(P, segs):
     cobs = P.cfg.get("coberturas", [])
     if not cobs:
         return
-    contexto = (palavras_em(P, segs), fim_das_cenas(segs, P.pd.quadro.fps))
+    fps = P.pd.quadro.fps
+    contexto = (palavras_em(P, segs), fim_das_cenas(segs, fps), {s["k"] + 1: s["t"] + s["n"] / fps for s in segs})
     for c in cobs:
         P.coberturas.append(_cobertura(P, c, contexto))
     _marcar_pecas(P, segs)

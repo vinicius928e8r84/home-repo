@@ -1,5 +1,7 @@
 from scripts.video.montar.base import dizer, mmss
 from scripts.video.montar.frases import regra_frases
+from scripts.video.montar.parado import regra_parado
+from scripts.video.montar.pecas import regra_pecas
 from scripts.video.montar.plano import emenda_solta, plano
 from scripts.video.montar.telas import regra_telas
 
@@ -30,10 +32,19 @@ def _comeco_curto(P, t, m, pri):
     return f"**{pre:.2f} s**", f"{_quem(P, t)}: {pre:.2f} s antes da primeira palavra, em vez de {pedido:.2f} s; {como}"
 
 
+def _recorte(P, t, m, medidas):
+    _, fu, _, ult = medidas
+    g = ult.get("tom", m["fim_som"]) - m["fim_som"]
+    return "recorte por dentro", {"recorte": f"{_quem(P, t)}: sai “{t['recorte']}”, que vinha colado no fim da fala (a fala que fica acaba em {mmss(m['fim_som'])}); "
+                                             f"ficam {g:.2f} s da gravação e o resto da folga, até {fu:.2f} s, é tom de sala do próprio original"}
+
+
 def _avaliar_folga(P, t, m, medidas):
     fl, fu, usado, ult = medidas
     folga = P.pd.ritmo.folga
     quem = _quem(P, t)
+    if t["recorte"] and fu >= folga - 0.005 and not (t["emenda"] == "," and not emenda_solta(P, t)):
+        return _recorte(P, t, m, medidas)
     if t["emenda"] == "," and not emenda_solta(P, t):
         prox = P.trechos[t["i"] + 1] if t["i"] + 1 < len(P.trechos) else None
         como = _como_continua(P, t, prox)
@@ -54,7 +65,7 @@ def _avaliar_folga(P, t, m, medidas):
 def regra_folga(P):
     segs, _ = plano(P)
     fps = P.pd.quadro.fps
-    achados = {"viol": [], "aviso": [], "sala": [], "curto": []}
+    achados = {"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}
     linhas = list(CABECA_FOLGA)
     for t in P.trechos:
         m = P.medida(t)
@@ -78,7 +89,7 @@ def _texto_das_regras(P, achados):
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     folga, pre = P.pd.ritmo.folga, P.pd.ritmo.pre
     minimo = P.cfg.get("cobertura_minima", P.pd.regras.cobertura_minima)
-    txt = [f"# {P.cfg.get('titulo', P.nome)}: as três regras do dono", "",
+    txt = [f"# {P.cfg.get('titulo', P.nome)}: as regras do dono", "",
            f"Gerado por `python -m scripts.video montar {P.arq_curto} regras`. Violações: regra 1, {len(v1)}; regra 2, {len(v2)}; regra 3, {len(v3)}.", "",
            "## Regra 1: nunca trocar de tela se o roteiro não pede", ""]
     txt += [f"- VIOLAÇÃO: {x}" for x in v1] or ["Nenhuma violação."]
@@ -91,20 +102,40 @@ def _texto_das_regras(P, achados):
             f"O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Dentro das tomadas, os {dentro} cortes de pausa depois de fim de "
             f"frase também deixam {folga:.2f} s depois da última palavra e {pre:.2f} s antes da seguinte.", ""]
     txt += [f"- VIOLAÇÃO: {x}" for x in v3] or ["Nenhuma violação."]
+    txt += [""] + [f"- Recorte por dentro do take: {x}" for x in a3_["recorte"]]
     txt += [""] + [f"- Folga completada com tom de sala: {x}" for x in s3]
     txt += [""] + [f"- Começo curto: {x}" for x in c3]
     txt += [""] + [f"- Corrigido: {x}" for x in a3] + ["", *l3, ""]
     return txt
 
 
+def _texto_do_parado(P, achado):
+    v4, l4 = achado
+    txt = [f"## Regra 4: sem imagem parada e sem o dono por mais de {P.pd.regras.parado_sem_dono:.0f} s", "",
+           "Conta cada trecho em que o dono não aparece (mapa em tela cheia, painel de motion por cima da câmera ou do terminal). Dentro dele, "
+           "a imagem tem de mudar (peça que entra, sai, pulsa, ou vídeo rodando) antes de o limite passar. O limite é `regras.parado_sem_dono`.", ""]
+    txt += [f"- VIOLAÇÃO: {x}" for x in v4] or ["Nenhuma violação."]
+    return txt + ["", *l4, ""]
+
+
+def _texto_das_pecas(achado):
+    v5, l5 = achado
+    txt = ["## Regra 5: o ritmo das peças (mapa, motion)", "",
+           "Com o dono no canto, o mapa não fica mais que o limite sem peça nova (revelação ou motion; a troca de cena conta). "
+           "A última peça de cada motion fica o mínimo em tela, e o motion em tela cheia não passa do teto da cena.", ""]
+    txt += [f"- VIOLAÇÃO: {x}" for x in v5] or ["Nenhuma violação."]
+    return txt + ["", *l5, ""]
+
+
 def regras(P):
     achados = (regra_telas(P), regra_frases(P), regra_folga(P))
-    txt = _texto_das_regras(P, achados)
+    parado, pecas = regra_parado(P), regra_pecas(P)
+    txt = _texto_das_regras(P, achados) + _texto_do_parado(P, parado) + _texto_das_pecas(pecas)
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "regras.md").write_text("\n".join(txt), encoding="utf-8")
     (v1, _), (v2, a2, _), (a3_, _, _) = achados
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     dizer(f"regras: regra 1 (telas) {len(v1)} violacoes; regra 2 (frases) {len(v2)} violacoes e {len(a2)} frases sem gravacao; "
-          f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(c3)} comecos curtos e {len(a3)} bordas estendidas "
-          f"-> {P.trab / 'regras.md'}")
-    return len(v1) + len(v2) + len(v3)
+          f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(a3_['recorte'])} recortes por dentro, {len(c3)} comecos curtos e {len(a3)} bordas estendidas "
+          f"; regra 4 (tela parada sem o dono) {len(parado[0])} violacoes; regra 5 (ritmo das pecas) {len(pecas[0])} violacoes -> {P.trab / 'regras.md'}")
+    return len(v1) + len(v2) + len(v3) + len(parado[0]) + len(pecas[0])
