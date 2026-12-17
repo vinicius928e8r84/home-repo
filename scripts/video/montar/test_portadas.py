@@ -7,7 +7,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 from scripts.video.montar.exige_numpy import exige_numpy
-from scripts.video.montar.relogio import uniforme
 
 
 def _padrao(**trocas):
@@ -218,7 +217,7 @@ class NumerosDoPadrao(unittest.TestCase):
     def test_sombra_da_legenda_vem_do_padrao(self):
         from scripts.video.montar.ass import _estilos
         for sombra in (2, 3):
-            P = SimpleNamespace(pd=_padrao(legenda__sombra=sombra), telas={"camera": {}}, relogio=uniforme(_padrao().ritmo.velocidade))
+            P = SimpleNamespace(pd=_padrao(legenda__sombra=sombra), telas={"camera": {}})
             self.assertIn(f",1,{P.pd.legenda.contorno},{sombra},2,", _estilos(P)[0])
 
     def test_os_numeros_que_eram_fixos_estao_no_padrao(self):
@@ -245,7 +244,7 @@ class PalavraForteDaLegenda(unittest.TestCase):
 
     def _P(self, cfg):
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in self.PALAVRAS]
-        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={}, relogio=uniforme(_padrao().ritmo.velocidade))
+        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={})
         return P, pal
 
     def _prosodia(self, nome, entradas, embrulho=False):

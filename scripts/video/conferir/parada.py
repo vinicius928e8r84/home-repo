@@ -7,6 +7,7 @@ from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.imagem import corridas
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.revelacao import revelacoes
+from scripts.video.montar.velocidade import saida
 
 FOLGA = 1e-6
 JUNTA = 1e-3
@@ -38,7 +39,6 @@ def pecas_novas(P, s, revelacao):
 
 def mapa_da_parte(P):
     revelacao = revelacoes(P)
-    R = P.relogio
     de_mapa = LIMITES["parada"]["telas_de_mapa"]
     trechos, pecas, cena = [], [], None
     for s in pecas_no_video(P):
@@ -49,7 +49,7 @@ def mapa_da_parte(P):
             trechos[-1][1] = s["v1"]
         else:
             trechos.append([s["v0"], s["v1"]])
-        pecas += [R.saida(t) for t in pecas_novas(P, s, revelacao)] + ([s["v0"]] if s["cena"] != cena else [])
+        pecas += [saida(P, t) for t in pecas_novas(P, s, revelacao)] + ([s["v0"]] if s["cena"] != cena else [])
         cena = s["cena"]
     return trechos, pecas
 

@@ -5,6 +5,7 @@ import numpy as np
 from scripts.video.montar.base import mmss
 from scripts.video.montar.imagem import quadro_rgb
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import saida
 
 
 def _nota_da_tela(q, pv, quarto):
@@ -56,7 +57,7 @@ def _sequencia_da_cena(P, segs, c):
 
 def _onde_trocou(P, seq, mostra, pede):
     k = next((i for i, (a, b) in enumerate(zip(mostra, pede)) if a != b), min(len(mostra), len(pede)))
-    return f"a partir do trecho {seq[k][2] + 1}, em {mmss(P.relogio.saida(seq[k][1]))}" if k < len(seq) else "falta a última tela do roteiro"
+    return f"a partir do trecho {seq[k][2] + 1}, em {mmss(saida(P, seq[k][1]))}" if k < len(seq) else "falta a última tela do roteiro"
 
 
 def regra_telas(P):

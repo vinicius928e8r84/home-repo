@@ -1,16 +1,19 @@
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.tempo import alfa_do_elemento, deixa, inicio_das_cenas
+from scripts.video.montar.velocidade import velocidade_em
 
 
 def _quando(e, c, contexto):
-    pal, ini, pd, R = contexto
+    pal, ini, P = contexto
+    pd = P.pd
     if e["na"] == "@inicio":
-        return R.depois(ini[c], float(e.get("depois", 0.0)))
+        return ini[c] + float(e.get("depois", 0.0)) * velocidade_em(P, ini[c])
     t = deixa(pal, c, e["na"], e.get("vez", 1))
     if t is None:
         return None
-    return R.depois(t, float(e.get("depois", 0.0))) - pd.revelacao.adianto
+    t += float(e.get("depois", 0.0)) * velocidade_em(P, t) - pd.revelacao.adianto
+    return t
 
 
 def _elementos(c, r, contexto, erros):
@@ -20,7 +23,7 @@ def _elementos(c, r, contexto, erros):
         if t is None:
             erros.append(f"cena {c}: a deixa {e['na']!r} nao e dita no corte")
             continue
-        els.append({"caixa": e["caixa"], "t": t, "alfa": alfa_do_elemento(e, contexto[2].revelacao.apagado)})
+        els.append({"caixa": e["caixa"], "t": t, "alfa": alfa_do_elemento(e, contexto[2].pd.revelacao.apagado)})
     return els
 
 
@@ -28,7 +31,7 @@ def revelacoes(P):
     if getattr(P, "_rev", None) is not None:
         return P._rev
     segs, _ = plano(P)
-    contexto = (palavras_no_corte(P), inicio_das_cenas(segs), P.pd, P.relogio)
+    contexto = (palavras_no_corte(P), inicio_das_cenas(segs), P)
     out, erros = {}, []
     for c, cena in P.cenas.items():
         r = cena.get("revelar")

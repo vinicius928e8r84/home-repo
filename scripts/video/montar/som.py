@@ -8,7 +8,7 @@ from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_recorte,
 from scripts.video.montar.plano import plano
 from scripts.video.montar.sala import preencher_buracos, tom_de_sala
 from scripts.video.montar.tempo import inicio_das_cenas
-from scripts.video.montar.voz_no_tempo import acelerar
+from scripts.video.montar.velocidade import filtro_de_voz, saida, uniforme
 
 
 def _microfones(P):
@@ -97,14 +97,20 @@ def _voz_cortada(P, segs, total):
     return voz, ganhos
 
 
-def _voz_pronta(P, voz, n):
+def _tratar_e_acelerar(P, arquivos, segs, amostras):
+    cortada, tratada = arquivos
+    sm, sr, fios = P.pd.som, P.pd.quadro.amostragem, str(P.pd.codificacao.fios)
+    u = uniforme(P)
+    se = ["-af", f"{sm.tratar},atempo={u}"] if u is not None else ["-filter_complex", filtro_de_voz(P, segs, amostras), "-map", "[o]"]
+    return rodar(FF + ["-y", "-threads", fios, "-i", str(cortada)] + se + ["-ar", str(sr), "-ac", "1", "-c:a", "pcm_f32le", str(tratada)]).returncode
+
+
+def _voz_pronta(P, voz, n, segs):
     sm, sr, fios = P.pd.som, P.pd.quadro.amostragem, str(P.pd.codificacao.fios)
     cortada, tratada, pronta = P.trab / "voz-cortada.wav", P.trab / "voz-tratada.wav", P.trab / "voz-pronta.wav"
-    bruta = P.trab / "voz-tratada.f32"
     gravar_wav(cortada, voz, sr)
-    if rodar(FF + ["-y", "-threads", fios, "-i", str(cortada), "-af", sm.tratar, "-ar", str(sr), "-ac", "1", "-f", "f32le", str(bruta)]).returncode:
+    if _tratar_e_acelerar(P, (cortada, tratada), segs, len(voz)):
         raise ErroDeMontagem("falhou a voz")
-    acelerar(P, bruta, tratada)
     ganho = sm.lufs_antes_do_limite - lufs(tratada)
     if rodar(FF + ["-y", "-threads", fios, "-i", str(tratada), "-af", f"volume={ganho:.2f}dB,{sm.limite}", "-ar", str(sr), "-ac", "1", "-c:a", "pcm_s16le", str(pronta)]).returncode:
         raise ErroDeMontagem("falhou o limitador")
@@ -131,7 +137,7 @@ def _whooshes(P, segs, mix):
     sm, sr = P.pd.som, P.pd.quadro.amostragem
     wh = gerar_whoosh(sr) * sm.whoosh_pico
     ini = inicio_das_cenas(segs)
-    trocas = [P.relogio.saida(ini[c]) for c in sorted(ini)[1:]]
+    trocas = [saida(P, ini[c]) for c in sorted(ini)[1:]]
     for t in trocas:
         i = max(0, int((t - sm.whoosh_antes) * sr))
         s = wh[: len(mix) - i]
@@ -143,10 +149,10 @@ def som(P):
     segs, total = plano(P)
     sm, sr = P.pd.som, P.pd.quadro.amostragem
     P.trab.mkdir(parents=True, exist_ok=True)
-    dur = P.relogio.saida(total)
+    dur = saida(P, total)
     n = int(round(dur * sr))
     voz, ganhos = _voz_cortada(P, segs, total)
-    v = _voz_pronta(P, voz, n)
+    v = _voz_pronta(P, voz, n, segs)
     mus = _musica(P, dur, n)
     mix = np.stack([v, v], axis=1) * sm.voz_no_mix + mus
     trocas = _whooshes(P, segs, mix)

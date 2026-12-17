@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.exige_numpy import exige_numpy
-from scripts.video.montar.relogio import uniforme
 from scripts.video.montar.test_pecas import _motion, _P, _seg
 from scripts.video.montar.test_portadas import _padrao
 
@@ -87,7 +86,7 @@ class LegendaQueSeLe(unittest.TestCase):
     def _blocos(self, palavras):
         from scripts.video.montar import legenda
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in palavras]
-        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={}, relogio=uniforme(_padrao().ritmo.velocidade))
+        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={})
         with ExitStack() as pilha:
             _calado(pilha)
             pilha.enter_context(mock.patch.object(legenda, "plano", return_value=([{"t": 0.0, "n": 3000, "tela": "camera"}], 40.0)))

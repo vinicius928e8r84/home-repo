@@ -8,11 +8,12 @@ from scripts.video.montar.geo import geo
 from scripts.video.montar.imagem import quantos_quadros
 from scripts.video.montar.motion_video import gravar_motion
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import saida
 
 
 def na_janela(P, p, de, ate):
-    R, fps = P.relogio, P.pd.quadro.fps
-    return R.saida(p["t"]) < ate and R.saida(p["t"] + p["n"] / fps) > de
+    fps = P.pd.quadro.fps
+    return saida(P, p["t"]) < ate and saida(P, p["t"] + p["n"] / fps) > de
 
 
 def _gravar_um(P, item):

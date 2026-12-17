@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
-from scripts.video.montar.relogio import uniforme
 
 if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import cortes
@@ -14,7 +13,7 @@ def trecho(fonte, inicio, fim, emenda="."):
 
 
 def parte(trechos):
-    return SimpleNamespace(trechos=trechos, relogio=uniforme(1.0), pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)))
+    return SimpleNamespace(trechos=trechos, pd=SimpleNamespace(ritmo=SimpleNamespace(velocidade=1.0), quadro=SimpleNamespace(fps=30)))
 
 
 def seg(k, t, n, **extra):

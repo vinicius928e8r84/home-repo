@@ -7,6 +7,7 @@ from scripts.video.montar.plano import palavras_no_corte
 from scripts.video.montar.revelacao import revelacoes
 from scripts.video.montar.telas import regra_telas
 from scripts.video.montar.tempo import deixa
+from scripts.video.montar.velocidade import duracao
 
 
 def esperado_no_video(P):
@@ -104,7 +105,7 @@ def conferir_estilo_de_imagem(c, im):
 
 def conferir_revelacao(c):
     P, lim = c.parte, LIMITES["revelacao"]
-    pal, R = palavras_no_corte(P), P.relogio
+    pal = palavras_no_corte(P)
     achados, total = [], 0
     try:
         rev = revelacoes(P)
@@ -118,6 +119,6 @@ def conferir_revelacao(c):
                 continue
             total += 1
             palavra = deixa(pal, cena, e["na"], e.get("vez", 1))
-            if palavra is not None and R.dura(el["t"], palavra) > lim["adianto_maximo_s"]:
-                achados.append(f"cena {cena}: a peça “{e['caixa']}” entra {R.dura(el['t'], palavra):.2f} s antes de “{e['na']}”")
+            if palavra is not None and duracao(P, el["t"], palavra) > lim["adianto_maximo_s"]:
+                achados.append(f"cena {cena}: a peça “{e['caixa']}” entra {duracao(P, el['t'], palavra):.2f} s antes de “{e['na']}”")
     c.rel.trava("estilo", "1 cada peça do mapa entra na palavra dela", achados, f"{total} peças ligadas a uma palavra, nenhuma entra mais de {lim['adianto_maximo_s']} s antes")

@@ -5,6 +5,7 @@ import numpy as np
 
 from scripts.video.conferir.base import LIMITES, TAXA, fluxo, mmss, rodar
 from scripts.video.conferir.cortes import pecas_no_video
+from scripts.video.montar.velocidade import velocidade_em
 
 REGIAO = (1400, 640, 500, 360)
 FPS = 30
@@ -49,8 +50,7 @@ def correlacao_do_som(a, b, folga):
     return j - folga + frac, max(saida)
 
 
-def janela_do_som(q):
-    vel = q["vel"]
+def janela_do_som(q, vel):
     f0 = q["f0"] / FPS
     ini = max(q.get("a", f0), f0) + 0.05
     fim = min(q.get("tom", q.get("b", 1e9)), (q["f0"] + q["n"]) / FPS) - 0.05
@@ -65,8 +65,8 @@ def janela_do_som(q):
 
 
 def medir_som(c, q, fonte):
-    vel = q["vel"]
-    s0, d, T0 = janela_do_som(q)
+    vel = velocidade_em(c.parte, q["t"])
+    s0, d, T0 = janela_do_som(q, vel)
     if d < 0.8:
         return None
     mic, _ = ler_trecho(fonte.mic, s0 - 0.3, s0 + d + 0.3)
@@ -79,7 +79,7 @@ def medir_som(c, q, fonte):
 
 
 def medir_imagem(c, q, fonte):
-    vel = q["vel"]
+    vel = velocidade_em(c.parte, q["t"])
     dvs = []
     for fr in (0.25, 0.5, 0.75):
         N0 = int(round((q["v0"] + q["n"] / FPS * fr / vel) * FPS))

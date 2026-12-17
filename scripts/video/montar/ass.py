@@ -5,6 +5,7 @@ from scripts.video.montar.legenda import blocos
 from scripts.video.montar.legenda_largura import largura as largura_do_texto, largura_livre, margens
 from scripts.video.montar.plano import plano
 from scripts.video.montar.tempo import inicio_das_cenas
+from scripts.video.montar.velocidade import saida
 
 CABECALHO = """[Script Info]
 ScriptType: v4.00+
@@ -44,7 +45,7 @@ def _estilos(P):
 
 def _etiquetas(P, segs):
     et = P.pd.etiqueta
-    ini = {c: P.relogio.saida(t) for c, t in inicio_das_cenas(segs).items()}
+    ini = {c: saida(P, t) for c, t in inicio_das_cenas(segs).items()}
     base = int(P.cfg.get("etiqueta_base", 0))
     ev = []
     for n, c in enumerate(sorted(ini)):

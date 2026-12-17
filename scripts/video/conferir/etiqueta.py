@@ -3,17 +3,18 @@ import numpy as np
 from scripts.video.conferir.base import FF, LIMITES, ErroDeConferencia, mmss, rodar
 from scripts.video.montar.plano import plano
 from scripts.video.montar.tempo import inicio_das_cenas
+from scripts.video.montar.velocidade import saida
 
 
 def cenas_com_etiqueta(P):
     segs, _ = plano(P)
     base = int(P.cfg.get("etiqueta_base", 0))
-    saida = []
+    lista = []
     for n, (cena, t) in enumerate(sorted(inicio_das_cenas(segs).items())):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[cena].get("sem_etiqueta"):
             continue
-        saida.append((cena, P.relogio.saida(t), f"{base + cena:02d}  ·  {P.cenas[cena]['nome'].upper()}"))
-    return saida
+        lista.append((cena, saida(P, t), f"{base + cena:02d}  ·  {P.cenas[cena]['nome'].upper()}"))
+    return lista
 
 
 def fracao_roxa(video, t):

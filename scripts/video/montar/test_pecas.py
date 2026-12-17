@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.exige_numpy import exige_numpy
-from scripts.video.montar.relogio import uniforme
 
 
 def _pd():
@@ -17,7 +16,7 @@ def _seg(k, t, dur, cena=1, **mais):
 
 def _P(motions=(), coberturas=()):
     telas = {"mapa": {"zoom": "dono"}, "camera": {"zoom": "quadro"}}
-    return SimpleNamespace(pd=_pd(), relogio=uniforme(_pd().ritmo.velocidade), telas=telas, trechos=[{"tela": "mapa"}, {"tela": "camera"}], motions=list(motions), coberturas=list(coberturas))
+    return SimpleNamespace(pd=_pd(), telas=telas, trechos=[{"tela": "mapa"}, {"tela": "camera"}], motions=list(motions), coberturas=list(coberturas))
 
 
 def _motion(painel=None, els=(), b=20.0):
@@ -38,8 +37,8 @@ class TelaParada(unittest.TestCase):
 
     def test_maior_parada_e_o_maior_vao_entre_mudancas(self):
         from scripts.video.montar.parado import maior_parada
-        self.assertEqual(maior_parada({"a": 0.0, "b": 10.0, "ts": [2.0, 9.0, 15.0]}, uniforme(1.0)), (7.0, 2.0, 9.0))
-        self.assertEqual(maior_parada({"a": 0.0, "b": 10.0, "ts": []}, uniforme(1.0)), (10.0, 0.0, 10.0))
+        self.assertEqual(maior_parada({"a": 0.0, "b": 10.0, "ts": [2.0, 9.0, 15.0]}), (7.0, 2.0, 9.0))
+        self.assertEqual(maior_parada({"a": 0.0, "b": 10.0, "ts": []}), (10.0, 0.0, 10.0))
 
     def test_pecas_seguidas_sem_o_dono_contam_juntas(self):
         from scripts.video.montar.parado import trechos_sem_dono
@@ -103,7 +102,7 @@ class RitmoDasPecas(unittest.TestCase):
     def test_mapa_com_o_dono_no_canto_sem_peca_nova_e_violacao(self):
         viol, maior = self._mapa([_seg(0, 0.0, 30)])
         self.assertIn("27.5 s sem peça nova", viol[0])
-        self.assertEqual((round(maior[0], 1), *maior[1:]), (27.5, 0.0, 30.0))
+        self.assertEqual(maior, (30.0, 0.0, 30.0))
 
     def test_revelacao_motion_e_troca_de_cena_contam_como_peca_nova(self):
         self.assertEqual(self._mapa([_seg(0, 0.0, 30)], rev={1: {"els": [{"t": 10.0}, {"t": 20.0}]}})[0], [])

@@ -2,16 +2,17 @@ from scripts.video.montar.base import mmss
 from scripts.video.montar.parado import maior_parada, sem_dono
 from scripts.video.montar.plano import plano
 from scripts.video.montar.revelacao import revelacoes
+from scripts.video.montar.velocidade import duracao, saida
 
 
 def ultimas_pecas(P):
-    R, minimo = P.relogio, P.pd.regras.ultima_peca
+    minimo = P.pd.regras.ultima_peca
     viol = []
     for m in P.motions:
         if not m["els"]:
             continue
         e = max(m["els"], key=lambda e: e["t"])
-        dura = R.dura(e["t"], m["b"] if e["fim"] is None else e["fim"])
+        dura = duracao(P, e["t"], m["b"] if e["fim"] is None else e["fim"])
         if dura < minimo - 1e-6:
             viol.append(f"motion {m['nome']}: a última peça fica {dura:.2f} s em tela (o mínimo é {minimo:.1f} s)")
     return viol
@@ -52,22 +53,24 @@ def trechos_de_mapa(P, segs):
 
 
 def mapa_sem_peca(P, segs):
-    R, teto = P.relogio, P.pd.regras.mapa_sem_peca
+    teto = P.pd.regras.mapa_sem_peca
     viol, maior = [], (0.0, 0.0, 0.0)
     for run in trechos_de_mapa(P, segs):
-        dur, a, b = maior_parada(run, R)
-        maior = max(maior, (dur, a, b))
+        _, a, b = maior_parada(run, P)
+        dur = duracao(P, a, b)
+        maior = max(maior, (b - a, a, b))
         if dur > teto + 1e-6:
-            viol.append(f"mapa com o dono no canto: {dur:.1f} s sem peça nova, de {mmss(R.saida(a))} a {mmss(R.saida(b))} (o limite é {teto:.0f} s)")
+            viol.append(f"mapa com o dono no canto: {dur:.1f} s sem peça nova, de {mmss(saida(P, a))} a {mmss(saida(P, b))} (o limite é {teto:.0f} s)")
     return viol, maior
 
 
 def regra_pecas(P):
     segs, _ = plano(P)
-    R, rg = P.relogio, P.pd.regras
+    rg = P.pd.regras
     v_mapa, (dur, a, b) = mapa_sem_peca(P, segs)
     v_cheio, partes = motion_cheio(P, segs)
-    linhas = [f"- Maior espera no mapa com o dono no canto: {dur:.1f} s, de {mmss(R.saida(a))} a {mmss(R.saida(b))} (limite `regras.mapa_sem_peca`: {rg.mapa_sem_peca:.0f} s).",
+    dur = duracao(P, a, b)
+    linhas = [f"- Maior espera no mapa com o dono no canto: {dur:.1f} s, de {mmss(saida(P, a))} a {mmss(saida(P, b))} (limite `regras.mapa_sem_peca`: {rg.mapa_sem_peca:.0f} s).",
               f"- Motions: {len(P.motions)}; a última peça de cada um fica pelo menos {rg.ultima_peca:.1f} s em tela (`regras.ultima_peca`).",
               "- Motion em tela cheia por cena (teto `regras.motion_cheio`): " + ("; ".join(f"cena {c}, {p:.0%}" for c, p in partes.items()) or "nenhum") + "."]
     return v_mapa + ultimas_pecas(P) + v_cheio, linhas

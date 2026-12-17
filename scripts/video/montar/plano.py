@@ -1,7 +1,6 @@
 import numpy as np
 
 from scripts.video.montar.base import dizer, mmss
-from scripts.video.montar.relogio import do_plano
 from scripts.video.montar.tempo import inicio_das_cenas, palavras_em
 from scripts.video.montar.texto import fim_de_frase
 
@@ -127,10 +126,11 @@ def _zoom_e_tempo(P, segs):
 
 
 def _descrever(P, segs, total):
-    rt, R = P.pd.ritmo, P.relogio
-    vels = sorted(t["vel"] for t in P.trechos)
-    dizer(f"{len(P.trechos)} trechos, {len(P.fontes)} originais, {len(segs)} pecas; {mmss(total)} antes de acelerar, {mmss(R.saida(total))} depois "
-          f"(velocidade por trecho de {vels[0]} a {vels[-1]}, mediana {vels[len(vels) // 2]})")
+    from scripts.video.montar.velocidade import saida, uniforme
+    rt = P.pd.ritmo
+    vel = uniforme(P)
+    a_quanto = f"a {vel}x" if vel is not None else "com a velocidade de cada trecho"
+    dizer(f"{len(P.trechos)} trechos, {len(P.fontes)} originais, {len(segs)} pecas; {mmss(total)} antes de acelerar, {mmss(saida(P, total))} {a_quanto}")
     hes, fr = sum(s["fim"] == "h" for s in segs), sum(s["fim"] == "f" for s in segs)
     dizer(f"pausas encurtadas dentro das tomadas: {hes} hesitacoes para {rt.hesitacao_depois + rt.hesitacao_antes:.2f} s e {fr} fins de frase para {rt.folga + rt.pre:.2f} s")
     ini = inicio_das_cenas(segs)
@@ -138,7 +138,7 @@ def _descrever(P, segs, total):
     for c, d in zip(cs, cs[1:] + [None]):
         fim = ini[d] if d else total
         n = sum(1 for t in P.trechos if t["cena"] == c)
-        dizer(f"  cena {c:2d} {P.cenas[c]['nome']:28s} {mmss(R.saida(ini[c]))}  dura {mmss(R.dura(ini[c], fim))}  {n} tomadas")
+        dizer(f"  cena {c:2d} {P.cenas[c]['nome']:28s} {mmss(saida(P, ini[c]))}  dura {mmss(saida(P, fim) - saida(P, ini[c]))}  {n} tomadas")
 
 
 def plano(P, falar=False):
@@ -150,7 +150,6 @@ def plano(P, falar=False):
     for k, t in enumerate(P.trechos):
         segs += _pecas_do_trecho(P, k, t)
     total = _zoom_e_tempo(P, segs)
-    P.relogio = do_plano(P, segs)
     cobrir(P, segs)
     animar(P, segs)
     P._plano = (segs, total)

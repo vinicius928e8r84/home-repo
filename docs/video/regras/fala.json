@@ -138,6 +138,39 @@
      "teste": "scripts/video/conferir/test_corte_seco.py::MutantesDoCorteSeco.test_mutante_silencio_digital_colado_no_corte_ou_tom_a_seco"
     }
    ]
+  },
+  {
+   "id": "aceleracao-so-onde-cabe",
+   "frase": "Até 1,30 é válido, dependendo da situação, e outros trechos vão ser menos. Não é para serem todos 1,30: a base só levemente mais rápida.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/retro-gravacao-respostas.md",
+    "secao": "7"
+   },
+   "travas": [
+    {
+     "id": "aceleracao-por-trecho",
+     "issue": 251,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_aceleracao_por_trecho_acima_do_teto_ou_toda_no_teto"
+    }
+   ]
+  },
+  {
+   "id": "bloco-trocado-sem-emenda-sentida",
+   "frase": "Trocar o bloco entre passadas pode, mas não pode ficar robótico, estranho ou emendado: tem de não perceber o corte.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/retro-gravacao-respostas.md",
+    "secao": "8"
+   },
+   "travas": [
+    {
+     "id": "bloco-trocado-na-pausa",
+     "issue": 251,
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_bloco_trocado_fora_da_pausa_ou_com_volume_sala_e_rosto_diferentes"
+    }
+   ]
   }
  ]
 }
