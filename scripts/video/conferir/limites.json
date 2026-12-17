@@ -156,7 +156,6 @@
     "silencio_da_rajada_s": 0.15,
     "volta_antes_de_s": 0.45,
     "rajada_ate_s": 0.6,
-    "pausa_de_s": 1.0,
-    "cobertura_s": 0.03
+    "pausa_de_s": 1.0
   }
 }
