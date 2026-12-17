@@ -34,6 +34,17 @@ class Principal(unittest.TestCase):
 
 
 @exige_numpy
+class UltimaPalavra(unittest.TestCase):
+    def test_o_grupo_regras_confere_a_ultima_palavra_e_os_outros_nao(self):
+        for quer, vezes in ((lambda g: g == "regras", 1), (lambda g: g == "som", 0)):
+            c = SimpleNamespace(rel=Relatorio(), parte=object(), quer=quer)
+            with mock.patch.object(principal.ultima_palavra, "conferir_ultima_palavra") as medida, mock.patch.object(principal.bordas, "conferir_bordas"), \
+                    mock.patch.object(principal, "conferir_originais"), mock.patch.object(principal.som, "conferir_salto"), mock.patch.object(principal.som, "conferir_emendas"):
+                principal.etapa_do_som_e_da_fala_no_corte(c)
+            self.assertEqual(medida.call_count, vezes)
+
+
+@exige_numpy
 class SemLista(unittest.TestCase):
     def test_sem_a_lista_de_cortes_o_que_depende_dela_sai_como_nao_medido_em_cada_grupo(self):
         c = SimpleNamespace(rel=Relatorio(), quer=lambda g: True)
