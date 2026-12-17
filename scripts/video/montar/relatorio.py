@@ -6,17 +6,18 @@ from scripts.video.montar.base import dizer, mmss, rodar
 from scripts.video.montar.final import FONTES
 from scripts.video.montar.imagem import quadro_rgb
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import saida, uniforme
 
 CABECA = ["| # | Cena | Original | De – até (no original) | Entra em (vídeo final) | Tela | Zoom | Emenda | Fala |", "|---|---|---|---|---|---|---|---|---|"]
 
 
 def _linha_do_trecho(P, segs, t):
-    fps, vel = P.pd.quadro.fps, P.pd.ritmo.velocidade
+    fps = P.pd.quadro.fps
     meus = [p for p in segs if p["k"] == t["i"]]
     a, b = meus[0]["f0"] / fps, (meus[-1]["f0"] + meus[-1]["n"]) / fps
     zs = "/".join(dict.fromkeys(f"{round(p['zoom'] * 100)}%" for p in meus))
     telas = "/".join(dict.fromkeys(p["tela"] for p in meus))
-    return f"| {t['i'] + 1} | {t['cena']} | `{P.fontes[t['fonte']].video}` | {mmss(a)} – {mmss(b)} | {mmss(meus[0]['t'] / vel)} | {telas} | {zs} | `{t['emenda']}` | {t['texto']} |"
+    return f"| {t['i'] + 1} | {t['cena']} | `{P.fontes[t['fonte']].video}` | {mmss(a)} – {mmss(b)} | {mmss(saida(P, meus[0]['t']))} | {telas} | {zs} | `{t['emenda']}` | {t['texto']} |"
 
 
 def _guardados(P):
@@ -28,10 +29,11 @@ def _guardados(P):
 
 def lista(P):
     segs, total = plano(P)
-    vel = P.pd.ritmo.velocidade
+    vel = uniforme(P)
+    a_quanto = f"a {vel}x" if vel is not None else "com a velocidade de cada trecho"
     ls = [f"# {P.cfg.get('titulo', P.nome)}: lista de cortes de `{P.saida.name}`", "",
           f"Gerada por `python -m scripts.video montar {P.arq_curto} lista`. {len(P.trechos)} trechos de {len(P.fontes)} originais, {len(segs)} peças, "
-          f"{mmss(total / vel)} a {vel}x. A imagem e o som de cada trecho vêm do arquivo da coluna **Original**; os tempos são os do original.", "",
+          f"{mmss(saida(P, total))} {a_quanto}. A imagem e o som de cada trecho vêm do arquivo da coluna **Original**; os tempos são os do original.", "",
           *CABECA]
     ls += [_linha_do_trecho(P, segs, t) for t in P.trechos]
     ls += _guardados(P)

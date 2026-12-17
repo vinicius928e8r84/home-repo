@@ -1,27 +1,56 @@
+import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import (
         fala,
+        principal,
+        passada,
+        passada_imagem,
+        test_aceleracao,
         test_bordas,
         test_compressao,
         test_cortes,
         test_fala,
         test_fundo,
         test_parada,
+        test_passada,
         test_revelacao,
         test_sincronia,
         test_som,
         test_telas,
         test_ultima_palavra,
+        uso,
     )
-    from scripts.video.conferir.base import Relatorio
+    from scripts.video.conferir.base import EXPERIMENTAL, ROTULOS, Relatorio
+    from scripts.video.montar import test_aceleracao as montar_aceleracao
+    from scripts.video.montar import test_velocidade
 
 
 def estados(itens):
     return [i["estado"] for i in itens]
+
+
+def chamadas_do_corte(quer, parte="lista"):
+    c = SimpleNamespace(rel=Relatorio(), parte=parte, quer=quer, lembrar=lambda nome, fazer: "imagem")
+    nomes = (("aceleracao", "conferir_aceleracao"), ("passada_parte", "conferir_passadas"), ("altura", "conferir_altura"), ("sincronia", "conferir_sincronia"))
+    with mock.patch.multiple(principal.bordas, conferir_bordas=mock.DEFAULT), mock.patch.multiple(principal.ultima_palavra, conferir_ultima_palavra=mock.DEFAULT), \
+            mock.patch.multiple(principal.som, conferir_salto=mock.DEFAULT, conferir_emendas=mock.DEFAULT), mock.patch.object(principal, "conferir_originais"), \
+            mock.patch.object(principal.corte_seco, "conferir_corte_seco"), \
+            mock.patch.multiple(principal.telas, conferir_telas=mock.DEFAULT, conferir_revelacao=mock.DEFAULT, conferir_estilo_de_imagem=mock.DEFAULT), \
+            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal, "sem_lista_de_cortes"):
+        pilha = [mock.patch.object(getattr(principal, modulo), funcao) for modulo, funcao in nomes]
+        feitas = [p.start() for p in pilha]
+        try:
+            principal.etapa_do_corte(c)
+        finally:
+            for p in pilha:
+                p.stop()
+    return dict(zip((funcao for _, funcao in nomes), feitas)), c
 
 
 @exige_numpy
@@ -140,6 +169,73 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
         self.assertEqual(float(celulas.lidos([0, 0, 30]).max()), 1.0)
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
+
+    def test_mutante_aceleracao_por_trecho_acima_do_teto_ou_toda_no_teto(self):
+        caso = test_aceleracao.Trava("test_trechos_na_base_e_o_video_na_mesma_velocidade_passam")
+        self.assertEqual(caso.estados([1.09, 1.3, 1.09], 1.16), ["ok", "ok"])
+        self.assertEqual(caso.estados([1.09, 1.31, 1.09], 1.16), ["falha", "ok"])
+        self.assertEqual(caso.estados([1.3, 1.3, 1.3], 1.3), ["falha", "ok"])
+        self.assertEqual(caso.estados([1.09, 1.09, 1.09], 1.3), ["ok", "falha"])
+        self.assertEqual(caso.estados([1.09, 1.3, 1.3], 1.22), ["falha", "ok"])
+        self.assertEqual(caso.estados([1.09, 1.09, 1.3], 1.16), ["ok", "ok"])
+        self.aceleracao_so_e_conferida_quando_o_grupo_fala_e_pedido()
+        self.rodar_todos(test_aceleracao.Trava, montar_aceleracao.Velocidade, montar_aceleracao.NaLista, montar_aceleracao.ParaAMontagem, test_velocidade.Mapa, test_velocidade.NoFiltro)
+
+    def aceleracao_so_e_conferida_quando_o_grupo_fala_e_pedido(self):
+        feitas, c = chamadas_do_corte(lambda g: g == "fala")
+        feitas["conferir_aceleracao"].assert_called_once_with(c)
+        feitas, _ = chamadas_do_corte(lambda g: g == "som")
+        feitas["conferir_aceleracao"].assert_not_called()
+        feitas, _ = chamadas_do_corte(lambda g: g == "fala", parte=None)
+        feitas["conferir_aceleracao"].assert_not_called()
+
+    def emenda_so_e_conferida_com_a_lista_e_o_grupo_regras(self):
+        feitas, c = chamadas_do_corte(lambda g: g == "regras")
+        feitas["conferir_passadas"].assert_called_once_with(c, "imagem")
+        for quer, parte in ((lambda g: g == "estilo", "lista"), (lambda g: g == "regras", None)):
+            feitas, _ = chamadas_do_corte(quer, parte)
+            feitas["conferir_passadas"].assert_not_called()
+
+    def test_mutante_bloco_trocado_fora_da_pausa_ou_com_volume_sala_e_rosto_diferentes(self):
+        self.assertEqual(passada.julgar_emenda(test_passada.medir()), [])
+        for opcoes in ({"pausa": 60}, {"volume": 3.5}, {"sala": (-50.0, -40.0)}):
+            self.assertEqual(len(passada.julgar_emenda(test_passada.medir(**opcoes))), 1, opcoes)
+        rosto = test_passada.Enquadramento.ROSTO
+        self.assertEqual(passada_imagem.julgar_rosto(rosto, rosto), [])
+        self.assertEqual(len(passada_imagem.julgar_rosto(rosto, (rosto[0] + 40.0, rosto[1], rosto[2]))), 1)
+        self.assertEqual(len(passada_imagem.julgar_rosto(rosto, (rosto[0], rosto[1], rosto[2] * 1.3))), 1)
+        self.outra_gravacao_depois_do_ponto_e_troca_de_passada()
+        self.rosto_do_lado_e_a_mediana_dos_quadros_e_nao_o_primeiro()
+        self.emenda_so_e_conferida_com_a_lista_e_o_grupo_regras()
+        self.trava_experimental_nao_muda_o_codigo_de_saida_e_diz_que_reprovaria()
+        self.rodar_todos(test_passada.Passadas, test_passada.Enquadramento, test_passada.NoRelatorio)
+
+    def outra_gravacao_depois_do_ponto_e_troca_de_passada(self):
+        a, outra = test_passada.trecho("a", 10.0, 12.0), test_passada.trecho("b", 12.0, 14.0)
+        self.assertTrue(passada.troca_de_passada(a, outra, 5.0))
+        self.assertFalse(passada.troca_de_passada(a, test_passada.trecho("a", 12.0, 14.0), 5.0))
+
+    def rosto_do_lado_e_a_mediana_dos_quadros_e_nao_o_primeiro(self):
+        rosto = test_passada.Enquadramento.ROSTO
+        ruim = (rosto[0] + 90.0, rosto[1], rosto[2])
+        with mock.patch.object(passada_imagem, "quadro", return_value=test_passada.np.zeros((360, 640), dtype=test_passada.np.uint8)):
+            for rostos in ([ruim, rosto, rosto], [rosto, ruim, ruim, rosto, rosto], [ruim, ruim, rosto, rosto, rosto]):
+                achar = mock.Mock(side_effect=rostos)
+                self.assertEqual(passada_imagem.rosto_do_lado("v.mp4", list(range(len(rostos))), "camera", achar), rosto)
+
+    def trava_experimental_nao_muda_o_codigo_de_saida_e_diz_que_reprovaria(self):
+        self.assertEqual(ROTULOS[EXPERIMENTAL], "experimental: reprovaria")
+        rel = Relatorio()
+        rel.trava_experimental("regras", "x", ["defeito"], "ok")
+        self.assertIn("experimental: reprovaria", principal.texto_do_relatorio(rel, "v.mp4"))
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as video:
+            args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, soltas=None, raiz=".", comando_montar=None, so="regras",
+                                   ouvido=None, trechos=None, threads=2, relatorio=None, saida=None)
+            for estado, codigo in (("experimental", 0), ("falha", 1)):
+                rel = Relatorio()
+                rel.anotar("regras", "x", (estado, "t", ["d"]))
+                with mock.patch.object(principal, "conferir", return_value=rel):
+                    self.assertEqual(uso.comando(args, lambda texto, fluxo: None), codigo)
 
     def test_mutante_fundo_diferente_do_mapa_num_painel_de_motion(self):
         caso = test_fundo.FundoUnico("test_painel_de_nivel_16_por_1_s_num_mapa_de_12_reprova")
