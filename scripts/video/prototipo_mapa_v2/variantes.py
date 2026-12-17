@@ -1,4 +1,7 @@
+import base64
 import json
+import math
+import struct
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -16,15 +19,29 @@ PARTES = [
 ]
 TEXTO_PX = {"s": 18, "m": 24, "l": 36, "xl": 44}
 ROTULO_PX = {"s": 18, "m": 22, "l": 26, "xl": 32}
+RAIO = 0.27
 
 
 def rico(s):
     return {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": s}]} if s else {"type": "paragraph"}]}
 
 
+def contorno(w, h, r):
+    pts = [(r, 0.0)]
+    for cx, cy, a0 in ((w - r, r, -90), (w - r, h - r, 0), (r, h - r, 90), (r, r, 180)):
+        pts += [(cx + r * math.cos(math.radians(a0 + g)), cy + r * math.sin(math.radians(a0 + g))) for g in range(0, 91, 9)]
+    pts.append((r, 0.0))
+    denso = [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        k = max(1, round(math.dist(a, b) / 3))
+        denso += [(a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k) for i in range(1, k + 1)]
+    passos = [struct.pack("<ee", b[0] - a[0], b[1] - a[1]) for a, b in zip(denso, denso[1:])]
+    return base64.b64encode(struct.pack("<ff", *denso[0]) + b"".join(passos)).decode()
+
+
 class Mapa:
     def __init__(self, nome, larguras):
-        self.nome, self.larguras, self.formas, self.pecas, self.pedidos = nome, larguras, [], [], []
+        self.nome, self.larguras, self.formas, self.pecas, self.pedidos, self.raio = nome, larguras, [], [], [], 0
 
     def _forma(self, tipo, x, y, props):
         n = len(self.formas) + 1
@@ -45,6 +62,16 @@ class Mapa:
                                          "flipX": False, "flipY": False, "color": cor, "labelColor": "black", "fill": recheio, "size": tam,
                                          "font": "draw", "align": "middle", "verticalAlign": "middle", "richText": rico(rotulo)})
 
+    def redonda(self, ret, rotulo, estilo):
+        (x, y, w, h), (cor, recheio, tam, escala) = ret, estilo
+        px = ROTULO_PX[tam] * escala
+        borda = self._forma("draw", x, y, {"color": cor, "fill": recheio, "dash": "solid", "size": "s", "isComplete": True, "isClosed": True,
+                                           "isPen": False, "scale": round(escala * 7 / 6, 3), "scaleX": 1, "scaleY": 1,
+                                           "segments": [{"type": "free", "path": contorno(w, h, self.raio * h), "dim": 2}]})
+        self.formas[-1]["meta"] = {"w": w, "h": h, "raio": self.raio}
+        onde = (x + (w - self.largura(rotulo, px)) / 2, y + (h - px * 4 / 3) / 2)
+        return [borda, self.texto(onde, rotulo, ("black", "m", px / TEXTO_PX["m"]))]
+
     def barra(self, x, y, altura, cor):
         return self._forma("arrow", x, y, {"kind": "arc", "elbowMidPoint": 0.5, "dash": "solid", "size": "xl", "fill": "none", "color": cor,
                                            "labelColor": "black", "bend": 0, "start": {"x": 0, "y": 0}, "end": {"x": 0, "y": altura},
@@ -59,11 +86,12 @@ class Mapa:
     def tags(self, xy, limite, itens, estilo):
         (x, y), (cor, recheio, escala, alto) = xy, estilo
         px, saida, cx, cy = ROTULO_PX["m"] * escala, [], x, y
+        feitor = self.redonda if self.raio else self.caixa
         for s in itens:
             w = round(self.largura(s, px) + 34 * escala)
             if cx > x and cx + w > x + limite:
                 cx, cy = x, cy + alto + 12
-            saida.append(self.caixa((cx, cy, w, alto), s, (cor, recheio, "m", escala)))
+            saida.append(feitor((cx, cy, w, alto), s, (cor, recheio, "m", escala)))
             cx += w + 14
         return saida, cy + alto
 
@@ -84,7 +112,7 @@ def entradas(m, k, grupos, efeitos):
     m.peca(k, k, efeitos[0], base)
     m.peca(f"{k}-sub", f"{k}-sub", efeitos[1], [sub])
     for i, t in enumerate(tags):
-        m.peca(f"{k}-tag-{i + 1}", f"{k}-tag-{i + 1}", efeitos[2], [t])
+        m.peca(f"{k}-tag-{i + 1}", f"{k}-tag-{i + 1}", efeitos[2], t if isinstance(t, list) else [t])
 
 
 def coluna(m, y, com_barra):
@@ -106,7 +134,9 @@ def variante_a(larguras):
 
 
 def variante_m(larguras):
-    return coluna(Mapa("Cena 4 · padrão misto · o de hoje, maior, com cor e etiquetas", larguras), 90, False)
+    m = Mapa("Scene 4 · mixed pattern · today's map, bigger, one color per part, rounded tags", larguras)
+    m.raio = RAIO
+    return coluna(m, 90, False)
 
 
 def variante_b(larguras):

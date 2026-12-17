@@ -32,19 +32,20 @@ def atras_de(forma, caixas):
     cor = clipe.FUNDO
     for c in caixas:
         p = c["props"]
-        if c is not forma and c["x"] <= forma["x"] + 4 <= c["x"] + p["w"] and c["y"] <= forma["y"] + 4 <= c["y"] + p["h"]:
+        w, h = (p["w"], p["h"]) if "w" in p else (c["meta"]["w"], c["meta"]["h"])
+        if c is not forma and c["x"] <= forma["x"] + 4 <= c["x"] + w and c["y"] <= forma["y"] + 4 <= c["y"] + h:
             cor = {"solid": RECHEIO[p["color"]], "semi": SEMI, "fill": CORES[p["color"]]}.get(p["fill"], cor)
     return cor
 
 
 def do_desenho(mapa):
-    caixas = [f for f in mapa.formas if f["type"] == "geo"]
+    caixas = [f for f in mapa.formas if f["type"] in ("geo", "draw")]
     tracos, letras, leitura, titulo = [], [], [], []
     for f in mapa.formas:
         p = f["props"]
-        if f["type"] in ("geo", "arrow"):
-            tracos.append(TRACO_PX[p["size"]] * p["scale"])
-        if f["type"] == "arrow":
+        if f["type"] in ("geo", "arrow", "draw"):
+            tracos.append((TRACO_PX[p["size"]] + (f["type"] == "draw")) * p["scale"])
+        if f["type"] in ("arrow", "draw"):
             continue
         com_letra = f["type"] == "text" or p["richText"]["content"][0].get("content")
         if not com_letra:
@@ -67,7 +68,7 @@ def fora_do_padrao(mapa):
             fora.add(f"cor {p['color']}")
         if p.get("fill", "none") not in RECHEIOS:
             fora.add(f"recheio {p['fill']}")
-        if p["font"] != "draw" or (f["type"] == "geo" and p["dash"] != "draw"):
+        if p.get("font", "draw") != "draw" or (f["type"] == "geo" and p["dash"] != "draw"):
             fora.add("traço ou letra que não é à mão")
     return sorted(fora)
 

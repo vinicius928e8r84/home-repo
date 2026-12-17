@@ -20,7 +20,7 @@ Depende do vídeo em `/home/factory/edicao-padrao/parte-1-v3.mp4` (só lê), de 
 | `clipe.py` | Monta o clipe de contexto, quadro a quadro, com as entradas das peças nos tempos reais da fala |
 | `medir.py` | Mede as travas propostas no desenho e no clipe (`medidas.json`) |
 | `pagina.html`, `pagina.py` | A página de voto, com a tabela de travas preenchida pelas medidas |
-| `confirmar.html`, `confirmar.py` | Segunda rodada: o padrão misto que o dono pediu (o mapa de hoje com o tamanho, as cores e as etiquetas da variante A, sem a barra lateral) e a página curta de confirmação |
+| `confirmar.html`, `confirmar.py` | Segunda rodada: o padrão misto que o dono pediu (o mapa de hoje com o tamanho, as cores e as etiquetas da variante A, sem a barra lateral) e a página curta de confirmação, em inglês. Na terceira rodada as etiquetas ficaram arredondadas como as de hoje: contorno fechado do tldraw (forma `draw`) com o raio `RAIO` de `variantes.py`, medido no quadro por `confirmar.raio` |
 
 Segunda rodada (uns 2 minutos; usa a mesma pasta de trabalho da primeira):
 

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="luxury" data-lavish-annotate="off">
+<html lang="en" data-theme="luxury" data-lavish-annotate="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mapa do tldraw: o padrão misto</title>
+<title>tldraw map: the mixed pattern</title>
 <style>
 :root{--fundo:#0b0a0d;--sup:#141317;--sup2:#1b1a1f;--linha:#2e2b34;--linha2:#3d3945;--texto:#efe9dc;--suave:#a9a294;--ouro:#dca54c;--ouro2:#f4d08a;--ouro-fundo:rgba(220,165,76,.1);--bom:#8fd46a;--nao:#ef8b7a;--serifa:"Fraunces",Georgia,"Times New Roman",serif;--sem:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *,*::before,*::after{box-sizing:border-box}
@@ -36,6 +36,8 @@ figcaption span{color:var(--suave);font-size:14.5px}
 .lista li::before{content:"✓";position:absolute;left:16px;top:13px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:rgba(143,212,106,.15);color:var(--bom)}
 .lista li.fora::before{content:"✕";background:rgba(239,139,122,.14);color:var(--nao)}
 .lista q{display:block;color:var(--suave);font-size:14.5px;font-style:italic;quotes:"“" "”";margin-bottom:3px}
+.perto{display:grid;gap:14px;margin-top:22px;max-width:1100px}
+.perto img{width:100%}
 .cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:14px}
 .cifra{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:14px 16px}
 .cifra .n{font-family:var(--serifa);font-size:30px;color:var(--ouro2);font-variant-numeric:tabular-nums;line-height:1.15}
@@ -59,64 +61,72 @@ a{color:var(--ouro2)}
 </head>
 <body>
 <main>
-<p class="kicker">Mapa do tldraw · cena 4 da parte 1 · 17/12</p>
-<h1>O mapa de hoje com o que você gostou do A. <em>É este o padrão?</em></h1>
-<p class="lead">Mesmo trecho de 15 segundos (motion, mapa, motion, com você no canto), agora só com duas versões: como está hoje e o padrão misto que você descreveu.</p>
+<p class="kicker">tldraw map · part 1, scene 4 · Dec 17</p>
+<h1>The mixed map, now with rounded tags. <em>Is this the pattern?</em></h1>
+<p class="lead">You said the mixed map was good except for the square tags. They are rounded now, with the same corner as today's tags; nothing else changed. Same 15-second stretch (motion, map, motion, with you in the corner), today's map next to the mixed pattern.</p>
 
 <div class="par">
 <figure>
-<video id="hoje" poster="hoje.jpg" muted playsinline preload="metadata" src="hoje.mp4"></video>
-<figcaption><b>Hoje</b><span>segue o vídeo ao lado, sem som</span></figcaption>
+<video id="hoje" poster="hoje.jpg?v={{VERSAO}}" muted playsinline preload="metadata" src="hoje.mp4?v={{VERSAO}}"></video>
+<figcaption><b>Today</b><span>follows the video on the right, no sound</span></figcaption>
 </figure>
 <figure class="novo">
-<video id="misto" poster="misto.jpg" controls playsinline preload="metadata" src="misto.mp4"></video>
-<figcaption><b>Padrão misto</b><span>o de hoje, maior, com cor em cada parte e as etiquetas</span></figcaption>
+<video id="misto" poster="misto.jpg?v={{VERSAO}}" controls playsinline preload="metadata" src="misto.mp4?v={{VERSAO}}"></video>
+<figcaption><b>Mixed pattern</b><span>today's map, bigger, one color per part, rounded tags on the map</span></figcaption>
 </figure>
 </div>
 <div class="controle">
-<button type="button" class="botao" id="tocar">▶ Tocar os dois juntos</button>
-<button type="button" class="botao leve" id="cheia">Ver o padrão misto em tela cheia</button>
-<p class="nota">O mapa fica na tela do segundo 2 ao 13. Os controles do vídeo da direita mandam nos dois.</p>
+<button type="button" class="botao" id="tocar">▶ Play both together</button>
+<button type="button" class="botao leve" id="cheia">Watch the mixed pattern full screen</button>
+<p class="nota">The map is on screen from second 2 to second 13. The controls of the video on the right drive both.</p>
 </div>
 
-<h2>O que entrou e o que ficou de fora</h2>
+<h2>The tags, up close</h2>
+<p class="lead">The corner radius is measured on the frame as a share of the tag's height. Today's tags measure {{RAIO_HOJE}}%. The square ones you rejected measured {{RAIO_ANTES}}%. The new ones measure {{RAIO}}%.</p>
+<div class="perto">
+<figure><img src="etiquetas-hoje.jpg?v={{VERSAO}}" alt="Today's tags, enlarged: checks, review, lint rules, CI, CD" width="1360" height="164"><figcaption><b>Today</b><span>corner radius {{RAIO_HOJE}}% of the height</span></figcaption></figure>
+<figure class="novo"><img src="etiquetas-misto.jpg?v={{VERSAO}}" alt="The mixed pattern's tags, enlarged: checks, review, lint rules, CI, CD" width="1360" height="176"><figcaption><b>Mixed pattern</b><span>corner radius {{RAIO}}% of the height</span></figcaption></figure>
+</div>
+
+<h2>What went in and what stayed out</h2>
 <ul class="lista">
-<li><q>No A tá maior, mais centralizado</q><strong>Maior e no meio da tela.</strong> O texto passa de {{LETRA_HOJE}} para {{LETRA}} px e o mapa fica centrado na altura.</li>
-<li><q>O A meio preenche mais</q><strong>Menos espaço em aberto.</strong> O mapa ocupa {{OCUPA}}% da área livre do quadro; hoje ocupa {{OCUPA_HOJE}}%.</li>
-<li><q>Os agents com cor roxinha</q><strong>Uma cor por parte.</strong> Agents em roxo, Triggers em laranja, Brakes em verde, as mesmas cores do motion.</li>
-<li><q>As labels ficando</q><strong>Etiquetas no próprio mapa.</strong> Entram uma a uma, na hora em que você fala cada palavra, e ficam.</li>
-<li class="fora"><q>Não gostei dos tracinhos do A</q><strong>Sem a barra colorida ao lado</strong> de cada parte.</li>
-<li class="fora"><strong>Sem movimento novo.</strong> Cada peça aparece como hoje, sem subir nem saltar.</li>
-<li class="fora"><strong>Nada com contorno roxo.</strong> O roxo fica só na letra de "Agents".</li>
+<li><q lang="pt-BR">No A tá maior, mais centralizado</q><strong>Bigger and centered.</strong> The smallest text goes from {{LETRA_HOJE}} to {{LETRA}} px and the map sits in the vertical middle of the frame.</li>
+<li><q lang="pt-BR">O A meio preenche mais</q><strong>Less empty screen.</strong> The map fills {{OCUPA}}% of the free area of the frame; today it fills {{OCUPA_HOJE}}%.</li>
+<li><q lang="pt-BR">Os agents com cor roxinha</q><strong>One color per part.</strong> Agents in purple, Triggers in orange, Brakes in green, the same colors as the motion.</li>
+<li><q lang="pt-BR">As labels ficando</q><strong>Tags on the map itself.</strong> Each one comes in when you say the word, and stays.</li>
+<li><q lang="pt-BR">Gostei mais da primeira, que é mais arredondada</q><strong>Rounded tags, like today's.</strong> Same corner as the tags in today's video; the big square is gone.</li>
+<li class="fora"><q lang="pt-BR">Não gostei dos tracinhos do A</q><strong>No colored bar</strong> next to each part.</li>
+<li class="fora"><strong>No new movement.</strong> Each piece appears the way it does today, without rising or popping.</li>
+<li class="fora"><strong>No purple outline anywhere.</strong> Purple is only the lettering of "Agents".</li>
 </ul>
 
 <div class="cifras">
-<div class="cifra"><div class="n">{{LETRA_HOJE}} <small>→</small> {{LETRA}} <small>px</small></div><p>menor letra do mapa no quadro de 1080 linhas</p></div>
-<div class="cifra"><div class="n">{{OCUPA_HOJE}} <small>→</small> {{OCUPA}}<small>%</small></div><p>da área livre do quadro ocupada pelo mapa</p></div>
-<div class="cifra"><div class="n">{{TINTA_HOJE}} <small>→</small> {{TINTA}}<small>%</small></div><p>do quadro com tinta (o motion tem 16%)</p></div>
-<div class="cifra"><div class="n">{{FALHAS}}</div><p>reprovações nas travas propostas (traço {{TRACO}} px, contraste do texto {{LEITURA}} e do título {{TITULO}} para 1)</p></div>
+<div class="cifra"><div class="n">{{LETRA_HOJE}} <small>→</small> {{LETRA}} <small>px</small></div><p>smallest text on the map, in the 1080-line frame</p></div>
+<div class="cifra"><div class="n">{{OCUPA_HOJE}} <small>→</small> {{OCUPA}}<small>%</small></div><p>of the free area of the frame filled by the map</p></div>
+<div class="cifra"><div class="n">{{TINTA_HOJE}} <small>→</small> {{TINTA}}<small>%</small></div><p>of the frame covered with ink (the motion has 16%)</p></div>
+<div class="cifra"><div class="n">{{FALHAS}}</div><p>failures in the proposed checks (stroke {{TRACO}} px, text contrast {{LEITURA}} to 1, title contrast {{TITULO}} to 1)</p></div>
 </div>
 
-<h2>Sua resposta</h2>
-<form id="escolha" data-lavish-question="padrao-do-mapa" data-voto-itens='["Padrão do mapa"]'>
-<label class="op"><input type="radio" name="resposta" value="confirmo o padrão misto" data-voto-opcao="confirmo o padrão misto"><span><strong>Confirmo.</strong><small>O padrão misto vira o padrão do mapa.</small></span></label>
-<label class="op"><input type="radio" name="resposta" value="quase, ajustar antes" data-voto-opcao="quase, ajustar antes"><span><strong>Quase.</strong><small>Falta ajustar alguma coisa; escrevo abaixo o quê.</small></span></label>
-<label class="op"><input type="radio" name="resposta" value="não, fica o de hoje" data-voto-opcao="não, fica o de hoje"><span><strong>Não.</strong><small>O mapa fica como está hoje.</small></span></label>
-<label class="campo">O que ajustar ou comentar (opcional)<textarea id="ajuste" rows="2"></textarea></label>
-<button type="submit" class="botao" data-voto-avancar disabled>Registrar resposta</button>
+<h2>Your answer</h2>
+<form id="escolha" data-lavish-question="map-pattern" data-voto-itens='["Map pattern"]'>
+<label class="op"><input type="radio" name="resposta" value="confirmed, use the mixed pattern" data-voto-opcao="confirmed, use the mixed pattern"><span><strong>Yes.</strong><small>The mixed pattern becomes the map pattern.</small></span></label>
+<label class="op"><input type="radio" name="resposta" value="almost, adjust first" data-voto-opcao="almost, adjust first"><span><strong>Almost.</strong><small>Something still needs adjusting; I'll write what below.</small></span></label>
+<label class="op"><input type="radio" name="resposta" value="no, keep today's map" data-voto-opcao="no, keep today's map"><span><strong>No.</strong><small>The map stays as it is today.</small></span></label>
+<label class="campo">What to adjust, or any comment (optional)<textarea id="ajuste" rows="2"></textarea></label>
+<button type="submit" class="botao" data-voto-avancar disabled>Record my answer</button>
 <div id="fim" hidden>
-<p>Resposta anotada. Copie o texto abaixo e mande para o chief:</p>
-<textarea data-voto-resumo readonly rows="3" aria-label="Resumo da resposta"></textarea>
-<button type="button" class="botao leve" id="copiar">Copiar</button>
+<p>Answer recorded. Copy the text below and send it to the chief:</p>
+<textarea data-voto-resumo readonly rows="3" aria-label="Answer summary"></textarea>
+<button type="button" class="botao leve" id="copiar">Copy</button>
 </div>
 </form>
 
-<h2>Depois do seu sim</h2>
-<p class="lead">O padrão vira o estilo do mapa no código, e estas travas passam a reprovar sozinhas um mapa fora dele:</p>
+<h2>After your yes</h2>
+<p class="lead">The pattern becomes the map style in the code, and these checks start failing, on their own, any map that leaves it:</p>
 <ul class="travas">
-<li>cores do padrão</li><li>traço de 4 px ou mais</li><li>letra de 26 px ou mais</li><li>contraste do texto e do título</li><li>mesmo fundo do motion</li><li>nada fantasma antes ou depois da hora</li><li class="nova">ocupação mínima do quadro</li><li class="nova">sem barra lateral</li>
+<li>pattern colors only</li><li>stroke of 4 px or more</li><li>text of 26 px or more</li><li>text and title contrast</li><li>same background as the motion</li><li>nothing ghosting before or after its time</li><li class="nova">minimum frame occupancy</li><li class="nova">no side bar</li><li class="nova">rounded tags (a square tag fails)</li><li class="nova">one background color, edge to edge</li><li class="nova">free corner for your camera</li><li class="nova">one new named step per reveal, every piece spoken</li>
 </ul>
-<p class="nota" style="margin-top:22px">O clipe é uma montagem: do primeiro motion para o mapa há um pulo de 70 segundos do vídeo, para caber em 15. No "Hoje", duas etiquetas do mapa sobram 1,2 segundo por cima do motion do fim; no padrão misto elas saem junto com o mapa. Arquivo para abrir no tldraw: <a href="mapa-cena-4-padrao-misto.tldr" download>mapa-cena-4-padrao-misto.tldr</a>.</p>
+<p class="nota" style="margin-top:22px">The clip is a montage: between the first motion and the map it skips 70 seconds of the video, to fit in 15. In "Today", two map labels linger for 1.2 seconds over the closing motion; in the mixed pattern they leave with the map. File to open in tldraw: <a href="mapa-cena-4-padrao-misto.tldr" download>mapa-cena-4-padrao-misto.tldr</a>.</p>
 </main>
 <script>
 const misto = document.getElementById('misto');
@@ -151,16 +161,16 @@ form.addEventListener('submit', evento => {
   const resposta = new FormData(form).get('resposta');
   if (!resposta) return;
   const ajuste = document.getElementById('ajuste').value.trim();
-  resumo.value = 'Padrão do mapa: ' + resposta + (ajuste ? '\nComentário: ' + ajuste : '');
+  resumo.value = 'Map pattern: ' + resposta + (ajuste ? '\nComment: ' + ajuste : '');
   document.getElementById('fim').hidden = false;
-  if (window.lavish && window.lavish.queuePrompt) window.lavish.queuePrompt(resumo.value, { tag: 'choice', text: resumo.value, element: form, data: { question: 'padrao-do-mapa', answer: resposta, comment: ajuste } });
+  if (window.lavish && window.lavish.queuePrompt) window.lavish.queuePrompt(resumo.value, { tag: 'choice', text: resumo.value, element: form, data: { question: 'map-pattern', answer: resposta, comment: ajuste } });
   resumo.focus();
   resumo.select();
 });
 document.getElementById('copiar').addEventListener('click', async () => {
   resumo.select();
   try { await navigator.clipboard.writeText(resumo.value); } catch (erro) { document.execCommand('copy'); }
-  document.getElementById('copiar').textContent = 'Copiado';
+  document.getElementById('copiar').textContent = 'Copied';
 });
 </script>
 </body>
