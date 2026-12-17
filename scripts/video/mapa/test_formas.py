@@ -1,7 +1,9 @@
 import base64
 import math
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.video.mapa import desenho, formas
 
@@ -44,14 +46,25 @@ class MutantesDoLeitor(unittest.TestCase):
         moldura = forma("frame")
         solta = {**forma("geo"), "parentId": "page:z"}
         dentro = forma("geo")
-        doc = {"records": [quadro, moldura, solta, dentro, {"typeName": "binding"}]}
-        self.assertEqual(formas.todas(doc), [moldura, solta, dentro])
+        ancora = forma("geo", meta={"papel": "ancora"})
+        doc = {"records": [quadro, moldura, solta, dentro, ancora, {"typeName": "binding"}]}
+        self.assertEqual(formas.todas(doc), [moldura, solta, dentro, ancora])
+        self.assertTrue(formas.ancora(ancora))
+        self.assertFalse(formas.ancora(dentro))
+        self.assertFalse(formas.ancora(forma("geo", meta={"papel": "titulo"})))
+        self.assertEqual(formas.soltas(dict(doc, records=doc["records"] + [{**ancora, "parentId": "page:z"}])), [solta])
         self.assertEqual(formas.todas({}), [])
         self.assertEqual(formas.molduras(doc), [moldura])
         self.assertEqual(formas.quadros(doc), [quadro])
         self.assertEqual(formas.pecas(doc), [solta, dentro])
         self.assertEqual(formas.pecas(doc, quadro), [dentro])
         self.assertEqual(formas.soltas(doc), [solta])
+
+    def test_mutante_leitura_do_arquivo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "a.tldr"
+            caminho.write_text('{"records": [{"id": "á"}]}', encoding="utf-8")
+            self.assertEqual(formas.ler(caminho), {"records": [{"id": "á"}]})
 
     def test_mutante_texto_e_nome_da_peca(self):
         duas = forma("text", {"richText": {"content": [{"content": [{"text": "ab"}, {"text": "c"}]}, {"content": [{"text": "d"}]}, {}]}})

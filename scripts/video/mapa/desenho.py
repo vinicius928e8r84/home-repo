@@ -105,10 +105,20 @@ class Desenho:
             y = self.etiquetas((x, y + e["etiqueta"]["acima"]), etiquetas, {**base, "cor": parte["cor"], "passo": passo + 2})
         return y + e["coluna"]["entre_partes"], passo + 2 + len(etiquetas)
 
+    def ancoras(self):
+        q = self.e["quadro"]
+        lado = self.e["ancora"]["lado"]
+        cantos = ((0, 0), (q["largura"] - lado, 0), (0, q["altura"] - lado), (q["largura"] - lado, q["altura"] - lado))
+        return [{"x": x, "y": y, "rotation": 0, "isLocked": False, "opacity": 0, "meta": {"papel": "ancora"}, "id": f"shape:ancora-{n}",
+                 "type": "geo", "parentId": PAGINA, "index": f"a{n + 1}", "typeName": "shape",
+                 "props": {"geo": "rectangle", "w": lado, "h": lado, "color": "black", "fill": "none", "dash": "solid", "size": "s", "font": self.e["fonte"],
+                           "align": "middle", "verticalAlign": "middle", "growY": 0, "url": "", "scale": 1, "flipX": False, "flipY": False, "labelColor": "black",
+                           "richText": rico("")}} for n, (x, y) in enumerate(cantos, 1)]
+
     def documento(self, nome):
         fixos = [{"gridSize": 10, "name": "", "meta": {}, "id": "document:document", "typeName": "document"},
                  {"meta": {}, "id": PAGINA, "name": nome, "index": "a1", "typeName": "page"}]
-        return {"tldrawFileFormatVersion": 1, "schema": ler("esquema.json"), "records": fixos + self.formas}
+        return {"tldrawFileFormatVersion": 1, "schema": ler("esquema.json"), "records": fixos + self.ancoras() + self.formas}
 
 
 def css_da_tela(estilo_do_mapa=None):

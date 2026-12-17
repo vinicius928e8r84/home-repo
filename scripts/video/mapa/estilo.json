@@ -1,6 +1,7 @@
 {
  "nota": "Fonte única do estilo do mapa no tldraw: o padrão misto que o dono confirmou em 17/12 (decisão D90). O desenho (desenho.py) e as travas do mapa leem daqui; nenhum número do estilo mora em outro arquivo. As cores e o fundo são os do tema escuro do tldraw, os mesmos do motion (scripts/video/montar/motion.py; o teste confere). As medidas são em px do quadro de 1920x1080; os mínimos são valores de partida. O desenho não usa o frame do tldraw: o frame tem a cor dele (12, 12, 12) e a tela do tldraw outra (16, 16, 17), e depois do zoom apareciam as duas; as peças ficam direto na página e a página que mostra o mapa pinta a tela com fundo.rgb (desenho.css_da_tela). O canto da câmera cobre o recorte real do dono na parte 1 v3.",
  "quadro": {"largura": 1920, "altura": 1080},
+ "ancora": {"lado": 2},
  "fundo": {"rgb": [12, 12, 12], "tolerancia": 2, "borda_px": 24, "borda_fora": 0.002, "tela_do_tldraw": [16, 16, 17]},
  "fonte": "draw",
  "cores": {"black": [242, 242, 242], "grey": [147, 152, 176], "violet": [174, 62, 201], "orange": [247, 103, 7], "green": [9, 146, 104], "red": [224, 49, 49], "blue": [79, 114, 252], "light-blue": [77, 171, 247]},

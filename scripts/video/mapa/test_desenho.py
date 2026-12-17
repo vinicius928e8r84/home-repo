@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 
-from scripts.video.mapa import desenho
+from scripts.video.mapa import desenho, formas
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
@@ -32,7 +32,11 @@ def redondo(valor):
 
 
 def pecas(documento):
-    return [r for r in documento["records"] if r.get("typeName") == "shape" and r["type"] != "frame"]
+    return [r for r in documento["records"] if r.get("typeName") == "shape" and r["type"] != "frame" and r["meta"].get("papel") != "ancora"]
+
+
+def ancoras(documento):
+    return [r for r in documento["records"] if r.get("typeName") == "shape" and r["meta"].get("papel") == "ancora"]
 
 
 def marca(documento):
@@ -46,6 +50,19 @@ class DesenhoDoPadraoMisto(unittest.TestCase):
         self.assertEqual(sem_medida, [])
         self.assertEqual(len(pecas(documento)), 28)
         self.assertEqual(marca(documento), CONFIRMADO)
+
+    def test_quatro_ancoras_invisiveis_nos_cantos_fazem_o_zoom_cair_na_tela_inteira(self):
+        documento, _ = desenho.desenhar(cena_4())
+        quadro, lado = desenho.estilo()["quadro"], desenho.estilo()["ancora"]["lado"]
+        achadas = ancoras(documento)
+        self.assertEqual(sorted((f["x"], f["y"]) for f in achadas),
+                         [(0, 0), (0, quadro["altura"] - lado), (quadro["largura"] - lado, 0), (quadro["largura"] - lado, quadro["altura"] - lado)])
+        self.assertEqual({(f["props"]["w"], f["props"]["h"], f["opacity"], f["isLocked"], f["parentId"]) for f in achadas}, {(lado, lado, 0, False, desenho.PAGINA)})
+        self.assertEqual(len({f["id"] for f in documento["records"] if f.get("typeName") == "shape"}), 32)
+        indices = [f["index"] for f in documento["records"] if f.get("typeName") == "shape"]
+        self.assertEqual(indices, sorted(indices))
+        self.assertEqual(len(set(indices)), 32)
+        self.assertEqual(formas.pecas(documento), [f for f in documento["records"] if f.get("typeName") == "shape" and f not in achadas])
 
     def test_mudar_o_estilo_muda_o_desenho(self):
         estilo = desenho.estilo()

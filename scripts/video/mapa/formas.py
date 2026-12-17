@@ -23,8 +23,12 @@ def quadros(documento):
     return [r for r in documento.get("records", []) if r.get("typeName") == "page"]
 
 
+def ancora(forma):
+    return forma.get("meta", {}).get("papel") == "ancora"
+
+
 def pecas(documento, quadro=None):
-    formas = [f for f in todas(documento) if f["type"] != "frame"]
+    formas = [f for f in todas(documento) if f["type"] != "frame" and not ancora(f)]
     return formas if quadro is None else [f for f in formas if f.get("parentId") == quadro["id"]]
 
 
