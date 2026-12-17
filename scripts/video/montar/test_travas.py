@@ -133,7 +133,11 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         sinal = {"voz": 0, "sala": 40, "db_sala": -58.3, "tom": 0.5, **{k: v for k, v in mais.items() if "__" not in k}}
         rng = np.random.default_rng(7)
         mic = rng.normal(0, sinal["sala"], 20 * self.SR).astype(np.int16)
-        fala = 8000 * np.sin(2 * np.pi * 220.5 * np.arange(5 * self.SR) / self.SR) + rng.normal(0, sinal["voz"], 5 * self.SR)
+        ruido = rng.normal(0, sinal["voz"], 5 * self.SR)
+        if "rajada" in sinal:
+            ruido[:int(sinal["rajada"][0] * self.SR)] = 0
+            ruido[int(sinal["rajada"][1] * self.SR):] = 0
+        fala = 8000 * np.sin(2 * np.pi * 220.5 * np.arange(5 * self.SR) / self.SR) + ruido
         mic[:5 * self.SR] = fala.clip(-32768, 32767).astype(np.int16)
         db = np.full(2000, sinal["db_sala"], dtype=np.float32)
         db[:500] = -15.3
@@ -177,6 +181,13 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         with self.assertRaisesRegex(ErroDeMontagem, rf"trecho 1, recorte por dentro: clique na emenda, um degrau de {degrau} entre duas amostras; a sala em volta e a fala que some ali aceitam {aceito} "):
             self._emenda(cena, **mais)
 
+    def _fala_que_varia(self):
+        seca = dict(sala=0, db_sala=-90.0, voz=2000)
+        self._reprova(self._cena(sala=0, db_sala=-90.0), r"0\.1\d\d\d", r"0\.00\d\d", estalo=0.1, onde=-720)
+        for rajada in ((0.0, 0.1), (0.3, 0.4), (0.44, 0.48)):
+            self._passa(self._cena(rajada=rajada, **seca), estalo=0.1, onde=-720)
+        self._reprova(self._cena(rajada=(0.3, 0.4), **seca), r"0\.5\d\d\d", r"0\.3\d\d\d", estalo=0.5, onde=-720)
+
     def test_mutante_recorte_com_volume_casado_e_sem_clique(self):
         import numpy as np
         from scripts.video.montar.base import ErroDeMontagem
@@ -208,6 +219,7 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         for onde in (-1, 0, 1):
             self._reprova(seca, r"0\.1000", r"0\.0005", estalo=0.1, onde=onde)
 
+        self._fala_que_varia()
         with self.assertRaisesRegex(ErroDeMontagem, "trecho 1, recorte por dentro: nao ha silencio do original perto do recorte"):
             self._emenda(self._cena(som__tom_de_sala__raios=[1.0, 600.0, 1e9]))
 
