@@ -2,4 +2,4 @@
 
 | Trava | O erro que ela impede | O que mede | Limiar | Teste de mutante |
 |---|---|---|---|---|
-| `legenda-uma-linha` (#214) | A legenda sai em duas linhas. Na v2, 126 dos 150 blocos têm duas | Cada bloco de fala do arquivo de legenda: quebra de linha dentro do bloco, e a largura do texto, medida com a fonte do padrão, contra a largura livre da tela | Zero blocos com quebra; nenhum bloco mais largo que 1.800 px (os 1.920 da tela menos as duas margens de 60) | Pôr uma quebra num bloco: reprova. Alongar um bloco além da largura: reprova |
+| `legenda-uma-linha` (#214) | Legenda em duas linhas. Na v2, 126 dos 150 blocos têm duas | Cada bloco de fala do `.ass`: quebra de linha e largura do texto, na fonte do padrão, contra a largura livre da tela | Zero quebras; nenhum bloco acima de 1.800 px (1.480 com o dono no canto); 1,1 s na tela (0,8 s sem pausa) | Quebra num bloco reprova, com bloco e tempo; bloco largo, também (`test_mutante_legenda_em_uma_linha_dentro_da_largura_livre`) |

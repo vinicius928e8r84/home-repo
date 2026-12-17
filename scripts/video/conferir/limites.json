@@ -122,7 +122,10 @@
     "velocidade_maxima": 1.09,
     "altura_maxima_st": 0.5,
     "legenda_bloco_minimo_s": 1.1,
-    "legenda_linhas": 2,
+    "legenda_piso_sem_pausa_s": 0.8,
+    "legenda_arredondamento_s": 0.03,
+    "legenda_linhas": 1,
+    "legenda_largura_px": 1800,
     "repeticao_palavras": 7,
     "legenda_semelhanca": 0.6,
     "parecida_minima": 0.7,
@@ -149,6 +152,18 @@
     "letras_do_motivo": 8,
     "fica_no_video": 0.3
   },
+  "ultima_palavra": {
+    "passo_s": 0.01,
+    "percentil": 90,
+    "abaixo_do_trecho_db": 25.0,
+    "confirma_s": 0.03,
+    "procura_s": 3.0,
+    "rajada_maxima_s": 4.0,
+    "silencio_da_rajada_s": 0.15,
+    "volta_antes_de_s": 0.45,
+    "rajada_ate_s": 0.6,
+    "pausa_de_s": 1.0
+  },
   "parada": {
     "sem_mudanca_s": 6.0,
     "mapa_sem_peca_s": 12.0,
@@ -162,5 +177,14 @@
     "telas_de_mapa": [
       "mapa"
     ]
+    },
+  "nada_some": {
+    "trios_minimos": 0.5,
+    "palavras_curtas": 2,
+    "janela_vezes": 2.0,
+    "janela_minima": 8,
+    "pausa_s": 1.0,
+    "frase_maxima": 25,
+    "ouvida_folga_s": 0.2
   }
 }

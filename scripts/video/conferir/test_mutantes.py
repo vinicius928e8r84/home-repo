@@ -13,6 +13,7 @@ if TEM_NUMPY or NO_CI:
         test_sincronia,
         test_som,
         test_telas,
+        test_ultima_palavra,
     )
     from scripts.video.conferir.base import Relatorio
 
@@ -52,6 +53,12 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(estados(caso.conferencia(caso.trecho(1.0, 3.0), [(1.05, 2.9), (3.1, 4.0)]).itens), ["falha", "falha"])
         self.assertEqual(estados(caso.conferencia(caso.trecho(1.0, 3.0, ","), [(1.2, 2.9), (3.1, 4.0)]).itens), ["falha", "ok"])
         self.rodar_todos(test_bordas.Folgas, test_cortes.Trechos, test_cortes.Enxerto)
+
+    def test_mutante_cauda_da_frase_fora_do_corte(self):
+        caso = test_ultima_palavra.Cauda("test_cada_caso_da_tabela_tem_a_resposta_dele")
+        for nome, db, fim, esperado in test_ultima_palavra.casos():
+            self.assertEqual(caso.conferir(db, ((1.0, fim),))["estado"], esperado, nome)
+        self.rodar_todos(test_ultima_palavra.Cauda)
 
     def test_mutante_compressao_fora_do_padrao(self):
         caso = test_compressao.Trava("test_arquivo_no_padrao_passa_as_tres")
@@ -95,6 +102,22 @@ class MutantesDasTravas(unittest.TestCase):
             self.assertEqual(c.rel.itens[0]["estado"], esperado)
             self.assertNotEqual(c.rel.itens[0]["estado"], "aviso")
         self.rodar_todos(test_fala.Texto)
+
+    def test_mutante_legenda_em_uma_linha_dentro_da_largura_livre(self):
+        caso = test_fala.LegendaEmUmaLinha
+        ok = caso("test_blocos_em_uma_linha_e_dentro_da_largura_passam")
+        self.assertEqual(ok.achados(ok.PEDIDO, ok.CURTO), ([], []))
+        quebra = ok.PEDIDO[:3] + ("to be in place before\\Nyou can turn one on.",)
+        forma, _ = ok.achados(quebra, ok.CURTO)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("00:23.16", forma[0])
+        largo = ok.PEDIDO[:3] + (ok.PEDIDO[3] + ", and then the whole factory starts up by itself, every single time we ask it",)
+        forma, _ = ok.achados(largo, ok.CURTO)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("largura livre", forma[0])
+        pausa = ok.achados(("0:00:30.00", "0:00:30.90", "Fala960", "Then I will show you"), ("0:00:33.00", "0:00:34.50", "Fala960", "how it works"))
+        self.assertEqual(len(pausa[1]), 1)
+        self.rodar_todos(caso)
 
     def test_mutante_tela_parada_fora_da_legenda_e_mapa_sem_peca(self):
         sem_mudanca = test_parada.SemMudanca("test_no_limiar_de_6_s_passa_e_um_quadro_a_mais_reprova")

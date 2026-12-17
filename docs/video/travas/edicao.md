@@ -11,7 +11,7 @@
 - Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte (um trecho todo baixo, ou mudo por mais de 1 s, também reprova).
 - Som e imagem com menos de 40 ms de diferença em cada trecho. O `conferir` mede também o início de cada faixa no arquivo (`start_time`): som atrasado por `-itsoffset` ou por lista de edição reprova mesmo que as amostras estejam no lugar, e a conta do som do vídeo já leva esse atraso.
 - Emenda sem estalo no som e sem pulo na imagem.
-- Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só (`legenda-uma-linha`, abaixo).
+- Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só, dentro da largura livre e com 1,1 s na tela, ou 0,8 s sem pausa (`legenda-uma-linha`, abaixo).
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
 - Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, #211, mede no vídeo pronto; o `montar` já recusa pelo plano, `montar-tela-parada`).
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
@@ -34,6 +34,6 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 - Só a cor da prosódia é aviso. O trecho repetido na fala (estilo 7) é trava: reprova a sequência de 7 palavras dita duas vezes.
 - As travas que o `conferir` já roda estão em [`regras/conferir.json`](../regras/conferir.json), cada uma com o teste de mutante dela em `scripts/video/conferir/test_mutantes.py` (nome `test_mutante_…`): troca de tela, frase do roteiro, as duas folgas, compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e que não vire aviso.
 - Grupo `soltas` (`fala-solta-decidida`, #222): `--soltas decisoes.json` ou `"soltas"` na lista de cortes traz fica ou sai, quem decidiu e o motivo de cada fala fora do roteiro. Reprova a decisão defeituosa (diz qual), a fala sem decisão (a decisão cobre só as palavras que sobrepõe; sobra de 3 palavras ou mais reprova, com a minutagem) e a "fica" fora da lista de cortes ou do vídeo. Regra com `"experimental": true` em `regras/fala.json` sai como "experimental: reprovaria" e não muda o código de saída. Sem o arquivo, não mede. O `lab.py` é ferramenta do chief; o dono vê o lab em página Lavish.
-- Ainda não medido, com issue: legenda de uma linha só (#214, hoje confere até 2 linhas), pausa depois da âncora (#208). As outras travas da retro de 16/12 (os arquivos `retro-…` desta pasta) seguem a construir, cada uma na sua issue.
+- Ainda não medido, com issue: pausa depois da âncora (#208). As outras travas da retro de 16/12 (os arquivos `retro-…` desta pasta) seguem a construir, cada uma na sua issue.
 - `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
 - Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.

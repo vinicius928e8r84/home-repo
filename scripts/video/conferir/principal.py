@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from scripts.video import medir
-from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, solta_parte, som, sincronia, telas
+from scripts.video import aprovado, medir
+from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, nada_some, ouvidos, ouvir, solta_parte, som, sincronia, telas, ultima_palavra
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "aprovado")
 
 
 @dataclass
@@ -24,6 +24,7 @@ class Opcoes:
     legendas: Optional[str] = None
     trechos_saida: Optional[str] = None
     threads: int = 2
+    aprovado: Optional[str] = None
     soltas: Optional[str] = None
 
 
@@ -63,6 +64,7 @@ def etapa_do_som_e_da_fala_no_corte(c):
         som.conferir_emendas(c)
     if c.quer("regras"):
         bordas.conferir_bordas(c)
+        ultima_palavra.conferir_ultima_palavra(c)
         conferir_originais(c)
     if c.quer("sincronia"):
         sincronia.conferir_sincronia(c)
@@ -120,14 +122,29 @@ def etapa_da_fala(c, op):
         trechos = ouvidos.conferir_prosodia(c, ouvido, medidas, mapa)
         if op.trechos_saida:
             ouvidos.cortar(c.video, trechos, op.trechos_saida)
+    return ouvido
+
+
+def etapa_do_aprovado(c, op, ouvido):
+    if not op.aprovado:
+        c.rel.sem_medida("aprovado", "nada some: as falas aprovadas estão no vídeo", "passe --aprovado roteiro/aprovado.json")
+        return
+    try:
+        lido = aprovado.ler(op.aprovado)
+    except ValueError as erro:
+        raise ErroDeConferencia(str(erro)) from erro
+    nada_some.conferir_nada_some(c, ouvido or ouvir.ouvido(c.video, (), op.threads, op.ouvido), lido)
 
 
 def conferir(video, op):
     c = Conferencia(video, op)
     etapa_do_arquivo(c)
     etapa_do_corte(c)
+    ouvido = None
     if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia") or (c.parte is not None and c.quer("soltas")):
-        etapa_da_fala(c, op)
+        ouvido = etapa_da_fala(c, op)
+    if c.quer("aprovado"):
+        etapa_do_aprovado(c, op, ouvido)
     return c.rel
 
 

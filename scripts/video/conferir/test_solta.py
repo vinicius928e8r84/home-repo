@@ -226,7 +226,6 @@ class MutantesDaFalaSolta(unittest.TestCase):
         self.assertIn("experimental: reprovaria", principal.texto_do_relatorio(rel, "v.mp4"))
         self.assertEqual("falha", self.conferir([decisao(POTEIRO)], self.trechos(), experimental=False)[0]["estado"])
         self.assertTrue(regras.experimental("fala-solta-decidida"))
-        self.assertFalse(regras.experimental("nada-some"))
         self.assertFalse(regras.experimental("trava-que-nao-existe"))
         self.assertEqual("experimental", self.conferir([decisao(POTEIRO)], self.trechos(), experimental=None)[0]["estado"])
         with tempfile.TemporaryDirectory() as raiz:

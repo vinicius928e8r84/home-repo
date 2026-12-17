@@ -11,13 +11,13 @@
    "travas": [
     {
      "id": "legenda-uma-linha",
-     "issue": 214,
-     "teste": null
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_legenda_em_uma_linha_dentro_da_largura_livre"
     },
     {
      "id": "montar-legenda-uma-linha",
      "issue": null,
-     "teste": "scripts/video/montar/test_travas.py::LegendaQueSeLe.test_mutante_legenda_em_uma_linha_de_ate_28_caracteres"
+     "teste": "scripts/video/montar/test_travas.py::LegendaQueSeLe.test_mutante_legenda_em_uma_linha_que_cabe_na_largura_livre"
     },
     {
      "id": "montar-legenda-que-se-le",

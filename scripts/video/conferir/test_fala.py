@@ -7,8 +7,9 @@ from unittest import mock
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video.conferir import fala, ouvidos
+    from scripts.video.conferir import fala, ouvidos, uma_linha
     from scripts.video.conferir.base import Relatorio
+    from scripts.video.montar import padrao
 
 ASS = """[Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -46,19 +47,93 @@ class Legenda(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             arq = Path(pasta) / "l.ass"
             arq.write_text(ass, encoding="utf-8")
-            c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(pd=SimpleNamespace(legenda=SimpleNamespace(minimo=1.1))))
+            c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(pd=padrao.carregar()))
             return c, fala.conferir_legenda(c, ouvido, arq)
 
     def test_le_so_os_blocos_de_fala(self):
         c, blocos = self.conferir(ASS, {"palavras": palavras("I built three tools in public and shipped one twelve")})
         self.assertEqual(len(blocos), 2)
         estados = {i["nome"]: i["estado"] for i in c.rel.itens}
-        self.assertEqual(estados["5 legenda em blocos de até 2 linhas e 1,1 s na tela"], "falha")
+        self.assertEqual(estados["5 legenda em uma linha só, dentro da largura livre"], "falha")
+        self.assertEqual(estados["5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois"], "falha")
         self.assertEqual(estados["5 número em destaque na legenda"], "falha")
 
     def test_texto_diferente_da_fala_reprova(self):
         c, _ = self.conferir(ASS, {"palavras": palavras("nothing like that at all today friends")})
         self.assertEqual({i["nome"]: i["estado"] for i in c.rel.itens}["legenda igual à fala, palavra por palavra"], "falha")
+
+
+ESTILOS = """[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Fala960,Noto Sans ExtraBold,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,4.5,2,2,60,60,58,1
+Style: FalaTela,Noto Sans ExtraBold,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,4.5,2,2,0,0,58,1
+Style: Fala800,Noto Sans ExtraBold,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,4.5,2,2,60,380,58,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def ass_de(*blocos):
+    linhas = [f"Dialogue: 0,{ini},{fim},{estilo},,0,0,0,,{{\\fad(80,60)}}{texto}" for ini, fim, estilo, texto in blocos]
+    return ESTILOS + "\n".join(linhas) + "\n"
+
+
+@exige_numpy
+class LegendaEmUmaLinha(unittest.TestCase):
+    PEDIDO = ("0:00:23.16", "0:00:25.00", "Fala960", "to be in place before you can turn one on.")
+    CURTO = ("0:00:30.00", "0:00:31.50", "Fala960", "Then I will show you")
+
+    def achados(self, *blocos):
+        with tempfile.TemporaryDirectory() as pasta:
+            arq = Path(pasta) / "l.ass"
+            arq.write_text(ass_de(*blocos), encoding="utf-8")
+            pd = padrao.carregar()
+            lidos = [b for b in fala.blocos_da_legenda(arq) if b["estilo"].startswith("Fala")]
+            return uma_linha.forma_dos_blocos(lidos, uma_linha.margens_dos_estilos(arq), pd), uma_linha.tempo_dos_blocos(lidos)
+
+    def test_blocos_em_uma_linha_e_dentro_da_largura_passam(self):
+        self.assertEqual(self.achados(self.PEDIDO, self.CURTO), ([], []))
+
+    def test_quebra_dentro_do_bloco_reprova_dizendo_bloco_e_tempo(self):
+        quebrado = self.PEDIDO[:3] + ("to be in place before\\Nyou can turn one on.",)
+        forma, _ = self.achados(quebrado, self.CURTO)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("bloco de 00:23.16: 2 linhas", forma[0])
+        self.assertIn("to be in place before / you can turn one on.", forma[0])
+
+    def test_bloco_mais_largo_que_a_largura_livre_reprova(self):
+        longo = self.PEDIDO[:3] + ("to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it",)
+        forma, _ = self.achados(longo)
+        self.assertEqual(len(forma), 1)
+        self.assertRegex(forma[0], r"bloco de 00:23.16: linha de \d+ px e a largura livre é 1800 px")
+
+    def test_a_largura_livre_vem_do_estilo_do_bloco(self):
+        meio = self.PEDIDO[:2] + ("Fala800", "to be in place before you can turn one on, and then the whole factory starts up by itself")
+        igual = meio[:2] + ("Fala960",) + meio[3:]
+        self.assertEqual(self.achados(igual)[0], [])
+        forma, _ = self.achados(meio)
+        self.assertIn("a largura livre é 1480 px", forma[0])
+
+    def test_o_teto_de_1800_px_vale_mesmo_com_o_estilo_sem_margem(self):
+        larga = self.PEDIDO[:2] + ("FalaTela", "to be in place before you can turn one on, and then the whole factory starts up by itself, ok yes")
+        forma, _ = self.achados(larga)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("a largura livre é 1800 px", forma[0])
+
+    def test_bloco_abaixo_do_piso_de_0_8_s_reprova(self):
+        curto = ("0:00:30.00", "0:00:30.60", "Fala960", "Then I will show you")
+        _, tempo = self.achados(curto, ("0:00:30.60", "0:00:32.00", "Fala960", "how it works"))
+        self.assertEqual(len(tempo), 1)
+        self.assertIn("bloco de 00:30.00: 0.60 s na tela, abaixo do piso de 0.8 s", tempo[0])
+
+    def test_sem_pausa_o_piso_cai_para_0_8_s_e_com_pausa_vale_1_1_s(self):
+        seguido = ("0:00:30.00", "0:00:30.90", "Fala960", "Then I will show you")
+        proximo = ("0:00:30.90", "0:00:32.50", "Fala960", "how it works")
+        self.assertEqual(self.achados(seguido, proximo)[1], [])
+        _, tempo = self.achados(seguido, ("0:00:33.00", "0:00:34.50") + proximo[2:])
+        self.assertEqual(len(tempo), 1)
+        self.assertIn("bloco de 00:30.00: 0.90 s na tela com pausa depois", tempo[0])
 
 
 @exige_numpy

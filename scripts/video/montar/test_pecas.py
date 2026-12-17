@@ -198,25 +198,41 @@ class MapaCheioAteOTrecho(unittest.TestCase):
 
 @exige_numpy
 class LegendaEmUmaLinha(unittest.TestCase):
+    def _palavras(self, texto):
+        return [{"w": w, "t": i * 0.3, "e": i * 0.3 + 0.25} for i, w in enumerate(texto.split())]
+
     def test_bloco_que_cabe_fica_em_uma_linha_so(self):
-        from scripts.video.montar.legenda import _linhas
-        b = [{"w": w} for w in "what was built and you".split()]
-        self.assertEqual(_linhas(b, _pd()), [b])
+        from scripts.video.montar.legenda import partir
+        ws = self._palavras("what was built and you")
+        self.assertEqual(partir(ws, lambda w: 1800, _pd()), [ws])
 
-    def test_bloco_maior_que_a_linha_e_recusado(self):
-        from scripts.video.montar.base import ErroDeMontagem
-        from scripts.video.montar.legenda import _linhas
-        b = [{"w": w} for w in "what was built and you press merge".split()]
-        with self.assertRaisesRegex(ErroDeMontagem, "nao cabe numa linha so"):
-            _linhas(b, _pd())
-
-    def test_partir_nunca_devolve_bloco_maior_que_a_linha(self):
-        from scripts.video.montar.legenda import _tam, partir
+    def test_partir_nunca_devolve_bloco_maior_que_a_largura(self):
+        from scripts.video.montar.legenda import _texto, partir
+        from scripts.video.montar.legenda_largura import largura
         pd = _pd()
-        ws = [{"w": w, "t": i * 0.3, "e": i * 0.3 + 0.25} for i, w in enumerate("Every change goes through the same five steps: explore, approve, implement, review and merge.".split())]
-        blocos = partir(ws, pd.legenda.bloco, pd)
+        ws = self._palavras("Every change goes through the same five steps: explore, approve, implement, review and merge. " * 3)
+        blocos = partir(ws, lambda w: 1000, pd)
         self.assertEqual([w for b in blocos for w in b], ws)
-        self.assertTrue(all(_tam(b) <= pd.legenda.bloco for b in blocos))
+        self.assertGreater(len(blocos), 3)
+        self.assertTrue(all(largura(_texto(b), pd.legenda) <= 1000 for b in blocos))
+
+    def test_palavra_mais_larga_que_a_linha_e_recusada(self):
+        from scripts.video.montar.base import ErroDeMontagem
+        from scripts.video.montar.legenda import partir
+        with self.assertRaisesRegex(ErroDeMontagem, "nao cabe numa linha de 300 px"):
+            partir(self._palavras("see supercalifragilisticexpialidocious now"), lambda w: 300, _pd())
+
+    def test_largura_do_texto_acompanha_o_libass(self):
+        from scripts.video.montar.legenda_largura import largura
+        lg = _pd().legenda
+        self.assertAlmostEqual(largura("Every change goes through the same five steps: explore, approve", lg), 1254, delta=8)
+        self.assertAlmostEqual(largura("So what the hell are we doing here today, honestly?", lg), 997, delta=8)
+
+    def test_largura_livre_vem_das_margens_de_cada_tela(self):
+        from scripts.video.montar.legenda_largura import largura_livre
+        pd = _pd()
+        self.assertEqual(largura_livre(pd), 1800)
+        self.assertEqual(largura_livre(pd, 800), 1480)
 
 
 if __name__ == "__main__":
