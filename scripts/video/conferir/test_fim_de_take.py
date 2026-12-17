@@ -216,10 +216,9 @@ class Cascata:
         return self.achados.pop(0) if self.achados else []
 
 
-def confere_os_casos(teste):
-    for nome, b, c, esperado in casos():
-        teste.assertEqual(veredito(b, c), esperado, nome)
-    teste.assertIsNone(veredito(base(2), cauda(0.5)))
+def casos_errados():
+    erros = [nome for nome, b, c, esperado in casos() if veredito(b, c) != esperado]
+    return erros + ["base curta" for _ in range(1) if veredito(base(2), cauda(0.5)) is not None]
 
 
 @exige_numpy

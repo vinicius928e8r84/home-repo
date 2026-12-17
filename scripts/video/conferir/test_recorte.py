@@ -208,12 +208,11 @@ class Quadros(unittest.TestCase):
         self.assertEqual((medidos, [(t["de"], t["ate"]) for t in trechos]), (9, [(0.0, 0.2), (0.7, 0.9)]))
 
 
-def confere_os_casos(teste):
+def casos_errados():
     reprova = lambda y: recorte.e_mao_cortada(recorte.medir_quadro(y))
-    for nome, y, _reta, eixo, _onde in casos():
-        teste.assertEqual(reprova(y), eixo is not None, nome)
-    teste.assertTrue(reprova(quadro(ESCURO, (1100, 600, 60, 100, CLARO))))
-    teste.assertFalse(reprova(elipse(1130, 650, 30, 50)))
+    erros = [nome for nome, y, _reta, eixo, _onde in casos() if reprova(y) != (eixo is not None)]
+    erros += ["retângulo" for _ in range(1) if not reprova(quadro(ESCURO, (1100, 600, 60, 100, CLARO)))]
+    return erros + ["elipse" for _ in range(1) if reprova(elipse(1130, 650, 30, 50))]
 
 
 PADRAO = SimpleNamespace(telas={})

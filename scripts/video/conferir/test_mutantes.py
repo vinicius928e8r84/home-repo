@@ -176,11 +176,11 @@ class MutantesDasTravas(unittest.TestCase):
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
 
     def test_mutante_mao_do_dono_cortada_em_reta(self):
-        test_recorte.confere_os_casos(self)
+        self.assertEqual(test_recorte.casos_errados(), [])
         self.rodar_todos(test_recorte.Recorte, test_recorte.Trechos, test_recorte.Quadros, test_recorte.Conferir, test_cinza.QuadrosEmCinza)
 
     def test_mutante_rosto_fora_do_lugar_no_fim_do_take(self):
-        test_fim_de_take.confere_os_casos(self)
+        self.assertEqual(test_fim_de_take.casos_errados(), [])
         self.rodar_todos(test_fim_de_take.Medida, test_fim_de_take.Quadros, test_fim_de_take.Detectar, test_fim_de_take.Achar, test_fim_de_take.Conferir)
 
     def test_mutante_aceleracao_por_trecho_acima_do_teto_ou_toda_no_teto(self):
