@@ -17,6 +17,11 @@ DEFEITOS = {
     "unico": {
         "resumo nunca escrito": (("document.getElementById('estado').textContent = ", "void "),),
     },
+    "roteiro": {
+        "página sem o resultado do voz": (("data-voz-resultado ", ""),),
+        "voz com acusações": (('data-acusacoes="0"', 'data-acusacoes="393"'),),
+        "sha256 do mapa quebrado": (('81dec5c"', '81dec5"'),),
+    },
 }
 
 

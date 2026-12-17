@@ -6,12 +6,16 @@ import sys
 from scripts.video import (
     candidatas,
     candidatas_entrada,
+    comentarios,
     folhas,
     folhas_imagem,
     inventario,
     medir,
+    portao,
     prosodia_texto,
+    rascunho,
     registro,
+    rodadas,
     voz,
     voz_congelar,
 )
@@ -20,6 +24,13 @@ from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
 
 USO = "python -m scripts.video"
+DO_LACO = {"comentarios": comentarios, "portao": portao, "rascunho": rascunho, "rodadas": rodadas}
+AJUDA_DO_LACO = {
+    "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
+    "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
+    "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",
+    "rodadas": "rodadas e minutos de leitura do roteiro por parte (rodadas --help)",
+}
 
 
 def construir_parser():
@@ -69,6 +80,8 @@ def construir_parser():
     fol.add_argument("--parte", help="pasta da parte: grava uma linha candidata de cada tentativa no registro")
     conferir_uso.adicionar(comandos)
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
+    for nome, ajuda in AJUDA_DO_LACO.items():
+        comandos.add_parser(nome, help=ajuda, add_help=False)
     return parser
 
 
@@ -208,5 +221,7 @@ def main(argv):
     os.nice(19)
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
+    if argv[:1] and argv[0] in DO_LACO:
+        return DO_LACO[argv[0]].main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)

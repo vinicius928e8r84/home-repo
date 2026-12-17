@@ -1,9 +1,10 @@
 import argparse
+import functools
 import os
 import sys
 import tempfile
 
-from scripts.video import votar_navegador, votar_regras
+from scripts.video import votar_navegador, votar_regras, votar_roteiro
 from scripts.video.votar_mutantes import DEFEITOS, FIXTURES, PASTA, mutante
 
 USO = "python -m scripts.video.votar"
@@ -13,9 +14,16 @@ def escrever(texto, destino=None):
     (destino or sys.stdout).write(texto + "\n")
 
 
-def verificar(origem):
+def percorrer(alvo, roteiro=False, mapa=None):
+    resultado = votar_regras.percorrer(alvo)
+    resultado["problemas"] = resultado["problemas"] + votar_roteiro.faltas(alvo, roteiro, mapa)
+    return resultado
+
+
+def verificar(origem, roteiro=False, mapa=None):
+    funcao = functools.partial(percorrer, roteiro=roteiro, mapa=mapa)
     with votar_navegador.endereco_da_pagina(origem) as url:
-        return votar_navegador.com_pagina(url, votar_regras.percorrer, not votar_navegador.escrita_permitida(origem))
+        return votar_navegador.com_pagina(url, funcao, not votar_navegador.escrita_permitida(origem))
 
 
 def relatorio(origem, resultado):
@@ -30,11 +38,11 @@ def relatorio(origem, resultado):
     return "\n".join(linhas)
 
 
-def comando_verificar(origens):
+def comando_verificar(origens, opcoes=None):
     saida = 0
     for origem in origens:
         try:
-            resultado = verificar(origem)
+            resultado = verificar(origem, **(opcoes or {}))
         except (FileNotFoundError, votar_navegador.AmbienteSemNavegador) as erro:
             escrever(f"votar: {erro}", sys.stderr)
             return 2
@@ -65,9 +73,18 @@ def comando_autoteste():
     return 1 if erros else 0
 
 
+def opcoes_do_roteiro(args):
+    if not (args.roteiro or args.mapa):
+        return {}
+    mapa = votar_roteiro.sha256_do_arquivo(args.mapa) if args.mapa else None
+    return {"roteiro": args.roteiro or bool(args.mapa), "mapa": mapa}
+
+
 def construir_parser():
     parser = argparse.ArgumentParser(prog=USO, description="Vota até o fim numa página de voto do dono e exige o resumo (docs/pagina-de-voto.md)")
     parser.add_argument("origens", nargs="*", help="URL, pasta (com index.html) ou arquivo .html da página de voto")
+    parser.add_argument("--roteiro", action="store_true", help="a página é de roteiro: exige o resultado do voz com 0 acusações (as que têm data-pagina=\"roteiro\" já são tratadas assim)")
+    parser.add_argument("--mapa", help="mapa_fala.json da página de roteiro: o sha256 do selo precisa ser o dele")
     parser.add_argument("--autoteste", action="store_true", help=f"prova a trava no Chromium com as páginas de {PASTA}: a boa passa e o defeito de 16/12 reprova")
     return parser
 
@@ -79,8 +96,8 @@ def main(argv):
         escrever(f"votar: diga a página ({USO} <url|pasta>) ou use --autoteste", sys.stderr)
         return 2
     try:
-        return comando_autoteste() if args.autoteste else comando_verificar(args.origens)
-    except votar_navegador.AmbienteSemNavegador as erro:
+        return comando_autoteste() if args.autoteste else comando_verificar(args.origens, opcoes_do_roteiro(args))
+    except (votar_navegador.AmbienteSemNavegador, FileNotFoundError) as erro:
         escrever(f"votar: {erro}", sys.stderr)
         return 2
 
