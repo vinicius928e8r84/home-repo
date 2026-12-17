@@ -20,7 +20,7 @@ O painel conta os comentários que se repetem de uma parte para outra, e a meta 
 
 ## O registro das regras do dono
 
-Toda regra dele tem uma entrada em [`regras.json`](regras.json): o `id`, a `frase` dele, a `data`, a `fonte` e as `travas` que a garantem. Cada trava traz o `teste` de mutante que a prova, ou a `issue` enquanto está a construir. O teste de mutante estraga a entrada e exige que a trava reprove; o nome dele começa com `test_mutante_` e ele roda no CI da issue que constrói a trava; o CI reprova o teste citado que não existe.
+Toda regra dele tem uma entrada em [`regras.json`](regras.json), ou, nas etapas antes da edição, em [`regras-antes-da-edicao.json`](regras-antes-da-edicao.json): o `id`, a `frase` dele, a `data`, a `fonte` e as `travas` que a garantem. Desde 17/12, a regra traz também a `etapa` do vídeo (`roteiro`, `prosodia`, `treino`, `teleprompter`, `mapa-tldraw`, `processo` ou `edicao`) e `vezes`, quantas vezes o dono disse a regra; sem os dois campos, vale `edicao` e uma vez. Etapa fora da lista ou `vezes` menor que 1 reprova no CI. Cada trava traz o `teste` de mutante que a prova, ou a `issue` enquanto está a construir. O teste de mutante estraga a entrada e exige que a trava reprove; o nome dele começa com `test_mutante_` e ele roda no CI da issue que constrói a trava; o CI reprova o teste citado que não existe.
 
 O que o código não mede fica na regra como `so_ouvido`, com o motivo escrito. Hoje são três: se a mistura de mapa e motion ficou boa, quando o tempo de tela de uma animação passa a ser exagero, e se o motion novo das cinco etapas agrada.
 
