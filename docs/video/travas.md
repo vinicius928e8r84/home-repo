@@ -70,7 +70,7 @@ No carimbo da sessão:
 
 - As 3 regras do dono: a tela só troca quando o roteiro pede; toda frase gravada está no corte; 0,15 s de folga antes da primeira palavra e 0,30 s depois da última, medidos no som.
 - Toda fala de `soltas`, em `roteiro/aprovado.json`, tem escolha, como as frases do roteiro (a construir com `nada-some`).
-- O som logo depois do fim de cada trecho não traz a cauda da frase (`ultima-palavra`, roda no `conferir`, grupo `regras`).
+- O som logo depois do fim de cada trecho não traz a cauda da frase (`ultima-palavra`, no `conferir`).
 - Toda frase tem escolha, e nenhum trecho cai sobre outro.
 - A duração do trecho combina com o número de palavras.
 - Desempate por prosódia: entre tentativas completas, a escolhida é a de melhor prosódia, ou o motivo diz por que não.
@@ -112,7 +112,7 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 - A folga de fim vale em todo corte, também no meio da frase (emenda `,`): o corte que deixa a fala colada reprova; só não vale onde o trecho seguinte continua a mesma gravação sem cortar nada. O tom de sala listado é o que o vídeo tem de fato (todo fim que ganhou enxerto, com os segundos).
 - As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova e vai listado com a minutagem; o `montar` só o lista como "começo curto", o `conferir` o reprova. Folga de fim completada com tom de sala do próprio original passa e vem listada.
 - Só a cor da prosódia é aviso. O trecho repetido na fala (estilo 7) é trava: reprova a sequência de 7 palavras dita duas vezes.
-- As travas que o `conferir` já roda estão em [`regras.json`](regras.json), cada uma com o teste de mutante dela em `scripts/video/conferir/test_mutantes.py` (nome `test_mutante_…`): troca de tela, frase do roteiro, as duas folgas, a cauda da última palavra (`ultima-palavra`, no grupo `regras`: lê o som do microfone do original, `trabalho/fontes/*/db10ms.npy`, logo depois do fim de cada trecho), compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e que não vire aviso.
+- As travas que o `conferir` já roda estão em [`regras.json`](regras.json), cada uma com o teste de mutante dela em `scripts/video/conferir/test_mutantes.py` (nome `test_mutante_…`): troca de tela, frase do roteiro, as duas folgas, a cauda da última palavra, compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e que não vire aviso.
 - Ainda não medido, com issue: tela parada fora da faixa da legenda (#211), legenda de uma linha só (#214, hoje confere até 2 linhas), pausa depois da âncora (#208). As outras travas de [`travas-retro.md`](travas-retro.md) seguem a construir, cada uma na sua issue.
 - `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
 - Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.
