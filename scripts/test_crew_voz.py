@@ -18,6 +18,20 @@ class PedidoDeRoteiroCitaAVoz(CrewCase):
             self.assertEqual(caught.exception.step, "voz")
             self.assertIn(VOZ, str(caught.exception))
         self.assertEqual(self.herdr.launched, {})
+        self.caso_palavra_inteira_tipo_contexto_e_citacao()
+
+    def caso_palavra_inteira_tipo_contexto_e_citacao(self):
+        voz = self.crew.module("crew_voz")
+        voz.recusar_sem_a_voz("roteiro233", "implement", "do it", None)
+        voz.recusar_sem_a_voz("job", "implement", "write the roteiro", None)
+        voz.recusar_sem_a_voz("roteiro", "implement", "Read %s" % VOZ, None)
+        voz.recusar_sem_a_voz("roteiro", "implement", "do it", ["x", VOZ])
+        voz.recusar_sem_a_voz("job", "implement", "do it", None)
+        for tipo in ("treino", "mapa-de-fala"):
+            with self.assertRaises(self.crew.Fail):
+                voz.recusar_sem_a_voz("job", tipo, "do it", ["x"])
+        with self.assertRaises(self.crew.Fail):
+            voz.recusar_sem_a_voz("roteiro", "implement", "cite conteudo/outra-voz.md", ["x"])
 
     def test_o_tipo_do_worker_tambem_conta(self):
         voz = self.crew.module("crew_voz")

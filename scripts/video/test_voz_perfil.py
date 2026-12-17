@@ -39,6 +39,25 @@ class PerfilDaParte(unittest.TestCase):
         self.caso_os_limites_vem_do_arquivo_e_nao_do_codigo()
         self.caso_cena_sem_palavra_de_apoio_diz_a_cena_e_as_palavras()
         self.caso_a_pergunta_conta_com_aspas_e_parenteses_no_fim()
+        self.caso_a_mediana_nao_e_a_media_e_os_limites_do_perfil_valem()
+        self.caso_a_palavra_de_apoio_vale_em_qualquer_ponto_da_cena()
+
+    def caso_a_mediana_nao_e_a_media_e_os_limites_do_perfil_valem(self):
+        frases = [frase(100)] + [frase(5, pergunta=n == 0) for n in range(9)]
+        self.assertEqual(regras([cena(1, *frases[:5]), cena(2, *frases[5:])]), set())
+        outro = copy.deepcopy(PERFIL)
+        outro["fala"]["frase"]["p25"] = 6
+        self.assertEqual(regras(dez(tamanho=5), outro), {"perfil-mediana"})
+        self.assertEqual(regras(dez(tamanho=5)), set())
+        outro = copy.deepcopy(PERFIL)
+        outro["parte"]["longa_parte_max"] = 0.5
+        self.assertEqual(regras(dez(longas=3)), {"perfil-longas"})
+        self.assertEqual(regras(dez(longas=3), outro), set())
+
+    def caso_a_palavra_de_apoio_vale_em_qualquer_ponto_da_cena(self):
+        self.assertEqual(voz_perfil.medidas([cena(1, "Look at the file.", "So we go.")])["sem_apoio"], [])
+        self.assertEqual(voz_perfil.medidas([cena(1, "Look at the file.", "We go.")])["sem_apoio"], [1])
+        self.assertFalse(voz_perfil.e_pergunta("Why? Because it works."))
 
     def caso_parte_limpa_passa_e_cada_numero_do_perfil_reprova(self):
         self.assertEqual(regras(dez()), set())

@@ -33,6 +33,26 @@ class TermoExplicadoAntes(unittest.TestCase):
         self.assertIn("'callers'", achado.detalhe)
         self.assertIn("cena 1", achado.detalhe)
         self.assertIn("cena 2", achado.detalhe)
+        self.caso_nome_do_curso_sem_glossario_reprova_e_a_excecao_vale_so_para_a_definicao_de_outro()
+        self.caso_plural_e_ja_explicado()
+
+    def caso_nome_do_curso_sem_glossario_reprova_e_a_excecao_vale_so_para_a_definicao_de_outro(self):
+        for nome in ("popup", "panel", "book reader"):
+            achados = roteiro_termos.conferir([cena(1, f"Look at the {nome}.")], [])
+            self.assertEqual([(a.regra, a.onde) for a in achados], [("termo-fora-do-glossario", "c1")], nome)
+            self.assertIn(f"'{nome}'", achados[0].detalhe)
+        entradas = [{"termo": "module", "definicao": DEF_MODULE}, {"termo": "interface", "definicao": "The interface is what you must know."}]
+        self.assertEqual(sem_curso([cena(1, DEF_MODULE, "The interface is what you must know.")], entradas), [])
+        usado = [cena(1, "Look at the interface.", DEF_MODULE, "The interface is what you must know.")]
+        self.assertEqual([a.regra for a in sem_curso(usado, entradas)], ["termo-antes-da-definicao"])
+
+    def caso_plural_e_ja_explicado(self):
+        antes = [cena(1, "Each caller keeps going.", DEF_CALLERS)]
+        self.assertEqual([a.regra for a in sem_curso(antes, glossario())], ["termo-antes-da-definicao"])
+        self.assertEqual(sem_curso(antes, glossario(ja_explicado=True)), [])
+        self.assertEqual([a.regra for a in sem_curso(antes, glossario(ja_explicado=False))], ["termo-antes-da-definicao"])
+        modulos = [cena(1, "The modules run.", DEF_MODULE)]
+        self.assertEqual([a.regra for a in sem_curso(modulos, [{"termo": "module", "definicao": DEF_MODULE}])], ["termo-antes-da-definicao"])
 
     def test_a_propria_frase_da_definicao_conta_como_explicar_antes_do_uso(self):
         self.assertEqual(sem_curso([cena(1, DEF_CALLERS)], glossario()), [])

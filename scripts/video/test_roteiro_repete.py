@@ -24,6 +24,21 @@ class ExplicacaoRepetida(unittest.TestCase):
         self.assertEqual((achado.onde, achado.regra), ("c2-p2", "roteiro-repetido"))
         self.assertIn("c1-p1 (cena 1)", achado.detalhe)
         self.assertIn("100%", achado.detalhe)
+        self.caso_limites_e_pontos_que_contam()
+
+    def caso_limites_e_pontos_que_contam(self):
+        dados = {"trios_minimos_do_ponto": 3, "repeticao_acima_de": 1.0}
+        duas = [cena(1, EXPLICACAO), cena(2, EXPLICACAO)]
+        self.assertEqual(roteiro_repete.repetidos(duas, dados), [])
+        self.assertEqual(roteiro_repete.repetidos(duas, {**dados, "trios_minimos_do_ponto": 99}), [])
+        self.assertEqual(len(roteiro_repete.repetidos(duas, {**dados, "repeticao_acima_de": 0.9})), 1)
+        self.assertEqual(roteiro_repete.repetidos([cena(1, EXPLICACAO, EXPLICACAO)]), [])
+        self.assertEqual(roteiro_repete.repetidos([cena(1, EXPLICACAO), cena(2, EXPLICACAO, fecho=True)]), [])
+        self.assertEqual(roteiro_repete.repetidos([cena(1, "Delete the module."), cena(2, "Delete the module.")]), [])
+        longo = EXPLICACAO + " Then the second file reads another long configuration, and the worker writes everything into a separate report."
+        achado = roteiro_repete.repetidos([cena(1, EXPLICACAO), cena(2, longo)])[0]
+        self.assertIn("100%", achado.detalhe)
+        self.assertEqual(roteiro_repete.repetidos([cena(1, longo), cena(2, EXPLICACAO)])[0].regra, "roteiro-repetido")
 
     def test_mutante_reescrever_a_mesma_explicacao_com_outras_palavras_de_ligacao_reprova(self):
         reescrita = "So, deleting the module shows if the complexity disappears or returns inside every single caller, okay."
@@ -56,6 +71,15 @@ class UmVideoSo(unittest.TestCase):
         self.assertEqual(self.achados("Run the counterpart two times."), [])
         self.assertIn("'part two'", achado.detalhe)
         self.assertIn("Now, in part two, we build it.", achado.detalhe)
+        self.caso_maiuscula_borda_e_lista_do_arquivo()
+
+    def caso_maiuscula_borda_e_lista_do_arquivo(self):
+        self.assertEqual([a.regra for a in self.achados("Part two is next.")], ["um-video-so"])
+        self.assertEqual([a.regra for a in self.achados("See PART TWO.")], ["um-video-so"])
+        self.assertEqual(self.achados("The part twofold way."), [])
+        outro = {"partes": ["episode nine"]}
+        self.assertEqual(roteiro_repete.falas_em_partes([cena(1, "Now part two.")], outro), [])
+        self.assertEqual([a.regra for a in roteiro_repete.falas_em_partes([cena(1, "See Episode Nine.")], outro)], ["um-video-so"])
 
     def test_outras_formas_de_citar_partes_reprovam(self):
         for texto in ("This is Part 1.", "See the next video.", "In the next part we go.", "The second part is harder."):
