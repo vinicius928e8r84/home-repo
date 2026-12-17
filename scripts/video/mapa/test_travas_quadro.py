@@ -78,6 +78,15 @@ class MutantesDoQuadro(unittest.TestCase):
         self.um(self.achados(trava, pintar(quadro(), (0, 500, 8, 8), BRANCO)), "borda esquerda", "0.2%")
         camera = pintar(pintar(quadro(), (1896, 700, 24, 380), BRANCO), (1300, 1056, 620, 24), BRANCO)
         self.assertEqual(self.achados(trava, camera), [])
+        self.um(self.achados(trava, pintar(quadro(), (200, 0, 600, 1), (30, 30, 30))), "borda de cima: 1.3%")
+        cantos = {(0, 0, 46, 24): ("borda de cima: 2.4%", "borda esquerda: 2.2%"), (0, 1056, 30, 24): ("borda de baixo: 2.6%", "borda esquerda: 2.2%"),
+                  (1874, 0, 46, 24): ("borda de cima: 2.4%", "borda direita: 3.4%")}
+        for canto, esperado in cantos.items():
+            with self.subTest(canto=canto):
+                vistos = self.achados(trava, pintar(quadro(), canto, (30, 30, 30)))
+                self.assertEqual([achado.split(" com outra cor")[0] for achado in vistos], list(esperado))
+        no_limite = dict(self.estilo, fundo=dict(self.estilo["fundo"], borda_fora=64 / (24 * 1080)))
+        self.assertEqual(travas_quadro.borda_a_borda(pintar(quadro(), (0, 500, 8, 8), BRANCO), no_limite), [])
 
     def test_mutante_mapa_pequeno_no_quadro(self):
         trava = "mapa-ocupacao-minima"
@@ -95,6 +104,10 @@ class MutantesDoQuadro(unittest.TestCase):
         self.um(self.achados(trava, quadro(blocos=())), "o mapa ocupa 0%")
         apagado = pintar(mapa(900, 560), (250, 800, 900, 20), (50, 50, 50))
         self.um(self.achados(trava, apagado), "o mapa ocupa 29%")
+        self.um(self.achados(trava, pintar(mapa(900, 560), (250, 800, 900, 20), (52, 52, 52))), "o mapa ocupa 29%")
+        self.assertEqual(self.achados(trava, pintar(mapa(900, 560), (250, 800, 900, 20), (53, 53, 53))), [])
+        no_limite = dict(self.estilo, minimos=dict(self.estilo["minimos"], ocupacao=travas_quadro.ocupacao(mapa(900, 700), self.estilo)))
+        self.assertEqual(travas_quadro.ocupacao_minima(mapa(900, 700), no_limite), [])
         na_camera = pintar(pintar(mapa(900, 560), (1500, 1000, 100, 50), BRANCO), (600, 950, 100, 50), BRANCO)
         self.um(self.achados(trava, na_camera), "o mapa ocupa 29%")
 
@@ -132,6 +145,8 @@ class MutantesDoQuadro(unittest.TestCase):
         self.assertEqual(achados(pintar(quadro(), (260, 300, 150, 40), (40, 40, 40))), [])
         self.assertEqual(achados(pintar(quadro(), (470, 592, 150, 88), (40, 40, 40))), [])
         self.um(travas_quadro.conferir(pintar(quadro(), (260, 600, 150, 40), (40, 40, 40)), self.estilo, escondidas), "mapa-sem-fantasma: 'Brakes'")
+        no_canto = pintar(quadro(), (0, 0, 50, 50), (40, 40, 40))
+        self.um(travas_quadro.fantasma(no_canto, [("'fora'", (-10, -10, 60, 60))], self.estilo), "'fora': 2500 px")
         pela_metade = quadro(blocos=((250, 90, 20, 20), (1230, 500, 20, 20)))
         self.um(travas_quadro.conferir(pela_metade, self.estilo), "mapa-ocupacao-minima")
         self.assertEqual(travas_quadro.conferir(pela_metade, self.estilo, escondidas), [])
