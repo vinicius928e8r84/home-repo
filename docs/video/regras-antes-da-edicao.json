@@ -491,7 +491,27 @@
     {
      "id": "quadro-tela-cheia",
      "issue": 237,
-     "teste": null
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_frame_no_mapa_e_peca_para_fora_da_tela"
+    },
+    {
+     "id": "fundo-de-borda-a-borda",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_borda_de_outra_cor_em_cada_lado"
+    },
+    {
+     "id": "mapa-ocupacao-minima",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_mapa_pequeno_no_quadro"
+    },
+    {
+     "id": "peca-fora-da-camera",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_peca_do_mapa_embaixo_da_camera_do_rosto"
+    },
+    {
+     "id": "canto-da-camera-livre",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_peca_embaixo_da_camera"
     }
    ]
   },
@@ -509,7 +529,32 @@
     {
      "id": "paleta-do-mapa",
      "issue": 237,
-     "teste": null
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_paleta_cor_recheio_letra_e_cor_de_cada_parte"
+    },
+    {
+     "id": "mapa-traco-e-letra",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_traco_fino_e_letra_pequena"
+    },
+    {
+     "id": "mapa-contraste",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_contraste_do_texto_e_do_titulo"
+    },
+    {
+     "id": "mapa-fundo-do-motion",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_fundo_diferente_do_fundo_do_motion"
+    },
+    {
+     "id": "mapa-sem-barra-lateral",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_barra_ao_lado_da_parte"
+    },
+    {
+     "id": "etiqueta-arredondada",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_etiqueta_quadrada_ou_de_outro_raio"
     }
    ]
   },
@@ -527,7 +572,17 @@
     {
      "id": "peca-do-mapa-tem-fala",
      "issue": 237,
-     "teste": null
+     "teste": "scripts/video/mapa/test_travas_fala.py::MutantesDaFala.test_mutante_peca_sem_fala_e_passo_fora_da_ordem_das_falas"
+    },
+    {
+     "id": "um-passo-por-revelacao",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_dois_nomes_novos_no_mesmo_passo"
+    },
+    {
+     "id": "mapa-sem-fantasma",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_peca_apagada_antes_do_passo"
     }
    ]
   }
