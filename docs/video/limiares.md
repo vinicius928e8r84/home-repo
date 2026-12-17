@@ -25,3 +25,14 @@ O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, ac
 | `rosto-fora-do-lugar`: desvio do rosto nos últimos 0,4 s do take | 0,2 largura de rosto | `fim-de-take` (#244) |
 
 O `corte-seco-nivel` exige fala forte dos dois lados do corte: 33 pontos na v3, o primeiro em 04:47,3 (o corte que o dono ouviu). Os pontos de 05:10,9, 05:29,3 e 05:43,4 têm um lado forte e o outro com queda ou subida de 12 dB ou mais (cauda ou ataque): não entram.
+
+## Valores de partida da `nada-some` (#209)
+
+Valem até o dono calibrar. A trava procura cada fala por trios de palavras seguidas, dentro de uma janela do vídeo novo, para trios soltos pelo vídeo inteiro não bastarem.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `trios_minimos`: trios da fala achados no vídeo novo | 50% ou mais | `nada-some` (#209) |
+| `palavras_curtas`: fala curta, que pede a sequência inteira | 2 palavras ou menos | `nada-some` (#209) |
+| `janela_vezes` e `janela_minima`: tamanho da janela em que os trios contam | 2 vezes as palavras da fala, no mínimo 8 palavras | `nada-some` (#209) |
+| `pausa_s` e `frase_maxima`: como o congelamento parte a edição aprovada em falas | pausa de 1 s, ou 25 palavras | `nada-some` (#209) |
