@@ -10,7 +10,9 @@ if TEM_NUMPY or NO_CI:
         test_cortes,
         test_fala,
         test_fundo,
+        test_mapa_e_motion,
         test_parada,
+        test_pausa,
         test_revelacao,
         test_sincronia,
         test_som,
@@ -176,3 +178,20 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(test_revelacao.cursor.trechos_da_seta([(0, 0), (5, 0)], 10), [(0.0, 0.6)])
         self.assertEqual(len(test_revelacao.cursor.trechos_da_seta([(0, 0), (6, 0)], 10)), 2)
         self.rodar_todos(test_revelacao.Cursor)
+
+    def test_mutante_pausa_curta_depois_da_ancora_ou_da_piada(self):
+        conferir, com_pausa = test_pausa.conferir, test_pausa.com_pausa
+        self.assertEqual(conferir(com_pausa(0.5))["estado"], "ok")
+        self.assertEqual(conferir(com_pausa(0.3))["estado"], "falha")
+        self.assertEqual(conferir(com_pausa(0.3), marcas=[(2, "piada", "the repo is.")])["estado"], "falha")
+        self.rodar_todos(test_pausa.PausaDepoisDaAncora)
+
+    def test_mutante_cena_de_mapa_so_com_revelacao_ou_so_com_motion(self):
+        cena, avaliar = test_mapa_e_motion.cena, test_mapa_e_motion.avaliar
+        self.assertEqual(avaliar({2: cena()})[0], [])
+        self.assertEqual(len(avaliar({2: cena(motions=())})[0]), 1)
+        self.assertEqual(len(avaliar({2: cena(revelacao=0)})[0]), 1)
+        self.assertEqual(avaliar({2: cena(motions=())}, removidas=["cenas/2"])[0], [])
+        self.assertEqual(len(avaliar({2: cena(cheio=0.42)})[0]), 1)
+        self.assertEqual(avaliar({2: cena(cheio=0.38)})[0], [])
+        self.rodar_todos(test_mapa_e_motion.Cenas, test_mapa_e_motion.NoVideo, test_mapa_e_motion.DoPlano, test_mapa_e_motion.Conferir)

@@ -164,6 +164,18 @@
     "rajada_ate_s": 0.6,
     "pausa_de_s": 1.0
   },
+  "pausa": {
+    "minima_s": 0.5,
+    "confirma_s": 0.03,
+    "procura_s": 0.3,
+    "ultimas_palavras": 4,
+    "cobertura_minima": 0.5
+  },
+  "mapa_e_motion": {
+    "mapa_fracao_da_cena": 0.5,
+    "antes_s": 0.2,
+    "depois_s": 0.4
+  },
   "parada": {
     "sem_mudanca_s": 6.0,
     "mapa_sem_peca_s": 12.0,

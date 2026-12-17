@@ -49,7 +49,7 @@ Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, per
 | `soltas` | As falas fora do roteiro que ficam: perguntas, comentários, o crédito dito. Fala fora do roteiro não sai sem decisão registrada (trava `fala-solta-decidida`, #222). Cada uma com o texto, o tempo no original e a frase do roteiro que vem antes dela | `nada-some`; `candidatas`, que passa a achar as tentativas dela; o pedido do garimpo |
 | `animacoes` | As animações que o dono aprovou, cada uma presa a uma `deixa` (as palavras da fala em que ela entra), com o que mostra, de onde veio, o tempo mínimo na tela (`min_s`), o tempo que a última peça fica antes de sair (`assenta_s`) e os arquivos de que precisa (`materiais`, cada um com sha256). A revelação do mapa de uma cena também é uma animação: no lugar de `min_s`, ela diz quantas `pecas` tem | `animacao-aprovada`, `material-presente` |
 | `visuais` | O que uma fala cita e pede imagem: a logo do produto citado (só na primeira citação de cada cena; nas seguintes, pelo menos uma com visual variado), a demonstração do produto explicado, a peça de crédito | `visual-da-mencao`, `material-presente` |
-| `remocoes` | O que o dono mandou tirar. `alvo` é `lista/id`, ou `falas/<n>` para uma fala da edição aprovada | Todas: o que está aqui não reprova |
+| `remocoes` | O que o dono mandou tirar. `alvo` é `lista/id`, `falas/<n>` para uma fala da edição aprovada, ou `cenas/<n>` para uma cena de mapa que o dono manda ficar só com a revelação ou só com o motion (`mapa-e-motion`) | Todas: o que está aqui não reprova |
 
 ## O que o editor faz com ele
 
