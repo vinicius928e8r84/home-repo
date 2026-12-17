@@ -23,6 +23,14 @@ Valem até o dono calibrar. A trava soma o tempo das peças da animação (de `a
 | `nivel` e `area_minima`: a área de um elemento mudou entre 0,12 s antes de entrar e 0,2 s depois do fim da entrada | 24 níveis (0 a 255) em 2% ou mais dos pontos da caixa, com 60 px de margem; painel em tela cheia olha a tela toda | `animacao-aprovada` (#213) |
 | `elementos_minimos`: elementos da peça que mudam a tela | metade ou mais | `animacao-aprovada` (#213) |
 
+## Valores de partida da `visual-da-mencao` (#212)
+
+Valem até o dono calibrar. O tempo mínimo na tela (`min_s`) é de cada item de `visuais`, em `aprovado.json`; a trava usa também os limiares de `elementos_minimos`, `nivel` e `area_minima` de cima, para a área da peça mudar no vídeo.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `entra_s`: a peça entra antes ou depois da deixa, no máximo | 0,3 s | `visual-da-mencao` (#212) |
+
 ## Valores de partida dos achados da v3
 
 O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, achados de 17/12) e valem até ele calibrar. Cada um tem a issue da trava, e as outras páginas citam pelo nome.

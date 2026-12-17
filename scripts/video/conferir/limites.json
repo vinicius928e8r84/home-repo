@@ -276,5 +276,8 @@
     "margem_px": 60,
     "parecida": 0.7,
     "deixa_sobra_palavras": 2
+  },
+  "visual": {
+    "entra_s": 0.3
   }
 }
