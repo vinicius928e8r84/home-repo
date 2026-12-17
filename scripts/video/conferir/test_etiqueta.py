@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+from scripts.video.montar.relogio import uniforme
 
 if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import etiqueta
@@ -11,7 +12,7 @@ if TEM_NUMPY or NO_CI:
 
 def parte(**cfg):
     cenas = {1: {"nome": "what it is"}, 2: {"nome": "what it isn't"}, 3: {"nome": "end", "sem_etiqueta": True}}
-    return SimpleNamespace(cfg=cfg, cenas=cenas, pd=SimpleNamespace(ritmo=SimpleNamespace(velocidade=1.0), etiqueta=SimpleNamespace(entra_depois=0.1, sai_depois=3.1)))
+    return SimpleNamespace(cfg=cfg, cenas=cenas, relogio=uniforme(1.0), pd=SimpleNamespace(etiqueta=SimpleNamespace(entra_depois=0.1, sai_depois=3.1)))
 
 
 @exige_numpy

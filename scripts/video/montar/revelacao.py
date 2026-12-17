@@ -4,15 +4,13 @@ from scripts.video.montar.tempo import alfa_do_elemento, deixa, inicio_das_cenas
 
 
 def _quando(e, c, contexto):
-    pal, ini, pd = contexto
-    vel = pd.ritmo.velocidade
+    pal, ini, pd, R = contexto
     if e["na"] == "@inicio":
-        return ini[c] + float(e.get("depois", 0.0)) * vel
+        return R.depois(ini[c], float(e.get("depois", 0.0)))
     t = deixa(pal, c, e["na"], e.get("vez", 1))
     if t is None:
         return None
-    t += float(e.get("depois", 0.0)) * vel - pd.revelacao.adianto
-    return t
+    return R.depois(t, float(e.get("depois", 0.0))) - pd.revelacao.adianto
 
 
 def _elementos(c, r, contexto, erros):
@@ -30,7 +28,7 @@ def revelacoes(P):
     if getattr(P, "_rev", None) is not None:
         return P._rev
     segs, _ = plano(P)
-    contexto = (palavras_no_corte(P), inicio_das_cenas(segs), P.pd)
+    contexto = (palavras_no_corte(P), inicio_das_cenas(segs), P.pd, P.relogio)
     out, erros = {}, []
     for c, cena in P.cenas.items():
         r = cena.get("revelar")

@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.relogio import uniforme
 
 
 def _pd():
@@ -19,7 +20,7 @@ def _seg(k, t, n, **mais):
 
 def _ctx(a=10.0, b=20.0, segs=()):
     pd = _pd()
-    return SimpleNamespace(pal=_pal("An issue, a label, a clock."), cena=1, vel=pd.ritmo.velocidade, pd=pd, a=a, b=b, segs=list(segs))
+    return SimpleNamespace(pal=_pal("An issue, a label, a clock."), cena=1, rel=uniforme(pd.ritmo.velocidade), pd=pd, a=a, b=b, segs=list(segs))
 
 
 @exige_numpy
@@ -30,7 +31,7 @@ class HoraDoMotion(unittest.TestCase):
         self.assertAlmostEqual(hora(ctx, "a label", "x"), 11.0)
         self.assertAlmostEqual(hora(ctx, {"na": "a", "vez": 2}, "x"), 12.0)
         self.assertAlmostEqual(hora(ctx, {"na": "a label", "fim": True}, "x"), 11.9)
-        self.assertAlmostEqual(hora(ctx, {"na": "issue", "depois": 1.0}, "x"), 10.5 + ctx.vel)
+        self.assertAlmostEqual(hora(ctx, {"na": "issue", "depois": 1.0}, "x"), 10.5 + ctx.pd.ritmo.velocidade)
 
     def test_inicio_e_fim_sao_os_da_janela(self):
         from scripts.video.montar.motion_plano import hora
@@ -99,7 +100,7 @@ class JanelaDoMotion(unittest.TestCase):
     def _resolver(self, m):
         from scripts.video.montar.motion_plano import resolver
         pd = _pd()
-        return resolver(SimpleNamespace(pd=pd), m, (_pal("An issue, a label, a clock."), {1: 10.0}, {1: 20.0}, [])), pd
+        return resolver(SimpleNamespace(pd=pd, relogio=uniforme(pd.ritmo.velocidade)), m, (_pal("An issue, a label, a clock."), {1: 10.0}, {1: 20.0}, [])), pd
 
     def test_sem_de_nem_ate_a_janela_e_a_cena_inteira(self):
         r, _ = self._resolver({"cena": 1})
@@ -142,7 +143,7 @@ class JanelaDoMotion(unittest.TestCase):
         from scripts.video.montar.base import ErroDeMontagem
         from scripts.video.montar.motion_plano import resolver
         with self.assertRaisesRegex(ErroDeMontagem, "a cena 7 nao esta no corte"):
-            resolver(SimpleNamespace(pd=_pd()), {"cena": 7}, ([], {1: 10.0}, {1: 20.0}, []))
+            resolver(SimpleNamespace(pd=_pd(), relogio=uniforme(1.0)), {"cena": 7}, ([], {1: 10.0}, {1: 20.0}, []))
 
     def test_etiquetas_viram_uma_fileira_de_pecas(self):
         r, _ = self._resolver({"cena": 1, "elementos": [{"tipo": "etiquetas", "x": 100, "y": 50, "itens": [{"texto": "issue", "na": "issue"}, {"texto": "label", "na": "label"}]}]})

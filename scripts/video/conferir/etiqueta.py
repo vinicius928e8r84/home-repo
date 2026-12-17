@@ -7,13 +7,12 @@ from scripts.video.montar.tempo import inicio_das_cenas
 
 def cenas_com_etiqueta(P):
     segs, _ = plano(P)
-    vel = P.pd.ritmo.velocidade
     base = int(P.cfg.get("etiqueta_base", 0))
     saida = []
     for n, (cena, t) in enumerate(sorted(inicio_das_cenas(segs).items())):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[cena].get("sem_etiqueta"):
             continue
-        saida.append((cena, t / vel, f"{base + cena:02d}  ·  {P.cenas[cena]['nome'].upper()}"))
+        saida.append((cena, P.relogio.saida(t), f"{base + cena:02d}  ·  {P.cenas[cena]['nome'].upper()}"))
     return saida
 
 

@@ -43,8 +43,8 @@ def _estilos(P):
 
 
 def _etiquetas(P, segs):
-    et, vel = P.pd.etiqueta, P.pd.ritmo.velocidade
-    ini = {c: t / vel for c, t in inicio_das_cenas(segs).items()}
+    et = P.pd.etiqueta
+    ini = {c: P.relogio.saida(t) for c, t in inicio_das_cenas(segs).items()}
     base = int(P.cfg.get("etiqueta_base", 0))
     ev = []
     for n, c in enumerate(sorted(ini)):

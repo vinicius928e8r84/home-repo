@@ -7,6 +7,8 @@ from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rod
 from scripts.video.montar.emenda import borda_do_tom, conferir_recorte, rampa
 from scripts.video.montar.plano import plano, quietos
 from scripts.video.montar.tempo import inicio_das_cenas
+from scripts.video.montar.voz_no_tempo import acelerar
+
 
 def _microfones(P):
     sr = P.pd.quadro.amostragem
@@ -102,10 +104,11 @@ def _voz_cortada(P, segs, total):
 def _voz_pronta(P, voz, n):
     sm, sr, fios = P.pd.som, P.pd.quadro.amostragem, str(P.pd.codificacao.fios)
     cortada, tratada, pronta = P.trab / "voz-cortada.wav", P.trab / "voz-tratada.wav", P.trab / "voz-pronta.wav"
+    bruta = P.trab / "voz-tratada.f32"
     gravar_wav(cortada, voz, sr)
-    vel = P.pd.ritmo.velocidade
-    if rodar(FF + ["-y", "-threads", fios, "-i", str(cortada), "-af", f"{sm.tratar},atempo={vel}", "-ar", str(sr), "-ac", "1", "-c:a", "pcm_f32le", str(tratada)]).returncode:
+    if rodar(FF + ["-y", "-threads", fios, "-i", str(cortada), "-af", sm.tratar, "-ar", str(sr), "-ac", "1", "-f", "f32le", str(bruta)]).returncode:
         raise ErroDeMontagem("falhou a voz")
+    acelerar(P, bruta, tratada)
     ganho = sm.lufs_antes_do_limite - lufs(tratada)
     if rodar(FF + ["-y", "-threads", fios, "-i", str(tratada), "-af", f"volume={ganho:.2f}dB,{sm.limite}", "-ar", str(sr), "-ac", "1", "-c:a", "pcm_s16le", str(pronta)]).returncode:
         raise ErroDeMontagem("falhou o limitador")
@@ -129,10 +132,10 @@ def _musica(P, dur, n):
 
 
 def _whooshes(P, segs, mix):
-    sm, sr, vel = P.pd.som, P.pd.quadro.amostragem, P.pd.ritmo.velocidade
+    sm, sr = P.pd.som, P.pd.quadro.amostragem
     wh = gerar_whoosh(sr) * sm.whoosh_pico
     ini = inicio_das_cenas(segs)
-    trocas = [ini[c] / vel for c in sorted(ini)[1:]]
+    trocas = [P.relogio.saida(ini[c]) for c in sorted(ini)[1:]]
     for t in trocas:
         i = max(0, int((t - sm.whoosh_antes) * sr))
         s = wh[: len(mix) - i]
@@ -144,7 +147,7 @@ def som(P):
     segs, total = plano(P)
     sm, sr = P.pd.som, P.pd.quadro.amostragem
     P.trab.mkdir(parents=True, exist_ok=True)
-    dur = total / P.pd.ritmo.velocidade
+    dur = P.relogio.saida(total)
     n = int(round(dur * sr))
     voz, ganhos = _voz_cortada(P, segs, total)
     v = _voz_pronta(P, voz, n)

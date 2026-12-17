@@ -10,8 +10,8 @@ from scripts.video.montar.plano import plano
 
 
 def na_janela(P, p, de, ate):
-    vel, fps = P.pd.ritmo.velocidade, P.pd.quadro.fps
-    return p["t"] / vel < ate and (p["t"] + p["n"] / fps) / vel > de
+    R, fps = P.relogio, P.pd.quadro.fps
+    return R.saida(p["t"]) < ate and R.saida(p["t"] + p["n"] / fps) > de
 
 
 def _gravar_um(P, item):

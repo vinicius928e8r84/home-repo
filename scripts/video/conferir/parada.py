@@ -37,7 +37,8 @@ def pecas_novas(P, s, revelacao):
 
 
 def mapa_da_parte(P):
-    vel, revelacao = P.pd.ritmo.velocidade, revelacoes(P)
+    revelacao = revelacoes(P)
+    R = P.relogio
     de_mapa = LIMITES["parada"]["telas_de_mapa"]
     trechos, pecas, cena = [], [], None
     for s in pecas_no_video(P):
@@ -48,7 +49,7 @@ def mapa_da_parte(P):
             trechos[-1][1] = s["v1"]
         else:
             trechos.append([s["v0"], s["v1"]])
-        pecas += [t / vel for t in pecas_novas(P, s, revelacao)] + ([s["v0"]] if s["cena"] != cena else [])
+        pecas += [R.saida(t) for t in pecas_novas(P, s, revelacao)] + ([s["v0"]] if s["cena"] != cena else [])
         cena = s["cena"]
     return trechos, pecas
 

@@ -18,7 +18,7 @@ def _borda_do_trecho(ctx, r, onde):
 def hora(ctx, ref, onde):
     r = {"na": ref} if isinstance(ref, str) else dict(ref)
     if "trecho" in r:
-        return _borda_do_trecho(ctx, r, onde) + float(r.get("depois", 0.0)) * ctx.vel
+        return ctx.rel.depois(_borda_do_trecho(ctx, r, onde), float(r.get("depois", 0.0)))
     na = r["na"]
     if na == "@inicio":
         t = ctx.a
@@ -28,7 +28,7 @@ def hora(ctx, ref, onde):
         t = (deixa_fim if r.get("fim") else deixa)(ctx.pal, ctx.cena, na, r.get("vez", 1))
         if t is None:
             raise ErroDeMontagem(f"motion {onde}: a deixa {na!r} nao e dita na cena {ctx.cena}")
-    return t + float(r.get("depois", 0.0)) * ctx.vel
+    return ctx.rel.depois(t, float(r.get("depois", 0.0)))
 
 
 def _expandir(elementos):
@@ -74,7 +74,7 @@ def _janela(ctx, m, onde, limites):
 def resolver(P, m, contexto):
     pal, ini, fim, segs = contexto
     onde = m.get("nome") or f"da cena {m['cena']}"
-    ctx = SimpleNamespace(pal=pal, cena=int(m["cena"]), vel=P.pd.ritmo.velocidade, pd=P.pd, a=None, b=None, segs=segs)
+    ctx = SimpleNamespace(pal=pal, cena=int(m["cena"]), rel=P.relogio, pd=P.pd, a=None, b=None, segs=segs)
     ctx.a, ctx.b = _janela(ctx, m, onde, (ini, fim))
     if ctx.b <= ctx.a:
         raise ErroDeMontagem(f"motion {onde}: a janela acaba antes de comecar ({ctx.a:.2f} a {ctx.b:.2f})")

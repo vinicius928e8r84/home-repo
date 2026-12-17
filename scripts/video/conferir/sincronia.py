@@ -49,13 +49,14 @@ def correlacao_do_som(a, b, folga):
     return j - folga + frac, max(saida)
 
 
-def janela_do_som(q, vel):
+def janela_do_som(q):
+    vel = q["vel"]
     f0 = q["f0"] / FPS
     ini = max(q.get("a", f0), f0) + 0.05
     fim = min(q.get("tom", q.get("b", 1e9)), (q["f0"] + q["n"]) / FPS) - 0.05
     d = min(3.0, fim - ini)
     s0 = ini + (fim - ini - d) / 2
-    T0 = (q["t"] + s0 - f0) / vel
+    T0 = q["v0"] + (s0 - f0) / vel
     if T0 < 0.35:
         s0 += (0.35 - T0) * vel
         d = min(d, fim - s0)
@@ -64,8 +65,8 @@ def janela_do_som(q, vel):
 
 
 def medir_som(c, q, fonte):
-    vel = c.parte.pd.ritmo.velocidade
-    s0, d, T0 = janela_do_som(q, vel)
+    vel = q["vel"]
+    s0, d, T0 = janela_do_som(q)
     if d < 0.8:
         return None
     mic, _ = ler_trecho(fonte.mic, s0 - 0.3, s0 + d + 0.3)
@@ -78,14 +79,14 @@ def medir_som(c, q, fonte):
 
 
 def medir_imagem(c, q, fonte):
-    vel = c.parte.pd.ritmo.velocidade
+    vel = q["vel"]
     dvs = []
     for fr in (0.25, 0.5, 0.75):
-        N0 = int(round((q["t"] + q["n"] / FPS * fr) / vel * FPS))
+        N0 = int(round((q["v0"] + q["n"] / FPS * fr / vel) * FPS))
         ids, qs = quadros(c.video, (N0 - 0.5) / FPS, 1)
         if not ids:
             continue
-        esperado = q["f0"] + (ids[0] / FPS * vel - q["t"]) * FPS
+        esperado = q["f0"] + (ids[0] / FPS - q["v0"]) * vel * FPS
         io, qo = quadros(fonte.video, (int(round(esperado)) - 4.5) / FPS, 9)
         if len(io) < 5:
             continue
