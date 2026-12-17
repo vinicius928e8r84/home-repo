@@ -137,11 +137,13 @@ def plano(P, falar=False):
     if getattr(P, "_plano", None):
         return P._plano
     from scripts.video.montar.cobertura import cobrir
+    from scripts.video.montar.motion_plano import animar
     segs = []
     for k, t in enumerate(P.trechos):
         segs += _pecas_do_trecho(P, k, t)
     total = _zoom_e_tempo(P, segs)
     cobrir(P, segs)
+    animar(P, segs)
     P._plano = (segs, total)
     if falar:
         _descrever(P, segs, total)

@@ -41,6 +41,7 @@ class TranscricaoEstavel(unittest.TestCase):
     def test_o_tipo_de_conta_nao_depende_do_processador(self):
         self.assertEqual(transcricao.COMPUTE_TYPE, "float32")
 
+    @unittest.skipIf(os.environ.get("CI") or os.environ.get("VIDEO_SEM_WHISPER") == "1", "carrega o Whisper e passa de 2 GB: pulado no CI e com VIDEO_SEM_WHISPER=1")
     @unittest.skipUnless(os.path.exists(MP3), "faltam as vozes modelo do treino nesta máquina")
     def test_mesma_tomada_mesmas_palavras_e_tempos_em_duas_rodadas_com_conjuntos_de_instrucoes_diferentes(self):
         if not modelo_no_cache():

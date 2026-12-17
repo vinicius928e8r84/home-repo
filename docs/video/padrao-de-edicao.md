@@ -28,6 +28,8 @@ para ali se houver violação (só segue com `--seguir`, e nesse caso as violaç
 O `montar` nunca troca uma tomada por outra: ele só estende bordas dentro da mesma tomada. Troca de tomada é decisão de quem
 escolhe os takes.
 
+Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-motion.md).
+
 ## 2. Fontes e qualidade
 
 - A imagem e o som vêm **só dos originais 1080p** (`sf-v3 AAAA-MM-DD HH-MM-SS.mp4`). Proxy 480p, prévia ou corte anterior
@@ -108,9 +110,8 @@ desenha; a trava `animacao-aprovada` de [`travas-retro.md`](travas-retro.md) rep
 
 **Legenda** (a fala, em inglês):
 
-- **Blocos de frase**, não palavra por palavra, **em uma linha só, nunca duas** (regra do dono de 16/12). O bloco inteiro
-  aparece de uma vez e fica parado; nada pisca dentro dele. O `padrao.json` ainda corta em 2 linhas de 26 caracteres (46 por
-  bloco); a mudança para uma linha é a issue da trava `legenda-uma-linha`.
+- **Blocos de frase**, não palavra por palavra, **em uma linha só, nunca duas** (regra do dono de 16/12), de até 28
+  caracteres. O bloco inteiro aparece de uma vez e fica parado. Bloco maior é erro do `montar`.
 - Cada bloco fica **no mínimo 1,10 s** na tela (a média fica perto de 2,1 s) e continua 0,45 s depois da última palavra;
   só some antes disso se o próximo bloco chegar. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
@@ -210,7 +211,7 @@ O código do `montar` fica em `scripts/video/montar/`, em módulos pequenos (cad
 `padrao.json`), `parte` e `fonte` (lista de cortes e originais), `medida` e `texto` (fim da fala no nível do microfone, frases),
 `tempo`, `plano` e `cobertura` (peças, zoom, ritmo, mapa em tela cheia), `geo`, `filtro` e `revelacao` (dono, desenho e
 revelação no mapa gravado), `video`, `legenda`, `ass`, `som`, `audio`, `final` (clipes sem perda, legendas, som e codificação),
-`frases`, `telas` e `regras` (as três regras), `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
+`frases`, `telas`, `parado`, `pecas` e `regras` (as regras), os `motion*` e `desenho`, `relatorio` (lista de cortes e folhas), `preparar` e `comando`.
 
 Para trocar um número só numa execução (uma prova, por exemplo), `--padrao ARQ.json` com só as chaves a trocar:
 `{"ritmo": {"pre": 0.08}}`.
