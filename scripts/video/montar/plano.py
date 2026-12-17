@@ -151,8 +151,12 @@ def plano(P, falar=False):
         segs += _pecas_do_trecho(P, k, t)
     total = _zoom_e_tempo(P, segs)
     cobrir(P, segs)
-    animar(P, segs)
     P._plano = (segs, total)
+    try:
+        animar(P, segs)
+    except Exception:
+        P._plano = None
+        raise
     if falar:
         _descrever(P, segs, total)
     return P._plano

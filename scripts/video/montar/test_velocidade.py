@@ -146,6 +146,39 @@ class NoFiltro(unittest.TestCase):
         self.assertEqual(aceleracao.diferenca_do_video(total / dur, total / dur + 0.005, 0.01), [])
 
 
+class PlanoPedeAVelocidade(unittest.TestCase):
+    def _plano_com(self, animar):
+        from scripts.video.montar.plano import plano
+        P = _P(1.0, 1.2)
+        segs, total = _segs(2.0, 2.0)
+        com = (mock.patch("scripts.video.montar.plano._pecas_do_trecho", side_effect=lambda _, k, t: [segs[k]]),
+               mock.patch("scripts.video.montar.plano._zoom_e_tempo", return_value=total),
+               mock.patch("scripts.video.montar.cobertura.cobrir"),
+               mock.patch("scripts.video.montar.motion_plano.animar", animar))
+        for c in com:
+            c.start()
+            self.addCleanup(c.stop)
+        return P, plano
+
+    def test_o_motion_pergunta_a_velocidade_no_meio_do_plano_sem_dar_voltas(self):
+        from scripts.video.montar.velocidade import velocidade_em
+        visto = []
+        P, plano = self._plano_com(lambda P_, segs: visto.append(velocidade_em(P_, 3.0)))
+        try:
+            plano(P)
+        except RecursionError:
+            self.fail("o plano pediu a velocidade enquanto se montava e voltou a se montar sem fim")
+        self.assertEqual(visto, [1.2])
+
+    def test_plano_que_falha_no_motion_nao_fica_guardado(self):
+        def quebrar(P_, segs):
+            raise ValueError("motion quebrado")
+        P, plano = self._plano_com(quebrar)
+        with self.assertRaises(ValueError):
+            plano(P)
+        self.assertIsNone(P._plano)
+
+
 @exige_numpy
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "precisa do ffmpeg")
 class NoFfmpeg(unittest.TestCase):
