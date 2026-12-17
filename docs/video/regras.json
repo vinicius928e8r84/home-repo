@@ -1,5 +1,5 @@
 {
- "nota": "Registro único das regras do dono para os vídeos. Formato e uso em docs/video/retro.md, seção 'O registro das regras do dono'. Os números dos limiares ficam só em docs/video/limiares.md. Cada regra tem pelo menos uma trava, ou 'so_ouvido' com o motivo. 'teste' é o teste de mutante que prova a trava (arquivo::Classe.teste); fica vazio, com a issue, enquanto a trava está a construir.",
+ "nota": "Registro único das regras do dono para os vídeos. Formato e uso em docs/video/retro.md, seção 'O registro das regras do dono'. Os números dos limiares ficam só em docs/video/limiares.md. Cada regra tem pelo menos uma trava, ou 'so_ouvido' com o motivo. 'teste' é o teste de mutante que prova a trava (arquivo::Classe.teste); fica vazio, com a issue, enquanto a trava está a construir. As regras das etapas antes da edição (roteiro, prosódia, treino, cola e mapa no tldraw) ficam em docs/video/regras-antes-da-edicao.json, no mesmo formato; o registro é a soma dos dois arquivos.",
  "regras": [
   {
    "id": "nada-do-aprovado-piora",
