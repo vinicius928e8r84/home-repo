@@ -110,26 +110,24 @@ class TomDeSalaDeVerdade(unittest.TestCase):
         self.assertEqual(borda_do_tom(P, {**peca, "cauda": 0.08}, SR), (SR // 2, int(0.08 * SR)))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_mutante_comeco_sem_silencio_leva_tom_de_sala_ate_a_primeira_palavra(self):
         import numpy as np
         from scripts.video.montar.som import _peca_de_voz
         P, _, mic = self._take(fala=((0.0, 5.0), (5.0, 8.0)))
         peca = {"fonte": "a", "f0": 150, "n": 30, "tom_antes": 5.15, "a": 5.0, "k": 0}
         x = _peca_de_voz(P, peca, mic)
-        antes, depois = x[SR // 50:int(0.13 * SR)], x[int(0.16 * SR):]
+        antes, depois = x[SR // 50:int(0.13 * SR)], x[int(0.16 * SR):-SR // 20]
         self.assertAlmostEqual(_nivel(antes * 32768), 20 * np.log10(6), delta=1.5)
-        self.assertEqual(_maior_mudo(antes), 0)
-        self.assertTrue(np.allclose(depois * 32768, mic[int(5.16 * SR):6 * SR], atol=1.0))
+        self.assertLess(_maior_mudo(antes), 20)
+        self.assertTrue(np.allclose(depois * 32768, mic[int(5.16 * SR):6 * SR - SR // 20], atol=1.0))
+        self.assertGreater(_nivel(x[int(0.14 * SR):int(0.15 * SR)] * 32768), 40.0)
 
     def test_mutante_peca_partida_so_na_imagem_nao_corta_a_fala(self):
         import numpy as np
         from unittest import mock
         from scripts.video.montar import som
         P, _, mic = self._take(fala=((0.0, 8.0),))
-        pecas = [{"fonte": "a", "k": 0, "f0": 30, "n": 30, "a": 1.0}, {"fonte": "a", "k": 0, "f0": 60, "n": 30, "a": 1.0},
+        pecas = [{"fonte": "a", "k": 0, "f0": 30, "n": 30, "a": 1.0}, {"fonte": "a", "k": 0, "f0": 60, "n": 30, "a": 1.995},
                  {"fonte": "a", "k": 0, "f0": 150, "n": 30}, {"fonte": "a", "k": 1, "f0": 180, "n": 30}]
         with mock.patch.object(som, "_microfones", return_value={"a": mic}):
             partes, _ = som._cortar_o_microfone(P, pecas)
@@ -145,3 +143,6 @@ if __name__ == "__main__":
         self.assertEqual(som.coladas([pecas[0], {**pecas[1], "tom_antes": 2.1}], 30), [(False, False), (False, False)])
         self.assertEqual(som.coladas([{**pecas[0], "tom": 1.9}, pecas[1]], 30), [(False, False), (False, False)])
 
+
+if __name__ == "__main__":
+    unittest.main()

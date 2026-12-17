@@ -66,6 +66,8 @@ class Folgas(unittest.TestCase):
         curto = self.conferencia({**trecho, "pre_plano": 0.02}, [(1.2, 2.5), (6.0, 7.0)])
         self.assertEqual(curto.itens[1]["estado"], "falha")
         self.assertNotIn("tom de sala", curto.itens[1]["detalhes"][0])
+        inteiro = self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual(inteiro.itens[1]["detalhes"], [])
 
     def test_fim_sem_enxerto_nao_entra_na_lista_de_tom_de_sala(self):
         trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.32}
