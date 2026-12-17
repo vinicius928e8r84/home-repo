@@ -6,7 +6,7 @@ Só usa ffmpeg com libx264; a imagem e o som vêm só dos originais. Sem IA alé
   python -m scripts.video montar partes/<parte>.json <comando> [opções] [--raiz PASTA] [--seguir]
 
   preparar   de cada original: microfone (wav), nível a cada 10 ms e palavras com hora (Whisper local, se faltar)
-  regras     confere as 3 regras do dono -> trabalho/<parte>/regras.md; sai com erro se houver violação
+  regras     confere as regras do dono (telas, frases, folga, tela parada, ritmo das peças) -> trabalho/<parte>/regras.md; sai com erro se houver violação
   plano      peças, duração, trocas de imagem
   geo        em cada tomada de mapa: onde está o dono, onde está o desenho e o encaixe com o desenho de referência
   video      grava cada clipe sem perda (x264 -qp 0) em trabalho/<parte>/clipes/; só refaz o que mudou

@@ -80,7 +80,7 @@ No carimbo da sessão:
 
 ## 6 Edição e 7 Revisão: `montar` e `conferir`
 
-`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3. `conferir` roda no vídeo pronto:
+`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3, ou se falham as duas regras de ritmo da imagem (tela parada sem o dono; mapa com o dono no canto sem peça nova, última peça de um motion com pouco tempo em tela, motion em tela cheia demais na cena), com os limiares de [`limiares.md`](limiares.md). As contas estão no [padrão de motion](padrao-de-motion.md). `conferir` roda no vídeo pronto:
 
 - As 3 regras do dono, de novo, com as duas folgas medidas no som do vídeo.
 - Só os originais em 1080p entram, nunca a cópia leve.
@@ -93,7 +93,7 @@ No carimbo da sessão:
 - Emenda sem estalo no som e sem pulo na imagem.
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só (`legenda-uma-linha`, abaixo).
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
-- Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, a construir, #211).
+- Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, a construir, #211; o `montar` já recusa pelo plano, `montar-tela-parada`).
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
@@ -116,6 +116,18 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 - Ainda não medido, com issue: tela parada fora da faixa da legenda (#211), legenda de uma linha só (#214, hoje confere até 2 linhas), pausa depois da âncora (#208). As outras travas de [`travas-retro.md`](travas-retro.md) seguem a construir, cada uma na sua issue.
 - `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
 - Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.
+
+### As travas do `montar` que já rodam
+
+O `montar` recusa antes de gravar: `regras` conta as violações e o `tudo` para com "ha violacao das regras do dono". Cada trava está em [`regras.json`](regras.json) com o teste de mutante dela, em `scripts/video/montar/test_travas.py`; o teste passa pela montagem inteira (o comando `tudo`, `blocos` da legenda, o corte do microfone), não só pela conta. A medida no vídeo pronto continua a construir no `conferir`, na issue de cada trava de [`travas-retro.md`](travas-retro.md).
+
+| Trava | O erro que ela impede | O que mede | Limiar | Teste de mutante |
+|---|---|---|---|---|
+| `montar-tela-parada` (#226) | O vídeo é gravado com a imagem parada sem o dono, ou com o mapa sem peça nova e o dono no canto | No plano de cortes: o maior tempo sem peça nova no mapa em tela cheia e no painel de motion (regra 4), e no mapa com o dono no canto (regra 5) | Os limiares de tela e de mapa de [`limiares.md`](limiares.md) | Logo abaixo de cada limiar o `tudo` grava; logo acima, `regras` sai com 1, o `tudo` para e nada é gravado. Morrem: `regras()` sem a regra 4 ou sem a 5, o `tudo` que não para, os dois limiares afrouxados (`test_mutante_tela_parada_e_mapa_sem_peca_param_a_montagem`) |
+| `montar-ritmo-das-pecas` (#226) | A última peça de um motion some rápido demais, ou o motion em tela cheia toma a cena | No plano: o tempo de tela da última peça de cada motion e a parte de cada cena com painel de motion sem o mapa de fundo | Os limiares de última peça e de motion em tela cheia de [`limiares.md`](limiares.md) | Dentro do limiar o `tudo` grava; fora dele, para. Morrem: `regra_pecas` sem uma das duas contas e os dois limiares afrouxados (`test_mutante_ultima_peca_e_motion_em_tela_cheia_param_a_montagem`) |
+| `montar-legenda-uma-linha` (#226) | A legenda sai em duas linhas, ou com uma linha que não cabe na tela | Cada bloco que `blocos` devolve: sem quebra de linha e com até `legenda.bloco` caracteres | Uma linha de até 28 caracteres | A frase longa sai em blocos de uma linha; a palavra que sozinha passa da linha (um link) para a montagem com o nome dela, em vez de ficar em laço sem fim. Morrem: o teto afrouxado, a divisão sem o teto e sem o erro (`test_mutante_legenda_em_uma_linha_de_ate_28_caracteres`) |
+| `montar-legenda-que-se-le` (#226) | Um bloco fica na tela tão pouco que não dá para ler (na v3, dois saíam com duração negativa: as palavras vinham fora de ordem) | O tempo de tela de cada bloco, depois de acertados os fins | `legenda.na_tela_minimo`, 0,25 s | Bloco de 0,30 s passa; de 0,20 s e de duração negativa param a montagem. Morrem: `blocos` sem a conferência e o mínimo em zero (`test_mutante_bloco_que_nao_da_para_ler_para_a_montagem`) |
+| `montar-recorte-por-dentro` (#226) | O recorte por dentro do take deixa um degrau de volume ou um clique na emenda | No som cortado do trecho com `recorte`: o volume do tom de sala que completa a folga contra o da sala em volta, e o maior degrau entre duas amostras, da rampa ao fim do tom, contra o que o original aceita (o da sala do original fora do tom colado, no mínimo o de `piso`, mais o da fala nos `janela_fala` s antes da rampa, na proporção que a rampa ainda leva) | `som.tom_de_sala`: `volume` 6 dB (abaixo de `piso` não se ouve), `clique` 1 vez, `janela_fala` 0,02 s, `percentil_sala` 95 | O recorte com a sala do lugar passa; o tom de sala 12 dB acima ou mudo, o corte seco de 0,2 e o estalo de 0,1 (na emenda, 1 ms depois dela ou no começo da rampa) reprovam, mesmo com uma rajada de fala 0,4 s antes; sem silêncio perto do recorte ou sem `fala_fim` é recusado. Morrem: as duas contas, os quatro limites, a rampa, a janela da emenda, a janela da fala (peça inteira, 200 ms), a régua da sala (nunca o tom colado) e o ramo sem silêncio (`test_mutante_recorte_com_volume_casado_e_sem_clique`) |
 
 ### As travas do `conferir` que já rodam
 

@@ -63,10 +63,12 @@ class Parte:
         emenda = t.get("emenda") or ("#" if fim_de_cena else ".")
         tela = t.get("tela") or self._tela_de(t)
         assert tela in self.telas, f"trecho {i}: tela desconhecida {tela!r}"
+        if t.get("recorte") and t.get("fala_fim") is None:
+            raise ErroDeMontagem(f"trecho {i + 1}: o recorte por dentro ({t['recorte']!r}) precisa de fala_fim, a hora em que a ultima palavra que fica acaba")
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
                 "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
-                "inicio_fixo": bool(t.get("inicio_fixo"))}
+                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None}
 
     def _tela_de(self, t):
         nome, meio = Path(t["arquivo"]).name, (float(t["inicio"]) + float(t["fim"])) / 2
