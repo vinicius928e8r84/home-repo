@@ -5,7 +5,8 @@ import numpy as np
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
 from scripts.video.montar.emenda import borda_do_tom, conferir_recorte, rampa
-from scripts.video.montar.plano import plano, quietos
+from scripts.video.montar.plano import plano
+from scripts.video.montar.sala import preencher_buracos, tom_de_sala
 from scripts.video.montar.tempo import inicio_das_cenas
 from scripts.video.montar.voz_no_tempo import acelerar
 
@@ -20,27 +21,6 @@ def _microfones(P):
             nf = w.getnframes()
         mics[nome] = np.memmap(f.mic, dtype="<i2", mode="r", offset=f.mic.stat().st_size - nf * 2, shape=(nf,))
     return mics
-
-
-def _nota_do_silencio(db, perto):
-    def nota(q):
-        return (round(float(db[int(round(q[0] * 100)):int(round(q[1] * 100))].max()) / 3), abs((q[0] + q[1]) / 2 - perto))
-    return nota
-
-
-def tom_de_sala(P, f, mic, trecho):
-    perto, n = trecho
-    sr, tz = P.pd.quadro.amostragem, P.pd.som.tom_de_sala
-    dur = n / sr + tz.folga
-    for raio in tz.raios:
-        qs = quietos(f.db, f.limiar, (max(0.0, perto - raio), perto + raio), dur)
-        if qs:
-            break
-    if not qs:
-        raise ErroDeMontagem(f"{f.nome}: nao ha {dur:.2f} s de silencio para servir de tom de sala")
-    qa, qb = min(qs, key=_nota_do_silencio(f.db, perto))
-    i = int(((qa + qb) / 2) * sr) - n // 2
-    return np.array(mic[i:i + n], dtype=np.float32) / 32768
 
 
 def _completar_com_tom(P, p, mic, x):
@@ -61,6 +41,7 @@ def _peca_de_voz(P, p, mic):
     x = np.pad(x, (0, p["n"] * spf - len(x)))
     if "tom" in p:
         _completar_com_tom(P, p, mic, x)
+    preencher_buracos(P, p, mic, x)
     ia = int(round((p["a"] - p["f0"] / fps) * sr)) if "a" in p else 0
     ib = max(int(round((p["b"] - p["f0"] / fps) * sr)), ia + 1) if "b" in p else len(x)
     k = np.arange(len(x))

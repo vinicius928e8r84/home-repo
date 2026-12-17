@@ -163,6 +163,10 @@
         1000000000.0
       ],
       "folga": 0.08,
+      "digital": -100.0,
+      "mudo": 0.00005,
+      "buraco": 0.01,
+      "sintetico": -75.0,
       "volume": 6.0,
       "piso": -66.0,
       "clique": 1.0,

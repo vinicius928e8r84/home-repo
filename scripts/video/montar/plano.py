@@ -67,7 +67,7 @@ def _cortes_internos(P, t, m, janela):
 
 
 def _marcar_bordas(segs, n_pecas, bordas, m):
-    (a, pre_real), (b, b_fixo, tom), fps = bordas
+    (a, pre_real), (b, b_fixo, tom), fps, cauda = bordas
     ini, fim = segs[-n_pecas], segs[-1]
     ini["pre"] = pre_real
     if a > ini["f0"] / fps + 0.0005:
@@ -78,6 +78,8 @@ def _marcar_bordas(segs, n_pecas, bordas, m):
     if tom is not None and tom < fim_do_quadro - 0.004:
         fim["tom"] = max(tom, fim["f0"] / fps + 0.03)
         fim["gravado"] = m["som_depois"] - m["fim_som"]
+        if cauda is not None:
+            fim["cauda"] = float(cauda)
 
 
 def _pecas_do_trecho(P, k, t):
@@ -93,7 +95,7 @@ def _pecas_do_trecho(P, k, t):
         f0 = max(int(s * fps + 1e-6), f1 if j else 0)
         f1 = max(int(np.ceil(e * fps - 1e-6)), f0 + 1)
         segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo})
-    _marcar_bordas(segs, len(lista), ((a, pre_real), (b, b_fixo, tom), fps), m)
+    _marcar_bordas(segs, len(lista), ((a, pre_real), (b, b_fixo, tom), fps, t.get("cauda")), m)
     return segs
 
 

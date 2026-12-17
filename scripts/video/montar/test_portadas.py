@@ -186,17 +186,17 @@ class TomDeSalaNoSom(unittest.TestCase):
 
     def test_transicao_do_tom_vem_do_padrao(self):
         from scripts.video.montar.som import _peca_de_voz
-        P, peca, mic = self._cena(som__tom_de_sala=SimpleNamespace(transicao=0.2, raios=[60.0], folga=0.08))
+        P, peca, mic = self._cena(som__tom_de_sala__transicao=0.2, som__tom_de_sala__raios=[60.0])
         x = _peca_de_voz(P, peca, mic)
         meio = int(0.5 * self.SR) - int(0.1 * self.SR)
         self.assertTrue(50 / 32768 < float(x[meio]) < 8000 / 32768)
 
     def test_raio_de_busca_do_tom_vem_do_padrao(self):
-        from scripts.video.montar.base import ErroDeMontagem
         from scripts.video.montar.som import _peca_de_voz
-        P, peca, mic = self._cena(som__tom_de_sala=SimpleNamespace(transicao=0.015, raios=[1.0], folga=0.08))
-        with self.assertRaises(ErroDeMontagem):
-            _peca_de_voz(P, peca, mic)
+        P, peca, mic = self._cena(som__tom_de_sala__raios=[1.0])
+        x = _peca_de_voz(P, peca, mic)
+        self.assertNotAlmostEqual(float(x[40000]), 50 / 32768, places=4)
+        self.assertGreater(float(abs(x[30000:]).max()), 0.0)
 
 
 @exige_numpy

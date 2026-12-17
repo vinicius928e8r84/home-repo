@@ -81,7 +81,7 @@ class Parte:
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
                 "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
-                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "vel": velocidade_do_trecho(t, i + 1, self.pd.ritmo.velocidade)}
+                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "cauda": t.get("cauda"), "vel": velocidade_do_trecho(t, i + 1, self.pd.ritmo.velocidade)}
 
     def _tela_de(self, t):
         nome, meio = Path(t["arquivo"]).name, (float(t["inicio"]) + float(t["fim"])) / 2

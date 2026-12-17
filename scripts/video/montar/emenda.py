@@ -6,7 +6,7 @@ from scripts.video.montar.base import ErroDeMontagem
 def borda_do_tom(P, p, n):
     sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
     i0 = max(0, int(round((p["tom"] - p["f0"] / fps) * sr)))
-    return i0, min(int(P.pd.som.tom_de_sala.transicao * sr), i0, n)
+    return i0, min(int(p.get("cauda", P.pd.som.tom_de_sala.transicao) * sr), i0, n)
 
 
 def _nivel(x):
