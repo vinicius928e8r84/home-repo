@@ -1,0 +1,17 @@
+{
+ "nota": "Largura de cada rótulo, em px, medida no tldraw 5.7.0 com a fonte draw e a letra de 24 px. O desenho multiplica pelo tamanho da letra. Rótulo que não está aqui é estimado (largura_estimada, em estilo.json) e o desenho avisa que falta medir.",
+ "letra_px": 24,
+ "larguras": {
+  "CD": 32,
+  "CI": 30,
+  "another agent": 184,
+  "checks": 83,
+  "clock": 64,
+  "cron job": 99,
+  "human review": 177,
+  "issue": 63,
+  "label": 65,
+  "lint rules": 115,
+  "review": 84
+ }
+}
