@@ -20,7 +20,7 @@
     {
      "id": "perfil-de-voz",
      "issue": 233,
-     "teste": null
+     "teste": "scripts/video/test_voz_perfil.py::PerfilDaParte.test_mutante_perfil_da_parte_reprova"
     }
    ]
   },
@@ -56,7 +56,7 @@
     {
      "id": "voz-do-roteiro",
      "issue": 233,
-     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_longa_reprova"
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_sem_pausa_acima_do_p90_reprova"
     }
    ]
   },
@@ -110,7 +110,7 @@
     {
      "id": "termo-do-dono-fixo",
      "issue": 233,
-     "teste": null
+     "teste": "scripts/video/test_voz_perfil.py::TermoDoDonoFixo.test_mutante_termo_fixo_reprova"
     }
    ]
   },
@@ -128,7 +128,7 @@
     {
      "id": "pedido-de-roteiro-cita-a-voz",
      "issue": 233,
-     "teste": null
+     "teste": "scripts/test_crew_voz.py::PedidoDeRoteiroCitaAVoz.test_mutante_roteiro_mapa_de_fala_e_treino_sem_a_voz_sao_recusados"
     }
    ]
   },
@@ -146,7 +146,7 @@
     {
      "id": "termo-explicado-antes",
      "issue": 234,
-     "teste": null
+     "teste": "scripts/video/test_roteiro_termos.py::TermoExplicadoAntes.test_mutante_mover_a_definicao_de_callers_para_depois_reprova_com_termo_e_cena"
     }
    ]
   },
@@ -164,7 +164,7 @@
     {
      "id": "roteiro-sem-repeticao",
      "issue": 234,
-     "teste": null
+     "teste": "scripts/video/test_roteiro_repete.py::ExplicacaoRepetida.test_mutante_duplicar_a_explicacao_em_outra_cena_reprova_e_diz_os_dois_pontos"
     }
    ]
   },
@@ -182,7 +182,7 @@
     {
      "id": "um-video-so",
      "issue": 234,
-     "teste": null
+     "teste": "scripts/video/test_roteiro_repete.py::UmVideoSo.test_mutante_part_two_reprova_com_a_frase_e_o_ponto"
     }
    ]
   },

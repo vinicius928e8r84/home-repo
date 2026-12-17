@@ -25,3 +25,16 @@ O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, ac
 | `rosto-fora-do-lugar`: desvio do rosto nos últimos 0,4 s do take | 0,2 largura de rosto | `fim-de-take` (#244) |
 
 O `corte-seco-nivel` exige fala forte dos dois lados do corte: 33 pontos na v3, o primeiro em 04:47,3 (o corte que o dono ouviu). Os pontos de 05:10,9, 05:29,3 e 05:43,4 têm um lado forte e o outro com queda ou subida de 12 dB ou mais (cauda ou ataque): não entram.
+
+## Valores de partida do roteiro (#233 e #234)
+
+O dono ainda **não confirmou** estes números. Os de voz saem da fala dele, medida por `scripts/video/voz_perfil_medir.py` em `scripts/video/voz-perfil.json` (1050 frases limpas); o `voz` lê os dois arquivos, e as outras páginas citam pelo nome.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `frases-longas-da-parte`: parte das frases acima do p90 da fala dele (19 palavras) | até 20% | `perfil-de-voz` (#233) |
+| `mediana-da-parte`: mediana de palavras por frase | de p25 a p75 da fala dele (4 a 12) | `perfil-de-voz` (#233) |
+| `perguntas-da-parte`: parte das frases em pergunta | pelo menos 10% | `perfil-de-voz` (#233) |
+| `apoio-por-cena`: palavra de apoio (so, just, okay, now, right) | toda cena tem uma | `perfil-de-voz` (#233) |
+| `folego`: palavras sem pausa de 0,3 s | até o p90 dele (14) | `perfil-de-voz` (#233) |
+| `repeticao-do-roteiro`: trios de palavras de conteúdo divididos entre pontos de cenas diferentes | até 50%, com 3 trios ou mais no ponto | `roteiro-sem-repeticao` (#234) |
