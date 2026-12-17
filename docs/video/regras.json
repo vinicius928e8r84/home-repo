@@ -277,7 +277,7 @@
     {
      "id": "regra-com-trava",
      "issue": 216,
-     "teste": null
+     "teste": "scripts/video/test_regras.py::Mutantes.test_mutante_os_tres_defeitos_reprovam"
     }
    ]
   },
@@ -293,7 +293,7 @@
     {
      "id": "regra-com-trava",
      "issue": 216,
-     "teste": null
+     "teste": "scripts/video/test_regras.py::Mutantes.test_mutante_os_tres_defeitos_reprovam"
     }
    ]
   },
@@ -401,6 +401,123 @@
      "id": "decisao-do-dono",
      "issue": 223,
      "teste": null
+    }
+   ]
+  },
+  {
+   "id": "troca-de-tela-so-onde-o-roteiro-pede",
+   "frase": "Nunca trocar do mapa para o terminal ou outra tela se o roteiro não pede.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/padrao-de-edicao.md",
+    "secao": "1. As três regras do dono, regra 1"
+   },
+   "travas": [
+    {
+     "id": "conferir-troca-de-tela",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_troca_de_tela_fora_do_roteiro"
+    }
+   ]
+  },
+  {
+   "id": "nenhuma-frase-do-roteiro-some",
+   "frase": "Toda frase gravada do roteiro está no corte.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/padrao-de-edicao.md",
+    "secao": "1. As três regras do dono, regra 2"
+   },
+   "travas": [
+    {
+     "id": "conferir-frase-do-roteiro",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_frase_do_roteiro_some_do_video"
+    }
+   ]
+  },
+  {
+   "id": "folga-antes-e-depois-da-fala",
+   "frase": "Folga de 0,15 s antes da primeira palavra e de 0,30 s depois da última, medidas no som.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/padrao-de-edicao.md",
+    "secao": "1. As três regras do dono, regra 3"
+   },
+   "travas": [
+    {
+     "id": "conferir-folgas",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_folga_de_fim_e_de_comeco"
+    }
+   ]
+  },
+  {
+   "id": "compressao-do-padrao",
+   "frase": "Uma compressão só, no padrão do dono: h264 High 1080p30, crf 14, slow e tune film, AAC estéreo a 48 kHz com 320k.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/travas.md",
+    "secao": "Vídeo pronto: conferir"
+   },
+   "travas": [
+    {
+     "id": "conferir-compressao",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_compressao_fora_do_padrao"
+    }
+   ]
+  },
+  {
+   "id": "volume-do-padrao",
+   "frase": "Voz em -14 LUFS, pico abaixo de -1 dBFS e sem salto de volume entre trechos.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/estilo.md",
+    "secao": "8 Som e marca"
+   },
+   "travas": [
+    {
+     "id": "conferir-volume",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_volume_fora_de_menos_14_e_pico_acima_de_menos_1"
+    },
+    {
+     "id": "conferir-salto-de-volume",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_salto_de_volume_entre_trechos"
+    }
+   ]
+  },
+  {
+   "id": "som-e-imagem-juntos",
+   "frase": "Som e imagem com menos de 40 ms de diferença em cada trecho, e as duas faixas começando juntas no arquivo.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/travas.md",
+    "secao": "Vídeo pronto: conferir"
+   },
+   "travas": [
+    {
+     "id": "conferir-sincronia",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_som_e_imagem_fora_de_sincronia"
+    }
+   ]
+  },
+  {
+   "id": "denso-sem-trecho-repetido",
+   "frase": "Saem os falsos começos e as tomadas repetidas; uma definição é dita uma vez.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/estilo.md",
+    "secao": "7 Denso"
+   },
+   "travas": [
+    {
+     "id": "conferir-sem-trecho-repetido",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_trecho_repetido_na_fala_reprova_e_nao_avisa"
     }
    ]
   }
