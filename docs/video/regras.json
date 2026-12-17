@@ -520,6 +520,86 @@
      "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_trecho_repetido_na_fala_reprova_e_nao_avisa"
     }
    ]
+  },
+  {
+   "id": "fundo-unico-no-motion",
+   "frase": "Quando entra o motion design, às vezes fica com um fundo diferente de trás; seria bom deixar tudo igual.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "secao": "1"
+   },
+   "travas": [
+    {
+     "id": "fundo-unico",
+     "issue": 240,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "recorte-do-dono-limpo",
+   "frase": "Quando coloca eu dentro do motion design, aparecem umas partes que não é interessante; um contorno, um formato que acaba invadindo.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "secao": "2"
+   },
+   "travas": [
+    {
+     "id": "recorte-do-dono",
+     "issue": 241,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "revelacao-sem-fantasma",
+   "frase": "Em alguns frames dá para ver coisas tampando a parte do progressive disclosure; ficam evidentes as coisas tampando o que vai aparecer depois.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "secao": "3"
+   },
+   "travas": [
+    {
+     "id": "revelacao-sem-fantasma",
+     "issue": 242,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "som-sem-corte-seco",
+   "frase": "Às vezes dá pra ver um corte seco no meu áudio.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "secao": "6"
+   },
+   "travas": [
+    {
+     "id": "corte-seco",
+     "issue": 243,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "take-sem-desistencia",
+   "frase": "Quando termino um take, eu olho pro lado: dá pra ver que eu só desisti do take.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "secao": "6"
+   },
+   "travas": [
+    {
+     "id": "fim-de-take",
+     "issue": 244,
+     "teste": null
+    }
+   ]
   }
  ]
 }
