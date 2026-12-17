@@ -1,5 +1,6 @@
 import json
 import os
+import re
 
 from scripts.video import aprovado as leitor
 from scripts.video.conferir import ouvir
@@ -29,6 +30,28 @@ def falas_do_ouvido(palavras):
         if formas_do_texto(" ".join(p["palavra"] for p in frase)):
             falas.append({"n": len(falas) + 1, "texto": " ".join(p["palavra"] for p in frase), "de": frase[0]["inicio"], "ate": frase[-1]["fim"]})
     return falas
+
+
+def segundos_de(tempo):
+    if isinstance(tempo, (int, float)):
+        return float(tempo)
+    achado = re.fullmatch(r"(\d+):(\d+(?:[.,]\d+)?)", str(tempo or "").strip())
+    return int(achado.group(1)) * 60 + float(achado.group(2).replace(",", ".")) if achado else None
+
+
+def soltas_ouvidas(palavras, soltas):
+    folga = LIMITES["nada_some"]["ouvida_folga_s"]
+    ouvidas = {}
+    for solta in soltas:
+        de, original = segundos_de(solta.get("no_corte_3")), solta.get("original") or {}
+        if de is None or not isinstance(original.get("de"), (int, float)) or not isinstance(original.get("ate"), (int, float)):
+            continue
+        ate = de + original["ate"] - original["de"]
+        dentro = [p for p in palavras if de - folga <= (p["inicio"] + p["fim"]) / 2 <= ate + folga]
+        texto = " ".join(p["palavra"] for p in dentro)
+        if formas_do_texto(texto):
+            ouvidas[str(solta.get("id"))] = {"texto": texto, "de": dentro[0]["inicio"], "ate": dentro[-1]["fim"]}
+    return ouvidas
 
 
 def destino_das_falas(ap, pasta):
@@ -62,6 +85,6 @@ def congelar(caminho, threads, cache=None):
     ouvido = ouvir.ouvido(video, (), threads, cache)
     falas = falas_do_ouvido(ouvido["palavras"])
     with open(destino, "w", encoding="utf-8") as arquivo:
-        json.dump({"arquivo": video, "sha256": sha, "falas": falas}, arquivo, ensure_ascii=False, indent=1)
+        json.dump({"arquivo": video, "sha256": sha, "falas": falas, "soltas": soltas_ouvidas(ouvido["palavras"], ap.soltas)}, arquivo, ensure_ascii=False, indent=1)
         arquivo.write("\n")
     return destino, len(falas), True

@@ -13,7 +13,7 @@
     {
      "id": "nada-some",
      "estado": "construída",
-     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_nada_some_os_cinco_defeitos_reprovam_e_a_remocao_passa"
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_nada_some_os_defeitos_da_fala_e_do_segundo_alvo_reprovam_e_a_remocao_passa"
     },
     {
      "id": "animacao-aprovada",
@@ -45,7 +45,7 @@
     {
      "id": "nada-some",
      "estado": "construída",
-     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_nada_some_os_cinco_defeitos_reprovam_e_a_remocao_passa"
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_nada_some_os_defeitos_da_fala_e_do_segundo_alvo_reprovam_e_a_remocao_passa"
     }
    ]
   },

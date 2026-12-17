@@ -17,7 +17,9 @@ FALAS = [
     {"n": 2, "texto": "The prompt is not the factory, the repo is.", "de": 4.0, "ate": 7.0},
     {"n": 3, "texto": "Thank you.", "de": 8.0, "ate": 9.0},
 ]
-SOLTAS = [{"id": "what-the-hell", "cena": 2, "texto": "So what the hell is a Software Factory?", "original": {"de": 759.3, "ate": 761.2}}]
+SOLTAS = [{"id": "what-the-hell", "cena": 2, "texto": "So what the hell is a Software Factory?", "original": {"de": 759.3, "ate": 761.2}, "no_corte_3": "00:08.00"}]
+OUVIDA = {"what-the-hell": {"texto": "sew what the hell his a software factory", "de": 8.0, "ate": 10.0}}
+
 VIDEO = "everybody talks about software factories. the prompt is not the factory the repo is. so what the hell is a software factory. thank you"
 
 
@@ -25,8 +27,8 @@ def palavras(texto, passo=0.4):
     return [{"palavra": w, "inicio": i * passo, "fim": i * passo + 0.3} for i, w in enumerate(texto.split())]
 
 
-def lido(falas=FALAS, soltas=SOLTAS, remocoes=()):
-    return aprovado.Aprovado("x.json", {}, list(soltas), [], [], [{"alvo": a} for a in remocoes], list(falas))
+def lido(falas=FALAS, soltas=SOLTAS, remocoes=(), ouvidas=None):
+    return aprovado.Aprovado("x.json", {}, list(soltas), [], [], [{"alvo": a} for a in remocoes], list(falas), ouvidas=ouvidas or {})
 
 
 def conferir(texto, **dados):
@@ -72,7 +74,7 @@ class Trava(unittest.TestCase):
 
 @exige_numpy
 class Mutantes(unittest.TestCase):
-    def test_mutante_nada_some_os_cinco_defeitos_reprovam_e_a_remocao_passa(self):
+    def test_mutante_nada_some_os_defeitos_da_fala_e_do_segundo_alvo_reprovam_e_a_remocao_passa(self):
         sem_a_fala = VIDEO.replace("the prompt is not the factory the repo is.", "")
         sem_a_solta = VIDEO.replace("so what the hell is a software factory.", "")
         with self.subTest("trecho tirado do vídeo"):
@@ -94,6 +96,27 @@ class Mutantes(unittest.TestCase):
             espalhada = "the prompt is not " + " ".join(["blah"] * 60) + " the factory the repo is."
             itens = conferir(VIDEO.replace("the prompt is not the factory the repo is.", espalhada))
             self.assertEqual(estados(itens), ["ok", "falha", "ok"])
+        ouvido_no_video = VIDEO.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
+        with self.subTest("segundo alvo: o que o Whisper ouviu no corte aprovado passa"):
+            self.assertEqual(estados(conferir(ouvido_no_video))[2], "falha")
+            self.assertEqual(estados(conferir(ouvido_no_video, ouvidas=OUVIDA)), ["ok", "ok", "ok"])
+        with self.subTest("segundo alvo: o texto do dono continua valendo"):
+            self.assertEqual(estados(conferir(VIDEO, ouvidas=OUVIDA)), ["ok", "ok", "ok"])
+        with self.subTest("segundo alvo vazio, de outra solta ou sem tempo não resgata solta que sumiu"):
+            for ouvidas in ({"what-the-hell": {"texto": ""}}, {"outra-solta": OUVIDA["what-the-hell"]}, {"what-the-hell": {"de": 8.0}}):
+                self.assertEqual(estados(conferir(sem_a_solta, ouvidas=ouvidas))[2], "falha")
+            self.assertEqual(estados(conferir(sem_a_solta, ouvidas=OUVIDA))[2], "falha")
+        with self.subTest("congelamento: só as palavras ouvidas no tempo da solta"):
+            ditas = palavras(" ".join(f"w{i}" for i in range(30)))
+            soltas = [
+                {"id": "a", "no_corte_3": "00:04.00", "original": {"de": 10.0, "ate": 12.0}},
+                {"id": "sem-tempo", "original": {"de": 10.0, "ate": 12.0}},
+                {"id": "sem-palavras", "no_corte_3": "09:00.00", "original": {"de": 10.0, "ate": 12.0}},
+            ]
+            achadas = congelar.soltas_ouvidas(ditas, soltas)
+            self.assertEqual(list(achadas), ["a"])
+            self.assertEqual(achadas["a"]["texto"], "w9 w10 w11 w12 w13 w14 w15")
+            self.assertEqual(congelar.soltas_ouvidas(ditas, [dict(soltas[0], no_corte_3="00:00.00")])["a"]["texto"], "w0 w1 w2 w3 w4 w5")
         with self.subTest("entrada sem fonte"):
             ap = lido()
             ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
@@ -138,6 +161,19 @@ class Congelamento(unittest.TestCase):
         self.assertEqual(gravado["sha256"], aprovado.sha256_do_arquivo(self.video))
         self.assertEqual(gravado["falas"][0]["texto"], "hello there my friend.")
         self.assertEqual(aprovado.ler(self.caminho).problemas, [])
+
+    def test_congelar_grava_as_palavras_ouvidas_da_solta_e_o_leitor_as_traz(self):
+        with open(self.caminho, encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
+        dados["soltas"] = [{"id": "a", "texto": "hello there", "no_corte_3": "00:01.00", "original": {"de": 5.0, "ate": 6.0}, "fonte": {"arquivo": "resposta.md"}}]
+        with open(self.caminho, "w", encoding="utf-8") as arquivo:
+            json.dump(dados, arquivo)
+        feito = {"palavras": palavras("hola there my friend. how are you")}
+        with mock.patch.object(congelar.ouvir, "ouvido", return_value=feito):
+            congelar.congelar(self.caminho, 2)
+        lido_ = aprovado.ler(self.caminho)
+        self.assertEqual(lido_.problemas, [])
+        self.assertEqual(lido_.ouvidas["a"]["texto"], "there my friend. how are")
 
     def test_video_com_sha_diferente_do_aprovado_nao_e_congelado(self):
         with open(self.video, "w", encoding="utf-8") as arquivo:

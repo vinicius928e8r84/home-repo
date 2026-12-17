@@ -18,6 +18,7 @@ class Aprovado:
     remocoes: list
     falas: list
     problemas: list = field(default_factory=list)
+    ouvidas: dict = field(default_factory=dict)
 
     def removidos(self):
         return {str(r.get("alvo")) for r in self.remocoes}
@@ -100,18 +101,19 @@ def problemas_dos_alvos(remocoes, ids, congeladas):
 def carregar_falas(edicao, pasta):
     nome = edicao.get("falas")
     if not isinstance(nome, str) or not nome.endswith(".json"):
-        return [], f"edicao_aprovada.falas precisa ser o nome do arquivo das falas congeladas (por exemplo {FALAS_PADRAO}); {CONGELAR}"
+        return [], {}, f"edicao_aprovada.falas precisa ser o nome do arquivo das falas congeladas (por exemplo {FALAS_PADRAO}); {CONGELAR}"
     caminho = os.path.join(pasta, nome)
     if not os.path.isfile(caminho):
-        return [], f"as falas da edição aprovada ainda não foram congeladas ({nome} não existe); {CONGELAR}"
+        return [], {}, f"as falas da edição aprovada ainda não foram congeladas ({nome} não existe); {CONGELAR}"
     try:
         dados = ler_json(caminho)
     except ValueError as erro:
-        return [], str(erro)
+        return [], {}, str(erro)
     falas = dados.get("falas")
     if dados.get("sha256") != edicao.get("sha256") or not isinstance(falas, list):
-        return [], f"{nome} foi congelado de outro vídeo (sha256 diferente do da edição aprovada) ou não traz a lista falas"
-    return [f for f in falas if isinstance(f, dict)], None
+        return [], {}, f"{nome} foi congelado de outro vídeo (sha256 diferente do da edição aprovada) ou não traz a lista falas"
+    ouvidas = dados.get("soltas") if isinstance(dados.get("soltas"), dict) else {}
+    return [f for f in falas if isinstance(f, dict)], {k: v for k, v in ouvidas.items() if isinstance(v, dict)}, None
 
 
 def problemas_da_edicao(edicao, pasta):
@@ -143,11 +145,11 @@ def ler(caminho):
     pasta = os.path.dirname(os.path.abspath(caminho))
     listas, malformadas = listas_do_arquivo(dados)
     edicao = dados.get("edicao_aprovada") if isinstance(dados.get("edicao_aprovada"), dict) else {}
-    falas, sem_falas = carregar_falas(edicao, pasta)
+    falas, ouvidas, sem_falas = carregar_falas(edicao, pasta)
     problemas = malformadas + problemas_da_edicao(edicao, pasta)
     problemas += [f"edicao_aprovada: {sem_falas}"] if sem_falas else []
     for lista in LISTAS:
         problemas += problemas_da_lista(lista, listas[lista], pasta)
     problemas += problemas_das_soltas(listas["soltas"])
     problemas += problemas_dos_alvos(listas["remocoes"], ids_por_lista(listas, falas), bool(falas))
-    return Aprovado(caminho, edicao, listas["soltas"], listas["animacoes"], listas["visuais"], listas["remocoes"], falas, problemas)
+    return Aprovado(caminho, edicao, listas["soltas"], listas["animacoes"], listas["visuais"], listas["remocoes"], falas, problemas, ouvidas)

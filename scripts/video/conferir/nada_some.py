@@ -1,5 +1,5 @@
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from scripts.video.conferir.base import LIMITES, mmss
@@ -29,6 +29,7 @@ class Lista:
     entradas: list
     nome: str
     rotulo: Callable
+    ouvidas: dict = field(default_factory=dict)
 
 
 def trios(formas):
@@ -70,6 +71,13 @@ def presenca(alvo, fluxo):
     return melhor_janela(alvo, fluxo.indice, largura)
 
 
+def presenca_da_entrada(lista, entrada, alvo, fluxo):
+    primeira = presenca(alvo, fluxo)
+    ouvida = formas_do_texto(str((lista.ouvidas.get(str(entrada.get("id"))) or {}).get("texto") or ""))
+    segunda = presenca(ouvida, fluxo) if ouvida else (0.0, None)
+    return segunda if segunda[0] > primeira[0] else primeira
+
+
 def onde_na_edicao(fala):
     return f"{mmss(fala['de'])} no corte aprovado" if isinstance(fala.get("de"), (int, float)) else "sem tempo no corte aprovado"
 
@@ -104,7 +112,7 @@ def ausentes(lista, removidos, fluxo):
         alvo = formas_do_texto(str(entrada.get("texto") or ""))
         if not alvo:
             continue
-        fracao, onde = presenca(alvo, fluxo)
+        fracao, onde = presenca_da_entrada(lista, entrada, alvo, fluxo)
         if fracao >= minimo:
             conferidas += 1
         elif chave_da_entrada(lista.nome, entrada) in removidos:
@@ -135,4 +143,4 @@ def conferir_nada_some(c, ouvido, aprovado):
         conferir_lista(c, Lista(aprovado.falas, "falas", rotulo_da_fala), removidos, fluxo)
     else:
         c.rel.sem_medida(GRUPO, NOME_DAS_FALAS, "as falas da edição aprovada ainda não estão congeladas (conferir --congelar)")
-    conferir_lista(c, Lista(aprovado.soltas, "soltas", rotulo_da_solta), removidos, fluxo)
+    conferir_lista(c, Lista(aprovado.soltas, "soltas", rotulo_da_solta, aprovado.ouvidas), removidos, fluxo)
