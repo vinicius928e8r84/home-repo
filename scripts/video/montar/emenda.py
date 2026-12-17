@@ -23,11 +23,27 @@ def sala_em_volta(f, perto, raio):
     return float(np.median(q)) if len(q) else None
 
 
+def rampa(larg):
+    return np.linspace(0.0, 1.0, larg, dtype=np.float32)
+
+
+def _pior_degrau(P, x, i0, larg):
+    k0, b = max(1, i0 - larg), min(len(x), i0 + 3)
+    sala = max(_degrau(x[b - 1:]), 10 ** (P.pd.som.tom_de_sala.piso / 20))
+    if b <= k0:
+        return 0.0, sala
+    peso = np.concatenate([1 - rampa(larg), np.zeros(3)])[np.arange(k0, b) - (i0 - larg)]
+    aceito = sala + peso * _degrau(x[:k0])
+    d = np.abs(np.diff(x[k0 - 1:b]))
+    k = int(np.argmax(d / aceito))
+    return float(d[k]), float(aceito[k])
+
+
 def medir(P, p, x):
     i0, larg = borda_do_tom(P, p, len(x))
-    a, b = max(0, i0 - larg - 1), min(len(x), i0 + 2)
+    emenda, aceito = _pior_degrau(P, x, i0, larg)
     return {"tom": _nivel(x[i0:]), "sala": sala_em_volta(P.fontes[p["fonte"]], p["tom"], P.pd.som.tom_de_sala.raios[0]),
-            "emenda": _degrau(x[a:b]), "natural": max(_degrau(x[:a + 1]), _degrau(x[b - 1:]))}
+            "emenda": emenda, "aceito": aceito}
 
 
 def conferir_recorte(P, p, x):
@@ -38,7 +54,7 @@ def conferir_recorte(P, p, x):
     if abs(max(m["tom"], tz.piso) - max(m["sala"], tz.piso)) > tz.volume + 1e-6:
         raise ErroDeMontagem(f"{quem}: o tom de sala que completa a folga esta em {m['tom']:.1f} dB e a sala em volta em {m['sala']:.1f} dB; "
                              f"a diferenca passa de {tz.volume:.0f} dB (som.tom_de_sala.volume) e o volume nao casa")
-    if m["emenda"] > m["natural"] * tz.clique + 1e-9:
-        raise ErroDeMontagem(f"{quem}: clique na emenda, um degrau de {m['emenda']:.4f} entre duas amostras; o maior do resto da peca e "
-                             f"{m['natural']:.4f} (som.tom_de_sala.clique)")
+    if m["emenda"] > m["aceito"] * tz.clique + 1e-9:
+        raise ErroDeMontagem(f"{quem}: clique na emenda, um degrau de {m['emenda']:.4f} entre duas amostras; a sala em volta e a fala que some ali "
+                             f"aceitam {m['aceito']:.4f} (som.tom_de_sala.clique)")
     return m
