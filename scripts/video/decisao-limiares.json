@@ -1,0 +1,4 @@
+{
+ "limiar": {"take": 0.8, "fala-solta": 0.9, "recorte": 0.9, "corte": 0.9, "motion": 0.9},
+ "graduar": {"concordancia_pct": 95, "minimo": 30, "janela": 100}
+}

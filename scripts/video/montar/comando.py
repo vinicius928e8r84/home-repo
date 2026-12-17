@@ -1,7 +1,8 @@
 import importlib
 from pathlib import Path
 
-from scripts.video.montar.base import ErroDeMontagem
+from scripts.video import decisao
+from scripts.video.montar.base import ErroDeMontagem, dizer
 
 
 def _modulo(nome):
@@ -15,6 +16,14 @@ def _amostra(P, de, ate):
     _modulo("som").som(P)
     saida = _modulo("final").final(P, de, ate)
     _modulo("relatorio").folha(P, saida, 2.0)
+
+
+def _decisoes(P, seguir):
+    para, linhas = decisao.portao(str(P.raiz / decisao.PASTA_DAS_DECISOES / P.nome), seguir)
+    for linha in linhas:
+        dizer(linha)
+    if para:
+        raise ErroDeMontagem("ha pergunta aberta para o dono: veja acima e grave a decisao dele; para montar mesmo assim, --seguir")
 
 
 def _tudo(P, seguir):
@@ -65,6 +74,8 @@ def executar(P, comando, extras, seguir=False):
     falta = [f.nome for f in P.fontes.values() if not (f.pasta / "palavras.json").exists()]
     if falta:
         raise ErroDeMontagem(f"rode antes: preparar (faltam {len(falta)} originais, o primeiro e {falta[0]})")
+    if comando == "tudo":
+        _decisoes(P, seguir)
     return _despachar(P, comando, extras, seguir)
 
 
