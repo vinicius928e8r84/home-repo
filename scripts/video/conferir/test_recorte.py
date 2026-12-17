@@ -21,8 +21,8 @@ def quadro(fundo=ESCURO, *retangulos):
     return y
 
 
-def elipse(cx, cy, rx, ry, fundo=ESCURO):
-    y = np.full((1080, 1920), fundo, np.uint8)
+def elipse(cx, cy, rx, ry):
+    y = np.full((1080, 1920), ESCURO, np.uint8)
     linhas, colunas = np.ogrid[:1080, :1920]
     y[((colunas - cx) / rx) ** 2 + ((linhas - cy) / ry) ** 2 <= 1.0] = CLARO
     return y
