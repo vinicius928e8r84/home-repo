@@ -165,6 +165,8 @@ class MutantesDoRoteiro(unittest.TestCase):
         self.assertEqual(com_a_base("So you open the repo, and you see the café menu."), {"ingles"})
         self.assertTrue(voz_novas.e_portugues("Isso não é uma tela"))
         self.assertFalse(voz_novas.e_portugues(""))
+        self.assertTrue(voz_novas.e_portugues(" ".join(["word"] * 19 + ["que"])))
+        self.assertFalse(voz_novas.e_portugues(" ".join(["word"] * 20 + ["que"])))
         self.assertEqual(voz_novas.ingles("c1", "a tela", None), [])
         self.assertEqual(voz_novas.ingles("c1", "a tela", ""), [])
         com_tela_do_ponto = {**ponto(PERGUNTA), "tela": "Tela em português"}
@@ -180,7 +182,7 @@ class MutantesDoRoteiro(unittest.TestCase):
             self.assertEqual(experimentais_do([ponto(PERGUNTA), ponto(f"So {cheia}.")], [entrada(PERGUNTA), entrada(f"So {cheia}.")]) & {"reducao"}, {"reducao"}, cheia)
         for passa in ("So you wanna see it.", "So you want the file.", "So you want to the file.", "So you are going to the repo.", "So you are going to a repo.", "It is a kind of file.",
                       "It is a sort of file.", "You run out of memory.", "You have got to the end.", "So you use `want to` here.", "So you run /codebase-design now.",
-                      "So you say \"let me\" now.", "So you don't know it.", "So you gimme the file.", "So you lemme in."):
+                      "So you say \"let me\" now.", "So you don't know it.", "So you gimme the file.", "So you lemme in.", "So you see the pilot of the plane.", "So you want tomorrow off."):
             self.assertEqual(voz_novas.reducoes("c1-p1", passa), [], passa)
         self.assertEqual(regras_do([ponto(PERGUNTA), ponto("So you want to see it.")]) & {"reducao"}, set())
         with mock.patch.object(voz.registro, "experimental", return_value=False):

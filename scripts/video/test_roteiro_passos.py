@@ -43,6 +43,8 @@ class Mutantes(unittest.TestCase):
         self.assertEqual(achados_de(roteiro([DEF_A, f"{DEF_B} The callers wait."])), [])
         ja = [{**TERMOS[0], "ja_explicado": True}, TERMOS[1]]
         self.assertEqual(achados_de(roteiro([f"{DEF_A} {DEF_B}"]), ja), [])
+        def_b_cita_a = "The deletion test shows what the callers lose."
+        self.assertEqual(achados_de(roteiro([def_b_cita_a, DEF_A]), [TERMOS[0], {"termo": "deletion test", "definicao": def_b_cita_a}]), [])
         self.assertEqual(roteiro_passos.TERMOS_NOVOS_POR_PONTO, 1)
 
     def test_a_trava_e_experimental_e_a_promocao_muda_o_codigo_de_saida(self):

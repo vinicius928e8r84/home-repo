@@ -25,7 +25,7 @@ Um exemplo que o dono deu, para a direção e não para copiar:
 
 Cada frase escrita do roteiro tem um mapa de prosódia, que diz como ela soa:
 
-- as **ligações** e as reduções da fala corrida (connected speech): onde duas palavras se juntam, onde um som cai, "gonna", "'em". **É a única marca obrigatória** (voto do dono de 17/12: "só precisa mesmo do Connected Speech");
+- as **ligações** e as reduções da fala corrida (connected speech): onde duas palavras se juntam, onde um som cai, "gonna", "'em". **É a única marca que o dono quer obrigatória; fica experimental até o gerador de prosódia (#235) marcar as ligações, porque nenhum prosodia.json de hoje tem `ligacoes`** (voto do dono de 17/12: "só precisa mesmo do Connected Speech");
 - a **palavra forte**, uma ou duas por frase (desligada por padrão);
 - os **blocos**: os trechos que se dizem num fôlego, e a pausa entre eles (desligados por padrão);
 - a **entonação**: se a voz sobe ou desce no fim, e onde há pergunta, lista ou contraste (desligada por padrão);
