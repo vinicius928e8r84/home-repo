@@ -71,14 +71,14 @@ def trechos_da_seta(setas, taxa):
 
 
 def conferir_cursor(c, varredura):
-    nome = "revelacao-sem-fantasma: o cursor do mouse não aparece no mapa"
+    nome = "cursor-no-mapa: o cursor do mouse não aparece no mapa"
     setas = varredura["setas"]
     if not varredura["de_mapa"]:
         c.rel.sem_medida("revelacao", nome, "nenhum quadro de mapa no vídeo")
         return
-    trechos = trechos_da_seta(setas, varredura["taxa"])
-    segundos = len(setas) / varredura["taxa"]
-    problemas = [f"{mmss(a)}–{mmss(b)}: a seta do mouse está no mapa" for a, b in trechos]
-    if problemas:
+    problemas = []
+    if len(setas) > LIMITES["cursor"]["quadros_nenhum"]:
+        segundos = len(setas) / varredura["taxa"]
+        problemas = [f"{mmss(a)}–{mmss(b)}: a seta do mouse está no mapa" for a, b in trechos_da_seta(setas, varredura["taxa"])]
         problemas.insert(0, f"a seta aparece em {len(setas)} de {varredura['de_mapa']} quadros de mapa ({segundos:.1f} s) e o limite é {LIMITES['cursor']['quadros_nenhum']} quadros")
     c.rel.trava("revelacao", nome, problemas, f"nenhuma seta em {varredura['de_mapa']} quadros de mapa")

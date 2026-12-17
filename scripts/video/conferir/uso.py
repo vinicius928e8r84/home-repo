@@ -6,12 +6,15 @@ USO = "conferir"
 
 def adicionar(comandos):
     p = comandos.add_parser("conferir", help="confere o vídeo pronto contra as travas de docs/video/travas/")
-    p.add_argument("video", help="o mp4 final")
+    p.add_argument("video", nargs="?", help="o mp4 final (não se passa com --congelar: o vídeo é a edição aprovada do aprovado.json)")
     p.add_argument("--parte", help="lista de cortes da parte (JSON), a mesma do montar; sem ela só vale o que o arquivo mostra")
     p.add_argument("--raiz", default=".", help="pasta de trabalho do montar (partes/, trabalho/)")
     p.add_argument("--comando-montar", help="o comando (ou arquivo com o comando) que gravou o vídeo; sem ele vale o padrao.json do montar")
     p.add_argument("--prosodia", help="roteiro/prosodia.json, o mapa de prosódia aprovado")
-    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, fundo, revelacao")
+    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, fundo, revelacao, aprovado")
+    p.add_argument("--aprovado", help="roteiro/aprovado.json: toda fala da edição aprovada e toda fala solta tem de estar no vídeo (nada some)")
+    p.add_argument("--congelar", action="store_true", help="transcreve a edição aprovada do --aprovado uma vez e grava as falas dela; não confere nenhum vídeo")
+
     p.add_argument("--ouvido", help="arquivo JSON onde guardar (ou de onde ler) a transcrição do vídeo")
     p.add_argument("--legendas", help="o legendas.ass do montar (padrão: trabalho/<parte>/legendas.ass)")
     p.add_argument("--trechos", help="pasta onde cortar os 10 trechos de 5 s para o ouvido do dono")
@@ -31,14 +34,39 @@ def mapa_aprovado(caminho, escrever):
     return tuple(entradas), None
 
 
+def congelar(args, escrever):
+    from scripts.video.conferir import congelar as congelador
+    from scripts.video.conferir.base import ErroDeConferencia
+
+    if not args.aprovado or not os.path.isfile(args.aprovado):
+        escrever("conferir --congelar precisa de --aprovado com um arquivo que exista", sys.stderr)
+        return 2
+    try:
+        destino, quantas, feito = congelador.congelar(args.aprovado, min(args.threads, 2), args.ouvido)
+    except ErroDeConferencia as erro:
+        escrever(f"conferir: {erro}", sys.stderr)
+        return 2
+    escrever(f"{quantas} falas {'congeladas' if feito else 'já estavam congeladas, não transcrevi de novo'}: {destino}", sys.stdout)
+    return 0
+
+
+def erro_dos_pedidos(args):
+    if not args.video:
+        return "conferir precisa do mp4 final (ou --congelar com --aprovado)"
+    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado) if a]
+    ausentes = [a for a in pedidos if not os.path.isfile(a)]
+    return f"o arquivo {ausentes[0]} não existe" if ausentes else None
+
+
 def comando(args, escrever):
     from scripts.video.conferir import principal
     from scripts.video.conferir.base import ErroDeConferencia
 
-    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas) if a]
-    ausentes = [a for a in pedidos if not os.path.isfile(a)]
-    if ausentes:
-        escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
+    if args.congelar:
+        return congelar(args, escrever)
+    erro_do_pedido = erro_dos_pedidos(args)
+    if erro_do_pedido:
+        escrever(erro_do_pedido, sys.stderr)
         return 2
     mapa = ()
     if args.prosodia:
@@ -46,7 +74,7 @@ def comando(args, escrever):
         if erro:
             escrever(erro, sys.stderr)
             return 2
-    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, tuple(g for g in args.so.split(",") if g), args.ouvido, args.legendas, args.trechos, min(args.threads, 2))
+    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, tuple(g for g in args.so.split(",") if g), args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado)
     try:
         rel = principal.conferir(args.video, op)
     except ErroDeConferencia as erro:

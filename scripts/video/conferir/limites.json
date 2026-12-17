@@ -226,5 +226,14 @@
     "folga_px": 2,
     "quadros_nenhum": 0,
     "lacuna_quadros": 4
+  },
+  "nada_some": {
+    "trios_minimos": 0.5,
+    "palavras_curtas": 2,
+    "janela_vezes": 2.0,
+    "janela_minima": 8,
+    "pausa_s": 1.0,
+    "frase_maxima": 25,
+    "ouvida_folga_s": 0.2
   }
 }

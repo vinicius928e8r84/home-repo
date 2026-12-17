@@ -1,6 +1,7 @@
 import numpy as np
 from scipy import ndimage
 
+from scripts.video import regras
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.fundo import PASSO, sobreposicao
 
@@ -74,9 +75,17 @@ def descrever(a):
     return f"{mmss(a['t0'])}–{mmss(a['t1'])}: área apagada no nível {a['nivel']} ({x1 - x0}×{y1 - y0} px em ({x0}, {y0})), e em {mmss(a['revelado'])} sobe a mais de {LIMITES['fantasma']['sobe_niveis']} níveis: era um item ainda não revelado"
 
 
+TRAVA = "revelacao-sem-fantasma"
+
+
+def experimental():
+    return regras.experimental(TRAVA)
+
+
 def conferir_fantasma(c, varredura):
-    nome = "revelacao-sem-fantasma: o que não entrou não aparece"
+    nome = f"{TRAVA}: o que não entrou não aparece"
     if not varredura["de_mapa"]:
         c.rel.sem_medida("revelacao", nome, "nenhum quadro de mapa no vídeo")
         return
-    c.rel.trava_experimental("revelacao", nome, [descrever(a) for a in varredura["fantasmas"]], f"nenhum item apagado que depois clareia em {varredura['de_mapa']} quadros de mapa")
+    registrar = c.rel.trava_experimental if experimental() else c.rel.trava
+    registrar("revelacao", nome, [descrever(a) for a in varredura["fantasmas"]], f"nenhum item apagado que depois clareia em {varredura['de_mapa']} quadros de mapa")

@@ -13,8 +13,9 @@
    "travas": [
     {
      "id": "nada-some",
-     "issue": 209,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_nada_some_os_defeitos_da_fala_e_do_segundo_alvo_reprovam_e_a_remocao_passa"
     },
     {
      "id": "animacao-aprovada",
@@ -75,8 +76,9 @@
     },
     {
      "id": "nada-some",
-     "issue": 209,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_nada_some_os_defeitos_da_fala_e_do_segundo_alvo_reprovam_e_a_remocao_passa"
     }
    ],
    "so_ouvido": {
@@ -253,7 +255,13 @@
     {
      "id": "revelacao-sem-fantasma",
      "issue": null,
-     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_revelacao_com_fantasma_e_cursor_no_mapa"
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_revelacao_com_fantasma_apagado_que_clareia"
+    },
+    {
+     "id": "cursor-no-mapa",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_cursor_do_mouse_no_mapa"
     }
    ]
   }

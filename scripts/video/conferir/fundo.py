@@ -50,7 +50,7 @@ def regioes_do_nivel(s, liso, nivel, fundo):
         if area < area_min or min(a.stop - a.start, b.stop - b.start) < lim["lado_minimo"] // PASSO:
             continue
         caixa = [b.start * PASSO, a.start * PASSO, b.stop * PASSO, a.stop * PASSO]
-        if no_canto_do_dono(caixa) or caixa == [0, 0, s.shape[1] * PASSO, s.shape[0] * PASSO]:
+        if no_canto_do_dono(caixa):
             continue
         pad = tuple(slice(max(x.start - 3, 0), x.stop + 3) for x in sl)
         dentro = np.zeros(s[pad].shape, bool)
