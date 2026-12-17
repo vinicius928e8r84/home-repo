@@ -20,10 +20,11 @@ def cascatas():
     return cv2.CascadeClassifier(pasta + "haarcascade_frontalface_default.xml"), cv2.CascadeClassifier(pasta + "haarcascade_profileface.xml")
 
 
-def maior(achados, tipo, dx=0, dy=0, largura=None):
+def maior(achados, tipo, deslocamento=(0, 0), largura=None):
     if not len(achados):
         return None
     x, y, w, h = max(achados, key=lambda r: r[2] * r[3])
+    dx, dy = deslocamento
     x = x + dx if largura is None else largura - x - w + dx
     return {"tipo": tipo, "caixa": [int(x), int(y + dy), int(w), int(h)]}
 
@@ -36,10 +37,10 @@ def achar_rosto(y, regiao):
     cinza = y[y0:y1, x0:x1]
     frontal, perfil = cascatas()
     minimo = (lim["rosto_minimo_px"],) * 2
-    achado = maior(frontal.detectMultiScale(cinza, 1.1, 5, minSize=minimo), "frontal", x0, y0)
-    achado = achado or maior(perfil.detectMultiScale(cinza, 1.1, 4, minSize=minimo), "perfil", x0, y0)
+    achado = maior(frontal.detectMultiScale(cinza, 1.1, 5, minSize=minimo), "frontal", (x0, y0))
+    achado = achado or maior(perfil.detectMultiScale(cinza, 1.1, 4, minSize=minimo), "perfil", (x0, y0))
     espelhada = cv2.flip(cinza, 1)
-    return achado or maior(perfil.detectMultiScale(espelhada, 1.1, 4, minSize=minimo), "perfil", x0, y0, cinza.shape[1]) or SEM_ROSTO
+    return achado or maior(perfil.detectMultiScale(espelhada, 1.1, 4, minSize=minimo), "perfil", (x0, y0), cinza.shape[1]) or SEM_ROSTO
 
 
 def centro(caixa):

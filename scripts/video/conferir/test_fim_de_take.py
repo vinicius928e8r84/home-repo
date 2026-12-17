@@ -255,7 +255,10 @@ def trecho(num, t0, t1, tela="mapa"):
     return {"num": num, "t0": t0, "t1": t1, "tela": tela}
 
 
-def conferencia(parte=object(), largura=1920, altura=1080):
+PADRAO = object()
+
+
+def conferencia(parte=PADRAO, largura=1920, altura=1080):
     sonda = {"streams": [{"codec_type": "video", "width": largura, "height": altura}]}
     parte = SimpleNamespace(telas={"mapa": {}, "camera": {}}) if parte is not None and not isinstance(parte, SimpleNamespace) else parte
     return SimpleNamespace(parte=parte, rel=Relatorio(), video="v.mp4", sonda=lambda: sonda)

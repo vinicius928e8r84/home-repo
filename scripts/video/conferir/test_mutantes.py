@@ -143,7 +143,7 @@ class MutantesDasTravas(unittest.TestCase):
 
     def test_mutante_mao_do_dono_cortada_em_reta(self):
         reprova = lambda y: test_recorte.recorte.e_mao_cortada(test_recorte.recorte.medir_quadro(y))
-        for nome, y, reta, eixo, onde in test_recorte.casos():
+        for nome, y, _reta, eixo, _onde in test_recorte.casos():
             self.assertEqual(reprova(y), eixo is not None, nome)
         self.assertTrue(reprova(test_recorte.quadro(test_recorte.ESCURO, (1100, 600, 60, 100, test_recorte.CLARO))))
         self.assertFalse(reprova(test_recorte.elipse(1130, 650, 30, 50)))
