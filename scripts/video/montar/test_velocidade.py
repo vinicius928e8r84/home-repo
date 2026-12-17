@@ -38,7 +38,7 @@ def _com_plano(P, *segundos):
 class Mapa(unittest.TestCase):
     def setUp(self):
         self.parar = []
-        self.addCleanup(lambda: [p.stop() for p in self.parar])
+        self.addCleanup(lambda: [p.stop() for p in reversed(self.parar)])
 
     def plano(self, P, *segundos):
         segs, total, patch = _com_plano(P, *segundos)
@@ -73,7 +73,7 @@ class Mapa(unittest.TestCase):
 class NoFiltro(unittest.TestCase):
     def setUp(self):
         self.parar = []
-        self.addCleanup(lambda: [p.stop() for p in self.parar])
+        self.addCleanup(lambda: [p.stop() for p in reversed(self.parar)])
 
     def montar(self, *velocidades, duracao=2.0):
         P = _P(*velocidades)
@@ -116,9 +116,9 @@ class NoFiltro(unittest.TestCase):
             som._tratar_e_acelerar(P, (Path("a.wav"), Path("b.wav")), segs, 6 * SR)
         cmd = rodar.call_args.args[0]
         grafo = cmd[cmd.index("-filter_complex") + 1]
-        self.assertIn("atrim=start_sample=0:end_sample=96000,asetpts=PTS-STARTPTS,atempo=1.09[a0]", grafo)
-        self.assertIn("atrim=start_sample=96000:end_sample=192000,asetpts=PTS-STARTPTS,atempo=1.25[a1]", grafo)
-        self.assertIn("atrim=start_sample=192000:end_sample=288000,asetpts=PTS-STARTPTS,atempo=1.0[a2]", grafo)
+        self.assertIn("atrim=start_sample=0:end_sample=96000,asetpts=PTS-STARTPTS,atempo=1.09,apad=whole_len=88073,atrim=end_sample=88073,asetpts=PTS-STARTPTS[a0]", grafo)
+        self.assertIn("atrim=start_sample=96000:end_sample=192000,asetpts=PTS-STARTPTS,atempo=1.25,apad=whole_len=76800,atrim=end_sample=76800,asetpts=PTS-STARTPTS[a1]", grafo)
+        self.assertIn("atrim=start_sample=192000:end_sample=288000,asetpts=PTS-STARTPTS,atempo=1.0,apad=whole_len=96000,atrim=end_sample=96000,asetpts=PTS-STARTPTS[a2]", grafo)
         self.assertIn("concat=n=3:v=0:a=1[o]", grafo)
         self.assertNotIn("-af", cmd)
 
@@ -201,3 +201,17 @@ class NoFfmpeg(unittest.TestCase):
             subprocess.run(fonte + ["-i", f"sine=d=6:r={SR}", "-filter_complex", velocidade.filtro_de_voz(P, segs, 6 * SR), "-map", "[o]", voz], check=True)
             self.assertAlmostEqual(self.duracao(video), esperado, delta=0.05)
             self.assertAlmostEqual(self.duracao(voz), esperado, delta=0.05)
+
+    def test_cada_fatia_sai_com_o_tamanho_exato_e_a_voz_nao_anda_em_relacao_a_imagem(self):
+        from scripts.video.montar import velocidade
+        velocidades = [1.0, 1.117, 1.05, 1.167, 1.0, 1.1, 1.05, 1.117] * 3
+        P = _P(*velocidades)
+        P.pd.quadro.amostragem = SR
+        P.pd.som.tratar = "anull"
+        segs, total, patch = _com_plano(P, *([1.3] * len(velocidades)))
+        self.addCleanup(patch.stop)
+        esperado = sum(1.3 / v for v in velocidades)
+        with tempfile.TemporaryDirectory() as pasta:
+            voz = f"{pasta}/a.wav"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=d={total}:r={SR}", "-filter_complex", velocidade.filtro_de_voz(P, segs, round(total * SR)), "-map", "[o]", voz], check=True)
+            self.assertAlmostEqual(self.duracao(voz), esperado, delta=0.003)
