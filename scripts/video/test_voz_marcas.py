@@ -16,16 +16,23 @@ def com(**mudancas):
     return {**COMPLETA, **mudancas}
 
 
-def defeitos(entrada):
-    return voz_marcas.defeitos_da_prosodia(entrada, FRASE)
+def defeitos(entrada, completa=True):
+    return voz_marcas.defeitos_da_prosodia(entrada, FRASE, completa)
 
 
 class TesteDaProsodia(unittest.TestCase):
+    def test_sem_a_chave_so_o_que_veio_e_conferido(self):
+        self.assertEqual(defeitos({"frase": FRASE}, completa=False), [])
+        self.assertEqual(voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], []), [])
+        self.assertEqual(len(defeitos(com(forte=["fast"]), completa=False)), 1)
+        self.assertEqual(len(defeitos(com(entonacao="zigue-zague"), completa=False)), 1)
+        self.assertEqual(len(defeitos({"frase": FRASE, "ligacoes": [["look", "this"]]}, completa=False)), 1)
+
     def test_mapa_completo_nao_acusa_nada(self):
         self.assertEqual(defeitos(COMPLETA), [])
 
     def test_frase_sem_nenhuma_entrada_e_trava(self):
-        achados = voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], [])
+        achados = voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], [], True)
         self.assertEqual([(a.onde, a.regra) for a in achados], [("c1-p1", "prosodia")])
         self.assertEqual(achados[0].detalhe, f"sem mapa de prosódia: {FRASE}")
 
@@ -74,7 +81,7 @@ class TesteDaProsodia(unittest.TestCase):
     def test_entrada_que_nao_e_objeto_e_acusada_sem_derrubar_o_comando(self):
         achados = voz_marcas.prosodia_sobrando("c1-p1", [FRASE], ["texto solto"])
         self.assertEqual(len(achados), 1)
-        self.assertEqual(len(voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], ["texto solto"])), 1)
+        self.assertEqual(len(voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], ["texto solto"], True)), 1)
 
     def test_espacos_a_mais_na_frase_nao_atrapalham_o_casamento(self):
         self.assertEqual(voz_marcas.prosodia_do_ponto("c1-p1", [FRASE], [com(frase="Look at  this, it is real.")]), [])
