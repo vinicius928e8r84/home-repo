@@ -63,15 +63,14 @@
     "passo_longo_acima_de": 120
   },
   "legenda": {
-    "bloco": 28,
     "minimo": 1.1,
-    "na_tela_minimo": 0.25,
     "resto": 0.45,
     "vao": 0.7,
     "entra_antes": 0.03,
     "emenda_ate": 0.3,
     "fonte": "Noto Sans ExtraBold",
     "tamanho": 58,
+    "arquivo_da_fonte": "NotoSans-ExtraBold.ttf",
     "contorno": 4.5,
     "sombra": 2,
     "margem_lado": 60,

@@ -85,3 +85,17 @@ class MutantesDasTravas(unittest.TestCase):
             self.assertEqual(c.rel.itens[0]["estado"], esperado)
             self.assertNotEqual(c.rel.itens[0]["estado"], "aviso")
         self.rodar_todos(test_fala.Texto)
+
+    def test_mutante_legenda_em_uma_linha_dentro_da_largura_livre(self):
+        caso = test_fala.LegendaEmUmaLinha
+        ok = caso("test_blocos_em_uma_linha_e_dentro_da_largura_passam")
+        self.assertEqual(ok.achados(ok.PEDIDO, ok.CURTO), ([], []))
+        quebra = ok.PEDIDO[:3] + ("to be in place before\\Nyou can turn one on.",)
+        forma, _ = ok.achados(quebra, ok.CURTO)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("00:23.16", forma[0])
+        largo = ok.PEDIDO[:3] + (ok.PEDIDO[3] + ", and then the whole factory starts up by itself, every single time we ask it",)
+        forma, _ = ok.achados(largo, ok.CURTO)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("largura livre", forma[0])
+        self.rodar_todos(caso)

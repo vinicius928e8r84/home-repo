@@ -1,8 +1,8 @@
+import math
 import re
 
-import numpy as np
-
 from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
+from scripts.video.montar.legenda_largura import largura, largura_livre
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -14,6 +14,10 @@ def _tam(ws):
     return sum(len(w["w"]) for w in ws) + len(ws) - 1
 
 
+def _texto(ws):
+    return " ".join(w["w"] for w in ws)
+
+
 def _multa(w, peso, fracas):
     if re.search(r"[,;:.?!]$", w["w"]):
         return -150.0 * peso
@@ -21,8 +25,8 @@ def _multa(w, peso, fracas):
 
 
 class Divisor:
-    def __init__(self, ws, teto, pd, modo):
-        self.ws, self.teto, self.pd = ws, teto, pd
+    def __init__(self, ws, limite, pd, modo):
+        self.ws, self.limite, self.pd = ws, limite, pd
         self.peso, self.tempo = modo
         self.n = len(ws)
         self.fracas = set(pd.legenda.fracas)
@@ -33,11 +37,14 @@ class Divisor:
         fim = ws[j]["t"] if j < self.n else ws[j - 1]["e"] + pd.legenda.resto * vel
         return (fim - ws[i]["t"]) / vel < pd.legenda.minimo
 
+    def _cabe(self, i, j):
+        return largura(_texto(self.ws[i:j]), self.pd.legenda) <= self.limite(self.ws[i])
+
     def _relaxar(self, b, j):
         ws, n = self.ws, self.n
         for i in range(j):
             tam = _tam(ws[i:j])
-            if tam > self.teto or self.custo[b - 1][i] >= SEM_CUSTO:
+            if self.custo[b - 1][i] >= SEM_CUSTO or not self._cabe(i, j):
                 continue
             c = self.custo[b - 1][i] + (tam - self.alvo) ** 2 + (_multa(ws[j - 1], self.peso, self.fracas) if j < n else 0.0)
             if self.tempo and self._curto_demais(i, j):
@@ -55,15 +62,20 @@ class Divisor:
             for j in range(1, n + 1):
                 self._relaxar(b, j)
 
+    def _largas(self):
+        lg = self.pd.legenda
+        longa = max((w for w in self.ws), key=lambda w: largura(w["w"], lg))
+        return ErroDeMontagem(f"legenda: a palavra “{longa['w']}” tem {largura(longa['w'], lg):.0f} px e nao cabe numa linha de "
+                              f"{self.limite(longa):.0f} px; escreva-a mais curta no texto do trecho")
+
     def dividir(self):
-        for k in range(min(int(np.ceil(_tam(self.ws) / self.teto)), self.n), self.n + 1):
+        maior = max(self.limite(w) for w in self.ws)
+        for k in range(min(math.ceil(largura(_texto(self.ws), self.pd.legenda) / maior), self.n), self.n + 1):
             self._tabela(k)
             if self.custo[k][self.n] < SEM_CUSTO:
                 break
         else:
-            longa = max((w["w"] for w in self.ws), key=len)
-            raise ErroDeMontagem(f"legenda: a palavra “{longa}” tem {len(longa)} caracteres e nao cabe numa linha de {self.teto}; "
-                                 "escreva-a mais curta no texto do trecho")
+            raise self._largas()
         out, j = [], self.n
         for b in range(k, 0, -1):
             i = self.volta[b][j]
@@ -72,10 +84,10 @@ class Divisor:
         return out[::-1]
 
 
-def partir(ws, teto, pd, modo=(1.0, False)):
-    if _tam(ws) <= teto:
+def partir(ws, limite, pd, modo=(1.0, False)):
+    if largura(_texto(ws), pd.legenda) <= limite(ws[0]):
         return [ws]
-    return Divisor(ws, teto, pd, modo).dividir()
+    return Divisor(ws, limite, pd, modo).dividir()
 
 
 def _falas(P, pal):
@@ -90,27 +102,29 @@ def _falas(P, pal):
     return falas
 
 
-def _linhas(b, pd):
-    if _tam(b) > pd.legenda.bloco:
-        raise ErroDeMontagem(f"legenda: o bloco “{' '.join(w['w'] for w in b)}” passa de {pd.legenda.bloco} caracteres e nao cabe numa linha so")
-    return [b]
-
-
 def _palavra_no_texto(w, destaques, lg):
     if w.get("forte") or norm(w["w"]) in destaques or re.search(r"\d", w["w"]) or norm(w["w"]) in set(lg.numeros):
         return "{\\c" + lg.destaque + "}" + w["w"] + "{\\c&HFFFFFF&}"
     return w["w"]
 
 
+def _tela(segs, t, fps):
+    return next((s["tela"] for s in segs if s["t"] <= t < s["t"] + s["n"] / fps), segs[-1]["tela"])
+
+
+def _limite(P, segs):
+    def de(palavra):
+        tela = _tela(segs, palavra["t"], P.pd.quadro.fps)
+        return largura_livre(P.pd, P.telas.get(tela, {}).get("legenda_x"))
+    return de
+
+
 def _bloco(P, b, contexto):
     segs, destaques = contexto
     lg, vel = P.pd.legenda, P.pd.ritmo.velocidade
-    fps = P.pd.quadro.fps
-    linhas = _linhas(b, P.pd)
-    tela = next((s["tela"] for s in segs if s["t"] <= b[0]["t"] < s["t"] + s["n"] / fps), segs[-1]["tela"])
-    txt = [" ".join(_palavra_no_texto(w, destaques, lg) for w in ln) for ln in linhas]
-    return {"ini": b[0]["t"] / vel - lg.entra_antes, "fim": b[-1]["e"] / vel + lg.resto, "texto": "\\N".join(txt), "tela": tela,
-            "puro": " / ".join(" ".join(w["w"] for w in ln) for ln in linhas), "fortes": sum(1 for w in b if w.get("forte"))}
+    texto = " ".join(_palavra_no_texto(w, destaques, lg) for w in b)
+    return {"ini": b[0]["t"] / vel - lg.entra_antes, "fim": b[-1]["e"] / vel + lg.resto, "texto": texto, "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
+            "puro": _texto(b), "fortes": sum(1 for w in b if w.get("forte"))}
 
 
 def _acertar_fins(out, total_na_tela, lg):
@@ -121,10 +135,42 @@ def _acertar_fins(out, total_na_tela, lg):
             a["fim"] = b["ini"]
 
 
-def _visiveis(out, lg):
-    curtos = [f"“{b['puro']}” ({b['fim'] - b['ini']:.2f} s, em {mmss(b['ini'])})" for b in out if b["fim"] - b["ini"] < lg.na_tela_minimo - 1e-6]
-    if curtos:
-        raise ErroDeMontagem(f"legenda: bloco com menos de {lg.na_tela_minimo} s na tela, nao da para ler (as palavras do trecho estao fora de ordem no tempo?):\n  " + "\n  ".join(curtos))
+def _fora_de_ordem(out):
+    negativos = [f"“{b['puro']}” ({b['fim'] - b['ini']:.2f} s, em {mmss(b['ini'])})" for b in out if b["fim"] < b["ini"]]
+    if negativos:
+        raise ErroDeMontagem("legenda: bloco com duracao negativa (as palavras do trecho estao fora de ordem no tempo?):\n  " + "\n  ".join(negativos))
+
+
+def _par_que_cabe(grupos, i, limite, lg):
+    for a in (i, i - 1):
+        if 0 <= a < len(grupos) - 1:
+            junto = grupos[a] + grupos[a + 1]
+            if largura(_texto(junto), lg) <= limite(junto[0]):
+                return a
+    return None
+
+
+def _sem_curtos(P, grupos, contexto):
+    lg, vel = P.pd.legenda, P.pd.ritmo.velocidade
+    contexto_do_bloco, limite, total = contexto
+    presos = set()
+    while True:
+        out = [_bloco(P, g, contexto_do_bloco) for g in grupos]
+        _acertar_fins(out, total / vel, lg)
+        _fora_de_ordem(out)
+        curtos = [i for i, b in enumerate(out) if b["fim"] - b["ini"] < lg.minimo - 1e-6 and b["ini"] not in presos]
+        if not curtos:
+            break
+        a = _par_que_cabe(grupos, curtos[0], limite, lg)
+        if a is None:
+            presos.add(out[curtos[0]]["ini"])
+        else:
+            grupos[a:a + 2] = [grupos[a] + grupos[a + 1]]
+    muito = [b for b in out if b["fim"] - b["ini"] < lg.minimo - 1e-6]
+    if muito:
+        raise ErroDeMontagem(f"legenda: bloco com menos de {lg.minimo} s na tela e sem vizinho com que caiba numa linha so, nao da para ler:\n  "
+                             + "\n  ".join(f"“{b['puro']}” ({b['fim'] - b['ini']:.2f} s, em {mmss(b['ini'])})" for b in muito))
+    return out
 
 
 def blocos(P):
@@ -133,9 +179,7 @@ def blocos(P):
     achadas = marcar_fortes(P, pal)
     if achadas and achadas[1] < achadas[0]:
         dizer(f"prosodia: {achadas[0] - achadas[1]} de {achadas[0]} frases do mapa nao foram achadas no corte (sem destaque de palavra forte nelas)")
-    falas = _falas(P, pal)
     destaques = {norm(x) for x in P.cfg.get("destaques", [])}
-    out = [_bloco(P, b, (segs, destaques)) for fala in falas for b in partir(fala, P.pd.legenda.bloco, P.pd, (1.0, True))]
-    _acertar_fins(out, total / P.pd.ritmo.velocidade, P.pd.legenda)
-    _visiveis(out, P.pd.legenda)
-    return out
+    limite = _limite(P, segs)
+    grupos = [b for fala in _falas(P, pal) for b in partir(fala, limite, P.pd, (1.0, True))]
+    return _sem_curtos(P, grupos, ((segs, destaques), limite, total))

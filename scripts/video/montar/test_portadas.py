@@ -241,7 +241,7 @@ class PalavraForteDaLegenda(unittest.TestCase):
 
     def _P(self, cfg):
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in self.PALAVRAS]
-        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}])
+        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={})
         return P, pal
 
     def _prosodia(self, nome, entradas, embrulho=False):
@@ -254,16 +254,6 @@ class PalavraForteDaLegenda(unittest.TestCase):
         with mock.patch.object(legenda, "plano", return_value=([{"t": 0.0, "n": 3000, "tela": "camera"}], 40.0)), \
                 mock.patch.object(legenda, "palavras_no_corte", return_value=pal), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             return legenda.blocos(P)
-
-    def test_bloco_que_nao_da_para_ler_para_a_montagem(self):
-        from scripts.video.montar import legenda
-        from scripts.video.montar.base import ErroDeMontagem
-        lg = _padrao().legenda
-        legenda._visiveis([{"puro": "Then come", "ini": 10.0, "fim": 10.0 + lg.na_tela_minimo}], lg)
-        with self.assertRaises(ErroDeMontagem) as erro:
-            legenda._visiveis([{"puro": "Don't fire", "ini": 94.21, "fim": 94.19}, {"puro": "your engineer, okay?", "ini": 94.19, "fim": 96.5}], lg)
-        self.assertIn("“Don't fire” (-0.02 s, em 01:34", str(erro.exception))
-        self.assertNotIn("your engineer", str(erro.exception))
 
     def test_sem_mapa_a_legenda_nao_tem_destaque_de_palavra_forte(self):
         P, pal = self._P({})

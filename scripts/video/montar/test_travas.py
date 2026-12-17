@@ -86,7 +86,7 @@ class LegendaQueSeLe(unittest.TestCase):
     def _blocos(self, palavras):
         from scripts.video.montar import legenda
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in palavras]
-        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}])
+        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={})
         with ExitStack() as pilha:
             _calado(pilha)
             pilha.enter_context(mock.patch.object(legenda, "plano", return_value=([{"t": 0.0, "n": 3000, "tela": "camera"}], 40.0)))
@@ -96,32 +96,48 @@ class LegendaQueSeLe(unittest.TestCase):
     def _seguidas(self, texto):
         return [(w, i * 0.4) for i, w in enumerate(texto.split())]
 
-    def test_mutante_legenda_em_uma_linha_de_ate_28_caracteres(self):
+    def test_mutante_legenda_em_uma_linha_que_cabe_na_largura_livre(self):
         from scripts.video.montar.base import ErroDeMontagem
-        blocos = self._blocos(self._seguidas(self.FRASE))
-        self.assertEqual(" ".join(b["puro"] for b in blocos), self.FRASE)
-        self.assertGreater(len(blocos), 3)
+        from scripts.video.montar.legenda_largura import largura, largura_livre
+        pd = _padrao()
+        livre = largura_livre(pd)
+        blocos = self._blocos(self._seguidas(" ".join([self.FRASE] * 3)))
+        self.assertEqual(" ".join(b["puro"] for b in blocos), " ".join([self.FRASE] * 3))
+        self.assertGreater(len(blocos), 2)
         for b in blocos:
-            self.assertLessEqual(len(b["puro"]), 28)
+            self.assertLessEqual(largura(b["puro"], pd.legenda), livre)
             self.assertNotIn("\\N", b["texto"])
             self.assertNotIn(" / ", b["puro"])
-        duas = "a" * 28 + " " + "b" * 28
-        self.assertEqual([b["puro"] for b in self._blocos(self._seguidas(duas))], duas.split())
-        with self.assertRaisesRegex(ErroDeMontagem, "a palavra “youtube.com/watch.v=O_zcc6Xl12g” tem 31 caracteres e nao cabe numa linha de 28"):
-            self._blocos(self._seguidas(f"The talk is at {LINK} if you want it."))
-        with self.assertRaisesRegex(ErroDeMontagem, "tem 31 caracteres"):
-            self._blocos([(LINK, 0.0)])
+        larga = " ".join(["w" * 20] * 6)
+        self.assertGreater(largura(larga, pd.legenda), livre)
+        self.assertEqual(" ".join(b["puro"] for b in self._blocos(self._devagar(larga))), larga)
+        for b in self._blocos(self._devagar(larga)):
+            self.assertLessEqual(largura(b["puro"], pd.legenda), livre)
+        with self.assertRaisesRegex(ErroDeMontagem, "a palavra “" + "W" * 60 + "” tem [0-9]+ px e nao cabe numa linha de 1800 px"):
+            self._blocos(self._seguidas(f"The talk is at {'W' * 60} if you want it."))
 
     def _duas_frases(self, vao):
-        return self._blocos([("Don't", 5.0), ("fire.", 5.1), ("Your", 5.0 + vao * VEL), ("engineer.", 5.6 + vao * VEL)])
+        primeira, segunda = "Everything we shipped went through review and every check.", "Nothing reached the main branch without a green build today."
+        ws = primeira.split() + segunda.split()
+        ts = [5.0 + 0.1 * i for i in range(len(primeira.split()))]
+        ts += [5.0 + vao + 0.1 * i for i in range(len(segunda.split()))]
+        return self._blocos(list(zip(ws, ts)))
+
+    def _devagar(self, texto):
+        return [(w, i * 1.0) for i, w in enumerate(texto.split())]
 
     def test_mutante_bloco_que_nao_da_para_ler_para_a_montagem(self):
         from scripts.video.montar.base import ErroDeMontagem
-        self.assertEqual([b["puro"] for b in self._duas_frases(0.3)], ["Don't fire.", "Your engineer."])
-        with self.assertRaisesRegex(ErroDeMontagem, r"bloco com menos de 0.25 s na tela, nao da para ler.*\n  “Don't fire.” \(0.20 s, em 00:04"):
-            self._duas_frases(0.2)
-        with self.assertRaisesRegex(ErroDeMontagem, r"“Don't fire.” \(-0.02 s"):
-            self._duas_frases(-0.02)
+        self.assertEqual([b["puro"] for b in self._duas_frases(1.5)], ["Everything we shipped went through review and every check.", "Nothing reached the main branch without a green build today."])
+        with self.assertRaisesRegex(ErroDeMontagem, r"bloco com menos de 1.1 s na tela e sem vizinho com que caiba numa linha so.*\n  “Everything we shipped went through review and every check.” \(0.7[0-9] s, em 00:04"):
+            self._duas_frases(0.8)
+        with self.assertRaisesRegex(ErroDeMontagem, r"duracao negativa.*\n  “Everything we shipped went through review and every check.” \(-"):
+            self._duas_frases(-0.6)
+
+    def test_bloco_curto_se_junta_ao_vizinho_quando_cabe_em_uma_linha(self):
+        blocos = self._blocos([("Don't", 5.0), ("fire.", 5.1), ("Your", 5.0 + 0.2 * VEL), ("engineer.", 5.6 + 0.2 * VEL)])
+        self.assertEqual([b["puro"] for b in blocos], ["Don't fire. Your engineer."])
+        self.assertGreaterEqual(blocos[0]["fim"] - blocos[0]["ini"], 1.1)
 
 
 @exige_numpy
