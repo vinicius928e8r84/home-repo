@@ -45,7 +45,7 @@ class MutantesDasTravas(unittest.TestCase):
 
     def test_mutante_cauda_da_frase_fora_do_corte(self):
         caso = test_ultima_palavra.Cauda("test_cada_caso_da_tabela_tem_a_resposta_dele")
-        for nome, db, fim, esperado in test_ultima_palavra.CASOS:
+        for nome, db, fim, esperado in test_ultima_palavra.casos():
             self.assertEqual(caso.conferir(db, ((1.0, fim),))["estado"], esperado, nome)
         self.rodar_todos(test_ultima_palavra.Cauda)
 

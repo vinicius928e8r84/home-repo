@@ -33,29 +33,30 @@ def respiro(primeira, vazio, segunda, pausa):
     return db_em_quadros([(120, 290), (comeco, comeco + primeira), (comeco + primeira + vazio, comeco + primeira + vazio + segunda), (comeco + primeira + vazio + segunda + pausa, 1400)])
 
 
-CASOS = (
-    ("a cauda que ficou de fora", com_cauda(25, 30, 200), 3.0, "falha"),
-    ("o fim levado para depois da cauda", com_cauda(25, 30, 200), 3.5, "ok"),
-    ("fala que continua numa rajada longa", com_cauda(25, 85, 200), 3.0, "ok"),
-    ("a fala seguinte normal: pausa curta depois da rajada", com_cauda(25, 30, 70), 3.0, "ok"),
-    ("volta em 44 quadros", com_cauda(44, 30, 200), 3.0, "falha"),
-    ("volta em 45 quadros", com_cauda(45, 30, 200), 3.0, "ok"),
-    ("rajada de 60 quadros", com_cauda(25, 60, 200), 3.0, "falha"),
-    ("rajada de 61 quadros", com_cauda(25, 61, 200), 3.0, "ok"),
-    ("pausa de 100 quadros", com_cauda(25, 30, 100), 3.0, "falha"),
-    ("pausa de 99 quadros", com_cauda(25, 30, 99), 3.0, "ok"),
-    ("microfone 25 dB mais baixo", com_cauda(25, 30, 200) - 25.0, 3.0, "falha"),
-    ("microfone 10 dB mais alto", com_cauda(25, 85, 200) + 10.0, 3.0, "ok"),
-    ("a última palavra dita mais baixo, 15 dB abaixo do trecho", com_cauda(25, 30, 200, nivel=-35.0), 3.0, "falha"),
-    ("um estalo alto de um quadro não muda o nível do trecho", com_cauda(25, 30, 200, extras=((200, 201, 10.0),)), 3.0, "falha"),
-    ("o nível é o do trecho, não o do arquivo", com_cauda(25, 30, 200, extras=((800, 1400, 10.0),)), 3.0, "falha"),
-    ("um resto de 5 quadros da palavra já é cauda", com_cauda(25, 5, 200), 3.0, "falha"),
-    ("um respiro de 10 quadros dentro da rajada", respiro(20, 10, 20, 200), 3.0, "falha"),
-    ("duas rajadas curtas separadas por 30 quadros: a primeira é seguida de pausa curta", respiro(10, 30, 10, 200), 3.0, "ok"),
-    ("estalo de 2 quadros antes do corte não é o fim da fala", com_cauda(46, 30, 200, extras=((295, 297),)), 3.0, "ok"),
-    ("estalo de 2 quadros no silêncio não é a volta da fala", com_cauda(25, 30, 200, extras=((296, 298),)), 3.0, "falha"),
-    ("o ruído de fundo abaixo do nível da fala", np.where(com_cauda(25, 30, 200) == CALADO, -52.0, FALA), 3.0, "falha"),
-)
+def casos():
+    return (
+        ("a cauda que ficou de fora", com_cauda(25, 30, 200), 3.0, "falha"),
+        ("o fim levado para depois da cauda", com_cauda(25, 30, 200), 3.5, "ok"),
+        ("fala que continua numa rajada longa", com_cauda(25, 85, 200), 3.0, "ok"),
+        ("a fala seguinte normal: pausa curta depois da rajada", com_cauda(25, 30, 70), 3.0, "ok"),
+        ("volta em 44 quadros", com_cauda(44, 30, 200), 3.0, "falha"),
+        ("volta em 45 quadros", com_cauda(45, 30, 200), 3.0, "ok"),
+        ("rajada de 60 quadros", com_cauda(25, 60, 200), 3.0, "falha"),
+        ("rajada de 61 quadros", com_cauda(25, 61, 200), 3.0, "ok"),
+        ("pausa de 100 quadros", com_cauda(25, 30, 100), 3.0, "falha"),
+        ("pausa de 99 quadros", com_cauda(25, 30, 99), 3.0, "ok"),
+        ("microfone 25 dB mais baixo", com_cauda(25, 30, 200) - 25.0, 3.0, "falha"),
+        ("microfone 10 dB mais alto", com_cauda(25, 85, 200) + 10.0, 3.0, "ok"),
+        ("a última palavra dita mais baixo, 15 dB abaixo do trecho", com_cauda(25, 30, 200, nivel=-35.0), 3.0, "falha"),
+        ("um estalo alto de um quadro não muda o nível do trecho", com_cauda(25, 30, 200, extras=((200, 201, 10.0),)), 3.0, "falha"),
+        ("o nível é o do trecho, não o do arquivo", com_cauda(25, 30, 200, extras=((800, 1400, 10.0),)), 3.0, "falha"),
+        ("um resto de 5 quadros da palavra já é cauda", com_cauda(25, 5, 200), 3.0, "falha"),
+        ("um respiro de 10 quadros dentro da rajada", respiro(20, 10, 20, 200), 3.0, "falha"),
+        ("duas rajadas curtas separadas por 30 quadros: a primeira é seguida de pausa curta", respiro(10, 30, 10, 200), 3.0, "ok"),
+        ("estalo de 2 quadros antes do corte não é o fim da fala", com_cauda(46, 30, 200, extras=((295, 297),)), 3.0, "ok"),
+        ("estalo de 2 quadros no silêncio não é a volta da fala", com_cauda(25, 30, 200, extras=((296, 298),)), 3.0, "falha"),
+        ("o ruído de fundo abaixo do nível da fala", np.where(com_cauda(25, 30, 200) == CALADO, -52.0, FALA), 3.0, "falha"),
+    )
 
 
 class SemOArquivo:
@@ -83,7 +84,7 @@ class Cauda(unittest.TestCase):
         return c.rel.itens[0]
 
     def test_cada_caso_da_tabela_tem_a_resposta_dele(self):
-        for nome, db, fim, esperado in CASOS:
+        for nome, db, fim, esperado in casos():
             with self.subTest(nome):
                 self.assertEqual(self.conferir(db, ((TRECHO[0], fim),))["estado"], esperado)
 
