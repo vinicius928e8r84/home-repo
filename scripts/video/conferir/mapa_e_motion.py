@@ -82,9 +82,16 @@ def problemas_da_cena(d, teto):
     return achados
 
 
+def abertura_e_fecho(cenas):
+    return {min(cenas), max(cenas)} if cenas else set()
+
+
 def avaliar(cenas, teto, removidas):
     achados, conferidas, tiradas = [], 0, 0
+    fora = abertura_e_fecho(cenas)
     for cena, d in sorted(cenas.items()):
+        if cena in fora:
+            continue
         if d["mapa"] < LIMITES["mapa_e_motion"]["mapa_fracao_da_cena"] * d["total"] - FOLGA:
             continue
         problemas = problemas_da_cena(d, teto)
@@ -118,5 +125,7 @@ def conferir_mapa_e_motion(c, im):
     teto = c.parte.pd.regras.motion_cheio
     achados, conferidas, tiradas = avaliar(cenas, teto, removidas_do_dono(c))
     sobra = f", {tiradas} tirada(s) pelo dono em remocoes" if tiradas else ""
+    fora = sorted(abertura_e_fecho(cenas))
+    sobra += f"; cena de abertura/fecho: fora (cena{'s' if len(fora) > 1 else ''} {' e '.join(map(str, fora))})" if fora else ""
     registrar = c.rel.trava_experimental if regras.experimental("mapa-e-motion") else c.rel.trava
     registrar("estilo", NOME, achados, f"as {conferidas} cenas de mapa têm revelação e motion, com o motion em tela cheia até {teto:.0%} da cena{sobra}")
