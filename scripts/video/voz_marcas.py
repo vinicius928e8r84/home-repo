@@ -47,15 +47,19 @@ def _ligacoes(entrada, todas):
     return problemas
 
 
-def defeitos_da_prosodia(entrada, frase):
-    todas = palavras(frase)
-    return (
-        _fortes(entrada, todas)
-        + _blocos(entrada, todas)
-        + _entre(entrada, "entonacao", regras.ENTONACOES, "entonação")
-        + _entre(entrada, "intencao", regras.INTENCOES, "intenção")
-        + _ligacoes(entrada, todas)
+def _marcas_de_palco(entrada, todas, completa):
+    marcas = (
+        ("forte", _fortes(entrada, todas)),
+        ("blocos", _blocos(entrada, todas)),
+        ("entonacao", _entre(entrada, "entonacao", regras.ENTONACOES, "entonação")),
+        ("intencao", _entre(entrada, "intencao", regras.INTENCOES, "intenção")),
     )
+    return [defeito for campo, defeitos in marcas if completa or entrada.get(campo) not in (None, "", []) for defeito in defeitos]
+
+
+def defeitos_da_prosodia(entrada, frase, completa=False):
+    todas = palavras(frase)
+    return _marcas_de_palco(entrada, todas, completa) + _ligacoes(entrada, todas)
 
 
 def chave(frase):
@@ -66,12 +70,12 @@ def _por_frase(entradas):
     return {chave(e.get("frase") or ""): e for e in entradas if isinstance(e, dict)}
 
 
-def prosodia_do_ponto(onde, frases, entradas):
+def prosodia_do_ponto(onde, frases, entradas, completa=False):
     por_frase = _por_frase(entradas)
     achados = []
     for frase in frases:
         entrada = por_frase.get(chave(frase))
-        defeitos = ["sem mapa de prosódia"] if entrada is None else defeitos_da_prosodia(entrada, frase)
+        defeitos = (["sem mapa de prosódia"] if completa else []) if entrada is None else defeitos_da_prosodia(entrada, frase, completa)
         achados += [Achado(onde, "prosodia", f"{defeito}: {frase}") for defeito in defeitos]
     return achados
 
