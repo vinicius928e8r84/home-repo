@@ -9,7 +9,9 @@ if TEM_NUMPY or NO_CI:
         test_compressao,
         test_cortes,
         test_fala,
+        test_fundo,
         test_parada,
+        test_revelacao,
         test_sincronia,
         test_som,
         test_telas,
@@ -138,3 +140,39 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
         self.assertEqual(float(celulas.lidos([0, 0, 30]).max()), 1.0)
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
+
+    def test_mutante_fundo_diferente_do_mapa_num_painel_de_motion(self):
+        caso = test_fundo.FundoUnico("test_painel_de_nivel_16_por_1_s_num_mapa_de_12_reprova")
+        for reprova in ([test_fundo.com_painel(16)] * 10, [test_fundo.moldura(16)] * 10, [test_fundo.com_painel(26)] * 10, [test_fundo.com_painel(6)] * 10, [test_fundo.com_halo(16, 14)] * 10):
+            self.assertEqual(caso.conferir(reprova)["estado"], "falha")
+        passam = ([test_fundo.com_painel(12)] * 10, [test_fundo.com_painel(13)] * 10, [test_fundo.com_painel(16, (50, 50, 400, 300))] * 10, [test_fundo.com_painel(16)] + [test_fundo.mapa()] * 9)
+        passam += ([test_fundo.com_painel(16, (400, 300, 1500, 760))] * 10, [test_fundo.com_painel(5)] * 10, [test_fundo.com_halo(30, 21)] * 10, [test_fundo.com_halo(16, 200)] * 10, [test_fundo.em_pedacos(16)] * 10)
+        for passa in passam:
+            self.assertEqual(caso.conferir(passa)["estado"], "ok")
+        self.rodar_todos(test_fundo.FundoUnico)
+
+    def test_mutante_revelacao_com_fantasma_apagado_que_clareia(self):
+        caso = test_revelacao.Fantasma("test_texto_apagado_por_2_s_que_depois_sobe_a_200_reprova")
+        self.assertEqual(caso.conferir(caso.achar(20, 5))["estado"], "experimental")
+        self.assertEqual(len(caso.achar(20, 5, fracao=0.3)), 1)
+        self.assertEqual(len(caso.achar(20, 5, nivel=55, nivel_depois=115)), 1)
+        for sem_achado in (caso.achar(5, 5), caso.achar(20, 5, nivel_depois=40), caso.achar(20, 2, espera=105), caso.achar(20, 5, fracao=0.2), caso.achar(20, 5, nivel=55, nivel_depois=114)):
+            self.assertEqual(sem_achado, [])
+        self.assertTrue(test_revelacao.fantasma.experimental())
+        self.rodar_todos(test_revelacao.Fantasma)
+
+    def test_mutante_cursor_do_mouse_no_mapa(self):
+        caso = test_revelacao.Cursor("test_a_seta_pintada_num_quadro_de_mapa_reprova")
+        mapa, seta = test_revelacao.mapa(), test_revelacao.seta
+        self.assertEqual(caso.conferir([mapa] * 3 + [seta()] * 3)["estado"], "falha")
+        self.assertEqual(caso.conferir([mapa] * 3)["estado"], "ok")
+        self.assertEqual(caso.conferir([seta(forma=test_revelacao.seta_deslocada(1))] * 3)["estado"], "falha")
+        for passa in ([seta(forma=test_revelacao.modelo()[:, ::-1].copy())] * 3, [seta(forma=test_revelacao.seta_deslocada(2))] * 3):
+            self.assertEqual(caso.conferir(passa)["estado"], "ok")
+        self.assertEqual(test_revelacao.varrer([mapa] * 3 + [seta(test_revelacao.degrade())] * 3)["setas"], [])
+        with test_revelacao.patch.dict(test_revelacao.LIMITES["cursor"], quadros_nenhum=3):
+            self.assertEqual(caso.conferir([seta()] * 3)["estado"], "ok")
+            self.assertEqual(caso.conferir([seta()] * 4)["estado"], "falha")
+        self.assertEqual(test_revelacao.cursor.trechos_da_seta([(0, 0), (5, 0)], 10), [(0.0, 0.6)])
+        self.assertEqual(len(test_revelacao.cursor.trechos_da_seta([(0, 0), (6, 0)], 10)), 2)
+        self.rodar_todos(test_revelacao.Cursor)

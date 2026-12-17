@@ -11,10 +11,11 @@ def adicionar(comandos):
     p.add_argument("--raiz", default=".", help="pasta de trabalho do montar (partes/, trabalho/)")
     p.add_argument("--comando-montar", help="o comando (ou arquivo com o comando) que gravou o vídeo; sem ele vale o padrao.json do montar")
     p.add_argument("--prosodia", help="roteiro/prosodia.json, o mapa de prosódia aprovado")
-    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, soltas, aprovado")
+    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, soltas, fundo, revelacao, aprovado")
     p.add_argument("--soltas", help="JSON com a decisão de cada fala fora do roteiro (fica ou sai, quem decidiu, motivo); sem ele vale \"soltas\" da lista de cortes")
     p.add_argument("--aprovado", help="roteiro/aprovado.json: toda fala da edição aprovada e toda fala solta tem de estar no vídeo (nada some)")
     p.add_argument("--congelar", action="store_true", help="transcreve a edição aprovada do --aprovado uma vez e grava as falas dela; não confere nenhum vídeo")
+
     p.add_argument("--ouvido", help="arquivo JSON onde guardar (ou de onde ler) a transcrição do vídeo")
     p.add_argument("--legendas", help="o legendas.ass do montar (padrão: trabalho/<parte>/legendas.ass)")
     p.add_argument("--trechos", help="pasta onde cortar os 10 trechos de 5 s para o ouvido do dono")
