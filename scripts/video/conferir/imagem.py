@@ -5,6 +5,7 @@ import numpy as np
 from scripts.video.conferir.base import FF, LIMITES, ErroDeConferencia
 
 LARGURA, ALTURA = 480, 270
+COLUNAS, LINHAS = LIMITES["parada"]["grade"]
 
 
 def provas_da_parte(P):
@@ -29,11 +30,16 @@ def classificar(q, provas):
     return "camera"
 
 
+def fracoes_da_grade(g, anterior):
+    mudou = np.abs(g - anterior) > LIMITES["parada"]["celula_nivel"]
+    return mudou.reshape(LINHAS, ALTURA // LINHAS, COLUNAS, LARGURA // COLUNAS).mean(axis=(1, 3))
+
+
 def amostrar(video, provas, taxa):
     cmd = FF + ["-i", str(video), "-an", "-vf", f"fps={taxa},scale={LARGURA}:{ALTURA}:flags=area", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     tamanho = LARGURA * ALTURA * 3
-    classes, mudou, escuro, canto, anterior = [], [], [], [], None
+    classes, mudou, celulas, escuro, canto, anterior = [], [], [], [], [], None
     y0, x0 = int(ALTURA * LIMITES["imagem"]["canto_y"]), int(LARGURA * LIMITES["imagem"]["canto_x"])
     while True:
         b = p.stdout.read(tamanho)
@@ -43,6 +49,7 @@ def amostrar(video, provas, taxa):
         g = q.mean(axis=2).astype(np.int16)
         classes.append(classificar(q, provas))
         mudou.append(0.0 if anterior is None else float((np.abs(g - anterior) > 20).mean()))
+        celulas.append(np.zeros((LINHAS, COLUNAS)) if anterior is None else fracoes_da_grade(g, anterior))
         escuro.append(float(g.mean()))
         canto.append(float(g[y0:, x0:].std()))
         anterior = g
@@ -50,7 +57,7 @@ def amostrar(video, provas, taxa):
     p.wait()
     if not classes:
         raise ErroDeConferencia(f"não consegui ler as imagens de {video}")
-    return {"taxa": taxa, "classes": classes, "mudou": np.array(mudou), "brilho": np.array(escuro), "canto": np.array(canto)}
+    return {"taxa": taxa, "classes": classes, "mudou": np.array(mudou), "celulas": np.array(celulas, dtype=np.float32), "brilho": np.array(escuro), "canto": np.array(canto)}
 
 
 def corridas(mascara, taxa):
@@ -73,8 +80,3 @@ def quadros_ruins(imagem):
     preto = [(a, b) for a, b in corridas(imagem["brilho"] < lim["brilho_preto"], t) if b - a >= lim["preto_s"]]
     return preto, congelado
 
-
-def maior_parado(imagem):
-    lim = LIMITES["imagem"]
-    runs = corridas(imagem["mudou"] < lim["fracao_parado"], imagem["taxa"])
-    return max(runs, key=lambda r: r[1] - r[0], default=(0.0, 0.0))

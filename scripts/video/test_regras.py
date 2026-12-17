@@ -275,7 +275,7 @@ class Mutantes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             destino = os.path.join(pasta, "docs", "video")
             shutil.copytree(os.path.join(regras.RAIZ, "docs", "video"), destino)
-            caminho = os.path.join(destino, "regras.json")
+            caminho = os.path.join(destino, "regras", "fala.json")
             with open(caminho, encoding="utf-8") as arquivo:
                 registro = json.load(arquivo)
             regra_de(registro, "ultima-palavra-inteira")["travas"] = []

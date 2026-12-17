@@ -1,0 +1,5 @@
+# Travas da retro de 16/12: a legenda
+
+| Trava | O erro que ela impede | O que mede | Limiar | Teste de mutante |
+|---|---|---|---|---|
+| `legenda-uma-linha` (#214) | Legenda em duas linhas. Na v2, 126 dos 150 blocos têm duas | Cada bloco de fala do `.ass`: quebra de linha e largura do texto, na fonte do padrão, contra a largura livre da tela | Zero quebras; nenhum bloco acima de 1.800 px (1.480 com o dono no canto); 1,1 s na tela (0,8 s sem pausa) | Quebra num bloco reprova, com bloco e tempo; bloco largo, também (`test_mutante_legenda_em_uma_linha_dentro_da_largura_livre`) |

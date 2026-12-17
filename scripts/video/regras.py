@@ -1,12 +1,13 @@
 import ast
+import glob
 import json
 import os
 import re
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-REGISTRO = os.path.join("docs", "video", "regras.json")
-REGISTROS = (REGISTRO, os.path.join("docs", "video", "regras-antes-da-edicao.json"))
-TABELAS = (os.path.join("docs", "video", "travas.md"), os.path.join("docs", "video", "travas-retro.md"))
+REGISTRO = os.path.join("docs", "video", "regras")
+OUTRO_REGISTRO = os.path.join("docs", "video", "regras-antes-da-edicao.json")
+PASTA_DE_TRAVAS = os.path.join("docs", "video", "travas")
 PREFIXO = "test_mutante_"
 LETRAS_DO_MOTIVO = 40
 CAMPOS = ("id", "frase", "data", "fonte")
@@ -20,11 +21,19 @@ def ler(raiz, relativo):
         return arquivo.read()
 
 
+def arquivos_da_pasta(raiz, pasta, extensao):
+    return sorted(glob.glob(os.path.join(raiz, pasta, "*" + extensao)))
+
+
 def carregar(raiz=RAIZ):
-    registro, *outros = [json.loads(ler(raiz, caminho)) for caminho in REGISTROS]
-    for outro in outros:
-        registro["regras"] = registro["regras"] + outro["regras"]
-    tabelas = "".join(ler(raiz, caminho) for caminho in TABELAS)
+    registro = {"regras": []}
+    for caminho in arquivos_da_pasta(raiz, REGISTRO, ".json") + [os.path.join(raiz, OUTRO_REGISTRO)]:
+        with open(caminho, encoding="utf-8") as arquivo:
+            parte = json.load(arquivo)
+        if "nota" in parte:
+            registro.setdefault("nota", parte["nota"])
+        registro["regras"] = registro["regras"] + parte["regras"]
+    tabelas = "".join(ler(raiz, caminho) for caminho in arquivos_da_pasta(raiz, PASTA_DE_TRAVAS, ".md"))
     return registro, tabelas
 
 
@@ -177,7 +186,7 @@ def defeitos_das_tabelas(regras, tabelas):
     achados = []
     citadas = {trava.get("id") for regra in regras for trava in regra.get("travas") or []}
     for trava in sorted(citadas - set(linhas)):
-        achados.append(f"{trava}: sem linha nas tabelas de travas. Conserto: escreva a linha da trava em docs/video/travas-retro.md")
+        achados.append(f"{trava}: sem linha nas tabelas de travas. Conserto: escreva a linha da trava na tabela do grupo dela, em docs/video/travas/")
     for trava, mutante in sorted(linhas.items()):
         if trava not in citadas:
             achados.append(f"{trava}: trava sem regra. Conserto: cite a trava em uma regra de {REGISTRO}")
