@@ -128,16 +128,18 @@ class LegendaQueSeLe(unittest.TestCase):
 class RecorteComVolumeCasadoESemClique(unittest.TestCase):
     SR = 48000
 
-    def _cena(self, recorte="is that the, the", voz=0, sala=40, db_sala=-58.3, tom=0.5, **trocas):
+    def _cena(self, recorte="is that the, the", **mais):
         import numpy as np
+        sinal = {"voz": 0, "sala": 40, "db_sala": -58.3, "tom": 0.5, **{k: v for k, v in mais.items() if "__" not in k}}
         rng = np.random.default_rng(7)
-        mic = rng.normal(0, sala, 20 * self.SR).astype(np.int16)
-        fala = 8000 * np.sin(2 * np.pi * 220.5 * np.arange(5 * self.SR) / self.SR) + rng.normal(0, voz, 5 * self.SR)
+        mic = rng.normal(0, sinal["sala"], 20 * self.SR).astype(np.int16)
+        fala = 8000 * np.sin(2 * np.pi * 220.5 * np.arange(5 * self.SR) / self.SR) + rng.normal(0, sinal["voz"], 5 * self.SR)
         mic[:5 * self.SR] = fala.clip(-32768, 32767).astype(np.int16)
-        db = np.full(2000, db_sala, dtype=np.float32)
+        db = np.full(2000, sinal["db_sala"], dtype=np.float32)
         db[:500] = -15.3
-        P = SimpleNamespace(pd=_padrao(**trocas), fontes={"a": SimpleNamespace(db=db, limiar=-40.0, nome="a")}, trechos=[{"recorte": recorte}])
-        return P, {"fonte": "a", "f0": 0, "n": 30, "tom": tom, "k": 0}, mic
+        padrao = _padrao(**{k: v for k, v in mais.items() if "__" in k})
+        P = SimpleNamespace(pd=padrao, fontes={"a": SimpleNamespace(db=db, limiar=-40.0, nome="a")}, trechos=[{"recorte": recorte}])
+        return P, {"fonte": "a", "f0": 0, "n": 30, "tom": sinal["tom"], "k": 0}, mic
 
     def _cortar(self, cena, vezes=None):
         from scripts.video.montar import som
