@@ -102,7 +102,8 @@
     {
      "id": "fala-solta-decidida",
      "issue": 222,
-     "teste": null
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_solta.py::MutantesDaFalaSolta.test_mutante_fala_solta_sem_decisao_ou_fora_da_edicao"
     }
    ]
   },
