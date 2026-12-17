@@ -112,6 +112,9 @@ class Mutantes(unittest.TestCase):
                 comando._decisoes(P, True)
                 escrever_pasta(pasta, [item("a", 0.1), item("b", 0.99)], [voto("a", "B")])
                 comando._decisoes(P, False)
+                escrever_pasta(pasta, [item("a", 0.1)], [{**voto("a", "B"), "motivo": ""}])
+                with self.assertRaises(ErroDeMontagem):
+                    comando._decisoes(P, False)
             escrever_pasta(pasta, [item("a", 0.1)])
             (pasta / decisao.DECISOES).unlink()
             with mock.patch("scripts.video.regras.experimental", return_value=True), contextlib.redirect_stdout(io.StringIO()) as dito:
