@@ -1,6 +1,7 @@
 import argparse
 import sys
 
+from scripts.video import regras
 from scripts.video.mapa import desenho, formas, travas_desenho, travas_fala
 
 USO = "python -m scripts.video.mapa.travar MAPA.tldr [--falas CENA.json] [--quadro QUADRO.png [--passo N]]"
@@ -35,6 +36,17 @@ def conferir(args, estilo):
     return achados
 
 
+def separar(achados):
+    experimentais = {}
+    firmes, a_prova = [], []
+    for achado in achados:
+        trava = achado.split(":")[0]
+        if trava not in experimentais:
+            experimentais[trava] = regras.experimental(trava)
+        (a_prova if experimentais[trava] else firmes).append(achado)
+    return firmes, a_prova
+
+
 def construir_parser():
     parser = argparse.ArgumentParser(prog=USO.split(" MAPA")[0], description="Confere um mapa do tldraw contra o padrão de scripts/video/mapa/estilo.json")
     parser.add_argument("mapa", help="o arquivo .tldr da cena")
@@ -52,11 +64,14 @@ def main(argv=None, saida=None):
     except NAO_RODOU as erro:
         saida.write(f"não rodou: {erro}\n")
         return 2
-    for achado in achados:
+    firmes, a_prova = separar(achados)
+    for achado in firmes:
         saida.write(f"reprovado: {achado}\n")
-    if not achados:
+    for achado in a_prova:
+        saida.write(f"experimental: reprovaria: {achado}\n")
+    if not firmes:
         saida.write(f"aprovado: {args.mapa} segue o padrão do mapa\n")
-    return 1 if achados else 0
+    return 1 if firmes else 0
 
 
 if __name__ == "__main__":

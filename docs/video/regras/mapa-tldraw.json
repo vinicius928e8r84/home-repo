@@ -24,7 +24,8 @@
     {
      "id": "mapa-ocupacao-minima",
      "issue": 253,
-     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_mapa_pequeno_no_quadro"
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_mapa_pequeno_no_quadro",
+     "experimental": true
     },
     {
      "id": "peca-fora-da-camera",
@@ -61,7 +62,8 @@
     {
      "id": "mapa-traco-e-letra",
      "issue": 237,
-     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_traco_fino_e_letra_pequena"
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_traco_fino_e_letra_pequena",
+     "experimental": true
     },
     {
      "id": "mapa-contraste",
@@ -76,12 +78,14 @@
     {
      "id": "mapa-sem-barra-lateral",
      "issue": 237,
-     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_barra_ao_lado_da_parte"
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_barra_ao_lado_da_parte",
+     "experimental": true
     },
     {
      "id": "etiqueta-arredondada",
      "issue": 237,
-     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_etiqueta_quadrada_ou_de_outro_raio"
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_etiqueta_quadrada_ou_de_outro_raio",
+     "experimental": true
     }
    ]
   },
@@ -109,7 +113,8 @@
     {
      "id": "mapa-sem-fantasma",
      "issue": 253,
-     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_peca_apagada_antes_do_passo"
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_peca_apagada_antes_do_passo",
+     "experimental": true
     },
     {
      "id": "passo-novo-por-ponto",

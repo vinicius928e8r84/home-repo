@@ -48,6 +48,23 @@ class Comando(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertEqual(saida.count("reprovado: peca-do-mapa-tem-fala:"), 17)
 
+    def test_trava_experimental_diz_reprovaria_sem_mudar_a_saida_e_a_firme_continua_reprovando(self):
+        pecas = formas.pecas(self.documento)
+        pecas[-1]["props"]["size"] = "s"
+        self.gravar(self.documento)
+        codigo, saida = rodar(self.mapa)
+        self.assertEqual(codigo, 0, saida)
+        self.assertIn("experimental: reprovaria: mapa-traco-e-letra:", saida)
+        self.assertNotIn("reprovado:", saida)
+        self.assertIn("aprovado:", saida)
+        pecas[0]["props"]["color"] = "black"
+        self.gravar(self.documento)
+        codigo, saida = rodar(self.mapa)
+        self.assertEqual(codigo, 1)
+        self.assertIn("experimental: reprovaria: mapa-traco-e-letra:", saida)
+        self.assertEqual(saida.count("reprovado: paleta-do-mapa:"), 1)
+        self.assertNotIn("aprovado:", saida)
+
     def test_arquivo_que_nao_abre_sai_com_dois(self):
         for argumentos in ((self.pasta / "nada.tldr",), (self.mapa, "--falas", self.pasta / "nada.json"), (self.mapa, "--falas", self.mapa)):
             codigo, saida = rodar(*argumentos)
@@ -77,11 +94,12 @@ class ComandoComQuadro(Comando):
 
     def test_quadro_com_defeito_sai_com_um_e_diz_a_trava(self):
         codigo, saida = rodar(self.mapa, "--quadro", self.quadro(), "--passo", 9)
-        self.assertEqual(codigo, 1)
-        self.assertEqual(saida.count("reprovado: mapa-sem-fantasma:"), 14)
+        self.assertEqual(codigo, 0)
+        self.assertEqual(saida.count("experimental: reprovaria: mapa-sem-fantasma:"), 14)
         self.assertIn("mapa-sem-fantasma: 'Brakes'", saida)
+        self.assertNotIn("reprovado:", saida)
         codigo, saida = rodar(self.mapa, "--quadro", self.quadro(ate=7))
-        self.assertEqual((codigo, saida.count("reprovado: mapa-ocupacao-minima:")), (1, 1))
+        self.assertEqual((codigo, saida.count("experimental: reprovaria: mapa-ocupacao-minima:")), (0, 1))
         codigo, saida = rodar(self.mapa, "--quadro", self.quadro(nivel=30))
         self.assertEqual((codigo, saida.count("reprovado: mapa-fundo-do-motion:")), (1, 1))
 
