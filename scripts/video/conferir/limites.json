@@ -52,13 +52,11 @@
   "imagem": {
     "fracao_minima": 0.25,
     "corrida_minima_s": 0.7,
-    "maior_sem_mudanca_s": 6.0,
     "rostos_minimos": 3,
     "rosto_minimo_s": 1.0,
     "tela_real_ate_s": 10.0,
     "preto_s": 0.3,
     "parado_s": 2.0,
-    "fracao_parado": 0.004,
     "brilho_preto": 8.0,
     "fracao_congelado": 0.0005,
     "folga_troca_s": 0.8,
@@ -157,5 +155,19 @@
     "volta_antes_de_s": 0.45,
     "rajada_ate_s": 0.6,
     "pausa_de_s": 1.0
+  },
+  "parada": {
+    "sem_mudanca_s": 6.0,
+    "mapa_sem_peca_s": 12.0,
+    "faixa_legenda": 0.22,
+    "grade": [
+      16,
+      9
+    ],
+    "celula_fracao": 0.05,
+    "celula_nivel": 20,
+    "telas_de_mapa": [
+      "mapa"
+    ]
   }
 }

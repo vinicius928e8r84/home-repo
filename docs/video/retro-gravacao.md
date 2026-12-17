@@ -178,7 +178,7 @@ O experimento passa se o tempo e o esforço passam e nenhum outro eixo fica abai
 
 Nada disto foi editado. Entra em `travas.md` e `processo.md` se o dono aprovar.
 
-- **A escolha do take pesa os 7 eixos.** Hoje o desempate é por prosódia (`travas.md`, "Desempate por prosódia"). Proposta: cada tentativa leva uma ficha com os eixos medidos (palavras próprias, faixa de altura, palavras por minuto, recomeços, termos difíceis, pouca certeza) e a marca "sou eu falando?" da cena. Nenhum eixo pode estar vermelho. Entre as que passam, o desempate é o que o dono escolher na pergunta 3.
+- **A escolha do take pesa os 7 eixos.** Hoje o desempate é por prosódia (`travas/takes.md`, "Desempate por prosódia"). Proposta: cada tentativa leva uma ficha com os eixos medidos (palavras próprias, faixa de altura, palavras por minuto, recomeços, termos difíceis, pouca certeza) e a marca "sou eu falando?" da cena. Nenhum eixo pode estar vermelho. Entre as que passam, o desempate é o que o dono escolher na pergunta 3.
 - **A cobertura conta âncoras, não frases.** Hoje "cada frase escrita da cena tem uma tentativa completa". Na passada livre a frase muda, e a trava reprovaria uma fala boa. Proposta: a cobertura confere que cada ponto teve a ideia dita e as âncoras presentes.
 - **A passada inteira vale mais que a emenda.** Entre uma passada inteira aprovada e uma emenda de frases de passadas diferentes, vale a inteira.
 - **A checagem de 30 segundos sai de cada tomada e vai para o fim da cena.** Só interrompe por imagem, som ou âncora que faltou nas três passadas. A articulação vira resumo no fim da sessão.

@@ -3,7 +3,18 @@ import unittest
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video.conferir import fala, test_bordas, test_compressao, test_cortes, test_fala, test_sincronia, test_som, test_telas, test_ultima_palavra
+    from scripts.video.conferir import (
+        fala,
+        test_bordas,
+        test_compressao,
+        test_cortes,
+        test_fala,
+        test_parada,
+        test_sincronia,
+        test_som,
+        test_telas,
+        test_ultima_palavra,
+    )
     from scripts.video.conferir.base import Relatorio
 
 
@@ -91,3 +102,23 @@ class MutantesDasTravas(unittest.TestCase):
             self.assertEqual(c.rel.itens[0]["estado"], esperado)
             self.assertNotEqual(c.rel.itens[0]["estado"], "aviso")
         self.rodar_todos(test_fala.Texto)
+
+    def test_mutante_tela_parada_fora_da_legenda_e_mapa_sem_peca(self):
+        sem_mudanca = test_parada.SemMudanca("test_no_limiar_de_6_s_passa_e_um_quadro_a_mais_reprova")
+        self.assertEqual(sem_mudanca.primeira(test_parada.parado_com_legenda(6))["estado"], "ok")
+        self.assertEqual(sem_mudanca.primeira(test_parada.parado_com_legenda(7))["estado"], "falha")
+        legenda_sozinha = test_parada.quadros([(60, test_parada.troca_da_legenda)])
+        self.assertEqual(sem_mudanca.primeira(legenda_sozinha)["estado"], "falha")
+        dono_no_canto = test_parada.quadros([(60, lambda j: [(5, 13, 0.3)] if j % 5 == 0 else [])])
+        self.assertEqual(sem_mudanca.primeira(dono_no_canto)["estado"], "ok")
+        sem_peca = test_parada.SemPeca("test_no_limiar_de_12_s_passa")
+        P = test_parada.parte()
+        self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 12)], test_parada.entradas())["estado"], "ok")
+        self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 13)], test_parada.entradas())["estado"], "falha")
+        zoom = sem_peca.mapa_com_zoom(60)
+        self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1))["estado"], "falha")
+        self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1, 12, 24, 36, 48))["estado"], "ok")
+        celulas = test_parada.Celulas("test_cada_quadro_e_comparado_com_o_anterior_e_nao_com_o_primeiro")
+        self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
+        self.assertEqual(float(celulas.lidos([0, 0, 30]).max()), 1.0)
+        self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)

@@ -15,7 +15,7 @@ Aqui fica a regra e como `conferir` a confere. Os valores exatos (cores, letras,
 | Princípio | Regra | Como `conferir` confere |
 |---|---|---|
 | 1 Revelar aos poucos | O mapa acontece junto com a fala: cada caixa, seta e linha entra na palavra que dá nome a ela, na ordem em que o dono fala. Na gravação ele avança o mapa por tecla; na edição `montar` acerta o tempo de cada peça pela deixa | Toda peça da lista de revelação aponta para uma palavra da fala; reprova peça que entra mais de 0,3 s antes dela |
-| 2 Sempre em movimento | A imagem nunca fica parada: sempre entra uma peça, há um zoom, uma troca de plano ou o dono se mexendo. O zoom alterna entre 100% e 112% a cada tomada nova. A troca da legenda não conta como mudança. O tempo máximo de tela sem mudança é um só, o limiar de tela do dono. Um quadro do mapa que passa muito tempo sem peça nova também é tela parada, mesmo com o dono no canto e com o zoom alternando: foi o que ele achou ruim na abertura do corte 3 | Reprova a imagem inteira parada além do limiar de tela do dono (a troca da legenda conta como mudança) e a imagem congelada. **A construir (#211):** mede o maior trecho sem mudança de imagem, fora da faixa da legenda, e o maior tempo sem peça nova enquanto a tela é o mapa (trava `tela-parada`). O `montar` já recusa as duas pelo plano, antes de gravar (trava `montar-tela-parada`) |
+| 2 Sempre em movimento | A imagem nunca fica parada: sempre entra uma peça, há um zoom, uma troca de plano ou o dono se mexendo. O zoom alterna entre 100% e 112% a cada tomada nova. A troca da legenda não conta como mudança. O tempo máximo de tela sem mudança é um só, o limiar de tela do dono. Um quadro do mapa que passa muito tempo sem peça nova também é tela parada, mesmo com o dono no canto e com o zoom alternando: foi o que ele achou ruim na abertura do corte 3 | Reprova a imagem congelada e, na trava `tela-parada` (#211), o maior trecho sem mudança de imagem fora da faixa da legenda além do limiar de tela do dono (a troca da legenda não conta) e o maior tempo sem peça nova enquanto a tela é o mapa. O `montar` já recusa as duas pelo plano, antes de gravar (trava `montar-tela-parada`) |
 | 3 O rosto na reação | Opinião, piada ou reação: aproximação no rosto do dono. Estrutura: o mapa, com o rosto pequeno. Pelo menos 3 aproximações no rosto por parte | Conta os trechos de rosto aproximado ou em tela cheia |
 | 4 Demonstração | O vídeo mostra a coisa real: o PR, o repositório, a fábrica rodando. A abertura traz a promessa em uma frase e a coisa real nos primeiros 10 s. Código na tela entra com zoom na linha de que ele fala | A lista de cortes tem uma tela real antes dos 10 s; todo trecho de código tem zoom |
 | 5 Legenda calma, com ênfase | Blocos de frase, **em uma linha só, nunca duas**, parados na tela por pelo menos 1,1 s e quebrados na pontuação. A cor de destaque vai nos números e na palavra forte de cada frase, tirada do mapa de prosódia | Mede tamanho e duração de cada bloco; compara o texto com a fala transcrita de volta, palavra por palavra; confere o destaque em cada palavra forte do mapa. **A construir (#214):** reprova bloco com mais de uma linha (trava `legenda-uma-linha`). O `montar` já só grava bloco de uma linha que cabe na tela e fica o bastante para ler (travas `montar-legenda-uma-linha` e `montar-legenda-que-se-le`) |
@@ -25,7 +25,7 @@ Aqui fica a regra e como `conferir` a confere. Os valores exatos (cores, letras,
 
 ## Regras da retro de 16/12
 
-Em vigor como regras de estilo desde 16/12. Nenhuma trava delas roda ainda no `conferir`: cada linha diz a issue que a constrói, e o que o `montar` já recusa antes de gravar (as travas `montar-…` de [`travas.md`](travas.md)).
+Em vigor como regras de estilo desde 16/12. Nenhuma trava delas roda ainda no `conferir`: cada linha diz a issue que a constrói, e o que o `montar` já recusa antes de gravar (as travas `montar-…` de [`travas/montar.md`](travas/montar.md)).
 
 | Princípio | Regra | Como `conferir` confere |
 |---|---|---|
@@ -49,7 +49,7 @@ O padrão de 15/12 revelava só o próprio desenho do mapa, sem texto novo por c
 
 ## Como o guia muda
 
-Todo comentário do dono vira regra na mesma rodada em que ele comenta, e a regra vira trava por código: este arquivo descreve o gosto, e quem garante é a trava citada na terceira coluna. O registro [`regras.json`](regras.json), descrito em [`retro.md`](retro.md), liga cada frase dele à trava e ao teste que a prova, e a trava `regra-com-trava` (#216, em [`travas-retro.md`](travas-retro.md)) reprova no CI a regra sem trava.
+Todo comentário do dono vira regra na mesma rodada em que ele comenta, e a regra vira trava por código: este arquivo descreve o gosto, e quem garante é a trava citada na terceira coluna. O registro [`regras/`](regras/), descrito em [`retro.md`](retro.md), liga cada frase dele à trava e ao teste que a prova, e a trava `regra-com-trava` (#216, em [`travas/retro-processo.md`](travas/retro-processo.md)) reprova no CI a regra sem trava.
 
 Só fica sem trava o que não dá para medir, com o motivo escrito no registro. Hoje são três julgamentos, todos do dono:
 
