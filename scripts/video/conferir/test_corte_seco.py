@@ -167,6 +167,7 @@ class Buraco(unittest.TestCase):
         self.assertEqual(corte_seco.julgar(*com_fim_mudo(0.0, 0.12))["graves"], [])
 
 
+@exige_numpy
 class MutantesDoCorteSeco(unittest.TestCase):
     def exigir(self, x, trs, esperado):
         self.assertEqual(estados(x, trs), esperado)
@@ -218,8 +219,8 @@ class MutantesDoCorteSeco(unittest.TestCase):
         corte_seco.conferir_corte_seco(c)
         self.assertEqual([i["estado"] for i in c.rel.itens], ["sem medida"])
 
-    @exige_numpy
     def test_mutante_silencio_digital_colado_no_corte_ou_tom_a_seco(self):
+        self.assertEqual(estados(*dois_trechos(silencio(0.26))), [FALHA, OK, OK])
         self.buraco_na_emenda_reprova_e_nao_vira_aviso()
         self.buraco_conta_so_perto_do_corte()
         self.emenda_que_continua_a_gravacao_nao_e_corte()
