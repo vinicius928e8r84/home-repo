@@ -134,6 +134,48 @@ class Mutantes(unittest.TestCase):
             self.assertTrue(regras.experimental("nada-some"))
             self.assertFalse(regras.experimental("outra-trava"))
             self.assertTrue(nada_some.experimental())
+        with self.subTest("revisao: segundo alvo de outra solta nao resgata"):
+            self.assertEqual(estados(conferir(ouvido_no_video, ouvidas={"outra-solta": OUVIDA["what-the-hell"]}))[2], "falha")
+        with self.subTest("revisao: a chave experimental do registro decide"):
+            with mock.patch.object(regras, "experimental", return_value=False):
+                self.assertFalse(nada_some.experimental())
+            with tempfile.TemporaryDirectory() as raiz:
+                os.makedirs(os.path.join(raiz, regras.REGISTRO))
+                for caminho, registro in ((os.path.join(regras.REGISTRO, "a.json"), {"regras": [{"travas": [{"id": "a", "experimental": True}, {"id": "b", "experimental": False}, {"id": "c"}]}]}), (regras.OUTRO_REGISTRO, {"regras": []})):
+                    with open(os.path.join(raiz, caminho), "w", encoding="utf-8") as arquivo:
+                        json.dump(registro, arquivo)
+                self.assertEqual([True, False, False], [regras.experimental(t, raiz) for t in "abc"])
+                with open(os.path.join(raiz, regras.OUTRO_REGISTRO), "w", encoding="utf-8") as arquivo:
+                    arquivo.write("{")
+                self.assertFalse(regras.experimental("a", raiz))
+        with self.subTest("revisao: experimental nao muda o codigo de saida"):
+            with tempfile.NamedTemporaryFile(suffix=".mp4") as video:
+                args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, raiz=".", comando_montar=None, so="aprovado", ouvido=None, trechos=None, threads=2, relatorio=None, saida=None)
+                for estado, codigo in (("experimental", 0), ("falha", 1)):
+                    rel = Relatorio()
+                    rel.anotar("aprovado", "x", (estado, "t", ["d"]))
+                    with mock.patch.object(principal, "conferir", return_value=rel):
+                        self.assertEqual(uso.comando(args, lambda texto, fluxo: None), codigo)
+        with self.subTest("o segundo alvo só vale para solta, nunca para fala"):
+            falas = [dict(f, id="what-the-hell") for f in FALAS]
+            so_ouvida = sem_a_fala.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
+            self.assertEqual(estados(conferir(so_ouvida, falas=falas, ouvidas=OUVIDA)), ["ok", "falha", "ok"])
+        with self.subTest("congelar grava no arquivo as palavras ouvidas de cada solta"):
+            with tempfile.TemporaryDirectory() as pasta:
+                video = os.path.join(pasta, "corte.mp4")
+                with open(video, "w", encoding="utf-8") as arquivo:
+                    arquivo.write("video")
+                with open(os.path.join(pasta, "resposta.md"), "w", encoding="utf-8") as arquivo:
+                    arquivo.write("ok")
+                dados = {"edicao_aprovada": {"arquivo": video, "sha256": aprovado.sha256_do_arquivo(video), "falas": "falas-aprovadas.json", "fonte": {"arquivo": "resposta.md"}}}
+                dados["soltas"] = [{"id": "a", "texto": "hello there", "no_corte_3": "00:01.00", "original": {"de": 5.0, "ate": 6.0}, "fonte": {"arquivo": "resposta.md"}}]
+                caminho = os.path.join(pasta, "aprovado.json")
+                with open(caminho, "w", encoding="utf-8") as arquivo:
+                    json.dump(dados, arquivo)
+                with mock.patch.object(congelar.ouvir, "ouvido", return_value={"palavras": palavras("hola there my friend. how are you")}):
+                    destino = congelar.congelar(caminho, 2)[0]
+                with open(destino, encoding="utf-8") as arquivo:
+                    self.assertEqual(json.load(arquivo)["soltas"]["a"]["texto"], "my friend. how are")
         with self.subTest("entrada sem fonte"):
             ap = lido()
             ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
