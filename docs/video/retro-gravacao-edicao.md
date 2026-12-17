@@ -62,7 +62,7 @@ Tudo local e sem custo: as mesmas transcrições e gravações do documento prin
 
 Nenhuma versão se separa do cru além do ruído da medida: nem a aceleração piora, nem o realce melhora.
 
-**Palavra forte** (9 áudios dele no treino novo, 26 palavras fortes e 71 comuns): a forte sai 3,4 dB mais alta, 1,8 semitom mais aguda e 30% mais longa que as outras.
+**Palavra forte** (9 áudios dele no treino novo, 8 com palavra forte; 26 palavras fortes e 71 comuns, sem as 3 trocadas): a forte sai 4,3 dB mais alta, 1,8 semitom mais aguda e 31% mais longa que as outras. Diferença das médias de todas as palavras juntas; script `forte.py` e saída `forte.json` em `/home/factory/video-dados/retro-gravacao/`. Uma primeira medida avulsa deu 3,4 dB para a intensidade e 30% para a duração, sem script salvo; não reproduzida, trocada por esta.
 
 **É limite da medida:**
 
@@ -93,7 +93,7 @@ Resumos conferidos na fonte (Crossref).
 | 4 Cortes invisíveis | O espectador nota menos a montagem | Baixo no som: o salto de altura na emenda (2,3 a 2,6 semitons) é igual ao de um fim de frase sem corte. No volume o salto entre gravações diferentes é de 3,4 dB no cru | Sim: nivelamento por tomada, tom de sala com 15 ms de transição, rampas de 10 e 20 ms, zoom de 100% e 112% a cada tomada. Não existem: corte no movimento, corte em J ou L, fusão no som | Existe: salto de volume até 3 dB entre trechos, sem estalo na emenda. **A construir:** medir a diferença de imagem entre o último quadro antes e o primeiro depois do corte; emenda no mesmo zoom com diferença pequena é pulo visível e reprova. O corte em J ou L só serve quando a imagem troca de tela, e a regra 1 do dono limita isso |
 | 5 Trocar a palavra pela de outra passada | Articulação: na parte 2, 24 das 27 palavras fracas do corte têm a mesma palavra clara em outro ponto, e 15 têm entre as mesmas vizinhas | Alto se for a palavra solta: muda a melodia da frase e o movimento da boca. Baixo se for o bloco inteiro entre duas pausas | Não. O `montar` emenda tentativas diferentes só em vírgula ou ponto | **A construir:** trocar só o bloco entre duas pausas, nunca a palavra solta; mesma gravação ou mesmo dia; altura e volume do bloco a menos de 2 semitons e 3 dB dos vizinhos; a boca coberta por zoom ou pela tela; cada troca listada no relatório do `montar` |
 | 6 Realce de voz e equalização | Clareza e volume igual entre tomadas. Na medida de certeza, nem a cadeia atual nem o DeepFilterNet se separam do cru | DeepFilterNet zera o som entre as palavras, e silêncio absoluto pode soar artificial (palpite: é para ouvir na página de voto) | Sim: corte em 80 Hz, redução de ruído (`afftdn`), equalização com +2,5 dB em 3,4 kHz, compressor, de-esser, limitador | Existe: volume final, pico, salto entre trechos. Proposta: não trocar a cadeia. DeepFilterNet só se uma gravação vier com ruído que o `afftdn` não tire |
-| 7 Ênfase na palavra forte | Pequeno: ele já marca a forte (3,4 dB e 1,8 semitom acima das outras) | Alto no som: ganho numa palavra só soa como erro de mixagem | Na legenda, sim: a cor de destaque vai na palavra forte (`estilo.md`, regra 5). No som, não | Proposta: não fazer no som. A ênfase continua na legenda e no zoom |
+| 7 Ênfase na palavra forte | Pequeno: ele já marca a forte (4,3 dB e 1,8 semitom acima das outras) | Alto no som: ganho numa palavra só soa como erro de mixagem | Na legenda, sim: a cor de destaque vai na palavra forte (`estilo.md`, regra 5). No som, não | Proposta: não fazer no som. A ênfase continua na legenda e no zoom |
 
 ## O que a edição não compensa
 

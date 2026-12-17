@@ -5,7 +5,7 @@ Retro de como o dono ensaia e grava, não da edição. Pedido dele em 16/12: gra
 ## Resumo
 
 - **O dono tem razão: a parte 1 foi mais espontânea.** No corte da parte 1, de 39% a 49% das palavras estão fora do roteiro; no da parte 2, de 7% a 8% estão fora das frases modelo treinadas.
-- **A parte 2 saiu mais fluente e mais limpa, e custou 6 vezes mais relógio.** O bruto foi de 130 para 156 palavras por minuto e de 8,6 para 3,7 recomeços por minuto. O custo: 8h50 de relógio para 8,4 min prontos (63 min por minuto pronto).
+- **A parte 2 saiu mais fluente e mais limpa, e o relógio dela foi alto.** O bruto foi de 130 para 156 palavras por minuto e de 8,6 para 3,7 recomeços por minuto. O custo medido: 8h50 de relógio para 8,4 min prontos (63 min por minuto pronto). O relógio da parte 1 não foi medido; só a gravação bruta dela, 9,2 min por minuto pronto. Dividir 63 por 9,2 dá 6,8, mas isso é um teto, não uma medida: o relógio real da parte 1 foi maior que a gravação, então a razão real é menor que 6,8 vezes.
 - **O tempo não está na gravação.** Das 8h50, 19% foram com o OBS gravando, 55% na página de treino e 26% em nenhuma das duas (trocas, espera, descanso).
 - **A melodia da voz não mudou.** A variação de altura é igual nas duas partes (9,2 e 9,6 semitons). O treino ponto a ponto não deu mais expressividade medida.
 - **Proposta:** separar a aquisição (shadow curto, todo dia, fora da gravação) da gravação (cena inteira, três passadas, sem nota de articulação entre elas), e o garimpo passa a pesar os 7 eixos.
