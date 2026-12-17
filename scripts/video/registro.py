@@ -8,6 +8,10 @@ FERRAMENTA = "video 0.1.0"
 ARQUIVO = "registro.jsonl"
 COMUNS = ("quando", "serie", "parte", "etapa", "tipo", "quem", "ferramenta")
 TIPOS_DA_ETAPA = {
+    "ideia": set(),
+    "roteiro": set(),
+    "motion": set(),
+    "conferir": set(),
     "ensaio": {"tentativa"},
     "gravacao": {"ambiente", "tomada", "carimbo"},
     "takes": {"candidata", "escolha"},
@@ -16,7 +20,7 @@ TIPOS_DA_ETAPA = {
     "publicacao": {"envio", "numeros"},
     "retro": {"mudanca", "regra"},
 }
-TIPOS_DE_QUALQUER_ETAPA = {"sessao", "pedido"}
+TIPOS_DE_QUALQUER_ETAPA = {"sessao", "pedido", "presenca"}
 OBRIGATORIOS = {
     "tentativa": ("unidade", "medidas"),
     "tomada": ("arquivo", "inicio_s", "fim_s", "tomada", "intencao"),
@@ -29,6 +33,7 @@ OBRIGATORIOS = {
     "regra": ("destino",),
     "sessao": ("worker", "modelo", "horas", "tokens"),
     "pedido": ("modelo", "caminho", "custo_usd"),
+    "presenca": ("horas", "fonte"),
 }
 VALORES = {
     "intencao": {"segura", "conversacional", "expressiva"},
@@ -38,7 +43,7 @@ VALORES = {
     "destino": {"trava", "estilo", "exercicio"},
     "caminho": {"assinatura", "api"},
 }
-NUMEROS = ("inicio_s", "fim_s", "horas", "tokens", "custo_usd")
+NUMEROS = ("inicio_s", "fim_s", "duracao_s", "horas", "tokens", "entrada", "saida", "cache_lido", "cache_escrito", "custo_usd", "custo_brl", "cota_7d_pct")
 CORES = ("verde", "amarela", "vermelha")
 PASTA_DA_PARTE = re.compile(r"^parte-(\d+)$")
 

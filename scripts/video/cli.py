@@ -18,6 +18,7 @@ from scripts.video import (
 from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
+from scripts.video.observa import uso as observar_uso
 
 USO = "python -m scripts.video"
 
@@ -69,6 +70,7 @@ def construir_parser():
     fol.add_argument("--pasta", required=True, help="pasta das folhas; recebe cNN-f01.jpg e folhas.json")
     fol.add_argument("--parte", help="pasta da parte: grava uma linha candidata de cada tentativa no registro")
     conferir_uso.adicionar(comandos)
+    observar_uso.adicionar(comandos)
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     return parser
 
@@ -161,6 +163,10 @@ def comando_conferir(args):
     return conferir_uso.comando(args, escrever)
 
 
+def comando_observar(args):
+    return observar_uso.comando(args, escrever)
+
+
 def comando_candidatas(args):
     ausentes = [a for a in (args.roteiro, args.palavras, args.soltas) if a and not os.path.isfile(a)]
     if ausentes:
@@ -203,6 +209,7 @@ def comando_folhas(args):
 COMANDOS = {
     "registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir,
     "candidatas": comando_candidatas, "folhas": comando_folhas, "montar": comando_montar, "conferir": comando_conferir,
+    "observar": comando_observar,
 }
 
 
