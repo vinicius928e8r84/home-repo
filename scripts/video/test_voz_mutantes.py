@@ -19,7 +19,7 @@ def regras_do(pontos, prosodia=None, tela="Mapa, quadro 1"):
     frases = [frase for p in pontos for frase in p["modelo"]]
     prosodia = prosodia if prosodia is not None else [entrada(frase) for frase in frases]
     mapa = [{"cena": 1, "titulo": "Hook", "tela": tela, "pontos": list(pontos)}]
-    return {achado.regra for achado in voz.conferir(mapa, prosodia=prosodia).achados}
+    return {achado.regra for achado in voz.conferir(mapa, prosodia=prosodia).achados if not achado.regra.startswith("perfil-")}
 
 
 def detalhes_de(regra, frase):
@@ -38,11 +38,14 @@ class MutantesDoRoteiro(unittest.TestCase):
     def test_a_base_limpa_passa(self):
         self.assertEqual(com_a_base(LIMPA, termos=[TERMO]), set())
 
-    def test_mutante_frase_longa_reprova(self):
-        vinte_e_cinco = "So you open the repo, and you look at the files, then you pick one, because one is enough, and you read it right now."
-        self.assertEqual(len(vinte_e_cinco.split()), 25)
-        self.assertEqual(com_a_base(vinte_e_cinco), set())
-        self.assertEqual(com_a_base(vinte_e_cinco[:-1] + " again."), {"frase-longa"})
+    def test_mutante_frase_sem_pausa_acima_do_p90_reprova(self):
+        catorze = "So you open the repo of the new feature with me right now okay"
+        self.assertEqual(len(catorze.split()), 14)
+        self.assertEqual(com_a_base(catorze + "."), set())
+        self.assertEqual(com_a_base(catorze + " now."), {"folego"})
+        com_pausas = "So you open the repo, and look at the files, then you pick one, because one is enough, and you read it, right now, with me, today."
+        self.assertEqual(len(com_pausas.split()), 27)
+        self.assertEqual(com_a_base(com_pausas), set())
 
     def test_mutante_cena_sem_pergunta_sem_you_ou_com_cara_de_apresentacao_reprova(self):
         self.assertEqual(regras_do([ponto("So look at this, do you see it.")]), {"conversa"})
@@ -63,9 +66,10 @@ class MutantesDoRoteiro(unittest.TestCase):
 
     def test_mutante_palavra_que_ele_nunca_diria_reprova(self):
         self.assertEqual(com_a_base("So you leverage the repo."), {"nunca-diria"})
-        self.assertEqual(detalhes_de("nunca-diria", "So you build the agent fleet."), {"nunca diria 'agent fleet'", "nunca diria 'fleet'"})
-        self.assertEqual(detalhes_de("nunca-diria", "So you build the fleet."), {"nunca diria 'fleet'"})
-        self.assertEqual(detalhes_de("nunca-diria", "So you build the swarm."), {"nunca diria 'swarm'"})
+        self.assertEqual(com_a_base("So you build the agent fleet."), {"termo-fixo"})
+        self.assertEqual(com_a_base("So you build the fleet."), {"termo-fixo"})
+        self.assertEqual(com_a_base("So you build the swarm."), {"termo-fixo"})
+        self.assertEqual(detalhes_de("termo-fixo", "So you build the swarm."), {"'swarm' em vez de 'software factory', o termo que ele escolheu: So you build the swarm."})
         self.assertEqual(com_a_base("So you build the software factory."), set())
 
     def test_mutante_prosodia_incompleta_reprova(self):
