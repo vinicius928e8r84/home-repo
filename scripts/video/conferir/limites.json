@@ -165,6 +165,6 @@
     "janela_minima": 8,
     "pausa_s": 1.0,
     "frase_maxima": 25,
-    "ouvida_folga_s": 0.5
+    "ouvida_folga_s": 0.2
   }
 }

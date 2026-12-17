@@ -115,7 +115,7 @@ class Mutantes(unittest.TestCase):
             ]
             achadas = congelar.soltas_ouvidas(ditas, soltas)
             self.assertEqual(list(achadas), ["a"])
-            self.assertEqual(achadas["a"]["texto"], "w9 w10 w11 w12 w13 w14 w15")
+            self.assertEqual(achadas["a"]["texto"], "w10 w11 w12 w13 w14 w15")
             self.assertEqual(congelar.soltas_ouvidas(ditas, [dict(soltas[0], no_corte_3="00:00.00")])["a"]["texto"], "w0 w1 w2 w3 w4 w5")
         with self.subTest("entrada sem fonte"):
             ap = lido()
@@ -173,7 +173,7 @@ class Congelamento(unittest.TestCase):
             congelar.congelar(self.caminho, 2)
         lido_ = aprovado.ler(self.caminho)
         self.assertEqual(lido_.problemas, [])
-        self.assertEqual(lido_.ouvidas["a"]["texto"], "there my friend. how are")
+        self.assertEqual(lido_.ouvidas["a"]["texto"], "my friend. how are")
 
     def test_video_com_sha_diferente_do_aprovado_nao_e_congelado(self):
         with open(self.video, "w", encoding="utf-8") as arquivo:
