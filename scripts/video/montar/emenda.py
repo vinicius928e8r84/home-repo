@@ -36,10 +36,11 @@ def degrau_da_sala(P, p, mic):
     return float(np.percentile(passos, tz.percentil_sala)) if passos else 0.0
 
 
-def _pior_degrau(P, x, i0, larg, sala):
+def _pior_degrau(P, p, x, mic):
     tz, sr = P.pd.som.tom_de_sala, P.pd.quadro.amostragem
+    i0, larg = borda_do_tom(P, p, len(x))
     k0, b = max(1, i0 - larg), len(x)
-    sala = max(sala, 10 ** (tz.piso / 20))
+    sala = max(degrau_da_sala(P, p, mic), 10 ** (tz.piso / 20))
     if b <= k0:
         return 0.0, sala
     peso = np.concatenate([1 - rampa(larg), np.zeros(b - i0 + 1)])[np.arange(k0, b) - (i0 - larg)]
@@ -50,10 +51,9 @@ def _pior_degrau(P, x, i0, larg, sala):
 
 
 def medir(P, p, x, mic):
-    i0, larg = borda_do_tom(P, p, len(x))
     f, tz = P.fontes[p["fonte"]], P.pd.som.tom_de_sala
-    emenda, aceito = _pior_degrau(P, x, i0, larg, degrau_da_sala(P, p, mic))
-    return {"tom": _nivel(x[i0:]), "sala": sala_em_volta(f, p["tom"], tz.raios[0]), "emenda": emenda, "aceito": aceito}
+    emenda, aceito = _pior_degrau(P, p, x, mic)
+    return {"tom": _nivel(x[borda_do_tom(P, p, len(x))[0]:]), "sala": sala_em_volta(f, p["tom"], tz.raios[0]), "emenda": emenda, "aceito": aceito}
 
 
 def conferir_recorte(P, p, x, mic):
