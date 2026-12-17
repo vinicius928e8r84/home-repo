@@ -15,6 +15,7 @@ def linha(rodada, **mudancas):
     base = {
         "quando": "2026-12-10T10:31:00-03:00", "serie": "software-factory", "parte": 2, "etapa": "roteiro", "tipo": "rodada",
         "quem": "worker", "ferramenta": "video 0.1.0", "rodada": rodada, "saiu": SAIU, "respondeu": RESPONDEU, "comentarios": 30,
+        "audio": "audio-do-dono-parte-2.m4a", "contexto": "o que eu quero da parte 2: o laço, o porquê do glossário",
     }
     return {**base, **mudancas}
 
@@ -80,6 +81,18 @@ class Mutantes(unittest.TestCase):
         self.confere_rodada_fora_de_ordem_ou_repetida()
         self.confere_rodada_sem_horas_ou_comentarios()
         self.assertEqual(rodadas.LIMITE, 2)
+
+    def test_mutante_rodada_sem_o_audio_e_o_contexto_dele_reprova(self):
+        for campo in ("audio", "contexto"):
+            sem = {k: v for k, v in linha(1).items() if k != campo}
+            self.assertTrue(any(campo in e for e in registro.validar(sem)), campo)
+            for vazio in ("", "   ", 7, ["a.m4a"]):
+                self.assertTrue(any(campo in e for e in rodadas.erros_da_rodada(linha(1, **{campo: vazio}))), (campo, vazio))
+        with tempfile.TemporaryDirectory() as pasta:
+            self.assertTrue(registro.anexar(pasta, {k: v for k, v in linha(1).items() if k != "audio"}))
+            self.assertFalse(os.path.exists(os.path.join(pasta, "registro.jsonl")))
+            self.assertEqual(registro.anexar(pasta, linha(1)), [])
+            self.assertEqual(registro.anexar(pasta, linha(2)), [])
 
 
 class Painel(unittest.TestCase):
