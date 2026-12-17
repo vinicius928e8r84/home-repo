@@ -3,6 +3,8 @@ from pathlib import Path
 
 from scripts.video.montar.base import ErroDeMontagem
 
+SEM_MATERIAL = ("preparar", "regras", "plano", "lista", "folha")
+
 
 def _modulo(nome):
     return importlib.import_module(f"scripts.video.montar.{nome}")
@@ -68,6 +70,16 @@ def executar(P, comando, extras, seguir=False):
     return _despachar(P, comando, extras, seguir)
 
 
+def exigir_material(P):
+    material = importlib.import_module("scripts.video.material")
+    try:
+        achados = material.achados_da_parte(P)
+    except ValueError as erro:
+        raise ErroDeMontagem(f"material-presente: {erro}") from erro
+    if achados:
+        raise ErroDeMontagem("material-presente: o montar parou antes de montar; falta material e não há substituição:\n  " + "\n  ".join(achados))
+
+
 def montar(parte, comando, extras=(), opcoes=None):
     opcoes = opcoes or {}
     raiz = Path(opcoes.get("raiz", ".")).resolve()
@@ -78,4 +90,6 @@ def montar(parte, comando, extras=(), opcoes=None):
     P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
     if comando == "amostra" and len(extras) < 2:
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
+    if comando not in SEM_MATERIAL:
+        exigir_material(P)
     return executar(P, comando, list(extras), bool(opcoes.get("seguir")))
