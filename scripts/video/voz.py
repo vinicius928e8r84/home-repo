@@ -6,7 +6,8 @@ from collections import Counter
 from typing import NamedTuple
 
 from scripts.freios import saida_utf8
-from scripts.video import voz_cena, voz_congelar, voz_marcas, voz_texto
+from scripts.video import regras as registro
+from scripts.video import roteiro_cenas, voz_cena, voz_congelar, voz_marcas, voz_perfil, voz_texto
 from scripts.video import voz_regras as regras
 from scripts.video.voz_texto import ANTIGAS, palavras
 
@@ -30,6 +31,7 @@ houver nenhuma acusação, de regra antiga ou nova. Com o sha256 gravado, mapa m
 
 Sai com 0 sem nenhuma acusação e com 1 quando há alguma; com --aprovar, sai com 0 só se congelou."""
 PROSODIA_PADRAO = "prosodia.json"
+TRAVA_DO_PERFIL = "perfil-de-voz"
 
 
 class Resultado(NamedTuple):
@@ -39,6 +41,9 @@ class Resultado(NamedTuple):
     maior_folego: tuple
     novas: dict
     duracao: tuple
+    perfil: dict = {}
+    vocabulario_fora: tuple = ()
+    experimentais: tuple = ()
 
 
 def frases_do_ponto(ponto):
@@ -65,7 +70,7 @@ def _regras_novas_do_ponto(onde, ponto, prosodia):
     achados = voz_marcas.termos_do_ponto(onde, ponto)
     achados += voz_marcas.prosodia_do_ponto(onde, frases, prosodia)
     for frase in frases:
-        achados += voz_texto.contracao(onde, frase) + voz_texto.frase_longa(onde, frase) + voz_texto.apresentacao(onde, frase)
+        achados += voz_texto.contracao(onde, frase) + voz_texto.apresentacao(onde, frase)
     return achados
 
 
@@ -107,6 +112,18 @@ def _medidas(mapa, conhecidas):
     return n_frases, n_palavras, maior, _palavras_novas(mapa, conhecidas)
 
 
+def _resultado(mapa, achados, conhecidas, meta):
+    cenas = roteiro_cenas.do_mapa(mapa)
+    do_perfil = voz_perfil.conferir_parte(cenas)
+    experimentais = do_perfil if registro.experimental(TRAVA_DO_PERFIL) else []
+    achados += [a for a in do_perfil if a not in experimentais] + voz_perfil.conferir_frases(cenas)
+    n_frases, n_palavras, maior, novas = _medidas(mapa, conhecidas)
+    duracao = voz_cena.duracao_estimada(n_palavras)
+    if meta:
+        achados += voz_cena.duracao_fora_da_meta(duracao, meta)
+    return Resultado(achados, n_frases, n_palavras, maior, novas, duracao, voz_perfil.medidas(cenas), tuple(voz_perfil.vocabulario_fora(cenas)), tuple(experimentais))
+
+
 def conferir(mapa, conhecidas=None, prosodia=None, meta=None):
     prosodia = prosodia or []
     achados = []
@@ -118,11 +135,26 @@ def conferir(mapa, conhecidas=None, prosodia=None, meta=None):
         achados += _regras_da_cena(cena, prosodia)
     todas = [frase for _onde, frase in frases_do_mapa(mapa)]
     achados += voz_marcas.prosodia_sobrando("prosodia.json", todas, prosodia)
-    n_frases, n_palavras, maior, novas = _medidas(mapa, conhecidas)
-    duracao = voz_cena.duracao_estimada(n_palavras)
-    if meta:
-        achados += voz_cena.duracao_fora_da_meta(duracao, meta)
-    return Resultado(achados, n_frases, n_palavras, maior, novas, duracao)
+    return _resultado(mapa, achados, conhecidas, meta)
+
+
+def mapa_do_roteiro(dados):
+    return [
+        {"cena": c.numero, "titulo": c.nome, "fecho": c.fecho, "tela": "", "pontos": [{"modelo": list(p.frases), "ponte": None} for p in c.pontos]}
+        for c in roteiro_cenas.do_roteiro(dados)
+    ]
+
+
+def conferir_roteiro(dados, meta=None):
+    mapa = mapa_do_roteiro(dados)
+    achados = []
+    for onde, ponto in pontos_do_mapa(mapa):
+        achados += _regras_do_ponto(onde, ponto)
+        for frase in ponto["modelo"]:
+            achados += voz_texto.contracao(onde, frase) + voz_texto.apresentacao(onde, frase)
+    for cena in mapa:
+        achados += voz_cena.conversa_da_cena(f"c{cena['cena']}", [f for p in cena["pontos"] for f in p["modelo"]])
+    return _resultado(mapa, achados, None, meta)
 
 
 def _ler(caminho):
@@ -158,6 +190,13 @@ def _linhas(achados):
     return [f"  {a.onde}: [{a.regra}] {a.detalhe}" for a in achados]
 
 
+def medidas_do_perfil(medida):
+    return (
+        f"perfil: mediana {medida['mediana']:g} palavras por frase; {voz_perfil.percentual(medida['longas'])} das frases acima do p90 dele;"
+        f" {voz_perfil.percentual(medida['perguntas'])} em pergunta; cenas sem palavra de apoio: {medida['sem_apoio'] or 'nenhuma'}"
+    )
+
+
 def relatorio(resultado):
     antigas = [a for a in resultado.achados if a.regra in ANTIGAS]
     novas = [a for a in resultado.achados if a.regra not in ANTIGAS]
@@ -167,12 +206,18 @@ def relatorio(resultado):
         f"{resultado.n_frases} frases, {resultado.n_palavras} palavras; média {media:.1f} por frase;"
         f" maior fôlego: {resultado.maior_folego}"
     ]
+    if resultado.perfil:
+        linhas.append(medidas_do_perfil(resultado.perfil))
     menor, maior = resultado.duracao
     linhas.append(f"duração estimada: {menor:.1f} a {maior:.1f} min ({regras.PPM_MINIMO} a {regras.PPM_MAXIMO} palavras por minuto)")
+    if resultado.vocabulario_fora:
+        linhas.append(f"vocabulário fora do que ele disse (informativo, não é acusação): {len(resultado.vocabulario_fora)} palavras: {', '.join(resultado.vocabulario_fora)}")
     if resultado.novas:
         linhas.append(f"palavras que não estão nas gravações dele nem no roteiro aprovado: {dict(sorted(resultado.novas.items()))}")
     linhas += [f"PROBLEMAS: {len(antigas)} (regras antigas)", *_linhas(antigas)]
     linhas += [f"REGRAS NOVAS: {len(novas)} acusações" + (f" ({por_regra})" if por_regra else ""), *_linhas(novas)]
+    if resultado.experimentais:
+        linhas += [f"experimental: reprovaria: {len(resultado.experimentais)} acusações do perfil de voz (não mudam o código de saída)", *_linhas(resultado.experimentais)]
     return linhas
 
 
@@ -189,7 +234,12 @@ def main(argv=None):
     conhecidas = palavras_conhecidas(argumentos.transcricao, argumentos.roteiro)
     caminho = argumentos.prosodia or os.path.join(os.path.dirname(os.path.abspath(argumentos.mapa)), PROSODIA_PADRAO)
     prosodia = ler_prosodia(caminho, bool(argumentos.prosodia))
-    resultado = conferir(_ler(argumentos.mapa), conhecidas, prosodia, argumentos.meta)
+    dados = _ler(argumentos.mapa)
+    if roteiro_cenas.e_roteiro(dados):
+        resultado = conferir_roteiro(dados, argumentos.meta)
+        print("\n".join(relatorio(resultado)))
+        return 1 if resultado.achados else 0
+    resultado = conferir(dados, conhecidas, prosodia, argumentos.meta)
     if argumentos.aprovar:
         aprovado, linhas = voz_congelar.aprovar(caminho, prosodia, resultado.achados)
         print("\n".join([*relatorio(resultado), *linhas]))

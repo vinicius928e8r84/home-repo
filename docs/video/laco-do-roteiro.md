@@ -1,0 +1,14 @@
+# O laço do roteiro
+
+```
+áudio ou notas dele + plano de cenas
+  -> rascunho   (python -m scripts.video.rascunho)  mapa_fala.json, selo.json, rascunho.md
+  -> portão     (python -m scripts.video.portao)    voz + prosódia: zero acusações, sha256 do mapa
+  -> página     com o selo (data-voz-resultado)     votar --mapa roda o voz no mapa; sem --mapa reprova
+  -> rodada     (video registrar, tipo rodada)      a 3ª reprova
+  -> comentários (python -m scripts.video.comentarios <sessão lavish>)  cada um vira candidata
+```
+
+O rascunho só reorganiza frases ditas por ele, cena a cena, e não escreve nenhuma. Cena sem fala dele fica vazia e aparece no relatório. A página de roteiro só vai ao dono depois de o portão dar zero acusações, e o `votar --mapa` roda o `voz` de novo no mapa e confere o selo e o sha256, então selo copiado não passa. Cada comentário dele vai para `docs/video/candidatas/` (um arquivo por sessão e por 8 comentários, para nenhum passar de 20 KB) com a fonte (sessão, uid, hora) e a etapa; o chief promove a candidata a regra ou marca como decisão de conteúdo. Uma parte tem até 2 rodadas, cada uma com uma linha no registro.
+
+Quem leva o rascunho de N acusações a 0 é o redator de IA: ele reescreve só com as palavras do dono e roda o `portao` de novo, até o `voz` dar 0, antes de o dono ver a página. O áudio é transcrito pelo Whisper sob `systemd-run --user --scope -p MemoryMax=4G nice -n 19`, com até 2 threads (o `large-v3-turbo` em `float32` ocupa 3,3 GB: com 2 GB o sistema o mata).

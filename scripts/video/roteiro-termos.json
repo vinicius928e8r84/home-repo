@@ -1,0 +1,22 @@
+{
+ "estado": "valores de partida, a calibrar pelo dono: repetição acima de metade dos trios; definição na mesma frase ou antes",
+ "repeticao_acima_de": 0.5,
+ "trios_minimos_do_ponto": 3,
+ "nomes_do_curso": [
+  {"termo": "popup", "formas": ["popup", "pop-up", "pop up"]},
+  {"termo": "panel", "formas": ["panel"]},
+  {"termo": "book reader", "formas": ["book reader"]},
+  {"termo": "Anki", "formas": ["anki"]},
+  {"termo": "callers", "formas": ["caller", "callers"]},
+  {"termo": "module", "formas": ["module", "modules"]},
+  {"termo": "interface", "formas": ["interface", "interfaces"]},
+  {"termo": "implementation", "formas": ["implementation", "implementations"]},
+  {"termo": "seam", "formas": ["seam", "seams"]},
+  {"termo": "deletion test", "formas": ["deletion test"]}
+ ],
+ "partes": [
+  "part one", "part two", "part three", "part 1", "part 2", "part 3", "first part", "second part", "last part",
+  "next part", "previous part", "this series", "the series", "next video", "previous video", "next episode",
+  "previous episode", "last episode", "this episode", "in the next part", "in the last part"
+ ]
+}

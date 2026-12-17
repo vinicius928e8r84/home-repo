@@ -11,9 +11,11 @@ def adicionar(comandos):
     p.add_argument("--raiz", default=".", help="pasta de trabalho do montar (partes/, trabalho/)")
     p.add_argument("--comando-montar", help="o comando (ou arquivo com o comando) que gravou o vídeo; sem ele vale o padrao.json do montar")
     p.add_argument("--prosodia", help="roteiro/prosodia.json, o mapa de prosódia aprovado")
-    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, aprovado")
+    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, soltas, fundo, revelacao, aprovado")
+    p.add_argument("--soltas", help="JSON com a decisão de cada fala fora do roteiro (fica ou sai, quem decidiu, motivo); sem ele vale \"soltas\" da lista de cortes")
     p.add_argument("--aprovado", help="roteiro/aprovado.json: toda fala da edição aprovada e toda fala solta tem de estar no vídeo (nada some)")
     p.add_argument("--congelar", action="store_true", help="transcreve a edição aprovada do --aprovado uma vez e grava as falas dela; não confere nenhum vídeo")
+
     p.add_argument("--ouvido", help="arquivo JSON onde guardar (ou de onde ler) a transcrição do vídeo")
     p.add_argument("--legendas", help="o legendas.ass do montar (padrão: trabalho/<parte>/legendas.ass)")
     p.add_argument("--trechos", help="pasta onde cortar os 10 trechos de 5 s para o ouvido do dono")
@@ -52,7 +54,7 @@ def congelar(args, escrever):
 def erro_dos_pedidos(args):
     if not args.video:
         return "conferir precisa do mp4 final (ou --congelar com --aprovado)"
-    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado) if a]
+    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado, args.soltas) if a]
     ausentes = [a for a in pedidos if not os.path.isfile(a)]
     return f"o arquivo {ausentes[0]} não existe" if ausentes else None
 
@@ -73,7 +75,7 @@ def comando(args, escrever):
         if erro:
             escrever(erro, sys.stderr)
             return 2
-    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, tuple(g for g in args.so.split(",") if g), args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado)
+    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, tuple(g for g in args.so.split(",") if g), args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas)
     try:
         rel = principal.conferir(args.video, op)
     except ErroDeConferencia as erro:

@@ -1,0 +1,12 @@
+{
+  "aviso": "estimativa de preço de lista por milhão de tokens; o custo real do dono é a assinatura, não este número",
+  "cambio_brl": 5.70,
+  "cache_lido": 0.10,
+  "cache_escrito": 1.25,
+  "modelos": {
+    "claude-opus-5-5": {"entrada": 5.0, "saida": 25.0},
+    "claude-sonnet-5-5": {"entrada": 3.0, "saida": 15.0},
+    "claude-fable-5-2": {"igual_a": "claude-opus-5-5"},
+    "gpt-6.3-astra": null
+  }
+}
