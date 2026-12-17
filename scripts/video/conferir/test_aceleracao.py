@@ -6,6 +6,7 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import aceleracao
+    from scripts.video.montar import velocidade
     from scripts.video.conferir.base import Relatorio
 
 
@@ -19,10 +20,10 @@ def parte(*velocidades, base=1.09):
 class Trava(unittest.TestCase):
     def conferir(self, velocidades, real=None, duracao_s=2.0):
         P = parte(*velocidades)
-        segs = [{"k": k, "n": int(duracao_s * 30)} for k in range(len(velocidades))]
+        segs = [{"k": k, "n": int(duracao_s * 30), "t": k * duracao_s} for k in range(len(velocidades))]
         total = duracao_s * len(velocidades)
         c = SimpleNamespace(parte=P, rel=Relatorio())
-        with mock.patch.object(aceleracao, "plano", return_value=(segs, total)), mock.patch.object(aceleracao, "velocidade_do_video", return_value=real):
+        with mock.patch.object(aceleracao, "plano", return_value=(segs, total)), mock.patch.object(velocidade, "plano", return_value=(segs, total)), mock.patch.object(aceleracao, "velocidade_do_video", return_value=real):
             aceleracao.conferir_aceleracao(c)
         return c.rel.itens
 
@@ -51,12 +52,11 @@ class Trava(unittest.TestCase):
         self.assertEqual(self.estados([1.09, 1.09, 1.09], 1.101), ["ok", "falha"])
 
     def test_a_media_da_lista_pesa_pelo_tempo_de_cada_trecho(self):
-        P = parte(1.0, 1.3)
-        segs = [{"k": 0, "n": 90}, {"k": 1, "n": 30}]
-        with mock.patch.object(aceleracao, "plano", return_value=(segs, 4.0)):
-            self.assertAlmostEqual(aceleracao.velocidade_declarada(P), 4.0 / (3.0 + 1.0 / 1.3), places=6)
-        with mock.patch.object(aceleracao, "plano", return_value=(segs, 5.0)):
-            self.assertAlmostEqual(aceleracao.velocidade_declarada(P), 5.0 / (3.0 + 1.0 / 1.3 + 1.0 / 1.09), places=6)
+        segs = [{"k": 0, "n": 90, "t": 0.0}, {"k": 1, "n": 30, "t": 3.0}]
+        for total, esperado in ((4.0, 4.0 / (3.0 + 1.0 / 1.3)), (5.0, 5.0 / (3.0 + 2.0 / 1.3))):
+            P = parte(1.0, 1.3)
+            with mock.patch.object(aceleracao, "plano", return_value=(segs, total)), mock.patch.object(velocidade, "plano", return_value=(segs, total)):
+                self.assertAlmostEqual(aceleracao.velocidade_declarada(P), esperado, places=6)
 
     def test_sem_a_medida_do_video_o_segundo_item_passa_so_com_a_lista(self):
         itens = self.conferir([1.09, 1.09], None)

@@ -4,6 +4,7 @@ from scripts.video.conferir.base import LIMITES, TAXA
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.sincronia import FPS, ler_trecho
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import velocidade_em
 
 
 def tom_mediano(x, sr):
@@ -23,15 +24,15 @@ def pecas_para_o_tom(c, quantas=10):
 
 def medir_tom(c):
     saida = []
-    vel = c.parte.pd.ritmo.velocidade
     for q in pecas_para_o_tom(c):
+        vel = velocidade_em(c.parte, q["t"])
         fonte = c.parte.fontes[q["fonte"]]
         ini = max(q.get("a", q["f0"] / FPS), q["f0"] / FPS) + 0.3
         d = min(4.0, (q["f0"] + q["n"]) / FPS - ini - 0.3)
         if d < 1.5:
             continue
         original, sr = ler_trecho(fonte.mic, ini, ini + d)
-        v0 = (q["t"] + ini - q["f0"] / FPS) / vel
+        v0 = q["v0"] + (ini - q["f0"] / FPS) / vel
         final = c.voz()[int(v0 * TAXA):int((v0 + d / vel) * TAXA)]
         a, b = tom_mediano(original, sr), tom_mediano(final, TAXA)
         if a and b:

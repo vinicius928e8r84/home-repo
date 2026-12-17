@@ -2,19 +2,15 @@ from scripts.video.conferir.base import LIMITES
 from scripts.video.conferir.altura import velocidade_do_video
 from scripts.video.montar import aceleracao
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import saida
 
 GRUPO = "fala"
 
 
 def velocidade_declarada(P):
-    segs, total = plano(P)
-    fps, base = P.pd.quadro.fps, P.pd.ritmo.velocidade
-    dur = {}
-    for s in segs:
-        dur[s["k"]] = dur.get(s["k"], 0.0) + s["n"] / fps
-    sobra = max(0.0, total - sum(dur.values()))
-    tempo = sum(d / float(P.trechos[k].get("velocidade", base)) for k, d in dur.items()) + sobra / base
-    return total / tempo if tempo else base
+    _, total = plano(P)
+    tempo = saida(P, total)
+    return total / tempo if tempo else P.pd.ritmo.velocidade
 
 
 def diferenca_do_video(declarada, real, tolerancia):
