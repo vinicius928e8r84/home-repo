@@ -1,11 +1,13 @@
 import numpy as np
 
-from scripts.video.conferir import quadros
+from scripts.video import regras
+from scripts.video.conferir import cinza
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 
 NOME = "recorte do dono sem mão cortada em reta"
 GRUPO = "dono"
+TRAVA = "recorte-do-dono"
 
 
 def janelas_cheias(mascara, n, eixo):
@@ -106,14 +108,19 @@ def texto_do_trecho(t):
     return f"{mmss(t['de'])} a {mmss(t['ate'])}: borda reta de {t['reta']} px na {lado}, em ({t['onde'][0]}, {t['onde'][1]}) do quadro; a mão do dono sai cortada em reta"
 
 
+def experimental():
+    return regras.experimental(TRAVA)
+
+
 def conferir_recorte(c):
     lim = LIMITES["recorte"]
     if c.parte is None:
         c.rel.sem_medida(GRUPO, NOME, "passe --parte e --raiz: só mede onde a lista de cortes põe o dono no canto ou no motion")
         return
-    largura, altura = quadros.tamanho_do_video(c.sonda())
+    largura, altura = cinza.tamanho_do_video(c.sonda())
     if (largura, altura) != tuple(lim["quadro"]):
         c.rel.sem_medida(GRUPO, NOME, f"o vídeo é {largura}x{altura}: a região do recorte vale para {lim['quadro'][0]}x{lim['quadro'][1]}")
         return
-    trechos, medidos = achar(quadros.em_cinza(c.video, lim["taxa"], *lim["quadro"]), dono_no_canto(c.parte))
-    c.rel.trava(GRUPO, NOME, [texto_do_trecho(t) for t in trechos], f"{medidos} quadros com o dono no canto ou no motion, nenhum com borda reta entre {lim['reta_minima_px']} e {lim['reta_maxima_px']} px")
+    trechos, medidos = achar(cinza.quadros_em_cinza(c.video, lim["taxa"]), dono_no_canto(c.parte))
+    registrar = c.rel.trava_experimental if experimental() else c.rel.trava
+    registrar(GRUPO, NOME, [texto_do_trecho(t) for t in trechos], f"{medidos} quadros com o dono no canto ou no motion, nenhum com borda reta entre {lim['reta_minima_px']} e {lim['reta_maxima_px']} px")

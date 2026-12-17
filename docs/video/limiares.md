@@ -17,15 +17,35 @@ O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, ac
 
 | Limiar | Valor | Trava |
 |---|---|---|
-| `fundo-diferente`: diferença entre o fundo de uma área e o do mapa | mais de 1 nível (0 a 255), em 20.000 px ou mais, por 0,3 s ou mais | `fundo-unico` (#240) |
+| `fundo-diferente`: diferença entre o fundo de uma área e o do mapa | mais de 1 nível (0 a 255) e até 14, em 20.000 px ou mais, por 0,3 s ou mais | `fundo-unico` (#240) |
 | `borda-reta-da-mao`: borda reta entre a mão do dono e o fundo | de 48 a 150 px | `recorte-do-dono` (#241) |
-| `fantasma-apagado`: texto ou caixa apagado antes de entrar | 1 s ou mais | `revelacao-sem-fantasma` (#242) |
-| `cursor-no-mapa`: quadros de mapa com a seta do mouse | nenhum | `revelacao-sem-fantasma` (#242) |
+| `fantasma-apagado`: texto ou caixa apagado antes de entrar | 1 s ou mais, e sobe mais de 60 níveis em até 10 s (experimental) | `revelacao-sem-fantasma` (#242) |
+| `cursor-no-mapa`: quadros de mapa com a seta do mouse | nenhum | `cursor-no-mapa` (#242) |
 | `corte-seco-nivel`: fala no ponto do corte, abaixo do forte (percentil 90 de ±2 s) | 12 dB ou menos, nos dois lados, sem queda nem subida de 12 dB; só aviso, até o dono calibrar | `corte-seco` (#243) |
 | `corte-seco-buraco`: silêncio digital (nível de 10 ms em −100 dB ou menos) na voz pronta | 0,1 s ou mais a até 0,3 s de um corte reprova (o `montar` tem de pôr tom de sala de verdade); longe do corte, só aviso | `corte-seco` (#243) |
 | `rosto-fora-do-lugar`: desvio do rosto nos últimos 0,4 s do take | 0,2 largura de rosto | `fim-de-take` (#244) |
+| `aceleracao-teto`: velocidade de um trecho contra a gravação | 1,30 vez (o dono: "até 1,30") | `aceleracao-por-trecho` (#251) |
+| `aceleracao-mediana`: mediana das velocidades dos trechos | 1,12 vez, a base só pouco acima da 1,09 | `aceleracao-por-trecho` (#251) |
+| `pausa-da-troca`: silêncio em volta do corte entre duas passadas | 0,35 s ou mais | `bloco-trocado-na-pausa` (#251) |
+| `volume-da-troca` e `sala-da-troca`: diferença entre os dois lados do corte | 3 dB na fala e 6 dB no tom de sala, no máximo | `bloco-trocado-na-pausa` (#251) |
+| `rosto-da-troca`: rosto de um lado do corte contra o outro | 0,2 largura de rosto de desvio e 15% de tamanho, no máximo | `bloco-trocado-na-pausa` (#251) |
 
 O `corte-seco-nivel` exige fala forte dos dois lados do corte, medida nos cortes reais da lista de cortes (as emendas que cortam e os cortes por dentro do trecho). Na parte 1 v3 isso dá 1 corte, o de 02:20,3. Os 33 pontos do arquivo `corte-seco.json` dos achados de 17/12 não valem como prova: dos 04:46,6 em diante os instantes dele estão 0,703 s atrasados em relação à lista de cortes, e vários cortes por dentro do trecho entre 00:59 e 02:20 estão fora do lugar; o ponto de 04:47,3 cai no meio de uma fala contínua. O que o dono ouviu em 04:46 é o `corte-seco-buraco`: 0,26 s de zeros exatos na voz, entre 04:46,35 e 04:46,61. O `conferir` dá 33 buracos que reprovam na v3 (os 6 de 0,2 s ou mais, 00:26,1, 01:50,9, 03:03,2, 03:40,8, 04:36,5 e 04:46,4, e 27 de 0,10 a 0,19 s, todos a até 0,02 s de um corte) e 2 avisos de buraco longe do corte: o silêncio digital num corte é defeito mecânico, e a v4 tem de dar 0.
+
+## Valores de partida do roteiro (#233 e #234)
+
+O dono ainda **não confirmou** estes números. Os de voz saem da fala dele, medida por `scripts/video/voz_perfil_medir.py` em `scripts/video/voz-perfil.json` (1050 frases limpas); o `voz` lê os dois arquivos, e as outras páginas citam pelo nome.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `frases-longas-da-parte`: parte das frases acima do p90 da fala dele (19 palavras) | até 20% | `perfil-de-voz` (#233) |
+| `mediana-da-parte`: mediana de palavras por frase | de p25 a p75 da fala dele (4 a 12) | `perfil-de-voz` (#233) |
+| `perguntas-da-parte`: parte das frases em pergunta | pelo menos 10% | `perfil-de-voz` (#233) |
+| `apoio-por-cena`: palavra de apoio (so, just, okay, now, right) | toda cena tem uma | `perfil-de-voz` (#233) |
+| `folego`: palavras sem pausa de 0,3 s | até o p90 dele (14) | `perfil-de-voz` (#233) |
+| `repeticao-do-roteiro`: trios de palavras de conteúdo divididos entre pontos de cenas diferentes | até 50%, com 3 trios ou mais no ponto | `roteiro-sem-repeticao` (#234) |
+
+O `aceleracao-teto` é o único número do #251 que o dono disse. A mediana e os limites da troca saíram da v3 (a base de 1,09 em todos os trechos; 61 emendas entre passadas, com 0,40 s de pausa no mínimo, o volume variando até 4,6 dB e o tom de sala até 8,5 dB entre os dois lados) e valem até ele calibrar. A `bloco-trocado-na-pausa` é experimental: diz "experimental: reprovaria" e não muda o código de saída.
 
 ## Valores de partida da `nada-some` (#209)
 

@@ -1,11 +1,13 @@
 import re
 
+from scripts.video.voz_perfil_dados import PERFIL
+
 CONECTIVOS = frozenset({
     "so", "and", "then", "because", "but", "okay", "now", "right", "when", "if", "first", "before", "today", "remember",
 })
 SEPARADORES_DE_FOLEGO = r"[,.?:]| (?=(?:and|so|because|but|then) )"
 NUNCA_DIRIA = (
-    "agent fleet", "fleet", "swarm", "iphone", "please", "thank you", "thanks", "i'd love", "excited", "autopilot",
+    "iphone", "please", "thank you", "thanks", "i'd love", "excited", "autopilot",
     "replace your engineers", "leverage", "unlock", "game-changer", "revolutionize", "seamless", "robust", "supercharge",
     "cutting-edge", "10x", "thrilled", "here's what i learned", "let that sink in", "read that again",
     "it's worth noting", "arguably", "one might say", "furthermore", "moreover", "crux", "table stakes", "north star",
@@ -15,9 +17,8 @@ NUNCA_DIRIA = (
 SINAIS_PROIBIDOS = "!;#—–()"
 EMOJI = re.compile(r"[\U0001F300-\U0001FAFF]")
 FRASE_TELEGRAFICA_ATE = 4
-FOLEGO_MAXIMO = 14
+FOLEGO_MAXIMO = PERFIL["fala"]["sem_pausa"]["p90"]
 LISTA_FALADA_ATE = 3
-FRASE_LONGA_ACIMA_DE = 25
 
 NEGACOES = {
     "do not": "don't", "does not": "doesn't", "did not": "didn't", "is not": "isn't", "are not": "aren't",

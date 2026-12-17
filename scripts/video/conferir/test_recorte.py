@@ -219,7 +219,7 @@ def conferencia(parte=PADRAO, largura=1920, altura=1080):
 @exige_numpy
 class Conferir(unittest.TestCase):
     def rodar(self, c, pares):
-        with mock.patch.object(recorte.quadros, "em_cinza", return_value=fluxo(*pares)) as em, mock.patch.object(recorte, "dono_no_canto", return_value=lambda k: True):
+        with mock.patch.object(recorte.cinza, "quadros_em_cinza", return_value=fluxo(*pares)) as em, mock.patch.object(recorte, "dono_no_canto", return_value=lambda k: True):
             recorte.conferir_recorte(c)
         return c.rel.itens[0], em
 
@@ -238,11 +238,21 @@ class Conferir(unittest.TestCase):
     def test_mao_cortada_reprova_com_a_minutagem_e_o_ponto(self):
         com_mao = quadro(ESCURO, (1100, 600, 60, 100, CLARO))
         item, em = self.rodar(conferencia(), [(240, com_mao), (241, com_mao), (242, quadro())])
-        self.assertEqual((item["grupo"], item["estado"], item["texto"]), ("dono", "falha", "1 problema(s)"))
+        self.assertEqual((item["grupo"], item["estado"], item["texto"]), ("dono", "experimental", "1 problema(s)"))
         self.assertIn("00:24.00 a 00:24.20", item["detalhes"][0])
         self.assertIn("100 px na vertical", item["detalhes"][0])
         self.assertIn("(1100, 600)", item["detalhes"][0])
-        em.assert_called_once_with("v.mp4", 10, 1920, 1080)
+        em.assert_called_once_with("v.mp4", 10)
+
+    def test_a_regra_decide_se_e_experimental(self):
+        pares = [(240, quadro(ESCURO, (1100, 600, 60, 100, CLARO))), (241, quadro(ESCURO, (1100, 600, 60, 100, CLARO)))]
+        with mock.patch.object(recorte, "experimental", return_value=False):
+            self.assertEqual(self.rodar(conferencia(), pares)[0]["estado"], "falha")
+        with mock.patch.object(recorte, "experimental", return_value=True):
+            self.assertEqual(self.rodar(conferencia(), pares)[0]["estado"], "experimental")
+
+    def test_a_regra_do_registro_diz_experimental(self):
+        self.assertTrue(recorte.experimental())
 
     def test_recorte_limpo_passa_e_diz_quantos_quadros_mediu(self):
         item, _ = self.rodar(conferencia(), [(0, quadro()), (1, elipse(1130, 650, 30, 50))])

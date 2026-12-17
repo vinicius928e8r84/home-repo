@@ -225,7 +225,7 @@ class TesteDoComando(unittest.TestCase):
     def test_aprovar_com_qualquer_acusacao_nova_sai_com_um_e_nao_congela(self):
         acusam = {
             "contracao": "So it is here, do you see it?",
-            "frase-longa": "So look at this, do you see it? " + " ".join(["more"] * 26) + " now?",
+            "perfil-pergunta": "So look at this, it is a file.",
         }
         for regra, frase in acusam.items():
             with self.subTest(regra), tempfile.TemporaryDirectory() as pasta:

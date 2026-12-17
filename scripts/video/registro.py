@@ -4,12 +4,14 @@ import re
 import unicodedata
 from datetime import datetime
 
+from scripts.video import rodadas
+
 FERRAMENTA = "video 0.1.0"
 ARQUIVO = "registro.jsonl"
 COMUNS = ("quando", "serie", "parte", "etapa", "tipo", "quem", "ferramenta")
 TIPOS_DA_ETAPA = {
     "ideia": set(),
-    "roteiro": set(),
+    "roteiro": {"rodada"},
     "motion": set(),
     "conferir": set(),
     "ensaio": {"tentativa"},
@@ -31,6 +33,7 @@ OBRIGATORIOS = {
     "comentario": ("nivel", "texto"),
     "envio": ("link", "degrau"),
     "regra": ("destino",),
+    "rodada": ("rodada", "saiu", "respondeu", "comentarios"),
     "sessao": ("worker", "modelo", "horas", "tokens"),
     "pedido": ("modelo", "caminho", "custo_usd"),
     "presenca": ("horas", "fonte"),
@@ -188,8 +191,8 @@ def termina_sem_quebra(caminho):
 
 
 def anexar(pasta, linha):
-    erros = validar(linha)
     caminho = os.path.join(pasta, ARQUIVO)
+    erros = validar(linha) or rodadas.erros(caminho, linha)
     if not erros and termina_sem_quebra(caminho):
         erros = [f"{caminho} não termina em quebra de linha: o registro só cresce, conserte o arquivo antes"]
     if erros:

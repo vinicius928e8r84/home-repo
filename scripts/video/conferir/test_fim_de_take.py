@@ -208,9 +208,11 @@ class Cascata:
     def __init__(self, achados):
         self.achados = list(achados)
         self.chamadas = []
+        self.imagens = []
 
     def detectMultiScale(self, imagem, escala, vizinhos, minSize):
         self.chamadas.append((imagem.shape, escala, vizinhos, minSize))
+        self.imagens.append(imagem.copy())
         return self.achados.pop(0) if self.achados else []
 
 
@@ -234,6 +236,15 @@ class Achar(unittest.TestCase):
     def test_sem_frontal_nem_perfil_o_perfil_espelhado_volta_na_posicao_certa(self):
         r, _ = self.achar([[]], [[], [(30, 40, 90, 90)]])
         self.assertEqual(r, {"tipo": "perfil", "caixa": [1000 + 400 - 30 - 90, 540, 90, 90]})
+
+    def test_o_perfil_espelhado_procura_na_regiao_virada_da_esquerda_para_a_direita(self):
+        y = np.arange(1080 * 1920, dtype=np.uint32).astype(np.uint8).reshape(1080, 1920) + np.arange(1920, dtype=np.uint8)
+        with mock.patch.object(fim_de_take, "cascatas", return_value=(Cascata([[]]), Cascata([[], []]))) as c:
+            fim_de_take.achar_rosto(y, (1000, 500, 1400, 900))
+        regiao = y[500:900, 1000:1400]
+        direto, espelhada = c.return_value[1].imagens
+        self.assertTrue(np.array_equal(direto, regiao))
+        self.assertTrue(np.array_equal(espelhada, regiao[:, ::-1]))
 
     def test_nenhum_rosto_volta_sem_caixa(self):
         r, _ = self.achar([[]], [[], []])
@@ -267,7 +278,7 @@ def conferencia(parte=PADRAO, largura=1920, altura=1080):
 @exige_numpy
 class Conferir(unittest.TestCase):
     def rodar(self, c, trechos, achados):
-        with mock.patch.object(fim_de_take, "trechos_no_video", return_value=trechos), mock.patch.object(fim_de_take.quadros, "em_cinza", return_value=iter(())) as em, mock.patch.object(fim_de_take, "detectar", return_value=achados):
+        with mock.patch.object(fim_de_take, "trechos_no_video", return_value=trechos), mock.patch.object(fim_de_take.cinza, "quadros_em_cinza", return_value=iter(())) as em, mock.patch.object(fim_de_take, "detectar", return_value=achados):
             fim_de_take.conferir_fim_de_take(c)
         return c.rel.itens, em
 
@@ -302,11 +313,17 @@ class Conferir(unittest.TestCase):
         self.assertIn("2 dos 4 quadros do fim sem rosto", d)
         self.assertIn("2 dos 4 quadros do fim de perfil", d)
 
+    def test_tres_quadros_de_perfil_sem_quadro_sem_rosto_dizem_so_o_perfil(self):
+        itens, _ = self.rodar(conferencia(), [trecho(5, 0.0, 6.0)], [{"meio": base(), "cauda": cauda(0.0, perfil=3)}])
+        d = itens[0]["detalhes"][0]
+        self.assertIn("3 dos 4 quadros do fim de perfil", d)
+        self.assertNotIn("sem rosto", d)
+
     def test_fim_certo_passa_e_diz_quantos_mediu(self):
         itens, em = self.rodar(conferencia(), [trecho(1, 0.0, 6.0)], [{"meio": base(), "cauda": cauda(0.05)}])
         self.assertEqual(itens[0]["estado"], "ok")
         self.assertIn("1 fins de trecho medidos", itens[0]["texto"])
-        em.assert_called_once_with("v.mp4", 10, 1920, 1080)
+        em.assert_called_once_with("v.mp4", 10)
 
     def test_o_relatorio_lista_os_trechos_sem_medida_e_diz_que_nao_mediu(self):
         trechos = [trecho(1, 0.0, 6.0), trecho(2, 6.0, 9.0), trecho(3, 9.0, 12.0)]

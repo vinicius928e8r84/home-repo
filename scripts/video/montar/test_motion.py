@@ -19,7 +19,7 @@ def _seg(k, t, n, **mais):
 
 def _ctx(a=10.0, b=20.0, segs=()):
     pd = _pd()
-    return SimpleNamespace(pal=_pal("An issue, a label, a clock."), cena=1, vel=pd.ritmo.velocidade, pd=pd, a=a, b=b, segs=list(segs))
+    return SimpleNamespace(pal=_pal("An issue, a label, a clock."), cena=1, P=SimpleNamespace(pd=pd), pd=pd, a=a, b=b, segs=list(segs))
 
 
 @exige_numpy
@@ -30,7 +30,7 @@ class HoraDoMotion(unittest.TestCase):
         self.assertAlmostEqual(hora(ctx, "a label", "x"), 11.0)
         self.assertAlmostEqual(hora(ctx, {"na": "a", "vez": 2}, "x"), 12.0)
         self.assertAlmostEqual(hora(ctx, {"na": "a label", "fim": True}, "x"), 11.9)
-        self.assertAlmostEqual(hora(ctx, {"na": "issue", "depois": 1.0}, "x"), 10.5 + ctx.vel)
+        self.assertAlmostEqual(hora(ctx, {"na": "issue", "depois": 1.0}, "x"), 10.5 + ctx.pd.ritmo.velocidade)
 
     def test_inicio_e_fim_sao_os_da_janela(self):
         from scripts.video.montar.motion_plano import hora

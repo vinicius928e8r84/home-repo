@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import altura, bordas, compressao, corte_seco, cortes, etiqueta, fala, fim_de_take, imagem, nada_some, ouvidos, ouvir, recorte, solta_parte, som, sincronia, telas, ultima_palavra
+from scripts.video.conferir import aceleracao, altura, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, nada_some, ouvidos, ouvir, passada_parte, recorte, solta_parte, som, sincronia, telas, ultima_palavra, varredura
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "dono", "aprovado")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado")
 
 
 @dataclass
@@ -71,6 +71,7 @@ def etapa_do_som_e_da_fala_no_corte(c):
         sincronia.conferir_sincronia(c)
     if c.quer("fala"):
         altura.conferir_altura(c)
+        aceleracao.conferir_aceleracao(c)
 
 
 def etapa_do_corte(c):
@@ -87,9 +88,23 @@ def etapa_do_corte(c):
         if c.parte is not None:
             telas.conferir_telas(c, im)
             telas.conferir_revelacao(c)
+            if c.quer("regras"):
+                passada_parte.conferir_passadas(c, im)
         telas.conferir_estilo_de_imagem(c, im)
         if c.quer("estilo"):
             etiqueta.conferir_etiqueta(c)
+
+
+def etapa_do_mapa(c):
+    if not (c.quer("fundo") or c.quer("revelacao")):
+        return
+    permite = varredura.tempos_de_mapa(c.parte) if c.parte is not None else None
+    v = c.lembrar("varredura", lambda: varredura.varrer(c.video, permite))
+    if c.quer("fundo"):
+        fundo.conferir_fundo(c, v)
+    if c.quer("revelacao"):
+        fantasma.conferir_fantasma(c, v)
+        cursor.conferir_cursor(c, v)
 
 
 def destaque_das_fortes(c, ouvido_e_blocos, mapa, tem_mapa):
@@ -144,6 +159,7 @@ def conferir(video, op):
     c = Conferencia(video, op)
     etapa_do_arquivo(c)
     etapa_do_corte(c)
+    etapa_do_mapa(c)
     ouvido = None
     if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia") or (c.parte is not None and c.quer("soltas")):
         ouvido = etapa_da_fala(c, op)
