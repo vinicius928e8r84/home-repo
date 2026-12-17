@@ -64,6 +64,16 @@ class FalasSoltas(unittest.TestCase):
         self.assertEqual([], listar(("The factory keeps working while you sleep.", 0.0), ("okay so", 10.0)))
         self.assertEqual(1, len(listar(("okay so yes", 10.0))))
 
+    def test_sobra_colada_a_frase_so_conta_com_o_minimo_de_palavras(self):
+        self.assertEqual([], listar(("Planning is the most valuable moment of the whole system. Honestly my", 0.0)))
+        self.assertEqual([], listar(("Potato Lauren Planning is the most valuable moment of the whole system.", 0.0)))
+        self.assertEqual(1, len(listar(("Planning is the most valuable moment of the whole system. Honestly my cat", 0.0))))
+        self.assertEqual(1, len(listar(("Potato Lauren Tan Planning is the most valuable moment of the whole system.", 0.0))))
+
+    def test_fala_solta_traz_o_tempo_de_cada_palavra(self):
+        achada = listar(("okay so yes", 10.0))[0]
+        self.assertEqual([[10.0, 10.3, "okay"], [10.4, 10.7, "so"], [10.8, 11.1, "yes"]], [[round(x, 1) if isinstance(x, float) else x for x in t] for t in achada["tempos"]])
+
     def test_fala_na_mesma_gravacao_sai_na_ordem_do_tempo(self):
         achadas = listar(("Whatever happens happens here", 0.0), ("The factory keeps working while you sleep.", 10.0), ("Another random thought appears", 20.0))
         self.assertEqual([0.0, 20.0], [a["de"] for a in achadas])

@@ -28,6 +28,14 @@ def carregar(raiz=RAIZ):
     return registro, tabelas
 
 
+def experimental(trava, raiz=RAIZ):
+    try:
+        registros = [json.loads(ler(raiz, caminho)) for caminho in REGISTROS]
+        return any(t.get("id") == trava and t.get("experimental") is True for r in registros for regra in r["regras"] for t in regra.get("travas", []))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def linhas_de_trava(tabelas):
     achadas = {}
     for achado in LINHA_DE_TRAVA.finditer(tabelas):

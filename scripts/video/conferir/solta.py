@@ -47,6 +47,8 @@ def defeitos_da_decisao(d):
         achados.append(f"{rotulo(d)}: quem “{d['quem']}” não é {' nem '.join(QUEM)}")
     if letras(d["motivo"]) < L["letras_do_motivo"]:
         achados.append(f"{rotulo(d)}: motivo de menos de {L['letras_do_motivo']} letras. Conserto: escreva por que fica ou sai")
+    if not all(isinstance(d[c], str) for c in ("fonte", "texto", "motivo")):
+        achados.append(f"{rotulo(d)}: fonte, texto e motivo devem ser texto")
     if not all(isinstance(d[c], (int, float)) for c in ("de", "ate")) or not d["de"] < d["ate"]:
         achados.append(f"{rotulo(d)}: de e ate devem ser segundos do original, com ate depois de de")
     return achados
@@ -56,24 +58,31 @@ def defeitos_das_decisoes(decisoes):
     return [a for d in decisoes for a in defeitos_da_decisao(d)]
 
 
-def sobreposicao(a0, a1, b0, b1):
-    return max(0.0, min(a1, b1) - max(a0, b0))
+def cobre_o_centro(decisoes, a, z):
+    centro = (a + z) / 2
+    return any(d["de"] <= centro <= d["ate"] for d in decisoes)
 
 
-def cobre(decisao, solta):
-    if decisao.get("fonte") != solta["fonte"] or not isinstance(decisao.get("de"), (int, float)) or not isinstance(decisao.get("ate"), (int, float)):
-        return False
-    menor = min(decisao["ate"] - decisao["de"], solta["ate"] - solta["de"])
-    return menor > 0 and sobreposicao(decisao["de"], decisao["ate"], solta["de"], solta["ate"]) >= L["cobertura_da_decisao"] * menor
+def descobertas(solta, decisoes):
+    dela = [d for d in decisoes if d.get("fonte") == solta["fonte"] and all(isinstance(d.get(c), (int, float)) for c in ("de", "ate"))]
+    corridas, corrida = [], []
+    for tempo in solta["tempos"]:
+        if cobre_o_centro(dela, tempo[0], tempo[1]):
+            corridas, corrida = corridas + [corrida], []
+        else:
+            corrida = corrida + [tempo]
+    return [c for c in corridas + [corrida] if len(c) >= L["palavras_minimas"]]
+
+
+def aviso_da_solta(solta, corrida):
+    a, z = corrida[0][0], corrida[-1][1]
+    resto = "" if len(corrida) == len(solta["tempos"]) else f"; é o que sobra da fala de {mmss(solta['de'])}–{mmss(solta['ate'])}, que as decisões só cobrem em parte"
+    nome = rotulo({"fonte": solta["fonte"], "de": a, "texto": " ".join(t[2] for t in corrida)})
+    return f"{nome} ({mmss(a)}–{mmss(z)}, cena {solta['cena'] or '?'}): fala solta sem decisão{resto}. Conserto: registre fica ou sai, quem decidiu e o motivo"
 
 
 def sem_decisao(soltas, decisoes):
-    return [
-        f"{rotulo(s)} ({mmss(s['de'])}–{mmss(s['ate'])}, cena {s['cena'] or '?'}): fala solta sem decisão. "
-        "Conserto: registre fica ou sai, quem decidiu e o motivo"
-        for s in soltas
-        if not any(cobre(d, s) for d in decisoes)
-    ]
+    return [aviso_da_solta(s, corrida) for s in soltas for corrida in descobertas(s, decisoes)]
 
 
 def fica(decisoes):

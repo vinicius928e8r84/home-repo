@@ -1,13 +1,13 @@
 # As travas de cada etapa
 
-Uma trava é uma checagem que roda por código, reprova sozinha, para a etapa e diz o conserto. O dono pediu em 16/12 travas em todas as etapas, com a prosódia como eixo (`/home/factory/video-dados/retro-respostas/checagens-video-1612.md`). O processo está em [`processo.md`](processo.md); aqui fica a lista do que cada comando confere.
+Uma trava é uma checagem que roda por código, reprova sozinha, para a etapa e diz o conserto. O dono pediu em 16/12 travas em todas as etapas, com a prosódia de eixo (`/home/factory/video-dados/retro-respostas/checagens-video-1612.md`). O processo está em [`processo.md`](processo.md); aqui fica a lista do que cada comando confere.
 
 ## O que vale para todas
 
-- **Script, sem IA.** A checagem de 30 segundos e toda trava de fala, de prosódia e de imagem rodam na máquina, sem chamar modelo: transcrição local (faster-whisper), alinhamento por palavra, e altura, energia e duração da voz (Praat, pela biblioteca parselmouth). Custam zero token e US$0 por tomada.
-- **Contra o mapa congelado.** A prosódia é comparada com `roteiro/prosodia.json`, o mapa que a IA propôs uma vez e o dono aprovou. A trava não pede opinião a ninguém.
+- **Script, sem IA.** A checagem de 30 segundos e toda trava de fala, de prosódia e de imagem rodam na máquina, sem chamar modelo: transcrição local (faster-whisper), alinhamento por palavra, altura, energia e duração da voz (Praat, pela biblioteca parselmouth). Zero token, US$0 por tomada.
+- **Contra o mapa congelado.** A prosódia é comparada com `roteiro/prosodia.json`, o mapa que a IA propôs uma vez e o dono aprovou. A trava não pede opinião.
 - **A mesma conta em toda etapa.** `medir` calcula as medidas do ensaio, da gravação, dos takes e do vídeo pronto. Os campos estão em [`registro.md`](registro.md).
-- **Limite é valor de partida.** O número que separa verde de vermelho sai da primeira medição e é acertado com o ouvido do dono.
+- **Limite é valor de partida.** O número que separa verde de vermelho sai da primeira medição e o ouvido do dono acerta.
 
 ## A prosódia, medida por script
 
@@ -21,9 +21,9 @@ Uma trava é uma checagem que roda por código, reprova sozinha, para a etapa e 
 
 As cinco medidas dão a cor da frase: verde, amarela ou vermelha.
 
-**A cor da prosódia é aviso, não trava, até a calibração do dono.** A frase de cima ("a trava reprova sozinha e para a etapa") não vale para ela. Enquanto os limiares são provisórios, `medir --prosodia` mostra as frases amarelas e vermelhas e a medida de cada uma, e sai com código 0 mesmo com frase vermelha. Só falha (código 1 ou 2) por causa que não é a cor: sem palavras ditas (`ppm` nulo), arquivo que não existe ou mapa mudado depois de aprovado. A cor vira trava quando o dono calibrar os limiares com tomadas reais e disser que passou.
+**A cor da prosódia é aviso, não trava, até a calibração do dono.** A frase de cima ("reprova sozinha e para a etapa") não vale para ela. Com os limiares provisórios, `medir --prosodia` mostra as frases amarelas e vermelhas e a medida de cada uma, e sai com código 0 mesmo com frase vermelha. Só falha (código 1 ou 2) por outra causa: sem palavras ditas (`ppm` nulo), arquivo que não existe ou mapa mudado depois de aprovado. A cor vira trava quando o dono calibrar os limiares com tomadas reais.
 
-**Os limiares são provisórios.** Todos os números da prosódia (margem da palavra forte, piso das pausas de bloco, subida e descida do fim, faixa de tom, ritmo, pontos de cada cor) ficam num arquivo só, [`scripts/video/prosodia-limiares.json`](../../scripts/video/prosodia-limiares.json). São provisórios até a calibração do dono, com o ouvido dele sobre tomadas reais. Cada resultado do `medir` grava os limiares que usou (`limiares`), para comparar a medida de antes e a de depois de uma calibração.
+**Os limiares são provisórios.** Todos os números da prosódia (margem da palavra forte, piso das pausas, subida e descida do fim, faixa de tom, ritmo, pontos de cada cor) ficam num arquivo só, [`scripts/video/prosodia-limiares.json`](../../scripts/video/prosodia-limiares.json). São provisórios até o dono calibrar, ouvindo tomadas reais. Cada resultado do `medir` grava os limiares que usou (`limiares`), para comparar antes e depois da calibração.
 
 A emoção marcada no mapa não tem medida própria. O script mede o que a carrega (a faixa de tom, a energia, o ritmo), e o resto fica com o ouvido do dono, nos 10 trechos de 5 s de cada parte.
 
@@ -80,7 +80,7 @@ No carimbo da sessão:
 
 ## 6 Edição e 7 Revisão: `montar` e `conferir`
 
-`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3, ou se falham as duas regras de ritmo da imagem (tela parada sem o dono; mapa com o dono no canto sem peça nova, última peça de um motion com pouco tempo em tela, motion em tela cheia demais na cena), com os limiares de [`limiares.md`](limiares.md). As contas estão no [padrão de motion](padrao-de-motion.md). `conferir` roda no vídeo pronto:
+`montar` para se as 3 regras do dono falham, com as duas folgas da regra 3, ou se falham as duas regras de ritmo da imagem (tela parada sem o dono; mapa com o dono no canto sem peça nova; última peça de motion curta demais; motion em tela cheia demais), com os limiares de [`limiares.md`](limiares.md). As contas estão no [padrão de motion](padrao-de-motion.md). `conferir` roda no vídeo pronto:
 
 - As 3 regras do dono, de novo, com as duas folgas medidas no som do vídeo.
 - Só os originais em 1080p entram, nunca a cópia leve.
@@ -108,19 +108,19 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 - Sai com 0 se nenhuma trava reprova, 1 se alguma reprova, 2 se falta arquivo. Cada linha diz o que passou, o que reprovou e o que ficou sem medida (sem `--parte`, por exemplo, não há original de cada peça).
 - Os limites ficam em `conferir/limites.json`, não no código. A lista de cortes (`--parte`) é a mesma do `montar`: dela vêm as trocas de tela, as peças e as palavras.
 - Estilo 6 (pausa depois da âncora) vai como não medido até a #208. Estilo 8 (etiqueta de cena) é trava: a caixa roxa aparece no canto em toda cena que o `montar` põe etiqueta.
-- `--so compressao,som,regras,sincronia,estilo,fala,prosodia,soltas` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita nas rodadas seguintes.
-- A folga de fim vale em todo corte, também no meio da frase (emenda `,`): o corte que deixa a fala colada reprova; só não vale onde o trecho seguinte continua a mesma gravação sem cortar nada. O tom de sala listado é o que o vídeo tem de fato (todo fim que ganhou enxerto, com os segundos).
+- `--so compressao,som,regras,sincronia,estilo,fala,prosodia,soltas` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita.
+- A folga de fim vale em todo corte, também no meio da frase (emenda `,`): o corte que deixa a fala colada reprova; só não vale onde o trecho seguinte continua a mesma gravação sem cortar nada.
 - As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova, listado com a minutagem; o `montar` só o lista como "começo curto". Folga de fim completada com tom de sala do próprio original passa e vem listada.
 - Só a cor da prosódia é aviso. O trecho repetido na fala (estilo 7) é trava: reprova a sequência de 7 palavras dita duas vezes.
 - As travas que o `conferir` já roda estão em [`regras.json`](regras.json), cada uma com o teste de mutante (`test_mutante_…`) em `scripts/video/conferir/test_mutantes.py`: troca de tela, frase do roteiro, folgas, compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e não avise.
-- Grupo `soltas` (`fala-solta-decidida`, #222): `--soltas decisoes.json`, ou `"soltas"` na lista de cortes, traz fica ou sai, quem decidiu e o motivo de cada fala fora do roteiro. Reprova a sem decisão e a "fica" fora da lista de cortes ou do vídeo. Experimental. Sem o arquivo, não mede.
+- Grupo `soltas` (`fala-solta-decidida`, #222): `--soltas decisoes.json` ou `"soltas"` na lista de cortes traz fica ou sai, quem decidiu e o motivo de cada fala fora do roteiro. Reprova a decisão defeituosa (diz qual), a fala sem decisão (a decisão cobre só as palavras que sobrepõe; sobra de 3 palavras ou mais reprova, com a minutagem) e a "fica" fora da lista de cortes ou do vídeo. Regra com `"experimental": true` em `regras.json` sai como "experimental: reprovaria" e não muda o código de saída. Sem o arquivo, não mede. O `lab.py` é ferramenta do chief; o dono vê o lab em página Lavish.
 - Ainda não medido, com issue: tela parada fora da faixa da legenda (#211), legenda de uma linha só (#214; hoje até 2 linhas) e pausa depois da âncora (#208). As outras de [`travas-retro.md`](travas-retro.md) seguem a construir.
 - `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
 - Zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e até 2 threads.
 
 ### As travas do `montar` que já rodam
 
-O `montar` recusa antes de gravar: `regras` conta as violações e o `tudo` para com "ha violacao das regras do dono". Cada trava está em [`regras.json`](regras.json) com o teste de mutante dela, em `scripts/video/montar/test_travas.py`; o teste passa pela montagem inteira (o comando `tudo`, `blocos` da legenda, o corte do microfone), não só pela conta. A medida no vídeo pronto continua a construir no `conferir`, na issue de cada trava de [`travas-retro.md`](travas-retro.md).
+O `montar` recusa antes de gravar: `regras` conta as violações e o `tudo` para com "ha violacao das regras do dono". Cada trava está em [`regras.json`](regras.json) com o teste de mutante dela, em `scripts/video/montar/test_travas.py`; o teste passa pela montagem inteira, não só pela conta. A medida no vídeo pronto segue a construir no `conferir`, na issue de cada trava de [`travas-retro.md`](travas-retro.md).
 
 | Trava | O erro que ela impede | O que mede | Limiar | Teste de mutante |
 |---|---|---|---|---|
@@ -143,7 +143,7 @@ Cada uma está em [`regras.json`](regras.json) com o teste de mutante dela; o te
 | `conferir-volume` (#207) | A voz sai mais baixa ou mais alta que o padrão, ou com pico estourado | Volume integrado em LUFS e pico em dBFS do vídeo pronto | -14 LUFS com tolerância de 1; pico abaixo de -1 dBFS | -14 LUFS e pico -3 passam; -16 LUFS e pico 0,5 reprovam (`test_mutante_volume_fora_de_menos_14_e_pico_acima_de_menos_1`) |
 | `conferir-salto-de-volume` (#207) | O volume muda de repente de um trecho para o outro, ou um trecho sai baixo demais | O volume de cada trecho contra o dos vizinhos, e contra o volume geral | Salto e trecho baixo dentro do limite de `scripts/video/conferir/limites.json` | Trechos de -20, -21,5 e -20,5 passam; um trecho a -26 reprova; um trecho a -36 reprova (`test_mutante_salto_de_volume_entre_trechos`) |
 | `conferir-sincronia` (#207) | Som e imagem fora de sincronia | A diferença entre som e imagem em cada trecho, por correlação, e o início das duas faixas no arquivo | Menos de 40 ms | Diferença 0 passa nas duas conferências; o som 98 ms atrasado no arquivo reprova a do início das faixas, e uma peça com 50 ms de diferença reprova a de cada trecho, nunca como aviso (`test_mutante_som_e_imagem_fora_de_sincronia`) |
-| `conferir-sem-trecho-repetido` (#207) | Um falso começo ou uma tomada repetida fica no vídeo | A transcrição do vídeo pronto procurada por trechos de palavras repetidos | Nenhum trecho repetido; reprova, e não só avisa | Fala sem repetição passa; a mesma frase dita duas vezes reprova como falha, nunca como aviso (`test_mutante_trecho_repetido_na_fala_reprova_e_nao_avisa`) |
+| `conferir-sem-trecho-repetido` (#207) | Falso começo ou tomada repetida fica no vídeo | A transcrição do vídeo pronto procurada por trechos de palavras repetidos | Nenhum trecho repetido; reprova, e não só avisa | Fala sem repetição passa; a mesma frase dita duas vezes reprova como falha, nunca como aviso (`test_mutante_trecho_repetido_na_fala_reprova_e_nao_avisa`) |
 
 ## 8 Publicação: `publicar`
 
@@ -157,4 +157,4 @@ As travas que saíram do comentário do dono sobre a parte 1 v2 estão em [`trav
 
 ## Como uma trava nasce
 
-Todo comentário do dono que o código pode pegar vira uma linha deste arquivo, na mesma rodada em que ele comenta, e uma checagem no comando da etapa. A linha nasce com o erro que impede, a medida, o limiar de partida e o teste de mutante; enquanto a checagem não existe, a linha diz "a construir" e aponta a issue.
+Todo comentário do dono que o código pode pegar vira uma linha deste arquivo, na rodada em que ele comenta, e uma checagem no comando da etapa. A linha nasce com o erro que impede, a medida, o limiar de partida e o teste de mutante; enquanto a checagem não existe, a linha diz "a construir" e aponta a issue.

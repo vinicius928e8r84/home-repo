@@ -21,6 +21,7 @@ def fala_solta(parte, anterior, cenas):
         "ate": parte[-1]["fim"],
         "texto": " ".join(p["palavra"] for p in parte),
         "palavras": len(parte),
+        "tempos": [[p["inicio"], p["fim"], p["palavra"]] for p in parte],
         "depois_da_frase": None if anterior is None else anterior + 1,
         "cena": None if anterior is None else cenas[anterior],
     }

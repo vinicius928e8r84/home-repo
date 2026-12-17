@@ -149,7 +149,6 @@
   "soltas": {
     "palavras_minimas": 3,
     "letras_do_motivo": 8,
-    "cobertura_da_decisao": 0.4,
     "fica_no_video": 0.3
   }
 }

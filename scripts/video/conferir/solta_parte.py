@@ -1,6 +1,6 @@
 import glob
 
-from scripts.video import soltas
+from scripts.video import regras, soltas
 from scripts.video.conferir import solta
 from scripts.video.conferir.base import LIMITES
 from scripts.video.conferir.cortes import trechos_no_video
@@ -8,6 +8,7 @@ from scripts.video.montar.fonte import Fonte
 from scripts.video.montar.frases import frases_do_roteiro
 
 GRUPO = "soltas"
+TRAVA = "fala-solta-decidida"
 
 
 def gravacoes(P):
@@ -43,6 +44,10 @@ def palavras_das_fontes(c):
     return {nome: fonte.palavras for nome, fonte in c.lembrar("fontes", lambda: gravacoes(c.parte)).items()}
 
 
+def experimental():
+    return regras.experimental(TRAVA)
+
+
 def conferir_soltas(c):
     arquivo = arquivo_das_decisoes(c)
     if arquivo is None:
@@ -50,11 +55,16 @@ def conferir_soltas(c):
         return
     decisoes = solta.ler_decisoes(arquivo)
     achadas = c.lembrar("soltas", lambda: soltas_da_parte(c.parte))
-    c.rel.trava(GRUPO, "toda fala fora do roteiro tem decisão (fica ou sai, quem decidiu, motivo)", solta.defeitos_das_decisoes(decisoes) + solta.sem_decisao(achadas, decisoes),
+    trava(c, "toda fala fora do roteiro tem decisão (fica ou sai, quem decidiu, motivo)", solta.defeitos_das_decisoes(decisoes) + solta.sem_decisao(achadas, decisoes),
                 f"{len(achadas)} falas soltas ouvidas nas gravações, todas com decisão")
     minimo = cobertura_minima(c.parte)
-    c.rel.trava(GRUPO, "fala solta que fica está na lista de cortes", solta.fica_fora_da_lista(decisoes, c.parte.trechos, palavras_das_fontes(c), minimo),
+    trava(c, "fala solta que fica está na lista de cortes", solta.fica_fora_da_lista(decisoes, c.parte.trechos, palavras_das_fontes(c), minimo),
                 f"{len(solta.fica(decisoes))} falas marcadas para ficar, todas na lista de cortes")
+
+
+def trava(c, nome, problemas, texto_ok):
+    registrar = c.rel.trava_experimental if experimental() else c.rel.trava
+    registrar(GRUPO, nome, problemas, texto_ok)
 
 
 def janela_no_video(c, d, ouvido):
@@ -73,7 +83,7 @@ def conferir_soltas_no_video(c, ouvido):
         return
     fica = solta.fica(solta.ler_decisoes(arquivo))
     minimo = LIMITES["soltas"]["fica_no_video"]
-    c.rel.trava(GRUPO, "fala solta que fica é ouvida no vídeo pronto", solta.fica_fora_do_video([(d, janela_no_video(c, d, ouvido)) for d in fica], minimo),
+    trava(c, "fala solta que fica é ouvida no vídeo pronto", solta.fica_fora_do_video([(d, janela_no_video(c, d, ouvido)) for d in fica], minimo),
                 f"{len(fica)} falas marcadas para ficar, todas ouvidas no vídeo")
 
 
