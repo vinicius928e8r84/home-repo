@@ -26,6 +26,8 @@ class Custo(unittest.TestCase):
         self.assertIsNone(tabela["modelos"]["gpt-6.3-astra"])
         self.assertEqual(tabela["modelos"]["claude-fable-5-2"], {"igual_a": "claude-opus-5-5"})
         self.assertEqual(precos.preco_do_modelo(tabela, "claude-sonnet-5-5"), {"entrada": 3.0, "saida": 15.0})
+        self.assertEqual(precos.preco_do_modelo(tabela, "claude-opus-5-5"), {"entrada": 5.0, "saida": 25.0})
+        self.assertEqual(precos.preco_do_modelo(tabela, "claude-bridge/claude-fable-5-2"), {"entrada": 5.0, "saida": 25.0})
 
 
 if __name__ == "__main__":

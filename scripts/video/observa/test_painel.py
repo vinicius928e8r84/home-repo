@@ -29,6 +29,10 @@ class Pagina(unittest.TestCase):
         self.assertIn("≈ R$ 50,00", self.html)
         self.assertIn("≈ R$ 25,00", self.html)
 
+    def test_a_coluna_da_cota_diz_que_e_estimativa(self):
+        self.assertIn("Cota de 7 dias (%, est.)", self.html)
+        self.assertIn("Cota 7 dias (est.)", self.html)
+
     def test_compara_a_parte_dois_com_a_um(self):
         self.assertIn("caiu 50,0%", self.html)
         self.assertIn("caindo", self.html)

@@ -38,7 +38,7 @@ class MutantesDosDados(unittest.TestCase):
         self.assertIn("parte", self.reprovado(sem_o_campo(exemplo.sessao(1), "parte")))
 
     def test_mutante_sessao_sem_etapa(self):
-        self.assertTrue(self.reprovado(sem_o_campo(exemplo.sessao(1), "etapa")))
+        self.assertIn("sessão sem etapa", self.reprovado(sem_o_campo(exemplo.sessao(1), "etapa")))
 
     def test_mutante_custo_em_texto(self):
         self.assertIn("custo_usd", self.reprovado(exemplo.sessao(1, custo_usd="2,00")))
@@ -70,6 +70,21 @@ class MutantesDoCodigo(unittest.TestCase):
 
     def todas(self, modulo):
         return [getattr(modulo, n) for n in dir(modulo) if isinstance(getattr(modulo, n), type) and issubclass(getattr(modulo, n), unittest.TestCase)]
+
+    def test_mutante_preco_do_opus_trocado_no_json(self):
+        original = precos.carregar
+
+        def com_opus_a_seis():
+            tabela = original()
+            return {**tabela, "modelos": {**tabela["modelos"], "claude-opus-5-5": {"entrada": 6.0, "saida": 25.0}}}
+        self.mata("scripts.video.observa.precos.carregar", com_opus_a_seis, test_precos.Custo)
+
+    def test_mutante_rotulo_da_cota_sem_est(self):
+        original = painel.painel_html.pagina
+        self.mata("scripts.video.observa.painel.painel_html.pagina", lambda *a: original(*a).replace("%, est.)", "%)").replace("Cota 7 dias (est.)", "Cota 7 dias"), test_painel.Pagina)
+
+    def test_mutante_sessao_sem_o_teste_de_etapa(self):
+        self.mata("scripts.video.observa.resumo.problemas_da_sessao", lambda linha: [], MutantesDosDados)
 
     def test_mutante_cambio_ignorado(self):
         def sem_cambio(tabela, modelo, tokens):

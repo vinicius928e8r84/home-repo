@@ -35,7 +35,7 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 | `revisao` | `comentario` | `nivel` (automática, IA, dono), quem comentou, minutagem, texto, a versão que resolveu ou o motivo da recusa; `repetido`, quando o dono já tinha dito o mesmo numa parte anterior |
 | `publicacao` | `envio`, `numeros` | link, título, miniatura, degrau; depois, os números do YouTube |
 | `retro` | `mudanca`, `regra` | a mudança proposta, a medida que decide, o resultado; o `destino` de cada comentário do dono (trava, estilo ou exercício) e o que nasceu dele |
-| qualquer | `sessao` | o worker, o modelo, as horas, os tokens (entrada, saída, cache lido, cache escrito), o custo estimado em US$ e R$ e, se houver, a fatia da cota de 7 dias |
+| qualquer | `sessao` | o worker, o modelo, as horas, os tokens (entrada, saída, cache lido, cache escrito), o custo estimado em US$ e R$ e, se houver, a fatia da cota de 7 dias; `horas` é o **tempo ativo de turno** (`minutos` do `metricas.jsonl`, de `crew_medida.Relogio`: só conta do pedido à última resposta), não as horas que o worker ficou aberto |
 | qualquer | `presenca` | uma sessão do dono na etapa: as horas e de onde veio o horário (treino, originais da gravação) |
 | qualquer | `pedido` | o que `assistir` mandou, a que modelo, por que caminho (assinatura ou API), a resposta crua, a cota gasta e o custo em dólar, que pela assinatura é zero |
 
@@ -92,10 +92,12 @@ Cada lado é marcado no campo `variante` do registro.
 | Comando | O que faz |
 |---|---|
 | `observar sessoes <video-dados>` | Lê `state/crew/metricas.jsonl` e grava uma linha `sessao` por worker de vídeo no `registro.jsonl` da parte dele. Rodar de novo não repete (a chave é o worker e a hora de abertura). |
-| `observar dono <parte> --etapa E --pontos arquivo.jsonl` ou `--originais originais.json` | Grava as linhas `presenca`: os horários de uma página de treino ou voto, ou as gravações do `inventario` (do nome do arquivo à duração). Pausa maior que 30 min separa duas sessões. |
+| `observar dono <parte> --etapa E --pontos arquivo.jsonl` ou `--originais originais.json` | Grava as linhas `presenca`: os horários da página de treino, ou as gravações do `inventario` (do nome do arquivo à duração). Pausa maior que 30 min separa duas sessões. |
 | `observar painel <video-dados/serie> --saida painel.html` | Gera a página estática: por parte e por etapa, custo, tokens, horas de IA, horas do dono, comentários do dono, travas novas e a comparação com a parte anterior. Recusa o registro com sessão sem custo, sem etapa ou sem parte. |
 
 Qual worker é de qual parte e etapa está em `scripts/video/observa/atribuicoes.json`. Worker de vídeo que não está lá aparece no painel como "sem atribuição", e os que construíram a ferramenta ficam em "Fora das partes".
+
+**Horas.** As horas de IA são tempo ativo de turno, não relógio de parede: um worker aberto por 3,3 h pode contar 0,43 h. A página de voto ainda não grava horário, então o tempo do dono nela não entra.
 
 **Custo.** Pi grava custo zero (a assinatura), então o custo vem dos tokens de `metricas.jsonl` vezes o preço de lista por milhão de `scripts/video/observa/precos.json`. Opus e Sonnet pelo preço de lista; Fable pelo do Opus; `gpt-6.3-astra` sem preço (`preco: "desconhecido"`, nenhum número é inventado). O dólar vale R$ 5,70 (campo `cambio_brl`). Cache lido conta 10% e cache escrito 125% da entrada. O custo real do dono é a assinatura.
 
