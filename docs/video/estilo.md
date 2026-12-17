@@ -25,7 +25,7 @@ Aqui fica a regra e como `conferir` a confere. Os valores exatos (cores, letras,
 
 ## Regras da retro de 16/12
 
-Em vigor como regras de estilo desde 16/12. Nenhuma trava delas roda ainda no `conferir`: cada linha diz a issue que a constrói, e o que o `montar` já recusa antes de gravar (as travas `montar-…` de [`travas.md`](travas.md)).
+Em vigor como regras de estilo desde 16/12. Nenhuma trava delas roda ainda no `conferir`: cada linha diz a issue que a constrói, e o que o `montar` já recusa antes de gravar (as travas `montar-…` de [`travas/montar.md`](travas/montar.md)).
 
 | Princípio | Regra | Como `conferir` confere |
 |---|---|---|
@@ -49,7 +49,7 @@ O padrão de 15/12 revelava só o próprio desenho do mapa, sem texto novo por c
 
 ## Como o guia muda
 
-Todo comentário do dono vira regra na mesma rodada em que ele comenta, e a regra vira trava por código: este arquivo descreve o gosto, e quem garante é a trava citada na terceira coluna. O registro [`regras.json`](regras.json), descrito em [`retro.md`](retro.md), liga cada frase dele à trava e ao teste que a prova, e a trava `regra-com-trava` (#216, em [`travas-retro.md`](travas-retro.md)) reprova no CI a regra sem trava.
+Todo comentário do dono vira regra na mesma rodada em que ele comenta, e a regra vira trava por código: este arquivo descreve o gosto, e quem garante é a trava citada na terceira coluna. O registro [`regras/`](regras/), descrito em [`retro.md`](retro.md), liga cada frase dele à trava e ao teste que a prova, e a trava `regra-com-trava` (#216, em [`travas/retro-processo.md`](travas/retro-processo.md)) reprova no CI a regra sem trava.
 
 Só fica sem trava o que não dá para medir, com o motivo escrito no registro. Hoje são três julgamentos, todos do dono:
 

@@ -6,9 +6,9 @@ A última das nove etapas de [`processo.md`](processo.md). Entra o registro da p
 
 O dono decidiu em 16/12: nenhum comentário dele pode se repetir, e documento não garante nada. O que garante é a checagem por código, provada por um mutante que reprova no CI.
 
-Cada comentário da revisão vira uma regra em [`regras.json`](regras.json), com a frase dele, a data e a fonte, e ganha um destino:
+Cada comentário da revisão vira uma regra em [`regras/`](regras/), com a frase dele, a data e a fonte, e ganha um destino:
 
-- **trava por código**, sempre que dá para medir: uma linha em [`travas-retro.md`](travas-retro.md), com o erro que impede, a medida, o limiar de partida e o teste de mutante. É o destino a buscar primeiro;
+- **trava por código**, sempre que dá para medir: uma linha na tabela do grupo dela, em [`travas/`](travas.md) (o índice lista os arquivos), com o erro que impede, a medida, o limiar de partida e o teste de mutante. É o destino a buscar primeiro;
 - **só o olho ou o ouvido dele**, quando não dá para medir: a regra fica no registro como `so_ouvido`, com o motivo escrito, e o gosto é descrito em [`estilo.md`](estilo.md);
 - **exercício do ensaio**, quando o erro vem da gravação.
 
@@ -20,11 +20,11 @@ O painel conta os comentários que se repetem de uma parte para outra, e a meta 
 
 ## O registro das regras do dono
 
-Toda regra dele tem uma entrada em [`regras.json`](regras.json), ou, nas etapas antes da edição, em [`regras-antes-da-edicao.json`](regras-antes-da-edicao.json): o `id`, a `frase` dele, a `data`, a `fonte` e as `travas` que a garantem. Desde 17/12, a regra traz também a `etapa` do vídeo (`roteiro`, `prosodia`, `treino`, `teleprompter`, `mapa-tldraw`, `processo` ou `edicao`) e `vezes`, quantas vezes o dono disse a regra; sem os dois campos, vale `edicao` e uma vez. Etapa fora da lista ou `vezes` menor que 1 reprova no CI. Cada trava traz o `teste` de mutante que a prova, ou a `issue` enquanto está a construir. O teste de mutante estraga a entrada e exige que a trava reprove; o nome dele começa com `test_mutante_` e ele roda no CI da issue que constrói a trava; o CI reprova o teste citado que não existe.
+Toda regra dele tem uma entrada em [`regras/`](regras/), no arquivo do grupo dela, ou, nas etapas antes da edição, em [`regras-antes-da-edicao.json`](regras-antes-da-edicao.json): o `id`, a `frase` dele, a `data`, a `fonte` e as `travas` que a garantem. Desde 17/12, a regra traz também a `etapa` do vídeo (`roteiro`, `prosodia`, `treino`, `teleprompter`, `mapa-tldraw`, `processo` ou `edicao`) e `vezes`, quantas vezes o dono disse a regra; sem os dois campos, vale `edicao` e uma vez. Etapa fora da lista ou `vezes` menor que 1 reprova no CI. Cada trava traz o `teste` de mutante que a prova, ou a `issue` enquanto está a construir. O teste de mutante estraga a entrada e exige que a trava reprove; o nome dele começa com `test_mutante_` e ele roda no CI da issue que constrói a trava; o CI reprova o teste citado que não existe.
 
 O que o código não mede fica na regra como `so_ouvido`, com o motivo escrito. Hoje são três: se a mistura de mapa e motion ficou boa, quando o tempo de tela de uma animação passa a ser exagero, e se o motion novo das cinco etapas agrada.
 
-Um comentário novo do dono vira, na mesma rodada, uma regra no registro e a linha da trava na tabela de [`travas-retro.md`](travas-retro.md). Quando o dono confirma um número, ele entra em [`limiares.md`](limiares.md), o único lugar onde os números ficam. A regra sem trava e sem motivo reprova no CI (`regra-com-trava`, #216).
+Um comentário novo do dono vira, na mesma rodada, uma regra no registro e a linha da trava na tabela do grupo dela em [`travas/`](travas.md). Quando o dono confirma um número, ele entra em [`limiares.md`](limiares.md), o único lugar onde os números ficam. A regra sem trava e sem motivo reprova no CI (`regra-com-trava`, #216).
 
 ## A retro é curta
 

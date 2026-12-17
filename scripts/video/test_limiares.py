@@ -13,7 +13,7 @@ ESPERADO = {
     "motion em tela cheia": "até 40% da cena",
 }
 NUMEROS = r"(?<![\d,.])(?:6|8|12) s\b|(?<![\d,.])1,5 s\b|(?<![\d,.])40 ?%"
-LEITORES = ("estilo.md", "travas.md", "travas-retro.md", "aprovado.md", "retro.md", "regras.json", "regras-antes-da-edicao.json")
+LEITORES = ("estilo.md", "travas.md", "aprovado.md", "retro.md", "regras-antes-da-edicao.json")
 SECOES = {"alinhamento", "forte", "pausas", "contorno", "faixa_de_tom", "pausas_na_cor", "ritmo", "cor"}
 
 
@@ -34,8 +34,7 @@ class Limiares(unittest.TestCase):
         self.assertEqual(medir.resultado([], medir.Opcoes())["limiares"], limiares.LIMIARES)
 
     def test_travas_cita_o_arquivo_como_provisorio(self):
-        with open(os.path.join(RAIZ, "docs", "video", "travas.md"), encoding="utf-8") as arquivo:
-            texto = arquivo.read()
+        texto = ler(os.path.join("travas", "prosodia.md"))
         self.assertIn("prosodia-limiares.json", texto)
         self.assertIn("provisórios", texto)
 
@@ -43,6 +42,14 @@ class Limiares(unittest.TestCase):
 def ler(nome):
     with open(os.path.join(DOCS, nome), encoding="utf-8") as arquivo:
         return arquivo.read()
+
+
+def leitores_das_pastas():
+    return tuple(
+        os.path.join(pasta, nome)
+        for pasta in ("travas", "regras")
+        for nome in sorted(os.listdir(os.path.join(DOCS, pasta)))
+    )
 
 
 def limiares_do_dono():
@@ -64,7 +71,7 @@ class LimiaresDoDono(unittest.TestCase):
         self.assertEqual(limiares_do_dono(), ESPERADO)
 
     def test_nenhum_outro_documento_repete_o_numero(self):
-        for nome in LEITORES:
+        for nome in LEITORES + leitores_das_pastas():
             with self.subTest(nome):
                 self.assertEqual(numeros_repetidos(ler(nome)), [])
 
