@@ -62,8 +62,8 @@
    "travas": [
     {
      "id": "ultima-palavra",
-     "issue": 210,
-     "teste": null
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_cauda_da_frase_fora_do_corte"
     }
    ]
   },
