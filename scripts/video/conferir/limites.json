@@ -172,5 +172,60 @@
     "telas_de_mapa": [
       "mapa"
     ]
+  },
+  "quadros": {
+    "taxa": 10,
+    "passo": 2,
+    "mapa_nivel": 12,
+    "mapa_folga": 4,
+    "mapa_fracao": 0.25,
+    "dono_x": 1000,
+    "dono_y": 1000
+  },
+  "fundo": {
+    "tolerancia": 1,
+    "delta_maximo": 14,
+    "nivel_minimo": 6,
+    "area_px": 20000,
+    "tempo_s": 0.3,
+    "lado_minimo": 24,
+    "borda_baixa": 0.9,
+    "borda_baixa_grande": 0.6,
+    "grande_px": 40000,
+    "lacuna_quadros": 2,
+    "sobreposicao": 0.5
+  },
+  "fantasma": {
+    "acima_do_fundo": 8,
+    "nivel_maximo": 110,
+    "area_px": 1000,
+    "largura_maxima": 1200,
+    "altura_maxima": 600,
+    "zona_altura": 900,
+    "fecha": [
+      3,
+      9
+    ],
+    "dura_s": 1.0,
+    "janela_s": 10.0,
+    "sobe_niveis": 60,
+    "sobe_fracao": 0.25,
+    "lacuna_quadros": 2,
+    "sobreposicao": 0.5,
+    "dono_x": 1000,
+    "dono_y": 480
+  },
+  "cursor": {
+    "correlacao": 0.8,
+    "brilho_minimo": 200,
+    "brilho_do_miolo": 240,
+    "escalas": [
+      1.0,
+      1.12,
+      1.25
+    ],
+    "folga_px": 2,
+    "quadros_nenhum": 0,
+    "lacuna_quadros": 4
   }
 }

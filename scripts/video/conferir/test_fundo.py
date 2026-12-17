@@ -1,0 +1,78 @@
+import unittest
+from types import SimpleNamespace
+
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    import numpy as np
+
+    from scripts.video.conferir import fundo
+    from scripts.video.conferir.base import Relatorio
+    from scripts.video.conferir.varredura import Varredura
+
+TAXA = 10
+
+
+def mapa():
+    return np.full((1080, 1920), 12, np.uint8)
+
+
+def com_painel(nivel, largura=300, altura=200, x=400, y=300, base=None):
+    q = mapa() if base is None else base.copy()
+    q[y:y + altura, x:x + largura] = nivel
+    return q
+
+
+def varrer(quadros):
+    v = Varredura()
+    for k, q in enumerate(quadros):
+        v.quadro(k, q)
+    return v.resultado()
+
+
+@exige_numpy
+class FundoUnico(unittest.TestCase):
+    def conferir(self, quadros):
+        c = SimpleNamespace(rel=Relatorio())
+        fundo.conferir_fundo(c, varrer(quadros))
+        return c.rel.itens[0]
+
+    def test_painel_de_nivel_16_por_1_s_num_mapa_de_12_reprova(self):
+        item = self.conferir([com_painel(16)] * 10)
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("nível 16", item["detalhes"][0])
+        self.assertIn("00:00.00–00:01.00", item["detalhes"][0])
+
+    def test_o_mesmo_painel_no_nivel_do_mapa_ou_um_acima_passa(self):
+        for nivel in (12, 13):
+            self.assertEqual(self.conferir([com_painel(nivel)] * 10)["estado"], "ok", nivel)
+
+    def test_painel_pequeno_ou_curto_passa(self):
+        self.assertEqual(self.conferir([com_painel(16, 50, 50)] * 10)["estado"], "ok")
+        self.assertEqual(self.conferir([com_painel(16)] + [mapa()] * 9)["estado"], "ok")
+
+    def test_painel_no_limite_de_tempo(self):
+        self.assertEqual(self.conferir([com_painel(16)] * 2 + [mapa()] * 8)["estado"], "ok")
+        self.assertEqual(self.conferir([com_painel(16)] * 3 + [mapa()] * 7)["estado"], "falha")
+
+    def test_o_canto_do_dono_nao_conta(self):
+        self.assertEqual(self.conferir([com_painel(30, 400, 300, 1500, 760)] * 10)["estado"], "ok")
+
+    def test_quadro_inteiro_de_outro_cinza_nao_e_painel(self):
+        self.assertEqual(self.conferir([np.full((1080, 1920), 20, np.uint8)] * 10)["estado"], "sem medida")
+
+    def test_sem_quadro_de_mapa_fica_como_nao_medido(self):
+        degrade = np.tile(np.linspace(0, 255, 1920).astype(np.uint8), (1080, 1))
+        self.assertEqual(self.conferir([degrade] * 3)["estado"], "sem medida")
+
+    def test_o_painel_a_cada_nivel_diz_a_diferenca(self):
+        dado = varrer([com_painel(20)] * 5)["fundo"]
+        self.assertEqual((dado[0]["nivel"], dado[0]["delta"]), (20, 8))
+
+    def test_dois_paineis_ao_mesmo_tempo_sao_dois_achados(self):
+        dois = com_painel(16, base=com_painel(18, x=1000, y=600))
+        self.assertEqual(len(varrer([dois] * 5)["fundo"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

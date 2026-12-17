@@ -220,8 +220,8 @@
    "travas": [
     {
      "id": "fundo-unico",
-     "issue": 240,
-     "teste": null
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_fundo_diferente_do_mapa_num_painel_de_motion"
     }
    ]
   },
@@ -252,8 +252,8 @@
    "travas": [
     {
      "id": "revelacao-sem-fantasma",
-     "issue": 242,
-     "teste": null
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_revelacao_com_fantasma_e_cursor_no_mapa"
     }
    ]
   }
