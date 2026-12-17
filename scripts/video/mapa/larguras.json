@@ -1,5 +1,5 @@
 {
- "nota": "Largura de cada rótulo, em px, medida no tldraw 5.7.0 com a fonte draw e a letra de 24 px. O desenho multiplica pelo tamanho da letra. Rótulo que não está aqui é estimado (largura_estimada, em estilo.json) e o desenho avisa que falta medir.",
+ "nota": "Largura de cada rótulo, em px, medida no tldraw 5.7.0 com a fonte draw e a letra de 24 px. O desenho multiplica pelo tamanho da letra. Rótulo que não está aqui é estimado (largura_estimada, em estilo.json) e o desenho avisa que falta medir. Em linhas vai a linha mais larga de cada texto que quebra na largura da coluna, medida do mesmo jeito; sem ela, a caixa do texto vale a largura inteira da coluna.",
  "letra_px": 24,
  "larguras": {
   "CD": 32,
@@ -13,5 +13,10 @@
   "label": 65,
   "lint rules": 115,
   "review": 84
+ },
+ "linhas": {
+  "Who does the work.": 248,
+  "Anything that can start work without you asking for it: an issue, a label, a clock. Every trigger is an accelerator.": 738,
+  "What keeps the garbage out: checks, automated review, human review.": 702
  }
 }

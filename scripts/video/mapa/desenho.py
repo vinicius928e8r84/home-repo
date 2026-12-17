@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-QUADRO = "shape:mapa-quadro"
+PAGINA = "page:mapa"
 DIGITOS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 USO = "python -m scripts.video.mapa.desenho CENA.json SAIDA.tldr"
 
@@ -48,7 +48,7 @@ class Desenho:
     def forma(self, tipo, xy, props, meta):
         n = len(self.formas) + 1
         self.formas.append({"x": xy[0], "y": xy[1], "rotation": 0, "isLocked": False, "opacity": 1, "meta": meta, "id": f"shape:mapa-{n:03d}",
-                            "type": tipo, "parentId": QUADRO, "index": "b" + DIGITOS[n // 62] + DIGITOS[n % 62], "typeName": "shape", "props": props})
+                            "type": tipo, "parentId": PAGINA, "index": "b" + DIGITOS[n // 62] + DIGITOS[n % 62], "typeName": "shape", "props": props})
 
     def largura(self, texto, px):
         medida = self.larguras["larguras"].get(texto)
@@ -61,7 +61,9 @@ class Desenho:
         cor, tamanho, escala, largura = traje
         px = self.e["letra_px"][tamanho] * escala
         linhas = 1 if largura is None else max(1, math.ceil(len(texto) / self.e["subtitulo"]["letras_por_linha"]))
-        caixa = [largura or round(len(texto) * px * self.e["largura_estimada"]), round(px * 4 / 3 * linhas)]
+        medida = self.larguras.get("linhas", {}).get(texto)
+        larga = round(medida * px / self.larguras["letra_px"]) if medida else largura or round(len(texto) * px * self.e["largura_estimada"])
+        caixa = [larga, round(px * 4 / 3 * linhas)]
         self.forma("text", xy, {"color": cor, "size": tamanho, "w": largura / escala if largura else 8, "font": self.e["fonte"], "textAlign": "start",
                                 "autoSize": largura is None, "scale": escala, "richText": rico(texto)}, {**meta, "caixa": caixa})
 
@@ -76,6 +78,7 @@ class Desenho:
         self.forma("draw", (x, y), borda, {**base, "papel": "etiqueta", "caixa": [w, h]})
         onde = (x + (w - self.largura(rotulo, px)) / 2, y + (h - px * 4 / 3) / 2)
         self.texto(onde, rotulo, (t["letra"], "m", px / self.e["letra_px"]["m"], None), {**base, "papel": "rotulo"})
+        self.formas[-1]["meta"]["caixa"] = [round(self.largura(rotulo, px)), round(px * 4 / 3)]
 
     def etiquetas(self, xy, itens, meta):
         t, limite = self.e["etiqueta"], self.e["coluna"]["largura"]
@@ -103,13 +106,16 @@ class Desenho:
         return y + e["coluna"]["entre_partes"], passo + 2 + len(etiquetas)
 
     def documento(self, nome):
-        q = self.e["quadro"]
-        quadro = {"x": 0, "y": 0, "rotation": 0, "isLocked": False, "opacity": 1, "meta": {}, "id": QUADRO, "type": "frame",
-                  "props": {"w": q["largura"], "h": q["altura"], "name": nome, "color": "black"}, "parentId": "page:page", "index": "a1",
-                  "typeName": "shape"}
         fixos = [{"gridSize": 10, "name": "", "meta": {}, "id": "document:document", "typeName": "document"},
-                 {"meta": {}, "id": "page:page", "name": "Page 1", "index": "a1", "typeName": "page"}]
-        return {"tldrawFileFormatVersion": 1, "schema": ler("esquema.json"), "records": fixos + [quadro] + self.formas}
+                 {"meta": {}, "id": PAGINA, "name": nome, "index": "a1", "typeName": "page"}]
+        return {"tldrawFileFormatVersion": 1, "schema": ler("esquema.json"), "records": fixos + self.formas}
+
+
+def css_da_tela(estilo_do_mapa=None):
+    cor = "rgb({}, {}, {})".format(*(estilo_do_mapa or estilo())["fundo"]["rgb"])
+    return (f"html, body {{ background: {cor}; }}\n"
+            f".tl-container, .tl-container.tl-theme__dark, .tl-theme__dark {{ --tl-color-background: {cor}; }}\n"
+            f".tl-background {{ background-color: {cor}; }}\n")
 
 
 def desenhar(cena, estilo_do_mapa=None, larguras=None):
@@ -127,6 +133,7 @@ def main(argv=None):
         return 2
     documento, sem_medida = desenhar(json.loads(Path(args[0]).read_text(encoding="utf-8")))
     Path(args[1]).write_text(json.dumps(documento, ensure_ascii=False, indent=1), encoding="utf-8")
+    Path(args[1]).with_suffix(".css").write_text(css_da_tela(), encoding="utf-8")
     for rotulo in sem_medida:
         sys.stderr.write(f"aviso: largura de '{rotulo}' estimada; meça no tldraw e ponha em larguras.json\n")
     return 0

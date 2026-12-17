@@ -7,9 +7,13 @@ from contextlib import redirect_stderr
 from pathlib import Path
 
 from scripts.video.mapa import desenho
-from scripts.video.montar import motion
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.montar import motion
 
 CENA_4 = desenho.AQUI / "exemplos" / "parte-1-cena-4.json"
+SO_DO_TLDRAW = {"light-blue"}
 CONFIRMADO = "619426061486e522d12f76202194c4a9bc39fce8839803d75e4b32a12f667f4e"
 
 
@@ -49,16 +53,6 @@ class DesenhoDoPadraoMisto(unittest.TestCase):
         documento, _ = desenho.desenhar(cena_4(), estilo)
         self.assertNotEqual(marca(documento), CONFIRMADO)
 
-    def test_o_fundo_e_as_cores_sao_os_do_motion(self):
-        estilo = desenho.estilo()
-        self.assertEqual(tuple(estilo["fundo"]["rgb"]), motion.CORES["fundo"])
-        pares = {"black": "branco", "grey": "cinza", "violet": "roxo", "orange": "laranja", "green": "verde", "red": "vermelho", "blue": "azul"}
-        self.assertEqual(set(estilo["cores"]), set(pares))
-        for cor, nome in pares.items():
-            self.assertEqual(tuple(estilo["cores"][cor]), motion.CORES[nome], cor)
-        for cor, rgb in estilo["recheios"].items():
-            self.assertEqual(tuple(rgb), motion.RECHEIO[pares[cor]], cor)
-
     def test_cada_peca_leva_parte_papel_e_passo(self):
         documento, _ = desenho.desenhar(cena_4())
         metas = [f["meta"] for f in pecas(documento)]
@@ -73,11 +67,62 @@ class DesenhoDoPadraoMisto(unittest.TestCase):
         self.assertAlmostEqual(max(x for x, _ in pontos), 120, places=6)
         self.assertAlmostEqual(max(y for _, y in pontos), 56, places=6)
 
+    def test_sem_frame_e_com_a_tela_pintada_na_cor_do_fundo(self):
+        documento, _ = desenho.desenhar(cena_4())
+        self.assertEqual([r["type"] for r in documento["records"] if r.get("typeName") == "shape" and r["type"] == "frame"], [])
+        self.assertEqual({f["parentId"] for f in pecas(documento)}, {desenho.PAGINA})
+        self.assertEqual([r["name"] for r in documento["records"] if r["typeName"] == "page"], ["Scene 4 · the three parts"])
+        css = desenho.css_da_tela()
+        self.assertEqual(css.count("rgb(12, 12, 12)"), 3)
+        self.assertIn("--tl-color-background: rgb(12, 12, 12)", css)
+        self.assertIn(".tl-background { background-color: rgb(12, 12, 12); }", css)
+        self.assertIn("rgb(1, 2, 3)", desenho.css_da_tela({"fundo": {"rgb": [1, 2, 3]}}))
+
+    def test_o_canto_da_camera_cobre_o_recorte_real_do_dono(self):
+        estilo = desenho.estilo()
+        recorte, (x0, y0, x1, y1) = estilo["recorte_do_dono"], estilo["canto_da_camera"][0]
+        self.assertEqual(len(estilo["canto_da_camera"]), 1)
+        self.assertLessEqual(x0, recorte["p10"][0])
+        self.assertLessEqual(y0, recorte["p10"][1])
+        self.assertLessEqual(recorte["p10"][0], recorte["mediana"][0])
+        self.assertLessEqual(recorte["p10"][1], recorte["mediana"][1])
+        self.assertEqual((x1, y1), (estilo["quadro"]["largura"], estilo["quadro"]["altura"]))
+
+    def test_o_azul_claro_e_a_sexta_cor_de_parte_com_a_cor_do_tldraw(self):
+        estilo = desenho.estilo()
+        self.assertEqual(estilo["cores_de_parte"], ["violet", "orange", "green", "red", "blue", "light-blue"])
+        self.assertEqual("#%02x%02x%02x" % tuple(estilo["cores"]["light-blue"]), "#4dabf7")
+        self.assertEqual("#%02x%02x%02x" % tuple(estilo["recheios"]["light-blue"]), "#2a3642")
+        cena = cena_4()
+        cena["partes"][0].update(cor="light-blue", etiquetas=["issue"])
+        documento, _ = desenho.desenhar(cena)
+        self.assertEqual([f["props"]["color"] for f in pecas(documento)[:3]], ["light-blue", "grey", "light-blue"])
+
+    def test_a_caixa_do_texto_que_quebra_e_a_da_linha_mais_larga(self):
+        documento, _ = desenho.desenhar(cena_4())
+        self.assertEqual([f["meta"]["caixa"] for f in pecas(documento) if f["meta"]["papel"] == "sub"], [[316, 41], [941, 82], [895, 82]])
+        larguras = dict(desenho.ler("larguras.json"), linhas={})
+        documento, _ = desenho.desenhar(cena_4(), None, larguras)
+        self.assertEqual([f["meta"]["caixa"] for f in pecas(documento) if f["meta"]["papel"] == "sub"], [[1000, 41], [1000, 82], [1000, 82]])
+
     def test_rotulo_sem_medida_e_estimado_e_avisado(self):
         cena = cena_4()
         cena["partes"][2]["etiquetas"].append("merge queue")
         _, sem_medida = desenho.desenhar(cena)
         self.assertEqual(sem_medida, ["merge queue"])
+
+
+@exige_numpy
+class EstiloIgualAoDoMotion(unittest.TestCase):
+    def test_o_fundo_e_as_cores_sao_os_do_motion(self):
+        estilo = desenho.estilo()
+        self.assertEqual(tuple(estilo["fundo"]["rgb"]), motion.CORES["fundo"])
+        pares = {"black": "branco", "grey": "cinza", "violet": "roxo", "orange": "laranja", "green": "verde", "red": "vermelho", "blue": "azul"}
+        self.assertEqual(set(estilo["cores"]), set(pares) | SO_DO_TLDRAW)
+        for cor, nome in pares.items():
+            self.assertEqual(tuple(estilo["cores"][cor]), motion.CORES[nome], cor)
+        for cor in set(estilo["recheios"]) - SO_DO_TLDRAW:
+            self.assertEqual(tuple(estilo["recheios"][cor]), motion.RECHEIO[pares[cor]], cor)
 
 
 class Comando(unittest.TestCase):
@@ -86,6 +131,7 @@ class Comando(unittest.TestCase):
             saida = Path(pasta) / "mapa.tldr"
             self.assertEqual(desenho.main([str(CENA_4), str(saida)]), 0)
             documento = json.loads(saida.read_text(encoding="utf-8"))
+            self.assertEqual(saida.with_suffix(".css").read_text(encoding="utf-8"), desenho.css_da_tela())
         self.assertEqual(documento["tldrawFileFormatVersion"], 1)
         self.assertEqual(marca(documento), CONFIRMADO)
 
