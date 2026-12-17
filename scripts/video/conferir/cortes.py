@@ -1,4 +1,5 @@
 from scripts.video.conferir.base import LIMITES
+from scripts.video.montar.emenda import coladas
 from scripts.video.montar.plano import plano
 from scripts.video.montar.tempo import inicio_das_cenas
 from scripts.video.montar.velocidade import saida
@@ -14,8 +15,12 @@ def trechos_no_video(P):
     segs, _ = plano(P)
     fps = P.pd.quadro.fps
     por = {}
-    for s in segs:
-        por.setdefault(s["k"], []).append(s)
+    for s, (colada, _) in zip(segs, coladas(segs, fps)):
+        if not colada:
+            por.setdefault(s["k"], []).append(s)
+        elif s["k"] in por:
+            antes = por[s["k"]][-1]
+            por[s["k"]][-1] = {**s, **{c: antes[c] for c in ("t", "f0", "a", "tom_antes", "pre", "gravado_antes") if c in antes}, "n": antes["n"] + s["n"]}
     lista = []
     for k, ss in sorted(por.items()):
         t = P.trechos[k]
