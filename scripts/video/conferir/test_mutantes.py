@@ -40,6 +40,7 @@ def chamadas_do_corte(quer, parte="lista"):
     nomes = (("aceleracao", "conferir_aceleracao"), ("passada_parte", "conferir_passadas"), ("altura", "conferir_altura"), ("sincronia", "conferir_sincronia"))
     with mock.patch.multiple(principal.bordas, conferir_bordas=mock.DEFAULT), mock.patch.multiple(principal.ultima_palavra, conferir_ultima_palavra=mock.DEFAULT), \
             mock.patch.multiple(principal.som, conferir_salto=mock.DEFAULT, conferir_emendas=mock.DEFAULT), mock.patch.object(principal, "conferir_originais"), \
+            mock.patch.object(principal.corte_seco, "conferir_corte_seco"), \
             mock.patch.multiple(principal.telas, conferir_telas=mock.DEFAULT, conferir_revelacao=mock.DEFAULT, conferir_estilo_de_imagem=mock.DEFAULT), \
             mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal, "sem_lista_de_cortes"):
         pilha = [mock.patch.object(getattr(principal, modulo), funcao) for modulo, funcao in nomes]
@@ -228,7 +229,7 @@ class MutantesDasTravas(unittest.TestCase):
         rel.trava_experimental("regras", "x", ["defeito"], "ok")
         self.assertIn("experimental: reprovaria", principal.texto_do_relatorio(rel, "v.mp4"))
         with tempfile.NamedTemporaryFile(suffix=".mp4") as video:
-            args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, raiz=".", comando_montar=None, so="regras",
+            args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, soltas=None, raiz=".", comando_montar=None, so="regras",
                                    ouvido=None, trechos=None, threads=2, relatorio=None, saida=None)
             for estado, codigo in (("experimental", 0), ("falha", 1)):
                 rel = Relatorio()
