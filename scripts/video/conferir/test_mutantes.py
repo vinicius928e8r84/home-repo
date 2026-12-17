@@ -17,7 +17,9 @@ if TEM_NUMPY or NO_CI:
         test_cortes,
         test_fala,
         test_fundo,
+        test_mapa_e_motion,
         test_parada,
+        test_pausa,
         test_passada,
         test_revelacao,
         test_sincronia,
@@ -42,7 +44,7 @@ def chamadas_do_corte(quer, parte="lista"):
             mock.patch.multiple(principal.som, conferir_salto=mock.DEFAULT, conferir_emendas=mock.DEFAULT), mock.patch.object(principal, "conferir_originais"), \
             mock.patch.object(principal.corte_seco, "conferir_corte_seco"), \
             mock.patch.multiple(principal.telas, conferir_telas=mock.DEFAULT, conferir_revelacao=mock.DEFAULT, conferir_estilo_de_imagem=mock.DEFAULT), \
-            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal, "sem_lista_de_cortes"):
+            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal.mapa_e_motion, "conferir_mapa_e_motion"), mock.patch.object(principal, "sem_lista_de_cortes"):
         pilha = [mock.patch.object(getattr(principal, modulo), funcao) for modulo, funcao in nomes]
         feitas = [p.start() for p in pilha]
         try:
@@ -272,3 +274,20 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(test_revelacao.cursor.trechos_da_seta([(0, 0), (5, 0)], 10), [(0.0, 0.6)])
         self.assertEqual(len(test_revelacao.cursor.trechos_da_seta([(0, 0), (6, 0)], 10)), 2)
         self.rodar_todos(test_revelacao.Cursor)
+
+    def test_mutante_pausa_curta_depois_da_ancora_ou_da_piada(self):
+        conferir, com_pausa = test_pausa.conferir, test_pausa.com_pausa
+        self.assertEqual(conferir(com_pausa(0.5))["estado"], "ok")
+        self.assertEqual(conferir(com_pausa(0.3))["estado"], "falha")
+        self.assertEqual(conferir(com_pausa(0.3), marcas=[(2, "piada", "the repo is.")])["estado"], "falha")
+        self.rodar_todos(test_pausa.PausaDepoisDaAncora)
+
+    def test_mutante_cena_de_mapa_so_com_revelacao_ou_so_com_motion(self):
+        cena, avaliar = test_mapa_e_motion.cena, test_mapa_e_motion.avaliar
+        self.assertEqual(avaliar({2: cena()})[0], [])
+        self.assertEqual(len(avaliar({2: cena(motions=())})[0]), 1)
+        self.assertEqual(len(avaliar({2: cena(revelacao=0)})[0]), 1)
+        self.assertEqual(avaliar({2: cena(motions=())}, removidas=["mapa-e-motion/cena-2"])[0], [])
+        self.assertEqual(len(avaliar({2: cena(cheio=0.42)})[0]), 1)
+        self.assertEqual(avaliar({2: cena(cheio=0.38)})[0], [])
+        self.rodar_todos(test_mapa_e_motion.Cenas, test_mapa_e_motion.NoVideo, test_mapa_e_motion.DoPlano, test_mapa_e_motion.Conferir)
