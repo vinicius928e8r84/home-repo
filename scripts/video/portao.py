@@ -11,16 +11,16 @@ USO = "python -m scripts.video.portao"
 SELO = votar_roteiro.SELO
 
 
-def conferir_mapa(caminho, caminho_prosodia=None, meta=None):
+def conferir_mapa(caminho, caminho_prosodia=None, meta=None, completa=False):
     prosodia_em = caminho_prosodia or os.path.join(os.path.dirname(os.path.abspath(caminho)), voz.PROSODIA_PADRAO)
     prosodia = voz.ler_prosodia(prosodia_em, bool(caminho_prosodia))
-    resultado = voz.conferir(voz._ler(caminho), None, prosodia, meta)
+    resultado = voz.conferir(voz._ler(caminho), None, prosodia, meta, completa=completa)
     resultado.achados.extend(voz_congelar.conferir(prosodia_em, prosodia))
     return resultado
 
 
-def selo_do_mapa(caminho, caminho_prosodia=None, meta=None):
-    return selo_do_resultado(caminho, conferir_mapa(caminho, caminho_prosodia, meta))
+def selo_do_mapa(caminho, caminho_prosodia=None, meta=None, completa=False):
+    return selo_do_resultado(caminho, conferir_mapa(caminho, caminho_prosodia, meta, completa))
 
 
 def selo_do_resultado(caminho, resultado):
@@ -57,6 +57,7 @@ def construir_parser():
     parser.add_argument("mapa", help="mapa_fala.json da parte")
     parser.add_argument("--prosodia", help="mapa de prosódia (padrão: prosodia.json ao lado do mapa)")
     parser.add_argument("--meta", nargs=2, type=float, metavar=("MIN", "MAX"), help="meta de duração da parte, em minutos")
+    parser.add_argument("--prosodia-completa", action="store_true", help="exige também palavra forte, blocos, entonação e intenção (desligado por padrão: só a fala corrida é pedida)")
     parser.add_argument("--saida", help="grava o selo neste arquivo JSON")
     return parser
 
@@ -66,7 +67,7 @@ def main(argv):
     if not os.path.isfile(args.mapa):
         sys.stderr.write(f"portao: o arquivo {args.mapa} não existe\n")
         return 2
-    selo = selo_do_mapa(args.mapa, args.prosodia, args.meta)
+    selo = selo_do_mapa(args.mapa, args.prosodia, args.meta, args.prosodia_completa)
     if args.saida:
         with open(args.saida, "w", encoding="utf-8") as arquivo:
             arquivo.write(json.dumps(selo, ensure_ascii=False, indent=1) + "\n")
