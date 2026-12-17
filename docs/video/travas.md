@@ -87,12 +87,12 @@ No carimbo da sessão:
 - Uma compressão só, no padrão do dono. A trava confere o que dá para ler no arquivo, pelo ffprobe:
   - imagem h264, perfil High, 1920×1080 a 30 quadros;
   - na linha de opções que o x264 grava no arquivo, `crf=14.0`, os valores do `slow` (`subme=8`, `ref=5`, `trellis=2`, `rc_lookahead=50`) e os do `tune film` (`deblock=1:-1:-1`, `psy_rd=1.00:0.15`);
-  - som AAC estéreo a 48 kHz, com taxa medida de pelo menos 256k. A taxa lida fica abaixo da pedida: 320k pedidos deram 275k lidos em 30 s do som do corte 3. Os 320k são conferidos no comando de `montar`, gravado no registro.
+  - som AAC estéreo a 48 kHz, com taxa medida de pelo menos 256k. A taxa lida fica abaixo da pedida (320k pedidos deram 275k lidos). Os 320k são conferidos no comando de `montar`, gravado no registro.
 - Som: voz em -14 LUFS, com 1 de tolerância, medidos no arquivo; pico abaixo de -1 dBFS; sem salto de volume entre um trecho e o seguinte (um trecho todo baixo, ou mudo por mais de 1 s, também reprova).
-- Som e imagem com menos de 40 ms de diferença em cada trecho. O `conferir` mede também o início de cada faixa no arquivo (`start_time`): som atrasado por `-itsoffset` ou por lista de edição reprova mesmo que as amostras estejam no lugar, e a conta do som do vídeo já leva esse atraso.
+- Som e imagem com menos de 40 ms de diferença em cada trecho. O `conferir` mede também o início de cada faixa no arquivo (`start_time`): som atrasado por `-itsoffset` ou por lista de edição reprova mesmo com as amostras no lugar; a conta do som já leva esse atraso.
 - Emenda sem estalo no som e sem pulo na imagem.
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só (`legenda-uma-linha`, abaixo).
-- Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
+- Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, mesmo com o rosto no canto).
 - Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, a construir, #211; o `montar` já recusa pelo plano, `montar-tela-parada`).
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](estilo.md).
@@ -105,17 +105,18 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
     --prosodia roteiro/prosodia.json --trechos trechos/ --relatorio relatorio.md --saida relatorio.json
 ```
 
-- Sai com 0 se nenhuma trava reprova, 1 se alguma reprova, 2 se falta arquivo. Cada linha do relatório diz o que passou, o que reprovou e o que ficou sem medida (por exemplo, sem `--parte` não há como saber o original de cada peça).
-- Os limites ficam em `scripts/video/conferir/limites.json`, não no código. A lista de cortes (`--parte`) é a mesma do `montar`: dela vêm as trocas de tela, as peças e as palavras esperadas.
-- Estilo 6 (pausa depois da âncora) ainda não é medida: o `conferir` a lista como não medida até a issue #208. Estilo 8 (etiqueta de cena) é trava: a caixa roxa tem de aparecer no canto em toda cena que o `montar` põe etiqueta.
-- `--so compressao,som,regras,sincronia,estilo,fala,prosodia` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita nas rodadas seguintes.
+- Sai com 0 se nenhuma trava reprova, 1 se alguma reprova, 2 se falta arquivo. Cada linha diz o que passou, o que reprovou e o que ficou sem medida (sem `--parte`, por exemplo, não há original de cada peça).
+- Os limites ficam em `conferir/limites.json`, não no código. A lista de cortes (`--parte`) é a mesma do `montar`: dela vêm as trocas de tela, as peças e as palavras.
+- Estilo 6 (pausa depois da âncora) vai como não medido até a #208. Estilo 8 (etiqueta de cena) é trava: a caixa roxa aparece no canto em toda cena que o `montar` põe etiqueta.
+- `--so compressao,som,regras,sincronia,estilo,fala,prosodia,soltas` roda só os grupos pedidos. `--ouvido arquivo.json` guarda a transcrição do vídeo (a parte demorada) e a reaproveita nas rodadas seguintes.
 - A folga de fim vale em todo corte, também no meio da frase (emenda `,`): o corte que deixa a fala colada reprova; só não vale onde o trecho seguinte continua a mesma gravação sem cortar nada. O tom de sala listado é o que o vídeo tem de fato (todo fim que ganhou enxerto, com os segundos).
-- As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova e vai listado com a minutagem; o `montar` só o lista como "começo curto", o `conferir` o reprova. Folga de fim completada com tom de sala do próprio original passa e vem listada.
+- As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova, listado com a minutagem; o `montar` só o lista como "começo curto". Folga de fim completada com tom de sala do próprio original passa e vem listada.
 - Só a cor da prosódia é aviso. O trecho repetido na fala (estilo 7) é trava: reprova a sequência de 7 palavras dita duas vezes.
-- As travas que o `conferir` já roda estão em [`regras.json`](regras.json), cada uma com o teste de mutante dela em `scripts/video/conferir/test_mutantes.py` (nome `test_mutante_…`): troca de tela, frase do roteiro, as duas folgas, compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e que não vire aviso.
-- Ainda não medido, com issue: tela parada fora da faixa da legenda (#211), legenda de uma linha só (#214, hoje confere até 2 linhas), pausa depois da âncora (#208). As outras travas de [`travas-retro.md`](travas-retro.md) seguem a construir, cada uma na sua issue.
+- As travas que o `conferir` já roda estão em [`regras.json`](regras.json), cada uma com o teste de mutante (`test_mutante_…`) em `scripts/video/conferir/test_mutantes.py`: troca de tela, frase do roteiro, folgas, compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e não avise.
+- Grupo `soltas` (`fala-solta-decidida`, #222): `--soltas decisoes.json`, ou `"soltas"` na lista de cortes, traz fica ou sai, quem decidiu e o motivo de cada fala fora do roteiro. Reprova a sem decisão e a "fica" fora da lista de cortes ou do vídeo. Experimental. Sem o arquivo, não mede.
+- Ainda não medido, com issue: tela parada fora da faixa da legenda (#211), legenda de uma linha só (#214; hoje até 2 linhas) e pausa depois da âncora (#208). As outras de [`travas-retro.md`](travas-retro.md) seguem a construir.
 - `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
-- Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.
+- Zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e até 2 threads.
 
 ### As travas do `montar` que já rodam
 

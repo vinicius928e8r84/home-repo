@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import medir
-from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, som, sincronia, telas
+from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, solta_parte, som, sincronia, telas
 from scripts.video.conferir.base import FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas")
 
 
 @dataclass
@@ -24,6 +24,7 @@ class Opcoes:
     legendas: Optional[str] = None
     trechos_saida: Optional[str] = None
     threads: int = 2
+    soltas: Optional[str] = None
 
 
 def mapa_do_roteiro(P):
@@ -74,6 +75,7 @@ def etapa_do_corte(c):
         sem_lista_de_cortes(c)
     else:
         etapa_do_som_e_da_fala_no_corte(c)
+    solta_parte.etapa_do_corte(c)
     if c.quer("regras") or c.quer("estilo"):
         im = c.lembrar("imagem", lambda: imagem.amostrar(c.video, imagem.provas_da_parte(c.parte), 6))
         if c.parte is not None:
@@ -103,6 +105,7 @@ def etapa_da_fala(c, op):
         fala.conferir_denso(c, ouvido)
     if c.quer("fala"):
         altura.conferir_velocidade(c, medidas.get("ppm"))
+    solta_parte.etapa_do_video(c, ouvido)
     if P is not None and c.quer("estilo"):
         ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
         if ass.is_file():
@@ -123,7 +126,7 @@ def conferir(video, op):
     c = Conferencia(video, op)
     etapa_do_arquivo(c)
     etapa_do_corte(c)
-    if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia"):
+    if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia") or (c.parte is not None and c.quer("soltas")):
         etapa_da_fala(c, op)
     return c.rel
 
