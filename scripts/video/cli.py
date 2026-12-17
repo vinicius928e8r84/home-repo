@@ -12,6 +12,7 @@ from scripts.video import (
     medir,
     prosodia_texto,
     registro,
+    roteiro_trava,
     voz,
     voz_congelar,
 )
@@ -69,6 +70,7 @@ def construir_parser():
     fol.add_argument("--parte", help="pasta da parte: grava uma linha candidata de cada tentativa no registro")
     conferir_uso.adicionar(comandos)
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
+    comandos.add_parser("roteiro", help="confere termo explicado antes, explicação repetida e partes no roteiro (roteiro --help)", add_help=False)
     return parser
 
 
@@ -208,5 +210,7 @@ def main(argv):
     os.nice(19)
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
+    if argv[:1] == ["roteiro"]:
+        return roteiro_trava.main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)
