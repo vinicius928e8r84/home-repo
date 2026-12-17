@@ -115,6 +115,11 @@ class LegendaQueSeLe(unittest.TestCase):
             self.assertLessEqual(largura(b["puro"], pd.legenda), livre)
         with self.assertRaisesRegex(ErroDeMontagem, "a palavra “" + "W" * 60 + "” tem [0-9]+ px e nao cabe numa linha de 1800 px"):
             self._blocos(self._seguidas(f"The talk is at {'W' * 60} if you want it."))
+        self._quebra_na_pontuacao_e_fora_de_palavra_fraca()
+        self._estende_sobre_a_pausa_e_nunca_sobrepoe_o_seguinte()
+        self.test_mutante_bloco_que_nao_da_para_ler_para_a_montagem()
+        self.test_sem_pausa_o_bloco_de_0_9_s_fica_como_esta()
+        self.test_bloco_curto_se_junta_ao_vizinho_quando_cabe_em_uma_linha()
 
     def _duas_frases(self, vao):
         primeira, segunda = "Everything we shipped went through review and every check.", "Nothing reached the main branch without a green build today."
@@ -133,6 +138,33 @@ class LegendaQueSeLe(unittest.TestCase):
             self._duas_frases(0.8)
         with self.assertRaisesRegex(ErroDeMontagem, r"duracao negativa.*\n  “Everything we shipped went through review and every check.” \(-"):
             self._duas_frases(-0.6)
+
+    def _de(self, ini, texto, passo=0.3):
+        return [(w, ini + i * passo) for i, w in enumerate(texto.split())]
+
+    def _quebra_na_pontuacao_e_fora_de_palavra_fraca(self):
+        pontuacao = [("Every change goes through the automated checks first, and then a human reads it before anyone merges anything.",
+                      ["Every change goes through the automated checks first,", "and then a human reads it before anyone merges anything."]),
+                     ("The automated checks run on every single change, then another agent reviews it, and then you press merge.",
+                      ["The automated checks run on every single change,", "then another agent reviews it, and then you press merge."])]
+        fracas = [("Every change goes through the automated checks and a review by another agent before you press merge on it.",
+                   ["Every change goes through the automated checks", "and a review by another agent before you press merge on it."]),
+                  ("The whole point of this is that the agent reads the rules before it touches any file in the repository today.",
+                   ["The whole point of this is that the agent reads the rules", "before it touches any file in the repository today."])]
+        for frase, esperado in pontuacao + fracas:
+            self.assertEqual([b["puro"] for b in self._blocos(self._de(0.0, frase))], esperado)
+
+    def _estende_sobre_a_pausa_e_nunca_sobrepoe_o_seguinte(self):
+        com_pausa = self._blocos(self._de(5.0, "It works.", 0.2) + self._de(8.0, "Next one now.", 0.3))
+        self.assertEqual([b["puro"] for b in com_pausa], ["It works.", "Next one now."])
+        self.assertAlmostEqual(com_pausa[0]["fim"] - com_pausa[0]["ini"], 1.1, places=6)
+        self.assertLess(com_pausa[0]["fim"], com_pausa[1]["ini"])
+        sem_pausa = self._blocos(self._de(5.0, "It works.", 0.2) + self._de(5.9, "Then it ships.", 0.3))
+        self.assertEqual([b["puro"] for b in sem_pausa], ["It works.", "Then it ships."])
+        duracao = sem_pausa[0]["fim"] - sem_pausa[0]["ini"]
+        self.assertGreaterEqual(duracao, 0.8)
+        self.assertLess(duracao, 1.1)
+        self.assertLessEqual(sem_pausa[0]["fim"], sem_pausa[1]["ini"])
 
     def test_sem_pausa_o_bloco_de_0_9_s_fica_como_esta(self):
         blocos = self._duas_frases(1.0)
