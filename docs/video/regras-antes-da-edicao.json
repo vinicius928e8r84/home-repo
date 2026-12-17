@@ -1,5 +1,5 @@
 {
- "nota": "Regras do dono para as etapas antes da edição: roteiro, prosódia, treino, teleprompter (cola) e mapa no tldraw, garimpadas em 17/12. Mesmo formato e mesmas travas de docs/video/regras.json, que é a outra metade do registro, mais dois campos: 'etapa' (roteiro, prosodia, treino, teleprompter, mapa-tldraw, processo ou edicao) e 'vezes', quantas vezes o dono disse a regra. As frases dele, com a fonte de cada vez, estão no arquivo de garimpo citado em 'fonte'.",
+ "nota": "Regras do dono para as etapas antes da edição: roteiro, prosódia, treino, teleprompter (cola) e mapa no tldraw, garimpadas em 17/12. Mesmo formato e mesmas travas da pasta docs/video/regras/, que é a outra metade do registro, mais dois campos: 'etapa' (roteiro, prosodia, treino, teleprompter, mapa-tldraw, processo ou edicao) e 'vezes', quantas vezes o dono disse a regra. As frases dele, com a fonte de cada vez, estão no arquivo de garimpo citado em 'fonte'.",
  "regras": [
   {
    "id": "roteiro-com-a-minha-voz",
