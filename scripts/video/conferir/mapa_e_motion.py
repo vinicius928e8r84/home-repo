@@ -88,7 +88,7 @@ def avaliar(cenas, teto, removidas):
         if d["mapa"] < LIMITES["mapa_e_motion"]["mapa_fracao_da_cena"] * d["total"] - FOLGA:
             continue
         problemas = problemas_da_cena(d, teto)
-        if problemas and f"cenas/{cena}" in removidas:
+        if problemas and f"mapa-e-motion/cena-{cena}" in removidas:
             tiradas += 1
         elif problemas:
             achados.append(f"cena {cena} ({mmss(d['total'])} de cena, {d['revelacao']} peças de revelação, {len(d['no_video'])} motions no vídeo): " + "; ".join(problemas))

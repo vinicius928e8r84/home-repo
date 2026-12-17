@@ -67,9 +67,9 @@ class Cenas(unittest.TestCase):
         self.assertEqual(avaliar({2: cena(motions=("a", "b"), no_video=("a",))})[1], 1)
 
     def test_cena_nas_remocoes_do_dono_passa(self):
-        achados, conferidas, tiradas = avaliar({2: cena(motions=())}, removidas=["cenas/2"])
+        achados, conferidas, tiradas = avaliar({2: cena(motions=())}, removidas=["mapa-e-motion/cena-2"])
         self.assertEqual((achados, conferidas, tiradas), ([], 0, 1))
-        self.assertEqual(len(avaliar({2: cena(motions=())}, removidas=["cenas/3"])[0]), 1)
+        self.assertEqual(len(avaliar({2: cena(motions=())}, removidas=["mapa-e-motion/cena-3"])[0]), 1)
 
     def test_mutante_motion_em_tela_cheia_um_pouco_alem_do_teto_reprova_e_um_pouco_abaixo_passa(self):
         achados, _, _ = avaliar({4: cena(cheio=0.42)})
@@ -164,7 +164,7 @@ class Conferir(unittest.TestCase):
         self.assertIn("cena 3", item["detalhes"][0])
 
     def test_remocao_do_dono_vem_do_aprovado(self):
-        with mock.patch.object(mapa_e_motion.aprovado, "ler", return_value=SimpleNamespace(removidos=lambda: {"cenas/3"})):
+        with mock.patch.object(mapa_e_motion.aprovado, "ler", return_value=SimpleNamespace(removidos=lambda: {"mapa-e-motion/cena-3"})):
             item = self.conferir(parte_com(), {3: cena(motions=())}, aprovado="aprovado.json")
         self.assertEqual(item["estado"], "ok")
         self.assertIn("1 tirada(s)", item["texto"])

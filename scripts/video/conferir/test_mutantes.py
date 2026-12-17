@@ -191,7 +191,7 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(avaliar({2: cena()})[0], [])
         self.assertEqual(len(avaliar({2: cena(motions=())})[0]), 1)
         self.assertEqual(len(avaliar({2: cena(revelacao=0)})[0]), 1)
-        self.assertEqual(avaliar({2: cena(motions=())}, removidas=["cenas/2"])[0], [])
+        self.assertEqual(avaliar({2: cena(motions=())}, removidas=["mapa-e-motion/cena-2"])[0], [])
         self.assertEqual(len(avaliar({2: cena(cheio=0.42)})[0]), 1)
         self.assertEqual(avaliar({2: cena(cheio=0.38)})[0], [])
         self.rodar_todos(test_mapa_e_motion.Cenas, test_mapa_e_motion.NoVideo, test_mapa_e_motion.DoPlano, test_mapa_e_motion.Conferir)

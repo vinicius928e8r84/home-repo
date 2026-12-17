@@ -68,6 +68,26 @@ class PausaDepoisDaAncora(unittest.TestCase):
         self.assertEqual(conferir(som((FIM_DA_FRASE, True), (0.8, False)))["estado"], "ok")
         self.assertEqual(conferir(som((FIM_DA_FRASE, True), (0.2, False)))["estado"], "falha")
 
+    def test_ultima_palavra_diferente_nao_acha_a_frase_mesmo_com_as_outras_iguais(self):
+        ouvidas = [{"palavra": p, "inicio": 1.0 + i * 0.2, "fim": 1.2 + i * 0.2} for i, p in enumerate("factory the repo banana".split())]
+        item = conferir(com_pausa(1.0, antes=1.8), marcas=[(2, "âncora", "factory, the repo is.")], palavras=ouvidas)
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("não achei o fim dela", item["detalhes"][0])
+
+    def ouvidas(self, texto):
+        return [{"palavra": p, "inicio": 1.0 + i * 0.2, "fim": 1.2 + i * 0.2} for i, p in enumerate(texto.split())]
+
+    def test_metade_das_ultimas_palavras_certas_acha_a_frase_e_menos_que_isso_nao(self):
+        marcas = [(2, "âncora", "factory, the repo is.")]
+        achou = conferir(com_pausa(1.0, antes=1.8), marcas=marcas, palavras=self.ouvidas("banana apple repo is"))
+        perdeu = conferir(com_pausa(1.0, antes=1.8), marcas=marcas, palavras=self.ouvidas("banana apple pear is"))
+        self.assertEqual(achou["estado"], "ok")
+        self.assertEqual(perdeu["estado"], "falha")
+
+    def test_fala_que_passa_um_pouco_do_fim_marcado_pela_transcricao_conta_como_fala(self):
+        self.assertEqual(conferir(com_pausa(0.6, antes=FIM_DA_FRASE + 0.2))["estado"], "ok")
+        self.assertEqual(conferir(com_pausa(0.3, antes=FIM_DA_FRASE + 0.2))["estado"], "falha")
+
     def test_frase_que_nao_esta_no_video_reprova(self):
         item = conferir(com_pausa(1.0), marcas=[(2, "âncora", "nothing like it at all")])
         self.assertEqual(item["estado"], "falha")
