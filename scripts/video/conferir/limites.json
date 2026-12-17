@@ -147,6 +147,11 @@
     "trechos": 10,
     "trecho_s": 5.0
   },
+  "soltas": {
+    "palavras_minimas": 3,
+    "letras_do_motivo": 8,
+    "fica_no_video": 0.3
+  },
   "ultima_palavra": {
     "passo_s": 0.01,
     "percentil": 90,
@@ -172,7 +177,19 @@
     "telas_de_mapa": [
       "mapa"
     ]
-    },
+  },
+  "corte_seco": {
+    "janela_s": 0.25,
+    "referencia_s": 2.0,
+    "percentil": 90,
+    "nivel_db": 12.0,
+    "queda_db": 12.0,
+    "fala_db": -40.0,
+    "buraco_db": -100.0,
+    "buraco_minimo_s": 0.1,
+    "buraco_perto_s": 0.3,
+    "tom_minimo_s": 0.05
+  },
   "nada_some": {
     "trios_minimos": 0.5,
     "palavras_curtas": 2,

@@ -1,0 +1,44 @@
+import argparse
+import os
+import sys
+
+from scripts.freios import saida_utf8
+from scripts.video import roteiro_cenas, roteiro_repete, roteiro_termos
+
+USO = """Confere o roteiro de uma parte: termo explicado antes do uso, explicação que não se repete e um vídeo só.
+
+  python -m scripts.video roteiro roteiro/parte-2.json --termos roteiro/termos.json
+
+O glossário (--termos; padrão: parte-N-termos.json ou termos.json ao lado do roteiro) é {"termos": [{"termo": "callers", "formas": ["caller"], "definicao": "a frase do roteiro que o define"}]}.
+A definição é a frase exata do roteiro; "ja_explicado": true marca o termo que um trecho anterior do vídeo já explicou.
+O fecho da parte (cena marcada "fecho": true, ou de nome que começa com Recap) fica fora da conta de repetição.
+
+Sai com 0 sem nenhuma acusação e com 1 quando há alguma."""
+
+
+def conferir(cenas, entradas):
+    return roteiro_termos.conferir(cenas, entradas) + roteiro_repete.repetidos(cenas) + roteiro_repete.falas_em_partes(cenas)
+
+
+def glossario_ao_lado(roteiro):
+    pasta, nome = os.path.split(os.path.abspath(roteiro))
+    proprio = os.path.join(pasta, os.path.splitext(nome)[0] + "-termos.json")
+    return proprio if os.path.exists(proprio) else os.path.join(pasta, "termos.json")
+
+
+def main(argv=None):
+    saida_utf8.configurar()
+    analisador = argparse.ArgumentParser(prog="roteiro", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
+    analisador.add_argument("roteiro", help="roteiro/parte-N.json (cenas, falas) ou mapa_fala.json")
+    analisador.add_argument("--termos", help="glossário da parte (termos.json)")
+    argumentos = analisador.parse_args(argv)
+    cenas = roteiro_cenas.ler(argumentos.roteiro)
+    entradas = roteiro_termos.ler_glossario(argumentos.termos or glossario_ao_lado(argumentos.roteiro))
+    achados = conferir(cenas, entradas)
+    sys.stdout.write(f"{len(roteiro_cenas.frases_de(cenas))} frases; {len(entradas)} termos no glossário; ACUSAÇÕES: {len(achados)}\n")
+    sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in achados))
+    return 1 if achados else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

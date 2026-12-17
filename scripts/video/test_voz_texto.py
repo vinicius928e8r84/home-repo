@@ -9,7 +9,7 @@ def regras(achados):
 
 class TesteDasRegrasAntigas(unittest.TestCase):
     def test_nunca_diria_acha_a_expressao_inteira_e_nao_o_pedaco_de_outra_palavra(self):
-        self.assertEqual(regras(voz_texto.nunca_diria("c1-p1", "We leverage the fleet.")), ["nunca-diria", "nunca-diria"])
+        self.assertEqual(regras(voz_texto.nunca_diria("c1-p1", "We leverage the iphone.")), ["nunca-diria", "nunca-diria"])
         self.assertEqual(voz_texto.nunca_diria("c1-p1", "The workers are crewed."), [])
 
     def test_nunca_diria_diz_qual_foi(self):
@@ -84,12 +84,6 @@ class TesteDasRegrasDeConversa(unittest.TestCase):
         self.assertEqual((achado.regra, "'in order to'" in achado.detalhe), ("apresentacao", True))
         self.assertEqual(voz_texto.apresentacao("c1-p1", "You see these orange files? That's a report button."), [])
         self.assertEqual(voz_texto.apresentacao("c1-p1", "The thusly typed thing."), [])
-
-    def test_frase_longa_passa_com_25_palavras_e_reprova_com_26(self):
-        self.assertEqual(voz_texto.frase_longa("c1-p1", " ".join(["word"] * 25)), [])
-        achado = voz_texto.frase_longa("c1-p1", " ".join(["word"] * 26))[0]
-        self.assertEqual(achado.regra, "frase-longa")
-        self.assertIn("26 palavras", achado.detalhe)
 
 
 if __name__ == "__main__":

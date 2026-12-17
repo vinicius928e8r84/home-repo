@@ -51,7 +51,7 @@ O resto da cena o dono diz na hora. As perguntas e as falas soltas que ele diz f
 
 ### A voz e a prosódia
 
-O texto soa como o dono contando a um amigo. `voz` roda em todo roteiro e reprova o que soa a apresentação: frase com mais de 25 palavras, forma sem contração, construção de texto escrito, erro de gramática.
+Ler `conteudo/voz-vinicius.md` vem antes (`spawn` recusa sem). O texto soa como o dono contando a um amigo. `voz` roda em todo roteiro e reprova o que soa a apresentação: fala sem pausa acima do p90 dele, forma sem contração, construção de texto escrito, erro de gramática.
 
 Cada frase escrita tem um **mapa de prosódia**: a palavra forte, os blocos, a entonação, a emoção, as ligações e os termos difíceis, cada um com saída segura. Uma IA propõe o mapa, uma vez por roteiro, pela assinatura; `voz` confere por código que ele está completo; o dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`. Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. O tom de conversa e o mapa de prosódia estão descritos em [`fala.md`](fala.md).
 
@@ -163,23 +163,7 @@ Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. O
 
 ## Os comandos
 
-`python -m scripts.video <comando>`, na raiz do home-repo. Cada comando lê e escreve na pasta da parte e grava as suas linhas no registro.
-
-| Comando | O que faz |
-|---|---|
-| `voz` | Confere o roteiro: tom de conversa, tamanho das frases, gramática, termos difíceis e o mapa de prosódia completo |
-| `cena` | Confere o ambiente antes da sessão, anuncia a intenção da tomada, roda a checagem de 30 segundos no PC e conta as tomadas |
-| `inventario` | Carimba a sessão: arquivos, duração, sha256, uma linha por tentativa e o que falta contra o roteiro |
-| `candidatas` | Acha todas as tentativas de cada cena ou frase |
-| `medir` | As medidas de fala e de prosódia de um trecho, por script, iguais em toda etapa |
-| `folhas` | Uma folha por cena ou frase, com quadros e medidas lado a lado |
-| `assistir` | Manda recortes ou o vídeo, com o contexto, ao Gemini, pela assinatura do dono; grava a resposta e a cota gasta no registro |
-| `registrar` | Grava uma decisão ou um comentário do agente no registro |
-| `checar` | As 3 regras do dono, a cobertura, as folgas, as emendas, o desempate por prosódia e a auditoria das escolhas; reprovado, a montagem não roda |
-| `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
-| `conferir` | Transcreve o vídeo pronto de volta, roda as travas da edição e escreve o relatório de prosódia |
-| `publicar` | Confere o arquivo e os textos, e envia ao YouTube no degrau em vigor, com capítulos, legenda e miniatura |
-| `painel` | Escreve o painel de evolução a partir dos registros |
+`python -m scripts.video <comando>`, na raiz do home-repo. A tabela de cada comando está em [`comandos.md`](comandos.md).
 
 ## Onde cada coisa roda
 
