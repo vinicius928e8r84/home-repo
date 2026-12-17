@@ -12,8 +12,8 @@
    "travas": [
     {
      "id": "nada-some",
-     "issue": 209,
-     "teste": null
+     "estado": "construída",
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_trecho_tirado_do_video_reprova_e_diz_a_fala"
     },
     {
      "id": "animacao-aprovada",
@@ -44,8 +44,8 @@
    "travas": [
     {
      "id": "nada-some",
-     "issue": 209,
-     "teste": null
+     "estado": "construída",
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_trecho_tirado_do_video_reprova_e_diz_a_fala"
     }
    ]
   },
@@ -62,8 +62,8 @@
    "travas": [
     {
      "id": "nada-some",
-     "issue": 209,
-     "teste": null
+     "estado": "construída",
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_trecho_tirado_do_video_reprova_e_diz_a_fala"
     },
     {
      "id": "animacao-aprovada",
@@ -142,8 +142,8 @@
     },
     {
      "id": "nada-some",
-     "issue": 209,
-     "teste": null
+     "estado": "construída",
+     "teste": "scripts/video/conferir/test_nada_some.py::Mutantes.test_mutante_trecho_tirado_do_video_reprova_e_diz_a_fala"
     }
    ],
    "so_ouvido": {

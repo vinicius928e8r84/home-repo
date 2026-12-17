@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from typing import Callable
 
 from scripts.video.conferir.base import LIMITES, mmss
-from scripts.video.fala import normalizar
 from scripts.video.roteiro import formas_do_texto
 
 GRUPO = "aprovado"
@@ -20,8 +19,7 @@ class Fluxo:
 
     @classmethod
     def do_ouvido(cls, ouvido):
-        pares = [(normalizar(p["palavra"]), p["inicio"]) for p in ouvido["palavras"]]
-        pares = [par for par in pares if par[0]]
+        pares = [(forma, p["inicio"]) for p in ouvido["palavras"] for forma in formas_do_texto(p["palavra"])]
         formas = [f for f, _ in pares]
         return cls(formas, [t for _, t in pares], indice_dos_trios(formas))
 

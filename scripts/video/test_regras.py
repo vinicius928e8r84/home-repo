@@ -124,6 +124,7 @@ class Mutantes(unittest.TestCase):
         mutante = copy.deepcopy(self.registro)
         trava = trava_de(mutante, "nada-some")
         trava["issue"] = None
+        trava["teste"] = None
         return [achado for achado in self.achados(mutante) if "sem teste nem issue" in achado]
 
     def test_mutante_etapa_fora_da_lista_e_vezes_zero_reprovam(self):

@@ -62,6 +62,10 @@ Antes de montar, leia o arquivo: toda fala, toda animação e todo visual que es
 
 A lista de cortes da parte ganha, em cada peça que cumpre uma entrada, a chave `aprovado` com o `lista/id`. `conferir` procura a deixa na transcrição do vídeo pronto e confere que a peça está na tela naquele tempo, pelo tempo mínimo, e que a área dela muda no vídeo quando ela entra.
 
+## Como o `conferir` o usa
+
+`python -m scripts.video conferir <video> --so aprovado --aprovado roteiro/aprovado.json`: o leitor (`scripts/video/aprovado.py`) reprova a entrada sem `fonte` ou com `fonte` que não existe, e a trava `nada-some` procura cada fala da edição aprovada e de `soltas` no vídeo. Antes, uma vez: `conferir --congelar --aprovado roteiro/aprovado.json` transcreve a edição aprovada e grava o arquivo de `falas` com o sha256 do vídeo; depois não transcreve de novo. `candidatas --soltas roteiro/aprovado.json` acha as tentativas das soltas.
+
 ## Quando o arquivo cresce
 
 - O dono aprova uma edição: `edicao_aprovada` passa a ser ela, e as falas dela são congeladas.
