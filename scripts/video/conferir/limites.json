@@ -182,7 +182,6 @@
     "fala_db": -40.0,
     "buraco_db": -100.0,
     "buraco_minimo_s": 0.1,
-    "buraco_grave_s": 0.2,
     "buraco_perto_s": 0.3,
     "tom_minimo_s": 0.05
   }

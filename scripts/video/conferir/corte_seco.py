@@ -6,7 +6,7 @@ from scripts.video.conferir.cortes import trechos_no_video
 PASSO = 0.01
 N = int(PASSO * TAXA)
 NOME_BURACO = "sem buraco de silêncio digital no corte"
-NOME_PAUSA = "buraco de silêncio digital na pausa (aviso)"
+NOME_PAUSA = "buraco de silêncio digital longe do corte (aviso)"
 NOME_SECO = "corte seco: fala forte dos dois lados (experimental)"
 
 
@@ -67,8 +67,7 @@ def buracos(lv, pontos):
         perto = distancia((a, b), tempos)
         onde = f"a {perto:.2f} s de um corte" if perto < float("inf") else "sem corte na lista"
         linha = f"{mmss(a)}: {b - a:.2f} s de silêncio digital (nível ≤ {lim['buraco_db']:.0f} dB), {onde}"
-        grave = b - a >= lim["buraco_grave_s"] - 1e-9 and perto <= lim["buraco_perto_s"]
-        (graves if grave else leves).append(linha)
+        (graves if perto <= lim["buraco_perto_s"] else leves).append(linha)
     return graves, leves
 
 
@@ -112,5 +111,5 @@ def conferir_corte_seco(c):
         return
     r = julgar(x, trechos_no_video(c.parte))
     c.rel.trava("som", NOME_BURACO, r["graves"], f"{r['cortes']} cortes medidos em {len(x) / TAXA:.0f} s de voz, nenhum com buraco de silêncio digital nem tom de sala mudo")
-    c.rel.aviso("som", NOME_PAUSA, r["leves"], "nenhum buraco de silêncio digital na pausa")
+    c.rel.aviso("som", NOME_PAUSA, r["leves"], "nenhum buraco de silêncio digital longe do corte")
     c.rel.aviso("som", NOME_SECO, r["secos"], f"nenhum dos {r['cortes']} cortes tem fala forte dos dois lados sem cauda nem ataque")
