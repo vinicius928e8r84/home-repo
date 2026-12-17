@@ -16,12 +16,12 @@ V4 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_de_teste", 
 LIM = {"limiar": {c: 0.8 for c in decisao.CATEGORIAS}, "graduar": {"concordancia_pct": 95, "minimo": 30, "janela": 100}}
 
 
-def item(id_, confianca, categoria="take", proposta="A", chave=None):
-    return {"id": id_, "categoria": categoria, "confianca": confianca, "proposta": proposta, "chave": chave or id_}
+def item(id_, confianca, categoria="take", **extra):
+    return {"id": id_, "categoria": categoria, "confianca": confianca, "proposta": "A", "chave": id_, **extra}
 
 
-def voto(id_, escolha="A", categoria="take", proposta="A", chave=None, origem="dono"):
-    return {"id": id_, "categoria": categoria, "chave": chave or id_, "proposta": proposta, "escolha": escolha, "motivo": "porque sim", "origem": origem}
+def voto(id_, escolha="A", categoria="take", **extra):
+    return {"id": id_, "categoria": categoria, "chave": id_, "proposta": "A", "escolha": escolha, "motivo": "porque sim", "origem": "dono", **extra}
 
 
 def escrever_pasta(pasta, itens, decisoes=None):
@@ -101,7 +101,8 @@ class Mutantes(unittest.TestCase):
             pasta = Path(raiz) / decisao.PASTA_DAS_DECISOES / "parte-9"
             pasta.mkdir(parents=True)
             P = SimpleNamespace(raiz=Path(raiz), nome="parte-9")
-            comando._decisoes(P, False)
+            with mock.patch("scripts.video.regras.experimental", return_value=False):
+                comando._decisoes(P, False)
             escrever_pasta(pasta, [item("a", 0.1), item("b", 0.99)])
             with mock.patch("scripts.video.regras.experimental", return_value=False), contextlib.redirect_stdout(io.StringIO()) as dito:
                 with self.assertRaises(ErroDeMontagem):
@@ -121,14 +122,12 @@ class Mutantes(unittest.TestCase):
             modulos = mock.MagicMock()
             modulos.regras.return_value = 0
             with mock.patch("scripts.video.regras.experimental", return_value=False), mock.patch.object(comando, "_modulo", return_value=modulos):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    with self.assertRaises(ErroDeMontagem):
-                        comando._tudo(P, False)
+                with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ErroDeMontagem):
+                    comando._tudo(P, False)
                 modulos.plano.assert_not_called()
             (pasta / decisao.PERGUNTAS).write_text("{", encoding="utf-8")
-            with mock.patch("scripts.video.regras.experimental", return_value=False), contextlib.redirect_stdout(io.StringIO()):
-                with self.assertRaises(ErroDeMontagem):
-                    comando._decisoes(P, False)
+            with mock.patch("scripts.video.regras.experimental", return_value=False), contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ErroDeMontagem):
+                comando._decisoes(P, False)
 
 
 class Comando(unittest.TestCase):
