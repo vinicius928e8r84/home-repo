@@ -146,6 +146,24 @@ class Mutantes(unittest.TestCase):
         self.assertTrue(achados(rev, [LOGO], tres))
         no_fim = {"visuais/logo": [peca(0.0, 2.0, (0.0,))], "animacoes/x": [peca(5.0, 8.0, (5.0,), nome="x")]}
         self.assertEqual(achados(no_fim, [LOGO], "PerpetualMiner a b c d e PerpetualMiner", cenas={1: (0.0, 6.0)}), [])
+        um = {"cenas": {1: (0.0, 20.0)}}
+        self.assertIn("a 1.0 s da deixa", achados({"visuais/logo": [peca(1.0, 6.0, (2.0,))]}, [LOGO], texto, **um)[0])
+        self.assertIn("a 0.4 s da deixa", achados({"visuais/logo": [peca(2.0, 6.0, (3.4,))]}, [LOGO], texto, **um)[0])
+        self.assertIn("00:13.00", achados({"visuais/toda": [peca(0.0, 4.0, (0.0,))]}, [TODA], DUAS_CENAS)[0])
+        self.assertIn("00:13.00", achados({"visuais/logo": [peca(0.0, 4.0, (0.0,))]}, [LOGO], DUAS_CENAS, cenas={1: (0.0, 12.0), 2: (12.0, 20.0)})[0])
+        self.assertIn("visuais/logo", achados({"visuais/outro": [certa]}, [LOGO], texto, **um)[0])
+        self.assertEqual([i["estado"] for i in conferir({}, [LOGO], experimental=True)], ["experimental"])
+        curta = {**peca(2.0, 6.0, ()), "els": [elemento(3.0, 4.0)]}
+        self.assertIn("fica 1.0 s na tela", achados({"visuais/logo": [curta]}, [LOGO], texto, **um)[0])
+        self.assertEqual(achados({"visuais/logo": [peca(0.0, 2.5, (0.0,)), certa]}, [LOGO], texto, **um), [])
+        cinco = {**LOGO, "deixa": "same five steps"}
+        self.assertEqual(achados({"visuais/logo": [certa]}, [cinco], "a b c same uh um five steps d", **um), [])
+        demo = {**LOGO, "deixa": "saves sentences"}
+        self.assertEqual(achados({"visuais/logo": [certa]}, [demo], "a b c saves things d", **um), [])
+        self.assertEqual(achados({"visuais/logo": [peca(0.0, 2.0, (0.0,))]}, [{**LOGO, "quando": "na explicação"}], tres, **um), [])
+        P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(fps=30), ritmo=SimpleNamespace(velocidade=2.0)))
+        with mock.patch.object(visual_da_mencao, "plano", return_value=([], None)), mock.patch.object(visual_da_mencao, "inicio_das_cenas", return_value={1: 0.0, 2: 10.0}), mock.patch.object(visual_da_mencao, "fim_das_cenas", return_value={1: 10.0, 2: 20.0}):
+            self.assertEqual(visual_da_mencao.cenas_em_segundos(P), {1: (0.0, 5.0), 2: (5.0, 10.0)})
         for nome, (declaradas, item, fala, esperado) in defeitos.items():
             with self.subTest(nome):
                 saida = achados(declaradas, [item], fala, cenas={1: (0.0, 20.0)})
