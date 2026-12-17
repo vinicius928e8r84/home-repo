@@ -75,7 +75,8 @@ class Som(unittest.TestCase):
 @exige_numpy
 class Velocidade(unittest.TestCase):
     def conferir(self, ppm, real):
-        c = SimpleNamespace(parte=object(), rel=Relatorio(), duracao=lambda: 100.0)
+        parte = SimpleNamespace(pd=SimpleNamespace(regras=SimpleNamespace(aceleracao_teto=1.3)))
+        c = SimpleNamespace(parte=parte, rel=Relatorio(), duracao=lambda: 100.0)
         with mock.patch.object(altura, "plano", return_value=([], real * 100.0)):
             altura.conferir_velocidade(c, ppm)
         return c.rel.itens[0]
@@ -91,7 +92,8 @@ class Velocidade(unittest.TestCase):
 
     def test_ppm_ou_velocidade_acima_reprova(self):
         self.assertEqual(self.conferir(170, 1.09)["estado"], "falha")
-        self.assertEqual(self.conferir(150, 1.2)["estado"], "falha")
+        self.assertEqual(self.conferir(150, 1.31)["estado"], "falha")
+        self.assertEqual(self.conferir(150, 1.3)["estado"], "ok")
 
 
 @exige_numpy

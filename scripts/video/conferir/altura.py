@@ -61,9 +61,10 @@ def conferir_velocidade(c, ppm):
     lim = LIMITES["fala"]
     real = velocidade_do_video(c)
     achados = []
-    if real is not None and real > lim["velocidade_maxima"] + 0.005:
-        achados.append(f"o vídeo corre {real:.3f} vezes a gravação, teto {lim['velocidade_maxima']}")
+    teto = c.parte.pd.regras.aceleracao_teto if c.parte is not None else None
+    if real is not None and teto is not None and real > teto + 0.005:
+        achados.append(f"o vídeo corre {real:.3f} vezes a gravação, teto {teto}")
     if ppm is not None and ppm > lim["ppm_maximo"]:
         achados.append(f"{ppm} palavras por minuto, teto {lim['ppm_maximo']}")
     vezes = f"{real:.3f} vez a gravação; " if real is not None else "velocidade contra a gravação não medida (sem --parte); "
-    c.rel.trava("fala", "ritmo: até 1,09 vez e 165 palavras por minuto", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")
+    c.rel.trava("fala", "ritmo: até 165 palavras por minuto e nunca acima do teto de aceleração", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")

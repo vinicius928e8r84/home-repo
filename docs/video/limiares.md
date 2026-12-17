@@ -23,5 +23,12 @@ O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, ac
 | `cursor-no-mapa`: quadros de mapa com a seta do mouse | nenhum | `revelacao-sem-fantasma` (#242) |
 | `corte-seco-nivel`: fala no ponto do corte, abaixo do forte | 12 dB ou menos, nos dois lados, sem queda nem subida de 12 dB | `corte-seco` (#243) |
 | `rosto-fora-do-lugar`: desvio do rosto nos últimos 0,4 s do take | 0,2 largura de rosto | `fim-de-take` (#244) |
+| `aceleracao-teto`: velocidade de um trecho contra a gravação | 1,30 vez (o dono: "até 1,30") | `aceleracao-por-trecho` (#251) |
+| `aceleracao-mediana`: mediana das velocidades dos trechos | 1,12 vez, a base só pouco acima da 1,09 | `aceleracao-por-trecho` (#251) |
+| `pausa-da-troca`: silêncio em volta do corte entre duas passadas | 0,35 s ou mais | `bloco-trocado-na-pausa` (#251) |
+| `volume-da-troca` e `sala-da-troca`: diferença entre os dois lados do corte | 3 dB na fala e 6 dB no tom de sala, no máximo | `bloco-trocado-na-pausa` (#251) |
+| `rosto-da-troca`: rosto de um lado do corte contra o outro | 0,2 largura de rosto de desvio e 15% de tamanho, no máximo | `bloco-trocado-na-pausa` (#251) |
 
 O `corte-seco-nivel` exige fala forte dos dois lados do corte: 33 pontos na v3, o primeiro em 04:47,3 (o corte que o dono ouviu). Os pontos de 05:10,9, 05:29,3 e 05:43,4 têm um lado forte e o outro com queda ou subida de 12 dB ou mais (cauda ou ataque): não entram.
+
+O `aceleracao-teto` é o único número do #251 que o dono disse. A mediana e os limites da troca saíram da v3 (a base de 1,09 em todos os trechos; 61 emendas entre passadas, com 0,47 s de pausa no mínimo e o tom de sala variando até 12 dB entre elas) e valem até ele calibrar. A `bloco-trocado-na-pausa` é experimental: diz "experimental: reprovaria" e não muda o código de saída.

@@ -1,0 +1,69 @@
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import aceleracao
+    from scripts.video.conferir.base import Relatorio
+
+
+def parte(*velocidades, base=1.09):
+    from scripts.video.montar.test_portadas import _padrao
+    trechos = [{"i": i, "cena": 1, **({} if v is None else {"velocidade": v})} for i, v in enumerate(velocidades)]
+    return SimpleNamespace(pd=_padrao(ritmo__velocidade=base), trechos=trechos)
+
+
+@exige_numpy
+class Trava(unittest.TestCase):
+    def conferir(self, velocidades, real=None, duracao_s=2.0):
+        P = parte(*velocidades)
+        segs = [{"k": k, "n": int(duracao_s * 30)} for k in range(len(velocidades))]
+        total = duracao_s * len(velocidades)
+        c = SimpleNamespace(parte=P, rel=Relatorio())
+        with mock.patch.object(aceleracao, "plano", return_value=(segs, total)), mock.patch.object(aceleracao, "velocidade_do_video", return_value=real):
+            aceleracao.conferir_aceleracao(c)
+        return c.rel.itens
+
+    def estados(self, *args, **kw):
+        return [i["estado"] for i in self.conferir(*args, **kw)]
+
+    def test_trechos_na_base_e_o_video_na_mesma_velocidade_passam(self):
+        self.assertEqual(self.estados([None, None, None], 1.09), ["ok", "ok"])
+        self.assertEqual(self.estados([1.09, 1.09, 1.3], 1.157), ["ok", "ok"])
+
+    def test_mutante_um_trecho_a_1_31_reprova(self):
+        itens = self.conferir([1.09, 1.31, 1.09], 1.16)
+        self.assertEqual([i["estado"] for i in itens], ["falha", "ok"])
+        self.assertIn("trecho 2 (cena 1): 1.31 vez a gravação, teto 1.30", itens[0]["detalhes"][0])
+
+    def test_mutante_tudo_a_1_30_reprova_pela_mediana(self):
+        itens = self.conferir([1.3, 1.3, 1.3], 1.3)
+        self.assertEqual([i["estado"] for i in itens], ["falha", "ok"])
+        self.assertIn("mediana dos 3 trechos é 1.30", itens[0]["detalhes"][0])
+
+    def test_mutante_video_que_corre_mais_que_a_lista_reprova(self):
+        itens = self.conferir([1.09, 1.09, 1.09], 1.3)
+        self.assertEqual([i["estado"] for i in itens], ["ok", "falha"])
+        self.assertIn("o vídeo corre 1.300 vez a gravação e a lista de cortes diz 1.090", itens[1]["detalhes"][0])
+        self.assertEqual(self.estados([1.09, 1.09, 1.09], 1.099), ["ok", "ok"])
+        self.assertEqual(self.estados([1.09, 1.09, 1.09], 1.101), ["ok", "falha"])
+
+    def test_a_media_da_lista_pesa_pelo_tempo_de_cada_trecho(self):
+        P = parte(1.0, 1.3)
+        segs = [{"k": 0, "n": 90}, {"k": 1, "n": 30}]
+        with mock.patch.object(aceleracao, "plano", return_value=(segs, 4.0)):
+            self.assertAlmostEqual(aceleracao.velocidade_declarada(P), 4.0 / (3.0 + 1.0 / 1.3), places=6)
+        with mock.patch.object(aceleracao, "plano", return_value=(segs, 5.0)):
+            self.assertAlmostEqual(aceleracao.velocidade_declarada(P), 5.0 / (3.0 + 1.0 / 1.3 + 1.0 / 1.09), places=6)
+
+    def test_sem_a_medida_do_video_o_segundo_item_passa_so_com_a_lista(self):
+        itens = self.conferir([1.09, 1.09], None)
+        self.assertEqual([i["estado"] for i in itens], ["ok", "ok"])
+        self.assertIn("1.090 na lista", itens[1]["texto"])
+
+    def test_sem_a_lista_de_cortes_nao_mede(self):
+        c = SimpleNamespace(parte=None, rel=Relatorio())
+        aceleracao.conferir_aceleracao(c)
+        self.assertEqual([i["estado"] for i in c.rel.itens], ["sem medida"])

@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import medir
-from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, som, sincronia, telas, ultima_palavra
-from scripts.video.conferir.base import FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
+from scripts.video.conferir import aceleracao, altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, passada_parte, som, sincronia, telas, ultima_palavra
+from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
@@ -68,6 +68,7 @@ def etapa_do_som_e_da_fala_no_corte(c):
         sincronia.conferir_sincronia(c)
     if c.quer("fala"):
         altura.conferir_altura(c)
+        aceleracao.conferir_aceleracao(c)
 
 
 def etapa_do_corte(c):
@@ -80,6 +81,8 @@ def etapa_do_corte(c):
         if c.parte is not None:
             telas.conferir_telas(c, im)
             telas.conferir_revelacao(c)
+            if c.quer("regras"):
+                passada_parte.conferir_passadas(c, im)
         telas.conferir_estilo_de_imagem(c, im)
         if c.quer("estilo"):
             etiqueta.conferir_etiqueta(c)
@@ -129,9 +132,13 @@ def conferir(video, op):
     return c.rel
 
 
+def experimentais(cont):
+    return f" {cont[EXPERIMENTAL]} de travas experimentais reprovariam e não mudam o código de saída." if cont[EXPERIMENTAL] else ""
+
+
 def texto_do_relatorio(rel, video):
     cont = rel.contagem()
-    linhas = [f"# Conferência de {Path(video).name}", "", f"{cont[OK]} passaram, {cont[FALHA]} reprovaram, {cont['aviso']} avisos, {cont[SEM]} não medidos.", ""]
+    linhas = [f"# Conferência de {Path(video).name}", "", f"{cont[OK]} passaram, {cont[FALHA]} reprovaram, {cont['aviso']} avisos, {cont[SEM]} não medidos.{experimentais(cont)}", ""]
     for grupo in GRUPOS:
         itens = [i for i in rel.itens if i["grupo"] == grupo]
         if itens:

@@ -5,11 +5,15 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import (
         fala,
+        passada,
+        passada_imagem,
+        test_aceleracao,
         test_bordas,
         test_compressao,
         test_cortes,
         test_fala,
         test_parada,
+        test_passada,
         test_sincronia,
         test_som,
         test_telas,
@@ -138,3 +142,22 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
         self.assertEqual(float(celulas.lidos([0, 0, 30]).max()), 1.0)
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
+
+    def test_mutante_aceleracao_por_trecho_acima_do_teto_ou_toda_no_teto(self):
+        caso = test_aceleracao.Trava("test_trechos_na_base_e_o_video_na_mesma_velocidade_passam")
+        self.assertEqual(caso.estados([1.09, 1.3, 1.09], 1.16), ["ok", "ok"])
+        self.assertEqual(caso.estados([1.09, 1.31, 1.09], 1.16), ["falha", "ok"])
+        self.assertEqual(caso.estados([1.3, 1.3, 1.3], 1.3), ["falha", "ok"])
+        self.assertEqual(caso.estados([1.09, 1.09, 1.09], 1.3), ["ok", "falha"])
+        self.rodar_todos(test_aceleracao.Trava)
+
+    def test_mutante_bloco_trocado_fora_da_pausa_ou_com_volume_sala_e_rosto_diferentes(self):
+        self.assertEqual(passada.julgar_emenda(test_passada.medir()), [])
+        for opcoes in ({"pausa": 60}, {"volume": 3.5}, {"sala": (-50.0, -40.0)}):
+            self.assertEqual(len(passada.julgar_emenda(test_passada.medir(**opcoes))), 1, opcoes)
+        rosto = test_passada.Enquadramento.ROSTO
+        self.assertEqual(passada_imagem.julgar_rosto(rosto, rosto), [])
+        self.assertEqual(len(passada_imagem.julgar_rosto(rosto, (rosto[0] + 40.0, rosto[1], rosto[2]))), 1)
+        self.assertEqual(len(passada_imagem.julgar_rosto(rosto, (rosto[0], rosto[1], rosto[2] * 1.3))), 1)
+        self.rodar_todos(test_passada.Passadas, test_passada.Enquadramento, test_passada.NoRelatorio)
+
