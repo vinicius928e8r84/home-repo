@@ -15,7 +15,7 @@ from scripts.video.montar.motion_video import Pintor, chave_do_motion
 from scripts.video.montar.placa import placa, placa_limpa
 from scripts.video.montar.revelacao import revelacoes
 
-VERSAO = 1
+VERSAO = 2
 SEM_GEO = {"dono": None, "zoom_ok": False, "dx": 0, "dy": 0, "nota": None}
 
 
