@@ -11,6 +11,7 @@
 | `medir` | As medidas de fala e de prosódia de um trecho, por script, iguais em toda etapa |
 | `folhas` | Uma folha por cena ou frase, com quadros e medidas lado a lado |
 | `assistir` | Manda recortes ou o vídeo, com o contexto, ao Gemini, pela assinatura do dono; grava a resposta e a cota gasta no registro |
+| `decisao` | O que o garimpo não sabe vai para o dono: `decisao <pasta>` lista as perguntas abertas (itens abaixo do limiar da categoria sem decisão em `decisoes-do-dono.json`), reaproveita a decisão de outro vídeo com `--historico <pasta>` e `--gravar`, e dá o placar por categoria; o `montar tudo` lê `decisoes/<parte>/` na raiz |
 | `registrar` | Grava uma decisão ou um comentário do agente no registro |
 | `checar` | As 3 regras do dono, a cobertura, as folgas, as emendas, o desempate por prosódia e a auditoria das escolhas; reprovado, a montagem não roda |
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
