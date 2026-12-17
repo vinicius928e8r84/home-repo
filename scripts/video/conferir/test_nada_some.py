@@ -72,7 +72,7 @@ class Trava(unittest.TestCase):
 
 @exige_numpy
 class Mutantes(unittest.TestCase):
-    def test_mutante_nada_some_os_quatro_defeitos_reprovam_e_a_remocao_passa(self):
+    def test_mutante_nada_some_os_cinco_defeitos_reprovam_e_a_remocao_passa(self):
         sem_a_fala = VIDEO.replace("the prompt is not the factory the repo is.", "")
         sem_a_solta = VIDEO.replace("so what the hell is a software factory.", "")
         with self.subTest("trecho tirado do vídeo"):
@@ -90,6 +90,10 @@ class Mutantes(unittest.TestCase):
             itens = conferir(VIDEO.replace("so what the hell is a software factory", "factory software a is hell the what so"))
             self.assertEqual(estados(itens), ["ok", "ok", "falha"])
             self.assertIn("solta what-the-hell (cena 2, 12:39.30 no original)", itens[2]["detalhes"][0])
+        with self.subTest("trios espalhados pelo vídeo"):
+            espalhada = "the prompt is not " + " ".join(["blah"] * 60) + " the factory the repo is."
+            itens = conferir(VIDEO.replace("the prompt is not the factory the repo is.", espalhada))
+            self.assertEqual(estados(itens), ["ok", "falha", "ok"])
         with self.subTest("entrada sem fonte"):
             ap = lido()
             ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
