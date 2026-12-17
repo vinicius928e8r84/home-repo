@@ -9,7 +9,7 @@ Os números que o dono confirmou em 16/12 para as travas da retro, em [`travas/`
 | Última peça de uma animação na tela antes de sair | 1,5 s ou mais | `animacao-aprovada` |
 | Motion em tela cheia | até 40% da cena | `mapa-e-motion` |
 
-Uma regra e um número por medida: a medida de quadro inteiro, em que a troca da legenda conta como mudança, não vale como tela parada; a `tela-parada` a substitui, e o `conferir` não fica com dois limites para a mesma coisa.
+Uma regra e um número por medida: a medida de quadro inteiro, em que a troca da legenda conta como mudança, não vale como tela parada; a `tela-parada` a substituiu, e o `conferir` tem um limite só para a mesma coisa.
 
 ## Valores de partida dos achados da v3
 

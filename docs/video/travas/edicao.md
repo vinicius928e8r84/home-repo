@@ -13,7 +13,7 @@
 - Emenda sem estalo no som e sem pulo na imagem.
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só (`legenda-uma-linha`, abaixo).
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
-- Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, a construir, #211; o `montar` já recusa pelo plano, `montar-tela-parada`).
+- Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, #211, mede no vídeo pronto; o `montar` já recusa pelo plano, `montar-tela-parada`).
 - Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](../estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
@@ -33,6 +33,6 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 - As duas folgas da regra 3 são trava: 0,30 s depois da última palavra e 0,15 s antes da primeira, medidas no som do vídeo e no que o `montar` sabe da gravação (`pre_plano`). Começo com menos de 0,15 s reprova e vai listado com a minutagem; o `montar` só o lista como "começo curto", o `conferir` o reprova. Folga de fim completada com tom de sala do próprio original passa e vem listada.
 - Só a cor da prosódia é aviso. O trecho repetido na fala (estilo 7) é trava: reprova a sequência de 7 palavras dita duas vezes.
 - As travas que o `conferir` já roda estão em [`regras/conferir.json`](../regras/conferir.json), cada uma com o teste de mutante dela em `scripts/video/conferir/test_mutantes.py` (nome `test_mutante_…`): troca de tela, frase do roteiro, as duas folgas, compressão, volume e pico, salto de volume, sincronia e trecho repetido. O teste estraga a entrada e exige que a trava reprove, e que não vire aviso.
-- Ainda não medido, com issue: tela parada fora da faixa da legenda (#211), legenda de uma linha só (#214, hoje confere até 2 linhas), pausa depois da âncora (#208). As outras travas da retro de 16/12 (os arquivos `retro-…` desta pasta) seguem a construir, cada uma na sua issue.
+- Ainda não medido, com issue: legenda de uma linha só (#214, hoje confere até 2 linhas), pausa depois da âncora (#208). As outras travas da retro de 16/12 (os arquivos `retro-…` desta pasta) seguem a construir, cada uma na sua issue.
 - `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
 - Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.

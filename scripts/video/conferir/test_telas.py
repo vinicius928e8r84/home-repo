@@ -35,12 +35,11 @@ class Classe(unittest.TestCase):
         self.assertEqual(imagem.classificar(self.quadro((12, 16, 22)), provas), "pr")
         self.assertEqual(imagem.classificar(self.quadro((200, 90, 40)), provas), "camera")
 
-    def test_corridas_e_maior_parado(self):
+    def test_corridas_e_quadros_ruins(self):
         import numpy as np
 
         self.assertEqual(imagem.corridas([False, True, True, False, True], 2), [(0.5, 1.5), (2.0, 2.5)])
         im = {"taxa": 2, "mudou": np.array([0.1, 0.0, 0.0, 0.0, 0.1]), "classes": ["camera"] * 5, "brilho": np.full(5, 100.0), "canto": np.full(5, 50.0)}
-        self.assertEqual(imagem.maior_parado(im), (0.5, 2.0))
         preto, congelado = imagem.quadros_ruins({**im, "brilho": np.full(5, 1.0)})
         self.assertEqual(len(preto), 1)
 
@@ -161,31 +160,10 @@ class Rostos(unittest.TestCase):
         c = SimpleNamespace(parte=SimpleNamespace(telas=TELAS), rel=Relatorio())
         achados = [("rosto", float(i), 1.0) for i in range(quantos)]
         with mock.patch.object(telas, "rostos", return_value=achados), mock.patch.object(telas, "reais_antes_dos_10s", return_value=[]), \
-                mock.patch.object(telas, "codigo_sem_zoom", return_value=[]), mock.patch.object(telas.img, "maior_parado", return_value=(0.0, 1.0)), \
+                mock.patch.object(telas, "codigo_sem_zoom", return_value=[]), mock.patch.object(telas.parada, "conferir_tela_parada"), \
                 mock.patch.object(telas.img, "quadros_ruins", return_value=([], [])):
             telas.conferir_estilo_de_imagem(c, {})
         return c.rel.itens[0]
-
-    def parado(self, segundos):
-        c = SimpleNamespace(parte=SimpleNamespace(telas=TELAS), rel=Relatorio())
-        with mock.patch.object(telas, "rostos", return_value=[("rosto", float(i), 1.0) for i in range(3)]), mock.patch.object(telas, "reais_antes_dos_10s", return_value=[]), \
-                mock.patch.object(telas, "codigo_sem_zoom", return_value=[]), mock.patch.object(telas.img, "maior_parado", return_value=(10.0, 10.0 + segundos)), \
-                mock.patch.object(telas.img, "quadros_ruins", return_value=([], [])):
-            telas.conferir_estilo_de_imagem(c, {})
-        return next(i for i in c.rel.itens if i["nome"].startswith("2 imagem inteira"))
-
-    def test_imagem_inteira_parada_passa_no_limiar_do_dono_e_reprova_acima(self):
-        self.assertEqual(self.parado(6.0)["estado"], "ok")
-        self.assertEqual(self.parado(6.5)["estado"], "falha")
-
-    def test_a_tela_parada_fora_da_legenda_sai_como_a_construir_com_a_issue(self):
-        c = SimpleNamespace(parte=None, rel=Relatorio())
-        with mock.patch.object(telas, "rostos_vistos", return_value=[("rosto", 0.0, 1.0)] * 3), mock.patch.object(telas, "reais_antes_dos_10s", return_value=[]), \
-                mock.patch.object(telas.img, "maior_parado", return_value=(0.0, 1.0)), mock.patch.object(telas.img, "quadros_ruins", return_value=([], [])):
-            telas.conferir_estilo_de_imagem(c, {})
-        item = next(i for i in c.rel.itens if i["nome"].startswith("2 tela parada"))
-        self.assertEqual(item["estado"], "sem medida")
-        self.assertIn("#211", item["texto"])
 
     def test_tres_trechos_de_rosto_passam_e_dois_reprovam(self):
         self.assertEqual(self.conferir(3)["estado"], "ok")
