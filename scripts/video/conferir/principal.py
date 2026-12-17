@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import aceleracao, altura, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, nada_some, ouvidos, ouvir, passada_parte, recorte, solta_parte, som, sincronia, telas, ultima_palavra, varredura
+from scripts.video.conferir import aceleracao, altura, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, solta_parte, som, sincronia, telas, ultima_palavra, varredura
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -88,6 +88,7 @@ def etapa_do_corte(c):
         if c.parte is not None:
             telas.conferir_telas(c, im)
             telas.conferir_revelacao(c)
+            mapa_e_motion.conferir_mapa_e_motion(c, im)
             if c.quer("regras"):
                 passada_parte.conferir_passadas(c, im)
         telas.conferir_estilo_de_imagem(c, im)
@@ -136,7 +137,7 @@ def etapa_da_fala(c, op):
         else:
             c.rel.sem_medida("estilo", "legenda: blocos, texto e destaque", f"não achei {ass}; rode montar legendas ou passe --legendas")
     if c.quer("estilo"):
-        c.rel.sem_medida("estilo", "6 pausa de 0,5 s depois da frase âncora", "a construir (issue #208): o roteiro não marca qual frase é âncora")
+        pausa.conferir_pausa(c, ouvido)
     if c.quer("prosodia"):
         trechos = ouvidos.conferir_prosodia(c, ouvido, medidas, mapa)
         if op.trechos_saida:

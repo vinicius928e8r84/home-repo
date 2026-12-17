@@ -19,7 +19,9 @@ if TEM_NUMPY or NO_CI:
         test_fala,
         test_fim_de_take,
         test_fundo,
+        test_mapa_e_motion,
         test_parada,
+        test_pausa,
         test_passada,
         test_recorte,
         test_revelacao,
@@ -45,7 +47,7 @@ def chamadas_do_corte(quer, parte="lista"):
             mock.patch.multiple(principal.som, conferir_salto=mock.DEFAULT, conferir_emendas=mock.DEFAULT), mock.patch.object(principal, "conferir_originais"), \
             mock.patch.object(principal.corte_seco, "conferir_corte_seco"), \
             mock.patch.multiple(principal.telas, conferir_telas=mock.DEFAULT, conferir_revelacao=mock.DEFAULT, conferir_estilo_de_imagem=mock.DEFAULT), \
-            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal, "sem_lista_de_cortes"):
+            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal.mapa_e_motion, "conferir_mapa_e_motion"), mock.patch.object(principal, "sem_lista_de_cortes"):
         pilha = [mock.patch.object(getattr(principal, modulo), funcao) for modulo, funcao in nomes]
         feitas = [p.start() for p in pilha]
         try:
@@ -174,17 +176,11 @@ class MutantesDasTravas(unittest.TestCase):
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
 
     def test_mutante_mao_do_dono_cortada_em_reta(self):
-        reprova = lambda y: test_recorte.recorte.e_mao_cortada(test_recorte.recorte.medir_quadro(y))
-        for nome, y, _reta, eixo, _onde in test_recorte.casos():
-            self.assertEqual(reprova(y), eixo is not None, nome)
-        self.assertTrue(reprova(test_recorte.quadro(test_recorte.ESCURO, (1100, 600, 60, 100, test_recorte.CLARO))))
-        self.assertFalse(reprova(test_recorte.elipse(1130, 650, 30, 50)))
+        test_recorte.confere_os_casos(self)
         self.rodar_todos(test_recorte.Recorte, test_recorte.Trechos, test_recorte.Quadros, test_recorte.Conferir, test_cinza.QuadrosEmCinza)
 
     def test_mutante_rosto_fora_do_lugar_no_fim_do_take(self):
-        for nome, b, c, esperado in test_fim_de_take.casos():
-            self.assertEqual(test_fim_de_take.veredito(b, c), esperado, nome)
-        self.assertIsNone(test_fim_de_take.veredito(test_fim_de_take.base(2), test_fim_de_take.cauda(0.5)))
+        test_fim_de_take.confere_os_casos(self)
         self.rodar_todos(test_fim_de_take.Medida, test_fim_de_take.Quadros, test_fim_de_take.Detectar, test_fim_de_take.Achar, test_fim_de_take.Conferir)
 
     def test_mutante_aceleracao_por_trecho_acima_do_teto_ou_toda_no_teto(self):
@@ -289,3 +285,20 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(test_revelacao.cursor.trechos_da_seta([(0, 0), (5, 0)], 10), [(0.0, 0.6)])
         self.assertEqual(len(test_revelacao.cursor.trechos_da_seta([(0, 0), (6, 0)], 10)), 2)
         self.rodar_todos(test_revelacao.Cursor)
+
+    def test_mutante_pausa_curta_depois_da_ancora_ou_da_piada(self):
+        conferir, com_pausa = test_pausa.conferir, test_pausa.com_pausa
+        self.assertEqual(conferir(com_pausa(0.5))["estado"], "ok")
+        self.assertEqual(conferir(com_pausa(0.3))["estado"], "falha")
+        self.assertEqual(conferir(com_pausa(0.3), marcas=[(2, "piada", "the repo is.")])["estado"], "falha")
+        self.rodar_todos(test_pausa.PausaDepoisDaAncora)
+
+    def test_mutante_cena_de_mapa_so_com_revelacao_ou_so_com_motion(self):
+        cena, avaliar = test_mapa_e_motion.cena, test_mapa_e_motion.avaliar
+        self.assertEqual(avaliar({2: cena()})[0], [])
+        self.assertEqual(len(avaliar({2: cena(motions=())})[0]), 1)
+        self.assertEqual(len(avaliar({2: cena(revelacao=0)})[0]), 1)
+        self.assertEqual(avaliar({2: cena(motions=())}, removidas=["mapa-e-motion/cena-2"])[0], [])
+        self.assertEqual(len(avaliar({2: cena(cheio=0.42)})[0]), 1)
+        self.assertEqual(avaliar({2: cena(cheio=0.38)})[0], [])
+        self.rodar_todos(test_mapa_e_motion.Cenas, test_mapa_e_motion.NoVideo, test_mapa_e_motion.DoPlano, test_mapa_e_motion.Conferir)

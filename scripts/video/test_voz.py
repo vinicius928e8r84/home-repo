@@ -21,18 +21,18 @@ def ponto(modelo=(FRASE,), ponte=None, termos=()):
     return {"modelo": list(modelo), "ponte": ponte, "en": {"say": list(termos)}}
 
 
-def mapa(*pontos, tela="Mapa, quadro 1"):
+def mapa(*pontos, tela="Map, frame 1"):
     return [{"cena": 1, "titulo": "Hook", "tela": tela, "pontos": list(pontos)}]
 
 
 def conferir(mapa_, *args, prosodia=(PROSODIA,), **opcoes):
-    return voz.conferir(mapa_, *args, prosodia=list(prosodia), **opcoes)
+    return voz.conferir(mapa_, *args, prosodia=list(prosodia), **{"completa": True, **opcoes})
 
 
-def rodar(argv):
+def rodar(argv, completa=True):
     saida = io.StringIO()
     with contextlib.redirect_stdout(saida):
-        codigo = voz.main(argv)
+        codigo = voz.main([*argv, "--prosodia-completa"] if completa else argv)
     return codigo, saida.getvalue()
 
 
