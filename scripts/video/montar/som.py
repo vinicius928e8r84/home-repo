@@ -4,7 +4,7 @@ import numpy as np
 
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
-from scripts.video.montar.emenda import borda_do_tom, conferir_recorte, rampa
+from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_recorte, rampa
 from scripts.video.montar.plano import plano
 from scripts.video.montar.sala import preencher_buracos, tom_de_sala
 from scripts.video.montar.tempo import inicio_das_cenas
@@ -59,8 +59,9 @@ def _peca_de_voz(P, p, mic):
     ia = int(round((p["a"] - p["f0"] / fps) * sr)) if "a" in p else 0
     ib = max(int(round((p["b"] - p["f0"] / fps) * sr)), ia + 1) if "b" in p else len(x)
     k = np.arange(len(x))
-    x *= np.clip((k - ia) / (P.pd.som.rampa_entra * sr), 0, 1) * np.clip((ib - k) / (P.pd.som.rampa_sai * sr), 0, 1)
-    return x
+    antes, depois = p.get("colada", (False, False))
+    entra = 1.0 if antes else np.clip((k - ia) / (P.pd.som.rampa_entra * sr), 0, 1)
+    return x * entra * (1.0 if depois else np.clip((ib - k) / (P.pd.som.rampa_sai * sr), 0, 1))
 
 
 def _forca_da_peca(x, limiar):
@@ -72,8 +73,8 @@ def _forca_da_peca(x, limiar):
 def _cortar_o_microfone(P, segs):
     mics = _microfones(P)
     partes, forca = [], {}
-    for p in segs:
-        x = _peca_de_voz(P, p, mics[p["fonte"]])
+    for p, colada in zip(segs, coladas(segs, P.pd.quadro.fps)):
+        x = _peca_de_voz(P, {**p, "colada": colada}, mics[p["fonte"]])
         if "tom" in p and P.trechos[p["k"]].get("recorte"):
             m = conferir_recorte(P, p, x, mics[p["fonte"]])
             dizer(f"recorte por dentro do trecho {p['k'] + 1}: tom de sala em {m['tom']:.1f} dB, a sala em volta em {m['sala']:.1f} dB; "

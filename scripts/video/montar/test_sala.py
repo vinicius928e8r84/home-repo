@@ -124,3 +124,24 @@ if __name__ == "__main__":
         self.assertEqual(_maior_mudo(antes), 0)
         self.assertTrue(np.allclose(depois * 32768, mic[int(5.16 * SR):6 * SR], atol=1.0))
 
+    def test_mutante_peca_partida_so_na_imagem_nao_corta_a_fala(self):
+        import numpy as np
+        from unittest import mock
+        from scripts.video.montar import som
+        P, _, mic = self._take(fala=((0.0, 8.0),))
+        pecas = [{"fonte": "a", "k": 0, "f0": 30, "n": 30, "a": 1.0}, {"fonte": "a", "k": 0, "f0": 60, "n": 30, "a": 1.0},
+                 {"fonte": "a", "k": 0, "f0": 150, "n": 30}, {"fonte": "a", "k": 1, "f0": 180, "n": 30}]
+        with mock.patch.object(som, "_microfones", return_value={"a": mic}):
+            partes, _ = som._cortar_o_microfone(P, pecas)
+        junta = np.concatenate(partes[:2])[SR - 2000:SR + 2000] * 32768
+        self.assertTrue(np.allclose(junta, mic[2 * SR - 2000:2 * SR + 2000], atol=1.0))
+        self.assertLess(abs(float(partes[1][-1])), 1e-3)
+        self.assertLess(abs(float(partes[2][5])), 0.01)
+        self.assertLess(abs(float(partes[2][-5])), 0.01)
+        self.assertLess(abs(float(partes[3][5])), 0.01)
+        self.assertEqual(som.coladas(pecas, 30), [(False, True), (True, False), (False, False), (False, False)])
+        cortada = [{**pecas[0], "b": 1.9}, pecas[1]]
+        self.assertEqual(som.coladas(cortada, 30), [(False, False), (False, False)])
+        self.assertEqual(som.coladas([pecas[0], {**pecas[1], "tom_antes": 2.1}], 30), [(False, False), (False, False)])
+        self.assertEqual(som.coladas([{**pecas[0], "tom": 1.9}, pecas[1]], 30), [(False, False), (False, False)])
+

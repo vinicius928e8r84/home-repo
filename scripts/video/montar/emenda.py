@@ -68,3 +68,17 @@ def conferir_recorte(P, p, x, mic):
         raise ErroDeMontagem(f"{quem}: clique na emenda, um degrau de {m['emenda']:.4f} entre duas amostras; a sala do original e a fala que some ali "
                              f"aceitam {m['aceito']:.4f} (som.tom_de_sala.clique)")
     return m
+
+
+def _inteira(p, fps):
+    fim = (p["f0"] + p["n"]) / fps
+    return ("tom" not in p and p.get("b", fim) >= fim, "tom_antes" not in p and p.get("a", 0.0) <= p["f0"] / fps)
+
+
+def coladas(segs, fps):
+    juntas = [False]
+    for ant, p in zip(segs, segs[1:]):
+        segue = (ant["fonte"], ant["k"], ant["f0"] + ant["n"]) == (p["fonte"], p["k"], p["f0"])
+        juntas.append(segue and _inteira(ant, fps)[0] and _inteira(p, fps)[1])
+    return list(zip(juntas, juntas[1:] + [False]))
+
