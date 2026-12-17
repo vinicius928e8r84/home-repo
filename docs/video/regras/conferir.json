@@ -116,6 +116,22 @@
      "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_trecho_repetido_na_fala_reprova_e_nao_avisa"
     }
    ]
+  },
+  {
+   "id": "pausa-depois-da-ancora",
+   "frase": "Depois da frase âncora e da piada fica um silêncio de 0,5 s ou mais, para a frase assentar.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "docs/video/estilo.md",
+    "secao": "6 Ritmo com silêncio"
+   },
+   "travas": [
+    {
+     "id": "conferir-pausa-depois-da-ancora",
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_pausa_curta_depois_da_ancora_ou_da_piada"
+    }
+   ]
   }
  ]
 }

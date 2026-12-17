@@ -22,18 +22,20 @@ def _juntar_frases(texto):
     return juntas
 
 
-def frases_do_roteiro(P):
+def _falas_gravadas(P):
     arq = P.cfg.get("roteiro")
     if not arq:
         return []
     rot = json.loads(caminho_de(P.raiz, arq).read_text(encoding="utf-8"))
-    out = []
-    for c, cena in rot["cenas"].items():
-        if int(c) not in P.cenas or P.cenas[int(c)].get("nao_gravada"):
-            continue
-        for fala in cena["falas"]:
-            out += [(int(c), fala["titulo"], fr) for fr in _juntar_frases(fala["texto"])]
-    return out
+    return [(int(c), fala) for c, cena in rot["cenas"].items() if int(c) in P.cenas and not P.cenas[int(c)].get("nao_gravada") for fala in cena["falas"]]
+
+
+def frases_do_roteiro(P):
+    return [(c, fala["titulo"], fr) for c, fala in _falas_gravadas(P) for fr in _juntar_frases(fala["texto"])]
+
+
+def marcas_do_roteiro(P):
+    return [(c, tipo, texto) for c, fala in _falas_gravadas(P) for tipo, chave in (("âncora", "ancoras"), ("piada", "piadas")) for texto in fala.get(chave, [])]
 
 
 def _com_trecho(P, nome):

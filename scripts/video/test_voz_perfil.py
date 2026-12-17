@@ -190,13 +190,14 @@ class OsLimitesDoPerfilComecamExperimentais(unittest.TestCase):
         from scripts.video import regras, voz
         with mock.patch.object(regras, "experimental", return_value=True):
             resultado = voz.conferir_roteiro(self.roteiro())
-        self.assertEqual([a.regra for a in resultado.experimentais], ["perfil-pergunta"])
+        self.assertEqual([a.regra for a in resultado.experimentais if a.regra.startswith("perfil-")], ["perfil-pergunta"])
         self.assertFalse([a for a in resultado.achados if a.regra.startswith("perfil-")])
         self.assertIn("experimental: reprovaria", "\n".join(voz.relatorio(resultado)))
         with mock.patch.object(regras, "experimental", return_value=False):
             resultado = voz.conferir_roteiro(self.roteiro())
         self.assertEqual(resultado.experimentais, ())
         self.assertEqual([a.regra for a in resultado.achados if a.regra.startswith("perfil-")], ["perfil-pergunta"])
+        self.assertIn("faixa", [a.regra for a in resultado.achados])
 
     def test_a_trava_do_perfil_esta_marcada_experimental_no_registro(self):
         from scripts.video import regras

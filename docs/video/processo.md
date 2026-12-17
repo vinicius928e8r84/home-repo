@@ -47,6 +47,8 @@ Por cena, três **âncoras** e o que aparece na tela:
 - o **exemplo** do dono: um PR, um número, um erro que aconteceu;
 - a **ponte** para a cena seguinte.
 
+A frase âncora e a piada se marcam no roteiro (`roteiro/parte-N.json`), na fala que as traz: `"ancoras": ["a frase como o dono a diz"]` e `"piadas": [...]`. O `conferir` mede o silêncio de 0,5 s ou mais depois de cada uma no vídeo pronto (estilo 6, `pausa-depois-da-ancora`). Quem escreve o roteiro marca; quem edita não marca por conta própria. Sem marca, a trava fica como não medida.
+
 O resto da cena o dono diz na hora. As perguntas e as falas soltas que ele diz fora do roteiro são dele e ficam no vídeo: as que ele aprova entram em `soltas`, no `roteiro/aprovado.json` da parte ([`aprovado.md`](aprovado.md)).
 
 ### A voz e a prosódia
