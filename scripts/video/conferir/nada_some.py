@@ -2,10 +2,12 @@ import math
 from dataclasses import dataclass, field
 from typing import Callable
 
+from scripts.video import regras
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.roteiro import formas_do_texto
 
 GRUPO = "aprovado"
+TRAVA = "nada-some"
 NOME_DO_LEITOR = "aprovado.json: toda entrada tem fonte que existe e as falas da edição aprovada estão congeladas"
 NOME_DAS_FALAS = "nada some: toda fala da edição aprovada está no vídeo, ou foi removida pelo dono"
 NOME_DAS_SOLTAS = "nada some: toda fala solta aprovada está no vídeo, ou foi removida pelo dono"
@@ -129,11 +131,16 @@ def texto_do_ok(conferidas, removidas, de_onde):
     return f"as {conferidas} falas {de_onde} estão no vídeo (mínimo {minimo:.0%} dos trios){sobra}"
 
 
+def experimental():
+    return regras.experimental(TRAVA)
+
+
 def conferir_lista(c, lista, removidos, fluxo):
     achados, conferidas, removidas = ausentes(lista, removidos, fluxo)
     nome = NOME_DAS_FALAS if lista.nome == "falas" else NOME_DAS_SOLTAS
     de_onde = "da edição aprovada" if lista.nome == "falas" else "soltas aprovadas"
-    c.rel.trava(GRUPO, nome, achados, texto_do_ok(conferidas, removidas, de_onde))
+    registrar = c.rel.trava_experimental if experimental() else c.rel.trava
+    registrar(GRUPO, nome, achados, texto_do_ok(conferidas, removidas, de_onde))
 
 
 def conferir_nada_some(c, ouvido, aprovado):

@@ -6,7 +6,7 @@ from typing import Optional
 
 from scripts.video import aprovado, medir
 from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, nada_some, ouvidos, ouvir, som, sincronia, telas, ultima_palavra
-from scripts.video.conferir.base import FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
+from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
@@ -145,9 +145,13 @@ def conferir(video, op):
     return c.rel
 
 
+def experimentais(cont):
+    return f" {cont[EXPERIMENTAL]} de travas experimentais reprovariam e não mudam o código de saída." if cont[EXPERIMENTAL] else ""
+
+
 def texto_do_relatorio(rel, video):
     cont = rel.contagem()
-    linhas = [f"# Conferência de {Path(video).name}", "", f"{cont[OK]} passaram, {cont[FALHA]} reprovaram, {cont['aviso']} avisos, {cont[SEM]} não medidos.", ""]
+    linhas = [f"# Conferência de {Path(video).name}", "", f"{cont[OK]} passaram, {cont[FALHA]} reprovaram, {cont['aviso']} avisos, {cont[SEM]} não medidos.{experimentais(cont)}", ""]
     for grupo in GRUPOS:
         itens = [i for i in rel.itens if i["grupo"] == grupo]
         if itens:

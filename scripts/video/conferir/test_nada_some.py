@@ -8,7 +8,7 @@ from unittest import mock
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video import aprovado
+    from scripts.video import aprovado, regras
     from scripts.video.conferir import congelar, nada_some, principal, uso
     from scripts.video.conferir.base import Relatorio
 
@@ -31,9 +31,10 @@ def lido(falas=FALAS, soltas=SOLTAS, remocoes=(), ouvidas=None):
     return aprovado.Aprovado("x.json", {}, list(soltas), [], [], [{"alvo": a} for a in remocoes], list(falas), ouvidas=ouvidas or {})
 
 
-def conferir(texto, **dados):
+def conferir(texto, experimental=False, **dados):
     c = SimpleNamespace(rel=Relatorio())
-    nada_some.conferir_nada_some(c, {"palavras": palavras(texto)}, lido(**dados))
+    with mock.patch.object(nada_some, "experimental", return_value=experimental):
+        nada_some.conferir_nada_some(c, {"palavras": palavras(texto)}, lido(**dados))
     return c.rel.itens
 
 
@@ -117,11 +118,28 @@ class Mutantes(unittest.TestCase):
             self.assertEqual(list(achadas), ["a"])
             self.assertEqual(achadas["a"]["texto"], "w10 w11 w12 w13 w14 w15")
             self.assertEqual(congelar.soltas_ouvidas(ditas, [dict(soltas[0], no_corte_3="00:00.00")])["a"]["texto"], "w0 w1 w2 w3 w4 w5")
+        with self.subTest("experimental: reprovaria, sem mudar o código de saída"):
+            itens = conferir(sem_a_fala, experimental=True)
+            self.assertEqual(estados(itens), ["ok", "experimental", "ok"])
+            self.assertIn("The prompt is not the factory, the repo is.", itens[1]["detalhes"][0])
+            self.assertEqual(estados(conferir(sem_a_solta, experimental=True))[2], "experimental")
+            self.assertEqual(estados(conferir(VIDEO, experimental=True)), ["ok", "ok", "ok"])
+            rel = Relatorio()
+            rel.itens = itens
+            self.assertEqual(rel.falhas(), [])
+            texto = principal.texto_do_relatorio(rel, "v.mp4")
+            self.assertIn("experimental: reprovaria", texto)
+            self.assertIn("1 de travas experimentais reprovariam e não mudam o código de saída.", texto)
+        with self.subTest("o registro marca a trava como experimental"):
+            self.assertTrue(regras.experimental("nada-some"))
+            self.assertFalse(regras.experimental("outra-trava"))
+            self.assertTrue(nada_some.experimental())
         with self.subTest("entrada sem fonte"):
             ap = lido()
             ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
             c = SimpleNamespace(rel=Relatorio())
-            nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
+            with mock.patch.object(nada_some, "experimental", return_value=True):
+                nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
             self.assertEqual(estados(c.rel.itens)[0], "falha")
             self.assertIn("sem fonte", c.rel.itens[0]["detalhes"][0])
 
