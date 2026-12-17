@@ -117,6 +117,7 @@ class LegendaQueSeLe(unittest.TestCase):
             self._blocos(self._seguidas(f"The talk is at {'W' * 60} if you want it."))
         self._quebra_na_pontuacao_e_fora_de_palavra_fraca()
         self._estende_sobre_a_pausa_e_nunca_sobrepoe_o_seguinte()
+        self._emenda_o_vao_curto_e_o_ultimo_bloco_acaba_com_o_video()
         self.test_mutante_bloco_que_nao_da_para_ler_para_a_montagem()
         self.test_sem_pausa_o_bloco_de_0_9_s_fica_como_esta()
         self.test_bloco_curto_se_junta_ao_vizinho_quando_cabe_em_uma_linha()
@@ -165,6 +166,16 @@ class LegendaQueSeLe(unittest.TestCase):
         self.assertGreaterEqual(duracao, 0.8)
         self.assertLess(duracao, 1.1)
         self.assertLessEqual(sem_pausa[0]["fim"], sem_pausa[1]["ini"])
+
+    def _emenda_o_vao_curto_e_o_ultimo_bloco_acaba_com_o_video(self):
+        vao_curto = self._blocos(self._de(5.0, "It works.", 0.2) + self._de(6.3, "Then it ships.", 0.3))
+        self.assertEqual([b["puro"] for b in vao_curto], ["It works.", "Then it ships."])
+        self.assertGreater(vao_curto[1]["ini"] - (vao_curto[0]["ini"] + 1.1), 0.05)
+        self.assertEqual(vao_curto[0]["fim"], vao_curto[1]["ini"])
+        ultimo = self._blocos(self._de(38.9, "Bye now.", 0.2))
+        self.assertGreater(ultimo[0]["ini"] + 1.1, 40.0 / VEL)
+        self.assertLessEqual(ultimo[0]["fim"], 40.0 / VEL)
+        self.assertGreaterEqual(ultimo[0]["fim"] - ultimo[0]["ini"], 0.8)
 
     def test_sem_pausa_o_bloco_de_0_9_s_fica_como_esta(self):
         blocos = self._duas_frases(1.0)
