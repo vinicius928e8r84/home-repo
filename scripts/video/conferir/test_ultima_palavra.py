@@ -22,10 +22,10 @@ def db_em_quadros(blocos, n=1500):
 
 
 def com_cauda(volta, rajada, pausa, **opcoes):
-    fim_da_fala = 290
+    fim_da_fala = opcoes.get("fim_da_fala", 290)
     comeco = fim_da_fala + volta
     fim = comeco + rajada
-    return db_em_quadros([(120, fim_da_fala), (comeco, fim, opcoes.get("nivel", FALA)), (fim + pausa, fim + pausa + 100), *opcoes.get("extras", ())])
+    return db_em_quadros([(opcoes.get("de", 120), fim_da_fala), (comeco, fim, opcoes.get("nivel", FALA)), (fim + pausa, fim + pausa + 100), *opcoes.get("extras", ())])
 
 
 def respiro(primeira, vazio, segunda, pausa):
@@ -50,6 +50,17 @@ def casos():
         ("a última palavra dita mais baixo, 15 dB abaixo do trecho", com_cauda(25, 30, 200, nivel=-35.0), 3.0, "falha"),
         ("um estalo alto de um quadro não muda o nível do trecho", com_cauda(25, 30, 200, extras=((200, 201, 10.0),)), 3.0, "falha"),
         ("o nível é o do trecho, não o do arquivo", com_cauda(25, 30, 200, extras=((800, 1400, 10.0),)), 3.0, "falha"),
+        ("a cauda 24 dB abaixo do nível do trecho é fala", com_cauda(25, 30, 200, nivel=-44.0), 3.0, "falha"),
+        ("a cauda 26 dB abaixo do nível do trecho não é fala", com_cauda(25, 30, 200, nivel=-46.0), 3.0, "ok"),
+        ("trecho de 15% de fala: o nível é o do percentil 90, não o da mediana", com_cauda(25, 30, 200, de=260), 3.0, "falha"),
+        ("três quadros altos em 1,5% do trecho não mudam o nível", com_cauda(25, 30, 200, extras=((150, 153, 10.0),)), 3.0, "falha"),
+        ("a rajada que começa 1 quadro antes do corte tem 61 quadros", com_cauda(9, 61, 200), 3.0, "ok"),
+        ("a rajada que começa 1 quadro antes do corte, com 60 quadros", com_cauda(9, 60, 200), 3.0, "falha"),
+        ("a cauda exatamente 25 dB abaixo do nível do trecho não é fala", com_cauda(25, 30, 200, nivel=-45.0), 3.0, "ok"),
+        ("um resto de 3 quadros é a menor fala que conta", com_cauda(25, 3, 200), 3.0, "falha"),
+        ("vazio de 14 quadros ainda é a mesma rajada", respiro(10, 14, 10, 200), 3.0, "falha"),
+        ("vazio de 15 quadros separa duas rajadas", respiro(10, 15, 10, 200), 3.0, "ok"),
+        ("fim em 2,30 s é o quadro 230, não o 229", com_cauda(44, 30, 200, fim_da_fala=230), 2.3, "falha"),
         ("um resto de 5 quadros da palavra já é cauda", com_cauda(25, 5, 200), 3.0, "falha"),
         ("um respiro de 10 quadros dentro da rajada", respiro(20, 10, 20, 200), 3.0, "falha"),
         ("duas rajadas curtas separadas por 30 quadros: a primeira é seguida de pausa curta", respiro(10, 30, 10, 200), 3.0, "ok"),
@@ -111,6 +122,14 @@ class Cauda(unittest.TestCase):
         item = self.conferir(com_cauda(25, 30, 200), ((1.0, 3.5),))
         self.assertEqual(item["estado"], "ok")
         self.assertIn("1 fins de trecho medidos", item["texto"])
+
+    def test_trecho_sem_duracao_nao_mede(self):
+        self.assertIsNone(ultima_palavra.medir_cauda(com_cauda(25, 30, 200), 3.0, 3.0))
+
+    def test_trecho_fora_do_som_nao_esconde_a_cauda_de_outro(self):
+        item = self.conferir(com_cauda(25, 30, 200), ((1.0, 99.0), (1.0, 3.0)))
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("trecho 2 ", item["detalhes"][0])
 
     def test_sem_a_lista_de_cortes_nao_mede(self):
         c = SimpleNamespace(parte=None, rel=Relatorio())
