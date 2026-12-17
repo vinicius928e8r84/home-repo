@@ -18,6 +18,7 @@
  "etiqueta": {"recheio": "solid", "letra": "black", "tamanho": "m", "escala": 1.2, "altura": 56, "raio": 0.27, "tolerancia_do_raio": 0.03, "folga": 34, "vao": 14, "entre_linhas": 12, "acima": 14, "altura_maxima": 90},
  "barra": {"altura_minima": 80, "razao": 0.2},
  "canto_da_camera": [[1168, 698, 1920, 1080]],
+ "marca_dagua_do_tldraw": [1816, 1040, 1916, 1076],
  "recorte_do_dono": {"nota": "Canto de cima à esquerda do recorte do dono nos 82 trechos da parte 1 v3 (geo.json da montagem); todos vão até a borda de baixo, e 9 em cada 10 até a da direita. A caixa do canto cobre o p10.", "trechos": 82, "mediana": [1334, 712], "p10": [1168, 698], "extremo": [1066, 588]},
  "legenda": [500, 935, 1230, 1025],
  "tinta": {"diferenca": 40, "no_canto_px": 0, "fantasma_px": 12},

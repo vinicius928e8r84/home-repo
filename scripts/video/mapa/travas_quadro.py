@@ -77,7 +77,8 @@ def ocupacao_minima(quadro, estilo):
 
 
 def canto_da_camera(quadro, estilo):
-    embaixo = tinta(quadro, estilo) & mascara(estilo["canto_da_camera"], quadro.shape[:2])
+    forma = quadro.shape[:2]
+    embaixo = tinta(quadro, estilo) & mascara(estilo["canto_da_camera"], forma) & ~mascara([estilo["marca_dagua_do_tldraw"]], forma)
     quantos = int(embaixo.sum())
     if quantos <= estilo["tinta"]["no_canto_px"]:
         return []

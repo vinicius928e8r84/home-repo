@@ -126,6 +126,19 @@ class MutantesDoQuadro(unittest.TestCase):
         self.um(self.achados(trava, pintar(quadro(), (1600, 800, 1, 1), BRANCO)), "1 px do mapa")
         self.um(self.achados(trava, pintar(quadro(), (1600, 800, 10, 10), (53, 53, 53))), "100 px do mapa")
         self.assertEqual(self.achados(trava, pintar(quadro(), (1600, 800, 10, 10), (52, 52, 52))), [])
+        x0, y0, x1, y1 = self.estilo["marca_dagua_do_tldraw"]
+        self.assertEqual(self.estilo["marca_dagua_do_tldraw"], [1816, 1040, 1916, 1076])
+        self.assertEqual(self.achados(trava, pintar(quadro(), (x0, y0, x1 - x0, y1 - y0), BRANCO)), [])
+        self.assertEqual(self.achados(trava, pintar(quadro(), (x0, y0, 1, 1), BRANCO)), [])
+        self.assertEqual(self.achados(trava, pintar(quadro(), (x1 - 1, y1 - 1, 1, 1), BRANCO)), [])
+        for bloco, onde in (((x0 - 1, 1050, 1, 1), "(1815, 1050)"), ((x1, 1050, 1, 1), "(1916, 1050)"),
+                            ((1850, y0 - 1, 1, 1), "(1850, 1039)"), ((1850, y1, 1, 1), "(1850, 1076)")):
+            with self.subTest(colado_na_marca=bloco):
+                self.um(self.achados(trava, pintar(quadro(), bloco, BRANCO)), "1 px do mapa", onde)
+        for peca, onde in (((1600, 800, 10, 10), "(1600, 800)"), ((x0 - 10, y0, 10, 10), "(1806, 1040)")):
+            with self.subTest(peca_com_a_marca=peca):
+                com_marca = pintar(pintar(quadro(), (x0, y0, x1 - x0, y1 - y0), BRANCO), peca, BRANCO)
+                self.um(self.achados(trava, com_marca), "100 px do mapa", onde)
 
     def test_mutante_peca_apagada_antes_do_passo(self):
         escondidas = [("'Brakes'", (250, 592, 218, 88)), ("'checks'", (270.4, 791.4, 87, 35))]

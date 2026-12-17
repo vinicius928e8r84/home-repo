@@ -10,7 +10,7 @@ O padrão do mapa que o dono confirmou em 17/12 (decisão D90): o mapa de antes,
   ```
 
 - O desenho não usa o frame do tldraw. O frame tem a cor dele (12, 12, 12) e a tela do tldraw outra (16, 16, 17), e depois do Shift+1 ou do Shift+2 apareciam as duas. As peças ficam direto na página, na caixa de 1920 x 1080 a partir de (0, 0), e a página que mostra o mapa pinta a tela com o CSS de `desenho.css_da_tela()` (o arquivo `.css`).
-- A caixa da câmera (`canto_da_camera`) cobre o recorte real do dono na parte 1 v3: começa em (1168, 698), o p10 dos 82 recortes, e vai até o canto de baixo à direita. Os números do levantamento ficam em `recorte_do_dono`.
+- A caixa da câmera (`canto_da_camera`) cobre o recorte real do dono na parte 1 v3: começa em (1168, 698), o p10 dos 82 recortes, e vai até o canto de baixo à direita. Os números do levantamento ficam em `recorte_do_dono`. A marca d'água da licença do tldraw é mantida e cai dentro dessa caixa, coberta pelo rosto; `marca_dagua_do_tldraw` (1816, 1040 a 1916, 1076) é a única parte da caixa que `canto-da-camera-livre` ignora.
 - Cada peça leva em `meta` a parte, o papel (`titulo`, `sub`, `etiqueta`, `rotulo`), o passo em que é revelada e a caixa dela em px.
 - `larguras.json` guarda a largura de cada rótulo medida no tldraw; um rótulo novo é estimado e o comando avisa. Em `linhas` vai a linha mais larga de cada texto que quebra; sem ela, a caixa do texto vale a largura inteira da coluna.
 - A etiqueta é um contorno fechado desenhado mais um texto, porque o retângulo do tldraw não aceita o raio do padrão.
