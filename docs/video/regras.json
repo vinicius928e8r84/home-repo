@@ -108,8 +108,8 @@
    "travas": [
     {
      "id": "tela-parada",
-     "issue": 211,
-     "teste": null
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_tela_parada_fora_da_legenda_e_mapa_sem_peca"
     },
     {
      "id": "montar-tela-parada",
@@ -328,8 +328,8 @@
    "travas": [
     {
      "id": "tela-parada",
-     "issue": 211,
-     "teste": null
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_tela_parada_fora_da_legenda_e_mapa_sem_peca"
     },
     {
      "id": "animacao-aprovada",

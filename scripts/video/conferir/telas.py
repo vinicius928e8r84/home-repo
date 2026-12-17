@@ -1,4 +1,5 @@
 from scripts.video.conferir import imagem as img
+from scripts.video.conferir import parada
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.montar.base import ErroDeMontagem
@@ -95,10 +96,7 @@ def conferir_estilo_de_imagem(c, im):
     c.rel.trava("estilo", "4 tela real antes dos 10 s", reais_antes_dos_10s(c, im), "há tela real nos primeiros 10 s")
     if P is not None:
         c.rel.trava("estilo", "4 todo trecho de código com zoom", codigo_sem_zoom(P), "nenhum trecho de código sem zoom")
-    a, b = img.maior_parado(im)
-    c.rel.trava("estilo", "2 imagem inteira muda dentro do limiar de tela do dono", [f"imagem sem mudança por {b - a:.1f} s a partir de {mmss(a)}"] if b - a > lim["maior_sem_mudanca_s"] else [],
-                f"o maior trecho sem mudança mede {b - a:.1f} s, em {mmss(a)}")
-    c.rel.sem_medida("estilo", "2 tela parada, fora da faixa da legenda e o mapa sem peça nova", "a construir (#211): trava `tela-parada`; a medida de quadro inteiro acima conta a troca da legenda como mudança")
+    parada.conferir_tela_parada(c, im)
     preto, congelado = img.quadros_ruins(im)
     ruins = [f"quadro preto por {b - a:.1f} s em {mmss(a)}" for a, b in preto] + [f"câmera congelada por {b - a:.1f} s em {mmss(a)}" for a, b in congelado]
     c.rel.trava("regras", "sem quadro preto nem parado", ruins, "nenhum quadro preto nem imagem de câmera congelada")

@@ -52,7 +52,6 @@
   "imagem": {
     "fracao_minima": 0.25,
     "corrida_minima_s": 0.7,
-    "maior_sem_mudanca_s": 6.0,
     "rostos_minimos": 3,
     "rosto_minimo_s": 1.0,
     "tela_real_ate_s": 10.0,
@@ -145,5 +144,19 @@
   "prosodia": {
     "trechos": 10,
     "trecho_s": 5.0
+  },
+  "parada": {
+    "sem_mudanca_s": 6.0,
+    "mapa_sem_peca_s": 12.0,
+    "faixa_legenda": 0.22,
+    "grade": [
+      16,
+      9
+    ],
+    "celula_fracao": 0.05,
+    "celula_nivel": 20,
+    "telas_de_mapa": [
+      "mapa"
+    ]
   }
 }
