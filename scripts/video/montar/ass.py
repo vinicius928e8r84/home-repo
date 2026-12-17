@@ -2,6 +2,7 @@ import numpy as np
 
 from scripts.video.montar.base import dizer
 from scripts.video.montar.legenda import blocos
+from scripts.video.montar.legenda_largura import largura as largura_do_texto, largura_livre, margens
 from scripts.video.montar.plano import plano
 from scripts.video.montar.tempo import inicio_das_cenas
 
@@ -32,9 +33,9 @@ def _estilos(P):
     centros = sorted({int(t.get("legenda_x", meio)) for t in P.telas.values()} | {meio})
     estilos = []
     for cx in centros:
-        ml, mr = (0, largura - 2 * cx) if cx <= meio else (2 * cx - largura, 0)
+        ml, mr = margens(P.pd, cx)
         estilos.append(f"Style: Fala{cx},{lg.fonte},{lg.tamanho},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,{lg.contorno},{lg.sombra},2,"
-                       f"{ml + lg.margem_lado},{mr + lg.margem_lado},{lg.margem_baixo},1")
+                       f"{ml},{mr},{lg.margem_baixo},1")
     et = P.pd.etiqueta
     estilos.append(f"Style: Cena,{et.fonte},{et.tamanho},&H00FFFFFF,&H00FFFFFF,{et.cor},{et.cor},0,0,0,0,100,100,{et.espacamento},0,3,{et.contorno},0,9,"
                    f"{et.margem_lado},{et.margem_lado},{et.margem_baixo},1")
@@ -72,7 +73,7 @@ def legendas(P):
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "legendas.ass").write_text(cab + "\n".join(ev) + "\n", encoding="utf-8")
     dur = [b["fim"] - b["ini"] for b in bs]
-    maior = max(len(x) for b in bs for x in b["puro"].split(" / "))
+    maior = max(largura_do_texto(b["puro"], P.pd.legenda) for b in bs)
     fortes = sum(b["fortes"] for b in bs)
     mapa = f", {fortes} palavras fortes do mapa de prosodia em destaque" if fortes else ""
-    dizer(f"legendas: {len(bs)} blocos, {np.mean(dur):.2f} s na tela em media (o menor {min(dur):.2f} s), ate {maior} caracteres por linha{mapa}")
+    dizer(f"legendas: {len(bs)} blocos, {np.mean(dur):.2f} s na tela em media (o menor {min(dur):.2f} s), ate {maior:.0f} px por linha (livre: {largura_livre(P.pd):.0f} px){mapa}")

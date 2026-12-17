@@ -96,6 +96,22 @@ class MutantesDasTravas(unittest.TestCase):
             self.assertNotEqual(c.rel.itens[0]["estado"], "aviso")
         self.rodar_todos(test_fala.Texto)
 
+    def test_mutante_legenda_em_uma_linha_dentro_da_largura_livre(self):
+        caso = test_fala.LegendaEmUmaLinha
+        ok = caso("test_blocos_em_uma_linha_e_dentro_da_largura_passam")
+        self.assertEqual(ok.achados(ok.PEDIDO, ok.CURTO), ([], []))
+        quebra = ok.PEDIDO[:3] + ("to be in place before\\Nyou can turn one on.",)
+        forma, _ = ok.achados(quebra, ok.CURTO)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("00:23.16", forma[0])
+        largo = ok.PEDIDO[:3] + (ok.PEDIDO[3] + ", and then the whole factory starts up by itself, every single time we ask it",)
+        forma, _ = ok.achados(largo, ok.CURTO)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("largura livre", forma[0])
+        pausa = ok.achados(("0:00:30.00", "0:00:30.90", "Fala960", "Then I will show you"), ("0:00:33.00", "0:00:34.50", "Fala960", "how it works"))
+        self.assertEqual(len(pausa[1]), 1)
+        self.rodar_todos(caso)
+
     def test_mutante_tela_parada_fora_da_legenda_e_mapa_sem_peca(self):
         sem_mudanca = test_parada.SemMudanca("test_no_limiar_de_6_s_passa_e_um_quadro_a_mais_reprova")
         self.assertEqual(sem_mudanca.primeira(test_parada.parado_com_legenda(6))["estado"], "ok")

@@ -76,17 +76,19 @@ class Pecas(unittest.TestCase):
     def test_particao_da_legenda_respeita_o_teto(self):
         from scripts.video.montar import padrao
         from scripts.video.montar.legenda import partir
+        from scripts.video.montar.legenda_largura import largura
         ws = [{"w": w, "t": i * 0.3, "e": i * 0.3 + 0.2} for i, w in enumerate("the quick brown fox jumps over the lazy dog again".split())]
-        blocos = partir(ws, 20, padrao.carregar())
+        pd = padrao.carregar()
+        blocos = partir(ws, lambda w: 400, pd)
         self.assertGreater(len(blocos), 1)
         self.assertEqual([w for b in blocos for w in b], ws)
-        self.assertTrue(all(sum(len(w["w"]) for w in b) + len(b) - 1 <= 20 for b in blocos))
+        self.assertTrue(all(largura(" ".join(w["w"] for w in b), pd.legenda) <= 400 for b in blocos))
 
     def test_partir_nao_divide_o_que_cabe(self):
         from scripts.video.montar import padrao
         from scripts.video.montar.legenda import partir
         ws = [{"w": "hello", "t": 0.0, "e": 0.3}, {"w": "world", "t": 0.4, "e": 0.7}]
-        self.assertEqual(partir(ws, 46, padrao.carregar()), [ws])
+        self.assertEqual(partir(ws, lambda w: 1800, padrao.carregar()), [ws])
 
     def test_tempo_do_ass(self):
         from scripts.video.montar.ass import ass_t
