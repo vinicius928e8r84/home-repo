@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 import numpy as np
 
 from scripts.video.conferir.base import LIMITES, mmss
@@ -12,7 +14,7 @@ JUNTA = 1e-3
 
 def linhas_com_imagem():
     lim = LIMITES["parada"]
-    return int(round(lim["grade"][1] * (1 - lim["faixa_legenda"])))
+    return round(lim["grade"][1] * (1 - lim["faixa_legenda"]))
 
 
 def quadros_que_mudaram(celulas):
@@ -55,7 +57,7 @@ def esperas_sem_peca(trechos, pecas):
     esperas = []
     for a, b in trechos:
         ts = sorted({a, b, *[t for t in pecas if a < t < b]})
-        esperas += [(y - x, x, y) for x, y in zip(ts, ts[1:])]
+        esperas += [(y - x, x, y) for x, y in pairwise(ts)]
     return esperas
 
 

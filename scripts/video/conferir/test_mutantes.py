@@ -3,7 +3,17 @@ import unittest
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video.conferir import fala, test_bordas, test_compressao, test_cortes, test_fala, test_parada, test_sincronia, test_som, test_telas
+    from scripts.video.conferir import (
+        fala,
+        test_bordas,
+        test_compressao,
+        test_cortes,
+        test_fala,
+        test_parada,
+        test_sincronia,
+        test_som,
+        test_telas,
+    )
     from scripts.video.conferir.base import Relatorio
 
 

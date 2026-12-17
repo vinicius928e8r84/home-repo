@@ -58,7 +58,8 @@ def quadro_cheio(valor=0):
     return np.full((imagem.ALTURA, imagem.LARGURA), valor, np.int16)
 
 
-def bloco(quadro, linha, coluna, quantos, nivel):
+def bloco(quadro, celula, quantos, nivel):
+    linha, coluna = celula
     quadro[linha * 30:(linha + 1) * 30, coluna * 30:(coluna + 1) * 30].flat[:quantos] = nivel
     return quadro
 
@@ -66,7 +67,7 @@ def bloco(quadro, linha, coluna, quantos, nivel):
 @exige_numpy
 class Celulas(unittest.TestCase):
     def fracoes(self, linha, coluna, quantos, nivel):
-        return imagem.fracoes_da_grade(bloco(quadro_cheio(), linha, coluna, quantos, nivel), quadro_cheio())
+        return imagem.fracoes_da_grade(bloco(quadro_cheio(), (linha, coluna), quantos, nivel), quadro_cheio())
 
     def test_a_grade_tem_16_por_9_e_cada_celula_olha_o_seu_pedaco(self):
         f = self.fracoes(1, 2, 46, 30)
