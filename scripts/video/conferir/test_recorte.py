@@ -208,7 +208,10 @@ class Quadros(unittest.TestCase):
         self.assertEqual((medidos, [(t["de"], t["ate"]) for t in trechos]), (9, [(0.0, 0.2), (0.7, 0.9)]))
 
 
-def conferencia(parte=object(), largura=1920, altura=1080):
+PADRAO = SimpleNamespace(telas={})
+
+
+def conferencia(parte=PADRAO, largura=1920, altura=1080):
     sonda = {"streams": [{"codec_type": "audio"}, {"codec_type": "video", "width": largura, "height": altura}]}
     return SimpleNamespace(parte=parte, rel=Relatorio(), video="v.mp4", sonda=lambda: sonda)
 
