@@ -31,6 +31,7 @@ def regras(cenas, perfil=None):
 class PerfilDaParte(unittest.TestCase):
     def test_mutante_perfil_da_parte_reprova(self):
         self.assertEqual(regras(dez(perguntas=0)), {"perfil-pergunta"})
+        self.assertEqual(regras(dez(tamanho=FRASE["p25"])), set())
         self.caso_parte_limpa_passa_e_cada_numero_do_perfil_reprova()
         self.caso_trocar_perguntas_por_afirmacoes_reprova_e_diz_a_parte()
         self.caso_esticar_as_frases_ate_a_mediana_passar_do_teto_reprova()
@@ -114,6 +115,7 @@ class TermoDoDonoFixo(unittest.TestCase):
 
     def test_mutante_termo_fixo_reprova(self):
         self.assertEqual([a.regra for a in self.achados("So you build the swarm.")], ["termo-fixo"])
+        self.assertEqual(self.achados("So the superfleet and the swarmed fleets win."), [])
         self.caso_termo_fixo_reprova_e_diz_a_forma_certa()
         self.caso_a_forma_nao_casa_pedaco_de_outra_palavra_nem_ignora_maiusculas()
         self.caso_a_lista_vem_do_arquivo()

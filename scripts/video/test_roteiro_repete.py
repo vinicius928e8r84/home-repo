@@ -18,6 +18,9 @@ class ExplicacaoRepetida(unittest.TestCase):
     def test_mutante_duplicar_a_explicacao_em_outra_cena_reprova_e_diz_os_dois_pontos(self):
         cenas = [cena(1, EXPLICACAO), cena(2, "Look.", EXPLICACAO)]
         achado = roteiro_repete.repetidos(cenas)[0]
+        reescrita = "So, deleting the module shows if the complexity disappears or returns inside every single caller, okay."
+        self.assertEqual(roteiro_repete.repetidos([cena(1, EXPLICACAO), cena(2, reescrita)])[0].regra, "roteiro-repetido")
+        self.assertEqual(roteiro_repete.trios_do_texto(["Delete the module, and see the complexity."]), roteiro_repete.trios_do_texto(["Delete this module, then see that complexity."]))
         self.assertEqual((achado.onde, achado.regra), ("c2-p2", "roteiro-repetido"))
         self.assertIn("c1-p1 (cena 1)", achado.detalhe)
         self.assertIn("100%", achado.detalhe)
@@ -50,6 +53,7 @@ class UmVideoSo(unittest.TestCase):
     def test_mutante_part_two_reprova_com_a_frase_e_o_ponto(self):
         achado = self.achados("Now, in part two, we build it.")[0]
         self.assertEqual((achado.onde, achado.regra), ("c1-p1", "um-video-so"))
+        self.assertEqual(self.achados("Run the counterpart two times."), [])
         self.assertIn("'part two'", achado.detalhe)
         self.assertIn("Now, in part two, we build it.", achado.detalhe)
 
