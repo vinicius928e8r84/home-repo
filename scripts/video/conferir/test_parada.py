@@ -96,6 +96,21 @@ class Celulas(unittest.TestCase):
         self.assertEqual(parada.quadros_que_mudaram(ultima).tolist(), [True])
         self.assertEqual(parada.quadros_que_mudaram(primeira_da_legenda).tolist(), [False])
 
+    def lidos(self, niveis):
+        dados = b"".join(np.full(imagem.LARGURA * imagem.ALTURA * 3, n, np.uint8).tobytes() for n in niveis)
+        falso = SimpleNamespace(stdout=io.BytesIO(dados), wait=lambda: 0)
+        with mock.patch.object(imagem.subprocess, "Popen", return_value=falso):
+            return imagem.amostrar("x.mp4", {}, TAXA)["celulas"]
+
+    def test_cada_quadro_e_comparado_com_o_anterior_e_nao_com_o_primeiro(self):
+        deriva = self.lidos([0, 15, 30, 45, 60])
+        self.assertEqual(float(deriva.max()), 0.0)
+        self.assertEqual(parada.quadros_que_mudaram(deriva).tolist(), [False] * 5)
+        degrau = self.lidos([0, 0, 30, 30, 0])
+        self.assertEqual(parada.quadros_que_mudaram(degrau).tolist(), [False, False, True, False, True])
+        volta = self.lidos([0, 30, 0, 0])
+        self.assertEqual(parada.quadros_que_mudaram(volta).tolist(), [False, True, True, False])
+
     def test_o_primeiro_quadro_nao_tem_anterior_e_os_seguintes_levam_a_grade(self):
         def bruto(f):
             return f.astype(np.uint8).repeat(3).tobytes()

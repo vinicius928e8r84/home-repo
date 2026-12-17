@@ -111,4 +111,7 @@ class MutantesDasTravas(unittest.TestCase):
         zoom = sem_peca.mapa_com_zoom(60)
         self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1))["estado"], "falha")
         self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1, 12, 24, 36, 48))["estado"], "ok")
+        celulas = test_parada.Celulas("test_cada_quadro_e_comparado_com_o_anterior_e_nao_com_o_primeiro")
+        self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
+        self.assertEqual(float(celulas.lidos([0, 0, 30]).max()), 1.0)
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
