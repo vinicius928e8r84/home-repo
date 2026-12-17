@@ -1,0 +1,15 @@
+{
+ "parte": "parte-1-v4",
+ "decisoes": [
+  {"id": "frase-1", "categoria": "take", "chave": "parte-1:frase-1", "proposta": "Neon modo A, t9: 577,35-583,1", "escolha": "Neon modo A, t9: 577,35-583,1", "motivo": "X (todos)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-2", "categoria": "take", "chave": "parte-1:frase-2", "proposta": "Neon modo A, t7: 585,35-592,3", "escolha": "Neon modo A, t7: 585,35-592,3", "motivo": "Y (Gemini B, Gemini A, Astra com vídeo)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-3", "categoria": "take", "chave": "parte-1:frase-3", "proposta": "Neon modo A, t10: 530,85-538,3", "escolha": "Z (Gemini B): 142,65-149,56", "motivo": "Z (Gemini B)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-4", "categoria": "take", "chave": "parte-1:frase-4", "proposta": "Neon modo A, t3: 619,05-624,1", "escolha": "Neon modo A, t3: 619,05-624,1", "motivo": "X (todos)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-5", "categoria": "take", "chave": "parte-1:frase-5", "proposta": "Neon modo A, t4: 632,05-638,5", "escolha": "Neon modo A, t4: 632,05-638,5", "motivo": "Y (Gemini A)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-6", "categoria": "take", "chave": "parte-1:frase-6", "proposta": "Neon modo A, t4: 782,35-790,3", "escolha": "Neon modo A, t4: 782,35-790,3", "motivo": "Y (Gemini B, Gemini A)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-7", "categoria": "take", "chave": "parte-1:frase-7", "proposta": "Neon modo A, t3: 810,85-816,5", "escolha": "Neon modo A, t3: 810,85-816,5", "motivo": "Y (Gemini A)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-8", "categoria": "take", "chave": "parte-1:frase-8", "proposta": "Neon modo A, t3: 355,85-360,3", "escolha": "emenda pedida pelo dono, final de X + segunda parte de Y: 849,19-857,46 + 356,4-359,37", "motivo": "nenhuma das duas serve: emenda de duas tentativas, pedido do dono em 15/12", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-9", "categoria": "take", "chave": "parte-1:frase-9", "proposta": "Neon modo A, t5: 419,35-428,8", "escolha": "Neon modo A, t5: 419,35-428,8", "motivo": "X (Gemini B, Gemini A)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"},
+  {"id": "frase-10", "categoria": "take", "chave": "parte-1:frase-10", "proposta": "Neon modo A, t4: 876,85-881,3", "escolha": "X (Gemini B): 441-445,54", "motivo": "X (Gemini B)", "origem": "dono", "fonte": "gemini-teste/votos-dono-1512.md"}
+ ]
+}

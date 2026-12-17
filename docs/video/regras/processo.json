@@ -96,7 +96,8 @@
     {
      "id": "decisao-do-dono",
      "issue": 223,
-     "teste": null
+     "experimental": true,
+     "teste": "scripts/video/test_decisao.py::Mutantes.test_mutante_pergunta_aberta_sem_decisao_reprova_e_a_decidida_passa_ou_se_reaproveita"
     }
    ]
   }
