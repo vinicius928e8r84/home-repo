@@ -41,7 +41,7 @@ next_step: fim
 
 
 def mapa_limpo():
-    return [{"cena": 1, "titulo": "Hook", "tela": "Mapa, quadro 1", "pontos": [ponto(PERGUNTA), ponto(LIMPA)]}]
+    return [{"cena": 1, "titulo": "Hook", "tela": "Map, frame 1", "pontos": [ponto(PERGUNTA), ponto(LIMPA)]}]
 
 
 def prosodia_limpa():

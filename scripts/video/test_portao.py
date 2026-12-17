@@ -66,8 +66,10 @@ class Selo(unittest.TestCase):
     def test_mapa_sem_prosodia_acusa_cada_frase(self):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = gravar_json(pasta, "mapa_fala.json", mapa_limpo())
-            selo = portao.selo_do_mapa(caminho)
+            selo = portao.selo_do_mapa(caminho, completa=True)
+            padrao = portao.selo_do_mapa(caminho)
         self.assertEqual(selo["por_regra"], {"prosodia": 2})
+        self.assertEqual(padrao["acusacoes"], 0)
 
     def test_comando_limpo_sai_com_zero_e_grava_o_selo(self):
         with tempfile.TemporaryDirectory() as pasta:

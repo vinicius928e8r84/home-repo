@@ -26,6 +26,9 @@ def erros_da_rodada(linha):
         erros.append("rodada: número inteiro a partir de 1")
     if not e_inteiro(linha.get("comentarios")) or linha["comentarios"] < 0:
         erros.append("comentarios: número inteiro, zero ou mais")
+    for campo in ("audio", "contexto"):
+        if linha.get(campo) is not None and not (isinstance(linha[campo], str) and linha[campo].strip()):
+            erros.append(f"{campo}: texto com o caminho ou o resumo de onde a rodada nasceu (o áudio e o contexto que o dono deu)")
     saiu, respondeu = instante(linha.get("saiu")), instante(linha.get("respondeu"))
     for campo, valor in (("saiu", saiu), ("respondeu", respondeu)):
         if valor is None:

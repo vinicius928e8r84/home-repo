@@ -44,6 +44,9 @@ O dono ainda **não confirmou** estes números. Os de voz saem da fala dele, med
 | `apoio-por-cena`: palavra de apoio (so, just, okay, now, right) | toda cena tem uma | `perfil-de-voz` (#233) |
 | `folego`: palavras sem pausa de 0,3 s | até o p90 dele (14) | `perfil-de-voz` (#233) |
 | `repeticao-do-roteiro`: trios de palavras de conteúdo divididos entre pontos de cenas diferentes | até 50%, com 3 trios ou mais no ponto | `roteiro-sem-repeticao` (#234) |
+| `linhas-da-faixa`: linhas de 60 letras que um ponto ocupa na faixa embaixo da câmera (o dono pediu 3 a 6; só o excesso é acusado, ponto curto não é defeito) | até 6 | `faixa-legivel` (#236, experimental) |
+| `portugues-no-mapa`: palavras de função do português num título, tela ou frase | menos de 5%, e nenhuma letra própria do português (ã, õ, ç, acentos) | `mapa-em-ingles` (#236) |
+| `termos-novos-por-ponto`: termos do glossário cuja primeira fala cai no mesmo ponto | no máximo 1 | `passo-novo-por-ponto` (#237, experimental) |
 
 O `aceleracao-teto` é o único número do #251 que o dono disse. A mediana e os limites da troca saíram da v3 (a base de 1,09 em todos os trechos; 61 emendas entre passadas, com 0,40 s de pausa no mínimo, o volume variando até 4,6 dB e o tom de sala até 8,5 dB entre os dois lados) e valem até ele calibrar. A `bloco-trocado-na-pausa` é experimental: diz "experimental: reprovaria" e não muda o código de saída.
 

@@ -1,6 +1,7 @@
 import unittest
+from unittest import mock
 
-from scripts.video import voz
+from scripts.video import voz, voz_novas
 
 PERGUNTA = "So look at this, do you see it?"
 TERMO = {"word": "callers", "respell": "KAW-lerz", "saida_segura": "the files that use it"}
@@ -8,27 +9,42 @@ TERMO = {"word": "callers", "respell": "KAW-lerz", "saida_segura": "the files th
 
 def entrada(frase, **mudancas):
     primeira = frase.split()[0].strip(",.?").lower()
-    return {"frase": frase, "forte": [primeira], "blocos": [frase], "entonacao": "desce", "intencao": "conversacional", **mudancas}
+    ligacoes = [list(par) for par in voz_novas.ligacoes_possiveis(frase)[:1]]
+    return {"frase": frase, "forte": [primeira], "blocos": [frase], "entonacao": "desce", "intencao": "conversacional", "ligacoes": ligacoes, **mudancas}
 
 
 def ponto(*frases, termos=()):
     return {"modelo": list(frases), "ponte": None, "en": {"say": list(termos)}}
 
 
-def regras_do(pontos, prosodia=None, tela="Mapa, quadro 1"):
+def resultado_do(pontos, prosodia=None, tela="Map, frame 1", **opcoes):
     frases = [frase for p in pontos for frase in p["modelo"]]
     prosodia = prosodia if prosodia is not None else [entrada(frase) for frase in frases]
-    mapa = [{"cena": 1, "titulo": "Hook", "tela": tela, "pontos": list(pontos)}]
-    return {achado.regra for achado in voz.conferir(mapa, prosodia=prosodia).achados if not achado.regra.startswith("perfil-")}
+    mapa = [{"cena": 1, "titulo": opcoes.get("titulo", "Hook"), "tela": tela, "pontos": list(pontos)}]
+    return voz.conferir(mapa, prosodia=prosodia, completa=opcoes.get("completa", False))
+
+
+def regras_do(pontos, prosodia=None, tela="Map, frame 1", completa=True):
+    resultado = resultado_do(pontos, prosodia, tela, completa=completa)
+    return {achado.regra for achado in resultado.achados if not achado.regra.startswith("perfil-")}
+
+
+def experimentais_do(pontos, prosodia=None, tela="Map, frame 1", titulo="Hook"):
+    resultado = resultado_do(pontos, prosodia, tela, titulo=titulo)
+    return {achado.regra for achado in resultado.experimentais if not achado.regra.startswith("perfil-")} - {"faixa"}
+
+
+def sem_as_marcas(entrada_):
+    return {k: v for k, v in entrada_.items() if k not in ("forte", "blocos", "entonacao", "intencao")}
 
 
 def detalhes_de(regra, frase):
-    mapa = [{"cena": 1, "titulo": "Hook", "tela": "Mapa, quadro 1", "pontos": [ponto(PERGUNTA), ponto(frase)]}]
-    return {achado.detalhe for achado in voz.conferir(mapa, prosodia=[entrada(PERGUNTA), entrada(frase)]).achados if achado.regra == regra}
+    mapa = [{"cena": 1, "titulo": "Hook", "tela": "Map, frame 1", "pontos": [ponto(PERGUNTA), ponto(frase)]}]
+    return {achado.detalhe for achado in voz.conferir(mapa, prosodia=[entrada(PERGUNTA), entrada(frase)], completa=True).achados if achado.regra == regra}
 
 
 def com_a_base(*frases, termos=()):
-    return regras_do([ponto(PERGUNTA), ponto(*frases, termos=termos)])
+    return regras_do([ponto(PERGUNTA), ponto(*frases, termos=termos)], [entrada(PERGUNTA), *[entrada(f) for f in frases]])
 
 
 LIMPA = "And then you open the repo, so you see every file."
@@ -83,14 +99,92 @@ class MutantesDoRoteiro(unittest.TestCase):
         self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, blocos=["So you build"])]), {"prosodia"})
         self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, blocos=[])]), {"prosodia"})
         self.assertEqual(regras_do(base, [entrada(PERGUNTA)]), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA)], completa=False), set())
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), sem_as_marcas(entrada(frase))], completa=False), set())
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, forte=["zebra"])], completa=False), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, ligacoes=[["so", "zebra"]])], completa=False), {"prosodia"})
 
     def test_mutante_termo_sem_dica_de_pronuncia_reprova(self):
         self.assertEqual(com_a_base(LIMPA, termos=[{**TERMO, "respell": ""}]), {"termo"})
         self.assertEqual(com_a_base(LIMPA, termos=[{**TERMO, "saida_segura": ""}]), {"termo"})
 
     def test_mutante_frase_sem_tela_reprova(self):
-        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Mapa, quadro 1"), set())
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Map, frame 1"), set())
         self.assertEqual(regras_do([ponto(PERGUNTA)], tela=""), {"tela"})
+
+    def test_mutante_frase_com_ligacao_sem_marca_reprova(self):
+        sem = [entrada(PERGUNTA, ligacoes=[])]
+        self.assertEqual(experimentais_do([ponto(PERGUNTA)], sem), {"ligacao"})
+        self.assertEqual(experimentais_do([ponto(PERGUNTA)], [entrada(PERGUNTA)]), set())
+        self.assertEqual(experimentais_do([ponto(PERGUNTA)], []), {"ligacao"})
+        self.assertEqual(regras_do([ponto(PERGUNTA)], sem, completa=False), set())
+        sem_ligacao = "So you do see it, do you?"
+        self.assertEqual(voz_novas.ligacoes_possiveis(sem_ligacao), [])
+        self.assertEqual(experimentais_do([ponto(sem_ligacao)], [entrada(sem_ligacao)]), set())
+        self.assertEqual(voz_novas.ligacoes_possiveis("Look at this"), [("look", "at")])
+        self.assertEqual(voz_novas.ligacoes_possiveis("So you look, and see the file"), [])
+        self.assertEqual(voz_novas.ligacoes_possiveis("So you look. And see the file"), [])
+        self.assertEqual(voz_novas.ligacoes_possiveis("Click the file, open it"), [("open", "it")])
+        with mock.patch.object(voz.registro, "experimental", return_value=False):
+            self.assertEqual(regras_do([ponto(PERGUNTA)], sem, completa=False), {"ligacao", "faixa"})
+
+    def test_mutante_ponto_que_nao_cabe_na_faixa_reprova(self):
+        tres = [PERGUNTA, "And then you open the repo, so you see every file in the folder.", "So you read the files one by one, and you pick the best one."]
+        self.assertEqual(voz_novas.linhas_da_faixa(tres), 4)
+        self.assertNotIn("faixa", [a.regra for a in resultado_do([ponto(*tres)]).experimentais])
+        longo = [*tres, "And then you open the repo, so you see every file in the folder.", "So you read the files one by one, and you pick the best one.", "And then you open the repo, so you see every file in the folder."]
+        self.assertEqual(voz_novas.linhas_da_faixa(longo), 9)
+        self.assertEqual([a.regra for a in resultado_do([ponto(*longo)]).experimentais if a.regra == "faixa"], ["faixa"])
+        curto = [entrada(PERGUNTA)]
+        self.assertEqual(voz_novas.linhas_da_faixa([PERGUNTA]), 1)
+        self.assertEqual([a.regra for a in resultado_do([ponto(PERGUNTA)], curto).experimentais if a.regra == "faixa"], ["faixa"])
+        achados = voz_novas.faixa("c1-p1", [PERGUNTA])
+        self.assertEqual([a.regra for a in achados], ["faixa"])
+        self.assertIn("abaixo de 3", achados[0].detalhe)
+        seis = ["word " * 11] * 6
+        self.assertEqual(voz_novas.linhas_da_faixa(seis), 6)
+        self.assertEqual(voz_novas.faixa("c1-p1", seis), [])
+        self.assertEqual(len(voz_novas.faixa("c1-p1", seis + ["word"])), 1)
+        self.assertEqual(len(voz_novas.faixa("c1-p1", ["word " * 11] * 2)), 1)
+        self.assertEqual(voz_novas.faixa("c1-p1", ["word " * 11] * 3), [])
+        self.assertNotIn("faixa", regras_do([ponto(*longo)], completa=False))
+        with mock.patch.object(voz.registro, "experimental", return_value=False):
+            self.assertIn("faixa", regras_do([ponto(*longo)], completa=False))
+
+    def test_mutante_texto_em_portugues_reprova(self):
+        em_ingles = regras_do([ponto(PERGUNTA)], tela="Map, frame 1")
+        self.assertEqual(em_ingles, set())
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Mapa, quadro 1"), {"ingles"})
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Quadro do mapa"), {"ingles"})
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Tela não aberta"), {"ingles"})
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Camera"), set())
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Terminal"), set())
+        self.assertEqual(regras_do([ponto(PERGUNTA)], tela="Map, frame 1" if True else ""), set())
+        self.assertEqual(resultado_do([ponto(PERGUNTA)], titulo="Abertura da cena").achados[0].regra, "ingles")
+        self.assertEqual(com_a_base("So you open the repo, but você não vê nada."), {"ingles"})
+        self.assertEqual(com_a_base("So you open the repo, and you see the café menu."), {"ingles"})
+        self.assertTrue(voz_novas.e_portugues("Isso não é uma tela"))
+        self.assertFalse(voz_novas.e_portugues(""))
+        self.assertEqual(voz_novas.ingles("c1", "a tela", None), [])
+        self.assertEqual(voz_novas.ingles("c1", "a tela", ""), [])
+        com_tela_do_ponto = {**ponto(PERGUNTA), "tela": "Tela em português"}
+        self.assertEqual(regras_do([com_tela_do_ponto]), {"ingles"})
+
+    def test_mutante_forma_cheia_que_ele_diria_reduzida_reprova(self):
+        for cheia, curta in (("you want to see it", "wanna"), ("you are going to see it", "gonna"), ("you got to see it", "gotta"), ("let me show you", "lemme"),
+                             ("you give me the file", "gimme"), ("I don't know why", "dunno"), ("it is kind of fast", "kinda"), ("it is sort of fast", "sorta"),
+                             ("you run out of ideas", "outta"), ("you have a lot of files", "lotta"), ("you have lots of files", "lotta")):
+            achados = voz_novas.reducoes("c1-p1", f"So {cheia}.")
+            self.assertEqual([a.regra for a in achados], ["reducao"], cheia)
+            self.assertIn(f"'{curta}'", achados[0].detalhe, cheia)
+            self.assertEqual(experimentais_do([ponto(PERGUNTA), ponto(f"So {cheia}.")], [entrada(PERGUNTA), entrada(f"So {cheia}.")]) & {"reducao"}, {"reducao"}, cheia)
+        for passa in ("So you wanna see it.", "So you want the file.", "So you want to the file.", "So you are going to the repo.", "So you are going to a repo.", "It is a kind of file.",
+                      "It is a sort of file.", "You run out of memory.", "You have got to the end.", "So you use `want to` here.", "So you run /codebase-design now.",
+                      "So you say \"let me\" now.", "So you don't know it.", "So you gimme the file.", "So you lemme in."):
+            self.assertEqual(voz_novas.reducoes("c1-p1", passa), [], passa)
+        self.assertEqual(regras_do([ponto(PERGUNTA), ponto("So you want to see it.")]) & {"reducao"}, set())
+        with mock.patch.object(voz.registro, "experimental", return_value=False):
+            self.assertIn("reducao", regras_do([ponto(PERGUNTA), ponto("So you want to see it.")]))
 
 
 if __name__ == "__main__":

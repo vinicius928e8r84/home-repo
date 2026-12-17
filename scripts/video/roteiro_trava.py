@@ -3,7 +3,7 @@ import os
 import sys
 
 from scripts.freios import saida_utf8
-from scripts.video import roteiro_cenas, roteiro_repete, roteiro_termos
+from scripts.video import regras, roteiro_cenas, roteiro_passos, roteiro_repete, roteiro_termos
 
 USO = """Confere o roteiro de uma parte: termo explicado antes do uso, explicação que não se repete e um vídeo só.
 
@@ -13,11 +13,22 @@ O glossário (--termos; padrão: parte-N-termos.json ou termos.json ao lado do r
 A definição é a frase exata do roteiro; "ja_explicado": true marca o termo que um trecho anterior do vídeo já explicou.
 O fecho da parte (cena marcada "fecho": true, ou de nome que começa com Recap) fica fora da conta de repetição.
 
+Uma acusação experimental (mais de 1 termo novo no mesmo ponto: o dono mostra só o próximo passo) sai em "experimental: reprovaria" e não muda o código de saída.
+
 Sai com 0 sem nenhuma acusação e com 1 quando há alguma."""
 
 
 def conferir(cenas, entradas):
     return roteiro_termos.conferir(cenas, entradas) + roteiro_repete.repetidos(cenas) + roteiro_repete.falas_em_partes(cenas)
+
+
+TRAVA_DO_PASSO = "passo-novo-por-ponto"
+
+
+def separar(cenas, entradas):
+    achados = conferir(cenas, entradas)
+    passos = roteiro_passos.novos_por_ponto(cenas, entradas)
+    return (achados, passos) if regras.experimental(TRAVA_DO_PASSO) else (achados + passos, [])
 
 
 def glossario_ao_lado(roteiro):
@@ -34,9 +45,12 @@ def main(argv=None):
     argumentos = analisador.parse_args(argv)
     cenas = roteiro_cenas.ler(argumentos.roteiro)
     entradas = roteiro_termos.ler_glossario(argumentos.termos or glossario_ao_lado(argumentos.roteiro))
-    achados = conferir(cenas, entradas)
+    achados, experimentais = separar(cenas, entradas)
     sys.stdout.write(f"{len(roteiro_cenas.frases_de(cenas))} frases; {len(entradas)} termos no glossário; ACUSAÇÕES: {len(achados)}\n")
     sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in achados))
+    if experimentais:
+        sys.stdout.write(f"experimental: reprovaria: {len(experimentais)} acusações (não mudam o código de saída)\n")
+        sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in experimentais))
     return 1 if achados else 0
 
 

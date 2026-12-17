@@ -25,18 +25,18 @@ Um exemplo que o dono deu, para a direção e não para copiar:
 
 Cada frase escrita do roteiro tem um mapa de prosódia, que diz como ela soa:
 
-- a **palavra forte**, uma ou duas por frase;
-- os **blocos**: os trechos que se dizem num fôlego, e a pausa entre eles;
-- a **entonação**: se a voz sobe ou desce no fim, e onde há pergunta, lista ou contraste;
-- a **emoção** da frase (empolgado, irônico, sério);
-- as **ligações** e as reduções da fala corrida (connected speech): onde duas palavras se juntam, onde um som cai, "gonna", "'em";
+- as **ligações** e as reduções da fala corrida (connected speech): onde duas palavras se juntam, onde um som cai, "gonna", "'em". **É a única marca obrigatória** (voto do dono de 17/12: "só precisa mesmo do Connected Speech");
+- a **palavra forte**, uma ou duas por frase (desligada por padrão);
+- os **blocos**: os trechos que se dizem num fôlego, e a pausa entre eles (desligados por padrão);
+- a **entonação**: se a voz sobe ou desce no fim, e onde há pergunta, lista ou contraste (desligada por padrão);
+- a **emoção** da frase (empolgado, irônico, sério) (desligada por padrão);
 - os **sons-alvo**: a consoante final, a vogal e as terminações "s" e "ed" que pedem cuidado;
 - os **termos difíceis** da parte, cada um com dica de pronúncia e **saída segura**: outra forma de dizer a mesma coisa ("the files that call it" no lugar de "callers").
 
 O mapa nasce assim:
 
 1. Uma IA propõe o mapa, uma vez por roteiro, pela assinatura.
-2. `voz` confere por código que ele está completo: toda frase tem palavra forte, blocos que cobrem a frase inteira, entonação e emoção.
+2. `voz` confere por código as marcas que vierem (palavra forte que está na frase, blocos que a refazem, entonação e emoção da lista) e acusa, como experimental, a frase com ligação possível e nenhuma marcada. `voz --prosodia-completa` volta a exigir todas as marcas em toda frase (a chave que liga a palavra forte e as setas de entonação).
 3. O dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`.
 
 Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. Mudar o mapa depois de aprovado pede nova aprovação do dono.
