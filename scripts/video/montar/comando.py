@@ -29,7 +29,6 @@ def _decisoes(P, seguir):
 def _tudo(P, seguir):
     if _modulo("regras").regras(P) and not seguir:
         raise ErroDeMontagem("ha violacao das regras do dono: veja regras.md; para montar mesmo assim, --seguir")
-    _decisoes(P, seguir)
     _modulo("plano").plano(P, falar=True)
     _modulo("geo").geo(P)
     _modulo("video").video(P)
@@ -75,6 +74,8 @@ def executar(P, comando, extras, seguir=False):
     falta = [f.nome for f in P.fontes.values() if not (f.pasta / "palavras.json").exists()]
     if falta:
         raise ErroDeMontagem(f"rode antes: preparar (faltam {len(falta)} originais, o primeiro e {falta[0]})")
+    if comando == "tudo":
+        _decisoes(P, seguir)
     return _despachar(P, comando, extras, seguir)
 
 

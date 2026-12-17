@@ -100,7 +100,7 @@ class Mutantes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raiz:
             pasta = Path(raiz) / decisao.PASTA_DAS_DECISOES / "parte-9"
             pasta.mkdir(parents=True)
-            P = SimpleNamespace(raiz=Path(raiz), nome="parte-9")
+            P = SimpleNamespace(raiz=Path(raiz), nome="parte-9", fontes={})
             with mock.patch("scripts.video.regras.experimental", return_value=False):
                 comando._decisoes(P, False)
             escrever_pasta(pasta, [item("a", 0.1), item("b", 0.99)])
@@ -123,7 +123,7 @@ class Mutantes(unittest.TestCase):
             modulos.regras.return_value = 0
             with mock.patch("scripts.video.regras.experimental", return_value=False), mock.patch.object(comando, "_modulo", return_value=modulos):
                 with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ErroDeMontagem):
-                    comando._tudo(P, False)
+                    comando.executar(P, "tudo", [], False)
                 modulos.plano.assert_not_called()
             (pasta / decisao.PERGUNTAS).write_text("{", encoding="utf-8")
             with mock.patch("scripts.video.regras.experimental", return_value=False), contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ErroDeMontagem):
