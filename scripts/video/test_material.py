@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import os
 import tempfile
 import unittest
@@ -65,6 +66,7 @@ class Trava(Base):
         self.assertEqual(material.fontes_ausentes(PADRAO, True, FONTES), [])
         self.assertEqual(material.fontes_ausentes(PADRAO, False, FONTES - {"shantell sans"}), [])
 
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "sem PIL, a pasta de fontes não é lida")
     def test_a_pasta_de_fontes_do_repositorio_conta_como_instalada(self):
         self.assertIn("shantell sans", material.nomes_da_pasta(material.PASTA_DAS_FONTES))
         self.assertEqual(material.nomes_da_pasta(os.path.join(self.pasta.name, "nao-existe")), set())

@@ -24,8 +24,8 @@ def peca_do_motion(m, vel):
             "els": [elemento_em_segundos(e, vel) for e in m["els"]]}
 
 
-def peca_da_revelacao(cena, r, inicio, fim, vel):
-    return {"nome": f"revelação do mapa da cena {cena}", "cena": cena, "a": inicio / vel, "b": fim / vel, "painel": None, "revelacao": True,
+def peca_da_revelacao(cena, r, janela, vel):
+    return {"nome": f"revelação do mapa da cena {cena}", "cena": cena, "a": janela[0] / vel, "b": janela[1] / vel, "painel": None, "revelacao": True,
             "els": [{"t": e["t"] / vel, "fim": None, "dur": 0.0, "e": e} for e in r["els"]]}
 
 
@@ -40,7 +40,7 @@ def pecas_declaradas(P):
         inicio, fim = inicio_das_cenas(segs), fim_das_cenas(segs, fps)
         for cena, r in revelacoes(P).items():
             if r.get("aprovado"):
-                achadas.setdefault(r["aprovado"], []).append(peca_da_revelacao(cena, r, inicio[cena], fim[cena], vel))
+                achadas.setdefault(r["aprovado"], []).append(peca_da_revelacao(cena, r, (inicio[cena], fim[cena]), vel))
     except ErroDeMontagem as erro:
         raise ErroDeConferencia(f"não consegui montar o plano para achar as peças aprovadas: {erro}") from erro
     return achadas

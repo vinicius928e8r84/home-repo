@@ -32,16 +32,20 @@ def materiais_da_entrada(nome, entrada):
     return achados
 
 
+def juntar(juntos, material):
+    visto = juntos.setdefault((material.arquivo, material.sha256), material)
+    if visto is not material:
+        visto.usado_em += material.usado_em
+        visto.de_onde = visto.de_onde or material.de_onde
+
+
 def materiais_do_aprovado(animacoes, visuais):
     juntos = {}
     for lista, entradas in (("animacoes", animacoes), ("visuais", visuais)):
         for posicao, entrada in enumerate(entradas):
             nome = aprovado.nome_da_entrada(lista, entrada, posicao)
             for material in materiais_da_entrada(nome, entrada):
-                visto = juntos.setdefault((material.arquivo, material.sha256), material)
-                if visto is not material:
-                    visto.usado_em += material.usado_em
-                    visto.de_onde = visto.de_onde or material.de_onde
+                juntar(juntos, material)
     return list(juntos.values())
 
 

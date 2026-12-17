@@ -23,8 +23,9 @@ def elemento(t, fim=None):
     return {"t": t, "fim": fim, "dur": 0.3, "e": {"x": 100, "y": 100, "centro": False, "d": {"largura": 200, "altura": 100}}}
 
 
-def peca(a=2.0, b=8.0, tempos=(2.5, 4.0, 5.0), painel=None, revelacao=False, nome="caixa"):
-    return {"nome": nome, "cena": 1, "a": a, "b": b, "painel": painel, "revelacao": revelacao, "els": [elemento(t) for t in tempos]}
+def peca(a=2.0, b=8.0, tempos=(2.5, 4.0, 5.0), **extras):
+    return {"nome": extras.get("nome", "caixa"), "cena": 1, "a": a, "b": b, "painel": extras.get("painel"), "revelacao": extras.get("revelacao", False),
+            "els": [elemento(t) for t in tempos]}
 
 
 ITEM = {"id": "tres-partes", "cena": 1, "deixa": "the three parts together", "min_s": 5.0, "assenta_s": 1.5}
@@ -44,7 +45,8 @@ def achar(pecas, item=None, texto=FALA, area=mudando):
         return animacao_aprovada.achados_do_item(c, item or ITEM, pecas, fluxo_de(texto))
 
 
-def conferir(declaradas, itens=(ITEM,), remocoes=(), texto=FALA, experimental=False):
+def conferir(declaradas, itens=(ITEM,), remocoes=(), **extras):
+    texto, experimental = extras.get("texto", FALA), extras.get("experimental", False)
     c = SimpleNamespace(rel=Relatorio(), video="v.mp4", parte=SimpleNamespace(raiz="."), lembrar=lambda _chave, faz: declaradas)
     lido = aprovado.Aprovado("x.json", {}, [], list(itens), [], [{"alvo": a} for a in remocoes], [])
     with mock.patch.object(area_da_peca, "fracao_que_mudou", mudando), mock.patch.object(animacao_aprovada, "experimental", return_value=experimental):

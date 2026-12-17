@@ -141,12 +141,15 @@ def etapa_da_fala(c, op):
     return ouvido
 
 
+def sem_aprovado(c):
+    for grupo, nome in (("aprovado", "nada some: as falas aprovadas estão no vídeo"), ("material", material_presente.NOME), ("animacoes", animacao_aprovada.NOME)):
+        if c.quer(grupo):
+            c.rel.sem_medida(grupo, nome, "passe --aprovado roteiro/aprovado.json")
+
+
 def etapa_do_aprovado(c, op, ouvido):
     if not op.aprovado:
-        for grupo, nome in (("aprovado", "nada some: as falas aprovadas estão no vídeo"), ("material", material_presente.NOME), ("animacoes", animacao_aprovada.NOME)):
-            if c.quer(grupo):
-                c.rel.sem_medida(grupo, nome, "passe --aprovado roteiro/aprovado.json")
-        return
+        return sem_aprovado(c)
     try:
         lido = aprovado.ler(op.aprovado)
     except ValueError as erro:
