@@ -3,7 +3,7 @@ import unittest
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video.conferir.base import FALHA, OK, SEM, Relatorio, indice, limiar_de_fala, mmss, nivel_db
+    from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, SEM, Relatorio, indice, limiar_de_fala, mmss, nivel_db
 
 
 @exige_numpy
@@ -15,8 +15,15 @@ class Relatorios(unittest.TestCase):
         r.sem_medida("som", "salto", "sem lista")
         r.aviso("som", "x", ["a"], "ok")
         self.assertEqual([i["estado"] for i in r.itens], [OK, FALHA, SEM, "aviso"])
-        self.assertEqual(r.contagem(), {OK: 1, FALHA: 1, "aviso": 1, SEM: 1})
+        self.assertEqual(r.contagem(), {OK: 1, FALHA: 1, "aviso": 1, SEM: 1, EXPERIMENTAL: 0})
         self.assertEqual(len(r.falhas()), 1)
+
+    def test_trava_experimental_que_reprova_nao_e_falha(self):
+        r = Relatorio()
+        r.trava_experimental("soltas", "a", ["x"], "ok")
+        r.trava_experimental("soltas", "b", [], "ok")
+        self.assertEqual([i["estado"] for i in r.itens], [EXPERIMENTAL, OK])
+        self.assertEqual([], r.falhas())
 
     def test_minutos_e_segundos(self):
         self.assertEqual(mmss(75.5), "01:15.50")
