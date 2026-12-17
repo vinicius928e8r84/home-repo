@@ -37,6 +37,14 @@ def carregar(raiz=RAIZ):
     return registro, tabelas
 
 
+def experimental(trava, raiz=RAIZ):
+    try:
+        registro = carregar(raiz)[0]
+        return any(t.get("id") == trava and t.get("experimental") is True for regra in registro["regras"] for t in regra.get("travas", []))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def linhas_de_trava(tabelas):
     achadas = {}
     for achado in LINHA_DE_TRAVA.finditer(tabelas):
