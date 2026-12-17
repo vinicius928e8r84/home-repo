@@ -144,9 +144,9 @@ class MutantesDasTravas(unittest.TestCase):
     def test_mutante_fundo_diferente_do_mapa_num_painel_de_motion(self):
         caso = test_fundo.FundoUnico("test_painel_de_nivel_16_por_1_s_num_mapa_de_12_reprova")
         self.assertEqual(caso.conferir([test_fundo.com_painel(16)] * 10)["estado"], "falha")
-        for passa in ([test_fundo.com_painel(12)] * 10, [test_fundo.com_painel(13)] * 10, [test_fundo.com_painel(16, 50, 50)] * 10, [test_fundo.com_painel(16)] + [test_fundo.mapa()] * 9):
+        for passa in ([test_fundo.com_painel(12)] * 10, [test_fundo.com_painel(13)] * 10, [test_fundo.com_painel(16, (50, 50, 400, 300))] * 10, [test_fundo.com_painel(16)] + [test_fundo.mapa()] * 9):
             self.assertEqual(caso.conferir(passa)["estado"], "ok")
-        canto = [test_fundo.com_painel(30, 400, 300, 1500, 760)] * 10
+        canto = [test_fundo.com_painel(30, (400, 300, 1500, 760))] * 10
         self.assertEqual(caso.conferir(canto)["estado"], "ok")
         self.rodar_todos(test_fundo.FundoUnico)
 

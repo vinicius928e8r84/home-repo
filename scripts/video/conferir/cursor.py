@@ -48,7 +48,7 @@ def achar_seta(y):
     lim = LIMITES["cursor"]
     rot, _ = ndimage.label(y >= lim["brilho_do_miolo"], structure=LIGADO)
     melhor = (0.0, None)
-    for i, objeto in enumerate(ndimage.find_objects(rot), 1):
+    for objeto in ndimage.find_objects(rot):
         for modelo in MODELOS:
             nota = procurar(y, objeto, modelo)
             if nota > melhor[0]:

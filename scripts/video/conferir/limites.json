@@ -217,7 +217,6 @@
   },
   "cursor": {
     "correlacao": 0.8,
-    "brilho_minimo": 200,
     "brilho_do_miolo": 240,
     "escalas": [
       1.0,

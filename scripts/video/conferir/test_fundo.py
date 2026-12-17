@@ -17,7 +17,8 @@ def mapa():
     return np.full((1080, 1920), 12, np.uint8)
 
 
-def com_painel(nivel, largura=300, altura=200, x=400, y=300, base=None):
+def com_painel(nivel, area=(300, 200, 400, 300), base=None):
+    largura, altura, x, y = area
     q = mapa() if base is None else base.copy()
     q[y:y + altura, x:x + largura] = nivel
     return q
@@ -48,7 +49,7 @@ class FundoUnico(unittest.TestCase):
             self.assertEqual(self.conferir([com_painel(nivel)] * 10)["estado"], "ok", nivel)
 
     def test_painel_pequeno_ou_curto_passa(self):
-        self.assertEqual(self.conferir([com_painel(16, 50, 50)] * 10)["estado"], "ok")
+        self.assertEqual(self.conferir([com_painel(16, (50, 50, 400, 300))] * 10)["estado"], "ok")
         self.assertEqual(self.conferir([com_painel(16)] + [mapa()] * 9)["estado"], "ok")
 
     def test_painel_no_limite_de_tempo(self):
@@ -56,7 +57,7 @@ class FundoUnico(unittest.TestCase):
         self.assertEqual(self.conferir([com_painel(16)] * 3 + [mapa()] * 7)["estado"], "falha")
 
     def test_o_canto_do_dono_nao_conta(self):
-        self.assertEqual(self.conferir([com_painel(30, 400, 300, 1500, 760)] * 10)["estado"], "ok")
+        self.assertEqual(self.conferir([com_painel(30, (400, 300, 1500, 760))] * 10)["estado"], "ok")
 
     def test_quadro_inteiro_de_outro_cinza_nao_e_painel(self):
         self.assertEqual(self.conferir([np.full((1080, 1920), 20, np.uint8)] * 10)["estado"], "sem medida")
@@ -70,7 +71,7 @@ class FundoUnico(unittest.TestCase):
         self.assertEqual((dado[0]["nivel"], dado[0]["delta"]), (20, 8))
 
     def test_dois_paineis_ao_mesmo_tempo_sao_dois_achados(self):
-        dois = com_painel(16, base=com_painel(18, x=1000, y=600))
+        dois = com_painel(16, base=com_painel(18, (300, 200, 1000, 600)))
         self.assertEqual(len(varrer([dois] * 5)["fundo"]), 2)
 
 
