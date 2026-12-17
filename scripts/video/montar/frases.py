@@ -72,8 +72,7 @@ def _contexto(P):
 def _no_corte(x, c, alvo, jan):
     idx = x.por_cena.get(c, [])
     cob, i, j = melhor_janela(alvo, [x.fluxo[k] for k in idx], jan)
-    vel = x.P.pd.ritmo.velocidade
-    onde = f"{mmss(x.pal[idx[i]]['t'] / vel)} “{' '.join(x.pal[k]['w'] for k in idx[i:j])}”" if cob > 0 else "—"
+    onde = f"{mmss(x.P.relogio.saida(x.pal[idx[i]]['t']))} “{' '.join(x.pal[k]['w'] for k in idx[i:j])}”" if cob > 0 else "—"
     return cob, onde
 
 

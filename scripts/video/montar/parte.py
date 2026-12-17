@@ -4,6 +4,7 @@ from pathlib import Path
 from scripts.video.montar import medida, padrao
 from scripts.video.montar.base import ErroDeMontagem, caminho_de
 from scripts.video.montar.fonte import Fonte
+from scripts.video.montar.relogio import velocidade_do_trecho
 from scripts.video.montar.texto import texto_no_tempo
 
 
@@ -24,6 +25,18 @@ class Parte:
         self._carregar_trechos(self._bruto())
         self.geo_arq = self.trab / "geo.json"
         self._medidas = {}
+        self._relogio = None
+
+    @property
+    def relogio(self):
+        if self._relogio is None:
+            from scripts.video.montar.plano import plano
+            plano(self)
+        return self._relogio
+
+    @relogio.setter
+    def relogio(self, valor):
+        self._relogio = valor
 
     @property
     def arq_curto(self):
@@ -68,7 +81,7 @@ class Parte:
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
                 "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
-                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None}
+                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "cauda": t.get("cauda"), "vel": velocidade_do_trecho(t, i + 1, self.pd.ritmo.velocidade)}
 
     def _tela_de(self, t):
         nome, meio = Path(t["arquivo"]).name, (float(t["inicio"]) + float(t["fim"])) / 2

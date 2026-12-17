@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.relogio import uniforme
 from scripts.video.montar.test_pecas import _motion, _P, _seg
 from scripts.video.montar.test_portadas import _padrao
 
@@ -86,7 +87,7 @@ class LegendaQueSeLe(unittest.TestCase):
     def _blocos(self, palavras):
         from scripts.video.montar import legenda
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in palavras]
-        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={})
+        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={}, relogio=uniforme(_padrao().ritmo.velocidade))
         with ExitStack() as pilha:
             _calado(pilha)
             pilha.enter_context(mock.patch.object(legenda, "plano", return_value=([{"t": 0.0, "n": 3000, "tela": "camera"}], 40.0)))
@@ -223,6 +224,8 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
             pilha.enter_context(mock.patch.object(som, "_microfones", return_value={"a": mic}))
             if vezes is not None:
                 pilha.enter_context(mock.patch.object(som, "tom_de_sala", side_effect=lambda *a: sala(*a) * vezes))
+            if vezes == 0.0:
+                pilha.enter_context(mock.patch.object(som, "preencher_buracos"))
             som._cortar_o_microfone(P, [peca])
         return saida.getvalue()
 

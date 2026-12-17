@@ -1,6 +1,7 @@
 import numpy as np
 
 from scripts.video.montar.base import dizer, mmss
+from scripts.video.montar.relogio import do_plano
 from scripts.video.montar.tempo import inicio_das_cenas, palavras_em
 from scripts.video.montar.texto import fim_de_frase
 
@@ -32,13 +33,15 @@ def _comeco(P, k, t):
     ant = P.trechos[k - 1] if k else None
     apos = bool(ant) and ant["emenda"] == ","
     if apos and not emenda_solta(P, ant):
-        return t["inicio"], None
+        return t["inicio"], None, None
     antes = max(t["antes"], P.pd.ritmo.emenda_antes) if apos else t["antes"]
     livre = min(m["som_antes"] + 0.02, m["ini_som"])
     if m["ini_fixo"]:
         livre = max(livre, min(t["inicio"], m["ini_som"]))
     a = max(m["ini_som"] - antes, livre)
-    return a, m["ini_som"] - a
+    if m["ini_som"] - a < antes - 0.005:
+        return max(0.0, m["ini_som"] - antes), antes, a
+    return a, m["ini_som"] - a, None
 
 
 def _fim(P, k, t):
@@ -66,9 +69,11 @@ def _cortes_internos(P, t, m, janela):
 
 
 def _marcar_bordas(segs, n_pecas, bordas, m):
-    (a, pre_real), (b, b_fixo, tom), fps = bordas
+    (a, pre_real, tom_antes), (b, b_fixo, tom), fps, cauda = bordas
     ini, fim = segs[-n_pecas], segs[-1]
     ini["pre"] = pre_real
+    if tom_antes is not None:
+        ini["tom_antes"], ini["gravado_antes"] = tom_antes, m["ini_som"] - tom_antes
     if a > ini["f0"] / fps + 0.0005:
         ini["a"] = a
     fim_do_quadro = (fim["f0"] + fim["n"]) / fps
@@ -77,11 +82,13 @@ def _marcar_bordas(segs, n_pecas, bordas, m):
     if tom is not None and tom < fim_do_quadro - 0.004:
         fim["tom"] = max(tom, fim["f0"] / fps + 0.03)
         fim["gravado"] = m["som_depois"] - m["fim_som"]
+        if cauda is not None:
+            fim["cauda"] = float(cauda)
 
 
 def _pecas_do_trecho(P, k, t):
     m, fps = P.medida(t), P.pd.quadro.fps
-    (a, pre_real), (b, b_fixo, tom) = _comeco(P, k, t), _fim(P, k, t)
+    (a, pre_real, tom_antes), (b, b_fixo, tom) = _comeco(P, k, t), _fim(P, k, t)
     ini, lista = a, []
     for ca, cb, tipo in _cortes_internos(P, t, m, (a, b)):
         lista.append([ini, ca, tipo])
@@ -92,7 +99,7 @@ def _pecas_do_trecho(P, k, t):
         f0 = max(int(s * fps + 1e-6), f1 if j else 0)
         f1 = max(int(np.ceil(e * fps - 1e-6)), f0 + 1)
         segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo})
-    _marcar_bordas(segs, len(lista), ((a, pre_real), (b, b_fixo, tom), fps), m)
+    _marcar_bordas(segs, len(lista), ((a, pre_real, tom_antes), (b, b_fixo, tom), fps, t.get("cauda")), m)
     return segs
 
 
@@ -120,9 +127,10 @@ def _zoom_e_tempo(P, segs):
 
 
 def _descrever(P, segs, total):
-    rt = P.pd.ritmo
-    vel = rt.velocidade
-    dizer(f"{len(P.trechos)} trechos, {len(P.fontes)} originais, {len(segs)} pecas; {mmss(total)} antes de acelerar, {mmss(total / vel)} a {vel}x")
+    rt, R = P.pd.ritmo, P.relogio
+    vels = sorted(t["vel"] for t in P.trechos)
+    dizer(f"{len(P.trechos)} trechos, {len(P.fontes)} originais, {len(segs)} pecas; {mmss(total)} antes de acelerar, {mmss(R.saida(total))} depois "
+          f"(velocidade por trecho de {vels[0]} a {vels[-1]}, mediana {vels[len(vels) // 2]})")
     hes, fr = sum(s["fim"] == "h" for s in segs), sum(s["fim"] == "f" for s in segs)
     dizer(f"pausas encurtadas dentro das tomadas: {hes} hesitacoes para {rt.hesitacao_depois + rt.hesitacao_antes:.2f} s e {fr} fins de frase para {rt.folga + rt.pre:.2f} s")
     ini = inicio_das_cenas(segs)
@@ -130,7 +138,7 @@ def _descrever(P, segs, total):
     for c, d in zip(cs, cs[1:] + [None]):
         fim = ini[d] if d else total
         n = sum(1 for t in P.trechos if t["cena"] == c)
-        dizer(f"  cena {c:2d} {P.cenas[c]['nome']:28s} {mmss(ini[c] / vel)}  dura {mmss((fim - ini[c]) / vel)}  {n} tomadas")
+        dizer(f"  cena {c:2d} {P.cenas[c]['nome']:28s} {mmss(R.saida(ini[c]))}  dura {mmss(R.dura(ini[c], fim))}  {n} tomadas")
 
 
 def plano(P, falar=False):
@@ -142,6 +150,7 @@ def plano(P, falar=False):
     for k, t in enumerate(P.trechos):
         segs += _pecas_do_trecho(P, k, t)
     total = _zoom_e_tempo(P, segs)
+    P.relogio = do_plano(P, segs)
     cobrir(P, segs)
     animar(P, segs)
     P._plano = (segs, total)

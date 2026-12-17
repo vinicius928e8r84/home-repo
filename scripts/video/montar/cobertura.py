@@ -5,6 +5,8 @@ import threading
 from PIL import Image, ImageDraw
 
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, sem_perda
+from scripts.video.montar.fundo import imagem_no_fundo
+from scripts.video.montar.imagem import DE_RGB
 from scripts.video.montar.tempo import alfa_do_elemento, deixa, fim_das_cenas, janela_da_cobertura, palavras_em
 
 IMAGENS, TRAVA = {}, threading.Lock()
@@ -67,11 +69,12 @@ def cobrir(P, segs):
     _marcar_pecas(P, segs)
 
 
-def _mapa_com_margem(caminho, fundo, pintar):
-    chave = caminho + json.dumps(pintar)
+def _mapa_com_margem(c, folga):
+    caminho, fundo, pintar = c["imagem"], tuple(c["fundo"]), c["pintar"]
+    chave = caminho + json.dumps([pintar, fundo, folga])
     with TRAVA:
         if chave not in IMAGENS:
-            m0 = Image.open(caminho).convert("RGB")
+            m0 = imagem_no_fundo(Image.open(caminho), fundo, folga).convert("RGB")
             im = Image.new("RGB", (m0.width + 2 * MARGEM, m0.height + 2 * MARGEM), fundo)
             for cx in pintar:
                 ImageDraw.Draw(m0).rectangle(cx, fill=fundo)
@@ -103,13 +106,13 @@ def _revelar(im, c, estado):
 
 def _processo(P, destino_arq):
     q = P.pd.quadro
-    entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-vf", "format=yuv420p"]
+    entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-vf", DE_RGB]
     return subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE)
 
 
 def gravar_cobertura(P, p, destino_arq):
     c, q = P.coberturas[p["cob"]], P.pd.quadro
-    im = _mapa_com_margem(c["imagem"], tuple(c["fundo"]), c["pintar"])
+    im = _mapa_com_margem(c, P.pd.mapa.folga_do_fundo)
     proc = _processo(P, destino_arq)
     base, estado = None, None
     for i in range(p["n"]):

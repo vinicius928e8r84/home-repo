@@ -27,15 +27,15 @@ def _multa(w, peso, fracas):
 class Divisor:
     def __init__(self, ws, limite, pd, modo):
         self.ws, self.limite, self.pd = ws, limite, pd
-        self.peso, self.tempo = modo
+        self.peso, self.relogio = modo
         self.n = len(ws)
         self.fracas = set(pd.legenda.fracas)
 
     def _curto_demais(self, i, j):
         ws, pd = self.ws, self.pd
-        vel = pd.ritmo.velocidade
-        fim = ws[j]["t"] if j < self.n else ws[j - 1]["e"] + pd.legenda.resto * vel
-        return (fim - ws[i]["t"]) / vel < pd.legenda.minimo
+        R = self.relogio
+        fim = ws[j]["t"] if j < self.n else R.depois(ws[j - 1]["e"], pd.legenda.resto)
+        return R.dura(ws[i]["t"], fim) < pd.legenda.minimo
 
     def _cabe(self, i, j):
         return largura(_texto(self.ws[i:j]), self.pd.legenda) <= self.limite(self.ws[i])
@@ -47,7 +47,7 @@ class Divisor:
             if self.custo[b - 1][i] >= SEM_CUSTO or not self._cabe(i, j):
                 continue
             c = self.custo[b - 1][i] + (tam - self.alvo) ** 2 + (_multa(ws[j - 1], self.peso, self.fracas) if j < n else 0.0)
-            if self.tempo and self._curto_demais(i, j):
+            if self.relogio and self._curto_demais(i, j):
                 c += 4000.0
             if c < self.custo[b][j]:
                 self.custo[b][j], self.volta[b][j] = c, i
@@ -84,19 +84,19 @@ class Divisor:
         return out[::-1]
 
 
-def partir(ws, limite, pd, modo=(1.0, False)):
+def partir(ws, limite, pd, modo=(1.0, None)):
     if largura(_texto(ws), pd.legenda) <= limite(ws[0]):
         return [ws]
     return Divisor(ws, limite, pd, modo).dividir()
 
 
 def _falas(P, pal):
-    vao = P.pd.legenda.vao * P.pd.ritmo.velocidade
+    vao, R = P.pd.legenda.vao, P.relogio
     falas, atual = [], []
     for i, w in enumerate(pal):
         atual.append(w)
         prox = pal[i + 1] if i + 1 < len(pal) else None
-        if prox is None or fim_de_frase(w["w"]) or prox["t"] - w["e"] > vao or (prox["k"] != w["k"] and P.trechos[w["k"]]["emenda"] != ","):
+        if prox is None or fim_de_frase(w["w"]) or R.dura(w["e"], prox["t"]) > vao or (prox["k"] != w["k"] and P.trechos[w["k"]]["emenda"] != ","):
             falas.append(atual)
             atual = []
     return falas
@@ -121,9 +121,9 @@ def _limite(P, segs):
 
 def _bloco(P, b, contexto):
     segs, destaques = contexto
-    lg, vel = P.pd.legenda, P.pd.ritmo.velocidade
+    lg, R = P.pd.legenda, P.relogio
     texto = " ".join(_palavra_no_texto(w, destaques, lg) for w in b)
-    return {"ini": b[0]["t"] / vel - lg.entra_antes, "fim": b[-1]["e"] / vel + lg.resto, "texto": texto, "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
+    return {"ini": R.saida(b[0]["t"]) - lg.entra_antes, "fim": R.saida(b[-1]["e"]) + lg.resto, "texto": texto, "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
             "puro": _texto(b), "fortes": sum(1 for w in b if w.get("forte"))}
 
 
@@ -151,12 +151,12 @@ def _par_que_cabe(grupos, i, limite, lg):
 
 
 def _sem_curtos(P, grupos, contexto):
-    lg, vel = P.pd.legenda, P.pd.ritmo.velocidade
+    lg = P.pd.legenda
     contexto_do_bloco, limite, total = contexto
     presos = set()
     while True:
         out = [_bloco(P, g, contexto_do_bloco) for g in grupos]
-        _acertar_fins(out, total / vel, lg)
+        _acertar_fins(out, P.relogio.saida(total), lg)
         _fora_de_ordem(out)
         curtos = [i for i, b in enumerate(out) if b["fim"] - b["ini"] < lg.piso - 1e-6 and b["ini"] not in presos]
         if not curtos:
@@ -181,5 +181,5 @@ def blocos(P):
         dizer(f"prosodia: {achadas[0] - achadas[1]} de {achadas[0]} frases do mapa nao foram achadas no corte (sem destaque de palavra forte nelas)")
     destaques = {norm(x) for x in P.cfg.get("destaques", [])}
     limite = _limite(P, segs)
-    grupos = [b for fala in _falas(P, pal) for b in partir(fala, limite, P.pd, (1.0, True))]
+    grupos = [b for fala in _falas(P, pal) for b in partir(fala, limite, P.pd, (1.0, P.relogio))]
     return _sem_curtos(P, grupos, ((segs, destaques), limite, total))

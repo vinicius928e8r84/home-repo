@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.relogio import uniforme
 
 
 def _pd():
@@ -19,7 +20,7 @@ def _seg(k, t, n, **mais):
 
 def _ctx(a=10.0, b=20.0, segs=()):
     pd = _pd()
-    return SimpleNamespace(pal=_pal("An issue, a label, a clock."), cena=1, vel=pd.ritmo.velocidade, pd=pd, a=a, b=b, segs=list(segs))
+    return SimpleNamespace(pal=_pal("An issue, a label, a clock."), cena=1, rel=uniforme(pd.ritmo.velocidade), pd=pd, a=a, b=b, segs=list(segs))
 
 
 @exige_numpy
@@ -30,7 +31,7 @@ class HoraDoMotion(unittest.TestCase):
         self.assertAlmostEqual(hora(ctx, "a label", "x"), 11.0)
         self.assertAlmostEqual(hora(ctx, {"na": "a", "vez": 2}, "x"), 12.0)
         self.assertAlmostEqual(hora(ctx, {"na": "a label", "fim": True}, "x"), 11.9)
-        self.assertAlmostEqual(hora(ctx, {"na": "issue", "depois": 1.0}, "x"), 10.5 + ctx.vel)
+        self.assertAlmostEqual(hora(ctx, {"na": "issue", "depois": 1.0}, "x"), 10.5 + ctx.pd.ritmo.velocidade)
 
     def test_inicio_e_fim_sao_os_da_janela(self):
         from scripts.video.montar.motion_plano import hora
@@ -99,7 +100,7 @@ class JanelaDoMotion(unittest.TestCase):
     def _resolver(self, m):
         from scripts.video.montar.motion_plano import resolver
         pd = _pd()
-        return resolver(SimpleNamespace(pd=pd), m, (_pal("An issue, a label, a clock."), {1: 10.0}, {1: 20.0}, [])), pd
+        return resolver(SimpleNamespace(pd=pd, relogio=uniforme(pd.ritmo.velocidade)), m, (_pal("An issue, a label, a clock."), {1: 10.0}, {1: 20.0}, [])), pd
 
     def test_sem_de_nem_ate_a_janela_e_a_cena_inteira(self):
         r, _ = self._resolver({"cena": 1})
@@ -110,7 +111,7 @@ class JanelaDoMotion(unittest.TestCase):
         self.assertEqual((r["painel"], r["imagem"]), ("dono", {"arquivo": "motion/mapa.png"}))
         self.assertIsNone(self._resolver({"cena": 1})[0]["imagem"])
 
-    def test_imagem_do_painel_cobre_o_quadro_e_o_furo_mostra_o_dono(self):
+    def test_mutante_imagem_do_painel_cobre_o_quadro_inteiro_no_fundo_do_mapa(self):
         import tempfile
         from pathlib import Path
         from PIL import Image
@@ -118,14 +119,17 @@ class JanelaDoMotion(unittest.TestCase):
         pd = _pd()
         tam = (pd.quadro.largura, pd.quadro.altura)
         with tempfile.TemporaryDirectory() as d:
-            Image.new("RGB", (192, 108), (200, 10, 10)).save(Path(d) / "mapa.png")
+            im = Image.new("RGB", (192, 108), (200, 10, 10))
+            im.paste((16, 16, 17), (0, 0, 5, 5))
+            im.save(Path(d) / "mapa.png")
             pintor = Pintor.__new__(Pintor)
             pintor.P, pintor.q, pintor.paineis = SimpleNamespace(pd=pd, raiz=Path(d)), pd.quadro, {}
             pintor.p, pintor.g = {"zoom": 1.0}, {"dono": [1344, 698, 1920, 1080], "zoom_ok": False}
-            im = pintor._painel(0, {"fundo": [12, 12, 12], "painel": "dono", "furo": [140, 30], "imagem": {"arquivo": "mapa.png"}})
+            im = pintor._painel(0, {"fundo": [12, 12, 12], "painel": "dono", "imagem": {"arquivo": "mapa.png"}})
         self.assertEqual(im.size, tam)
         self.assertEqual(im.getpixel((100, 100)), (200, 10, 10, 255))
-        self.assertEqual(im.getpixel((1700, 900))[3], 0)
+        self.assertEqual(im.getpixel((1700, 900)), (200, 10, 10, 255))
+        self.assertEqual(im.getpixel((10, 10)), (12, 12, 12, 255))
 
     def test_janela_falada_ganha_as_margens_do_padrao(self):
         r, pd = self._resolver({"cena": 1, "nome": "m", "de": "issue", "ate": "label", "elementos": [{"tipo": "texto", "texto": "a", "x": 0, "y": 0, "na": "label"}]})
@@ -142,7 +146,7 @@ class JanelaDoMotion(unittest.TestCase):
         from scripts.video.montar.base import ErroDeMontagem
         from scripts.video.montar.motion_plano import resolver
         with self.assertRaisesRegex(ErroDeMontagem, "a cena 7 nao esta no corte"):
-            resolver(SimpleNamespace(pd=_pd()), {"cena": 7}, ([], {1: 10.0}, {1: 20.0}, []))
+            resolver(SimpleNamespace(pd=_pd(), relogio=uniforme(1.0)), {"cena": 7}, ([], {1: 10.0}, {1: 20.0}, []))
 
     def test_etiquetas_viram_uma_fileira_de_pecas(self):
         r, _ = self._resolver({"cena": 1, "elementos": [{"tipo": "etiquetas", "x": 100, "y": 50, "itens": [{"texto": "issue", "na": "issue"}, {"texto": "label", "na": "label"}]}]})

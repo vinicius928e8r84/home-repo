@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.relogio import uniforme
 
 
 def _padrao(**trocas):
@@ -91,12 +92,15 @@ class PlanoDoPadrao(unittest.TestCase):
         P = self._P(_padrao(), [self._t(0, emenda=",", fim=10.99)], [{**m, "colada": True}])
         self.assertFalse(emenda_solta(P, P.trechos[0]))
 
-    def test_inicio_fixo_segura_a_borda_no_inicio_da_lista(self):
+    def test_inicio_fixo_segura_o_som_no_inicio_da_lista_e_a_folga_vem_de_tom(self):
         from scripts.video.montar.plano import _comeco
-        for fixo, esperado in ((False, 10.35), (True, 10.4)):
+        for fixo, tom in ((False, None), (True, 10.4)):
             m = {"ini_som": 10.5, "som_antes": 9.0, "ini_fixo": fixo}
             P = self._P(_padrao(), [self._t(0, inicio=10.4, antes=0.15)], [m])
-            self.assertAlmostEqual(_comeco(P, 0, P.trechos[0])[0], esperado)
+            a, pre, tom_antes = _comeco(P, 0, P.trechos[0])
+            self.assertAlmostEqual(a, 10.35)
+            self.assertAlmostEqual(pre, 0.15)
+            self.assertEqual(tom_antes, tom)
 
     def test_folga_e_fim_de_cena_vem_do_padrao(self):
         from scripts.video.montar.plano import _fim
@@ -185,17 +189,17 @@ class TomDeSalaNoSom(unittest.TestCase):
 
     def test_transicao_do_tom_vem_do_padrao(self):
         from scripts.video.montar.som import _peca_de_voz
-        P, peca, mic = self._cena(som__tom_de_sala=SimpleNamespace(transicao=0.2, raios=[60.0], folga=0.08))
+        P, peca, mic = self._cena(som__tom_de_sala__transicao=0.2, som__tom_de_sala__raios=[60.0])
         x = _peca_de_voz(P, peca, mic)
         meio = int(0.5 * self.SR) - int(0.1 * self.SR)
         self.assertTrue(50 / 32768 < float(x[meio]) < 8000 / 32768)
 
     def test_raio_de_busca_do_tom_vem_do_padrao(self):
-        from scripts.video.montar.base import ErroDeMontagem
         from scripts.video.montar.som import _peca_de_voz
-        P, peca, mic = self._cena(som__tom_de_sala=SimpleNamespace(transicao=0.015, raios=[1.0], folga=0.08))
-        with self.assertRaises(ErroDeMontagem):
-            _peca_de_voz(P, peca, mic)
+        P, peca, mic = self._cena(som__tom_de_sala__raios=[1.0])
+        x = _peca_de_voz(P, peca, mic)
+        self.assertNotAlmostEqual(float(x[40000]), 50 / 32768, places=4)
+        self.assertGreater(float(abs(x[30000:]).max()), 0.0)
 
 
 @exige_numpy
@@ -214,7 +218,7 @@ class NumerosDoPadrao(unittest.TestCase):
     def test_sombra_da_legenda_vem_do_padrao(self):
         from scripts.video.montar.ass import _estilos
         for sombra in (2, 3):
-            P = SimpleNamespace(pd=_padrao(legenda__sombra=sombra), telas={"camera": {}})
+            P = SimpleNamespace(pd=_padrao(legenda__sombra=sombra), telas={"camera": {}}, relogio=uniforme(_padrao().ritmo.velocidade))
             self.assertIn(f",1,{P.pd.legenda.contorno},{sombra},2,", _estilos(P)[0])
 
     def test_os_numeros_que_eram_fixos_estao_no_padrao(self):
@@ -241,7 +245,7 @@ class PalavraForteDaLegenda(unittest.TestCase):
 
     def _P(self, cfg):
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in self.PALAVRAS]
-        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={})
+        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={}, relogio=uniforme(_padrao().ritmo.velocidade))
         return P, pal
 
     def _prosodia(self, nome, entradas, embrulho=False):

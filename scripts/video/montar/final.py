@@ -37,9 +37,9 @@ def _filtro_e_som(P, usar, total, janela):
     de, ate = janela
     pd = P.pd
     t0 = usar[0]["t"]
-    filtro = f"[0:v]setpts=(PTS+{t0:.6f}/TB)/{pd.ritmo.velocidade},fps={pd.quadro.fps},ass=legendas.ass:fontsdir={FONTES}"
+    filtro = f"[0:v]setpts='({P.relogio.expressao(f'T+{t0:.6f}')})/TB',fps={pd.quadro.fps},ass=legendas.ass:fontsdir={FONTES}"
     if de is None:
-        return filtro, ["-i", "som.wav"], total / pd.ritmo.velocidade
+        return filtro, ["-i", "som.wav"], P.relogio.saida(total)
     filtro += f",trim=start={de:.3f}:end={ate:.3f},setpts=PTS-STARTPTS"
     return filtro, ["-ss", f"{de:.3f}", "-t", f"{ate - de:.3f}", "-i", "som.wav"], ate - de
 

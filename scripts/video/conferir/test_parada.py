@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+from scripts.video.montar.relogio import uniforme
 
 if TEM_NUMPY or NO_CI:
     import numpy as np
@@ -194,7 +195,7 @@ def peca(tela, v0, v1, cena=2, **mais):
 
 def parte(coberturas=(), motions=(), velocidade=1.0):
     telas_do_corte = {"camera": {"zoom": "quadro"}, "mapa": {"zoom": "dono"}, "mapa cheio": {"zoom": "nenhum", "conta_como": "mapa"}, "terminal": {"zoom": "quadro"}}
-    return SimpleNamespace(telas=telas_do_corte, coberturas=list(coberturas), motions=list(motions), pd=SimpleNamespace(ritmo=SimpleNamespace(velocidade=velocidade)))
+    return SimpleNamespace(telas=telas_do_corte, coberturas=list(coberturas), motions=list(motions), relogio=uniforme(velocidade))
 
 
 def medir(P, pecas, revelacao):
