@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ensaio</title>
+<link rel="stylesheet" href="web/ensaio.css">
+</head>
+<body>
+<header>
+  <h1>Ensaio</h1>
+  <nav id="exercicios"></nav>
+</header>
+<section id="abertura"></section>
+<section id="controles">
+  <label>Jeito <select id="jeito"></select></label>
+  <label>Velocidade <input id="velocidade" type="range" min="0.5" max="1.25" step="0.05" value="1"> <output id="velocidade-valor">1,00x</output></label>
+  <label><input id="laco" type="checkbox" checked> Em laço</label>
+  <button id="parar" type="button">Parar</button>
+</section>
+<main>
+  <aside id="trechos"></aside>
+  <section id="palco"></section>
+</main>
+<section id="gravador"></section>
+<script type="module" src="web/principal.mjs"></script>
+</body>
+</html>
