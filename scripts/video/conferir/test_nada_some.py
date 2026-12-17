@@ -72,36 +72,31 @@ class Trava(unittest.TestCase):
 
 @exige_numpy
 class Mutantes(unittest.TestCase):
-    def test_mutante_trecho_tirado_do_video_reprova_e_diz_a_fala(self):
+    def test_mutante_nada_some_os_quatro_defeitos_reprovam_e_a_remocao_passa(self):
         sem_a_fala = VIDEO.replace("the prompt is not the factory the repo is.", "")
-        itens = conferir(sem_a_fala)
-        self.assertEqual(estados(itens), ["ok", "falha", "ok"])
-        achados = itens[1]["detalhes"]
-        self.assertEqual(len(achados), 1)
-        self.assertIn("fala 2 (00:04.00 no corte aprovado)", achados[0])
-        self.assertIn("The prompt is not the factory, the repo is.", achados[0])
-
-    def test_mutante_fala_em_remocoes_passa(self):
-        sem_a_fala = VIDEO.replace("the prompt is not the factory the repo is.", "")
-        self.assertEqual(estados(conferir(sem_a_fala, remocoes=["falas/2"])), ["ok", "ok", "ok"])
-        self.assertEqual(estados(conferir(sem_a_fala, remocoes=["falas/3"]))[1], "falha")
         sem_a_solta = VIDEO.replace("so what the hell is a software factory.", "")
-        self.assertEqual(estados(conferir(sem_a_solta))[2], "falha")
-        self.assertEqual(estados(conferir(sem_a_solta, remocoes=["soltas/what-the-hell"]))[2], "ok")
-
-    def test_mutante_solta_com_as_mesmas_palavras_em_outra_ordem_reprova(self):
-        embaralhada = VIDEO.replace("so what the hell is a software factory", "factory software a is hell the what so")
-        itens = conferir(embaralhada)
-        self.assertEqual(estados(itens), ["ok", "ok", "falha"])
-        self.assertIn("solta what-the-hell (cena 2, 12:39.30 no original)", itens[2]["detalhes"][0])
-
-    def test_mutante_sem_leitor_com_fonte_a_trava_reprova(self):
-        ap = lido()
-        ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
-        c = SimpleNamespace(rel=Relatorio())
-        nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
-        self.assertEqual(estados(c.rel.itens)[0], "falha")
-        self.assertIn("sem fonte", c.rel.itens[0]["detalhes"][0])
+        with self.subTest("trecho tirado do vídeo"):
+            itens = conferir(sem_a_fala)
+            self.assertEqual(estados(itens), ["ok", "falha", "ok"])
+            self.assertEqual(len(itens[1]["detalhes"]), 1)
+            self.assertIn("fala 2 (00:04.00 no corte aprovado)", itens[1]["detalhes"][0])
+            self.assertIn("The prompt is not the factory, the repo is.", itens[1]["detalhes"][0])
+        with self.subTest("fala em remocoes"):
+            self.assertEqual(estados(conferir(sem_a_fala, remocoes=["falas/2"])), ["ok", "ok", "ok"])
+            self.assertEqual(estados(conferir(sem_a_fala, remocoes=["falas/3"]))[1], "falha")
+            self.assertEqual(estados(conferir(sem_a_solta))[2], "falha")
+            self.assertEqual(estados(conferir(sem_a_solta, remocoes=["soltas/what-the-hell"]))[2], "ok")
+        with self.subTest("solta em outra ordem"):
+            itens = conferir(VIDEO.replace("so what the hell is a software factory", "factory software a is hell the what so"))
+            self.assertEqual(estados(itens), ["ok", "ok", "falha"])
+            self.assertIn("solta what-the-hell (cena 2, 12:39.30 no original)", itens[2]["detalhes"][0])
+        with self.subTest("entrada sem fonte"):
+            ap = lido()
+            ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
+            c = SimpleNamespace(rel=Relatorio())
+            nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
+            self.assertEqual(estados(c.rel.itens)[0], "falha")
+            self.assertIn("sem fonte", c.rel.itens[0]["detalhes"][0])
 
 
 @exige_numpy
