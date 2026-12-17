@@ -1,0 +1,141 @@
+{
+ "nota": "Registro único das regras do dono para os vídeos. Formato e uso em docs/video/retro.md, seção 'O registro das regras do dono'. Os números dos limiares ficam só em docs/video/limiares.md. Cada regra tem pelo menos uma trava, ou 'so_ouvido' com o motivo. 'teste' é o teste de mutante que prova a trava (arquivo::Classe.teste); fica vazio, com a issue, enquanto a trava está a construir. As regras das etapas antes da edição (roteiro, prosódia, treino, cola e mapa no tldraw) ficam em docs/video/regras-antes-da-edicao.json, no mesmo formato; o registro é a soma dos dois arquivos.",
+ "regras": [
+  {
+   "id": "nada-do-aprovado-piora",
+   "frase": "Coisas ficaram piores que na primeira edição. Transformar esses erros em impossíveis de acontecer de novo, com checks automáticos e coisas que forcem o mesmo nível de qualidade.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "secao": "Geral"
+   },
+   "travas": [
+    {
+     "id": "nada-some",
+     "issue": 209,
+     "teste": null
+    },
+    {
+     "id": "animacao-aprovada",
+     "issue": 213,
+     "teste": null
+    },
+    {
+     "id": "material-presente",
+     "issue": 215,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "falas-soltas-ficam",
+   "frase": "As perguntas e falas soltas trazem a personalidade dele e a naturalidade; cortar isso tira o que o vídeo tem de dele.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "travas": [
+    {
+     "id": "nada-some",
+     "issue": 209,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "ultima-palavra-inteira",
+   "frase": "\"turn one on\": o \"on\" foi cortado nesta versão.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "pontos": [
+     7
+    ]
+   },
+   "travas": [
+    {
+     "id": "ultima-palavra",
+     "issue": 210,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "take-bom-sujo-recorte-interno",
+   "frase": "Take bom com sujeira (falso começo, gaguejo, palavra repetida) não se descarta: recorte interno, e fica uma ocorrência limpa.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Decisões do dono depois do veredito da revisão da PR #218"
+   },
+   "travas": [
+    {
+     "id": "take-limpo",
+     "issue": 221,
+     "teste": null
+    },
+    {
+     "id": "montar-recorte-por-dentro",
+     "issue": null,
+     "teste": "scripts/video/montar/test_travas.py::RecorteComVolumeCasadoESemClique.test_mutante_recorte_com_volume_casado_e_sem_clique"
+    }
+   ]
+  },
+  {
+   "id": "fala-fora-do-roteiro-decidida",
+   "frase": "Fala fora do roteiro não sai sem decisão registrada: o garimpo julga também as falas soltas.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "secao": "Decisões do dono depois do veredito da revisão da PR #218"
+   },
+   "travas": [
+    {
+     "id": "fala-solta-decidida",
+     "issue": 222,
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_solta.py::MutantesDaFalaSolta.test_mutante_fala_solta_sem_decisao_ou_fora_da_edicao"
+    }
+   ]
+  },
+  {
+   "id": "take-sem-desistencia",
+   "frase": "Quando termino um take, eu olho pro lado: dá pra ver que eu só desisti do take.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "secao": "6"
+   },
+   "travas": [
+    {
+     "id": "fim-de-take",
+     "issue": 244,
+     "teste": null
+    }
+   ]
+  },
+  {
+   "id": "som-sem-corte-seco",
+   "frase": "Às vezes dá pra ver um corte seco no meu áudio.",
+   "data": "2026-12-16",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "secao": "6"
+   },
+   "travas": [
+    {
+     "id": "corte-seco",
+     "issue": 243,
+     "teste": null
+    }
+   ]
+  }
+ ]
+}

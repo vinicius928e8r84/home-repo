@@ -5,7 +5,7 @@ USO = "conferir"
 
 
 def adicionar(comandos):
-    p = comandos.add_parser("conferir", help="confere o vídeo pronto contra as travas de docs/video/travas.md")
+    p = comandos.add_parser("conferir", help="confere o vídeo pronto contra as travas de docs/video/travas/")
     p.add_argument("video", help="o mp4 final")
     p.add_argument("--parte", help="lista de cortes da parte (JSON), a mesma do montar; sem ela só vale o que o arquivo mostra")
     p.add_argument("--raiz", default=".", help="pasta de trabalho do montar (partes/, trabalho/)")

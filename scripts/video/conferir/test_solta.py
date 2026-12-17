@@ -231,8 +231,9 @@ class MutantesDaFalaSolta(unittest.TestCase):
         self.assertEqual("experimental", self.conferir([decisao(POTEIRO)], self.trechos(), experimental=None)[0]["estado"])
         with tempfile.TemporaryDirectory() as raiz:
             registros = [{"regras": [{"travas": [{"id": "a", "experimental": True}, {"id": "b", "experimental": "sim"}, {"id": "c"}]}]}, {"regras": [{"travas": [{"id": "z", "experimental": True}]}]}]
-            os.makedirs(os.path.join(raiz, "docs", "video"))
-            for caminho, registro in zip(regras.REGISTROS, registros):
+            os.makedirs(os.path.join(raiz, regras.REGISTRO))
+            caminhos = [os.path.join(regras.REGISTRO, "a.json"), regras.OUTRO_REGISTRO]
+            for caminho, registro in zip(caminhos, registros):
                 with open(os.path.join(raiz, caminho), "w", encoding="utf-8") as arquivo:
                     json.dump(registro, arquivo)
             self.assertEqual([True, False, False, False, True], [regras.experimental(t, raiz) for t in ("a", "b", "c", "d", "z")])

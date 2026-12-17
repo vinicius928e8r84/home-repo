@@ -1,0 +1,3 @@
+## Antes da edição: roteiro, prosódia, treino, cola e mapa no tldraw
+
+Garimpo de 17/12: os comentários do dono sobre as etapas antes da edição, com a frase dele, a fonte e quantas vezes ele disse cada um, estão em `/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md`. As regras estão em [`regras-antes-da-edicao.json`](../regras-antes-da-edicao.json), a outra metade do registro de [`regras/`](../regras/), com o campo `etapa` e o `vezes`. **Estado: a `voz-do-roteiro` (#233) roda no CI; as outras estão a construir.** Todas por código, sem modelo de IA; os limiares são valores de partida, até o dono calibrar. O que só o gosto dele julga (bonito, fluido, explicado bem) fica com ele: a trava garante a parte que se mede.
