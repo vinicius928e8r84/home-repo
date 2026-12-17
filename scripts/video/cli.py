@@ -6,20 +6,33 @@ import sys
 from scripts.video import (
     candidatas,
     candidatas_entrada,
+    comentarios,
     folhas,
     folhas_imagem,
     inventario,
     medir,
+    portao,
     prosodia_texto,
+    rascunho,
     registro,
+    rodadas,
+    roteiro_trava,
     voz,
     voz_congelar,
 )
 from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
+from scripts.video.observa import uso as observar_uso
 
 USO = "python -m scripts.video"
+DO_LACO = {"comentarios": comentarios, "portao": portao, "rascunho": rascunho, "rodadas": rodadas}
+AJUDA_DO_LACO = {
+    "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
+    "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
+    "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",
+    "rodadas": "rodadas e minutos de leitura do roteiro por parte (rodadas --help)",
+}
 
 
 def construir_parser():
@@ -69,7 +82,11 @@ def construir_parser():
     fol.add_argument("--pasta", required=True, help="pasta das folhas; recebe cNN-f01.jpg e folhas.json")
     fol.add_argument("--parte", help="pasta da parte: grava uma linha candidata de cada tentativa no registro")
     conferir_uso.adicionar(comandos)
+    observar_uso.adicionar(comandos)
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
+    for nome, ajuda in AJUDA_DO_LACO.items():
+        comandos.add_parser(nome, help=ajuda, add_help=False)
+    comandos.add_parser("roteiro", help="confere termo explicado antes, explicação repetida e partes no roteiro (roteiro --help)", add_help=False)
     return parser
 
 
@@ -161,6 +178,10 @@ def comando_conferir(args):
     return conferir_uso.comando(args, escrever)
 
 
+def comando_observar(args):
+    return observar_uso.comando(args, escrever)
+
+
 def comando_candidatas(args):
     ausentes = [a for a in (args.roteiro, args.palavras, args.soltas) if a and not os.path.isfile(a)]
     if ausentes:
@@ -203,6 +224,7 @@ def comando_folhas(args):
 COMANDOS = {
     "registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir,
     "candidatas": comando_candidatas, "folhas": comando_folhas, "montar": comando_montar, "conferir": comando_conferir,
+    "observar": comando_observar,
 }
 
 
@@ -210,5 +232,9 @@ def main(argv):
     os.nice(19)
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
+    if argv[:1] and argv[0] in DO_LACO:
+        return DO_LACO[argv[0]].main(argv[1:])
+    if argv[:1] == ["roteiro"]:
+        return roteiro_trava.main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)

@@ -1,0 +1,21 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Página de voto de teste: roteiro</title>
+<main data-pagina="roteiro">
+<p data-voz-resultado data-acusacoes="0" data-mapa-sha256="cf528811dddb7b2b535998bc9f32765badd4ef911879fac4acff55b573e4f7fb">voz: 0 acusações · 2 frases</p>
+<form id="escolha" data-voto-itens='["Roteiro aprovado"]'>
+<label><input type="radio" name="veredito" value="ok" data-voto-opcao="ok"> Gravo assim</label>
+<label><input type="radio" name="veredito" value="muda" data-voto-opcao="muda"> Mudo antes</label>
+<button type="submit" data-voto-avancar disabled>Votar</button>
+<p id="estado" data-voto-resumo role="status"></p>
+</form>
+</main>
+<script>
+const form = document.getElementById('escolha');
+const botao = form.querySelector('button');
+form.addEventListener('change', () => { botao.disabled = false; });
+form.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  const escolha = new FormData(form).get('veredito');
+  await fetch('/api/voto', { method: 'POST', body: JSON.stringify({ veredito: escolha }) });
+  document.getElementById('estado').textContent = `Roteiro aprovado: ${escolha}.`;
+});
+</script></html>

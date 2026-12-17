@@ -1,6 +1,7 @@
 import os
 
 PASTA = "scripts/video/dados_de_teste/votar"
+MAPA_DO_ROTEIRO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_de_teste", "votar", "mapa-do-roteiro", "mapa_fala.json")
 DEFEITOS = {
     "quadro": {
         "resumo escondido (16/12)": (("el('fim').style.display = 'block'", "el('fim').style.display = ''"),),
@@ -16,6 +17,11 @@ DEFEITOS = {
     },
     "unico": {
         "resumo nunca escrito": (("document.getElementById('estado').textContent = ", "void "),),
+    },
+    "roteiro": {
+        "página sem o resultado do voz": (("data-voz-resultado ", ""),),
+        "voz com acusações": (('data-acusacoes="0"', 'data-acusacoes="393"'),),
+        "sha256 do mapa quebrado": (('e4f7fb"', 'e4f7f"'),),
     },
 }
 

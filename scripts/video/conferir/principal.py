@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import altura, bordas, compressao, cortes, cursor, etiqueta, fala, fantasma, fundo, imagem, nada_some, ouvidos, ouvir, som, sincronia, telas, ultima_palavra, varredura
+from scripts.video.conferir import altura, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fundo, imagem, nada_some, ouvidos, ouvir, solta_parte, som, sincronia, telas, ultima_palavra, varredura
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "fundo", "revelacao", "aprovado")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "aprovado")
 
 
 @dataclass
@@ -25,6 +25,7 @@ class Opcoes:
     trechos_saida: Optional[str] = None
     threads: int = 2
     aprovado: Optional[str] = None
+    soltas: Optional[str] = None
 
 
 def mapa_do_roteiro(P):
@@ -61,6 +62,7 @@ def etapa_do_som_e_da_fala_no_corte(c):
     if c.quer("som"):
         som.conferir_salto(c)
         som.conferir_emendas(c)
+        corte_seco.conferir_corte_seco(c)
     if c.quer("regras"):
         bordas.conferir_bordas(c)
         ultima_palavra.conferir_ultima_palavra(c)
@@ -76,6 +78,7 @@ def etapa_do_corte(c):
         sem_lista_de_cortes(c)
     else:
         etapa_do_som_e_da_fala_no_corte(c)
+    solta_parte.etapa_do_corte(c)
     if c.quer("regras") or c.quer("estilo"):
         im = c.lembrar("imagem", lambda: imagem.amostrar(c.video, imagem.provas_da_parte(c.parte), 6))
         if c.parte is not None:
@@ -117,6 +120,7 @@ def etapa_da_fala(c, op):
         fala.conferir_denso(c, ouvido)
     if c.quer("fala"):
         altura.conferir_velocidade(c, medidas.get("ppm"))
+    solta_parte.etapa_do_video(c, ouvido)
     if P is not None and c.quer("estilo"):
         ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
         if ass.is_file():
@@ -151,7 +155,7 @@ def conferir(video, op):
     etapa_do_corte(c)
     etapa_do_mapa(c)
     ouvido = None
-    if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia"):
+    if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia") or (c.parte is not None and c.quer("soltas")):
         ouvido = etapa_da_fala(c, op)
     if c.quer("aprovado"):
         etapa_do_aprovado(c, op, ouvido)

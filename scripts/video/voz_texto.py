@@ -102,13 +102,6 @@ def contracao(onde, frase):
     ]
 
 
-def frase_longa(onde, frase):
-    tamanho = len(palavras(frase))
-    if tamanho > regras.FRASE_LONGA_ACIMA_DE:
-        return [Achado(onde, "frase-longa", f"frase de {tamanho} palavras, acima de {regras.FRASE_LONGA_ACIMA_DE}: {frase}")]
-    return []
-
-
 def apresentacao(onde, frase):
     return [
         Achado(onde, "apresentacao", f"cara de apresentação, '{expressao}': {frase}")

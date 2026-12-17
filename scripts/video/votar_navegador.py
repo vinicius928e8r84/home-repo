@@ -89,6 +89,10 @@ class AlvoPlaywright:
     def contar(self, atributo):
         return self.pagina.locator(f"[{atributo}]").count()
 
+    def atributos_de(self, atributo):
+        achados = self.pagina.locator(f"[{atributo}]")
+        return achados.first.evaluate("e => Object.fromEntries(Array.from(e.attributes, a => [a.name, a.value]))") if achados.count() else None
+
     def prontas(self):
         todas = self.pagina.locator(f"[{OPCAO}]")
         estados = todas.evaluate_all(PRONTAS)

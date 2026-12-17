@@ -211,7 +211,7 @@ class Mutantes(unittest.TestCase):
 
     def experimental_e_o_codigo_de_saida(self):
         with self.subTest("experimental nao muda o codigo de saida"), tempfile.NamedTemporaryFile(suffix=".mp4") as video:
-            args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, raiz=".", comando_montar=None, so="aprovado", ouvido=None, trechos=None, threads=2, relatorio=None, saida=None)
+            args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, soltas=None, raiz=".", comando_montar=None, so="aprovado", ouvido=None, trechos=None, threads=2, relatorio=None, saida=None)
             for estado, codigo in (("experimental", 0), ("falha", 1)):
                 rel = Relatorio()
                 rel.anotar("aprovado", "x", (estado, "t", ["d"]))

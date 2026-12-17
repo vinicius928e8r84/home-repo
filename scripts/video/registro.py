@@ -4,10 +4,16 @@ import re
 import unicodedata
 from datetime import datetime
 
+from scripts.video import rodadas
+
 FERRAMENTA = "video 0.1.0"
 ARQUIVO = "registro.jsonl"
 COMUNS = ("quando", "serie", "parte", "etapa", "tipo", "quem", "ferramenta")
 TIPOS_DA_ETAPA = {
+    "ideia": set(),
+    "roteiro": {"rodada"},
+    "motion": set(),
+    "conferir": set(),
     "ensaio": {"tentativa"},
     "gravacao": {"ambiente", "tomada", "carimbo"},
     "takes": {"candidata", "escolha"},
@@ -16,7 +22,7 @@ TIPOS_DA_ETAPA = {
     "publicacao": {"envio", "numeros"},
     "retro": {"mudanca", "regra"},
 }
-TIPOS_DE_QUALQUER_ETAPA = {"sessao", "pedido"}
+TIPOS_DE_QUALQUER_ETAPA = {"sessao", "pedido", "presenca"}
 OBRIGATORIOS = {
     "tentativa": ("unidade", "medidas"),
     "tomada": ("arquivo", "inicio_s", "fim_s", "tomada", "intencao"),
@@ -27,8 +33,10 @@ OBRIGATORIOS = {
     "comentario": ("nivel", "texto"),
     "envio": ("link", "degrau"),
     "regra": ("destino",),
+    "rodada": ("rodada", "saiu", "respondeu", "comentarios"),
     "sessao": ("worker", "modelo", "horas", "tokens"),
     "pedido": ("modelo", "caminho", "custo_usd"),
+    "presenca": ("horas", "fonte"),
 }
 VALORES = {
     "intencao": {"segura", "conversacional", "expressiva"},
@@ -38,7 +46,7 @@ VALORES = {
     "destino": {"trava", "estilo", "exercicio"},
     "caminho": {"assinatura", "api"},
 }
-NUMEROS = ("inicio_s", "fim_s", "horas", "tokens", "custo_usd")
+NUMEROS = ("inicio_s", "fim_s", "duracao_s", "horas", "tokens", "entrada", "saida", "cache_lido", "cache_escrito", "custo_usd", "custo_brl", "cota_7d_pct")
 CORES = ("verde", "amarela", "vermelha")
 PASTA_DA_PARTE = re.compile(r"^parte-(\d+)$")
 
@@ -183,8 +191,8 @@ def termina_sem_quebra(caminho):
 
 
 def anexar(pasta, linha):
-    erros = validar(linha)
     caminho = os.path.join(pasta, ARQUIVO)
+    erros = validar(linha) or rodadas.erros(caminho, linha)
     if not erros and termina_sem_quebra(caminho):
         erros = [f"{caminho} não termina em quebra de linha: o registro só cresce, conserte o arquivo antes"]
     if erros:
