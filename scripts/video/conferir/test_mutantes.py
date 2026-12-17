@@ -146,7 +146,7 @@ class MutantesDasTravas(unittest.TestCase):
         for reprova in ([test_fundo.com_painel(16)] * 10, [test_fundo.moldura(16)] * 10, [test_fundo.com_painel(26)] * 10, [test_fundo.com_painel(6)] * 10, [test_fundo.com_halo(16, 14)] * 10):
             self.assertEqual(caso.conferir(reprova)["estado"], "falha")
         passam = ([test_fundo.com_painel(12)] * 10, [test_fundo.com_painel(13)] * 10, [test_fundo.com_painel(16, (50, 50, 400, 300))] * 10, [test_fundo.com_painel(16)] + [test_fundo.mapa()] * 9)
-        passam += ([test_fundo.com_painel(16, (400, 300, 1500, 760))] * 10, [test_fundo.com_painel(5)] * 10, [test_fundo.com_halo(30, 21)] * 10, [test_fundo.com_halo(16, 200)] * 10)
+        passam += ([test_fundo.com_painel(16, (400, 300, 1500, 760))] * 10, [test_fundo.com_painel(5)] * 10, [test_fundo.com_halo(30, 21)] * 10, [test_fundo.com_halo(16, 200)] * 10, [test_fundo.em_pedacos(16)] * 10)
         for passa in passam:
             self.assertEqual(caso.conferir(passa)["estado"], "ok")
         self.rodar_todos(test_fundo.FundoUnico)

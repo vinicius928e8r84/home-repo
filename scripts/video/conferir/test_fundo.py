@@ -38,6 +38,13 @@ def com_halo(nivel, halo, area=(300, 200, 400, 300)):
     return q
 
 
+def em_pedacos(nivel):
+    q = mapa()
+    for x in (200, 600, 1000):
+        q[300:400, x:x + 100] = nivel
+    return q
+
+
 def varrer(quadros):
     v = Varredura()
     for k, q in enumerate(quadros):
@@ -87,6 +94,9 @@ class FundoUnico(unittest.TestCase):
     def test_a_diferenca_vai_ate_14_niveis(self):
         self.assertEqual(self.conferir([com_painel(26)] * 10)["estado"], "falha")
         self.assertEqual(self.conferir([com_halo(30, 21)] * 10)["estado"], "ok")
+
+    def test_pedacos_menores_que_o_minimo_nao_somam(self):
+        self.assertEqual(self.conferir([em_pedacos(16)] * 10)["estado"], "ok")
 
     def test_nivel_baixo_demais_nao_e_fundo(self):
         self.assertEqual(self.conferir([com_painel(5)] * 10)["estado"], "ok")
