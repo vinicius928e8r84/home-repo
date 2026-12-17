@@ -20,6 +20,7 @@
     {
      "id": "perfil-de-voz",
      "issue": 233,
+     "experimental": true,
      "teste": "scripts/video/test_voz_perfil.py::PerfilDaParte.test_mutante_perfil_da_parte_reprova"
     }
    ]

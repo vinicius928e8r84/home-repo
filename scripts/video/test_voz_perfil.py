@@ -161,5 +161,30 @@ class OPerfilGuardadoSoTemNumeros(unittest.TestCase):
         self.assertEqual(voz_perfil.vocabulario_fora([cena(1, "So the so.")], perfil), [])
 
 
+class OsLimitesDoPerfilComecamExperimentais(unittest.TestCase):
+    def roteiro(self):
+        return {"cenas": {"1": {"nome": "Cena", "falas": [{"texto": "So you test it just now."}]}}}
+
+    def test_perfil_experimental_aparece_sem_mudar_a_saida_e_bloqueia_quando_desligado(self):
+        from unittest import mock
+
+        from scripts.video import regras, voz
+        with mock.patch.object(regras, "experimental", return_value=True):
+            resultado = voz.conferir_roteiro(self.roteiro())
+        self.assertEqual([a.regra for a in resultado.experimentais], ["perfil-pergunta"])
+        self.assertFalse([a for a in resultado.achados if a.regra.startswith("perfil-")])
+        self.assertIn("experimental: reprovaria", "\n".join(voz.relatorio(resultado)))
+        with mock.patch.object(regras, "experimental", return_value=False):
+            resultado = voz.conferir_roteiro(self.roteiro())
+        self.assertEqual(resultado.experimentais, ())
+        self.assertEqual([a.regra for a in resultado.achados if a.regra.startswith("perfil-")], ["perfil-pergunta"])
+
+    def test_a_trava_do_perfil_esta_marcada_experimental_no_registro(self):
+        from scripts.video import regras
+        self.assertTrue(regras.experimental("perfil-de-voz"))
+        self.assertFalse(regras.experimental("termo-explicado-antes"))
+        self.assertFalse(regras.experimental("um-video-so"))
+
+
 if __name__ == "__main__":
     unittest.main()

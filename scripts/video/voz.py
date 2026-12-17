@@ -6,6 +6,7 @@ from collections import Counter
 from typing import NamedTuple
 
 from scripts.freios import saida_utf8
+from scripts.video import regras as registro
 from scripts.video import roteiro_cenas, voz_cena, voz_congelar, voz_marcas, voz_perfil, voz_texto
 from scripts.video import voz_regras as regras
 from scripts.video.voz_texto import ANTIGAS, palavras
@@ -30,6 +31,7 @@ houver nenhuma acusação, de regra antiga ou nova. Com o sha256 gravado, mapa m
 
 Sai com 0 sem nenhuma acusação e com 1 quando há alguma; com --aprovar, sai com 0 só se congelou."""
 PROSODIA_PADRAO = "prosodia.json"
+TRAVA_DO_PERFIL = "perfil-de-voz"
 
 
 class Resultado(NamedTuple):
@@ -41,6 +43,7 @@ class Resultado(NamedTuple):
     duracao: tuple
     perfil: dict = {}
     vocabulario_fora: tuple = ()
+    experimentais: tuple = ()
 
 
 def frases_do_ponto(ponto):
@@ -111,12 +114,14 @@ def _medidas(mapa, conhecidas):
 
 def _resultado(mapa, achados, conhecidas, meta):
     cenas = roteiro_cenas.do_mapa(mapa)
-    achados += voz_perfil.conferir_parte(cenas) + voz_perfil.conferir_frases(cenas)
+    do_perfil = voz_perfil.conferir_parte(cenas)
+    experimentais = do_perfil if registro.experimental(TRAVA_DO_PERFIL) else []
+    achados += [a for a in do_perfil if a not in experimentais] + voz_perfil.conferir_frases(cenas)
     n_frases, n_palavras, maior, novas = _medidas(mapa, conhecidas)
     duracao = voz_cena.duracao_estimada(n_palavras)
     if meta:
         achados += voz_cena.duracao_fora_da_meta(duracao, meta)
-    return Resultado(achados, n_frases, n_palavras, maior, novas, duracao, voz_perfil.medidas(cenas), tuple(voz_perfil.vocabulario_fora(cenas)))
+    return Resultado(achados, n_frases, n_palavras, maior, novas, duracao, voz_perfil.medidas(cenas), tuple(voz_perfil.vocabulario_fora(cenas)), tuple(experimentais))
 
 
 def conferir(mapa, conhecidas=None, prosodia=None, meta=None):
@@ -211,6 +216,8 @@ def relatorio(resultado):
         linhas.append(f"palavras que não estão nas gravações dele nem no roteiro aprovado: {dict(sorted(resultado.novas.items()))}")
     linhas += [f"PROBLEMAS: {len(antigas)} (regras antigas)", *_linhas(antigas)]
     linhas += [f"REGRAS NOVAS: {len(novas)} acusações" + (f" ({por_regra})" if por_regra else ""), *_linhas(novas)]
+    if resultado.experimentais:
+        linhas += [f"experimental: reprovaria: {len(resultado.experimentais)} acusações do perfil de voz (não mudam o código de saída)", *_linhas(resultado.experimentais)]
     return linhas
 
 
