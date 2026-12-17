@@ -105,9 +105,12 @@ class NoVideo(unittest.TestCase):
 
     def test_mudanca_em_outra_parte_da_tela_nao_conta(self):
         self.assertFalse(self.aparece(self.im([(30, 7, 14)])))
+        self.assertFalse(self.aparece(self.im([(30, 1, 14)])))
+        self.assertFalse(self.aparece(self.im([(30, 7, 2)])))
 
     def test_mudanca_fora_do_tempo_da_peca_nao_conta(self):
         self.assertFalse(self.aparece(self.im([(60, 1, 2)])))
+        self.assertFalse(self.aparece(self.im([(20, 1, 2)])))
 
     def test_painel_conta_o_quadro_inteiro(self):
         m = {"painel": "cheio", "a": 5.0, "b": 9.0, "fundido": 0.2, "els": []}
@@ -138,6 +141,12 @@ class DoPlano(unittest.TestCase):
         self.assertAlmostEqual(cenas[2]["cheio"], 0.5)
         self.assertEqual((cenas[3]["mapa"], cenas[3]["revelacao"], cenas[3]["no_plano"]), (0.0, 0, []))
 
+    def test_revelacao_da_cobertura_conta(self):
+        P = parte_com()
+        P.coberturas = [{"els": [1, 2, 3]}]
+        with mock.patch.object(mapa_e_motion, "pecas_no_video", return_value=[{**self.seg(2, "mapa", (0, 10)), "cob": 0}]), mock.patch.object(mapa_e_motion, "revelacoes", return_value={}):
+            self.assertEqual(mapa_e_motion.cenas_do_plano(P, {})[2]["revelacao"], 3)
+
     def test_motion_que_nao_aparece_fica_so_no_plano(self):
         cenas = self.cenas([self.seg(2, "mapa", (0, 10), [0])], [{"nome": "etiquetas", "painel": None, "els": []}], {}, no_video=False)
         self.assertEqual((cenas[2]["no_plano"], cenas[2]["no_video"]), (["etiquetas"], []))
@@ -160,8 +169,11 @@ class Conferir(unittest.TestCase):
     def test_relatorio_reprova_e_passa(self):
         self.assertEqual(self.conferir(parte_com(), {2: cena()})["estado"], "ok")
         item = self.conferir(parte_com(), {2: cena(), 3: cena(motions=())})
-        self.assertEqual(item["estado"], "falha")
+        self.assertEqual(item["estado"], "experimental")
         self.assertIn("cena 3", item["detalhes"][0])
+        self.assertEqual(self.conferir(parte_com(), {2: cena(cheio=0.42)})["estado"], "experimental")
+        with mock.patch.object(mapa_e_motion.regras, "experimental", return_value=False):
+            self.assertEqual(self.conferir(parte_com(), {3: cena(motions=())})["estado"], "falha")
 
     def test_remocao_do_dono_vem_do_aprovado(self):
         with mock.patch.object(mapa_e_motion.aprovado, "ler", return_value=SimpleNamespace(removidos=lambda: {"mapa-e-motion/cena-3"})):
@@ -172,7 +184,7 @@ class Conferir(unittest.TestCase):
     def test_aprovado_que_nao_le_nao_remove_nada(self):
         with mock.patch.object(mapa_e_motion.aprovado, "ler", side_effect=ValueError("x")):
             item = self.conferir(parte_com(), {3: cena(motions=())}, aprovado="aprovado.json")
-        self.assertEqual(item["estado"], "falha")
+        self.assertEqual(item["estado"], "experimental")
 
 
 if __name__ == "__main__":

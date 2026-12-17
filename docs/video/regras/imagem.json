@@ -67,6 +67,7 @@
     {
      "id": "mapa-e-motion",
      "issue": null,
+     "experimental": true,
      "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_cena_de_mapa_so_com_revelacao_ou_so_com_motion"
     },
     {

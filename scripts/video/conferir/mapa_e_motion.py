@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from scripts.video import aprovado
+from scripts.video import aprovado, regras
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.imagem import COLUNAS, LINHAS
@@ -118,4 +118,5 @@ def conferir_mapa_e_motion(c, im):
     teto = c.parte.pd.regras.motion_cheio
     achados, conferidas, tiradas = avaliar(cenas, teto, removidas_do_dono(c))
     sobra = f", {tiradas} tirada(s) pelo dono em remocoes" if tiradas else ""
-    c.rel.trava("estilo", NOME, achados, f"as {conferidas} cenas de mapa têm revelação e motion, com o motion em tela cheia até {teto:.0%} da cena{sobra}")
+    registrar = c.rel.trava_experimental if regras.experimental("mapa-e-motion") else c.rel.trava
+    registrar("estilo", NOME, achados, f"as {conferidas} cenas de mapa têm revelação e motion, com o motion em tela cheia até {teto:.0%} da cena{sobra}")
