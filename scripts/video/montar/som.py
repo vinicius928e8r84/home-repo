@@ -33,6 +33,18 @@ def _completar_com_tom(P, p, mic, x):
     x[i0:] = sala[larg:]
 
 
+def _comecar_com_tom(P, p, mic, x):
+    sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
+    i1 = min(len(x), max(0, int(round((p["tom_antes"] - p["f0"] / fps) * sr))))
+    larg = min(int(P.pd.som.tom_de_sala.transicao * sr), i1)
+    if i1 <= 0:
+        return
+    sala = tom_de_sala(P, P.fontes[p["fonte"]], mic, (p["tom_antes"], i1))
+    r = rampa(larg)
+    x[:i1 - larg] = sala[:i1 - larg]
+    x[i1 - larg:i1] = sala[i1 - larg:] * (1 - r) + x[i1 - larg:i1] * r
+
+
 def _peca_de_voz(P, p, mic):
     q = P.pd.quadro
     sr, fps = q.amostragem, q.fps
@@ -41,6 +53,8 @@ def _peca_de_voz(P, p, mic):
     x = np.pad(x, (0, p["n"] * spf - len(x)))
     if "tom" in p:
         _completar_com_tom(P, p, mic, x)
+    if "tom_antes" in p:
+        _comecar_com_tom(P, p, mic, x)
     preencher_buracos(P, p, mic, x)
     ia = int(round((p["a"] - p["f0"] / fps) * sr)) if "a" in p else 0
     ib = max(int(round((p["b"] - p["f0"] / fps) * sr)), ia + 1) if "b" in p else len(x)

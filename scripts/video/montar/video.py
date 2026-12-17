@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from scripts.video.montar.base import ErroDeMontagem, dizer, rodar
 from scripts.video.montar.cobertura import gravar_cobertura
+from scripts.video.montar.compor import gravar_mapa
 from scripts.video.montar.filtro import clipe_de
 from scripts.video.montar.geo import geo
 from scripts.video.montar.imagem import quantos_quadros
@@ -17,8 +18,10 @@ def na_janela(P, p, de, ate):
 def _gravar_um(P, item):
     p, arq, cmd = item
     tmp = arq.with_suffix(".tmp.mp4")
-    if cmd is None:
+    if p.get("cob") is not None:
         ok = gravar_cobertura(P, p, tmp)
+    elif cmd is None:
+        ok = gravar_mapa(P, p, tmp)
     elif p.get("mot"):
         ok = gravar_motion(P, p, cmd + [str(tmp)])
     else:

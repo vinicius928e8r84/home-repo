@@ -111,7 +111,7 @@ class JanelaDoMotion(unittest.TestCase):
         self.assertEqual((r["painel"], r["imagem"]), ("dono", {"arquivo": "motion/mapa.png"}))
         self.assertIsNone(self._resolver({"cena": 1})[0]["imagem"])
 
-    def test_imagem_do_painel_cobre_o_quadro_e_o_furo_mostra_o_dono(self):
+    def test_mutante_imagem_do_painel_cobre_o_quadro_inteiro_no_fundo_do_mapa(self):
         import tempfile
         from pathlib import Path
         from PIL import Image
@@ -119,14 +119,17 @@ class JanelaDoMotion(unittest.TestCase):
         pd = _pd()
         tam = (pd.quadro.largura, pd.quadro.altura)
         with tempfile.TemporaryDirectory() as d:
-            Image.new("RGB", (192, 108), (200, 10, 10)).save(Path(d) / "mapa.png")
+            im = Image.new("RGB", (192, 108), (200, 10, 10))
+            im.paste((16, 16, 17), (0, 0, 5, 5))
+            im.save(Path(d) / "mapa.png")
             pintor = Pintor.__new__(Pintor)
             pintor.P, pintor.q, pintor.paineis = SimpleNamespace(pd=pd, raiz=Path(d)), pd.quadro, {}
             pintor.p, pintor.g = {"zoom": 1.0}, {"dono": [1344, 698, 1920, 1080], "zoom_ok": False}
-            im = pintor._painel(0, {"fundo": [12, 12, 12], "painel": "dono", "furo": [140, 30], "imagem": {"arquivo": "mapa.png"}})
+            im = pintor._painel(0, {"fundo": [12, 12, 12], "painel": "dono", "imagem": {"arquivo": "mapa.png"}})
         self.assertEqual(im.size, tam)
         self.assertEqual(im.getpixel((100, 100)), (200, 10, 10, 255))
-        self.assertEqual(im.getpixel((1700, 900))[3], 0)
+        self.assertEqual(im.getpixel((1700, 900)), (200, 10, 10, 255))
+        self.assertEqual(im.getpixel((10, 10)), (12, 12, 12, 255))
 
     def test_janela_falada_ganha_as_margens_do_padrao(self):
         r, pd = self._resolver({"cena": 1, "nome": "m", "de": "issue", "ate": "label", "elementos": [{"tipo": "texto", "texto": "a", "x": 0, "y": 0, "na": "label"}]})

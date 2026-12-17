@@ -112,3 +112,15 @@ class TomDeSalaDeVerdade(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_mutante_comeco_sem_silencio_leva_tom_de_sala_ate_a_primeira_palavra(self):
+        import numpy as np
+        from scripts.video.montar.som import _peca_de_voz
+        P, _, mic = self._take(fala=((0.0, 5.0), (5.0, 8.0)))
+        peca = {"fonte": "a", "f0": 150, "n": 30, "tom_antes": 5.15, "a": 5.0, "k": 0}
+        x = _peca_de_voz(P, peca, mic)
+        antes, depois = x[SR // 50:int(0.13 * SR)], x[int(0.16 * SR):]
+        self.assertAlmostEqual(_nivel(antes * 32768), 20 * np.log10(6), delta=1.5)
+        self.assertEqual(_maior_mudo(antes), 0)
+        self.assertTrue(np.allclose(depois * 32768, mic[int(5.16 * SR):6 * SR], atol=1.0))
+

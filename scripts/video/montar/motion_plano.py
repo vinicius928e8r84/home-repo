@@ -80,7 +80,7 @@ def resolver(P, m, contexto):
         raise ErroDeMontagem(f"motion {onde}: a janela acaba antes de comecar ({ctx.a:.2f} a {ctx.b:.2f})")
     els = [_elemento(ctx, e, m, onde) for e in _expandir(m.get("elementos", []))]
     return {"nome": onde, "cena": ctx.cena, "a": ctx.a, "b": ctx.b, "painel": m.get("painel"), "fundo": m.get("fundo", list(motion.CORES["fundo"])),
-            "ancora": m.get("ancora"), "tela": m.get("tela"), "imagem": m.get("imagem"), "furo": m.get("furo_margem", [140, 30]), "fundido": float(m.get("fundido", 0.0)), "els": els}
+            "ancora": m.get("ancora"), "tela": m.get("tela"), "imagem": m.get("imagem"), "fundido": float(m.get("fundido", 0.0)), "els": els}
 
 
 def _partir_nas_bordas(segs, m, fps):

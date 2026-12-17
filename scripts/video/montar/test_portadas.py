@@ -92,12 +92,15 @@ class PlanoDoPadrao(unittest.TestCase):
         P = self._P(_padrao(), [self._t(0, emenda=",", fim=10.99)], [{**m, "colada": True}])
         self.assertFalse(emenda_solta(P, P.trechos[0]))
 
-    def test_inicio_fixo_segura_a_borda_no_inicio_da_lista(self):
+    def test_inicio_fixo_segura_o_som_no_inicio_da_lista_e_a_folga_vem_de_tom(self):
         from scripts.video.montar.plano import _comeco
-        for fixo, esperado in ((False, 10.35), (True, 10.4)):
+        for fixo, tom in ((False, None), (True, 10.4)):
             m = {"ini_som": 10.5, "som_antes": 9.0, "ini_fixo": fixo}
             P = self._P(_padrao(), [self._t(0, inicio=10.4, antes=0.15)], [m])
-            self.assertAlmostEqual(_comeco(P, 0, P.trechos[0])[0], esperado)
+            a, pre, tom_antes = _comeco(P, 0, P.trechos[0])
+            self.assertAlmostEqual(a, 10.35)
+            self.assertAlmostEqual(pre, 0.15)
+            self.assertEqual(tom_antes, tom)
 
     def test_folga_e_fim_de_cena_vem_do_padrao(self):
         from scripts.video.montar.plano import _fim
