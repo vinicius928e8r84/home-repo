@@ -10,3 +10,16 @@ Os números que o dono confirmou em 16/12 para as travas de [`travas-retro.md`](
 | Motion em tela cheia | até 40% da cena | `mapa-e-motion` |
 
 Uma regra e um número por medida: a medida de quadro inteiro, em que a troca da legenda conta como mudança, não vale como tela parada; a `tela-parada` a substitui, e o `conferir` não fica com dois limites para a mesma coisa.
+
+## Valores de partida dos achados da v3
+
+O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, achados de 17/12) e valem até ele calibrar. Cada um tem a issue da trava, e as outras páginas citam pelo nome.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `fundo-diferente`: diferença entre o fundo de uma área e o do mapa | mais de 1 nível (0 a 255), em 20.000 px ou mais, por 0,3 s ou mais | `fundo-unico` (#240) |
+| `borda-reta-da-mao`: borda reta entre a mão do dono e o fundo | de 48 a 150 px | `recorte-do-dono` (#241) |
+| `fantasma-apagado`: texto ou caixa apagado antes de entrar | 1 s ou mais | `revelacao-sem-fantasma` (#242) |
+| `cursor-no-mapa`: quadros de mapa com a seta do mouse | nenhum | `revelacao-sem-fantasma` (#242) |
+| `corte-seco-nivel`: fala no ponto do corte, abaixo do forte | 12 dB ou menos, nos dois lados, sem queda nem subida de 12 dB | `corte-seco` (#243) |
+| `rosto-fora-do-lugar`: desvio do rosto nos últimos 0,4 s do take | 0,2 largura de rosto | `fim-de-take` (#244) |
