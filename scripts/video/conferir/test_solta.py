@@ -12,7 +12,7 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     from scripts.video import test_soltas
     from scripts.video import regras
-    from scripts.video.conferir import principal, solta, solta_parte, test_solta_ligacao
+    from scripts.video.conferir import principal, solta, solta_parte, test_solta_entrada, test_solta_ligacao
     from scripts.video.conferir.base import ErroDeConferencia, Relatorio
 
 POTEIRO = {"fonte": "grav_1", "texto": "Potato, Lauren Tan, obviously.", "de": 1730.7, "ate": 1736.0}
@@ -229,13 +229,13 @@ class MutantesDaFalaSolta(unittest.TestCase):
         self.assertFalse(regras.experimental("trava-que-nao-existe"))
         self.assertEqual("experimental", self.conferir([decisao(POTEIRO)], self.trechos(), experimental=None)[0]["estado"])
         with tempfile.TemporaryDirectory() as raiz:
-            registros = [{"regras": [{"travas": [{"id": "a", "experimental": True}, {"id": "b", "experimental": "sim"}, {"id": "c"}]}]}, {"regras": [{"travas": [{"id": "z", "experimental": True}]}]}]
+            registros = [{"regras": [{"travas": [{"id": "a", "experimental": True}, {"id": "b", "experimental": "sim"}, {"id": "c"}, {"id": "e", "experimental": True}]}]}, {"regras": [{"travas": [{"id": "z", "experimental": True}]}]}]
             os.makedirs(os.path.join(raiz, regras.REGISTRO))
             caminhos = [os.path.join(regras.REGISTRO, "a.json"), regras.OUTRO_REGISTRO]
             for caminho, registro in zip(caminhos, registros):
                 with open(os.path.join(raiz, caminho), "w", encoding="utf-8") as arquivo:
                     json.dump(registro, arquivo)
-            self.assertEqual([True, False, False, False, True], [regras.experimental(t, raiz) for t in ("a", "b", "c", "d", "z")])
+            self.assertEqual([True, False, False, False, True, True], [regras.experimental(t, raiz) for t in ("a", "b", "c", "d", "z", "e")])
             self.assertFalse(regras.experimental("a", os.path.join(raiz, "outra")))
 
     def test_mutante_fala_solta_sem_decisao_ou_fora_da_edicao(self):
@@ -246,7 +246,7 @@ class MutantesDaFalaSolta(unittest.TestCase):
         self.caso_fica_fora_da_lista_de_cortes()
         self.caso_fica_fora_do_video_pronto()
         resultado = unittest.TestResult()
-        for classe in (DecisoesDasFalasSoltas, test_soltas.FalasSoltas, test_solta_ligacao.Ligacao, test_solta_ligacao.LigacaoNoConferir):
+        for classe in (DecisoesDasFalasSoltas, test_soltas.FalasSoltas, test_solta_entrada.EntradaDaTrava, test_solta_ligacao.Ligacao, test_solta_ligacao.LigacaoNoConferir):
             unittest.defaultTestLoader.loadTestsFromTestCase(classe).run(resultado)
         self.assertGreater(resultado.testsRun, 0)
         self.assertEqual([], [teste.id() for teste, _ in resultado.failures + resultado.errors])
