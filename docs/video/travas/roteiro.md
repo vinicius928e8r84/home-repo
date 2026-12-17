@@ -6,6 +6,6 @@
 - Tom de conversa: contrações, perguntas, "you", frases curtas. Acusa a frase com cara de apresentação.
 - Prosódia: só a fala corrida (connected speech) é pedida. Palavra forte, blocos, entonação e emoção ficam desligados e, se vierem, são conferidos; `--prosodia-completa` os exige de novo.
 - Tudo em inglês: título, tela e frase em português reprovam.
-- Experimentais (dizem "experimental: reprovaria", sem mudar o código de saída): forma cheia que ele diria reduzida (wanna, gonna, gotta, lemme, kinda, sorta, gimme, dunno, outta, lotta), ponto maior que a faixa e frase com ligação sem marca.
+- Experimentais (dizem "experimental: reprovaria", sem mudar o código de saída): forma cheia que ele diria reduzida (wanna, gonna, gotta, lemme, kinda, sorta, gimme, dunno, outta, lotta), ponto fora da faixa de 3 a 6 linhas e frase com ligação sem marca.
 - Todo termo difícil com dica de pronúncia e saída segura.
 - Toda frase diz a tela que mostra (mapa, câmera ou terminal), e a peça do mapa em passos que ela pede existe.
