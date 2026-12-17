@@ -60,6 +60,7 @@ def construir_parser():
     cand = comandos.add_parser("candidatas", help="acha todas as tentativas de cada frase do roteiro na transcrição de uma gravação")
     cand.add_argument("roteiro", help="o mapa_fala.json da parte, ou o roteiro com cenas, falas e texto")
     cand.add_argument("palavras", help="a transcrição por palavra: a lista {s, e, w, p} ou o resultado de medir --saida")
+    cand.add_argument("--soltas", help="roteiro/aprovado.json: as falas de soltas entram na lista, e candidatas acha as tentativas delas como as das frases do roteiro")
     cand.add_argument("--arquivo", help="nome do original de onde vêm as palavras, para o registro")
     cand.add_argument("--saida", help="grava o resultado neste arquivo JSON (candidatas.json da parte)")
     fol = comandos.add_parser("folhas", help="uma folha de comparação por frase, com quadros e medidas de cada tentativa")
@@ -163,12 +164,13 @@ def comando_conferir(args):
 
 
 def comando_candidatas(args):
-    ausentes = [a for a in (args.roteiro, args.palavras) if not os.path.isfile(a)]
+    ausentes = [a for a in (args.roteiro, args.palavras, args.soltas) if a and not os.path.isfile(a)]
     if ausentes:
         escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
         return 2
     try:
         frases = candidatas_entrada.ler_roteiro(args.roteiro)
+        frases = candidatas_entrada.juntar_soltas(frases, args.soltas) if args.soltas else frases
         palavras = candidatas_entrada.ler_palavras(args.palavras)
     except ValueError as erro:
         escrever(str(erro), sys.stderr)

@@ -10,8 +10,8 @@ TAXA = 48000
 HOP = 240
 JANELA = 480
 PASSO_S = HOP / TAXA
-OK, FALHA, AVISO, SEM = "ok", "falha", "aviso", "sem medida"
-ROTULOS = {OK: "passou", FALHA: "REPROVOU", AVISO: "aviso", SEM: "não medido"}
+OK, FALHA, AVISO, SEM, EXPERIMENTAL = "ok", "falha", "aviso", "sem medida", "experimental"
+ROTULOS = {OK: "passou", FALHA: "REPROVOU", AVISO: "aviso", SEM: "não medido", EXPERIMENTAL: "experimental: reprovaria"}
 
 
 class ErroDeConferencia(Exception):
@@ -31,8 +31,15 @@ class Relatorio:
         self.itens.append({"grupo": grupo, "nome": nome, "estado": estado, "texto": texto, "detalhes": list(detalhes)})
 
     def trava(self, grupo, nome, problemas, texto_ok):
+        self.achar(grupo, nome, (problemas, texto_ok), FALHA)
+
+    def trava_experimental(self, grupo, nome, problemas, texto_ok):
+        self.achar(grupo, nome, (problemas, texto_ok), EXPERIMENTAL)
+
+    def achar(self, grupo, nome, resultado, estado_se_reprova):
+        problemas, texto_ok = resultado
         if problemas:
-            self.anotar(grupo, nome, (FALHA, f"{len(problemas)} problema(s)", problemas))
+            self.anotar(grupo, nome, (estado_se_reprova, f"{len(problemas)} problema(s)", problemas))
         else:
             self.anotar(grupo, nome, (OK, texto_ok, ()))
 
@@ -49,7 +56,7 @@ class Relatorio:
         return [i for i in self.itens if i["estado"] == FALHA]
 
     def contagem(self):
-        return {e: sum(1 for i in self.itens if i["estado"] == e) for e in (OK, FALHA, AVISO, SEM)}
+        return {e: sum(1 for i in self.itens if i["estado"] == e) for e in (OK, FALHA, AVISO, SEM, EXPERIMENTAL)}
 
 
 def rodar(comando, **extra):

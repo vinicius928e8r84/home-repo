@@ -38,3 +38,15 @@ O dono ainda **não confirmou** estes números. Os de voz saem da fala dele, med
 | `apoio-por-cena`: palavra de apoio (so, just, okay, now, right) | toda cena tem uma | `perfil-de-voz` (#233) |
 | `folego`: palavras sem pausa de 0,3 s | até o p90 dele (14) | `perfil-de-voz` (#233) |
 | `repeticao-do-roteiro`: trios de palavras de conteúdo divididos entre pontos de cenas diferentes | até 50%, com 3 trios ou mais no ponto | `roteiro-sem-repeticao` (#234) |
+
+## Valores de partida da `nada-some` (#209)
+
+Valem até o dono calibrar. A trava procura cada fala por trios de palavras seguidas, dentro de uma janela do vídeo novo, para trios soltos pelo vídeo inteiro não bastarem.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `trios_minimos`: trios da fala achados no vídeo novo | 50% ou mais | `nada-some` (#209) |
+| `palavras_curtas`: fala curta, que pede a sequência inteira | 2 palavras ou menos | `nada-some` (#209) |
+| `janela_vezes` e `janela_minima`: tamanho da janela em que os trios contam | 2 vezes as palavras da fala, no mínimo 8 palavras | `nada-some` (#209) |
+| `pausa_s` e `frase_maxima`: como o congelamento parte a edição aprovada em falas | pausa de 1 s, ou 25 palavras | `nada-some` (#209) |
+| `ouvida_folga_s`: folga, antes e depois da fala solta, ao pegar o que o Whisper ouviu na edição aprovada (o segundo alvo da solta) | 0,2 s | `nada-some` (#209) |

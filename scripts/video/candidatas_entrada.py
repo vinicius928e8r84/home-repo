@@ -1,5 +1,7 @@
 import json
 
+from scripts.video import aprovado
+
 ROTEIRO_ESPERADO = "o roteiro precisa ser o mapa_fala.json (lista de cenas com pontos) ou um objeto com cenas, falas e texto"
 PALAVRAS_ESPERADAS = "as palavras precisam ser a lista {s, e, w, p} da transcrição ou o resultado de medir --saida"
 
@@ -60,3 +62,11 @@ def ler_palavras(caminho):
         return [palavra_do_medir(p) for p in dados["arquivos"][0]["palavras"]]
     except (KeyError, TypeError, AttributeError) as erro:
         raise ValueError(f"{caminho}: {PALAVRAS_ESPERADAS}") from erro
+
+
+def juntar_soltas(frases, caminho):
+    lido = aprovado.ler(caminho)
+    if lido.problemas_de("soltas"):
+        raise ValueError(f"{caminho}: {lido.problemas_de('soltas')[0]}")
+    soltas = [{"cena": s.get("cena"), "titulo": f"solta {s.get('id')}", "frase": s["texto"]} for s in lido.soltas]
+    return numerar([{k: v for k, v in f.items() if k != "id"} for f in frases] + soltas)
