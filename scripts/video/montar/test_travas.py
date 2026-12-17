@@ -129,15 +129,21 @@ class LegendaQueSeLe(unittest.TestCase):
     def test_mutante_bloco_que_nao_da_para_ler_para_a_montagem(self):
         from scripts.video.montar.base import ErroDeMontagem
         self.assertEqual([b["puro"] for b in self._duas_frases(1.5)], ["Everything we shipped went through review and every check.", "Nothing reached the main branch without a green build today."])
-        with self.assertRaisesRegex(ErroDeMontagem, r"bloco com menos de 1.1 s na tela e sem vizinho com que caiba numa linha so.*\n  “Everything we shipped went through review and every check.” \(0.7[0-9] s, em 00:04"):
+        with self.assertRaisesRegex(ErroDeMontagem, r"bloco com menos de 0.8 s na tela e sem vizinho com que caiba numa linha so.*\n  “Everything we shipped went through review and every check.” \(0.7[0-9] s, em 00:04"):
             self._duas_frases(0.8)
         with self.assertRaisesRegex(ErroDeMontagem, r"duracao negativa.*\n  “Everything we shipped went through review and every check.” \(-"):
             self._duas_frases(-0.6)
 
+    def test_sem_pausa_o_bloco_de_0_9_s_fica_como_esta(self):
+        blocos = self._duas_frases(1.0)
+        self.assertEqual(len(blocos), 2)
+        self.assertGreaterEqual(blocos[0]["fim"] - blocos[0]["ini"], 0.8)
+        self.assertLess(blocos[0]["fim"] - blocos[0]["ini"], 1.1)
+
     def test_bloco_curto_se_junta_ao_vizinho_quando_cabe_em_uma_linha(self):
         blocos = self._blocos([("Don't", 5.0), ("fire.", 5.1), ("Your", 5.0 + 0.2 * VEL), ("engineer.", 5.6 + 0.2 * VEL)])
         self.assertEqual([b["puro"] for b in blocos], ["Don't fire. Your engineer."])
-        self.assertGreaterEqual(blocos[0]["fim"] - blocos[0]["ini"], 1.1)
+        self.assertGreaterEqual(blocos[0]["fim"] - blocos[0]["ini"], 0.8)
 
 
 @exige_numpy

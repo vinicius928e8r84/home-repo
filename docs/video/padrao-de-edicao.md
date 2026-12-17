@@ -111,12 +111,12 @@ desenha; a trava `animacao-aprovada` de [`travas-retro.md`](travas-retro.md) rep
 **Legenda** (a fala, em inglês):
 
 - **Blocos de frase**, **em uma linha só, nunca duas** (regra do dono de 16/12). O bloco aparece de uma vez e fica parado.
-  O corte mede a largura do texto na fonte do padrão (`legenda_largura.py`, a conta do libass) e só fecha bloco que cabe na
+  O corte mede a largura do texto na fonte do padrão (`legenda_largura.py`) e só fecha bloco que cabe na
   **largura livre** do estilo: 1.800 px (1.920 menos 2 margens de `legenda.margem_lado`) ou 1.480 px com o dono no canto
-  (`legenda_x` 800). Palavra que não cabe sozinha é erro do `montar`; o `conferir` reprova `\N` e bloco mais largo.
+  (`legenda_x` 800). Palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
 - Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some
-  antes disso se o próximo bloco chegar. O bloco curto se junta ao vizinho se os dois couberem em uma linha; senão o
-  `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
+  antes disso se o próximo bloco chegar, e então o piso é de 0,80 s (`legenda.piso`) só naquele bloco. Abaixo do piso o
+  bloco se junta ao vizinho se os dois couberem em uma linha; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
 - Fonte **Noto Sans ExtraBold, 58 px**, branca, contorno preto de 4,5 px e sombra de 2 px (`legenda.sombra`). Entrada de 0,08 s e saída de
   0,06 s.
@@ -203,7 +203,7 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 | `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%), nota mínima do encaixe (0,55) | 6 |
 | `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase | 1 |
 | `folha` | passo da folha de contato (2 s; 5 s quando o vídeo passa de 120 s) | 10 |
-| `legenda` | tempo mínimo na tela, fonte (e o arquivo dela, que mede a largura), contorno, margens, sombra, cor de destaque, palavras fracas e números | 7 |
+| `legenda` | tempo mínimo e piso na tela, fonte (e o arquivo dela, que mede a largura), contorno, margens, sombra, cor de destaque, palavras fracas e números | 7 |
 | `etiqueta` | fonte, cor roxa, margens, entrada, saída, duração | 7 |
 | `som` | níveis da voz e da música, ganhos por tomada, tom de sala (transição de 15 ms, raios de 60 s, 600 s e toda a gravação), rampas da borda do som, whoosh, filtros de voz, limitador, base da música gerada | 8 |
 | `codificacao` | fios, clipes por vez, parâmetros do x264 sem perda e do final, áudio AAC | 2 |
@@ -220,7 +220,7 @@ Para trocar um número numa execução, `--padrao ARQ.json` com só as chaves a 
 `{"ritmo": {"pre": 0.08}}`.
 
 A lista `amostra-parte-1` gera o mesmo `amostra-parte-1.mp4` bit a bit que o `montar.py` antigo (sha256 `b86613838f8f…`);
-as regras novas (tom de sala, emenda solta, começo de 0,15 s) mudam de propósito os trechos que tocam.
+as regras novas mudam de propósito os trechos que tocam.
 
 ## 13. Fontes de tipo
 

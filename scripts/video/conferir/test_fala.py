@@ -55,7 +55,7 @@ class Legenda(unittest.TestCase):
         self.assertEqual(len(blocos), 2)
         estados = {i["nome"]: i["estado"] for i in c.rel.itens}
         self.assertEqual(estados["5 legenda em uma linha só, dentro da largura livre"], "falha")
-        self.assertEqual(estados["5 legenda com pelo menos 1,1 s na tela"], "falha")
+        self.assertEqual(estados["5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois"], "falha")
         self.assertEqual(estados["5 número em destaque na legenda"], "falha")
 
     def test_texto_diferente_da_fala_reprova(self):
@@ -66,6 +66,7 @@ class Legenda(unittest.TestCase):
 ESTILOS = """[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Fala960,Noto Sans ExtraBold,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,4.5,2,2,60,60,58,1
+Style: FalaTela,Noto Sans ExtraBold,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,4.5,2,2,0,0,58,1
 Style: Fala800,Noto Sans ExtraBold,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,4.5,2,2,60,380,58,1
 
 [Events]
@@ -114,11 +115,25 @@ class LegendaEmUmaLinha(unittest.TestCase):
         forma, _ = self.achados(meio)
         self.assertIn("a largura livre é 1480 px", forma[0])
 
-    def test_bloco_com_menos_de_1_1_s_reprova(self):
+    def test_o_teto_de_1800_px_vale_mesmo_com_o_estilo_sem_margem(self):
+        larga = self.PEDIDO[:2] + ("FalaTela", "to be in place before you can turn one on, and then the whole factory starts up by itself, ok yes")
+        forma, _ = self.achados(larga)
+        self.assertEqual(len(forma), 1)
+        self.assertIn("a largura livre é 1800 px", forma[0])
+
+    def test_bloco_abaixo_do_piso_de_0_8_s_reprova(self):
         curto = ("0:00:30.00", "0:00:30.60", "Fala960", "Then I will show you")
-        _, tempo = self.achados(curto)
+        _, tempo = self.achados(curto, ("0:00:30.60", "0:00:32.00", "Fala960", "how it works"))
         self.assertEqual(len(tempo), 1)
-        self.assertIn("bloco de 00:30.00: 0.60 s na tela", tempo[0])
+        self.assertIn("bloco de 00:30.00: 0.60 s na tela, abaixo do piso de 0.8 s", tempo[0])
+
+    def test_sem_pausa_o_piso_cai_para_0_8_s_e_com_pausa_vale_1_1_s(self):
+        seguido = ("0:00:30.00", "0:00:30.90", "Fala960", "Then I will show you")
+        proximo = ("0:00:30.90", "0:00:32.50", "Fala960", "how it works")
+        self.assertEqual(self.achados(seguido, proximo)[1], [])
+        _, tempo = self.achados(seguido, ("0:00:33.00", "0:00:34.50") + proximo[2:])
+        self.assertEqual(len(tempo), 1)
+        self.assertIn("bloco de 00:30.00: 0.90 s na tela com pausa depois", tempo[0])
 
 
 @exige_numpy

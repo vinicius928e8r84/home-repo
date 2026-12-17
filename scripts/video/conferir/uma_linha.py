@@ -30,7 +30,13 @@ def forma_dos_blocos(blocos, margens, pd):
 
 
 def tempo_dos_blocos(blocos):
-    lim = LIMITES["fala"]
-    minimo = lim["legenda_bloco_minimo_s"]
-    return [f"bloco de {mmss(b['ini'])}: {b['fim'] - b['ini']:.2f} s na tela, o mínimo é {minimo} s: “{b['puro']}”"
-            for b in blocos if b["fim"] - b["ini"] < minimo - lim["legenda_arredondamento_s"]]
+    lim, achados = LIMITES["fala"], []
+    tol = lim["legenda_arredondamento_s"]
+    for b, prox in zip(blocos, blocos[1:] + [None]):
+        dur = b["fim"] - b["ini"]
+        pausa = None if prox is None else prox["ini"] - b["fim"]
+        if dur < lim["legenda_piso_sem_pausa_s"] - tol:
+            achados.append(f"bloco de {mmss(b['ini'])}: {dur:.2f} s na tela, abaixo do piso de {lim['legenda_piso_sem_pausa_s']} s: “{b['puro']}”")
+        elif dur < lim["legenda_bloco_minimo_s"] - tol and pausa is not None and pausa > tol:
+            achados.append(f"bloco de {mmss(b['ini'])}: {dur:.2f} s na tela com pausa depois, devia ir a {lim['legenda_bloco_minimo_s']} s: “{b['puro']}”")
+    return achados

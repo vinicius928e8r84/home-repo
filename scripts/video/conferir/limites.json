@@ -124,6 +124,7 @@
     "velocidade_maxima": 1.09,
     "altura_maxima_st": 0.5,
     "legenda_bloco_minimo_s": 1.1,
+    "legenda_piso_sem_pausa_s": 0.8,
     "legenda_arredondamento_s": 0.03,
     "legenda_linhas": 1,
     "legenda_largura_px": 1800,

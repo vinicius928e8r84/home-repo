@@ -158,7 +158,7 @@ def _sem_curtos(P, grupos, contexto):
         out = [_bloco(P, g, contexto_do_bloco) for g in grupos]
         _acertar_fins(out, total / vel, lg)
         _fora_de_ordem(out)
-        curtos = [i for i, b in enumerate(out) if b["fim"] - b["ini"] < lg.minimo - 1e-6 and b["ini"] not in presos]
+        curtos = [i for i, b in enumerate(out) if b["fim"] - b["ini"] < lg.piso - 1e-6 and b["ini"] not in presos]
         if not curtos:
             break
         a = _par_que_cabe(grupos, curtos[0], limite, lg)
@@ -166,9 +166,9 @@ def _sem_curtos(P, grupos, contexto):
             presos.add(out[curtos[0]]["ini"])
         else:
             grupos[a:a + 2] = [grupos[a] + grupos[a + 1]]
-    muito = [b for b in out if b["fim"] - b["ini"] < lg.minimo - 1e-6]
+    muito = [b for b in out if b["fim"] - b["ini"] < lg.piso - 1e-6]
     if muito:
-        raise ErroDeMontagem(f"legenda: bloco com menos de {lg.minimo} s na tela e sem vizinho com que caiba numa linha so, nao da para ler:\n  "
+        raise ErroDeMontagem(f"legenda: bloco com menos de {lg.piso} s na tela e sem vizinho com que caiba numa linha so, nao da para ler:\n  "
                              + "\n  ".join(f"“{b['puro']}” ({b['fim'] - b['ini']:.2f} s, em {mmss(b['ini'])})" for b in muito))
     return out
 

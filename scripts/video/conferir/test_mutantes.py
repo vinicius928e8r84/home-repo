@@ -98,4 +98,6 @@ class MutantesDasTravas(unittest.TestCase):
         forma, _ = ok.achados(largo, ok.CURTO)
         self.assertEqual(len(forma), 1)
         self.assertIn("largura livre", forma[0])
+        pausa = ok.achados(("0:00:30.00", "0:00:30.90", "Fala960", "Then I will show you"), ("0:00:33.00", "0:00:34.50", "Fala960", "how it works"))
+        self.assertEqual(len(pausa[1]), 1)
         self.rodar_todos(caso)

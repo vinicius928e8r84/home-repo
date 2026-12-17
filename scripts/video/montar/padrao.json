@@ -64,6 +64,7 @@
   },
   "legenda": {
     "minimo": 1.1,
+    "piso": 0.8,
     "resto": 0.45,
     "vao": 0.7,
     "entra_antes": 0.03,

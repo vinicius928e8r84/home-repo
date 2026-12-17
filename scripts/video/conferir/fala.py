@@ -136,7 +136,7 @@ def conferir_legenda(c, ouvido, caminho):
     pd = c.parte.pd
     forma = forma_dos_blocos(blocos, margens_dos_estilos(caminho), pd)
     c.rel.trava("estilo", "5 legenda em uma linha só, dentro da largura livre", forma, f"{len(blocos)} blocos, todos em uma linha e dentro da largura livre")
-    c.rel.trava("estilo", "5 legenda com pelo menos 1,1 s na tela", tempo_dos_blocos(blocos), f"{len(blocos)} blocos, todos com pelo menos {lim['legenda_bloco_minimo_s']} s")
+    c.rel.trava("estilo", "5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois", tempo_dos_blocos(blocos), f"{len(blocos)} blocos, nenhum abaixo de {lim['legenda_piso_sem_pausa_s']} s e nenhum abaixo de {lim['legenda_bloco_minimo_s']} s com pausa depois")
     c.rel.trava("estilo", "legenda igual à fala, palavra por palavra", diferentes, f"{len(blocos)} blocos comparados com a fala transcrita de volta, todos acima de {lim['legenda_semelhanca']:.0%}")
     c.rel.trava("estilo", "5 número em destaque na legenda", destaque, "todo número tem a cor de destaque")
     return blocos
