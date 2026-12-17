@@ -94,6 +94,26 @@ class Mutantes(Base):
             self.assertIn("avatar.png", str(erro.exception))
         with self.subTest("fonte do motion que falta"):
             self.assertIn("fonte Shantell Sans: não está instalada", material.fontes_ausentes(PADRAO, True, FONTES - {"shantell sans"})[0])
+        with self.subTest("material sem arquivo"):
+            self.assertIn("(sem arquivo): o material não diz o arquivo", achar([entrada("a", {"sha256": "ab"})])[0])
+        with self.subTest("o material de visuais também conta"):
+            self.assertIn("usado em visuais/v", achar([], [entrada("v", {**self.bom, "sha256": ""})])[0])
+        with self.subTest("o montar chama a conferência antes de gerar vídeo e não nos comandos livres"), \
+                mock.patch.object(comando, "_modulo"), mock.patch.object(comando, "executar", return_value=0), \
+                mock.patch.object(comando, "exigir_material", side_effect=ErroDeMontagem("falta")) as exigir:
+            parte = escrever(self.pasta.name, "parte.json", b"{}")
+            for etapa in ("tudo", "video", "final", "geo", "legendas", "som"):
+                self.assertRaises(ErroDeMontagem, comando.montar, parte, etapa)
+            for livre in comando.SEM_MATERIAL:
+                comando.montar(parte, livre)
+            self.assertEqual(exigir.call_count, 6)
+        with self.subTest("o conferir roda a material-presente com --aprovado"):
+            if importlib.util.find_spec("numpy"):
+                from scripts.video.conferir import material_presente, principal
+                c = SimpleNamespace(video="v.mp4", quer=lambda grupo: grupo == "material")
+                with mock.patch.object(principal.aprovado, "ler"), mock.patch.object(material_presente, "conferir_material") as mat:
+                    principal.etapa_do_aprovado(c, SimpleNamespace(aprovado="a.json", threads=2, ouvido=None), None)
+                self.assertEqual(mat.call_count, 1)
 
     def test_mutante_renomear_o_arquivo_reprova_e_diz_qual_falta_e_de_onde_vem(self):
         os.rename(self.arquivo, self.arquivo + ".velho")
