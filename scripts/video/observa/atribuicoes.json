@@ -1,0 +1,144 @@
+{
+  "serie": "software-factory",
+  "workers": {
+    "home-roteiro-fabrica": {
+      "parte": 1,
+      "etapa": "roteiro"
+    },
+    "home-roteiro2b": {
+      "parte": 2,
+      "etapa": "roteiro"
+    },
+    "home-roteiro2c": {
+      "parte": 2,
+      "etapa": "roteiro"
+    },
+    "home-roteiro2d": {
+      "parte": 2,
+      "etapa": "roteiro"
+    },
+    "home-roteiro2e": {
+      "parte": 2,
+      "etapa": "roteiro"
+    },
+    "home-edicao-parte1": {
+      "parte": 1,
+      "etapa": "edicao"
+    },
+    "home-edicao-p1v3": {
+      "parte": 1,
+      "etapa": "edicao"
+    },
+    "home-edicao-p1v3b": {
+      "parte": 1,
+      "etapa": "edicao"
+    },
+    "home-edicao-p1v4": {
+      "parte": 1,
+      "etapa": "edicao"
+    },
+    "home-p2-corte": {
+      "parte": 2,
+      "etapa": "edicao"
+    },
+    "home-edicao-p2-final-astra": {
+      "parte": 2,
+      "etapa": "edicao"
+    },
+    "home-edicao-p2-final-fable": {
+      "parte": 2,
+      "etapa": "edicao"
+    },
+    "home-takes-p1b": {
+      "parte": 1,
+      "etapa": "takes"
+    },
+    "home-takes-p1c": {
+      "parte": 1,
+      "etapa": "takes"
+    },
+    "home-garimpo-p1": {
+      "parte": 1,
+      "etapa": "takes"
+    },
+    "home-gemini-takes": {
+      "parte": 1,
+      "etapa": "takes"
+    },
+    "home-p2-transcricao": {
+      "parte": 2,
+      "etapa": "takes"
+    },
+    "home-p2-takes": {
+      "parte": 2,
+      "etapa": "takes"
+    },
+    "home-garimpo-p2": {
+      "parte": 2,
+      "etapa": "takes"
+    },
+    "home-treino-v2": {
+      "parte": 2,
+      "etapa": "ensaio"
+    },
+    "home-treino-a": {
+      "parte": 2,
+      "etapa": "ensaio"
+    },
+    "home-camera-ao-vivo": {
+      "parte": 2,
+      "etapa": "gravacao"
+    },
+    "home-pc-suspeito": {
+      "parte": 2,
+      "etapa": "gravacao"
+    },
+    "home-demo-pm-v2": {
+      "parte": 1,
+      "etapa": "motion"
+    },
+    "home-mapa-tldraw-v2": {
+      "parte": 1,
+      "etapa": "motion"
+    },
+    "home-achados-p1v3": {
+      "parte": 1,
+      "etapa": "revisao"
+    },
+    "home-retro-p1v2": {
+      "parte": 1,
+      "etapa": "retro"
+    },
+    "home-retro-gravacao": {
+      "parte": 2,
+      "etapa": "retro"
+    },
+    "home-lavish-retro": {
+      "parte": 2,
+      "etapa": "retro"
+    },
+    "home-lavish-travas": {
+      "parte": 2,
+      "etapa": "retro"
+    }
+  },
+  "ferramenta": [
+    "home-trava",
+    "home-rev",
+    "home-fix",
+    "home-video-t",
+    "home-kit",
+    "home-mapas-todas",
+    "home-treino3",
+    "home-dividir-travas",
+    "home-roteiro233-234",
+    "home-roteiro238",
+    "home-travas-roteiro",
+    "home-edicao-padrao",
+    "home-edicao-relatorio",
+    "home-retro-video",
+    "home-processo-video",
+    "home-gemini-assinatura",
+    "home-obs230"
+  ]
+}
