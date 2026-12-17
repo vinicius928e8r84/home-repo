@@ -42,6 +42,7 @@ class RelogioPorTrecho(unittest.TestCase):
         self.assertNotAlmostEqual(R.saida(25.0), uniforme(1.0).saida(25.0))
 
 
+@exige_numpy
 class VelocidadeNaListaDeCortes(unittest.TestCase):
     def test_sem_o_campo_vale_a_do_padrao(self):
         self.assertEqual(velocidade_do_trecho({}, 1, 1.03), 1.03)
