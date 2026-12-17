@@ -73,22 +73,66 @@ class Trava(unittest.TestCase):
         self.assertEqual(estados(c.rel.itens)[0], "falha")
 
 
+def gravar(caminho, dados):
+    with open(caminho, "w", encoding="utf-8") as arquivo:
+        json.dump(dados, arquivo)
+
+
+def aprovado_numa_pasta(pasta, soltas=()):
+    video = os.path.join(pasta, "corte.mp4")
+    with open(video, "w", encoding="utf-8") as arquivo:
+        arquivo.write("video")
+    with open(os.path.join(pasta, "resposta.md"), "w", encoding="utf-8") as arquivo:
+        arquivo.write("ok")
+    dados = {"edicao_aprovada": {"arquivo": video, "sha256": aprovado.sha256_do_arquivo(video), "falas": "falas-aprovadas.json", "fonte": {"arquivo": "resposta.md"}}, "soltas": list(soltas)}
+    caminho = os.path.join(pasta, "aprovado.json")
+    gravar(caminho, dados)
+    return caminho
+
+
+def registro_de_teste(raiz, travas, outro):
+    os.makedirs(os.path.join(raiz, regras.REGISTRO))
+    gravar(os.path.join(raiz, regras.REGISTRO, "a.json"), {"regras": [{"travas": travas}]})
+    gravar(os.path.join(raiz, regras.OUTRO_REGISTRO), outro)
+
+
 @exige_numpy
 class Mutantes(unittest.TestCase):
+    sem_a_fala = VIDEO.replace("the prompt is not the factory the repo is.", "")
+    sem_a_solta = VIDEO.replace("so what the hell is a software factory.", "")
+    ouvido_no_video = VIDEO.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
+
     def test_mutante_nada_some_os_defeitos_da_fala_e_do_segundo_alvo_reprovam_e_a_remocao_passa(self):
-        sem_a_fala = VIDEO.replace("the prompt is not the factory the repo is.", "")
-        sem_a_solta = VIDEO.replace("so what the hell is a software factory.", "")
         with self.subTest("trecho tirado do vídeo"):
-            itens = conferir(sem_a_fala)
+            itens = conferir(self.sem_a_fala)
             self.assertEqual(estados(itens), ["ok", "falha", "ok"])
             self.assertEqual(len(itens[1]["detalhes"]), 1)
             self.assertIn("fala 2 (00:04.00 no corte aprovado)", itens[1]["detalhes"][0])
             self.assertIn("The prompt is not the factory, the repo is.", itens[1]["detalhes"][0])
+        self.fala_e_remocao()
+        self.solta_fora_de_ordem_e_trios_espalhados()
+        self.segundo_alvo()
+        self.congelamento()
+        self.experimental_no_relatorio()
+        self.experimental_no_registro()
+        self.experimental_e_o_codigo_de_saida()
+        with self.subTest("entrada sem fonte"):
+            ap = lido()
+            ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
+            c = SimpleNamespace(rel=Relatorio())
+            with mock.patch.object(nada_some, "experimental", return_value=True):
+                nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
+            self.assertEqual(estados(c.rel.itens)[0], "falha")
+            self.assertIn("sem fonte", c.rel.itens[0]["detalhes"][0])
+
+    def fala_e_remocao(self):
         with self.subTest("fala em remocoes"):
-            self.assertEqual(estados(conferir(sem_a_fala, remocoes=["falas/2"])), ["ok", "ok", "ok"])
-            self.assertEqual(estados(conferir(sem_a_fala, remocoes=["falas/3"]))[1], "falha")
-            self.assertEqual(estados(conferir(sem_a_solta))[2], "falha")
-            self.assertEqual(estados(conferir(sem_a_solta, remocoes=["soltas/what-the-hell"]))[2], "ok")
+            self.assertEqual(estados(conferir(self.sem_a_fala, remocoes=["falas/2"])), ["ok", "ok", "ok"])
+            self.assertEqual(estados(conferir(self.sem_a_fala, remocoes=["falas/3"]))[1], "falha")
+            self.assertEqual(estados(conferir(self.sem_a_solta))[2], "falha")
+            self.assertEqual(estados(conferir(self.sem_a_solta, remocoes=["soltas/what-the-hell"]))[2], "ok")
+
+    def solta_fora_de_ordem_e_trios_espalhados(self):
         with self.subTest("solta em outra ordem"):
             itens = conferir(VIDEO.replace("so what the hell is a software factory", "factory software a is hell the what so"))
             self.assertEqual(estados(itens), ["ok", "ok", "falha"])
@@ -97,16 +141,24 @@ class Mutantes(unittest.TestCase):
             espalhada = "the prompt is not " + " ".join(["blah"] * 60) + " the factory the repo is."
             itens = conferir(VIDEO.replace("the prompt is not the factory the repo is.", espalhada))
             self.assertEqual(estados(itens), ["ok", "falha", "ok"])
-        ouvido_no_video = VIDEO.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
+
+    def segundo_alvo(self):
         with self.subTest("segundo alvo: o que o Whisper ouviu no corte aprovado passa"):
-            self.assertEqual(estados(conferir(ouvido_no_video))[2], "falha")
-            self.assertEqual(estados(conferir(ouvido_no_video, ouvidas=OUVIDA)), ["ok", "ok", "ok"])
+            self.assertEqual(estados(conferir(self.ouvido_no_video))[2], "falha")
+            self.assertEqual(estados(conferir(self.ouvido_no_video, ouvidas=OUVIDA)), ["ok", "ok", "ok"])
         with self.subTest("segundo alvo: o texto do dono continua valendo"):
             self.assertEqual(estados(conferir(VIDEO, ouvidas=OUVIDA)), ["ok", "ok", "ok"])
         with self.subTest("segundo alvo vazio, de outra solta ou sem tempo não resgata solta que sumiu"):
             for ouvidas in ({"what-the-hell": {"texto": ""}}, {"outra-solta": OUVIDA["what-the-hell"]}, {"what-the-hell": {"de": 8.0}}):
-                self.assertEqual(estados(conferir(sem_a_solta, ouvidas=ouvidas))[2], "falha")
-            self.assertEqual(estados(conferir(sem_a_solta, ouvidas=OUVIDA))[2], "falha")
+                self.assertEqual(estados(conferir(self.sem_a_solta, ouvidas=ouvidas))[2], "falha")
+            self.assertEqual(estados(conferir(self.sem_a_solta, ouvidas=OUVIDA))[2], "falha")
+            self.assertEqual(estados(conferir(self.ouvido_no_video, ouvidas={"outra-solta": OUVIDA["what-the-hell"]}))[2], "falha")
+        with self.subTest("o segundo alvo só vale para solta, nunca para fala"):
+            falas = [dict(f, id="what-the-hell") for f in FALAS]
+            so_ouvida = self.sem_a_fala.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
+            self.assertEqual(estados(conferir(so_ouvida, falas=falas, ouvidas=OUVIDA)), ["ok", "falha", "ok"])
+
+    def congelamento(self):
         with self.subTest("congelamento: só as palavras ouvidas no tempo da solta"):
             ditas = palavras(" ".join(f"w{i}" for i in range(30)))
             soltas = [
@@ -118,11 +170,21 @@ class Mutantes(unittest.TestCase):
             self.assertEqual(list(achadas), ["a"])
             self.assertEqual(achadas["a"]["texto"], "w10 w11 w12 w13 w14 w15")
             self.assertEqual(congelar.soltas_ouvidas(ditas, [dict(soltas[0], no_corte_3="00:00.00")])["a"]["texto"], "w0 w1 w2 w3 w4 w5")
+        with self.subTest("congelar grava no arquivo as palavras ouvidas de cada solta"):
+            solta = {"id": "a", "texto": "hello there", "no_corte_3": "00:01.00", "original": {"de": 5.0, "ate": 6.0}, "fonte": {"arquivo": "resposta.md"}}
+            with tempfile.TemporaryDirectory() as pasta:
+                caminho = aprovado_numa_pasta(pasta, [solta])
+                with mock.patch.object(congelar.ouvir, "ouvido", return_value={"palavras": palavras("hola there my friend. how are you")}):
+                    destino = congelar.congelar(caminho, 2)[0]
+                with open(destino, encoding="utf-8") as arquivo:
+                    self.assertEqual(json.load(arquivo)["soltas"]["a"]["texto"], "my friend. how are")
+
+    def experimental_no_relatorio(self):
         with self.subTest("experimental: reprovaria, sem mudar o código de saída"):
-            itens = conferir(sem_a_fala, experimental=True)
+            itens = conferir(self.sem_a_fala, experimental=True)
             self.assertEqual(estados(itens), ["ok", "experimental", "ok"])
             self.assertIn("The prompt is not the factory, the repo is.", itens[1]["detalhes"][0])
-            self.assertEqual(estados(conferir(sem_a_solta, experimental=True))[2], "experimental")
+            self.assertEqual(estados(conferir(self.sem_a_solta, experimental=True))[2], "experimental")
             self.assertEqual(estados(conferir(VIDEO, experimental=True)), ["ok", "ok", "ok"])
             rel = Relatorio()
             rel.itens = itens
@@ -130,60 +192,31 @@ class Mutantes(unittest.TestCase):
             texto = principal.texto_do_relatorio(rel, "v.mp4")
             self.assertIn("experimental: reprovaria", texto)
             self.assertIn("1 de travas experimentais reprovariam e não mudam o código de saída.", texto)
+
+    def experimental_no_registro(self):
         with self.subTest("o registro marca a trava como experimental"):
             self.assertTrue(regras.experimental("nada-some"))
             self.assertFalse(regras.experimental("outra-trava"))
             self.assertTrue(nada_some.experimental())
-        with self.subTest("revisao: segundo alvo de outra solta nao resgata"):
-            self.assertEqual(estados(conferir(ouvido_no_video, ouvidas={"outra-solta": OUVIDA["what-the-hell"]}))[2], "falha")
-        with self.subTest("revisao: a chave experimental do registro decide"):
+        with self.subTest("a chave experimental do registro decide"):
             with mock.patch.object(regras, "experimental", return_value=False):
                 self.assertFalse(nada_some.experimental())
+            travas = [{"id": "a", "experimental": True}, {"id": "b", "experimental": False}, {"id": "c"}]
             with tempfile.TemporaryDirectory() as raiz:
-                os.makedirs(os.path.join(raiz, regras.REGISTRO))
-                for caminho, registro in ((os.path.join(regras.REGISTRO, "a.json"), {"regras": [{"travas": [{"id": "a", "experimental": True}, {"id": "b", "experimental": False}, {"id": "c"}]}]}), (regras.OUTRO_REGISTRO, {"regras": []})):
-                    with open(os.path.join(raiz, caminho), "w", encoding="utf-8") as arquivo:
-                        json.dump(registro, arquivo)
+                registro_de_teste(raiz, travas, {"regras": []})
                 self.assertEqual([True, False, False], [regras.experimental(t, raiz) for t in "abc"])
-                with open(os.path.join(raiz, regras.OUTRO_REGISTRO), "w", encoding="utf-8") as arquivo:
-                    arquivo.write("{")
+            with tempfile.TemporaryDirectory() as raiz:
+                registro_de_teste(raiz, travas, {})
                 self.assertFalse(regras.experimental("a", raiz))
-        with self.subTest("revisao: experimental nao muda o codigo de saida"):
-            with tempfile.NamedTemporaryFile(suffix=".mp4") as video:
-                args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, raiz=".", comando_montar=None, so="aprovado", ouvido=None, trechos=None, threads=2, relatorio=None, saida=None)
-                for estado, codigo in (("experimental", 0), ("falha", 1)):
-                    rel = Relatorio()
-                    rel.anotar("aprovado", "x", (estado, "t", ["d"]))
-                    with mock.patch.object(principal, "conferir", return_value=rel):
-                        self.assertEqual(uso.comando(args, lambda texto, fluxo: None), codigo)
-        with self.subTest("o segundo alvo só vale para solta, nunca para fala"):
-            falas = [dict(f, id="what-the-hell") for f in FALAS]
-            so_ouvida = sem_a_fala.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
-            self.assertEqual(estados(conferir(so_ouvida, falas=falas, ouvidas=OUVIDA)), ["ok", "falha", "ok"])
-        with self.subTest("congelar grava no arquivo as palavras ouvidas de cada solta"):
-            with tempfile.TemporaryDirectory() as pasta:
-                video = os.path.join(pasta, "corte.mp4")
-                with open(video, "w", encoding="utf-8") as arquivo:
-                    arquivo.write("video")
-                with open(os.path.join(pasta, "resposta.md"), "w", encoding="utf-8") as arquivo:
-                    arquivo.write("ok")
-                dados = {"edicao_aprovada": {"arquivo": video, "sha256": aprovado.sha256_do_arquivo(video), "falas": "falas-aprovadas.json", "fonte": {"arquivo": "resposta.md"}}}
-                dados["soltas"] = [{"id": "a", "texto": "hello there", "no_corte_3": "00:01.00", "original": {"de": 5.0, "ate": 6.0}, "fonte": {"arquivo": "resposta.md"}}]
-                caminho = os.path.join(pasta, "aprovado.json")
-                with open(caminho, "w", encoding="utf-8") as arquivo:
-                    json.dump(dados, arquivo)
-                with mock.patch.object(congelar.ouvir, "ouvido", return_value={"palavras": palavras("hola there my friend. how are you")}):
-                    destino = congelar.congelar(caminho, 2)[0]
-                with open(destino, encoding="utf-8") as arquivo:
-                    self.assertEqual(json.load(arquivo)["soltas"]["a"]["texto"], "my friend. how are")
-        with self.subTest("entrada sem fonte"):
-            ap = lido()
-            ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
-            c = SimpleNamespace(rel=Relatorio())
-            with mock.patch.object(nada_some, "experimental", return_value=True):
-                nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
-            self.assertEqual(estados(c.rel.itens)[0], "falha")
-            self.assertIn("sem fonte", c.rel.itens[0]["detalhes"][0])
+
+    def experimental_e_o_codigo_de_saida(self):
+        with self.subTest("experimental nao muda o codigo de saida"), tempfile.NamedTemporaryFile(suffix=".mp4") as video:
+            args = SimpleNamespace(congelar=False, video=video.name, parte=None, prosodia=None, legendas=None, aprovado=None, raiz=".", comando_montar=None, so="aprovado", ouvido=None, trechos=None, threads=2, relatorio=None, saida=None)
+            for estado, codigo in (("experimental", 0), ("falha", 1)):
+                rel = Relatorio()
+                rel.anotar("aprovado", "x", (estado, "t", ["d"]))
+                with mock.patch.object(principal, "conferir", return_value=rel):
+                    self.assertEqual(uso.comando(args, lambda texto, fluxo: None), codigo)
 
 
 @exige_numpy
@@ -238,9 +271,8 @@ class Congelamento(unittest.TestCase):
     def test_video_com_sha_diferente_do_aprovado_nao_e_congelado(self):
         with open(self.video, "w", encoding="utf-8") as arquivo:
             arquivo.write("outro")
-        with mock.patch.object(congelar.ouvir, "ouvido") as transcrever:
-            with self.assertRaises(congelar.ErroDeConferencia):
-                congelar.congelar(self.caminho, 2)
+        with mock.patch.object(congelar.ouvir, "ouvido") as transcrever, self.assertRaises(congelar.ErroDeConferencia):
+            congelar.congelar(self.caminho, 2)
         transcrever.assert_not_called()
 
 
