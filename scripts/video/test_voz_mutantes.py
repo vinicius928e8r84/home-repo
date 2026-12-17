@@ -22,6 +22,11 @@ def regras_do(pontos, prosodia=None, tela="Mapa, quadro 1"):
     return {achado.regra for achado in voz.conferir(mapa, prosodia=prosodia).achados}
 
 
+def detalhes_de(regra, frase):
+    mapa = [{"cena": 1, "titulo": "Hook", "tela": "Mapa, quadro 1", "pontos": [ponto(PERGUNTA), ponto(frase)]}]
+    return {achado.detalhe for achado in voz.conferir(mapa, prosodia=[entrada(PERGUNTA), entrada(frase)]).achados if achado.regra == regra}
+
+
 def com_a_base(*frases, termos=()):
     return regras_do([ponto(PERGUNTA), ponto(*frases, termos=termos)])
 
@@ -39,9 +44,11 @@ class MutantesDoRoteiro(unittest.TestCase):
         self.assertEqual(com_a_base(vinte_e_cinco), set())
         self.assertEqual(com_a_base(vinte_e_cinco[:-1] + " again."), {"frase-longa"})
 
-    def test_mutante_cena_sem_pergunta_ou_sem_you_reprova(self):
+    def test_mutante_cena_sem_pergunta_sem_you_ou_com_cara_de_apresentacao_reprova(self):
         self.assertEqual(regras_do([ponto("So look at this, do you see it.")]), {"conversa"})
         self.assertEqual(regras_do([ponto("So look at this, do we see it?")]), {"conversa"})
+        self.assertEqual(com_a_base("So in this video you see the repo."), {"apresentacao"})
+        self.assertEqual(com_a_base(LIMPA), set())
 
     def test_mutante_forma_cheia_e_cara_de_apresentacao_reprovam(self):
         self.assertEqual(com_a_base("So you do not need a magic prompt."), {"contracao"})
@@ -51,9 +58,14 @@ class MutantesDoRoteiro(unittest.TestCase):
     def test_mutante_frase_cortada_sem_conectivo_reprova(self):
         self.assertTrue({"conectivo", "telegrafica"} <= com_a_base("Open the repo.", "Read every file."))
         self.assertEqual(com_a_base("Open the repo, and read every file."), set())
+        self.assertEqual(com_a_base("So open it.", "And read it."), {"lista-falada"})
+        self.assertEqual(com_a_base("So open it.", "And then you read every file in the repo."), set())
 
     def test_mutante_palavra_que_ele_nunca_diria_reprova(self):
-        self.assertEqual(com_a_base("So you leverage the agent fleet."), {"nunca-diria"})
+        self.assertEqual(com_a_base("So you leverage the repo."), {"nunca-diria"})
+        self.assertEqual(detalhes_de("nunca-diria", "So you build the agent fleet."), {"nunca diria 'agent fleet'", "nunca diria 'fleet'"})
+        self.assertEqual(detalhes_de("nunca-diria", "So you build the fleet."), {"nunca diria 'fleet'"})
+        self.assertEqual(detalhes_de("nunca-diria", "So you build the swarm."), {"nunca diria 'swarm'"})
         self.assertEqual(com_a_base("So you build the software factory."), set())
 
     def test_mutante_prosodia_incompleta_reprova(self):
@@ -62,6 +74,10 @@ class MutantesDoRoteiro(unittest.TestCase):
         self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase)]), set())
         self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, forte=[])]), {"prosodia"})
         self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, entonacao="plana")]), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, intencao="")]), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, intencao="furiosa")]), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, blocos=["So you build"])]), {"prosodia"})
+        self.assertEqual(regras_do(base, [entrada(PERGUNTA), entrada(frase, blocos=[])]), {"prosodia"})
         self.assertEqual(regras_do(base, [entrada(PERGUNTA)]), {"prosodia"})
 
     def test_mutante_termo_sem_dica_de_pronuncia_reprova(self):

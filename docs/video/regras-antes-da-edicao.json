@@ -15,7 +15,7 @@
     {
      "id": "voz-do-roteiro",
      "issue": 233,
-     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_cena_sem_pergunta_ou_sem_you_reprova"
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_cena_sem_pergunta_sem_you_ou_com_cara_de_apresentacao_reprova"
     },
     {
      "id": "perfil-de-voz",
