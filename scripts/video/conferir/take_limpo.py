@@ -49,3 +49,8 @@ def conferir_take_limpo(c, ouvido):
         return
     registrar = c.rel.trava_experimental if experimental() else c.rel.trava
     registrar(GRUPO, NOME, sujeiras_do_video(c.parte, ouvido), "toda palavra ouvida em cada trecho está no texto, uma vez só")
+
+
+def etapa_do_video(c, ouvido):
+    if c.parte is not None and c.quer(GRUPO):
+        conferir_take_limpo(c, ouvido)

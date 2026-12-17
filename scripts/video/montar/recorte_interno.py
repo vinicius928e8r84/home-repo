@@ -41,7 +41,8 @@ def _vao_da_palavra(f, ponto, lado):
     return (min(bordas) - BORDA, min(bordas)) if bordas else None
 
 
-def _vaos(P, f, quietos, i, corte):
+def _vaos(P, f, quietos, onde):
+    i, corte = onde
     saida = []
     for ponto, lado in zip(corte, ("comeca", "termina")):
         vao = _vao_perto(f, quietos, ponto, P.pd.ritmo) or _vao_da_palavra(f, ponto, lado)
@@ -70,8 +71,9 @@ def _cabeca(P, depois):
     return inicio, tom, qb - qa
 
 
-def _um(P, f, quietos, i, corte):
-    antes, depois = _vaos(P, f, quietos, i, corte)
+def _um(P, f, quietos, onde):
+    corte = onde[1]
+    antes, depois = _vaos(P, f, quietos, onde)
     fim, tom, gravado = _cauda(P, antes)
     inicio, tom_ini, gravado_ini = _cabeca(P, depois)
     return {"corte": corte, "ca": fim, "cb": inicio, "tom": tom, "gravado": gravado, "tom_ini": tom_ini, "gravado_ini": gravado_ini, "de": antes[0], "ate": depois[1]}
@@ -79,7 +81,7 @@ def _um(P, f, quietos, i, corte):
 
 def cortes(P, t, janela, quietos):
     f = P.fontes[t["fonte"]]
-    saida = [_um(P, f, quietos, t["i"], c) for c in t.get("cortar") or ()]
+    saida = [_um(P, f, quietos, (t["i"], c)) for c in t.get("cortar") or ()]
     for c in saida:
         if c["ca"] <= janela[0] or c["cb"] >= janela[1]:
             raise ErroDeMontagem(f"trecho {t['i'] + 1}: o recorte {mmss(c['corte'][0])}-{mmss(c['corte'][1])} cai fora do trecho depois de achar a pausa; mude inicio ou fim")

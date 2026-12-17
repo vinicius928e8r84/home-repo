@@ -124,8 +124,7 @@ def etapa_da_fala(c, op):
     if c.quer("fala"):
         altura.conferir_velocidade(c, medidas.get("ppm"))
     solta_parte.etapa_do_video(c, ouvido)
-    if P is not None and c.quer("fala"):
-        take_limpo.conferir_take_limpo(c, ouvido)
+    take_limpo.etapa_do_video(c, ouvido)
     if P is not None and c.quer("estilo"):
         ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
         if ass.is_file():

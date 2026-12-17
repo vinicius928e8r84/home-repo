@@ -2,9 +2,12 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts.video import sujeira
-from scripts.video.conferir import take_limpo
-from scripts.video.conferir.base import Relatorio
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video import sujeira
+    from scripts.video.conferir import take_limpo
+    from scripts.video.conferir.base import Relatorio
 
 TEXTO = "wrong things, build the right things. The question of the time is what to build."
 LIMPO = "wrong things build the right things the question of the time is what to build"
@@ -23,6 +26,7 @@ def conferir(texto_ouvido, cfg=None, experimental=False):
     return c.rel.itens
 
 
+@exige_numpy
 class TakeLimpo(unittest.TestCase):
     def test_o_take_limpo_passa_e_o_sujo_reprova_com_a_minutagem(self):
         self.assertEqual([i["estado"] for i in conferir(LIMPO)], ["ok"])
