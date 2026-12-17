@@ -3,6 +3,7 @@ from pathlib import Path
 
 from scripts.video.montar import medida, padrao
 from scripts.video.montar.base import ErroDeMontagem, caminho_de
+from scripts.video.montar import recorte_interno
 from scripts.video.montar.fonte import Fonte
 from scripts.video.montar.texto import texto_no_tempo
 
@@ -68,7 +69,7 @@ class Parte:
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
                 "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
-                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "velocidade": self._velocidade(i, t)}
+                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "cortar": recorte_interno.ler(i, t), "velocidade": self._velocidade(i, t)}
 
     def _velocidade(self, i, t):
         v = t.get("velocidade", self.pd.ritmo.velocidade)
@@ -91,6 +92,7 @@ class Parte:
         f = self.fontes[t["fonte"]]
         ate = (t["fala_fim"] if t["fala_fim"] is not None else t["fim"]) + 0.05
         ws = [w for w in f.palavras if t["inicio"] - 0.05 <= (w["s"] + w["e"]) / 2 < ate]
+        ws = recorte_interno.sem_as_cortadas(ws, t["cortar"])
         return texto_no_tempo(ws, t["texto"], t["inicio"], ate) if t["texto"] else ws
 
     def medida(self, t):

@@ -1,5 +1,6 @@
 import numpy as np
 
+from scripts.video.montar import recorte_interno
 from scripts.video.montar.base import dizer, mmss
 from scripts.video.montar.tempo import inicio_das_cenas, palavras_em
 from scripts.video.montar.texto import fim_de_frase
@@ -83,16 +84,18 @@ def _pecas_do_trecho(P, k, t):
     m, fps = P.medida(t), P.pd.quadro.fps
     (a, pre_real), (b, b_fixo, tom) = _comeco(P, k, t), _fim(P, k, t)
     ini, lista = a, []
-    for ca, cb, tipo in _cortes_internos(P, t, m, (a, b)):
-        lista.append([ini, ca, tipo])
+    meus = recorte_interno.cortes(P, t, (a, b), quietos)
+    for ca, cb, tipo, c in recorte_interno.juntar(_cortes_internos(P, t, m, (a, b)), meus):
+        lista.append([ini, ca, tipo, c])
         ini = cb
-    lista.append([ini, b, t["emenda"]])
+    lista.append([ini, b, t["emenda"], None])
     segs, f1 = [], 0
-    for j, (s, e, tipo) in enumerate(lista):
+    for j, (s, e, tipo, _) in enumerate(lista):
         f0 = max(int(s * fps + 1e-6), f1 if j else 0)
         f1 = max(int(np.ceil(e * fps - 1e-6)), f0 + 1)
         segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo})
     _marcar_bordas(segs, len(lista), ((a, pre_real), (b, b_fixo, tom), fps), m)
+    recorte_interno.marcar(segs, [(j, l[3]) for j, l in enumerate(lista) if l[3]], fps)
     return segs
 
 
@@ -127,6 +130,9 @@ def _descrever(P, segs, total):
     dizer(f"{len(P.trechos)} trechos, {len(P.fontes)} originais, {len(segs)} pecas; {mmss(total)} antes de acelerar, {mmss(saida(P, total))} {a_quanto}")
     hes, fr = sum(s["fim"] == "h" for s in segs), sum(s["fim"] == "f" for s in segs)
     dizer(f"pausas encurtadas dentro das tomadas: {hes} hesitacoes para {rt.hesitacao_depois + rt.hesitacao_antes:.2f} s e {fr} fins de frase para {rt.folga + rt.pre:.2f} s")
+    for t in P.trechos:
+        for linha in recorte_interno.descrever(P, t, recorte_interno.cortes(P, t, (t["inicio"], t["fim"]), quietos)):
+            dizer(linha)
     ini = inicio_das_cenas(segs)
     cs = sorted(ini)
     for c, d in zip(cs, cs[1:] + [None]):

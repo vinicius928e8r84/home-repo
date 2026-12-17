@@ -11,6 +11,7 @@ from scripts.video.candidatas_limiares import (
     PAUSA_S,
     SILENCIO_S,
 )
+from scripts.video import sujeira
 from scripts.video.registro import FERRAMENTA
 
 LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -64,7 +65,12 @@ def palavras_da_tentativa(bruta):
     return [p for trecho in bruta["trechos"] for p in trecho]
 
 
-def tentativa_de(bruta, vocab, letra):
+def sujeira_da(palavras, frase):
+    achados = sujeira.duros(sujeira.achar(sujeira.do_ouvido(palavras), frase))
+    return [{k: a[k] for k in ("tipo", "s", "e", "texto")} for a in achados]
+
+
+def tentativa_de(bruta, vocab, letra, frase=""):
     palavras = palavras_da_tentativa(bruta)
     previstas, ditas = vocab.frases[bruta["frase"]], vocab.formas_ditas(palavras)
     certezas = [p["certeza"] for p in palavras if p.get("certeza") is not None]
@@ -77,6 +83,7 @@ def tentativa_de(bruta, vocab, letra):
         "confianca_media": round(sum(certezas) / len(certezas), 3) if certezas else None,
         "cobertura_pct": round(100 * cobertura),
         "completa": texto.fecha_a_frase(previstas, ditas) and 100 * cobertura >= COMPLETA_PCT,
+        "sujeira": sujeira_da(palavras, frase),
     }
 
 
@@ -103,7 +110,7 @@ def encontrar(frases, palavras, arquivo=None, fonte=None):
     cenas = []
     for frase in frases:
         brutas = sorted(por_frase[frase["id"]], key=lambda b: palavras_da_tentativa(b)[0]["inicio"])
-        tentativas = [tentativa_de(b, vocab, letra_da(i)) for i, b in enumerate(brutas)]
+        tentativas = [tentativa_de(b, vocab, letra_da(i), frase["frase"]) for i, b in enumerate(brutas)]
         cenas.append({**frase, "tentativas": tentativas})
     return {
         "ferramenta": FERRAMENTA,
