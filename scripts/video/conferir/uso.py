@@ -49,19 +49,23 @@ def congelar(args, escrever):
     return 0
 
 
+def erro_dos_pedidos(args):
+    if not args.video:
+        return "conferir precisa do mp4 final (ou --congelar com --aprovado)"
+    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado) if a]
+    ausentes = [a for a in pedidos if not os.path.isfile(a)]
+    return f"o arquivo {ausentes[0]} não existe" if ausentes else None
+
+
 def comando(args, escrever):
     from scripts.video.conferir import principal
     from scripts.video.conferir.base import ErroDeConferencia
 
     if args.congelar:
         return congelar(args, escrever)
-    if not args.video:
-        escrever("conferir precisa do mp4 final (ou --congelar com --aprovado)", sys.stderr)
-        return 2
-    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado) if a]
-    ausentes = [a for a in pedidos if not os.path.isfile(a)]
-    if ausentes:
-        escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
+    erro_do_pedido = erro_dos_pedidos(args)
+    if erro_do_pedido:
+        escrever(erro_do_pedido, sys.stderr)
         return 2
     mapa = ()
     if args.prosodia:
