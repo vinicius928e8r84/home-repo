@@ -132,11 +132,15 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         import numpy as np
         sinal = {"voz": 0, "sala": 40, "db_sala": -58.3, "tom": 0.5, **{k: v for k, v in mais.items() if "__" not in k}}
         rng = np.random.default_rng(7)
-        mic = rng.normal(0, sinal["sala"], 20 * self.SR).astype(np.int16)
+        sala = rng.normal(0, sinal["sala"], 20 * self.SR)
+        sala[10 * self.SR:15 * self.SR] *= sinal.get("calma", 0.7)
+        for j in range(60 if sinal.get("boca") else 0):
+            sala[int((15 + j * 0.08) * self.SR):][:480] += 3000
+        mic = sala.astype(np.int16)
         ruido = rng.normal(0, sinal["voz"], 5 * self.SR)
         if "rajada" in sinal:
-            ruido[:int(sinal["rajada"][0] * self.SR)] = 0
-            ruido[int(sinal["rajada"][1] * self.SR):] = 0
+            ruido[:round(sinal["rajada"][0] * self.SR)] = 0
+            ruido[round(sinal["rajada"][1] * self.SR):] = 0
         fala = 8000 * np.sin(2 * np.pi * 220.5 * np.arange(5 * self.SR) / self.SR) + ruido
         mic[:5 * self.SR] = fala.clip(-32768, 32767).astype(np.int16)
         db = np.full(2000, sinal["db_sala"], dtype=np.float32)
@@ -164,29 +168,44 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         db[100:300] = -20.0
         return fim_da_fala(db, -40.0, {"fala_fim": 2.7, "fim": 3.0, **mais}, [{"s": 1.0, "e": 2.9}])[0]
 
-    def _emenda(self, cena, estalo=0.0, onde=0):
+    def _emenda(self, cena, estalo=0.0, onde=0, seco=0.0):
         from scripts.video.montar import som
         from scripts.video.montar.emenda import borda_do_tom, conferir_recorte
         P, peca, mic = cena
         x = som._peca_de_voz(P, peca, mic)
+        i0, larg = borda_do_tom(P, peca, len(x))
         if estalo:
-            x[borda_do_tom(P, peca, len(x))[0] + onde] += estalo
-        conferir_recorte(P, peca, x)
+            x[i0 + onde] += estalo
+        if seco:
+            x[i0 - larg:], x[i0 - larg - 1] = 0.0, seco
+        conferir_recorte(P, peca, x, mic)
 
     def _passa(self, cena, **mais):
         self._emenda(cena, **mais)
 
     def _reprova(self, cena, degrau, aceito, **mais):
         from scripts.video.montar.base import ErroDeMontagem
-        with self.assertRaisesRegex(ErroDeMontagem, rf"trecho 1, recorte por dentro: clique na emenda, um degrau de {degrau} entre duas amostras; a sala em volta e a fala que some ali aceitam {aceito} "):
+        with self.assertRaisesRegex(ErroDeMontagem, rf"trecho 1, recorte por dentro: clique na emenda, um degrau de {degrau} entre duas amostras; a sala do original e a fala que some ali aceitam {aceito} "):
             self._emenda(cena, **mais)
 
     def _fala_que_varia(self):
         seca = dict(sala=0, db_sala=-90.0, voz=2000)
         self._reprova(self._cena(sala=0, db_sala=-90.0), r"0\.1\d\d\d", r"0\.00\d\d", estalo=0.1, onde=-720)
-        for rajada in ((0.0, 0.1), (0.3, 0.4), (0.44, 0.48)):
-            self._passa(self._cena(rajada=rajada, **seca), estalo=0.1, onde=-720)
-        self._reprova(self._cena(rajada=(0.3, 0.4), **seca), r"0\.5\d\d\d", r"0\.3\d\d\d", estalo=0.5, onde=-720)
+        for rajada in ((0.0, 0.1), (0.3, 0.4), (0.42, 0.45)):
+            self._reprova(self._cena(rajada=rajada, **seca), r"0\.1\d\d\d", r"0\.007\d", estalo=0.1, onde=-720)
+            self._reprova(self._cena(rajada=rajada, **seca), r"0\.2000", r"0\.007\d", seco=0.2)
+        self._passa(self._cena(rajada=(0.44, 0.48), **seca), estalo=0.1, onde=-720)
+        self._passa(self._cena(rajada=(0.44, 0.48), **seca), seco=0.2)
+        self._passa(self._cena(rajada=(23277 / self.SR, 23279 / self.SR), **seca), estalo=0.05, onde=-720)
+        self._reprova(self._cena(rajada=(0.44, 0.48), **seca), r"0\.5\d\d\d", r"0\.3\d\d\d", estalo=0.5, onde=-720)
+
+    def _sala_do_original(self):
+        seca = dict(sala=0, db_sala=-90.0)
+        for onde in (-1, 0, 1, 50, 2400):
+            self._reprova(self._cena(**seca), r"0\.1000", r"0\.0005", estalo=0.1, onde=onde)
+            self._reprova(self._cena(), r"0\.\d\d\d\d", r"0\.006\d", estalo=0.1, onde=onde)
+        self._reprova(self._cena(boca=True), r"0\.05\d\d", r"0\.006\d", estalo=0.05, onde=50)
+        self._reprova(self._cena(**seca), r"0\.2000", r"0\.007\d", seco=0.2)
 
     def test_mutante_recorte_com_volume_casado_e_sem_clique(self):
         import numpy as np
@@ -195,15 +214,15 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         self.assertEqual((self._fim_da_fala(), self._fim_da_fala(recorte="is that the, the")), (3.0, 2.7))
         with self.assertRaisesRegex(ErroDeMontagem, "trecho 1: o recorte por dentro .* precisa de fala_fim"):
             RecortePorDentro()._parte()._trecho(0, {**RecortePorDentro.BRUTO, "recorte": "is that the, the"}, None)
-        self.assertRegex(self._cortar(self._cena()), r"recorte por dentro do trecho 1: tom de sala em -58\.\d dB, a sala em volta em -58\.3 dB; maior degrau na emenda 0\.00\d\d, aceito 0\.008\d")
-        self.assertIn("recorte por dentro", self._cortar(self._cena(), 1.4))
-        with self.assertRaisesRegex(ErroDeMontagem, r"trecho 1, recorte por dentro: o tom de sala .* esta em -46\.\d dB e a sala em volta em -58\.3 dB.*o volume nao casa"):
+        self.assertRegex(self._cortar(self._cena()), r"recorte por dentro do trecho 1: tom de sala em -61\.\d dB, a sala em volta em -58\.3 dB; maior degrau na emenda 0\.005\d, aceito 0\.006\d")
+        self.assertIn("recorte por dentro", self._cortar(self._cena(), 1.1))
+        with self.assertRaisesRegex(ErroDeMontagem, r"trecho 1, recorte por dentro: o tom de sala .* esta em -49\.\d dB e a sala em volta em -58\.3 dB.*o volume nao casa"):
             self._cortar(self._cena(), 4.0)
         with self.assertRaisesRegex(ErroDeMontagem, r"esta em -120\.0 dB e a sala em volta em -58\.3 dB.*o volume nao casa"):
             self._cortar(self._cena(), 0.0)
         self.assertEqual(self._cortar(self._cena(recorte=None), 4.0), "")
 
-        for transicao, degrau, aceito in ((0.0, r"0\.24\d\d", r"0\.0079"), (0.0002, r"0\.029\d", r"0\.0079"), (0.0006, r"0\.010\d", r"0\.0079"), (0.0008, r"0\.008\d", r"0\.008\d")):
+        for transicao, degrau, aceito in ((0.0, r"0\.24\d\d", r"0\.006\d"), (0.0002, r"0\.029\d", r"0\.006\d"), (0.0006, r"0\.010\d", r"0\.006\d"), (0.0008, r"0\.008\d", r"0\.007\d")):
             self._reprova(self._cena(som__tom_de_sala__transicao=transicao), degrau, aceito)
         self._passa(self._cena(som__tom_de_sala__transicao=0.001))
         self._passa(self._cena(sala=0, db_sala=-90.0))
@@ -213,13 +232,10 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         voz = self._cena(voz=2000)
         self.assertGreater(float(np.abs(np.diff(voz[2][:5 * self.SR].astype(np.float32) / 32768)).max()), 0.35)
         self._passa(voz)
-        self._reprova(self._cena(voz=2000, som__tom_de_sala__transicao=0.0), r"0\.2\d\d\d", r"0\.0079")
-
-        seca = self._cena(sala=0, db_sala=-90.0)
-        for onde in (-1, 0, 1):
-            self._reprova(seca, r"0\.1000", r"0\.0005", estalo=0.1, onde=onde)
+        self._reprova(self._cena(voz=2000, som__tom_de_sala__transicao=0.0), r"0\.2\d\d\d", r"0\.006\d")
 
         self._fala_que_varia()
+        self._sala_do_original()
         with self.assertRaisesRegex(ErroDeMontagem, "trecho 1, recorte por dentro: nao ha silencio do original perto do recorte"):
             self._emenda(self._cena(som__tom_de_sala__raios=[1.0, 600.0, 1e9]))
 

@@ -27,27 +27,36 @@ def rampa(larg):
     return np.linspace(0.0, 1.0, larg, dtype=np.float32)
 
 
-def _pior_degrau(P, x, i0, larg):
-    k0, b = max(1, i0 - larg), min(len(x), i0 + 3)
-    sala = max(_degrau(x[b - 1:]), 10 ** (P.pd.som.tom_de_sala.piso / 20))
+def degrau_da_sala(P, f, mic, perto, raio):
+    n = P.pd.quadro.amostragem // 100
+    a, b = max(0, int((perto - raio) * 100)), int((perto + raio) * 100)
+    quietas = np.flatnonzero(f.db[a:b] < f.limiar) + a
+    passos = [_degrau(np.asarray(mic[j * n:(j + 1) * n], dtype=np.float32) / 32768) for j in quietas]
+    return float(np.percentile(passos, P.pd.som.tom_de_sala.percentil_sala)) if passos else 0.0
+
+
+def _pior_degrau(P, x, i0, larg, sala):
+    tz, sr = P.pd.som.tom_de_sala, P.pd.quadro.amostragem
+    k0, b = max(1, i0 - larg), len(x)
+    sala = max(sala, 10 ** (tz.piso / 20))
     if b <= k0:
         return 0.0, sala
-    peso = np.concatenate([1 - rampa(larg), np.zeros(3)])[np.arange(k0, b) - (i0 - larg)]
-    aceito = sala + peso * _degrau(x[:k0])
+    peso = np.concatenate([1 - rampa(larg), np.zeros(b - i0 + 1)])[np.arange(k0, b) - (i0 - larg)]
+    aceito = sala + peso * _degrau(x[max(0, k0 - 1 - int(tz.janela_fala * sr)):k0 - 1])
     d = np.abs(np.diff(x[k0 - 1:b]))
     k = int(np.argmax(d / aceito))
     return float(d[k]), float(aceito[k])
 
 
-def medir(P, p, x):
+def medir(P, p, x, mic):
     i0, larg = borda_do_tom(P, p, len(x))
-    emenda, aceito = _pior_degrau(P, x, i0, larg)
-    return {"tom": _nivel(x[i0:]), "sala": sala_em_volta(P.fontes[p["fonte"]], p["tom"], P.pd.som.tom_de_sala.raios[0]),
-            "emenda": emenda, "aceito": aceito}
+    f, tz = P.fontes[p["fonte"]], P.pd.som.tom_de_sala
+    emenda, aceito = _pior_degrau(P, x, i0, larg, degrau_da_sala(P, f, mic, p["tom"], tz.raios[0]))
+    return {"tom": _nivel(x[i0:]), "sala": sala_em_volta(f, p["tom"], tz.raios[0]), "emenda": emenda, "aceito": aceito}
 
 
-def conferir_recorte(P, p, x):
-    m, tz = medir(P, p, x), P.pd.som.tom_de_sala
+def conferir_recorte(P, p, x, mic):
+    m, tz = medir(P, p, x, mic), P.pd.som.tom_de_sala
     quem = f"trecho {p['k'] + 1}, recorte por dentro"
     if m["sala"] is None:
         raise ErroDeMontagem(f"{quem}: nao ha silencio do original perto do recorte para comparar o volume do tom de sala")
@@ -55,6 +64,6 @@ def conferir_recorte(P, p, x):
         raise ErroDeMontagem(f"{quem}: o tom de sala que completa a folga esta em {m['tom']:.1f} dB e a sala em volta em {m['sala']:.1f} dB; "
                              f"a diferenca passa de {tz.volume:.0f} dB (som.tom_de_sala.volume) e o volume nao casa")
     if m["emenda"] > m["aceito"] * tz.clique + 1e-9:
-        raise ErroDeMontagem(f"{quem}: clique na emenda, um degrau de {m['emenda']:.4f} entre duas amostras; a sala em volta e a fala que some ali "
+        raise ErroDeMontagem(f"{quem}: clique na emenda, um degrau de {m['emenda']:.4f} entre duas amostras; a sala do original e a fala que some ali "
                              f"aceitam {m['aceito']:.4f} (som.tom_de_sala.clique)")
     return m

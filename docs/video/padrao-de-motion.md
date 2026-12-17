@@ -25,7 +25,7 @@ take"), e cada um vai para as marcas do dono.
 
 O `som` mede cada recorte no som cortado e para a montagem se a emenda não estiver limpa (`som.tom_de_sala` de `padrao.json`): o tom
 de sala que completa a folga tem de estar a até `volume` dB da sala em volta (abaixo de `piso` os dois contam como silêncio), e o
-maior degrau entre duas amostras na emenda não pode passar de `clique` vezes o que a sala em volta aceita: o maior degrau do próprio tom de sala (no mínimo o de `piso`) mais, enquanto a rampa ainda leva fala, o maior degrau da fala antes dela, na proporção da fala que falta sumir. A medida sai na saída do
+maior degrau entre duas amostras, da rampa até o fim do tom de sala, não pode passar de `clique` vezes o que o original aceita: o degrau da sala do original (medido fora do tom colado, no percentil `percentil_sala` dos trechos quietos em volta, no mínimo o de `piso`) mais, enquanto a rampa ainda leva fala, o maior degrau da fala nos `janela_fala` s antes dela, na proporção da fala que falta sumir. A medida sai na saída do
 `som`, uma linha por recorte.
 
 ## 3. Motion

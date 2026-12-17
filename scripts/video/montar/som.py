@@ -78,7 +78,7 @@ def _cortar_o_microfone(P, segs):
     for p in segs:
         x = _peca_de_voz(P, p, mics[p["fonte"]])
         if "tom" in p and P.trechos[p["k"]].get("recorte"):
-            m = conferir_recorte(P, p, x)
+            m = conferir_recorte(P, p, x, mics[p["fonte"]])
             dizer(f"recorte por dentro do trecho {p['k'] + 1}: tom de sala em {m['tom']:.1f} dB, a sala em volta em {m['sala']:.1f} dB; "
                   f"maior degrau na emenda {m['emenda']:.4f}, aceito {m['aceito']:.4f}")
         partes.append(x)

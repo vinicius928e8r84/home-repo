@@ -165,7 +165,9 @@
       "folga": 0.08,
       "volume": 6.0,
       "piso": -66.0,
-      "clique": 1.0
+      "clique": 1.0,
+      "janela_fala": 0.02,
+      "percentil_sala": 95
     },
     "rampa_entra": 0.01,
     "rampa_sai": 0.02,
