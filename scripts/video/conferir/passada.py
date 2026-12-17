@@ -29,10 +29,10 @@ def nivel_da_fala(db, corte, a, b):
     return mediana_da_fala(db[max(indice(a), 0):max(indice(b), 0)], corte)
 
 
-def nivel_da_sala(db, fala, a, b, minimo):
+def nivel_da_sala(db, fala, a, b):
     i, j = max(indice(a), 0), max(indice(b), 0)
     quieto = db[i:j][~fala[i:j]]
-    return float(np.median(quieto)) if len(quieto) >= minimo else None
+    return float(np.median(quieto)) if len(quieto) >= LIMITES["passada"]["quadros_sala_minimos"] else None
 
 
 def medir_emenda(db, fala, corte, t):
@@ -40,7 +40,7 @@ def medir_emenda(db, fala, corte, t):
     antes, depois = quieto_ao_redor(fala, t)
     jv, js = lim["janela_volume_s"], lim["janela_sala_s"]
     volume = (nivel_da_fala(db, corte, t - jv, t), nivel_da_fala(db, corte, t, t + jv))
-    sala = (nivel_da_sala(db, fala, t - js, t, lim["quadros_sala_minimos"]), nivel_da_sala(db, fala, t, t + js, lim["quadros_sala_minimos"]))
+    sala = (nivel_da_sala(db, fala, t - js, t), nivel_da_sala(db, fala, t, t + js))
     return {"pausa": antes + depois, "volume": volume, "sala": sala}
 
 
