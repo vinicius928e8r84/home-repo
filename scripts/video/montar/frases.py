@@ -7,6 +7,7 @@ from scripts.video.montar.base import caminho_de, mmss
 from scripts.video.montar.fonte import Fonte
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.texto import conteudo, melhor_janela
+from scripts.video.montar.velocidade import saida
 
 CABECA = ["| Cena | Frase do roteiro | No corte | Onde | Nas gravações |", "|---|---|---|---|---|"]
 
@@ -74,8 +75,7 @@ def _contexto(P):
 def _no_corte(x, c, alvo, jan):
     idx = x.por_cena.get(c, [])
     cob, i, j = melhor_janela(alvo, [x.fluxo[k] for k in idx], jan)
-    vel = x.P.pd.ritmo.velocidade
-    onde = f"{mmss(x.pal[idx[i]]['t'] / vel)} “{' '.join(x.pal[k]['w'] for k in idx[i:j])}”" if cob > 0 else "—"
+    onde = f"{mmss(saida(x.P, x.pal[idx[i]]['t']))} “{' '.join(x.pal[k]['w'] for k in idx[i:j])}”" if cob > 0 else "—"
     return cob, onde
 
 

@@ -1,5 +1,6 @@
 from scripts.video.montar.base import mmss
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import duracao, saida
 
 
 def sem_dono(P, s):
@@ -43,20 +44,23 @@ def trechos_sem_dono(P, segs):
     return runs
 
 
-def maior_parada(run):
+def maior_parada(run, P=None):
     ts = sorted({run["a"], run["b"], *[t for t in run["ts"] if run["a"] < t < run["b"]]})
-    return max(((b - a, a, b) for a, b in zip(ts, ts[1:])), default=(0.0, run["a"], run["b"]))
+    vaos = [(b - a, a, b) for a, b in zip(ts, ts[1:])]
+    chave = (lambda v: duracao(P, v[1], v[2])) if P is not None else None
+    return max(vaos, key=chave, default=(0.0, run["a"], run["b"]))
 
 
 def regra_parado(P):
     segs, _ = plano(P)
-    vel, limite = P.pd.ritmo.velocidade, P.pd.regras.parado_sem_dono
+    limite = P.pd.regras.parado_sem_dono
     viol, linhas = [], ["| Cena | Sem o dono (vídeo final) | Dura | Maior parada | |", "|---|---|---|---|---|"]
     for run in trechos_sem_dono(P, segs):
-        dur, a, b = maior_parada(run)
-        ok = dur / vel <= limite + 1e-6
+        _, a, b = maior_parada(run, P)
+        dur = duracao(P, a, b)
+        ok = dur <= limite + 1e-6
         if not ok:
-            viol.append(f"cena {run['cena']}: {dur / vel:.1f} s de imagem parada sem o dono, de {mmss(a / vel)} a {mmss(b / vel)} (o limite é {limite:.0f} s)")
-        linhas.append(f"| {run['cena']} | {mmss(run['a'] / vel)} – {mmss(run['b'] / vel)} | {(run['b'] - run['a']) / vel:.1f} s | {dur / vel:.1f} s, de {mmss(a / vel)} a {mmss(b / vel)} | "
+            viol.append(f"cena {run['cena']}: {dur:.1f} s de imagem parada sem o dono, de {mmss(saida(P, a))} a {mmss(saida(P, b))} (o limite é {limite:.0f} s)")
+        linhas.append(f"| {run['cena']} | {mmss(saida(P, run['a']))} – {mmss(saida(P, run['b']))} | {duracao(P, run['a'], run['b']):.1f} s | {dur:.1f} s, de {mmss(saida(P, a))} a {mmss(saida(P, b))} | "
                       f"{'certo' if ok else '**parada demais**'} |")
     return viol, linhas

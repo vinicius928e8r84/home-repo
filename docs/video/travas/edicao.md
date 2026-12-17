@@ -14,7 +14,7 @@
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só, dentro da largura livre e com 1,1 s na tela, ou 0,8 s sem pausa (`legenda-uma-linha`, abaixo).
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
 - Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, #211, mede no vídeo pronto; o `montar` já recusa pelo plano, `montar-tela-parada`).
-- Velocidade: até 165 palavras por minuto, aceleração de até 1,09 vez, e a faixa de tom da voz igual à da gravação.
+- Velocidade: até 165 palavras por minuto, aceleração por trecho (`aceleracao-por-trecho`, #251: o teto e a mediana em [`limiares.md`](../limiares.md)), e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](../estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
 
@@ -38,3 +38,4 @@ python -m scripts.video conferir parte-1.mp4 --parte partes/parte-1.json --raiz 
 - As outras travas da retro de 16/12 (os arquivos `retro-…` desta pasta) seguem a construir, cada uma na sua issue.
 - `--trechos pasta/` corta os 10 trechos de 5 s para o ouvido do dono.
 - Gasta zero token de IA. O que pesa (Whisper, ffmpeg) roda com `nice -n 19` e no máximo 2 threads.
+- Aceleração por trecho (#251): cada trecho da lista de cortes pode ter `velocidade`; sem o campo vale a base do padrão de edição. O `montar` renderiza cada trecho na velocidade dele (imagem, voz, legenda e as marcas de tempo seguem o mesmo mapa, `montar/velocidade.py`) e confere a lista; o `conferir` confere a lista e a velocidade média do vídeo pronto. A `bloco-trocado-na-pausa` (grupo `regras`) mede cada emenda entre passadas e é experimental: sai como "experimental: reprovaria".

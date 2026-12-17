@@ -1,0 +1,135 @@
+import io
+import tempfile
+import unittest
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.test_portadas import _padrao
+
+PAROU = "ha violacao das regras do dono"
+
+
+def _P(*velocidades, base=1.09):
+    pd = _padrao(ritmo__velocidade=base)
+    trechos = [{"i": i, "cena": 1, "tela": "camera", **({} if v is None else {"velocidade": v})} for i, v in enumerate(velocidades)]
+    return SimpleNamespace(pd=pd, trechos=trechos, cfg={}, nome="parte", arq_curto="parte.json", telas={})
+
+
+class Velocidade(unittest.TestCase):
+    def julgar(self, *velocidades):
+        from scripts.video.montar import aceleracao
+        P = _P(*velocidades)
+        return aceleracao.julgar(aceleracao.velocidades(P), *aceleracao.limites(P))
+
+    def test_os_limites_do_dono_estao_no_padrao(self):
+        from scripts.video.montar import aceleracao
+        self.assertEqual(aceleracao.limites(_P(1.09)), (1.3, 1.12))
+
+    def test_sem_o_campo_vale_a_base_do_padrao(self):
+        from scripts.video.montar import aceleracao
+        self.assertEqual(aceleracao.velocidades(_P(None, 1.2, base=1.05)), [(1, 1, 1.05), (2, 1, 1.2)])
+
+    def test_trechos_na_base_e_um_acima_dentro_do_teto_passam(self):
+        self.assertEqual(self.julgar(1.09, 1.09, 1.09, 1.3), [])
+        self.assertEqual(self.julgar(None, None, None, 1.3, 1.25), [])
+
+    def test_mutante_um_trecho_a_1_31_reprova(self):
+        achados = self.julgar(1.09, 1.09, 1.31, 1.09)
+        self.assertEqual(len(achados), 1)
+        self.assertIn("trecho 3 (cena 1): 1.31 vez a gravação, teto 1.30", achados[0])
+        self.assertEqual(len(self.julgar(1.3001, 1.09, 1.09)), 1)
+
+    def test_mutante_tudo_a_1_30_reprova_pela_mediana(self):
+        from scripts.video.montar import aceleracao
+        vels = aceleracao.velocidades(_P(1.3, 1.3, 1.3, 1.3))
+        self.assertEqual(aceleracao.acima_do_teto(vels, 1.3), [])
+        achados = self.julgar(1.3, 1.3, 1.3, 1.3)
+        self.assertEqual(len(achados), 1)
+        self.assertIn("mediana dos 4 trechos é 1.30", achados[0])
+
+    def test_mediana_no_limite_passa_e_acima_reprova(self):
+        self.assertEqual(self.julgar(1.12, 1.12, 1.12), [])
+        self.assertEqual(len(self.julgar(1.13, 1.13, 1.13)), 1)
+        self.assertEqual(self.julgar(1.3, 1.3, 1.09, 1.09, 1.09), [])
+        self.assertEqual(len(self.julgar(1.3, 1.3, 1.3, 1.09, 1.09)), 1)
+
+    def test_a_mediana_e_dos_trechos_e_nao_do_tempo(self):
+        self.assertEqual(self.julgar(1.3, 1.09, 1.09), [])
+
+    def test_resumo_diz_o_que_mediu(self):
+        from scripts.video.montar import aceleracao
+        self.assertEqual(aceleracao.resumo(aceleracao.velocidades(_P(1.09, 1.3, 1.2))), "3 trechos, de 1.09 a 1.30 vez a gravação, mediana 1.20")
+        self.assertEqual(aceleracao.resumo([]), "sem trechos")
+        self.assertEqual(aceleracao.mediana_alta([], 1.12), [])
+
+
+class NaLista(unittest.TestCase):
+    def trecho(self, **mais):
+        from scripts.video.montar.parte import Parte
+        P = Parte.__new__(Parte)
+        P.pd, P.cfg, P.telas = _padrao(), {}, {"camera": {"zoom": "quadro"}}
+        P.fonte = lambda video: SimpleNamespace(nome="a")
+        return P._trecho(0, {"arquivo": "a.mp4", "cena": 1, "inicio": 1.0, "fim": 2.0, "tela": "camera", **mais}, None)
+
+    @exige_numpy
+    def test_o_campo_velocidade_do_trecho_e_lido_e_o_padrao_vale_sem_ele(self):
+        self.assertEqual(self.trecho()["velocidade"], 1.09)
+        self.assertEqual(self.trecho(velocidade=1.25)["velocidade"], 1.25)
+        self.assertEqual(self.trecho(velocidade=1)["velocidade"], 1.0)
+
+    @exige_numpy
+    def test_velocidade_que_nao_e_numero_positivo_e_recusada(self):
+        from scripts.video.montar.base import ErroDeMontagem
+        for ruim in (0, -1.0, "1.2", True, None):
+            with self.assertRaisesRegex(ErroDeMontagem, "trecho 1: velocidade .* nao e um numero maior que zero"):
+                self.trecho(velocidade=ruim)
+
+
+@exige_numpy
+class ParaAMontagem(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def _tudo(self, P, comando):
+        from scripts.video.montar import comando as cm
+        from scripts.video.montar import regras
+        P.trab = Path(self.tmp.name)
+        folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
+        resto = mock.MagicMock()
+        trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
+                  (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])))
+        with ExitStack() as pilha:
+            pilha.enter_context(redirect_stdout(io.StringIO()))
+            pilha.enter_context(redirect_stderr(io.StringIO()))
+            for modulo, nome, valor in trocas:
+                pilha.enter_context(mock.patch.object(modulo, nome, return_value=valor))
+            pilha.enter_context(mock.patch.object(cm, "_modulo", side_effect=lambda nome: regras if nome == "regras" else resto))
+            saida = cm._despachar(P, comando, [], False)
+        return saida, resto
+
+    def _montar(self, *velocidades):
+        from scripts.video.montar.base import ErroDeMontagem
+        codigo, _ = self._tudo(_P(*velocidades), "regras")
+        texto = (Path(self.tmp.name) / "regras.md").read_text(encoding="utf-8")
+        try:
+            resto = self._tudo(_P(*velocidades), "tudo")[1]
+            fim = "gravou" if resto.video.call_count == 1 and resto.final.call_count == 1 else "nao gravou"
+        except ErroDeMontagem as erro:
+            fim = str(erro).split(":")[0]
+        return fim, codigo, texto.split("## Regra ")[-1]
+
+    def test_mutante_aceleracao_acima_do_teto_ou_toda_no_teto_para_a_montagem(self):
+        fim, codigo, regra = self._montar(1.09, 1.09, 1.3)
+        self.assertEqual((fim, codigo), ("gravou", 0))
+        self.assertIn("Nenhuma violação.", regra)
+        fim, codigo, regra = self._montar(1.09, 1.09, 1.31)
+        self.assertEqual((fim, codigo), (PAROU, 1))
+        self.assertIn("VIOLAÇÃO: trecho 3 (cena 1): 1.31 vez a gravação, teto 1.30", regra)
+        fim, codigo, regra = self._montar(1.3, 1.3, 1.3)
+        self.assertEqual((fim, codigo), (PAROU, 1))
+        self.assertIn("VIOLAÇÃO: a mediana dos 3 trechos é 1.30", regra)
+        self.assertTrue(regra.startswith("6: aceleração por trecho"))

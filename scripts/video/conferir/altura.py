@@ -4,6 +4,7 @@ from scripts.video.conferir.base import LIMITES, TAXA
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.sincronia import FPS, ler_trecho
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import velocidade_em
 
 
 def tom_mediano(x, sr):
@@ -23,15 +24,15 @@ def pecas_para_o_tom(c, quantas=10):
 
 def medir_tom(c):
     saida = []
-    vel = c.parte.pd.ritmo.velocidade
     for q in pecas_para_o_tom(c):
+        vel = velocidade_em(c.parte, q["t"])
         fonte = c.parte.fontes[q["fonte"]]
         ini = max(q.get("a", q["f0"] / FPS), q["f0"] / FPS) + 0.3
         d = min(4.0, (q["f0"] + q["n"]) / FPS - ini - 0.3)
         if d < 1.5:
             continue
         original, sr = ler_trecho(fonte.mic, ini, ini + d)
-        v0 = (q["t"] + ini - q["f0"] / FPS) / vel
+        v0 = q["v0"] + (ini - q["f0"] / FPS) / vel
         final = c.voz()[int(v0 * TAXA):int((v0 + d / vel) * TAXA)]
         a, b = tom_mediano(original, sr), tom_mediano(final, TAXA)
         if a and b:
@@ -61,9 +62,10 @@ def conferir_velocidade(c, ppm):
     lim = LIMITES["fala"]
     real = velocidade_do_video(c)
     achados = []
-    if real is not None and real > lim["velocidade_maxima"] + 0.005:
-        achados.append(f"o vídeo corre {real:.3f} vezes a gravação, teto {lim['velocidade_maxima']}")
+    teto = c.parte.pd.regras.aceleracao_teto if c.parte is not None else None
+    if real is not None and teto is not None and real > teto + 0.005:
+        achados.append(f"o vídeo corre {real:.3f} vezes a gravação, teto {teto}")
     if ppm is not None and ppm > lim["ppm_maximo"]:
         achados.append(f"{ppm} palavras por minuto, teto {lim['ppm_maximo']}")
     vezes = f"{real:.3f} vez a gravação; " if real is not None else "velocidade contra a gravação não medida (sem --parte); "
-    c.rel.trava("fala", "ritmo: até 1,09 vez e 165 palavras por minuto", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")
+    c.rel.trava("fala", "ritmo: até 165 palavras por minuto e nunca acima do teto de aceleração", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")

@@ -6,6 +6,7 @@ from scripts.video.montar.legenda_largura import largura, largura_livre
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
+from scripts.video.montar.velocidade import saida, velocidade_em
 
 SEM_CUSTO = 1e17
 
@@ -91,12 +92,11 @@ def partir(ws, limite, pd, modo=(1.0, False)):
 
 
 def _falas(P, pal):
-    vao = P.pd.legenda.vao * P.pd.ritmo.velocidade
     falas, atual = [], []
     for i, w in enumerate(pal):
         atual.append(w)
         prox = pal[i + 1] if i + 1 < len(pal) else None
-        if prox is None or fim_de_frase(w["w"]) or prox["t"] - w["e"] > vao or (prox["k"] != w["k"] and P.trechos[w["k"]]["emenda"] != ","):
+        if prox is None or fim_de_frase(w["w"]) or prox["t"] - w["e"] > P.pd.legenda.vao * velocidade_em(P, w["e"]) or (prox["k"] != w["k"] and P.trechos[w["k"]]["emenda"] != ","):
             falas.append(atual)
             atual = []
     return falas
@@ -121,9 +121,9 @@ def _limite(P, segs):
 
 def _bloco(P, b, contexto):
     segs, destaques = contexto
-    lg, vel = P.pd.legenda, P.pd.ritmo.velocidade
+    lg = P.pd.legenda
     texto = " ".join(_palavra_no_texto(w, destaques, lg) for w in b)
-    return {"ini": b[0]["t"] / vel - lg.entra_antes, "fim": b[-1]["e"] / vel + lg.resto, "texto": texto, "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
+    return {"ini": saida(P, b[0]["t"]) - lg.entra_antes, "fim": saida(P, b[-1]["e"]) + lg.resto, "texto": texto, "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
             "puro": _texto(b), "fortes": sum(1 for w in b if w.get("forte"))}
 
 
@@ -151,12 +151,12 @@ def _par_que_cabe(grupos, i, limite, lg):
 
 
 def _sem_curtos(P, grupos, contexto):
-    lg, vel = P.pd.legenda, P.pd.ritmo.velocidade
+    lg = P.pd.legenda
     contexto_do_bloco, limite, total = contexto
     presos = set()
     while True:
         out = [_bloco(P, g, contexto_do_bloco) for g in grupos]
-        _acertar_fins(out, total / vel, lg)
+        _acertar_fins(out, saida(P, total), lg)
         _fora_de_ordem(out)
         curtos = [i for i, b in enumerate(out) if b["fim"] - b["ini"] < lg.piso - 1e-6 and b["ini"] not in presos]
         if not curtos:
