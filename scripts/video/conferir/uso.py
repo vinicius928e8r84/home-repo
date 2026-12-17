@@ -11,7 +11,7 @@ def adicionar(comandos):
     p.add_argument("--raiz", default=".", help="pasta de trabalho do montar (partes/, trabalho/)")
     p.add_argument("--comando-montar", help="o comando (ou arquivo com o comando) que gravou o vídeo; sem ele vale o padrao.json do montar")
     p.add_argument("--prosodia", help="roteiro/prosodia.json, o mapa de prosódia aprovado")
-    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia")
+    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, dono")
     p.add_argument("--ouvido", help="arquivo JSON onde guardar (ou de onde ler) a transcrição do vídeo")
     p.add_argument("--legendas", help="o legendas.ass do montar (padrão: trabalho/<parte>/legendas.ass)")
     p.add_argument("--trechos", help="pasta onde cortar os 10 trechos de 5 s para o ouvido do dono")

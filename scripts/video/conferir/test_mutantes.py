@@ -9,7 +9,9 @@ if TEM_NUMPY or NO_CI:
         test_compressao,
         test_cortes,
         test_fala,
+        test_fim_de_take,
         test_parada,
+        test_recorte,
         test_sincronia,
         test_som,
         test_telas,
@@ -138,3 +140,17 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
         self.assertEqual(float(celulas.lidos([0, 0, 30]).max()), 1.0)
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
+
+    def test_mutante_mao_do_dono_cortada_em_reta(self):
+        reprova = lambda y: test_recorte.recorte.e_mao_cortada(test_recorte.recorte.medir_quadro(y))
+        for nome, y, reta, eixo, onde in test_recorte.casos():
+            self.assertEqual(reprova(y), eixo is not None, nome)
+        self.assertTrue(reprova(test_recorte.quadro(test_recorte.ESCURO, (1100, 600, 60, 100, test_recorte.CLARO))))
+        self.assertFalse(reprova(test_recorte.elipse(1130, 650, 30, 50)))
+        self.rodar_todos(test_recorte.Recorte, test_recorte.Trechos, test_recorte.Quadros, test_recorte.Conferir)
+
+    def test_mutante_rosto_fora_do_lugar_no_fim_do_take(self):
+        for nome, b, c, esperado in test_fim_de_take.casos():
+            self.assertEqual(test_fim_de_take.veredito(b, c), esperado, nome)
+        self.assertIsNone(test_fim_de_take.veredito(test_fim_de_take.base(2), test_fim_de_take.cauda(0.5)))
+        self.rodar_todos(test_fim_de_take.Medida, test_fim_de_take.Quadros, test_fim_de_take.Detectar, test_fim_de_take.Achar, test_fim_de_take.Conferir)

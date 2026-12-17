@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import medir
-from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, som, sincronia, telas, ultima_palavra
+from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, fim_de_take, imagem, ouvidos, ouvir, recorte, som, sincronia, telas, ultima_palavra
 from scripts.video.conferir.base import FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "dono")
 
 
 @dataclass
@@ -75,6 +75,9 @@ def etapa_do_corte(c):
         sem_lista_de_cortes(c)
     else:
         etapa_do_som_e_da_fala_no_corte(c)
+    if c.quer("dono"):
+        recorte.conferir_recorte(c)
+        fim_de_take.conferir_fim_de_take(c)
     if c.quer("regras") or c.quer("estilo"):
         im = c.lembrar("imagem", lambda: imagem.amostrar(c.video, imagem.provas_da_parte(c.parte), 6))
         if c.parte is not None:
