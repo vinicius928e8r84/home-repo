@@ -49,3 +49,22 @@ CARA_DE_APRESENTACAO = (
     "however", "utilize", "regarding", "the purpose of", "we will explore", "we will see", "we will discuss",
     "moving on", "without further ado",
 )
+
+LINHA_DA_FAIXA = 60
+LINHAS_DA_FAIXA = 6
+LINHAS_MINIMAS_DA_FAIXA = 3
+PORTUGUES = frozenset({
+    "não", "nao", "que", "uma", "para", "com", "dos", "das", "você", "voce", "isso", "esse", "essa", "está", "esta", "são",
+    "mas", "por", "mais", "também", "então", "entao", "mapa", "quadro", "cena", "tela", "aqui", "como", "muito", "tem",
+    "pode", "ele", "ela", "seu", "sua", "vamos", "nosso", "nossa", "ao", "na", "nas", "nos", "pelo", "pela",
+})
+PORTUGUES_MAXIMO = 0.05
+ACENTOS_DO_PORTUGUES = "ãõçâêôáéíóúà"
+DETERMINANTES = frozenset({"the", "a", "an", "my", "your", "our", "this", "that", "these", "those", "his", "her", "their", "its", "every", "each"})
+ANTES_DE_SUBSTANTIVO = DETERMINANTES | {"of", "what", "which", "any", "some", "one", "another", "same", "kind", "sort"}
+REDUCOES = (
+    ("want to", "wanna", DETERMINANTES), ("going to", "gonna", DETERMINANTES), ("got to", "gotta", DETERMINANTES),
+    ("let me", "lemme", frozenset()), ("give me", "gimme", frozenset()), ("i don't know", "dunno", frozenset()),
+    ("kind of", "kinda", frozenset()), ("sort of", "sorta", frozenset()), ("out of", "outta", frozenset({"memory", "range", "scope", "bounds", "sync", "date", "order"})),
+    ("lot of", "lotta", frozenset()), ("lots of", "lotta", frozenset()),
+)
