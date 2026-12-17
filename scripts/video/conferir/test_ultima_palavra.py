@@ -21,10 +21,11 @@ def db_em_quadros(blocos, n=1500):
     return db
 
 
-def com_cauda(volta, rajada, pausa, fim_da_fala=290, extras=(), nivel=FALA):
+def com_cauda(volta, rajada, pausa, **opcoes):
+    fim_da_fala = 290
     comeco = fim_da_fala + volta
     fim = comeco + rajada
-    return db_em_quadros([(120, fim_da_fala), (comeco, fim, nivel), (fim + pausa, fim + pausa + 100), *extras])
+    return db_em_quadros([(120, fim_da_fala), (comeco, fim, opcoes.get("nivel", FALA)), (fim + pausa, fim + pausa + 100), *opcoes.get("extras", ())])
 
 
 def respiro(primeira, vazio, segunda, pausa):
