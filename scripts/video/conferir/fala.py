@@ -5,6 +5,7 @@ from itertools import accumulate
 
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import trechos_no_video
+from scripts.video.conferir.uma_linha import forma_dos_blocos, margens_dos_estilos, tempo_dos_blocos
 from scripts.video.montar.frases import frases_do_roteiro, regra_frases
 from scripts.video.montar.legenda import blocos as blocos_do_plano
 from scripts.video.montar.texto import conteudo
@@ -108,7 +109,7 @@ def blocos_da_legenda(caminho):
         p = linha.split(",", 9)
         h, m, s = p[1].split(":")
         h2, m2, s2 = p[2].split(":")
-        saida.append({"ini": int(h) * 3600 + int(m) * 60 + float(s), "fim": int(h2) * 3600 + int(m2) * 60 + float(s2), "estilo": p[3], "texto": p[9]})
+        saida.append({"ini": int(h) * 3600 + int(m) * 60 + float(s), "fim": int(h2) * 3600 + int(m2) * 60 + float(s2), "estilo": p[3], "texto": p[9], "puro": TAG.sub("", p[9])})
     return saida
 
 
@@ -122,21 +123,20 @@ def semelhanca(legenda, palavras, ini, fim):
 
 def conferir_legenda(c, ouvido, caminho):
     lim = LIMITES["fala"]
-    minimo = lim["legenda_bloco_minimo_s"]
-    blocos = [b for b in blocos_da_legenda(caminho) if b["estilo"].startswith("Fala")]
-    formato, diferentes, destaque = [], [], []
+    blocos = sorted((b for b in blocos_da_legenda(caminho) if b["estilo"].startswith("Fala")), key=lambda b: b["ini"])
+    diferentes, destaque = [], []
     for b in blocos:
-        puro = TAG.sub("", b["texto"])
-        linhas = puro.split("\\N")
-        if len(linhas) > lim["legenda_linhas"] or b["fim"] - b["ini"] < minimo - 0.03:
-            formato.append(f"bloco de {mmss(b['ini'])}: {len(linhas)} linha(s), {b['fim'] - b['ini']:.2f} s na tela (pedido até {lim['legenda_linhas']} linhas, no mínimo {minimo} s)")
+        puro = b["puro"]
         r = semelhanca(puro.replace("\\N", " "), ouvido["palavras"], b["ini"], b["fim"])
         if r < lim["legenda_semelhanca"]:
             diferentes.append(f"bloco de {mmss(b['ini'])}: “{puro.replace(chr(92) + 'N', ' ')}” confere {r:.0%} com o que se ouve")
         marcados = {t for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
         sem = [t for t in tokens(puro) if re.search(r"\d", t) and t not in marcados]
         destaque += [f"bloco de {mmss(b['ini'])}: o número “{t}” sem destaque" for t in sem]
-    c.rel.trava("estilo", "5 legenda em blocos de até 2 linhas e 1,1 s na tela", formato, f"{len(blocos)} blocos, todos com até 2 linhas e pelo menos {minimo} s")
+    pd = c.parte.pd
+    forma = forma_dos_blocos(blocos, margens_dos_estilos(caminho), pd)
+    c.rel.trava("estilo", "5 legenda em uma linha só, dentro da largura livre", forma, f"{len(blocos)} blocos, todos em uma linha e dentro da largura livre")
+    c.rel.trava("estilo", "5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois", tempo_dos_blocos(blocos), f"{len(blocos)} blocos, nenhum abaixo de {lim['legenda_piso_sem_pausa_s']} s e nenhum abaixo de {lim['legenda_bloco_minimo_s']} s com pausa depois")
     c.rel.trava("estilo", "legenda igual à fala, palavra por palavra", diferentes, f"{len(blocos)} blocos comparados com a fala transcrita de volta, todos acima de {lim['legenda_semelhanca']:.0%}")
     c.rel.trava("estilo", "5 número em destaque na legenda", destaque, "todo número tem a cor de destaque")
     return blocos
