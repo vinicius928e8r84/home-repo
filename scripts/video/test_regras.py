@@ -86,6 +86,15 @@ class RegistroDeHoje(unittest.TestCase):
                     self.assertTrue(trava["issue"], trava["id"])
 
 
+class RegrasAntesDaEdicao(unittest.TestCase):
+    def test_as_etapas_antes_da_edicao_tem_regras_com_vezes(self):
+        registro, _ = regras.carregar()
+        antes = [r for r in registro["regras"] if r.get("etapa") not in (None, "edicao")]
+        self.assertEqual({r["etapa"] for r in antes}, set(regras.ETAPAS) - {"edicao"})
+        for regra in antes:
+            self.assertGreaterEqual(regra.get("vezes", 0), 1, regra["id"])
+
+
 class Mutantes(unittest.TestCase):
     def setUp(self):
         self.registro, self.tabelas = regras.carregar()
@@ -116,6 +125,17 @@ class Mutantes(unittest.TestCase):
         trava = trava_de(mutante, "nada-some")
         trava["issue"] = None
         return [achado for achado in self.achados(mutante) if "sem teste nem issue" in achado]
+
+    def test_mutante_etapa_fora_da_lista_e_vezes_zero_reprovam(self):
+        mutante = copy.deepcopy(self.registro)
+        regra = regra_de(mutante, "frase-curta")
+        self.assertEqual([a for a in self.achados(mutante) if a.startswith("frase-curta:")], [])
+        regra["etapa"] = "gravacao"
+        regra["vezes"] = 0
+        achados = [a for a in self.achados(mutante) if a.startswith("frase-curta:")]
+        self.assertEqual(len(achados), 2)
+        self.assertIn("etapa 'gravacao' fora da lista", achados[0])
+        self.assertIn("vezes deve ser", achados[1])
 
     def test_mutante_tirar_as_travas_de_uma_regra_reprova_e_diz_o_id(self):
         achados = self.sem_a_trava_da_ultima_palavra()
