@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import medir
-from scripts.video.conferir import altura, bordas, compressao, cortes, etiqueta, fala, imagem, ouvidos, ouvir, som, sincronia, telas, ultima_palavra
+from scripts.video.conferir import altura, bordas, compressao, corte_seco, cortes, etiqueta, fala, imagem, ouvidos, ouvir, som, sincronia, telas, ultima_palavra
 from scripts.video.conferir.base import FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -60,6 +60,7 @@ def etapa_do_som_e_da_fala_no_corte(c):
     if c.quer("som"):
         som.conferir_salto(c)
         som.conferir_emendas(c)
+        corte_seco.conferir_corte_seco(c)
     if c.quer("regras"):
         bordas.conferir_bordas(c)
         ultima_palavra.conferir_ultima_palavra(c)

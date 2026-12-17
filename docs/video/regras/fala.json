@@ -132,7 +132,7 @@
     {
      "id": "corte-seco",
      "issue": 243,
-     "teste": null
+     "teste": "scripts/video/conferir/test_corte_seco.py::MutantesDoCorteSeco.test_mutante_silencio_digital_colado_no_corte_ou_tom_a_seco"
     }
    ]
   }

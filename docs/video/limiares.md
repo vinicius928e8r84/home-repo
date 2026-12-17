@@ -21,7 +21,8 @@ O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, ac
 | `borda-reta-da-mao`: borda reta entre a mão do dono e o fundo | de 48 a 150 px | `recorte-do-dono` (#241) |
 | `fantasma-apagado`: texto ou caixa apagado antes de entrar | 1 s ou mais | `revelacao-sem-fantasma` (#242) |
 | `cursor-no-mapa`: quadros de mapa com a seta do mouse | nenhum | `revelacao-sem-fantasma` (#242) |
-| `corte-seco-nivel`: fala no ponto do corte, abaixo do forte | 12 dB ou menos, nos dois lados, sem queda nem subida de 12 dB | `corte-seco` (#243) |
+| `corte-seco-nivel`: fala no ponto do corte, abaixo do forte (percentil 90 de ±2 s) | 12 dB ou menos, nos dois lados, sem queda nem subida de 12 dB; só aviso, até o dono calibrar | `corte-seco` (#243) |
+| `corte-seco-buraco`: silêncio digital (nível de 10 ms em −100 dB ou menos) na voz pronta | 0,2 s ou mais a até 0,3 s de um corte reprova; de 0,1 s a 0,2 s, ou longe do corte, só aviso | `corte-seco` (#243) |
 | `rosto-fora-do-lugar`: desvio do rosto nos últimos 0,4 s do take | 0,2 largura de rosto | `fim-de-take` (#244) |
 
-O `corte-seco-nivel` exige fala forte dos dois lados do corte: 33 pontos na v3, o primeiro em 04:47,3 (o corte que o dono ouviu). Os pontos de 05:10,9, 05:29,3 e 05:43,4 têm um lado forte e o outro com queda ou subida de 12 dB ou mais (cauda ou ataque): não entram.
+O `corte-seco-nivel` exige fala forte dos dois lados do corte, medida nos cortes reais da lista de cortes (as emendas que cortam e os cortes por dentro do trecho). Na parte 1 v3 isso dá 1 corte, o de 02:20,3. Os 33 pontos do arquivo `corte-seco.json` dos achados de 17/12 não valem como prova: dos 04:46,6 em diante os instantes dele estão 0,703 s atrasados em relação à lista de cortes, e vários cortes por dentro do trecho entre 00:59 e 02:20 estão fora do lugar; o ponto de 04:47,3 cai no meio de uma fala contínua. O que o dono ouviu em 04:46 é o `corte-seco-buraco`: 0,26 s de zeros exatos na voz, entre 04:46,35 e 04:46,61. O `conferir` dá 6 buracos que reprovam na v3 (00:26,1, 01:50,9, 03:03,2, 03:40,8, 04:36,5 e 04:46,4) e 29 avisos.
