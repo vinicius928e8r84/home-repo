@@ -118,7 +118,7 @@ def julgar(m):
 
 
 def medir(letra, saida, clipes):
-    visto = do_clipe(saida / letra, MOVIMENTO[letra], clipes / f"variante-{letra}.mp4", clipes / "atual.mp4")
+    visto = do_clipe(saida / letra, MOVIMENTO.get(letra, False), clipes / f"variante-{letra}.mp4", clipes / "atual.mp4")
     m = {"variante": letra, **do_desenho(variantes.montar(letra)), "fora_do_padrao": fora_do_padrao(variantes.montar(letra)), **visto}
     return {**m, "falhas": julgar(m)}
 

@@ -20,3 +20,11 @@ Depende do vídeo em `/home/factory/edicao-padrao/parte-1-v3.mp4` (só lê), de 
 | `clipe.py` | Monta o clipe de contexto, quadro a quadro, com as entradas das peças nos tempos reais da fala |
 | `medir.py` | Mede as travas propostas no desenho e no clipe (`medidas.json`) |
 | `pagina.html`, `pagina.py` | A página de voto, com a tabela de travas preenchida pelas medidas |
+| `confirmar.html`, `confirmar.py` | Segunda rodada: o padrão misto que o dono pediu (o mapa de hoje com o tamanho, as cores e as etiquetas da variante A, sem a barra lateral) e a página curta de confirmação |
+
+Segunda rodada (uns 2 minutos; usa a mesma pasta de trabalho da primeira):
+
+```
+systemd-run --user --scope -q -p MemoryMax=2G nice -n 19 \
+  /home/factory/video-venv/bin/python -m scripts.video.prototipo_mapa_v2.confirmar /tmp/mapa-v2/refeito /tmp/protos-web/mapa-tldraw-v2-misto
+```

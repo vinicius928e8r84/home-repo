@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="luxury" data-lavish-annotate="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa do tldraw: o padrão misto</title>
+<style>
+:root{--fundo:#0b0a0d;--sup:#141317;--sup2:#1b1a1f;--linha:#2e2b34;--linha2:#3d3945;--texto:#efe9dc;--suave:#a9a294;--ouro:#dca54c;--ouro2:#f4d08a;--ouro-fundo:rgba(220,165,76,.1);--bom:#8fd46a;--nao:#ef8b7a;--serifa:"Fraunces",Georgia,"Times New Roman",serif;--sem:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--fundo);color:var(--texto);-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--sem);font-size:17px;line-height:1.55;overflow-x:hidden}
+:where(p,h1,h2,li,td,th,label,figcaption,span){overflow-wrap:anywhere}
+:where(img,video){max-width:100%;height:auto;display:block}
+main{max-width:1500px;margin:0 auto;padding:36px 20px 90px}
+.kicker{color:var(--ouro);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:650;margin:0 0 10px}
+h1{font-family:var(--serifa);font-weight:600;font-size:clamp(30px,4.4vw,50px);line-height:1.1;margin:0 0 14px;max-width:22ch}
+h1 em{font-style:italic;color:var(--ouro2)}
+h2{font-family:var(--serifa);font-weight:600;font-size:26px;margin:54px 0 14px}
+.lead{color:var(--suave);font-size:19px;max-width:62ch;margin:0}
+strong{color:#fff8e8;font-weight:650}
+.par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:30px}
+figure{margin:0;background:var(--sup);border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+figure.novo{border-color:var(--ouro)}
+figure video{width:100%;aspect-ratio:16/9;background:#0b0b0b}
+figcaption{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 16px}
+figcaption b{font-family:var(--serifa);font-size:20px;color:#fff8e8}
+figure.novo figcaption b{color:var(--ouro2)}
+figcaption span{color:var(--suave);font-size:14.5px}
+.controle{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+.botao{font:inherit;font-weight:650;border-radius:999px;padding:10px 20px;cursor:pointer;border:1px solid var(--ouro);background:var(--ouro);color:#17120a}
+.botao.leve{background:var(--ouro-fundo);color:var(--ouro2)}
+.botao:disabled{opacity:.4;cursor:not-allowed}
+.nota{color:var(--suave);font-size:14.5px;margin:0}
+.lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.lista li{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:14px 16px 14px 48px;position:relative}
+.lista li::before{content:"✓";position:absolute;left:16px;top:13px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:rgba(143,212,106,.15);color:var(--bom)}
+.lista li.fora::before{content:"✕";background:rgba(239,139,122,.14);color:var(--nao)}
+.lista q{display:block;color:var(--suave);font-size:14.5px;font-style:italic;quotes:"“" "”";margin-bottom:3px}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:14px}
+.cifra{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:14px 16px}
+.cifra .n{font-family:var(--serifa);font-size:30px;color:var(--ouro2);font-variant-numeric:tabular-nums;line-height:1.15}
+.cifra .n small{font-size:17px;color:var(--suave);font-family:var(--sem)}
+.cifra p{margin:4px 0 0;color:var(--suave);font-size:14.5px}
+form{background:var(--sup);border:1px solid var(--ouro);border-radius:16px;padding:22px;max-width:760px}
+form label.op{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:1px solid var(--linha2);border-radius:12px;margin-bottom:10px;cursor:pointer}
+form label.op:has(input:checked){border-color:var(--ouro);background:var(--ouro-fundo)}
+form input[type=radio]{accent-color:var(--ouro);width:20px;height:20px;margin:3px 0 0;flex:0 0 auto}
+form label.op small{display:block;color:var(--suave);font-size:14.5px}
+.campo{display:block;margin:16px 0 14px;color:var(--suave);font-size:15px}
+textarea{display:block;width:100%;margin-top:6px;font:inherit;color:var(--texto);background:var(--sup2);border:1px solid var(--linha2);border-radius:10px;padding:10px 12px;resize:vertical}
+#fim{margin-top:20px;padding-top:18px;border-top:1px solid var(--linha)}
+#fim textarea{margin-bottom:12px;font-size:16px}
+.travas{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:12px 0 0}
+.travas li{border:1px solid var(--linha2);border-radius:999px;padding:5px 13px;font-size:14.5px;color:var(--texto);background:var(--sup)}
+.travas li.nova{border-color:var(--ouro);color:var(--ouro2)}
+a{color:var(--ouro2)}
+@media (max-width:820px){.par{grid-template-columns:minmax(0,1fr)}.par figure.novo{order:-1}main{padding:24px 14px 70px}}
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">Mapa do tldraw · cena 4 da parte 1 · 17/12</p>
+<h1>O mapa de hoje com o que você gostou do A. <em>É este o padrão?</em></h1>
+<p class="lead">Mesmo trecho de 15 segundos (motion, mapa, motion, com você no canto), agora só com duas versões: como está hoje e o padrão misto que você descreveu.</p>
+
+<div class="par">
+<figure>
+<video id="hoje" poster="hoje.jpg" muted playsinline preload="metadata" src="hoje.mp4"></video>
+<figcaption><b>Hoje</b><span>segue o vídeo ao lado, sem som</span></figcaption>
+</figure>
+<figure class="novo">
+<video id="misto" poster="misto.jpg" controls playsinline preload="metadata" src="misto.mp4"></video>
+<figcaption><b>Padrão misto</b><span>o de hoje, maior, com cor em cada parte e as etiquetas</span></figcaption>
+</figure>
+</div>
+<div class="controle">
+<button type="button" class="botao" id="tocar">▶ Tocar os dois juntos</button>
+<button type="button" class="botao leve" id="cheia">Ver o padrão misto em tela cheia</button>
+<p class="nota">O mapa fica na tela do segundo 2 ao 13. Os controles do vídeo da direita mandam nos dois.</p>
+</div>
+
+<h2>O que entrou e o que ficou de fora</h2>
+<ul class="lista">
+<li><q>No A tá maior, mais centralizado</q><strong>Maior e no meio da tela.</strong> O texto passa de {{LETRA_HOJE}} para {{LETRA}} px e o mapa fica centrado na altura.</li>
+<li><q>O A meio preenche mais</q><strong>Menos espaço em aberto.</strong> O mapa ocupa {{OCUPA}}% da área livre do quadro; hoje ocupa {{OCUPA_HOJE}}%.</li>
+<li><q>Os agents com cor roxinha</q><strong>Uma cor por parte.</strong> Agents em roxo, Triggers em laranja, Brakes em verde, as mesmas cores do motion.</li>
+<li><q>As labels ficando</q><strong>Etiquetas no próprio mapa.</strong> Entram uma a uma, na hora em que você fala cada palavra, e ficam.</li>
+<li class="fora"><q>Não gostei dos tracinhos do A</q><strong>Sem a barra colorida ao lado</strong> de cada parte.</li>
+<li class="fora"><strong>Sem movimento novo.</strong> Cada peça aparece como hoje, sem subir nem saltar.</li>
+<li class="fora"><strong>Nada com contorno roxo.</strong> O roxo fica só na letra de "Agents".</li>
+</ul>
+
+<div class="cifras">
+<div class="cifra"><div class="n">{{LETRA_HOJE}} <small>→</small> {{LETRA}} <small>px</small></div><p>menor letra do mapa no quadro de 1080 linhas</p></div>
+<div class="cifra"><div class="n">{{OCUPA_HOJE}} <small>→</small> {{OCUPA}}<small>%</small></div><p>da área livre do quadro ocupada pelo mapa</p></div>
+<div class="cifra"><div class="n">{{TINTA_HOJE}} <small>→</small> {{TINTA}}<small>%</small></div><p>do quadro com tinta (o motion tem 16%)</p></div>
+<div class="cifra"><div class="n">{{FALHAS}}</div><p>reprovações nas travas propostas (traço {{TRACO}} px, contraste do texto {{LEITURA}} e do título {{TITULO}} para 1)</p></div>
+</div>
+
+<h2>Sua resposta</h2>
+<form id="escolha" data-lavish-question="padrao-do-mapa" data-voto-itens='["Padrão do mapa"]'>
+<label class="op"><input type="radio" name="resposta" value="confirmo o padrão misto" data-voto-opcao="confirmo o padrão misto"><span><strong>Confirmo.</strong><small>O padrão misto vira o padrão do mapa.</small></span></label>
+<label class="op"><input type="radio" name="resposta" value="quase, ajustar antes" data-voto-opcao="quase, ajustar antes"><span><strong>Quase.</strong><small>Falta ajustar alguma coisa; escrevo abaixo o quê.</small></span></label>
+<label class="op"><input type="radio" name="resposta" value="não, fica o de hoje" data-voto-opcao="não, fica o de hoje"><span><strong>Não.</strong><small>O mapa fica como está hoje.</small></span></label>
+<label class="campo">O que ajustar ou comentar (opcional)<textarea id="ajuste" rows="2"></textarea></label>
+<button type="submit" class="botao" data-voto-avancar disabled>Registrar resposta</button>
+<div id="fim" hidden>
+<p>Resposta anotada. Copie o texto abaixo e mande para o chief:</p>
+<textarea data-voto-resumo readonly rows="3" aria-label="Resumo da resposta"></textarea>
+<button type="button" class="botao leve" id="copiar">Copiar</button>
+</div>
+</form>
+
+<h2>Depois do seu sim</h2>
+<p class="lead">O padrão vira o estilo do mapa no código, e estas travas passam a reprovar sozinhas um mapa fora dele:</p>
+<ul class="travas">
+<li>cores do padrão</li><li>traço de 4 px ou mais</li><li>letra de 26 px ou mais</li><li>contraste do texto e do título</li><li>mesmo fundo do motion</li><li>nada fantasma antes ou depois da hora</li><li class="nova">ocupação mínima do quadro</li><li class="nova">sem barra lateral</li>
+</ul>
+<p class="nota" style="margin-top:22px">O clipe é uma montagem: do primeiro motion para o mapa há um pulo de 70 segundos do vídeo, para caber em 15. No "Hoje", duas etiquetas do mapa sobram 1,2 segundo por cima do motion do fim; no padrão misto elas saem junto com o mapa. Arquivo para abrir no tldraw: <a href="mapa-cena-4-padrao-misto.tldr" download>mapa-cena-4-padrao-misto.tldr</a>.</p>
+</main>
+<script>
+const misto = document.getElementById('misto');
+const hoje = document.getElementById('hoje');
+async function inteiro(video) {
+  try {
+    const r = await fetch(video.getAttribute('src'));
+    if (!r.ok) return;
+    const onde = video.currentTime;
+    const parado = video.paused;
+    video.src = URL.createObjectURL(await r.blob());
+    video.addEventListener('loadedmetadata', () => { if (onde > 0) video.currentTime = onde; if (!parado) video.play().catch(() => {}); }, { once: true });
+  } catch (erro) { return; }
+}
+function alinhar() { if (Math.abs(hoje.currentTime - misto.currentTime) > 0.12) hoje.currentTime = misto.currentTime; }
+misto.addEventListener('play', () => { alinhar(); hoje.play().catch(() => {}); });
+misto.addEventListener('pause', () => { hoje.pause(); hoje.currentTime = misto.currentTime; });
+misto.addEventListener('seeking', alinhar);
+misto.addEventListener('seeked', alinhar);
+misto.addEventListener('timeupdate', alinhar);
+misto.addEventListener('ended', () => hoje.pause());
+document.getElementById('tocar').addEventListener('click', () => { misto.currentTime = 0; hoje.currentTime = 0; misto.play().catch(() => {}); });
+document.getElementById('cheia').addEventListener('click', () => { (misto.requestFullscreen || misto.webkitEnterFullscreen || (() => {})).call(misto); misto.play().catch(() => {}); });
+inteiro(misto).then(() => inteiro(hoje));
+
+const form = document.getElementById('escolha');
+const registrar = form.querySelector('[data-voto-avancar]');
+const resumo = form.querySelector('[data-voto-resumo]');
+form.addEventListener('change', () => { registrar.disabled = !new FormData(form).get('resposta'); });
+form.addEventListener('submit', evento => {
+  evento.preventDefault();
+  const resposta = new FormData(form).get('resposta');
+  if (!resposta) return;
+  const ajuste = document.getElementById('ajuste').value.trim();
+  resumo.value = 'Padrão do mapa: ' + resposta + (ajuste ? '\nComentário: ' + ajuste : '');
+  document.getElementById('fim').hidden = false;
+  if (window.lavish && window.lavish.queuePrompt) window.lavish.queuePrompt(resumo.value, { tag: 'choice', text: resumo.value, element: form, data: { question: 'padrao-do-mapa', answer: resposta, comment: ajuste } });
+  resumo.focus();
+  resumo.select();
+});
+document.getElementById('copiar').addEventListener('click', async () => {
+  resumo.select();
+  try { await navigator.clipboard.writeText(resumo.value); } catch (erro) { document.execCommand('copy'); }
+  document.getElementById('copiar').textContent = 'Copiado';
+});
+</script>
+</body>
+</html>

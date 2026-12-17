@@ -87,9 +87,7 @@ def entradas(m, k, grupos, efeitos):
         m.peca(f"{k}-tag-{i + 1}", f"{k}-tag-{i + 1}", efeitos[2], [t])
 
 
-def variante_a(larguras):
-    m = Mapa("Cena 4 · variante A · mesma coluna, mais tinta", larguras)
-    y = 64
+def coluna(m, y, com_barra):
     for p in PARTES:
         topo = y
         titulo = m.texto((250, y), p["titulo"], (p["cor"], "xl", 1.5))
@@ -97,10 +95,18 @@ def variante_a(larguras):
         y += 92 + (41 if len(p["sub"]) < 60 else 83)
         tags, fim = m.tags((250, y + 14), 1000, p["tags"], (p["cor"], "solid", 1.2, 56)) if p["tags"] else ([], y)
         y = fim
-        barra = m.barra(216, topo + 10, y - topo - 14, p["cor"])
+        barra = m.barra(216, topo + 10, y - topo - 14, p["cor"]) if com_barra else None
         entradas(m, p["chave"], ([barra, titulo], sub, tags), ("sobe", "sobe", "pop"))
         y += 62
     return m
+
+
+def variante_a(larguras):
+    return coluna(Mapa("Cena 4 · variante A · mesma coluna, mais tinta", larguras), 64, True)
+
+
+def variante_m(larguras):
+    return coluna(Mapa("Cena 4 · padrão misto · o de hoje, maior, com cor e etiquetas", larguras), 90, False)
 
 
 def variante_b(larguras):
@@ -134,11 +140,12 @@ def variante_c(larguras):
 
 
 VARIANTES = {"a": variante_a, "b": variante_b, "c": variante_c}
+RODADA_2 = {"m": variante_m}
 
 
 def montar(letra):
     larguras = json.loads(LARGURAS.read_text()) if LARGURAS.exists() else {}
-    return VARIANTES[letra](larguras)
+    return {**VARIANTES, **RODADA_2}[letra](larguras)
 
 
 def pedidos():

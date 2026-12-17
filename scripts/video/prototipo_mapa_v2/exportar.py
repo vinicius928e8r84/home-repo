@@ -53,7 +53,7 @@ def exportar(pagina, letra, saida):
     return len(pecas)
 
 
-def rodar(saida):
+def rodar(saida, letras=None):
     servidor = servir(saida)
     with sync_playwright() as p:
         navegador = p.chromium.launch(args=["--no-sandbox"])
@@ -61,7 +61,7 @@ def rodar(saida):
         pagina.goto(f"http://127.0.0.1:{servidor.server_address[1]}/index.html")
         pagina.evaluate("window.pronto")
         medir(pagina)
-        for letra in variantes.VARIANTES:
+        for letra in letras or variantes.VARIANTES:
             sys.stdout.write(f"variante {letra}: {exportar(pagina, letra, saida)} peças\n")
         navegador.close()
     servidor.shutdown()
