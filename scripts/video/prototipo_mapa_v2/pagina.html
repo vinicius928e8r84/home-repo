@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa do tldraw mais forte: três variantes da cena 4</title>
+<style>
+:root { color-scheme: dark; --fundo: #0b0b0b; --tinta: #f2f2f2; --cinza: #9398b0; --roxo: #ae3ec9; --laranja: #f76707; --verde: #099268; --linha: #2a2b33; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--tinta); font: 17px/1.55 system-ui, sans-serif; padding: 0 20px 120px; }
+main { max-width: 1100px; margin: 0 auto; }
+h1 { font-size: 30px; line-height: 1.2; margin: 34px 0 8px; }
+h2 { font-size: 22px; margin: 46px 0 10px; }
+p { margin: 8px 0; max-width: 78ch; }
+.apoio { color: var(--cinza); }
+video, img { width: 100%; height: auto; display: block; border: 1px solid var(--linha); border-radius: 8px; background: #000; }
+.palco h3 { margin: 14px 0 2px; font-size: 20px; }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.duas figure { margin: 0; }
+figure.media { margin: 18px 0; max-width: 640px; }
+figcaption { color: var(--cinza); font-size: 15px; margin-top: 6px; }
+table { display: block; overflow-x: auto; border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15.5px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--linha); }
+th { color: var(--cinza); font-weight: 600; }
+td.ruim { color: #ff8787; font-weight: 600; }
+form { border: 1px solid var(--linha); border-radius: 10px; padding: 16px 18px; margin-top: 12px; }
+form label { display: block; padding: 9px 4px; cursor: pointer; }
+form input[type=radio] { transform: scale(1.3); margin-right: 10px; }
+button { font: inherit; color: var(--tinta); background: #1d1e25; border: 1px solid #454756; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.vota { background: var(--verde); border-color: var(--verde); font-weight: 700; margin-top: 8px; }
+textarea { width: 100%; min-height: 74px; margin-top: 12px; background: #000; color: var(--tinta); border: 1px solid #454756; border-radius: 8px; padding: 10px; font: 16px/1.4 ui-monospace, monospace; }
+#barra { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 6px; background: #15161b; border: 1px solid #454756; border-radius: 12px; padding: 7px; box-shadow: 0 8px 30px #000a; z-index: 5; }
+#barra button[aria-pressed=true] { background: var(--tinta); color: #000; border-color: var(--tinta); font-weight: 700; }
+a { color: #8fa8ff; }
+@media (max-width: 760px) { .duas { grid-template-columns: 1fr; } #barra button { padding: 8px 10px; } }
+</style>
+<main>
+<h1>Mapa do tldraw mais forte: três variantes da cena 4</h1>
+<p>Você disse que no motion as cores são mais vivas e que, quando o vídeo volta para o tldraw, ele perde a força. Aqui estão três jeitos de desenhar o mesmo mapa da cena 4 (Agents, Triggers, Brakes), do mais conservador ao mais ousado, todos desenhados pelo próprio tldraw, com a letra e o traço à mão dele. Veja os clipes e vote no fim do bloco.</p>
+<p class="apoio">Protótipo descartável: nada aqui mexeu no vídeo da parte 1.</p>
+
+<h2>1. Os clipes, no contexto real</h2>
+<p>Cada clipe tem 15 segundos: o fim do motion da cena 2, o mapa da cena 4 enquanto você fala dos Brakes, e o começo do motion "as três partes juntas". Você no canto, a legenda e o som são os do vídeo real. Troque de variante pela barra de baixo: o clipe continua no mesmo lugar da tela, para comparar.</p>
+<section class="palco">
+<video id="clipe" controls playsinline preload="metadata"></video>
+<h3 id="nome"></h3>
+<p id="descricao"></p>
+<p class="apoio" id="arquivo"></p>
+</section>
+
+<h2>2. Seu voto</h2>
+<form id="escolha" data-voto-itens='["Mapa da cena 4"]'>
+<label><input type="radio" name="variante" value="variante A" data-voto-opcao="variante A"> Variante A: mesma coluna, mais tinta</label>
+<label><input type="radio" name="variante" value="variante B" data-voto-opcao="variante B"> Variante B: um cartão por parte</label>
+<label><input type="radio" name="variante" value="variante C" data-voto-opcao="variante C"> Variante C: três colunas cheias de cor</label>
+<label><input type="radio" name="variante" value="manter como está" data-voto-opcao="manter como está"> Nenhuma: manter o mapa como está hoje</label>
+<button type="submit" class="vota" data-voto-avancar disabled>Votar</button>
+<div id="fim" hidden>
+<p>Voto anotado. Copie a linha abaixo e mande para o chief (pode acrescentar um comentário depois dela):</p>
+<textarea data-voto-resumo readonly aria-label="Resumo do voto"></textarea>
+<button type="button" id="copiar">Copiar</button>
+</div>
+</form>
+
+<h2>3. Por que o motion parece mais vivo</h2>
+<p>A cor não é o motivo: o motion usa exatamente a paleta escura do tldraw (o roxo, o laranja e o verde têm os mesmos números nos dois). O que muda é quanta cor há na tela, o tamanho e a entrada.</p>
+<div class="duas">
+<figure><img src="atual.jpg" alt="Quadro do mapa da cena 4 como está hoje"><figcaption>O mapa hoje (02:20 do vídeo)</figcaption></figure>
+<figure><img src="motion.jpg" alt="Quadro do motion das três partes juntas"><figcaption>O motion que vem logo depois (02:22)</figcaption></figure>
+</div>
+<table>
+<tr><th>O que foi medido</th><th>Mapa hoje</th><th>Motion</th></tr>
+<tr><td>Cores</td><td>roxo 174,62,201 · laranja 247,103,7 · verde 9,146,104</td><td>as mesmas, número por número</td></tr>
+<tr><td>Fundo</td><td>11,11,11</td><td>11,11,11 (igual, no vídeo original)</td></tr>
+<tr><td>Parte do quadro com tinta</td><td>2,2%</td><td>16%</td></tr>
+<tr><td>Parte do quadro em cor viva</td><td>0,4%</td><td>1,3%</td></tr>
+<tr><td>Onde a cor está</td><td>só na letra dos títulos; o resto do texto é cinza</td><td>bordas de 5 px e caixas com recheio da cor</td></tr>
+<tr><td>Largura típica de uma mancha de tinta</td><td>5 px (traço de letra)</td><td>23 a 72 px (caixas cheias)</td></tr>
+<tr><td>Tamanho da letra no quadro</td><td>títulos de 34 a 47 px, texto de 21 px</td><td>52 a 66 px nas caixas</td></tr>
+<tr><td>Contraste do texto</td><td>cinza no preto: 6,9 para 1</td><td>branco no recheio: 12 para 1</td></tr>
+<tr><td>Quanto da tela o desenho ocupa</td><td>36% (uma coluna no meio)</td><td>41 a 90%</td></tr>
+<tr><td>Entrada de cada peça</td><td>aparece por opacidade em 0,35 s, sem sair do lugar</td><td>salta com estouro em 0,32 s, sobe ou desliza, linha que se desenha, pulso na palavra falada</td></tr>
+</table>
+
+<h2>4. As variantes em números</h2>
+<table>
+<tr><th></th><th>Hoje</th><th>A</th><th>B</th><th>C</th></tr>
+<tr><td>Parte do quadro com tinta</td><td>2,2%</td><td>7,5%</td><td>24%</td><td>30%</td></tr>
+<tr><td>Parte do quadro em cor viva</td><td>0,4%</td><td>2,5%</td><td>4,9%</td><td>15%</td></tr>
+<tr><td>Quanto da tela o desenho ocupa</td><td>36%</td><td>46%</td><td>57%</td><td>59%</td></tr>
+<tr><td>Entrada das peças</td><td>opacidade</td><td>opacidade, como hoje</td><td>sobe, desliza e salta, como no motion</td><td>salta e sobe, como no motion</td></tr>
+</table>
+
+<h2>5. Travas propostas para o mapa</h2>
+<p>Para a variante que você escolher, estas checagens por código entrariam no registro de travas depois. Cada uma reprova sozinha e diz o conserto. A tabela mostra o que o protótipo mediu em cada variante.</p>
+<table>
+<tr><th>Trava</th><th>Regra</th><th>Hoje</th><th>A</th><th>B</th><th>C</th></tr>
+{{TRAVAS}}
+</table>
+<p>A variante C reprova em uma: a letra branca sobre o cabeçalho laranja cheio dá 2,7 para 1, abaixo do mínimo de 3 para 1 que proponho para títulos. Se a C for a escolhida, o conserto é trocar o recheio dos cabeçalhos pelo tom um pouco mais escuro que o tldraw já tem (3,2 para 1) ou aceitar 2,7 em título gigante.</p>
+<figure class="media"><img src="sobra.jpg" alt="Etiquetas CD e human review sobrando sobre o motion"><figcaption>O que a trava "nada fantasma" pegaria no vídeo de hoje: em 02:21, as etiquetas "CD" e "human review" do mapa continuam na tela por cima do motion, por cerca de 1,2 s.</figcaption></figure>
+
+<h2>6. O que este protótipo não é</h2>
+<p>O clipe é uma montagem: do primeiro motion para o mapa há um pulo de 70 segundos do vídeo (a cena 3 fica de fora), para caber em 15 segundos. O mapa das variantes foi desenhado pelo tldraw e montado quadro a quadro por código; não foi gravado ao vivo com você apertando a tecla. A fusão de 0,25 s do mapa para o motion foi refeita, e as duas etiquetas que sobram no vídeo de hoje foram cobertas nos clipes das variantes. A frase vermelha "Accelerator with no brakes = slop cannon" ficou de fora, como no vídeo de hoje. Cada variante também está aqui como arquivo do tldraw, para você abrir e mexer.</p>
+</main>
+<nav id="barra" aria-label="Trocar de variante"></nav>
+<script>
+const VARIANTES = [
+  { id: 'atual', rotulo: 'Hoje', nome: 'Como está hoje', arquivo: 'atual', texto: 'O mesmo trecho do vídeo, sem mexer em nada. Serve de régua.' },
+  { id: 'a', rotulo: 'A', nome: 'Variante A: mesma coluna, mais tinta', arquivo: 'variante-a', tldr: 'mapa-cena-4-variante-a.tldr', texto: 'A mais conservadora. Mesma ordem e mesmo texto, com o texto 45% maior, uma barra da cor de cada parte, o título Agents em roxo (a cor que ele tem no motion) e as etiquetas desenhadas no próprio tldraw. As peças aparecem como hoje, sem movimento.' },
+  { id: 'b', rotulo: 'B', nome: 'Variante B: um cartão por parte', arquivo: 'variante-b', tldr: 'mapa-cena-4-variante-b.tldr', texto: 'A do meio. Cada parte ganha um cartão com o recheio da cor dela, o mesmo recheio das caixas do motion, e o texto passa de cinza para branco. As peças entram com o movimento dos motions: sobem, deslizam e saltam.' },
+  { id: 'c', rotulo: 'C', nome: 'Variante C: três colunas cheias de cor', arquivo: 'variante-c', tldr: 'mapa-cena-4-variante-c.tldr', texto: 'A mais ousada. Cabeçalhos pintados por inteiro, lado a lado com o sinal de mais: o mapa já fica na formação "Agents + Triggers + Brakes" do motion que vem em seguida. As peças saltam e sobem para dentro.' },
+];
+const clipe = document.getElementById('clipe');
+const barra = document.getElementById('barra');
+const baixados = {};
+let pedido = 0;
+function baixar(v) {
+  if (!baixados[v.id]) baixados[v.id] = fetch(v.arquivo + '.mp4').then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => v.arquivo + '.mp4');
+  return baixados[v.id];
+}
+async function mostrar(id, tocar) {
+  const v = VARIANTES.find(x => x.id === id) || VARIANTES[2];
+  const onde = clipe.currentTime || 0;
+  const meu = ++pedido;
+  document.getElementById('nome').textContent = v.nome;
+  document.getElementById('descricao').textContent = v.texto;
+  document.getElementById('arquivo').innerHTML = v.tldr ? 'Arquivo do tldraw desta variante: <a href="' + v.tldr + '" download>' + v.tldr + '</a>' : '';
+  for (const b of barra.children) b.setAttribute('aria-pressed', String(b.dataset.id === v.id));
+  const url = new URL(location.href);
+  url.searchParams.set('variante', v.id);
+  history.replaceState(null, '', url);
+  const fonte = await baixar(v);
+  if (meu !== pedido) return;
+  clipe.poster = v.arquivo + '.jpg';
+  clipe.src = fonte;
+  clipe.addEventListener('loadedmetadata', () => { clipe.currentTime = Math.min(onde, clipe.duration - 0.1); if (tocar) clipe.play(); }, { once: true });
+}
+for (const v of VARIANTES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = v.rotulo;
+  b.dataset.id = v.id;
+  b.addEventListener('click', () => mostrar(v.id, !clipe.paused));
+  barra.appendChild(b);
+}
+mostrar(new URLSearchParams(location.search).get('variante') || 'b', false).then(async () => { for (const v of VARIANTES) await baixar(v); });
+
+const form = document.getElementById('escolha');
+const votar = form.querySelector('[data-voto-avancar]');
+const resumo = form.querySelector('[data-voto-resumo]');
+form.addEventListener('change', () => { votar.disabled = false; });
+form.addEventListener('submit', evento => {
+  evento.preventDefault();
+  const escolha = new FormData(form).get('variante');
+  if (!escolha) return;
+  resumo.value = 'Mapa da cena 4: ' + escolha;
+  document.getElementById('fim').hidden = false;
+  resumo.focus();
+  resumo.select();
+});
+document.getElementById('copiar').addEventListener('click', async () => {
+  resumo.select();
+  try { await navigator.clipboard.writeText(resumo.value); } catch (erro) { document.execCommand('copy'); }
+  document.getElementById('copiar').textContent = 'Copiado';
+});
+</script>
+</html>

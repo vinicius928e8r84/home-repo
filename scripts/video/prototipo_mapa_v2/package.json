@@ -1,0 +1,11 @@
+{
+  "name": "prototipo-mapa-v2",
+  "private": true,
+  "description": "Protótipo descartável: desenha as variantes do mapa no tldraw de verdade, sem tela.",
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tldraw": "5.7.0"
+  }
+}
