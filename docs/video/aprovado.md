@@ -62,6 +62,12 @@ Antes de montar, leia o arquivo: toda fala, toda animação e todo visual que es
 
 A lista de cortes da parte ganha, em cada peça que cumpre uma entrada, a chave `aprovado` com o `lista/id`. `conferir` procura a deixa na transcrição do vídeo pronto e confere que a peça está na tela naquele tempo, pelo tempo mínimo, e que a área dela muda no vídeo quando ela entra.
 
+## Como o `conferir` o usa
+
+`python -m scripts.video conferir <video> --so aprovado --aprovado roteiro/aprovado.json`: o leitor (`scripts/video/aprovado.py`) reprova a entrada sem `fonte` ou com `fonte` que não existe, e a trava `nada-some` procura cada fala da edição aprovada e de `soltas` no vídeo. A busca é por transcrição do Whisper, que erra, e já deu falso positivo num vídeo aprovado; por isso a `nada-some` é **experimental** (`"experimental": true` no registro, como a #222): a fala que falta aparece como "experimental: reprovaria" e não muda o código de saída. O leitor continua reprovando. Antes, uma vez: `conferir --congelar --aprovado roteiro/aprovado.json` transcreve a edição aprovada e grava o arquivo de `falas` com o sha256 do vídeo; depois não transcreve de novo. `candidatas --soltas roteiro/aprovado.json` acha as tentativas das soltas.
+
+Cada solta pode trazer `no_corte_3`, o tempo (mm:ss.cc) em que ela está na edição aprovada. O congelamento grava, em `soltas` do arquivo de falas, as palavras que o Whisper ouviu ali (do tempo até a duração de `original`, com 0,2 s de folga). A solta passa se o vídeo novo traz o texto do dono **ou** essas palavras: o Whisper erra o mesmo som do mesmo jeito nos dois vídeos ("existential questions" sai "crease extension"), e sem isso o próprio corte 3 reprovaria. Sem `no_corte_3`, ou sem palavras ouvidas naquele tempo, vale só o texto do dono.
+
 ## Quando o arquivo cresce
 
 - O dono aprova uma edição: `edicao_aprovada` passa a ser ela, e as falas dela são congeladas.
