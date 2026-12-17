@@ -184,6 +184,8 @@ class MutantesDoCorteSeco(unittest.TestCase):
         self.exigir(*com_buraco(4.35, 0.2, internos=[(4.0, 5.0)]), [OK, AVISO, AVISO])
         self.exigir(*com_buraco(4.25, 0.2, internos=[(4.0, 5.0)]), [FALHA, OK, AVISO])
         self.exigir(*com_buraco(3.9, 0.2, internos=[(4.0, 5.0)]), [FALHA, OK, OK])
+        self.exigir(*com_buraco(3.0, 0.2, internos=[(4.0, 5.0)]), [OK, AVISO, AVISO])
+        self.exigir(*com_buraco(3.4, 0.5, internos=[(4.0, 5.0)]), [FALHA, OK, AVISO])
 
     def emenda_que_continua_a_gravacao_nao_e_corte(self):
         x, trs = dois_trechos(silencio(0.26))
