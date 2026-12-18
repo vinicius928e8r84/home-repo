@@ -62,8 +62,8 @@ def ancoras(pecas, comeco, fps):
     return [[round(p["f0"] / fps, 4), round((p["f0"] + p["n"] - 1) / fps, 4), round(p["t"] - comeco, 4)] for p in pecas]
 
 
-def gravar(P, imagens, horas, janela, destino):
-    q, (comeco, fim) = P.pd.quadro, janela
+def gravar(P, fotos_e_horas, janela, destino):
+    q, (comeco, fim), (imagens, horas) = P.pd.quadro, janela, fotos_e_horas
     entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-vf", DE_RGB]
     proc = subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino)], stdin=subprocess.PIPE)
     ultimo, dados = None, None
@@ -87,7 +87,7 @@ def clipe_da_cena(P, pasta, saida):
     horas = horas_dos_passos(fotos, (P, palavras_no_corte(P), comeco))
     imagens = [np.asarray(Image.open(pasta / f"{n:02d}.png").convert("RGB")) for n in range(len(horas) + 1)]
     destino = saida / f"{fotos['chave']}.mp4"
-    gravar(P, imagens, horas, (comeco, fim), destino)
+    gravar(P, (imagens, horas), (comeco, fim), destino)
     return {"cenas": fotos["cenas"], "mapa": {"arquivo": str(destino), "velocidade": 1.0, "ancoras": ancoras(pecas, comeco, fps)},
             "passos": [None if hora is None else round(hora - comeco, 3) for hora in horas]}
 
