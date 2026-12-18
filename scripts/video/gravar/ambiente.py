@@ -12,7 +12,8 @@ def entradas(pedir):
     return pedir("GetInputList").get("inputs", [])
 
 
-def escolher(lista, tipos, nome, rotulo, opcao):
+def escolher(lista, tipos, nome, alvo):
+    rotulo, opcao = alvo
     if nome:
         achada = [e for e in lista if e["inputName"] == nome]
         if not achada:
@@ -54,7 +55,7 @@ def nome_do_arquivo(pedir, padrao=None):
 
 
 def microfone(pedir, nome=None):
-    nome = escolher(entradas(pedir), TIPOS_DE_MICROFONE, nome, "microfone", "--microfone")
+    nome = escolher(entradas(pedir), TIPOS_DE_MICROFONE, nome, ("microfone", "--microfone"))
     mudo = pedir("GetInputMute", {"inputName": nome}).get("inputMuted")
     db = pedir("GetInputVolume", {"inputName": nome}).get("inputVolumeDb")
     if mudo:
@@ -74,7 +75,7 @@ def estatistica_da_imagem(dados):
 
 
 def camera(pedir, nome=None):
-    nome = escolher(entradas(pedir), TIPOS_DE_CAMERA, nome, "câmera", "--camera")
+    nome = escolher(entradas(pedir), TIPOS_DE_CAMERA, nome, ("câmera", "--camera"))
     pedido = {"sourceName": nome, "imageFormat": "png", "imageWidth": 320, "imageHeight": 180}
     brilho, desvio = estatistica_da_imagem(pedir("GetSourceScreenshot", pedido)["imageData"])
     if brilho < AMB["camera_brilho_minimo"]:
@@ -93,11 +94,13 @@ def disco(pedir):
     return certo("disco", f"{livre / 1024:.1f} GB livres")
 
 
-def todas(pedir, cena_esperada=None, microfone_nome=None, camera_nome=None, padrao=None):
+def todas(pedir, nomes=None):
+    nomes = nomes or {}
     checagens = (
-        ("cena", lambda: cena(pedir, cena_esperada)), ("video", lambda: video(pedir)),
-        ("nome_do_arquivo", lambda: nome_do_arquivo(pedir, padrao)), ("microfone", lambda: microfone(pedir, microfone_nome)),
-        ("camera", lambda: camera(pedir, camera_nome)), ("disco", lambda: disco(pedir)),
+        ("cena", lambda: cena(pedir, nomes.get("cena"))), ("video", lambda: video(pedir)),
+        ("nome_do_arquivo", lambda: nome_do_arquivo(pedir, nomes.get("padrao"))),
+        ("microfone", lambda: microfone(pedir, nomes.get("microfone"))), ("camera", lambda: camera(pedir, nomes.get("camera"))),
+        ("disco", lambda: disco(pedir)),
     )
     achados = []
     for nome, funcao in checagens:

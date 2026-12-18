@@ -68,7 +68,7 @@ class SoAVoz(unittest.TestCase):
         self.assertIn("vazou", self.som.so_a_voz(arquivo, 1, 0).detalhe)
 
     def test_som_do_computador_sem_vazamento_reprova_do_mesmo_jeito(self):
-        arquivo = self.m.com_som(self.pasta, "c", [self.m.voz(semente=5, pico_db=-20)[::-1], self.m.voz()])
+        arquivo = self.m.com_som(self.pasta, "c", [self.m.voz(pico_db=-20)[::-1], self.m.voz()])
         self.assertEqual(self.som.so_a_voz(arquivo, 1, 0).estado, "falhou")
 
     def test_arquivo_sem_a_faixa_do_computador_reprova(self):
@@ -91,7 +91,7 @@ class ImagemDaTomada(unittest.TestCase):
         return sonda, self.q.varrer(arquivo, sonda["duracao"])
 
     def test_imagem_viva_passa(self):
-        arquivo = self.m.video_de(self.pasta, "v", "testsrc2", 8, [self.m.voz(8)])
+        arquivo = self.m.video_de(self.pasta, "v", "testsrc2", 8, faixas=[self.m.voz(8)])
         _, varredura = self.varrer(arquivo)
         self.assertEqual(self.q.sem_preto_nem_parado(varredura).estado, "ok")
         self.assertEqual(len(varredura["amostras"]), 4)
@@ -108,15 +108,15 @@ class ImagemDaTomada(unittest.TestCase):
         self.assertEqual((achado.nome, achado.estado), ("parado", "falhou"))
 
     def test_sincronia_certa_passa(self):
-        arquivo = self.m.video_de(self.pasta, "s", "testsrc2", 5, [self.m.silencio(5), self.m.voz(5)])
+        arquivo = self.m.video_de(self.pasta, "s", "testsrc2", 5, faixas=[self.m.silencio(5), self.m.voz(5)])
         self.assertEqual(self.q.sincronia(self.q.sondar(arquivo), 1).estado, "ok")
 
     def test_voz_atrasada_reprova(self):
-        arquivo = self.m.video_de(self.pasta, "d", "testsrc2", 5, [self.m.voz(5)], atraso_do_som=0.5)
+        arquivo = self.m.video_de(self.pasta, "d", "testsrc2", 5, faixas=[self.m.voz(5)], atraso_do_som=0.5)
         self.assertEqual(self.q.sincronia(self.q.sondar(arquivo), 0).estado, "falhou")
 
     def test_sem_a_faixa_da_voz_reprova(self):
-        arquivo = self.m.video_de(self.pasta, "n", "testsrc2", 3, [self.m.voz(3)])
+        arquivo = self.m.video_de(self.pasta, "n", "testsrc2", 3, faixas=[self.m.voz(3)])
         self.assertEqual(self.q.sincronia(self.q.sondar(arquivo), 1).estado, "falhou")
 
     def test_tela_esperada_aparece_nos_quadros(self):

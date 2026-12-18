@@ -7,8 +7,8 @@ import numpy
 from scripts.video.gravar.som import TAXA_HZ
 
 
-def voz(segundos=10.0, pico_db=-3.0, ruido_db=-65.0, buracos=False, semente=1):
-    gerador = numpy.random.default_rng(semente)
+def voz(segundos=10.0, pico_db=-3.0, ruido_db=-65.0, buracos=False):
+    gerador = numpy.random.default_rng(round(abs(pico_db)))
     t = numpy.arange(int(segundos * TAXA_HZ)) / TAXA_HZ
     envelope = numpy.clip(numpy.sin(2 * numpy.pi * 1.5 * t), 0, None) ** 0.5
     tom = sum(numpy.sin(2 * numpy.pi * 130 * k * t) / k for k in range(1, 8))
@@ -50,7 +50,8 @@ def com_som(pasta, nome, faixas):
     return destino
 
 
-def video_de(pasta, nome, fonte, segundos, faixas=(), atraso_do_som=0.0):
+def video_de(pasta, nome, fonte, segundos, **extras):
+    faixas, atraso_do_som = extras.get("faixas", ()), extras.get("atraso_do_som", 0.0)
     destino = os.path.join(pasta, f"{nome}.mkv")
     entradas = ["-f", "lavfi", "-i", f"{fonte}{':' if '=' in fonte else '='}s=320x180:r=10:d={segundos}"]
     mapas = ["-map", "0:v"]

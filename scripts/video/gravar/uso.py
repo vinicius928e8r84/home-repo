@@ -7,7 +7,7 @@ import time
 
 from scripts.video import candidatas_entrada, registro, voz, voz_congelar
 from scripts.video.gravar import ambiente, base, obs
-from scripts.video.gravar.base import LIMITES, ErroDaGravacao, Achado, errado, certo
+from scripts.video.gravar.base import LIMITES, ErroDaGravacao, errado, certo
 
 NA_CAIXA = "GRAVAR_NA_CAIXA"
 MEMORIA_MAXIMA = "2G"
@@ -90,7 +90,7 @@ def do_obs(args):
     except ErroDaGravacao as erro:
         return [errado("obs", str(erro), "abra o OBS no PC e confira o túnel e a senha (OBSPW)")]
     try:
-        achados = ambiente.todas(ponte.pedir, args.cena, args.microfone, args.camera, args.nome)
+        achados = ambiente.todas(ponte.pedir, {"cena": args.cena, "microfone": args.microfone, "camera": args.camera, "padrao": args.nome})
         extras = [(args.guardar_tela, guardar_tela), (args.gravar_teste, lambda p, _: gravar_teste(p))]
         for pedido, funcao in extras:
             if pedido:

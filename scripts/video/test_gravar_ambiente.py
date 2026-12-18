@@ -80,7 +80,7 @@ class AmbienteComDefeito(unittest.TestCase):
         self.reprova("cena", GetCurrentProgramScene={"currentProgramSceneName": "Cena 2"})
 
     def test_cena_pedida_na_linha_de_comando(self):
-        achados = ambiente.todas(obs_certo(GetCurrentProgramScene={"currentProgramSceneName": "VS Code"}), cena_esperada="VS Code")
+        achados = ambiente.todas(obs_certo(GetCurrentProgramScene={"currentProgramSceneName": "VS Code"}), {"cena": "VS Code"})
         self.assertEqual(estados(achados)["cena"], "ok")
 
     def test_resolucao_de_saida_errada(self):
@@ -113,7 +113,7 @@ class AmbienteComDefeito(unittest.TestCase):
 
     def test_dois_microfones_com_o_nome_dito(self):
         extra = {"inputName": "Mic 2", "inputKind": "wasapi_input_capture"}
-        achados = ambiente.todas(obs_certo(GetInputList={"inputs": [MIC, extra, CAMERA]}), microfone_nome="Mic 2")
+        achados = ambiente.todas(obs_certo(GetInputList={"inputs": [MIC, extra, CAMERA]}), {"microfone": "Mic 2"})
         self.assertEqual(estados(achados)["microfone"], "ok")
 
     def test_camera_com_imagem_preta(self):
