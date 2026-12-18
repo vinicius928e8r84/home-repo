@@ -113,7 +113,8 @@ class ChavesDeCada(unittest.TestCase):
         self.medidas += 1
         return {"taxa": 6, "classes": ["a"], "mudou": self.np.zeros(1), "quadros": self.np.zeros((1, 2, 2), self.np.uint8)}
 
-    def ouvir_com(self, mapa=({"frase": "a"},), atraso=0.0):
+    def ouvir_com(self, mapa=None, atraso=0.0):
+        mapa = mapa or ({"frase": "a"},)
         op = SimpleNamespace(cache=self.dir, ouvido=None, threads=1)
         with mock.patch.object(self.ouvir, "sondar", return_value={}), mock.patch.object(self.ouvir, "atraso_do_som", return_value=atraso), \
                 mock.patch.object(self.ouvir, "ouvir_o_video", side_effect=self.contar_json):
