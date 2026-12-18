@@ -11,6 +11,7 @@ def _w(w, s, e):
     return {"w": w, "s": s, "e": e}
 
 
+@exige_numpy
 class JanelaDoCorte(unittest.TestCase):
     def test_o_corte_comeca_depois_do_fim_da_palavra_mais_a_margem(self):
         from scripts.video.montar import corte_pausa
@@ -32,6 +33,7 @@ class JanelaDoCorte(unittest.TestCase):
         self.assertIsNone(corte_pausa.janela([_w("a", 0.5, 0.9)], (0.92, 1.2), RT, (0.07, 0.14)))
 
 
+@exige_numpy
 class RostoParado(unittest.TestCase):
     def test_escolhe_o_par_de_quadros_mais_parecido(self):
         from scripts.video.montar import corte_pausa
@@ -54,6 +56,7 @@ class RostoParado(unittest.TestCase):
         self.assertFalse(_troca_o_zoom(segs, 1, (0.5, {(0, 1): 0.5}), RT))
 
 
+@exige_numpy
 class CortesJeL(unittest.TestCase):
     def test_marca_l_depois_de_fim_de_frase_e_j_depois_de_hesitacao(self):
         from scripts.video.montar import corte_pausa

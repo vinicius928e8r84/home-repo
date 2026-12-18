@@ -5,9 +5,11 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.base import ErroDeMontagem
+from scripts.video.montar.exige_numpy import exige_numpy
 from scripts.video.montar.test_portadas import _padrao
 
 
+@exige_numpy
 class LegendaDoEstiloVertical(unittest.TestCase):
     def _blocos(self, pd):
         from scripts.video.montar import legenda
