@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.video.mapa import cena, desenho, formas, travas_desenho
+from scripts.video.mapa import cena, desenho, travas_desenho
 
 TELA = [1920, 1080]
 CANTOS = {1: [1168, 698], 2: [1168, 698], 3: [1344, 698], 5: [1196, 714], 6: [1066, 710], 7: [1186, 702], 8: [1130, 720], 9: [1114, 588]}
