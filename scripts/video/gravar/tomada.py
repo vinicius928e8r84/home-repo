@@ -4,7 +4,7 @@ import os
 import time
 
 from scripts.video import audio, medir, registro, roteiro, transcricao
-from scripts.video.gravar import texto
+from scripts.video.gravar import modelo, texto
 from scripts.video.gravar.base import LIMITES, OK, Achado, ErroDaGravacao, aviso, certo, checagem_do_registro, errado
 
 TOMADA = LIMITES["tomada"]
@@ -58,7 +58,7 @@ def do_arquivo(pedido):
         achados.append(cronometrar(quadros.tela_esperada, varredura["amostras"], pedido["tela"]))
     else:
         achados.append(errado("tela", "sem a tela de referência para comparar", "guarde a tela com checar-antes --guardar-tela e passe --tela"))
-    achados.append(cronometrar(som.so_a_voz, arquivo, faixa, pedido["faixa_do_computador"]))
+    achados.append(cronometrar(som.so_a_voz, arquivo, faixa, pedido["faixa_do_computador"], len(quadros.faixas_de(sonda, "audio"))))
     return achados
 
 
@@ -72,7 +72,9 @@ def transcrever(pedido):
     inicio = time.monotonic()
     opcoes = opcoes_do(pedido)
     try:
-        entrada = medir.entradas_de([pedido["arquivo"]], opcoes)[0]
+        motor = modelo.carregar(opcoes.threads)
+        with audio.pasta_de_trabalho() as pasta:
+            entrada = medir.processar_arquivo(pedido["arquivo"], motor, opcoes, pasta)
     except (audio.ErroDeAudio, transcricao.ErroDeTranscricao) as erro:
         raise ErroDaGravacao(f"a transcrição local falhou: {erro}") from erro
     segundos = round(time.monotonic() - inicio, 2)
