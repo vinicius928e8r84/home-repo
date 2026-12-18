@@ -6,7 +6,7 @@ from typing import Optional
 
 from scripts.video import aprovado, medir
 from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, varredura_pedacos, visual_da_mencao
-from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
+from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -90,6 +90,11 @@ def amostra_da_imagem(c):
     provas = imagem.provas_da_parte(c.parte)
     assinatura = cache.assinatura_do_codigo(imagem)
     return cache.lembrar_amostra(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
+
+
+def decodificar_em_cinza(c):
+    for _ in cinza.quadros_do(c, LIMITES["quadros"]["taxa"]):
+        pass
 
 
 def etapa_do_corte(c):
@@ -196,6 +201,9 @@ def conferir(video, op):
     fase = getattr(op, "fase", "")
     if fase == "amostra":
         c.lembrar("imagem", lambda: amostra_da_imagem(c))
+        return c.rel
+    if fase == "decodificar":
+        medicao.etapa(c, "decodificação em cinza", lambda: decodificar_em_cinza(c))
         return c.rel
     if fase != "ouvido":
         etapa_do_arquivo(c)

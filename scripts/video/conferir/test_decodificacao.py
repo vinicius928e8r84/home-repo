@@ -230,6 +230,24 @@ class ViaCinza(unittest.TestCase):
             cinza.quadros_do(SimpleNamespace(video="v.mp4", op=SimpleNamespace(cache="/c")), 10)
         self.assertEqual(q.call_args.args, ("v.mp4", 10, 0.0, "/c"))
 
+    def test_a_fase_decodificar_so_le_o_fluxo_inteiro_e_nao_deixa_item_no_relatorio(self):
+        from types import SimpleNamespace
+        from scripts.video.conferir import cinza, medicao, principal
+
+        lidos = []
+
+        def fluxo(c, taxa, inicio=0.0):
+            for k in range(3):
+                lidos.append(k)
+                yield k, None
+
+        op = principal.Opcoes(fase="decodificar", cache="/c")
+        with mock.patch.object(cinza, "quadros_do", fluxo), mock.patch.object(principal, "Conferencia", return_value=SimpleNamespace(rel=medicao.RelatorioMedido(), op=op)):
+            rel = principal.conferir("v.mp4", op)
+        self.assertEqual(lidos, [0, 1, 2])
+        self.assertEqual(rel.itens, [])
+        self.assertEqual([m["check"] for m in rel.medicoes], ["decodificação em cinza"])
+
 
 if __name__ == "__main__":
     unittest.main()
