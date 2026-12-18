@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-lavish-annotate="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review · __TITULO__</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="app" data-voto-itens="__ITEM__">
+  <header class="topo">
+    <div class="titulo">
+      <span class="marca">Review</span>
+      <b id="nome">__TITULO__</b>
+      <span id="meta" class="apagado"></span>
+    </div>
+    <div class="como" aria-label="How it works">
+      <span class="passo"><i>1</i>Watch</span><span class="seta">→</span>
+      <span class="passo"><i>2</i>Press N or drag a box</span><span class="seta">→</span>
+      <span class="passo"><i>3</i>Type, Enter</span><span class="seta">→</span>
+      <span class="passo"><i>4</i>Send notes</span>
+    </div>
+    <div id="versoes" class="join versoes" hidden>
+      <button type="button" class="btn btn-xs join-item" data-versao="new">New</button>
+      <button type="button" class="btn btn-xs join-item" data-versao="old">Old</button>
+      <kbd class="kbd kbd-xs">O</kbd>
+    </div>
+    <div id="salvo" class="salvo apagado" role="status"></div>
+  </header>
+
+  <main class="palco">
+    <section class="esquerda">
+      <div id="tela" class="tela">
+        <video id="video-new" preload="auto" playsinline></video>
+        <video id="video-old" preload="auto" playsinline muted hidden></video>
+        <div id="camada" class="camada" title="Click: play or pause. Drag: mark a spot and write a note."></div>
+        <div id="aviso" class="aviso" hidden></div>
+        <div id="selo-versao" class="selo-versao" hidden>OLD</div>
+      </div>
+
+      <div class="controles">
+        <button id="tocar" type="button" class="btn btn-sm btn-circle btn-ghost" aria-label="Play or pause">▶</button>
+        <span id="tempo" class="tempo">0:00.00</span>
+        <span id="quadro" class="quadro apagado">frame 0</span>
+        <span id="cena" class="cena"></span>
+        <span class="espaco"></span>
+        <button id="nova" type="button" class="btn btn-sm btn-primary">New note <kbd class="kbd kbd-xs">N</kbd></button>
+      </div>
+
+      <div id="linha" class="linha" aria-label="Timeline: click to jump">
+        <div id="linha-cenas" class="linha-cenas"></div>
+        <div id="linha-pinos" class="linha-pinos"></div>
+        <div id="linha-cabeca" class="linha-cabeca"></div>
+      </div>
+
+      <div id="fala" class="fala" aria-label="What is said"></div>
+
+      <p class="teclas">
+        <kbd class="kbd kbd-xs">Space</kbd> play
+        <kbd class="kbd kbd-xs">←</kbd><kbd class="kbd kbd-xs">→</kbd> 1 s
+        <kbd class="kbd kbd-xs">,</kbd><kbd class="kbd kbd-xs">.</kbd> 1 frame
+        <kbd class="kbd kbd-xs">N</kbd> note
+        <span class="apagado">· drag on the video to mark a spot · click words to attach them</span>
+      </p>
+    </section>
+
+    <aside class="direita">
+      <form id="editor" class="editor" hidden>
+        <div class="editor-topo">
+          <span id="editor-titulo" class="editor-titulo">New note</span>
+          <button id="editor-fechar" type="button" class="btn btn-xs btn-ghost btn-circle" aria-label="Cancel">✕</button>
+        </div>
+        <div id="tipos" class="tipos" role="radiogroup" aria-label="Kind">
+          <label class="tipo tipo-fix"><input type="radio" name="tipo" value="fix" checked><span>Fix</span></label>
+          <label class="tipo tipo-taste"><input type="radio" name="tipo" value="taste"><span>Taste</span></label>
+          <label class="tipo tipo-praise"><input type="radio" name="tipo" value="praise"><span>Praise</span></label>
+        </div>
+        <textarea id="editor-texto" class="textarea editor-texto" rows="3" placeholder="What do you see or hear?"></textarea>
+        <div class="anexos">
+          <div class="anexo"><span class="anexo-nome">Spot</span><span id="anexo-caixa" class="anexo-valor"></span><button id="limpar-caixa" type="button" class="btn btn-xs btn-ghost" hidden>clear</button></div>
+          <div class="anexo"><span class="anexo-nome">Words</span><span id="anexo-palavras" class="anexo-valor"></span><button id="limpar-palavras" type="button" class="btn btn-xs btn-ghost" hidden>clear</button></div>
+        </div>
+        <div class="editor-botoes">
+          <button id="salvar" type="submit" class="btn btn-sm btn-primary">Save <kbd class="kbd kbd-xs">Enter</kbd></button>
+          <button id="cancelar" type="button" class="btn btn-sm btn-ghost">Cancel <kbd class="kbd kbd-xs">Esc</kbd></button>
+          <span class="espaco"></span>
+          <button id="mover" type="button" class="btn btn-xs btn-ghost" hidden>Move here</button>
+          <button id="apagar" type="button" class="btn btn-xs btn-ghost apagar" hidden>Delete</button>
+        </div>
+      </form>
+
+      <div class="lista-topo">
+        <h2>Notes <span id="contagem" class="apagado"></span></h2>
+      </div>
+      <div id="lista" class="lista"></div>
+      <div id="desfazer" class="desfazer" hidden><span>Note deleted.</span><button id="desfazer-botao" type="button" class="btn btn-xs btn-ghost">Undo</button></div>
+
+      <div class="envio">
+        <button id="enviar" type="button" class="btn btn-primary btn-block" data-voto-opcao="sent">Send notes</button>
+      </div>
+      <div id="saida" class="saida" hidden>
+        <p id="estado-envio" class="estado-envio" role="status"></p>
+        <textarea id="texto-saida" class="textarea texto-saida" rows="8" readonly data-voto-resumo></textarea>
+        <button id="copiar" type="button" class="btn btn-sm btn-ghost">Copy text</button>
+      </div>
+    </aside>
+  </main>
+  <div id="guarda" data-lavish-question="revisar-notas-guardadas" hidden></div>
+</div>
+<script type="application/json" id="dados">__DADOS__</script>
+<script src="base.js"></script>
+<script src="guardar.js"></script>
+<script src="player.js"></script>
+<script src="fala.js"></script>
+<script src="caixa.js"></script>
+<script src="notas.js"></script>
+<script src="editor.js"></script>
+<script src="lista.js"></script>
+<script src="enviar.js"></script>
+<script src="inicio.js"></script>
+</body>
+</html>
