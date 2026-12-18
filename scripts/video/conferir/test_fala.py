@@ -14,7 +14,7 @@ if TEM_NUMPY or NO_CI:
 ASS = """[Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 1,0:00:00.50,0:00:03.50,Cena,,0,0,0,,{\\fad(200,300)}01  ·  WHAT IT IS
-Dialogue: 0,0:00:00.00,0:00:02.30,Fala960,,0,0,0,,{\\fad(80,60)}I built {\\c&H38CCFA&}three{\\c&HFFFFFF&} tools\\Nin public,
+Dialogue: 0,0:00:00.00,0:00:02.30,Fala960,,0,0,0,,{\\fad(80,60)}I built {\\1c&H0038CCFA&}three{\\1c&H00FFFFFF&} tools\\Nin public,
 Dialogue: 0,0:00:02.30,0:00:03.00,Fala960,,0,0,0,,{\\fad(80,60)}and shipped one 12
 """
 
@@ -103,20 +103,20 @@ class LegendaEmUmaLinha(unittest.TestCase):
         self.assertIn("to be in place before / you can turn one on.", forma[0])
 
     def test_bloco_mais_largo_que_a_largura_livre_reprova(self):
-        longo = self.PEDIDO[:3] + ("to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it",)
+        longo = self.PEDIDO[:3] + ("to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on",)
         forma, _ = self.achados(longo)
         self.assertEqual(len(forma), 1)
         self.assertRegex(forma[0], r"bloco de 00:23.16: linha de \d+ px e a largura livre é 1800 px")
 
     def test_a_largura_livre_vem_do_estilo_do_bloco(self):
-        meio = self.PEDIDO[:2] + ("Fala800", "to be in place before you can turn one on, and then the whole factory starts up by itself")
+        meio = self.PEDIDO[:2] + ("Fala800", "to be in place before you can turn one on, and then the whole factory starts up by itself, ok yes and then it keeps going on")
         igual = meio[:2] + ("Fala960",) + meio[3:]
         self.assertEqual(self.achados(igual)[0], [])
         forma, _ = self.achados(meio)
         self.assertIn("a largura livre é 1480 px", forma[0])
 
     def test_o_teto_de_1800_px_vale_mesmo_com_o_estilo_sem_margem(self):
-        larga = self.PEDIDO[:2] + ("FalaTela", "to be in place before you can turn one on, and then the whole factory starts up by itself, ok yes")
+        larga = self.PEDIDO[:2] + ("FalaTela", "to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on")
         forma, _ = self.achados(larga)
         self.assertEqual(len(forma), 1)
         self.assertIn("a largura livre é 1800 px", forma[0])
@@ -232,7 +232,7 @@ class LegendaDoPlano(unittest.TestCase):
         return c.rel.itens[0]
 
     def test_texto_e_tempo_iguais_passam_com_etiquetas_de_cor(self):
-        feitos = [{"ini": 1.0, "texto": "I {\\c&H38CCFA&}built{\\c&HFFFFFF&} three\\Ntools"}, {"ini": 3.02, "texto": "and shipped one"}]
+        feitos = [{"ini": 1.0, "texto": "I {\\1c&H0038CCFA&}built{\\1c&H00FFFFFF&} three\\Ntools"}, {"ini": 3.02, "texto": "and shipped one"}]
         self.assertEqual(self.conferir(feitos)["estado"], "ok")
 
     def test_palavra_trocada_e_bloco_fora_do_tempo_reprovam(self):

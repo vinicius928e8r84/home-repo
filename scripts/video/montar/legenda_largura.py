@@ -43,11 +43,21 @@ def largura(texto, lg):
     return _medir(texto, lg.arquivo_da_fonte, lg.tamanho)
 
 
+def faixa(pd, centro):
+    lg, q = pd.legenda, pd.quadro
+    if q.altura > q.largura:
+        esq, dir_ = lg.margem_lado, q.largura - lg.margem_lado
+    else:
+        esq, dir_ = lg.corte_vertical[0] + lg.margem_vertical, lg.corte_vertical[1] - lg.margem_vertical
+        if centro < q.largura // 2:
+            dir_ = min(dir_, lg.camera_x)
+    folga = max(0, (dir_ - esq - lg.largura_max) // 2)
+    return esq + folga, dir_ - folga
+
+
 def margens(pd, centro):
-    meio = pd.quadro.largura // 2
-    esq, dir_ = (0, pd.quadro.largura - 2 * centro) if centro <= meio else (2 * centro - pd.quadro.largura, 0)
-    sobra = max(0, (pd.quadro.largura - esq - dir_ - 2 * pd.legenda.margem_lado - pd.legenda.largura_max) // 2)
-    return esq + pd.legenda.margem_lado + sobra, dir_ + pd.legenda.margem_lado + sobra
+    esq, dir_ = faixa(pd, centro)
+    return esq, pd.quadro.largura - dir_
 
 
 def largura_livre(pd, centro=None):

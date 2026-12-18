@@ -20,8 +20,8 @@ class LegendaNuncaEncheALargura(unittest.TestCase):
         pd = _padrao()
         esq, dir_ = margens(pd, 800)
         borda_direita = pd.quadro.largura - dir_
-        self.assertLessEqual(borda_direita, 1400)
-        self.assertEqual(esq + (pd.quadro.largura - esq - dir_) // 2, 800)
+        self.assertLessEqual(borda_direita, pd.legenda.camera_x)
+        self.assertGreaterEqual(esq, pd.legenda.corte_vertical[0])
 
     def test_teto_vale_para_quadro_vertical(self):
         from types import SimpleNamespace

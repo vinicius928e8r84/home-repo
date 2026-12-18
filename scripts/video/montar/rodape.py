@@ -1,0 +1,61 @@
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+
+from scripts.video.montar.base import dizer
+from scripts.video.montar.legenda_largura import _medir
+
+ESTILO_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "estilo.json"
+
+
+@lru_cache(maxsize=None)
+def _cores():
+    return json.loads(ESTILO_DO_MAPA.read_text(encoding="utf-8"))["cores"]
+
+
+def cor_ass(nome):
+    r, g, b = _cores()[nome]
+    return f"&H00{b:02X}{g:02X}{r:02X}&"
+
+
+def risco(largura, semente, passo=12):
+    pontos = [(x, round(3 * math.sin(x / 37 + semente), 1)) for x in range(0, int(largura) + 1, passo)]
+    return "m " + " l ".join(f"{x} {y}" for x, y in pontos)
+
+
+def ass_t(t):
+    cs = max(0, int(round(t * 100)))
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
+def eventos(P, ini, fim, numero, titulo):
+    et = P.pd.etiqueta
+    wn = _medir(numero, et.arquivo_da_fonte, et.numero_tamanho)
+    wt = _medir(titulo, et.arquivo_da_fonte, et.titulo_tamanho)
+    x0, y0 = et.x, et.y
+    sub = round(x0 + wn + et.vao)
+    fade = f"\\fad({et.fade_entra},{et.fade_sai})"
+    fonte = f"\\fn{et.fonte}"
+    d = f"{ass_t(ini)},{ass_t(fim)}"
+    clip0 = f"\\clip({sub - 4},{y0 + 80},{sub - 4},{y0 + 120})"
+    clip1 = f"\\clip({sub - 4},{y0 + 80},{int(sub + wt + 20)},{y0 + 120})"
+    revela = f"{clip0}\\t({et.risco_entra},{et.risco_entra + et.risco_dura},{clip1})"
+    return [
+        f"Dialogue: 2,{d},Rodape,,0,0,0,,{{\\an1\\pos({x0},{y0 + 96}){fade}{fonte}\\fs{et.numero_tamanho}\\bord0\\shad0\\1c{cor_ass(et.cor_numero)}}}{numero}",
+        f"Dialogue: 2,{d},Rodape,,0,0,0,,{{\\an1\\pos({sub},{y0 + 84}){fade}{fonte}\\fs{et.titulo_tamanho}\\bord0\\shad0\\1c{cor_ass(et.cor_titulo)}}}{titulo}",
+        f"Dialogue: 1,{d},Rodape,,0,0,0,,{{\\an7\\pos({sub},{y0 + 98}){fade}{revela}\\bord{et.traco}\\shad0\\1a&HFF&\\3c{cor_ass(et.cor_numero)}\\p1}}{risco(wt + 10, 1.1)}",
+    ]
+
+
+def etiquetas(P, ini_das_cenas, saida):
+    et = P.pd.etiqueta
+    base = int(P.cfg.get("etiqueta_base", 0))
+    ev = []
+    for n, c in enumerate(sorted(ini_das_cenas)):
+        if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
+            continue
+        t = saida(P, ini_das_cenas[c])
+        ev += eventos(P, t + et.entra_depois, t + et.sai_depois, f"{base + c:02d}", P.cenas[c]["nome"].capitalize())
+    dizer(f"rodape de capitulo: {len(ev) // 3} no estilo do mapa (cores de mapa/estilo.json), sem a caixa roxa")
+    return ev

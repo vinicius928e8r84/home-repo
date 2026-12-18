@@ -225,14 +225,14 @@ class LegendaEmUmaLinha(unittest.TestCase):
     def test_largura_do_texto_acompanha_o_libass(self):
         from scripts.video.montar.legenda_largura import largura
         lg = _pd().legenda
-        self.assertAlmostEqual(largura("Every change goes through the same five steps: explore, approve", lg), 1254, delta=8)
-        self.assertAlmostEqual(largura("So what the hell are we doing here today, honestly?", lg), 997, delta=8)
+        self.assertAlmostEqual(largura("Every change goes through the same five steps: explore, approve", lg), 910, delta=8)
+        self.assertAlmostEqual(largura("So what the hell are we doing here today, honestly?", lg), 735, delta=8)
 
     def test_largura_livre_vem_das_margens_de_cada_tela(self):
         from scripts.video.montar.legenda_largura import largura_livre
         pd = _pd()
-        self.assertEqual(largura_livre(pd), 1100)
-        self.assertEqual(largura_livre(pd, 800), 1100)
+        self.assertEqual(largura_livre(pd), 592)
+        self.assertEqual(largura_livre(pd, 800), 444)
 
 
 if __name__ == "__main__":

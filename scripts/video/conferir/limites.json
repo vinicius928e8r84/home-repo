@@ -91,15 +91,15 @@
       }
     },
     "etiqueta_caixa": [
-      1200,
-      0,
-      720,
-      140
+      60,
+      750,
+      360,
+      120
     ],
     "etiqueta_rgb": [
-      161,
-      94,
-      215
+      174,
+      62,
+      201
     ],
     "etiqueta_tolerancia": 14,
     "etiqueta_minima": 0.03,
