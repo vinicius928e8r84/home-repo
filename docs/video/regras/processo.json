@@ -54,8 +54,9 @@
     },
     {
      "id": "mapa-e-motion",
-     "issue": 217,
-     "teste": null
+     "issue": null,
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_cena_de_mapa_so_com_revelacao_ou_so_com_motion"
     },
     {
      "id": "montar-tela-parada",
@@ -97,7 +98,8 @@
     {
      "id": "decisao-do-dono",
      "issue": 223,
-     "teste": null
+     "experimental": true,
+     "teste": "scripts/video/test_decisao.py::Mutantes.test_mutante_pergunta_aberta_sem_decisao_reprova_e_a_decidida_passa_ou_se_reaproveita"
     }
    ]
   }

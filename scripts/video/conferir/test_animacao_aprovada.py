@@ -124,6 +124,37 @@ class Mutantes(unittest.TestCase):
             with mock.patch.object(area_da_peca, "par_de_quadros", quadros(True)):
                 achados = achar([peca()], ITEM, area=area_da_peca.fracao_que_mudou)
             self.assertTrue([a for a in achados if "peça declarada e não desenhada" in a], achados)
+        with self.subTest("assenta_s abaixo de 1,5 s vale 1,5 s"):
+            achados = achar([peca(2.0, 8.0, (2.5, 4.0, 6.8))], {**ITEM, "assenta_s": 0.5})
+            self.assertTrue([a for a in achados if "menos que 1.5 s" in a], achados)
+        with self.subTest("deixa fora do tempo da peça"):
+            achados = achar([peca(30.0, 40.0, (31.0,))], {**ITEM, "min_s": None})
+            self.assertTrue([a for a in achados if "não dentro do tempo da peça" in a], achados)
+        with self.subTest("a trava acha a peça pelo id e respeita a remoção e o experimental"):
+            self.assertEqual([i["estado"] for i in conferir({"animacoes/tres-partes": [peca()]})], ["ok"])
+            self.assertEqual([i["estado"] for i in conferir({}, remocoes=["animacoes/tres-partes"])], ["ok"])
+            self.assertEqual([i["estado"] for i in conferir({}, experimental=True)], ["experimental"])
+        with self.subTest("o motion e a revelação com aprovado viram peças"):
+            motion = {"nome": "m", "aprovado": "animacoes/x", "cena": 1, "a": 10.0, "b": 20.0, "painel": None, "els": [{"t": 12.0, "fim": 18.0, "dur": 0.3}]}
+            P = SimpleNamespace(motions=[motion], pd=SimpleNamespace(ritmo=SimpleNamespace(velocidade=2.0), quadro=SimpleNamespace(fps=25)), cenas={})
+            with mock.patch.object(animacao_aprovada, "plano", return_value=([], None)), \
+                    mock.patch.object(animacao_aprovada, "revelacoes", return_value={2: {"ref": "r", "aprovado": "animacoes/mapa", "els": [{"t": 3.0}]}}), \
+                    mock.patch.object(animacao_aprovada, "inicio_das_cenas", return_value={2: 0.0}), \
+                    mock.patch.object(animacao_aprovada, "fim_das_cenas", return_value={2: 20.0}):
+                self.assertEqual(sorted(animacao_aprovada.pecas_declaradas(P)), ["animacoes/mapa", "animacoes/x"])
+        with self.subTest("a revelação leva o aprovado até a peça"):
+            from scripts.video.montar import revelacao
+            P = SimpleNamespace(_rev=None, cenas={2: {"revelar": {"referencia": "r", "aprovado": "animacoes/mapa"}}})
+            with mock.patch.object(revelacao, "plano", return_value=([], None)), mock.patch.object(revelacao, "palavras_no_corte"), \
+                    mock.patch.object(revelacao, "inicio_das_cenas", return_value={2: 0.0}), mock.patch.object(revelacao, "_elementos", return_value=[]):
+                self.assertEqual(revelacao.revelacoes(P)[2]["aprovado"], "animacoes/mapa")
+        with self.subTest("o conferir roda as duas travas com --aprovado"):
+            from scripts.video.conferir import material_presente, principal
+            c = SimpleNamespace(video="v.mp4", quer=lambda grupo: grupo in ("material", "animacoes"))
+            with mock.patch.object(principal.aprovado, "ler"), mock.patch.object(principal.ouvir, "ouvido"), \
+                    mock.patch.object(material_presente, "conferir_material") as mat, mock.patch.object(animacao_aprovada, "conferir_animacoes") as ani:
+                principal.etapa_do_aprovado(c, SimpleNamespace(aprovado="a.json", threads=2, ouvido=None), None)
+            self.assertEqual((mat.call_count, ani.call_count), (1, 1))
 
     def test_mutante_tirar_a_peca_reprova(self):
         achados = achar([])
