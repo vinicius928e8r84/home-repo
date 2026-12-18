@@ -73,7 +73,10 @@ def versao_do_pacote(nome):
 
 @functools.lru_cache(maxsize=1)
 def versao_do_ffmpeg():
-    feito = subprocess.run(["ffmpeg", "-version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+    try:
+        feito = subprocess.run(["ffmpeg", "-version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+    except FileNotFoundError:
+        return "ffmpeg ausente"
     return feito.stdout.decode("utf-8", "replace").split("\n", 1)[0]
 
 
