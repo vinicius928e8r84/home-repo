@@ -1,0 +1,232 @@
+import json
+import os
+import tempfile
+import unittest
+from types import SimpleNamespace
+
+from scripts.video.conferir import paralelo, paralelo_exec, paralelo_plano
+from scripts.video.conferir.base import ErroDeConferencia
+from scripts.video.conferir.principal import GRUPOS, Opcoes
+
+TUDO = GRUPOS
+
+
+def sistema_folgado():
+    return paralelo_exec.Folga(20000, 1.0, 8)
+
+
+class Falso:
+    def __init__(self, job, historico, como):
+        self.job, self.historico, self.codigo, self.restam, self.uso = job, historico, como.get("codigos", {}).get(job.nome, 0), como.get("duracao", 2), como.get("uso", 100)
+        self.saida = None
+
+    def poll(self):
+        self.restam -= 1
+        if self.restam <= 0:
+            self.historico.append(("fim", self.job.nome))
+            return self.codigo
+        return None
+
+    def uso_mb(self):
+        return self.uso
+
+    def parar(self):
+        self.historico.append(("parou", self.job.nome))
+
+    def ultimas_linhas(self):
+        return ["quebrou"]
+
+
+def rodar(jobs, limite, sistema=sistema_folgado, **como):
+    historico, simultaneos = [], []
+    ativos = []
+
+    def iniciar(job):
+        historico.append(("inicio", job.nome))
+        h = Falso(job, historico, como)
+        ativos.append(h)
+        return h
+
+    def dormir(_):
+        simultaneos.append(sum(1 for h in ativos if h.restam > 0))
+
+    feitos = paralelo_exec.executar(jobs, limite, iniciar, paralelo_exec.Ambiente(sistema, dormir))
+    return feitos, historico, simultaneos
+
+
+class Plano(unittest.TestCase):
+    def test_todo_grupo_pedido_cai_em_algum_job(self):
+        jobs = paralelo_plano.planejar(TUDO)
+        cobertos = {g for j in jobs for g in j.so}
+        self.assertEqual(set(TUDO), cobertos)
+
+    def test_mutante_memoria_da_transcricao(self):
+        jobs = paralelo_plano.planejar(TUDO)
+        self.assertEqual("ouvido", jobs[0].nome)
+        self.assertEqual(["ouvido"], [j.nome for j in jobs if j.mem == "4G"])
+
+    def test_a_parte_de_imagem_de_regras_e_estilo_espera_a_amostra(self):
+        jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}
+        self.assertEqual(("amostra",), jobs["regras"].deps)
+        self.assertEqual(("amostra",), jobs["estilo"].deps)
+        self.assertEqual(("fundo",), jobs["revelacao"].deps)
+
+    def test_revelacao_sozinha_nao_espera_ninguem(self):
+        jobs = {j.nome: j for j in paralelo_plano.planejar(("revelacao", "som"))}
+        self.assertEqual((), jobs["revelacao"].deps)
+
+    def test_so_um_grupo_de_imagem_nao_abre_job_de_ouvido(self):
+        self.assertEqual(["fundo"], [j.nome for j in paralelo_plano.planejar(("fundo",))])
+
+    def test_cada_job_roda_uma_fase_so(self):
+        for j in paralelo_plano.planejar(TUDO):
+            self.assertIn(j.fase, ("imagem", "ouvido", "amostra"))
+
+
+class Fusao(unittest.TestCase):
+    def item(self, grupo, nome):
+        return {"grupo": grupo, "nome": nome, "estado": "ok", "texto": "", "detalhes": []}
+
+    def test_mutante_ordem_da_fusao(self):
+        jobs = paralelo_plano.planejar(("som", "regras", "fala", "fundo"))
+        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "regras": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
+        nomes = [i["nome"] for i in paralelo_plano.fundir(jobs, por_job, TUDO)]
+        self.assertEqual(["s1", "r-imagem", "r-fala", "f-corte", "f-fala", "u"], nomes)
+
+    def test_mutante_grupo_perdido_na_fusao(self):
+        jobs = paralelo_plano.planejar(TUDO)
+        por_job = {j.nome: [self.item(j.so[0], f"{j.nome}-{n}") for n in range(3)] for j in jobs}
+        junto = paralelo_plano.fundir(jobs, por_job, TUDO)
+        self.assertEqual(3 * len(jobs), len(junto))
+        self.assertEqual(sorted(i["nome"] for v in por_job.values() for i in v), sorted(i["nome"] for i in junto))
+
+    def test_mutante_ordem_instavel_dentro_do_grupo(self):
+        itens = [self.item("som", "b"), self.item("compressao", "a"), self.item("som", "a")]
+        self.assertEqual(["a", "b", "a"], [i["nome"] for i in paralelo_plano.ordenar(itens, TUDO)])
+
+
+class Agenda(unittest.TestCase):
+    def test_mutante_limite_de_processos_ignorado(self):
+        _, _, simultaneos = rodar(paralelo_plano.planejar(TUDO), 3)
+        self.assertLessEqual(max(simultaneos), 3)
+        self.assertEqual(3, max(simultaneos))
+
+    def test_a_transcricao_comeca_antes_de_todos(self):
+        _, historico, _ = rodar(paralelo_plano.planejar(TUDO), 3)
+        self.assertEqual(("inicio", "ouvido"), historico[0])
+
+    def test_mutante_dependencia_ignorada(self):
+        _, historico, _ = rodar(paralelo_plano.planejar(TUDO), 9)
+        for filho, pai in (("regras", "amostra"), ("estilo", "amostra"), ("revelacao", "fundo")):
+            self.assertLess(historico.index(("fim", pai)), historico.index(("inicio", filho)))
+
+    def test_todo_job_roda_uma_vez(self):
+        jobs = paralelo_plano.planejar(TUDO)
+        feitos, historico, _ = rodar(jobs, 2)
+        self.assertEqual(sorted(j.nome for j in jobs), sorted(feitos))
+        self.assertEqual(len(jobs), len([h for h in historico if h[0] == "inicio"]))
+
+    def test_com_limite_1_roda_um_por_vez(self):
+        _, _, simultaneos = rodar(paralelo_plano.planejar(TUDO), 1)
+        self.assertLessEqual(max(simultaneos), 1)
+
+    def test_mutante_memoria_livre_ignorada(self):
+        _, _, simultaneos = rodar(paralelo_plano.planejar(TUDO), 3, sistema=lambda: paralelo_exec.Folga(4500, 1.0, 8), uso=0)
+        self.assertEqual(1, max(simultaneos))
+
+    def test_mutante_carga_ignorada(self):
+        _, _, simultaneos = rodar(paralelo_plano.planejar(TUDO), 3, sistema=lambda: paralelo_exec.Folga(20000, 40.0, 8))
+        self.assertEqual(1, max(simultaneos))
+
+    def test_mutante_job_que_quebra_engolido(self):
+        with self.assertRaises(ErroDeConferencia) as erro:
+            rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": 2}, duracao=3)
+        self.assertIn("fundo", str(erro.exception))
+
+    def test_codigo_1_e_so_reprovacao_e_nao_quebra(self):
+        feitos, _, _ = rodar(paralelo_plano.planejar(TUDO), 3, codigos={"leves": 1})
+        self.assertIn("leves", feitos)
+
+    def test_dependencia_que_nunca_chega_nao_trava_para_sempre(self):
+        orfao = paralelo_plano.Job("x", ("som",), "imagem", deps=("nao-existe",))
+        with self.assertRaises(ErroDeConferencia):
+            rodar([orfao], 3)
+
+
+class Orquestra(unittest.TestCase):
+    def setUp(self):
+        self.args = SimpleNamespace(video="v.mp4", parte=None, raiz=".", comando_montar=None, prosodia=None, soltas=None, aprovado=None, legendas=None, ouvido="o.json", trechos="t", threads=2, pedacos=None, tempos=None)
+        self.lancados = []
+
+    def fabrica(self, quebrar=None, sem_arquivo=None):
+        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "dono": [("dono", "d")], "regras": [("regras", "borda")], "sincronia": [("sincronia", "s")], "estilo": [("estilo", "e")], "revelacao": [("revelacao", "r")]}
+
+        def criar(job, prefixo, app, pasta):
+            self.lancados.append((job, prefixo, app))
+            h = Falso(job, [], {"codigos": {quebrar: 2}})
+            h.saida = os.path.join(pasta, f"{job.nome}.json")
+            h.resumo = lambda: {"job": job.nome, "grupos": list(job.so), "fase": job.fase, "segundos": 1.0, "pico_rss_mb": 1, "pico_cgroup_mb": 1}
+            if job.nome != sem_arquivo:
+                with open(h.saida, "w", encoding="utf-8") as f:
+                    json.dump({"itens": [{"grupo": g, "nome": n, "estado": "ok", "texto": "", "detalhes": []} for g, n in itens[job.nome]]}, f)
+            return h
+
+        return criar
+
+    def correr(self, op=None, **como):
+        op = op or Opcoes(cache="")
+        return paralelo.conferir("v.mp4", op, self.args, paralelo.Sessao(TUDO, 3, None, self.fabrica(**como), lambda _: None))
+
+    def test_mutante_relatorio_junto_perde_ou_troca_grupo(self):
+        rel = self.correr()
+        self.assertEqual(["som", "regras", "regras", "sincronia", "estilo", "fala", "fundo", "revelacao", "dono"], [i["grupo"] for i in rel.itens])
+
+    def test_mutante_job_sem_relatorio_vira_grupo_a_menos(self):
+        with self.assertRaises(ErroDeConferencia) as erro:
+            self.correr(sem_arquivo="sincronia")
+        self.assertIn("sincronia", str(erro.exception))
+
+    def test_job_que_sai_com_erro_e_erro(self):
+        with self.assertRaises(ErroDeConferencia):
+            self.correr(quebrar="regras")
+
+    def test_cada_job_recebe_so_a_fase_e_a_memoria_dele(self):
+        self.correr()
+        por = {j.nome: (j, app) for j, _, app in self.lancados}
+        app = por["ouvido"][1]
+        self.assertEqual("ouvido", app[app.index("--fase") + 1])
+        self.assertIn("--ouvido", app)
+        self.assertEqual("1", app[app.index("--paralelo") + 1])
+        self.assertNotIn("--ouvido", por["fundo"][1])
+        self.assertEqual("3", por["fundo"][1][por["fundo"][1].index("--pedacos") + 1])
+
+    def test_sem_cache_os_processos_dividem_uma_pasta_temporaria(self):
+        self.correr()
+        caches = {app[app.index("--cache") + 1] for _, _, app in self.lancados}
+        self.assertEqual(1, len(caches))
+        self.assertTrue(caches.pop())
+
+    def test_com_cache_a_pasta_do_dono_e_repassada(self):
+        self.correr(Opcoes(cache="/c"))
+        self.assertEqual({"/c"}, {app[app.index("--cache") + 1] for _, _, app in self.lancados})
+
+    def test_um_grupo_so_roda_sem_abrir_processos(self):
+        from unittest import mock
+
+        with mock.patch("scripts.video.conferir.principal.conferir", return_value="r") as c:
+            self.assertEqual("r", paralelo.conferir("v.mp4", Opcoes(so=("fundo",)), self.args, paralelo.Sessao(TUDO, 3, None, self.fabrica(), lambda _: None)))
+        c.assert_called_once()
+        self.assertEqual([], self.lancados)
+
+    def test_os_tempos_vao_para_o_arquivo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            self.args.tempos = os.path.join(pasta, "t.json")
+            self.correr()
+            with open(self.args.tempos, encoding="utf-8") as f:
+                dado = json.load(f)
+        self.assertEqual(9, len(dado["jobs"]))
+        self.assertEqual(3, dado["paralelo"])
+
+
+if __name__ == "__main__":
+    unittest.main()
