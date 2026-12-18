@@ -88,6 +88,15 @@ class Compartilhada(unittest.TestCase):
         self.assertEqual(vistos + resto, list(range(7)))
         self.assertEqual(self.decodificacoes, [0.0])
 
+    def test_a_gravacao_e_a_leitura_devolvem_o_cache_de_arquivo_ao_sistema_a_cada_lote(self):
+        with mock.patch.object(decodificacao, "LOTE", 2), mock.patch("os.posix_fadvise") as soltar:
+            list(self.escrever())
+            gravou = soltar.call_count
+            list(self.seguir())
+        self.assertEqual(gravou, 3)
+        self.assertEqual(soltar.call_count, 6)
+        self.assertTrue(all(c.args[3] == os.POSIX_FADV_DONTNEED for c in soltar.call_args_list))
+
     def test_mutante_arquivo_incompleto_nunca_vira_o_final(self):
         escritor = self.escrever()
         next(escritor)

@@ -12,6 +12,7 @@ from scripts.video.conferir.base import sondar
 
 ESPERA_S = 0.05
 PARADO_S = 300
+LOTE = 32
 SOBRA = 1.2
 
 
@@ -78,6 +79,13 @@ def escrever_e_repartir(direto, video, taxa, pasta, forma, tamanho):
     return escritor(direto(video, taxa, 0.0), final, parcial, trava)
 
 
+def soltar_da_memoria(arquivo, gravado=False):
+    if gravado:
+        arquivo.flush()
+        os.fsync(arquivo.fileno())
+    os.posix_fadvise(arquivo.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+
+
 def escritor(fluxo, final, parcial, trava):
     completo = False
     try:
@@ -85,6 +93,8 @@ def escritor(fluxo, final, parcial, trava):
             for k, quadro in fluxo:
                 arquivo.write(quadro.tobytes())
                 arquivo.flush()
+                if k % LOTE == LOTE - 1:
+                    soltar_da_memoria(arquivo, True)
                 yield k, quadro
         completo = True
     finally:
@@ -121,6 +131,8 @@ def lendo(arquivo, final, trava, k, tamanho, forma, direto, video, taxa):
             dados = arquivo.read(tamanho)
             if len(dados) == tamanho:
                 visto = time.monotonic()
+                if k % LOTE == LOTE - 1:
+                    soltar_da_memoria(arquivo)
                 yield k, np.frombuffer(dados, np.uint8).reshape(forma)
                 k += 1
                 continue
