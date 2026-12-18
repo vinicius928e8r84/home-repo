@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from scripts.video.conferir import decodificacao
+
 MEMORIA_PADRAO = "2G"
 MEMORIA_DO_OUVIDO = "4G"
 DO_OUVIDO = ("fala", "regras", "estilo", "prosodia", "soltas", "aprovado", "material", "animacoes", "visuais")
@@ -27,7 +29,7 @@ def planejar(querem):
     if any(g in DO_OUVIDO for g in querem):
         jobs.append(Job("ouvido", tuple(g for g in querem if g in DO_OUVIDO), "ouvido", MEMORIA_DO_OUVIDO))
     em_cinza = tuple(g for g in EM_CINZA if g in querem)
-    if len(em_cinza) > 1:
+    if len(em_cinza) > 1 and decodificacao.ligada():
         jobs.append(Job("decodificar", em_cinza[:1], "decodificar"))
     if "fundo" in querem:
         jobs.append(Job("fundo", ("fundo",), "imagem"))

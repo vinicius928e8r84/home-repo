@@ -205,6 +205,18 @@ class Compartilhada(unittest.TestCase):
 
 @exige_numpy
 class ViaCinza(unittest.TestCase):
+    def test_desligada_com_pasta_e_so_a_decodificacao_de_sempre(self):
+        from scripts.video.conferir import cinza
+
+        with mock.patch.dict(os.environ, {decodificacao.VARIAVEL: ""}), mock.patch.object(cinza, "decodificar", return_value=iter([(0, 1)])), mock.patch.object(cinza.decodificacao, "seguir") as s:
+            self.assertEqual(list(cinza.quadros_em_cinza("v.mp4", 10, 0.0, "/c")), [(0, 1)])
+        s.assert_not_called()
+
+    def test_ligada_so_com_a_variavel_em_1(self):
+        for valor, esperado in (("", False), ("0", False), ("1", True)):
+            with mock.patch.dict(os.environ, {decodificacao.VARIAVEL: valor}):
+                self.assertEqual(decodificacao.ligada(), esperado)
+
     def test_sem_pasta_e_so_a_decodificacao_de_sempre(self):
         from scripts.video.conferir import cinza
 

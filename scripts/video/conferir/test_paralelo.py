@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
@@ -87,6 +88,10 @@ class Plano(unittest.TestCase):
             self.assertEqual((g,), jobs["telas"].so)
             self.assertEqual((g,), jobs["amostra"].so)
 
+    def test_a_decodificacao_unica_vem_desligada_e_nao_abre_job(self):
+        self.assertNotIn("decodificar", [j.nome for j in paralelo_plano.planejar(TUDO)])
+
+    @mock.patch.dict(os.environ, {"CONFERIR_DECODIFICAR_UMA_VEZ": "1"})
     def test_a_decodificacao_unica_abre_um_job_so_quando_dois_grupos_leem_o_cinza(self):
         nomes = lambda *q: [j.nome for j in paralelo_plano.planejar(q)]
         self.assertEqual(nomes("fundo", "dono").count("decodificar"), 1)
@@ -94,6 +99,7 @@ class Plano(unittest.TestCase):
         for so in (("fundo",), ("dono",), ("revelacao",), ("som", "fala"), ("regras", "estilo")):
             self.assertNotIn("decodificar", nomes(*so))
 
+    @mock.patch.dict(os.environ, {"CONFERIR_DECODIFICAR_UMA_VEZ": "1"})
     def test_mutante_a_decodificacao_unica_nao_espera_ninguem_e_vem_antes_dos_que_leem(self):
         jobs = paralelo_plano.planejar(TUDO)
         nomes = [j.nome for j in jobs]
@@ -266,7 +272,7 @@ class Orquestra(unittest.TestCase):
             self.correr()
             with open(self.args.tempos, encoding="utf-8") as f:
                 dado = json.load(f)
-        self.assertEqual(9, len(dado["jobs"]))
+        self.assertEqual(8, len(dado["jobs"]))
         self.assertEqual(3, dado["paralelo"])
 
 

@@ -30,7 +30,7 @@ def decodificar(video, taxa, inicio=0.0):
 
 
 def quadros_em_cinza(video, taxa, inicio=0.0, pasta=""):
-    if pasta:
+    if pasta and decodificacao.ligada():
         forma = (LARGURA, ALTURA)
         seguindo = decodificacao.seguir(decodificar, video, taxa, inicio, pasta, forma, LARGURA, ALTURA)
         if seguindo is not None:

@@ -13,6 +13,11 @@ from scripts.video.conferir.base import sondar
 ESPERA_S = 0.05
 PARADO_S = 300
 LOTE = 32
+VARIAVEL = "CONFERIR_DECODIFICAR_UMA_VEZ"
+
+
+def ligada():
+    return os.environ.get(VARIAVEL, "") not in ("", "0")
 SOBRA = 1.2
 
 
