@@ -36,7 +36,13 @@ def _tudo(P, seguir):
     _modulo("video").video(P)
     _modulo("ass").legendas(P)
     _modulo("som").som(P)
-    _modulo("final").final(P)
+    aquecimento = _modulo("aquecimento").iniciar(P)
+    try:
+        _modulo("final").final(P)
+    except BaseException:
+        _modulo("aquecimento").parar(aquecimento)
+        raise
+    _modulo("aquecimento").esperar(aquecimento)
     _modulo("relatorio").lista(P)
     _modulo("relatorio").folha(P)
 
