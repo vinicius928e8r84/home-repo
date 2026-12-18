@@ -11,6 +11,26 @@ Os números que o dono confirmou em 16/12 para as travas da retro, em [`travas/`
 
 Uma regra e um número por medida: a medida de quadro inteiro, em que a troca da legenda conta como mudança, não vale como tela parada; a `tela-parada` a substituiu, e o `conferir` tem um limite só para a mesma coisa.
 
+## Valores de partida da `animacao-aprovada` (#213)
+
+Valem até o dono calibrar. A trava soma o tempo das peças da animação (de `aprovado`) e mede a última peça no vídeo montado, em segundos do vídeo pronto.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `deixa_folga_s`: a deixa fica dentro do tempo da peça, com esta folga antes e depois | 0,6 s | `animacao-aprovada` (#213) |
+| `parecida` e `deixa_sobra_palavras`: palavra da deixa que o Whisper trocou por outra parecida (razão de letras) e palavras intrusas entre as da deixa | 0,7 e até 2 palavras | `animacao-aprovada` (#213) |
+| `assenta_minimo_s`: o `assenta_s` do item nunca vale menos que o limiar de cima | 1,5 s | `animacao-aprovada` (#213) |
+| `nivel` e `area_minima`: a área de um elemento mudou entre 0,12 s antes de entrar e 0,2 s depois do fim da entrada | 24 níveis (0 a 255) em 2% ou mais dos pontos da caixa, com 60 px de margem; painel em tela cheia olha a tela toda | `animacao-aprovada` (#213) |
+| `elementos_minimos`: elementos da peça que mudam a tela | metade ou mais | `animacao-aprovada` (#213) |
+
+## Valores de partida da `visual-da-mencao` (#212)
+
+Valem até o dono calibrar. O tempo mínimo na tela (`min_s`) é de cada item de `visuais`, em `aprovado.json`; a trava usa também os limiares de `elementos_minimos`, `nivel` e `area_minima` de cima, para a área da peça mudar no vídeo.
+
+| Limiar | Valor | Trava |
+|---|---|---|
+| `entra_s`: a peça entra antes ou depois da deixa, no máximo | 0,3 s | `visual-da-mencao` (#212) |
+
 ## Valores de partida dos achados da v3
 
 O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, achados de 17/12) e valem até ele calibrar. Cada um tem a issue da trava, e as outras páginas citam pelo nome.

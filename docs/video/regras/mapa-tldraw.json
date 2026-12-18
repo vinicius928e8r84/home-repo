@@ -1,0 +1,132 @@
+{
+ "regras": [
+  {
+   "id": "mapa-em-partes-tela-cheia",
+   "etapa": "mapa-tldraw",
+   "vezes": 3,
+   "frase": "Cada parte do mapa em tela cheia, 100%, de uma cor só de ponta a ponta (sem borda de outra cor no Shift+2), com espaço livre no canto onde eu apareço, sem peça embaixo do meu rosto; achar o ponto certo entre encher a tela e deixar o mapa interessante.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Mapa no tldraw"
+   },
+   "travas": [
+    {
+     "id": "quadro-tela-cheia",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_frame_no_mapa_e_peca_para_fora_da_tela"
+    },
+    {
+     "id": "fundo-de-borda-a-borda",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_borda_de_outra_cor_em_cada_lado"
+    },
+    {
+     "id": "mapa-ocupacao-minima",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_mapa_pequeno_no_quadro",
+     "experimental": true
+    },
+    {
+     "id": "peca-fora-da-camera",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_peca_do_mapa_embaixo_da_camera_do_rosto"
+    },
+    {
+     "id": "canto-da-camera-livre",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_peca_embaixo_da_camera"
+    }
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "Fundo de uma cor, ocupação mínima e canto livre do rosto, junto do padrão do mapa misto (#237)."
+   }
+  },
+  {
+   "id": "mapa-com-a-forca-do-motion",
+   "etapa": "mapa-tldraw",
+   "vezes": 3,
+   "frase": "No motion é muito mais bonito, as cores mais vivas; quando volta para o tldraw parece que perde a força.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Mapa no tldraw"
+   },
+   "travas": [
+    {
+     "id": "paleta-do-mapa",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_paleta_cor_recheio_letra_e_cor_de_cada_parte"
+    },
+    {
+     "id": "mapa-traco-e-letra",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_traco_fino_e_letra_pequena",
+     "experimental": true
+    },
+    {
+     "id": "mapa-contraste",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_contraste_do_texto_e_do_titulo"
+    },
+    {
+     "id": "mapa-fundo-do-motion",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_fundo_diferente_do_fundo_do_motion"
+    },
+    {
+     "id": "mapa-sem-barra-lateral",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_barra_ao_lado_da_parte",
+     "experimental": true
+    },
+    {
+     "id": "etiqueta-arredondada",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_etiqueta_quadrada_ou_de_outro_raio",
+     "experimental": true
+    }
+   ]
+  },
+  {
+   "id": "mapa-revela-com-a-fala",
+   "etapa": "mapa-tldraw",
+   "vezes": 3,
+   "frase": "O mapa acontece com progressive disclosure, e tudo o que aparece eu falo: mostro só o próximo passo, e os outros ficam como lugares visuais sem nome, para não citar coisa demais de uma vez.",
+   "data": "2026-12-17",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
+    "secao": "Mapa no tldraw"
+   },
+   "travas": [
+    {
+     "id": "peca-do-mapa-tem-fala",
+     "issue": 237,
+     "teste": "scripts/video/mapa/test_travas_fala.py::MutantesDaFala.test_mutante_peca_sem_fala_e_passo_fora_da_ordem_das_falas"
+    },
+    {
+     "id": "um-passo-por-revelacao",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_desenho.py::MutantesDoDesenho.test_mutante_dois_nomes_novos_no_mesmo_passo"
+    },
+    {
+     "id": "mapa-sem-fantasma",
+     "issue": 253,
+     "teste": "scripts/video/mapa/test_travas_quadro.py::MutantesDoQuadro.test_mutante_peca_apagada_antes_do_passo",
+     "experimental": true
+    },
+    {
+     "id": "passo-novo-por-ponto",
+     "issue": 237,
+     "experimental": true,
+     "teste": "scripts/video/test_roteiro_passos.py::Mutantes.test_mutante_dois_termos_novos_no_mesmo_ponto_reprova"
+    }
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "Toda peça é falada e há no máximo um passo novo com nome por vez."
+   }
+  }
+ ]
+}

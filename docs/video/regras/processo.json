@@ -48,8 +48,9 @@
     },
     {
      "id": "animacao-aprovada",
-     "issue": 213,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_animacao_aprovada.py::Mutantes.test_mutante_os_cinco_defeitos_reprovam_e_a_peca_certa_passa"
     },
     {
      "id": "mapa-e-motion",
@@ -96,7 +97,8 @@
     {
      "id": "decisao-do-dono",
      "issue": 223,
-     "teste": null
+     "experimental": true,
+     "teste": "scripts/video/test_decisao.py::Mutantes.test_mutante_pergunta_aberta_sem_decisao_reprova_e_a_decidida_passa_ou_se_reaproveita"
     }
    ]
   }

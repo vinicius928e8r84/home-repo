@@ -1,4 +1,5 @@
 from scripts.video.montar.base import ErroDeMontagem
+from scripts.video.montar.motion_plano import declarado
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.tempo import alfa_do_elemento, deixa, inicio_das_cenas
 from scripts.video.montar.velocidade import velocidade_em
@@ -36,7 +37,7 @@ def revelacoes(P):
     for c, cena in P.cenas.items():
         r = cena.get("revelar")
         if r and c in contexto[1]:
-            out[c] = {"ref": r["referencia"], "els": _elementos(c, r, contexto, erros)}
+            out[c] = {"ref": r["referencia"], "els": _elementos(c, r, contexto, erros), "aprovado": declarado(r, f"revelação da cena {c}")}
     if erros:
         raise ErroDeMontagem("revelacao progressiva:\n  " + "\n  ".join(erros))
     P._rev = out

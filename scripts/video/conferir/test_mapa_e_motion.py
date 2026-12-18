@@ -89,6 +89,7 @@ class Cenas(unittest.TestCase):
         self.assertEqual(mapa_e_motion.avaliar({1: vazia, 2: cena(), 3: vazia}, TETO, set()), ([], 1, 0))
 
     def test_mutante_so_a_abertura_ou_so_o_fecho_fora_deixa_a_outra_reprovar(self):
+        self.assertFalse(mapa_e_motion.regras.experimental("mapa-e-motion"), "mapa-e-motion é dura desde que abertura e fecho ficam fora (#217)")
         vazia = cena(revelacao=0, motions=())
         for cenas in ({1: vazia, 2: cena(), 3: cena(), 4: vazia}, {1: vazia, 2: cena(), 3: vazia}):
             self.assertEqual(mapa_e_motion.avaliar(cenas, TETO, set())[0], [])
