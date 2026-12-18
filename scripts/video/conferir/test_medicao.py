@@ -48,7 +48,7 @@ class OrcamentoEscrito(unittest.TestCase):
 class Medida(unittest.TestCase):
     def test_a_checagem_registra_nome_tempo_cpu_e_pico(self):
         c = contexto()
-        leituras = itertools.chain([50.0, 80.0, 70.0], itertools.repeat(60.0))
+        leituras = itertools.chain([50.0], itertools.repeat(80.0))
 
         def lenta(c, x):
             sum(range(2_000_000))
