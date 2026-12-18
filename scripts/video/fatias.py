@@ -5,7 +5,7 @@ import sys
 
 from scripts.freios import saida_utf8
 from scripts.video import voz
-from scripts.video.voz_texto import Achado, palavras
+from scripts.video.voz_texto import Achado
 
 REGRA = "treino-com-fatias"
 TRIO = 3
