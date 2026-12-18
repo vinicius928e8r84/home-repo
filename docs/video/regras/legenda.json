@@ -25,6 +25,27 @@
      "teste": "scripts/video/montar/test_travas.py::LegendaQueSeLe.test_mutante_bloco_que_nao_da_para_ler_para_a_montagem"
     }
    ]
+  },
+  {
+   "id": "legenda-com-margem-nos-lados",
+   "frase": "Legenda nunca ocupa a largura toda nem encosta na câmera do dono; vale também no corte vertical.",
+   "data": "2026-12-18",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "secao": "1 e 2"
+   },
+   "travas": [
+    {
+     "id": "montar-legenda-teto-de-largura",
+     "issue": null,
+     "teste": "scripts/video/montar/test_legenda_estreita.py::LegendaNuncaEncheALargura.test_mutante_legenda_com_a_tela_toda_livre_respeita_o_teto"
+    },
+    {
+     "id": "montar-legenda-longe-da-camera",
+     "issue": null,
+     "teste": "scripts/video/montar/test_legenda_estreita.py::LegendaNuncaEncheALargura.test_mutante_legenda_ao_lado_do_dono_nao_chega_na_camera"
+    }
+   ]
   }
  ]
 }
