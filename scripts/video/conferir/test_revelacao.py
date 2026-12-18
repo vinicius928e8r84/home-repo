@@ -1,3 +1,4 @@
+import itertools
 import json
 import unittest
 from pathlib import Path
@@ -214,9 +215,8 @@ class SomaDaJanelaDoCursor(unittest.TestCase):
             for semente in range(4):
                 regiao = np.random.default_rng(10 * escala + semente).integers(0, 256, (h + 2 * folga, l + 2 * folga)).astype(np.uint8)
                 vetorizado = cursor.correlacoes(regiao, mod, folga)
-                for dy in range(2 * folga + 1):
-                    for dx in range(2 * folga + 1):
-                        self.assertAlmostEqual(float(vetorizado[dy, dx]), cursor.correlacao(regiao, mod, dy, dx), delta=1e-5, msg=(escala, semente, dy, dx))
+                for dy, dx in itertools.product(range(2 * folga + 1), repeat=2):
+                    self.assertAlmostEqual(float(vetorizado[dy, dx]), cursor.correlacao(regiao, mod, dy, dx), delta=1e-5, msg=(escala, semente, dy, dx))
 
 
 if __name__ == "__main__":
