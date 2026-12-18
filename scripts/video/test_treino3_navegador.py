@@ -6,7 +6,10 @@ import threading
 import unittest
 from pathlib import Path
 
-from scripts.video.prototipo_treino3 import ouvir, servidor
+try:
+    from scripts.video.prototipo_treino3 import ouvir, servidor
+except ImportError:
+    ouvir = servidor = None
 
 SAIDA = Path(os.environ.get("TREINO_V3_SAIDA", "/tmp/protos-web/treino-v3"))
 TELA = {"width": 1920, "height": 1080}
@@ -21,7 +24,7 @@ def chromium():
     return sync_playwright
 
 
-@unittest.skipUnless(chromium() and (SAIDA / "dados.js").exists(), "precisa do Playwright, do Chromium e da página montada (VPS)")
+@unittest.skipUnless(ouvir and chromium() and (SAIDA / "dados.js").exists(), "precisa do Pillow, do Playwright, do Chromium e da página montada (VPS)")
 class NoNavegador(unittest.TestCase):
     def test_microfone_falso_grava_manda_ao_servidor_e_pinta_o_resultado(self):
         with tempfile.TemporaryDirectory() as nome:

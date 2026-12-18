@@ -3,7 +3,20 @@ import http.server
 import threading
 import unittest
 
-from scripts.video.test_treino3_navegador import SAIDA, TELA, chromium
+import os
+from pathlib import Path
+
+SAIDA = Path(os.environ.get("TREINO_V3_SAIDA", "/tmp/protos-web/treino-v3"))
+TELA = {"width": 1920, "height": 1080}
+
+
+def chromium():
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return None
+    return sync_playwright
+
 
 PROBLEMAS = """() => {
   const T = window.TREINO, c = T.cenas[0], out = [];
