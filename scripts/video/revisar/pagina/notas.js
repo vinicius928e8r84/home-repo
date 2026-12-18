@@ -1,0 +1,71 @@
+var R = globalThis.R || (globalThis.R = {});
+
+var lista = [];
+var apagada = null;
+var contador = 0;
+var mexida = false;
+
+function novoId() {
+  contador += 1;
+  return 'm' + Date.now().toString(36) + contador;
+}
+
+function chaveDeOrdem(nota) {
+  return nota.t == null ? Number.MAX_VALUE : nota.t;
+}
+
+function ordenar() {
+  lista.sort((a, b) => chaveDeOrdem(a) - chaveDeOrdem(b));
+}
+
+function avisarMudanca() {
+  R.guarda.guardar(lista);
+  R.avisar('notas', lista);
+}
+
+function carregar(estado) {
+  lista = estado ? R.copia(estado.notas) : R.copia(R.dados.notas);
+  ordenar();
+  R.avisar('notas', lista);
+}
+
+function achar(id) {
+  return lista.find((nota) => nota.id === id) || null;
+}
+
+function por(nota) {
+  const pronta = { ...nota, id: nota.id || novoId() };
+  const posicao = lista.findIndex((n) => n.id === pronta.id);
+  if (posicao >= 0) lista[posicao] = pronta;
+  else lista.push(pronta);
+  mexida = true;
+  ordenar();
+  avisarMudanca();
+  return pronta;
+}
+
+function tirar(id) {
+  apagada = achar(id);
+  lista = lista.filter((nota) => nota.id !== id);
+  mexida = true;
+  avisarMudanca();
+  return apagada;
+}
+
+function desfazer() {
+  if (!apagada) return;
+  lista.push(apagada);
+  apagada = null;
+  ordenar();
+  avisarMudanca();
+}
+
+R.notas = {
+  todas: () => lista,
+  achar,
+  por,
+  tirar,
+  desfazer,
+  carregar,
+  mexida: () => mexida,
+};
