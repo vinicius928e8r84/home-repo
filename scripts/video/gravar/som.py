@@ -90,16 +90,27 @@ def correlacao(db_a, db_b):
     return float(numpy.corrcoef(db_a[:n], db_b[:n])[0, 1])
 
 
-def so_a_voz(arquivo, faixa_da_voz, faixa_do_computador):
+def escolher_computador(arquivo, faixa_da_voz, quantas):
+    candidatas = [i for i in range(quantas) if i != faixa_da_voz]
+    if not candidatas:
+        raise ErroDaGravacao(f"o arquivo tem {quantas} faixa(s) de áudio e a voz é a {faixa_da_voz}: falta a faixa do som do computador")
+    db_voz = janelas(ler(arquivo, faixa_da_voz))[0]
+    semelhanca = {i: correlacao(db_voz, janelas(ler(arquivo, i))[0]) for i in candidatas}
+    return min(candidatas, key=lambda i: (semelhanca[i], -i))
+
+
+def so_a_voz(arquivo, faixa_da_voz, faixa_do_computador, quantas=0):
     try:
+        if faixa_do_computador is None:
+            faixa_do_computador = escolher_computador(arquivo, faixa_da_voz, quantas)
         voz, computador = ler(arquivo, faixa_da_voz), ler(arquivo, faixa_do_computador)
     except ErroDaGravacao as erro:
-        return errado("so_a_voz", str(erro), "grave com as duas faixas do padrão sf-v3: o som do computador na primeira e o microfone na segunda")
+        return errado("so_a_voz", str(erro), "grave no padrão sf-v3: faixa 0 a mistura, faixa 1 o microfone e faixa 2 o som do computador (ou diga --faixa-do-computador)")
     db_voz, db_computador = janelas(voz)[0], janelas(computador)[0]
     nivel_do_computador = float(numpy.percentile(db_computador, 95))
     if nivel_do_computador <= TOMADA["som_do_computador_db_maximo"]:
-        return certo("so_a_voz", f"o computador ficou em silêncio ({nivel_do_computador:.1f} dBFS): o microfone só pegou a voz")
+        return certo("so_a_voz", f"o computador (faixa {faixa_do_computador}) ficou em silêncio ({nivel_do_computador:.1f} dBFS): o microfone só pegou a voz")
     parecido = correlacao(db_voz, db_computador)
     if parecido >= TOMADA["vazamento_correlacao_maxima"]:
-        return errado("so_a_voz", f"o som do computador ({nivel_do_computador:.1f} dBFS) vazou para o microfone (semelhança {parecido:.2f})", "use fone para a voz modelo e feche a página de ensaio antes da tomada")
-    return errado("so_a_voz", f"o computador tocou som durante a tomada ({nivel_do_computador:.1f} dBFS)", "silencie notificações e feche o que toca som antes da tomada")
+        return errado("so_a_voz", f"o som do computador (faixa {faixa_do_computador}, {nivel_do_computador:.1f} dBFS) vazou para o microfone (semelhança {parecido:.2f})", "use fone para a voz modelo e feche a página de ensaio antes da tomada")
+    return errado("so_a_voz", f"o computador (faixa {faixa_do_computador}) tocou som durante a tomada ({nivel_do_computador:.1f} dBFS)", "silencie notificações e feche o que toca som antes da tomada")

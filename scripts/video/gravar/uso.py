@@ -45,7 +45,7 @@ def construir_parser():
     tomada.add_argument("--ponto", help="o ponto da cena, no jeito ponto a ponto: as 3 tomadas contam por ponto")
     tomada.add_argument("--variante", help="o lado do teste do jeito de gravar: cena-inteira ou ponto-a-ponto")
     tomada.add_argument("--faixa-da-voz", type=int, default=1, help="faixa de áudio do microfone (padrão 1)")
-    tomada.add_argument("--faixa-do-computador", type=int, default=0, help="faixa do som do computador (padrão 0)")
+    tomada.add_argument("--faixa-do-computador", type=int, help="faixa do som do computador (padrão: a que menos se parece com o microfone; no sf-v3 é a 2)")
     tomada.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
     return parser
 
