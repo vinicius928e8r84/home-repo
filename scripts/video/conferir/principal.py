@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import cache, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
+from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
@@ -27,6 +28,8 @@ class Opcoes:
     aprovado: Optional[str] = None
     soltas: Optional[str] = None
     cache: Optional[str] = ""
+    fase: str = ""
+    pedacos: int = 1
 
 
 def mapa_do_roteiro(P):
@@ -79,6 +82,10 @@ def pasta_do_cache(c):
     return getattr(getattr(c, "op", None), "cache", "")
 
 
+def pedacos_do(c):
+    return getattr(getattr(c, "op", None), "pedacos", 1)
+
+
 def amostra_da_imagem(c):
     provas = imagem.provas_da_parte(c.parte)
     assinatura = cache.assinatura_do_codigo(imagem)
@@ -111,8 +118,8 @@ def etapa_do_mapa(c):
     if not (c.quer("fundo") or c.quer("revelacao")):
         return
     janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
-    assinatura = cache.assinatura_do_codigo(varredura)
-    v = c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas)))
+    assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza)
+    v = c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c))))
     if c.quer("fundo"):
         fundo.conferir_fundo(c, v)
     if c.quer("revelacao"):
@@ -186,9 +193,16 @@ def etapa_do_aprovado(c, op, ouvido):
 
 def conferir(video, op):
     c = Conferencia(video, op)
-    etapa_do_arquivo(c)
-    etapa_do_corte(c)
-    etapa_do_mapa(c)
+    fase = getattr(op, "fase", "")
+    if fase == "amostra":
+        c.lembrar("imagem", lambda: amostra_da_imagem(c))
+        return c.rel
+    if fase != "ouvido":
+        etapa_do_arquivo(c)
+        etapa_do_corte(c)
+        etapa_do_mapa(c)
+    if fase == "imagem":
+        return c.rel
     ouvido = None
     if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia") or (c.parte is not None and c.quer("soltas")):
         ouvido = etapa_da_fala(c, op)
@@ -217,7 +231,7 @@ def texto_do_relatorio(rel, video):
 def gravar(rel, video, destino):
     os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
     with open(destino, "w", encoding="utf-8") as arquivo:
-        json.dump({"video": str(video), "contagem": rel.contagem(), "itens": rel.itens}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
+        json.dump({"video": str(video), "contagem": rel.contagem(), "itens": paralelo_plano.ordenar(rel.itens, GRUPOS)}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
         arquivo.write("\n")
 
 

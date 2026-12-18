@@ -7,8 +7,9 @@ from scripts.video.conferir.base import FF, ErroDeConferencia
 LARGURA, ALTURA = 1920, 1080
 
 
-def quadros_em_cinza(video, taxa):
-    cmd = FF + ["-i", str(video), "-an", "-vf", f"fps={taxa},scale={LARGURA}:{ALTURA}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
+def quadros_em_cinza(video, taxa, inicio=0.0):
+    ate = ["-ss", f"{inicio:.3f}"] if inicio > 0 else []
+    cmd = FF + ate + ["-i", str(video), "-an", "-vf", f"fps={taxa},scale={LARGURA}:{ALTURA}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     tamanho = LARGURA * ALTURA
     lidos = 0

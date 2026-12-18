@@ -51,9 +51,9 @@ class Fantasmas:
                 self.abertas = [o for o in self.abertas if o is not p]
                 self.achados.append({"t0": p["ini"] / self.taxa, "t1": (p["fim"] + 1) / self.taxa, "revelado": k / self.taxa, "caixa": p["caixa"], "nivel": p["nivel"], "fundo": fundo})
 
-    def quadro(self, k, s, fundo):
+    def quadro(self, k, s, fundo, vistos=None):
         lim = LIMITES["fantasma"]
-        vistos = candidatos(s, fundo)
+        vistos = candidatos(s, fundo) if vistos is None else vistos
         self.revelar(k, s, fundo, vistos)
         for c in vistos:
             alvo = next((o for o in self.abertas if sobreposicao(o["ultima"], c["caixa"]) >= lim["sobreposicao"]), None)
