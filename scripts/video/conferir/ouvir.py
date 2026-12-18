@@ -52,5 +52,5 @@ def ouvido_guardado(video, mapa, op):
     pasta = getattr(op, "cache", "")
     if op.ouvido or not pasta:
         return ouvido(video, mapa, op.threads, op.ouvido)
-    assinatura = cache.assinatura_do_codigo(transcricao, prosodia, medir, audio, fala)
+    assinatura = cache.assinatura_do_codigo(__file__)
     return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), assinatura), lambda: ouvir_o_video(video, mapa, op.threads))

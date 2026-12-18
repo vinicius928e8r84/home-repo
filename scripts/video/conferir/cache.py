@@ -1,6 +1,10 @@
+import ast
+import functools
+import importlib.metadata
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -9,17 +13,82 @@ import numpy as np
 
 from scripts.video import medir
 
-LIMITES = Path(__file__).with_name("limites.json")
+RAIZ = Path(__file__).resolve().parents[3]
+DADOS = re.compile(r"[\"']([\w.-]+\.json)[\"']")
+PACOTES = ("faster-whisper", "ctranslate2", "tokenizers", "numpy", "scipy", "opencv-python-headless")
 
 
 def pasta_padrao():
     return os.environ.get("CONFERIR_CACHE") or str(Path.home() / ".cache" / "home-repo" / "conferir")
 
 
+def ler(caminho):
+    return Path(caminho).read_bytes()
+
+
+def arquivo_do_modulo(nome):
+    base = RAIZ / nome.replace(".", "/")
+    for candidato in (base.with_suffix(".py"), base / "__init__.py"):
+        if candidato.is_file():
+            return candidato
+    return None
+
+
+def imports_do_repo(fonte):
+    nomes = []
+    for no in ast.walk(ast.parse(fonte)):
+        if isinstance(no, ast.Import):
+            nomes += [a.name for a in no.names]
+        elif isinstance(no, ast.ImportFrom) and no.module:
+            nomes += [no.module] + [f"{no.module}.{a.name}" for a in no.names]
+    achados = (arquivo_do_modulo(n) for n in nomes if n.split(".")[0] == "scripts")
+    return [a for a in achados if a]
+
+
+def dados_do_modulo(caminho, fonte):
+    achados = (caminho.with_name(n) for n in DADOS.findall(fonte))
+    return [a for a in achados if a.is_file()]
+
+
+def arquivos_do_codigo(*modulos):
+    pilha = [Path(getattr(m, "__file__", m)).resolve() for m in modulos]
+    vistos = set()
+    while pilha:
+        atual = pilha.pop()
+        if atual in vistos:
+            continue
+        vistos.add(atual)
+        if atual.suffix == ".py":
+            fonte = ler(atual).decode("utf-8")
+            pilha += [a.resolve() for a in imports_do_repo(fonte) + dados_do_modulo(atual, fonte)]
+    return sorted(vistos)
+
+
+def versao_do_pacote(nome):
+    try:
+        return importlib.metadata.version(nome)
+    except importlib.metadata.PackageNotFoundError:
+        return "ausente"
+
+
+@functools.lru_cache(maxsize=1)
+def versao_do_ffmpeg():
+    try:
+        feito = subprocess.run(["ffmpeg", "-version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+    except FileNotFoundError:
+        return "ffmpeg ausente"
+    return feito.stdout.decode("utf-8", "replace").split("\n", 1)[0]
+
+
+def versoes_das_ferramentas():
+    return [versao_do_ffmpeg(), *(f"{p}={versao_do_pacote(p)}" for p in PACOTES)]
+
+
 def assinatura_do_codigo(*modulos):
-    h = hashlib.sha256(LIMITES.read_bytes())
-    for m in modulos:
-        h.update(Path(m.__file__).read_bytes())
+    h = hashlib.sha256()
+    h.update(json.dumps(versoes_das_ferramentas()).encode("utf-8"))
+    for arquivo in arquivos_do_codigo(*modulos):
+        h.update(ler(arquivo))
     return h.hexdigest()
 
 

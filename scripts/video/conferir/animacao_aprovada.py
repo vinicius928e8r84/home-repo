@@ -6,6 +6,7 @@ from scripts.video.conferir.base import LIMITES, ErroDeConferencia, mmss
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.plano import plano
 from scripts.video.montar.revelacao import revelacoes
+from scripts.video.montar.velocidade import saida
 from scripts.video.montar.tempo import fim_das_cenas, inicio_das_cenas
 from scripts.video.roteiro import formas_do_texto
 
@@ -15,32 +16,32 @@ NOME = "animação aprovada: está no vídeo na hora da deixa, com tempo de tela
 TOLERANCIA_S = 0.01
 
 
-def elemento_em_segundos(e, vel):
-    return {"t": e["t"] / vel, "fim": None if e["fim"] is None else e["fim"] / vel, "dur": e["dur"], "e": e}
+def elemento_em_segundos(e, P):
+    return {"t": saida(P, e["t"]), "fim": None if e["fim"] is None else saida(P, e["fim"]), "dur": e["dur"], "e": e}
 
 
-def peca_do_motion(m, vel):
-    return {"nome": m["nome"], "cena": m["cena"], "a": m["a"] / vel, "b": m["b"] / vel, "painel": m["painel"], "revelacao": False,
-            "els": [elemento_em_segundos(e, vel) for e in m["els"]]}
+def peca_do_motion(m, P):
+    return {"nome": m["nome"], "cena": m["cena"], "a": saida(P, m["a"]), "b": saida(P, m["b"]), "painel": m["painel"], "revelacao": False,
+            "els": [elemento_em_segundos(e, P) for e in m["els"]]}
 
 
-def peca_da_revelacao(cena, r, janela, vel):
-    return {"nome": f"revelação do mapa da cena {cena}", "cena": cena, "a": janela[0] / vel, "b": janela[1] / vel, "painel": None, "revelacao": True,
-            "els": [{"t": e["t"] / vel, "fim": None, "dur": 0.0, "e": e} for e in r["els"]]}
+def peca_da_revelacao(cena, r, janela, P):
+    return {"nome": f"revelação do mapa da cena {cena}", "cena": cena, "a": saida(P, janela[0]), "b": saida(P, janela[1]), "painel": None, "revelacao": True,
+            "els": [{"t": saida(P, e["t"]), "fim": None, "dur": 0.0, "e": e} for e in r["els"]]}
 
 
 def pecas_declaradas(P):
     try:
         segs, _ = plano(P)
-        vel, fps = P.pd.ritmo.velocidade, P.pd.quadro.fps
+        fps = P.pd.quadro.fps
         achadas = {}
         for m in P.motions:
             if m.get("aprovado"):
-                achadas.setdefault(m["aprovado"], []).append(peca_do_motion(m, vel))
+                achadas.setdefault(m["aprovado"], []).append(peca_do_motion(m, P))
         inicio, fim = inicio_das_cenas(segs), fim_das_cenas(segs, fps)
         for cena, r in revelacoes(P).items():
             if r.get("aprovado"):
-                achadas.setdefault(r["aprovado"], []).append(peca_da_revelacao(cena, r, (inicio[cena], fim[cena]), vel))
+                achadas.setdefault(r["aprovado"], []).append(peca_da_revelacao(cena, r, (inicio[cena], fim[cena]), P))
     except ErroDeMontagem as erro:
         raise ErroDeConferencia(f"não consegui montar o plano para achar as peças aprovadas: {erro}") from erro
     return achadas
