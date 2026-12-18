@@ -4,11 +4,14 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 
-from scripts.video.conferir import paralelo, paralelo_exec, paralelo_plano
-from scripts.video.conferir.base import ErroDeConferencia
-from scripts.video.conferir.principal import GRUPOS, Opcoes
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
-TUDO = GRUPOS
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import paralelo, paralelo_exec, paralelo_plano
+    from scripts.video.conferir.base import ErroDeConferencia
+    from scripts.video.conferir.principal import GRUPOS, Opcoes
+
+    TUDO = GRUPOS
 
 
 def sistema_folgado():
@@ -54,6 +57,7 @@ def rodar(jobs, limite, sistema=sistema_folgado, **como):
     return feitos, historico, simultaneos
 
 
+@exige_numpy
 class Plano(unittest.TestCase):
     def test_todo_grupo_pedido_cai_em_algum_job(self):
         jobs = paralelo_plano.planejar(TUDO)
@@ -83,6 +87,7 @@ class Plano(unittest.TestCase):
             self.assertIn(j.fase, ("imagem", "ouvido", "amostra"))
 
 
+@exige_numpy
 class Fusao(unittest.TestCase):
     def item(self, grupo, nome):
         return {"grupo": grupo, "nome": nome, "estado": "ok", "texto": "", "detalhes": []}
@@ -105,6 +110,7 @@ class Fusao(unittest.TestCase):
         self.assertEqual(["a", "b", "a"], [i["nome"] for i in paralelo_plano.ordenar(itens, TUDO)])
 
 
+@exige_numpy
 class Agenda(unittest.TestCase):
     def test_mutante_limite_de_processos_ignorado(self):
         _, _, simultaneos = rodar(paralelo_plano.planejar(TUDO), 3)
@@ -153,6 +159,7 @@ class Agenda(unittest.TestCase):
             rodar([orfao], 3)
 
 
+@exige_numpy
 class Orquestra(unittest.TestCase):
     def setUp(self):
         self.args = SimpleNamespace(video="v.mp4", parte=None, raiz=".", comando_montar=None, prosodia=None, soltas=None, aprovado=None, legendas=None, ouvido="o.json", trechos="t", threads=2, pedacos=None, tempos=None)
