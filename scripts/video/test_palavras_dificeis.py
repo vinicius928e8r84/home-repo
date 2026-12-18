@@ -14,6 +14,10 @@ def tentativa(*estados):
     return {"palavras": [{"t": t, "estado": e, "dito": d} for t, e, d in estados]}
 
 
+def da_frase(frase, *estados):
+    return [{"frase": frase, "t": t, "estado": e, "dito": d} for t, e, d in estados]
+
+
 def ponto(frase, say=()):
     return {"modelo": [frase], "ponte": None, "en": {"say": list(say)}}
 
@@ -37,9 +41,9 @@ def nomes(dificeis):
 
 class ListaDeDificeis(unittest.TestCase):
     def test_trocada_ou_faltou_em_duas_tentativas_entra(self):
-        dificeis = lista_de([tentativa(("wait", "trocada", "weight")), tentativa(("wait", "faltou", ""))])
-        self.assertEqual(nomes(dificeis), {"wait"})
-        self.assertEqual(dificeis[0]["ditos"], ["weight"])
+        dificeis = lista_de([tentativa(("seam", "trocada", "sin"), ("end", "clara", "")), tentativa(("seam", "faltou", ""), ("end", "clara", ""))])
+        self.assertEqual(nomes(dificeis), {"seam"})
+        self.assertEqual(dificeis[0]["ditos"], ["sin"])
 
     def test_mutante_um_erro_so_nao_entra(self):
         self.assertEqual(lista_de([tentativa(("wait", "trocada", "weight")), tentativa(("wait", "clara", "wait"))]), [])
@@ -54,6 +58,39 @@ class ListaDeDificeis(unittest.TestCase):
     def test_dica_repetida_em_dois_pontos_conta_uma_vez(self):
         dica = {"word": "callers", "tip": "Heard as colors 14 of 14 times"}
         self.assertIn("14 vezes", lista_de(dicas=[[dica, dict(dica)]])[0]["motivos"][0])
+
+    def test_frase_inteira_pulada_nao_conta_como_erro_de_palavra(self):
+        pulada = da_frase("c9-p2-d3", *[(t, "faltou", "") for t in ("improve", "test", "coverage", "over", "time")])
+        clara = da_frase("c9-p2-d3", *[(t, "clara", t) for t in ("improve", "test", "coverage", "over", "time")])
+        fim = da_frase("c9-p3-f1", ("By", "clara", "By"))
+        tomadas = [{"palavras": pulada + fim}, {"palavras": pulada + fim}, {"palavras": clara + fim}]
+        self.assertEqual(lista_de(tomadas), [])
+
+    def test_mutante_palavra_faltando_no_meio_de_frase_dita_ainda_conta(self):
+        frase = [("improve", "clara", ""), ("test", "faltou", ""), ("time", "clara", "")]
+        tomadas = [{"palavras": da_frase("c9-p2-d3", *frase) + da_frase("c9-p2-d4", ("end", "clara", ""))}] * 2
+        self.assertEqual(nomes(lista_de(tomadas)), {"test"})
+
+    def test_sequencia_de_faltou_no_fim_da_tomada_nao_conta(self):
+        cauda = [("coverage", "faltou", ""), ("time", "faltou", "")]
+        tomadas = [{"palavras": da_frase("a", ("so", "clara", "")) + da_frase("b", ("go", "clara", ""), *cauda)}] * 3
+        self.assertEqual(lista_de(tomadas), [])
+
+    def test_troca_por_homofono_nao_conta(self):
+        tomadas = [tentativa(("wait", "trocada", "weight"), ("seam", "clara", "seam")) for _ in range(3)]
+        self.assertEqual(lista_de(tomadas), [])
+
+    def test_mutante_troca_que_nao_e_homofono_conta(self):
+        tomadas = [tentativa(("seam", "trocada", "sin")), tentativa(("seam", "trocada", "scene"))]
+        self.assertEqual(nomes(lista_de(tomadas)), {"seam"})
+
+    def test_dados_reais_das_tentativas_do_treino_nao_dao_palavra_dificil(self):
+        pasta = "/home/factory/video-dados"
+        caminhos = [f"{pasta}/treino-v2/tentativas.jsonl", f"{pasta}/treino-v3/tentativas.jsonl"]
+        if not all(os.path.isfile(c) for c in caminhos):
+            self.skipTest("dados reais do treino só existem na VPS")
+        contagem = pd.contar_tentativas(pd.ler_tentativas(caminhos), pd.nova_contagem())
+        self.assertEqual(pd.lista(contagem), [])
 
     def test_palavra_curta_nao_entra(self):
         self.assertEqual(lista_de([tentativa(("to", "faltou", "")), tentativa(("to", "faltou", ""))]), [])

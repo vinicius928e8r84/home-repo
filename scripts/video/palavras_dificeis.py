@@ -14,7 +14,13 @@ ACERTO_MINIMO = 0.6
 TAXA_MINIMA_DE_ERRO = 0.2
 GRAVACAO_MINIMA = 3
 LETRAS_MINIMAS = 3
-ERROS_DO_TREINO = ("trocada", "faltou")
+HOMOFONAS = (
+    {"wait", "weight"}, {"way", "weigh", "whey"}, {"there", "their", "they're"}, {"to", "too", "two"}, {"for", "four", "fore"},
+    {"write", "right", "rite"}, {"know", "no"}, {"new", "knew"}, {"see", "sea"}, {"by", "buy", "bye"}, {"here", "hear"},
+    {"one", "won"}, {"would", "wood"}, {"which", "witch"}, {"whole", "hole"}, {"role", "roll"}, {"site", "sight", "cite"},
+    {"its", "it's"}, {"your", "you're"}, {"scene", "seen"}, {"peace", "piece"}, {"plain", "plane"},
+    {"main", "mane"}, {"made", "maid"}, {"sale", "sail"}, {"week", "weak"}, {"read", "red"}, {"son", "sun"}, {"hour", "our"},
+)
 OUVIDO = re.compile(r"Heard as (.+?) (\d+) of (\d+) times")
 REGRA = "palavra-que-erro-tem-dica"
 USO = """Lista as palavras que o dono erra e confere se o mapa de fala dá a dica de cada uma.
@@ -22,6 +28,7 @@ USO = """Lista as palavras que o dono erra e confere se o mapa de fala dá a dic
 Fontes: as tentativas do treino (--tentativas, jsonl; estados clara, fraca, trocada, faltou), as contagens "Heard as X n of m times" das dicas
 (--dicas, o dados.json do treino), e gravações (--gravacao ESPERADO OUVIDO: o texto que ele devia dizer e o que foi dito, em texto, JSON ou áudio;
 áudio vai ao Whisper, carregado só então, sob systemd-run com teto de 4 GB, nice 19 e 2 threads).
+Antes de contar, o treino ignora a frase inteira "faltou" (ele a pulou), a sequência de "faltou" no fim da tomada e a troca por homófono (wait/weight).
 Palavra difícil (valores de partida): trocada ou faltou em 2 tentativas ou mais e em pelo menos 20% delas (para "the" e "and" não entrarem
 por um fim de tomada cortado), ou menos de 60% de acerto em 3 vezes ou mais na gravação.
 Com --mapa, toda palavra da lista dita num ponto do mapa de fala precisa de um item em "en.say" desse ponto com "respell" e "saida_segura".
@@ -49,12 +56,32 @@ def ler_tentativas(caminhos):
     return linhas
 
 
+def homofonas(a, b):
+    return any({forma(a), forma(b)} <= grupo for grupo in HOMOFONAS)
+
+
+def _sem_pulos(palavras_da_tomada):
+    fim = len(palavras_da_tomada)
+    while fim and palavras_da_tomada[fim - 1]["estado"] == "faltou":
+        fim -= 1
+    por_frase = defaultdict(list)
+    for palavra in palavras_da_tomada[:fim]:
+        por_frase[palavra.get("frase")].append(palavra)
+    return [p for grupo in por_frase.values() if not all(p["estado"] == "faltou" for p in grupo) for p in grupo]
+
+
+def _erro(palavra):
+    if palavra["estado"] == "trocada":
+        return not homofonas(palavra["t"], palavra.get("dito") or "")
+    return palavra["estado"] == "faltou"
+
+
 def contar_tentativas(tentativas, contagem):
     for tentativa in tentativas:
-        for palavra in tentativa.get("palavras", []):
+        for palavra in _sem_pulos(tentativa.get("palavras", [])):
             item = contagem[forma(palavra["t"])]
             item["treino"] += 1
-            if palavra["estado"] in ERROS_DO_TREINO:
+            if _erro(palavra):
                 item["erros_treino"] += 1
                 _dito(item, palavra.get("dito") if palavra["estado"] == "trocada" else "")
     return contagem
