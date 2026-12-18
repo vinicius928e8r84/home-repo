@@ -6,7 +6,7 @@ from scripts.video.montar.legenda_largura import largura, largura_livre
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
-from scripts.video.montar.velocidade import saida, velocidade_em
+from scripts.video.montar.velocidade import duracao, saida, velocidade_em
 
 SEM_CUSTO = 1e17
 
@@ -28,15 +28,14 @@ def _multa(w, peso, fracas):
 class Divisor:
     def __init__(self, ws, limite, pd, modo):
         self.ws, self.limite, self.pd = ws, limite, pd
-        self.peso, self.tempo = modo
+        self.peso, self.P = modo
         self.n = len(ws)
         self.fracas = set(pd.legenda.fracas)
 
     def _curto_demais(self, i, j):
         ws, pd = self.ws, self.pd
-        vel = pd.ritmo.velocidade
-        fim = ws[j]["t"] if j < self.n else ws[j - 1]["e"] + pd.legenda.resto * vel
-        return (fim - ws[i]["t"]) / vel < pd.legenda.minimo
+        fim = ws[j]["t"] if j < self.n else ws[j - 1]["e"] + pd.legenda.resto * velocidade_em(self.P, ws[j - 1]["e"])
+        return duracao(self.P, ws[i]["t"], fim) < pd.legenda.minimo
 
     def _cabe(self, i, j):
         return largura(_texto(self.ws[i:j]), self.pd.legenda) <= self.limite(self.ws[i])
@@ -48,7 +47,7 @@ class Divisor:
             if self.custo[b - 1][i] >= SEM_CUSTO or not self._cabe(i, j):
                 continue
             c = self.custo[b - 1][i] + (tam - self.alvo) ** 2 + (_multa(ws[j - 1], self.peso, self.fracas) if j < n else 0.0)
-            if self.tempo and self._curto_demais(i, j):
+            if self.P is not None and self._curto_demais(i, j):
                 c += 4000.0
             if c < self.custo[b][j]:
                 self.custo[b][j], self.volta[b][j] = c, i
@@ -85,7 +84,7 @@ class Divisor:
         return out[::-1]
 
 
-def partir(ws, limite, pd, modo=(1.0, False)):
+def partir(ws, limite, pd, modo=(1.0, None)):
     if largura(_texto(ws), pd.legenda) <= limite(ws[0]):
         return [ws]
     return Divisor(ws, limite, pd, modo).dividir()
@@ -181,5 +180,5 @@ def blocos(P):
         dizer(f"prosodia: {achadas[0] - achadas[1]} de {achadas[0]} frases do mapa nao foram achadas no corte (sem destaque de palavra forte nelas)")
     destaques = {norm(x) for x in P.cfg.get("destaques", [])}
     limite = _limite(P, segs)
-    grupos = [b for fala in _falas(P, pal) for b in partir(fala, limite, P.pd, (1.0, True))]
+    grupos = [b for fala in _falas(P, pal) for b in partir(fala, limite, P.pd, (1.0, P))]
     return _sem_curtos(P, grupos, ((segs, destaques), limite, total))

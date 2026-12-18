@@ -82,6 +82,6 @@ def filtro_de_voz(P, segs, amostras):
     tratar, sr = P.pd.som.tratar, P.pd.quadro.amostragem
     fatias = atempos_da_voz(P, segs, amostras, sr)
     partes = [f"[0:a]{tratar},asplit={len(fatias)}" + "".join(f"[s{i}]" for i in range(len(fatias)))]
-    partes += [f"[s{i}]atrim=start_sample={a}:end_sample={b},asetpts=PTS-STARTPTS,atempo={v}[a{i}]" for i, (a, b, v) in enumerate(fatias)]
+    partes += [f"[s{i}]atrim=start_sample={a}:end_sample={b},asetpts=PTS-STARTPTS,atempo={v},apad=whole_len={round((b - a) / v)},atrim=end_sample={round((b - a) / v)},asetpts=PTS-STARTPTS[a{i}]" for i, (a, b, v) in enumerate(fatias)]
     partes.append("".join(f"[a{i}]" for i in range(len(fatias))) + f"concat=n={len(fatias)}:v=0:a=1[o]")
     return ";".join(partes)

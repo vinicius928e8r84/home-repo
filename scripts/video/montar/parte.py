@@ -68,7 +68,7 @@ class Parte:
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
                 "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
-                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "velocidade": self._velocidade(i, t)}
+                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "cauda": t.get("cauda"), "velocidade": self._velocidade(i, t)}
 
     def _velocidade(self, i, t):
         v = t.get("velocidade", self.pd.ritmo.velocidade)

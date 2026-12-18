@@ -1,0 +1,48 @@
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy import ndimage
+
+from scripts.video.montar.cursor import tirar_cursor
+from scripts.video.montar.geo import destino
+
+
+def regiao(caixa, alcance, quadro):
+    x0, y0 = caixa[0], caixa[1]
+    return [max(0, x0 - alcance[0]), max(0, y0 - alcance[1]), quadro.largura, quadro.altura]
+
+
+def mascara(rec, placa, caixa, m):
+    meio = np.abs(rec[::2, ::2].astype(np.int16) - placa).max(axis=2) > m.limiar
+    meio = ndimage.binary_opening(meio, iterations=m.abrir)
+    rot, n = ndimage.label(meio)
+    if n:
+        areas = np.bincount(rot.ravel(), minlength=n + 1) * 4
+        areas[0] = 0
+        meio = areas[rot] >= m.area_minima
+    x0, y0, x1, y1 = [v // 2 for v in caixa]
+    meio[y0:y1, x0:x1] = True
+    meio = ndimage.binary_dilation(meio, iterations=m.engordar)
+    pequena = Image.fromarray(meio.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(m.pena / 2))
+    return pequena.resize((rec.shape[1], rec.shape[0]), Image.BILINEAR)
+
+
+class Dono:
+    def __init__(self, pd, placa, caixa, zoom):
+        self.m, q = pd.mapa, pd.quadro
+        self.r = rx0, ry0, rx1, ry1 = regiao(caixa, self.m.alcance, q)
+        self.placa = placa[ry0:ry1:2, rx0:rx1:2].astype(np.int16)
+        self.caixa = [caixa[0] - rx0, caixa[1] - ry0, caixa[2] - rx0, caixa[3] - ry0]
+        self.tamanho, self.onde = None, (rx0, ry0)
+        if zoom != 1.0:
+            X0, Y0, X1, Y1 = destino(caixa, zoom, q.largura)
+            zx, zy = (X1 - X0) / (caixa[2] - caixa[0]), (Y1 - Y0) / (caixa[3] - caixa[1])
+            self.tamanho = (round((rx1 - rx0) * zx), round((ry1 - ry0) * zy))
+            self.onde = (round(X0 - (caixa[0] - rx0) * zx), round(Y1 - (caixa[3] - ry0) * zy))
+
+    def camada(self, quadro):
+        rx0, ry0, rx1, ry1 = self.r
+        rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
+        im, masc = Image.fromarray(rec), mascara(rec, self.placa, self.caixa, self.m)
+        if self.tamanho:
+            im, masc = im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR)
+        return im, masc, self.onde

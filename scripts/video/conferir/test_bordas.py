@@ -57,6 +57,18 @@ class Folgas(unittest.TestCase):
         self.assertNotIn("aviso", [i["estado"] for i in rel.itens])
         self.assertEqual(len(rel.falhas()), 1)
 
+    def test_mutante_comeco_completado_com_tom_de_sala_passa_e_e_listado(self):
+        trecho = {**self.trecho(1.0, 3.0), "pre_plano": 0.15, "gravado_antes": 0.02}
+        rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual(rel.itens[1]["estado"], "ok")
+        self.assertIn("só tem 0.02 s de silêncio antes da primeira palavra", rel.itens[1]["detalhes"][0])
+        self.assertIn("leva 0.13 s de tom de sala", rel.itens[1]["detalhes"][0])
+        curto = self.conferencia({**trecho, "pre_plano": 0.02}, [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual(curto.itens[1]["estado"], "falha")
+        self.assertNotIn("tom de sala", curto.itens[1]["detalhes"][0])
+        inteiro = self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual(inteiro.itens[1]["detalhes"], [])
+
     def test_fim_sem_enxerto_nao_entra_na_lista_de_tom_de_sala(self):
         trecho = {**self.trecho(1.0, 3.0), "gravado_depois": 0.32}
         rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])

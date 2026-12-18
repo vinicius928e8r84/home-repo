@@ -223,6 +223,8 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
             pilha.enter_context(mock.patch.object(som, "_microfones", return_value={"a": mic}))
             if vezes is not None:
                 pilha.enter_context(mock.patch.object(som, "tom_de_sala", side_effect=lambda *a: sala(*a) * vezes))
+            if vezes == 0.0:
+                pilha.enter_context(mock.patch.object(som, "preencher_buracos"))
             som._cortar_o_microfone(P, [peca])
         return saida.getvalue()
 

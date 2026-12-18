@@ -1,11 +1,12 @@
 import json
 import subprocess
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops
 
 from scripts.video.montar import desenho, motion
 from scripts.video.montar.base import FF, caminho_de
-from scripts.video.montar.geo import destino, geo_do
+from scripts.video.montar.fundo import imagem_no_fundo
+from scripts.video.montar.geo import geo_do
 
 SAIDA = 0.2
 
@@ -19,17 +20,19 @@ class Leitor:
         corte = f"crop={x1 - x0}:{y1 - y0}:{x0}:{y0}," if d.get("corte") else ""
         filtro = f"{corte}setpts=PTS/{vel},fps={fps},scale={self.w}:{self.h}:flags=lanczos"
         cmd = FF + ["-threads", str(P.pd.codificacao.fios), "-ss", f"{ss:.4f}", "-i", str(caminho_de(P.raiz, d["arquivo"])), "-an", "-vf", filtro,
-                    "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+                    "-f", "rawvideo", "-pix_fmt", "rgba" if d.get("alfa") else "rgb24", "-"]
+        self.canais = 4 if d.get("alfa") else 3
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
         self.masc, self.borda = motion.molde((self.w, self.h), d.get("raio", 18), d.get("borda", "roxo"), d.get("traco", 4))
         self.atual, self.n = None, 0
 
     def proximo(self):
-        dados = self.proc.stdout.read(self.w * self.h * 3)
-        if len(dados) == self.w * self.h * 3:
-            img = Image.frombytes("RGB", (self.w, self.h), dados).convert("RGBA")
+        dados = self.proc.stdout.read(self.w * self.h * self.canais)
+        if len(dados) == self.w * self.h * self.canais:
+            img = Image.frombytes("RGBA" if self.canais == 4 else "RGB", (self.w, self.h), dados).convert("RGBA")
+            masc = ImageChops.multiply(img.getchannel("A"), self.masc)
             img.alpha_composite(self.borda)
-            img.putalpha(self.masc)
+            img.putalpha(masc)
             self.atual, self.n = img, self.n + 1
         return self.atual
 
@@ -63,29 +66,17 @@ class Pintor:
         t = P.trechos[p["k"]]
         self.g = (geo_do(P, t) if P.telas[P.trechos[p["k"]]["tela"]].get("zoom") == "dono" else None) or {"dono": None, "zoom_ok": False, "dx": 0, "dy": 0}
         self.imgs, self.leitores, self.paineis = {}, {}, {}
-        self.ultimo = (None, None)
-
-    def _furo(self, m):
-        d = self.g["dono"]
-        if m["painel"] != "dono" or d is None:
-            return None
-        if self.p["zoom"] != 1.0 and self.g["zoom_ok"]:
-            d = destino(d, self.p["zoom"], self.q.largura)
-        mx, my = m["furo"]
-        return [max(0, d[0] - mx), max(0, d[1] - my), self.q.largura, self.q.altura]
+        self.ultimo, self.bytes = (None, (None, None)), (None, None)
+        self.vazio = Image.new("RGBA", (self.q.largura, self.q.altura), (0, 0, 0, 0))
 
     def _painel(self, mi, m):
         if mi not in self.paineis:
             tam = (self.q.largura, self.q.altura)
             im = Image.new("RGBA", tam, tuple(m["fundo"]) + (255,))
             if m.get("imagem"):
-                im.alpha_composite(desenho.imagem_de({"tipo": "imagem", **m["imagem"]}, self.P.raiz).resize(tam))
-            furo = self._furo(m)
-            if furo:
-                raio = self.P.pd.motion.borda_do_furo
-                masc = Image.new("L", tam, 255)
-                ImageDraw.Draw(masc).rectangle((furo[0], furo[1], furo[2] + 4 * raio, furo[3] + 4 * raio), fill=0)
-                im.putalpha(masc.filter(ImageFilter.GaussianBlur(raio / 2)))
+                mp = self.P.pd.mapa
+                imagem = desenho.imagem_de({"tipo": "imagem", **m["imagem"]}, self.P.raiz).resize(tam)
+                im.alpha_composite(imagem_no_fundo(imagem, m["fundo"], mp.folga_do_fundo))
             self.paineis[mi] = im
         return self.paineis[mi]
 
@@ -152,18 +143,31 @@ class Pintor:
             if img is not None:
                 self._por(quadro, (m, e), img, st[:3])
 
-    def quadro(self, t):
+    def _corte(self, ativos):
+        if not self.g["dono"]:
+            return 0
+        return max([i + 1 for i, (_, m) in enumerate(ativos) if m["painel"] == "dono"], default=0)
+
+    def camadas(self, t):
         ativos, estado = self._estado(t)
         if estado == self.ultimo[0]:
             return self.ultimo[1]
-        quadro = Image.new("RGBA", (self.q.largura, self.q.altura), (0, 0, 0, 0))
-        k = 0
-        for mi, m in ativos:
-            n = len(m["els"])
-            self._pintar_um(quadro, (mi, m), estado[k + 1:k + 1 + n], t)
-            k += 1 + n
-        self.ultimo = (estado, quadro.tobytes())
+        corte, k, feitas = self._corte(ativos), 0, []
+        for parte in (ativos[:corte], ativos[corte:]):
+            quadro = Image.new("RGBA", (self.q.largura, self.q.altura), (0, 0, 0, 0)) if parte else None
+            for mi, m in parte:
+                n = len(m["els"])
+                self._pintar_um(quadro, (mi, m), estado[k + 1:k + 1 + n], t)
+                k += 1 + n
+            feitas.append(quadro)
+        self.ultimo = (estado, tuple(feitas))
         return self.ultimo[1]
+
+    def quadro(self, t):
+        camadas = self.camadas(t)
+        if camadas is not self.bytes[0]:
+            self.bytes = (camadas, (camadas[1] or self.vazio).tobytes())
+        return self.bytes[1]
 
     def fechar(self):
         for leitor in self.leitores.values():
@@ -171,7 +175,7 @@ class Pintor:
 
 
 def chave_do_motion(P, p):
-    return json.dumps([[P.motions[i] for i in p["mot"]], p["t"], p["n"], p["zoom"], P.pd.motion.borda_do_furo], sort_keys=True)
+    return json.dumps([[P.motions[i] for i in p["mot"]], p["t"], p["n"], p["zoom"]], sort_keys=True)
 
 
 def gravar_motion(P, p, cmd):

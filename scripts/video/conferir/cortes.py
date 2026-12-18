@@ -1,4 +1,5 @@
 from scripts.video.conferir.base import LIMITES
+from scripts.video.montar.emenda import coladas
 from scripts.video.montar.plano import plano
 from scripts.video.montar.tempo import inicio_das_cenas
 from scripts.video.montar.velocidade import saida
@@ -14,8 +15,12 @@ def trechos_no_video(P):
     segs, _ = plano(P)
     fps = P.pd.quadro.fps
     por = {}
-    for s in segs:
-        por.setdefault(s["k"], []).append(s)
+    for s, (colada, _) in zip(segs, coladas(segs, fps)):
+        if not colada:
+            por.setdefault(s["k"], []).append(s)
+        elif s["k"] in por:
+            antes = por[s["k"]][-1]
+            por[s["k"]][-1] = {**s, **{c: antes[c] for c in ("t", "f0", "a", "tom_antes", "pre", "gravado_antes") if c in antes}, "n": antes["n"] + s["n"]}
     lista = []
     for k, ss in sorted(por.items()):
         t = P.trechos[k]
@@ -24,7 +29,7 @@ def trechos_no_video(P):
             "continua": prox is not None and prox["fonte"] == t["fonte"] and "tom" not in ss[-1] and abs(prox["inicio"] - t["fim"]) < LIMITES["bordas"]["continua_s"],
             "k": k, "num": k + 1, "cena": t["cena"], "emenda": t["emenda"], "tela": t["tela"], "texto": t["texto"],
             "t0": saida(P, ss[0]["t"]), "t1": saida(P, ss[-1]["t"] + ss[-1]["n"] / fps), "pre_plano": ss[0].get("pre"),
-            "gravado_depois": ss[-1].get("gravado"), "enxerto": enxerto_de_tom(ss[-1], fps),
+            "gravado_depois": ss[-1].get("gravado"), "gravado_antes": ss[0].get("gravado_antes"), "enxerto": enxerto_de_tom(ss[-1], fps),
             "internos": [(saida(P, s["t"]), ss[j]["fim"]) for j, s in enumerate(ss[1:])],
             "inicio_de_cena": k == 0 or P.trechos[k - 1]["cena"] != t["cena"],
         })
