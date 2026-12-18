@@ -357,7 +357,7 @@
     {
      "id": "alvos-de-pronuncia",
      "issue": 235,
-     "teste": null
+     "teste": "scripts/video/test_alvos.py::Trava.test_mutante_tirar_os_alvos_de_frase_com_ed_reprova"
     }
    ]
   },
@@ -375,7 +375,7 @@
     {
      "id": "treino-com-fatias",
      "issue": 235,
-     "teste": null
+     "teste": "scripts/video/test_fatias.py::Fatias.test_mutante_faltou_a_cena_12_e_dita"
     }
    ]
   },
