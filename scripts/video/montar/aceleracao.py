@@ -32,8 +32,13 @@ def degraus_altos(vels, degrau, piso=None):
             for a, b in zip(vels, vels[1:]) if a[1] == b[1] and abs(b[2] - a[2]) > _degrau_permitido(a[2], b[2], degrau, piso) + 1e-9]
 
 
-def julgar(vels, teto, mediana, degrau=None, piso=None):
-    return acima_do_teto(vels, teto) + mediana_alta(vels, mediana) + ([] if degrau is None else degraus_altos(vels, degrau, piso))
+def julgar(vels, teto, mediana, degrau=None):
+    return acima_do_teto(vels, teto) + mediana_alta(vels, mediana) + ([] if degrau is None else degraus_altos(vels, degrau))
+
+
+def julgar_a_parte(P, vels):
+    teto, mediana, degrau = limites(P)
+    return acima_do_teto(vels, teto) + mediana_alta(vels, mediana) + degraus_altos(vels, degrau, P.pd.ritmo.velocidade)
 
 
 def resumo(vels):
@@ -46,7 +51,7 @@ def resumo(vels):
 def regra_aceleracao(P):
     teto, mediana, degrau = limites(P)
     vels = velocidades(P)
-    return julgar(vels, teto, mediana, degrau, P.pd.ritmo.velocidade), resumo(vels), (teto, mediana, degrau)
+    return julgar_a_parte(P, vels), resumo(vels), (teto, mediana, degrau)
 
 
 def texto_da_aceleracao(achado):

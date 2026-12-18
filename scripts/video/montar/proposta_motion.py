@@ -67,8 +67,8 @@ def _depois_da_ultima(P, frase, cena_fim):
     return round(min(falta, cabe), 2)
 
 
-def _ate(P, pal, cena, frase, cena_fim):
-    cauda, vez = _cauda_da(pal, cena, frase)
+def _ate(P, pal, frase, cena_fim):
+    cauda, vez = _cauda_da(pal, frase[0]["cena"], frase)
     if cauda is None:
         return None
     ate = {"na": cauda, "fim": True}
@@ -98,7 +98,7 @@ def propor(P, segs, buraco):
             elementos.append(_etiqueta(P, len(elementos), frase, na))
             quando.append((mmss(saida(P, frase[0]["t"])), " ".join(w["w"] for w in frase)))
             ultima = frase
-    ate = _ate(P, pal, cena, ultima, cena_fim) if ultima else None
+    ate = _ate(P, pal, ultima, cena_fim) if ultima else None
     if ate is None:
         elementos, quando = [], []
     nome = f"proposto: cena {cena}, {mmss(saida(P, a))}"

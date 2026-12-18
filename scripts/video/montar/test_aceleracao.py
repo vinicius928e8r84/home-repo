@@ -40,6 +40,15 @@ class Velocidade(unittest.TestCase):
         self.assertEqual(len(aceleracao.degraus_altos(vels(1.09, 1.20), 0.08, 1.09)), 1)
         self.assertEqual(len(aceleracao.degraus_altos(vels(1.0, 1.20), 0.08, 1.09)), 1)
 
+    def test_mutante_a_parte_julga_o_degrau_com_o_piso_do_padrao(self):
+        from scripts.video.montar import aceleracao
+        P = _P(1.0, 1.09)
+        P.trechos[1]["cena"] = 1
+        P.trechos[0]["cena"] = 1
+        self.assertEqual(aceleracao.julgar_a_parte(P, aceleracao.velocidades(P)), [])
+        P.pd.ritmo.velocidade = 1.0
+        self.assertEqual(len(aceleracao.julgar_a_parte(P, aceleracao.velocidades(P))), 1)
+
     def test_na_troca_de_cena_o_degrau_e_livre(self):
         from scripts.video.montar import aceleracao
         self.assertEqual(aceleracao.degraus_altos([(1, 1, 1.09), (2, 2, 1.3)], 0.08), [])

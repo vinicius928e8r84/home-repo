@@ -104,9 +104,7 @@ class ProporVelocidades(unittest.TestCase):
 
     def test_mutante_nunca_abaixo_de_1_09_sem_o_motivo_dos_185(self):
         for ppms in ((90, 120, 150, 160, 100), (100, 110, 120, 130, 160), (100, 100, 100, 100, 100), (110, 150, 105, 140, 100, 120, 100)):
-            trechos = self._lote(ppms)
-            P = _P(*trechos)
-            for v, ppm in zip(self._propostas(*trechos), ppms):
+            for v, ppm in zip(self._propostas(*self._lote(ppms)), ppms):
                 if v < 1.09 - 1e-9:
                     self.assertGreater(ppm * 1.09, 185, f"{ppm} palavras por minuto propostas a {v} sem motivo")
 
