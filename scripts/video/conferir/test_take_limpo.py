@@ -5,7 +5,6 @@ from unittest import mock
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video import sujeira
     from scripts.video.conferir import take_limpo
     from scripts.video.conferir.base import Relatorio
 
@@ -18,8 +17,8 @@ def ouvido(texto, passo=0.3):
     return {"palavras": [{"inicio": 10 + i * passo, "fim": 10 + (i + 1) * passo, "palavra": w} for i, w in enumerate(texto.split())]}
 
 
-def conferir(texto_ouvido, cfg=None, experimental=False):
-    trs = [{"num": 3, "t0": 9.9, "t1": 30.0, "texto": TEXTO}, {"num": 4, "t0": 30.0, "t1": 31.0, "texto": ""}]
+def conferir(texto_ouvido, cfg=None, experimental=False, texto=TEXTO):
+    trs = [{"num": 3, "t0": 9.9, "t1": 30.0, "texto": texto}, {"num": 4, "t0": 30.0, "t1": 31.0, "texto": ""}]
     c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(cfg=cfg or {}))
     with mock.patch.object(take_limpo, "trechos_no_video", return_value=trs), mock.patch.object(take_limpo, "experimental", return_value=experimental):
         take_limpo.conferir_take_limpo(c, ouvido(texto_ouvido))
@@ -51,6 +50,18 @@ class TakeLimpo(unittest.TestCase):
         self.assertEqual([i["estado"] for i in c.rel.itens], ["sem medida"])
 
     def test_mutante_desligar_a_deteccao_de_repeticao_deixa_o_what_to_build_passar(self):
-        self.assertEqual(conferir(SUJO)[0]["estado"], "falha")
-        with mock.patch.object(sujeira, "alinhar", return_value=(set(), set(), [])), mock.patch.object(sujeira, "repetidas", return_value=set()):
-            self.assertEqual(conferir(SUJO)[0]["estado"], "ok")
+        quem = "trecho 3 ('wrong things, build the right things. Th'): "
+        casos = [
+            (SUJO, TEXTO, "falso começo “is that the” em 00:11.80 a 00:12.70 do vídeo"),
+            (LIMPO.replace("the question", "the the question"), TEXTO, "palavra repetida “the” em 00:11.80 a 00:12.10 do vídeo"),
+            (LIMPO.replace("the question", "the question the question"), TEXTO, "palavra repetida “the question” em 00:11.80 a 00:12.40 do vídeo"),
+            ("so I think we should go", "so we should go", "fora do texto “I think” em 00:10.30 a 00:10.90 do vídeo"),
+        ]
+        for ouvido_do_caso, texto, detalhe in casos:
+            item = conferir(ouvido_do_caso, texto=texto)[0]
+            self.assertEqual((item["estado"], item["detalhes"]), ("falha", [quem.replace("wrong things, build the right things. Th", texto[:40]) + detalhe]), ouvido_do_caso)
+        self.assertEqual(conferir("so we should go", texto="so we should go")[0]["estado"], "ok")
+        dono = {"trecho": 3, "texto": "is that the", "aprovada_por": "dono", "em": "2026-12-17"}
+        self.assertEqual(conferir(SUJO, {"excecoes_do_take": [dono]})[0]["estado"], "ok")
+        agente = conferir(SUJO, {"excecoes_do_take": [{**dono, "aprovada_por": "agente"}]})[0]
+        self.assertEqual((agente["estado"], len(agente["detalhes"])), ("falha", 1))
