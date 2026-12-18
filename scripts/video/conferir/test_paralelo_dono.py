@@ -73,9 +73,11 @@ class SemOrfaos(unittest.TestCase):
             def iniciar(job):
                 return paralelo_exec.Processo(job, [], [sys.executable, "-c", codigos[job.nome], pid_arquivo], pasta)
 
+            inicio = time.monotonic()
             try:
                 with self.assertRaises(ErroDeConferencia):
                     paralelo_exec.executar(jobs, 2, iniciar, paralelo_exec.Ambiente(lambda: paralelo_exec.Folga(20000, 1.0, 8), lambda _: time.sleep(0.05)))
+                self.assertLess(time.monotonic() - inicio, 20)
                 with open(pid_arquivo, encoding="utf-8") as arquivo:
                     pid = int(arquivo.read())
                 limite = time.monotonic() + 5
