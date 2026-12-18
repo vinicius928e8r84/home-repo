@@ -1,0 +1,12 @@
+{
+  "name": "mapa-tldraw",
+  "private": true,
+  "description": "Abre as cenas do mapa no tldraw de verdade, sem tela, para medir os textos e tirar as fotos de cada passo.",
+  "dependencies": {
+    "@tldraw/assets": "5.7.0",
+    "esbuild": "0.25.12",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tldraw": "5.7.0"
+  }
+}

@@ -1,0 +1,25 @@
+{
+ "chave": "parte-1-cena-3",
+ "nome": "Part 1 · scene 3 · What it isn't",
+ "cenas": [3],
+ "dono": [1344, 698],
+ "passos": [
+  {"na": "@inicio", "pecas": [
+   {"tipo": "titulo", "xy": [130, 80], "cor": "light-blue", "texto": "What it isn't"}]},
+  {"na": "first thing", "pecas": [
+   {"tipo": "texto", "xy": [290, 272], "escala": 1.3, "texto": "A magic prompt"}]},
+  {"na": "not the way", "pecas": [
+   {"tipo": "figura", "xy": [140, 260], "wh": [100, 100], "forma": "x-box", "cor": "red"}]},
+  {"na": "second thing", "pecas": [
+   {"tipo": "texto", "xy": [290, 422], "escala": 1.3, "texto": "\"The AI does it all by itself\""}]},
+  {"na": "No one removed", "pecas": [
+   {"tipo": "figura", "xy": [140, 410], "wh": [100, 100], "forma": "x-box", "cor": "red"}]},
+  {"na": "fire your engineer", "pecas": [
+   {"tipo": "texto", "xy": [290, 572], "escala": 1.3, "texto": "Firing the engineer"}]},
+  {"na": "Engineers still matter", "pecas": [
+   {"tipo": "figura", "xy": [140, 560], "wh": [100, 100], "forma": "x-box", "cor": "red"}]},
+  {"na": "write the system", "pecas": [
+   {"tipo": "sub", "xy": [140, 740], "escala": 1.3, "texto": "The engineer designs the system"},
+   {"tipo": "sub", "abaixo": 6, "escala": 1.3, "texto": "instead of typing every line."}]}
+ ]
+}
