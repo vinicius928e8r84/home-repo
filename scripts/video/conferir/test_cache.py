@@ -217,6 +217,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+@exige_numpy
 class VersoesNaAssinatura(unittest.TestCase):
     def test_mutante_trocar_a_versao_do_whisper_ou_do_ffmpeg_muda_a_assinatura(self):
         from scripts.video.conferir import cache
