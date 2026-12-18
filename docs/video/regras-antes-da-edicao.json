@@ -453,7 +453,7 @@
     {
      "id": "cola-duas-linhas",
      "issue": 236,
-     "teste": "scripts/video/test_pronto_cola.py::MutantesDaCola.test_mutante_frase_de_40_palavras_na_cola_reprova"
+     "teste": "scripts/video/test_pronto_faixa.py::MutantesDaFaixa.test_mutante_frase_de_40_palavras_na_faixa_reprova"
     }
    ],
    "ajuste": {

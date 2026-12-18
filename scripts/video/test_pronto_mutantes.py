@@ -116,7 +116,7 @@ class MutantesDoMapa(unittest.TestCase):
         self.assertEqual(regras_de(achados), {("c1", "mapa-em-ingles")})
 
 
-FONTES = {"mapa de fala": {9, 10, 11, 12}, "treino": {9, 10, 11, 12}, "mapa de prosódia": {9, 10, 11, 12}, "cola": {9, 10, 11, 12}}
+FONTES = {"mapa de fala": {9, 10, 11, 12}, "treino": {9, 10, 11, 12}, "mapa de prosódia": {9, 10, 11, 12}, "faixa": {9, 10, 11, 12}}
 
 
 class MutantesDasCenas(unittest.TestCase):
@@ -133,8 +133,8 @@ class MutantesDasCenas(unittest.TestCase):
         self.assertEqual(achados[0].onde, "c12")
         self.assertIn("treino", achados[0].detalhe)
 
-    def test_mutante_cena_que_falta_na_cola_ou_no_mapa_de_prosodia_diz_onde(self):
-        self.assertIn("cola", self.conferir(cola={9, 10, 11})[0].detalhe)
+    def test_mutante_cena_que_falta_na_faixa_ou_no_mapa_de_prosodia_diz_onde(self):
+        self.assertIn("faixa", self.conferir(faixa={9, 10, 11})[0].detalhe)
         self.assertIn("mapa de prosódia", self.conferir(**{"mapa de prosódia": {10, 11, 12}})[0].detalhe)
 
     def test_mutante_mapa_em_portugues_com_cena_a_mais_ou_a_menos_reprova(self):
