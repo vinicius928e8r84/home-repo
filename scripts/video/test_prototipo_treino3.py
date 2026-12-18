@@ -178,7 +178,7 @@ class Voz(unittest.TestCase):
 
 class Montagem(unittest.TestCase):
     BASE = {"bloco": "D", "classes": [{"n": 2, "nome": "Linking", "como": "arc", "exemplo": "back_in"}], "dicas": {"down": {"respell": "DOWN", "tip": "clear d"}}}
-    PROPRIO = {"prototipo": "p", "faixa": "https://faixa/", "dicas": {"repo": {"respell": "REE-poh", "tip": "long ee"}}}
+    PROPRIO = {"prototipo": "p", "faixa": "https://faixa/", "curvas": "http://curvas/", "dicas": {"repo": {"respell": "REE-poh", "tip": "long ee"}}}
     REGISTRO = [tentativa("c9-p1-f2", [("down", "trocada", "on")]), tentativa("c9-p1-f1", [("repo.", "fraca", "")])]
 
     def sons(self, cena, vaos=None):
@@ -268,7 +268,7 @@ class Montagem(unittest.TestCase):
 
 class Pagina(unittest.TestCase):
     def test_as_marcas_e_a_lista_sao_as_do_kit_e_nao_uma_copia(self):
-        self.assertEqual(sorted(p.name for p in WEB.iterdir()), ["gravar.js", "index.html", "som.js", "treino.css", "treino.js"])
+        self.assertEqual(sorted(p.name for p in WEB.iterdir()), ["gravar.js", "index.html", "legenda.js", "som.js", "treino.css", "treino.js"])
         pagina = (WEB / "index.html").read_text("utf-8")
         for nome in ("marcas.js", "cobrir.js", "base.css", "dados.js"):
             self.assertIn(nome, pagina)
