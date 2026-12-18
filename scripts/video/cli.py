@@ -13,6 +13,7 @@ from scripts.video import (
     inventario,
     medir,
     portao,
+    pronto,
     prosodia_texto,
     rascunho,
     registro,
@@ -88,6 +89,7 @@ def construir_parser():
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     for nome, ajuda in AJUDA_DO_LACO.items():
         comandos.add_parser(nome, help=ajuda, add_help=False)
+    comandos.add_parser("pronto", help="confere o mapa de fala, as cenas, o abrir-no-pc e a cola antes de gravar (pronto --help)", add_help=False)
     comandos.add_parser("roteiro", help="confere termo explicado antes, explicação repetida e partes no roteiro (roteiro --help)", add_help=False)
     return parser
 
@@ -236,6 +238,8 @@ def main(argv):
         return voz.main(argv[1:])
     if argv[:1] and argv[0] in DO_LACO:
         return DO_LACO[argv[0]].main(argv[1:])
+    if argv[:1] == ["pronto"]:
+        return pronto.main(argv[1:])
     if argv[:1] == ["roteiro"]:
         return roteiro_trava.main(argv[1:])
     args = construir_parser().parse_args(argv)

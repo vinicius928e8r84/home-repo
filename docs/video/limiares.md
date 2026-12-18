@@ -66,6 +66,8 @@ O dono ainda **não confirmou** estes números. Os de voz saem da fala dele, med
 | `repeticao-do-roteiro`: trios de palavras de conteúdo divididos entre pontos de cenas diferentes | até 50%, com 3 trios ou mais no ponto | `roteiro-sem-repeticao` (#234) |
 | `linhas-da-faixa`: linhas de 60 letras que um ponto ocupa na faixa embaixo da câmera (o dono pediu 3 a 6 por ponto; o ponto de uma frase só também sai como experimental, e a medida real das partes 1 e 2 está no relatório) | de 3 a 6 | `faixa-legivel` (#236, experimental) |
 | `portugues-no-mapa`: palavras de função do português num título, tela ou frase | menos de 5%, e nenhuma letra própria do português (ã, õ, ç, acentos) | `mapa-em-ingles` (#236) |
+| `linhas-da-cola`: linhas que uma frase ocupa na cola aberta no Chromium a 1920×1080 | no máximo 2 | `cola-duas-linhas` (#236) |
+| `letra-da-cola`: tamanho da letra de cada frase da cola | pelo menos 40 px | `cola-duas-linhas` (#236) |
 | `termos-novos-por-ponto`: termos do glossário cuja primeira fala cai no mesmo ponto | no máximo 1 | `passo-novo-por-ponto` (#237, experimental) |
 
 O `aceleracao-teto` é o único número do #251 que o dono disse. A mediana e os limites da troca saíram da v3 (a base de 1,09 em todos os trechos; 61 emendas entre passadas, com 0,40 s de pausa no mínimo, o volume variando até 4,6 dB e o tom de sala até 8,5 dB entre os dois lados) e valem até ele calibrar. A `bloco-trocado-na-pausa` é experimental: diz "experimental: reprovaria" e não muda o código de saída.
