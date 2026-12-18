@@ -22,25 +22,25 @@ def _dia(quando: str) -> str:
     return f"{MESES[int(achado.group(1)) - 1]} {int(achado.group(2))}" if achado else ""
 
 
+def _somar(item: dict, palavra: dict, quando: str) -> None:
+    item["vezes"] += 1
+    dia = _dia(quando)
+    if dia and dia not in item["dias"]:
+        item["dias"].append(dia)
+    if palavra["estado"] in PESO:
+        item[palavra["estado"]] += 1
+    if palavra["estado"] == "trocada" and palavra.get("dito") and palavra["dito"] not in item["ditos"]:
+        item["ditos"].append(palavra["dito"])
+
+
 def _do_registro(cena: dict, tentativas: list[dict]) -> list[dict]:
     ids = {f["id"] for f in _frases(cena)}
     achados: dict[str, dict] = {}
-    for t in tentativas:
-        if t.get("frase") not in ids:
-            continue
+    for t in (t for t in tentativas if t.get("frase") in ids):
         for p in t.get("palavras", []):
             chave = forma(p["t"])
-            if len(chave) < LETRAS_MINIMAS:
-                continue
-            item = achados.setdefault(chave, {"vezes": 0, "fraca": 0, "trocada": 0, "ditos": [], "dias": []})
-            item["vezes"] += 1
-            dia = _dia(t.get("quando", ""))
-            if dia and dia not in item["dias"]:
-                item["dias"].append(dia)
-            if p["estado"] in PESO:
-                item[p["estado"]] += 1
-            if p["estado"] == "trocada" and p.get("dito") and p["dito"] not in item["ditos"]:
-                item["ditos"].append(p["dito"])
+            if len(chave) >= LETRAS_MINIMAS:
+                _somar(achados.setdefault(chave, {"vezes": 0, "fraca": 0, "trocada": 0, "ditos": [], "dias": []}), p, t.get("quando", ""))
     saida = []
     for chave, item in achados.items():
         pontos = sum(PESO[e] * item[e] for e in PESO)
