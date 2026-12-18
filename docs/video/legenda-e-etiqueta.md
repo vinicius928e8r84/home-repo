@@ -6,9 +6,7 @@ Seção 7 do `padrao-de-edicao.md`, em arquivo próprio para o padrão não pass
 
 - **Blocos de frase**, **em uma linha só, nunca duas** (regra do dono de 16/12). O bloco aparece de uma vez e fica parado.
   O corte mede a largura do texto na fonte do padrão (`legenda_largura.py`) e só fecha bloco que cabe na
-  **largura livre** do estilo: no máximo 592 px (`legenda.largura_max`), dentro da faixa do corte vertical 9:16 do quadro
-  (`legenda.corte_vertical`, 664 a 1.256 px, com 8 px de folga) e, com o dono no canto (`legenda_x` 800), antes da câmera
-  (`legenda.camera_x`, 1.108 px). Palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
+  **largura livre** do estilo: no máximo 592 px (`legenda.largura_max`), centrada na tela (592 px cabem no corte vertical 9:16, 664 a 1.256 px) e, com o dono no canto (`legenda_x` 800), à esquerda da caixa dele (margens da #278). Palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
 - Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some
   antes disso se o próximo bloco chegar, e então o piso é de 0,40 s (`legenda.piso`, baixado de 0,80 s porque a linha estreita parte a fala em blocos curtos) só naquele bloco. Abaixo do piso o
   bloco se junta ao vizinho se os dois couberem em uma linha; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.

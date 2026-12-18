@@ -232,7 +232,7 @@ class LegendaEmUmaLinha(unittest.TestCase):
         from scripts.video.montar.legenda_largura import largura_livre
         pd = _pd()
         self.assertEqual(largura_livre(pd), 592)
-        self.assertEqual(largura_livre(pd, 800), 444)
+        self.assertEqual(largura_livre(pd, 800), 592)
 
 
 if __name__ == "__main__":

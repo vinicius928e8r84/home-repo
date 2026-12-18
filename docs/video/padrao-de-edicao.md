@@ -110,7 +110,7 @@ desenha; a trava `animacao-aprovada` de [`travas/retro-imagem.md`](travas/retro-
 
 **Legenda** (a fala, em inglês):
 
-- **Blocos de frase em uma linha só, nunca duas** (regra do dono de 16/12), de no máximo **592 px** (`legenda.largura_max`), dentro do corte vertical 9:16 (`legenda.corte_vertical`, 664 a 1.256 px) e, com o dono no canto, antes da câmera (`camera_x` 1.108). O bloco aparece de uma vez e fica parado. `legenda_largura.py` mede o texto na fonte do padrão; palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
+- **Blocos de frase em uma linha só, nunca duas** (regra do dono de 16/12), de no máximo **592 px** (`legenda.largura_max`), centrado na tela (cabe no corte vertical 9:16, 664 a 1.256 px) e, com o dono no canto, à esquerda da caixa dele (margens da #278). O bloco aparece de uma vez e fica parado. `legenda_largura.py` mede o texto na fonte do padrão; palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
 - Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some antes se o próximo chegar, e então o piso é de **0,40 s** (`legenda.piso`, decisão do chief de 18/12: antes 0,80 s). Abaixo do piso o bloco junta ao vizinho se couber; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
 - A quebra prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
 - Fonte **Shantell Sans Bold, 46 px**, contorno preto de 2,5 px e sombra de 3 px; entrada de 0,08 s e saída de 0,06 s. **Karaokê** (`\k`): palavra ainda não dita em cinza (168), branca quando dita.

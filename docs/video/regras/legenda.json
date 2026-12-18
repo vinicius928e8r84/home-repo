@@ -28,7 +28,7 @@
   },
   {
    "id": "legenda-com-margem-nos-lados",
-   "frase": "Legenda nunca ocupa a largura toda nem encosta na câmera do dono; vale também no corte vertical.",
+   "frase": "Legenda no quadro 16:9 nunca passa de 1.100 px nem encosta na câmera do dono (a caixa dele começa em x 1.371 no 0:18 da v5); o corte vertical 9:16 é coberto pela regra da legenda de uma linha vertical-segura do estilo-montar, não por esta.",
    "data": "2026-12-18",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
@@ -38,12 +38,12 @@
     {
      "id": "montar-legenda-teto-de-largura",
      "issue": null,
-     "teste": "scripts/video/montar/test_legenda_estreita.py::LegendaNuncaEncheALargura.test_mutante_legenda_com_a_tela_toda_livre_respeita_o_teto"
+     "teste": "scripts/video/montar/test_legenda_estreita.py::LegendaNuncaEncheALargura.test_mutante_teto_da_legenda_nunca_passa_de_1100"
     },
     {
      "id": "montar-legenda-longe-da-camera",
      "issue": null,
-     "teste": "scripts/video/montar/test_legenda_estreita.py::LegendaNuncaEncheALargura.test_mutante_legenda_ao_lado_do_dono_nao_chega_na_camera"
+     "teste": "scripts/video/montar/test_legenda_estreita.py::LegendaNuncaEncheALargura.test_mutante_legenda_ao_lado_do_dono_fica_a_esquerda_da_caixa_dele"
     }
    ]
   },

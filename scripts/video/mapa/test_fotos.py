@@ -6,7 +6,7 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from scripts.video.mapa import cena, desenho, fotos
+from scripts.video.mapa import cena, desenho, exportar, fotos
 
 QUADRO = {"largura": 1920, "altura": 1080}
 
@@ -19,6 +19,9 @@ class Pagina:
         self.pedidos.append((codigo, argumento))
         if "medir" in codigo:
             return [[texto, 123.44] for texto in argumento[0]]
+        if "exportar" in codigo:
+            self.fotos.append(f"{argumento[0]:02d}.png")
+            return ["data:image/png;base64,", 1920, 1080]
         if "limites" in codigo:
             return [[100, 200, 300, 400], [250, 150, 1915, 420]]
         return None
@@ -26,12 +29,12 @@ class Pagina:
     def wait_for_timeout(self, ms):
         self.pedidos.append(("espera", ms))
 
-    def screenshot(self, path):
-        self.fotos.append(Path(path).name)
-        Path(path).write_bytes(b"png")
-
     def close(self):
         self.fechada = True
+
+
+def gravar_sem_pil(caminho):
+    caminho.write_bytes(b"png")
 
 
 class Envelope(unittest.TestCase):
@@ -45,12 +48,13 @@ class Envelope(unittest.TestCase):
 class Fotografar(unittest.TestCase):
     def test_uma_foto_por_passo_mais_a_vazia_numa_pagina_so_da_cena(self):
         pagina = Pagina()
-        with tempfile.TemporaryDirectory() as pasta:
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(exportar, "sobre_o_fundo", lambda i: mock.Mock(save=gravar_sem_pil)), \
+                mock.patch.object(exportar, "decodificar", lambda u: None):
             dados = fotos.fotografar(lambda: pagina, cena.CENAS / "parte-1-cena-2.json", Path(pasta))
             guardado = json.loads((Path(pasta) / "fotos" / "parte-1-cena-2" / "fotos.json").read_text(encoding="utf-8"))
             self.assertTrue((Path(pasta) / "fotos" / "parte-1-cena-2" / "parte-1-cena-2.tldr").exists())
         self.assertEqual(pagina.fotos, [f"{n:02d}.png" for n in range(10)])
-        self.assertEqual([a for c, a in pagina.pedidos if "mostrar" in c], list(range(10)))
+        self.assertEqual([a[0] for c, a in pagina.pedidos if "exportar" in c], list(range(10)))
         self.assertTrue(pagina.fechada)
         self.assertEqual(dados, guardado)
         self.assertEqual((dados["chave"], dados["cenas"], dados["pecas"], len(dados["passos"])), ("parte-1-cena-2", [2], 9, 9))
@@ -58,11 +62,12 @@ class Fotografar(unittest.TestCase):
 
     def test_abre_o_desenho_antes_de_mostrar_o_primeiro_passo(self):
         pagina = Pagina()
-        with tempfile.TemporaryDirectory() as pasta:
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(exportar, "sobre_o_fundo", lambda i: mock.Mock(save=gravar_sem_pil)), \
+                mock.patch.object(exportar, "decodificar", lambda u: None):
             fotos.fotografar(lambda: pagina, cena.CENAS / "parte-1-cena-1.json", Path(pasta))
         codigos = [c for c, _ in pagina.pedidos if c != "espera"]
         self.assertIn("abrir", codigos[0])
-        self.assertIn("mostrar", codigos[1])
+        self.assertIn("exportar", codigos[1])
 
 
 class Medir(unittest.TestCase):

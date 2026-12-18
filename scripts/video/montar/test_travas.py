@@ -81,7 +81,7 @@ class RegrasQueParamAMontagem(unittest.TestCase):
 
 @exige_numpy
 class LegendaQueSeLe(unittest.TestCase):
-    ANTIGA = {"legenda__piso": 0.8, "legenda__piso_maximo": 0.8, "legenda__tamanho_maximo": 99, "legenda__largura_maxima": 2000, "legenda__largura_max": 1100, "legenda__corte_vertical": [0, 1920], "legenda__margem_vertical": 410, "legenda__camera_x": 1920}
+    ANTIGA = {"legenda__piso": 0.8, "legenda__piso_maximo": 0.8, "legenda__tamanho_maximo": 99, "legenda__largura_maxima": 2000, "legenda__largura_max": 1100}
     LARGURA = ANTIGA
     FRASE = "With automated checks, automated review, lint rules, CI, CD and human review before you press merge."
 
@@ -154,7 +154,7 @@ class LegendaQueSeLe(unittest.TestCase):
                    ["Every change goes through the automated checks", "and a review by another agent before you press merge on it."]),
                   ("The whole point of this is that the agent reads the rules before it touches any file in the repository today.",
                    ["The whole point of this is that the agent reads the rules", "before it touches any file in the repository today."])]
-        self.LARGURA = {**self.ANTIGA, "legenda__largura_max": 1400, "legenda__margem_vertical": 260}
+        self.LARGURA = {**self.ANTIGA, "legenda__largura_max": 1400}
         self.addCleanup(self.LARGURA.clear)
         for frase, esperado in pontuacao + fracas:
             self.assertEqual([b["puro"] for b in self._blocos(self._de(0.0, frase))], esperado)
