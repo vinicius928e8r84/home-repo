@@ -14,6 +14,7 @@ PROSODIA = {
     "blocos": ["So look at this,", "do you see it?"],
     "entonacao": "pergunta",
     "intencao": "segura",
+    "ligacoes": [["look", "at"]],
 }
 
 
@@ -45,7 +46,7 @@ class TesteDoConferir(unittest.TestCase):
     def test_a_ponte_conta_como_frase_e_precisa_de_prosodia(self):
         resultado = conferir(mapa(ponto(ponte="And now, look at the map.")))
         self.assertEqual(resultado.n_frases, 2)
-        self.assertEqual([a.regra for a in resultado.achados], ["prosodia"])
+        self.assertEqual([a.regra for a in resultado.achados], ["prosodia", "ligacao"])
         self.assertIn("sem mapa de prosódia: And now, look at the map.", resultado.achados[0].detalhe)
 
     def test_acusacoes_antigas_e_novas_saem_com_o_ponto_de_origem(self):
@@ -90,7 +91,7 @@ class TesteDasRegrasNovasDoMapa(unittest.TestCase):
 
     def test_a_chave_prosodia_dentro_do_mapa_fala_nao_e_lida(self):
         com_chave = {**ponto(), "prosodia": [PROSODIA]}
-        self.assertEqual(self.regras(mapa(com_chave), prosodia=[]), [("c1-p1", "prosodia")])
+        self.assertEqual(self.regras(mapa(com_chave), prosodia=[]), [("c1-p1", "prosodia"), ("c1-p1", "ligacao")])
         outra = {**PROSODIA, "frase": "Another one."}
         achados = self.regras(mapa({**ponto(), "prosodia": [outra]}), prosodia=[PROSODIA])
         self.assertEqual(achados, [])
@@ -133,7 +134,7 @@ class TesteDoComando(unittest.TestCase):
             codigo, texto = rodar([self.escrever(pasta, "mapa.json", mapa(ponto()))])
         self.assertEqual(codigo, 1)
         self.assertIn("PROBLEMAS: 0 (regras antigas)", texto)
-        self.assertIn("REGRAS NOVAS: 1 acusações (prosodia 1)", texto)
+        self.assertIn("REGRAS NOVAS: 2 acusações (ligacao 1, prosodia 1)", texto)
         self.assertIn(f"c1-p1: [prosodia] sem mapa de prosódia: {FRASE}", texto)
 
     def test_o_mapa_de_prosodia_e_lido_do_arquivo_roteiro_prosodia_json(self):

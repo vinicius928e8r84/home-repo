@@ -25,7 +25,7 @@ Um exemplo que o dono deu, para a direção e não para copiar:
 
 Cada frase escrita do roteiro tem um mapa de prosódia, que diz como ela soa:
 
-- as **ligações** e as reduções da fala corrida (connected speech): onde duas palavras se juntam, onde um som cai, "gonna", "'em". **É a única marca que o dono quer obrigatória; fica experimental até o gerador de prosódia (#235) marcar as ligações, porque nenhum prosodia.json de hoje tem `ligacoes`** (voto do dono de 17/12: "só precisa mesmo do Connected Speech");
+- as **ligações** e as reduções da fala corrida (connected speech): onde duas palavras se juntam, onde um som cai, "gonna", "'em". **É a única marca que o dono quer obrigatória, e reprova** (voto do dono de 17/12: "só precisa mesmo do Connected Speech"). O gerador (`fala_nativa --propor`, e o `alvos --propor`, que o chama) preenche `ligacoes`, `reducoes` e `contracoes` pelo texto da frase;
 - a **palavra forte**, uma ou duas por frase (desligada por padrão);
 - os **blocos**: os trechos que se dizem num fôlego, e a pausa entre eles (desligados por padrão);
 - a **entonação**: se a voz sobe ou desce no fim, e onde há pergunta, lista ou contraste (desligada por padrão);
@@ -36,7 +36,7 @@ Cada frase escrita do roteiro tem um mapa de prosódia, que diz como ela soa:
 O mapa nasce assim:
 
 1. Uma IA propõe o mapa, uma vez por roteiro, pela assinatura.
-2. `voz` confere por código as marcas que vierem (palavra forte que está na frase, blocos que a refazem, entonação e emoção da lista) e acusa, como experimental, a frase com ligação possível e nenhuma marcada. `voz --prosodia-completa` volta a exigir todas as marcas em toda frase (a chave que liga a palavra forte e as setas de entonação).
+2. `voz` confere por código as marcas que vierem (palavra forte que está na frase, blocos que a refazem, entonação e emoção da lista) e reprova a frase com ligação possível e nenhuma marcada. `voz --prosodia-completa` volta a exigir todas as marcas em toda frase (a chave que liga a palavra forte e as setas de entonação).
 3. O dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`.
 
 Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. Mudar o mapa depois de aprovado pede nova aprovação do dono.

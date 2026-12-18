@@ -311,7 +311,6 @@
     {
      "id": "ligacoes-marcadas",
      "issue": 235,
-     "experimental": true,
      "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_com_ligacao_sem_marca_reprova"
     }
    ],

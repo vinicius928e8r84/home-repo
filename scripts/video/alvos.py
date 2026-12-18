@@ -4,7 +4,7 @@ import re
 import sys
 
 from scripts.freios import saida_utf8
-from scripts.video import voz, voz_novas
+from scripts.video import fala_nativa, voz
 from scripts.video.voz_marcas import chave
 from scripts.video.voz_texto import Achado, palavras
 
@@ -76,8 +76,7 @@ def propor(entradas, dificeis=()):
     for entrada in entradas:
         frase = entrada.get("frase") or ""
         alvos = [{"palavra": palavra, "padrao": padrao} for padrao, palavra in candidatos(frase, entrada, dificeis)]
-        ligacoes = [list(par) for par in voz_novas.ligacoes_possiveis(frase)]
-        saida.append({**entrada, "alvos": entrada.get("alvos") or alvos, "ligacoes": entrada.get("ligacoes") or ligacoes})
+        saida.append({**fala_nativa.propor([entrada])[0], "alvos": entrada.get("alvos") or alvos})
     return saida
 
 

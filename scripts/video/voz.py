@@ -22,7 +22,7 @@ O mapa de prosódia mora em roteiro/prosodia.json, ao lado do mapa_fala.json (ou
   {"frase": "o texto exato", "forte": ["palavra forte"], "blocos": ["pedaço,", "pedaço."],
    "entonacao": "desce|sobe|pergunta|lista|contraste",
    "intencao": "segura|conversacional|expressiva|empolgada|ironica", "ligacoes": [["look", "at"]], "tela": "terminal"}
-Só a fala corrida (ligacoes: pares de palavras que ligam) é pedida por padrão: frase com ligação possível e nenhuma marcada é acusação experimental.
+Só a fala corrida (ligacoes: pares de palavras que ligam) é pedida por padrão: frase com ligação possível e nenhuma marcada reprova.
 Palavra forte, blocos, entonação e intenção ficam desligados; se vierem, são conferidos, e "--prosodia-completa" os exige em toda frase.
 Os blocos juntos refazem a frase inteira; "tela" é opcional. A chave "prosodia" dentro do mapa_fala.json não é lida. O caminho padrão é prosodia.json na pasta do mapa_fala.json. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
 Cada termo difícil é um item de "en.say" e leva "respell" (a dica) e "saida_segura" (outra forma de dizer a mesma coisa).
