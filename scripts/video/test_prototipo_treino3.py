@@ -1,3 +1,4 @@
+import importlib.util
 import asyncio
 import contextlib
 import io
@@ -8,6 +9,9 @@ import wave
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
+
+if not importlib.util.find_spec("PIL"):
+    raise unittest.SkipTest("sem PIL, o treino não é montado")
 
 from scripts.video.prototipo_kit import marcas
 from scripts.video.prototipo_kit import montar as kit

@@ -1,4 +1,8 @@
+import importlib.util
 import unittest
+
+if not importlib.util.find_spec("PIL"):
+    raise unittest.SkipTest("sem PIL, o treino não é montado")
 
 from scripts.video.prototipo_kit import montar as kit
 from scripts.video.prototipo_treino import preparar

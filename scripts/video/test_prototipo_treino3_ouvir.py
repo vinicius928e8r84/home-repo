@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import tempfile
 import threading
@@ -6,6 +7,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest import mock
+
+if not importlib.util.find_spec("PIL"):
+    raise unittest.SkipTest("sem PIL, o treino não é montado")
 
 from scripts.video import audio, transcricao
 from scripts.video.prototipo_treino3 import montar, ouvir, servidor
