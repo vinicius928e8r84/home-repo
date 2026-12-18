@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -9,12 +10,14 @@ from pathlib import Path
 from scripts.video.montar.exige_numpy import exige_numpy
 
 RAIZ = Path(__file__).resolve().parents[3]
-GRUPOS = "compressao,som,fundo,revelacao,dono"
+SILENCIO = '{"ditas": 0, "palavras": [], "erro_acustico": null, "frases": []}'
+GRUPOS = "compressao,som,fundo,revelacao,dono,regras,estilo"
 
 
 def rodar(video, pasta, paralelo):
+    Path(pasta, "ouvido.json").write_text(SILENCIO, encoding="utf-8")
     saida, relatorio = os.path.join(pasta, f"{paralelo}.json"), os.path.join(pasta, f"{paralelo}.md")
-    cmd = [sys.executable, "-m", "scripts.video", "conferir", video, "--so", GRUPOS, "--paralelo", str(paralelo), "--saida", saida, "--relatorio", relatorio, "--cache", os.path.join(pasta, f"cache{paralelo}")]
+    cmd = [sys.executable, "-m", "scripts.video", "conferir", video, "--so", GRUPOS, "--paralelo", str(paralelo), "--saida", saida, "--relatorio", relatorio, "--cache", os.path.join(pasta, f"cache{paralelo}"), "--ouvido", os.path.join(pasta, "ouvido.json")]
     feito = subprocess.run(cmd, cwd=RAIZ, capture_output=True, text=True, check=False, env={**os.environ, "PYTHONPATH": str(RAIZ)})
     return feito.returncode, feito.stdout, Path(saida).read_text(encoding="utf-8"), Path(relatorio).read_text(encoding="utf-8")
 
@@ -30,6 +33,8 @@ class RelatorioIgual(unittest.TestCase):
             em_sequencia, em_paralelo = rodar(video, pasta, 1), rodar(video, pasta, 3)
         self.assertEqual(em_sequencia, em_paralelo)
         self.assertIn("## dono", em_paralelo[3])
+        itens = [(i["grupo"], i["nome"]) for i in json.loads(em_paralelo[2])["itens"]]
+        self.assertEqual(len(itens), len(set(itens)))
 
 
 if __name__ == "__main__":

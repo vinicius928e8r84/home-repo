@@ -1,5 +1,6 @@
 import os
 import shutil
+import signal
 import subprocess
 import time
 from collections import namedtuple
@@ -57,6 +58,13 @@ def ler_mb(arquivo):
         return 0
 
 
+def matar_grupo(pid):
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+
+
 class Processo:
     def __init__(self, job, prefixo, app, pasta):
         self.job = job
@@ -66,7 +74,7 @@ class Processo:
         comando = [*prefixo, "/usr/bin/time", "-f", "%e %M", "-o", self.tempo, *app, "--saida", self.saida]
         self.inicio = time.monotonic()
         self.arquivo_de_erros = open(self.erros, "wb")
-        self.p = subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=self.arquivo_de_erros)
+        self.p = subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=self.arquivo_de_erros, start_new_session=True)
         self.pico_mb = 0
         self.fim = None
 
@@ -87,8 +95,9 @@ class Processo:
 
     def parar(self):
         if self.p.poll() is None:
-            self.p.terminate()
+            matar_grupo(self.p.pid)
         self.p.wait()
+        self.arquivo_de_erros.close()
 
     def resumo(self):
         segundos, kb = self.fim - self.inicio, 0
@@ -109,6 +118,12 @@ def comando_do_job(job, base, python, com_scope):
     scope = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={job.mem}"] if com_scope else []
     app = [python, "-m", "scripts.video", *base, "--so", ",".join(job.so), "--fase", job.fase, "--paralelo", "1"]
     return [*scope, "nice", "-n", "19"], app
+
+
+def motivo(codigo):
+    if codigo in (137, -9):
+        return f"terminou com código {codigo}: out of memory (morto por falta de memória)"
+    return f"terminou com código {codigo}"
 
 
 def abortar(rodando):
@@ -137,7 +152,7 @@ class Agenda:
             self.feitos[nome] = h
             if codigo not in (0, 1):
                 abortar(self.rodando)
-                raise ErroDeConferencia(f"o grupo {'+'.join(job.so)} ({nome}) terminou com código {codigo}: {' '.join(h.ultimas_linhas())}")
+                raise ErroDeConferencia(f"o grupo {'+'.join(job.so)} ({nome}) {motivo(codigo)}: {' '.join(h.ultimas_linhas())}")
 
     def disparar(self, limite):
         folga = self.amb.sistema()

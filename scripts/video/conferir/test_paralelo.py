@@ -69,10 +69,26 @@ class Plano(unittest.TestCase):
         self.assertEqual("ouvido", jobs[0].nome)
         self.assertEqual(["ouvido"], [j.nome for j in jobs if j.mem == "4G"])
 
-    def test_a_parte_de_imagem_de_regras_e_estilo_espera_a_amostra(self):
+    def test_a_parte_de_imagem_de_regras_e_estilo_e_um_job_so_e_espera_a_amostra(self):
         jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}
-        self.assertEqual(("amostra",), jobs["regras"].deps)
-        self.assertEqual(("amostra",), jobs["estilo"].deps)
+        self.assertEqual(("regras", "estilo"), jobs["telas"].so)
+        self.assertEqual(("amostra",), jobs["telas"].deps)
+        self.assertNotIn("regras", jobs)
+        self.assertNotIn("estilo", jobs)
+
+    def test_mutante_grupo_de_imagem_em_dois_jobs(self):
+        for querem in (TUDO, ("regras", "estilo"), ("estilo", "regras", "som")):
+            imagem = [g for j in paralelo_plano.planejar(querem) if j.fase == "imagem" for g in j.so if g in ("regras", "estilo")]
+            self.assertEqual(sorted(set(imagem)), sorted(imagem))
+
+    def test_regras_sozinha_ou_estilo_sozinho_tambem_vao_para_telas(self):
+        for g in ("regras", "estilo"):
+            jobs = {j.nome: j for j in paralelo_plano.planejar((g, "som"))}
+            self.assertEqual((g,), jobs["telas"].so)
+            self.assertEqual((g,), jobs["amostra"].so)
+
+    def test_a_revelacao_espera_o_fundo(self):
+        jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}
         self.assertEqual(("fundo",), jobs["revelacao"].deps)
 
     def test_revelacao_sozinha_nao_espera_ninguem(self):
@@ -94,7 +110,7 @@ class Fusao(unittest.TestCase):
 
     def test_mutante_ordem_da_fusao(self):
         jobs = paralelo_plano.planejar(("som", "regras", "fala", "fundo"))
-        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "regras": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
+        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "telas": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
         nomes = [i["nome"] for i in paralelo_plano.fundir(jobs, por_job, TUDO)]
         self.assertEqual(["s1", "r-imagem", "r-fala", "f-corte", "f-fala", "u"], nomes)
 
@@ -123,7 +139,7 @@ class Agenda(unittest.TestCase):
 
     def test_mutante_dependencia_ignorada(self):
         _, historico, _ = rodar(paralelo_plano.planejar(TUDO), 9)
-        for filho, pai in (("regras", "amostra"), ("estilo", "amostra"), ("revelacao", "fundo")):
+        for filho, pai in (("telas", "amostra"), ("revelacao", "fundo")):
             self.assertLess(historico.index(("fim", pai)), historico.index(("inicio", filho)))
 
     def test_todo_job_roda_uma_vez(self):
@@ -166,7 +182,7 @@ class Orquestra(unittest.TestCase):
         self.lancados = []
 
     def fabrica(self, quebrar=None, sem_arquivo=None):
-        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "dono": [("dono", "d")], "regras": [("regras", "borda")], "sincronia": [("sincronia", "s")], "estilo": [("estilo", "e")], "revelacao": [("revelacao", "r")]}
+        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")]}
 
         def criar(job, prefixo, app, pasta):
             self.lancados.append((job, prefixo, app))
@@ -195,7 +211,7 @@ class Orquestra(unittest.TestCase):
 
     def test_job_que_sai_com_erro_e_erro(self):
         with self.assertRaises(ErroDeConferencia):
-            self.correr(quebrar="regras")
+            self.correr(quebrar="telas")
 
     def test_cada_job_recebe_so_a_fase_e_a_memoria_dele(self):
         self.correr()
@@ -236,7 +252,7 @@ class Orquestra(unittest.TestCase):
             self.correr()
             with open(self.args.tempos, encoding="utf-8") as f:
                 dado = json.load(f)
-        self.assertEqual(9, len(dado["jobs"]))
+        self.assertEqual(8, len(dado["jobs"]))
         self.assertEqual(3, dado["paralelo"])
 
 

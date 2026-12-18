@@ -4,7 +4,8 @@ MEMORIA_PADRAO = "2G"
 MEMORIA_DO_OUVIDO = "4G"
 DO_OUVIDO = ("fala", "regras", "estilo", "prosodia", "soltas", "aprovado", "material", "animacoes", "visuais")
 LEVES = ("compressao", "som", "fala", "soltas")
-PESADAS = ("fundo", "dono", "regras", "sincronia", "estilo", "revelacao")
+PESADAS = ("dono", "telas", "sincronia", "revelacao")
+TELAS = ("regras", "estilo")
 
 
 @dataclass(frozen=True)
@@ -26,12 +27,14 @@ def planejar(querem):
         jobs.append(Job("ouvido", tuple(g for g in querem if g in DO_OUVIDO), "ouvido", MEMORIA_DO_OUVIDO))
     if "fundo" in querem:
         jobs.append(Job("fundo", ("fundo",), "imagem"))
-    if "regras" in querem or "estilo" in querem:
-        jobs.append(Job("amostra", ("regras",) if "regras" in querem else ("estilo",), "amostra"))
-    depende = {"regras": ("amostra",), "estilo": ("amostra",), "revelacao": ("fundo",) if "fundo" in querem else ()}
-    for g in PESADAS[1:]:
-        if g in querem:
-            jobs.append(Job(g, (g,), "imagem", deps=depende.get(g, ())))
+    telas = tuple(g for g in TELAS if g in querem)
+    if telas:
+        jobs.append(Job("amostra", telas[:1], "amostra"))
+    for g in PESADAS:
+        if g == "telas" and telas:
+            jobs.append(Job("telas", telas, "imagem", deps=("amostra",)))
+        elif g in querem:
+            jobs.append(Job(g, (g,), "imagem", deps=("fundo",) if g == "revelacao" and "fundo" in querem else ()))
     leves = tuple(g for g in querem if g in LEVES)
     if leves:
         jobs.append(Job("leves", leves, "imagem"))
