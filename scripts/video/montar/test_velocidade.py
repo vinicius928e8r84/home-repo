@@ -146,6 +146,7 @@ class NoFiltro(unittest.TestCase):
         self.assertEqual(aceleracao.diferenca_do_video(total / dur, total / dur + 0.005, 0.01), [])
 
 
+@exige_numpy
 class PlanoPedeAVelocidade(unittest.TestCase):
     def _plano_com(self, animar):
         from scripts.video.montar.plano import plano
