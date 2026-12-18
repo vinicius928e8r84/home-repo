@@ -13,14 +13,17 @@ if TEM_NUMPY or NO_CI:
         passada_imagem,
         test_aceleracao,
         test_bordas,
+        test_cinza,
         test_compressao,
         test_cortes,
         test_fala,
+        test_fim_de_take,
         test_fundo,
         test_mapa_e_motion,
         test_parada,
         test_pausa,
         test_passada,
+        test_recorte,
         test_revelacao,
         test_sincronia,
         test_som,
@@ -171,6 +174,14 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
         self.assertEqual(float(celulas.lidos([0, 0, 30]).max()), 1.0)
         self.rodar_todos(test_parada.Celulas, test_parada.SemMudanca, test_parada.SemPeca, test_parada.NoRelatorio)
+
+    def test_mutante_mao_do_dono_cortada_em_reta(self):
+        self.assertEqual(test_recorte.casos_errados(), [])
+        self.rodar_todos(test_recorte.Recorte, test_recorte.Trechos, test_recorte.Quadros, test_recorte.Conferir, test_cinza.QuadrosEmCinza)
+
+    def test_mutante_rosto_fora_do_lugar_no_fim_do_take(self):
+        self.assertEqual(test_fim_de_take.casos_errados(), [])
+        self.rodar_todos(test_fim_de_take.Medida, test_fim_de_take.Quadros, test_fim_de_take.Detectar, test_fim_de_take.Achar, test_fim_de_take.Conferir)
 
     def test_mutante_aceleracao_por_trecho_acima_do_teto_ou_toda_no_teto(self):
         caso = test_aceleracao.Trava("test_trechos_na_base_e_o_video_na_mesma_velocidade_passam")
