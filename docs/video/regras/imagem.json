@@ -19,13 +19,14 @@
     },
     {
      "id": "animacao-aprovada",
-     "issue": 213,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_animacao_aprovada.py::Mutantes.test_mutante_os_cinco_defeitos_reprovam_e_a_peca_certa_passa"
     },
     {
      "id": "material-presente",
-     "issue": 215,
-     "teste": null
+     "estado": "construída",
+     "teste": "scripts/video/test_material.py::Mutantes.test_mutante_os_defeitos_reprovam_o_montar_para_e_o_material_certo_passa"
     }
    ]
   },
@@ -72,8 +73,9 @@
     },
     {
      "id": "animacao-aprovada",
-     "issue": 213,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_animacao_aprovada.py::Mutantes.test_mutante_os_cinco_defeitos_reprovam_e_a_peca_certa_passa"
     },
     {
      "id": "nada-some",
@@ -100,8 +102,9 @@
    "travas": [
     {
      "id": "animacao-aprovada",
-     "issue": 213,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_animacao_aprovada.py::Mutantes.test_mutante_os_cinco_defeitos_reprovam_e_a_peca_certa_passa"
     },
     {
      "id": "montar-ritmo-das-pecas",
@@ -149,8 +152,9 @@
    "travas": [
     {
      "id": "animacao-aprovada",
-     "issue": 213,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_animacao_aprovada.py::Mutantes.test_mutante_os_cinco_defeitos_reprovam_e_a_peca_certa_passa"
     }
    ]
   },
@@ -172,8 +176,9 @@
     },
     {
      "id": "animacao-aprovada",
-     "issue": 213,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_animacao_aprovada.py::Mutantes.test_mutante_os_cinco_defeitos_reprovam_e_a_peca_certa_passa"
     }
    ]
   },
