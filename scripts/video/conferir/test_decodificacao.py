@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scripts.video.conferir import decodificacao
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import decodificacao
 
 L, A, TAXA = 6, 4, 10
 
@@ -34,12 +36,15 @@ class Compartilhada(unittest.TestCase):
         for j in range(round(inicio * taxa), self.total):
             yield j - round(inicio * taxa), quadro(j)
 
+    def fluxo(self, direto=None, taxa=TAXA, largura=L):
+        return decodificacao.Fluxo(direto or self.direto, self.video, taxa, self.pasta, largura, A)
+
     def escrever(self, direto=None):
         with mock.patch.object(decodificacao, "espaco_basta", return_value=True):
-            return decodificacao.escrever_e_repartir(direto or self.direto, self.video, TAXA, self.pasta, (L, A), L * A)
+            return decodificacao.escrever_e_repartir(self.fluxo(direto))
 
     def seguir(self, inicio=0.0):
-        return decodificacao.seguir(self.direto, self.video, TAXA, inicio, self.pasta, (L, A), L, A)
+        return decodificacao.seguir(self.fluxo(), inicio)
 
     def arquivos(self, sufixo):
         return list(Path(self.pasta).glob(f"cinza-*{sufixo}"))
@@ -151,7 +156,7 @@ class Compartilhada(unittest.TestCase):
     def test_trava_de_processo_morto_e_retomada(self):
         self.escrever().close()
         Path(self.arquivos(".trava")[0] if self.arquivos(".trava") else Path(self.pasta) / "x").unlink(missing_ok=True)
-        final_trava = decodificacao.caminhos(self.pasta, self.video, TAXA, (L, A))[2]
+        final_trava = self.fluxo().caminhos()[2]
         final_trava.write_text("999999999", encoding="utf-8")
         outro = self.escrever()
         self.assertIsNotNone(outro)
@@ -159,7 +164,7 @@ class Compartilhada(unittest.TestCase):
 
     def test_mutante_disco_sem_espaco_decodifica_direto_sem_gravar(self):
         with mock.patch.object(decodificacao, "espaco_basta", return_value=False):
-            self.assertIsNone(decodificacao.escrever_e_repartir(self.direto, self.video, TAXA, self.pasta, (L, A), L * A))
+            self.assertIsNone(decodificacao.escrever_e_repartir(self.fluxo()))
         self.assertEqual(os.listdir(self.pasta), [])
 
     def test_mutante_quem_comeca_no_meio_nao_segue_arquivo_parcial(self):
@@ -176,8 +181,8 @@ class Compartilhada(unittest.TestCase):
 
     def test_mutante_taxa_ou_formato_diferente_usa_outro_arquivo(self):
         list(self.escrever())
-        self.assertIsNone(decodificacao.seguir(self.direto, self.video, 5, 0.0, self.pasta, (L, A), L, A))
-        self.assertIsNone(decodificacao.seguir(self.direto, self.video, TAXA, 0.0, self.pasta, (L + 1, A), L + 1, A))
+        self.assertIsNone(decodificacao.seguir(self.fluxo(taxa=5), 0.0))
+        self.assertIsNone(decodificacao.seguir(self.fluxo(largura=L + 1), 0.0))
 
     def test_mutante_versao_do_ffmpeg_diferente_usa_outro_arquivo(self):
         list(self.escrever())

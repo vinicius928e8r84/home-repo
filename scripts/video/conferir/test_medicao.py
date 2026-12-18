@@ -9,9 +9,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts.video.conferir import medicao
-from scripts.video.conferir.base import ErroDeConferencia, Relatorio
-from scripts.video.montar.exige_numpy import exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import medicao
+    from scripts.video.conferir.base import ErroDeConferencia, Relatorio
 
 ORCAMENTOS = {"padrao": {"cpu_s": 10, "pico_mb": 500}, "total": {"cpu_s": 100}, "checagens": {"lenta.conferir_lenta": {"cpu_s": 60, "motivo": "decodifica o vídeo inteiro"}}}
 
@@ -24,6 +26,7 @@ def contexto():
     return SimpleNamespace(rel=medicao.RelatorioMedido())
 
 
+@exige_numpy
 class OrcamentoEscrito(unittest.TestCase):
     def test_o_arquivo_do_repositorio_carrega_e_todo_valor_acima_do_padrao_tem_motivo(self):
         dados = medicao.carregar()
@@ -45,6 +48,7 @@ class OrcamentoEscrito(unittest.TestCase):
             self.assertEqual(medicao.carregar(arquivo), ORCAMENTOS)
 
 
+@exige_numpy
 class Medida(unittest.TestCase):
     def test_a_checagem_registra_nome_tempo_cpu_e_pico(self):
         c = contexto()
@@ -112,6 +116,7 @@ class Medida(unittest.TestCase):
         self.assertEqual(len(c.rel.medicoes), 1)
 
 
+@exige_numpy
 class Estouro(unittest.TestCase):
     def test_dentro_do_orcamento_nao_acha_nada(self):
         self.assertEqual(medicao.estouros([medida("a.b", 10, 500), medida("lenta.conferir_lenta", 60)], ORCAMENTOS), [])
@@ -135,6 +140,7 @@ class Estouro(unittest.TestCase):
         self.assertIn("total da conferência: 110 s de CPU, orçamento de 100 s", achado)
 
 
+@exige_numpy
 class Encerrar(unittest.TestCase):
     def rodar(self, medicoes, destino=None):
         rel = medicao.RelatorioMedido()
@@ -169,6 +175,7 @@ class Encerrar(unittest.TestCase):
         self.assertEqual(medicao.encerrar(Relatorio(), lambda *_: self.fail("imprimiu")), 0)
 
 
+@exige_numpy
 class CodigoDeSaida(unittest.TestCase):
     def rodar(self, medicoes, falha=False):
         from scripts.video import cli
@@ -194,6 +201,7 @@ class CodigoDeSaida(unittest.TestCase):
         self.assertIn("ORÇAMENTO ESTOURADO", erro)
 
 
+@exige_numpy
 class SemMemoria(unittest.TestCase):
     def test_a_mensagem_diz_a_checagem_que_estava_rodando(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -232,6 +240,7 @@ class SemMemoria(unittest.TestCase):
             self.assertEqual(medicao.encerrar(rel, lambda *_: None), 3)
 
 
+@exige_numpy
 class PaiJuntaDeVerdade(unittest.TestCase):
     def test_as_medidas_dos_filhos_chegam_ao_relatorio_antes_de_apagar_a_pasta(self):
         from scripts.video.conferir import paralelo, paralelo_plano

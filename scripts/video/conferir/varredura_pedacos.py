@@ -22,8 +22,9 @@ def fronteiras(quadros, pedacos):
     return list(zip(cortes, cortes[1:] + [None]))
 
 
-def pedaco(video, janelas, trecho, destino, pasta=""):
+def pedaco(video, janelas, trecho, onde):
     ini, fim = trecho
+    destino, pasta = onde
     taxa = LIMITES["quadros"]["taxa"]
     permite = permite_as_janelas(janelas)
     inicio = max(ini - round(FOLGA_S * taxa), 0)
@@ -53,8 +54,8 @@ def juntar_pedaco(v, achados, destino):
         v.juntar(k, {"s": quadros[i], "nivel": nivel, "regioes": regioes, "vistos": vistos, "seta": seta})
 
 
-def lancar(video, janelas, trecho, destino, pasta=""):
-    pedido = json.dumps([str(video), janelas, list(trecho), destino, pasta])
+def lancar(video, janelas, trecho, onde):
+    pedido = json.dumps([str(video), janelas, list(trecho), list(onde)])
     return subprocess.Popen([sys.executable, "-m", "scripts.video.conferir.varredura_pedacos", pedido], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
@@ -77,7 +78,7 @@ def varrer_em_pedacos(video, janelas, pedacos, pasta=""):
     v = Varredura(permite_as_janelas(janelas))
     with tempfile.TemporaryDirectory() as pasta:
         destinos = [os.path.join(pasta, f"s{i}") for i in range(len(partes))]
-        esperar([lancar(video, janelas, trecho, destinos[i], pasta) for i, trecho in enumerate(partes)])
+        esperar([lancar(video, janelas, trecho, (destinos[i], pasta)) for i, trecho in enumerate(partes)])
         for destino in destinos:
             with open(destino + ".pkl", "rb") as arquivo:
                 total, achados = pickle.load(arquivo)
@@ -87,9 +88,9 @@ def varrer_em_pedacos(video, janelas, pedacos, pasta=""):
 
 
 def principal(pedido):
-    video, janelas, trecho, destino, pasta = json.loads(pedido)
+    video, janelas, trecho, (destino, pasta) = json.loads(pedido)
     janelas = None if janelas is None else [tuple(j) for j in janelas]
-    resultado = pedaco(video, janelas, trecho, destino + ".bin", pasta)
+    resultado = pedaco(video, janelas, trecho, (destino + ".bin", pasta))
     with open(destino + ".pkl", "wb") as arquivo:
         pickle.dump(resultado, arquivo)
 

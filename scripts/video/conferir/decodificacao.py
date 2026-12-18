@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -14,21 +15,33 @@ ESPERA_S = 0.05
 PARADO_S = 300
 LOTE = 32
 VARIAVEL = "CONFERIR_DECODIFICAR_UMA_VEZ"
+SOBRA = 1.2
 
 
 def ligada():
     return os.environ.get(VARIAVEL, "") not in ("", "0")
-SOBRA = 1.2
 
 
-def chave(video, taxa, forma):
-    texto = json.dumps([cache.identidade_do_arquivo(video), taxa, forma, cache.versao_do_ffmpeg()], sort_keys=True)
-    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:20]
+@dataclass(frozen=True)
+class Fluxo:
+    direto: object
+    video: str
+    taxa: float
+    pasta: str
+    largura: int
+    altura: int
 
+    @property
+    def tamanho(self):
+        return self.largura * self.altura
 
-def caminhos(pasta, video, taxa, forma):
-    base = Path(pasta) / f"cinza-{chave(video, taxa, forma)}"
-    return base.with_suffix(".gray"), base.with_suffix(".parcial"), base.with_suffix(".trava")
+    def chave(self):
+        texto = json.dumps([cache.identidade_do_arquivo(self.video), self.taxa, [self.largura, self.altura], cache.versao_do_ffmpeg()], sort_keys=True)
+        return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:20]
+
+    def caminhos(self):
+        base = Path(self.pasta) / f"cinza-{self.chave()}"
+        return base.with_suffix(".gray"), base.with_suffix(".parcial"), base.with_suffix(".trava")
 
 
 def vivo(pid):
@@ -48,10 +61,10 @@ def escritor_vivo(trava):
         return False
 
 
-def espaco_basta(pasta, video, taxa, tamanho):
+def espaco_basta(fluxo):
     try:
-        quadros = float(sondar(video)["format"]["duration"]) * taxa
-        return shutil.disk_usage(pasta).free > quadros * tamanho * SOBRA
+        quadros = float(sondar(fluxo.video)["format"]["duration"]) * fluxo.taxa
+        return shutil.disk_usage(fluxo.pasta).free > quadros * fluxo.tamanho * SOBRA
     except (OSError, KeyError, ValueError, TypeError):
         return False
 
@@ -75,13 +88,13 @@ def tomar_a_vez(trava):
     return True
 
 
-def escrever_e_repartir(direto, video, taxa, pasta, forma, tamanho):
-    final, parcial, trava = caminhos(pasta, video, taxa, forma)
-    Path(pasta).mkdir(parents=True, exist_ok=True)
-    if not espaco_basta(pasta, video, taxa, tamanho) or not tomar_a_vez(trava):
+def escrever_e_repartir(fluxo):
+    final, parcial, trava = fluxo.caminhos()
+    Path(fluxo.pasta).mkdir(parents=True, exist_ok=True)
+    if not espaco_basta(fluxo) or not tomar_a_vez(trava):
         return None
-    limpar_outros(pasta, final)
-    return escritor(direto(video, taxa, 0.0), final, parcial, trava)
+    limpar_outros(fluxo.pasta, final)
+    return escritor(fluxo.direto(fluxo.video, fluxo.taxa, 0.0), final, parcial, trava)
 
 
 def soltar_da_memoria(arquivo, gravado=False):
@@ -91,16 +104,20 @@ def soltar_da_memoria(arquivo, gravado=False):
     os.posix_fadvise(arquivo.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
 
 
+def gravar(fluxo, arquivo):
+    for k, quadro in fluxo:
+        arquivo.write(quadro.tobytes())
+        arquivo.flush()
+        if k % LOTE == LOTE - 1:
+            soltar_da_memoria(arquivo, True)
+        yield k, quadro
+
+
 def escritor(fluxo, final, parcial, trava):
     completo = False
     try:
         with open(parcial, "wb") as arquivo:
-            for k, quadro in fluxo:
-                arquivo.write(quadro.tobytes())
-                arquivo.flush()
-                if k % LOTE == LOTE - 1:
-                    soltar_da_memoria(arquivo, True)
-                yield k, quadro
+            yield from gravar(fluxo, arquivo)
         completo = True
     finally:
         if completo:
@@ -108,15 +125,6 @@ def escritor(fluxo, final, parcial, trava):
         else:
             Path(parcial).unlink(missing_ok=True)
         Path(trava).unlink(missing_ok=True)
-
-
-def seguir(direto, video, taxa, inicio, pasta, forma, largura, altura):
-    final, parcial, trava = caminhos(pasta, video, taxa, forma)
-    tamanho, k = largura * altura, round(inicio * taxa)
-    arquivo = abrir(final, parcial if inicio <= 0 else final)
-    if arquivo is None:
-        return None
-    return lendo(arquivo, final, trava, k, tamanho, (altura, largura), direto, video, taxa)
 
 
 def abrir(final, parcial):
@@ -128,29 +136,54 @@ def abrir(final, parcial):
     return None
 
 
-def lendo(arquivo, final, trava, k, tamanho, forma, direto, video, taxa):
+def seguir(fluxo, inicio):
+    final, parcial, trava = fluxo.caminhos()
+    arquivo = abrir(final, parcial if inicio <= 0 else final)
+    if arquivo is None:
+        return None
+    return lendo(fluxo, arquivo, round(inicio * fluxo.taxa))
+
+
+def terminou(arquivo, k, tamanho, final):
+    if not final.exists():
+        return None
     arquivo.seek(k * tamanho)
+    return not arquivo.read(tamanho)
+
+
+def depois_do_curto(fluxo, arquivo, k, visto):
+    final, _, trava = fluxo.caminhos()
+    arquivo.seek(k * fluxo.tamanho)
+    fim = terminou(arquivo, k, fluxo.tamanho, final)
+    if fim:
+        return "fim"
+    if fim is None and escritor_vivo(trava) and time.monotonic() - visto < PARADO_S:
+        time.sleep(ESPERA_S)
+    elif fim is None and not final.exists():
+        return "direto"
+    return "seguir"
+
+
+def quadro_lido(arquivo, k, dados, forma):
+    if k % LOTE == LOTE - 1:
+        soltar_da_memoria(arquivo)
+    return np.frombuffer(dados, np.uint8).reshape(forma)
+
+
+def lendo(fluxo, arquivo, k):
+    forma = (fluxo.altura, fluxo.largura)
+    arquivo.seek(k * fluxo.tamanho)
     visto = time.monotonic()
     with arquivo:
         while True:
-            dados = arquivo.read(tamanho)
-            if len(dados) == tamanho:
+            dados = arquivo.read(fluxo.tamanho)
+            if len(dados) == fluxo.tamanho:
                 visto = time.monotonic()
-                if k % LOTE == LOTE - 1:
-                    soltar_da_memoria(arquivo)
-                yield k, np.frombuffer(dados, np.uint8).reshape(forma)
+                yield k, quadro_lido(arquivo, k, dados, forma)
                 k += 1
                 continue
-            arquivo.seek(k * tamanho)
-            if final.exists():
-                if arquivo.read(tamanho):
-                    arquivo.seek(k * tamanho)
-                    continue
-                return
-            if escritor_vivo(trava) and time.monotonic() - visto < PARADO_S:
-                time.sleep(ESPERA_S)
-                continue
-            if final.exists():
-                continue
-            yield from ((k + j, q) for j, q in direto(video, taxa, k / taxa))
-            return
+            rumo = depois_do_curto(fluxo, arquivo, k, visto)
+            if rumo != "seguir":
+                break
+    if rumo == "direto":
+        yield from ((k + j, q) for j, q in fluxo.direto(fluxo.video, fluxo.taxa, k / fluxo.taxa))

@@ -3,7 +3,6 @@ import os
 import sys
 import threading
 import time
-from contextlib import contextmanager
 from pathlib import Path
 
 from scripts.video.conferir.base import ErroDeConferencia, Relatorio
@@ -33,13 +32,10 @@ def carregar(caminho=None):
 
 def rss_mb(pid):
     try:
-        with open(f"/proc/{pid}/status", encoding="utf-8") as arquivo:
-            for linha in arquivo:
-                if linha.startswith("VmRSS:"):
-                    return int(linha.split()[1]) / 1024
+        linhas = Path(f"/proc/{pid}/status").read_text(encoding="utf-8").splitlines()
+        return next((int(linha.split()[1]) / 1024 for linha in linhas if linha.startswith("VmRSS:")), 0.0)
     except (OSError, ValueError):
-        pass
-    return 0.0
+        return 0.0
 
 
 def filhos(pid):
