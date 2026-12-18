@@ -52,7 +52,7 @@ function montarEnvio() {
 function pedidoDoEnvio(envio) {
   return 'The owner reviewed ' + R.dados.arquivo + ' and sent ' + envio.pacote.notes.length +
     ' notes. Each note has the time, frame, kind (fix, taste, praise), an optional spot on the frame (fractions of width and height) and optional words. ' +
-    'Act on every note and account for every note number before reporting.\n\n' + envio.texto;
+    'First save them: python -m scripts.video revisar ' + R.dados.arquivo + ' --guardar. Then act on every note and account for every note number before reporting.\n\n' + envio.texto;
 }
 
 function mandarAoLavish(envio) {
