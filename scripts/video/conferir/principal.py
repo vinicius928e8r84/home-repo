@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import medicao, cache, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import medicao, memoria, cache, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -65,11 +65,11 @@ def etapa_do_som_e_da_fala_no_corte(c):
         medicao.checar(c, som.conferir_emendas, c)
         medicao.checar(c, corte_seco.conferir_corte_seco, c)
     if c.quer("regras"):
-        medicao.checar(c, bordas.conferir_bordas, c)
-        medicao.checar(c, ultima_palavra.conferir_ultima_palavra, c)
+        medicao.checar(c, memoria.guardar(bordas.conferir_bordas), c)
+        medicao.checar(c, memoria.guardar(ultima_palavra.conferir_ultima_palavra), c)
         medicao.checar(c, conferir_originais, c)
     if c.quer("sincronia"):
-        medicao.checar(c, sincronia.conferir_sincronia, c)
+        medicao.checar(c, memoria.guardar(sincronia.conferir_sincronia), c)
     if c.quer("fala"):
         medicao.checar(c, altura.conferir_altura, c)
         medicao.checar(c, aceleracao.conferir_aceleracao, c)
@@ -101,7 +101,7 @@ def etapa_do_corte(c):
             medicao.checar(c, telas.conferir_revelacao, c)
             medicao.checar(c, mapa_e_motion.conferir_mapa_e_motion, c, im)
             if c.quer("regras"):
-                medicao.checar(c, passada_parte.conferir_passadas, c, im)
+                medicao.checar(c, memoria.guardar(passada_parte.conferir_passadas), c, im)
         medicao.checar(c, telas.conferir_estilo_de_imagem, c, im)
         if c.quer("estilo"):
             medicao.checar(c, etiqueta.conferir_etiqueta, c)

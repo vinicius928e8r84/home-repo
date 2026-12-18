@@ -19,7 +19,8 @@ class RelatorioMedido(Relatorio):
         self.medicoes = []
 
 
-def carregar(caminho=ARQUIVO):
+def carregar(caminho=None):
+    caminho = caminho or ARQUIVO
     dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
     padrao = dados["padrao"]
     sem_motivo = [n for n, o in dados["checagens"].items() if (o.get("cpu_s", 0) > padrao["cpu_s"] or o.get("pico_mb", 0) > padrao["pico_mb"]) and not o.get("motivo", "").strip()]
