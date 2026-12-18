@@ -61,35 +61,43 @@ class MemoriaDoDono(unittest.TestCase):
         self.assertNotIn("out of memory", str(erro.exception))
 
 
+def esperar_morrer(pid):
+    limite = time.monotonic() + 5
+    while vivo(pid) and time.monotonic() < limite:
+        time.sleep(0.05)
+    return not vivo(pid)
+
+
+def ler_pid(arquivo):
+    with open(arquivo, encoding="utf-8") as f:
+        return int(f.read())
+
+
 @exige_numpy
 @unittest.skipUnless(os.path.isdir("/proc/self"), "precisa do /proc")
 class SemOrfaos(unittest.TestCase):
+    def correr(self, pasta, pid_arquivo):
+        codigos = {"dorme": DORME, "quebra": QUEBRA}
+        jobs = [paralelo_plano.Job("dorme", ("som",), "imagem"), paralelo_plano.Job("quebra", ("fundo",), "imagem")]
+
+        def iniciar(job):
+            return paralelo_exec.Processo(job, [], [sys.executable, "-c", codigos[job.nome], pid_arquivo], pasta)
+
+        ambiente = paralelo_exec.Ambiente(lambda: paralelo_exec.Folga(20000, 1.0, 8), lambda _: time.sleep(0.05))
+        inicio = time.monotonic()
+        with self.assertRaises(ErroDeConferencia):
+            paralelo_exec.executar(jobs, 2, iniciar, ambiente)
+        return time.monotonic() - inicio
+
     def test_grupo_que_quebra_nao_deixa_filho_vivo(self):
         with tempfile.TemporaryDirectory() as pasta:
             pid_arquivo = os.path.join(pasta, "dorme.pid")
-            codigos = {"dorme": DORME, "quebra": QUEBRA}
-            jobs = [paralelo_plano.Job("dorme", ("som",), "imagem"), paralelo_plano.Job("quebra", ("fundo",), "imagem")]
-
-            def iniciar(job):
-                return paralelo_exec.Processo(job, [], [sys.executable, "-c", codigos[job.nome], pid_arquivo], pasta)
-
-            inicio = time.monotonic()
             try:
-                with self.assertRaises(ErroDeConferencia):
-                    paralelo_exec.executar(jobs, 2, iniciar, paralelo_exec.Ambiente(lambda: paralelo_exec.Folga(20000, 1.0, 8), lambda _: time.sleep(0.05)))
-                self.assertLess(time.monotonic() - inicio, 20)
-                with open(pid_arquivo, encoding="utf-8") as arquivo:
-                    pid = int(arquivo.read())
-                limite = time.monotonic() + 5
-                while vivo(pid) and time.monotonic() < limite:
-                    time.sleep(0.05)
-                self.assertFalse(vivo(pid))
+                self.assertLess(self.correr(pasta, pid_arquivo), 20)
+                self.assertTrue(esperar_morrer(ler_pid(pid_arquivo)))
             finally:
-                if os.path.exists(pid_arquivo):
-                    with open(pid_arquivo, encoding="utf-8") as arquivo:
-                        sobra = int(arquivo.read())
-                    if vivo(sobra):
-                        os.kill(sobra, 9)
+                if os.path.exists(pid_arquivo) and vivo(ler_pid(pid_arquivo)):
+                    os.kill(ler_pid(pid_arquivo), 9)
 
 
 if __name__ == "__main__":
