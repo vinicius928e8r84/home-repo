@@ -58,6 +58,7 @@
     "limiar": 8,
     "limiar_baixo": 3,
     "alcance_do_cabelo": 8,
+    "alcance_da_mao": 60,
     "alcance": [
       760,
       420
