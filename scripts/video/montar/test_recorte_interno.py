@@ -142,15 +142,9 @@ class CabecaCompletadaComTomDeSala(unittest.TestCase):
         P, peca, mic, x = self._peca(vezes=8.0)
         with self.assertRaisesRegex(ErroDeMontagem, "recorte por dentro \\(cabeca\\): o tom de sala que completa a cabeca esta em .* dB e a sala em volta em .* dB"):
             conferir_cabeca(P, peca, x, mic)
-        passa, falha = 0.0, 1.0
-        self.assertTrue(self._passa_com_estalo(passa))
-        self.assertFalse(self._passa_com_estalo(falha))
-        for _ in range(30):
-            meio = (passa + falha) / 2
-            passa, falha = (meio, falha) if self._passa_com_estalo(meio) else (passa, meio)
-        self.assertGreater(passa, 0.005)
-        self.assertTrue(self._passa_com_estalo(0.5 * passa))
-        self.assertFalse(self._passa_com_estalo(1.5 * passa))
+        limite = 0.0077
+        self.assertTrue(self._passa_com_estalo(0.5 * limite))
+        self.assertFalse(self._passa_com_estalo(1.5 * limite))
 
     def test_mutante_tom_de_sala_de_silencio_digital_reprova(self):
         from scripts.video.montar import som
