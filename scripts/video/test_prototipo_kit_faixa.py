@@ -1,5 +1,9 @@
+import importlib.util
 import re
 import unittest
+
+if not importlib.util.find_spec("PIL"):
+    raise unittest.SkipTest("sem PIL, o kit não é montado")
 
 from scripts.video.prototipo_kit import montar
 from scripts.video.test_prototipo_kit import cena_do_kit, cena_modelo
@@ -37,7 +41,7 @@ class TestFaixaFlutuante(unittest.TestCase):
 
     def test_as_outras_frases_ficam_legiveis_e_o_fundo_escuro_existe(self):
         folha = self.web("faixa.css")
-        opacidades = dict(re.findall(r"^\.frase(\.\w+)? \{ opacity: ([.\d]+);", folha, re.M))
+        opacidades = dict(re.findall(r"^\.frase(\.\w+)? \{ opacity: ([.\d]+);", folha, re.MULTILINE))
         self.assertEqual(opacidades, {"": ".6", ".passou": ".45", ".agora": "1"})
         self.assertIn(".faixa.escura { --papel: #14130f;", folha)
 
@@ -93,7 +97,7 @@ class TestOQueCobrirNaPassadaLivre(unittest.TestCase):
         sem = cena_do_kit()
         del sem["cobrir"]
         with self.assertRaisesRegex(montar.KitInvalido, "tem 0 itens"):
-            montar.cena_do_kit(sem, cena_modelo(), [], {}, None)
+            montar.cena_do_kit(sem, cena_modelo(), ([], {}), None)
 
     def test_item_de_outro_ponto_repetido_ou_comprido_e_recusado(self):
         tres = [self.item(n) for n in range(3)]

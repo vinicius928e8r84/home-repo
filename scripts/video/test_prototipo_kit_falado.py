@@ -1,5 +1,9 @@
+import importlib.util
 import re
 import unittest
+
+if not importlib.util.find_spec("PIL"):
+    raise unittest.SkipTest("sem PIL, o kit não é montado")
 
 from scripts.video.prototipo_kit import marcas, montar
 from scripts.video.test_prototipo_kit import cena_do_kit, cena_modelo, frase
@@ -35,8 +39,8 @@ def cena_com(ponto):
 
 class TestPontoComOTextoDoKit(unittest.TestCase):
     def test_entra_sem_estar_no_treino_e_o_tempo_sai_do_ritmo_da_cena(self):
-        so_treino = montar.cena_do_kit(cena_do_kit(), cena_modelo(), [], {}, None)
-        pronta = montar.cena_do_kit(cena_com(falado()), cena_modelo(), [], {}, None)
+        so_treino = montar.cena_do_kit(cena_do_kit(), cena_modelo(), ([], {}), None)
+        pronta = montar.cena_do_kit(cena_com(falado()), cena_modelo(), ([], {}), None)
         novo = pronta["pontos"][1]
         self.assertEqual([p["id"] for p in pronta["pontos"]], ["c9-p1", "c9-p2"])
         self.assertEqual((novo["titulo"], novo["frases"][0]["difere"]), ("Give the prompt, out loud", []))
@@ -47,22 +51,22 @@ class TestPontoComOTextoDoKit(unittest.TestCase):
     def test_vale_no_lugar_do_ponto_do_treino_com_o_mesmo_id(self):
         modelo = cena_modelo()
         modelo["pontos"].append({"id": "c9-p2", "titulo": "Antigo", "ideia": "Cole.", "frases": [frase("c9-p2-f1", "So I call the skill by its name.")]})
-        pronta = montar.cena_do_kit(cena_com(falado()), modelo, [], {}, None)
+        pronta = montar.cena_do_kit(cena_com(falado()), modelo, ([], {}), None)
         self.assertEqual(pronta["pontos"][1]["titulo"], "Give the prompt, out loud")
         self.assertEqual([f["id"] for f in pronta["pontos"][1]["frases"]], ["c9-p2-d1"])
         sem_marca = cena_com(falado(texto_do_kit=False))
         with self.assertRaisesRegex(montar.KitInvalido, "c9-p2: as frases do kit não são as do treino"):
-            montar.cena_do_kit(sem_marca, modelo, [], {}, None)
+            montar.cena_do_kit(sem_marca, modelo, ([], {}), None)
 
     def test_deixa_com_palavra_fora_da_fala_e_recusada(self):
         cena = cena_com(falado(ancoras=["slash codebase + Lavish"]))
         with self.assertRaisesRegex(montar.KitInvalido, r"c9-p2: a deixa 'slash codebase \+ Lavish' tem palavra que não está na fala \(lavish\)"):
-            montar.cena_do_kit(cena, cena_modelo(), [], {}, None)
+            montar.cena_do_kit(cena, cena_modelo(), ([], {}), None)
 
     def test_sem_titulo_ou_ideia_e_recusado(self):
         for campo in ("titulo", "ideia"):
             with self.assertRaisesRegex(montar.KitInvalido, f"c9-p2: ponto com o texto do kit precisa de {campo}"):
-                montar.cena_do_kit(cena_com(falado(**{campo: ""})), cena_modelo(), [], {}, None)
+                montar.cena_do_kit(cena_com(falado(**{campo: ""})), cena_modelo(), ([], {}), None)
 
 
 class TestPromptFaladoDaCena9(unittest.TestCase):

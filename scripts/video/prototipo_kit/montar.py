@@ -4,6 +4,7 @@ import argparse
 import difflib
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -136,12 +137,10 @@ def pecas_do_mapa(pasta: Path) -> dict[int, dict]:
 
 def deixas(pontos: list[dict]) -> dict[int, dict]:
     saida = {}
-    for n, ponto in enumerate(pontos, 1):
-        for frase in ponto["frases"]:
-            for itens in frase["linhas"]:
-                for item in itens:
-                    if "peca" in item:
-                        saida[item["peca"]] = {"ponto": n, "deixa": " ".join(marcas.palavras(itens))}
+    linhas = [(n, itens) for n, ponto in enumerate(pontos, 1) for frase in ponto["frases"] for itens in frase["linhas"]]
+    for n, itens in linhas:
+        for item in (i for i in itens if "peca" in i):
+            saida[item["peca"]] = {"ponto": n, "deixa": " ".join(marcas.palavras(itens))}
     return saida
 
 
@@ -169,7 +168,8 @@ def cobrir_da_cena(cena: dict) -> list[dict]:
     return [{k: i[k] for k in ("id", "ponto", "texto")} for i in itens]
 
 
-def cena_do_kit(cena: dict, modelo: dict, tentativas: list[dict], extras: dict, mapa: dict | None) -> dict:
+def cena_do_kit(cena: dict, modelo: dict, apoio: tuple[list[dict], dict], mapa: dict | None) -> dict:
+    tentativas, extras = apoio
     proprios = {p["id"] for p in cena["pontos"] if p.get("texto_do_kit")}
     do_treino = [p for p in modelo["pontos"] if p["id"] not in proprios]
     ids = [p["id"] for p in do_treino]
@@ -221,12 +221,13 @@ def kit(base: dict, treino: dict, tentativas: list[dict], mapas: dict[int, dict]
     modelos = {c["cena"]: c for c in treino["cenas"]}
     saida = {k: v for k, v in base.items() if k not in ("cenas", "classes", "dicas")}
     saida["voz"] = treino.get("voz", "")
+    saida["mapas"] = os.environ.get("KIT_MAPAS") or saida.get("mapas", "")
     saida["classes"] = [{**c, "exemplo": marcas.linha(c["exemplo"])} for c in base["classes"]]
     saida["cenas"] = []
     for cena in base["cenas"]:
         if cena["cena"] not in modelos:
             raise KitInvalido(f"cena {cena['cena']}: não está no dados.json do treino")
-        saida["cenas"].append(cena_do_kit(cena, modelos[cena["cena"]], tentativas, base.get("dicas", {}), mapas.get(cena["cena"])))
+        saida["cenas"].append(cena_do_kit(cena, modelos[cena["cena"]], (tentativas, base.get("dicas", {})), mapas.get(cena["cena"])))
     return saida
 
 

@@ -96,26 +96,17 @@ def simples(linhas: list[str]) -> str:
     return " ".join(p for texto in linhas for p in palavras(linha(texto)))
 
 
-def classes(itens: list[dict]) -> set[int]:
-    achadas: set[int] = set()
-    for i in itens:
-        if "pausa" in i:
-            achadas.add(10)
-        if "seta" in i:
-            achadas.add(11)
-        if "t" not in i:
-            continue
-        if i.get("fraca"):
-            achadas.update((4, 9))
-        if i.get("forte"):
-            achadas.add(8)
-        if "elo" in i:
-            achadas.add(6 if len(i["elo"]) > 1 else 2)
-        tipos = {p[0] for p in i["p"]}
-        if "some" in tipos:
-            achadas.add(3)
-        if tipos & {"flap", "trava"}:
-            achadas.add(5)
-        if "tonica" in tipos:
-            achadas.add(7)
+def classes_do_item(i: dict) -> set[int]:
+    achadas = {n for chave, n in (("pausa", 10), ("seta", 11)) if chave in i}
+    if "t" not in i:
+        return achadas
+    achadas |= {n for chave, ns in (("fraca", (4, 9)), ("forte", (8,))) if i.get(chave) for n in ns}
+    if "elo" in i:
+        achadas.add(6 if len(i["elo"]) > 1 else 2)
+    tipos = {p[0] for p in i["p"]}
+    achadas |= {n for ok, n in (("some" in tipos, 3), (bool(tipos & {"flap", "trava"}), 5), ("tonica" in tipos, 7)) if ok}
     return achadas
+
+
+def classes(itens: list[dict]) -> set[int]:
+    return set().union(*(classes_do_item(i) for i in itens))

@@ -1,10 +1,14 @@
 import contextlib
+import importlib.util
 import io
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
+
+if not importlib.util.find_spec("PIL"):
+    raise unittest.SkipTest("sem PIL, o kit não é montado")
 
 from PIL import Image
 
@@ -145,14 +149,14 @@ class Montagem(unittest.TestCase):
         self.assertEqual(montar.diferencas("Okay, here.", "okay here"), [])
 
     def test_cena_junta_kit_e_treino(self):
-        pronta = montar.cena_do_kit(cena_do_kit(), cena_modelo(), [], {}, None)
+        pronta = montar.cena_do_kit(cena_do_kit(), cena_modelo(), ([], {}), None)
         ponto = pronta["pontos"][0]
         self.assertEqual((pronta["titulo"], pronta["primeira"], pronta["palavras"]), ("Run the skill", "c9-p1-f1", 15))
         self.assertEqual((ponto["titulo"], ponto["ideia"], pronta["tela"]), ("Onde você está", "Mostre a tela.", cena_modelo()["tela"]))
         em_ingles = cena_do_kit()
         em_ingles["tela"] = "Alt+Tab to VS Code."
         em_ingles["pontos"][0].update(titulo="Where you are", ideia="Show the screen.")
-        pronta = montar.cena_do_kit(em_ingles, cena_modelo(), [], {}, None)
+        pronta = montar.cena_do_kit(em_ingles, cena_modelo(), ([], {}), None)
         self.assertEqual((pronta["pontos"][0]["titulo"], pronta["pontos"][0]["ideia"], pronta["tela"]), ("Where you are", "Show the screen.", "Alt+Tab to VS Code."))
         self.assertEqual(ponto["frases"][0]["difere"], [{"treino": "i am", "kit": "i'm"}])
         self.assertEqual(ponto["frases"][1]["difere"], [{"treino": "i am going", "kit": "i'm gonna go"}])
@@ -163,32 +167,32 @@ class Montagem(unittest.TestCase):
         termo = {"frase": "c9-p1-f1", "audio": "voz/c9-novo.mp3", "ini": 0.1, "fim": 0.5, "palavra": "Okay", "texto": "Okay.", "respell": "oh-KAY", "tip": "", "prova": "new"}
         cena.update(titulo="Outro título", termos_do_kit=[termo])
         cena["pontos"][0].update(texto_do_kit=True, titulo="Novo", ideia="Nova ideia.")
-        pronta = montar.cena_do_kit(cena, cena_modelo(), [], {}, None)
+        pronta = montar.cena_do_kit(cena, cena_modelo(), ([], {}), None)
         self.assertEqual((pronta["titulo"], pronta["termos"], "termos_do_kit" in pronta), ("Outro título", [termo], False))
         self.assertGreater(pronta["ppm_modelo"], 0)
 
     def test_linha_longa_e_recusada(self):
         with self.assertRaisesRegex(montar.KitInvalido, "passa de 5 palavras"):
-            montar.cena_do_kit(cena_do_kit(linhas=["Okay, so I'm back on my real repo."]), cena_modelo(), [], {}, None)
+            montar.cena_do_kit(cena_do_kit(linhas=["Okay, so I'm back on my real repo."]), cena_modelo(), ([], {}), None)
 
     def test_ancora_fora_do_treino_e_recusada(self):
         with self.assertRaisesRegex(montar.KitInvalido, "âncora"):
-            montar.cena_do_kit(cena_do_kit(ancoras=["my fake repo"]), cena_modelo(), [], {}, None)
+            montar.cena_do_kit(cena_do_kit(ancoras=["my fake repo"]), cena_modelo(), ([], {}), None)
 
     def test_frase_que_nao_e_do_treino_e_recusada(self):
         outra = cena_do_kit()
         outra["pontos"][0]["frases"].pop()
         with self.assertRaisesRegex(montar.KitInvalido, "frases do kit"):
-            montar.cena_do_kit(outra, cena_modelo(), [], {}, None)
+            montar.cena_do_kit(outra, cena_modelo(), ([], {}), None)
 
     def test_peca_do_mapa_ganha_a_deixa_do_texto(self):
         mapa = {"pagina": "p2-c9.html", "inicio": "Título", "largura": 1920, "altura": 1080, "pecas": [{"nome": "Uma", "caixas": [[1, 2, 3, 4]]}, {"nome": "Duas", "caixas": [[5, 6, 7, 8]]}]}
-        pronta = montar.cena_do_kit(cena_do_kit(figura="mapa"), cena_modelo(), [], {}, mapa)
+        pronta = montar.cena_do_kit(cena_do_kit(figura="mapa"), cena_modelo(), ([], {}), mapa)
         self.assertEqual(pronta["mapa"]["pecas"][0], {"nome": "Uma", "caixas": [[1, 2, 3, 4]], "ponto": 1, "deixa": "to Claude."})
         self.assertEqual(pronta["mapa"]["pecas"][1], {"nome": "Duas", "caixas": [[5, 6, 7, 8]]})
         self.assertEqual((pronta["mapa"]["pagina"], pronta["mapa"]["inicio"]), ("p2-c9.html", "Título"))
         with self.assertRaisesRegex(montar.KitInvalido, "cena 9: não há página do mapa desta cena"):
-            montar.cena_do_kit(cena_do_kit(figura="mapa"), cena_modelo(), [], {}, None)
+            montar.cena_do_kit(cena_do_kit(figura="mapa"), cena_modelo(), ([], {}), None)
 
     def pastas(self, raiz, base):
         treino = raiz / "treino"
@@ -287,7 +291,7 @@ class BlocoD(unittest.TestCase):
                     self.assertTrue(p.get("rosto_porque"), p["id"])
 
     def test_as_cenas_do_mapa_apontam_para_o_mapa_no_tldraw(self):
-        self.assertEqual(KIT["mapas"], "http://100.76.91.52:8091/mapas-todas/tldraw/")
+        self.assertEqual(KIT["mapas"], "http://192.0.2.10:8091/mapas-todas/tldraw/")
         self.assertEqual([t for t, _ in KIT["mapa_teclas"]][:3], ["→", "←", "Alt+→"])
         self.assertIn("?reset=1", KIT["mapa_nota"])
         for n in (11, 12):
