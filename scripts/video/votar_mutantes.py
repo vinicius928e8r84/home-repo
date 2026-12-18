@@ -21,7 +21,7 @@ DEFEITOS = {
     "roteiro": {
         "página sem o resultado do voz": (("data-voz-resultado ", ""),),
         "voz com acusações": (('data-acusacoes="0"', 'data-acusacoes="393"'),),
-        "sha256 do mapa quebrado": (('e4f7fb"', 'e4f7f"'),),
+        "sha256 do mapa quebrado": (('dcaec34"', 'dcaec3"'),),
     },
 }
 

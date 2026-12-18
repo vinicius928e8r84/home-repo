@@ -49,7 +49,7 @@ Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, per
 | `soltas` | As falas fora do roteiro que ficam: perguntas, comentários, o crédito dito. Fala fora do roteiro não sai sem decisão registrada (trava `fala-solta-decidida`, #222). Cada uma com o texto, o tempo no original e a frase do roteiro que vem antes dela | `nada-some`; `candidatas`, que passa a achar as tentativas dela; o pedido do garimpo |
 | `animacoes` | As animações que o dono aprovou, cada uma presa a uma `deixa` (as palavras da fala em que ela entra), com o que mostra, de onde veio, o tempo mínimo na tela (`min_s`), o tempo que a última peça fica antes de sair (`assenta_s`) e os arquivos de que precisa (`materiais`, cada um com sha256). A revelação do mapa de uma cena também é uma animação: no lugar de `min_s`, ela diz quantas `pecas` tem | `animacao-aprovada`, `material-presente` |
 | `visuais` | O que uma fala cita e pede imagem: a logo do produto citado (só na primeira citação de cada cena; nas seguintes, pelo menos uma com visual variado), a demonstração do produto explicado, a peça de crédito | `visual-da-mencao`, `material-presente` |
-| `remocoes` | O que o dono mandou tirar. `alvo` é `lista/id`, ou `falas/<n>` para uma fala da edição aprovada | Todas: o que está aqui não reprova |
+| `remocoes` | O que o dono mandou tirar. `alvo` é `lista/id`, `falas/<n>` para uma fala da edição aprovada, ou `mapa-e-motion/cena-<n>` para uma cena de mapa que o dono manda ficar só com a revelação ou só com o motion (`mapa-e-motion`) | Todas: o que está aqui não reprova |
 
 ## O que o editor faz com ele
 
@@ -67,6 +67,15 @@ A lista de cortes da parte ganha, em cada peça que cumpre uma entrada, a chave 
 `python -m scripts.video conferir <video> --so aprovado --aprovado roteiro/aprovado.json`: o leitor (`scripts/video/aprovado.py`) reprova a entrada sem `fonte` ou com `fonte` que não existe, e a trava `nada-some` procura cada fala da edição aprovada e de `soltas` no vídeo. A busca é por transcrição do Whisper, que erra, e já deu falso positivo num vídeo aprovado; por isso a `nada-some` é **experimental** (`"experimental": true` no registro, como a #222): a fala que falta aparece como "experimental: reprovaria" e não muda o código de saída. O leitor continua reprovando. Antes, uma vez: `conferir --congelar --aprovado roteiro/aprovado.json` transcreve a edição aprovada e grava o arquivo de `falas` com o sha256 do vídeo; depois não transcreve de novo. `candidatas --soltas roteiro/aprovado.json` acha as tentativas das soltas.
 
 Cada solta pode trazer `no_corte_3`, o tempo (mm:ss.cc) em que ela está na edição aprovada. O congelamento grava, em `soltas` do arquivo de falas, as palavras que o Whisper ouviu ali (do tempo até a duração de `original`, com 0,2 s de folga). A solta passa se o vídeo novo traz o texto do dono **ou** essas palavras: o Whisper erra o mesmo som do mesmo jeito nos dois vídeos ("existential questions" sai "crease extension"), e sem isso o próprio corte 3 reprovaria. Sem `no_corte_3`, ou sem palavras ouvidas naquele tempo, vale só o texto do dono.
+
+### As travas `material-presente` e `animacao-aprovada`
+
+`python -m scripts.video conferir <video> --parte partes/<parte>.json --aprovado roteiro/aprovado.json --so material,animacoes`.
+
+- **`material`**: cada arquivo de `materiais` de `animacoes` e `visuais` existe e tem o sha256 gravado (sha256 vazio conta como ausente), e cada fonte do padrão de edição está instalada (`fc-list`) ou em `scripts/video/fontes-tipo/`; a Shantell Sans só conta quando a parte tem `motions`. A mesma conferência roda no `montar` quando o json da parte diz onde está o arquivo (`"aprovado": "roteiro/aprovado.json"`, na raiz do json, relativo à `--raiz`); sem essa chave o `montar` só confere as fontes. Ela roda antes de qualquer etapa que gere vídeo (`preparar`, `regras`, `plano`, `lista` e `folha` ficam livres): se falta algo, ele para, diz o arquivo, onde é usado e o `de_onde`, e sai com erro. Não há substituição.
+- **`animacoes`**: a peça que cumpre um item de `animacoes` leva, na parte, a chave `aprovado` com `animacoes/<id>`: em cada item de `motions` e em `revelar` de uma cena (`"aprovado": "animacoes/revelacao-what-it-is"`). O `montar` aceita a chave e confere que ela é `animacoes/<id>` ou `visuais/<id>`. Peça com chave e sem desenho no vídeo reprova.
+
+O item que está em `remocoes` não reprova. A `animacao-aprovada` é **experimental** até o dono calibrar (aparece como "experimental: reprovaria" e não muda o código de saída); a `material-presente` reprova de verdade. A deixa é achada por palavras parecidas (o Whisper escreve "Potato, Laura 10" onde se diz "Poteto, Lauren Tan"): vale a deixa com metade das palavras, na ordem.
 
 ## Quando o arquivo cresce
 

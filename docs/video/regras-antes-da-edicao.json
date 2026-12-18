@@ -47,7 +47,7 @@
    "id": "frase-curta",
    "etapa": "roteiro",
    "vezes": 1,
-   "frase": "Frase de até umas 25 palavras, uma ideia por frase; frase comprida eu não consigo gravar.",
+   "frase": "Frases curtas ajudam, mas não ao ponto de simplificar e perder a complexidade do roteiro: sem frase telegráfica nem lista falada, sem teto de palavras; só a frase muito longa sem pausa (acima do p90 da fala dele) é acusada, e a regra nunca manda cortar uma ideia.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -59,7 +59,11 @@
      "issue": 233,
      "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_sem_pausa_acima_do_p90_reprova"
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "Sem teto duro de palavras; o fôlego sem pausa acima do p90 dele é o único acusado."
+   }
   },
   {
    "id": "contracao-como-eu-falo",
@@ -83,7 +87,7 @@
    "id": "palavra-que-eu-nunca-diria",
    "etapa": "roteiro",
    "vezes": 1,
-   "frase": "Nada de agent fleet, fleet ou swarm: é sempre software factory.",
+   "frase": "O roteiro tem a minha voz inteira: as palavras que eu uso, o jeito que eu explico, o formato das frases, não só duas palavras proibidas; e é software factory em vez de agent fleet, fleet ou swarm.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -94,8 +98,18 @@
      "id": "voz-do-roteiro",
      "issue": 233,
      "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_palavra_que_ele_nunca_diria_reprova"
+    },
+    {
+     "id": "perfil-de-voz",
+     "issue": 233,
+     "experimental": true,
+     "teste": "scripts/video/test_voz_perfil.py::PerfilDaParte.test_mutante_perfil_da_parte_reprova"
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "Fleet e swarm ficam como um caso da lista de trocas; a regra passa a ser a voz dele em números (#233)."
+   }
   },
   {
    "id": "meu-termo-fica",
@@ -232,7 +246,7 @@
    "id": "duas-rodadas-de-roteiro",
    "etapa": "processo",
    "vezes": 2,
-   "frase": "O roteiro nasce do meu áudio, um worker, até duas rodadas.",
+   "frase": "O roteiro nasce da minha ideia, do meu input e do contexto que eu dou nos meus prompts falados, e o áudio comanda; a IA rascunha dali, não do zero, em até duas rodadas.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -243,8 +257,17 @@
      "id": "rodadas-do-roteiro",
      "issue": 238,
      "teste": "scripts/video/test_rodadas.py::Mutantes.test_mutante_terceira_rodada_de_uma_parte_reprova"
+    },
+    {
+     "id": "rodada-nasce-do-audio",
+     "issue": 238,
+     "teste": "scripts/video/test_rodadas.py::Mutantes.test_mutante_rodada_sem_o_audio_e_o_contexto_dele_reprova"
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "Toda rodada registra o áudio e o contexto de onde nasceu; continuam até 2 rodadas."
+   }
   },
   {
    "id": "comentario-de-roteiro-vira-trava",
@@ -273,7 +296,7 @@
    "id": "prosodia-marcada",
    "etapa": "prosodia",
    "vezes": 3,
-   "frase": "No shadowing, focar na prosódia, na palavra tônica e na emoção, com o connected speech marcado.",
+   "frase": "Na prosódia só o connected speech é obrigatório (ligação, letra muda, contração); o ponto da palavra forte e as setas de entonação ficam desligados, com uma chave para ligar.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -288,9 +311,14 @@
     {
      "id": "ligacoes-marcadas",
      "issue": 235,
-     "teste": null
+     "experimental": true,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_frase_com_ligacao_sem_marca_reprova"
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "As marcas obrigatórias são só as da fala corrida; as outras ficam atrás de --prosodia-completa."
+   }
   },
   {
    "id": "pronuncia-das-palavras-chave",
@@ -409,7 +437,7 @@
    "id": "cola-legivel",
    "etapa": "teleprompter",
    "vezes": 2,
-   "frase": "Deixar a nossa cola mais fácil de ler, com mais espaçamento, as frases no máximo em duas linhas.",
+   "frase": "Não há mais cola separada: valem o treino, o mapa mostrado por cena e a faixa flutuante embaixo da câmera. A faixa mostra o ponto inteiro em 3 a 6 linhas, em letra legível, e não aparece na gravação.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -417,17 +445,22 @@
    },
    "travas": [
     {
-     "id": "cola-duas-linhas",
+     "id": "faixa-legivel",
      "issue": 236,
-     "teste": null
+     "experimental": true,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_ponto_que_nao_cabe_na_faixa_reprova"
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "A regra da cola vira a da faixa legível; a parte de ficar fora do OBS só se prova no PC."
+   }
   },
   {
    "id": "tela-aponte-marque",
    "etapa": "teleprompter",
    "vezes": 3,
-   "frase": "Cada ponto mostra o que está na tela, para onde eu aponto e o que eu marco ou clico, com o print de verdade.",
+   "frase": "No mapa de fala cada ponto mostra a tela, e no lugar de texto tem quadradinhos e setas numerados sobre a miniatura dela, mostrando onde eu aponto, marco ou clico, para eu não ter de ler muito.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -439,13 +472,17 @@
      "issue": 236,
      "teste": null
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "O mapa de fala mostra marcadores visuais, não frases (#236, ainda a construir)."
+   }
   },
   {
    "id": "mapa-de-gravacao-em-ingles",
    "etapa": "teleprompter",
    "vezes": 2,
-   "frase": "Os mapas têm que ser em inglês porque o vídeo vai ser em inglês.",
+   "frase": "Todo artefato do vídeo é em inglês: roteiro, mapa, faixa, kit, treino e as páginas Lavish do vídeo; a conversa do chief com ele também, em inglês simples. O código e os docs do repo ficam em português.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -455,15 +492,19 @@
     {
      "id": "mapa-em-ingles",
      "issue": 236,
-     "teste": null
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_texto_em_portugues_reprova"
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "A parte do mapa de fala e do roteiro é conferida por código; faixa, kit e treino ficam com o #236."
+   }
   },
   {
    "id": "tudo-aberto-para-gravar",
    "etapa": "teleprompter",
    "vezes": 3,
-   "frase": "No fim abra o tldraw pra mim já no mapa certo, a cola do lado e o VS Code já no exemplo.",
+   "frase": "A mesa de gravação: no monitor 1 só a tela que grava (o mapa ou o VS Code); no monitor 2 o OBS para eu me ver, o treino embaixo e uma aba do mapa de fala; a faixa flutua sobre o monitor 1, embaixo da câmera, e não aparece no OBS.",
    "data": "2026-12-17",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
@@ -475,59 +516,28 @@
      "issue": 236,
      "teste": null
     }
-   ]
+   ],
+   "ajuste": {
+    "issue": 253,
+    "decisao": "O checklist antes de gravar do kit usa esse arranjo; só se prova no PC (#236)."
+   }
   },
   {
-   "id": "mapa-em-partes-tela-cheia",
-   "etapa": "mapa-tldraw",
-   "vezes": 3,
-   "frase": "Cada parte do mapa em tela cheia, 100%, sem eu precisar ficar arrastando as bordas.",
+   "id": "reducoes-faladas",
+   "etapa": "roteiro",
+   "vezes": 1,
+   "frase": "Os roteiros usam as reduções naturais da fala dele: wanna, gonna, gotta, lemme, kinda, sorta, gimme, outta, lotta e, só no jeito casual, dunno; as palavras técnicas e o /codebase-design ficam exatos.",
    "data": "2026-12-17",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
-    "secao": "Mapa no tldraw"
+    "arquivo": "https://github.com/vinicius928e8r84/home-repo/issues/233",
+    "secao": "comentário do dono de 17/12 sobre as reduções da fala"
    },
    "travas": [
     {
-     "id": "quadro-tela-cheia",
-     "issue": 237,
-     "teste": null
-    }
-   ]
-  },
-  {
-   "id": "mapa-com-a-forca-do-motion",
-   "etapa": "mapa-tldraw",
-   "vezes": 3,
-   "frase": "No motion é muito mais bonito, as cores mais vivas; quando volta para o tldraw parece que perde a força.",
-   "data": "2026-12-17",
-   "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
-    "secao": "Mapa no tldraw"
-   },
-   "travas": [
-    {
-     "id": "paleta-do-mapa",
-     "issue": 237,
-     "teste": null
-    }
-   ]
-  },
-  {
-   "id": "mapa-revela-com-a-fala",
-   "etapa": "mapa-tldraw",
-   "vezes": 3,
-   "frase": "O mapa acontece gradativamente, enquanto eu falo, e não de uma vez.",
-   "data": "2026-12-17",
-   "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/garimpo-antes-da-edicao-1712.md",
-    "secao": "Mapa no tldraw"
-   },
-   "travas": [
-    {
-     "id": "peca-do-mapa-tem-fala",
-     "issue": 237,
-     "teste": null
+     "id": "fala-reduzida",
+     "issue": 233,
+     "experimental": true,
+     "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_forma_cheia_que_ele_diria_reduzida_reprova"
     }
    ]
   }

@@ -7,6 +7,7 @@ from scripts.video import (
     candidatas,
     candidatas_entrada,
     comentarios,
+    decisao,
     folhas,
     folhas_imagem,
     inventario,
@@ -26,8 +27,9 @@ from scripts.video.montar.uso import USO as USO_DE_MONTAR
 from scripts.video.observa import uso as observar_uso
 
 USO = "python -m scripts.video"
-DO_LACO = {"comentarios": comentarios, "portao": portao, "rascunho": rascunho, "rodadas": rodadas}
+DO_LACO = {"comentarios": comentarios, "decisao": decisao, "portao": portao, "rascunho": rascunho, "rodadas": rodadas}
 AJUDA_DO_LACO = {
+    "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
     "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
     "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
     "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",

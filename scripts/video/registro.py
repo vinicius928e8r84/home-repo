@@ -33,7 +33,7 @@ OBRIGATORIOS = {
     "comentario": ("nivel", "texto"),
     "envio": ("link", "degrau"),
     "regra": ("destino",),
-    "rodada": ("rodada", "saiu", "respondeu", "comentarios"),
+    "rodada": ("rodada", "saiu", "respondeu", "comentarios", "audio", "contexto"),
     "sessao": ("worker", "modelo", "horas", "tokens"),
     "pedido": ("modelo", "caminho", "custo_usd"),
     "presenca": ("horas", "fonte"),

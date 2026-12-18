@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import aceleracao, altura, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fundo, imagem, nada_some, ouvidos, ouvir, passada_parte, solta_parte, som, sincronia, take_limpo, telas, ultima_palavra, varredura
+from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "aprovado")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais")
 
 
 @dataclass
@@ -80,11 +80,15 @@ def etapa_do_corte(c):
     else:
         etapa_do_som_e_da_fala_no_corte(c)
     solta_parte.etapa_do_corte(c)
+    if c.quer("dono"):
+        recorte.conferir_recorte(c)
+        fim_de_take.conferir_fim_de_take(c)
     if c.quer("regras") or c.quer("estilo"):
         im = c.lembrar("imagem", lambda: imagem.amostrar(c.video, imagem.provas_da_parte(c.parte), 6))
         if c.parte is not None:
             telas.conferir_telas(c, im)
             telas.conferir_revelacao(c)
+            mapa_e_motion.conferir_mapa_e_motion(c, im)
             if c.quer("regras"):
                 passada_parte.conferir_passadas(c, im)
         telas.conferir_estilo_de_imagem(c, im)
@@ -134,7 +138,7 @@ def etapa_da_fala(c, op):
         else:
             c.rel.sem_medida("estilo", "legenda: blocos, texto e destaque", f"não achei {ass}; rode montar legendas ou passe --legendas")
     if c.quer("estilo"):
-        c.rel.sem_medida("estilo", "6 pausa de 0,5 s depois da frase âncora", "a construir (issue #208): o roteiro não marca qual frase é âncora")
+        pausa.conferir_pausa(c, ouvido)
     if c.quer("prosodia"):
         trechos = ouvidos.conferir_prosodia(c, ouvido, medidas, mapa)
         if op.trechos_saida:
@@ -142,15 +146,30 @@ def etapa_da_fala(c, op):
     return ouvido
 
 
+def sem_aprovado(c):
+    for grupo, nome in (("aprovado", "nada some: as falas aprovadas estão no vídeo"), ("material", material_presente.NOME), ("animacoes", animacao_aprovada.NOME), ("visuais", visual_da_mencao.NOME)):
+        if c.quer(grupo):
+            c.rel.sem_medida(grupo, nome, "passe --aprovado roteiro/aprovado.json")
+
+
 def etapa_do_aprovado(c, op, ouvido):
     if not op.aprovado:
-        c.rel.sem_medida("aprovado", "nada some: as falas aprovadas estão no vídeo", "passe --aprovado roteiro/aprovado.json")
-        return
+        return sem_aprovado(c)
     try:
         lido = aprovado.ler(op.aprovado)
     except ValueError as erro:
         raise ErroDeConferencia(str(erro)) from erro
-    nada_some.conferir_nada_some(c, ouvido or ouvir.ouvido(c.video, (), op.threads, op.ouvido), lido)
+    if c.quer("material"):
+        material_presente.conferir_material(c, lido)
+    if not any(c.quer(g) for g in ("aprovado", "animacoes", "visuais")):
+        return
+    ouvido = ouvido or ouvir.ouvido(c.video, (), op.threads, op.ouvido)
+    if c.quer("aprovado"):
+        nada_some.conferir_nada_some(c, ouvido, lido)
+    if c.quer("animacoes"):
+        animacao_aprovada.conferir_animacoes(c, ouvido, lido)
+    if c.quer("visuais"):
+        visual_da_mencao.conferir_visuais(c, ouvido, lido)
 
 
 def conferir(video, op):
@@ -161,7 +180,7 @@ def conferir(video, op):
     ouvido = None
     if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia") or (c.parte is not None and c.quer("soltas")):
         ouvido = etapa_da_fala(c, op)
-    if c.quer("aprovado"):
+    if any(c.quer(g) for g in ("aprovado", "material", "animacoes", "visuais")):
         etapa_do_aprovado(c, op, ouvido)
     return c.rel
 
