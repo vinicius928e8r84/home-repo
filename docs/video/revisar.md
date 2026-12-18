@@ -2,6 +2,13 @@
 
 O dono assiste ao vídeo e deixa notas no segundo, no quadro, no ponto da tela e na fala exatos. As notas se juntam enquanto ele assiste; no fim, "Send notes" manda todas ao agente.
 
+**Toda versão nova vai ao dono só por esta página.** Não se monta outro player, outra página de comparação nem se manda o mp4 solto. Fechou a versão, é este caminho:
+
+1. O `montar` (`final`, `tudo`), ao terminar o vídeo inteiro, imprime o comando exato: `revisar <novo.mp4> --antes <versão anterior> --notas <notas do dono sobre a anterior>`. A anterior é a versão `-vN` menor mais próxima na mesma pasta; as notas são o `feedback-dono-<parte>-v<N>-*.md` mais recente de `video-dados/retro-respostas/`.
+2. Rode esse comando; ele abre a página no servidor do chief.
+3. O dono manda as notas; elas são guardadas sozinhas, sem ninguém copiar: `revisar <mp4 que ele viu> --guardar` lê o que o Lavish recebeu e grava `video-dados/retro-respostas/feedback-dono-<parte>-<versão>-<ddmm>.md` (títulos Concrete fixes, Taste, Praise; itens `N. m:ss–m:ss "fala": texto`), o formato que a retro lê e que o `--notas` reabre. O texto que a página manda ao agente já pede esse passo. Rodar `revisar` de uma versão nova com `--antes` guarda antes as notas pendentes da anterior, se ainda não estiverem em arquivo. Sem Lavish ligado: `--guardar-de <arquivo ou ->` com o texto copiado da página.
+4. Antes de avisar que a versão está pronta, rode `python -m scripts.video entregar <novo.mp4>` (trava `revisar-antes-do-dono`, em [`travas/edicao.md`](travas/edicao.md)): recusa, dizendo o comando, se não há página dessa versão, se ela foi gerada de outro arquivo, se não compara com a anterior ou se abriu sem as notas da anterior.
+
 ```
 python -m scripts.video revisar <video.mp4> [--antes <versão anterior.mp4>] [--notas <notas.md | notas.json>] [--palavras <ouvido.json>] [--legendas <legendas.ass>]
 ```
