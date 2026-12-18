@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from scripts.video.conferir import base, cache
 from scripts.video.conferir.base import ErroDeConferencia, Relatorio, atraso_do_som, decodificar_som, nivel_db, sondar
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.parte import Parte
@@ -37,7 +38,16 @@ class Conferencia:
         return self.lembrar("voz", lambda: self.estereo().mean(axis=1))
 
     def db(self):
-        return self.lembrar("db", lambda: nivel_db(self.voz()))
+        return self.lembrar("db", self.db_guardado)
+
+    def db_guardado(self):
+        import numpy as np
+
+        pasta = getattr(self.op, "cache", "")
+        if not pasta:
+            return nivel_db(self.voz())
+        dados = ("db", atraso_do_som(self.sonda()), cache.assinatura_do_codigo(base))
+        return np.array(cache.lembrar_json(pasta, cache.identidade_do_audio(self.video), dados, lambda: nivel_db(self.voz()).tolist()), dtype=np.float64)
 
     def duracao(self):
         return float(self.sonda()["format"]["duration"])

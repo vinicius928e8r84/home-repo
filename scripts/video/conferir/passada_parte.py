@@ -1,5 +1,5 @@
 from scripts.video import regras
-from scripts.video.conferir import passada, passada_imagem
+from scripts.video.conferir import cache, conteudo, imagem as modulo_imagem, passada, passada_imagem
 from scripts.video.conferir.base import LIMITES
 
 GRUPO = "regras"
@@ -11,11 +11,24 @@ def registrar(c):
     return c.rel.trava_experimental if regras.experimental(TRAVA) else c.rel.trava
 
 
-def juntar_imagem(c, imagem, emendas):
+def rostos_das_emendas(c, imagem, emendas):
     achar = passada_imagem.detector()
-    for e in emendas:
-        e["rosto"] = passada_imagem.enquadramento_da_emenda(c.video, imagem, e, achar)
-        e["achados"] = e["achados"] + (e["rosto"] or [])
+    return [passada_imagem.enquadramento_da_emenda(c.video, imagem, e, achar) for e in emendas]
+
+
+def rostos_guardados(c, imagem, emendas):
+    pasta = getattr(getattr(c, "op", None), "cache", "")
+    if not pasta:
+        return rostos_das_emendas(c, imagem, emendas)
+    assinatura = cache.assinatura_do_codigo(passada_imagem, modulo_imagem)
+    dados = ("rostos", [e["t"] for e in emendas], list(imagem.get("classes", [])), assinatura)
+    return cache.lembrar_json(pasta, conteudo.identidade_do_video(c.video), dados, lambda: rostos_das_emendas(c, imagem, emendas))
+
+
+def juntar_imagem(c, imagem, emendas):
+    for e, rosto in zip(emendas, rostos_guardados(c, imagem, emendas)):
+        e["rosto"] = rosto
+        e["achados"] = e["achados"] + (rosto or [])
     return emendas
 
 

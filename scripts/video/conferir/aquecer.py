@@ -27,6 +27,7 @@ def aquecer_a_fala(c, op):
         destino = som_final(c.parte, Path(pasta) / "som-final.m4a")
         mapa = tuple(op.prosodia) or principal.mapa_do_roteiro(c.parte)
         ouvir.ouvido_guardado(destino, mapa, op)
+        Conferencia(destino, op).db()
 
 
 def aquecer_o_video(c):
