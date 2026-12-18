@@ -6,6 +6,7 @@ from scripts.video.montar.exige_numpy import NO_CI
 TEM = all(importlib.util.find_spec(m) for m in ("numpy", "cv2", "PIL"))
 
 if TEM or NO_CI:
+    import cv2
     import numpy as np
 
     from scripts.video.mapa import sem_aviso
@@ -38,6 +39,11 @@ def mapa_sem_aviso():
 class Conferir(unittest.TestCase):
     def nota(self, q):
         return sem_aviso.pontuacao(q, sem_aviso.modelo())
+
+    def test_mutante_aviso_reescalado_como_no_video_reprova(self):
+        q = com_aviso(mapa_sem_aviso(), 1819, 1044)
+        q = cv2.resize(cv2.resize(q, (1280, 720)), (1920, 1080))
+        self.assertGreaterEqual(self.nota(q), sem_aviso.LIMIAR)
 
     def test_o_modelo_e_o_aviso_do_tldraw_recortado_dos_quadros_da_v5(self):
         self.assertEqual(sem_aviso.modelo().shape, (30, 94))
