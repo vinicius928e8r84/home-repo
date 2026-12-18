@@ -1,0 +1,121 @@
+import json
+from statistics import median
+
+from scripts.video import fala
+from scripts.video.conferir.base import LIMITES
+from scripts.video.montar.base import dizer
+
+FOLGA_DO_ALVO = 5
+
+
+def _grupo(P, t):
+    return [{"palavra": w["w"], "inicio": w["s"], "fim": w["e"]} for w in P.palavras_do(t)]
+
+
+def palavras_por_minuto_do_trecho(P, t):
+    grupo = _grupo(P, t)
+    segundos = fala.tempo_de_fala(grupo)
+    return len(grupo) / (segundos / 60) if segundos > 0 else None
+
+
+def palavras_por_minuto(P, velocidades=None):
+    velocidades = velocidades or [t["velocidade"] for t in P.trechos]
+    palavras, segundos = 0, 0.0
+    for t, v in zip(P.trechos, velocidades):
+        grupo = _grupo(P, t)
+        palavras += len(grupo)
+        segundos += fala.tempo_de_fala(grupo) / v
+    return round(palavras / (segundos / 60)) if segundos > 0 else None
+
+
+def _por_trecho(P, velocidades):
+    saida = []
+    for t, v in zip(P.trechos, velocidades):
+        ppm = palavras_por_minuto_do_trecho(P, t)
+        saida.append(None if ppm is None else ppm * v)
+    return saida
+
+
+def regra_ritmo(P):
+    teto = LIMITES["fala"]["ppm_maximo"]
+    vels = [t["velocidade"] for t in P.trechos]
+    viol = [f"trecho {t['i'] + 1} (cena {t['cena']}): a fala corre a {round(p)} palavras por minuto a {v:.2f} vez a gravação, teto {teto}" for t, v, p in zip(P.trechos, vels, _por_trecho(P, vels)) if p is not None and p > teto + 1e-9]
+    if viol:
+        viol.append("`montar ritmo` propõe a velocidade de cada trecho")
+    return viol, palavras_por_minuto(P), propor(P)
+
+
+def _tabela(p):
+    linhas = ["| Trecho | Cena | Palavras/min na gravação | Velocidade hoje | Velocidade proposta | Palavras/min no final |", "|---|---|---|---|---|---|"]
+    for r in p["trechos"]:
+        linhas.append(f"| {r['trecho']} | {r['cena']} | {r['ppm_gravado'] or '-'} | {r['atual']:.2f} | {r['proposta']:.2f}{'' if r['proposta'] == r['atual'] else ' *'} | {r['ppm_final'] or '-'} |")
+    return linhas
+
+
+def texto_do_ritmo(achado):
+    viol, ppm, p = achado
+    teto = LIMITES["fala"]["ppm_maximo"]
+    txt = ["## Regra 7: ritmo da fala depois da velocidade", "",
+           f"As palavras de cada trecho contra o tempo de fala dele (sem as pausas longas) dividido pela velocidade, com a mesma conta do `conferir` (`fala.tempo_de_fala`) e o mesmo teto de {teto} palavras por minuto, por trecho.", ""]
+    txt += [f"- VIOLAÇÃO: {x}" for x in viol] or ["Nenhuma violação."]
+    txt += ["", f"Medido: {ppm if ppm is not None else 'sem fala'} palavras por minuto no vídeo todo.", ""]
+    if p["trechos"]:
+        txt += ["Velocidade proposta para cada trecho (* = muda; o trecho lento e chapado vai mais rápido, até o teto, sem passar de "
+                f"{p['alvo']} palavras por minuto, com a mediana até {p['mediana_maxima']:.2f} e degrau de até {p['degrau']:.2f} entre vizinhos da mesma cena):", ""] + _tabela(p) + [""]
+    return txt
+
+
+def _centesimos(x):
+    return int(x * 100 + 1e-6)
+
+
+def _limitar_a_mediana(v, maxima, desejo):
+    v = list(v)
+    while v and median(v) > maxima + 1e-9:
+        acima = [i for i, x in enumerate(v) if x > maxima + 1e-9]
+        v[min(acima, key=lambda i: (v[i], desejo[i]))] = maxima
+    return v
+
+
+def _suavizar(v, cenas, degrau):
+    v = list(v)
+    for ordem in (range(1, len(v)), range(len(v) - 2, -1, -1)):
+        vizinho = -1 if ordem.step == 1 else 1
+        for i in ordem:
+            if cenas[i] == cenas[i + vizinho]:
+                v[i] = min(v[i], v[i + vizinho] + degrau)
+    return v
+
+
+def velocidades_propostas(P):
+    pd, alvo = P.pd, LIMITES["fala"]["ppm_maximo"] - FOLGA_DO_ALVO
+    teto, mediana, degrau = pd.regras.aceleracao_teto, pd.regras.aceleracao_mediana, pd.regras.aceleracao_degrau
+    desejo = []
+    for t in P.trechos:
+        ppm = palavras_por_minuto_do_trecho(P, t)
+        desejo.append(teto if ppm is None else _centesimos(alvo / ppm) / 100)
+    brutas = [min(teto, d) for d in desejo]
+    em_centesimos = [_centesimos(x) for x in _limitar_a_mediana(brutas, mediana, desejo)]
+    suaves = _suavizar(em_centesimos, [t["cena"] for t in P.trechos], _centesimos(degrau))
+    return [x / 100 for x in suaves], alvo
+
+
+def propor(P):
+    novas, alvo = velocidades_propostas(P)
+    atuais = [t["velocidade"] for t in P.trechos]
+    ppm_hoje, ppm_novo = _por_trecho(P, atuais), _por_trecho(P, novas)
+    linhas = [{"trecho": t["i"] + 1, "cena": t["cena"], "inicio": t["inicio"], "ppm_gravado": None if a is None else round(a / v), "atual": v, "proposta": n, "ppm_final": None if b is None else round(b)}
+              for t, v, n, a, b in zip(P.trechos, atuais, novas, ppm_hoje, ppm_novo)]
+    ajustes = [{"trecho": r["trecho"], "inicio": r["inicio"], "muda": {"velocidade": r["proposta"]}} for r in linhas if abs(r["proposta"] - r["atual"]) >= 0.005]
+    return {"alvo": alvo, "teto": LIMITES["fala"]["ppm_maximo"], "mediana_maxima": P.pd.regras.aceleracao_mediana, "degrau": P.pd.regras.aceleracao_degrau,
+            "ppm_antes": palavras_por_minuto(P), "ppm_depois": palavras_por_minuto(P, novas), "velocidade_minima": min(novas, default=None), "velocidade_maxima": max(novas, default=None),
+            "mediana": median(novas) if novas else None, "trechos": linhas, "ajustes": ajustes}
+
+
+def ritmo(P):
+    p = propor(P)
+    P.trab.mkdir(parents=True, exist_ok=True)
+    (P.trab / "ritmo.json").write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+    dizer(f"ritmo: {p['ppm_antes']} palavras por minuto hoje, {p['ppm_depois']} com {len(p['ajustes'])} velocidades novas (de {p['velocidade_minima']} a {p['velocidade_maxima']} vez a gravação, "
+          f"mediana {p['mediana']}; alvo {p['alvo']}, teto {p['teto']}) -> {P.trab / 'ritmo.json'}; cole `ajustes` na lista de cortes")
+    return 0

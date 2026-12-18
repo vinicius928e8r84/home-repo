@@ -12,7 +12,7 @@ if TEM_NUMPY or NO_CI:
 
 def parte(*velocidades, base=1.09):
     from scripts.video.montar.test_portadas import _padrao
-    trechos = [{"i": i, "cena": 1, **({} if v is None else {"velocidade": v})} for i, v in enumerate(velocidades)]
+    trechos = [{"i": i, "cena": i + 1, **({} if v is None else {"velocidade": v})} for i, v in enumerate(velocidades)]
     return SimpleNamespace(pd=_padrao(ritmo__velocidade=base), trechos=trechos)
 
 
@@ -37,7 +37,7 @@ class Trava(unittest.TestCase):
     def test_mutante_um_trecho_a_1_31_reprova(self):
         itens = self.conferir([1.09, 1.31, 1.09], 1.16)
         self.assertEqual([i["estado"] for i in itens], ["falha", "ok"])
-        self.assertIn("trecho 2 (cena 1): 1.31 vez a gravação, teto 1.30", itens[0]["detalhes"][0])
+        self.assertIn("trecho 2 (cena 2): 1.31 vez a gravação, teto 1.30", itens[0]["detalhes"][0])
 
     def test_mutante_tudo_a_1_30_reprova_pela_mediana(self):
         itens = self.conferir([1.3, 1.3, 1.3], 1.3)

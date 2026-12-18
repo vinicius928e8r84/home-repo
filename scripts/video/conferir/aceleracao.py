@@ -25,9 +25,9 @@ def conferir_aceleracao(c):
         c.rel.sem_medida(GRUPO, nome, "sem a lista de cortes (--parte) não sei a velocidade de cada trecho")
         return
     P = c.parte
-    teto, mediana = aceleracao.limites(P)
+    teto, mediana, degrau = aceleracao.limites(P)
     vels = aceleracao.velocidades(P)
-    c.rel.trava(GRUPO, f"{nome}: nenhum trecho acima de {teto:.2f} vez e a mediana até {mediana:.2f}", aceleracao.julgar(vels, teto, mediana), aceleracao.resumo(vels))
+    c.rel.trava(GRUPO, f"{nome}: nenhum trecho acima de {teto:.2f} vez, a mediana até {mediana:.2f} e degrau de até {degrau:.2f} entre vizinhos da mesma cena", aceleracao.julgar(vels, teto, mediana, degrau), aceleracao.resumo(vels))
     declarada = velocidade_declarada(P)
     real = velocidade_do_video(c)
     c.rel.trava(GRUPO, "o vídeo corre a velocidade que a lista de cortes diz", diferenca_do_video(declarada, real, LIMITES["fala"]["aceleracao_media_tolerancia"]),

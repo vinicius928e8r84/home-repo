@@ -14,7 +14,7 @@
 - Legenda igual à fala, palavra por palavra, com a palavra forte do mapa em destaque, e cada bloco em uma linha só, dentro da largura livre e com 1,1 s na tela, ou 0,8 s sem pausa (`legenda-uma-linha`, abaixo).
 - Nenhum anúncio de tomada sobrou; nenhum quadro preto nem imagem congelada (imagem inteira igual por 2 s ou mais, com o rosto no canto do mapa também).
 - Ritmo: a imagem não passa do limiar de tela do dono sem mudar, e cada peça do mapa entra na palavra dela. A troca da legenda não conta como mudança (`tela-parada`, #211, mede no vídeo pronto; o `montar` já recusa pelo plano, `montar-tela-parada`).
-- Velocidade: até 165 palavras por minuto, aceleração por trecho (`aceleracao-por-trecho`, #251: o teto e a mediana em [`limiares.md`](../limiares.md)), e a faixa de tom da voz igual à da gravação.
+- Velocidade: até 185 palavras por minuto, aceleração por trecho (`aceleracao-por-trecho`, #251: o teto e a mediana em [`limiares.md`](../limiares.md)), e a faixa de tom da voz igual à da gravação.
 - Cada regra em vigor de [`estilo.md`](../estilo.md).
 - O relatório de prosódia do vídeo: palavras fortes acertadas, trechos monótonos, pausas, e os 10 trechos para o ouvido do dono.
 

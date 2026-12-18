@@ -7,7 +7,7 @@ def velocidades(P):
 
 
 def limites(P):
-    return P.pd.regras.aceleracao_teto, P.pd.regras.aceleracao_mediana
+    return P.pd.regras.aceleracao_teto, P.pd.regras.aceleracao_mediana, P.pd.regras.aceleracao_degrau
 
 
 def acima_do_teto(vels, teto):
@@ -23,8 +23,13 @@ def mediana_alta(vels, mediana):
     return [f"a mediana dos {len(vels)} trechos é {m:.2f} vez a gravação; a base só pode ser um pouco mais rápida (até {mediana:.2f}), o teto vale só onde a fala cabe"]
 
 
-def julgar(vels, teto, mediana):
-    return acima_do_teto(vels, teto) + mediana_alta(vels, mediana)
+def degraus_altos(vels, degrau):
+    return [f"trechos {a[0]} e {b[0]} (cena {a[1]}): a velocidade pula de {a[2]:.2f} para {b[2]:.2f}, degrau de {abs(b[2] - a[2]):.2f}, máximo {degrau:.2f} dentro da cena"
+            for a, b in zip(vels, vels[1:]) if a[1] == b[1] and abs(b[2] - a[2]) > degrau + 1e-9]
+
+
+def julgar(vels, teto, mediana, degrau=None):
+    return acima_do_teto(vels, teto) + mediana_alta(vels, mediana) + ([] if degrau is None else degraus_altos(vels, degrau))
 
 
 def resumo(vels):
@@ -35,15 +40,15 @@ def resumo(vels):
 
 
 def regra_aceleracao(P):
-    teto, mediana = limites(P)
+    teto, mediana, degrau = limites(P)
     vels = velocidades(P)
-    return julgar(vels, teto, mediana), resumo(vels), (teto, mediana)
+    return julgar(vels, teto, mediana, degrau), resumo(vels), (teto, mediana, degrau)
 
 
 def texto_da_aceleracao(achado):
-    viol, linha, (teto, mediana) = achado
+    viol, linha, (teto, mediana, degrau) = achado
     txt = ["## Regra 6: aceleração por trecho", "",
-           f"Nenhum trecho passa de {teto:.2f} vez a gravação, e a mediana dos trechos fica perto da base (até {mediana:.2f}): o teto vale só onde a fala cabe, não no vídeo todo. "
+           f"Nenhum trecho passa de {teto:.2f} vez a gravação, e a mediana dos trechos fica perto da base (até {mediana:.2f}): o teto vale só onde a fala cabe, não no vídeo todo. Entre dois trechos da mesma cena a velocidade muda até {degrau:.2f}, para não dar salto audível. "
            "A velocidade de cada trecho é o campo `velocidade` da lista de cortes; sem ele vale `ritmo.velocidade` do padrão.", ""]
     txt += [f"- VIOLAÇÃO: {x}" for x in viol] or ["Nenhuma violação."]
     return txt + ["", f"Medido: {linha}.", ""]
