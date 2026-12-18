@@ -5,7 +5,7 @@ import sys
 from collections import Counter
 
 from scripts.freios import saida_utf8
-from scripts.video import voz
+from scripts.video import acustica, audio, fatias_corte, voz
 from scripts.video.voz_texto import Achado
 
 REGRA = "treino-com-fatias"
@@ -14,9 +14,11 @@ JEITOS = ("neutra", "enfatica", "emotiva")
 TOLERANCIA_S = 0.02
 USO = """Gera e confere as fatias 1 a 6 do áudio modelo de cada frase do treino (dados.json do treino).
 
-O áudio de cada frase é cortado pelo alinhamento das palavras (campo "cortes", um corte entre cada par de palavras), sem partir palavra:
+O áudio de cada frase é cortado no vale de energia entre cada par de palavras (campo "cortes"), sem partir palavra:
 1 palavra (uma fatia por palavra), 2 trios de palavras, 3 bloco (os "blocos" do mapa de prosódia), 4 a frase isolada, 5 as palavras fortes,
 6 a mesma frase em três jeitos (neutra, enfatica, emotiva: "jeitos" na frase, cada um com um áudio que existe).
+O corte reprova só se cair em áudio com voz: a energia no corte fica mais de 6 dB acima do ponto mais baixo entre o meio das duas palavras
+(o limite do Whisper não é verdade: o vale pode ficar dentro dele). Frase do mapa que é a junção de frases seguidas do dados.json vale.
 A conferência recebe o mapa de fala (--mapa): toda frase de toda cena dele precisa estar no dados.json, com áudio, o tempo de cada palavra
 e as seis fatias; a cena que falta é dita pelo número ("faltou a cena 12").
 Com --gravar, grava em cada frase o campo "fatias" (1 a 5) no arquivo dado. Sai com 0 sem acusação e com 1 quando há alguma."""
@@ -66,13 +68,12 @@ def _defeitos_do_tempo(frase):
         return ["cortes não separam cada par de palavras, em ordem"]
     if any(p["fim"] <= p["inicio"] for p in ps) or any(b["inicio"] < a["fim"] - TOLERANCIA_S for a, b in zip(ps, ps[1:])):
         return ["o tempo das palavras não cresce"]
-    partidas = [i for i in range(1, len(ps)) if not ps[i - 1]["fim"] - TOLERANCIA_S <= cortes[i] <= ps[i]["inicio"] + TOLERANCIA_S]
-    return [f"o corte {i} parte a palavra '{ps[i]['t']}' ou a anterior" for i in partidas[:1]]
+    return []
 
 
-def _defeitos_da_frase(frase, pasta):
-    audio = frase.get("audio")
-    if not audio or not os.path.isfile(os.path.join(pasta, audio)):
+def _defeitos_da_frase(frase, pasta, energia):
+    audio_do_modelo = frase.get("audio")
+    if not audio_do_modelo or not os.path.isfile(os.path.join(pasta, audio_do_modelo)):
         return ["sem o áudio modelo"]
     if not frase.get("palavras") or not frase.get("cortes"):
         return ["sem o tempo de cada palavra"]
@@ -81,6 +82,10 @@ def _defeitos_da_frase(frase, pasta):
     defeitos = _defeitos_do_tempo(frase)
     if defeitos:
         return defeitos
+    tempos, db = energia(os.path.join(pasta, audio_do_modelo))
+    em_voz = fatias_corte.cortes_em_voz(frase, tempos, db)[:1]
+    if em_voz:
+        return [f"o corte {i} cai em áudio com voz, dentro de '{frase['palavras'][i]['t']}' ou da anterior" for i in em_voz]
     fatias = gerar(frase)
     defeitos = [f"sem a fatia {n} ({nome})" for n, nome in ((3, "bloco"), (5, "palavras fortes")) if not fatias["bloco" if n == 3 else "fortes"]]
     jeitos = frase.get("jeitos") or {}
@@ -88,15 +93,28 @@ def _defeitos_da_frase(frase, pasta):
     return defeitos
 
 
-def conferir(dados, esperadas, pasta):
-    por_texto = {" ".join(f["texto"].split()): f for _, f in _frases(dados)}
+def _por_texto(dados):
+    cenas = {}
+    for cena, frase in _frases(dados):
+        cenas.setdefault(cena, []).append(frase)
+    achadas = {}
+    for grupo in cenas.values():
+        for de in range(len(grupo)):
+            for ate in range(de + 1, min(de + 3, len(grupo)) + 1):
+                achadas.setdefault(" ".join(" ".join(f["texto"] for f in grupo[de:ate]).split()), grupo[de:ate])
+    return achadas
+
+
+def conferir(dados, esperadas, pasta, energia=None):
+    energia = energia or fatias_corte.energia_do_audio
+    por_texto = _por_texto(dados)
     cenas_do_dados = {cena for cena, _ in _frases(dados)}
     achados = [Achado(f"c{cena}", REGRA, f"faltou a cena {cena}: nenhuma frase dela está no dados.json do treino") for cena in sorted({c for c, _, _ in esperadas} - cenas_do_dados)]
     for cena, onde, texto in esperadas:
         if cena not in cenas_do_dados:
             continue
-        frase = por_texto.get(" ".join(texto.split()))
-        defeitos = ["frase fora do dados.json do treino"] if frase is None else _defeitos_da_frase(frase, pasta)
+        frases = por_texto.get(" ".join(texto.split()))
+        defeitos = ["frase fora do dados.json do treino"] if frases is None else [d for f in frases for d in _defeitos_da_frase(f, pasta, energia)]
         achados += [Achado(onde, REGRA, f"{defeito}: {texto}") for defeito in defeitos]
     audios = Counter(f.get("audio") for _, f in _frases(dados))
     achados += [Achado("dados.json", REGRA, f"mais de uma frase usa o mesmo áudio ({audio}): não dá para ouvir uma frase isolada") for audio, vezes in audios.items() if audio and vezes > 1]
@@ -129,7 +147,11 @@ def main(argv=None):
         sys.stderr.write(f"fatias: {erro}\n")
         return 2
     esperadas = esperadas_do_mapa(mapa)
-    achados = conferir(dados, [(c, o, t) for c, o, t in esperadas], os.path.dirname(os.path.abspath(argumentos.dados)))
+    try:
+        achados = conferir(dados, esperadas, os.path.dirname(os.path.abspath(argumentos.dados)))
+    except (acustica.ErroAcustico, audio.ErroDeAudio) as erro:
+        sys.stderr.write(f"fatias: {erro}\n")
+        return 2
     if argumentos.gravar:
         for _, frase in _frases(dados):
             if _defeitos_do_tempo(frase) == [] and frase.get("cortes"):

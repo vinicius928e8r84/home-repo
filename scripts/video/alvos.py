@@ -21,8 +21,9 @@ Cada frase leva "alvos": [{"palavra": "callers", "padrao": "vowel-precision"}], 
 sentence-stress, final-consonants, vowel-precision, grammatical-endings, pitch-variation.
 O código acha pelo texto os candidatos: consoante final antes de pausa, final -ed ou -s, palavra forte (campo "forte" da entrada).
 Frase com candidato e sem alvos reprova; alvo com palavra que não está na frase ou com padrão fora da lista também.
-Com --propor ARQUIVO, grava as entradas com "alvos" e "ligacoes" propostos pelo código, para o dono aprovar; com --dificeis LISTA (a saída
-de palavras_dificeis --saida), cada palavra difícil dita na frase vira alvo vowel-precision.
+Com --dificeis LISTA (a saída de palavras_dificeis --saida), a conferência também reprova a frase que diz uma palavra difícil sem alvo para ela.
+Com --propor ARQUIVO, grava as entradas com "alvos" e "ligacoes" propostos pelo código, para o dono aprovar; com --dificeis, cada palavra
+difícil dita na frase vira alvo vowel-precision.
 Sai com 0 sem acusação e com 1 quando há alguma."""
 
 
@@ -56,18 +57,20 @@ def _defeitos_dos_alvos(frase, alvos):
     return defeitos
 
 
-def conferir(entradas):
+def conferir(entradas, dificeis=()):
     achados = []
     for entrada in entradas:
         frase = entrada.get("frase") or ""
         alvos = entrada.get("alvos")
         if not isinstance(alvos, list) or not alvos:
-            achou = candidatos(frase, entrada)
+            achou = candidatos(frase, entrada, dificeis)
             if achou:
                 lista = ", ".join(f"{palavra} ({padrao})" for padrao, palavra in achou)
                 achados.append(Achado("prosodia.json", REGRA, f"frase com candidato a alvo [{lista}] e sem alvos: {frase}"))
             continue
         achados += [Achado("prosodia.json", REGRA, f"{defeito}: {frase}") for defeito in _defeitos_dos_alvos(frase, alvos)]
+        sem_alvo = [p for p in dict.fromkeys(palavras(frase)) if p in dificeis and not any(p in palavras(str(a.get("palavra") or "")) for a in alvos if isinstance(a, dict))]
+        achados += [Achado("prosodia.json", REGRA, f"palavra difícil '{p}' sem alvo: {frase}") for p in sem_alvo]
     return achados
 
 
@@ -97,18 +100,18 @@ def main(argv=None):
     analisador = argparse.ArgumentParser(prog="alvos", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
     analisador.add_argument("prosodia", help="prosodia.json da parte")
     analisador.add_argument("--propor", metavar="ARQUIVO", help="grava as entradas com alvos e ligações propostos")
-    analisador.add_argument("--dificeis", metavar="LISTA", help="lista de palavras_dificeis --saida, usada pelo --propor")
+    analisador.add_argument("--dificeis", metavar="LISTA", help="lista de palavras_dificeis --saida: a conferência exige alvo para cada palavra difícil e o --propor a põe como alvo")
     argumentos = analisador.parse_args(argv)
     try:
         entradas = [e for e in voz.ler_prosodia(argumentos.prosodia, True) if isinstance(e, dict)]
     except (OSError, ValueError, SystemExit) as erro:
         sys.stderr.write(f"alvos: {erro}\n")
         return 2
+    dificeis = _dificeis(argumentos.dificeis)
     if argumentos.propor:
-        dificeis = _dificeis(argumentos.dificeis)
         with open(argumentos.propor, "w", encoding="utf-8") as arquivo:
             json.dump(propor(entradas, dificeis), arquivo, ensure_ascii=False, indent=1)
-    achados = conferir(entradas)
+    achados = conferir(entradas, dificeis)
     sys.stdout.write("\n".join(relatorio(entradas, achados)) + "\n")
     return 1 if achados else 0
 
