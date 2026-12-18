@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -128,6 +128,7 @@ def etapa_da_fala(c, op):
     if c.quer("fala"):
         altura.conferir_velocidade(c, medidas.get("ppm"))
     solta_parte.etapa_do_video(c, ouvido)
+    take_limpo.etapa_do_video(c, ouvido)
     if P is not None and c.quer("estilo"):
         ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
         if ass.is_file():

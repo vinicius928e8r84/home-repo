@@ -244,7 +244,7 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         if estalo:
             x[i0 + onde] += estalo
         if seco:
-            x[i0 - larg:], x[i0 - larg - 1] = 0.0, seco
+            x[i0 - larg:], x[i0 - larg - 1] = 1e-4, seco
         conferir_recorte(P, peca, x, mic)
 
     def _passa(self, cena, **mais):
@@ -255,24 +255,42 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         with self.assertRaisesRegex(ErroDeMontagem, rf"trecho 1, recorte por dentro: clique na emenda, um degrau de {degrau} entre duas amostras; a sala do original e a fala que some ali aceitam {aceito} "):
             self._emenda(cena, **mais)
 
+    def test_mutante_tom_de_sala_de_silencio_digital_reprova(self):
+        import numpy as np
+        from scripts.video.montar import som
+        from scripts.video.montar.base import ErroDeMontagem
+        from scripts.video.montar.emenda import borda_do_tom, conferir_recorte
+        from scripts.video.montar.test_recorte_interno import maior_digital
+        P, peca, mic = self._cena(db_sala=-120.0)
+        x = som._peca_de_voz(P, peca, mic)
+        tom = x[borda_do_tom(P, peca, len(x))[0]:]
+        self.assertGreater(float(10 * np.log10(np.mean(tom ** 2) + 1e-12)), -100.0)
+        self.assertLess(maior_digital(x), int(0.1 * self.SR))
+        conferir_recorte(P, peca, x, mic)
+        P, peca, mic = self._cena()
+        x = som._peca_de_voz(P, peca, mic)
+        x[borda_do_tom(P, peca, len(x))[0]:] = 0.0
+        with self.assertRaisesRegex(ErroDeMontagem, "trecho 1, recorte por dentro: o tom de sala que completa a folga esta em -120.0 dB, silencio digital"):
+            conferir_recorte(P, peca, x, mic)
+
     def _fala_que_varia(self):
-        seca = dict(sala=0, db_sala=-90.0, voz=2000)
-        self._reprova(self._cena(sala=0, db_sala=-90.0), r"0\.1\d\d\d", r"0\.00\d\d", estalo=0.1, onde=-720)
+        seca = dict(sala=1, db_sala=-90.0, voz=2000)
+        self._reprova(self._cena(sala=1, db_sala=-90.0), r"0\.1\d\d\d", r"0\.00\d\d", estalo=0.1, onde=-720)
         for rajada in ((0.0, 0.1), (0.3, 0.4), (0.42, 0.45)):
             self._reprova(self._cena(rajada=rajada, **seca), r"0\.1\d\d\d", r"0\.007\d", estalo=0.1, onde=-720)
-            self._reprova(self._cena(rajada=rajada, **seca), r"0\.2000", r"0\.007\d", seco=0.2)
+            self._reprova(self._cena(rajada=rajada, **seca), r"0\.1999", r"0\.007\d", seco=0.2)
         self._passa(self._cena(rajada=(0.44, 0.48), **seca), estalo=0.1, onde=-720)
         self._passa(self._cena(rajada=(0.44, 0.48), **seca), seco=0.2)
         self._passa(self._cena(rajada=(23277 / self.SR, 23279 / self.SR), **seca), estalo=0.05, onde=-720)
         self._reprova(self._cena(rajada=(0.44, 0.48), **seca), r"0\.5\d\d\d", r"0\.3\d\d\d", estalo=0.5, onde=-720)
 
     def _sala_do_original(self):
-        seca = dict(sala=0, db_sala=-90.0)
+        seca = dict(sala=1, db_sala=-90.0)
         for onde in (-1, 0, 1, 50, 2400):
             self._reprova(self._cena(**seca), r"0\.1000", r"0\.0005", estalo=0.1, onde=onde)
             self._reprova(self._cena(), r"0\.\d\d\d\d", r"0\.006\d", estalo=0.1, onde=onde)
         self._reprova(self._cena(boca=True), r"0\.05\d\d", r"0\.006\d", estalo=0.05, onde=50)
-        self._reprova(self._cena(**seca), r"0\.2000", r"0\.007\d", seco=0.2)
+        self._reprova(self._cena(**seca), r"0\.1999", r"0\.007\d", seco=0.2)
 
     def test_mutante_recorte_com_volume_casado_e_sem_clique(self):
         import numpy as np
@@ -285,16 +303,16 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         self.assertIn("recorte por dentro", self._cortar(self._cena(), 1.1))
         with self.assertRaisesRegex(ErroDeMontagem, r"trecho 1, recorte por dentro: o tom de sala .* esta em -49\.\d dB e a sala em volta em -58\.3 dB.*o volume nao casa"):
             self._cortar(self._cena(), 4.0)
-        with self.assertRaisesRegex(ErroDeMontagem, r"esta em -120\.0 dB e a sala em volta em -58\.3 dB.*o volume nao casa"):
+        with self.assertRaisesRegex(ErroDeMontagem, r"esta em -120\.0 dB, silencio digital \(limite -100 dB\)"):
             self._cortar(self._cena(), 0.0)
         self.assertEqual(self._cortar(self._cena(recorte=None), 4.0), "")
 
         for transicao, degrau, aceito in ((0.0, r"0\.24\d\d", r"0\.006\d"), (0.0002, r"0\.029\d", r"0\.006\d"), (0.0006, r"0\.010\d", r"0\.006\d"), (0.0008, r"0\.008\d", r"0\.007\d")):
             self._reprova(self._cena(som__tom_de_sala__transicao=transicao), degrau, aceito)
         self._passa(self._cena(som__tom_de_sala__transicao=0.001))
-        self._passa(self._cena(sala=0, db_sala=-90.0))
+        self._passa(self._cena(sala=1, db_sala=-90.0))
         self._passa(self._cena(db_sala=-90.0, tom=2.0))
-        self._reprova(self._cena(sala=0, db_sala=-90.0, som__tom_de_sala__transicao=0.005), r"0\.0010", r"0\.0005")
+        self._reprova(self._cena(sala=1, db_sala=-90.0, som__tom_de_sala__transicao=0.005), r"0\.0010", r"0\.0005")
 
         voz = self._cena(voz=2000)
         self.assertGreater(float(np.abs(np.diff(voz[2][:5 * self.SR].astype(np.float32) / 32768)).max()), 0.35)
