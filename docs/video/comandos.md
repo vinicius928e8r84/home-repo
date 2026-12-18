@@ -7,6 +7,7 @@
 | `voz` | Confere o roteiro: tom de conversa, tamanho das frases, gramática, termos difíceis e o mapa de prosódia completo |
 | `cena` | Confere o ambiente antes da sessão, anuncia a intenção da tomada, roda a checagem de 30 segundos no PC e conta as tomadas |
 | `inventario` | Carimba a sessão: arquivos, duração, sha256, uma linha por tentativa e o que falta contra o roteiro |
+| `palavras_dificeis` | `python -m scripts.video.palavras_dificeis`: a lista das palavras que ele erra (tentativas do treino, "Heard as" das dicas, gravações contra o texto esperado) e, com `--mapa`, reprova a palavra da lista sem item em `en.say` com `respell` e `saida_segura` (trava `palavra-que-erro-tem-dica`) |
 | `candidatas` | Acha todas as tentativas de cada cena ou frase |
 | `medir` | As medidas de fala e de prosódia de um trecho, por script, iguais em toda etapa |
 | `folhas` | Uma folha por cena ou frase, com quadros e medidas lado a lado |

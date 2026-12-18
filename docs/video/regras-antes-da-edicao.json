@@ -339,7 +339,7 @@
     {
      "id": "palavra-que-erro-tem-dica",
      "issue": 235,
-     "teste": null
+     "teste": "scripts/video/test_palavras_dificeis.py::MapaConferido.test_mutante_tirar_o_respell_de_callers_reprova"
     }
    ]
   },
