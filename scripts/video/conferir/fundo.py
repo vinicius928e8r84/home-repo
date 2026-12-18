@@ -1,9 +1,8 @@
 import numpy as np
-from scipy import ndimage
-
+from scripts.video.conferir import morfologia
 from scripts.video.conferir.base import LIMITES, mmss
 
-ABRE = np.ones((5, 5), bool)
+FORMA = (5, 5)
 PASSO = LIMITES["quadros"]["passo"]
 
 
@@ -23,7 +22,7 @@ def quadro_de_mapa(nivel, fracao):
 
 
 def lisos(s):
-    return ndimage.maximum_filter(s, size=3) == ndimage.minimum_filter(s, size=3)
+    return morfologia.lisos(s)
 
 
 def no_canto_do_dono(caixa):
@@ -32,7 +31,7 @@ def no_canto_do_dono(caixa):
 
 
 def borda_baixa(s, comp, nivel, sl):
-    anel = ndimage.binary_dilation(comp, ABRE) & ~comp
+    anel = morfologia.dilatar(comp, FORMA) & ~comp
     vizinho = s[sl][anel].astype(int)
     return float((np.abs(vizinho - nivel) <= LIMITES["fundo"]["delta_maximo"]).mean()) if len(vizinho) else 0.0
 
@@ -40,10 +39,10 @@ def borda_baixa(s, comp, nivel, sl):
 def regioes_do_nivel(s, liso, nivel, fundo):
     lim = LIMITES["fundo"]
     area_min = lim["area_px"] // PASSO**2
-    aberto = ndimage.binary_opening(liso & (s == nivel), ABRE)
-    rot, n = ndimage.label(aberto)
+    aberto = morfologia.abrir(liso & (s == nivel), FORMA)
+    rot, caixas = morfologia.objetos(aberto, morfologia.QUATRO)
     achadas = []
-    for i, sl in enumerate(ndimage.find_objects(rot), 1):
+    for i, sl in enumerate(caixas, 1):
         comp = rot[sl] == i
         area = int(comp.sum())
         a, b = sl[0], sl[1]

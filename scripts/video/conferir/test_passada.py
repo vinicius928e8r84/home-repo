@@ -136,7 +136,7 @@ class Enquadramento(unittest.TestCase):
     def emenda(self, classe_antes, classe_depois, achar):
         classes = [classe_antes] * 12 + [classe_depois] * 12
         e = {"t": 2.0}
-        with mock.patch.object(passada_imagem, "quadro", return_value=np.zeros((360, 640), dtype=np.uint8)):
+        with mock.patch.object(passada_imagem, "quadros_do_lado", side_effect=lambda v, ts: [np.zeros((360, 640), dtype=np.uint8)] * len(ts)):
             return passada_imagem.enquadramento_da_emenda("v.mp4", self.imagem(classes), e, achar)
 
     def test_so_compara_o_enquadramento_quando_o_rosto_aparece_igual_dos_dois_lados(self):
@@ -166,10 +166,10 @@ class Enquadramento(unittest.TestCase):
 
     def test_a_mediana_dos_quadros_ignora_um_quadro_ruim_e_aceita_quadro_sem_rosto(self):
         rostos = [self.ROSTO, self.depois(dx=90.0), self.ROSTO]
-        with mock.patch.object(passada_imagem, "quadro", return_value=np.zeros((360, 640), dtype=np.uint8)):
+        with mock.patch.object(passada_imagem, "quadros_do_lado", side_effect=lambda v, ts: [np.zeros((360, 640), dtype=np.uint8)] * len(ts)):
             self.assertEqual(passada_imagem.rosto_do_lado("v.mp4", [1.0, 1.1, 1.2], "camera", mock.Mock(side_effect=rostos)), self.ROSTO)
             self.assertIsNone(passada_imagem.rosto_do_lado("v.mp4", [1.0], "camera", mock.Mock(return_value=None)))
-        with mock.patch.object(passada_imagem, "quadro", return_value=None):
+        with mock.patch.object(passada_imagem, "quadros_do_lado", side_effect=lambda v, ts: [None] * len(ts)):
             self.assertIsNone(passada_imagem.rosto_do_lado("v.mp4", [1.0], "camera", mock.Mock(return_value=self.ROSTO)))
 
 

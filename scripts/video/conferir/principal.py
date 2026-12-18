@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import cache, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -26,6 +26,7 @@ class Opcoes:
     threads: int = 2
     aprovado: Optional[str] = None
     soltas: Optional[str] = None
+    cache: Optional[str] = ""
 
 
 def mapa_do_roteiro(P):
@@ -74,6 +75,16 @@ def etapa_do_som_e_da_fala_no_corte(c):
         aceleracao.conferir_aceleracao(c)
 
 
+def pasta_do_cache(c):
+    return getattr(getattr(c, "op", None), "cache", "")
+
+
+def amostra_da_imagem(c):
+    provas = imagem.provas_da_parte(c.parte)
+    assinatura = cache.assinatura_do_codigo(imagem)
+    return cache.lembrar_amostra(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
+
+
 def etapa_do_corte(c):
     if c.parte is None:
         sem_lista_de_cortes(c)
@@ -84,7 +95,7 @@ def etapa_do_corte(c):
         recorte.conferir_recorte(c)
         fim_de_take.conferir_fim_de_take(c)
     if c.quer("regras") or c.quer("estilo"):
-        im = c.lembrar("imagem", lambda: imagem.amostrar(c.video, imagem.provas_da_parte(c.parte), 6))
+        im = c.lembrar("imagem", lambda: amostra_da_imagem(c))
         if c.parte is not None:
             telas.conferir_telas(c, im)
             telas.conferir_revelacao(c)
@@ -99,8 +110,9 @@ def etapa_do_corte(c):
 def etapa_do_mapa(c):
     if not (c.quer("fundo") or c.quer("revelacao")):
         return
-    permite = varredura.tempos_de_mapa(c.parte) if c.parte is not None else None
-    v = c.lembrar("varredura", lambda: varredura.varrer(c.video, permite))
+    janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
+    assinatura = cache.assinatura_do_codigo(varredura)
+    v = c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas)))
     if c.quer("fundo"):
         fundo.conferir_fundo(c, v)
     if c.quer("revelacao"):
@@ -120,7 +132,7 @@ def etapa_da_fala(c, op):
     P = c.parte
     mapa = tuple(op.prosodia) or (mapa_do_roteiro(P) if P else ())
     texto = "\n".join(e["frase"] for e in mapa)
-    ouvido = ouvir.ouvido(c.video, mapa, op.threads, op.ouvido)
+    ouvido = ouvir.ouvido_guardado(c.video, mapa, op)
     medidas = ouvir.medidas_do_ouvido(ouvido, mapa, texto)
     if P is not None and c.quer("regras"):
         fala.conferir_frases(c, ouvido)

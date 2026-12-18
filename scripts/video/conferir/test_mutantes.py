@@ -231,7 +231,7 @@ class MutantesDasTravas(unittest.TestCase):
     def rosto_do_lado_e_a_mediana_dos_quadros_e_nao_o_primeiro(self):
         rosto = test_passada.Enquadramento.ROSTO
         ruim = (rosto[0] + 90.0, rosto[1], rosto[2])
-        with mock.patch.object(passada_imagem, "quadro", return_value=test_passada.np.zeros((360, 640), dtype=test_passada.np.uint8)):
+        with mock.patch.object(passada_imagem, "quadros_do_lado", side_effect=lambda v, ts: [test_passada.np.zeros((360, 640), dtype=test_passada.np.uint8)] * len(ts)):
             for rostos in ([ruim, rosto, rosto], [rosto, ruim, ruim, rosto, rosto], [ruim, ruim, rosto, rosto, rosto]):
                 achar = mock.Mock(side_effect=rostos)
                 self.assertEqual(passada_imagem.rosto_do_lado("v.mp4", list(range(len(rostos))), "camera", achar), rosto)

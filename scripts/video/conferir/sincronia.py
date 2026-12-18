@@ -78,23 +78,51 @@ def medir_som(c, q, fonte):
     return correlacao_do_som(eo[(300 + k * vel).astype(int)], ef, 200)
 
 
+VAO_MAXIMO_S = 12.0
+
+
+def primeiro_id(t):
+    return int(np.ceil(t * FPS - 1e-6))
+
+
+def quadros_dos_pedidos(video, pedidos):
+    ini = min(t for t, _ in pedidos)
+    fim = max(t + n / FPS for t, n in pedidos)
+    if fim - ini > VAO_MAXIMO_S:
+        return [quadros(video, t, n) for t, n in pedidos]
+    ids, qs = quadros(video, ini, int(np.ceil((fim - ini) * FPS)) + 2)
+    achados = []
+    for t, n in pedidos:
+        pos = [k for k, v in enumerate(ids) if v >= primeiro_id(t)][:n]
+        achados.append(([ids[k] for k in pos], qs[pos]))
+    return achados
+
+
+def escolha_do_quadro(esperado, io, qo, qs):
+    erro = [float(((x - qs[0]) ** 2).mean()) for x in qo]
+    j = int(np.argmin(erro))
+    ordem = sorted(erro)
+    if ordem[1] >= 2.5 * ordem[0] + 1.0:
+        return -(io[j] - esperado) / FPS
+    return None
+
+
 def medir_imagem(c, q, fonte):
     vel = velocidade_em(c.parte, q["t"])
+    N0s = [int(round((q["v0"] + q["n"] / FPS * fr / vel) * FPS)) for fr in (0.25, 0.5, 0.75)]
+    do_video = quadros_dos_pedidos(c.video, [((N0 - 0.5) / FPS, 1) for N0 in N0s])
+    vistos = [(ids, qs) for ids, qs in do_video if ids]
+    esperados = [q["f0"] + (ids[0] / FPS - q["v0"]) * vel * FPS for ids, _ in vistos]
+    if not vistos:
+        return None
+    da_fonte = quadros_dos_pedidos(fonte.video, [((int(round(e)) - 4.5) / FPS, 9) for e in esperados])
     dvs = []
-    for fr in (0.25, 0.5, 0.75):
-        N0 = int(round((q["v0"] + q["n"] / FPS * fr / vel) * FPS))
-        ids, qs = quadros(c.video, (N0 - 0.5) / FPS, 1)
-        if not ids:
-            continue
-        esperado = q["f0"] + (ids[0] / FPS - q["v0"]) * vel * FPS
-        io, qo = quadros(fonte.video, (int(round(esperado)) - 4.5) / FPS, 9)
+    for (_, qs), esperado, (io, qo) in zip(vistos, esperados, da_fonte):
         if len(io) < 5:
             continue
-        erro = [float(((x - qs[0]) ** 2).mean()) for x in qo]
-        j = int(np.argmin(erro))
-        ordem = sorted(erro)
-        if ordem[1] >= 2.5 * ordem[0] + 1.0:
-            dvs.append(-(io[j] - esperado) / FPS / vel * 1000)
+        passo = escolha_do_quadro(esperado, io, qo, qs)
+        if passo is not None:
+            dvs.append(passo / vel * 1000)
     return float(np.mean(dvs)) if dvs else None
 
 
