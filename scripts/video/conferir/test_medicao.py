@@ -192,3 +192,41 @@ class CodigoDeSaida(unittest.TestCase):
         codigo, erro = self.rodar([medida("a.b", 99)])
         self.assertEqual(codigo, 3)
         self.assertIn("ORÇAMENTO ESTOURADO", erro)
+
+
+class SemMemoria(unittest.TestCase):
+    def test_a_mensagem_diz_a_checagem_que_estava_rodando(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            marca = os.path.join(pasta, "em-curso")
+            with mock.patch.dict(os.environ, {medicao.VARIAVEL: marca}):
+                c = contexto()
+
+                def morre(c):
+                    self.assertEqual(medicao.em_curso_de(marca), "test_medicao.morre")
+
+                medicao.checar(c, morre, c)
+                self.assertEqual(medicao.em_curso_de(marca), "")
+                medicao.marcar("passadas.conferir_passadas")
+            texto = medicao.sem_memoria("regras", 137, marca, "2G")
+        self.assertIn("(out of memory) em passadas.conferir_passadas", texto)
+        self.assertIn("137", texto)
+        self.assertIn("2G", texto)
+
+    def test_sem_marca_diz_que_foi_fora_das_checagens(self):
+        self.assertIn("fora das checagens medidas", medicao.sem_memoria("som", -9, "/nao/existe", "2G"))
+
+    def test_o_pai_junta_as_medidas_dos_filhos_e_o_filho_nao_julga_orcamento(self):
+        from scripts.video.conferir import paralelo
+
+        with tempfile.TemporaryDirectory() as pasta:
+            a, b = os.path.join(pasta, "a.json"), os.path.join(pasta, "b.json")
+            Path(a).write_text(json.dumps([medida("x.a")]), encoding="utf-8")
+            Path(b).write_text(json.dumps([medida("y.b", 999)]), encoding="utf-8")
+            feitos = {"a": SimpleNamespace(medidas=a), "b": SimpleNamespace(medidas=b), "c": SimpleNamespace(medidas="/nao/existe")}
+            juntas = paralelo.medidas_dos_jobs(feitos)
+        self.assertEqual([m["check"] for m in juntas], ["x.a", "y.b"])
+        rel = medicao.RelatorioMedido()
+        rel.medicoes = juntas
+        with mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS):
+            self.assertEqual(medicao.encerrar(rel, lambda *_: None, None, True), 0)
+            self.assertEqual(medicao.encerrar(rel, lambda *_: None), 3)

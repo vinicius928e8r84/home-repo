@@ -11,6 +11,8 @@ from scripts.video.conferir.base import ErroDeConferencia, Relatorio
 ARQUIVO = Path(__file__).with_name("orcamentos.json")
 INTERVALO_S = 0.05
 SAIDA_ESTOUROU = 3
+VARIAVEL = "CONFERIR_EM_CURSO"
+MORTE_POR_MEMORIA = (137, -9)
 
 
 class RelatorioMedido(Relatorio):
@@ -85,10 +87,29 @@ def nome_de(fn):
     return f"{modulo.rsplit('.', 1)[-1]}.{getattr(fn, '__name__', 'etapa')}"
 
 
+def marcar(nome):
+    destino = os.environ.get(VARIAVEL)
+    if destino:
+        Path(destino).write_text(nome, encoding="utf-8")
+
+
+def em_curso_de(caminho):
+    try:
+        return Path(caminho).read_text(encoding="utf-8").strip()
+    except (OSError, TypeError):
+        return ""
+
+
+def sem_memoria(grupos, codigo, caminho, limite):
+    onde = em_curso_de(caminho)
+    return f"sem memória (out of memory) em {onde or 'um passo fora das checagens medidas'}: o grupo {grupos} foi morto com código {codigo} ao passar de {limite}"
+
+
 def etapa(c, nome, fazer):
     medicoes = getattr(getattr(c, "rel", None), "medicoes", None)
     if medicoes is None:
         return fazer()
+    marcar(nome)
     inicio, cpu = time.monotonic(), cpu_s()
     with Pico() as pico:
         try:
@@ -96,6 +117,7 @@ def etapa(c, nome, fazer):
         except MemoryError as erro:
             raise ErroDeConferencia(f"sem memória em {nome}") from erro
         finally:
+            marcar("")
             medicoes.append({"check": nome, "segundos": round(time.monotonic() - inicio, 1), "cpu_s": round(cpu_s() - cpu, 1), "pico_mb": round(max(pico.mb, pico.ler()))})
 
 
@@ -131,14 +153,16 @@ def tabela(medicoes, orcamentos):
     return "\n".join(linhas)
 
 
-def encerrar(rel, escrever, destino=None):
+def encerrar(rel, escrever, destino=None, filho=False):
     medicoes = getattr(rel, "medicoes", None)
     if not medicoes:
         return 0
-    orcamentos = carregar()
-    escrever(tabela(medicoes, orcamentos), sys.stderr)
     if destino:
         Path(destino).write_text(json.dumps(medicoes, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if filho:
+        return 0
+    orcamentos = carregar()
+    escrever(tabela(medicoes, orcamentos), sys.stderr)
     achados = estouros(medicoes, orcamentos)
     for a in achados:
         escrever(f"ORÇAMENTO ESTOURADO — {a}. Conserte a checagem ou escreva o motivo em scripts/video/conferir/orcamentos.json", sys.stderr)

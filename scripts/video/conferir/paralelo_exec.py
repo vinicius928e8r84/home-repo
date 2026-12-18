@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from scripts.video.conferir import medicao
 from scripts.video.conferir.base import ErroDeConferencia
 from scripts.video.conferir.paralelo_plano import mem_em_mb
 
@@ -71,10 +72,12 @@ class Processo:
         self.saida = os.path.join(pasta, f"{job.nome}.json")
         self.tempo = os.path.join(pasta, f"{job.nome}.time")
         self.erros = os.path.join(pasta, f"{job.nome}.err")
-        comando = [*prefixo, "/usr/bin/time", "-f", "%e %M", "-o", self.tempo, *app, "--saida", self.saida]
+        self.medidas = os.path.join(pasta, f"{job.nome}.medidas.json")
+        self.em_curso = os.path.join(pasta, f"{job.nome}.em-curso")
+        comando = [*prefixo, "/usr/bin/time", "-f", "%e %M", "-o", self.tempo, *app, "--saida", self.saida, "--medidas", self.medidas]
         self.inicio = time.monotonic()
         self.arquivo_de_erros = open(self.erros, "wb")
-        self.p = subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=self.arquivo_de_erros, start_new_session=True)
+        self.p = subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=self.arquivo_de_erros, start_new_session=True, env={**os.environ, medicao.VARIAVEL: self.em_curso})
         self.pico_mb = 0
         self.fim = None
 
@@ -120,9 +123,9 @@ def comando_do_job(job, base, python, com_scope):
     return [*scope, "nice", "-n", "19"], app
 
 
-def motivo(codigo):
-    if codigo in (137, -9):
-        return f"terminou com código {codigo}: out of memory (morto por falta de memória)"
+def motivo(codigo, h=None, job=None):
+    if codigo in medicao.MORTE_POR_MEMORIA:
+        return medicao.sem_memoria("+".join(job.so), codigo, getattr(h, "em_curso", None), job.mem)
     return f"terminou com código {codigo}"
 
 
@@ -152,7 +155,7 @@ class Agenda:
             self.feitos[nome] = h
             if codigo not in (0, 1):
                 abortar(self.rodando)
-                raise ErroDeConferencia(f"o grupo {'+'.join(job.so)} ({nome}) {motivo(codigo)}: {' '.join(h.ultimas_linhas())}")
+                raise ErroDeConferencia(f"o grupo {'+'.join(job.so)} ({nome}) {motivo(codigo, h, job)}: {' '.join(h.ultimas_linhas())}")
 
     def disparar(self, limite):
         folga = self.amb.sistema()
