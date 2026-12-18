@@ -4,7 +4,7 @@ import numpy as np
 
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
-from scripts.video.montar.emenda import borda_da_cabeca, borda_do_tom, conferir_cabeca, conferir_recorte, rampa
+from scripts.video.montar.emenda import SILENCIO_DIGITAL, borda_da_cabeca, borda_do_tom, conferir_cabeca, conferir_recorte, rampa
 from scripts.video.montar.plano import plano, quietos
 from scripts.video.montar.tempo import inicio_das_cenas
 from scripts.video.montar.velocidade import filtro_de_voz, saida, uniforme
@@ -31,11 +31,15 @@ def tom_de_sala(P, f, mic, trecho):
     perto, n = trecho
     sr, tz = P.pd.quadro.amostragem, P.pd.som.tom_de_sala
     dur = n / sr + tz.folga
+    audivel = np.where(f.db > SILENCIO_DIGITAL, f.db, np.inf)
     for raio in tz.raios:
-        qs = quietos(f.db, f.limiar, (max(0.0, perto - raio), perto + raio), dur)
+        janela = (max(0.0, perto - raio), perto + raio)
+        qs = quietos(audivel, f.limiar, janela, dur)
         if qs:
             break
     if not qs:
+        if quietos(f.db, f.limiar, janela, dur):
+            raise ErroDeMontagem(f"{f.nome}: perto de {perto:.2f} s so ha silencio digital (abaixo de {SILENCIO_DIGITAL:.0f} dB), que nao serve de tom de sala")
         raise ErroDeMontagem(f"{f.nome}: nao ha {dur:.2f} s de silencio para servir de tom de sala")
     qa, qb = min(qs, key=_nota_do_silencio(f.db, perto))
     i = int(((qa + qb) / 2) * sr) - n // 2

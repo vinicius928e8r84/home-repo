@@ -90,13 +90,13 @@ class RecorteInternoNoPlano(unittest.TestCase):
 
 @exige_numpy
 class CabecaCompletadaComTomDeSala(unittest.TestCase):
-    def _cena(self):
+    def _cena(self, db_sala=-58.3):
         rng = np.random.default_rng(7)
         mic = rng.normal(0, 40, 20 * SR)
         voz = 8000 * np.sin(2 * np.pi * 220.5 * np.arange(5 * SR) / SR)
         mic[:5 * SR] = voz
         mic = mic.clip(-32768, 32767).astype(np.int16)
-        db = np.full(2000, -58.3, dtype=np.float32)
+        db = np.full(2000, db_sala, dtype=np.float32)
         db[:500] = -15.3
         P = SimpleNamespace(pd=_pd(), fontes={"a": _fonte(db, [])}, trechos=[{}])
         return P, {"fonte": "a", "f0": 0, "n": 30, "tom_ini": 0.45, "k": 0}, mic
@@ -131,4 +131,16 @@ class CabecaCompletadaComTomDeSala(unittest.TestCase):
         i1, larg = borda_da_cabeca(P, peca, len(x))
         x[i1 + larg // 2] += 0.3
         with self.assertRaisesRegex(ErroDeMontagem, "recorte por dentro \\(cabeca\\): clique na emenda, um degrau de"):
+            conferir_cabeca(P, peca, x, mic)
+
+    def test_mutante_tom_de_sala_de_silencio_digital_reprova(self):
+        from scripts.video.montar import som
+        from scripts.video.montar.base import ErroDeMontagem
+        from scripts.video.montar.emenda import borda_da_cabeca, conferir_cabeca
+        P, peca, mic = self._cena(db_sala=-120.0)
+        with self.assertRaisesRegex(ErroDeMontagem, "perto de 0.45 s so ha silencio digital \\(abaixo de -100 dB\\)"):
+            som._peca_de_voz(P, peca, mic)
+        P, peca, mic, x = self._peca()
+        x[:borda_da_cabeca(P, peca, len(x))[0]] = 0.0
+        with self.assertRaisesRegex(ErroDeMontagem, "recorte por dentro \\(cabeca\\): o tom de sala que completa a cabeca esta em -120.0 dB, silencio digital"):
             conferir_cabeca(P, peca, x, mic)

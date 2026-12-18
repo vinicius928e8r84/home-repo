@@ -2,6 +2,8 @@ import numpy as np
 
 from scripts.video.montar.base import ErroDeMontagem
 
+SILENCIO_DIGITAL = -100.0
+
 
 def borda_do_tom(P, p, n):
     sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
@@ -61,6 +63,8 @@ def conferir_recorte(P, p, x, mic):
     quem = f"trecho {p['k'] + 1}, recorte por dentro"
     if m["sala"] is None:
         raise ErroDeMontagem(f"{quem}: nao ha silencio do original perto do recorte para comparar o volume do tom de sala")
+    if borda_do_tom(P, p, len(x))[0] < len(x) and m["tom"] <= SILENCIO_DIGITAL:
+        raise ErroDeMontagem(f"{quem}: o tom de sala que completa a folga esta em {m['tom']:.1f} dB, silencio digital (limite {SILENCIO_DIGITAL:.0f} dB)")
     if abs(max(m["tom"], tz.piso) - max(m["sala"], tz.piso)) > tz.volume + 1e-6:
         raise ErroDeMontagem(f"{quem}: o tom de sala que completa a folga esta em {m['tom']:.1f} dB e a sala em volta em {m['sala']:.1f} dB; "
                              f"a diferenca passa de {tz.volume:.0f} dB (som.tom_de_sala.volume) e o volume nao casa")
@@ -84,6 +88,8 @@ def conferir_cabeca(P, p, x, mic):
     if sala is None:
         raise ErroDeMontagem(f"{quem}: nao ha silencio do original perto do recorte para comparar o volume do tom de sala")
     tom = _nivel(x[:i1])
+    if i1 > 0 and tom <= SILENCIO_DIGITAL:
+        raise ErroDeMontagem(f"{quem}: o tom de sala que completa a cabeca esta em {tom:.1f} dB, silencio digital (limite {SILENCIO_DIGITAL:.0f} dB)")
     if abs(max(tom, tz.piso) - max(sala, tz.piso)) > tz.volume + 1e-6:
         raise ErroDeMontagem(f"{quem}: o tom de sala que completa a cabeca esta em {tom:.1f} dB e a sala em volta em {sala:.1f} dB; "
                              f"a diferenca passa de {tz.volume:.0f} dB (som.tom_de_sala.volume) e o volume nao casa")
