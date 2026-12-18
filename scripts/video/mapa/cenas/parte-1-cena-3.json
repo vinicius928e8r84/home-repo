@@ -2,6 +2,7 @@
  "chave": "parte-1-cena-3",
  "nome": "Part 1 · scene 3 · What it isn't",
  "cenas": [3],
+ "dono": [1344, 698],
  "passos": [
   {"na": "@inicio", "pecas": [
    {"tipo": "titulo", "xy": [130, 80], "cor": "light-blue", "texto": "What it isn't"}]},

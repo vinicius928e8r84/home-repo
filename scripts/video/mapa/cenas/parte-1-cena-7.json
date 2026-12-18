@@ -2,6 +2,7 @@
  "chave": "parte-1-cena-7",
  "nome": "Part 1 · scene 7 · Why the codebase comes first",
  "cenas": [7],
+ "dono": [1186, 702],
  "passos": [
   {"na": "@inicio", "pecas": [
    {"tipo": "titulo", "xy": [130, 70], "id": "t", "cor": "light-blue", "texto": "Agents repeat patterns"}]},

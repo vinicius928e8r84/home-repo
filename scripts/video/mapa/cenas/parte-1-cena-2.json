@@ -2,6 +2,7 @@
  "chave": "parte-1-cena-2",
  "nome": "Part 1 · scene 2 · What it is",
  "cenas": [2],
+ "dono": [1168, 698],
  "passos": [
   {"na": "@fixo", "pecas": [
    {"tipo": "titulo", "xy": [130, 80], "id": "t", "cor": "light-blue", "texto": "Software Factory"}]},

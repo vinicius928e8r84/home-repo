@@ -2,6 +2,7 @@
  "chave": "parte-1-cena-9",
  "nome": "Part 1 · scenes 9 and 10 · The six steps",
  "cenas": [9, 10],
+ "dono": [1114, 588],
  "passos": [
   {"na": "@inicio", "pecas": [
    {"tipo": "figura", "xy": [136, 234], "wh": [44, 44], "forma": "ellipse", "cor": "violet"},

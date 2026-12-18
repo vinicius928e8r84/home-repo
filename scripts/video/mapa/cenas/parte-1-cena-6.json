@@ -2,6 +2,7 @@
  "chave": "parte-1-cena-6",
  "nome": "Part 1 · scene 6 · Where you end up",
  "cenas": [6],
+ "dono": [1066, 710],
  "passos": [
   {"na": "where does that leave", "pecas": [
    {"tipo": "titulo", "xy": [130, 70], "id": "t", "cor": "light-blue", "texto": "Where you end up"}]},
@@ -29,11 +30,11 @@
   {"na": "leave the middle", "pecas": [
    {"tipo": "sub", "xy": [130, 590], "escala": 1.25, "texto": "You leave the middle, not the process."}]},
   {"na": "in time", "pecas": [
-   {"tipo": "sub", "xy": [130, 676], "escala": 1.05, "texto": "In time, even the merge goes AFK:"}]},
+   {"tipo": "sub", "xy": [130, 676], "escala": 0.95, "texto": "In time, even the merge goes AFK:"}]},
   {"na": "easy to undo", "pecas": [
-   {"tipo": "sub", "abaixo": 2, "escala": 1.05, "texto": "low-risk, easy-to-undo PRs merge by themselves."}]},
+   {"tipo": "sub", "abaixo": 2, "escala": 0.95, "texto": "low-risk, easy-to-undo PRs merge by themselves."}]},
   {"na": "your attention goes", "pecas": [
-   {"tipo": "sub", "abaixo": 2, "escala": 1.05, "texto": "Your attention goes to the dangerous ones,"},
-   {"tipo": "sub", "abaixo": 2, "escala": 1.05, "texto": "like a database migration."}]}
+   {"tipo": "sub", "abaixo": 2, "escala": 0.95, "texto": "Your attention goes to the dangerous ones,"},
+   {"tipo": "sub", "abaixo": 2, "escala": 0.95, "texto": "like a database migration."}]}
  ]
 }

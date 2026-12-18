@@ -2,6 +2,7 @@
  "chave": "parte-1-cena-5",
  "nome": "Part 1 · scene 5 · Trust ladder",
  "cenas": [5],
+ "dono": [1196, 714],
  "passos": [
   {"na": "Trust Ladder", "pecas": [
    {"tipo": "titulo", "xy": [130, 70], "id": "t", "cor": "light-blue", "texto": "Trust ladder"}]},
