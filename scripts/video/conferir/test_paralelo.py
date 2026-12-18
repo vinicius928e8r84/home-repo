@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
@@ -87,6 +88,25 @@ class Plano(unittest.TestCase):
             self.assertEqual((g,), jobs["telas"].so)
             self.assertEqual((g,), jobs["amostra"].so)
 
+    def test_a_decodificacao_unica_vem_desligada_e_nao_abre_job(self):
+        self.assertNotIn("decodificar", [j.nome for j in paralelo_plano.planejar(TUDO)])
+
+    @mock.patch.dict(os.environ, {"CONFERIR_DECODIFICAR_UMA_VEZ": "1"})
+    def test_a_decodificacao_unica_abre_um_job_so_quando_dois_grupos_leem_o_cinza(self):
+        nomes = lambda *q: [j.nome for j in paralelo_plano.planejar(q)]
+        self.assertEqual(nomes("fundo", "dono").count("decodificar"), 1)
+        self.assertEqual(nomes("fundo", "revelacao").count("decodificar"), 1)
+        for so in (("fundo",), ("dono",), ("revelacao",), ("som", "fala"), ("regras", "estilo")):
+            self.assertNotIn("decodificar", nomes(*so))
+
+    @mock.patch.dict(os.environ, {"CONFERIR_DECODIFICAR_UMA_VEZ": "1"})
+    def test_mutante_a_decodificacao_unica_nao_espera_ninguem_e_vem_antes_dos_que_leem(self):
+        jobs = paralelo_plano.planejar(TUDO)
+        nomes = [j.nome for j in jobs]
+        self.assertEqual(jobs[nomes.index("decodificar")].deps, ())
+        self.assertLess(nomes.index("decodificar"), min(nomes.index(n) for n in ("fundo", "dono", "revelacao")))
+        self.assertEqual("decodificar", jobs[nomes.index("decodificar")].fase)
+
     def test_a_revelacao_espera_o_fundo(self):
         jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}
         self.assertEqual(("fundo",), jobs["revelacao"].deps)
@@ -100,7 +120,7 @@ class Plano(unittest.TestCase):
 
     def test_cada_job_roda_uma_fase_so(self):
         for j in paralelo_plano.planejar(TUDO):
-            self.assertIn(j.fase, ("imagem", "ouvido", "amostra"))
+            self.assertIn(j.fase, ("imagem", "ouvido", "amostra", "decodificar"))
 
 
 @exige_numpy
@@ -110,7 +130,7 @@ class Fusao(unittest.TestCase):
 
     def test_mutante_ordem_da_fusao(self):
         jobs = paralelo_plano.planejar(("som", "regras", "fala", "fundo"))
-        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "telas": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
+        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "telas": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "decodificar": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
         nomes = [i["nome"] for i in paralelo_plano.fundir(jobs, por_job, TUDO)]
         self.assertEqual(["s1", "r-imagem", "r-fala", "f-corte", "f-fala", "u"], nomes)
 
@@ -182,7 +202,7 @@ class Orquestra(unittest.TestCase):
         self.lancados = []
 
     def fabrica(self, quebrar=None, sem_arquivo=None):
-        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")]}
+        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")]}
 
         def criar(job, prefixo, app, pasta):
             self.lancados.append((job, prefixo, app))

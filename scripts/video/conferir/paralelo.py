@@ -6,7 +6,8 @@ import time
 from dataclasses import dataclass
 
 from scripts.video.conferir import paralelo_exec, paralelo_plano
-from scripts.video.conferir.base import ErroDeConferencia, Relatorio
+from scripts.video.conferir.base import ErroDeConferencia
+from scripts.video.conferir.medicao import RelatorioMedido
 
 PEDACOS_DA_VARREDURA = 1
 
@@ -35,6 +36,17 @@ def ler_itens(processo):
             return json.load(arquivo)["itens"]
     except (OSError, ValueError, KeyError) as erro:
         raise ErroDeConferencia(f"o grupo {'+'.join(processo.job.so)} ({processo.job.nome}) não deixou relatório: {erro}") from erro
+
+
+def medidas_dos_jobs(feitos):
+    todas = []
+    for h in feitos.values():
+        try:
+            with open(h.medidas, encoding="utf-8") as arquivo:
+                todas += json.load(arquivo)
+        except (OSError, ValueError, AttributeError):
+            continue
+    return todas
 
 
 def resumo_dos_tempos(feitos, total, medidas, limite):
@@ -73,12 +85,14 @@ def conferir(video, op, args, sessao):
 
         feitos = paralelo_exec.executar(jobs, sessao.limite, iniciar, paralelo_exec.Ambiente(dormir=sessao.dormir, medidas=medidas))
         itens = {nome: ler_itens(h) for nome, h in feitos.items()}
+        medicoes = medidas_dos_jobs(feitos)
         resumo = resumo_dos_tempos(feitos, time.monotonic() - inicio, medidas, sessao.limite)
     if sessao.escrever is not None:
         sessao.escrever(tabela(resumo), sys.stderr)
     if getattr(args, "tempos", None):
         with open(args.tempos, "w", encoding="utf-8") as arquivo:
             json.dump(resumo, arquivo, ensure_ascii=False, indent=1)
-    rel = Relatorio()
+    rel = RelatorioMedido()
+    rel.medicoes = medicoes
     rel.itens = paralelo_plano.fundir(jobs, itens, sessao.ordem)
     return rel

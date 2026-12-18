@@ -1,0 +1,12 @@
+{
+  "padrao": {"cpu_s": 30, "pico_mb": 700},
+  "total": {"cpu_s": 2000},
+  "checagens": {
+    "varredura do mapa": {"cpu_s": 1000, "pico_mb": 400, "motivo": "decodifica o vídeo inteiro em cinza 1920x1080 a 10 quadros por segundo e mede cada quadro de mapa; medido na parte 1 v4 (414 s): 783 s de CPU, pico de 267 MB"},
+    "passada_parte.conferir_passadas": {"cpu_s": 330, "pico_mb": 850, "motivo": "pede ao ffmpeg os quadros de cada emenda do vídeo todo (rosto do lado e enquadramento); medido na parte 1 v4: 256 s de CPU, pico de 667 MB"},
+    "sincronia.conferir_sincronia": {"cpu_s": 150, "pico_mb": 950, "motivo": "decodifica a faixa da boca e o som de cada trecho para achar o atraso; medido na parte 1 v4: 111 s de CPU, pico de 766 MB"},
+    "recorte.conferir_recorte": {"cpu_s": 260, "motivo": "decodifica o vídeo inteiro em cinza a 10 quadros por segundo; medido na parte 1 v4: 196 s de CPU"},
+    "fim_de_take.conferir_fim_de_take": {"cpu_s": 150, "motivo": "decodifica o vídeo inteiro em cinza a 10 quadros por segundo; medido na parte 1 v4: 114 s de CPU"},
+    "decodificação em cinza": {"cpu_s": 280, "motivo": "só decodifica e grava o vídeo em cinza para as outras checagens lerem (CONFERIR_DECODIFICAR_UMA_VEZ=1); medido na parte 1 v4: 220 s de CPU"}
+  }
+}

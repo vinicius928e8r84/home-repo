@@ -22,13 +22,14 @@ def fronteiras(quadros, pedacos):
     return list(zip(cortes, cortes[1:] + [None]))
 
 
-def pedaco(video, janelas, trecho, destino):
+def pedaco(video, janelas, trecho, onde):
     ini, fim = trecho
+    destino, pasta = onde
     taxa = LIMITES["quadros"]["taxa"]
     permite = permite_as_janelas(janelas)
     inicio = max(ini - round(FOLGA_S * taxa), 0)
     total, achados = 0, []
-    with open(destino, "wb") as arquivo, closing(quadros_em_cinza(video, taxa, inicio / taxa)) as fluxo:
+    with open(destino, "wb") as arquivo, closing(quadros_em_cinza(video, taxa, inicio / taxa, pasta)) as fluxo:
         for j, y in fluxo:
             k = inicio + j
             if fim is not None and k >= fim:
@@ -53,8 +54,8 @@ def juntar_pedaco(v, achados, destino):
         v.juntar(k, {"s": quadros[i], "nivel": nivel, "regioes": regioes, "vistos": vistos, "seta": seta})
 
 
-def lancar(video, janelas, trecho, destino):
-    pedido = json.dumps([str(video), janelas, list(trecho), destino])
+def lancar(video, janelas, trecho, onde):
+    pedido = json.dumps([str(video), janelas, list(trecho), list(onde)])
     return subprocess.Popen([sys.executable, "-m", "scripts.video.conferir.varredura_pedacos", pedido], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
@@ -70,14 +71,14 @@ def esperar(processos):
         raise ErroDeConferencia(f"um pedaço da varredura falhou: {erros[0][0]}")
 
 
-def varrer_em_pedacos(video, janelas, pedacos):
+def varrer_em_pedacos(video, janelas, pedacos, pasta=""):
     taxa = LIMITES["quadros"]["taxa"]
     quadros = int(float(sondar(video)["format"]["duration"]) * taxa)
     partes = fronteiras(quadros, pedacos)
     v = Varredura(permite_as_janelas(janelas))
     with tempfile.TemporaryDirectory() as pasta:
         destinos = [os.path.join(pasta, f"s{i}") for i in range(len(partes))]
-        esperar([lancar(video, janelas, trecho, destinos[i]) for i, trecho in enumerate(partes)])
+        esperar([lancar(video, janelas, trecho, (destinos[i], pasta)) for i, trecho in enumerate(partes)])
         for destino in destinos:
             with open(destino + ".pkl", "rb") as arquivo:
                 total, achados = pickle.load(arquivo)
@@ -87,9 +88,9 @@ def varrer_em_pedacos(video, janelas, pedacos):
 
 
 def principal(pedido):
-    video, janelas, trecho, destino = json.loads(pedido)
+    video, janelas, trecho, (destino, pasta) = json.loads(pedido)
     janelas = None if janelas is None else [tuple(j) for j in janelas]
-    resultado = pedaco(video, janelas, trecho, destino + ".bin")
+    resultado = pedaco(video, janelas, trecho, (destino + ".bin", pasta))
     with open(destino + ".pkl", "wb") as arquivo:
         pickle.dump(resultado, arquivo)
 
