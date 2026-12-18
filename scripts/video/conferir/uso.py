@@ -88,7 +88,7 @@ def comando(args, escrever):
 
     if args.congelar:
         return congelar(args, escrever)
-    if args.aquecer:
+    if getattr(args, "aquecer", False):
         return aquecer(args, escrever)
     erro_do_pedido = erro_dos_pedidos(args)
     if erro_do_pedido:
