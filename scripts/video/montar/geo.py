@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-from scripts.video.montar.base import caminho_de, dizer, par
+from scripts.video.montar.base import ErroDeMontagem, caminho_de, dizer, par
 from scripts.video.montar.imagem import quadros
 
 
@@ -43,6 +43,46 @@ def _perfil(d, altura):
 def _caixa_do_dono(dono, largura, altura):
     return [max(0, par(dono[0] - 6)), max(0, par(dono[1] - 6)), min(largura, par(dono[2] + 6)),
             altura if dono[3] > altura - 40 else min(altura, par(dono[3] + 6))]
+
+
+def _tamanho(r, perfil):
+    x0, y0, x1, y1 = r
+    return sum(max(0, min(y1, b) - max(y0, a)) * max(0, min(x1, xb) - max(x0, xa)) for a, b, xa, xb in perfil)
+
+
+def _afastado(dono, perfil, linha):
+    x0, y0, x1, y1 = dono
+    ox0, oy0, ox1, oy1 = max(x0, linha[0]), max(y0, linha[1]), min(x1, linha[2]), min(y1, linha[3])
+    if ox0 >= ox1 or oy0 >= oy1 or linha[0] >= x0 and linha[1] >= y0 and linha[2] <= x1 and linha[3] <= y1:
+        return dono
+    cortes = [[ox1 + ox1 % 2, y0, x1, y1], [x0, y0, ox0 - ox0 % 2, y1], [x0, oy1 + oy1 % 2, x1, y1], [x0, y0, x1, oy0 - oy0 % 2]]
+    cortes = [c for c in cortes if c[2] > c[0] and c[3] > c[1]]
+    return max(cortes, key=lambda c: _tamanho(c, perfil)) if cortes else dono
+
+
+def _cortada(dono, linha):
+    x0, y0, x1, y1 = dono
+    cruza = max(x0, linha[0]) < min(x1, linha[2]) and max(y0, linha[1]) < min(y1, linha[3])
+    return cruza and not (linha[0] >= x0 and linha[1] >= y0 and linha[2] <= x1 and linha[3] <= y1)
+
+
+def sem_linha_cortada(dono, perfil, linhas):
+    while True:
+        novo = dono
+        for linha in linhas:
+            novo = _afastado(novo, perfil, linha)
+        if novo == dono:
+            break
+        dono = novo
+    for linha in linhas:
+        if _cortada(dono, linha):
+            raise ErroDeMontagem(f"caixa do dono {dono} cruza a linha {linha} e nao ha recorte que a deixe inteira fora")
+    return dono
+
+
+def linhas_da_cena(P, t):
+    r = P.cenas[t["cena"]].get("revelar", {})
+    return [e["caixa"] for e in r.get("elementos", [])]
 
 
 def medir(pd, video, janela, pintar=()):
@@ -94,7 +134,7 @@ def referencia_da_cena(P, t):
 
 def chave_do_trecho(P, t):
     r = referencia_da_cena(P, t)
-    return f"{t['fonte']}:{t['inicio']:.2f}:{t['fim']:.2f}:{json.dumps(r, sort_keys=True)}"
+    return f"{t['fonte']}:{t['inicio']:.2f}:{t['fim']:.2f}:{json.dumps(r, sort_keys=True)}:{json.dumps(linhas_da_cena(P, t))}"
 
 
 def _desenho_da_referencia(P, r, refs):
@@ -107,9 +147,10 @@ def _desenho_da_referencia(P, r, refs):
 def _entrada(P, t, refs):
     f, r = P.fontes[t["fonte"]], referencia_da_cena(P, t)
     m = medir(P.pd, f.video, (t["inicio"], t["fim"] - t["inicio"]), pintar_de(P, f.video))
-    e = {"fundo": m["fundo"], "dono": m["dono"], "perfil": m["perfil"], "zoom_ok": False, "dx": 0, "dy": 0, "nota": None}
-    if m["dono"] and m["solto"]:
-        x0, y0, x1, y1 = [v // 2 for v in destino(m["dono"], max(P.pd.zoom.niveis), P.pd.quadro.largura)]
+    dono = m["dono"] and sem_linha_cortada(m["dono"], m["perfil"], linhas_da_cena(P, t))
+    e = {"fundo": m["fundo"], "dono": dono, "perfil": m["perfil"], "zoom_ok": False, "dx": 0, "dy": 0, "nota": None}
+    if dono and m["solto"]:
+        x0, y0, x1, y1 = [v // 2 for v in destino(dono, max(P.pd.zoom.niveis), P.pd.quadro.largura)]
         e["zoom_ok"] = bool(int(m["desenho"][y0:y1, x0:x1].sum()) * 4 <= P.pd.zoom.em_cima_max)
     if r:
         e["dx"], e["dy"], e["nota"] = desloca(_desenho_da_referencia(P, r, refs), m["desenho"])
