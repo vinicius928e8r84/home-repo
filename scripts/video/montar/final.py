@@ -49,8 +49,8 @@ def _filtro_e_som(P, usar, total, janela):
 def chaves_das_pecas(P, usar, de=None):
     meio = 0.5 / P.pd.quadro.fps
     t0 = de or 0.0
-    tempos = sorted({round(max(saida(P, p["t"]) - t0 - meio, 0.0), 3) for p in usar})
-    return ["-force_key_frames", ",".join(f"{t:.3f}" for t in tempos)]
+    tempos = sorted({round(max(saida(P, p["t"]) - t0 - meio, 0.0), 6) for p in usar})
+    return ["-force_key_frames", ",".join(f"{t:.6f}" for t in tempos)]
 
 
 def final(P, de=None, ate=None):

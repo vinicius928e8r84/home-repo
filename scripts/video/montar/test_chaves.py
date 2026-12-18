@@ -102,6 +102,12 @@ class ChavesNoArquivo(unittest.TestCase):
             codificar(arq, self.COMECOS, True, _P(1.0))
             self.assertEqual(comeco_sem_chave(arq, self.COMECOS), [])
 
+    def test_comeco_fora_da_grade_de_milissegundos_tem_chave(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "a.mp4"
+            codificar(arq, [3.2171], True, _P(1.0))
+            self.assertEqual(comeco_sem_chave(arq, [3.2171]), [])
+
     def test_mutante_sem_chave_no_comeco_da_peca_e_pego(self):
         with tempfile.TemporaryDirectory() as d:
             arq = Path(d) / "m.mp4"
