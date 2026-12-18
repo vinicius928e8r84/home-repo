@@ -143,6 +143,22 @@ class NoVideo(unittest.TestCase):
         m = {"painel": "cheio", "a": 5.0, "b": 9.0, "fundido": 0.2, "els": []}
         self.assertTrue(mapa_e_motion.aparece_no_video(parte_com(m), self.im([(31, 8, 15)]), m))
 
+    def test_velocidade_por_trecho_move_a_hora_da_peca_no_video(self):
+        m = {"painel": None, "a": 0.0, "b": 9.0, "els": [peca()]}
+        P = parte_com(m)
+        P.trechos = [{"velocidade": 1.0}, {"velocidade": 0.5}]
+        P._fatias_de_velocidade = ([0.0, 4.0], [1.0, 0.5], [0.0, 4.0])
+        self.assertTrue(mapa_e_motion.aparece_no_video(P, self.im([(36, 1, 2)]), m))
+        self.assertFalse(mapa_e_motion.aparece_no_video(P, self.im([(30, 1, 2)]), m))
+
+    def test_velocidade_por_trecho_move_a_hora_do_painel_no_video(self):
+        m = {"painel": "cheio", "a": 5.0, "b": 9.0, "fundido": 0.2, "els": []}
+        P = parte_com(m)
+        P.trechos = [{"velocidade": 1.0}, {"velocidade": 0.5}]
+        P._fatias_de_velocidade = ([0.0, 4.0], [1.0, 0.5], [0.0, 4.0])
+        self.assertTrue(mapa_e_motion.aparece_no_video(P, self.im([(37, 8, 15)]), m))
+        self.assertFalse(mapa_e_motion.aparece_no_video(P, self.im([(31, 8, 15)]), m))
+
     def test_peca_centrada_usa_o_centro(self):
         self.assertTrue(self.aparece(self.im([(30, 1, 2)]), x=360, y=180, centro=True))
         self.assertFalse(self.aparece(self.im([(30, 1, 2)]), x=960, y=540, centro=True))
