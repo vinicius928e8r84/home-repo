@@ -90,6 +90,7 @@ def construir_parser():
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     for nome, ajuda in AJUDA_DO_LACO.items():
         comandos.add_parser(nome, help=ajuda, add_help=False)
+    comandos.add_parser("gravar", help="confere a gravação: checar-antes (OBS e teste de 10 s) e checar-tomada (a checagem de 30 s) (gravar --help)", add_help=False)
     comandos.add_parser("roteiro", help="confere termo explicado antes, explicação repetida e partes no roteiro (roteiro --help)", add_help=False)
     return parser
 
@@ -240,5 +241,8 @@ def main(argv):
         return DO_LACO[argv[0]].main(argv[1:])
     if argv[:1] == ["roteiro"]:
         return roteiro_trava.main(argv[1:])
+    if argv[:1] == ["gravar"]:
+        from scripts.video.gravar import uso as gravar_uso
+        return gravar_uso.main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)
