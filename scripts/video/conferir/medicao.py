@@ -86,7 +86,7 @@ def nome_de(fn):
 
 
 def etapa(c, nome, fazer):
-    medicoes = getattr(c.rel, "medicoes", None)
+    medicoes = getattr(getattr(c, "rel", None), "medicoes", None)
     if medicoes is None:
         return fazer()
     inicio, cpu = time.monotonic(), cpu_s()

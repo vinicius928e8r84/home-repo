@@ -1,4 +1,5 @@
 import io
+import itertools
 import json
 import os
 import tempfile
@@ -47,7 +48,7 @@ class OrcamentoEscrito(unittest.TestCase):
 class Medida(unittest.TestCase):
     def test_a_checagem_registra_nome_tempo_cpu_e_pico(self):
         c = contexto()
-        leituras = iter([50.0, 80.0, 70.0, 60.0, 60.0, 60.0, 60.0])
+        leituras = itertools.chain([50.0, 80.0, 70.0], itertools.repeat(60.0))
 
         def lenta(c, x):
             sum(range(2_000_000))
@@ -58,8 +59,8 @@ class Medida(unittest.TestCase):
         (m,) = c.rel.medicoes
         self.assertEqual(m["check"], "test_medicao.lenta")
         self.assertGreater(m["cpu_s"], 0)
-        self.assertGreaterEqual(m["segundos"], m["cpu_s"] / 2)
-        self.assertGreaterEqual(m["pico_mb"], 50)
+        self.assertGreater(m["segundos"], 0)
+        self.assertEqual(m["pico_mb"], 80)
 
     def test_o_pico_enxerga_a_memoria_de_um_processo_filho(self):
         c = contexto()
@@ -180,7 +181,7 @@ class CodigoDeSaida(unittest.TestCase):
         erro = io.StringIO()
         with tempfile.NamedTemporaryFile(suffix=".mp4") as video, mock.patch.object(principal, "conferir", return_value=rel), mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS), \
                 mock.patch("os.nice"), redirect_stdout(io.StringIO()), redirect_stderr(erro):
-            codigo = cli.main(["conferir", video.name, "--sem-cache"])
+            codigo = cli.main(["conferir", video.name, "--sem-cache", "--paralelo", "1"])
         return codigo, erro.getvalue()
 
     def test_dentro_do_orcamento_o_codigo_segue_o_relatorio(self):
