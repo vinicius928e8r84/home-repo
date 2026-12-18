@@ -80,6 +80,7 @@ function enviarNotas() {
   const estado = R.el('estado-envio');
   estado.textContent = foi ? 'Sent to the agent: ' + envio.pacote.notes.length + ' notes. The same text is below.' : 'Lavish is not connected here. Copy the text below and paste it to the agent.';
   estado.classList.toggle('ok', foi);
+  R.avisar('enviado', foi);
 }
 
 async function copiarTexto() {

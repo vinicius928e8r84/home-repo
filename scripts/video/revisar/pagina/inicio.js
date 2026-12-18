@@ -44,6 +44,14 @@ function aoTeclar(evento) {
   acao();
 }
 
+var enviado = false;
+
+function avisarAoFechar(evento) {
+  if (enviado || !R.notas.todas().length) return;
+  evento.preventDefault();
+  evento.returnValue = 'Closing this tab loses the notes you have not sent.';
+}
+
 function mostrarSalvo(texto) {
   R.el('salvo').textContent = texto;
 }
@@ -77,6 +85,9 @@ function comecar() {
   R.envio.ligar();
   R.ouvir('salvo', mostrarSalvo);
   doc.addEventListener('keydown', aoTeclar);
+  R.ouvir('enviado', (foi) => { enviado = Boolean(foi); });
+  R.ouvir('notas', () => { enviado = false; });
+  globalThis.addEventListener('beforeunload', avisarAoFechar);
   carregarNotas();
 }
 
