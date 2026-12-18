@@ -174,3 +174,4 @@
 .a .apoio ul { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--fio); }
 .a .apoio li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--fio); font: 500 13px/1.2 "Inter"; }
 .a .apoio li span { font: 400 12px/1.2 "JetBrains Mono"; color: var(--cinza); text-align: right; }
+.outra { position: fixed; top: 10px; right: 16px; z-index: 5; font: 600 12px/1 system-ui, sans-serif; padding: 7px 10px; border: 1px solid currentColor; border-radius: 6px; background: #fff; color: inherit; text-decoration: none; }

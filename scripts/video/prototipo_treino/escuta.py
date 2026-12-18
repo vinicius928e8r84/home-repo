@@ -1,3 +1,4 @@
+import gc
 import json
 import os
 import queue
@@ -38,6 +39,8 @@ def medir_tentativa(motor, pedido, ao_ter_previa):
             parte["contorno"] = contorno_da_parte(curvas, parte)
     return {**resultado, "contorno": previa, "segundos": segundos}
 
+OCIOSO_S = 120
+
 
 class Fila:
     def __init__(self, carregar=transcricao.carregar_modelo, medir_uma=medir_tentativa):
@@ -49,12 +52,24 @@ class Fila:
         threading.Thread(target=self.trabalhar, daemon=True).start()
 
     def trabalhar(self):
+        while True:
+            try:
+                pedido = self.pedidos.get(timeout=OCIOSO_S)
+            except queue.Empty:
+                self.soltar()
+                continue
+            self.atender(pedido)
+
+    def soltar(self):
+        self.motor = None
+        gc.collect()
+
+    def aquecer(self):
+        self.falha = None
         try:
             self.motor = self.carregar(transcricao.THREADS)
         except transcricao.ErroDeTranscricao as erro:
             self.falha = str(erro)
-        while True:
-            self.atender(self.pedidos.get())
 
     def pedir(self, pedido):
         self.estados[pedido["id"]] = {"estado": "na fila", "desde": time.time()}
@@ -63,6 +78,8 @@ class Fila:
     def atender(self, pedido):
         inicio = time.time()
         self.estados[pedido["id"]] = {"estado": "medindo", "desde": inicio}
+        if self.motor is None:
+            self.aquecer()
         if self.falha:
             self.estados[pedido["id"]] = {"estado": "erro", "erro": self.falha}
             return

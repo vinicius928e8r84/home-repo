@@ -57,5 +57,14 @@
       "motivo": "tem funções acima dos limites de saúde; o dono mandou deixá-lo de fora até ser dividido em módulos; esta exclusão sai junto com a divisão e do extend-exclude do ruff.toml"
     }
   ],
-  "eslint": []
+  "eslint": [
+    {
+      "glob": "scripts/video/prototipo_kit/web/*.js",
+      "motivo": "páginas de navegador do protótipo do kit de gravação do bloco D, escritas como scripts clássicos com window e document; o protótipo sai da main depois da gravação da parte 2"
+    },
+    {
+      "glob": "scripts/video/prototipo_treino3/web/*.js",
+      "motivo": "páginas de navegador do protótipo do treino v3, escritas como scripts clássicos com window e document; o protótipo sai da main depois da gravação da parte 2"
+    }
+  ]
 }

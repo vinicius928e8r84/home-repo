@@ -122,6 +122,7 @@ def treino(fontes: Fontes, sons: dict, nome: str = voz.VOZ) -> dict:
         "prototipo": proprio["prototipo"],
         "bloco": base["bloco"],
         "faixa": proprio["faixa"],
+        "curvas": os.environ.get("TREINO_CURVAS") or proprio["curvas"],
         "voz": {"nome": nome, "velocidade": voz.VELOCIDADE, "lenta": voz.LENTA},
         "classes": [{**c, "exemplo": marcas.linha(c["exemplo"])} for c in base["classes"]],
         "medida": medida,

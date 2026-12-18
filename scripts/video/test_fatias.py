@@ -53,6 +53,13 @@ class Fatias(unittest.TestCase):
         achados = fatias.conferir(dados(frase()), [(10, "c10-p1", TEXTO), (12, "c12-p1", "Other.")], self.pasta)
         self.assertEqual([a.detalhe[:16] for a in achados], ["faltou a cena 12"])
 
+    def test_mutante_duas_frases_no_mesmo_audio_reprova_o_ouvir_frase_por_frase(self):
+        g = fatias.gerar(frase())
+        self.assertTrue(all(0 <= f["ini"] < f["fim"] <= frase()["cortes"][-1] for tipo in g.values() for f in tipo))
+        outra = frase(id="c10-p1-f2", texto="Other words.")
+        achados = fatias.conferir(dados(frase(), outra), [(10, "c10-p1", TEXTO)], self.pasta)
+        self.assertIn("o mesmo áudio", " ".join(a.detalhe for a in achados))
+
     def test_mutante_sem_audio_reprova(self):
         self.assertIn("sem o áudio modelo", self.achados(frase(audio="voz/nao.mp3"))[0].detalhe)
 

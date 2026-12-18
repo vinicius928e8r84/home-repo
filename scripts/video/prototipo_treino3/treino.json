@@ -1,8 +1,47 @@
 {
   "prototipo": "practice page v3 for block D, throwaway",
   "faixa": "https://contabo-vps.tailcc6c46.ts.net:8449/preview/faixa.html",
+  "curvas": "http://127.0.0.1:4396/",
   "dicas": {
-    "running": {"respell": "RUH-ning", "tip": "the u of cut, then one clear ng. Do not drop the end"},
-    "lavish": {"respell": "LA-vish", "tip": "the a of cat, then a clear v and sh. Lovers is LUH-verz"}
+    "running": {
+      "respell": "RUH-ning",
+      "tip": "the u of cut, then one clear ng. Do not drop the end"
+    },
+    "lavish": {
+      "respell": "LA-vish",
+      "tip": "the a of cat, then a clear v and sh. Lovers is LUH-verz"
+    },
+    "callers": {
+      "respell": "KAW-lerz",
+      "tip": "two syllables, the aw of law, then lerz. Not colors, which is KUH-lerz"
+    },
+    "seam": {
+      "respell": "SEEM",
+      "tip": "a long ee, closing on m. Not sin, sim or scene"
+    },
+    "coverage": {
+      "respell": "KUH-ver-ij",
+      "tip": "three syllables, strong on the first. The last one is a soft ij"
+    },
+    "improve": {
+      "respell": "im-PROOV",
+      "tip": "strong on PROOV, with a long oo, closing on a clear v"
+    },
+    "over": {
+      "respell": "OH-ver",
+      "tip": "the oh of go, then a light ver. Do not swallow the v"
+    },
+    "test": {
+      "respell": "TEST",
+      "tip": "start with a clear t, the e of bed, then s and a short t at the end. Do not drop the last t"
+    },
+    "time": {
+      "respell": "TAHYM",
+      "tip": "the i of five, closing on m. Do not let it turn into team"
+    },
+    "wait": {
+      "respell": "WAYT",
+      "tip": "w, the ay of day, then a clear t at the end. It sounds like weight, so the t is what the take needs"
+    }
   }
 }

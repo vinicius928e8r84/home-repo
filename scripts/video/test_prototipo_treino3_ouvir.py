@@ -116,6 +116,20 @@ class Fila(unittest.TestCase):
         self.assertIn("costuma_s", estado)
         self.assertIsNone(fila.estado("outro"))
 
+    def test_mutante_whisper_carregado_antes_da_primeira_tomada_reprova(self):
+        carregados = []
+        with tempfile.TemporaryDirectory() as nome:
+            pasta = Path(nome)
+            fila = ouvir.Fila(pasta / "t.jsonl", carregar=lambda threads: carregados.append(threads) or "motor", ouvir_uma=lambda motor, pedido: ouvir.comparar(pedido["esperadas"], ditas("Okay back")))
+            self.assertEqual((carregados, fila.motor), ([], None))
+            fila.atender(self.pedido(pasta))
+            fila.atender(self.pedido(pasta))
+            self.assertEqual(len(carregados), 1)
+            fila.soltar()
+            self.assertIsNone(fila.motor)
+            fila.atender(self.pedido(pasta))
+            self.assertEqual(len(carregados), 2)
+
     def test_modelo_que_nao_carrega_e_gravacao_ruim_viram_erro_dito(self):
         def sem_modelo(threads):
             raise transcricao.ErroDeTranscricao("o modelo não está no cache local")

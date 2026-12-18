@@ -304,6 +304,7 @@
     $("gravar").classList.toggle("gravando", G.fase() === "gravando");
     $("onde").textContent = e.aviso || G.texto() || texto;
     $("onde").classList.toggle("erro", e.aviso !== "" || G.falhou());
+    $("curvas").href = T.curvas + "?f=" + encodeURIComponent(semSom ? frases(cena())[0].id : us[e.u][0].f.id);
     for (const b of document.querySelectorAll("[data-laco]")) b.setAttribute("aria-pressed", String(b.dataset.laco === e.laco));
     for (const b of document.querySelectorAll("[data-vel]")) b.setAttribute("aria-pressed", String(Number(b.dataset.vel) === e.vel));
     $("prosodia").setAttribute("aria-pressed", String(e.prosodia));

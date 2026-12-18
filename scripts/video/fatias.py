@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import sys
+from collections import Counter
 
 from scripts.freios import saida_utf8
 from scripts.video import voz
@@ -97,6 +98,8 @@ def conferir(dados, esperadas, pasta):
         frase = por_texto.get(" ".join(texto.split()))
         defeitos = ["frase fora do dados.json do treino"] if frase is None else _defeitos_da_frase(frase, pasta)
         achados += [Achado(onde, REGRA, f"{defeito}: {texto}") for defeito in defeitos]
+    audios = Counter(f.get("audio") for _, f in _frases(dados))
+    achados += [Achado("dados.json", REGRA, f"mais de uma frase usa o mesmo áudio ({audio}): não dá para ouvir uma frase isolada") for audio, vezes in audios.items() if audio and vezes > 1]
     return achados
 
 

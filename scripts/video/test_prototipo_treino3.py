@@ -306,6 +306,11 @@ class BlocoD(unittest.TestCase):
             self.assertTrue(dica["respell"] and dica["tip"], chave)
         self.assertEqual([c["cena"] for c in base["cenas"]], [9, 10, 11, 12])
 
+    def test_toda_palavra_da_lista_de_dificeis_tem_dica(self):
+        proprio = json.loads((montar.AQUI / "treino.json").read_text("utf-8"))
+        for palavra in ("callers", "seam", "coverage", "improve", "over", "test", "time", "wait"):
+            self.assertTrue(proprio["dicas"][palavra]["respell"], palavra)
+
 
 if __name__ == "__main__":
     unittest.main()

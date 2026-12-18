@@ -1,10 +1,14 @@
+import argparse
 import asyncio
 import json
 import os
 import sys
+from pathlib import Path
 
 from scripts.video import audio, fala, transcricao
 from scripts.video.limiares import LIMIARES
+from scripts.video.prototipo_kit import marcas
+from scripts.video.prototipo_kit import montar as kit
 from scripts.video.prototipo_treino import config, divergencia, referencia, sintese
 
 ORIGEM = ("antiga", "dados.json")
@@ -15,6 +19,17 @@ CAMPOS_DA_DICA = ("word", "respell", "ipa", "tip")
 def ler(*partes):
     with open(config.caminho(*partes), encoding="utf-8") as arquivo:
         return json.load(arquivo)
+
+
+def origem_do_kit(base):
+    cenas = []
+    for cena in base["cenas"]:
+        pontos = [
+            {"id": p["id"], "titulo": p["titulo"], "ideia": p["ideia"], "frases": [{"id": f["id"], "texto": marcas.simples(f["linhas"])} for f in p["frases"]]}
+            for p in cena["pontos"]
+        ]
+        cenas.append({"cena": cena["cena"], "titulo": cena.get("titulo") or f"Cena {cena['cena']}", "tela": cena.get("tela") or "", "unidades": pontos})
+    return cenas
 
 
 def dicas_por_ponto(mapa_de_fala):
@@ -34,7 +49,7 @@ def frase_medida(base, texto, marcas, pasta):
 async def frases_do_ponto(ponto, pasta, falante):
     prontas = []
     for i, frase in enumerate(ponto["frases"], 1):
-        identidade = f"{ponto['id']}-f{i}"
+        identidade = frase.get("id") or f"{ponto['id']}-f{i}"
         texto = frase["texto"].strip()
         marcas = await sintese.garantir(texto, config.caminho("voz", identidade), falante)
         medida = frase_medida(config.caminho("voz", identidade), texto, marcas, pasta)
@@ -51,9 +66,10 @@ async def ponto_pronto(ponto, dicas, pasta, falante):
     }
 
 
-async def montar(falante=sintese.falante_do_edge):
+async def montar(falante=sintese.falante_do_edge, kit_base=None):
     dicas = dicas_por_ponto(ler(*MAPA_DE_FALA))
-    escolhidas = [c for c in ler(*ORIGEM) if str(c["cena"]) in {str(n) for n in config.CENAS}]
+    origem = origem_do_kit(kit_base) if kit_base else ler(*ORIGEM)
+    escolhidas = [c for c in origem if str(c["cena"]) in {str(n) for n in config.CENAS}]
     os.makedirs(config.caminho("voz"), exist_ok=True)
     cenas = []
     with audio.pasta_de_trabalho() as pasta:
@@ -63,12 +79,15 @@ async def montar(falante=sintese.falante_do_edge):
     return {
         "prototipo": "treino de fala v2, descartável", "voz": config.VOZ, "velocidade": config.VELOCIDADE,
         "escuta": {"modelo": transcricao.MODELO, "conta": transcricao.COMPUTE_TYPE, "certeza_minima": fala.CERTEZA_MINIMA},
-        "limiares": LIMIARES, "divergencia": divergencia.LIMIARES_USADOS, "cenas": cenas,
+        "outra": os.environ.get("TREINO_OUTRA", "http://127.0.0.1:4400/"), "limiares": LIMIARES, "divergencia": divergencia.LIMIARES_USADOS, "cenas": cenas,
     }
 
 
-def main():
-    dados = asyncio.run(montar())
+def main(argumentos=None):
+    leitor = argparse.ArgumentParser(description="Sintetiza e mede a voz modelo do treino v2 e grava o dados.json.")
+    leitor.add_argument("--kit", type=Path, help="bloco_d.json do kit: o treino usa as mesmas frases da página v3, em vez do texto da página antiga")
+    opcoes = leitor.parse_args(argumentos)
+    dados = asyncio.run(montar(kit_base=kit.ler_kit(opcoes.kit) if opcoes.kit else None))
     destino = config.caminho("dados.json")
     with open(destino, "w", encoding="utf-8") as arquivo:
         json.dump(dados, arquivo, ensure_ascii=False, indent=1)

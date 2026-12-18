@@ -392,7 +392,7 @@
     {
      "id": "treino-ouve-frase-por-frase",
      "issue": 235,
-     "teste": null
+     "teste": "scripts/video/test_fatias.py::Fatias.test_mutante_duas_frases_no_mesmo_audio_reprova_o_ouvir_frase_por_frase"
     }
    ]
   },

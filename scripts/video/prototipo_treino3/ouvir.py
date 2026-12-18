@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import difflib
+import gc
 import json
 import os
 import queue
@@ -120,6 +121,8 @@ def ouvir(motor, pedido: dict) -> dict:
         ditas = transcricao.transcrever(motor, wav)
     return {**comparar(pedido["esperadas"], ditas), "segundos": round(time.time() - inicio, 1)}
 
+OCIOSO_S = 120
+
 
 class Fila:
     def __init__(self, registro: Path, carregar=transcricao.carregar_modelo, ouvir_uma=ouvir):
@@ -133,11 +136,20 @@ class Fila:
         threading.Thread(target=self.trabalhar, daemon=True).start()
 
     def trabalhar(self) -> None:
-        self.aquecer()
         while True:
-            self.atender(self.pedidos.get())
+            try:
+                pedido = self.pedidos.get(timeout=OCIOSO_S)
+            except queue.Empty:
+                self.soltar()
+                continue
+            self.atender(pedido)
+
+    def soltar(self) -> None:
+        self.motor = None
+        gc.collect()
 
     def aquecer(self) -> None:
+        self.falha = None
         try:
             self.motor = self.carregar(transcricao.THREADS)
         except transcricao.ErroDeTranscricao as erro:
@@ -150,6 +162,8 @@ class Fila:
     def atender(self, pedido: dict) -> None:
         inicio = time.time()
         self.estados[pedido["id"]] = {"estado": "ouvindo", "desde": inicio}
+        if self.motor is None:
+            self.aquecer()
         if self.falha:
             self.estados[pedido["id"]] = {"estado": "erro", "erro": self.falha}
             return

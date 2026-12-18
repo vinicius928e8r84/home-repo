@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from scripts.video import audio
+from scripts.video import audio, transcricao
 from scripts.video.prototipo_treino import comparar, config, curva, escuta, referencia
 
 
@@ -157,10 +157,22 @@ class Fila(unittest.TestCase):
         self.assertEqual(escuta.guardadas(), [])
 
     def test_sem_o_modelo_a_tentativa_diz_o_que_falta(self):
-        fila = escuta.Fila(medir_uma=lambda *a: self.fail("não era para medir"))
-        fila.falha = "o modelo não está no cache local"
+        def sem_modelo(threads):
+            raise transcricao.ErroDeTranscricao("o modelo não está no cache local")
+
+        fila = escuta.Fila(carregar=sem_modelo, medir_uma=lambda *a: self.fail("não era para medir"))
         fila.atender(self.pedido)
         self.assertEqual(fila.estado("t1"), {"estado": "erro", "erro": "o modelo não está no cache local", "modelo_pronto": False})
+
+    def test_mutante_whisper_carregado_antes_da_primeira_tentativa_reprova(self):
+        carregados = []
+        fila = escuta.Fila(carregar=lambda threads: carregados.append(1) or "motor", medir_uma=lambda *a: {"frase": "c9-p1-f1"})
+        self.assertEqual((carregados, fila.motor), ([], None))
+        fila.atender(self.pedido)
+        fila.atender(self.pedido)
+        self.assertEqual(len(carregados), 1)
+        fila.soltar()
+        self.assertIsNone(fila.motor)
 
     def test_tentativa_que_nao_existe_nao_tem_estado(self):
         self.assertIsNone(escuta.Fila().estado("outra"))

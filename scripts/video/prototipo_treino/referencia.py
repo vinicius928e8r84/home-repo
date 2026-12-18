@@ -17,7 +17,7 @@ def palavras_do_texto(texto, marcas):
     formas = [normalizar(p) for p in pedacos]
     if "" in formas or formas != roteiro.formas_do_texto(texto):
         raise ErroDeReferencia(f"a frase tem um pedaço que não é palavra: {texto}")
-    if [normalizar(m["t"]) for m in marcas] != formas:
+    if [normalizar(m["t"]).strip("'") for m in marcas] != [f.strip("'") for f in formas]:
         raise ErroDeReferencia(f"as marcas da voz modelo não batem com as palavras da frase: {texto}")
     return [
         {"t": pedaco, "palavra": pedaco, "forma": forma, "inicio": m["ini"], "fim": m["fim"]}
