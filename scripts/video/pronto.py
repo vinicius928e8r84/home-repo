@@ -8,7 +8,7 @@ from scripts.video import pronto_cenas, pronto_cola, pronto_mapa, pronto_pc, vot
 USO = """Confere se o que a gravação precisa está pronto, sem modelo de IA: o mapa de fala (ponto com ideia, o que aparece e ponte; tela, aponte
 e marque com a imagem da tela no disco; em inglês), as cenas iguais em todo lugar, a mesa do bloco no abrir-no-pc.json e a cola aberta no Chromium.
 
-A cola é uma página com [data-cola-cena="N"] em cada cena (só uma visível por vez) e [data-cola-frase] em cada frase. Aberta a 1920x1080, cada
+A cola (ou faixa) é uma página com [data-cola-cena="N"] em cada cena (só uma visível por vez) e [data-cola-frase] em cada frase; --seletor-cena e --seletor-frase trocam os seletores CSS. Aberta a 1920x1080, cada
 frase leva até 2 linhas e letra de 40 px ou mais, e a tecla de avançar (--tecla, padrão ArrowRight) troca a cena. O Chromium pesado roda assim:
   systemd-run --user --scope -q -p MemoryMax=2G nice -n 19 python -m scripts.video pronto <mapa_fala.json> --cola <url ou pasta>
 
@@ -27,6 +27,8 @@ def montar_parser():
     analisador.add_argument("--abrir-no-pc", help="abrir-no-pc.json")
     analisador.add_argument("--cola", help="URL, pasta ou arquivo da cola")
     analisador.add_argument("--tecla", default=pronto_cola.TECLA, help="a tecla que avança a cena da cola")
+    analisador.add_argument("--seletor-cena", default=pronto_cola.CENA, help="seletor CSS da cena visível da cola")
+    analisador.add_argument("--seletor-frase", default=pronto_cola.FRASE, help="seletor CSS de cada frase dentro da cena")
     grupo = analisador.add_mutually_exclusive_group()
     grupo.add_argument("--cenas", help="cenas da gravação, por exemplo 9-12")
     grupo.add_argument("--bloco", help="letra do bloco de gravação no mapa de fala, por exemplo D")
@@ -58,7 +60,7 @@ def fontes_de_cenas(argumentos, mapa, telas_da_cola):
 
 def ler_cola(argumentos):
     with votar_navegador.endereco_da_pagina(argumentos.cola) as endereco:
-        return pronto_cola.medir(endereco, argumentos.tecla)
+        return pronto_cola.medir(endereco, argumentos.tecla, (argumentos.seletor_cena, argumentos.seletor_frase))
 
 
 def conferir(argumentos):

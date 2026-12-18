@@ -118,6 +118,17 @@ class NoChromiumDeVerdade(unittest.TestCase):
         _telas, achados = self.medir(tecla="PageDown")
         self.assertEqual([a.onde for a in achados], ["cola"])
 
+    def test_seletores_trocados_leem_uma_pagina_sem_os_atributos_da_cola(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "faixa.html")
+            with open(caminho, "w", encoding="utf-8") as arquivo:
+                arquivo.write('<body style="font-size:48px"><div id="rolo"><p class="frase">One. Two.</p></div></body>')
+            with votar_navegador.endereco_da_pagina(caminho) as endereco:
+                telas = pronto_cola.medir(endereco, "ArrowRight", ("#rolo", ".frase"))
+        self.assertEqual([t["cena"] for t in telas], ["rolo"])
+        self.assertEqual(telas[0]["frases"][0]["px"], 48)
+        self.assertEqual(telas[0]["frases"][0]["linhas"], 1)
+
     def test_o_comando_le_a_cola_pela_pasta(self):
         with tempfile.TemporaryDirectory() as pasta, contextlib.redirect_stdout(io.StringIO()) as saida:
             with open(os.path.join(pasta, "index.html"), "w", encoding="utf-8") as arquivo:

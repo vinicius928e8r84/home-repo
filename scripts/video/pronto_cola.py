@@ -8,8 +8,8 @@ LINHAS_MAXIMAS = 2
 TECLA = "ArrowRight"
 PASSOS_MAXIMOS = 60
 ESPERA_MS = 200
-CENA = "data-cola-cena"
-FRASE = "data-cola-frase"
+CENA = "[data-cola-cena]"
+FRASE = "[data-cola-frase]"
 LER = """([cena, frase]) => {
   const visivel = e => e.checkVisibility({ visibilityProperty: true }) && e.getClientRects().length > 0;
   const linhas = e => {
@@ -17,24 +17,24 @@ LER = """([cena, frase]) => {
     r.selectNodeContents(e);
     return new Set(Array.from(r.getClientRects()).map(x => Math.round(x.top / 4))).size;
   };
-  return Array.from(document.querySelectorAll(`[${cena}]`)).filter(visivel).map(c => ({
-    cena: c.getAttribute(cena),
-    frases: Array.from(c.querySelectorAll(`[${frase}]`)).filter(visivel).map(f => ({
+  return Array.from(document.querySelectorAll(cena)).filter(visivel).map((c, i) => ({
+    cena: c.getAttribute("data-cola-cena") || c.id || String(i + 1),
+    frases: Array.from(c.querySelectorAll(frase)).filter(visivel).map(f => ({
       texto: f.textContent.trim(), px: parseFloat(getComputedStyle(f).fontSize), linhas: linhas(f),
     })),
   }));
 }"""
 
 
-def ler_tela(pagina):
-    return pagina.evaluate(LER, [CENA, FRASE])
+def ler_tela(pagina, seletores=(CENA, FRASE)):
+    return pagina.evaluate(LER, list(seletores))
 
 
-def percorrer(pagina, tecla=TECLA):
+def percorrer(pagina, tecla=TECLA, seletores=(CENA, FRASE)):
     telas = []
     vistas = set()
     for _ in range(PASSOS_MAXIMOS):
-        atuais = ler_tela(pagina)
+        atuais = ler_tela(pagina, seletores)
         if len(atuais) != 1:
             telas.append({"cena": atuais[0]["cena"] if atuais else None, "visiveis": len(atuais), "frases": []})
             break
@@ -71,7 +71,7 @@ def cenas_da_cola(telas):
     return {int(t["cena"]) for t in telas if t["visiveis"] == 1 and str(t["cena"]).isdigit()}
 
 
-def medir(endereco, tecla=TECLA):
+def medir(endereco, tecla=TECLA, seletores=(CENA, FRASE)):
     executavel = votar_navegador.achar_chromium()
     votar_navegador.limitar_a_dois_nucleos()
     with votar_navegador.abrir_playwright() as pw:
@@ -79,6 +79,6 @@ def medir(endereco, tecla=TECLA):
         try:
             pagina = navegador.new_context(viewport=VIEWPORT).new_page()
             pagina.goto(endereco, wait_until="load", timeout=votar_navegador.ESPERA_MS * 5)
-            return percorrer(pagina, tecla)
+            return percorrer(pagina, tecla, seletores)
         finally:
             navegador.close()
