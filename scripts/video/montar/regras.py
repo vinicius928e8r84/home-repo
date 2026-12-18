@@ -82,7 +82,7 @@ def regra_folga(P):
         if t["emenda"] == "," and emenda_solta(P, t) and t["i"] + 1 < len(P.trechos):
             nota = (nota + "; " if nota else "") + "emenda entre tentativas, com folga"
         linhas.append(f"| {t['i'] + 1} | {t['cena']} | `{P.fontes[t['fonte']].video.name[6:-4]}` | {antes} | {mmss(m['fim_som'])} | {mmss(t['fim'])} ({fl:+.2f}) | {mmss(usado)} ({fu:+.2f}) | {nota} |")
-    return achados, linhas, len([p for p in segs if p["fim"] == "f"])
+    return achados, linhas, len([p for p in segs if p["fim"][:1] == "f"])
 
 
 def _texto_das_regras(P, achados):

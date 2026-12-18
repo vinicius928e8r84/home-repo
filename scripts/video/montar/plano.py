@@ -1,6 +1,6 @@
 import numpy as np
 
-from scripts.video.montar import recorte_interno
+from scripts.video.montar import corte_pausa, recorte_interno, rosto
 from scripts.video.montar.base import dizer, mmss
 from scripts.video.montar.tempo import inicio_das_cenas, palavras_em
 from scripts.video.montar.texto import fim_de_frase
@@ -58,16 +58,18 @@ def _fim(P, k, t):
 def _cortes_internos(P, t, m, janela):
     a, b = janela
     f, ws, rt = P.fontes[t["fonte"]], P.palavras_do(t), P.pd.ritmo
+    salto = rosto.salto_de(P, f)
     cortes = []
     for qa, qb in quietos(f.db, f.limiar, (a + 0.05, min(m["fim_som"], b)), rt.pausa_longa):
         antes = [w for w in ws if w["s"] < qa + 0.05]
         pergunta = bool(antes) and antes[-1]["w"].rstrip("\"')]").endswith("?")
         folga, pre = (rt.folga_pergunta, rt.pre_pergunta) if pergunta else (rt.folga, rt.pre)
-        if not (antes and fim_de_frase(antes[-1]["w"])):
-            if qb - qa > rt.hesitacao_depois + rt.hesitacao_antes + 0.03:
-                cortes.append((qa + rt.hesitacao_depois, qb - rt.hesitacao_antes, "h"))
-        elif qb - qa > folga + pre + 0.03:
-            cortes.append((qa + folga, qb - pre, "f"))
+        frase = bool(antes) and fim_de_frase(antes[-1]["w"])
+        tipo, medidas = ("f", (folga, pre)) if frase else ("h", (rt.hesitacao_depois, rt.hesitacao_antes))
+        jan = corte_pausa.janela(ws, (qa, qb), rt, medidas) if qb - qa > sum(medidas) + 0.03 else None
+        if jan is not None:
+            ini, fim, sal = corte_pausa.escolher(jan, salto, rt)
+            cortes.append((ini, fim, corte_pausa.tipo_do_corte(tipo, sal, rt)))
     return cortes
 
 
@@ -105,6 +107,7 @@ def _pecas_do_trecho(P, k, t):
         segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo})
     _marcar_bordas(segs, len(lista), ((a, pre_real, tom_antes), (b, b_fixo, tom), fps, t.get("cauda")), m)
     recorte_interno.marcar(segs, [(j, l[3]) for j, l in enumerate(lista) if l[3]], fps, P.pd.som.tom_de_sala.transicao)
+    corte_pausa.marcar(segs, [j for j, l in enumerate(lista) if not l[3] and l[2][:1] in ("h", "f") and len(l[2]) <= 2 and j < len(lista) - 1])
     return segs
 
 
@@ -112,6 +115,8 @@ def _troca_o_zoom(segs, i, tempos, rt):
     desde, resto = tempos
     s = segs[i]
     if i and s["j"] == 0:
+        return True
+    if i and segs[i - 1]["fim"].endswith("!"):
         return True
     return bool(i and segs[i - 1]["fim"] == "f" and desde >= rt.min_plano and resto[(s["k"], s["j"])] >= rt.min_resto)
 
@@ -137,7 +142,7 @@ def _descrever(P, segs, total):
     vel = uniforme(P)
     a_quanto = f"a {vel}x" if vel is not None else "com a velocidade de cada trecho"
     dizer(f"{len(P.trechos)} trechos, {len(P.fontes)} originais, {len(segs)} pecas; {mmss(total)} antes de acelerar, {mmss(saida(P, total))} {a_quanto}")
-    hes, fr = sum(s["fim"] == "h" for s in segs), sum(s["fim"] == "f" for s in segs)
+    hes, fr = sum(s["fim"][:1] == "h" for s in segs), sum(s["fim"][:1] == "f" for s in segs)
     dizer(f"pausas encurtadas dentro das tomadas: {hes} hesitacoes para {rt.hesitacao_depois + rt.hesitacao_antes:.2f} s e {fr} fins de frase para {rt.folga + rt.pre:.2f} s")
     for t in P.trechos:
         for linha in recorte_interno.descrever(P, t, recorte_interno.cortes(P, t, (t["inicio"], t["fim"]), quietos)):

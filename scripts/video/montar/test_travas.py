@@ -81,7 +81,7 @@ class RegrasQueParamAMontagem(unittest.TestCase):
 
 @exige_numpy
 class LegendaQueSeLe(unittest.TestCase):
-    ANTIGA = {"legenda__piso": 0.8, "legenda__largura_max": 1100, "legenda__corte_vertical": [0, 1920], "legenda__margem_vertical": 410, "legenda__camera_x": 1920}
+    ANTIGA = {"legenda__piso": 0.8, "legenda__piso_maximo": 0.8, "legenda__tamanho_maximo": 99, "legenda__largura_maxima": 2000, "legenda__largura_max": 1100, "legenda__corte_vertical": [0, 1920], "legenda__margem_vertical": 410, "legenda__camera_x": 1920}
     LARGURA = ANTIGA
     FRASE = "With automated checks, automated review, lint rules, CI, CD and human review before you press merge."
 

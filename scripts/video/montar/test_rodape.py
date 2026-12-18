@@ -6,14 +6,14 @@ from scripts.video.montar.test_portadas import _padrao
 
 
 def _P(**cfg):
-    return SimpleNamespace(pd=_padrao(), cfg=cfg, cenas={1: {"nome": "what it is"}, 2: {"nome": "end", "sem_etiqueta": True}, 3: {"nome": "next"}})
+    return SimpleNamespace(pd=_padrao(), cfg=cfg, trechos=[], telas={}, cenas={1: {"nome": "what it is"}, 2: {"nome": "end", "sem_etiqueta": True}, 3: {"nome": "next"}})
 
 
 @exige_numpy
 class RodapeDeCena(unittest.TestCase):
     def test_tres_eventos_por_cena_com_numero_titulo_e_risco(self):
         from scripts.video.montar import rodape
-        ev = rodape.eventos(_P(), (1.0, 4.0), "01", "What it is")
+        ev = rodape.eventos(_P(), (1.0, 4.0), ("01", "What it is"), (70, 760))
         self.assertEqual(len(ev), 3)
         self.assertIn("\\fs120", ev[0])
         self.assertTrue(ev[0].endswith("}01"))
@@ -24,7 +24,7 @@ class RodapeDeCena(unittest.TestCase):
     def test_numero_vem_da_cor_violet_do_mapa(self):
         from scripts.video.montar import rodape
         self.assertEqual(rodape.cor_ass("violet"), "&H00C93EAE&")
-        self.assertIn("\\1c&H00C93EAE&", rodape.eventos(_P(), (0, 3), "01", "A")[0])
+        self.assertIn("\\1c&H00C93EAE&", rodape.eventos(_P(), (0, 3), ("01", "A"), (70, 760))[0])
 
     def test_numera_pela_base_pula_cena_sem_etiqueta_e_primeira_sem_etiqueta(self):
         from scripts.video.montar import rodape

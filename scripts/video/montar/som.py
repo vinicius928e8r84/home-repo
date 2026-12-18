@@ -2,6 +2,7 @@ import wave
 
 import numpy as np
 
+from scripts.video.montar import corte_pausa
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_musica, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
 from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_cabeca, conferir_recorte, rampa
@@ -74,6 +75,7 @@ def _cortar_o_microfone(P, segs):
     mics = _microfones(P)
     partes, forca = [], {}
     for p, colada in zip(segs, coladas(segs, P.pd.quadro.fps)):
+        colada = (colada[0] or p.get("cola_antes", False), colada[1] or p.get("cola_depois", False))
         x = _peca_de_voz(P, {**p, "colada": colada}, mics[p["fonte"]])
         if "tom_antes" in p and P.trechos[p["k"]].get("cortar"):
             m = conferir_cabeca(P, p, x, mics[p["fonte"]])
@@ -88,6 +90,7 @@ def _cortar_o_microfone(P, segs):
         a = forca.setdefault(p["k"], [0.0, 0])
         a[0] += float(fala.sum())
         a[1] += len(fala)
+    corte_pausa.deslocar(P, segs, partes, mics)
     return partes, forca
 
 

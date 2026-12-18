@@ -2,7 +2,7 @@ import math
 import re
 
 from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
-from scripts.video.montar.legenda_largura import largura, largura_livre
+from scripts.video.montar.legenda_largura import conferir_estilo, largura, largura_livre
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -177,6 +177,7 @@ def _sem_curtos(P, grupos, contexto):
 
 
 def blocos(P):
+    conferir_estilo(P.pd)
     segs, total = plano(P)
     pal = palavras_no_corte(P)
     achadas = marcar_fortes(P, pal)

@@ -108,7 +108,18 @@ desenha; a trava `animacao-aprovada` de [`travas/retro-imagem.md`](travas/retro-
 
 ## 7. Legenda e etiqueta de cena
 
-Está em `docs/video/legenda-e-etiqueta.md`: legenda karaokê em Shantell Sans Bold dentro do corte vertical 9:16, destaque amarelo da palavra forte, e o rodapé de capítulo no estilo do mapa.
+**Legenda** (a fala, em inglês):
+
+- **Blocos de frase em uma linha só, nunca duas** (regra do dono de 16/12), de no máximo **592 px** (`legenda.largura_max`), dentro do corte vertical 9:16 (`legenda.corte_vertical`, 664 a 1.256 px) e, com o dono no canto, antes da câmera (`camera_x` 1.108). O bloco aparece de uma vez e fica parado. `legenda_largura.py` mede o texto na fonte do padrão; palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
+- Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some antes se o próximo chegar, e então o piso é de **0,40 s** (`legenda.piso`, decisão do chief de 18/12: antes 0,80 s). Abaixo do piso o bloco junta ao vizinho se couber; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
+- A quebra prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
+- Fonte **Shantell Sans Bold, 46 px**, contorno preto de 2,5 px e sombra de 3 px; entrada de 0,08 s e saída de 0,06 s. **Karaokê** (`\k`): palavra ainda não dita em cinza (168), branca quando dita.
+- Posição: embaixo, a 70 px da borda, centrada na faixa livre.
+- **Uma só cor de destaque**: amarelo (250, 204, 56, `\1c`) nos números, nas `destaques` da parte e na **palavra forte** de cada frase, do mapa de prosódia congelado (`prosodia.json`). Sem mapa, a legenda sai sem a palavra forte; mapa pedido que não existe é erro.
+
+**Etiqueta de cena = rodapé de capítulo** (`rodape.py`): número em Shantell Sans Bold 120 px roxo (`violet` de `mapa/estilo.json`), nome em 72 px ao lado e risco roxo à mão por baixo (0,4 s), sem caixa. De 0,10 s a 3,10 s de cada cena, com entrada de 0,20 s e saída de 0,30 s; numeração contínua (`etiqueta_base`); `primeira_sem_etiqueta` pula a primeira cena. O lugar é escolhido por cena, fora do texto do mapa (`rodape_lugar.py`).
+
+Cores do mapa: fundo (12,12,12), branco (242,242,242), cinza (147,152,176), roxo (174,62,201), laranja (247,103,7), verde (9,146,104), vermelho (224,49,49), azul (79,114,252). Fontes em `scripts/video/fontes-tipo/`. Detalhes: [`legenda-e-etiqueta.md`](legenda-e-etiqueta.md).
 
 ## 8. Som: voz, música e efeitos
 

@@ -29,11 +29,11 @@ def ass_t(t):
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
-def eventos(P, janela, numero, titulo):
-    et = P.pd.etiqueta
+def eventos(P, janela, texto, lugar):
+    et, (numero, titulo) = P.pd.etiqueta, texto
     wn = _medir(numero, et.arquivo_da_fonte, et.numero_tamanho)
     wt = _medir(titulo, et.arquivo_da_fonte, et.titulo_tamanho)
-    x0, y0 = et.x, et.y
+    x0, y0 = lugar
     sub = round(x0 + wn + et.vao)
     fade = f"\\fad({et.fade_entra},{et.fade_sai})"
     fonte = f"\\fn{et.fonte}"
@@ -48,6 +48,13 @@ def eventos(P, janela, numero, titulo):
     ]
 
 
+def lugar_do(P, c, texto):
+    from scripts.video.montar.rodape_lugar import lugar
+    et = P.pd.etiqueta
+    larg = _medir(texto[0], et.arquivo_da_fonte, et.numero_tamanho) + et.vao + _medir(texto[1], et.arquivo_da_fonte, et.titulo_tamanho)
+    return lugar(P, c, (int(larg), et.numero_tamanho + 20))
+
+
 def etiquetas(P, ini_das_cenas, saida):
     et = P.pd.etiqueta
     base = int(P.cfg.get("etiqueta_base", 0))
@@ -56,6 +63,7 @@ def etiquetas(P, ini_das_cenas, saida):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
             continue
         t = saida(P, ini_das_cenas[c])
-        ev += eventos(P, (t + et.entra_depois, t + et.sai_depois), f"{base + c:02d}", P.cenas[c]["nome"].capitalize())
+        texto = (f"{base + c:02d}", P.cenas[c]["nome"].capitalize())
+        ev += eventos(P, (t + et.entra_depois, t + et.sai_depois), texto, lugar_do(P, c, texto))
     dizer(f"rodape de capitulo: {len(ev) // 3} no estilo do mapa (cores de mapa/estilo.json), sem a caixa roxa")
     return ev
