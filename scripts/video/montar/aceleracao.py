@@ -23,13 +23,17 @@ def mediana_alta(vels, mediana):
     return [f"a mediana dos {len(vels)} trechos é {m:.2f} vez a gravação; a base só pode ser um pouco mais rápida (até {mediana:.2f}), o teto vale só onde a fala cabe"]
 
 
-def degraus_altos(vels, degrau):
-    return [f"trechos {a[0]} e {b[0]} (cena {a[1]}): a velocidade pula de {a[2]:.2f} para {b[2]:.2f}, degrau de {abs(b[2] - a[2]):.2f}, máximo {degrau:.2f} dentro da cena"
-            for a, b in zip(vels, vels[1:]) if a[1] == b[1] and abs(b[2] - a[2]) > degrau + 1e-9]
+def _degrau_permitido(a, b, degrau, piso):
+    return degrau if piso is None else max(degrau, piso - min(a, b))
 
 
-def julgar(vels, teto, mediana, degrau=None):
-    return acima_do_teto(vels, teto) + mediana_alta(vels, mediana) + ([] if degrau is None else degraus_altos(vels, degrau))
+def degraus_altos(vels, degrau, piso=None):
+    return [f"trechos {a[0]} e {b[0]} (cena {a[1]}): a velocidade pula de {a[2]:.2f} para {b[2]:.2f}, degrau de {abs(b[2] - a[2]):.2f}, máximo {_degrau_permitido(a[2], b[2], degrau, piso):.2f} dentro da cena"
+            for a, b in zip(vels, vels[1:]) if a[1] == b[1] and abs(b[2] - a[2]) > _degrau_permitido(a[2], b[2], degrau, piso) + 1e-9]
+
+
+def julgar(vels, teto, mediana, degrau=None, piso=None):
+    return acima_do_teto(vels, teto) + mediana_alta(vels, mediana) + ([] if degrau is None else degraus_altos(vels, degrau, piso))
 
 
 def resumo(vels):
@@ -42,13 +46,13 @@ def resumo(vels):
 def regra_aceleracao(P):
     teto, mediana, degrau = limites(P)
     vels = velocidades(P)
-    return julgar(vels, teto, mediana, degrau), resumo(vels), (teto, mediana, degrau)
+    return julgar(vels, teto, mediana, degrau, P.pd.ritmo.velocidade), resumo(vels), (teto, mediana, degrau)
 
 
 def texto_da_aceleracao(achado):
     viol, linha, (teto, mediana, degrau) = achado
     txt = ["## Regra 6: aceleração por trecho", "",
-           f"Nenhum trecho passa de {teto:.2f} vez a gravação, e a mediana dos trechos fica perto da base (até {mediana:.2f}): o teto vale só onde a fala cabe, não no vídeo todo. Entre dois trechos da mesma cena a velocidade muda até {degrau:.2f}, para não dar salto audível. "
+           f"Nenhum trecho passa de {teto:.2f} vez a gravação, e a mediana dos trechos fica perto da base (até {mediana:.2f}): o teto vale só onde a fala cabe, não no vídeo todo. Entre dois trechos da mesma cena a velocidade muda até {degrau:.2f}, para não dar salto audível (salvo ao lado de um trecho que desceu abaixo da base só para não passar de 185 palavras por minuto). "
            "A velocidade de cada trecho é o campo `velocidade` da lista de cortes; sem ele vale `ritmo.velocidade` do padrão.", ""]
     txt += [f"- VIOLAÇÃO: {x}" for x in viol] or ["Nenhuma violação."]
     return txt + ["", f"Medido: {linha}.", ""]

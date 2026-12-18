@@ -2,12 +2,14 @@ import json
 
 from scripts.video.montar.base import mmss
 from scripts.video.montar.texto import fim_de_frase
-from scripts.video.montar.tempo import deixa, palavras_em
-from scripts.video.montar.velocidade import saida
+from scripts.video.montar.tempo import deixa, deixa_fim, palavras_em
+from scripts.video.montar.velocidade import duracao, saida
 
 PALAVRAS_DA_DEIXA = 3
 PALAVRAS_DA_ETIQUETA = 6
 COLUNA = {"x": 1300, "y": 250, "passo": 80}
+MARGEM_DO_QUADRO = 90
+FOLGA_DA_ULTIMA = 0.1
 CORES = ("roxo", "laranja", "verde")
 
 
@@ -31,22 +33,76 @@ def _deixa_da(pal, cena, frase):
     return None
 
 
-def _etiqueta(i, frase, na):
+def linhas_da_coluna(P):
+    return int((P.pd.quadro.altura - MARGEM_DO_QUADRO - COLUNA["y"]) // COLUNA["passo"]) + 1
+
+
+def _etiqueta(P, i, frase, na):
     texto = " ".join(w["w"] for w in frase[:PALAVRAS_DA_ETIQUETA]).strip(",;:.!?")
-    return {"tipo": "etiqueta", "texto": texto, "cor": CORES[i % len(CORES)], "x": COLUNA["x"], "y": COLUNA["y"] + COLUNA["passo"] * i, "na": na, "efeito": "pop", "dur": 0.32}
+    y = COLUNA["y"] + COLUNA["passo"] * (i % linhas_da_coluna(P))
+    return {"tipo": "etiqueta", "texto": texto, "cor": CORES[i % len(CORES)], "x": COLUNA["x"], "y": y, "na": na, "efeito": "pop", "dur": 0.32}
+
+
+def _cauda_da(pal, cena, frase):
+    fim = frase[-1]["e"]
+    for n in range(min(PALAVRAS_DA_DEIXA, len(frase)), len(frase) + 1):
+        cauda = " ".join(w["w"] for w in frase[-n:])
+        for vez in range(1, 6):
+            achou = deixa_fim(pal, cena, cauda, vez)
+            if achou is None:
+                break
+            if achou == fim:
+                return cauda, vez
+    return None, 1
+
+
+def _depois_da_ultima(P, frase, cena_fim):
+    mp = P.pd.motion
+    fim_da_frase = frase[-1]["e"]
+    inicio = frase[0]["t"] - mp.adianto
+    janela = fim_da_frase + mp.depois
+    em_tela = duracao(P, inicio, janela - mp.saida)
+    falta = max(0.0, P.pd.regras.ultima_peca + FOLGA_DA_ULTIMA - em_tela)
+    cabe = max(0.0, duracao(P, janela, cena_fim)) if cena_fim is not None else falta
+    return round(min(falta, cabe), 2)
+
+
+def _ate(P, pal, cena, frase, cena_fim):
+    cauda, vez = _cauda_da(pal, cena, frase)
+    if cauda is None:
+        return None
+    ate = {"na": cauda, "fim": True}
+    if vez > 1:
+        ate["vez"] = vez
+    depois = _depois_da_ultima(P, frase, cena_fim)
+    if depois:
+        ate["depois"] = depois
+    return ate
+
+
+def _saidas(P, elementos):
+    linhas = linhas_da_coluna(P)
+    for i, e in enumerate(elementos[:-linhas]):
+        e["sai"] = {"na": elementos[i + linhas]["na"]}
+    return elementos
 
 
 def propor(P, segs, buraco):
     cena, a, b = buraco["cena"], buraco["a"], buraco["b"]
     pal = palavras_em(P, segs)
-    elementos, quando = [], []
+    cena_fim = max((s["t"] + s["n"] / P.pd.quadro.fps for s in segs if s["cena"] == cena), default=None)
+    elementos, quando, ultima = [], [], None
     for frase in frases_do_buraco(P, segs, cena, (a, b)):
         na = _deixa_da(pal, cena, frase)
         if na:
-            elementos.append(_etiqueta(len(elementos), frase, na))
+            elementos.append(_etiqueta(P, len(elementos), frase, na))
             quando.append((mmss(saida(P, frase[0]["t"])), " ".join(w["w"] for w in frase)))
+            ultima = frase
+    ate = _ate(P, pal, cena, ultima, cena_fim) if ultima else None
+    if ate is None:
+        elementos, quando = [], []
     nome = f"proposto: cena {cena}, {mmss(saida(P, a))}"
-    return {"nome": nome, "cena": cena, "ancora": "mapa", "de": {"na": elementos[0]["na"]} if elementos else None, "ate": {"na": elementos[-1]["na"], "fim": True} if elementos else None, "elementos": elementos}, quando
+    return {"nome": nome, "cena": cena, "ancora": "mapa", "de": {"na": elementos[0]["na"]} if elementos else None, "ate": ate, "elementos": _saidas(P, elementos)}, quando
 
 
 def texto_da_proposta(P, segs, buracos):

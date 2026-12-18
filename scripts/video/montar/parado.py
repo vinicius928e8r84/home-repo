@@ -44,9 +44,13 @@ def trechos_sem_dono(P, segs):
     return runs
 
 
-def maior_parada(run, P=None):
+def vaos_do_trecho(run):
     ts = sorted({run["a"], run["b"], *[t for t in run["ts"] if run["a"] < t < run["b"]]})
-    vaos = [(b - a, a, b) for a, b in zip(ts, ts[1:])]
+    return [(b - a, a, b) for a, b in zip(ts, ts[1:])]
+
+
+def maior_parada(run, P=None):
+    vaos = vaos_do_trecho(run)
     chave = (lambda v: duracao(P, v[1], v[2])) if P is not None else None
     return max(vaos, key=chave, default=(0.0, run["a"], run["b"]))
 

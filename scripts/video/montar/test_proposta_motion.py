@@ -10,19 +10,19 @@ from scripts.video.montar.exige_numpy import exige_numpy
 FRASES = (("Every file costs attention.", 2.0), ("An agent pays for each one.", 12.0), ("So depth saves real money.", 22.0))
 
 
-def _palavras():
-    return [{"w": w, "s": t + i * 0.4, "e": t + i * 0.4 + 0.3} for frase, t in FRASES for i, w in enumerate(frase.split())]
+def _palavras(frases=FRASES):
+    return [{"w": w, "s": t + i * 0.4, "e": t + i * 0.4 + 0.3} for frase, t in frases for i, w in enumerate(frase.split())]
 
 
-def _P(pasta):
+def _P(pasta, frases=FRASES, motions=()):
     from scripts.video.montar import padrao
     telas = {"mapa": {"zoom": "dono"}, "camera": {"zoom": "quadro"}}
-    ws = _palavras()
-    return SimpleNamespace(pd=padrao.carregar(), telas=telas, trechos=[{"i": 0, "cena": 1, "tela": "mapa"}], motions=[], coberturas=[], trab=Path(pasta), palavras_do=lambda t: ws)
+    ws = _palavras(frases)
+    return SimpleNamespace(pd=padrao.carregar(), telas=telas, trechos=[{"i": 0, "cena": 1, "tela": "mapa"}], motions=list(motions), coberturas=[], trab=Path(pasta), palavras_do=lambda t: ws)
 
 
-def _seg(dur):
-    return {"k": 0, "t": 0.0, "n": int(dur * 30), "f0": 0, "cena": 1, "tela": "mapa"}
+def _seg(dur, **mais):
+    return {"k": 0, "t": 0.0, "n": int(dur * 30), "f0": 0, "cena": 1, "tela": "mapa", **mais}
 
 
 def _regra(P, segs):
@@ -70,6 +70,100 @@ class PropostaParaOBuraco(unittest.TestCase):
         P = _P(self.tmp.name)
         achadas = frases_do_buraco(P, [_seg(30)], 1, (11.0, 21.0))
         self.assertEqual([" ".join(w["w"] for w in f) for f in achadas], ["An agent pays for each one."])
+
+
+def _proposto(pasta):
+    return json.loads((Path(pasta) / "motions-propostos.json").read_text(encoding="utf-8"))
+
+
+def _resolvido(P, segs, motion):
+    from scripts.video.montar import motion_plano, tempo
+    contexto = (tempo.palavras_em(P, segs), tempo.inicio_das_cenas(segs), tempo.fim_das_cenas(segs, 30), segs)
+    return motion_plano.resolver(P, motion, contexto)
+
+
+NUMEROS = tuple((f"Frase numero {i} fala aqui.", 2.0 + 3.0 * i) for i in range(30))
+
+
+@exige_numpy
+class PropostaDentroDoQuadro(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_mutante_nenhuma_etiqueta_sai_do_quadro_nem_encosta_na_borda(self):
+        P = _P(self.tmp.name, NUMEROS)
+        _regra(P, [_seg(100)])
+        els = _proposto(self.tmp.name)[0]["elementos"]
+        self.assertEqual(len(els), 30)
+        altura = P.pd.quadro.altura
+        for e in els:
+            self.assertGreaterEqual(e["y"], 90)
+            self.assertLessEqual(e["y"], altura - 90)
+
+    def test_as_etiquetas_que_voltam_ao_topo_da_coluna_saem_antes_de_a_nova_chegar(self):
+        from scripts.video.montar.proposta_motion import linhas_da_coluna
+        P = _P(self.tmp.name, NUMEROS)
+        _regra(P, [_seg(100)])
+        els = _proposto(self.tmp.name)[0]["elementos"]
+        n = linhas_da_coluna(P)
+        self.assertGreater(len(els), n)
+        for i, e in enumerate(els):
+            if i + n < len(els):
+                self.assertEqual(e["sai"], {"na": els[i + n]["na"]})
+                self.assertEqual(els[i + n]["y"], e["y"])
+            else:
+                self.assertNotIn("sai", e)
+
+    def test_poucas_etiquetas_ficam_na_coluna_sem_sair(self):
+        P = _P(self.tmp.name)
+        _regra(P, [_seg(30)])
+        self.assertTrue(all("sai" not in e for e in _proposto(self.tmp.name)[0]["elementos"]))
+
+
+CURTA = (("Every file costs attention.", 2.0), ("An agent pays for each one.", 12.0), ("Done for now.", 22.0))
+
+
+@exige_numpy
+class PropostaQueFechaNumaPassada(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_mutante_a_ultima_etiqueta_fica_o_minimo_mesmo_com_frase_curta(self):
+        from scripts.video.montar import pecas
+        P = _P(self.tmp.name, CURTA)
+        segs = [_seg(30)]
+        _regra(P, segs)
+        proposto = _proposto(self.tmp.name)[0]
+        self.assertGreater(proposto["ate"].get("depois", 0), 0)
+        P.motions = [_resolvido(P, segs, proposto)]
+        self.assertEqual(pecas.ultimas_pecas(P), [])
+
+    def test_mutante_sem_o_depois_a_ultima_etiqueta_reprova(self):
+        from scripts.video.montar import pecas
+        P = _P(self.tmp.name, CURTA)
+        segs = [_seg(30)]
+        _regra(P, segs)
+        proposto = _proposto(self.tmp.name)[0]
+        proposto["ate"].pop("depois")
+        P.motions = [_resolvido(P, segs, proposto)]
+        self.assertEqual(len(pecas.ultimas_pecas(P)), 1)
+
+    def test_todos_os_buracos_do_mesmo_trecho_de_mapa_entram_na_primeira_passada(self):
+        P = _P(self.tmp.name, FRASES + (("Late line one here.", 32.0), ("Late line two here.", 42.0)), motions=[{"nome": "feito", "painel": None, "a": 29.0, "b": 32.0, "els": [{"t": 29.5, "fim": 32.0, "pulsos": [], "niveis": [], "d": {}}]}])
+        viol, _ = _regra(P, [_seg(60, mot=[0])])
+        self.assertEqual(len(viol), 2)
+        motions = _proposto(self.tmp.name)
+        self.assertEqual(len(motions), 2)
+        self.assertEqual(len({m["nome"] for m in motions}), 2)
+
+    def test_a_proposta_depois_de_colada_nao_deixa_buraco_nem_ultima_peca_curta(self):
+        P = _P(self.tmp.name, CURTA)
+        segs = [_seg(30)]
+        _regra(P, segs)
+        P.motions = [_resolvido(P, segs, _proposto(self.tmp.name)[0])]
+        self.assertEqual(_regra(P, [_seg(30, mot=[0])])[0], [])
 
 
 if __name__ == "__main__":

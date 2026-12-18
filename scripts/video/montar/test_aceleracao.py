@@ -32,6 +32,14 @@ class Velocidade(unittest.TestCase):
         self.assertEqual(len(achados), 1)
         self.assertIn("trechos 1 e 2 (cena 1)", achados[0])
 
+    def test_mutante_degrau_ao_lado_de_trecho_abaixo_da_base_so_vale_para_quem_desceu_pelos_185(self):
+        from scripts.video.montar import aceleracao
+        vels = lambda *v: [(i + 1, 1, x) for i, x in enumerate(v)]
+        self.assertEqual(aceleracao.degraus_altos(vels(1.0, 1.09), 0.08, 1.09), [])
+        self.assertEqual(len(aceleracao.degraus_altos(vels(1.0, 1.09), 0.08)), 1)
+        self.assertEqual(len(aceleracao.degraus_altos(vels(1.09, 1.20), 0.08, 1.09)), 1)
+        self.assertEqual(len(aceleracao.degraus_altos(vels(1.0, 1.20), 0.08, 1.09)), 1)
+
     def test_na_troca_de_cena_o_degrau_e_livre(self):
         from scripts.video.montar import aceleracao
         self.assertEqual(aceleracao.degraus_altos([(1, 1, 1.09), (2, 2, 1.3)], 0.08), [])
@@ -114,7 +122,7 @@ class ParaAMontagem(unittest.TestCase):
         resto = mock.MagicMock()
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
                   (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])),
-                  (regras, "regra_ritmo", ([], None, {"trechos": []})), (regras, "regra_cauda", ([], [], [])))
+                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])))
         with ExitStack() as pilha:
             pilha.enter_context(redirect_stdout(io.StringIO()))
             pilha.enter_context(redirect_stderr(io.StringIO()))
