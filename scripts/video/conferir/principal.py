@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import cache, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -111,7 +111,7 @@ def etapa_do_mapa(c):
     if not (c.quer("fundo") or c.quer("revelacao")):
         return
     janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
-    assinatura = cache.assinatura_do_codigo(varredura, fundo, fantasma, cursor, morfologia, cinza)
+    assinatura = cache.assinatura_do_codigo(varredura)
     v = c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas)))
     if c.quer("fundo"):
         fundo.conferir_fundo(c, v)
