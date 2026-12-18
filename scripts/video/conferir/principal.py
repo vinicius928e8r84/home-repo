@@ -119,7 +119,7 @@ def etapa_do_mapa(c):
         return
     janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
     assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza)
-    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c)))))
+    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c), pasta_do_cache(c)))))
     if c.quer("fundo"):
         medicao.checar(c, fundo.conferir_fundo, c, v)
     if c.quer("revelacao"):

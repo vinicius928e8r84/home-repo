@@ -1,0 +1,226 @@
+import os
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts.video.conferir import decodificacao
+from scripts.video.montar.exige_numpy import exige_numpy
+
+L, A, TAXA = 6, 4, 10
+
+
+def quadro(k):
+    import numpy as np
+
+    return (np.arange(L * A, dtype=np.uint8).reshape(A, L) + k).astype(np.uint8)
+
+
+@exige_numpy
+class Compartilhada(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pasta = os.path.join(self.tmp.name, "cache")
+        self.video = os.path.join(self.tmp.name, "v.mp4")
+        Path(self.video).write_bytes(b"video")
+        self.decodificacoes = []
+        self.total = 7
+
+    def direto(self, video, taxa, inicio=0.0):
+        self.decodificacoes.append(inicio)
+        for j in range(round(inicio * taxa), self.total):
+            yield j - round(inicio * taxa), quadro(j)
+
+    def escrever(self, direto=None):
+        with mock.patch.object(decodificacao, "espaco_basta", return_value=True):
+            return decodificacao.escrever_e_repartir(direto or self.direto, self.video, TAXA, self.pasta, (L, A), L * A)
+
+    def seguir(self, inicio=0.0):
+        return decodificacao.seguir(self.direto, self.video, TAXA, inicio, self.pasta, (L, A), L, A)
+
+    def arquivos(self, sufixo):
+        return list(Path(self.pasta).glob(f"cinza-*{sufixo}"))
+
+    def test_quem_chega_primeiro_decodifica_e_os_outros_leem_o_arquivo_sem_decodificar(self):
+        primeiro = list(self.escrever())
+        self.assertEqual(self.decodificacoes, [0.0])
+        self.assertEqual(len(self.arquivos(".gray")), 1)
+        self.assertEqual(self.arquivos(".trava") + self.arquivos(".parcial"), [])
+        lidos = list(self.seguir())
+        self.assertEqual(self.decodificacoes, [0.0])
+        self.assertEqual([k for k, _ in lidos], list(range(7)))
+        for (k, a), (_, b), (_, c) in zip(primeiro, lidos, ((j, quadro(j)) for j in range(7))):
+            self.assertTrue((a == b).all() and (b == c).all(), k)
+
+    def test_ler_a_partir_de_um_quadro_devolve_a_numeracao_do_arquivo(self):
+        list(self.escrever())
+        lidos = list(self.seguir(0.3))
+        self.assertEqual([k for k, _ in lidos], [3, 4, 5, 6])
+        self.assertTrue((lidos[0][1] == quadro(3)).all())
+
+    def test_o_segundo_processo_segue_o_arquivo_enquanto_o_primeiro_ainda_escreve(self):
+        liberar = threading.Event()
+
+        def devagar(video, taxa, inicio=0.0):
+            self.decodificacoes.append(inicio)
+            for j in range(self.total):
+                if j == 4:
+                    liberar.wait(5)
+                yield j, quadro(j)
+
+        escritor = self.escrever(devagar)
+        achados = []
+        fio = threading.Thread(target=lambda: achados.extend(k for k, _ in escritor))
+        fio.start()
+        for _ in range(100):
+            if self.arquivos(".parcial") and self.arquivos(".parcial")[0].stat().st_size >= 4 * L * A:
+                break
+            time.sleep(0.02)
+        seguidor = self.seguir()
+        vistos = [next(seguidor)[0] for _ in range(4)]
+        self.assertEqual(vistos, [0, 1, 2, 3])
+        liberar.set()
+        resto = [k for k, _ in seguidor]
+        fio.join()
+        self.assertEqual(vistos + resto, list(range(7)))
+        self.assertEqual(self.decodificacoes, [0.0])
+
+    def test_mutante_arquivo_incompleto_nunca_vira_o_final(self):
+        escritor = self.escrever()
+        next(escritor)
+        next(escritor)
+        escritor.close()
+        self.assertEqual(self.arquivos(".gray"), [])
+        self.assertEqual(self.arquivos(".parcial"), [])
+        self.assertEqual(self.arquivos(".trava"), [])
+
+    def test_mutante_decodificacao_que_quebra_nao_deixa_final(self):
+        def quebra(video, taxa, inicio=0.0):
+            yield 0, quadro(0)
+            raise RuntimeError("ffmpeg caiu")
+
+        with self.assertRaises(RuntimeError):
+            list(self.escrever(quebra))
+        self.assertEqual(self.arquivos(".gray") + self.arquivos(".trava"), [])
+
+    def test_escritor_que_morreu_no_meio_faz_o_seguidor_decodificar_o_resto(self):
+        escritor = self.escrever()
+        next(escritor)
+        next(escritor)
+        parcial = self.arquivos(".parcial")[0]
+        trava = self.arquivos(".trava")[0]
+        trava.write_text("999999999", encoding="utf-8")
+        seguidor = self.seguir()
+        inicio = time.monotonic()
+        lidos = [(k, q.copy()) for k, q in seguidor]
+        self.assertLess(time.monotonic() - inicio, 5)
+        escritor.close()
+        self.assertEqual([k for k, _ in lidos], list(range(7)))
+        self.assertTrue(all((q == quadro(k)).all() for k, q in lidos))
+        self.assertEqual(self.decodificacoes, [0.0, 0.2])
+        self.assertFalse(parcial.exists())
+
+    def test_escritor_vivo_mas_parado_nao_prende_o_seguidor_para_sempre(self):
+        escritor = self.escrever()
+        next(escritor)
+        next(escritor)
+        with mock.patch.object(decodificacao, "PARADO_S", 0.3):
+            lidos = [k for k, _ in self.seguir()]
+        escritor.close()
+        self.assertEqual(lidos, list(range(7)))
+        self.assertEqual(self.decodificacoes, [0.0, 0.2])
+
+    def test_so_um_escritor_por_vez(self):
+        primeiro = self.escrever()
+        self.assertIsNotNone(primeiro)
+        self.assertIsNone(self.escrever())
+        primeiro.close()
+
+    def test_trava_de_processo_morto_e_retomada(self):
+        self.escrever().close()
+        Path(self.arquivos(".trava")[0] if self.arquivos(".trava") else Path(self.pasta) / "x").unlink(missing_ok=True)
+        final_trava = decodificacao.caminhos(self.pasta, self.video, TAXA, (L, A))[2]
+        final_trava.write_text("999999999", encoding="utf-8")
+        outro = self.escrever()
+        self.assertIsNotNone(outro)
+        outro.close()
+
+    def test_mutante_disco_sem_espaco_decodifica_direto_sem_gravar(self):
+        with mock.patch.object(decodificacao, "espaco_basta", return_value=False):
+            self.assertIsNone(decodificacao.escrever_e_repartir(self.direto, self.video, TAXA, self.pasta, (L, A), L * A))
+        self.assertEqual(os.listdir(self.pasta), [])
+
+    def test_mutante_quem_comeca_no_meio_nao_segue_arquivo_parcial(self):
+        escritor = self.escrever()
+        next(escritor)
+        self.assertIsNone(self.seguir(0.5))
+        escritor.close()
+
+    def test_mutante_video_trocado_usa_outro_arquivo(self):
+        list(self.escrever())
+        os.utime(self.video, ns=(1, 1))
+        Path(self.video).write_bytes(b"video novo e maior")
+        self.assertIsNone(self.seguir())
+
+    def test_mutante_taxa_ou_formato_diferente_usa_outro_arquivo(self):
+        list(self.escrever())
+        self.assertIsNone(decodificacao.seguir(self.direto, self.video, 5, 0.0, self.pasta, (L, A), L, A))
+        self.assertIsNone(decodificacao.seguir(self.direto, self.video, TAXA, 0.0, self.pasta, (L + 1, A), L + 1, A))
+
+    def test_mutante_versao_do_ffmpeg_diferente_usa_outro_arquivo(self):
+        list(self.escrever())
+        with mock.patch.object(decodificacao.cache, "versao_do_ffmpeg", return_value="outro"):
+            self.assertIsNone(self.seguir())
+
+    def test_um_video_novo_apaga_a_decodificacao_antiga(self):
+        list(self.escrever())
+        os.utime(self.video, ns=(1, 1))
+        Path(self.video).write_bytes(b"video novo e maior")
+        list(self.escrever())
+        self.assertEqual(len(self.arquivos(".gray")), 1)
+
+    def test_mutante_nao_apaga_a_decodificacao_de_quem_ainda_escreve(self):
+        escritor = self.escrever()
+        next(escritor)
+        outra = Path(self.video).with_name("w.mp4")
+        outra.write_bytes(b"outro video")
+        video, self.video = self.video, str(outra)
+        list(self.escrever())
+        self.video = video
+        self.assertEqual(len(self.arquivos(".parcial")), 1)
+        escritor.close()
+
+
+@exige_numpy
+class ViaCinza(unittest.TestCase):
+    def test_sem_pasta_e_so_a_decodificacao_de_sempre(self):
+        from scripts.video.conferir import cinza
+
+        with mock.patch.object(cinza, "decodificar", return_value=iter([(0, 1)])) as d, mock.patch.object(cinza.decodificacao, "seguir") as s:
+            self.assertEqual(list(cinza.quadros_em_cinza("v.mp4", 10)), [(0, 1)])
+        d.assert_called_once_with("v.mp4", 10, 0.0)
+        s.assert_not_called()
+
+    def test_sem_pasta_no_contexto_chama_como_antes(self):
+        from types import SimpleNamespace
+        from scripts.video.conferir import cinza
+
+        with mock.patch.object(cinza, "quadros_em_cinza", return_value=iter(())) as q:
+            cinza.quadros_do(SimpleNamespace(video="v.mp4", op=SimpleNamespace(cache="")), 10)
+            cinza.quadros_do(SimpleNamespace(video="v.mp4"), 10)
+        self.assertEqual([c.args for c in q.call_args_list], [("v.mp4", 10), ("v.mp4", 10)])
+
+    def test_com_pasta_o_contexto_repassa_a_pasta(self):
+        from types import SimpleNamespace
+        from scripts.video.conferir import cinza
+
+        with mock.patch.object(cinza, "quadros_em_cinza", return_value=iter(())) as q:
+            cinza.quadros_do(SimpleNamespace(video="v.mp4", op=SimpleNamespace(cache="/c")), 10)
+        self.assertEqual(q.call_args.args, ("v.mp4", 10, 0.0, "/c"))
+
+
+if __name__ == "__main__":
+    unittest.main()
