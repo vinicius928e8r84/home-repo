@@ -25,3 +25,8 @@ def quadros_em_cinza(video, taxa):
         p.wait()
     if not lidos:
         raise ErroDeConferencia(f"não consegui ler os quadros de {video}")
+
+
+def tamanho_do_video(sonda):
+    v = next((s for s in sonda["streams"] if s.get("codec_type") == "video"), {})
+    return v.get("width"), v.get("height")

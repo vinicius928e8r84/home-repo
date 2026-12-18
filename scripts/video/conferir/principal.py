@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, sincronia, solta_parte, som, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "aprovado", "material", "animacoes", "visuais")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais")
 
 
 @dataclass
@@ -80,6 +80,9 @@ def etapa_do_corte(c):
     else:
         etapa_do_som_e_da_fala_no_corte(c)
     solta_parte.etapa_do_corte(c)
+    if c.quer("dono"):
+        recorte.conferir_recorte(c)
+        fim_de_take.conferir_fim_de_take(c)
     if c.quer("regras") or c.quer("estilo"):
         im = c.lembrar("imagem", lambda: imagem.amostrar(c.video, imagem.provas_da_parte(c.parte), 6))
         if c.parte is not None:

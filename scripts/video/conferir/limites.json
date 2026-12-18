@@ -256,6 +256,48 @@
     "quadros_nenhum": 0,
     "lacuna_quadros": 4
   },
+  "recorte": {
+    "quadro": [
+      1920,
+      1080
+    ],
+    "regiao": [
+      900,
+      420,
+      1830,
+      1075
+    ],
+    "taxa": 10,
+    "claro": 70,
+    "escuro": 18,
+    "espessura": 12,
+    "reta_minima_px": 48,
+    "reta_maxima_px": 150,
+    "junta_quadros": 3,
+    "quadros_minimos": 2
+  },
+  "fim_de_take": {
+    "quadro": [
+      1920,
+      1080
+    ],
+    "regiao_do_canto": [
+      1200,
+      560,
+      1920,
+      1080
+    ],
+    "taxa": 10,
+    "cauda_quadros": 4,
+    "base_minima": 3,
+    "base_amostras": 9,
+    "meio_depois_s": 0.3,
+    "meio_antes_s": 1.0,
+    "rosto_minimo_px": 70,
+    "desvio_minimo": 0.2,
+    "sem_rosto_minimo": 2,
+    "perfil_minimo": 2
+  },
   "corte_seco": {
     "janela_s": 0.25,
     "referencia_s": 2.0,

@@ -248,8 +248,9 @@
    "travas": [
     {
      "id": "recorte-do-dono",
-     "issue": 241,
-     "teste": null
+     "issue": null,
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_mao_do_dono_cortada_em_reta"
     }
    ]
   },

@@ -119,8 +119,8 @@
    "travas": [
     {
      "id": "fim-de-take",
-     "issue": 244,
-     "teste": null
+     "issue": null,
+     "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_rosto_fora_do_lugar_no_fim_do_take"
     }
    ]
   },
