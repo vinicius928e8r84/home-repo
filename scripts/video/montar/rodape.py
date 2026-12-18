@@ -29,7 +29,7 @@ def ass_t(t):
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
-def eventos(P, ini, fim, numero, titulo):
+def eventos(P, janela, numero, titulo):
     et = P.pd.etiqueta
     wn = _medir(numero, et.arquivo_da_fonte, et.numero_tamanho)
     wt = _medir(titulo, et.arquivo_da_fonte, et.titulo_tamanho)
@@ -37,7 +37,7 @@ def eventos(P, ini, fim, numero, titulo):
     sub = round(x0 + wn + et.vao)
     fade = f"\\fad({et.fade_entra},{et.fade_sai})"
     fonte = f"\\fn{et.fonte}"
-    d = f"{ass_t(ini)},{ass_t(fim)}"
+    d = f"{ass_t(janela[0])},{ass_t(janela[1])}"
     clip0 = f"\\clip({sub - 4},{y0 + 80},{sub - 4},{y0 + 120})"
     clip1 = f"\\clip({sub - 4},{y0 + 80},{int(sub + wt + 20)},{y0 + 120})"
     revela = f"{clip0}\\t({et.risco_entra},{et.risco_entra + et.risco_dura},{clip1})"
@@ -56,6 +56,6 @@ def etiquetas(P, ini_das_cenas, saida):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
             continue
         t = saida(P, ini_das_cenas[c])
-        ev += eventos(P, t + et.entra_depois, t + et.sai_depois, f"{base + c:02d}", P.cenas[c]["nome"].capitalize())
+        ev += eventos(P, (t + et.entra_depois, t + et.sai_depois), f"{base + c:02d}", P.cenas[c]["nome"].capitalize())
     dizer(f"rodape de capitulo: {len(ev) // 3} no estilo do mapa (cores de mapa/estilo.json), sem a caixa roxa")
     return ev
