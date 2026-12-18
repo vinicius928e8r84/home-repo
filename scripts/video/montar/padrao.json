@@ -293,9 +293,7 @@
       "-pix_fmt",
       "yuv420p",
       "-profile:v",
-      "high",
-      "-g",
-      "60"
+      "high"
     ],
     "final_audio": [
       "-c:a",

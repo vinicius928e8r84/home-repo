@@ -34,7 +34,7 @@ def codificar(destino, comecos, com_chaves, P):
     from scripts.video.montar.final import chaves_das_pecas
     extra = chaves_das_pecas(P, [{"t": t} for t in comecos]) if com_chaves else []
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=30:duration=12"]
-    cmd += ["-vf", "format=yuv420p"] + final_video(P.pd)[:4] + ["-crf", "30", "-pix_fmt", "yuv420p", "-g", "60", "-threads", "1"] + extra + [str(destino)]
+    cmd += ["-vf", "format=yuv420p"] + final_video(P.pd)[:4] + ["-crf", "30", "-pix_fmt", "yuv420p", "-threads", "1"] + extra + [str(destino)]
     subprocess.run(cmd, check=True)
 
 
@@ -49,9 +49,8 @@ class ChavesDasPecas(unittest.TestCase):
         self.parar.append(patch)
         return segs, total
 
-    def test_o_padrao_limita_o_intervalo_entre_chaves_a_2_segundos(self):
-        cmd = final_video(_padrao())
-        self.assertEqual(cmd[cmd.index("-g") + 1], str(2 * _padrao().quadro.fps))
+    def test_o_padrao_nao_forca_intervalo_fixo_entre_chaves(self):
+        self.assertNotIn("-g", final_video(_padrao()))
 
     def test_uma_chave_no_comeco_de_cada_peca_na_hora_da_saida(self):
         from scripts.video.montar.final import chaves_das_pecas
@@ -73,7 +72,7 @@ class ChavesDasPecas(unittest.TestCase):
         self.assertAlmostEqual(tempos[0], 0.0, places=3)
         self.assertAlmostEqual(tempos[1], 2.0 - 0.5 / 30, places=3)
 
-    def test_o_comando_do_final_leva_as_chaves_e_o_intervalo(self):
+    def test_o_comando_do_final_leva_as_chaves(self):
         from scripts.video.montar import final as modulo
         P = _P(1.0, 1.0)
         segs, total = self.plano(P, 2.0, 2.0)
@@ -89,7 +88,6 @@ class ChavesDasPecas(unittest.TestCase):
                     modulo.final(P)
         cmd = rodar.call_args.args[0]
         self.assertIn("-force_key_frames", cmd)
-        self.assertIn("-g", cmd)
         self.assertLess(cmd.index("-force_key_frames"), cmd.index("-movflags"))
 
 
@@ -103,8 +101,6 @@ class ChavesNoArquivo(unittest.TestCase):
             arq = Path(d) / "a.mp4"
             codificar(arq, self.COMECOS, True, _P(1.0))
             self.assertEqual(comeco_sem_chave(arq, self.COMECOS), [])
-            chaves = chaves_do_arquivo(arq)
-            self.assertLessEqual(max(b - a for a, b in zip(chaves, chaves[1:])), 2.0 + 1e-6)
 
     def test_mutante_sem_chave_no_comeco_da_peca_e_pego(self):
         with tempfile.TemporaryDirectory() as d:
