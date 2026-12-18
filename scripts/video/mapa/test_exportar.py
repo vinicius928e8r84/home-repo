@@ -1,12 +1,16 @@
 import base64
+import importlib.util
 import io
 import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
-
 from scripts.video.mapa import desenho, exportar, fotos
+
+TEM_PIL = importlib.util.find_spec("PIL") is not None
+
+if TEM_PIL:
+    from PIL import Image
 
 
 def url(imagem):
@@ -24,6 +28,7 @@ class Pagina:
         return [url(self.imagem), *self.tamanho]
 
 
+@unittest.skipUnless(TEM_PIL, "precisa de pillow (use o venv do vídeo)")
 class Export(unittest.TestCase):
     def test_o_transparente_sai_na_cor_do_fundo_do_estilo(self):
         vazio = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))

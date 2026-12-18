@@ -1,16 +1,18 @@
 import base64
 import io
 
-from PIL import Image
-
 from scripts.video.mapa import desenho
 
 
 def decodificar(url):
+    from PIL import Image
+
     return Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGBA")
 
 
 def sobre_o_fundo(imagem, estilo_do_mapa=None):
+    from PIL import Image
+
     estilo = estilo_do_mapa or desenho.estilo()
     fundo = Image.new("RGBA", imagem.size, (*estilo["fundo"]["rgb"], 255))
     return Image.alpha_composite(fundo, imagem).convert("RGB")

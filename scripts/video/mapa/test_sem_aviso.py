@@ -1,8 +1,11 @@
+import importlib.util
 import unittest
 
-from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+from scripts.video.montar.exige_numpy import NO_CI
 
-if TEM_NUMPY or NO_CI:
+TEM = all(importlib.util.find_spec(m) for m in ("numpy", "cv2", "PIL"))
+
+if TEM or NO_CI:
     import numpy as np
 
     from scripts.video.mapa import sem_aviso
@@ -31,7 +34,7 @@ def mapa_sem_aviso():
     return q
 
 
-@exige_numpy
+@unittest.skipUnless(TEM or NO_CI, "precisa de numpy, opencv e pillow (use o venv do vídeo)")
 class Conferir(unittest.TestCase):
     def nota(self, q):
         return sem_aviso.pontuacao(q, sem_aviso.modelo())
