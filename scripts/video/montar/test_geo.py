@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.exige_numpy import exige_numpy
 
 PERFIL_80 = [[720, 740, 1536, 1686], [740, 760, 1504, 1718], [760, 780, 1482, 1740], [780, 800, 1470, 1754], [800, 820, 1468, 1762],
@@ -54,7 +55,12 @@ class CaixaDoDonoSemLinhaCortada(unittest.TestCase):
         from scripts.video.montar.geo import sem_linha_cortada
         a, b = [150, 698, 1310, 760], [1700, 900, 1900, 940]
         self.assertEqual(sem_linha_cortada(CAIXA_80, PERFIL_80, [a, b]), [1310, 720, 1700, 1080])
-        self.assertEqual(sem_linha_cortada(CAIXA_80, PERFIL_80, [[0, 0, 1920, 1080]]), CAIXA_80)
+        perfil, caixa, c, d = [[700, 1080, 1000, 1900]], [1000, 700, 1900, 1080], [1100, 800, 1200, 830], [900, 750, 1150, 1080]
+        for ordem in ([c, d], [d, c]):
+            with self.subTest(ordem=ordem):
+                self.assertEqual(sem_linha_cortada(caixa, perfil, ordem), [1200, 700, 1900, 1080])
+        with self.assertRaises(ErroDeMontagem):
+            sem_linha_cortada(CAIXA_80, PERFIL_80, [[0, 0, 1920, 1080]])
 
     def test_mutante_a_chave_do_geo_muda_com_as_linhas_da_cena(self):
         from scripts.video.montar.geo import chave_do_trecho
@@ -76,6 +82,20 @@ class CaixaDoDonoSemLinhaCortada(unittest.TestCase):
         sem_dono = dict(medida, dono=None)
         with mock.patch.object(geo, "medir", return_value=sem_dono):
             self.assertIsNone(geo._entrada(P, t, {})["dono"])
+
+    def test_mutante_zoom_com_caixa_velha(self):
+        import numpy as np
+        from scripts.video.montar import geo
+        desenho = np.zeros((540, 960), bool)
+        desenho[400:500, 630:640] = True
+        medida = {"fundo": 12, "dono": CAIXA_80, "solto": True, "desenho": desenho, "perfil": PERFIL_80}
+        P = SimpleNamespace(cenas=_cena(LINHA_DE_CIMA_80, ULTIMA_LINHA_80), fontes={"f": SimpleNamespace(video="v.mp4")},
+                            pd=SimpleNamespace(zoom=SimpleNamespace(niveis=[1], em_cima_max=0), quadro=SimpleNamespace(largura=1920)), cfg={})
+        t = {"fonte": "f", "inicio": 1.0, "fim": 2.0, "cena": 9}
+        with mock.patch.object(geo, "medir", return_value=medida):
+            e = geo._entrada(P, t, {})
+        self.assertEqual(e["dono"], [1310, 720, 1790, 1080])
+        self.assertTrue(e["zoom_ok"])
 
 
 if __name__ == "__main__":

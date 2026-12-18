@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-from scripts.video.montar.base import caminho_de, dizer, par
+from scripts.video.montar.base import ErroDeMontagem, caminho_de, dizer, par
 from scripts.video.montar.imagem import quadros
 
 
@@ -60,9 +60,23 @@ def _afastado(dono, perfil, linha):
     return max(cortes, key=lambda c: _tamanho(c, perfil)) if cortes else dono
 
 
+def _cortada(dono, linha):
+    x0, y0, x1, y1 = dono
+    cruza = max(x0, linha[0]) < min(x1, linha[2]) and max(y0, linha[1]) < min(y1, linha[3])
+    return cruza and not (linha[0] >= x0 and linha[1] >= y0 and linha[2] <= x1 and linha[3] <= y1)
+
+
 def sem_linha_cortada(dono, perfil, linhas):
+    while True:
+        novo = dono
+        for linha in linhas:
+            novo = _afastado(novo, perfil, linha)
+        if novo == dono:
+            break
+        dono = novo
     for linha in linhas:
-        dono = _afastado(dono, perfil, linha)
+        if _cortada(dono, linha):
+            raise ErroDeMontagem(f"caixa do dono {dono} cruza a linha {linha} e nao ha recorte que a deixe inteira fora")
     return dono
 
 
