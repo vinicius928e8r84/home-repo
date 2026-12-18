@@ -86,10 +86,9 @@ def comando(args, escrever):
     from scripts.video.conferir import principal
     from scripts.video.conferir.base import ErroDeConferencia
 
-    if args.congelar:
-        return congelar(args, escrever)
-    if getattr(args, "aquecer", False):
-        return aquecer(args, escrever)
+    modo = congelar if args.congelar else aquecer if getattr(args, "aquecer", False) else None
+    if modo:
+        return modo(args, escrever)
     erro_do_pedido = erro_dos_pedidos(args)
     if erro_do_pedido:
         escrever(erro_do_pedido, sys.stderr)
