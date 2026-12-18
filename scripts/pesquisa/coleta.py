@@ -1,6 +1,7 @@
 import glob
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.request
@@ -12,6 +13,21 @@ PAUSA_S = float(os.environ.get("PESQUISA_PAUSA_S", "1.5"))
 ABAS = ("videos", "shorts", "streams")
 TEMPO_LIMITE_S = 900
 PAUSA_DA_LEGENDA_S = float(os.environ.get("PESQUISA_PAUSA_DA_LEGENDA_S", "20"))
+
+
+BLOQUEIO_DA_LISTA = re.compile(r"sign in to confirm you.{1,3}re not a bot", re.IGNORECASE)
+
+
+class ErroDeLista(Exception):
+    pass
+
+
+class ListaBloqueada(ErroDeLista):
+    pass
+
+
+class SemVideos(ErroDeLista):
+    pass
 
 
 def base_da_url(url):
@@ -30,13 +46,21 @@ def rodar(argumentos, tempo=TEMPO_LIMITE_S):
 
 
 def listar_aba(url, aba):
-    resposta = rodar(["--flat-playlist", "--extractor-args", "youtubetab:approximate_date", "-J", f"{base_da_url(url)}/{aba}"])
+    try:
+        resposta = rodar(["--flat-playlist", "--extractor-args", "youtubetab:approximate_date", "-J", f"{base_da_url(url)}/{aba}"])
+    except subprocess.TimeoutExpired:
+        return {"entries": [], "erro": "tempo esgotado", "bloqueado": False}
+    bloqueado = bool(BLOQUEIO_DA_LISTA.search(resposta.stderr))
     if not resposta.stdout.strip():
-        return {"entries": [], "erro": resposta.stderr.strip()[-300:]}
-    dados = json.loads(resposta.stdout)
+        return {"entries": [], "erro": resposta.stderr.strip()[-300:], "bloqueado": bloqueado}
+    try:
+        dados = json.loads(resposta.stdout)
+    except ValueError:
+        return {"entries": [], "erro": "resposta que não é JSON", "bloqueado": bloqueado}
     if not isinstance(dados, dict):
-        return {"entries": [], "erro": "aba vazia ou sem acesso"}
+        return {"entries": [], "erro": "aba vazia ou sem acesso", "bloqueado": bloqueado}
     dados["erro"] = None
+    dados["bloqueado"] = bloqueado
     return dados
 
 
@@ -55,12 +79,16 @@ def listar_canal(url):
     saida = {"url": base_da_url(url), "videos": [], "erros": []}
     for aba in ABAS:
         dados = listar_aba(url, aba)
+        if dados.get("bloqueado"):
+            raise ListaBloqueada(f"o YouTube bloqueou a lista da aba {aba}: {dados['erro']}")
         if dados.get("erro"):
             saida["erros"].append({"aba": aba, "erro": dados["erro"]})
         for chave in ("channel", "channel_id", "uploader_id", "description"):
             if dados.get(chave) and not saida.get(chave):
                 saida[chave] = dados[chave]
         saida["videos"] += [resumir_entrada(e, aba) for e in dados.get("entries") or [] if e.get("id")]
+    if not saida["videos"]:
+        raise SemVideos("a lista não trouxe nenhum vídeo" + (f" ({saida['erros'][0]['erro']})" if saida["erros"] else ""))
     return saida
 
 

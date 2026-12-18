@@ -2,7 +2,7 @@ import re
 import statistics
 from datetime import UTC, datetime
 
-VIZINHOS = 12
+VIZINHOS = 6
 LIMITE_OUTLIER = 3.0
 DIA_S = 86400
 FAIXAS_MIN = ((0, 5), (5, 10), (10, 20), (20, 40), (40, 10000))

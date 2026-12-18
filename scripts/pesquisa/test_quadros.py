@@ -6,12 +6,13 @@ import tempfile
 import unittest
 
 TEM_DEPENDENCIAS = bool(importlib.util.find_spec("PIL") and importlib.util.find_spec("cv2"))
+TEM_FFMPEG = shutil.which("ffmpeg") is not None
 if TEM_DEPENDENCIAS:
     from scripts.pesquisa import quadros
 
 
-
 @unittest.skipUnless(TEM_DEPENDENCIAS, "faltam pillow e opencv (pip install -r scripts/video/requirements-montar.txt)")
+@unittest.skipUnless(TEM_FFMPEG, "falta o ffmpeg do sistema")
 class TestQuadros(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

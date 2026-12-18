@@ -5,9 +5,12 @@ Pedido do dono em 18/12: estudar os canais de YouTube de IA que ele mais assiste
 ```
 python -m scripts.pesquisa.canais URL [URL ...] [--saida PASTA] [--outliers N] [--medianos N] [--sem-amostras] [--com-video]
 python -m scripts.pesquisa.canais --atualizar
+python -m scripts.pesquisa.canais --baixados PASTA [--saida PASTA]
 ```
 
 A pasta de saída padrão é `/home/factory/video-dados/canais-ia/` (fora do git). Cada canal tem a lista (`lista-DATA.json`), o `estudo.json`, as folhas de miniaturas (`folha-melhores.jpg`, `folha-piores.jpg`) e, por vídeo amostrado, `amostras/<id>/analise.json`. `canais.json` guarda os canais estudados; `--atualizar` os lê, baixa as listas de novo e escreve `semana-DATA.md` com os vídeos novos e os que mais ganharam visão.
+
+`--baixados PASTA` analisa vídeos que já foram baixados em outra máquina (o YouTube bloqueia a VPS), sem falar com o YouTube. A pasta tem uma subpasta por canal com `<id>.vtt` (legenda) e `<id>.mp4`; o resultado vai para `<saida>/<canal>/amostras/<id>/analise.json`. Se `<saida>/<canal>/lista-DATA.json` existir, os títulos vêm dela. Vídeo sem legenda ou sem `.mp4` fica com `erro` no campo correspondente e o comando avisa quais.
 
 ## O que mede
 
@@ -26,6 +29,7 @@ A pasta de saída padrão é `/home/factory/video-dados/canais-ia/` (fora do git
 ## Limites conhecidos
 
 - O YouTube bloqueia o IP da VPS na legenda (`RequestBlocked`) e no download de vídeo individual ("Sign in to confirm you're not a bot"). Funcionam as listas de canal, a página do vídeo e as miniaturas. Sem legenda e sem vídeo, ficam sem medida a fala em ppm, os cortes por minuto e o áudio; `--com-video` só funciona de uma máquina que o YouTube aceite, ou com cookies.
+- Se o YouTube bloquear a lista de um canal (mensagem "Sign in to confirm you're not a bot"), o comando avisa (`AVISO: <url> ficou de fora`), segue com os outros canais e sai com código 1 só se nenhum deu certo. Bloqueio de legenda também é avisado, com a contagem e os ids dos vídeos.
 - Dos vídeos amostrados só um teve legenda lida (Kun Chen, 158 ppm), então a faixa de 150 a 165 ppm do dono não foi comparada com os canais.
 - Miniaturas e curtos vêm de amostras de 10 e de até 40 por canal; vale como pista.
 - A lista do YouTube dá a visão com 2 algarismos nos vídeos antigos; os campeões são relidos na página.
@@ -42,4 +46,4 @@ Dependências da venv: `pip install -r scripts/pesquisa/requirements.txt` (o `ff
 /home/factory/video-venv/bin/python -m unittest discover -s scripts/pesquisa -t .
 ```
 
-Cobrem a estatística, a legenda, a página, os quadros (com um vídeo gerado pelo ffmpeg), as amostras e a linha de comando, sem acesso à rede.
+Cobrem a estatística, a legenda, a página, os quadros (com um vídeo gerado pelo ffmpeg; pulam sem ffmpeg), as amostras, a linha de comando, os bloqueios do YouTube (respostas gravadas, sem acesso à rede) e a pasta baixada.
