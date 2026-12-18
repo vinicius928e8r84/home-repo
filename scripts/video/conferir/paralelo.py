@@ -85,6 +85,7 @@ def conferir(video, op, args, sessao):
 
         feitos = paralelo_exec.executar(jobs, sessao.limite, iniciar, paralelo_exec.Ambiente(dormir=sessao.dormir, medidas=medidas))
         itens = {nome: ler_itens(h) for nome, h in feitos.items()}
+        medicoes = medidas_dos_jobs(feitos)
         resumo = resumo_dos_tempos(feitos, time.monotonic() - inicio, medidas, sessao.limite)
     if sessao.escrever is not None:
         sessao.escrever(tabela(resumo), sys.stderr)
@@ -92,6 +93,6 @@ def conferir(video, op, args, sessao):
         with open(args.tempos, "w", encoding="utf-8") as arquivo:
             json.dump(resumo, arquivo, ensure_ascii=False, indent=1)
     rel = RelatorioMedido()
-    rel.medicoes = medidas_dos_jobs(feitos)
+    rel.medicoes = medicoes
     rel.itens = paralelo_plano.fundir(jobs, itens, sessao.ordem)
     return rel

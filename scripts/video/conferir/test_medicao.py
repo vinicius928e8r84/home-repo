@@ -51,7 +51,7 @@ class Medida(unittest.TestCase):
         leituras = itertools.chain([50.0], itertools.repeat(80.0))
 
         def lenta(c, x):
-            sum(range(2_000_000))
+            sum(range(20_000_000))
             return x + 1
 
         with mock.patch.object(medicao, "arvore_mb", lambda pid: next(leituras)):
@@ -230,3 +230,28 @@ class SemMemoria(unittest.TestCase):
         with mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS):
             self.assertEqual(medicao.encerrar(rel, lambda *_: None, None, True), 0)
             self.assertEqual(medicao.encerrar(rel, lambda *_: None), 3)
+
+
+class PaiJuntaDeVerdade(unittest.TestCase):
+    def test_as_medidas_dos_filhos_chegam_ao_relatorio_antes_de_apagar_a_pasta(self):
+        from scripts.video.conferir import paralelo, paralelo_plano
+        from scripts.video.conferir.principal import Opcoes
+        from scripts.video.conferir.test_paralelo import Falso
+
+        args = SimpleNamespace(video="v.mp4", parte=None, raiz=".", comando_montar=None, prosodia=None, soltas=None, aprovado=None, legendas=None, ouvido="o.json", trechos="t", threads=2, pedacos=None, tempos=None)
+
+        def criar(job, prefixo, app, pasta):
+            h = Falso(job, [], {})
+            h.saida = os.path.join(pasta, f"{job.nome}.json")
+            h.medidas = os.path.join(pasta, f"{job.nome}.medidas.json")
+            h.resumo = lambda: {"job": job.nome, "grupos": list(job.so), "fase": job.fase, "segundos": 1.0, "pico_rss_mb": 1, "pico_cgroup_mb": 1}
+            Path(h.saida).write_text(json.dumps({"itens": []}), encoding="utf-8")
+            Path(h.medidas).write_text(json.dumps([medida(f"{job.nome}.checagem")]), encoding="utf-8")
+            return h
+
+        from scripts.video.conferir.principal import GRUPOS
+
+        rel = paralelo.conferir("v.mp4", Opcoes(cache=""), args, paralelo.Sessao(GRUPOS, 3, None, criar, lambda _: None))
+        nomes = {m["check"] for m in rel.medicoes}
+        self.assertIn("fundo.checagem", nomes)
+        self.assertEqual(len(nomes), len(paralelo_plano.planejar(GRUPOS)))
