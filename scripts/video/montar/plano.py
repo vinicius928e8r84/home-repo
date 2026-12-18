@@ -32,13 +32,15 @@ def _comeco(P, k, t):
     ant = P.trechos[k - 1] if k else None
     apos = bool(ant) and ant["emenda"] == ","
     if apos and not emenda_solta(P, ant):
-        return t["inicio"], None
+        return t["inicio"], None, None
     antes = max(t["antes"], P.pd.ritmo.emenda_antes) if apos else t["antes"]
     livre = min(m["som_antes"] + 0.02, m["ini_som"])
     if m["ini_fixo"]:
         livre = max(livre, min(t["inicio"], m["ini_som"]))
     a = max(m["ini_som"] - antes, livre)
-    return a, m["ini_som"] - a
+    if m["ini_som"] - a < antes - 0.005:
+        return max(0.0, m["ini_som"] - antes), antes, a
+    return a, m["ini_som"] - a, None
 
 
 def _fim(P, k, t):
@@ -66,9 +68,11 @@ def _cortes_internos(P, t, m, janela):
 
 
 def _marcar_bordas(segs, n_pecas, bordas, m):
-    (a, pre_real), (b, b_fixo, tom), fps = bordas
+    (a, pre_real, tom_antes), (b, b_fixo, tom), fps, cauda = bordas
     ini, fim = segs[-n_pecas], segs[-1]
     ini["pre"] = pre_real
+    if tom_antes is not None:
+        ini["tom_antes"], ini["gravado_antes"] = tom_antes, m["ini_som"] - tom_antes
     if a > ini["f0"] / fps + 0.0005:
         ini["a"] = a
     fim_do_quadro = (fim["f0"] + fim["n"]) / fps
@@ -77,11 +81,13 @@ def _marcar_bordas(segs, n_pecas, bordas, m):
     if tom is not None and tom < fim_do_quadro - 0.004:
         fim["tom"] = max(tom, fim["f0"] / fps + 0.03)
         fim["gravado"] = m["som_depois"] - m["fim_som"]
+        if cauda is not None:
+            fim["cauda"] = float(cauda)
 
 
 def _pecas_do_trecho(P, k, t):
     m, fps = P.medida(t), P.pd.quadro.fps
-    (a, pre_real), (b, b_fixo, tom) = _comeco(P, k, t), _fim(P, k, t)
+    (a, pre_real, tom_antes), (b, b_fixo, tom) = _comeco(P, k, t), _fim(P, k, t)
     ini, lista = a, []
     for ca, cb, tipo in _cortes_internos(P, t, m, (a, b)):
         lista.append([ini, ca, tipo])
@@ -92,7 +98,7 @@ def _pecas_do_trecho(P, k, t):
         f0 = max(int(s * fps + 1e-6), f1 if j else 0)
         f1 = max(int(np.ceil(e * fps - 1e-6)), f0 + 1)
         segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo})
-    _marcar_bordas(segs, len(lista), ((a, pre_real), (b, b_fixo, tom), fps), m)
+    _marcar_bordas(segs, len(lista), ((a, pre_real, tom_antes), (b, b_fixo, tom), fps, t.get("cauda")), m)
     return segs
 
 
@@ -145,8 +151,12 @@ def plano(P, falar=False):
         segs += _pecas_do_trecho(P, k, t)
     total = _zoom_e_tempo(P, segs)
     cobrir(P, segs)
-    animar(P, segs)
     P._plano = (segs, total)
+    try:
+        animar(P, segs)
+    except Exception:
+        P._plano = None
+        raise
     if falar:
         _descrever(P, segs, total)
     return P._plano

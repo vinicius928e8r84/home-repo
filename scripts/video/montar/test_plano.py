@@ -27,24 +27,38 @@ class Pecas(unittest.TestCase):
         from scripts.video.montar.plano import _comeco
         m = {"ini_som": 10.5, "som_antes": 9.0, "ini_fixo": False}
         P = self._parte([self._trecho(0)], [m])
-        a, pre = _comeco(P, 0, P.trechos[0])
+        a, pre, tom = _comeco(P, 0, P.trechos[0])
         self.assertAlmostEqual(a, 10.35)
         self.assertAlmostEqual(pre, 0.15)
+        self.assertIsNone(tom)
 
-    def test_comeco_curto_quando_a_gravacao_nao_tem_o_pre(self):
-        from scripts.video.montar.plano import _comeco
-        m = {"ini_som": 10.5, "som_antes": 10.42, "ini_fixo": False}
-        P = self._parte([self._trecho(0)], [m])
-        a, pre = _comeco(P, 0, P.trechos[0])
-        self.assertAlmostEqual(a, 10.44)
-        self.assertLess(pre, 0.15)
+    def test_mutante_comeco_sem_silencio_na_gravacao_ganha_o_pre_com_tom_de_sala(self):
+        from types import SimpleNamespace
+
+        import numpy as np
+
+        from scripts.video.montar.plano import _comeco, _pecas_do_trecho
+        m = {"ini_som": 10.5, "som_antes": 10.42, "ini_fixo": False, "fim_som": 11.5, "som_depois": 13.0, "colada": False}
+        P = self._parte([self._trecho(0, cena=1, fonte="a", tela="mapa")], [m])
+        a, pre, tom = _comeco(P, 0, P.trechos[0])
+        self.assertAlmostEqual(a, 10.35)
+        self.assertAlmostEqual(pre, 0.15)
+        self.assertAlmostEqual(tom, 10.44)
+        P.pd.quadro.fps = 30
+        P.fontes = {"a": SimpleNamespace(db=np.full(2000, -20.0), limiar=-40.0)}
+        P.palavras_do = lambda t: []
+        ini = _pecas_do_trecho(P, 0, P.trechos[0])[0]
+        self.assertAlmostEqual(ini["tom_antes"], 10.44)
+        self.assertAlmostEqual(ini["gravado_antes"], 0.06)
+        self.assertAlmostEqual(ini["pre"], 0.15)
+        self.assertLessEqual(ini["f0"] / 30, 10.35)
 
     def test_emenda_firme_continua_na_borda_da_lista(self):
         from scripts.video.montar.plano import _comeco, emenda_solta
         ms = [{"ini_som": 10.5, "fim_som": 11.0, "colada": False}, {"ini_som": 10.5, "som_antes": 9.0, "ini_fixo": False}]
         P = self._parte([self._trecho(0, emenda=",", fim=10.9), self._trecho(1)], ms)
         self.assertFalse(emenda_solta(P, P.trechos[0]))
-        self.assertEqual(_comeco(P, 1, P.trechos[1]), (10.0, None))
+        self.assertEqual(_comeco(P, 1, P.trechos[1]), (10.0, None, None))
 
     def test_fim_com_folga_e_tom_de_sala_quando_o_som_vem_logo(self):
         from scripts.video.montar.plano import _fim

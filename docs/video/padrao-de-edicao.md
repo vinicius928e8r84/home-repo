@@ -43,7 +43,7 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
 
 ## 3. Ritmo
 
-- **Velocidade**: o vídeo inteiro a 1,09x, com a voz no mesmo tom.
+- **Velocidade**: por trecho, de 1,00x a 1,30x, com a voz no mesmo tom.
 - **Começo de trecho**: 0,15 s de silêncio antes da primeira palavra (regra do dono, `ritmo.pre`). Um trecho pode pedir outro
   valor com `antes`. A segunda metade de uma emenda de tentativas diferentes usa pelo menos 0,15 s (`ritmo.emenda_antes`). Se a
   gravação não tem esses 0,15 s (a sílaba anterior vem colada), entra o silêncio que houver, sem a sílaba anterior, e o
@@ -198,7 +198,7 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 | Seção do `padrao.json` | O que define | Seção deste texto |
 |---|---|---|
 | `quadro` | 1920x1080, 30 quadros por segundo, áudio a 48 kHz | 2 |
-| `ritmo` | velocidade 1,09x, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
+| `ritmo` | velocidade por trecho, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
 | `zoom` | níveis 100% e 112%, âncora, avanço e janela (0,10 s antes, 0,25 s depois) do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
 | `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%), nota mínima do encaixe (0,55) | 6 |
 | `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase | 1 |

@@ -17,7 +17,7 @@ def parte(trechos):
 
 
 def seg(k, t, n, **extra):
-    return {"k": k, "t": t, "n": n, "fim": ".", **extra}
+    return {"k": k, "t": t, "n": n, "fim": ".", "fonte": "a", **extra}
 
 
 @exige_numpy
@@ -53,3 +53,14 @@ class Trechos(unittest.TestCase):
         saida = self.listar([trecho("a", 1.0, 3.0)], [seg(0, 0.0, 30, f0=0, tom=0.75, gravado=0.1)])
         self.assertAlmostEqual(saida[0]["enxerto"], 0.25)
         self.assertEqual(saida[0]["gravado_depois"], 0.1)
+
+    def test_peca_que_continua_o_original_sem_corte_nao_e_ponto_de_emenda(self):
+        saida = self.listar([trecho("a", 1.0, 3.0)], [seg(0, 0.0, 30, f0=30), seg(0, 1.0, 20, f0=60)])
+        self.assertEqual(saida[0]["internos"], [])
+        self.assertEqual(saida[0]["t1"], 50 / 30)
+
+    def test_peca_que_pula_no_original_ou_tem_corte_na_borda_segue_como_ponto_de_emenda(self):
+        pulo = self.listar([trecho("a", 1.0, 3.0)], [seg(0, 0.0, 30, f0=30), seg(0, 1.0, 20, f0=90)])
+        self.assertEqual(len(pulo[0]["internos"]), 1)
+        com_tom = self.listar([trecho("a", 1.0, 3.0)], [seg(0, 0.0, 30, f0=30, tom=1.5), seg(0, 1.0, 20, f0=60)])
+        self.assertEqual(len(com_tom[0]["internos"]), 1)

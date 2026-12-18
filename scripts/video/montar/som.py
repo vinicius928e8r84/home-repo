@@ -4,10 +4,12 @@ import numpy as np
 
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
-from scripts.video.montar.emenda import borda_do_tom, conferir_recorte, rampa
-from scripts.video.montar.plano import plano, quietos
+from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_recorte, rampa
+from scripts.video.montar.plano import plano
+from scripts.video.montar.sala import preencher_buracos, tom_de_sala
 from scripts.video.montar.tempo import inicio_das_cenas
 from scripts.video.montar.velocidade import filtro_de_voz, saida, uniforme
+
 
 def _microfones(P):
     sr = P.pd.quadro.amostragem
@@ -21,27 +23,6 @@ def _microfones(P):
     return mics
 
 
-def _nota_do_silencio(db, perto):
-    def nota(q):
-        return (round(float(db[int(round(q[0] * 100)):int(round(q[1] * 100))].max()) / 3), abs((q[0] + q[1]) / 2 - perto))
-    return nota
-
-
-def tom_de_sala(P, f, mic, trecho):
-    perto, n = trecho
-    sr, tz = P.pd.quadro.amostragem, P.pd.som.tom_de_sala
-    dur = n / sr + tz.folga
-    for raio in tz.raios:
-        qs = quietos(f.db, f.limiar, (max(0.0, perto - raio), perto + raio), dur)
-        if qs:
-            break
-    if not qs:
-        raise ErroDeMontagem(f"{f.nome}: nao ha {dur:.2f} s de silencio para servir de tom de sala")
-    qa, qb = min(qs, key=_nota_do_silencio(f.db, perto))
-    i = int(((qa + qb) / 2) * sr) - n // 2
-    return np.array(mic[i:i + n], dtype=np.float32) / 32768
-
-
 def _completar_com_tom(P, p, mic, x):
     i0, larg = borda_do_tom(P, p, len(x))
     if i0 >= len(x):
@@ -52,6 +33,18 @@ def _completar_com_tom(P, p, mic, x):
     x[i0:] = sala[larg:]
 
 
+def _comecar_com_tom(P, p, mic, x):
+    sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
+    i1 = min(len(x), max(0, int(round((p["tom_antes"] - p["f0"] / fps) * sr))))
+    larg = min(int(P.pd.som.tom_de_sala.transicao * sr), i1)
+    if i1 <= 0:
+        return
+    sala = tom_de_sala(P, P.fontes[p["fonte"]], mic, (p["tom_antes"], i1))
+    r = rampa(larg)
+    x[:i1 - larg] = sala[:i1 - larg]
+    x[i1 - larg:i1] = sala[i1 - larg:] * (1 - r) + x[i1 - larg:i1] * r
+
+
 def _peca_de_voz(P, p, mic):
     q = P.pd.quadro
     sr, fps = q.amostragem, q.fps
@@ -60,11 +53,15 @@ def _peca_de_voz(P, p, mic):
     x = np.pad(x, (0, p["n"] * spf - len(x)))
     if "tom" in p:
         _completar_com_tom(P, p, mic, x)
+    if "tom_antes" in p:
+        _comecar_com_tom(P, p, mic, x)
+    preencher_buracos(P, p, mic, x)
     ia = int(round((p["a"] - p["f0"] / fps) * sr)) if "a" in p else 0
     ib = max(int(round((p["b"] - p["f0"] / fps) * sr)), ia + 1) if "b" in p else len(x)
     k = np.arange(len(x))
-    x *= np.clip((k - ia) / (P.pd.som.rampa_entra * sr), 0, 1) * np.clip((ib - k) / (P.pd.som.rampa_sai * sr), 0, 1)
-    return x
+    antes, depois = p.get("colada", (False, False))
+    entra = 1.0 if antes else np.clip((k - ia) / (P.pd.som.rampa_entra * sr), 0, 1)
+    return x * entra * (1.0 if depois else np.clip((ib - k) / (P.pd.som.rampa_sai * sr), 0, 1))
 
 
 def _forca_da_peca(x, limiar):
@@ -76,8 +73,8 @@ def _forca_da_peca(x, limiar):
 def _cortar_o_microfone(P, segs):
     mics = _microfones(P)
     partes, forca = [], {}
-    for p in segs:
-        x = _peca_de_voz(P, p, mics[p["fonte"]])
+    for p, colada in zip(segs, coladas(segs, P.pd.quadro.fps)):
+        x = _peca_de_voz(P, {**p, "colada": colada}, mics[p["fonte"]])
         if "tom" in p and P.trechos[p["k"]].get("recorte"):
             m = conferir_recorte(P, p, x, mics[p["fonte"]])
             dizer(f"recorte por dentro do trecho {p['k'] + 1}: tom de sala em {m['tom']:.1f} dB, a sala em volta em {m['sala']:.1f} dB; "
@@ -156,13 +153,18 @@ def som(P):
     n = int(round(dur * sr))
     voz, ganhos = _voz_cortada(P, segs, total)
     v = _voz_pronta(P, voz, n, segs)
+    del voz
     mus = _musica(P, dur, n)
-    mix = np.stack([v, v], axis=1) * sm.voz_no_mix + mus
+    mix = np.stack([v, v], axis=1).astype(mus.dtype, copy=False)
+    del v
+    mix *= sm.voz_no_mix
+    mix += mus
+    del mus
     trocas = _whooshes(P, segs, mix)
     arq = P.trab / "som.wav"
     gravar_wav(arq, mix, sr)
     mix *= 10 ** ((sm.lufs_final - lufs(arq)) / 20)
-    pico = float(np.abs(mix).max())
+    pico = float(max(mix.max(), -mix.min()))
     if not pico < sm.pico_maximo:
         raise ErroDeMontagem(f"pico {pico:.2f}: o limitador da voz nao segurou")
     gravar_wav(arq, mix, sr)

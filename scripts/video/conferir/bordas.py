@@ -49,6 +49,14 @@ def comeco_curto(tr, antes, pre, tol):
     return None
 
 
+def comeco_com_tom_de_sala(tr, pre):
+    gravado = tr.get("gravado_antes")
+    if gravado is None:
+        return None
+    return (f"trecho {tr['num']} (cena {tr['cena']}, {mmss(tr['t0'])}): a gravação só tem {gravado:.2f} s de silêncio antes da primeira palavra; "
+            f"o começo leva {pre - gravado:.2f} s de tom de sala do próprio original (folga pedida {pre:.2f} s)")
+
+
 def folga_de_tom_de_sala(tr, folga):
     enxerto = tr.get("enxerto")
     if enxerto is None:
@@ -63,28 +71,32 @@ def medir_bordas(c):
     fala = mascara_de_fala(c.db(), trocas_de_cena(P))
     pre, folga = P.pd.ritmo.pre, P.pd.ritmo.folga
     tol = LIMITES["bordas"]["tolerancia_s"]
-    curtos, violacoes, salas = [], [], []
+    curtos, violacoes, salas, comecos = [], [], [], []
     for tr in trechos_no_video(P):
         v = _medir(fala, tr)
         curto = comeco_curto(tr, v[0], pre, tol)
         if curto:
             curtos.append(curto)
+        elif comeco_com_tom_de_sala(tr, pre):
+            comecos.append(comeco_com_tom_de_sala(tr, pre))
         if not tr["continua"] and v[1] < folga - tol:
             violacoes.append(f"{_linha(tr, v)}; pedido {folga:.2f} s depois")
         elif not tr["continua"] and folga_de_tom_de_sala(tr, folga):
             salas.append(folga_de_tom_de_sala(tr, folga))
         violacoes += [f"corte de pausa em {mmss(t)} (trecho {tr['num']}): {s:.2f} s de silêncio, pedido {folga + pre:.2f} s"
                       for t, s in v[2] if s < folga + pre - tol]
-    return curtos, violacoes, salas
+    return curtos, violacoes, (salas, comecos)
 
 
 def conferir_bordas(c):
     if c.parte is None:
         c.rel.sem_medida("regras", "3 folgas medidas no som", "sem a lista de cortes (--parte) não sei onde cada trecho começa e termina")
         return
-    curtos, violacoes, salas = medir_bordas(c)
+    curtos, violacoes, (salas, comecos) = medir_bordas(c)
     pre, folga = c.parte.pd.ritmo.pre, c.parte.pd.ritmo.folga
     c.rel.trava("regras", f"3 folga de {folga:.2f} s depois da última palavra", violacoes, "todo fim de frase tem a folga, medida no som do vídeo")
     if not violacoes and salas:
         c.rel.itens[-1]["detalhes"] = salas
     c.rel.trava("regras", f"3 folga de {pre:.2f} s antes da primeira palavra", curtos, "todo começo tem a folga, medida no som do vídeo")
+    if not curtos and comecos:
+        c.rel.itens[-1]["detalhes"] = comecos

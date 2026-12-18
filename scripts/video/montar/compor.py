@@ -1,0 +1,142 @@
+import hashlib
+import json
+import subprocess
+
+import numpy as np
+from PIL import Image
+
+from scripts.video.montar.base import FF, sem_perda
+from scripts.video.montar.dono import Dono
+from scripts.video.montar.fundo import no_fundo
+from scripts.video.montar.geo import geo_do, pintar_de
+from scripts.video.montar.imagem import DE_RGB, abrir_rgb, fechar_rgb, ler_rgb
+from scripts.video.montar.mapa_pronto import MapaPronto
+from scripts.video.montar.motion_video import Pintor, chave_do_motion
+from scripts.video.montar.placa import placa, placa_limpa
+from scripts.video.montar.revelacao import revelacoes
+
+VERSAO = 2
+SEM_GEO = {"dono": None, "zoom_ok": False, "dx": 0, "dy": 0, "nota": None}
+
+
+def e_de_mapa(P, p):
+    return p.get("cob") is None and P.telas[p["tela"]].get("zoom") == "dono"
+
+
+def _geo(P, t):
+    return geo_do(P, t) or SEM_GEO
+
+
+def _mapa_da_cena(P, p):
+    return P.cenas[p["cena"]].get("mapa")
+
+
+def _revelados(P, p, g):
+    rev = revelacoes(P).get(p["cena"])
+    if not rev or _mapa_da_cena(P, p) or g["nota"] is None or g["nota"] < P.cfg.get("nota_minima", P.pd.revelacao.nota_minima):
+        return []
+    return [dict(e, caixa=[e["caixa"][0] + g["dx"], e["caixa"][1] + g["dy"], e["caixa"][2] + g["dx"], e["caixa"][3] + g["dy"]]) for e in rev["els"]]
+
+
+def chave_do_mapa(P, p):
+    t, f = P.trechos[p["k"]], P.fontes[p["fonte"]]
+    g, pronto = _geo(P, t), _mapa_da_cena(P, p)
+    arq = P.rel(pronto["arquivo"]) if pronto else None
+    visto = [arq.stat().st_size, int(arq.stat().st_mtime)] if arq and arq.exists() else None
+    motion = chave_do_motion(P, p) if p.get("mot") else None
+    return json.dumps([VERSAO, str(f.video), p["f0"], p["n"], p["t"], p["zoom"], t["inicio"], t["fim"], g, pintar_de(P, f.video), _revelados(P, p, g),
+                       P.pd.revelacao.duracao, pronto, visto, motion, P.pd.mapa], sort_keys=True, default=vars)
+
+
+def clipe_de_mapa(P, p):
+    return P.clipes_dir / f"mapa-{hashlib.sha1(chave_do_mapa(P, p).encode()).hexdigest()[:16]}.mp4"
+
+
+def revelar(limpa, els, estado, fundo):
+    out = limpa.copy()
+    cor = np.asarray(fundo, dtype=np.float32)
+    for e, v in zip(els, estado):
+        a = e["alfa"] * (1.0 - v)
+        if a <= 0.0:
+            continue
+        x0, y0, x1, y1 = [max(0, k) for k in e["caixa"]]
+        out[y0:y1, x0:x1] = np.rint(out[y0:y1, x0:x1] * (1.0 - a) + cor * a).astype(np.uint8)
+    return out
+
+
+class Base:
+    def __init__(self, P, p):
+        t, m = P.trechos[p["k"]], P.pd.mapa
+        g, pronto = _geo(P, t), _mapa_da_cena(P, p)
+        self.fundo, self.folga, self.dur = list(m.fundo), m.folga_do_fundo, P.pd.revelacao.duracao
+        self.pronto = MapaPronto(P, pronto) if pronto else None
+        self.els = _revelados(P, p, g)
+        self.limpa = placa_limpa(P, t).copy()
+        if g["dono"]:
+            x0, y0, x1, y1 = g["dono"]
+            self.limpa[y0:y1, x0:x1] = self.fundo
+        self.estado, self.atual = None, None
+
+    def quadro(self, t, s):
+        if self.pronto:
+            return no_fundo(self.pronto.quadro(s), self.fundo, self.folga)
+        estado = tuple(round(min(1.0, max(0.0, (t - e["t"]) / self.dur)), 3) for e in self.els)
+        if estado != self.estado:
+            self.estado, self.atual = estado, revelar(self.limpa, self.els, estado, self.fundo)
+        return self.atual
+
+    def fechar(self):
+        if self.pronto:
+            self.pronto.fechar()
+
+
+def compor(base, camadas, dono):
+    baixo, cima = camadas
+    im = Image.fromarray(base).copy()
+    if baixo is not None:
+        im.paste(baixo, (0, 0), baixo)
+    if dono is not None:
+        recorte, masc, onde = dono
+        im.paste(recorte, onde, masc)
+    if cima is not None:
+        im.paste(cima, (0, 0), cima)
+    return im
+
+
+def _codificador(P, destino_arq):
+    q = P.pd.quadro
+    entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-vf", DE_RGB]
+    return subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE)
+
+
+def _quadros(P, p, pecas):
+    base, dono, pintor, entrada = pecas
+    fps = P.pd.quadro.fps
+    for i in range(p["n"]):
+        quadro = ler_rgb(entrada, P.pd)
+        if quadro is None:
+            return
+        t = p["t"] + i / fps
+        camadas = pintor.camadas(t) if pintor else (None, None)
+        yield compor(base.quadro(t, (p["f0"] + i) / fps), camadas, dono.camada(quadro) if dono else None).tobytes()
+
+
+def gravar_mapa(P, p, destino_arq):
+    t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
+    g = _geo(P, t)
+    dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0) if g["dono"] else None
+    base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
+    entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
+    saida = _codificador(P, destino_arq)
+    try:
+        for dados in _quadros(P, p, (base, dono, pintor, entrada)):
+            saida.stdin.write(dados)
+    except BrokenPipeError:
+        pass
+    finally:
+        saida.stdin.close()
+        fechar_rgb(entrada)
+        base.fechar()
+        if pintor:
+            pintor.fechar()
+    return saida.wait() == 0
