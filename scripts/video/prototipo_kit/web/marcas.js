@@ -37,7 +37,6 @@
   function sinal(doc, item) {
     if ("pausa" in item) return no(doc, "span", "pausa", item.pausa === "longa" ? "//" : "/");
     if ("seta" in item) return no(doc, "span", "seta", item.seta === "sobe" ? "↗" : "↘");
-    if ("peca" in item) return no(doc, "span", "peca", "→ " + item.peca);
     return null;
   }
 

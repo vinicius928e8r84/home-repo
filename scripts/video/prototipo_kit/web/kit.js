@@ -172,22 +172,14 @@
       for (const [n, x, y] of c.pinos) palco.append(h("span", { class: "pino", style: `left:${(x / 1920) * 100}%;top:${(y / 1080) * 100}%` }, String(n)));
     }
     palco.append(inset());
-    const legenda =
-      c.figura === "mapa"
-        ? h(
-            "ol",
-            { class: "pecas" },
-            h("li", {}, h("span", { class: "peca-nome" }, c.mapa.inicio), h("span", { class: "deixa" }, "the title: on screen from the start")),
-            c.mapa.pecas.map((p) => h("li", {}, h("span", { class: "peca-nome" }, p.nome), p.deixa ? h("span", { class: "deixa" }, "comes in on “" + p.deixa + "” · point " + p.ponto) : h("span", { class: "deixa" }, "after the last sentence"))),
-          )
-        : h("p", { class: "apoio" }, "The numbers are the points of the outline: where the mouse is in each one.");
+    const legenda = c.figura === "mapa" ? null : h("p", { class: "apoio" }, "The numbers are the points of the outline: where the mouse is in each one.");
     return h(
       "section",
       { class: "bloco" },
       h("h2", {}, "Scene map"),
       h("figure", { class: "cena-fig" }, palco, h("figcaption", {}, c.onde)),
       c.figura === "mapa" && h("p", { class: "apoio" }, h("a", { href: K.mapas, target: "_blank", rel: "noopener" }, "Open the map (tldraw)"), ". ", K.mapa_teclas.map(([t, o], n) => [n ? " · " : "", h("kbd", {}, t), " " + o]), ". ", K.mapa_nota),
-      c.figura === "mapa" && h("p", { class: "apoio" }, "The pieces come in in this order, one per ", h("kbd", {}, "→"), ":"),
+      c.figura === "mapa" && h("p", { class: "apoio" }, "The whole map is on screen from the start: nothing to advance."),
       legenda,
       h("dl", { class: "prep" }, h("dt", {}, "Before recording"), h("dd", {}, c.antes), h("dt", {}, "Between passes"), h("dd", {}, c.entre)),
     );
