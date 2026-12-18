@@ -1,4 +1,6 @@
 (function () {
+  const window = globalThis;
+  const { document, history, location } = window;
   const K = window.KIT;
   const M = window.Marcas;
   const CHAVE = "kit-bloco-d-notas";
@@ -16,13 +18,15 @@
   let audio = null;
   const trilhas = new Map();
 
+  function atributo(e, k, v) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+
   function h(tag, attrs, ...filhos) {
     const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (k === "class") e.className = v;
-      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
-      else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
-    }
+    for (const [k, v] of Object.entries(attrs || {})) atributo(e, k, v);
     for (const f of filhos.flat(Infinity)) if (f != null && f !== false) e.append(f);
     return e;
   }
@@ -77,7 +81,7 @@
     const mesmo = som && som.botao === botao;
     parar();
     if (mesmo) return;
-    audio = audio || new AudioContext();
+    audio = audio || new window.AudioContext();
     const eu = (som = { botao });
     botao.classList.add("tocando");
     botao.classList.remove("falhou");
@@ -168,22 +172,14 @@
       for (const [n, x, y] of c.pinos) palco.append(h("span", { class: "pino", style: `left:${(x / 1920) * 100}%;top:${(y / 1080) * 100}%` }, String(n)));
     }
     palco.append(inset());
-    const legenda =
-      c.figura === "mapa"
-        ? h(
-            "ol",
-            { class: "pecas" },
-            h("li", {}, h("span", { class: "peca-nome" }, c.mapa.inicio), h("span", { class: "deixa" }, "the title: on screen from the start")),
-            c.mapa.pecas.map((p) => h("li", {}, h("span", { class: "peca-nome" }, p.nome), p.deixa ? h("span", { class: "deixa" }, "comes in on “" + p.deixa + "” · point " + p.ponto) : h("span", { class: "deixa" }, "after the last sentence"))),
-          )
-        : h("p", { class: "apoio" }, "The numbers are the points of the outline: where the mouse is in each one.");
+    const legenda = c.figura === "mapa" ? null : h("p", { class: "apoio" }, "The numbers are the points of the outline: where the mouse is in each one.");
     return h(
       "section",
       { class: "bloco" },
       h("h2", {}, "Scene map"),
       h("figure", { class: "cena-fig" }, palco, h("figcaption", {}, c.onde)),
       c.figura === "mapa" && h("p", { class: "apoio" }, h("a", { href: K.mapas, target: "_blank", rel: "noopener" }, "Open the map (tldraw)"), ". ", K.mapa_teclas.map(([t, o], n) => [n ? " · " : "", h("kbd", {}, t), " " + o]), ". ", K.mapa_nota),
-      c.figura === "mapa" && h("p", { class: "apoio" }, "The pieces come in in this order, one per ", h("kbd", {}, "→"), ":"),
+      c.figura === "mapa" && h("p", { class: "apoio" }, "The whole map is on screen from the start: nothing to advance."),
       legenda,
       h("dl", { class: "prep" }, h("dt", {}, "Before recording"), h("dd", {}, c.antes), h("dt", {}, "Between passes"), h("dd", {}, c.entre)),
     );
@@ -199,14 +195,28 @@
     return h("div", { class: "frase" }, fala, difere);
   }
 
+  function cabecaDoPonto(p, grande) {
+    return h(
+      "header",
+      {},
+      h("h3", {}, p.titulo),
+      h("span", { class: "olhar", title: p.rosto_porque || "" }, grande ? "big face: look at the camera" : "the screen covers you: only the voice counts"),
+    );
+  }
+
+  function textoDoPonto(p) {
+    return h(
+      "details",
+      { class: "texto" },
+      h("summary", {}, "Pass 1: the text ", h("span", {}, p.frases.length + (p.frases.length > 1 ? " sentences" : " sentence") + " · " + tempo(p.segundos))),
+      p.frases.map(frase),
+      !p.texto_do_kit && h("p", { class: "difere" }, h("a", { href: K.treino + "?f=" + p.frases[0].id + "&e=ponto", target: "_blank", rel: "noopener" }, "hear this point on the practice page ↗")),
+    );
+  }
+
   function ponto(c, p, n) {
     const grande = p.rosto === "grande";
-    const direcao = [
-      ["Do", p.faz],
-      ["Show", p.mostra],
-      ["Point", p.aponta],
-      ["Advance", p.avanca],
-    ].filter(([, v]) => v);
+    const direcao = [["Do", p.faz], ["Show", p.mostra], ["Point", p.aponta], ["Advance", p.avanca]].filter(([, v]) => v);
     return h(
       "article",
       { class: "ponto" + (grande ? " rosto" : "") },
@@ -214,12 +224,7 @@
       h(
         "div",
         { class: "ponto-corpo" },
-        h(
-          "header",
-          {},
-          h("h3", {}, p.titulo),
-          h("span", { class: "olhar", title: p.rosto_porque || "" }, grande ? "big face: look at the camera" : "the screen covers you: only the voice counts"),
-        ),
+        cabecaDoPonto(p, grande),
         h(
           "div",
           { class: "ponto-grade" },
@@ -234,13 +239,7 @@
           ),
           h("dl", { class: "direcao" }, direcao.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
         ),
-        h(
-          "details",
-          { class: "texto" },
-          h("summary", {}, "Pass 1: the text ", h("span", {}, p.frases.length + (p.frases.length > 1 ? " sentences" : " sentence") + " · " + tempo(p.segundos))),
-          p.frases.map(frase),
-          !p.texto_do_kit && h("p", { class: "difere" }, h("a", { href: K.treino + "?f=" + p.frases[0].id + "&e=ponto", target: "_blank", rel: "noopener" }, "hear this point on the practice page ↗")),
-        ),
+        textoDoPonto(p),
       ),
     );
   }

@@ -291,9 +291,9 @@ class BlocoD(unittest.TestCase):
                     self.assertTrue(p.get("rosto_porque"), p["id"])
 
     def test_as_cenas_do_mapa_apontam_para_o_mapa_no_tldraw(self):
-        self.assertEqual(KIT["mapas"], "http://192.0.2.10:8091/mapas-todas/tldraw/")
-        self.assertEqual([t for t, _ in KIT["mapa_teclas"]][:3], ["→", "←", "Alt+→"])
-        self.assertIn("?reset=1", KIT["mapa_nota"])
+        self.assertEqual(KIT["mapas"], "http://192.0.2.10:8091/mapas-todas/tldraw/?tudo=1&foco=1")
+        self.assertEqual([t for t, _ in KIT["mapa_teclas"]][:2], ["Alt+→", "Ctrl+."])
+        self.assertIn("&reset=1", KIT["mapa_nota"])
         for n in (11, 12):
             cena = (montar.AQUI / f"cena_{n}.json").read_text("utf-8")
             self.assertIn("tldraw map", cena)

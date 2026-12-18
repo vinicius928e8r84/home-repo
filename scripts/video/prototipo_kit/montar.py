@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from PIL import Image
 
@@ -26,6 +27,7 @@ FONTES = ("fraunces-latin-wght-normal.woff2", "inter-latin-wght-normal.woff2", "
 PALAVRAS_POR_LINHA = 5
 FOLGA_S = {"longa": 0.6, "curta": 0.3, None: 0.3}
 TERMOS_MAX = 3
+MAPA_COMPLETO = {"tudo": "1", "foco": "1"}
 COBRIR = {"min": 3, "max": 6, "letras": 48}
 
 
@@ -211,6 +213,14 @@ def cena_do_kit(cena: dict, modelo: dict, apoio: tuple[list[dict], dict], mapa: 
     return saida
 
 
+def link_do_mapa(url: str) -> str:
+    if not url:
+        return url
+    partes = urlsplit(url)
+    consulta = {**dict(parse_qsl(partes.query, keep_blank_values=True)), **MAPA_COMPLETO}
+    return urlunsplit(partes._replace(query=urlencode(consulta)))
+
+
 def ler_kit(caminho: Path) -> dict:
     base = json.loads(caminho.read_text("utf-8"))
     base["cenas"] = [json.loads((caminho.parent / c).read_text("utf-8")) if isinstance(c, str) else c for c in base["cenas"]]
@@ -221,7 +231,7 @@ def kit(base: dict, treino: dict, tentativas: list[dict], mapas: dict[int, dict]
     modelos = {c["cena"]: c for c in treino["cenas"]}
     saida = {k: v for k, v in base.items() if k not in ("cenas", "classes", "dicas")}
     saida["voz"] = treino.get("voz", "")
-    saida["mapas"] = os.environ.get("KIT_MAPAS") or saida.get("mapas", "")
+    saida["mapas"] = link_do_mapa(os.environ.get("KIT_MAPAS") or saida.get("mapas", ""))
     saida["classes"] = [{**c, "exemplo": marcas.linha(c["exemplo"])} for c in base["classes"]]
     saida["cenas"] = []
     for cena in base["cenas"]:

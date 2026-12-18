@@ -129,7 +129,7 @@ class TestOQueCobrirNaPassadaLivre(unittest.TestCase):
         self.assertIn("passos[0].no.append(C.ver(document, c.cobrir));", faixa)
         self.assertIn('"Tick what you covered."', faixa)
         self.assertIn("passos[1].no.append(C.marcar(document, c.cobrir),", faixa)
-        self.assertIn("if (e.rodando) {\n        parar();\n        irPara(1, true);", faixa)
+        self.assertIn("if (e.rodando) {\n      parar();\n      irPara(1, true);", faixa)
         self.assertIn('b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));', lista)
         self.assertIn('return "All " + total + " covered: this pass is done.";', lista)
         self.assertIn("font-size: clamp(11px, .8em, 15px)", self.web("faixa.css"))

@@ -4,9 +4,9 @@
   "parte": 2,
   "treino": "https://contabo-vps.tailcc6c46.ts.net:8446/",
   "endereco": "https://contabo-vps.tailcc6c46.ts.net:8449/",
-  "mapas": "http://192.0.2.10:8091/mapas-todas/tldraw/",
-  "mapa_teclas": [["→", "next piece"], ["←", "hide it"], ["Alt+→", "next scene (scene 12 is the 2nd page)"], ["Ctrl+.", "hide the tldraw menus"], ["F11", "full screen"], ["Shift+1 / Shift+2", "back to the full frame"]],
-  "mapa_nota": "It is tldraw: you can draw on it live (D draw, A arrow, O ellipse). Your drawings stay when you reload; add ?reset=1 to the address to clear them.",
+  "mapas": "http://192.0.2.10:8091/mapas-todas/tldraw/?tudo=1&foco=1",
+  "mapa_teclas": [["Alt+→", "next scene (scene 12 is the 2nd page)"], ["Ctrl+.", "hide the tldraw menus"], ["F11", "full screen"], ["Shift+1 / Shift+2", "back to the full frame"]],
+  "mapa_nota": "It is tldraw: you can draw on it live (D draw, A arrow, O ellipse). Your drawings stay when you reload; add &reset=1 to the address to clear them.",
   "focos": [
     {"nome": "Sound more native", "como": "The marks of pass 1: contraction, linking, reduction."},
     {"nome": "Pronunciation", "como": "Up to 3 hard terms per scene, with the audio, before recording."},

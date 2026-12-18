@@ -1,4 +1,6 @@
 (function () {
+  const window = globalThis;
+  const { document, history, location, screen } = window;
   const K = window.KIT;
   const M = window.Marcas;
   const C = window.Cobrir;
@@ -146,6 +148,15 @@
     return e.passos.slice(e.i + 1).find((p) => p.frase !== atual.frase) || atual;
   }
 
+  function desenharMarcas(rolo, grupo, fim) {
+    if (fim) return;
+    for (const r of grupo) {
+      const m = no("span", "marca");
+      m.style.cssText = "left:" + (r.x - 3) + "px;top:" + (r.y - 1) + "px;width:" + (r.w + 6) + "px;height:" + (r.h + 2) + "px";
+      rolo.append(m);
+    }
+  }
+
   function posicionar() {
     const rolo = $("rolo");
     const atual = e.passos[e.i];
@@ -155,13 +166,7 @@
     if (!grupo.length) return;
     const linha = parseFloat(alvo.getComputedStyle(rolo).lineHeight) || grupo[0].h;
     const folga = atual.fim ? 0 : Math.max(0, (linha - grupo[0].h) / 2);
-    if (!atual.fim) {
-      for (const r of grupo) {
-        const m = no("span", "marca");
-        m.style.cssText = "left:" + (r.x - 3) + "px;top:" + (r.y - 1) + "px;width:" + (r.w + 6) + "px;height:" + (r.h + 2) + "px";
-        rolo.append(m);
-      }
-    }
+    desenharMarcas(rolo, grupo, atual.fim);
     const altura = $("janela").clientHeight;
     const depois = retangulos(proximaFrase().no, base);
     const fundo = Math.max(grupo[grupo.length - 1].y + grupo[grupo.length - 1].h, depois.length ? depois[0].y + depois[0].h : 0) + folga;
@@ -171,9 +176,22 @@
     rolo.style.transform = "translateY(" + -Math.max(0, Math.round(teto === undefined ? tetos[2] : teto)) + "px)";
   }
 
-  function mostrar() {
+  function rotuloLivre() {
+    if (e.passada !== 3) return "";
+    if (e.rodando) return "finish";
+    return e.i ? "tick ↑" : "";
+  }
+
+  function rotuloComecar(atual) {
+    const livre = rotuloLivre();
+    if (livre) return livre;
+    if (atual.fim && atual.proxima) return "pass " + atual.proxima + " →";
+    if (e.rodando || e.contando) return "pause";
+    return e.i ? "go on" : "start";
+  }
+
+  function pintar(atual) {
     const c = cena();
-    const atual = e.passos[e.i];
     raiz.style.setProperty("--f", e.letra + "px");
     raiz.classList.toggle("escura", e.escura);
     raiz.classList.toggle("prosodia", e.prosodia);
@@ -184,13 +202,17 @@
       p.frase.classList.toggle("agora", p.frase === atual.frase);
       p.frase.classList.toggle("passou", n < e.i && p.frase !== atual.frase);
     });
+  }
+
+  function mostrar() {
+    const atual = e.passos[e.i];
+    pintar(atual);
     posicionar();
     $("modo").textContent = e.auto ? "auto" : "by space";
     $("fundo").textContent = e.escura ? "light" : "dark";
     $("prosodia").setAttribute("aria-pressed", String(e.prosodia));
     $("ppm").textContent = e.ppm + " wpm";
-    const livre = e.passada === 3 && (e.rodando ? "finish" : e.i ? "tick ↑" : "");
-    $("comecar").textContent = livre ? livre : atual.fim && atual.proxima ? "pass " + atual.proxima + " →" : e.rodando || e.contando ? "pause" : e.i ? "go on" : "start";
+    $("comecar").textContent = rotuloComecar(atual);
     $("comecar").classList.toggle("forte", !e.rodando && !e.contando);
     $("contagem").hidden = !e.contando;
     estado(alvo.performance.now());
@@ -259,19 +281,26 @@
     if (seguir) comecar();
   }
 
-  function principal() {
-    const atual = e.passos[e.i];
-    if (atual.fim && atual.proxima) passada(atual.proxima, true);
-    else if (e.passada === 3) {
-      if (e.rodando) {
-        parar();
-        irPara(1, true);
-      } else if (!e.i) comecar();
-    } else if (e.contando || (e.rodando && e.auto)) {
+  function principalLivre() {
+    if (e.rodando) {
+      parar();
+      irPara(1, true);
+    } else if (!e.i) comecar();
+  }
+
+  function principalPasso() {
+    if (e.contando || (e.rodando && e.auto)) {
       parar();
       mostrar();
     } else if (e.auto) comecar();
     else irPara(e.i + 1, true);
+  }
+
+  function principal() {
+    const atual = e.passos[e.i];
+    if (atual.fim && atual.proxima) passada(atual.proxima, true);
+    else if (e.passada === 3) principalLivre();
+    else principalPasso();
   }
 
   function endereco(janela) {
@@ -304,42 +333,64 @@
     ajustar("auto", !e.auto);
   }
 
+  function contar(agora) {
+    const falta = Math.ceil((e.contando - agora) / 1000);
+    if (falta <= 0) {
+      e.contando = 0;
+      e.rodando = true;
+      e.inicio = e.inicio || agora;
+      prazoDe(agora);
+      mostrar();
+      return;
+    }
+    const c = $("contagem");
+    if (c.dataset.n === String(falta)) return;
+    c.dataset.n = String(falta);
+    c.replaceChildren(String(falta), no("small", "", "click the recorded window"));
+  }
+
   function pulso() {
     const agora = alvo.performance.now();
-    if (e.contando) {
-      const falta = Math.ceil((e.contando - agora) / 1000);
-      if (falta <= 0) {
-        e.contando = 0;
-        e.rodando = true;
-        e.inicio = e.inicio || agora;
-        prazoDe(agora);
-        mostrar();
-      } else {
-        const c = $("contagem");
-        if (c.dataset.n !== String(falta)) {
-          c.dataset.n = String(falta);
-          c.replaceChildren(String(falta), no("small", "", "click the recorded window"));
-        }
-      }
-    } else if (e.rodando && e.auto && e.passada !== 3 && agora >= e.prazo) irPara(e.i + 1, false);
+    if (e.contando) contar(agora);
+    else if (e.rodando && e.auto && e.passada !== 3 && agora >= e.prazo) irPara(e.i + 1, false);
     estado(agora);
+  }
+
+  const proximo = () => irPara(e.i + 1, true);
+  const anterior = () => irPara(e.i - 1, true);
+  const refazer = () => passada(e.passada, false);
+  const TECLAS = {
+    " ": principal,
+    Enter: principal,
+    ArrowRight: proximo,
+    PageDown: proximo,
+    ArrowLeft: anterior,
+    PageUp: anterior,
+    ArrowDown: () => irParaFrase(1),
+    ArrowUp: () => irParaFrase(-1),
+    a: trocarModo,
+    A: trocarModo,
+    "+": () => ritmo(PPM.passo),
+    "=": () => ritmo(PPM.passo),
+    "-": () => ritmo(-PPM.passo),
+    _: () => ritmo(-PPM.passo),
+    1: () => passada(1, false),
+    2: () => passada(2, false),
+    3: () => passada(3, false),
+    r: refazer,
+    R: refazer,
+  };
+
+  function emBotao(ev) {
+    return Boolean(ev.target.closest && ev.target.closest("button, a"));
   }
 
   function tecla(ev) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key;
-    if ((k === " " || k === "Enter") && ev.target.closest && ev.target.closest("button, a")) return;
-    if (k === " " || k === "Enter") principal();
-    else if (k === "ArrowRight" || k === "PageDown") irPara(e.i + 1, true);
-    else if (k === "ArrowLeft" || k === "PageUp") irPara(e.i - 1, true);
-    else if (k === "ArrowDown") irParaFrase(1);
-    else if (k === "ArrowUp") irParaFrase(-1);
-    else if (k === "a" || k === "A") trocarModo();
-    else if (k === "+" || k === "=") ritmo(PPM.passo);
-    else if (k === "-" || k === "_") ritmo(-PPM.passo);
-    else if (k === "1" || k === "2" || k === "3") passada(Number(k), false);
-    else if (k === "r" || k === "R") passada(e.passada, false);
-    else return;
+    if ((k === " " || k === "Enter") && emBotao(ev)) return;
+    if (!Object.hasOwn(TECLAS, k)) return;
+    TECLAS[k]();
     ev.preventDefault();
   }
 
