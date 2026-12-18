@@ -29,3 +29,19 @@ Sai com 0 (aprovado), 1 (reprovado, uma linha por achado, com o conserto) ou 2 (
 - `--quadro` confere um PNG de 1920 x 1080 só com o mapa, sem o dono (`travas_quadro.py`, precisa de numpy e pillow): fundo do motion, uma cor de borda a borda, ocupação mínima e canto da câmera livre. Com `--passo N`, o quadro é o do passo N: nada das peças seguintes pode aparecer, e a ocupação não é cobrada.
 
 A tabela das travas, com o limiar e o teste de mutante de cada uma, está em `docs/video/travas/antes-tldraw-e-laco.md`.
+
+## As cenas de uma parte: do JSON ao clipe
+
+Cada cena de mapa tem uma fonte em `cenas/<chave>.json`: a lista `cenas` (os números das cenas que usam o mapa) e os `passos`, cada um com a deixa `na` (a fala que o revela, `@inicio` para o começo da cena ou `@fixo` para o que já está na tela), `depois`, `vez` e as `pecas` (`titulo`, `sub`, `texto`, `etiqueta`, `figura`, `seta`, `linha`). Dentro de um passo, cada peça com texto além da primeira abre um passo novo com a mesma deixa, 0,15 s depois: é o que a trava `um-passo-por-revelacao` pede.
+
+```
+python -m scripts.video.mapa.cena CENA.json SAIDA.tldr
+python -m scripts.video.mapa.fotos TRABALHO CENA.json [CENA.json ...]
+python -m scripts.video.mapa.clipes PARTE.json RAIZ TRABALHO/fotos SAIDA
+```
+
+- `cena` grava o `.tldr` no padrão, para conferir com o `travar`.
+- `fotos` abre a página de `tldraw/` no Chromium (playwright, npm), mede no tldraw a largura dos textos que faltam em `larguras.json` e tira uma foto de 1920 x 1080 por passo (`00.png` é o mapa vazio), com o `fotos.json` da cena. A interface do tldraw fica escondida; a marca d'água fica.
+- `clipes` lê o corte da parte e grava um clipe por cena, em que cada passo entra em opacidade na hora da deixa (a mesma conta da revelação: `revelacao.adianto` e `revelacao.duracao` do padrão), sem movimento. O `mapas.json` que sai traz, por cena, a chave `mapa` (`arquivo`, `velocidade`, `ancoras`) para colar em `cenas` na configuração da parte.
+
+Fotos e clipes são trabalho pesado: rodam um por vez, com `systemd-run --user --scope -q -p MemoryMax=2G nice -n 19`.
