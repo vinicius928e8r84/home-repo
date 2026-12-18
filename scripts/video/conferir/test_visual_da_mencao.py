@@ -167,6 +167,9 @@ class Mutantes(unittest.TestCase):
         P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(fps=30), ritmo=SimpleNamespace(velocidade=2.0)))
         with mock.patch.object(visual_da_mencao, "plano", return_value=([], None)), mock.patch.object(visual_da_mencao, "inicio_das_cenas", return_value={1: 0.0, 2: 10.0}), mock.patch.object(visual_da_mencao, "fim_das_cenas", return_value={1: 10.0, 2: 20.0}):
             self.assertEqual(visual_da_mencao.cenas_em_segundos(P), {1: (0.0, 5.0), 2: (5.0, 10.0)})
+        P.trechos, P._fatias_de_velocidade = [{"velocidade": 1.0}, {"velocidade": 0.5}], ([0.0, 4.0], [1.0, 0.5], [0.0, 4.0])
+        with mock.patch.object(visual_da_mencao, "plano", return_value=([], None)), mock.patch.object(visual_da_mencao, "inicio_das_cenas", return_value={1: 0.0, 2: 6.0}), mock.patch.object(visual_da_mencao, "fim_das_cenas", return_value={1: 6.0, 2: 8.0}):
+            self.assertEqual(visual_da_mencao.cenas_em_segundos(P), {1: (0.0, 8.0), 2: (8.0, 12.0)})
         for nome, (declaradas, item, fala, esperado) in defeitos.items():
             with self.subTest(nome):
                 saida = achados(declaradas, [item], fala, cenas={1: (0.0, 20.0)})
