@@ -173,3 +173,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .texto .p.ouvi-faltou { background: rgba(214, 69, 42, .2); box-shadow: 0 0 0 .1em rgba(214, 69, 42, .2); text-decoration: line-through; text-decoration-color: var(--voce); text-decoration-thickness: .06em; color: var(--tinta); }
 .texto .p.ouvi-trocada { text-decoration: underline wavy var(--voce); text-decoration-thickness: .05em; text-underline-offset: .18em; color: var(--tinta); }
 .texto .p.ouvi-fraca { text-decoration: underline dotted var(--perto); text-decoration-thickness: .08em; text-underline-offset: .18em; }
+.legenda { position: sticky; top: 0; z-index: 4; width: min(1500px, 100%); margin: 0 auto 12px; background: var(--papel); border-bottom: 1px solid var(--tinta); }
+.legenda .linha { margin: 0; padding: 8px 12px; font-size: 24px; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+.legenda .linha .agora { background: var(--tinta); color: var(--papel); border-radius: 4px; padding: 0 3px; }
+.legenda .prova { position: absolute; visibility: hidden; white-space: nowrap; font-size: 24px; padding: 0 12px; }

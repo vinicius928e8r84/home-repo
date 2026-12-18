@@ -410,7 +410,7 @@
     {
      "id": "treino-frase-uma-linha",
      "issue": 235,
-     "teste": null
+     "teste": "scripts/video/test_treino3_uma_linha.py::FraseEmUmaLinha.test_mutante_linha_que_quebra_reprova"
     }
    ]
   },

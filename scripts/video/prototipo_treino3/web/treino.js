@@ -83,6 +83,12 @@
     for (const w of document.querySelectorAll(".p.agora")) w.classList.remove("agora");
     const w = chave && palavras.get(chave);
     if (w) w.classList.add("agora");
+    if (w) legendar(w.closest(".frase").dataset.f, Number(w.dataset.i));
+  }
+
+  function legendar(fid, i) {
+    const f = frases(cena()).find((x) => x.id === fid);
+    if (f) window.Legenda.mostrar(f, f.itens.filter((x) => "t" in x).map((x) => x.t), i);
   }
 
   function soar(unidade, laco) {
@@ -276,6 +282,8 @@
       w.classList.toggle("alvo", alvos.has(chave));
       if (!primeiro && alvos.has(chave)) primeiro = w;
     }
+    const t0 = (us[e.u] || [])[0];
+    if (t0) legendar(t0.f.id, t0.de);
     G.pintar(palavras, $("take"), chave());
     barra();
     endereco();
@@ -401,6 +409,7 @@
     $("bloco").textContent = "Block " + T.bloco;
     $("sobre").textContent = "Scene " + c.cena + " · " + c.pontos.length + " points · " + c.palavras + " words · " + Math.round(c.segundos) + " s in the model";
     $("titulo").textContent = c.titulo;
+    window.Legenda.montar($("legenda"));
     abas();
     escada();
     palco();
