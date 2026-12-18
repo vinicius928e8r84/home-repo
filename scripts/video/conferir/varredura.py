@@ -4,10 +4,15 @@ from scripts.video.conferir.cinza import quadros_em_cinza
 from scripts.video.conferir.fantasma import Fantasmas
 
 
-def tempos_de_mapa(P):
+def janelas_de_mapa(P):
     from scripts.video.conferir.telas import esperado_no_video
     de_mapa = LIMITES["parada"]["telas_de_mapa"]
-    janelas = [(a, b) for a, b, conta in esperado_no_video(P) if conta in de_mapa]
+    return [(a, b) for a, b, conta in esperado_no_video(P) if conta in de_mapa]
+
+
+def permite_as_janelas(janelas):
+    if janelas is None:
+        return None
     return lambda t: any(a <= t < b for a, b in janelas)
 
 
@@ -37,8 +42,8 @@ class Varredura:
         return {"taxa": self.taxa, "quadros": self.total, "de_mapa": self.de_mapa, "fundo": fundo.ligar(self.por_quadro, self.taxa), "fantasmas": self.fantasmas.fim(), "setas": self.setas}
 
 
-def varrer(video, permite=None):
-    v = Varredura(permite)
+def varrer(video, janelas=None):
+    v = Varredura(permite_as_janelas(janelas))
     for k, y in quadros_em_cinza(video, LIMITES["quadros"]["taxa"]):
         v.quadro(k, y)
     return v.resultado()

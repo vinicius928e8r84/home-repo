@@ -1,7 +1,6 @@
 import numpy as np
-from scipy import ndimage
-
 from scripts.video import regras
+from scripts.video.conferir import morfologia
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.fundo import PASSO, sobreposicao
 
@@ -11,10 +10,10 @@ def candidatos(s, fundo):
     zona = s[: lim["zona_altura"] // PASSO]
     mascara = (zona >= fundo + lim["acima_do_fundo"]) & (zona <= lim["nivel_maximo"])
     mascara[lim["dono_y"] // PASSO:, lim["dono_x"] // PASSO:] = False
-    fechada = ndimage.binary_closing(mascara, np.ones(tuple(lim["fecha"]), bool), border_value=0)
-    rot, n = ndimage.label(fechada, structure=np.ones((3, 3), bool))
+    fechada = morfologia.fechar(mascara, lim["fecha"])
+    rot, caixas = morfologia.objetos(fechada, morfologia.OITO)
     achados = []
-    for i, sl in enumerate(ndimage.find_objects(rot), 1):
+    for i, sl in enumerate(caixas, 1):
         comp = rot[sl] == i
         area = int(comp.sum())
         alto, largo = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start

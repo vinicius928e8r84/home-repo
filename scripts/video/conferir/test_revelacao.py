@@ -1,3 +1,4 @@
+import itertools
 import json
 import unittest
 from pathlib import Path
@@ -183,6 +184,39 @@ class Cursor(unittest.TestCase):
     def test_a_seta_com_um_pixel_de_desvio_ainda_e_achada(self):
         self.assertEqual(self.conferir([seta(forma=seta_deslocada(1))] * 4)["estado"], "falha")
         self.assertEqual(self.conferir([seta(forma=seta_deslocada(2))] * 4)["estado"], "ok")
+
+
+@exige_numpy
+class LigacaoDaRevelacao(unittest.TestCase):
+    def test_mutante_fantasma_junta_manchas_que_se_tocam_na_diagonal(self):
+        z = np.full((540, 960), 12, np.uint8)
+        z[50:90, 50:150] = 40
+        z[90:130, 150:250] = 40
+        achados = fantasma.candidatos(z, 12)
+        self.assertEqual([(a["caixa"], a["area"]) for a in achados], [([100, 100, 500, 260], 8000)])
+
+    def test_mutante_cursor_junta_a_ponta_que_so_toca_na_diagonal(self):
+        y = np.full((540, 960), 12, np.uint8)
+        y[100:100 + modelo().shape[0], 200:200 + modelo().shape[1]] = modelo()
+        nota, caixa = cursor.achar_seta(y)
+        self.assertGreaterEqual(nota, 0.99)
+        esperado, _ = ndimage.label(y >= LIMITES["cursor"]["brilho_do_miolo"], structure=np.ones((3, 3), bool))
+        tamanhos = np.bincount(esperado.ravel())[1:]
+        sl = ndimage.find_objects(esperado)[int(tamanhos.argmax())]
+        self.assertEqual(caixa, [sl[1].start, sl[0].start, sl[1].stop, sl[0].stop])
+
+
+@exige_numpy
+class SomaDaJanelaDoCursor(unittest.TestCase):
+    def test_mutante_correlacoes_iguais_ao_laco_de_correlacao_em_regioes_aleatorias(self):
+        folga = LIMITES["cursor"]["folga_px"]
+        for escala, mod in enumerate(cursor.MODELOS):
+            h, l = mod["t"].shape
+            for semente in range(4):
+                regiao = np.random.default_rng(10 * escala + semente).integers(0, 256, (h + 2 * folga, l + 2 * folga)).astype(np.uint8)
+                vetorizado = cursor.correlacoes(regiao, mod, folga)
+                for dy, dx in itertools.product(range(2 * folga + 1), repeat=2):
+                    self.assertAlmostEqual(float(vetorizado[dy, dx]), cursor.correlacao(regiao, mod, dy, dx), delta=1e-5, msg=(escala, semente, dy, dx))
 
 
 if __name__ == "__main__":

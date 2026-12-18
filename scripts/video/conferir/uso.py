@@ -21,6 +21,8 @@ def adicionar(comandos):
     p.add_argument("--trechos", help="pasta onde cortar os 10 trechos de 5 s para o ouvido do dono")
     p.add_argument("--relatorio", help="grava o relatório em Markdown neste arquivo")
     p.add_argument("--saida", help="grava o relatório em JSON neste arquivo")
+    p.add_argument("--cache", default=None, help="pasta do cache das medidas pesadas (transcrição, varredura do mapa, amostra de imagem); padrão: $CONFERIR_CACHE ou ~/.cache/home-repo/conferir")
+    p.add_argument("--sem-cache", action="store_true", help="mede tudo de novo e não guarda nada no cache")
     p.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
 
 
@@ -59,6 +61,12 @@ def erro_dos_pedidos(args):
     return f"o arquivo {ausentes[0]} não existe" if ausentes else None
 
 
+def cache_pedido(args):
+    from scripts.video.conferir import cache
+
+    return "" if getattr(args, "sem_cache", False) else (getattr(args, "cache", None) or cache.pasta_padrao())
+
+
 def comando(args, escrever):
     from scripts.video.conferir import principal
     from scripts.video.conferir.base import ErroDeConferencia
@@ -75,7 +83,7 @@ def comando(args, escrever):
         if erro:
             escrever(erro, sys.stderr)
             return 2
-    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, tuple(g for g in args.so.split(",") if g), args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas)
+    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, tuple(g for g in args.so.split(",") if g), args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args))
     try:
         rel = principal.conferir(args.video, op)
     except ErroDeConferencia as erro:

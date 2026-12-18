@@ -119,5 +119,20 @@ class FundoUnico(unittest.TestCase):
         self.assertEqual(len(varrer([dois] * 5)["fundo"]), 2)
 
 
+@exige_numpy
+class LigacaoDoFundo(unittest.TestCase):
+    def test_mutante_duas_manchas_que_so_se_tocam_na_diagonal_nao_formam_um_painel(self):
+        s = np.full((540, 960), 12, np.uint8)
+        s[80:280, 80:280] = 40
+        liso = np.zeros(s.shape, bool)
+        liso[100:160, 100:160] = True
+        liso[160:220, 160:220] = True
+        self.assertEqual(fundo.regioes_do_nivel(s, liso, 40, 12), [])
+        liso[160:220, 160:220] = False
+        liso[100:220, 100:160] = True
+        liso[100:160, 100:220] = True
+        self.assertEqual([r["caixa"] for r in fundo.regioes_do_nivel(s, liso, 40, 12)], [[200, 200, 440, 440]])
+
+
 if __name__ == "__main__":
     unittest.main()

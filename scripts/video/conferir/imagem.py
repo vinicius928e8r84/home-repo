@@ -14,18 +14,27 @@ def provas_da_parte(P):
     return {n: x["prova"] for n, x in P.telas.items() if x.get("prova")}
 
 
+def acerto(q, pv):
+    tol = pv.get("tol", 2)
+    alvo = np.array(pv["rgb"])
+    baixo = np.clip(alvo - tol, 0, 255).astype(np.uint8)
+    alto = np.clip(alvo + tol, 0, 255).astype(np.uint8)
+    return ((q >= baixo) & (q <= alto)).all(axis=2)
+
+
+def nota_da_caixa(q, pv):
+    x0, y0, x1, y1 = [v // 4 for v in pv.get("caixa", LIMITES["imagem"]["caixa_padrao"])]
+    return float(acerto(q[y0:y1, x0:x1], pv).mean())
+
+
 def classificar(q, provas):
-    notas = {}
-    for n, pv in provas.items():
-        x0, y0, x1, y1 = [v // 4 for v in pv.get("caixa", LIMITES["imagem"]["caixa_padrao"])]
-        alvo = np.array(pv["rgb"])
-        notas[n] = (float((np.abs(q[y0:y1, x0:x1].astype(int) - alvo).max(axis=2) <= pv.get("tol", 2)).mean()),
-                    float((np.abs(q.astype(int) - alvo).max(axis=2) <= pv.get("tol", 2)).mean()))
-    achado = max(notas, key=lambda n: notas[n][0], default=None)
-    if achado is not None and notas[achado][0] >= provas[achado].get("min", 0.3):
+    caixas = {n: nota_da_caixa(q, pv) for n, pv in provas.items()}
+    achado = max(caixas, key=lambda n: caixas[n], default=None)
+    if achado is not None and caixas[achado] >= provas[achado].get("min", 0.3):
         return achado
-    cheio = max(notas, key=lambda n: notas[n][1], default=None)
-    if cheio is not None and notas[cheio][1] >= LIMITES["imagem"]["fracao_minima"]:
+    cheias = {n: float(acerto(q, pv).mean()) for n, pv in provas.items()}
+    cheio = max(cheias, key=lambda n: cheias[n], default=None)
+    if cheio is not None and cheias[cheio] >= LIMITES["imagem"]["fracao_minima"]:
         return cheio
     return "camera"
 
@@ -46,7 +55,7 @@ def amostrar(video, provas, taxa):
         if len(b) < tamanho:
             break
         q = np.frombuffer(b, np.uint8).reshape(ALTURA, LARGURA, 3)
-        g = q.mean(axis=2).astype(np.int16)
+        g = q.sum(axis=2, dtype=np.int16) // 3
         classes.append(classificar(q, provas))
         mudou.append(0.0 if anterior is None else float((np.abs(g - anterior) > 20).mean()))
         celulas.append(np.zeros((LINHAS, COLUNAS)) if anterior is None else fracoes_da_grade(g, anterior))
