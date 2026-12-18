@@ -1,0 +1,5 @@
+{
+  "padrao": {"cpu_s": 30, "pico_mb": 700},
+  "total": {"cpu_s": 3000},
+  "checagens": {}
+}

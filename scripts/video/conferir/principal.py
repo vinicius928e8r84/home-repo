@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import cache, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import medicao, cache, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -48,9 +48,9 @@ def conferir_originais(c):
 
 def etapa_do_arquivo(c):
     if c.quer("compressao"):
-        compressao.conferir_compressao(c)
+        medicao.checar(c, compressao.conferir_compressao, c)
     if c.quer("som"):
-        som.conferir_volume(c)
+        medicao.checar(c, som.conferir_volume, c)
 
 
 def sem_lista_de_cortes(c):
@@ -61,18 +61,18 @@ def sem_lista_de_cortes(c):
 
 def etapa_do_som_e_da_fala_no_corte(c):
     if c.quer("som"):
-        som.conferir_salto(c)
-        som.conferir_emendas(c)
-        corte_seco.conferir_corte_seco(c)
+        medicao.checar(c, som.conferir_salto, c)
+        medicao.checar(c, som.conferir_emendas, c)
+        medicao.checar(c, corte_seco.conferir_corte_seco, c)
     if c.quer("regras"):
-        bordas.conferir_bordas(c)
-        ultima_palavra.conferir_ultima_palavra(c)
-        conferir_originais(c)
+        medicao.checar(c, bordas.conferir_bordas, c)
+        medicao.checar(c, ultima_palavra.conferir_ultima_palavra, c)
+        medicao.checar(c, conferir_originais, c)
     if c.quer("sincronia"):
-        sincronia.conferir_sincronia(c)
+        medicao.checar(c, sincronia.conferir_sincronia, c)
     if c.quer("fala"):
-        altura.conferir_altura(c)
-        aceleracao.conferir_aceleracao(c)
+        medicao.checar(c, altura.conferir_altura, c)
+        medicao.checar(c, aceleracao.conferir_aceleracao, c)
 
 
 def pasta_do_cache(c):
@@ -90,21 +90,21 @@ def etapa_do_corte(c):
         sem_lista_de_cortes(c)
     else:
         etapa_do_som_e_da_fala_no_corte(c)
-    solta_parte.etapa_do_corte(c)
+    medicao.checar(c, solta_parte.etapa_do_corte, c)
     if c.quer("dono"):
-        recorte.conferir_recorte(c)
-        fim_de_take.conferir_fim_de_take(c)
+        medicao.checar(c, recorte.conferir_recorte, c)
+        medicao.checar(c, fim_de_take.conferir_fim_de_take, c)
     if c.quer("regras") or c.quer("estilo"):
-        im = c.lembrar("imagem", lambda: amostra_da_imagem(c))
+        im = c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
         if c.parte is not None:
-            telas.conferir_telas(c, im)
-            telas.conferir_revelacao(c)
-            mapa_e_motion.conferir_mapa_e_motion(c, im)
+            medicao.checar(c, telas.conferir_telas, c, im)
+            medicao.checar(c, telas.conferir_revelacao, c)
+            medicao.checar(c, mapa_e_motion.conferir_mapa_e_motion, c, im)
             if c.quer("regras"):
-                passada_parte.conferir_passadas(c, im)
-        telas.conferir_estilo_de_imagem(c, im)
+                medicao.checar(c, passada_parte.conferir_passadas, c, im)
+        medicao.checar(c, telas.conferir_estilo_de_imagem, c, im)
         if c.quer("estilo"):
-            etiqueta.conferir_etiqueta(c)
+            medicao.checar(c, etiqueta.conferir_etiqueta, c)
 
 
 def etapa_do_mapa(c):
@@ -112,12 +112,12 @@ def etapa_do_mapa(c):
         return
     janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
     assinatura = cache.assinatura_do_codigo(varredura)
-    v = c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas)))
+    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas))))
     if c.quer("fundo"):
-        fundo.conferir_fundo(c, v)
+        medicao.checar(c, fundo.conferir_fundo, c, v)
     if c.quer("revelacao"):
-        fantasma.conferir_fantasma(c, v)
-        cursor.conferir_cursor(c, v)
+        medicao.checar(c, fantasma.conferir_fantasma, c, v)
+        medicao.checar(c, cursor.conferir_cursor, c, v)
 
 
 def destaque_das_fortes(c, ouvido_e_blocos, mapa, tem_mapa):
@@ -132,27 +132,27 @@ def etapa_da_fala(c, op):
     P = c.parte
     mapa = tuple(op.prosodia) or (mapa_do_roteiro(P) if P else ())
     texto = "\n".join(e["frase"] for e in mapa)
-    ouvido = ouvir.ouvido_guardado(c.video, mapa, op)
+    ouvido = medicao.etapa(c, "transcrição do vídeo", lambda: ouvir.ouvido_guardado(c.video, mapa, op))
     medidas = ouvir.medidas_do_ouvido(ouvido, mapa, texto)
     if P is not None and c.quer("regras"):
-        fala.conferir_frases(c, ouvido)
-        fala.conferir_denso(c, ouvido)
+        medicao.checar(c, fala.conferir_frases, c, ouvido)
+        medicao.checar(c, fala.conferir_denso, c, ouvido)
     if c.quer("fala"):
-        altura.conferir_velocidade(c, medidas.get("ppm"))
-    solta_parte.etapa_do_video(c, ouvido)
-    take_limpo.etapa_do_video(c, ouvido)
+        medicao.checar(c, altura.conferir_velocidade, c, medidas.get("ppm"))
+    medicao.checar(c, solta_parte.etapa_do_video, c, ouvido)
+    medicao.checar(c, take_limpo.etapa_do_video, c, ouvido)
     if P is not None and c.quer("estilo"):
         ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
         if ass.is_file():
-            blocos = fala.conferir_legenda(c, ouvido, ass)
-            fala.legenda_do_plano(c, blocos)
-            destaque_das_fortes(c, (ouvido, blocos), mapa, bool(op.prosodia))
+            blocos = medicao.checar(c, fala.conferir_legenda, c, ouvido, ass)
+            medicao.checar(c, fala.legenda_do_plano, c, blocos)
+            medicao.checar(c, destaque_das_fortes, c, (ouvido, blocos), mapa, bool(op.prosodia))
         else:
             c.rel.sem_medida("estilo", "legenda: blocos, texto e destaque", f"não achei {ass}; rode montar legendas ou passe --legendas")
     if c.quer("estilo"):
-        pausa.conferir_pausa(c, ouvido)
+        medicao.checar(c, pausa.conferir_pausa, c, ouvido)
     if c.quer("prosodia"):
-        trechos = ouvidos.conferir_prosodia(c, ouvido, medidas, mapa)
+        trechos = medicao.checar(c, ouvidos.conferir_prosodia, c, ouvido, medidas, mapa)
         if op.trechos_saida:
             ouvidos.cortar(c.video, trechos, op.trechos_saida)
     return ouvido
@@ -172,16 +172,16 @@ def etapa_do_aprovado(c, op, ouvido):
     except ValueError as erro:
         raise ErroDeConferencia(str(erro)) from erro
     if c.quer("material"):
-        material_presente.conferir_material(c, lido)
+        medicao.checar(c, material_presente.conferir_material, c, lido)
     if not any(c.quer(g) for g in ("aprovado", "animacoes", "visuais")):
         return
     ouvido = ouvido or ouvir.ouvido(c.video, (), op.threads, op.ouvido)
     if c.quer("aprovado"):
-        nada_some.conferir_nada_some(c, ouvido, lido)
+        medicao.checar(c, nada_some.conferir_nada_some, c, ouvido, lido)
     if c.quer("animacoes"):
-        animacao_aprovada.conferir_animacoes(c, ouvido, lido)
+        medicao.checar(c, animacao_aprovada.conferir_animacoes, c, ouvido, lido)
     if c.quer("visuais"):
-        visual_da_mencao.conferir_visuais(c, ouvido, lido)
+        medicao.checar(c, visual_da_mencao.conferir_visuais, c, ouvido, lido)
 
 
 def conferir(video, op):

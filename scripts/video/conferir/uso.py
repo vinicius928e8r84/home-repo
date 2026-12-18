@@ -23,6 +23,7 @@ def adicionar(comandos):
     p.add_argument("--saida", help="grava o relatório em JSON neste arquivo")
     p.add_argument("--cache", default=None, help="pasta do cache das medidas pesadas (transcrição, varredura do mapa, amostra de imagem); padrão: $CONFERIR_CACHE ou ~/.cache/home-repo/conferir")
     p.add_argument("--sem-cache", action="store_true", help="mede tudo de novo e não guarda nada no cache")
+    p.add_argument("--medidas", help="grava neste arquivo JSON o tempo, a CPU e o pico de memória de cada checagem")
     p.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
 
 
@@ -68,7 +69,7 @@ def cache_pedido(args):
 
 
 def comando(args, escrever):
-    from scripts.video.conferir import principal
+    from scripts.video.conferir import medicao, principal
     from scripts.video.conferir.base import ErroDeConferencia
 
     if args.congelar:
@@ -96,4 +97,5 @@ def comando(args, escrever):
     if args.saida:
         principal.gravar(rel, args.video, args.saida)
     escrever(texto, sys.stdout)
-    return 1 if rel.falhas() else 0
+    estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None))
+    return estourou or (1 if rel.falhas() else 0)
