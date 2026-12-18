@@ -111,6 +111,9 @@ class Trava(unittest.TestCase):
 @exige_numpy
 class Mutantes(unittest.TestCase):
     def test_mutante_os_defeitos_reprovam_e_a_peca_certa_passa(self):
+        from scripts.video.conferir.visual_da_mencao import visual_na_tela
+        tela = [{"a": 1.0, "b": 2.0}]
+        self.assertEqual([visual_na_tela(t, tela) for t in (0.99, 1.0, 2.0, 2.01)], [False, True, True, False], "a peça conta na tela do primeiro ao último instante, inclusive")
         certa = peca(2.0, 6.0, (3.0,))
         texto = "a b c PerpetualMiner d"
         pecas = lambda p: {"visuais/logo": p}
