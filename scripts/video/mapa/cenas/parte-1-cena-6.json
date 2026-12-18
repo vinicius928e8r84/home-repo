@@ -1,0 +1,40 @@
+{
+ "chave": "parte-1-cena-6",
+ "nome": "Part 1 · scene 6 · Where you end up",
+ "cenas": [6],
+ "dono": [1066, 710],
+ "passos": [
+  {"na": "where does that leave", "pecas": [
+   {"tipo": "titulo", "xy": [130, 70], "id": "t", "cor": "light-blue", "texto": "Where you end up"}]},
+  {"na": "two ends", "pecas": [
+   {"tipo": "sub", "ref": "t", "abaixo": 8, "escala": 1.1, "texto": "At both ends. The middle runs without you."}]},
+  {"na": "At the start", "pecas": [
+   {"tipo": "figura", "xy": [130, 300], "wh": [300, 170], "id": "a", "cor": "black", "recheio": "none", "escala": 1.25, "texto": "You decide what gets built"},
+   {"tipo": "texto", "ref": "a", "abaixo": 14, "centro": true, "texto": "HITL"}]},
+  {"na": "at the end", "pecas": [
+   {"tipo": "figura", "xy": [1490, 300], "wh": [300, 170], "id": "e", "cor": "black", "recheio": "none", "escala": 1.25, "texto": "You review and merge"},
+   {"tipo": "texto", "ref": "e", "abaixo": 14, "centro": true, "texto": "HITL"}]},
+  {"na": "exploring", "pecas": [
+   {"tipo": "figura", "xy": [510, 300], "wh": [260, 170], "id": "b", "cor": "violet", "escala": 1.4, "texto": "Explore"},
+   {"tipo": "seta", "ref": "a", "apos": 16, "ate": "b"}]},
+  {"na": "implementing", "pecas": [
+   {"tipo": "figura", "xy": [830, 300], "wh": [260, 170], "id": "c", "cor": "violet", "escala": 1.4, "texto": "Implement"},
+   {"tipo": "seta", "ref": "b", "apos": 16, "ate": "c"}]},
+  {"na": "reviews", "pecas": [
+   {"tipo": "figura", "xy": [1150, 300], "wh": [260, 170], "id": "d", "cor": "violet", "escala": 1.4, "texto": "Review"},
+   {"tipo": "seta", "ref": "c", "apos": 16, "ate": "d"},
+   {"tipo": "seta", "ref": "d", "apos": 16, "ate": "e"}]},
+  {"na": "runs without you", "pecas": [
+   {"tipo": "linha", "de": [510, 500], "para": [1410, 500], "cor": "violet"},
+   {"tipo": "titulo", "ref": "c", "xy": [0, 514], "centro": true, "cor": "violet", "escala": 1.0, "parte": "afk", "texto": "AFK · the agents"}]},
+  {"na": "leave the middle", "pecas": [
+   {"tipo": "sub", "xy": [130, 590], "escala": 1.25, "texto": "You leave the middle, not the process."}]},
+  {"na": "in time", "pecas": [
+   {"tipo": "sub", "xy": [130, 676], "escala": 0.95, "texto": "In time, even the merge goes AFK:"}]},
+  {"na": "easy to undo", "pecas": [
+   {"tipo": "sub", "abaixo": 2, "escala": 0.95, "texto": "low-risk, easy-to-undo PRs merge by themselves."}]},
+  {"na": "your attention goes", "pecas": [
+   {"tipo": "sub", "abaixo": 2, "escala": 0.95, "texto": "Your attention goes to the dangerous ones,"},
+   {"tipo": "sub", "abaixo": 2, "escala": 0.95, "texto": "like a database migration."}]}
+ ]
+}

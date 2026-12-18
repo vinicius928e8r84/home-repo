@@ -1,0 +1,34 @@
+{
+ "chave": "parte-1-cena-5",
+ "nome": "Part 1 · scene 5 · Trust ladder",
+ "cenas": [5],
+ "dono": [1196, 714],
+ "passos": [
+  {"na": "Trust Ladder", "pecas": [
+   {"tipo": "titulo", "xy": [130, 70], "id": "t", "cor": "light-blue", "texto": "Trust ladder"}]},
+  {"na": "human in it", "pecas": [
+   {"tipo": "texto", "xy": [1120, 240], "escala": 1.3, "texto": "HITL"},
+   {"tipo": "sub", "abaixo": 4, "escala": 1.05, "texto": "A step with a human in it."}]},
+  {"na": "agent does alone", "pecas": [
+   {"tipo": "titulo", "xy": [1120, 385], "cor": "violet", "escala": 1.3, "parte": "afk", "texto": "AFK"},
+   {"tipo": "sub", "abaixo": 4, "escala": 1.05, "texto": "A step the agent does alone."}]},
+  {"na": "little by little", "pecas": [
+   {"tipo": "sub", "xy": [1120, 536], "escala": 1.0, "texto": "Building the factory is moving"},
+   {"tipo": "sub", "abaixo": 0, "escala": 1.0, "texto": "steps from HITL to AFK,"},
+   {"tipo": "sub", "abaixo": 0, "escala": 1.0, "texto": "one at a time."}]},
+  {"na": "The more you trust", "pecas": [
+   {"tipo": "sub", "ref": "t", "abaixo": 8, "escala": 1.1, "texto": "The more you trust what comes out, the more agents run at the same time."}]},
+  {"na": "more agents run", "pecas": [
+   {"tipo": "linha", "de": [120, 850], "para": [1040, 850]},
+   {"tipo": "sub", "xy": [130, 866], "texto": "agents running"}]},
+  {"na": "one to five", "pecas": [
+   {"tipo": "figura", "xy": [130, 700], "wh": [290, 142], "id": "b1", "cor": "violet"},
+   {"tipo": "texto", "ref": "b1", "xy": [0, 622], "centro": true, "escala": 1.2, "texto": "1 to 5"}]},
+  {"na": "fifty", "pecas": [
+   {"tipo": "figura", "xy": [430, 540], "wh": [290, 302], "id": "b2", "cor": "violet"},
+   {"tipo": "texto", "ref": "b2", "xy": [0, 462], "centro": true, "escala": 1.2, "texto": "50"}]},
+  {"na": "a hundred", "pecas": [
+   {"tipo": "figura", "xy": [730, 380], "wh": [290, 462], "id": "b3", "cor": "violet"},
+   {"tipo": "texto", "ref": "b3", "xy": [0, 302], "centro": true, "escala": 1.2, "texto": "100+"}]}
+ ]
+}

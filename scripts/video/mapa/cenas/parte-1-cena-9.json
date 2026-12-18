@@ -1,0 +1,35 @@
+{
+ "chave": "parte-1-cena-9",
+ "nome": "Part 1 · scenes 9 and 10 · The six steps",
+ "cenas": [9, 10],
+ "dono": [1114, 588],
+ "passos": [
+  {"na": "@inicio", "pecas": [
+   {"tipo": "figura", "xy": [136, 234], "wh": [44, 44], "forma": "ellipse", "cor": "violet"},
+   {"tipo": "figura", "xy": [136, 330], "wh": [44, 44], "forma": "ellipse", "cor": "blue"},
+   {"tipo": "figura", "xy": [136, 426], "wh": [44, 44], "forma": "ellipse", "cor": "light-blue"},
+   {"tipo": "figura", "xy": [136, 522], "wh": [44, 44], "forma": "ellipse", "cor": "green"},
+   {"tipo": "figura", "xy": [136, 618], "wh": [44, 44], "forma": "ellipse", "cor": "orange"},
+   {"tipo": "figura", "xy": [136, 714], "wh": [44, 44], "forma": "ellipse", "cor": "red"},
+   {"tipo": "titulo", "xy": [130, 60], "id": "t", "cor": "light-blue", "texto": "The six steps"},
+   {"tipo": "sub", "ref": "t", "abaixo": 4, "texto": "The factory is only the last one. The first five are what make the sixth work."}]},
+  {"na": "just done the first", "pecas": [
+   {"tipo": "texto", "xy": [220, 226], "escala": 1.1, "texto": "What it is (and what it isn't)"},
+   {"tipo": "sub", "xy": [222, 278], "texto": "the term, without the hype"}]},
+  {"na": "fix the shape", "pecas": [
+   {"tipo": "texto", "xy": [220, 322], "escala": 1.1, "texto": "Improve the codebase"},
+   {"tipo": "sub", "xy": [222, 374], "texto": "deep modules instead of shallow ones"}]},
+  {"na": "make it testable", "pecas": [
+   {"tipo": "texto", "xy": [220, 418], "escala": 1.1, "texto": "Make it testable"},
+   {"tipo": "sub", "xy": [222, 470], "texto": "seams and adapters"}]},
+  {"na": "lock the shape", "pecas": [
+   {"tipo": "texto", "xy": [220, 514], "escala": 1.1, "texto": "Keep it deep"},
+   {"tipo": "sub", "xy": [222, 566], "texto": "boundaries the machine checks"}]},
+  {"na": "feedback loops", "pecas": [
+   {"tipo": "texto", "xy": [220, 610], "escala": 1.1, "texto": "Feedback loops"},
+   {"tipo": "sub", "xy": [222, 662], "texto": "bad code can't get in"}]},
+  {"na": "switch the factory on", "pecas": [
+   {"tipo": "texto", "xy": [220, 706], "escala": 1.1, "texto": "The factory"},
+   {"tipo": "sub", "xy": [222, 758], "texto": "agents, triggers and brakes on GitHub Actions"}]}
+ ]
+}
