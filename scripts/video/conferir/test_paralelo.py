@@ -205,7 +205,12 @@ class Orquestra(unittest.TestCase):
         self.assertIn("--ouvido", app)
         self.assertEqual("1", app[app.index("--paralelo") + 1])
         self.assertNotIn("--ouvido", por["fundo"][1])
-        self.assertEqual("3", por["fundo"][1][por["fundo"][1].index("--pedacos") + 1])
+        self.assertEqual("1", por["fundo"][1][por["fundo"][1].index("--pedacos") + 1])
+        self.args.pedacos = 3
+        self.lancados.clear()
+        self.correr()
+        fundo = [app for j, _, app in self.lancados if j.nome == "fundo"][0]
+        self.assertEqual("3", fundo[fundo.index("--pedacos") + 1])
 
     def test_sem_cache_os_processos_dividem_uma_pasta_temporaria(self):
         self.correr()

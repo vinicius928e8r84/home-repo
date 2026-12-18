@@ -26,7 +26,7 @@ def adicionar(comandos):
     p.add_argument("--sem-cache", action="store_true", help="mede tudo de novo e não guarda nada no cache")
     p.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
     p.add_argument("--paralelo", type=int, default=3, help="quantos grupos rodam ao mesmo tempo, cada um num processo com MemoryMax=2G (a transcrição, 4G); 1 roda tudo num processo só, um grupo depois do outro; o relatório sai igual")
-    p.add_argument("--pedacos", type=int, default=None, help="em quantos pedaços de tempo a varredura do mapa roda ao mesmo tempo (padrão: 1 sem --paralelo, 3 com ele)")
+    p.add_argument("--pedacos", type=int, default=None, help="em quantos pedaços de tempo a varredura do mapa roda ao mesmo tempo (padrão: 1, sem dividir)")
     p.add_argument("--tempos", help="grava neste arquivo JSON o tempo e o pico de memória de cada processo do --paralelo")
     p.add_argument("--fase", default="", choices=("", "imagem", "ouvido", "amostra"), help=argparse.SUPPRESS)
 

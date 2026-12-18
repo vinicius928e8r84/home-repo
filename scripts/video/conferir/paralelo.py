@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from scripts.video.conferir import paralelo_exec, paralelo_plano
 from scripts.video.conferir.base import ErroDeConferencia, Relatorio
 
-PEDACOS_DA_VARREDURA = 3
+PEDACOS_DA_VARREDURA = 1
 
 
 def argumentos_base(args, cache):
