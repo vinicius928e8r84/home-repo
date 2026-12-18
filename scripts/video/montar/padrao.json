@@ -13,8 +13,10 @@
     "fim_de_cena": 0.15,
     "fim_do_video": 0.5,
     "pausa_longa": 0.26,
-    "hesitacao_depois": 0.07,
-    "hesitacao_antes": 0.08,
+    "folga_pergunta": 0.5,
+    "pre_pergunta": 0.2,
+    "hesitacao_depois": 0.16,
+    "hesitacao_antes": 0.14,
     "min_plano": 3.0,
     "min_resto": 1.8
   },
@@ -216,6 +218,8 @@
     "ganho_maximo": 15,
     "lufs_voz": -14.5,
     "lufs_musica": -35.5,
+    "musica_faixa": "musica/Deliberate-Thought.mp3",
+    "musica_credito": "Deliberate Thought by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/",
     "lufs_final": -14.0,
     "lufs_antes_do_limite": -14.3,
     "tom_de_sala": {

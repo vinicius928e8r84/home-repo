@@ -61,10 +61,13 @@ def _cortes_internos(P, t, m, janela):
     cortes = []
     for qa, qb in quietos(f.db, f.limiar, (a + 0.05, min(m["fim_som"], b)), rt.pausa_longa):
         antes = [w for w in ws if w["s"] < qa + 0.05]
+        pergunta = bool(antes) and antes[-1]["w"].rstrip("\"')]").endswith("?")
+        folga, pre = (rt.folga_pergunta, rt.pre_pergunta) if pergunta else (rt.folga, rt.pre)
         if not (antes and fim_de_frase(antes[-1]["w"])):
-            cortes.append((qa + rt.hesitacao_depois, qb - rt.hesitacao_antes, "h"))
-        elif qb - qa > rt.folga + rt.pre + 0.03:
-            cortes.append((qa + rt.folga, qb - rt.pre, "f"))
+            if qb - qa > rt.hesitacao_depois + rt.hesitacao_antes + 0.03:
+                cortes.append((qa + rt.hesitacao_depois, qb - rt.hesitacao_antes, "h"))
+        elif qb - qa > folga + pre + 0.03:
+            cortes.append((qa + folga, qb - pre, "f"))
     return cortes
 
 

@@ -45,5 +45,27 @@ class RodapeDeCena(unittest.TestCase):
         self.assertEqual(ass_t(3725.5), "1:02:05.50")
 
 
+@exige_numpy
+class MusicaDoPadrao(unittest.TestCase):
+    def test_wav_le_direto_e_mp3_passa_pelo_ffmpeg(self):
+        import numpy as np
+        from unittest import mock
+        from scripts.video.montar import audio
+        pcm = (np.arange(8, dtype="<i2") * 1000).tobytes()
+        with mock.patch.object(audio, "rodar", return_value=SimpleNamespace(returncode=0, stdout=pcm)) as r:
+            x = audio.ler_musica("faixa.mp3", 48000, 10.0)
+        self.assertEqual(x.shape, (4, 2))
+        self.assertIn("-t", r.call_args[0][0])
+        with mock.patch.object(audio, "rodar", return_value=SimpleNamespace(returncode=1, stdout=b"")):
+            with self.assertRaises(ValueError):
+                audio.ler_musica("faixa.mp3", 48000, 10.0)
+
+    def test_padrao_traz_a_faixa_e_o_credito_de_cc_by(self):
+        sm = _padrao().som
+        self.assertTrue(sm.musica_faixa.endswith("Deliberate-Thought.mp3"))
+        self.assertIn("Kevin MacLeod", sm.musica_credito)
+        self.assertIn("by/4.0", sm.musica_credito)
+
+
 if __name__ == "__main__":
     unittest.main()

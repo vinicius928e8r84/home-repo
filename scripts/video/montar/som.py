@@ -2,7 +2,7 @@ import wave
 
 import numpy as np
 
-from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
+from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_musica, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
 from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_cabeca, conferir_recorte, rampa
 from scripts.video.montar.plano import plano
@@ -125,8 +125,10 @@ def _voz_pronta(P, voz, n, segs):
 
 def _musica(P, dur, n):
     sm, sr = P.pd.som, P.pd.quadro.amostragem
-    ext = P.cfg.get("musica")
-    mus = ler_wav(caminho_de(P.raiz, ext)) if ext else gerar_musica(dur, sr, sm.musica)
+    ext = P.cfg.get("musica") or (sm.musica_faixa if caminho_de(P.raiz, sm.musica_faixa).exists() else None)
+    if ext and not P.cfg.get("musica"):
+        dizer(f"musica: {ext}; credito para a descricao: {sm.musica_credito}")
+    mus = ler_musica(caminho_de(P.raiz, ext), sr, dur) if ext else gerar_musica(dur, sr, sm.musica)
     if mus.shape[1] == 1:
         mus = np.repeat(mus, 2, axis=1)
     mus = np.pad(mus, ((0, max(0, n - len(mus))), (0, 0)))[:n]
