@@ -1,4 +1,6 @@
 import ast
+import functools
+import importlib.metadata
 import hashlib
 import json
 import os
@@ -13,6 +15,7 @@ from scripts.video import medir
 
 RAIZ = Path(__file__).resolve().parents[3]
 DADOS = re.compile(r"[\"']([\w.-]+\.json)[\"']")
+PACOTES = ("faster-whisper", "ctranslate2", "tokenizers", "numpy", "scipy", "opencv-python-headless")
 
 
 def pasta_padrao():
@@ -61,8 +64,26 @@ def arquivos_do_codigo(*modulos):
     return sorted(vistos)
 
 
+def versao_do_pacote(nome):
+    try:
+        return importlib.metadata.version(nome)
+    except importlib.metadata.PackageNotFoundError:
+        return "ausente"
+
+
+@functools.lru_cache(maxsize=1)
+def versao_do_ffmpeg():
+    feito = subprocess.run(["ffmpeg", "-version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
+    return feito.stdout.decode("utf-8", "replace").split("\n", 1)[0]
+
+
+def versoes_das_ferramentas():
+    return [versao_do_ffmpeg(), *(f"{p}={versao_do_pacote(p)}" for p in PACOTES)]
+
+
 def assinatura_do_codigo(*modulos):
     h = hashlib.sha256()
+    h.update(json.dumps(versoes_das_ferramentas()).encode("utf-8"))
     for arquivo in arquivos_do_codigo(*modulos):
         h.update(ler(arquivo))
     return h.hexdigest()

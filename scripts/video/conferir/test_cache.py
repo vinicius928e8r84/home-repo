@@ -215,3 +215,15 @@ class DependenciasDoCodigo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VersoesNaAssinatura(unittest.TestCase):
+    def test_mutante_trocar_a_versao_do_whisper_ou_do_ffmpeg_muda_a_assinatura(self):
+        from scripts.video.conferir import cache
+
+        modulo = Path(cache.__file__)
+        antes = cache.assinatura_do_codigo(modulo)
+        with mock.patch.object(cache, "versao_do_pacote", lambda nome: "9.9" if nome == "faster-whisper" else "1"):
+            self.assertNotEqual(antes, cache.assinatura_do_codigo(modulo))
+        with mock.patch.object(cache, "versao_do_ffmpeg", lambda: "ffmpeg version 99"):
+            self.assertNotEqual(antes, cache.assinatura_do_codigo(modulo))
