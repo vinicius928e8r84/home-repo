@@ -262,6 +262,7 @@ class RecorteComVolumeCasadoESemClique(unittest.TestCase):
         from scripts.video.montar.emenda import borda_do_tom, conferir_recorte
         from scripts.video.montar.test_recorte_interno import maior_digital
         P, peca, mic = self._cena(db_sala=-120.0)
+        mic[5 * self.SR:] = 0
         x = som._peca_de_voz(P, peca, mic)
         tom = x[borda_do_tom(P, peca, len(x))[0]:]
         self.assertGreater(float(10 * np.log10(np.mean(tom ** 2) + 1e-12)), -100.0)
