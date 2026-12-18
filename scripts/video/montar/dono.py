@@ -11,9 +11,23 @@ def regiao(caixa, alcance, quadro):
     return [max(0, x0 - alcance[0]), max(0, y0 - alcance[1]), quadro.largura, quadro.altura]
 
 
+def _tocando(meio, caixa):
+    rot, n = ndimage.label(meio)
+    if not n:
+        return meio
+    x0, y0, x1, y1 = caixa
+    dentro = np.unique(rot[y0:y1, x0:x1])
+    return np.isin(rot, dentro[dentro > 0])
+
+
+def _borda_fraca(diferenca, firme, m):
+    perto = ndimage.binary_dilation(firme, iterations=m.alcance_do_cabelo)
+    return perto & (diferenca > m.limiar_baixo)
+
+
 def mascara(rec, placa, caixa, m):
-    meio = np.abs(rec[::2, ::2].astype(np.int16) - placa).max(axis=2) > m.limiar
-    meio = ndimage.binary_opening(meio, iterations=m.abrir)
+    diferenca = np.abs(rec[::2, ::2].astype(np.int16) - placa).max(axis=2)
+    meio = ndimage.binary_opening(diferenca > m.limiar, iterations=m.abrir)
     rot, n = ndimage.label(meio)
     if n:
         areas = np.bincount(rot.ravel(), minlength=n + 1) * 4
@@ -21,6 +35,8 @@ def mascara(rec, placa, caixa, m):
         meio = areas[rot] >= m.area_minima
     x0, y0, x1, y1 = [v // 2 for v in caixa]
     meio[y0:y1, x0:x1] = True
+    meio = _tocando(meio, (x0, y0, x1, y1))
+    meio = _tocando(meio | _borda_fraca(diferenca, meio, m), (x0, y0, x1, y1))
     meio = ndimage.binary_dilation(meio, iterations=m.engordar)
     pequena = Image.fromarray(meio.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(m.pena / 2))
     return pequena.resize((rec.shape[1], rec.shape[0]), Image.BILINEAR)
