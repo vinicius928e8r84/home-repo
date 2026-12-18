@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Recording kit · block D</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <span class="selo">Recording kit</span>
+    <strong>Block D</strong>
+    <span class="sub">part 2 · scenes 9 to 12 · three passes</span>
+  </div>
+  <nav class="abas" id="abas" aria-label="Kit screens"></nav>
+</header>
+
+<main>
+<section id="montagem" class="tela" hidden>
+  <p class="sobre">Before the first scene, once</p>
+  <h1>Setup</h1>
+  <p class="lide">The phone goes on top of monitor 1. Your lines are in a small floating strip right under it, and OBS records only the window: the strip is not in the video.</p>
+
+  <div class="duas">
+    <div>
+      <div class="monitor" aria-hidden="true">
+        <span class="celular">camera</span>
+        <div class="vidro">
+          <span class="tira">floating strip · 720 × 200</span>
+          <span class="gravada">recorded window<small>VS Code in scenes 9 and 10 · the map in 11 and 12</small></span>
+          <span class="canto">you in the video</span>
+        </div>
+      </div>
+      <ol class="lista">
+        <li>The phone on the tripod, <b>centered on top of monitor 1</b>.</li>
+        <li><b>Monitor 1</b> shows only what you record: the map or VS Code.</li>
+        <li>The strip floats over it: <b>at the top, in the center, right under the phone</b>.</li>
+        <li><b>Scene 9: dictation on.</b> You say the prompt out loud and the screen shows it being typed in Claude Code as you speak. No clipboard. The chief confirms the dictation tool with you.</li>
+        <li><b>Monitor 2</b> has everything else: the OBS preview, the practice page, the tab with the speech map, and this kit.</li>
+      </ol>
+    </div>
+
+    <div>
+      <h2>OBS records the window, not the screen</h2>
+      <ol class="lista">
+        <li>Do not record block D in the scene <b>Tela 1</b>: it captures the whole monitor and the strip would show.</li>
+        <li><b>Scenes 11 and 12</b>: the scene <b>Navegador</b>. In the source “Janela do navegador”, under Properties, pick the browser window that has the map. Capture method: <b>Windows 10 (1903 and up)</b>.</li>
+        <li><b>Scenes 9 and 10</b>: duplicate the scene Navegador and name it <b>VS Code</b>. In it, add a new Window Capture source pointed at VS Code, with the same method, below the camera, and remove “Janela do navegador” from this scene only.</li>
+        <li>Open the strip with the button “Open the floating strip”, in Chrome (Edge works too; Opera GX can't float it). Drag it to the top, in the center.</li>
+        <li><b>Strip test</b>, before scene 1: record 10 seconds reading the strip over the window and watch the file. The strip must not show, neither on top of the window nor in its place (the browser source finds the window by program: with the strip open in the same browser, check that it shows the map), and your eyes must stay on the camera. The chief runs the test in OBS with you.</li>
+      </ol>
+      <p class="nota-pe">This method captures the window even when it is covered. On Windows 10 it draws a yellow border around the window; the border is not in the video. With window capture, the Alt+Tab at the end of scene 10 does not show: the switch to the map is a cut in the edit.</p>
+      <p class="nota-pe">Read from the OBS collection saved on Dec 15: Navegador and Terminal already capture a window with this method; there is no source for VS Code. The chief checks it in OBS on the PC before the recording.</p>
+    </div>
+  </div>
+
+  <div class="duas">
+    <div>
+      <h2>The strip</h2>
+      <ul class="lista">
+        <li><b>Pass 1</b>: the whole point as running text, with the linking marks.</li>
+        <li><b>Pass 2</b>: the cues only, no marks.</li>
+        <li><b>Pass 3</b>: no text, as you would tell a friend. A small list of what to cover; you tick it at the end.</li>
+        <li>It scrolls <b>by itself at your pace</b> (<kbd>+</kbd> <kbd>−</kbd> adjust it) or <b>group by group</b> with the space bar (<kbd>A</kbd> switches).</li>
+        <li>The space bar only reaches the strip when its window has the focus, and in scenes 11 and 12 the space bar belongs to the map. So by default it scrolls by itself: click start, go back to the recorded window and speak when the countdown ends. The mouse wheel over the strip also moves one group.</li>
+      </ul>
+      <p><a class="botao" id="abrir-faixa" href="faixa.html?cena=9" target="_blank" rel="noopener">Open the strip ↗</a></p>
+    </div>
+    <div>
+      <h2>The seven focuses, with the same weight</h2>
+      <ol class="focos" id="focos"></ol>
+    </div>
+  </div>
+
+  <h2>How to read the marks of pass 1</h2>
+  <p class="lide menor">They show how a native links and cuts. You only need the linking ones (1, 2, 3 and 6): the strip shows those. The others appear on the strip with the <kbd>marks+</kbd> button. Passes 2 and 3 are yours, no marks.</p>
+  <div class="legenda" id="legenda"></div>
+</section>
+
+<section id="cena" class="tela"></section>
+
+<section id="fim" class="fim">
+  <p class="progresso" id="progresso"></p>
+  <div id="sessao" class="sessao" hidden>
+    <p class="sobre">After the last scene</p>
+    <h2>End of the session</h2>
+    <p>Now, and only now, what is not asked per scene. Think of the best of the three passes of each one.</p>
+    <div class="voto" id="sessao-voto"></div>
+    <dl class="regras">
+      <dt>Articulation score</dt>
+      <dd>The kit does not ask for it. It is <b>one score only, for the whole session</b>: the chief measures it on the recording and sends it after getting the summary.</dd>
+    </dl>
+  </div>
+  <div id="resumo" hidden>
+    <h2>Summary of the day</h2>
+    <dl class="regras">
+      <dt>Take tie-break</dt>
+      <dd>When two takes pass everything, <b>the most natural and spontaneous one</b> wins.</dd>
+    </dl>
+    <p>Copy it and send it to the chief.</p>
+    <textarea data-voto-resumo readonly rows="11" id="resumo-texto" aria-label="Summary of the ratings"></textarea>
+    <p><button class="botao" id="copiar" type="button">Copy</button> <span id="copiado" role="status"></span></p>
+  </div>
+  <p class="rodape">Throwaway prototype. The ratings stay in this browser only. <button class="elo-botao" id="zerar" type="button">clear the ratings</button></p>
+</section>
+</main>
+
+<script src="dados.js"></script>
+<script src="marcas.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

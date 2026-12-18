@@ -1,0 +1,38 @@
+{
+  "prototipo": "recording kit for block D, throwaway",
+  "bloco": "D",
+  "parte": 2,
+  "treino": "https://contabo-vps.tailcc6c46.ts.net:8446/",
+  "endereco": "https://contabo-vps.tailcc6c46.ts.net:8449/",
+  "mapas": "http://100.76.91.52:8091/mapas-todas/tldraw/",
+  "mapa_teclas": [["→", "next piece"], ["←", "hide it"], ["Alt+→", "next scene (scene 12 is the 2nd page)"], ["Ctrl+.", "hide the tldraw menus"], ["F11", "full screen"], ["Shift+1 / Shift+2", "back to the full frame"]],
+  "mapa_nota": "It is tldraw: you can draw on it live (D draw, A arrow, O ellipse). Your drawings stay when you reload; add ?reset=1 to the address to clear them.",
+  "focos": [
+    {"nome": "Sound more native", "como": "The marks of pass 1: contraction, linking, reduction."},
+    {"nome": "Pronunciation", "como": "Up to 3 hard terms per scene, with the audio, before recording."},
+    {"nome": "Fluency", "como": "The whole scene, three times in a row, without stopping between sentences."},
+    {"nome": "Spontaneity", "como": "Pass 2 with the cues only; pass 3 with nothing."},
+    {"nome": "Articulation", "como": "Say the final consonant: the marks only cut the sound a native cuts."},
+    {"nome": "Precise thinking", "como": "The idea of each point in one line, before the words."},
+    {"nome": "Putting yourself out there", "como": "Pass 3, as you would tell a friend. Slipped? Keep going."}
+  ],
+  "ritmo_ppm": 160,
+  "dicas": {
+    "okay": {"respell": "oh-KAY", "tip": "two full syllables, strong on KAY. Open the sentence with it, do not swallow it"},
+    "down": {"respell": "DOWN", "tip": "start with a clear d, then the ow of now, and close on the n. Without the d it is heard as on"}
+  },
+  "classes": [
+    {"n": 1, "nome": "Spoken contractions and reductions", "como": "Written the way you say them.", "exemplo": "I'm g^onna *pick / l^emme sum_*up / 'cause_it's"},
+    {"n": 2, "nome": "Linking", "como": "An arc between the words: say the two as one. A small letter on it is the bridge sound.", "exemplo": "*back_in / by_<y>its *name"},
+    {"n": 3, "nome": "Silent sound", "como": "In brackets: do not say it.", "exemplo": "jus(t) *saw / ~an(d) *now"},
+    {"n": 4, "nome": "Weak form", "como": "A smaller, faded word: quick, with the vowel almost gone.", "exemplo": "*back ~to ~the map"},
+    {"n": 5, "nome": "American T", "como": "Dotted: it sounds like a quick d. With the corner: the tongue stops and does not release. In brackets after n: gone.", "exemplo": "del^e[t]e_it / *cu{t} ~the wai{t} / ^in(t)erface"},
+    {"n": 6, "nome": "Assimilation", "como": "An arc with the new sound on it: the two sounds become one.", "exemplo": "~that_<ch>you / h^ave_<hafta>~to"},
+    {"n": 7, "nome": "Stressed syllable", "como": "A dot over the vowel of the stressed syllable.", "exemplo": "compl^exity / c^andidates"},
+    {"n": 8, "nome": "Strong word of the sentence", "como": "In bold: one per group.", "exemplo": "on my *real r^epo"},
+    {"n": 9, "nome": "Rhythm", "como": "Strong words big, weak words small: the weak ones shrink between the strong ones.", "exemplo": "~an(d) ~the *skill uses"},
+    {"n": 10, "nome": "Groups and pauses", "como": "One bar: a short pause. Two bars: a pause of half a second.", "exemplo": "*one m^odule, / no{t} *sixt^een files. //"},
+    {"n": 11, "nome": "Intonation", "como": "An arrow at the end: down on a statement, up on a yes-or-no question and on the items of a list.", "exemplo": "*deep ~an(d) *sh^allow, ↗ ~an(d) ~the *test. ↘"}
+  ],
+  "cenas": ["cena_9.json", "cena_10.json", "cena_11.json", "cena_12.json"]
+}

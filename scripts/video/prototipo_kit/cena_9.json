@@ -1,0 +1,67 @@
+{
+  "cena": 9,
+  "tela": "Alt+Tab to VS Code (PerpetualMiner open, Claude Code already running in the terminal, dictation ready).",
+  "figura": "vscode",
+  "onde": "VS Code fills the screen. You are small, in the bottom right corner, over the end of the terminal.",
+  "antes": "PerpetualMiner open in VS Code, the terminal at the bottom with Claude Code running and empty, dictation on and tested: what you say shows up typed in the terminal. Start every pass already in VS Code.",
+  "entre": "This scene has a real Enter. After “cut the wait”, in pass 1 and pass 2: Esc to stop the agent, /clear and Enter to clear the terminal, and say the prompt again in the next pass. In pass 3, let it run: it is the answer for scene 10.",
+  "pinos": [[1, 150, 330], [1, 760, 800], [2, 620, 900], [3, 1180, 960]],
+  "cobrir": [
+    {"id": "c9-k1", "ponto": "c9-p1", "texto": "Back in VS Code, on your real repo"},
+    {"id": "c9-k2", "ponto": "c9-p2", "texto": "Prompt: slash codebase design"},
+    {"id": "c9-k3", "ponto": "c9-p2", "texto": "Prompt: a few opportunities, shallow modules"},
+    {"id": "c9-k4", "ponto": "c9-p2", "texto": "Prompt: delete (deletion test) or deepen"},
+    {"id": "c9-k5", "ponto": "c9-p2", "texto": "Prompt: test coverage over time + Lavish visual"},
+    {"id": "c9-k6", "ponto": "c9-p3", "texto": "The agent reads the codebase; you cut the wait"}
+  ],
+  "pontos": [
+    {
+      "id": "c9-p1",
+      "titulo": "Where you are",
+      "ideia": "Show the screen: VS Code, your real repo, the folders on the left and Claude Code in the terminal.",
+      "rosto": "canto",
+      "ancoras": ["back in VS Code", "my real repo", "the real folders", "Claude Code running"],
+      "faz": "One hand on the mouse, nothing in the other.",
+      "mostra": "The folders on the left and the terminal at the bottom.",
+      "aponta": "Circle the folders on “on the left”; go down to the terminal on “down here”.",
+      "avanca": "",
+      "frases": [
+        {"id": "c9-p1-f1", "linhas": ["Ok^ay, so_<w>I'm *back", "_in VS *Code, /", "on my *real r^epo, /", "~the Chrome_*ext^ension. ↘ /"]},
+        {"id": "c9-p1-f2", "linhas": ["Here_on ~the *left", "~you ~can see", "~the *real f^olders, /", "~an(d) *down here", "_in ~the *t^erminal /", "I've go{t} *Claude Code r^unning. ↘ //"]}
+      ]
+    },
+    {
+      "id": "c9-p2",
+      "texto_do_kit": true,
+      "titulo": "Give the prompt, out loud",
+      "ideia": "Say the prompt to Claude Code, word for word, while the dictation types it in the terminal.",
+      "rosto": "canto",
+      "ancoras": ["slash codebase design", "few opportunities: shallow modules", "delete, using the deletion test, or deepen", "test coverage over time + Lavish visual"],
+      "faz": "Click the terminal, start the dictation and say the prompt. Hands off the keyboard.",
+      "mostra": "The prompt being typed in the terminal as you speak.",
+      "aponta": "Mouse still. At the end, look at the terminal: the whole prompt is there.",
+      "avanca": "",
+      "frases": [
+        {"id": "c9-p2-d1", "linhas": ["*Slash *c^odebase des^ign. ↘ //"]},
+        {"id": "c9-p2-d2", "linhas": ["*Take_a *look", "_ins^ide ~the *c^odebase /", "~an(d) *g^imme_<y>a *few", "opport^uni[t]ies_~of *sh^allow m^odules", "~that we could_^either *del^ete, /", "*^using ~the del^etion", "*test, / ~or *d^eepen. ↘ //"]},
+        {"id": "c9-p2-d3", "linhas": ["~An(d)_I *w^anna_impr^ove", "~the *test c^overage_^over *time. ↘ //"]},
+        {"id": "c9-p2-d4", "linhas": ["By ~the *way, /", "*use L^avish ~to *show", "me_<y>a *grea{t} v^isual. ↘ //"]}
+      ]
+    },
+    {
+      "id": "c9-p3",
+      "titulo": "Enter, and cut the wait",
+      "ideia": "Press Enter, say that the agent is reading and that you will cut the wait.",
+      "rosto": "canto",
+      "ancoras": ["press Enter", "reading the whole codebase", "cut the wait"],
+      "faz": "Press Enter on “press Enter” and take your hands off the keyboard.",
+      "mostra": "The agent starting to read.",
+      "aponta": "Look at the screen for a second; on “cut the wait”, the camera.",
+      "avanca": "Stop talking and count one.",
+      "frases": [
+        {"id": "c9-p3-f1", "linhas": ["So_<w>I press_*^Enter, /", "~an(d) now ~the_<y>^agent's", "*r^eading ~the whole c^odebase. ↘ /"]},
+        {"id": "c9-p3-f2", "linhas": ["I{t} takes_a *few m^inutes, /", "so_<w>I'm g^onna", "*cu{t} ~the wai{t}. ↘ //"]}
+      ]
+    }
+  ]
+}
