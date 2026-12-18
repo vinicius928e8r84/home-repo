@@ -1,0 +1,34 @@
+{
+  "estado": "provisorio: valores de partida, a calibrar na primeira gravacao do dono (docs/video/travas/gravacao.md)",
+  "ambiente": {
+    "cena": "Software Factory v3",
+    "largura": 1920,
+    "altura": 1080,
+    "fps": 30,
+    "nome_do_arquivo": "sf-v3 %CCYY-%MM-%DD %hh-%mm-%ss",
+    "disco_livre_mb": 10240,
+    "microfone_db_minimo": -60.0,
+    "camera_brilho_minimo": 12.0,
+    "camera_desvio_minimo": 8.0,
+    "teste_s": 10
+  },
+  "teste_de_som": {
+    "ruido_db_maximo": -50.0,
+    "fala_db_minimo": -32.0,
+    "fala_db_maximo": -8.0,
+    "pico_db_maximo": -1.0,
+    "corridas_no_teto_maximo": 0,
+    "silencio_digital_pct_maximo": 3.0
+  },
+  "tomada": {
+    "tomadas_maximas": 3,
+    "preto_s": 0.3,
+    "parado_s": 3.0,
+    "sincronia_s": 0.04,
+    "fim_das_faixas_s": 0.1,
+    "tela_correlacao_minima": 0.5,
+    "tela_quadros_minimos_pct": 80.0,
+    "som_do_computador_db_maximo": -55.0,
+    "vazamento_correlacao_maxima": 0.6
+  }
+}
