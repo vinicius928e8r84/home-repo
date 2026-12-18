@@ -46,6 +46,13 @@ def _filtro_e_som(P, usar, total, janela):
     return filtro, ["-ss", f"{de:.3f}", "-t", f"{ate - de:.3f}", "-i", "som.wav"], ate - de
 
 
+def chaves_das_pecas(P, usar, de=None):
+    meio = 0.5 / P.pd.quadro.fps
+    t0 = de or 0.0
+    tempos = sorted({round(max(saida(P, p["t"]) - t0 - meio, 0.0), 6) for p in usar})
+    return ["-force_key_frames", ",".join(f"{t:.6f}" for t in tempos)]
+
+
 def final(P, de=None, ate=None):
     segs, total = plano(P)
     usar = _clipes_da_saida(P, segs, (de, ate))
@@ -58,7 +65,7 @@ def final(P, de=None, ate=None):
     tmp = saida.with_name(saida.stem + ".tmp.mp4")
     filtro, entrada_som, dur = _filtro_e_som(P, usar, total, (de, ate))
     cmd = (FF + ["-y", "-f", "concat", "-safe", "0", "-i", lista.name] + entrada_som +
-           ["-filter_complex", filtro + "[v]", "-map", "[v]", "-map", "1:a:0"] + final_video(P.pd) + list(P.pd.codificacao.final_audio) +
+           ["-filter_complex", filtro + "[v]", "-map", "[v]", "-map", "1:a:0"] + final_video(P.pd) + chaves_das_pecas(P, usar, de) + list(P.pd.codificacao.final_audio) +
            ["-movflags", "+faststart", "-t", f"{dur:.3f}", str(tmp)])
     if rodar(cmd, cwd=str(P.trab)).returncode:
         raise ErroDeMontagem("falhou o final")
