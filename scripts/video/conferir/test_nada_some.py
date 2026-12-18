@@ -281,7 +281,7 @@ class Ligacao(unittest.TestCase):
     def test_sem_aprovado_a_trava_diz_que_nao_mediu(self):
         c = SimpleNamespace(rel=Relatorio(), quer=lambda grupo: True)
         principal.etapa_do_aprovado(c, SimpleNamespace(aprovado=None), None)
-        self.assertEqual(estados(c.rel.itens), ["sem medida"] * 3)
+        self.assertEqual(estados(c.rel.itens), ["sem medida"] * 4)
 
     def test_congelar_pede_o_aprovado_que_exista(self):
         saidas = []

@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, telas, ultima_palavra, varredura
+from scripts.video.conferir import aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais")
 
 
 @dataclass
@@ -146,7 +146,7 @@ def etapa_da_fala(c, op):
 
 
 def sem_aprovado(c):
-    for grupo, nome in (("aprovado", "nada some: as falas aprovadas estão no vídeo"), ("material", material_presente.NOME), ("animacoes", animacao_aprovada.NOME)):
+    for grupo, nome in (("aprovado", "nada some: as falas aprovadas estão no vídeo"), ("material", material_presente.NOME), ("animacoes", animacao_aprovada.NOME), ("visuais", visual_da_mencao.NOME)):
         if c.quer(grupo):
             c.rel.sem_medida(grupo, nome, "passe --aprovado roteiro/aprovado.json")
 
@@ -160,13 +160,15 @@ def etapa_do_aprovado(c, op, ouvido):
         raise ErroDeConferencia(str(erro)) from erro
     if c.quer("material"):
         material_presente.conferir_material(c, lido)
-    if not (c.quer("aprovado") or c.quer("animacoes")):
+    if not any(c.quer(g) for g in ("aprovado", "animacoes", "visuais")):
         return
     ouvido = ouvido or ouvir.ouvido(c.video, (), op.threads, op.ouvido)
     if c.quer("aprovado"):
         nada_some.conferir_nada_some(c, ouvido, lido)
     if c.quer("animacoes"):
         animacao_aprovada.conferir_animacoes(c, ouvido, lido)
+    if c.quer("visuais"):
+        visual_da_mencao.conferir_visuais(c, ouvido, lido)
 
 
 def conferir(video, op):
@@ -177,7 +179,7 @@ def conferir(video, op):
     ouvido = None
     if c.quer("regras") or c.quer("fala") or c.quer("estilo") or c.quer("prosodia") or (c.parte is not None and c.quer("soltas")):
         ouvido = etapa_da_fala(c, op)
-    if any(c.quer(g) for g in ("aprovado", "material", "animacoes")):
+    if any(c.quer(g) for g in ("aprovado", "material", "animacoes", "visuais")):
         etapa_do_aprovado(c, op, ouvido)
     return c.rel
 
