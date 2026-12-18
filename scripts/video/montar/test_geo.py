@@ -47,7 +47,7 @@ class CaixaDoDonoSemLinhaCortada(unittest.TestCase):
         from scripts.video.montar.geo import sem_linha_cortada
         self.assertEqual(sem_linha_cortada(CAIXA_80, PERFIL_80, [[150, 698, 1311, 760]]), [1312, 720, 1790, 1080])
         self.assertEqual(sem_linha_cortada(CAIXA_80, PERFIL_80, [[1301, 700, 1800, 725]]), [1248, 726, 1790, 1080])
-        self.assertEqual(sem_linha_cortada(CAIXA_80, [[720, 1080, 1250, 1300]], [[1401, 900, 1500, 960]]), [1248, 720, 1400, 1080])
+        self.assertEqual(sem_linha_cortada(CAIXA_80, [[720, 1080, 1250, 1300]], [[1401, 900, 1900, 960]]), [1248, 720, 1400, 1080])
         self.assertEqual(sem_linha_cortada(CAIXA_80, [[720, 1080, 1500, 1700]], [[1300, 1001, 1800, 1100]]), [1248, 720, 1790, 1000])
 
     def test_mutante_todas_as_linhas_contam_e_a_caixa_nunca_some(self):
