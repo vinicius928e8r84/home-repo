@@ -23,6 +23,7 @@ def adicionar(comandos):
     p.add_argument("--saida", help="grava o relatório em JSON neste arquivo")
     p.add_argument("--cache", default=None, help="pasta do cache das medidas pesadas (transcrição, varredura do mapa, amostra de imagem); padrão: $CONFERIR_CACHE ou ~/.cache/home-repo/conferir")
     p.add_argument("--sem-cache", action="store_true", help="mede tudo de novo e não guarda nada no cache")
+    p.add_argument("--aquecer", action="store_true", help="enche o cache sem conferir nada: transcreve o som final feito do som.wav do montar (antes do mp4 existir, com a codificação do final) e, se o mp4 já existe, mede a varredura do mapa e a amostra de imagem; a conferência seguinte do mp4 só lê o cache")
     p.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
 
 
@@ -53,6 +54,20 @@ def congelar(args, escrever):
     return 0
 
 
+def aquecer(args, escrever):
+    from scripts.video.conferir import aquecer as aquecedor, principal
+    from scripts.video.conferir.base import ErroDeConferencia
+
+    op = principal.Opcoes(args.parte, args.raiz, None, (), (), None, None, None, min(args.threads, 2), None, None, cache_pedido(args))
+    try:
+        aquecedor.aquecer(args.video, op)
+    except ErroDeConferencia as erro:
+        escrever(f"conferir: {erro}", sys.stderr)
+        return 2
+    escrever(f"cache aquecido em {op.cache}", sys.stdout)
+    return 0
+
+
 def erro_dos_pedidos(args):
     if not args.video:
         return "conferir precisa do mp4 final (ou --congelar com --aprovado)"
@@ -73,6 +88,8 @@ def comando(args, escrever):
 
     if args.congelar:
         return congelar(args, escrever)
+    if args.aquecer:
+        return aquecer(args, escrever)
     erro_do_pedido = erro_dos_pedidos(args)
     if erro_do_pedido:
         escrever(erro_do_pedido, sys.stderr)

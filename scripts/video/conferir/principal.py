@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
+from scripts.video.conferir import cache, cinza, conteudo, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
@@ -82,7 +82,7 @@ def pasta_do_cache(c):
 def amostra_da_imagem(c):
     provas = imagem.provas_da_parte(c.parte)
     assinatura = cache.assinatura_do_codigo(imagem)
-    return cache.lembrar_amostra(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
+    return cache.lembrar_amostra(pasta_do_cache(c), conteudo.identidade_do_video(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
 
 
 def etapa_do_corte(c):
@@ -107,12 +107,16 @@ def etapa_do_corte(c):
             etiqueta.conferir_etiqueta(c)
 
 
+def varredura_do_mapa(c):
+    janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
+    assinatura = cache.assinatura_do_codigo(varredura, fundo, fantasma, cursor, morfologia, cinza)
+    return c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), conteudo.identidade_do_video(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas)))
+
+
 def etapa_do_mapa(c):
     if not (c.quer("fundo") or c.quer("revelacao")):
         return
-    janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
-    assinatura = cache.assinatura_do_codigo(varredura, fundo, fantasma, cursor, morfologia, cinza)
-    v = c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas)))
+    v = varredura_do_mapa(c)
     if c.quer("fundo"):
         fundo.conferir_fundo(c, v)
     if c.quer("revelacao"):
