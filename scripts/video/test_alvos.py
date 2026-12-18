@@ -90,6 +90,23 @@ class ComPalavrasDificeis(unittest.TestCase):
         proposta = alvos.propor([{"frase": "So we go on."}], {"callers"})
         self.assertNotIn("callers", [a["palavra"] for a in proposta[0]["alvos"]])
 
+    def test_conferir_reprova_palavra_dificil_sem_alvo(self):
+        frase = "If I delete it, the callers are here."
+        achados = alvos.conferir([entrada(frase, alvos=[{"palavra": "delete", "padrao": "final-consonants"}])], {"callers"})
+        self.assertEqual([a.detalhe[:34] for a in achados], ["palavra difícil 'callers' sem alvo"])
+
+    def test_conferir_reprova_frase_so_com_palavra_dificil_e_sem_alvos(self):
+        achados = alvos.conferir([{"frase": "Look at the callers", "alvos": []}], {"callers"})
+        self.assertIn("callers (vowel-precision)", achados[0].detalhe)
+
+    def test_mutante_conferir_com_alvo_da_palavra_dificil_passa(self):
+        alvo = [{"palavra": "callers", "padrao": "vowel-precision"}]
+        self.assertEqual(alvos.conferir([entrada("If I delete it, the callers are here.", alvos=alvo)], {"callers"}), [])
+
+    def test_mutante_sem_a_lista_a_palavra_dificil_nao_reprova(self):
+        alvo = [{"palavra": "delete", "padrao": "final-consonants"}]
+        self.assertEqual(alvos.conferir([entrada("If I delete it, the callers are here.", alvos=alvo)]), [])
+
     def test_propor_le_a_lista_do_arquivo(self):
         with tempfile.TemporaryDirectory() as pasta:
             lista = os.path.join(pasta, "lista.json")
@@ -116,6 +133,18 @@ class Ponta(unittest.TestCase):
 
     def test_sai_com_0_com_alvos(self):
         self.assertEqual(self.rodar([entrada(ED)])[0], 0)
+
+    def test_dificeis_na_linha_de_comando_faz_a_conferencia_reprovar(self):
+        frase = "If I delete it, the callers are here."
+        entradas = [entrada(frase, alvos=[{"palavra": "delete", "padrao": "final-consonants"}])]
+        with tempfile.TemporaryDirectory() as pasta:
+            lista = os.path.join(pasta, "lista.json")
+            with open(lista, "w", encoding="utf-8") as arquivo:
+                json.dump({"palavras": [{"palavra": "callers"}]}, arquivo)
+            self.assertEqual(self.rodar(entradas)[0], 0)
+            codigo, texto, *_ = self.rodar(entradas, "--dificeis", lista)
+        self.assertEqual(codigo, 1)
+        self.assertIn("palavra difícil 'callers' sem alvo", texto)
 
     def test_propor_grava_o_arquivo(self):
         *_, arquivos = self.rodar([{"frase": ED}], "--propor", "PASTA/proposta.json")
