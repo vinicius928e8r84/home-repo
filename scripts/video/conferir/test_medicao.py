@@ -67,7 +67,7 @@ class Medida(unittest.TestCase):
 
         def filho(c):
             import subprocess
-            subprocess.run(["python3", "-c", "b = bytearray(150 * 1024 * 1024); b[::4096] = b'x' * len(b[::4096]); import time; time.sleep(0.6)"], check=True)
+            subprocess.run(["python3", "-c", "b = bytearray(150 * 1024 * 1024); b[::4096] = b'x' * len(b[::4096]); import time; time.sleep(1.5)"], check=True)
 
         medicao.checar(c, filho, c)
         self.assertGreaterEqual(c.rel.medicoes[0]["pico_mb"], 150)
@@ -81,7 +81,7 @@ class Medida(unittest.TestCase):
 
         def aloca(c):
             x = np.ones(30_000_000)
-            time.sleep(0.3)
+            time.sleep(1)
             return x.sum()
 
         medicao.checar(c, aloca, c)
