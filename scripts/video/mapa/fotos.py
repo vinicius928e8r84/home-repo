@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 from scripts.video.mapa import cena as cenas
-from scripts.video.mapa import desenho
+from scripts.video.mapa import desenho, exportar
 
 TLDRAW = desenho.AQUI / "tldraw"
 LARGURAS = desenho.AQUI / "larguras.json"
@@ -78,9 +78,7 @@ def fotografar(abrir, caminho, trabalho):
     pagina.evaluate("j => window.abrir(j)", doc)
     pagina.wait_for_timeout(2 * ESPERA_MS)
     for n in range(len(cena.passos) + 1):
-        pagina.evaluate("n => window.mostrar(n)", n)
-        pagina.wait_for_timeout(ESPERA_MS)
-        pagina.screenshot(path=str(pasta / f"{n:02d}.png"))
+        exportar.exportar_passo(pagina, n, pasta / f"{n:02d}.png")
     quadro, passos = desenho.estilo()["quadro"], []
     for passo in cena.passos:
         caixas = pagina.evaluate("ids => window.limites(ids)", passo["ids"]) if passo["ids"] else []

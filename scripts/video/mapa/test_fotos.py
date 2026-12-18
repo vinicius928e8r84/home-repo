@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import tempfile
@@ -6,9 +7,17 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
+from PIL import Image
+
 from scripts.video.mapa import cena, desenho, fotos
 
 QUADRO = {"largura": 1920, "altura": 1080}
+
+
+def url_do_export(tamanho=(1920, 1080)):
+    buffer = io.BytesIO()
+    Image.new("RGBA", tamanho, (0, 0, 0, 0)).save(buffer, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
 class Pagina:
@@ -19,16 +28,15 @@ class Pagina:
         self.pedidos.append((codigo, argumento))
         if "medir" in codigo:
             return [[texto, 123.44] for texto in argumento[0]]
+        if "exportar" in codigo:
+            self.fotos.append(f"{argumento[0]:02d}.png")
+            return [url_do_export(), 1920, 1080]
         if "limites" in codigo:
             return [[100, 200, 300, 400], [250, 150, 1915, 420]]
         return None
 
     def wait_for_timeout(self, ms):
         self.pedidos.append(("espera", ms))
-
-    def screenshot(self, path):
-        self.fotos.append(Path(path).name)
-        Path(path).write_bytes(b"png")
 
     def close(self):
         self.fechada = True
@@ -50,7 +58,8 @@ class Fotografar(unittest.TestCase):
             guardado = json.loads((Path(pasta) / "fotos" / "parte-1-cena-2" / "fotos.json").read_text(encoding="utf-8"))
             self.assertTrue((Path(pasta) / "fotos" / "parte-1-cena-2" / "parte-1-cena-2.tldr").exists())
         self.assertEqual(pagina.fotos, [f"{n:02d}.png" for n in range(10)])
-        self.assertEqual([a for c, a in pagina.pedidos if "mostrar" in c], list(range(10)))
+        self.assertEqual([a[0] for c, a in pagina.pedidos if "exportar" in c], list(range(10)))
+        self.assertFalse(hasattr(pagina, "screenshot"))
         self.assertTrue(pagina.fechada)
         self.assertEqual(dados, guardado)
         self.assertEqual((dados["chave"], dados["cenas"], dados["pecas"], len(dados["passos"])), ("parte-1-cena-2", [2], 9, 9))
@@ -62,7 +71,7 @@ class Fotografar(unittest.TestCase):
             fotos.fotografar(lambda: pagina, cena.CENAS / "parte-1-cena-1.json", Path(pasta))
         codigos = [c for c, _ in pagina.pedidos if c != "espera"]
         self.assertIn("abrir", codigos[0])
-        self.assertIn("mostrar", codigos[1])
+        self.assertIn("exportar", codigos[1])
 
 
 class Medir(unittest.TestCase):

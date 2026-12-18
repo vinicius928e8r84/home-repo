@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { Tldraw, createShapeId, loadSnapshot, parseTldrawJsonFile } from 'tldraw'
+import { Box, Tldraw, createShapeId, loadSnapshot, parseTldrawJsonFile } from 'tldraw'
 import 'tldraw/tldraw.css'
 import { getAssetUrlsByImport } from '@tldraw/assets/imports'
 
@@ -30,6 +30,12 @@ window.mostrar = (passo) => {
   const e = window.editor
   e.run(() => e.updateShapes(pecas().map((s) => ({ id: s.id, type: s.type, opacity: s.meta.passo <= passo ? 1 : 0 }))), { history: 'ignore' })
   return passo
+}
+window.exportar = async (passo, caixa) => {
+  const e = window.editor
+  window.mostrar(passo)
+  const r = await e.toImageDataUrl([...e.getCurrentPageShapeIds()], { format: 'png', background: false, darkMode: true, padding: 0, scale: 1, pixelRatio: 1, bounds: new Box(0, 0, caixa[0], caixa[1]) })
+  return [r.url, r.width, r.height]
 }
 createRoot(document.getElementById('raiz')).render(
   <div style={{ position: 'fixed', inset: 0 }}>
