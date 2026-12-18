@@ -64,7 +64,6 @@ def arquivos_do_codigo(*modulos):
 def assinatura_do_codigo(*modulos):
     h = hashlib.sha256()
     for arquivo in arquivos_do_codigo(*modulos):
-        h.update(str(arquivo.relative_to(RAIZ)).encode("utf-8"))
         h.update(ler(arquivo))
     return h.hexdigest()
 
