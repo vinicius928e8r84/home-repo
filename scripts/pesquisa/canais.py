@@ -96,8 +96,11 @@ def main(argumentos):
     if opcoes["baixados"]:
         return analisar_baixados(opcoes)
     amostras.gravar(caminho_canais, sorted(set(registrados) | set(urls)))
-    relatorio = []
-    falhas = []
+    return estudar_todos(urls, opcoes)
+
+
+def estudar_todos(urls, opcoes):
+    relatorio, falhas = [], []
     for url in urls:
         try:
             resultado = estudar_canal(url, opcoes["saida"], opcoes)
