@@ -1,0 +1,11 @@
+{
+ "chave": "parte-1-cena-1",
+ "nome": "Part 1 · scene 1 · Hook",
+ "cenas": [1],
+ "passos": [
+  {"na": "@fixo", "pecas": [
+   {"tipo": "titulo", "xy": [130, 200], "id": "t", "cor": "light-blue", "escala": 3.2, "texto": "Software Factory"},
+   {"tipo": "sub", "ref": "t", "abaixo": 36, "escala": 1.9, "texto": "from zero to the first implementer"},
+   {"tipo": "sub", "abaixo": 16, "escala": 1.9, "texto": "step by step, on PerpetualMiner"}]}
+ ]
+}

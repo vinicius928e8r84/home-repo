@@ -1,0 +1,23 @@
+{
+ "chave": "parte-1-cena-8",
+ "nome": "Part 1 · scene 8 · The order",
+ "cenas": [8],
+ "passos": [
+  {"na": "@inicio", "pecas": [
+   {"tipo": "titulo", "xy": [130, 70], "cor": "light-blue", "texto": "Brakes before accelerators"}]},
+  {"na": "First the codebase", "pecas": [
+   {"tipo": "figura", "xy": [130, 250], "wh": [440, 220], "id": "a", "cor": "blue", "escala": 2.0, "texto": "Codebase"},
+   {"tipo": "sub", "ref": "a", "abaixo": 16, "centro": true, "escala": 1.1, "texto": "steps 2, 3 and 4"}]},
+  {"na": "then the checks", "pecas": [
+   {"tipo": "figura", "xy": [740, 250], "wh": [440, 220], "id": "b", "cor": "orange", "escala": 2.0, "texto": "Checks"},
+   {"tipo": "sub", "ref": "b", "abaixo": 16, "centro": true, "escala": 1.1, "texto": "step 5"},
+   {"tipo": "seta", "ref": "a", "apos": 24, "ate": "b"}]},
+  {"na": "then the factory", "pecas": [
+   {"tipo": "figura", "xy": [1350, 250], "wh": [440, 220], "id": "c", "cor": "red", "escala": 2.0, "texto": "Factory"},
+   {"tipo": "sub", "ref": "c", "abaixo": 16, "centro": true, "escala": 1.1, "texto": "step 6"},
+   {"tipo": "seta", "ref": "b", "apos": 24, "ate": "c"}]},
+  {"na": "codebase is good", "pecas": [
+   {"tipo": "sub", "xy": [130, 620], "escala": 1.3, "texto": "An agent works as well as the codebase lets it."},
+   {"tipo": "sub", "abaixo": 6, "escala": 1.3, "texto": "In messy code it makes more mess, faster."}]}
+ ]
+}
