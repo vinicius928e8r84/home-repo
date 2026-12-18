@@ -68,6 +68,15 @@ A lista de cortes da parte ganha, em cada peça que cumpre uma entrada, a chave 
 
 Cada solta pode trazer `no_corte_3`, o tempo (mm:ss.cc) em que ela está na edição aprovada. O congelamento grava, em `soltas` do arquivo de falas, as palavras que o Whisper ouviu ali (do tempo até a duração de `original`, com 0,2 s de folga). A solta passa se o vídeo novo traz o texto do dono **ou** essas palavras: o Whisper erra o mesmo som do mesmo jeito nos dois vídeos ("existential questions" sai "crease extension"), e sem isso o próprio corte 3 reprovaria. Sem `no_corte_3`, ou sem palavras ouvidas naquele tempo, vale só o texto do dono.
 
+### As travas `material-presente` e `animacao-aprovada`
+
+`python -m scripts.video conferir <video> --parte partes/<parte>.json --aprovado roteiro/aprovado.json --so material,animacoes`.
+
+- **`material`**: cada arquivo de `materiais` de `animacoes` e `visuais` existe e tem o sha256 gravado (sha256 vazio conta como ausente), e cada fonte do padrão de edição está instalada (`fc-list`) ou em `scripts/video/fontes-tipo/`; a Shantell Sans só conta quando a parte tem `motions`. A mesma conferência roda no `montar` quando o json da parte diz onde está o arquivo (`"aprovado": "roteiro/aprovado.json"`, na raiz do json, relativo à `--raiz`); sem essa chave o `montar` só confere as fontes. Ela roda antes de qualquer etapa que gere vídeo (`preparar`, `regras`, `plano`, `lista` e `folha` ficam livres): se falta algo, ele para, diz o arquivo, onde é usado e o `de_onde`, e sai com erro. Não há substituição.
+- **`animacoes`**: a peça que cumpre um item de `animacoes` leva, na parte, a chave `aprovado` com `animacoes/<id>`: em cada item de `motions` e em `revelar` de uma cena (`"aprovado": "animacoes/revelacao-what-it-is"`). O `montar` aceita a chave e confere que ela é `animacoes/<id>` ou `visuais/<id>`. Peça com chave e sem desenho no vídeo reprova.
+
+O item que está em `remocoes` não reprova. A `animacao-aprovada` é **experimental** até o dono calibrar (aparece como "experimental: reprovaria" e não muda o código de saída); a `material-presente` reprova de verdade. A deixa é achada por palavras parecidas (o Whisper escreve "Potato, Laura 10" onde se diz "Poteto, Lauren Tan"): vale a deixa com metade das palavras, na ordem.
+
 ## Quando o arquivo cresce
 
 - O dono aprova uma edição: `edicao_aprovada` passa a ser ela, e as falas dela são congeladas.

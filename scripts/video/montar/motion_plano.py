@@ -73,6 +73,16 @@ def _janela(ctx, m, onde, limites):
     return round(a * fps) / fps, round(b * fps) / fps
 
 
+def declarado(m, onde):
+    valor = m.get("aprovado")
+    if valor is None:
+        return None
+    lista, _, id_ = str(valor).partition("/")
+    if not isinstance(valor, str) or lista not in ("animacoes", "visuais") or not id_:
+        raise ErroDeMontagem(f"motion {onde}: aprovado precisa ser lista/id, com lista em animacoes ou visuais (veio {valor!r})")
+    return valor
+
+
 def resolver(P, m, contexto):
     pal, ini, fim, segs = contexto
     onde = m.get("nome") or f"da cena {m['cena']}"
@@ -81,7 +91,7 @@ def resolver(P, m, contexto):
     if ctx.b <= ctx.a:
         raise ErroDeMontagem(f"motion {onde}: a janela acaba antes de comecar ({ctx.a:.2f} a {ctx.b:.2f})")
     els = [_elemento(ctx, e, m, onde) for e in _expandir(m.get("elementos", []))]
-    return {"nome": onde, "cena": ctx.cena, "a": ctx.a, "b": ctx.b, "painel": m.get("painel"), "fundo": m.get("fundo", list(motion.CORES["fundo"])),
+    return {"nome": onde, "aprovado": declarado(m, onde), "cena": ctx.cena, "a": ctx.a, "b": ctx.b, "painel": m.get("painel"), "fundo": m.get("fundo", list(motion.CORES["fundo"])),
             "ancora": m.get("ancora"), "tela": m.get("tela"), "imagem": m.get("imagem"), "furo": m.get("furo_margem", [140, 30]), "fundido": float(m.get("fundido", 0.0)), "els": els}
 
 

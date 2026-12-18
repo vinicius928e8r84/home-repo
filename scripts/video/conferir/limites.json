@@ -276,5 +276,17 @@
     "pausa_s": 1.0,
     "frase_maxima": 25,
     "ouvida_folga_s": 0.2
+  },
+  "animacao": {
+    "deixa_folga_s": 0.6,
+    "assenta_minimo_s": 1.5,
+    "nivel": 24,
+    "area_minima": 0.02,
+    "elementos_minimos": 0.5,
+    "antes_s": 0.12,
+    "depois_s": 0.2,
+    "margem_px": 60,
+    "parecida": 0.7,
+    "deixa_sobra_palavras": 2
   }
 }
