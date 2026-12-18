@@ -13,6 +13,7 @@ from scripts.video.mapa import desenho
 TLDRAW = desenho.AQUI / "tldraw"
 LARGURAS = desenho.AQUI / "larguras.json"
 HTML = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="pagina.css"><div id="raiz"></div><script src="pagina.js"></script>'
+CARREGADORES = ("--loader:.woff2=dataurl", "--loader:.svg=dataurl", "--loader:.png=dataurl", "--loader:.json=file")
 ESPERA_MS = 350
 FOLGA = 14
 USO = "python -m scripts.video.mapa.fotos TRABALHO CENA.json [CENA.json ...]"
@@ -28,7 +29,7 @@ def empacotar(trabalho):
     if not all((tld / "node_modules" / nome).exists() for nome in pacotes):
         subprocess.run(["npm", "install", "--no-audit", "--no-fund", "--loglevel=error"], cwd=tld, check=True)
     subprocess.run([str(tld / "node_modules" / ".bin" / "esbuild"), "pagina.jsx", "--bundle", f"--outfile={saida / 'pagina.js'}", "--jsx=automatic",
-                    '--define:process.env.NODE_ENV="production"', "--loader:.woff2=dataurl", "--loader:.svg=dataurl", "--log-level=warning"],
+                    '--define:process.env.NODE_ENV="production"', *CARREGADORES, "--log-level=warning"],
                    cwd=tld, check=True)
     with (saida / "pagina.css").open("a", encoding="utf-8") as css:
         css.write(desenho.css_da_tela())

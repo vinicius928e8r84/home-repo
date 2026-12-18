@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { Tldraw, createShapeId, loadSnapshot, parseTldrawJsonFile } from 'tldraw'
 import 'tldraw/tldraw.css'
+import { getAssetUrlsByImport } from '@tldraw/assets/imports'
 
 const doc = (texto) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: texto }] }] })
 const pecas = () => window.editor.getCurrentPageShapes().filter((s) => s.meta.passo)
@@ -32,6 +33,6 @@ window.mostrar = (passo) => {
 }
 createRoot(document.getElementById('raiz')).render(
   <div style={{ position: 'fixed', inset: 0 }}>
-    <Tldraw hideUi colorScheme="dark" onMount={(e) => { window.editor = e; window.__ok(true) }} />
+    <Tldraw assetUrls={getAssetUrlsByImport()} hideUi colorScheme="dark" onMount={(e) => { window.editor = e; window.__ok(true) }} />
   </div>
 )
