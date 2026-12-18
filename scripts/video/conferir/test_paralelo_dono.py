@@ -1,0 +1,94 @@
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import paralelo_exec, paralelo_plano
+    from scripts.video.conferir.base import ErroDeConferencia
+    from scripts.video.conferir.test_paralelo import TUDO, rodar
+
+DORME = "import os,sys,time\nopen(sys.argv[1],'w').write(str(os.getpid()))\ntime.sleep(60)"
+QUEBRA = "import os,sys,time\nwhile not os.path.exists(sys.argv[1]):\n    time.sleep(0.05)\nsys.exit(2)"
+
+
+def vivo(pid):
+    try:
+        with open(f"/proc/{pid}/stat") as arquivo:
+            return arquivo.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+@exige_numpy
+class MemoriaDoDono(unittest.TestCase):
+    def comando(self, nome):
+        job = {j.nome: j for j in paralelo_plano.planejar(TUDO)}[nome]
+        return paralelo_exec.comando_do_job(job, ["conferir"], "py", True)
+
+    def test_mutante_memoria_maxima_trocada(self):
+        for nome, limite in (("fundo", "2G"), ("telas", "2G"), ("sincronia", "2G"), ("leves", "2G"), ("ouvido", "4G")):
+            prefixo, _ = self.comando(nome)
+            self.assertEqual(["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={limite}"], prefixo[:6])
+
+    def test_so_a_transcricao_tem_4g(self):
+        for j in paralelo_plano.planejar(TUDO):
+            self.assertEqual("4G" if j.nome == "ouvido" else "2G", j.mem)
+
+    def test_mutante_sem_nice(self):
+        for nome in ("ouvido", "fundo", "telas"):
+            prefixo, _ = self.comando(nome)
+            self.assertEqual(["nice", "-n", "19"], prefixo[6:])
+
+    def test_sem_systemd_o_nice_continua(self):
+        job = paralelo_plano.planejar(TUDO)[0]
+        prefixo, _ = paralelo_exec.comando_do_job(job, ["conferir"], "py", False)
+        self.assertEqual(["nice", "-n", "19"], prefixo)
+
+    def test_mutante_morte_por_memoria_engolida(self):
+        for codigo in (137, -9):
+            with self.assertRaises(ErroDeConferencia) as erro:
+                rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": codigo}, duracao=3)
+            self.assertIn("out of memory", str(erro.exception))
+            self.assertIn("fundo", str(erro.exception))
+
+    def test_outro_codigo_de_erro_nao_diz_falta_de_memoria(self):
+        with self.assertRaises(ErroDeConferencia) as erro:
+            rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": 2}, duracao=3)
+        self.assertNotIn("out of memory", str(erro.exception))
+
+
+@exige_numpy
+@unittest.skipUnless(os.path.isdir("/proc/self"), "precisa do /proc")
+class SemOrfaos(unittest.TestCase):
+    def test_grupo_que_quebra_nao_deixa_filho_vivo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            pid_arquivo = os.path.join(pasta, "dorme.pid")
+            codigos = {"dorme": DORME, "quebra": QUEBRA}
+            jobs = [paralelo_plano.Job("dorme", ("som",), "imagem"), paralelo_plano.Job("quebra", ("fundo",), "imagem")]
+
+            def iniciar(job):
+                return paralelo_exec.Processo(job, [], [sys.executable, "-c", codigos[job.nome], pid_arquivo], pasta)
+
+            try:
+                with self.assertRaises(ErroDeConferencia):
+                    paralelo_exec.executar(jobs, 2, iniciar, paralelo_exec.Ambiente(lambda: paralelo_exec.Folga(20000, 1.0, 8), lambda _: time.sleep(0.05)))
+                with open(pid_arquivo, encoding="utf-8") as arquivo:
+                    pid = int(arquivo.read())
+                limite = time.monotonic() + 5
+                while vivo(pid) and time.monotonic() < limite:
+                    time.sleep(0.05)
+                self.assertFalse(vivo(pid))
+            finally:
+                if os.path.exists(pid_arquivo):
+                    with open(pid_arquivo, encoding="utf-8") as arquivo:
+                        sobra = int(arquivo.read())
+                    if vivo(sobra):
+                        os.kill(sobra, 9)
+
+
+if __name__ == "__main__":
+    unittest.main()
