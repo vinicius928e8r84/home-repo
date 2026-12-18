@@ -3,8 +3,10 @@ import unittest
 from scripts.pesquisa import estatistica
 
 
-def video(i, views, duracao=600, aba="videos", titulo="titulo", data=None):
-    return {"id": f"v{i}", "titulo": titulo, "views": views, "duracao_s": duracao, "aba": aba, "data_aprox": data}
+def video(i, views, **extra):
+    base = {"duracao": 600, "aba": "videos", "titulo": "titulo", "data": None}
+    base.update(extra)
+    return {"id": f"v{i}", "titulo": base["titulo"], "views": views, "duracao_s": base["duracao"], "aba": base["aba"], "data_aprox": base["data"]}
 
 
 class TestEstatistica(unittest.TestCase):
@@ -20,7 +22,7 @@ class TestEstatistica(unittest.TestCase):
         self.assertEqual(len(estudo["outliers"]), 1)
 
     def test_curtos_ficam_fora_dos_longos(self):
-        videos = [video(i, 1000) for i in range(20)] + [video(99, 9, 30, "shorts")]
+        videos = [video(i, 1000) for i in range(20)] + [video(99, 9, duracao=30, aba="shorts")]
         estudo = estatistica.estudar({"videos": videos})
         self.assertEqual(estudo["n_longos"], 20)
         self.assertEqual(estudo["curtos"]["n_curtos"], 1)

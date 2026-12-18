@@ -1,12 +1,17 @@
+import importlib.util
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 
-from scripts.pesquisa import quadros
+TEM_DEPENDENCIAS = bool(importlib.util.find_spec("PIL") and importlib.util.find_spec("cv2"))
+if TEM_DEPENDENCIAS:
+    from scripts.pesquisa import quadros
 
 
+
+@unittest.skipUnless(TEM_DEPENDENCIAS, "faltam pillow e opencv (pip install -r scripts/video/requirements-montar.txt)")
 class TestQuadros(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

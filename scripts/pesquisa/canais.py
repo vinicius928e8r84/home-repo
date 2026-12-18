@@ -48,34 +48,30 @@ def estudar_canal(url, saida, opcoes):
     estudo["miniaturas"] = miniaturas.estudar(estudo, pasta)
     amostras.gravar(os.path.join(pasta, "estudo.json"), estudo)
     if not opcoes["sem_amostras"]:
-        estudo["amostras"] = amostras.estudar(estudo, os.path.join(pasta, "amostras"), opcoes["outliers"], opcoes["medianos"], opcoes["com_video"])
+        estudo["amostras"] = amostras.estudar(estudo, os.path.join(pasta, "amostras"), (opcoes["outliers"], opcoes["medianos"]), opcoes["com_video"])
         amostras.gravar(os.path.join(pasta, "estudo.json"), estudo)
     diferenca = semana.comparar(antes, lista) if antes else None
     return {"canal": lista.get("channel"), "pasta": pasta, "n_longos": estudo["n_longos"], "diferenca": diferenca}
 
 
+VALORES = {"--saida": ("saida", str), "--outliers": ("outliers", int), "--medianos": ("medianos", int)}
+MARCAS = {"--atualizar": "atualizar", "--com-video": "com_video", "--sem-amostras": "sem_amostras"}
+
+
 def ler_opcoes(argumentos):
     opcoes = {"saida": SAIDA_PADRAO, "atualizar": False, "sem_amostras": False, "com_video": False, "outliers": amostras.TOP_OUTLIERS, "medianos": amostras.MEDIANOS, "urls": []}
-    i = 0
-    while i < len(argumentos):
-        a = argumentos[i]
-        if a == "--saida":
-            opcoes["saida"], i = argumentos[i + 1], i + 1
-        elif a == "--outliers":
-            opcoes["outliers"], i = int(argumentos[i + 1]), i + 1
-        elif a == "--medianos":
-            opcoes["medianos"], i = int(argumentos[i + 1]), i + 1
-        elif a == "--atualizar":
-            opcoes["atualizar"] = True
-        elif a == "--com-video":
-            opcoes["com_video"] = True
-        elif a == "--sem-amostras":
-            opcoes["sem_amostras"] = True
+    fila = list(argumentos)
+    while fila:
+        a = fila.pop(0)
+        if a in VALORES:
+            chave, tipo = VALORES[a]
+            opcoes[chave] = tipo(fila.pop(0))
+        elif a in MARCAS:
+            opcoes[MARCAS[a]] = True
         elif a.startswith("-"):
             raise ValueError(f"opção desconhecida: {a}")
         else:
             opcoes["urls"].append(a)
-        i += 1
     return opcoes
 
 

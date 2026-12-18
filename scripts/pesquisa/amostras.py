@@ -70,7 +70,7 @@ def estudar_um(video, pasta, com_video=False):
     return resultado
 
 
-def estudar(estudo, pasta, quantos_outliers=TOP_OUTLIERS, quantos_medianos=MEDIANOS, com_video=False):
-    resultados = [estudar_um(v, pasta, com_video) for v in escolher(estudo, quantos_outliers, quantos_medianos)]
+def estudar(estudo, pasta, quantos=(TOP_OUTLIERS, MEDIANOS), com_video=False):
+    resultados = [estudar_um(v, pasta, com_video) for v in escolher(estudo, *quantos)]
     folha.folha_de_amostras(resultados, pasta, os.path.join(os.path.dirname(pasta), "folha-de-quadros.jpg"))
     return resultados

@@ -1,12 +1,17 @@
+import importlib.util
 import unittest
 
-from scripts.pesquisa import amostras, folha, quadros
+TEM_DEPENDENCIAS = bool(importlib.util.find_spec("PIL") and importlib.util.find_spec("cv2"))
+if TEM_DEPENDENCIAS:
+    from scripts.pesquisa import amostras, folha, quadros
+
 
 
 def v(i, rel):
     return {"id": f"v{i}", "relativo": rel, "titulo": "t", "views": 100}
 
 
+@unittest.skipUnless(TEM_DEPENDENCIAS, "faltam pillow e opencv (pip install -r scripts/video/requirements-montar.txt)")
 class TestAmostras(unittest.TestCase):
     def test_escolhe_outliers_e_medianos_sem_repetir(self):
         estudo = {"melhores": [v(i, 9 - i) for i in range(8)], "medianos": [v(0, 1), v(20, 1.0), v(21, 1.1), v(22, 0.9), v(23, 1)]}

@@ -1,11 +1,16 @@
+import importlib.util
 import os
 import tempfile
 import unittest
 from unittest import mock
 
-from scripts.pesquisa import canais, coleta, semana
+TEM_DEPENDENCIAS = bool(importlib.util.find_spec("PIL") and importlib.util.find_spec("cv2"))
+if TEM_DEPENDENCIAS:
+    from scripts.pesquisa import canais, coleta, semana
 
 
+
+@unittest.skipUnless(TEM_DEPENDENCIAS, "faltam pillow e opencv (pip install -r scripts/video/requirements-montar.txt)")
 class TestCanais(unittest.TestCase):
     def test_apelido(self):
         self.assertEqual(canais.apelido("Theo - t3․gg"), "theo-t3-gg")
