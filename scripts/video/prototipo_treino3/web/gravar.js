@@ -1,4 +1,6 @@
 (function () {
+  const window = globalThis;
+  const { document, MediaRecorder, Audio } = window;
   const ROTA = "/api/tentativa";
   const CLASSES = ["ouvi-faltou", "ouvi-trocada", "ouvi-fraca"];
   const no = (tag, classe, texto) => window.Marcas.no(document, tag, classe, texto);
@@ -53,20 +55,28 @@
       const pedido = ROTA + "?passo=" + alvo.passo + "&partes=" + encodeURIComponent(alvo.partes);
       const { id } = await resposta(fetch(pedido, { method: "POST", body: blob }));
       for (;;) {
-        await new Promise((ok) => setTimeout(ok, 1000));
-        const estado = await resposta(fetch(ROTA + "?id=" + encodeURIComponent(id)));
-        Object.assign(s, { espera: estado.ha_s || 0, costuma: estado.costuma_s || 0 });
-        if (estado.estado === "erro") throw new Error(estado.erro);
-        if (estado.estado === "pronto") {
-          if (s.take) URL.revokeObjectURL(s.take.som);
-          Object.assign(s, { fase: "", take: { chave: alvo.chave, nome: alvo.nome, som: URL.createObjectURL(blob), r: estado.resultado } });
-          return avisar(true);
-        }
-        avisar(false);
+        const estado = await esperar(id);
+        if (estado.estado !== "pronto") continue;
+        guardar(alvo, blob, estado);
+        return avisar(true);
       }
     } catch (erro) {
       falhar("The take was not compared: " + erro.message);
     }
+  }
+
+  async function esperar(id) {
+    await new Promise((ok) => setTimeout(ok, 1000));
+    const estado = await resposta(fetch(ROTA + "?id=" + encodeURIComponent(id)));
+    Object.assign(s, { espera: estado.ha_s || 0, costuma: estado.costuma_s || 0 });
+    if (estado.estado === "erro") throw new Error(estado.erro);
+    if (estado.estado !== "pronto") avisar(false);
+    return estado;
+  }
+
+  function guardar(alvo, blob, estado) {
+    if (s.take) URL.revokeObjectURL(s.take.som);
+    Object.assign(s, { fase: "", take: { chave: alvo.chave, nome: alvo.nome, som: URL.createObjectURL(blob), r: estado.resultado } });
   }
 
   function alternar(alvo) {
@@ -120,21 +130,27 @@
     fora.addEventListener("click", limpar);
   }
 
-  function pintar(palavras, caixa, chave) {
+  function marcar(w, p) {
+    if (!w || p.estado === "clara") return;
+    const dica = { faltou: "Missed in your take", trocada: "Heard as “" + p.dito + "”" };
+    w.classList.add("ouvi-" + p.estado);
+    w.title = dica[p.estado] || "Unclear in your take";
+  }
+
+  function limparMarcas(palavras) {
     for (const w of palavras.values()) {
       w.classList.remove(...CLASSES);
       w.removeAttribute("title");
     }
     if (tocador) tocador.pause();
     tocador = null;
+  }
+
+  function pintar(palavras, caixa, chave) {
+    limparMarcas(palavras);
     caixa.hidden = !s.take || s.take.chave !== chave;
     if (caixa.hidden) return;
-    for (const p of s.take.r.palavras) {
-      const w = palavras.get(p.frase + ":" + p.i);
-      if (!w || p.estado === "clara") continue;
-      w.classList.add("ouvi-" + p.estado);
-      w.title = p.estado === "faltou" ? "Missed in your take" : p.estado === "trocada" ? "Heard as “" + p.dito + "”" : "Unclear in your take";
-    }
+    for (const p of s.take.r.palavras) marcar(palavras.get(p.frase + ":" + p.i), p);
     painel(caixa, () => {
       s.take = null;
       avisar(true);

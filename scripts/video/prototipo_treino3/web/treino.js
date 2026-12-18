@@ -1,4 +1,6 @@
 (function () {
+  const window = globalThis;
+  const { document, location, history } = window;
   const T = window.TREINO;
   const M = window.Marcas;
   const Som = window.Som;
@@ -275,44 +277,60 @@
 
   function pintar(rolar) {
     const us = unidades(cena(), e.passo);
-    const alvos = new Set();
-    for (const t of us[e.u] || []) for (let i = t.de; i < t.ate; i += 1) alvos.add(t.f.id + ":" + i);
-    let primeiro = null;
-    for (const [chave, w] of palavras) {
-      w.classList.toggle("alvo", alvos.has(chave));
-      if (!primeiro && alvos.has(chave)) primeiro = w;
-    }
+    const primeiro = marcarAlvos(us[e.u] || []);
     const t0 = (us[e.u] || [])[0];
     if (t0) legendar(t0.f.id, t0.de);
     G.pintar(palavras, $("take"), chave());
     barra();
     endereco();
-    if (!rolar || !primeiro) return;
+    if (rolar && primeiro) rolarAte(primeiro);
+  }
+
+  function marcarAlvos(unidade) {
+    const alvos = new Set();
+    for (const t of unidade) for (let i = t.de; i < t.ate; i += 1) alvos.add(t.f.id + ":" + i);
+    let primeiro = null;
+    for (const [chave, w] of palavras) {
+      w.classList.toggle("alvo", alvos.has(chave));
+      primeiro = primeiro || (alvos.has(chave) ? w : null);
+    }
+    return primeiro;
+  }
+
+  function rolarAte(primeiro) {
     const r = primeiro.getBoundingClientRect();
     const teto = window.innerHeight - $("barra").offsetHeight - 60;
     if (r.top < 70 || r.bottom > teto) window.scrollTo({ top: window.scrollY + r.top - window.innerHeight * 0.3, behavior: "smooth" });
+  }
+
+  function textoDoPasso(passo, us, semSom) {
+    if (semSom) return "Say it freely: no audio in this step";
+    const conta = us.length > 1 ? " " + (e.u + 1) + " of " + us.length : "";
+    return passo.um + conta + " · " + segundos(us[e.u]).toFixed(1) + " s";
   }
 
   function barra() {
     const us = unidades(cena(), e.passo);
     const passo = PASSOS.find((p) => p.id === e.passo);
     const semSom = e.passo === "livre";
-    const tocando = Som.tocando();
-    $("tocar").textContent = tocando ? "■ Stop" : "▶ Play";
+    $("tocar").textContent = Som.tocando() ? "■ Stop" : "▶ Play";
     $("tocar").disabled = semSom;
     $("antes").disabled = semSom || e.u === 0;
     $("depois").disabled = semSom || e.u >= us.length - 1;
-    let texto = "Say it freely: no audio in this step";
-    if (!semSom) {
-      const conta = us.length > 1 ? " " + (e.u + 1) + " of " + us.length : "";
-      texto = passo.um + conta + " · " + segundos(us[e.u]).toFixed(1) + " s";
-    }
+    gravarBotao(semSom);
+    $("onde").textContent = e.aviso || G.texto() || textoDoPasso(passo, us, semSom);
+    $("onde").classList.toggle("erro", e.aviso !== "" || G.falhou());
+    $("curvas").href = T.curvas + "?f=" + encodeURIComponent(semSom ? frases(cena())[0].id : us[e.u][0].f.id);
+    botoes();
+  }
+
+  function gravarBotao(semSom) {
     $("gravar").textContent = G.fase() === "gravando" ? "■ Stop" : "● Record";
     $("gravar").disabled = semSom || G.fase() === "ouvindo";
     $("gravar").classList.toggle("gravando", G.fase() === "gravando");
-    $("onde").textContent = e.aviso || G.texto() || texto;
-    $("onde").classList.toggle("erro", e.aviso !== "" || G.falhou());
-    $("curvas").href = T.curvas + "?f=" + encodeURIComponent(semSom ? frases(cena())[0].id : us[e.u][0].f.id);
+  }
+
+  function botoes() {
     for (const b of document.querySelectorAll("[data-laco]")) b.setAttribute("aria-pressed", String(b.dataset.laco === e.laco));
     for (const b of document.querySelectorAll("[data-vel]")) b.setAttribute("aria-pressed", String(Number(b.dataset.vel) === e.vel));
     $("prosodia").setAttribute("aria-pressed", String(e.prosodia));
@@ -425,25 +443,32 @@
     if (n >= 0) e.cena = n;
     const passo = q.get("passo") || (q.get("e") === "ponto" ? "ponto" : "");
     if (PASSOS.some((p) => p.id === passo)) e.passo = passo;
+    unidadeDoEndereco(q, fid);
+  }
+
+  function unidadeDoEndereco(q, fid) {
     const us = unidades(cena(), e.passo);
     const u = fid ? us.findIndex((x) => x.some((t) => t.f.id === fid)) : Number(q.get("u") || 1) - 1;
     if (u >= 0 && u < us.length) e.u = u;
   }
 
+  const ATALHOS = {
+    " ": () => alternar(),
+    arrowleft: () => andar(-1),
+    arrowright: () => andar(1),
+    l: () => ajustar("laco", LACOS[(LACOS.indexOf(e.laco) + 1) % LACOS.length]),
+    s: () => ajustar("vel", e.vel === 1 ? 0.8 : 1),
+    m: () => ajustar("prosodia", !e.prosodia),
+    r: () => (e.passo === "livre" ? recomecar() : gravar()),
+  };
+
   function teclas(ev) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest("a, input, textarea")) return;
     const tecla = ev.key.toLowerCase();
     const passo = PASSOS[Number(tecla) - 1];
-    if (tecla === " ") alternar();
-    else if (tecla === "arrowleft") andar(-1);
-    else if (tecla === "arrowright") andar(1);
-    else if (tecla === "l") ajustar("laco", LACOS[(LACOS.indexOf(e.laco) + 1) % LACOS.length]);
-    else if (tecla === "s") ajustar("vel", e.vel === 1 ? 0.8 : 1);
-    else if (tecla === "m") ajustar("prosodia", !e.prosodia);
-    else if (tecla === "r" && e.passo === "livre") recomecar();
-    else if (tecla === "r") gravar();
-    else if (passo) trocarPasso(passo.id);
-    else return;
+    const acao = ATALHOS[tecla] || (passo && (() => trocarPasso(passo.id)));
+    if (!acao) return;
+    acao();
     ev.preventDefault();
   }
 

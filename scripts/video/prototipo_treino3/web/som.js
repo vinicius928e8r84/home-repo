@@ -1,4 +1,6 @@
 (function () {
+  const window = globalThis;
+  const { requestAnimationFrame, cancelAnimationFrame } = window;
   const RAMPA_S = 0.008;
   const ANTECEDENCIA_S = 0.06;
   let ctx = null;

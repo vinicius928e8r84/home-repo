@@ -1,4 +1,6 @@
 (function () {
+  const window = globalThis;
+  const { document } = window;
   const MIN_PX = 22;
   let faixa = null;
   let atual = null;
