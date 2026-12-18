@@ -3,12 +3,15 @@ import io
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
 from scripts.video import registro
 from scripts.video.gravar import base, texto, tomada, uso
+from scripts.video.test_gravar_arquivo import COM_FFMPEG
 from scripts.video.montar.exige_numpy import exige_numpy
 
 FRASES = [
@@ -195,6 +198,7 @@ class Comandos(unittest.TestCase):
         self.assertIn("sem túnel", saida)
         self.assertIn("REPROVADO", saida)
 
+    @COM_FFMPEG
     def test_checar_antes_com_obs_certo_e_teste_passa_e_registra(self):
         from scripts.video.gravar import midia_de_teste as m
         from scripts.video.test_gravar_ambiente import obs_certo
@@ -225,6 +229,60 @@ class Comandos(unittest.TestCase):
         achado = uso.guardar_tela(obs_certo(), destino)
         self.assertEqual(achado.estado, "ok")
         self.assertTrue(os.path.getsize(destino) > 100)
+
+    def rodar_sem_ffmpeg(self):
+        alvo = "scripts.video.test_gravar_tomada.Comandos.test_checar_antes_com_obs_certo_e_teste_passa_e_registra"
+        raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        resposta = subprocess.run([sys.executable, "-m", "unittest", alvo], cwd=raiz, env={**os.environ, "PATH": "/nonexistent"}, capture_output=True, text=True, check=False)
+        return resposta.returncode, resposta.stderr
+
+    def test_sem_ffmpeg_o_teste_que_o_usa_pula_em_vez_de_quebrar(self):
+        codigo, saida = self.rodar_sem_ffmpeg()
+        self.assertEqual(codigo, 0, saida)
+        self.assertIn("skipped=1", saida)
+
+    def rodar_tomada(self, *extras):
+        achados = [base.certo("x", "y")]
+        argv = ["checar-tomada", self.video, "--roteiro", self.roteiro, "--cena", "2", "--prosodia", self.mapa, "--intencao", "segura", *extras]
+        with mock.patch.object(tomada, "checar", return_value=(achados, None)) as checar, mock.patch.object(uso, "registrar", return_value=True) as grava:
+            self.rodar(argv)
+        return checar.call_args.args[0], grava
+
+    def test_threads_pedidas_a_mais_ficam_em_2_e_zero_vira_1(self):
+        for pedido, esperado in (("8", 2), ("2", 2), ("1", 1), ("0", 1)):
+            self.assertEqual(self.rodar_tomada("--tomada", "1", "--threads", pedido)[0]["threads"], esperado, pedido)
+
+    def test_terceira_tomada_entra_no_registro_e_a_quarta_nao(self):
+        parte = os.path.join(self.pasta, "parte")
+        self.assertEqual(self.rodar_tomada("--tomada", "3", "--parte", parte)[1].call_count, 1)
+        self.assertEqual(self.rodar_tomada("--tomada", "4", "--parte", parte)[1].call_count, 0)
+
+    def test_o_comando_se_reabre_numa_caixa_de_2g_com_nice_19_e_so_uma_vez(self):
+        argv = ["checar-tomada", "t.mp4"]
+        with mock.patch.dict(os.environ, {}, clear=False) as ambiente, mock.patch.object(uso.shutil, "which", return_value="/usr/bin/systemd-run"), mock.patch.object(uso.os, "execvpe") as executa:
+            ambiente.pop(uso.NA_CAIXA, None)
+            uso.na_caixa(argv)
+        comando, novo_ambiente = executa.call_args.args[1], executa.call_args.args[2]
+        self.assertEqual(comando[:4], ["systemd-run", "--user", "--scope", "-q"])
+        self.assertIn("MemoryMax=2G", comando)
+        self.assertEqual(comando[comando.index("nice") + 1:comando.index("nice") + 3], ["-n", "19"])
+        self.assertEqual(comando[-2:], argv)
+        self.assertEqual(novo_ambiente[uso.NA_CAIXA], "1")
+        with mock.patch.object(uso.os, "execvpe") as executa:
+            uso.na_caixa(argv)
+        executa.assert_not_called()
+
+
+class OrdemDasChecagens(unittest.TestCase):
+    def test_o_whisper_so_carrega_depois_das_checagens_baratas(self):
+        ordem = []
+        pedido = {"numero": 1, "arquivo": "a.mp4"}
+        baratas = lambda p: ordem.append("baratas") or [base.certo("b", "x")]
+        modelo_lento = mock.Mock(side_effect=lambda p: ordem.append("whisper") or (_ for _ in ()).throw(base.ErroDaGravacao("sem modelo")))
+        with mock.patch.object(tomada, "do_arquivo", baratas), mock.patch.object(tomada, "transcrever", modelo_lento):
+            achados, _ = tomada.checar(pedido)
+        self.assertEqual(ordem, ["baratas", "whisper"])
+        self.assertEqual([a.nome for a in achados], ["tomadas", "b", "transcricao"])
 
 
 if __name__ == "__main__":
