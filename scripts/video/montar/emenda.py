@@ -2,6 +2,8 @@ import numpy as np
 
 from scripts.video.montar.base import ErroDeMontagem
 
+SILENCIO_DIGITAL = -100.0
+
 
 def borda_do_tom(P, p, n):
     sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
@@ -61,6 +63,8 @@ def conferir_recorte(P, p, x, mic):
     quem = f"trecho {p['k'] + 1}, recorte por dentro"
     if m["sala"] is None:
         raise ErroDeMontagem(f"{quem}: nao ha silencio do original perto do recorte para comparar o volume do tom de sala")
+    if borda_do_tom(P, p, len(x))[0] < len(x) and m["tom"] <= SILENCIO_DIGITAL:
+        raise ErroDeMontagem(f"{quem}: o tom de sala que completa a folga esta em {m['tom']:.1f} dB, silencio digital (limite {SILENCIO_DIGITAL:.0f} dB)")
     if abs(max(m["tom"], tz.piso) - max(m["sala"], tz.piso)) > tz.volume + 1e-6:
         raise ErroDeMontagem(f"{quem}: o tom de sala que completa a folga esta em {m['tom']:.1f} dB e a sala em volta em {m['sala']:.1f} dB; "
                              f"a diferenca passa de {tz.volume:.0f} dB (som.tom_de_sala.volume) e o volume nao casa")
@@ -82,3 +86,36 @@ def coladas(segs, fps):
         juntas.append(segue and _inteira(ant, fps)[0] and _inteira(p, fps)[1])
     return list(zip(juntas, juntas[1:] + [False]))
 
+
+def borda_da_cabeca(P, p, n):
+    sr, fps = P.pd.quadro.amostragem, P.pd.quadro.fps
+    fim = min(n, max(0, int(round((p["tom_antes"] - p["f0"] / fps) * sr))))
+    larg = min(int(P.pd.som.tom_de_sala.transicao * sr), fim)
+    return fim - larg, larg
+
+
+def conferir_cabeca(P, p, x, mic):
+    f, tz = P.fontes[p["fonte"]], P.pd.som.tom_de_sala
+    i1, larg = borda_da_cabeca(P, p, len(x))
+    quem = f"trecho {p['k'] + 1}, recorte por dentro (cabeca)"
+    sala = sala_em_volta(f, p["tom_antes"], tz.raios[0])
+    if sala is None:
+        raise ErroDeMontagem(f"{quem}: nao ha silencio do original perto do recorte para comparar o volume do tom de sala")
+    tom = _nivel(x[:i1])
+    if i1 > 0 and tom <= SILENCIO_DIGITAL:
+        raise ErroDeMontagem(f"{quem}: o tom de sala que completa a cabeca esta em {tom:.1f} dB, silencio digital (limite {SILENCIO_DIGITAL:.0f} dB)")
+    if abs(max(tom, tz.piso) - max(sala, tz.piso)) > tz.volume + 1e-6:
+        raise ErroDeMontagem(f"{quem}: o tom de sala que completa a cabeca esta em {tom:.1f} dB e a sala em volta em {sala:.1f} dB; "
+                             f"a diferenca passa de {tz.volume:.0f} dB (som.tom_de_sala.volume) e o volume nao casa")
+    sala_d = max(degrau_da_sala(P, {**p, "tom": p["tom_antes"]}, mic), 10 ** (tz.piso / 20))
+    q = P.pd.quadro
+    a0 = (p["f0"] // 1) * (q.amostragem // q.fps) + i1
+    fala = _degrau(np.asarray(mic[a0:a0 + larg + 8 * int(tz.janela_fala * q.amostragem)], dtype=np.float32) / 32768)
+    d = np.abs(np.diff(x[max(0, i1 - 1):i1 + larg + 1]))
+    peso = np.concatenate([rampa(larg), [1.0]])[len(rampa(larg)) + 1 - len(d):]
+    aceitos = sala_d + peso * fala
+    k = int(np.argmax(d / aceitos)) if len(d) else 0
+    degrau, aceito = (float(d[k]), float(aceitos[k])) if len(d) else (0.0, sala_d)
+    if degrau > aceito * tz.clique + 1e-9:
+        raise ErroDeMontagem(f"{quem}: clique na emenda, um degrau de {degrau:.4f} entre duas amostras; a sala do original e a fala que entra ali aceitam {aceito:.4f} (som.tom_de_sala.clique)")
+    return {"tom": tom, "sala": sala, "emenda": degrau, "aceito": aceito}

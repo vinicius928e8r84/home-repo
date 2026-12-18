@@ -82,7 +82,14 @@
     {
      "id": "take-limpo",
      "issue": 221,
-     "teste": null
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/conferir/test_take_limpo.py::TakeLimpo.test_mutante_desligar_a_deteccao_de_repeticao_deixa_o_what_to_build_passar"
+    },
+    {
+     "id": "montar-recorte-interno",
+     "issue": null,
+     "teste": "scripts/video/montar/test_recorte_interno.py::CabecaCompletadaComTomDeSala.test_mutante_tom_de_sala_com_volume_que_nao_casa_ou_com_clique_reprova"
     },
     {
      "id": "montar-recorte-por-dentro",

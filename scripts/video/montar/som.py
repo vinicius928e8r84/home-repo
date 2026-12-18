@@ -4,7 +4,7 @@ import numpy as np
 
 from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
-from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_recorte, rampa
+from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_cabeca, conferir_recorte, rampa
 from scripts.video.montar.plano import plano
 from scripts.video.montar.sala import preencher_buracos, tom_de_sala
 from scripts.video.montar.tempo import inicio_das_cenas
@@ -75,7 +75,11 @@ def _cortar_o_microfone(P, segs):
     partes, forca = [], {}
     for p, colada in zip(segs, coladas(segs, P.pd.quadro.fps)):
         x = _peca_de_voz(P, {**p, "colada": colada}, mics[p["fonte"]])
-        if "tom" in p and P.trechos[p["k"]].get("recorte"):
+        if "tom_antes" in p and P.trechos[p["k"]].get("cortar"):
+            m = conferir_cabeca(P, p, x, mics[p["fonte"]])
+            dizer(f"recorte interno do trecho {p['k'] + 1}, cabeca: tom de sala em {m['tom']:.1f} dB, a sala em volta em {m['sala']:.1f} dB; "
+                  f"maior degrau na emenda {m['emenda']:.4f}, aceito {m['aceito']:.4f}")
+        if "tom" in p and (P.trechos[p["k"]].get("recorte") or P.trechos[p["k"]].get("cortar")):
             m = conferir_recorte(P, p, x, mics[p["fonte"]])
             dizer(f"recorte por dentro do trecho {p['k'] + 1}: tom de sala em {m['tom']:.1f} dB, a sala em volta em {m['sala']:.1f} dB; "
                   f"maior degrau na emenda {m['emenda']:.4f}, aceito {m['aceito']:.4f}")
