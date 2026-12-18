@@ -48,14 +48,32 @@ class MorfologiaIgualAoScipy(unittest.TestCase):
                 self.assertEqual(n, n_esperado)
                 self.assertEqual(set(zip(rot[m].tolist(), esperado[m].tolist())).__len__(), n)
 
-    def test_caixas_dos_objetos_sao_as_do_scipy(self):
+    def test_rotulos_e_caixas_saem_na_ordem_do_scipy_sem_ordenar(self):
         for semente in range(40):
             m = manchas(semente, densidade=0.2)
             for ligacao, estrutura in ((morfologia.QUATRO, None), (morfologia.OITO, np.ones((3, 3), bool))):
-                esperado = ndimage.find_objects(ndimage.label(m, structure=estrutura)[0])
-                _, caixas = morfologia.objetos(m, ligacao)
-                chave = lambda s: [(v.start, v.stop) for v in s]
-                self.assertEqual(sorted(map(chave, caixas)), sorted(map(chave, esperado)), (semente, ligacao))
+                rot_esperado, _ = ndimage.label(m, structure=estrutura)
+                esperado = ndimage.find_objects(rot_esperado)
+                rot, caixas = morfologia.objetos(m, ligacao)
+                self.assertTrue((rot == rot_esperado).all(), (semente, ligacao))
+                self.assertEqual(caixas, esperado, (semente, ligacao))
+
+    def test_mutante_dois_objetos_em_l_entrelacados_saem_na_ordem_do_primeiro_pixel(self):
+        m = np.zeros((30, 40), bool)
+        m[11:21, 10:12] = True
+        m[19:21, 10:30] = True
+        m[10:12, 14:35] = True
+        m[10:20, 33:35] = True
+        rot_esperado, n = ndimage.label(m, structure=np.ones((3, 3), bool))
+        rot, caixas = morfologia.objetos(m, morfologia.OITO)
+        self.assertTrue((rot == rot_esperado).all())
+        self.assertEqual(caixas, ndimage.find_objects(rot_esperado))
+        self.assertEqual(caixas[0][0].start, 10)
+
+    def test_mascara_toda_ligada_e_um_objeto_so(self):
+        rot, caixas = morfologia.objetos(np.ones((7, 9), bool), morfologia.OITO)
+        self.assertTrue((rot == 1).all())
+        self.assertEqual(caixas, [(slice(0, 7), slice(0, 9))])
 
     def test_sem_objeto_nao_devolve_caixa(self):
         _, caixas = morfologia.objetos(np.zeros((20, 20), bool), morfologia.OITO)

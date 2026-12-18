@@ -36,7 +36,13 @@ def rotular(mascara, ligacao):
 
 def objetos(mascara, ligacao):
     n, rot, estat, _ = cv2.connectedComponentsWithStats(bits(mascara), connectivity=ligacao)
-    return rot, [(slice(int(y), int(y + h)), slice(int(x), int(x + w))) for x, y, w, h in estat[1:, :4]]
+    posicoes = np.flatnonzero(rot)
+    _, primeiro = np.unique(rot.ravel()[posicoes], return_index=True)
+    ordem = np.argsort(posicoes[primeiro]) + 1
+    novo = np.zeros(n, np.int32)
+    novo[ordem] = np.arange(1, n)
+    estat = estat[np.r_[0, ordem]]
+    return novo[rot], [(slice(int(y), int(y + h)), slice(int(x), int(x + w))) for x, y, w, h in estat[1:, :4]]
 
 
 def lisos(s):
