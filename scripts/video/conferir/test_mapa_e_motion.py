@@ -22,8 +22,13 @@ def cena(**muda):
     return {**d, "no_plano": list(motions), "no_video": list(motions if no_video is None else no_video)}
 
 
+def com_abertura_e_fecho(cenas):
+    vazia = cena(revelacao=0, motions=())
+    return {0: vazia, **cenas, 99: vazia}
+
+
 def avaliar(cenas, removidas=()):
-    return mapa_e_motion.avaliar(cenas, TETO, set(removidas))
+    return mapa_e_motion.avaliar(com_abertura_e_fecho(cenas), TETO, set(removidas))
 
 
 def celulas(n=120):
@@ -78,6 +83,28 @@ class Cenas(unittest.TestCase):
         self.assertIn("40%", achados[0])
         self.assertEqual(avaliar({4: cena(cheio=0.38)})[0], [])
         self.assertEqual(avaliar({4: cena(cheio=0.4)})[0], [])
+
+    def test_cena_de_abertura_e_de_fecho_sem_nada_ficam_fora(self):
+        vazia = cena(revelacao=0, motions=())
+        self.assertEqual(mapa_e_motion.avaliar({1: vazia, 2: cena(), 3: vazia}, TETO, set()), ([], 1, 0))
+
+    def test_mutante_so_a_abertura_ou_so_o_fecho_fora_deixa_a_outra_reprovar(self):
+        self.assertFalse(mapa_e_motion.regras.experimental("mapa-e-motion"), "mapa-e-motion é dura desde que abertura e fecho ficam fora (#217)")
+        vazia = cena(revelacao=0, motions=())
+        for cenas in ({1: vazia, 2: cena(), 3: cena(), 4: vazia}, {1: vazia, 2: cena(), 3: vazia}):
+            self.assertEqual(mapa_e_motion.avaliar(cenas, TETO, set())[0], [])
+        achados = mapa_e_motion.avaliar({1: vazia, 2: vazia, 3: cena(), 4: vazia}, TETO, set())[0]
+        self.assertEqual(len(achados), 1)
+        self.assertIn("cena 2", achados[0])
+        achados = mapa_e_motion.avaliar({1: vazia, 2: cena(), 3: vazia, 4: vazia}, TETO, set())[0]
+        self.assertIn("cena 3", achados[0])
+
+    def test_mutante_pular_toda_cena_deixa_a_do_meio_sem_motion_passar(self):
+        achados = mapa_e_motion.avaliar({1: cena(), 2: cena(motions=()), 3: cena(), 4: cena(revelacao=0), 5: cena()}, TETO, set())[0]
+        self.assertEqual([a[:6] for a in achados], ["cena 2", "cena 4"])
+
+    def test_uma_cena_so_e_abertura_e_fecho_ao_mesmo_tempo(self):
+        self.assertEqual(mapa_e_motion.avaliar({1: cena(revelacao=0, motions=())}, TETO, set()), ([], 0, 0))
 
     def test_cena_que_nao_e_de_mapa_fica_de_fora(self):
         self.assertEqual(avaliar({1: cena(total=26.5, mapa=9.3, revelacao=0, motions=())}), ([], 0, 0))
@@ -166,25 +193,28 @@ class Conferir(unittest.TestCase):
     def test_lista_que_nao_fecha_fica_como_nao_medida(self):
         self.assertEqual(self.conferir(parte_com(), erro=ErroDeMontagem("x"))["estado"], "sem medida")
 
+    def test_relatorio_diz_que_abertura_e_fecho_ficam_fora(self):
+        self.assertIn("cena de abertura/fecho: fora (cenas 0 e 99)", self.conferir(parte_com(), com_abertura_e_fecho({2: cena()}))["texto"])
+
     def test_relatorio_reprova_e_passa(self):
-        self.assertEqual(self.conferir(parte_com(), {2: cena()})["estado"], "ok")
-        item = self.conferir(parte_com(), {2: cena(), 3: cena(motions=())})
-        self.assertEqual(item["estado"], "experimental")
+        self.assertEqual(self.conferir(parte_com(), com_abertura_e_fecho({2: cena()}))["estado"], "ok")
+        item = self.conferir(parte_com(), com_abertura_e_fecho({2: cena(), 3: cena(motions=())}))
+        self.assertEqual(item["estado"], "falha")
         self.assertIn("cena 3", item["detalhes"][0])
-        self.assertEqual(self.conferir(parte_com(), {2: cena(cheio=0.42)})["estado"], "experimental")
+        self.assertEqual(self.conferir(parte_com(), com_abertura_e_fecho({2: cena(cheio=0.42)}))["estado"], "falha")
         with mock.patch.object(mapa_e_motion.regras, "experimental", return_value=False):
-            self.assertEqual(self.conferir(parte_com(), {3: cena(motions=())})["estado"], "falha")
+            self.assertEqual(self.conferir(parte_com(), com_abertura_e_fecho({3: cena(motions=())}))["estado"], "falha")
 
     def test_remocao_do_dono_vem_do_aprovado(self):
         with mock.patch.object(mapa_e_motion.aprovado, "ler", return_value=SimpleNamespace(removidos=lambda: {"mapa-e-motion/cena-3"})):
-            item = self.conferir(parte_com(), {3: cena(motions=())}, aprovado="aprovado.json")
+            item = self.conferir(parte_com(), com_abertura_e_fecho({3: cena(motions=())}), aprovado="aprovado.json")
         self.assertEqual(item["estado"], "ok")
         self.assertIn("1 tirada(s)", item["texto"])
 
     def test_aprovado_que_nao_le_nao_remove_nada(self):
         with mock.patch.object(mapa_e_motion.aprovado, "ler", side_effect=ValueError("x")):
-            item = self.conferir(parte_com(), {3: cena(motions=())}, aprovado="aprovado.json")
-        self.assertEqual(item["estado"], "experimental")
+            item = self.conferir(parte_com(), com_abertura_e_fecho({3: cena(motions=())}), aprovado="aprovado.json")
+        self.assertEqual(item["estado"], "falha")
 
 
 if __name__ == "__main__":
