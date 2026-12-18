@@ -29,15 +29,17 @@ def sondar(arquivo):
 
 
 def comando_da_varredura(arquivo, destino):
+    c = TOMADA["camera_regiao"]
+    recorte = f"crop=iw*{c['largura']}:ih*{c['altura']}:iw*{c['x']}:ih*{c['y']}"
     grafo = (
-        f"[0:v]split=2[a][b];[a]blackdetect=d={TOMADA['preto_s']}:pix_th=0.1,"
-        f"freezedetect=n=-60dB:d={TOMADA['parado_s']}[x];"
+        f"[0:v]split=3[a][c][b];[a]blackdetect=d={TOMADA['preto_s']}:pix_th=0.1[x];"
+        f"[c]{recorte},freezedetect=n=-60dB:d={TOMADA['parado_s']}[z];"
         f"[b]fps=1/{PASSO_DA_AMOSTRA_S},scale={LARGURA_DA_AMOSTRA}:{ALTURA_DA_AMOSTRA},format=gray[y]"
     )
     return [
         "nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-threads", "2",
         "-i", arquivo, "-filter_complex", grafo,
-        "-map", "[x]", "-f", "null", "-", "-map", "[y]", "-f", "rawvideo", "-pix_fmt", "gray", destino,
+        "-map", "[x]", "-f", "null", "-", "-map", "[z]", "-f", "null", "-", "-map", "[y]", "-f", "rawvideo", "-pix_fmt", "gray", destino,
     ]
 
 
@@ -72,7 +74,7 @@ def sem_preto_nem_parado(varredura):
         return errado("preto", f"quadro preto em {quando}", "o OBS perdeu a fonte: confira a captura da janela e a câmera, e regrave")
     if parados:
         quando = ", ".join(f"{i:.1f} s por {d:.1f} s" for i, d in parados[:3])
-        return errado("parado", f"imagem parada em {quando}", "a captura travou ou o OBS congelou: reabra a fonte e regrave")
+        return errado("parado", f"câmera parada em {quando}", "a câmera travou ou o OBS congelou: reabra a fonte da câmera e regrave")
     return certo("imagem", "sem quadro preto nem imagem parada")
 
 

@@ -24,6 +24,7 @@
     "tomadas_maximas": 3,
     "preto_s": 0.3,
     "parado_s": 3.0,
+    "camera_regiao": {"x": 0.7, "y": 0.6, "largura": 0.3, "altura": 0.4},
     "sincronia_s": 0.04,
     "fim_das_faixas_s": 0.1,
     "tela_correlacao_minima": 0.5,
