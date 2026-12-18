@@ -1,0 +1,72 @@
+import importlib.util
+import unittest
+
+from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
+
+TEM_CV2 = importlib.util.find_spec("cv2") is not None and importlib.util.find_spec("scipy") is not None
+
+if (TEM_NUMPY and TEM_CV2) or NO_CI:
+    import numpy as np
+    from scipy import ndimage
+
+    from scripts.video.conferir import morfologia
+
+
+def manchas(semente, forma=(90, 130), densidade=0.5):
+    azar = np.random.default_rng(semente)
+    base = azar.random(forma) < densidade
+    return ndimage.binary_dilation(base, iterations=int(azar.integers(0, 3))) if semente % 3 else base
+
+
+def niveis(semente, forma=(90, 130)):
+    azar = np.random.default_rng(semente)
+    q = azar.integers(10, 14, forma).astype(np.uint8)
+    q[10:50, 20:90] = 12
+    q[60:80, 5:60] = azar.integers(0, 2) * 40 + 12
+    return q
+
+
+@unittest.skipUnless(TEM_CV2 or NO_CI, "precisa de opencv e scipy")
+@exige_numpy
+class MorfologiaIgualAoScipy(unittest.TestCase):
+    def test_erosao_dilatacao_abertura_e_fechamento_com_borda_zero(self):
+        for semente in range(30):
+            m = manchas(semente)
+            for forma in ((5, 5), (3, 9), (3, 3), (1, 7)):
+                est = np.ones(forma, bool)
+                self.assertTrue((morfologia.erodir(m, forma) == ndimage.binary_erosion(m, est, border_value=0)).all(), (semente, forma))
+                self.assertTrue((morfologia.dilatar(m, forma) == ndimage.binary_dilation(m, est, border_value=0)).all(), (semente, forma))
+                self.assertTrue((morfologia.abrir(m, forma) == ndimage.binary_opening(m, est)).all(), (semente, forma))
+                self.assertTrue((morfologia.fechar(m, forma) == ndimage.binary_closing(m, est, border_value=0)).all(), (semente, forma))
+
+    def test_rotulos_particionam_igual_ao_scipy_com_a_mesma_ligacao(self):
+        for semente in range(40):
+            m = manchas(semente, densidade=0.3)
+            for ligacao, estrutura in ((morfologia.QUATRO, None), (morfologia.OITO, np.ones((3, 3), bool))):
+                esperado, n_esperado = ndimage.label(m, structure=estrutura)
+                rot, n = morfologia.rotular(m, ligacao)
+                self.assertEqual(n, n_esperado)
+                self.assertEqual(set(zip(rot[m].tolist(), esperado[m].tolist())).__len__(), n)
+
+    def test_caixas_dos_objetos_sao_as_do_scipy(self):
+        for semente in range(40):
+            m = manchas(semente, densidade=0.2)
+            for ligacao, estrutura in ((morfologia.QUATRO, None), (morfologia.OITO, np.ones((3, 3), bool))):
+                esperado = ndimage.find_objects(ndimage.label(m, structure=estrutura)[0])
+                _, caixas = morfologia.objetos(m, ligacao)
+                chave = lambda s: [(v.start, v.stop) for v in s]
+                self.assertEqual(sorted(map(chave, caixas)), sorted(map(chave, esperado)), (semente, ligacao))
+
+    def test_sem_objeto_nao_devolve_caixa(self):
+        _, caixas = morfologia.objetos(np.zeros((20, 20), bool), morfologia.OITO)
+        self.assertEqual(caixas, [])
+
+    def test_lisos_como_maximo_igual_ao_minimo_da_vizinhanca(self):
+        for semente in range(30):
+            q = niveis(semente)
+            esperado = ndimage.maximum_filter(q, size=3) == ndimage.minimum_filter(q, size=3)
+            self.assertTrue((morfologia.lisos(q) == esperado).all(), semente)
+
+
+if __name__ == "__main__":
+    unittest.main()

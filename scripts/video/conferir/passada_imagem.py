@@ -1,3 +1,4 @@
+import re
 import subprocess
 
 import numpy as np
@@ -5,15 +6,9 @@ import numpy as np
 from scripts.video.conferir.base import FF, LIMITES
 
 LARGURA, ALTURA = 640, 360
+JANELA_S = 0.1
+FOLGA_S = 1e-6
 CASCATA = "haarcascade_frontalface_default.xml"
-
-
-def quadro(video, t):
-    cmd = FF + ["-ss", f"{max(t, 0.0):.3f}", "-i", str(video), "-an", "-frames:v", "1", "-vf", f"scale={LARGURA}:{ALTURA}:flags=area,format=gray", "-f", "rawvideo", "-"]
-    dados = subprocess.run(cmd, stdout=subprocess.PIPE, check=False).stdout
-    if len(dados) < LARGURA * ALTURA:
-        return None
-    return np.frombuffer(dados, np.uint8)[:LARGURA * ALTURA].reshape(ALTURA, LARGURA)
 
 
 def detector():
@@ -36,10 +31,28 @@ def recorte_do_canto(cinza):
     return cinza[int(ALTURA * lim["canto_y"]):, int(LARGURA * lim["canto_x"]):]
 
 
+def instantes_do_registro(texto):
+    return [float(v) for v in re.findall(r"pts_time:\s*(-?[0-9.]+)", texto)]
+
+
+def quadros_da_janela(video, ini, fim):
+    cmd = [a if a != "error" else "info" for a in FF] + ["-ss", f"{ini:.3f}", "-i", str(video), "-t", f"{fim - ini:.3f}", "-an", "-vf", f"showinfo,scale={LARGURA}:{ALTURA}:flags=area,format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]
+    feito = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    tamanho = LARGURA * ALTURA
+    n = len(feito.stdout) // tamanho
+    tempos = [ini + t for t in instantes_do_registro(feito.stderr.decode("utf-8", "replace"))]
+    return [(tempos[i], np.frombuffer(feito.stdout, np.uint8, tamanho, i * tamanho).reshape(ALTURA, LARGURA)) for i in range(min(n, len(tempos)))]
+
+
+def quadros_do_lado(video, ts):
+    ts = [round(max(t, 0.0), 3) for t in ts]
+    achados = quadros_da_janela(video, min(ts), max(ts) + JANELA_S)
+    return [next((q for t_q, q in achados if t_q >= t - FOLGA_S), None) for t in ts]
+
+
 def rosto_do_lado(video, ts, classe, achar):
     achados = []
-    for t in ts:
-        q = quadro(video, t)
+    for q in quadros_do_lado(video, ts):
         if q is None:
             continue
         r = achar(q if classe == "camera" else recorte_do_canto(q))

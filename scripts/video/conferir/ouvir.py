@@ -3,6 +3,7 @@ import os
 import wave
 
 from scripts.video import audio, fala, medir, prosodia, transcricao
+from scripts.video.conferir import cache
 from scripts.video.conferir.base import ErroDeConferencia, atraso_do_som, sondar
 
 
@@ -45,3 +46,11 @@ def medidas_do_ouvido(ouvido_, mapa, texto):
     opcoes = medir.Opcoes(0, 0.0, None, 2, (), texto, (), tuple(mapa))
     entrada = {"palavras": ouvido_["palavras"], "frases": ouvido_["frases"], "erro_acustico": ouvido_["erro_acustico"]}
     return medir.medidas_de([entrada], opcoes)
+
+
+def ouvido_guardado(video, mapa, op):
+    pasta = getattr(op, "cache", "")
+    if op.ouvido or not pasta:
+        return ouvido(video, mapa, op.threads, op.ouvido)
+    assinatura = cache.assinatura_do_codigo(transcricao, prosodia, medir, audio, fala)
+    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), assinatura), lambda: ouvir_o_video(video, mapa, op.threads))
