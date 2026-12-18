@@ -10,6 +10,7 @@ from scripts.video.montar import desenho
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.pecas import motion_cheio
 from scripts.video.montar.revelacao import revelacoes
+from scripts.video.montar.velocidade import saida
 
 NOME = "14 mapa e motion juntos em toda cena de mapa"
 FOLGA = 1e-6
@@ -23,10 +24,10 @@ def caixa_da_peca(P, e):
 
 
 def entradas_do_motion(P, m):
-    vel, q = P.pd.ritmo.velocidade, P.pd.quadro
+    q = P.pd.quadro
     todo = (0, 0, q.largura, q.altura)
-    entradas = [(m["a"] / vel, todo, float(m.get("fundido", 0.0)))] if m["painel"] else []
-    return entradas + [(e["t"] / vel, caixa_da_peca(P, e), float(e["dur"])) for e in m["els"]]
+    entradas = [(saida(P, m["a"]), todo, float(m.get("fundido", 0.0)))] if m["painel"] else []
+    return entradas + [(saida(P, e["t"]), caixa_da_peca(P, e), float(e["dur"])) for e in m["els"]]
 
 
 def mudou_na_area(im, caixa, janela, tamanho):

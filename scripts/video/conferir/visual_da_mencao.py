@@ -3,6 +3,7 @@ from scripts.video.conferir import animacao_aprovada, area_da_peca, nada_some
 from scripts.video.conferir.base import LIMITES, ErroDeConferencia, mmss
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.plano import plano
+from scripts.video.montar.velocidade import saida
 from scripts.video.montar.tempo import fim_das_cenas, inicio_das_cenas
 from scripts.video.roteiro import formas_do_texto
 
@@ -18,8 +19,7 @@ def cenas_em_segundos(P):
         inicio, fim = inicio_das_cenas(segs), fim_das_cenas(segs, P.pd.quadro.fps)
     except ErroDeMontagem as erro:
         raise ErroDeConferencia(f"não consegui montar o plano para achar as cenas: {erro}") from erro
-    vel = P.pd.ritmo.velocidade
-    return {cena: (inicio[cena] / vel, fim[cena] / vel) for cena in inicio}
+    return {cena: (saida(P, inicio[cena]), saida(P, fim[cena])) for cena in inicio}
 
 
 def cena_de(t, cenas):

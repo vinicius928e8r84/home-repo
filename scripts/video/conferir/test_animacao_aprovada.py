@@ -221,6 +221,20 @@ class DasPecas(unittest.TestCase):
         self.assertEqual(list(achadas), ["animacoes/x"])
         self.assertEqual((achadas["animacoes/x"][0]["a"], achadas["animacoes/x"][0]["b"], achadas["animacoes/x"][0]["els"][0]["t"]), (5.0, 10.0, 6.0))
 
+    def test_a_hora_da_peca_segue_a_velocidade_de_cada_trecho(self):
+        motion = {"nome": "m", "aprovado": "animacoes/x", "cena": 1, "a": 2.0, "b": 6.0, "painel": None, "els": [{"t": 5.0, "fim": 6.0, "dur": 0.3}]}
+        P = self.parte([motion])
+        P.trechos = [{"velocidade": 1.0}, {"velocidade": 0.5}]
+        P._fatias_de_velocidade = ([0.0, 4.0], [1.0, 0.5], [0.0, 4.0])
+        with mock.patch.object(animacao_aprovada, "plano", return_value=([], None)), \
+                mock.patch.object(animacao_aprovada, "revelacoes", return_value={2: {"ref": "r", "aprovado": "animacoes/mapa", "els": [{"t": 5.0}]}}), \
+                mock.patch.object(animacao_aprovada, "inicio_das_cenas", return_value={2: 2.0}), \
+                mock.patch.object(animacao_aprovada, "fim_das_cenas", return_value={2: 6.0}):
+            achadas = animacao_aprovada.pecas_declaradas(P)
+        m, r = achadas["animacoes/x"][0], achadas["animacoes/mapa"][0]
+        self.assertEqual((m["a"], m["b"], m["els"][0]["t"], m["els"][0]["fim"]), (2.0, 8.0, 6.0, 8.0))
+        self.assertEqual((r["a"], r["b"], r["els"][0]["t"]), (2.0, 8.0, 6.0))
+
     def test_a_revelacao_com_aprovado_vira_uma_peca_com_um_elemento_por_peca_do_mapa(self):
         revelacao = {"ref": "r", "aprovado": "animacoes/mapa", "els": [{"t": 3.0}, {"t": 6.0}]}
         with mock.patch.object(animacao_aprovada, "plano", return_value=([], None)), \
