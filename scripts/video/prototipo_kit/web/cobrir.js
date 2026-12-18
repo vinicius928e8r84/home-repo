@@ -1,4 +1,5 @@
 (function () {
+  const window = globalThis;
   const no = window.Marcas.no;
 
   function resumo(feitos, total) {
