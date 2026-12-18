@@ -83,22 +83,21 @@ def decibeis(valor):
 
 
 def energia_do_audio(video):
-    processo = subprocess.Popen(
-        ["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostdin", "-threads", FFMPEG_THREADS, "-i", video, "-vn", "-ac", "1",
-         "-ar", str(TAXA_DO_AUDIO), "-f", "s16le", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    comando = ["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostdin", "-threads", FFMPEG_THREADS, "-i", video, "-vn", "-ac", "1",
+               "-ar", str(TAXA_DO_AUDIO), "-f", "s16le", "-"]
     janela = int(TAXA_DO_AUDIO * JANELA_DO_AUDIO_S)
     niveis, resto = [], b""
-    while True:
-        bloco = processo.stdout.read(janela * 2 * 400)
-        if not bloco:
-            break
-        resto += bloco
-        usaveis = len(resto) // (janela * 2) * (janela * 2)
-        dados = np.frombuffer(resto[:usaveis], dtype=np.int16).astype(np.float32) / 32768
-        resto = resto[usaveis:]
-        if dados.size:
-            niveis += [decibeis(float(np.sqrt(np.mean(f ** 2)))) for f in dados.reshape(-1, janela)]
-    processo.wait()
+    with subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as processo:
+        while True:
+            bloco = processo.stdout.read(janela * 2 * 400)
+            if not bloco:
+                break
+            resto += bloco
+            usaveis = len(resto) // (janela * 2) * (janela * 2)
+            dados = np.frombuffer(resto[:usaveis], dtype=np.int16).astype(np.float32) / 32768
+            resto = resto[usaveis:]
+            if dados.size:
+                niveis += [decibeis(float(np.sqrt(np.mean(f ** 2)))) for f in dados.reshape(-1, janela)]
     return niveis
 
 

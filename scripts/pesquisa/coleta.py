@@ -11,6 +11,7 @@ YTDLP = os.environ.get("PESQUISA_YTDLP", "/home/factory/video-venv/bin/yt-dlp")
 PAUSA_S = float(os.environ.get("PESQUISA_PAUSA_S", "1.5"))
 ABAS = ("videos", "shorts", "streams")
 TEMPO_LIMITE_S = 900
+PAUSA_DA_LEGENDA_S = float(os.environ.get("PESQUISA_PAUSA_DA_LEGENDA_S", "20"))
 
 
 def base_da_url(url):
@@ -63,17 +64,28 @@ def listar_canal(url):
     return saida
 
 
+ESTADO = {"bloqueado": False}
+
+
 def legenda_do_video(video_id):
+    if ESTADO["bloqueado"]:
+        return None, "RequestBlocked (já bloqueado nesta rodada; sem insistir)"
     try:
         from youtube_transcript_api import (
+            RequestBlocked,
             YouTubeTranscriptApi,
             YouTubeTranscriptApiException,
         )
-
+    except ImportError:
+        return None, "ImportError"
+    try:
         trechos = YouTubeTranscriptApi().fetch(video_id, languages=["en"]).to_raw_data()
-    except (YouTubeTranscriptApiException, ImportError, OSError) as erro:
-        return None, f"{type(erro).__name__}"
-    time.sleep(PAUSA_S)
+    except RequestBlocked as bloqueio:
+        ESTADO["bloqueado"] = True
+        return None, type(bloqueio).__name__
+    except (YouTubeTranscriptApiException, OSError) as falha:
+        return None, type(falha).__name__
+    time.sleep(PAUSA_DA_LEGENDA_S)
     return trechos, None
 
 
