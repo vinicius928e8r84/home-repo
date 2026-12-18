@@ -14,7 +14,7 @@ PAROU = "ha violacao das regras do dono"
 
 def _P(*velocidades, base=1.09):
     pd = _padrao(ritmo__velocidade=base)
-    trechos = [{"i": i, "cena": 1, "tela": "camera", **({} if v is None else {"velocidade": v})} for i, v in enumerate(velocidades)]
+    trechos = [{"i": i, "cena": i + 1, "tela": "camera", **({} if v is None else {"velocidade": v})} for i, v in enumerate(velocidades)]
     return SimpleNamespace(pd=pd, trechos=trechos, cfg={}, nome="parte", arq_curto="parte.json", telas={})
 
 
@@ -24,13 +24,25 @@ class Velocidade(unittest.TestCase):
         P = _P(*velocidades)
         return aceleracao.julgar(aceleracao.velocidades(P), *aceleracao.limites(P))
 
+    def test_mutante_degrau_entre_vizinhos_da_mesma_cena(self):
+        from scripts.video.montar import aceleracao
+        vels = lambda *v: [(i + 1, 1, x) for i, x in enumerate(v)]
+        self.assertEqual(aceleracao.degraus_altos(vels(1.09, 1.17, 1.09), 0.08), [])
+        achados = aceleracao.degraus_altos(vels(1.09, 1.18), 0.08)
+        self.assertEqual(len(achados), 1)
+        self.assertIn("trechos 1 e 2 (cena 1)", achados[0])
+
+    def test_na_troca_de_cena_o_degrau_e_livre(self):
+        from scripts.video.montar import aceleracao
+        self.assertEqual(aceleracao.degraus_altos([(1, 1, 1.09), (2, 2, 1.3)], 0.08), [])
+
     def test_os_limites_do_dono_estao_no_padrao(self):
         from scripts.video.montar import aceleracao
-        self.assertEqual(aceleracao.limites(_P(1.09)), (1.3, 1.12))
+        self.assertEqual(aceleracao.limites(_P(1.09)), (1.3, 1.12, 0.08))
 
     def test_sem_o_campo_vale_a_base_do_padrao(self):
         from scripts.video.montar import aceleracao
-        self.assertEqual(aceleracao.velocidades(_P(None, 1.2, base=1.05)), [(1, 1, 1.05), (2, 1, 1.2)])
+        self.assertEqual(aceleracao.velocidades(_P(None, 1.2, base=1.05)), [(1, 1, 1.05), (2, 2, 1.2)])
 
     def test_trechos_na_base_e_um_acima_dentro_do_teto_passam(self):
         self.assertEqual(self.julgar(1.09, 1.09, 1.09, 1.3), [])
@@ -39,7 +51,7 @@ class Velocidade(unittest.TestCase):
     def test_mutante_um_trecho_a_1_31_reprova(self):
         achados = self.julgar(1.09, 1.09, 1.31, 1.09)
         self.assertEqual(len(achados), 1)
-        self.assertIn("trecho 3 (cena 1): 1.31 vez a gravação, teto 1.30", achados[0])
+        self.assertIn("trecho 3 (cena 3): 1.31 vez a gravação, teto 1.30", achados[0])
         self.assertEqual(len(self.julgar(1.3001, 1.09, 1.09)), 1)
 
     def test_mutante_tudo_a_1_30_reprova_pela_mediana(self):
@@ -101,7 +113,8 @@ class ParaAMontagem(unittest.TestCase):
         folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
         resto = mock.MagicMock()
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
-                  (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])))
+                  (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])),
+                  (regras, "regra_ritmo", ([], None, {"trechos": []})), (regras, "regra_cauda", ([], [], [])))
         with ExitStack() as pilha:
             pilha.enter_context(redirect_stdout(io.StringIO()))
             pilha.enter_context(redirect_stderr(io.StringIO()))
@@ -120,7 +133,7 @@ class ParaAMontagem(unittest.TestCase):
             fim = "gravou" if resto.video.call_count == 1 and resto.final.call_count == 1 else "nao gravou"
         except ErroDeMontagem as erro:
             fim = str(erro).split(":")[0]
-        return fim, codigo, texto.split("## Regra ")[-1]
+        return fim, codigo, next(x for x in texto.split("## Regra ") if x.startswith("6"))
 
     def test_mutante_aceleracao_acima_do_teto_ou_toda_no_teto_para_a_montagem(self):
         fim, codigo, regra = self._montar(1.09, 1.09, 1.3)
@@ -128,7 +141,7 @@ class ParaAMontagem(unittest.TestCase):
         self.assertIn("Nenhuma violação.", regra)
         fim, codigo, regra = self._montar(1.09, 1.09, 1.31)
         self.assertEqual((fim, codigo), (PAROU, 1))
-        self.assertIn("VIOLAÇÃO: trecho 3 (cena 1): 1.31 vez a gravação, teto 1.30", regra)
+        self.assertIn("VIOLAÇÃO: trecho 3 (cena 3): 1.31 vez a gravação, teto 1.30", regra)
         fim, codigo, regra = self._montar(1.3, 1.3, 1.3)
         self.assertEqual((fim, codigo), (PAROU, 1))
         self.assertIn("VIOLAÇÃO: a mediana dos 3 trechos é 1.30", regra)

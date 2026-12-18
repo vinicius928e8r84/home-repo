@@ -16,7 +16,7 @@ def _seg(k, t, dur, cena=1, **mais):
 
 def _P(motions=(), coberturas=()):
     telas = {"mapa": {"zoom": "dono"}, "camera": {"zoom": "quadro"}}
-    return SimpleNamespace(pd=_pd(), telas=telas, trechos=[{"tela": "mapa"}, {"tela": "camera"}], motions=list(motions), coberturas=list(coberturas))
+    return SimpleNamespace(pd=_pd(), telas=telas, trechos=[{"tela": "mapa"}, {"tela": "camera"}], motions=list(motions), coberturas=list(coberturas), palavras_do=lambda t: [])
 
 
 def _motion(painel=None, els=(), b=20.0):
