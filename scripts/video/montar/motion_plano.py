@@ -33,6 +33,26 @@ def hora(ctx, ref, onde):
     return t + float(r.get("depois", 0.0)) * velocidade_em(ctx.P, t)
 
 
+def _ruins(ctx, refs, onde):
+    ruins = []
+    for ref in refs:
+        try:
+            hora(ctx, ref, onde)
+        except ErroDeMontagem as erro:
+            ruins.append(str(erro))
+    return ruins
+
+
+def _refs_do_elemento(e):
+    deixa_do_elemento = {k: e[k] for k in ("na", "vez", "depois", "fim") if k in e}
+    return [deixa_do_elemento, *([e["sai"]] if e.get("sai") else []), *e.get("pulsos", []), *[r for r, _ in e.get("niveis", [])]]
+
+
+def _refs_da_janela(m):
+    de, ate = m.get("de", "@inicio"), m.get("ate", "@fim")
+    return [de, {"na": ate, "fim": True} if isinstance(ate, str) else {"fim": True, **ate}]
+
+
 def _expandir(elementos):
     out = []
     for e in elementos:
@@ -87,10 +107,26 @@ def resolver(P, m, contexto):
     pal, ini, fim, segs = contexto
     onde = m.get("nome") or f"da cena {m['cena']}"
     ctx = SimpleNamespace(pal=pal, cena=int(m["cena"]), P=P, pd=P.pd, a=None, b=None, segs=segs)
-    ctx.a, ctx.b = _janela(ctx, m, onde, (ini, fim))
-    if ctx.b <= ctx.a:
-        raise ErroDeMontagem(f"motion {onde}: a janela acaba antes de comecar ({ctx.a:.2f} a {ctx.b:.2f})")
-    els = [_elemento(ctx, e, m, onde) for e in _expandir(m.get("elementos", []))]
+    ctx.a, ctx.b = ini.get(ctx.cena), fim.get(ctx.cena)
+    if ctx.a is None:
+        raise ErroDeMontagem(f"motion {onde}: a cena {ctx.cena} nao esta no corte")
+    erros = _ruins(ctx, _refs_da_janela(m), onde)
+    if not erros:
+        ctx.a, ctx.b = _janela(ctx, m, onde, (ini, fim))
+        if ctx.b <= ctx.a:
+            erros.append(f"motion {onde}: a janela acaba antes de comecar ({ctx.a:.2f} a {ctx.b:.2f})")
+    janela_ok, els = not erros, []
+    for e in _expandir(m.get("elementos", [])):
+        ruins = _ruins(ctx, _refs_do_elemento(e), onde)
+        erros += ruins
+        if ruins or not janela_ok:
+            continue
+        try:
+            els.append(_elemento(ctx, e, m, onde))
+        except ErroDeMontagem as erro:
+            erros.append(str(erro))
+    if erros:
+        raise ErroDeMontagem("\n".join(erros))
     return {"nome": onde, "aprovado": declarado(m, onde), "cena": ctx.cena, "a": ctx.a, "b": ctx.b, "painel": m.get("painel"), "fundo": m.get("fundo", list(motion.CORES["fundo"])),
             "ancora": m.get("ancora"), "tela": m.get("tela"), "imagem": m.get("imagem"), "furo": m.get("furo_margem", [140, 30]), "fundido": float(m.get("fundido", 0.0)), "els": els}
 
@@ -124,6 +160,20 @@ def _marcar(P, segs):
             _marcar_um(s, mi, m, fps)
 
 
+def _resolver_todos(P, pedidos, contexto):
+    feitos, erros = [], []
+    for m in pedidos:
+        try:
+            feitos.append(resolver(P, m, contexto))
+        except ErroDeMontagem as erro:
+            erros += str(erro).splitlines()
+    if len(erros) == 1:
+        raise ErroDeMontagem(erros[0])
+    if erros:
+        raise ErroDeMontagem(f"{len(erros)} erros nos motions, todos de uma vez:\n" + "\n".join(f"  - {e}" for e in erros))
+    return feitos
+
+
 def animar(P, segs):
     P.motions = []
     pedidos = P.cfg.get("motions", [])
@@ -131,7 +181,7 @@ def animar(P, segs):
         return
     fps = P.pd.quadro.fps
     contexto = (palavras_em(P, segs), inicio_das_cenas(segs), fim_das_cenas(segs, fps), segs)
-    P.motions = [resolver(P, m, contexto) for m in pedidos]
+    P.motions = _resolver_todos(P, pedidos, contexto)
     _marcar(P, segs)
 
 

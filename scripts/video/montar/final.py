@@ -7,6 +7,7 @@ from scripts.video.montar.filtro import clipe_de
 from scripts.video.montar.plano import plano
 from scripts.video.montar.velocidade import saida, setpts_da_saida, uniforme
 from scripts.video.montar.video import na_janela
+from scripts.video.revisar import padrao as revisar_padrao
 
 FONTES = Path(__file__).resolve().parent.parent / "fontes-tipo"
 
@@ -71,4 +72,6 @@ def final(P, de=None, ate=None):
         raise ErroDeMontagem("falhou o final")
     tmp.replace(saida)
     conferir(P, saida)
+    if de is None:
+        dizer(revisar_padrao.aviso(saida))
     return saida

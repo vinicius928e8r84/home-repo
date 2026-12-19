@@ -115,7 +115,7 @@ class Processo:
 
 
 def comando_do_job(job, base, python, com_scope):
-    scope = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={job.mem}"] if com_scope else []
+    scope = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={job.mem}", "-p", "OOMPolicy=continue"] if com_scope else []
     app = [python, "-m", "scripts.video", *base, "--so", ",".join(job.so), "--fase", job.fase, "--paralelo", "1"]
     return [*scope, "nice", "-n", "19"], app
 
