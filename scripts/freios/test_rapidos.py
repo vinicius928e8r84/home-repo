@@ -60,6 +60,8 @@ class GanchoDoPush(unittest.TestCase):
         texto = (Path(RAIZ_PADRAO) / ".githooks" / "pre-push").read_text(encoding="utf-8")
         self.assertIn("freios.py --push", texto)
         self.assertNotIn("--tudo", texto)
+        self.assertNotIn("--so", texto)
+        self.assertNotIn("--sem", texto)
 
     def test_o_modo_push_roda_os_testes_rapidos_e_o_tudo_nao(self):
         push = principal.verificacoes_do_modo(argparse.Namespace(modo="push", so=[], sem_testes=False))
