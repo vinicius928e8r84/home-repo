@@ -8,7 +8,7 @@ python -m scripts.pesquisa.canais --atualizar
 python -m scripts.pesquisa.canais --baixados PASTA [--saida PASTA]
 ```
 
-A pasta de saída padrão é `/home/factory/video-dados/canais-ia/` (fora do git). Cada canal tem a lista (`lista-DATA.json`), o `estudo.json`, as folhas de miniaturas (`folha-melhores.jpg`, `folha-piores.jpg`) e, por vídeo amostrado, `amostras/<id>/analise.json`. `canais.json` guarda os canais estudados; `--atualizar` os lê, baixa as listas de novo e escreve `semana-DATA.md` com os vídeos novos e os que mais ganharam visão.
+A pasta de saída padrão é `/home/factory/video-dados/canais-ia/` (fora do git). Cada canal tem a lista (`lista-DATA.json`), o `estudo.json`, as folhas de miniaturas (`folha-melhores.jpg`, `folha-piores.jpg`) e, por vídeo amostrado, `amostras/<id>/analise.json`. `canais.json` guarda os canais estudados; `--atualizar` os lê, baixa as listas de novo e escreve `semana-DATA.md` com os vídeos novos, os que mais ganharam visão, os canais bloqueados na lista e quantas legendas o YouTube bloqueou.
 
 `--baixados PASTA` analisa vídeos que já foram baixados em outra máquina (o YouTube bloqueia a VPS), sem falar com o YouTube. A pasta tem uma subpasta por canal com `<id>.vtt` (legenda) e `<id>.mp4`; o resultado vai para `<saida>/<canal>/amostras/<id>/analise.json`. Se `<saida>/<canal>/lista-DATA.json` existir, os títulos vêm dela. Vídeo sem legenda ou sem `.mp4` fica com `erro` no campo correspondente e o comando avisa quais.
 

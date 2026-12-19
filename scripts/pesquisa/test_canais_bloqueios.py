@@ -60,7 +60,7 @@ class TestCanaisComBloqueio(unittest.TestCase):
         bloqueio = subprocess.CompletedProcess([], 1, "", "ERROR: Sign in to confirm you’re not a bot")
         with tempfile.TemporaryDirectory() as pasta, mock.patch.object(coleta, "rodar", return_value=bloqueio):
             codigo, texto = executar(["https://www.youtube.com/@x/videos", "--saida", pasta])
-            self.assertEqual(sorted(os.listdir(pasta)), ["canais.json"])
+            self.assertEqual(sorted(n for n in os.listdir(pasta) if not n.startswith("semana-")), ["canais.json"])
         self.assertEqual(codigo, 1)
         self.assertIn("bloqueou", texto)
 
@@ -70,6 +70,19 @@ class TestCanaisComBloqueio(unittest.TestCase):
             codigo, texto = executar(["u", "--saida", pasta])
         self.assertEqual(codigo, 0)
         self.assertIn("legenda bloqueada pelo YouTube em 2 vídeos: a1, b2", texto)
+
+    def test_semana_diz_quais_canais_e_quantas_legendas_foram_bloqueados(self):
+        efeitos = [coleta.ListaBloqueada("bloqueio"), resultado_do_canal("bom", ["a1", "b2", "c3"])]
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(canais, "estudar_canal", side_effect=efeitos):
+            executar(["https://y/@ruim", "https://y/@bom", "--saida", pasta])
+            arquivos = [n for n in os.listdir(pasta) if n.startswith("semana-")]
+            self.assertEqual(len(arquivos), 1)
+            with open(os.path.join(pasta, arquivos[0]), encoding="utf-8") as arquivo:
+                texto = arquivo.read()
+        self.assertIn("canais bloqueados na lista: 1", texto)
+        self.assertIn("https://y/@ruim", texto)
+        self.assertIn("legendas bloqueadas: 3", texto)
+        self.assertIn("bom: 3", texto)
 
     def test_bloqueadas_acha_so_os_bloqueios(self):
         feitos = [{"id": "a", "legenda": {"erro": "RequestBlocked"}}, {"id": "b", "legenda": {"erro": "RequestBlocked (já bloqueado nesta rodada; sem insistir)"}},

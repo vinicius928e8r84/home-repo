@@ -21,6 +21,10 @@ class TestEstatistica(unittest.TestCase):
         self.assertGreaterEqual(achado[0]["relativo"], 3)
         self.assertEqual(len(estudo["outliers"]), 1)
 
+    def test_janela_usa_6_antes_e_6_depois_sem_o_proprio(self):
+        longos = [video(i, 99999) for i in range(3)] + [video(10 + i, 1000) for i in range(6)] + [video(20, 7)] + [video(30 + i, 5000) for i in range(6)] + [video(40 + i, 99999) for i in range(3)]
+        self.assertEqual(estatistica.mediana_do_periodo(9, longos), 3000)
+
     def test_curtos_ficam_fora_dos_longos(self):
         videos = [video(i, 1000) for i in range(20)] + [video(99, 9, duracao=30, aba="shorts")]
         estudo = estatistica.estudar({"videos": videos})

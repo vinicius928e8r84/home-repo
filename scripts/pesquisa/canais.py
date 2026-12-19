@@ -100,7 +100,7 @@ def main(argumentos):
 
 
 def estudar_todos(urls, opcoes):
-    relatorio, falhas = [], []
+    relatorio, falhas, bloqueadas = [], [], {}
     for url in urls:
         try:
             resultado = estudar_canal(url, opcoes["saida"], opcoes)
@@ -110,9 +110,13 @@ def estudar_todos(urls, opcoes):
             continue
         escrever(f"{resultado['canal']}: {resultado['n_longos']} vídeos longos em {resultado['pasta']}")
         if resultado["legenda_bloqueada"]:
+            bloqueadas[resultado["canal"]] = resultado["legenda_bloqueada"]
             escrever(f"AVISO: legenda bloqueada pelo YouTube em {len(resultado['legenda_bloqueada'])} vídeos: {', '.join(resultado['legenda_bloqueada'])}")
         if resultado["diferenca"]:
             relatorio.append(semana.texto_da_semana(resultado["canal"], resultado["diferenca"]))
+    bloqueios = semana.texto_dos_bloqueios(falhas, bloqueadas)
+    if bloqueios:
+        relatorio.append(bloqueios)
     if relatorio:
         with open(os.path.join(opcoes["saida"], f"semana-{date.today().isoformat()}.md"), "w", encoding="utf-8") as arquivo:
             arquivo.write("\n\n".join(relatorio) + "\n")

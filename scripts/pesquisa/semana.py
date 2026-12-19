@@ -43,3 +43,16 @@ def texto_da_semana(canal, diferenca):
     linhas += [f"  - {v['titulo']} ({v['views']} views)" for v in diferenca["novos"][:5]]
     linhas += [f"- ganho: {g['titulo']} +{g['ganho']} views (x{g['fator']})" for g in diferenca["maiores_ganhos"][:3]]
     return "\n".join(linhas)
+
+
+def texto_dos_bloqueios(falhas, legenda_bloqueada):
+    linhas = []
+    if falhas:
+        linhas.append(f"## Bloqueios\n- canais bloqueados na lista: {len(falhas)}")
+        linhas += [f"  - {url}" for url in falhas]
+    if legenda_bloqueada:
+        total = sum(len(ids) for ids in legenda_bloqueada.values())
+        cabecalho = [] if linhas else ["## Bloqueios"]
+        linhas += cabecalho + [f"- legendas bloqueadas: {total}"]
+        linhas += [f"  - {canal}: {len(ids)}" for canal, ids in legenda_bloqueada.items()]
+    return "\n".join(linhas)
