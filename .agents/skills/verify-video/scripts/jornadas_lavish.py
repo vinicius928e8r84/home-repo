@@ -1,0 +1,178 @@
+import json
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+import jornada
+
+VOTAR = ("scripts/video/dados_de_teste/votar/unico.html", "scripts/video/dados_de_teste/votar/quadro.html", "scripts/video/dados_de_teste/votar/audio.html")
+
+
+def video_com_som(destino, segundos=8, tom=440):
+    entrada = ["-f", "lavfi", "-i", f"testsrc=size=640x360:rate=30:duration={segundos}", "-f", "lavfi", "-i", f"sine=frequency={tom}:duration={segundos}"]
+    codec = ["-c:v", "libvpx", "-b:v", "300k", "-c:a", "libopus", "-shortest", str(destino)]
+    return subprocess.run(["ffmpeg", "-v", "error", "-y", *entrada, *codec], check=False).returncode == 0
+
+
+def sessao_do_lavish(saida):
+    achou = re.search(r"/session/([0-9a-f]+)", saida)
+    return achou.group(1) if achou else None
+
+
+def quadro_com(pagina, seletor):
+    for _ in range(80):
+        for quadro in pagina.frames:
+            try:
+                if quadro.locator(seletor).count():
+                    return quadro
+            except Exception:
+                pass
+        time.sleep(0.5)
+    raise AssertionError(f"{seletor} não apareceu em nenhum quadro da sessão do Lavish")
+
+
+def estado_do_lavish(corrida):
+    arquivo = Path(corrida["raiz"]) / "lavish-estado" / "state.json"
+    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.is_file() else {}
+
+
+def pedidos_enviados(corrida, etiqueta):
+    achados = []
+    for sessao in estado_do_lavish(corrida).get("sessions", {}).values():
+        achados += [(sessao.get("file"), p) for p in sessao.get("prompts", []) if p.get("tag") == etiqueta]
+    return achados
+
+
+def preparar_videos(j, trabalho):
+    novo, antes = trabalho / "parte-1-v2.webm", trabalho / "parte-1-v1.webm"
+    j.exigir(video_com_som(novo, tom=440) and video_com_som(antes, tom=880), "ffmpeg gerou as duas versões de 8 s com imagem e som")
+    (trabalho / "ouvido.json").write_text(json.dumps([{"w": "hello", "s": 0.5, "e": 1.0}, {"w": "world", "s": 1.2, "e": 1.8}]), encoding="utf-8")
+    return novo, antes
+
+
+def tocar_e_medir(j, pagina, quadro):
+    quadro.locator("body").click(position={"x": 5, "y": 5})
+    quadro.locator("body").press("Space")
+    pagina.wait_for_timeout(1800)
+    medida = quadro.evaluate("(() => { const v = document.getElementById('video-new'); return {paused: v.paused, t: v.currentTime, muted: v.muted, volume: v.volume, audio: v.webkitAudioDecodedByteCount, video: v.webkitVideoDecodedByteCount}; })()")
+    j.efeito("reproducao", medida)
+    j.exigir(not medida["paused"] and medida["t"] > 0.5, "Space toca o vídeo e o tempo anda", medida)
+    j.exigir(not medida["muted"] and medida["volume"] > 0 and medida["audio"] > 0, "o áudio foi decodificado de verdade e não está mudo", medida)
+    quadro.locator("body").press("Space")
+    j.exigir(quadro.evaluate("document.getElementById('video-new').paused"), "Space de novo pausa")
+
+
+def escrever_nota(j, pagina, quadro, texto):
+    quadro.locator("body").press("n")
+    quadro.type("#editor-texto", texto)
+    caixa = quadro.locator("#camada").bounding_box()
+    pagina.mouse.move(caixa["x"] + caixa["width"] * 0.25, caixa["y"] + caixa["height"] * 0.25)
+    pagina.mouse.down()
+    pagina.mouse.move(caixa["x"] + caixa["width"] * 0.5, caixa["y"] + caixa["height"] * 0.4)
+    pagina.mouse.move(caixa["x"] + caixa["width"] * 0.75, caixa["y"] + caixa["height"] * 0.5)
+    pagina.mouse.up()
+    j.foto(pagina, "nota-aberta-com-caixa")
+    j.exigir("1 note not sent" == quadro.inner_text("#nao-enviadas"), "o selo diz 1 note not sent antes do envio", quadro.inner_text("#nao-enviadas"))
+    quadro.press("#editor-texto", "Enter")
+
+
+def revisar(j, corrida):
+    trabalho = jornada.pasta_limpa(corrida, "revisar")
+    shutil.rmtree(Path(corrida["raiz"]) / "video-dados" / "retro-respostas", ignore_errors=True)
+    (Path(corrida["raiz"]) / "video-dados" / "retro-respostas").mkdir(parents=True)
+    novo, antes = preparar_videos(j, trabalho)
+    env = jornada.ambiente_da_corrida(corrida)
+    j.comando("entregar-antes-da-pagina", [jornada.PYTHON, "-m", "scripts.video", "entregar", str(novo)], cwd=trabalho, env=env, esperado=(1, 2))
+    aberto = j.comando("revisar", [jornada.PYTHON, "-m", "scripts.video", "revisar", str(novo), "--antes", str(antes), "--palavras", str(trabalho / "ouvido.json")], cwd=trabalho, env=env, timeout=180)
+    sessao = sessao_do_lavish(aberto.stdout)
+    j.exigir(sessao, "o revisar abriu uma sessão no Lavish próprio", aberto.stdout[-300:])
+    url = f"http://127.0.0.1:{corrida['portas']['lavish']}/session/{sessao}"
+    j.efeito("url", url)
+    with sync_playwright() as p:
+        navegador = jornada.navegador(p)
+        pagina = navegador.new_context(viewport={"width": 1500, "height": 950}).new_page()
+        pagina.set_default_timeout(10000)
+        pagina.goto(url)
+        quadro = quadro_com(pagina, "#enviar")
+        quadro.wait_for_function("window.R && R.notas && document.getElementById('video-new').readyState >= 2 && document.getElementById('video-old').readyState >= 2", timeout=30000)
+        j.foto(pagina, "pagina-aberta")
+        tocar_e_medir(j, pagina, quadro)
+        j.foto(pagina, "depois-de-tocar")
+        antes_da_troca = quadro.evaluate("document.body.className + '|' + (document.getElementById('video-old').offsetParent !== null)")
+        quadro.locator("body").press("o")
+        pagina.wait_for_timeout(300)
+        depois = quadro.evaluate("document.body.className + '|' + (document.getElementById('video-old').offsetParent !== null)")
+        j.exigir(antes_da_troca != depois, "O troca para a versão anterior", (antes_da_troca, depois))
+        quadro.locator("body").press("o")
+        escrever_nota(j, pagina, quadro, "nota da prova verify-video: a cena engasga aqui")
+        quadro.click("#enviar")
+        pagina.wait_for_timeout(2500)
+        j.foto(pagina, "depois-do-envio")
+        j.exigir(not quadro.locator("#nao-enviadas").is_visible(), "o selo some depois do Send notes")
+        navegador.close()
+    enviados = pedidos_enviados(corrida, "video-review")
+    j.efeito("pedidos_no_state_json", [{"arquivo": a, "inicio": p.get("prompt", "")[:300]} for a, p in enviados])
+    texto = enviados[-1][1].get("prompt", "") if enviados else ""
+    j.exigir(enviados and "nota da prova verify-video" in texto and "parte-1-v2.webm" in texto, "o state.json do Lavish guarda a nota enviada com o nome do vídeo", texto[:200])
+    guardado = j.comando("revisar-guardar", [jornada.PYTHON, "-m", "scripts.video", "revisar", str(novo), "--guardar"], cwd=trabalho, env=env)
+    arquivos = sorted((Path(corrida["raiz"]) / "video-dados" / "retro-respostas").glob("feedback-dono-parte-1-v2-*.md"))
+    j.exigir(arquivos and "nota da prova verify-video" in arquivos[-1].read_text(encoding="utf-8"), "o --guardar gravou o feedback-dono na pasta de dados da corrida", guardado.stdout[-200:])
+    if arquivos:
+        shutil.copy(arquivos[-1], j.pasta / "feedback-guardado.md")
+    j.comando("entregar-depois-da-pagina", [jornada.PYTHON, "-m", "scripts.video", "entregar", str(novo)], cwd=trabalho, env=env, esperado=0)
+
+
+def votar_na_pagina(j, pagina, nome):
+    itens = json.loads(pagina.locator("[data-voto-itens]").first.get_attribute("data-voto-itens"))
+    for _ in range(len(itens) + 2):
+        opcoes = pagina.locator("[data-voto-opcao]:visible:enabled")
+        if not opcoes.count():
+            break
+        opcoes.first.click()
+        for atributo in ("data-voto-avancar", "data-voto-concluir"):
+            botao = pagina.locator(f"[{atributo}]:visible:enabled")
+            if botao.count():
+                botao.first.click()
+        pagina.wait_for_timeout(150)
+    resumo = pagina.locator("[data-voto-resumo]:visible").first
+    texto = resumo.input_value() if resumo.evaluate("e => 'value' in e") else resumo.inner_text()
+    j.exigir(all(item in texto for item in itens), f"{nome}: o resumo traz cada item votado", texto[:200])
+    return texto
+
+
+def voto(j, corrida):
+    codigo = Path(corrida["codigo"])
+    env = jornada.ambiente_da_corrida(corrida)
+    paginas = [str(codigo / p) for p in VOTAR]
+    j.comando("votar-as-tres-formas", [jornada.PYTHON, "-m", "scripts.video.votar", *paginas], env=env, esperado=0)
+    quebrada = jornada.pasta_limpa(corrida, "voto") / "quebrada.html"
+    quebrada.write_text("<style>[data-voto-resumo], #fim, #final {display:none !important}</style>" + (codigo / VOTAR[1]).read_text(encoding="utf-8"), encoding="utf-8")
+    j.comando("votar-pagina-que-esconde-o-resumo", [jornada.PYTHON, "-m", "scripts.video.votar", str(quebrada)], env=env, esperado=1)
+    with sync_playwright() as p:
+        navegador = jornada.navegador(p)
+        for caminho in paginas[1:]:
+            nome = Path(caminho).stem
+            pagina = navegador.new_context(viewport={"width": 1200, "height": 900}).new_page()
+            pagina.set_default_timeout(8000)
+            pagina.goto(Path(caminho).as_uri())
+            j.foto(pagina, f"{nome}-aberta")
+            votar_na_pagina(j, pagina, nome)
+            j.foto(pagina, f"{nome}-resumo")
+        navegador.close()
+    aberto = j.comando("lavish-abre-pagina-de-voto", ["npx", "-y", "lavish-axi", paginas[1]], env=env, timeout=120)
+    sessao = sessao_do_lavish(aberto.stdout)
+    j.exigir(sessao, "o Lavish próprio abriu a página de voto", aberto.stdout[-200:])
+    if sessao:
+        with sync_playwright() as p:
+            navegador = jornada.navegador(p)
+            pagina = navegador.new_context(viewport={"width": 1300, "height": 900}).new_page()
+            pagina.set_default_timeout(10000)
+            pagina.goto(f"http://127.0.0.1:{corrida['portas']['lavish']}/session/{sessao}")
+            quadro = quadro_com(pagina, "[data-voto-itens]")
+            votar_na_pagina(j, quadro, "quadro-no-lavish")
+            j.foto(pagina, "quadro-no-lavish")
+            navegador.close()
