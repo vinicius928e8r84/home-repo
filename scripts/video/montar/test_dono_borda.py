@@ -1,5 +1,4 @@
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar.exige_numpy import exige_numpy
