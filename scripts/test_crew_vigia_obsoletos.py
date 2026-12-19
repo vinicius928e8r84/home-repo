@@ -32,22 +32,25 @@ class RevisaoNaoTemPr(VigiaCase):
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.assertEqual(self.rodada(), [])
 
-    def test_relatorio_que_diz_sem_pr_a_pedido_nao_acorda(self):
-        meta = self.add_worker(type="implement")
-        with open(meta["report"], "w", encoding="utf-8") as f:
-            f.write("**Resultado**: feito, sem PR como pedido")
+    def test_pedido_que_diz_sem_pr_nao_acorda(self):
+        self.add_worker(type="implement", request="Só a análise, sem PR.")
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.assertEqual(self.rodada(), [])
 
-    def test_relatorio_de_implementacao_que_nao_diz_sem_pr_acorda(self):
-        meta = self.add_worker(type="implement")
+    def test_pedido_em_ingles_que_diz_no_pr_nao_acorda(self):
+        self.add_worker(type="implement", request="Write the analysis. No PR.")
+        self.add_events([dict(kind="report_written", worker="t-job")])
+        self.assertEqual(self.rodada(), [])
+
+    def test_relatorio_que_diz_ainda_sem_pr_com_pedido_normal_acorda(self):
+        meta = self.add_worker(type="implement", request="Implemente o item e abra a PR.")
         with open(meta["report"], "w", encoding="utf-8") as f:
-            f.write("**Resultado**: feito")
+            f.write("**Resultado**: parcial, ainda sem PR")
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.assertIn("relatório sem PR: t-job", self.rodada()[0])
 
-    def test_relatorio_de_implementacao_sem_pr_continua_acordando(self):
-        self.add_worker(type="implement")
+    def test_relatorio_de_implementacao_sem_pedido_de_sem_pr_acorda(self):
+        self.add_worker(type="implement", request="Implemente o item.")
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.assertIn("relatório sem PR: t-job", self.rodada()[0])
 
