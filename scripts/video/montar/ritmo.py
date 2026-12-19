@@ -7,6 +7,11 @@ from scripts.video.montar.base import dizer
 
 FOLGA_DO_ALVO = 5
 PISO_DE_TUDO = 1.0
+EPSILON = 1e-9
+
+
+def cabe(ppm, velocidade, teto):
+    return ppm * velocidade <= teto + EPSILON
 
 
 def _grupo(P, t):
@@ -39,7 +44,7 @@ def _por_trecho(P, velocidades):
 
 def _acima_do_teto(P, vels):
     teto = LIMITES["fala"]["ppm_maximo"]
-    return [(t, v, p) for t, v, p in zip(P.trechos, vels, _por_trecho(P, vels)) if p is not None and p > teto + 1e-9]
+    return [(t, v, p) for t, v, p in zip(P.trechos, vels, _por_trecho(P, vels)) if p is not None and not p <= teto + EPSILON]
 
 
 def _frase(t, v, p, teto):
@@ -125,10 +130,19 @@ def _suavizar(v, cenas, degrau, pisos):
     return v
 
 
+def _maior_que_cabe(ppm, teto_ppm):
+    n = int(teto_ppm / ppm * 100)
+    while cabe(ppm, (n + 1) / 100, teto_ppm):
+        n += 1
+    while n > 0 and not cabe(ppm, n / 100, teto_ppm):
+        n -= 1
+    return n
+
+
 def _piso_do_trecho(ppm, base, teto_ppm):
-    if ppm is None or ppm * base <= teto_ppm + 1e-9:
+    if ppm is None or cabe(ppm, base, teto_ppm):
         return _centesimos(base)
-    return max(_centesimos(PISO_DE_TUDO), _centesimos(teto_ppm / ppm))
+    return max(_centesimos(PISO_DE_TUDO), _maior_que_cabe(ppm, teto_ppm))
 
 
 def velocidades_propostas(P):
