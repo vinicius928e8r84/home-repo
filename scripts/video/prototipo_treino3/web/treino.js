@@ -427,7 +427,7 @@
     $("bloco").textContent = "Block " + T.bloco;
     $("sobre").textContent = "Scene " + c.cena + " · " + c.pontos.length + " points · " + c.palavras + " words · " + Math.round(c.segundos) + " s in the model";
     $("titulo").textContent = c.titulo;
-    window.Legenda.montar($("legenda"));
+    window.Legenda.montar($("faixa-frase"));
     abas();
     escada();
     palco();
