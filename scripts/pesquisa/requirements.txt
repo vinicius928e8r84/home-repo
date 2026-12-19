@@ -1,0 +1,5 @@
+yt-dlp==2026.12.12
+youtube-transcript-api==1.2.6
+pillow==13.0.0
+numpy==2.5.5
+opencv-python-headless~=4.13.0
