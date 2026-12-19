@@ -35,7 +35,7 @@ class Fatias(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.mkdtemp()
         os.makedirs(os.path.join(self.pasta, "voz"))
-        for nome in ("a", "n", "e", "m"):
+        for nome in ("a", "b", "n", "e", "m"):
             open(os.path.join(self.pasta, "voz", nome + ".mp3"), "wb").close()
 
     def achados(self, f, esperadas=None, energia=None):
@@ -62,7 +62,7 @@ class Fatias(unittest.TestCase):
         g = fatias.gerar(frase())
         self.assertTrue(all(0 <= f["ini"] < f["fim"] <= frase()["cortes"][-1] for tipo in g.values() for f in tipo))
         outra = frase(id="c10-p1-f2", texto="Other words.")
-        achados = fatias.conferir(dados(frase(), outra), [(10, "c10-p1", TEXTO)], self.pasta)
+        achados = fatias.conferir(dados(frase(), outra), [(10, "c10-p1", TEXTO)], self.pasta, lambda caminho: curva(frase()))
         self.assertIn("o mesmo áudio", " ".join(a.detalhe for a in achados))
 
     def test_mutante_sem_audio_reprova(self):
@@ -93,7 +93,7 @@ class Fatias(unittest.TestCase):
         self.assertEqual(fatias_corte.cortes_em_voz(frase(), tempos, fundo), [3])
 
     def test_frase_do_mapa_que_junta_duas_do_dados_passa(self):
-        outra = frase(texto="Second one is here.", palavras=frase()["palavras"][:4], cortes=frase()["cortes"][:5], mapa={"blocos": ["Second one is here."]})
+        outra = frase(audio="voz/b.mp3", texto="Second one is here.", palavras=frase()["palavras"][:4], cortes=frase()["cortes"][:5], mapa={"blocos": ["Second one is here."]})
         achados = fatias.conferir(dados(frase(), outra), [(10, "c10-p1", TEXTO + " Second one is here.")], self.pasta, lambda caminho: curva(frase()))
         self.assertEqual(achados, [])
 
