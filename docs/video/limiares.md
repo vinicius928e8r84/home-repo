@@ -6,6 +6,8 @@ Os números que o dono confirmou em 16/12 para as travas da retro, em [`travas/`
 |---|---|---|
 | Tela sem mudança de imagem, fora da faixa da legenda | 6 s | `tela-parada` |
 | Mapa sem peça nova | 12 s | `tela-parada` |
+| Corte de fatia a mais de 40 ms da borda de uma palavra (tempo do Whisper da tomada) | 40 ms | `treino-com-fatias` (#283) |
+| Corte de fatia a menos de 25 dB abaixo da mediana da fala da tomada (RMS de 30 ms) | 25 dB | `treino-com-fatias` (#283) |
 | Última peça de uma animação na tela antes de sair | 1,5 s ou mais | `animacao-aprovada` |
 | Motion em tela cheia | até 40% da cena | `mapa-e-motion` |
 
