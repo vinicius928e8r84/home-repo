@@ -58,7 +58,7 @@ class TestSelo(unittest.TestCase):
 class TestRenderizadores(unittest.TestCase):
     def test_o_fecho_inclui_o_que_os_renderizadores_importam(self):
         conjunto = renderizadores()
-        for nome in ("filtro", "cursor", "motion_plano", "plano", "velocidade", "compor"):
+        for nome in ("filtro", "cursor", "motion_plano", "plano", "velocidade", "compor", "desenho", "motion"):
             self.assertIn(nome, conjunto)
 
     def test_modulos_que_nao_desenham_clipe_ficam_fora(self):
