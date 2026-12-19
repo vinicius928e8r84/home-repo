@@ -104,7 +104,7 @@ def repos_com_clone():
             yield repo, caminho, dados.get("default_branch", "main")
 
 
-def pendentes(repo, caminho, base):
+def pendentes(caminho, base):
     prs = em_conflito(caminho)
     fetch = git(caminho, "fetch", "origin", base)
     if fetch[0] != 0:
@@ -112,8 +112,9 @@ def pendentes(repo, caminho, base):
     return git(caminho, "rev-parse", "origin/%s" % base)[1], prs
 
 
-def tratar(repo, caminho, base, enviar, tentativas):
-    alvo, prs = pendentes(repo, caminho, base)
+def tratar(onde, enviar, tentativas):
+    repo, caminho, base = onde
+    alvo, prs = pendentes(caminho, base)
     feito = []
     for pr in prs:
         chave = "%s#%d" % (repo, pr["number"])
@@ -136,9 +137,10 @@ def rodada(agora=None, enviar=True):
     estado["t"] = agora
     tentativas = estado.setdefault("tentativas", {})
     feito, erros = [], []
-    for repo, caminho, base in repos_com_clone():
+    for onde in repos_com_clone():
+        repo = onde[0]
         try:
-            feito += tratar(repo, caminho, base, enviar, tentativas)
+            feito += tratar(onde, enviar, tentativas)
         except (Fail, ValueError) as e:
             erros.append("%s: %s" % (repo, getattr(e, "error", e)))
     if enviar:
