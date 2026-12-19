@@ -128,9 +128,13 @@ class Erros(unittest.TestCase):
     def test_palavra_errada_sem_dica_para_a_montagem(self):
         registro = [tentativa("c9-p1-f2", [("down", "trocada", "on")])]
         with self.assertRaisesRegex(erros.SemDica, "down"):
-            erros.erros_da_cena(cena_modelo(), registro, {})
-        achado = erros.erros_da_cena(cena_modelo(), registro, {"down": {"respell": "DOWN", "tip": "clear d"}})
+            erros.erros_da_cena(cena_modelo(), registro, {}, frozenset({"down"}))
+        achado = erros.erros_da_cena(cena_modelo(), registro, {"down": {"respell": "DOWN", "tip": "clear d"}}, frozenset({"down"}))
         self.assertEqual(achado, [{"forma": "down", "palavra": "down", "respell": "DOWN", "tip": "clear d", "prova": "practice of Dec 16: heard as “on” in 1 of 1"}])
+
+    def test_so_palavra_dificil_ganha_dica(self):
+        registro = [tentativa("c9-p1-f2", [("down", "trocada", "on")])]
+        self.assertEqual(erros.erros_da_cena(cena_modelo(), registro, {}, frozenset({"callers"})), [])
 
     def test_onde_acha_a_palavra_com_pontuacao(self):
         self.assertEqual(erros.onde(["my", "real", "repo."], [{"forma": "down"}, {"forma": "repo"}]), {"2": 1})
@@ -193,7 +197,7 @@ class Montagem(unittest.TestCase):
 
     def test_treino_junta_o_texto_do_kit_a_voz_e_os_erros(self):
         cena = cena_do_kit()
-        pronto = montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO), self.sons(cena, {"c9-p1-f1": {2: 0.2}}))
+        pronto = montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO, frozenset({"down", "repo"})), self.sons(cena, {"c9-p1-f1": {2: 0.2}}))
         feita = pronto["cenas"][0]
         self.assertEqual((feita["cena"], feita["titulo"], feita["palavras"]), (9, "Run the skill", 14))
         falado = sum(f["fatias"][-1][1] - f["fatias"][0][0] for f in feita["pontos"][0]["frases"])
@@ -215,18 +219,18 @@ class Montagem(unittest.TestCase):
         novo = {"id": "c9-p2", "titulo": "Give the prompt, out loud", "ideia": "Say it.", "frases": [{"id": "c9-p2-d1", "linhas": ["*Slash c^odebase des^ign. ↘ //"]}]}
         cena["pontos"].append(novo)
         cena["cobrir"].append({"id": "c9-k4", "ponto": "c9-p2", "texto": "Prompt: slash codebase design"})
-        pronto = montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO), self.sons(cena))
+        pronto = montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO, frozenset({"down", "repo"})), self.sons(cena))
         self.assertEqual([p["titulo"] for p in pronto["cenas"][0]["pontos"]], ["Onde você está", "Give the prompt, out loud"])
         cena["pontos"][1] = {**novo, "titulo": ""}
         with self.assertRaisesRegex(montar.TreinoInvalido, "c9-p2"):
-            montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO), self.sons(cena))
+            montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO, frozenset({"down", "repo"})), self.sons(cena))
 
     def test_voz_que_nao_diz_o_texto_do_kit_para_a_montagem(self):
         cena = cena_do_kit()
         sons = self.sons(cena)
         sons["c9-p1-f2"]["marcas"] = tempos("I am going to go down to Claude.")
         with self.assertRaisesRegex(montar.TreinoInvalido, "c9-p1-f2"):
-            montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO), sons)
+            montar.treino(montar.Fontes({**self.BASE, "cenas": [cena]}, self.PROPRIO, {"cenas": [cena_modelo()]}, self.REGISTRO, frozenset({"down", "repo"})), sons)
 
     def pastas(self, raiz):
         historico = raiz / "antigo"

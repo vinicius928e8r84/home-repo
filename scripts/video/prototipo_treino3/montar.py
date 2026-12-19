@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+from scripts.video import dificeis_do_treino
 from scripts.video.prototipo_kit import marcas
 from scripts.video.prototipo_kit import montar as kit
 from scripts.video.prototipo_treino3 import erros, escada, ligado, voz
@@ -31,6 +32,7 @@ class Fontes(NamedTuple):
     proprio: dict
     antigo: dict
     tentativas: list
+    dificeis: frozenset
 
 
 @dataclass
@@ -104,7 +106,7 @@ def cena_do_treino(cena: dict, modelo: dict, sons: dict, lista: list[dict]) -> d
 
 
 def treino(fontes: Fontes, sons: dict, nome: str = voz.VOZ) -> dict:
-    base, proprio, antigo, tentativas = fontes
+    base, proprio, antigo, tentativas, dificeis = fontes
     modelos = {c["cena"]: c for c in antigo["cenas"]}
     dicas = {**base.get("dicas", {}), **proprio.get("dicas", {})}
     cenas = []
@@ -112,7 +114,7 @@ def treino(fontes: Fontes, sons: dict, nome: str = voz.VOZ) -> dict:
         if cena["cena"] not in modelos:
             raise TreinoInvalido(f"cena {cena['cena']}: não está no dados.json do treino antigo")
         modelo = modelos[cena["cena"]]
-        cenas.append(cena_do_treino(cena, modelo, sons, erros.erros_da_cena(modelo, tentativas, dicas)))
+        cenas.append(cena_do_treino(cena, modelo, sons, erros.erros_da_cena(modelo, tentativas, dicas, dificeis)))
     frases = [f for c in cenas for p in c["pontos"] for f in p["frases"]]
     medida = ligado.resumo(frases)
     for frase in frases:
@@ -162,7 +164,7 @@ def montar(pedido: Montagem) -> dict:
     antigo = json.loads((historico / "dados.json").read_text("utf-8"))
     tentativas = [json.loads(linha) for linha in (historico / "tentativas.jsonl").read_text("utf-8").splitlines() if linha.strip()]
     sons = sons_do_treino(kit_lido, pedido)
-    pronto = treino(Fontes(kit_lido, proprio, antigo, tentativas), sons, pedido.nome)
+    pronto = treino(Fontes(kit_lido, proprio, antigo, tentativas, dificeis_do_treino.formas(historico)), sons, pedido.nome)
     (saida / "fontes").mkdir(parents=True, exist_ok=True)
     for arquivo in (AQUI / "web").iterdir():
         shutil.copyfile(arquivo, saida / arquivo.name)

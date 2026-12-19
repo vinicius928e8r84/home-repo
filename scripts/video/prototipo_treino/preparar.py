@@ -5,7 +5,8 @@ import os
 import sys
 from pathlib import Path
 
-from scripts.video import audio, fala, transcricao
+from scripts.video import audio, dificeis_do_treino, fala, transcricao
+from scripts.video.palavras_dificeis import forma
 from scripts.video.limiares import LIMIARES
 from scripts.video.prototipo_kit import marcas
 from scripts.video.prototipo_kit import montar as kit
@@ -32,12 +33,12 @@ def origem_do_kit(base):
     return cenas
 
 
-def dicas_por_ponto(mapa_de_fala):
+def dicas_por_ponto(mapa_de_fala, dificeis):
     achadas = {}
     for cena in mapa_de_fala:
         for i, ponto in enumerate(cena["pontos"], 1):
             ditas = (ponto.get("en") or {}).get("say") or []
-            achadas[f"c{cena['cena']}-p{i}"] = [{c: d.get(c) for c in CAMPOS_DA_DICA} for d in ditas]
+            achadas[f"c{cena['cena']}-p{i}"] = [{c: d.get(c) for c in CAMPOS_DA_DICA} for d in ditas if forma(d.get("word") or "") in dificeis]
     return achadas
 
 
@@ -67,7 +68,7 @@ async def ponto_pronto(ponto, dicas, pasta, falante):
 
 
 async def montar(falante=sintese.falante_do_edge, kit_base=None):
-    dicas = dicas_por_ponto(ler(*MAPA_DE_FALA))
+    dicas = dicas_por_ponto(ler(*MAPA_DE_FALA), dificeis_do_treino.formas(Path(config.PASTA)))
     origem = origem_do_kit(kit_base) if kit_base else ler(*ORIGEM)
     escolhidas = [c for c in origem if str(c["cena"]) in {str(n) for n in config.CENAS}]
     os.makedirs(config.caminho("voz"), exist_ok=True)

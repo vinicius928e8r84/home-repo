@@ -9,8 +9,8 @@ class SemDica(ValueError):
     pass
 
 
-def erros_da_cena(modelo: dict, tentativas: list[dict], extras: dict) -> list[dict]:
-    achados = termos(modelo, tentativas, extras, limite=SEM_LIMITE)
+def erros_da_cena(modelo: dict, tentativas: list[dict], extras: dict, dificeis: frozenset[str]) -> list[dict]:
+    achados = [t for t in termos(modelo, tentativas, extras, limite=SEM_LIMITE) if forma(t["palavra"]) in dificeis]
     sem = [t["palavra"] for t in achados if not t.get("respell")]
     if sem:
         raise SemDica(f"cena {modelo['cena']}: palavra que o dono erra sem dica de pronúncia ({', '.join(sem)}); escreva a dica em treino.json")

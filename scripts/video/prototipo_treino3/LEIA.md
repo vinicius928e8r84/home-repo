@@ -29,7 +29,7 @@ Medido em 17/12: uma cena de 33 s leva cerca de 45 s para ser comparada.
 - As marcas são as da faixa: a página carrega o `marcas.js`, o `cobrir.js` e o `base.css` do kit (o montador copia os três; aqui não há cópia). Fala ligada sempre à mostra (ligação, som que some, contrações escritas como se dizem); o botão `marks+` liga o resto (sílaba tônica, palavra forte, forma fraca, T americano, pausas, entonação).
 - A escada, por cena: grupos de palavras (3 por vez; uma ligação nunca é cortada e a pausa fecha o grupo, em `escada.py`), frase, parágrafo (um ponto da pauta), cena inteira e, no fim, dizer livre.
 - Laço (`once`, `along` para falar junto, `echo` com um silêncio do mesmo tamanho para repetir) e velocidade 0.8 ou 1.0.
-- As palavras que o dono erra (do `tentativas.jsonl`, pela mesma conta do kit em `prototipo_kit/termos.py`, sem o limite de três) ficam destacadas no texto com a dica de pronúncia em cima. Palavra errada sem dica escrita para a montagem (`erros.py`); a dica entra em `treino.json` ou no `bloco_d.json` do kit.
+- Só as palavras difíceis da lista atual (`palavras_dificeis`, lida do `tentativas.jsonl` e do `dados.json` do treino v2: hoje callers e seam) ficam destacadas no texto com a dica de pronúncia em cima; a página antiga segue a mesma lista. Palavra errada sem dica escrita para a montagem (`erros.py`); a dica entra em `treino.json` ou no `bloco_d.json` do kit.
 - Dizer livre: a mesma lista `cobrir` que a faixa mostra na passada 3, pelo mesmo `cobrir.js`. Ele fala sem texto e, no fim, marca o que cobriu.
 
 ## A voz modelo
