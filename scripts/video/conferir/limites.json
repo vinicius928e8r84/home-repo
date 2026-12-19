@@ -103,6 +103,8 @@
     ],
     "etiqueta_tolerancia": 14,
     "etiqueta_minima": 0.03,
+    "assinatura_largura": 300,
+    "assinatura_minima": 0.15,
     "caixa_padrao": [
       100,
       120,
