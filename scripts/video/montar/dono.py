@@ -2,6 +2,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 
+from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.cursor import tirar_cursor
 from scripts.video.montar.geo import destino
 
@@ -21,6 +22,8 @@ def _tocando(meio, caixa, folga=0):
 
 
 def _borda_fraca(diferenca, firme, m):
+    if m.alcance_do_cabelo < 1:
+        raise ErroDeMontagem(f"mapa.alcance_do_cabelo {m.alcance_do_cabelo} nao serve: com 0 a dilatacao nao para e a borda fraca pega o quadro todo; use 1 ou mais")
     perto = ndimage.binary_dilation(firme, iterations=m.alcance_do_cabelo)
     return perto & (diferenca > m.limiar_baixo)
 

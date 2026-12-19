@@ -1,5 +1,6 @@
 from scripts.video.montar.aceleracao import regra_aceleracao, texto_da_aceleracao
 from scripts.video.montar.base import dizer, mmss
+from scripts.video.montar.fala_final import regras_da_fala, texto_da_fala, total_da_fala
 from scripts.video.montar.frases import regra_frases
 from scripts.video.montar.parado import regra_parado
 from scripts.video.montar.pecas import regra_pecas
@@ -130,13 +131,14 @@ def _texto_das_pecas(achado):
 
 def regras(P):
     achados = (regra_telas(P), regra_frases(P), regra_folga(P))
-    parado, pecas, acel = regra_parado(P), regra_pecas(P), regra_aceleracao(P)
-    txt = _texto_das_regras(P, achados) + _texto_do_parado(P, parado) + _texto_das_pecas(pecas) + texto_da_aceleracao(acel)
+    parado, pecas, acel, fala = regra_parado(P), regra_pecas(P), regra_aceleracao(P), regras_da_fala(P)
+    txt = _texto_das_regras(P, achados) + _texto_do_parado(P, parado) + _texto_das_pecas(pecas) + texto_da_aceleracao(acel) + texto_da_fala(fala)
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "regras.md").write_text("\n".join(txt), encoding="utf-8")
     (v1, _), (v2, a2, _), (a3_, _, _) = achados
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     dizer(f"regras: regra 1 (telas) {len(v1)} violacoes; regra 2 (frases) {len(v2)} violacoes e {len(a2)} frases sem gravacao; "
           f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(a3_['recorte'])} recortes por dentro, {len(c3)} comecos curtos e {len(a3)} bordas estendidas "
-          f"; regra 4 (tela parada sem o dono) {len(parado[0])} violacoes; regra 5 (ritmo das pecas) {len(pecas[0])} violacoes; regra 6 (aceleracao por trecho) {len(acel[0])} violacoes -> {P.trab / 'regras.md'}")
-    return len(v1) + len(v2) + len(v3) + len(parado[0]) + len(pecas[0]) + len(acel[0])
+          f"; regra 4 (tela parada sem o dono) {len(parado[0])} violacoes; regra 5 (ritmo das pecas) {len(pecas[0])} violacoes; regra 6 (aceleracao por trecho) {len(acel[0])} violacoes; "
+          f"regras 7 a 11 (fala final) {total_da_fala(fala)} violacoes ({', '.join(f'{k} {len(v[0] if isinstance(v, tuple) else v)}' for k, v in fala.items())}) -> {P.trab / 'regras.md'}")
+    return len(v1) + len(v2) + len(v3) + len(parado[0]) + len(pecas[0]) + len(acel[0]) + total_da_fala(fala)

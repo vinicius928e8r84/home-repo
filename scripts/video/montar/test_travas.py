@@ -35,7 +35,8 @@ class RegrasQueParamAMontagem(unittest.TestCase):
         folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
         resto = mock.MagicMock()
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
-                  (parado, "plano", (segs, None)), (pecas, "plano", (segs, None)), (pecas, "revelacoes", {}))
+                  (parado, "plano", (segs, None)), (pecas, "plano", (segs, None)), (pecas, "revelacoes", {}),
+                  (regras, "regras_da_fala", {"reinicio": [], "ritmo": ([], ""), "frase": [], "troca": [], "fim": ([], "")}))
         with ExitStack() as pilha:
             _calado(pilha)
             for modulo, nome, valor in trocas:

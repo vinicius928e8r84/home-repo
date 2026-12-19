@@ -48,7 +48,9 @@ def _fim(P, k, t):
     m, rt = P.medida(t), P.pd.ritmo
     if (t["emenda"] == "," and not emenda_solta(P, t)) or t["fixa"] or m["colada"]:
         return t["fim"], True, None
-    extra = rt.fim_do_video if k == len(P.trechos) - 1 else rt.fim_de_cena if t["emenda"] == "#" else 0.0
+    extra = t.get("fim_extra")
+    if extra is None:
+        extra = rt.fim_do_video if k == len(P.trechos) - 1 else rt.fim_de_cena if t["emenda"] == "#" else 0.0
     b = m["fim_som"] + rt.folga + extra
     if m["som_depois"] - 0.02 < b + 1.0 / P.pd.quadro.fps:
         return b, False, max(m["som_depois"] - 0.02, m["fim_som"] + 0.02)

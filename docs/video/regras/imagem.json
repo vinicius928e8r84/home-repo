@@ -276,9 +276,27 @@
    ]
   },
   {
-   "id": "dono-sem-cabelo-solto",
-   "frase": "O cabelo do dono não flutua solto fora do corpo (2:38 da v5).",
+   "id": "fundo-sem-fantasma-atras-do-mapa",
+   "frase": "Nenhuma tela de fundo quase invisível atrás do mapa (1:55 da v5): a máscara do dono só guarda o que toca a caixa.",
    "data": "2026-12-18",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "pontos": [
+     4
+    ]
+   },
+   "travas": [
+    {
+     "id": "montar-mascara-do-dono-so-o-que-toca-a-caixa",
+     "issue": null,
+     "teste": "scripts/video/montar/test_dono_cabelo.py::CabeloSolto.test_mutante_sem_filtro_de_componentes_o_cabelo_solto_entra_na_mascara"
+    }
+   ]
+  },
+  {
+   "id": "dono-cabelo-inteiro-sem-piscar",
+   "frase": "O cabelo do dono aparece inteiro, sem corte reto no topo da caixa e sem piscar (2:38 a 2:47 da v5).",
+   "data": "2026-12-19",
    "fonte": {
     "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "pontos": [
@@ -287,9 +305,9 @@
    },
    "travas": [
     {
-     "id": "montar-mascara-do-dono-so-o-que-toca-a-caixa",
+     "id": "montar-mascara-do-dono-borda-do-cabelo",
      "issue": null,
-     "teste": "scripts/video/montar/test_dono_cabelo.py::CabeloSolto.test_mutante_sem_filtro_de_componentes_o_cabelo_solto_entra_na_mascara"
+     "teste": "scripts/video/montar/test_dono_borda.py::BordaDoDono.test_mutante_borda_fraca_e_limiar_baixo"
     }
    ]
   }

@@ -101,7 +101,8 @@ class ParaAMontagem(unittest.TestCase):
         folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
         resto = mock.MagicMock()
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
-                  (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])))
+                  (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])),
+                  (regras, "regras_da_fala", {"reinicio": [], "ritmo": ([], ""), "frase": [], "troca": [], "fim": ([], "")}))
         with ExitStack() as pilha:
             pilha.enter_context(redirect_stdout(io.StringIO()))
             pilha.enter_context(redirect_stderr(io.StringIO()))
@@ -120,7 +121,7 @@ class ParaAMontagem(unittest.TestCase):
             fim = "gravou" if resto.video.call_count == 1 and resto.final.call_count == 1 else "nao gravou"
         except ErroDeMontagem as erro:
             fim = str(erro).split(":")[0]
-        return fim, codigo, texto.split("## Regra ")[-1]
+        return fim, codigo, texto.split("## Regra ")[6]
 
     def test_mutante_aceleracao_acima_do_teto_ou_toda_no_teto_para_a_montagem(self):
         fim, codigo, regra = self._montar(1.09, 1.09, 1.3)
