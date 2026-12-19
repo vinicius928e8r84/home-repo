@@ -150,14 +150,23 @@ def doctor(corrida=None):
     return 1 if achados else 0
 
 
-def dirigir(corrida, nomes):
+def veredito(falhas, puladas, permitidas):
+    sem_licenca = [(nome, motivo) for nome, motivo in puladas if nome not in permitidas]
+    if falhas:
+        return f"RESULTADO: FALHOU ({falhas})", 1
+    if sem_licenca:
+        return "RESULTADO: " + "; ".join(f"PARCIAL: {nome} pulada ({motivo})" for nome, motivo in sem_licenca), 1
+    return "RESULTADO: tudo certo", 0
+
+
+def dirigir(corrida, nomes, permitidas=()):
     dados = ler(corrida)
     import jornadas_cli
     import jornadas_lavish
     import jornadas_paginas
 
     todas = {"revisar": jornadas_lavish.revisar, "voto": jornadas_lavish.voto, "kit": jornadas_paginas.kit, "mapa": jornadas_paginas.mapa, "treino": jornadas_paginas.treino, "cli": jornadas_cli.cli}
-    falhas = 0
+    falhas, puladas = 0, []
     for nome in nomes or JORNADAS:
         if nome not in todas:
             sys.exit(f"jornada desconhecida: {nome}; as que existem: {', '.join(JORNADAS)}")
@@ -167,11 +176,12 @@ def dirigir(corrida, nomes):
         except (AssertionError, PlaywrightError, OSError, subprocess.SubprocessError, KeyError, ValueError) as erro:
             j.linha(False, f"a jornada parou: {type(erro).__name__}: {erro}")
         falhas += j.resultado()
-    texto = "RESULTADO: tudo certo" if falhas == 0 else f"RESULTADO: FALHOU ({falhas})"
+        puladas += [(nome, motivo) for motivo in j.puladas]
+    texto, saiu = veredito(falhas, puladas, permitidas)
     print(texto)
     with open(Path(dados["raiz"]) / "evidencias" / "resultado.txt", "a", encoding="utf-8") as arquivo:
         arquivo.write(texto + "\n")
-    return 1 if falhas else 0
+    return saiu
 
 
 def parar_lavish(dados):
@@ -202,11 +212,11 @@ def limpar(corrida):
     return 0
 
 
-def provar(corrida, codigo, treino_codigo, nomes):
+def provar(corrida, codigo, treino_codigo, nomes, permitidas=()):
     codigo_de_saida = 0
     try:
         subir(corrida, codigo, treino_codigo)
-        codigo_de_saida = doctor(corrida) or dirigir(corrida, nomes)
+        codigo_de_saida = doctor(corrida) or dirigir(corrida, nomes, permitidas)
     finally:
         if (raiz_da(corrida) / "corrida.json").is_file():
             codigo_de_saida = limpar(corrida) or codigo_de_saida
@@ -223,22 +233,24 @@ def main(argv):
         s.add_argument("--treino-codigo", help="checkout que tem prototipo_treino3 (hoje só a branch pi/treino3)")
         if nome == "provar":
             s.add_argument("jornadas", nargs="*")
+            s.add_argument("--permitir-pulada", action="append", default=[], metavar="JORNADA", help="aceita que esta jornada fique pulada sem estragar o resultado")
     d = sub.add_parser("doctor")
     d.add_argument("corrida", nargs="?")
     r = sub.add_parser("dirigir")
     r.add_argument("corrida")
     r.add_argument("jornadas", nargs="*")
+    r.add_argument("--permitir-pulada", action="append", default=[], metavar="JORNADA")
     sub.add_parser("limpar").add_argument("corrida")
     sub.add_parser("jornadas")
     a = p.parse_args(argv)
     if a.comando == "subir":
         return subir(a.corrida, Path(a.codigo), a.treino_codigo)
     if a.comando == "provar":
-        return provar(a.corrida, Path(a.codigo), a.treino_codigo, a.jornadas)
+        return provar(a.corrida, Path(a.codigo), a.treino_codigo, a.jornadas, a.permitir_pulada)
     if a.comando == "doctor":
         return doctor(a.corrida)
     if a.comando == "dirigir":
-        return dirigir(a.corrida, a.jornadas)
+        return dirigir(a.corrida, a.jornadas, a.permitir_pulada)
     if a.comando == "limpar":
         return limpar(a.corrida)
     print("\n".join(JORNADAS))

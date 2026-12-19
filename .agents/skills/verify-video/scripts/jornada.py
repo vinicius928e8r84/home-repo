@@ -24,17 +24,28 @@ class Jornada:
         self.falhas = 0
         self.passos = 0
         self.efeitos = {}
+        self.puladas = []
 
     def linha(self, ok, texto):
         marca = "OK" if ok else "FALHOU"
         if not ok:
             self.falhas += 1
-        saida = f"{marca} [{self.nome}] {texto}"
+        self.escrever(f"{marca} [{self.nome}] {texto}")
+        return ok
+
+    def escrever(self, saida):
         sys.stdout.write(saida + "\n")
         sys.stdout.flush()
         with open(Path(self.corrida["raiz"]) / "evidencias" / "resultado.txt", "a", encoding="utf-8") as arquivo:
             arquivo.write(saida + "\n")
-        return ok
+
+    def pulada(self, motivo):
+        self.puladas.append(motivo)
+        self.efeito("pulada", motivo)
+        self.escrever(f"PULADA [{self.nome}] {motivo}")
+
+    def nota(self, texto):
+        self.escrever(f"NOTA [{self.nome}] {texto}")
 
     def exigir(self, condicao, texto, visto=None):
         return self.linha(bool(condicao), texto if condicao or visto is None else f"{texto} (viu: {visto})")

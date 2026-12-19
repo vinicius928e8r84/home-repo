@@ -132,19 +132,24 @@ def revisar(j, corrida):
 
 def votar_na_pagina(j, pagina, nome):
     itens = json.loads(pagina.locator("[data-voto-itens]").first.get_attribute("data-voto-itens"))
+    votados = []
     for _ in range(len(itens) + 2):
         opcoes = pagina.locator("[data-voto-opcao]:visible:enabled")
         if not opcoes.count():
             break
+        votados.append(opcoes.first.get_attribute("data-voto-opcao"))
         opcoes.first.click()
         for atributo in ("data-voto-avancar", "data-voto-concluir"):
             botao = pagina.locator(f"[{atributo}]:visible:enabled")
             if botao.count():
                 botao.first.click()
         pagina.wait_for_timeout(150)
+    j.exigir(len(votados) == len(itens), f"{nome}: o contrato tem {len(itens)} itens e a página ofereceu {len(votados)} cartões para votar", votados)
     resumo = pagina.locator("[data-voto-resumo]:visible").first
     texto = resumo.input_value() if resumo.evaluate("e => 'value' in e") else resumo.inner_text()
-    j.exigir(all(item in texto for item in itens), f"{nome}: o resumo traz cada item votado", texto[:200])
+    linhas = texto.splitlines()
+    faltam = [item for k, item in enumerate(itens) if not any(item in linha and k < len(votados) and votados[k] in linha for linha in linhas)]
+    j.exigir(not faltam, f"{nome}: o resumo traz cada item com o voto dado a ele", {"sem_linha_com_o_voto": faltam, "resumo": texto[:200]})
     return texto
 
 

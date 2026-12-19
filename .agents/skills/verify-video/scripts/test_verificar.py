@@ -10,7 +10,18 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import jornada
+import jornadas_lavish
+import jornadas_paginas
 import verificar
+from playwright.sync_api import sync_playwright
+
+QUADRO = Path(__file__).resolve().parents[4] / "scripts/video/dados_de_teste/votar/quadro.html"
+JANELA = "<style>.janela{{width:400px;height:100px;overflow:hidden;font:20px/24px sans-serif}}</style><div class=janela><div class=rolo><span class=frase>{texto}</span></div></div>"
+
+
+def jornada_de_teste(pasta):
+    (Path(pasta) / "evidencias").mkdir(parents=True, exist_ok=True)
+    return jornada.Jornada("teste", {"raiz": str(pasta), "portas": {}})
 
 
 class Portas(unittest.TestCase):
@@ -89,6 +100,77 @@ class Ambiente(unittest.TestCase):
             servidor.parent.mkdir(parents=True)
             servidor.write_text("")
             self.assertTrue(verificar.tem_treino(pasta))
+
+
+class Veredito(unittest.TestCase):
+    def test_pulada_sem_licenca_e_parcial_e_sai_diferente_de_zero(self):
+        texto, saiu = verificar.veredito(0, [("treino", "sem o código")], ())
+        self.assertEqual(texto, "RESULTADO: PARCIAL: treino pulada (sem o código)")
+        self.assertEqual(saiu, 1)
+
+    def test_pulada_permitida_passa(self):
+        self.assertEqual(verificar.veredito(0, [("treino", "x")], ("treino",)), ("RESULTADO: tudo certo", 0))
+
+    def test_licenca_de_outra_jornada_nao_vale(self):
+        self.assertEqual(verificar.veredito(0, [("treino", "x")], ("kit",))[1], 1)
+
+    def test_falha_ganha_da_pulada(self):
+        self.assertEqual(verificar.veredito(2, [("treino", "x")], ("treino",)), ("RESULTADO: FALHOU (2)", 1))
+
+    def test_a_jornada_do_treino_sem_codigo_fica_pulada_e_nao_ok(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            j = jornada_de_teste(pasta)
+            jornadas_paginas.treino(j, {"raiz": pasta, "portas": {}})
+            self.assertEqual((j.falhas, len(j.puladas)), (0, 1))
+
+    def test_treino_pedido_que_nao_subiu_falha(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            j = jornada_de_teste(pasta)
+            jornadas_paginas.treino(j, {"raiz": pasta, "portas": {}, "treino_codigo": "/x"})
+            self.assertEqual((j.falhas, len(j.puladas)), (1, 0))
+
+
+class FraseDaFaixa(unittest.TestCase):
+    def medir(self, texto, largura=1920, altura=1080):
+        with sync_playwright() as p:
+            navegador = p.chromium.launch(args=jornada.ARGS_DO_NAVEGADOR)
+            pagina = navegador.new_page()
+            pagina.set_content(JANELA.format(texto=texto))
+            medida = jornadas_paginas.medir_frase(pagina, largura, altura)
+            navegador.close()
+        return medida
+
+    def test_frase_curta_cabe_em_uma_linha(self):
+        medida = self.medir("a frase cabe")
+        self.assertEqual(medida["linhas"], 1)
+        self.assertFalse(medida["cortada"])
+
+    def test_defeito_plantado_frase_em_duas_linhas_e_cortada_por_baixo(self):
+        medida = self.medir("uma frase comprida demais para a janela " * 6)
+        self.assertGreater(medida["linhas"], 1)
+        self.assertTrue(medida["cortada"])
+
+
+class CartaoQueFalta(unittest.TestCase):
+    def votar(self, html):
+        with tempfile.TemporaryDirectory() as pasta:
+            j = jornada_de_teste(pasta)
+            arquivo = Path(pasta) / "pagina.html"
+            arquivo.write_text(html, encoding="utf-8")
+            with sync_playwright() as p:
+                navegador = p.chromium.launch(args=jornada.ARGS_DO_NAVEGADOR)
+                pagina = navegador.new_page()
+                pagina.goto(arquivo.as_uri())
+                jornadas_lavish.votar_na_pagina(j, pagina, "teste")
+                navegador.close()
+            return j.falhas
+
+    def test_pagina_inteira_passa(self):
+        self.assertEqual(self.votar(QUADRO.read_text(encoding="utf-8")), 0)
+
+    def test_defeito_plantado_pagina_que_termina_depois_do_item_2_falha(self):
+        html = QUADRO.read_text(encoding="utf-8").replace("if (atual >= ids.length)", "if (atual >= ids.length - 1)")
+        self.assertGreater(self.votar(html), 0)
 
 
 if __name__ == "__main__":

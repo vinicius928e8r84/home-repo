@@ -18,6 +18,52 @@ def nova_pagina(navegador, largura=1300, altura=900, espiao=False):
     return pagina
 
 
+MEDIR_FRASE = """
+(() => {
+  const janela = document.querySelector('.janela');
+  const frase = document.querySelector('.frase');
+  const caixa = janela.getBoundingClientRect();
+  const retangulos = [];
+  const andador = document.createTreeWalker(frase, NodeFilter.SHOW_TEXT);
+  for (let no = andador.nextNode(); no; no = andador.nextNode()) {
+    const faixa = document.createRange();
+    faixa.selectNodeContents(no);
+    retangulos.push(...faixa.getClientRects());
+  }
+  const caixas = retangulos.filter(r => r.width > 0 && r.height > 0).sort((a, b) => a.top - b.top);
+  let linhas = 0, fundo = -Infinity;
+  for (const r of caixas) {
+    if (r.top >= fundo - r.height / 2) linhas += 1;
+    fundo = Math.max(fundo, r.bottom);
+  }
+  const direita = Math.max(...caixas.map(r => r.right)), embaixo = Math.max(...caixas.map(r => r.bottom));
+  return {linhas, direita: Math.round(direita), embaixo: Math.round(embaixo), janela: [Math.round(caixa.right), Math.round(caixa.bottom)], rolagem: [janela.scrollWidth, janela.clientWidth],
+          cortada: direita > caixa.right + 0.5 || embaixo > caixa.bottom + 0.5 || janela.scrollWidth > janela.clientWidth};
+})()
+"""
+
+
+def medir_frase(pagina, largura, altura):
+    pagina.set_viewport_size({"width": largura, "height": altura})
+    pagina.wait_for_timeout(400)
+    return pagina.evaluate(MEDIR_FRASE)
+
+
+def checar_frase_da_faixa(j, navegador, base):
+    pagina = nova_pagina(navegador, 1920, 1080)
+    pagina.goto(f"{base}/faixa.html?cena=9&janela=1")
+    pagina.wait_for_selector(".frase")
+    grande = medir_frase(pagina, 1920, 1080)
+    j.foto(pagina, "frase-1920x1080")
+    j.efeito("frase_1920x1080", grande)
+    j.exigir(grande["linhas"] == 1 and not grande["cortada"], "a primeira frase da faixa a 1920x1080 cabe em uma linha, sem corte", grande)
+    aberta = medir_frase(pagina, 720, 200)
+    j.foto(pagina, "frase-720x200")
+    j.efeito("frase_720x200", aberta)
+    j.exigir(not aberta["cortada"], "a primeira frase da faixa a 720x200 cabe inteira na janela, sem corte", aberta)
+    pagina.context.close()
+
+
 def kit(j, corrida):
     base = f"http://127.0.0.1:{corrida['portas']['kit']}"
     with sync_playwright() as p:
@@ -64,6 +110,7 @@ def kit(j, corrida):
         guardado = faixa.evaluate("JSON.stringify(Object.fromEntries(Object.entries(localStorage)))")
         j.efeito("localstorage_da_faixa", guardado)
         j.exigir(guardado != "{}", "tamanho, fundo e marcas ficam guardados no navegador")
+        checar_frase_da_faixa(j, navegador, base)
         navegador.close()
 
 
@@ -111,8 +158,10 @@ def mapa(j, corrida):
 
 def treino(j, corrida):
     if "treino" not in corrida["portas"]:
-        j.linha(True, "PULADA: este checkout não tem prototipo_treino3 (vive em pi/treino3); suba com --treino-codigo <worktree> para provar")
-        j.efeito("pulada", "prototipo_treino3 ausente neste checkout")
+        if corrida.get("treino_codigo"):
+            j.linha(False, f"o treino foi pedido em {corrida['treino_codigo']} e não subiu: veja montar-treino.txt na pasta da corrida")
+        else:
+            j.pulada("este checkout não tem prototipo_treino3 (vive em pi/treino3); suba com --treino-codigo <worktree> para provar")
         return
     base = f"http://127.0.0.1:{corrida['portas']['treino']}/index.html"
     with sync_playwright() as p:
@@ -142,4 +191,4 @@ def treino(j, corrida):
         j.exigir(guardado.get("vel") == 0.8 and guardado.get("prosodia") is True, "S e M mudam velocidade e marks+ e ficam guardados", guardado)
         j.foto(pagina, "treino-velocidade-marks")
         navegador.close()
-    j.linha(True, "NÃO provado aqui: Record e a comparação com o Whisper (precisam do servidor com 3,5 GB e de um microfone)")
+    j.nota("NÃO provado aqui: Record e a comparação com o Whisper (precisam do servidor com 3,5 GB e de um microfone)")
