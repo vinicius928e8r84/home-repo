@@ -2,7 +2,6 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
