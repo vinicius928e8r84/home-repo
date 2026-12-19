@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -7,6 +8,8 @@ import unittest
 from scripts.video import transcricao
 
 MP3 = "/home/factory/video-dados/resgate-1512/pv-video/treino/audio/c4-t1-andrew.mp3"
+MEMORIA_MAXIMA = "6G"
+FILHOS_CONHECIDOS = True
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROGRAMA = (
     "import sys\nsys.path.insert(0, sys.argv[2])\nimport json, sys, tempfile, os\n"
@@ -18,12 +21,19 @@ PROGRAMA = (
 )
 
 
+def contencao():
+    nice = ["nice", "-n", "19"]
+    if shutil.which("systemd-run"):
+        return ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={MEMORIA_MAXIMA}", *nice]
+    return nice
+
+
 def transcrever_com(conjunto_de_instrucoes):
     ambiente = dict(os.environ)
     if conjunto_de_instrucoes:
         ambiente["CT2_FORCE_CPU_ISA"] = conjunto_de_instrucoes
     resposta = subprocess.run(
-        ["nice", "-n", "19", sys.executable, "-I", "-c", PROGRAMA, MP3, RAIZ],
+        [*contencao(), sys.executable, "-I", "-c", PROGRAMA, MP3, RAIZ],
         capture_output=True, text=True, check=True, env=ambiente, cwd=RAIZ,
     )
     return json.loads(resposta.stdout.strip().splitlines()[-1])

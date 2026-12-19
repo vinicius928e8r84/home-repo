@@ -45,6 +45,11 @@ def caminhos_do_commit(raiz):
     return set(filter(None, saida.decode("utf-8", errors="replace").split("\0")))
 
 
+def caminhos_alterados(raiz, ponto):
+    saida = git(raiz, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", ponto)
+    return set(filter(None, saida.decode("utf-8", errors="replace").split("\0")))
+
+
 def ref_existe(raiz, ref):
     resposta = subprocess.run(
         ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
@@ -96,5 +101,10 @@ def montar_contexto(raiz, modo, base):
     if modo == "commit":
         escolhidos = caminhos_do_commit(raiz)
         alvos = [e for e in universo if e.caminho in escolhidos]
+    if modo == "rapido":
+        ponto = ponto_de_comparacao(raiz, base)
+        if ponto is not None:
+            escolhidos = caminhos_alterados(raiz, ponto)
+            alvos = [e for e in universo if e.caminho in escolhidos]
     configuracao = Configuracao(carregar_json("limites.json"), carregar_json("excecoes.json"), base, modo)
     return Contexto(raiz, Selecao(universo, alvos), leitor_do_indice(raiz), configuracao)
