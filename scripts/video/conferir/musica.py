@@ -35,7 +35,7 @@ def achados(x, sr, duracao, sai):
 
 
 def conferir_musica(c):
-    if c.parte is None:
+    if getattr(c.parte, "trab", None) is None:
         c.rel.sem_medida("estilo", NOME, "sem a lista de cortes (--parte) não acho a faixa de música da montagem")
         return
     arq = c.parte.trab / "musica.wav"
