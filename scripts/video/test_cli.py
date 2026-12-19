@@ -141,6 +141,16 @@ class Montar(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn("nao achei a lista de cortes", erro)
 
+    def test_lista_de_takes_que_nao_existe_da_erro_claro_e_sai_com_1(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            os.makedirs(os.path.join(pasta, "partes"))
+            with open(os.path.join(pasta, "partes", "p.json"), "w", encoding="utf-8") as f:
+                json.dump({"saida": "x.mp4", "cenas": {}, "takes": "takes-v5/p.json"}, f)
+            codigo, _, erro = rodar("montar", "partes/p.json", "regras", "--raiz", pasta)
+        self.assertEqual(codigo, 1)
+        self.assertIn("nao achei a lista de takes", erro)
+        self.assertIn("takes-v5", erro)
+
 
 class Medir(unittest.TestCase):
     def setUp(self):
