@@ -3,6 +3,7 @@ import itertools
 import json
 import os
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -64,7 +65,56 @@ class Medida(unittest.TestCase):
         self.assertEqual(m["check"], "test_medicao.lenta")
         self.assertGreater(m["cpu_s"], 0)
         self.assertGreater(m["segundos"], 0)
-        self.assertEqual(m["pico_mb"], 80)
+        self.assertEqual(m["pico_mb"], 30)
+
+    def test_o_pico_e_o_aumento_da_propria_checagem_e_nao_a_memoria_que_sobrou_das_anteriores(self):
+        c = contexto()
+
+        def leve(c):
+            time.sleep(0.12)
+
+        def pesada(c):
+            time.sleep(0.2)
+
+        with mock.patch.object(medicao, "arvore_mb", lambda pid: 388.0):
+            medicao.checar(c, leve, c)
+            medicao.checar(c, leve, c)
+        self.assertEqual([m["pico_mb"] for m in c.rel.medicoes], [0, 0])
+        leituras = itertools.chain([388.0], itertools.repeat(450.0))
+        with mock.patch.object(medicao, "arvore_mb", lambda pid: next(leituras)):
+            medicao.checar(c, pesada, c)
+        self.assertEqual(c.rel.medicoes[-1]["pico_mb"], 62)
+
+    def test_a_amostra_da_imagem_fora_do_paralelo_tambem_e_medida(self):
+        from scripts.video.conferir import principal
+
+        with mock.patch.object(principal, "amostra_da_imagem", return_value={}), tempfile.NamedTemporaryFile(suffix=".mp4") as video:
+            rel = principal.conferir(video.name, principal.Opcoes(fase="amostra"))
+        self.assertEqual(["amostra da imagem"], [m["check"] for m in rel.medicoes])
+
+    def test_a_amostra_da_imagem_tem_orcamento_proprio_com_motivo(self):
+        dados = medicao.carregar()
+        proprio = dados["checagens"]["amostra da imagem"]
+        self.assertTrue(proprio["motivo"].strip())
+        self.assertGreater(proprio["cpu_s"], 164)
+        self.assertEqual(medicao.estouros([medida("amostra da imagem", 164, 100)], dados), [])
+
+    def test_a_cpu_da_tabela_fecha_com_o_do_processo_inclusive_o_que_ficou_fora_das_checagens(self):
+        rel = medicao.RelatorioMedido()
+        rel.medicoes = [medida("a.b", 40), medida("amostra da imagem", 20)]
+        saidas = []
+        with mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS), mock.patch.object(medicao, "cpu_s", return_value=110.0):
+            medicao.encerrar(rel, lambda texto, fluxo: saidas.append(texto), None, False, "", 10.0)
+        tabela = "\n".join(saidas)
+        self.assertIn("fora das checagens (processo principal)", tabela)
+        self.assertIn("100.0 s de CPU", next(l for l in tabela.splitlines() if l.startswith("total:")))
+
+    def test_a_cpu_do_pai_soma_o_dos_filhos_e_o_resto_fica_na_linha_dele(self):
+        rel = medicao.RelatorioMedido()
+        rel.medicoes = [medida("a.b", 40), medida("fora das checagens (som, imagem)", 5)]
+        with mock.patch.object(medicao, "cpu_s", return_value=52.0):
+            (fora,) = medicao.sobra_do_processo(rel.medicoes, "", 0.0)
+        self.assertEqual((fora["check"], fora["cpu_s"]), ("fora das checagens (processo principal)", 7.0))
 
     def test_o_pico_enxerga_a_memoria_de_um_processo_filho(self):
         c = contexto()
@@ -146,7 +196,7 @@ class Encerrar(unittest.TestCase):
         rel = medicao.RelatorioMedido()
         rel.medicoes = medicoes
         saidas = []
-        with mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS):
+        with mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS), mock.patch.object(medicao, "cpu_s", return_value=0.0):
             codigo = medicao.encerrar(rel, lambda texto, fluxo: saidas.append(texto), destino)
         return codigo, "\n".join(saidas)
 
@@ -186,7 +236,7 @@ class CodigoDeSaida(unittest.TestCase):
         if falha:
             rel.trava("regras", "x", ["problema"], "")
         erro = io.StringIO()
-        with tempfile.NamedTemporaryFile(suffix=".mp4") as video, mock.patch.object(principal, "conferir", return_value=rel), mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS), \
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as video, mock.patch.object(principal, "conferir", return_value=rel), mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS), mock.patch.object(medicao, "cpu_s", return_value=0.0), mock.patch.dict(os.environ, {medicao.VARIAVEL: os.devnull}), \
                 mock.patch("os.nice"), redirect_stdout(io.StringIO()), redirect_stderr(erro):
             codigo = cli.main(["conferir", video.name, "--sem-cache", "--paralelo", "1"])
         return codigo, erro.getvalue()

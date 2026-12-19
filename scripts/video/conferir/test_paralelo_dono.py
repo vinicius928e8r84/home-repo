@@ -49,11 +49,18 @@ class MemoriaDoDono(unittest.TestCase):
         self.assertEqual(["nice", "-n", "19"], prefixo)
 
     def test_mutante_morte_por_memoria_engolida(self):
-        for codigo in (137, -9):
+        for codigo in (137, -9, -15):
             with self.assertRaises(ErroDeConferencia) as erro:
-                rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": codigo}, duracao=3)
+                rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": codigo}, oom=("fundo",), duracao=3)
             self.assertIn("out of memory", str(erro.exception))
             self.assertIn("fundo", str(erro.exception))
+
+    def test_codigo_de_morte_sem_prova_de_oom_nao_diz_falta_de_memoria(self):
+        for codigo in (137, -9, -15):
+            with self.assertRaises(ErroDeConferencia) as erro:
+                rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": codigo}, duracao=3)
+            self.assertNotIn("out of memory", str(erro.exception))
+            self.assertIn(str(codigo), str(erro.exception))
 
     def test_outro_codigo_de_erro_nao_diz_falta_de_memoria(self):
         with self.assertRaises(ErroDeConferencia) as erro:

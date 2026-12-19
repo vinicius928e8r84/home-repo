@@ -74,8 +74,10 @@ def cache_pedido(args):
 
 
 def conferir_com_paralelo(args, op, principal, escrever):
+    from scripts.video.conferir import medicao
+
     limite = getattr(args, "paralelo", 1)
-    if limite <= 1 or op.fase:
+    if op.fase or os.environ.get(medicao.VARIAVEL):
         return principal.conferir(args.video, op)
     from scripts.video.conferir import paralelo
 
@@ -83,6 +85,7 @@ def conferir_com_paralelo(args, op, principal, escrever):
 
 
 def comando(args, escrever):
+    desde = sum(os.times()[:4])
     from scripts.video.conferir import medicao, principal
     from scripts.video.conferir.base import ErroDeConferencia
 
@@ -111,5 +114,5 @@ def comando(args, escrever):
     if args.saida:
         principal.gravar(rel, args.video, args.saida)
     escrever(texto, sys.stdout)
-    estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), bool(op.fase))
+    estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde)
     return estourou or (1 if rel.falhas() else 0)

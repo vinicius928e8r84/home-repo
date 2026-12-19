@@ -12,6 +12,8 @@ INTERVALO_S = 0.05
 SAIDA_ESTOUROU = 3
 VARIAVEL = "CONFERIR_EM_CURSO"
 MORTE_POR_MEMORIA = (137, -9)
+FORA = "fora das checagens"
+SOBRA_MINIMA_S = 0.05
 
 
 class RelatorioMedido(Relatorio):
@@ -59,7 +61,7 @@ def cpu_s():
 
 class Pico:
     def __init__(self, ler=lambda: arvore_mb(os.getpid())):
-        self.ler, self.mb = ler, 0.0
+        self.ler, self.mb, self.base = ler, 0.0, 0.0
         self.parar = threading.Event()
         self.fio = threading.Thread(target=self.rodar, daemon=True)
 
@@ -67,8 +69,11 @@ class Pico:
         while not self.parar.wait(INTERVALO_S):
             self.mb = max(self.mb, self.ler())
 
+    def delta(self):
+        return max(0.0, max(self.mb, self.ler()) - self.base)
+
     def __enter__(self):
-        self.mb = self.ler()
+        self.base = self.mb = self.ler()
         self.fio.start()
         return self
 
@@ -114,7 +119,7 @@ def etapa(c, nome, fazer):
             raise ErroDeConferencia(f"sem memória em {nome}") from erro
         finally:
             marcar("")
-            medicoes.append({"check": nome, "segundos": round(time.monotonic() - inicio, 1), "cpu_s": round(cpu_s() - cpu, 1), "pico_mb": round(max(pico.mb, pico.ler()))})
+            medicoes.append({"check": nome, "segundos": round(time.monotonic() - inicio, 1), "cpu_s": round(cpu_s() - cpu, 1), "pico_mb": round(pico.delta())})
 
 
 def checar(c, fn, *args):
@@ -122,7 +127,7 @@ def checar(c, fn, *args):
 
 
 def limite_de(orcamentos, nome):
-    return {**orcamentos["padrao"], **orcamentos["checagens"].get(nome, {})}
+    return {**orcamentos["padrao"], **orcamentos["checagens"].get(nome.split(" (")[0], {})}
 
 
 def estouros(medicoes, orcamentos):
@@ -149,10 +154,16 @@ def tabela(medicoes, orcamentos):
     return "\n".join(linhas)
 
 
-def encerrar(rel, escrever, destino=None, filho=False):
+def sobra_do_processo(medicoes, quem, desde):
+    sobra = cpu_s() - desde - sum(m["cpu_s"] for m in medicoes)
+    return [{"check": f"{FORA} ({quem or 'processo principal'})", "segundos": 0.0, "cpu_s": round(sobra, 1), "pico_mb": 0}] if sobra >= SOBRA_MINIMA_S else []
+
+
+def encerrar(rel, escrever, destino=None, filho=False, quem="", desde=0.0):
     medicoes = getattr(rel, "medicoes", None)
     if not medicoes:
         return 0
+    medicoes = [*medicoes, *sobra_do_processo(medicoes, quem, desde)]
     if destino:
         Path(destino).write_text(json.dumps(medicoes, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if filho:

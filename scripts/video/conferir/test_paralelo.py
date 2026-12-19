@@ -22,7 +22,11 @@ def sistema_folgado():
 class Falso:
     def __init__(self, job, historico, como):
         self.job, self.historico, self.codigo, self.restam, self.uso = job, historico, como.get("codigos", {}).get(job.nome, 0), como.get("duracao", 2), como.get("uso", 100)
-        self.saida = None
+        self.oom = como.get("oom", ())
+        self.saida = self.em_curso = self.limite = None
+
+    def faltou_memoria(self):
+        return self.job.nome in self.oom
 
     def poll(self):
         self.restam -= 1
@@ -202,7 +206,7 @@ class Orquestra(unittest.TestCase):
         self.lancados = []
 
     def fabrica(self, quebrar=None, sem_arquivo=None):
-        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")]}
+        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")], "tudo": [("fundo", "x")]}
 
         def criar(job, prefixo, app, pasta):
             self.lancados.append((job, prefixo, app))
@@ -258,13 +262,26 @@ class Orquestra(unittest.TestCase):
         self.correr(Opcoes(cache="/c"))
         self.assertEqual({"/c"}, {app[app.index("--cache") + 1] for _, _, app in self.lancados})
 
-    def test_um_grupo_so_roda_sem_abrir_processos(self):
+    def test_um_grupo_so_roda_num_unico_processo_supervisionado(self):
+        rel = paralelo.conferir("v.mp4", Opcoes(so=("fundo",)), self.args, paralelo.Sessao(TUDO, 3, None, self.fabrica(), lambda _: None))
+        self.assertEqual(["tudo"], [j.nome for j, _, _ in self.lancados])
+        (_, _, app) = self.lancados[0]
+        self.assertEqual(["fundo", ""], [app[app.index("--so") + 1], app[app.index("--fase") + 1]])
+        self.assertEqual(["fundo"], [i["grupo"] for i in rel.itens])
+
+    def test_todo_scope_leva_um_nome_so_dele_para_o_pai_perguntar_ao_systemd_depois(self):
         from unittest import mock
 
-        with mock.patch("scripts.video.conferir.principal.conferir", return_value="r") as c:
-            self.assertEqual("r", paralelo.conferir("v.mp4", Opcoes(so=("fundo",)), self.args, paralelo.Sessao(TUDO, 3, None, self.fabrica(), lambda _: None)))
-        c.assert_called_once()
-        self.assertEqual([], self.lancados)
+        with mock.patch.object(paralelo_exec, "com_systemd", return_value=True):
+            self.correr()
+            paralelo.conferir("v.mp4", Opcoes(), self.args, paralelo.Sessao(TUDO, 1, None, self.fabrica(), lambda _: None))
+        unidades = [a for _, prefixo, _ in self.lancados for a in prefixo if a.startswith("--unit=conferir-")]
+        self.assertEqual(len(unidades), len(self.lancados))
+        self.assertEqual(len(set(unidades)), len(unidades))
+
+    def test_paralelo_1_tambem_roda_num_unico_processo_supervisionado(self):
+        paralelo.conferir("v.mp4", Opcoes(), self.args, paralelo.Sessao(TUDO, 1, None, self.fabrica(), lambda _: None))
+        self.assertEqual(["tudo"], [j.nome for j, _, _ in self.lancados])
 
     def test_os_tempos_vao_para_o_arquivo(self):
         with tempfile.TemporaryDirectory() as pasta:

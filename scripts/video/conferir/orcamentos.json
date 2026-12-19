@@ -7,6 +7,7 @@
     "sincronia.conferir_sincronia": {"cpu_s": 150, "pico_mb": 950, "motivo": "decodifica a faixa da boca e o som de cada trecho para achar o atraso; medido na parte 1 v4: 111 s de CPU, pico de 766 MB"},
     "recorte.conferir_recorte": {"cpu_s": 260, "motivo": "decodifica o vídeo inteiro em cinza a 10 quadros por segundo; medido na parte 1 v4: 196 s de CPU"},
     "fim_de_take.conferir_fim_de_take": {"cpu_s": 150, "motivo": "decodifica o vídeo inteiro em cinza a 10 quadros por segundo; medido na parte 1 v4: 114 s de CPU"},
+    "amostra da imagem": {"cpu_s": 300, "pico_mb": 700, "motivo": "decodifica as provas de imagem de cada emenda do vídeo todo e mede as classes de tela; medido na parte 1 v5 (--so regras --sem-cache): 164 s de CPU"},
     "decodificação em cinza": {"cpu_s": 280, "motivo": "só decodifica e grava o vídeo em cinza para as outras checagens lerem (CONFERIR_DECODIFICAR_UMA_VEZ=1); medido na parte 1 v4: 220 s de CPU"}
   }
 }

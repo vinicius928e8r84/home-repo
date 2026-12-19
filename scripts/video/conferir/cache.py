@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -15,7 +16,10 @@ from scripts.video import medir
 
 RAIZ = Path(__file__).resolve().parents[3]
 DADOS = re.compile(r"[\"']([\w.-]+\.json)[\"']")
-PACOTES = ("faster-whisper", "ctranslate2", "tokenizers", "numpy", "scipy", "opencv-python-headless")
+PACOTES = ("faster-whisper", "ctranslate2", "tokenizers", "numpy", "scipy", "opencv-python-headless", "pillow", "praat-parselmouth")
+RAIZ_DAS_REGRAS = RAIZ
+REGRAS = ("docs/video/regras/*.json", "docs/video/regras-antes-da-edicao.json")
+BLOCO = 4 << 20
 
 
 def pasta_padrao():
@@ -80,15 +84,51 @@ def versao_do_ffmpeg():
     return feito.stdout.decode("utf-8", "replace").split("\n", 1)[0]
 
 
-def versoes_das_ferramentas():
-    return [versao_do_ffmpeg(), *(f"{p}={versao_do_pacote(p)}" for p in PACOTES)]
+@functools.lru_cache(maxsize=1)
+def donos_dos_modulos():
+    return importlib.metadata.packages_distributions()
+
+
+@functools.lru_cache(maxsize=256)
+def nomes_importados(caminho, tamanho, mtime_ns):
+    nomes = set()
+    for no in ast.walk(ast.parse(ler(Path(caminho)).decode("utf-8"))):
+        if isinstance(no, ast.Import):
+            nomes |= {a.name.split(".")[0] for a in no.names}
+        elif isinstance(no, ast.ImportFrom) and no.module and not no.level:
+            nomes.add(no.module.split(".")[0])
+    return frozenset(nomes)
+
+
+def importados_de_fora(arquivos):
+    nomes = set()
+    for arquivo in arquivos:
+        if arquivo.suffix == ".py":
+            st = arquivo.stat()
+            nomes |= nomes_importados(str(arquivo), st.st_size, st.st_mtime_ns)
+    return sorted({d for n in nomes if n not in sys.stdlib_module_names and n != "scripts" for d in donos_dos_modulos().get(n, [n])})
+
+
+def versoes_das_ferramentas(arquivos=()):
+    pacotes = sorted({*PACOTES, *importados_de_fora(arquivos)})
+    return [versao_do_ffmpeg(), *(f"{p}={versao_do_pacote(p)}" for p in pacotes)]
+
+
+def arquivos_das_regras(raiz=None):
+    raiz = Path(raiz or RAIZ_DAS_REGRAS)
+    achados = [a for padrao in REGRAS for a in raiz.glob(padrao)]
+    return sorted(a for a in achados if a.is_file())
 
 
 def assinatura_do_codigo(*modulos):
     h = hashlib.sha256()
-    h.update(json.dumps(versoes_das_ferramentas()).encode("utf-8"))
-    for arquivo in arquivos_do_codigo(*modulos):
+    arquivos = arquivos_do_codigo(*modulos)
+    h.update(json.dumps(versoes_das_ferramentas(arquivos)).encode("utf-8"))
+    for arquivo in arquivos:
         h.update(ler(arquivo))
+    for regra in arquivos_das_regras():
+        h.update(regra.name.encode("utf-8"))
+        h.update(ler(regra))
     return h.hexdigest()
 
 
@@ -97,12 +137,30 @@ def identidade_do_arquivo(video):
     return [str(Path(video).resolve()), st.st_size, st.st_mtime_ns]
 
 
+def resumo_dos_bytes(video):
+    st = os.stat(video)
+    return resumir_arquivo(str(Path(video).resolve()), st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+@functools.lru_cache(maxsize=16)
+def resumir_arquivo(caminho, tamanho, mtime_ns, ctime_ns):
+    h = hashlib.blake2b(digest_size=16)
+    with open(caminho, "rb") as arquivo:
+        for bloco in iter(lambda: arquivo.read(BLOCO), b""):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def identidade_do_video(video):
+    return [*identidade_do_arquivo(video), resumo_dos_bytes(video)]
+
+
 def identidade_do_audio(video):
     cmd = ["nice", "-n", "19", "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", str(video), "-map", "0:a:0", "-c", "copy", "-f", "md5", "-"]
     feito = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     resumo = feito.stdout.decode("utf-8", "replace").strip()
     if feito.returncode or not resumo.startswith("MD5="):
-        return identidade_do_arquivo(video)
+        return identidade_do_video(video)
     return ["audio", resumo]
 
 

@@ -79,6 +79,6 @@ def guardar(fn):
             return novos
 
         dados = (f"{fn.__name__}", identidade_da_parte(c.parte), identidade_das_opcoes(c.op), resumir(args), cache.assinatura_do_codigo(modulo))
-        itens.extend(cache.lembrar_json(pasta, cache.identidade_do_arquivo(c.video), dados, fazer))
+        itens.extend(cache.lembrar_json(pasta, cache.identidade_do_video(c.video), dados, fazer))
 
     return com_resultado_guardado

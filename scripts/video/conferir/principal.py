@@ -89,7 +89,7 @@ def pedacos_do(c):
 def amostra_da_imagem(c):
     provas = imagem.provas_da_parte(c.parte)
     assinatura = cache.assinatura_do_codigo(imagem)
-    return cache.lembrar_amostra(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
+    return cache.lembrar_amostra(pasta_do_cache(c), cache.identidade_do_video(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
 
 
 def decodificar_em_cinza(c):
@@ -124,7 +124,7 @@ def etapa_do_mapa(c):
         return
     janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
     assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza)
-    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c), pasta_do_cache(c)))))
+    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_video(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c), pasta_do_cache(c)))))
     if c.quer("fundo"):
         medicao.checar(c, fundo.conferir_fundo, c, v)
     if c.quer("revelacao"):
@@ -200,7 +200,7 @@ def conferir(video, op):
     c = Conferencia(video, op)
     fase = getattr(op, "fase", "")
     if fase == "amostra":
-        c.lembrar("imagem", lambda: amostra_da_imagem(c))
+        c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
         return c.rel
     if fase == "decodificar":
         medicao.etapa(c, "decodificação em cinza", lambda: decodificar_em_cinza(c))

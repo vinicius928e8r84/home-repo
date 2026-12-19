@@ -182,3 +182,73 @@ class ResultadoGuardado(unittest.TestCase):
     def test_o_nome_e_o_modulo_da_checagem_continuam_os_mesmos(self):
         guardada = memoria.guardar(checagem)
         self.assertEqual((guardada.__name__, guardada.__module__), (checagem.__name__, checagem.__module__))
+
+    def test_mutante_video_trocado_com_o_mesmo_tamanho_e_a_mesma_data(self):
+        original = os.urandom(20 * 1024 * 1024)
+        self.tocar(self.video, original)
+        self.conferir()
+        self.tocar(self.video, bytes(len(original)))
+        self.assertEqual(os.stat(self.video).st_size, len(original))
+        self.conferir()
+        self.assertEqual(len(CHAMADAS), 2)
+
+    def test_o_mesmo_video_nao_mede_de_novo_e_o_hash_e_de_tudo_o_arquivo(self):
+        self.tocar(self.video, os.urandom(3 * cache.BLOCO + 5))
+        self.conferir()
+        self.conferir()
+        self.assertEqual(len(CHAMADAS), 1)
+        cauda = Path(self.video).read_bytes()[:-1] + b"x"
+        self.tocar(self.video, cauda)
+        self.conferir()
+        self.assertEqual(len(CHAMADAS), 2)
+
+    def regras(self, texto):
+        pasta = Path(self.pasta.name) / "docs" / "video" / "regras"
+        pasta.mkdir(parents=True, exist_ok=True)
+        (pasta / "fala.json").write_text(texto, encoding="utf-8")
+
+    def test_mutante_regra_marcada_como_nao_experimental(self):
+        self.regras('{"regras": [{"travas": [{"id": "bloco-trocado-na-pausa", "experimental": true}]}]}')
+        with mock.patch.object(cache, "RAIZ_DAS_REGRAS", self.pasta.name):
+            self.conferir()
+            self.regras('{"regras": [{"travas": [{"id": "bloco-trocado-na-pausa"}]}]}')
+            self.conferir()
+        self.assertEqual(len(CHAMADAS), 2)
+
+    def test_a_regra_igual_nao_mede_de_novo_e_o_registro_do_repositorio_entra(self):
+        self.regras("{}")
+        with mock.patch.object(cache, "RAIZ_DAS_REGRAS", self.pasta.name):
+            self.conferir()
+            self.conferir()
+        self.assertEqual(len(CHAMADAS), 1)
+        self.assertIn("fala.json", [a.name for a in cache.arquivos_das_regras()])
+
+    def test_mutante_versao_do_pillow_mudou(self):
+        self.assertIn("pillow", cache.PACOTES)
+        self.conferir()
+        antes = cache.versao_do_pacote
+
+        def outra(nome):
+            return "99.0" if nome.lower() == "pillow" else antes(nome)
+
+        with mock.patch.object(cache, "versao_do_pacote", outra):
+            self.conferir()
+        self.assertEqual(len(CHAMADAS), 2)
+
+    def test_toda_biblioteca_de_fora_que_as_checagens_guardadas_importam_entra_na_chave(self):
+        from scripts.video.conferir import bordas, imagem, passada_parte, sincronia, ultima_palavra
+
+        arquivos = cache.arquivos_do_codigo(bordas, ultima_palavra, sincronia, passada_parte, imagem)
+        pacotes = {v.split("=")[0] for v in cache.versoes_das_ferramentas(arquivos)}
+        self.assertLessEqual({"pillow", "numpy", "scipy", "opencv-python-headless", "praat-parselmouth"}, pacotes)
+
+    def test_mutante_biblioteca_de_fora_nova_numa_checagem_entra_na_chave_sem_ser_citada(self):
+        modulo = Path(self.pasta.name) / "checagem_nova.py"
+        modulo.write_text("import zzz_lib\nfrom zzz_outra.sub import x\n", encoding="utf-8")
+        with mock.patch.object(cache, "donos_dos_modulos", return_value={"zzz_lib": ["zzz-dist"], "zzz_outra": ["zzz-outra-dist"]}):
+            nomes = {v.split("=")[0] for v in cache.versoes_das_ferramentas([modulo])}
+            antes = cache.assinatura_do_codigo(modulo)
+            with mock.patch.object(cache, "versao_do_pacote", lambda p: "2.0" if p == "zzz-dist" else "1.0"):
+                depois = cache.assinatura_do_codigo(modulo)
+        self.assertLessEqual({"zzz-dist", "zzz-outra-dist"}, nomes)
+        self.assertNotEqual(antes, depois)

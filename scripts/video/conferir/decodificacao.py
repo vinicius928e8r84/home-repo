@@ -36,7 +36,7 @@ class Fluxo:
         return self.largura * self.altura
 
     def chave(self):
-        texto = json.dumps([cache.identidade_do_arquivo(self.video), self.taxa, [self.largura, self.altura], cache.versao_do_ffmpeg()], sort_keys=True)
+        texto = json.dumps([cache.identidade_do_video(self.video), self.taxa, [self.largura, self.altura], cache.versao_do_ffmpeg()], sort_keys=True)
         return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:20]
 
     def caminhos(self):
@@ -147,8 +147,7 @@ def seguir(fluxo, inicio):
 def terminou(arquivo, k, tamanho, final):
     if not final.exists():
         return None
-    arquivo.seek(k * tamanho)
-    return not arquivo.read(tamanho)
+    return os.fstat(arquivo.fileno()).st_size < (k + 1) * tamanho
 
 
 def depois_do_curto(fluxo, arquivo, k, visto):

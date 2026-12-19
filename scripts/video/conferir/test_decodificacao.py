@@ -1,4 +1,6 @@
+import io
 import os
+import signal
 import tempfile
 import threading
 import time
@@ -20,9 +22,31 @@ def quadro(k):
     return (np.arange(L * A, dtype=np.uint8).reshape(A, L) + k).astype(np.uint8)
 
 
+LIMITE_S = 20
+
+
+def travou(*_):
+    raise AssertionError(f"o teste passou de {LIMITE_S} s: o leitor travou")
+
+
+class Atrasado(io.BufferedReader):
+    def __init__(self, caminho, falhar_em):
+        super().__init__(io.FileIO(caminho))
+        self.falhar_em, self.falhou = falhar_em, False
+
+    def read(self, n=-1):
+        if not self.falhou and self.tell() == self.falhar_em:
+            self.falhou = True
+            return b""
+        return super().read(n)
+
+
 @exige_numpy
 class Compartilhada(unittest.TestCase):
     def setUp(self):
+        signal.signal(signal.SIGALRM, travou)
+        signal.alarm(LIMITE_S)
+        self.addCleanup(signal.alarm, 0)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.pasta = os.path.join(self.tmp.name, "cache")
@@ -92,6 +116,32 @@ class Compartilhada(unittest.TestCase):
         fio.join()
         self.assertEqual(vistos + resto, list(range(7)))
         self.assertEqual(self.decodificacoes, [0.0])
+
+    def test_o_leitor_que_chega_ao_fim_antes_do_escritor_nao_pula_nem_repete_quadro(self):
+        list(self.escrever())
+        final = self.arquivos(".gray")[0]
+        leitor = decodificacao.lendo(self.fluxo(), Atrasado(final, 5 * L * A), 0)
+        lidos = list(leitor)
+        self.assertEqual([k for k, _ in lidos], list(range(7)))
+        for k, q in lidos:
+            self.assertTrue((q == quadro(k)).all(), k)
+
+    def test_terminou_nao_deixa_o_leitor_um_quadro_adiante(self):
+        list(self.escrever())
+        final = self.arquivos(".gray")[0]
+        with open(final, "rb") as arquivo:
+            arquivo.seek(5 * L * A)
+            self.assertFalse(decodificacao.terminou(arquivo, 5, L * A, final))
+            self.assertEqual(arquivo.tell(), 5 * L * A)
+            self.assertTrue(decodificacao.terminou(arquivo, 7, L * A, final))
+            self.assertIsNone(decodificacao.terminou(arquivo, 5, L * A, final.with_suffix(".nao")))
+
+    def test_arquivo_final_com_cauda_incompleta_termina_sem_girar(self):
+        list(self.escrever())
+        final = self.arquivos(".gray")[0]
+        with open(final, "ab") as arquivo:
+            arquivo.write(b"x" * 7)
+        self.assertEqual([k for k, _ in self.seguir()], list(range(7)))
 
     def test_a_gravacao_e_a_leitura_devolvem_o_cache_de_arquivo_ao_sistema_a_cada_lote(self):
         with mock.patch.object(decodificacao, "LOTE", 2), mock.patch("os.posix_fadvise") as soltar:
