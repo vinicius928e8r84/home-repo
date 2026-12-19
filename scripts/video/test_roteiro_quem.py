@@ -4,6 +4,8 @@ from unittest import mock
 
 from scripts.video import roteiro_cenas, roteiro_quem
 
+PASTA = "scripts/video/dados_de_teste/roteiro/"
+
 LIMPAS = (
     "Then you saw me run the skill on my real repo.",
     "You've probably run it on your own codebase by now.",
@@ -15,6 +17,9 @@ LIMPAS = (
     "Do you delete it or do you deepen it?",
     "Seen your own opportunities: what to delete, and what to deepen.",
     "You watch it fix the codebase.",
+    "Imagine you delete it.",
+    "Then your baker kneads it, and the oven bakes it.",
+    "You trust the agent, and you care about the result.",
 )
 DEFEITUOSAS = (
     ("And then you delete it or you deepen it, and you test it at the interface.", "delete"),
@@ -23,7 +28,8 @@ DEFEITUOSAS = (
     ("Then you'll rewrite the module.", "rewrite"),
     ("You ran the skill and deleted it.", "deleted"),
     ("You can just fix the code.", "fix"),
-    ("You ran it, then tested the interface.", "tested"),
+    ("Then you knead it and shape the dough.", "knead"),
+    ("Every time you rewrite a module, the agent runs the tests.", "rewrite"),
 )
 
 
@@ -49,24 +55,22 @@ class SujeitoEVerbo(unittest.TestCase):
         self.assertEqual([(a.onde, a.regra) for a in achados], [("c1-p1", "quem-faz")])
         self.assertIn("You delete it.", achados[0].detalhe)
 
-    def test_so_o_trabalho_sobre_o_codigo_conta(self):
-        self.assertEqual(roteiro_quem.quem_faz(cenas_de("You delete your browser history.", "You fix your coffee.")), [])
-
-    def test_mutante_sem_a_lista_de_verbos_o_defeito_passa(self):
-        with mock.patch.object(roteiro_quem, "RESTRITOS", frozenset()):
-            self.assertEqual(verbos_de(DEFEITUOSAS[0][0]), [])
+    def test_mutante_sem_a_lista_de_quem_assiste_a_frase_certa_reprova(self):
+        with mock.patch.object(roteiro_quem, "VERBOS_DE_QUEM_ASSISTE", frozenset()):
+            self.assertEqual(verbos_de("You find the module."), ["find"])
 
     def test_mutante_sem_a_negacao_a_frase_certa_reprova(self):
-        with mock.patch.object(roteiro_quem, "MODIFICADORES", roteiro_quem.MODIFICADORES | roteiro_quem.NEGACOES), mock.patch.object(roteiro_quem, "NEGACOES", frozenset()):
-            self.assertEqual(verbos_de("You can't test that from outside."), ["test"])
+        self.assertEqual(verbos_de("You can't test it from outside."), [])
+        with mock.patch.object(roteiro_quem, "SUJEITOS", frozenset({"you"})), mock.patch.object(roteiro_quem, "e_hipotese", return_value=False):
+            self.assertEqual(verbos_de("Imagine you delete it."), ["delete"])
 
-    def test_mutante_sem_o_sujeito_colado_o_agente_reprova(self):
-        with mock.patch.object(roteiro_quem, "MODIFICADORES", roteiro_quem.MODIFICADORES | {"agent", "your", "tell"}):
-            self.assertEqual(verbos_de("You tell your agent to delete it."), ["delete"])
+    def test_mutante_com_o_agente_como_sujeito_a_frase_do_agente_reprova(self):
+        self.assertEqual(verbos_de("Your agent deletes it, then the agent tests it."), [])
+        with mock.patch.object(roteiro_quem, "SUJEITOS", frozenset({"you", "agent"})):
+            self.assertEqual(verbos_de("The agent tests it."), ["tests"])
 
-    def test_mutante_sem_o_objeto_a_frase_sobre_outra_coisa_reprova(self):
-        with mock.patch.object(roteiro_quem, "tem_objeto", return_value=True):
-            self.assertEqual(verbos_de("You fix your coffee."), ["fix"])
+    def test_mutante_sem_o_objeto_a_frase_sem_codigo_passa(self):
+        self.assertEqual(verbos_de("You delete."), [])
 
     def test_pergunta_nao_conta(self):
         self.assertEqual(verbos_de("Do you delete it?"), [])
@@ -74,10 +78,13 @@ class SujeitoEVerbo(unittest.TestCase):
             self.assertEqual(verbos_de("Do you delete it?"), ["delete"])
 
     def test_a_cena_12_antiga_reprova_nas_duas_frases_e_a_final_passa(self):
-        pasta = "scripts/video/dados_de_teste/roteiro/"
-        antiga = roteiro_quem.quem_faz(roteiro_cenas.ler(pasta + "cena-12-antes.json"))
+        antiga = roteiro_quem.quem_faz(roteiro_cenas.ler(PASTA + "cena-12-antes.json"))
         self.assertEqual([a.onde for a in antiga], ["c12-p1-f4", "c12-p2-f1"])
-        self.assertEqual(roteiro_quem.quem_faz(roteiro_cenas.ler(pasta + "cena-12-final.json")), [])
+        self.assertEqual(roteiro_quem.quem_faz(roteiro_cenas.ler(PASTA + "cena-12-final.json")), [])
+
+    def test_o_roteiro_de_outro_tema_padaria_reprova_e_a_final_passa(self):
+        self.assertEqual([a.onde for a in roteiro_quem.quem_faz(roteiro_cenas.ler(PASTA + "padaria-antes.json"))], ["c5-p1"])
+        self.assertEqual(roteiro_quem.quem_faz(roteiro_cenas.ler(PASTA + "padaria-final.json")), [])
 
 
 if __name__ == "__main__":

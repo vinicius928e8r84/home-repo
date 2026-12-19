@@ -1,90 +1,47 @@
-import re
-
 from scripts.video.roteiro_cenas import frases_de, frases_do_texto
+from scripts.video.roteiro_sintaxe import analisar
 from scripts.video.roteiro_termos import Achado
 
-BASES = (
-    "delete", "deepen", "refactor", "rewrite", "test", "fix", "merge", "rename", "remove", "simplify", "restructure",
-    "extract", "split", "move", "replace", "improve", "clean", "write", "change", "inline", "collapse", "combine",
-    "migrate", "update", "rework", "reorganize",
+VERBOS_DE_QUEM_ASSISTE = frozenset(
+    "run see watch find learn follow look notice hear read open start use try check ask tell let have make want need get give show say "
+    "pick choose point name review approve decide know understand remember think mean expect imagine feel take keep type paste install "
+    "stop set send call send meet join pay buy click press hit paste copy save name set love like hate study picture care trust leave design".split()
 )
-IRREGULARES = ("rewrote", "rewritten", "wrote", "written", "splitting")
-ANCORAS_EXTRAS = (
-    "run", "ran", "runs", "running", "see", "saw", "seen", "sees", "watch", "watched", "find", "found", "learn", "learned",
-    "follow", "followed", "pick", "picked", "open", "opened", "choose", "chose", "use", "used", "try", "tried", "read",
-    "check", "checked", "look", "looked", "make", "made", "take", "took", "get", "got", "ask", "asked", "tell", "told",
-)
-SUJEITO = re.compile(r"^you(?:'ve|'ll|'d|'re)?$")
-MODIFICADORES = frozenset(
-    "will would can could should must may might do does did have has had be been being am is are was were to then also just "
-    "probably already now first next still really simply ever finally actually even always usually often later soon again "
-    "easily quickly".split()
-)
-NEGACOES = frozenset(
-    "can't cannot couldn't won't wouldn't don't doesn't didn't never not shouldn't haven't hasn't hadn't isn't aren't no longer".split()
-)
-LIGACOES = frozenset({"and", "or", "but", ","})
-DETERMINANTES = frozenset("the a an your my each every all of small shallow deep whole entire real own".split())
-OBJETOS = frozenset(
-    "it them this that those these one ones everything code codebase module modules interface interfaces file files repo "
-    "repository class classes function functions implementation implementations candidate candidates opportunity opportunities".split()
-)
-CABECAS = OBJETOS | {"each"}
-JANELA_DA_ANCORA = 8
-TOKENS = re.compile(r"[a-z]+(?:'[a-z]+)?|[,;:]")
+SUJEITOS = frozenset({"you"})
 
 
-def formas(base):
-    if base.endswith("e"):
-        return {base, base + "s", base + "d", base[:-1] + "ing"}
-    if base.endswith("y"):
-        return {base, base[:-1] + "ies", base[:-1] + "ied", base + "ing"}
-    if base.endswith(("x", "ch", "sh")):
-        return {base, base + "es", base + "ed", base + "ing"}
-    return {base, base + "s", base + "ed", base + "ing"}
-
-
-RESTRITOS = frozenset(forma for base in BASES for forma in formas(base)) | frozenset(IRREGULARES)
-ANCORAS = RESTRITOS | frozenset(ANCORAS_EXTRAS)
-
-
-def tokens_da(frase):
-    return TOKENS.findall(frase.lower().replace("’", "'"))
-
-
-def sujeito_da(tokens, posicao, limite=0):
-    negado = False
-    j = posicao - 1
-    while j >= limite:
-        t = tokens[j]
-        if t in NEGACOES:
-            negado = True
-        elif SUJEITO.match(t):
-            return j if not negado else None
-        elif t in LIGACOES:
-            ancora = next((k for k in range(j - 1, max(j - 1 - JANELA_DA_ANCORA, limite - 1), -1) if tokens[k] in ANCORAS), None)
-            return None if ancora is None else sujeito_da(tokens, ancora, limite)
-        elif t not in MODIFICADORES:
-            return None
-        j -= 1
+def sujeito_do_verbo(verbo):
+    atual = verbo
+    while atual is not None:
+        for filho in atual.children:
+            if filho.dep_ in ("nsubj", "nsubjpass"):
+                return filho
+        atual = atual.head if atual.dep_ == "conj" and atual.head is not atual else None
     return None
 
 
-def tem_objeto(tokens, verbo, sujeito):
-    depois = [t for t in tokens[verbo + 1:verbo + 6] if t not in DETERMINANTES]
-    antes = tokens[max(sujeito - 3, 0):sujeito]
-    return bool(depois and depois[0] in OBJETOS) or bool(CABECAS & set(antes[-2:]))
+def e_instrucao_ao_agente(verbo):
+    return any(f.dep_ in ("xcomp", "ccomp") and f.pos_ == "VERB" and any(n.dep_ == "nsubj" for n in f.children) for f in verbo.children)
 
 
-def trabalho_do_espectador(frase):
-    tokens = tokens_da(frase)
+def e_hipotese(verbo):
+    return verbo.head.lemma_.lower() in ("imagine", "suppose", "pretend") and verbo.dep_ in ("ccomp", "advcl")
+
+
+def trabalho_do_espectador(doc):
     achados = []
-    for i, t in enumerate(tokens):
-        if t not in RESTRITOS:
+    for verbo in doc:
+        if verbo.pos_ != "VERB" or verbo.lemma_.lower() in VERBOS_DE_QUEM_ASSISTE:
             continue
-        sujeito = sujeito_da(tokens, i)
-        if sujeito is not None and tem_objeto(tokens, i, sujeito):
-            achados.append((tokens[sujeito], t))
+        sujeito = sujeito_do_verbo(verbo)
+        if sujeito is None or sujeito.text.lower() not in SUJEITOS or e_instrucao_ao_agente(verbo) or e_hipotese(verbo):
+            continue
+        if any(f.dep_ == "neg" for f in verbo.children) or any(f.dep_ == "neg" for f in verbo.head.children if verbo.dep_ == "conj"):
+            continue
+        if any(f.dep_ in ("dobj", "obj") and f.pos_ in ("PRON", "NOUN", "PROPN") for f in verbo.children) or any(f.dep_ == "dobj" for f in verbo.head.children if verbo.dep_ == "conj"):
+            achados.append((sujeito.text, verbo.text))
+        elif verbo.dep_ == "relcl" and verbo.head.pos_ in ("NOUN", "PROPN", "PRON"):
+            achados.append((sujeito.text, verbo.text))
     return achados
 
 
@@ -94,6 +51,6 @@ def quem_faz(cenas):
         for frase in frases_do_texto(texto):
             if frase.rstrip("\"')").endswith("?"):
                 continue
-            for sujeito, verbo in trabalho_do_espectador(frase)[:1]:
-                achados.append(Achado(onde, "quem-faz", f"'{sujeito} ... {verbo}': quem assiste só rodou o skill e viu as oportunidades; quem apaga, aprofunda, refatora e testa é o agente (diga 'your agent', 'it'): {frase}"))
+            for sujeito, verbo in trabalho_do_espectador(analisar(frase))[:1]:
+                achados.append(Achado(onde, "quem-faz", f"'{sujeito} ... {verbo}': quem assiste só roda e vê; o trabalho (editar, apagar, testar, refatorar) é do agente. Diga 'your agent', 'it' ou 'the agent': {frase}"))
     return achados

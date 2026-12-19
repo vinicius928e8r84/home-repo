@@ -24,31 +24,6 @@ def trocas(onde, frase, perfil=None):
     return achados
 
 
-def sem_apostrofo(texto):
-    return texto.lower().replace("’", "'")
-
-
-def achou_proibido(proibido, texto):
-    texto = sem_apostrofo(texto)
-    return next((f for f in sorted(proibido["nao"], key=len, reverse=True) if re.search(r"(?<![a-z'])" + re.escape(f.lower()) + r"(?![a-z'])", texto)), None)
-
-
-def exemplos_recusados(cenas, perfil=None):
-    perfil = perfil or voz_perfil_dados.PERFIL
-    achados = []
-    for ponto in (p for cena in cenas for p in cena.pontos):
-        ondes = ponto.ids or (ponto.onde,) * len(ponto.frases)
-        for proibido in perfil.get("termos_proibidos", []):
-            for n, texto in enumerate(ponto.frases):
-                if not any(c in sem_apostrofo(texto) for c in proibido["contexto"]):
-                    continue
-                for m in (n, n + 1):
-                    achou = achou_proibido(proibido, ponto.frases[m]) if m < len(ponto.frases) else None
-                    if achou:
-                        achados.append(Achado(ondes[m], "exemplo-recusado", f"'{achou}' como exemplo de algo que não se roda num teste: {proibido['motivo']}. Use um destes: {', '.join(proibido['sim'])}: {ponto.frases[m]}"))
-    return achados
-
-
 def e_pergunta(frase):
     return frase.rstrip("\"')").endswith("?")
 
@@ -100,4 +75,4 @@ def vocabulario_fora(cenas, perfil=None):
 
 
 def conferir_frases(cenas, perfil=None):
-    return [a for onde, frase in frases_de(cenas) for a in trocas(onde, frase, perfil)] + exemplos_recusados(cenas, perfil)
+    return [a for onde, frase in frases_de(cenas) for a in trocas(onde, frase, perfil)]

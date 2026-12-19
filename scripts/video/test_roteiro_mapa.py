@@ -85,6 +85,15 @@ class OProximoPassoDito(unittest.TestCase):
             self.assertEqual(regras_de(corpo("Step two is done. The next step is locking the shape.")), [])
 
 
+class OutroTema(unittest.TestCase):
+    def test_a_padaria_antiga_reprova_nas_duas_frases_do_mapa_e_a_final_passa(self):
+        passos = roteiro_mapa.ler_passos(PASTA + "padaria-mapa.json")
+        antiga = roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "padaria-antes.json"), passos)
+        self.assertEqual([(a.regra, a.onde) for a in antiga], [("posicao-no-mapa", "c5-p2"), ("fecho-sem-o-proximo", "c5-p4")])
+        self.assertIn("não diz banneton", antiga[1].detalhe)
+        self.assertEqual(roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "padaria-final.json"), passos), [])
+
+
 class FechoQueNomeiaOProximo(unittest.TestCase):
     def test_mutante_fecho_so_com_seam_reprova_e_diz_adapter(self):
         achados = roteiro_mapa.conferir(recap("Step two is done.", "So next, we put a seam in front of it."), PASSOS)
