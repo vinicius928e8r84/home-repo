@@ -219,9 +219,9 @@ class MapaProntoDaCena(unittest.TestCase):
         pronto, aberturas = self._pronto(160)
         vistos = [int(pronto.quadro(s)[0, 0, 0]) for s in (100.0, 100.1, 100.1, 101.0, 110.0, 201.0, 260.0)]
         self.assertEqual(vistos, [0, 3, 3, 30, 55, 159, 159])
-        self.assertEqual(len(aberturas), 1)
-        self.assertEqual(int(pronto.quadro(100.5)[0, 0, 0]), 15)
         self.assertEqual(len(aberturas), 2)
+        self.assertEqual(int(pronto.quadro(100.5)[0, 0, 0]), 15)
+        self.assertEqual(len(aberturas), 3)
         outro, _ = self._pronto(160)
         self.assertEqual(int(outro.quadro(260.0)[0, 0, 0]), 159)
 

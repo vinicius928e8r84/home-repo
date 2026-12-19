@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 
 
@@ -6,24 +7,19 @@ def molde(forma):
     return np.array([[c == "#" for c in linha] for linha in linhas]), np.array([[c == "." for c in linha] for linha in linhas])
 
 
-def _votos(pontos, pedaco, tamanho):
-    alto, largo = tamanho
-    ys, xs = pontos
-    dy, dx = np.nonzero(pedaco)
-    y, x = ys[:, None] - dy[None, :], xs[:, None] - dx[None, :]
-    dentro = (y >= 0) & (x >= 0) & (y < alto) & (x < largo)
-    return np.bincount(y[dentro] * largo + x[dentro], minlength=alto * largo).reshape(alto, largo)
+def _votos(brilho, pedaco):
+    return np.rint(cv2.matchTemplate(brilho, pedaco.astype(np.float32), cv2.TM_CCORR))
 
 
 def achar_cursor(img, cur):
     claro, escuro = molde(cur.forma)
     h, w = claro.shape
-    tamanho = (img.shape[0] - h + 1, img.shape[1] - w + 1)
-    pontos = np.nonzero((img[:, :, 0] >= cur.claro) & (img[:, :, 1] >= cur.claro) & (img[:, :, 2] >= cur.claro))
-    if not len(pontos[0]) or min(tamanho) < 1:
+    brilho = (img[:, :, 0] >= cur.claro) & (img[:, :, 1] >= cur.claro) & (img[:, :, 2] >= cur.claro)
+    if img.shape[0] < h or img.shape[1] < w or not brilho.any():
         return []
-    acertos = _votos(pontos, claro, tamanho) >= cur.acerto * claro.sum()
-    enganos = _votos(pontos, escuro, tamanho) <= cur.engano * escuro.sum()
+    brilho = brilho.astype(np.float32)
+    acertos = _votos(brilho, claro) >= cur.acerto * claro.sum()
+    enganos = _votos(brilho, escuro) <= cur.engano * escuro.sum()
     ys, xs = np.nonzero(acertos & enganos)
     return [[int(x), int(y), int(x) + w, int(y) + h] for y, x in zip(ys, xs)]
 
