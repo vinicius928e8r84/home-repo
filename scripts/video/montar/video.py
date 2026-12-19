@@ -2,6 +2,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from scripts.video.montar.andamento import Andamento
+from scripts.video.montar import clipes_herdados
 from scripts.video.montar.base import ErroDeMontagem, dizer, rodar
 from scripts.video.montar.cobertura import gravar_cobertura
 from scripts.video.montar.compor import gravar_mapa
@@ -39,15 +40,17 @@ def video(P, de=None, ate=None):
     segs, _ = plano(P)
     geo(P, falar=False)
     P.clipes_dir.mkdir(parents=True, exist_ok=True)
-    fila = []
+    fila, herdados = [], 0
     for p in segs:
         if de is not None and not na_janela(P, p, de, ate):
             continue
         arq, cmd = clipe_de(P, p)
         p["arq"] = arq
+        if not arq.exists() and clipes_herdados.herdar(P, arq):
+            herdados += 1
         if not arq.exists():
             fila.append((p, arq, cmd))
-    dizer(f"{len(segs)} clipes, {len(fila)} a gravar", flush=True)
+    dizer(f"{len(segs)} clipes, {len(fila)} a gravar, {herdados} iguais aos de {clipes_herdados.pasta_anterior(P)}", flush=True)
     andamento, trava = Andamento(P, "clipes gravados", len(fila)), threading.Lock()
 
     def gravar(item):

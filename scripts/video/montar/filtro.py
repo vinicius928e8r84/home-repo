@@ -1,6 +1,7 @@
 import hashlib
 import json
 
+from scripts.video.montar import chave_relativa
 from scripts.video.montar.base import FF, par, sem_perda
 from scripts.video.montar.compor import clipe_de_mapa, e_de_mapa
 from scripts.video.montar.motion_video import chave_do_motion
@@ -21,7 +22,7 @@ def filtro_da(P, p):
 
 def _clipe_de_cobertura(P, p):
     z, rv = P.pd.zoom, P.pd.revelacao
-    chave = json.dumps([P.coberturas[p["cob"]], p["t"], p["n"], z.cobertura_z0, z.cobertura_avanco, rv.duracao, z.rodape], sort_keys=True)
+    chave = json.dumps([chave_relativa.janela(P.coberturas[p["cob"]], p["t"]), p["n"], z.cobertura_z0, z.cobertura_avanco, rv.duracao, z.rodape], sort_keys=True)
     return P.clipes_dir / f"cob-{hashlib.sha1(chave.encode()).hexdigest()[:16]}.mp4", None
 
 
