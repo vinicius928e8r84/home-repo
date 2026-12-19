@@ -57,7 +57,7 @@ class PosicaoNoMapa(unittest.TestCase):
         self.assertEqual(regras_de(corpo("But there's one thing left.", nome="Cena"), 2), [("posicao-no-mapa", "c1-p1")])
 
     def test_mutante_sem_a_conta_dos_passos_a_frase_certa_reprova(self):
-        with mock.patch.object(roteiro_mapa, "FIM_FALSO", re.compile(r"only halfway", re.I)):
+        with mock.patch.object(roteiro_mapa, "FIM_FALSO", re.compile(r"only halfway", re.IGNORECASE)):
             self.assertEqual(regras_de(corpo(SO_METADE)), [("posicao-no-mapa", "c1-p1")])
             self.assertEqual(regras_de(corpo(FIM)), [])
 

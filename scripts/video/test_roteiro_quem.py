@@ -2,7 +2,7 @@ import re
 import unittest
 from unittest import mock
 
-from scripts.video import roteiro_cenas, roteiro_quem
+from scripts.video import roteiro_cenas, roteiro_quem, roteiro_sintaxe
 
 PASTA = "scripts/video/dados_de_teste/roteiro/"
 
@@ -41,6 +41,7 @@ def verbos_de(*textos):
     return [re.match(r"'.*? \.\.\. (\w+)'", a.detalhe).group(1) for a in roteiro_quem.quem_faz(cenas_de(*textos))]
 
 
+@unittest.skipUnless(roteiro_sintaxe.disponivel(), "sem spaCy: pip install -r scripts/video/requirements-montar.txt")
 class SujeitoEVerbo(unittest.TestCase):
     def test_as_frases_certas_passam(self):
         for frase in LIMPAS:

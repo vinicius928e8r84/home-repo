@@ -4,7 +4,7 @@ import re
 import unittest
 from unittest import mock
 
-from scripts.video import roteiro_cenas, roteiro_exemplo, roteiro_trava
+from scripts.video import roteiro_cenas, roteiro_exemplo, roteiro_sintaxe, roteiro_trava
 
 PASTA = "scripts/video/dados_de_teste/roteiro/"
 ANTES, FINAL, TERMOS = (PASTA + n for n in ("cena-12-antes.json", "cena-12-final.json", "cena-12-termos.json"))
@@ -30,6 +30,7 @@ def regras_da_saida(texto):
     return [(m.group(1), m.group(2)) for m in (re.match(r"  (\S+): \[(\S+)\]", linha) for linha in texto.splitlines()) if m]
 
 
+@unittest.skipUnless(roteiro_sintaxe.disponivel(), "sem spaCy: pip install -r scripts/video/requirements-montar.txt")
 class ExemploConcreto(unittest.TestCase):
     def test_mutante_categoria_solta_como_exemplo_reprova_depois_de_cada_marca(self):
         for frase in (
@@ -92,13 +93,14 @@ class ExemploConcreto(unittest.TestCase):
             self.assertNotIn(palavra, codigo.replace("(charging a card, sending an email, running a migration)", ""))
 
 
+@unittest.skipUnless(roteiro_sintaxe.disponivel(), "sem spaCy: pip install -r scripts/video/requirements-montar.txt")
 class ACena12DoDono(unittest.TestCase):
     def test_a_antiga_reprova_em_1_2_3_e_4_nas_frases_certas_e_so_a_do_mapa_e_firme(self):
         codigo, texto = rodar(ANTES)
         self.assertEqual(codigo, 1)
         antes, _, experimental = texto.partition("experimental: reprovaria")
         self.assertEqual(regras_da_saida(antes), [("c12-p2-f3", "posicao-no-mapa")])
-        self.assertEqual(regras_da_saida(experimental), [("c12-p1-f4", "quem-faz"), ("c12-p2-f1", "quem-faz"), ("c12-p3-f1", "exemplo-concreto"), ("c12-p3-f2", "fecho-sem-o-proximo")])
+        self.assertEqual(sorted(regras_da_saida(experimental)), sorted([("c12-p1-f4", "quem-faz"), ("c12-p2-f1", "quem-faz"), ("c12-p3-f1", "exemplo-concreto"), ("c12-p3-f2", "fecho-sem-o-proximo")]))
 
     def test_a_final_passa_em_todas(self):
         self.assertEqual(rodar(FINAL), (0, "10 frases; 4 termos no glossário; ACUSAÇÕES: 0\n"))

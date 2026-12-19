@@ -66,13 +66,14 @@ def cabeca_do_item(doc, inicio):
     return None
 
 
+def pobjs_da_preposicao(prep):
+    return [f for f in prep.children if f.dep_ == "pobj" and f.pos_ in CABECAS_DE_ITEM]
+
+
 def preposicoes_repetidas(doc):
     grupos = {}
-    for t in doc:
-        if t.dep_ == "prep" and t.pos_ == "ADP":
-            for filho in t.children:
-                if filho.dep_ == "pobj" and filho.pos_ in CABECAS_DE_ITEM:
-                    grupos.setdefault((t.text.lower(), t.head.i), []).append(filho)
+    for prep in (t for t in doc if t.dep_ == "prep" and t.pos_ == "ADP"):
+        grupos.setdefault((prep.text.lower(), prep.head.i), []).extend(pobjs_da_preposicao(prep))
     return [sorted(itens, key=lambda x: x.i) for itens in grupos.values() if len(itens) >= MINIMO_SEM_MARCA]
 
 

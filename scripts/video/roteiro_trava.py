@@ -3,7 +3,17 @@ import os
 import sys
 
 from scripts.freios import saida_utf8
-from scripts.video import regras, roteiro_cenas, roteiro_exemplo, roteiro_mapa, roteiro_passos, roteiro_quem, roteiro_repete, roteiro_termos, roteiro_exemplo
+from scripts.video import (
+    regras,
+    roteiro_cenas,
+    roteiro_exemplo,
+    roteiro_mapa,
+    roteiro_passos,
+    roteiro_quem,
+    roteiro_repete,
+    roteiro_sintaxe,
+    roteiro_termos,
+)
 
 USO = """Confere o roteiro de uma parte: termo explicado antes do uso, explicação que não se repete e um vídeo só.
 
@@ -23,7 +33,9 @@ TRAVAS = {"passo-novo": "passo-novo-por-ponto"}
 
 def conferir(cenas, entradas, passos=(), passo=None):
     achados = roteiro_termos.conferir(cenas, entradas) + roteiro_repete.repetidos(cenas) + roteiro_repete.falas_em_partes(cenas)
-    achados += roteiro_quem.quem_faz(cenas) + roteiro_exemplo.exemplos(cenas) + roteiro_mapa.conferir(cenas, passos, passo)
+    achados += roteiro_mapa.conferir(cenas, passos, passo)
+    if roteiro_sintaxe.disponivel():
+        achados += roteiro_quem.quem_faz(cenas) + roteiro_exemplo.exemplos(cenas)
     return achados + roteiro_passos.novos_por_ponto(cenas, entradas)
 
 
@@ -60,6 +72,8 @@ def main(argv=None):
     if experimentais:
         sys.stdout.write(f"experimental: reprovaria: {len(experimentais)} acusações (não mudam o código de saída)\n")
         sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in experimentais))
+    if not roteiro_sintaxe.disponivel():
+        sys.stdout.write("spaCy ou en_core_web_sm ausente: quem-faz e exemplo-concreto não rodaram (pip install -r scripts/video/requirements-montar.txt)\n")
     return 1 if achados else 0
 
 

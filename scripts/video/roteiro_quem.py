@@ -3,9 +3,7 @@ from scripts.video.roteiro_sintaxe import analisar
 from scripts.video.roteiro_termos import Achado
 
 VERBOS_DE_QUEM_ASSISTE = frozenset(
-    "run see watch find learn follow look notice hear read open start use try check ask tell let have make want need get give show say "
-    "pick choose point name review approve decide know understand remember think mean expect imagine feel take keep type paste install "
-    "stop set send call send meet join pay buy click press hit paste copy save name set love like hate study picture care trust leave design".split()
+    ["run", "see", "watch", "find", "learn", "follow", "look", "notice", "hear", "read", "open", "start", "use", "try", "check", "ask", "tell", "let", "have", "make", "want", "need", "get", "give", "show", "say", "pick", "choose", "point", "name", "review", "approve", "decide", "know", "understand", "remember", "think", "mean", "expect", "imagine", "feel", "take", "keep", "type", "paste", "install", "stop", "set", "send", "call", "send", "meet", "join", "pay", "buy", "click", "press", "hit", "paste", "copy", "save", "name", "set", "love", "like", "hate", "study", "picture", "care", "trust", "leave", "design"]
 )
 SUJEITOS = frozenset({"you"})
 
@@ -38,9 +36,7 @@ def trabalho_do_espectador(doc):
             continue
         if any(f.dep_ == "neg" for f in verbo.children) or any(f.dep_ == "neg" for f in verbo.head.children if verbo.dep_ == "conj"):
             continue
-        if any(f.dep_ in ("dobj", "obj") and f.pos_ in ("PRON", "NOUN", "PROPN") for f in verbo.children) or any(f.dep_ == "dobj" for f in verbo.head.children if verbo.dep_ == "conj"):
-            achados.append((sujeito.text, verbo.text))
-        elif verbo.dep_ == "relcl" and verbo.head.pos_ in ("NOUN", "PROPN", "PRON"):
+        if any(f.dep_ in ("dobj", "obj") and f.pos_ in ("PRON", "NOUN", "PROPN") for f in verbo.children) or any(f.dep_ == "dobj" for f in verbo.head.children if verbo.dep_ == "conj") or verbo.dep_ == "relcl" and verbo.head.pos_ in ("NOUN", "PROPN", "PRON"):
             achados.append((sujeito.text, verbo.text))
     return achados
 
