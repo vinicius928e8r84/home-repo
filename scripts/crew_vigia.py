@@ -27,6 +27,7 @@ ACORDAM = {
     "ATRASO NO LEAD": {"atraso_no_lead"},
     "handoff": {"handoff"},
     "PR em conflito": {"pr_conflito"},
+    "checkout do home-repo parado": {"autopull_falhou"},
 }
 SEM_PR = "relatório sem PR"
 TIPOS_SEM_PR = {"review", "research"}
@@ -54,6 +55,7 @@ TEXTOS_COM_DADOS = {
     "handoff": lambda e: e["worker"],
     "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
+    "autopull_falhou": lambda e: "o git pull automático não conseguiu avançar o checkout (%s); resolva à mão" % e.get("motivo"),
 }
 PEDIDOS = {"decision_needed", "question_for_chief"}
 PRS_PRONTAS = {"pr_ready_review", "pr_ready_merge"}

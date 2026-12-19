@@ -65,7 +65,7 @@ class VoltaLonga(CrewCase):
             buscas.extend(c for c in [cmd] if "fetch" in c)
             return real(cmd, *a, **k)
 
-        with mock.patch.object(subprocess, "run", contando):
+        with mock.patch.object(subprocess, "run", contando), mock.patch.object(self.crew.module("crew_autopull"), "rodada", lambda *a: None):
             self.watch()
         self.assertEqual(len(buscas), 1)
 
