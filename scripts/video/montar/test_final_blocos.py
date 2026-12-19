@@ -80,7 +80,7 @@ class Chave(unittest.TestCase):
 
     def test_mudar_o_codigo_que_monta_o_filtro_muda_a_chave(self):
         base = self._chave()
-        for nome in fb.CODIGO:
+        for nome in ("final_blocos.py", "final.py", "velocidade.py", "base.py"):
             antigo = Path(fb.__file__).with_name(nome).read_bytes()
             with mock.patch.object(Path, "read_bytes", lambda self, n=nome, a=antigo: _le(self, n, a)):
                 self.assertNotEqual(base, self._chave(), nome)
