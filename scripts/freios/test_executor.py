@@ -1,0 +1,98 @@
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts.freios import executor
+
+PASSA = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(True)\n"
+FALHA = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.fail('deu ruim')\n"
+TRAVA = "import time\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        time.sleep(300)\n"
+FILHO_QUE_TRAVA = (
+    "import subprocess\nimport sys\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+    "        filho = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'])\n"
+    "        open(__file__ + '.pid', 'w').write(str(filho.pid))\n        import time\n        time.sleep(300)\n"
+)
+MATA_O_PROPRIO_PROCESSO = (
+    "import os\nimport signal\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+    "        os.kill(os.getpid(), signal.SIGKILL)\n"
+)
+
+
+class TesteDoExecutor(unittest.TestCase):
+    def setUp(self):
+        self.pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.pasta.cleanup)
+        self.raiz = Path(self.pasta.name)
+        (self.raiz / "pkg").mkdir()
+        (self.raiz / "pkg" / "__init__.py").write_text("")
+
+    def rodar(self, nome, conteudo, limite=60):
+        (self.raiz / "pkg" / nome).write_text(conteudo)
+        return executor.rodar_modulo(str(self.raiz), f"pkg/{nome}", limite)
+
+    def test_modulo_que_passa(self):
+        resultado = self.rodar("test_ok.py", PASSA)
+        self.assertTrue(resultado.passou)
+        self.assertTrue(os.path.exists(resultado.gravacao))
+
+    def test_modulo_que_falha_traz_a_saida(self):
+        resultado = self.rodar("test_ruim.py", FALHA)
+        self.assertFalse(resultado.passou)
+        self.assertIn("deu ruim", resultado.saida)
+
+    def test_modulo_que_trava_e_morto_no_limite(self):
+        inicio = time.monotonic()
+        resultado = self.rodar("test_trava.py", TRAVA, limite=3)
+        self.assertLess(time.monotonic() - inicio, 30)
+        self.assertFalse(resultado.passou)
+        self.assertIn("limite de 3 s", resultado.motivo)
+
+    def test_o_limite_mata_tambem_os_processos_filhos(self):
+        resultado = self.rodar("test_filho.py", FILHO_QUE_TRAVA, limite=3)
+        self.assertIn("limite", resultado.motivo)
+        pid = int((self.raiz / "pkg" / "test_filho.py.pid").read_text())
+        time.sleep(0.5)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def test_morte_por_sigkill_sem_limite_e_atribuida_a_memoria(self):
+        resultado = self.rodar("test_memoria.py", MATA_O_PROPRIO_PROCESSO)
+        self.assertFalse(resultado.passou)
+        self.assertIn("memória", resultado.motivo)
+
+    def test_rodar_todos_respeita_o_paralelo_e_devolve_todos(self):
+        for numero in range(5):
+            (self.raiz / "pkg" / f"test_{numero}.py").write_text(PASSA)
+        caminhos = [f"pkg/test_{n}.py" for n in range(5)]
+        resultados = list(executor.rodar_todos(str(self.raiz), caminhos, {"paralelo": 2, "limite": 60}))
+        self.assertEqual(sorted(r.modulo for r in resultados), caminhos)
+        self.assertTrue(all(r.passou for r in resultados))
+
+    def test_ambiente_do_filho_tira_variaveis_do_git_e_poe_as_ferramentas_no_caminho(self):
+        with mock.patch.dict(os.environ, {"GIT_DIR": "x", "PYTHONPATH": "/antigo"}):
+            ambiente = executor.ambiente_do_filho()
+        self.assertNotIn("GIT_DIR", ambiente)
+        self.assertEqual(ambiente["PYTHONPATH"].split(os.pathsep), [str(executor.RAIZ_DAS_FERRAMENTAS), "/antigo"])
+
+
+class TesteDaContencao(unittest.TestCase):
+    def test_com_systemd_o_comando_limita_a_memoria_e_baixa_a_prioridade(self):
+        with mock.patch.object(executor, "systemd_disponivel", return_value=True):
+            comando = executor.prefixo_de_contencao()
+        self.assertEqual(comando[:4], ["systemd-run", "--user", "--scope", "-q"])
+        self.assertIn("MemoryMax=2G", comando)
+        self.assertEqual(comando[-3:], ["nice", "-n", "19"])
+
+    def test_sem_systemd_so_baixa_a_prioridade(self):
+        with mock.patch.object(executor, "systemd_disponivel", return_value=False):
+            self.assertEqual(executor.prefixo_de_contencao(), ["nice", "-n", "19"])
+
+    def test_nome_do_modulo(self):
+        self.assertEqual(executor.nome_do_modulo("scripts/video/test_x.py"), "scripts.video.test_x")
+
+
+if __name__ == "__main__":
+    unittest.main()
