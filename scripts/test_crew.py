@@ -10,7 +10,7 @@ import subprocess
 import types
 import unittest
 
-from scripts.crew_pasta import ambiente_isolado, pasta_temporaria
+from scripts.crew_pasta import ambiente_isolado, pasta_temporaria, sem_efeitos_de_fundo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHIEF = "w3:p3"
@@ -151,13 +151,7 @@ class CrewCase(unittest.TestCase):
         self.crew.module("crew_firstmate").ler_recibos = lambda: dict(handled=[], pending=[], replies=[])
         self.crew.module("crew_cota").ler = lambda: dict(providers=[])
         self.crew.module("logins").sem_rede()
-        for nome in ("crew_recursos", "crew_gc"):
-            fundo = self.crew.module(nome)
-            fundo.disparar_original = fundo.disparar
-            fundo.disparar = lambda: types.SimpleNamespace(poll=lambda: 0)
-        mesa = self.crew.module("crew_mesa")
-        mesa.executar_original = mesa.executar
-        mesa.executar = lambda argv, ambiente: ""
+        sem_efeitos_de_fundo(self.crew)
 
     def make_repo(self):
         origin = os.path.join(self.tmp, "origin.git")

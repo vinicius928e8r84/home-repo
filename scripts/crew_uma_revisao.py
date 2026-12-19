@@ -156,10 +156,11 @@ def agora():
 
 def reservar(livro, alvo, quem):
     entrada = livro.setdefault(alvo.chave, {})
-    if quem.revisando:
-        if entrada.get("worker") and entrada["worker"] != quem.nome:
+    if quem.revisando and entrada.get("worker") != quem.nome:
+        if entrada.get("worker"):
             entrada.setdefault("antes", []).append({k: entrada.get(k) for k in ("worker", "head", "at")})
         entrada.update(worker=quem.nome, head=head_da_pr(alvo.slug, alvo.numero), at=agora())
+        crew.module("crew_etapas").avancar(entrada, "review", quem.nome)
     if quem.palavras:
         entrada.setdefault("autorizadas", []).append({"worker": quem.nome, "palavras": quem.palavras.strip(), "at": agora()})
 
@@ -170,7 +171,8 @@ def conferir(a, nome, pedido):
     if not (revisando or pede_nova_revisao(pedido)):
         return
     remote = crew.load("repos.json").get(a.repo, {}).get("remote")
-    alvos = [Alvo(slug, numero, "%s#%d" % (slug, numero)) for slug, numero in prs_do_pedido("\n".join([pedido or "", *(a.context or [])]), remote)]
+    texto = "\n".join([pedido or "", getattr(a, "done", None) or "", *(a.context or [])])
+    alvos = [Alvo(slug, numero, "%s#%d" % (slug, numero)) for slug, numero in prs_do_pedido(texto, remote)]
     palavras = getattr(a, "outra_revisao_do_dono", None)
     if palavras is not None and not palavras.strip():
         raise Fail("revisao", "%s veio vazio: ponha entre aspas as palavras do dono que liberam outra revisão" % FLAG)
@@ -184,7 +186,7 @@ def conferir(a, nome, pedido):
     for alvo in alvos:
         reservar(livro, alvo, quem)
     gravar_livro(livro)
-    a.reserva_de_revisao = [alvo.chave for alvo in alvos]
+    a.reserva_de_revisao = sorted({*getattr(a, "reserva_de_revisao", []), *(alvo.chave for alvo in alvos)})
 
 
 def liberar(a, nome):
@@ -194,11 +196,12 @@ def liberar(a, nome):
     livro = ler_livro()
     for chave in chaves:
         entrada = livro.get(chave, {})
+        crew.module("crew_etapas").desfazer(entrada, nome)
         if entrada.get("worker") == nome:
             antes = entrada.get("antes") or [{}]
             entrada.update(antes.pop() or {"worker": None, "head": None, "at": None})
             if not entrada.get("antes"):
                 entrada.pop("antes", None)
-        if not entrada.get("worker") and not entrada.get("autorizadas"):
+        if not (entrada.get("worker") or entrada.get("autorizadas") or entrada.get("etapa")):
             livro.pop(chave, None)
     gravar_livro(livro)

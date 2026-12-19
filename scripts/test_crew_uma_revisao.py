@@ -24,7 +24,7 @@ class GhFalso:
         _, slug_dono, slug_repo, *resto = caminho.split("/")
         numero = int(resto[1])
         if resto[0] == "pulls" and len(resto) == 2:
-            return HEAD + "\n"
+            return ("pi/ramo-da-pr" if ".head.ref" in argumentos else HEAD) + "\n"
         fonte = self.reviews if resto[2] == "reviews" else self.comentarios
         return "\n".join(json.dumps(texto) for texto in fonte.get(("%s/%s" % (slug_dono, slug_repo), numero), []))
 
@@ -42,9 +42,10 @@ class Base(CrewCase):
         self.gh = GhFalso()
         self.mod = self.crew.module("crew_uma_revisao")
         self.mod.chamar_gh = self.gh
+        self.crew.module("crew_fila").escolher = lambda a, repo, tipo, liberada=False: ("local", None)
 
-    def carregar(self, trocas=()):
-        with open(os.path.join(HERE, "crew_uma_revisao.py"), encoding="utf-8") as f:
+    def carregar(self, trocas=(), arquivo="crew_uma_revisao.py"):
+        with open(os.path.join(HERE, arquivo), encoding="utf-8") as f:
             fonte = f.read()
         for antes, depois in trocas:
             self.assertEqual(fonte.count(antes), 1, antes)
@@ -289,7 +290,7 @@ class MutantesMorrem(Base):
         antes, depois, cenario = MUTANTES[nome]
         mutado = self.carregar([(antes, depois)])
         mutado.crew = self.crew
-        with self.assertRaises((AssertionError, self.crew.Fail)):
+        with self.assertRaises((AssertionError, KeyError, TypeError, self.crew.Fail)):
             cenario(self, mutado)
 
     def test_o_original_passa_cada_cenario(self):
