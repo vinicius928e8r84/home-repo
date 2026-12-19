@@ -5,8 +5,8 @@ from scripts.video.montar.exige_numpy import exige_numpy
 from scripts.video.montar.test_portadas import _padrao
 
 
-def _P(**cfg):
-    return SimpleNamespace(pd=_padrao(), cfg=cfg, trechos=[], telas={}, cenas={1: {"nome": "what it is"}, 2: {"nome": "end", "sem_etiqueta": True}, 3: {"nome": "next"}})
+def _P(modo="caixa", **cfg):
+    return SimpleNamespace(pd=_padrao(etiqueta__modo=modo), cfg=cfg, trechos=[], telas={}, cenas={1: {"nome": "what it is"}, 2: {"nome": "end", "sem_etiqueta": True}, 3: {"nome": "next"}})
 
 
 @exige_numpy
@@ -33,6 +33,8 @@ class RodapeDeCena(unittest.TestCase):
         self.assertEqual([e.rsplit("}", 1)[1] for e in ev[::3]], ["05", "07"])
         ev = rodape.etiquetas(_P(primeira_sem_etiqueta=True), inicios, lambda P, t: t)
         self.assertEqual([e.rsplit("}", 1)[1] for e in ev[::3]], ["03"])
+        ev = rodape.etiquetas(_P("assinatura", etiqueta_base=4), inicios, lambda P, t: t)
+        self.assertEqual([e.rsplit("}", 1)[1] for e in ev[::2]], ["05 / What it is", "07 / Next"])
 
     def test_risco_e_um_caminho_que_comeca_em_zero(self):
         from scripts.video.montar import rodape

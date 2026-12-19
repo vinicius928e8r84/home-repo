@@ -109,7 +109,12 @@ def blocos_da_legenda(caminho):
         p = linha.split(",", 9)
         h, m, s = p[1].split(":")
         h2, m2, s2 = p[2].split(":")
-        saida.append({"ini": int(h) * 3600 + int(m) * 60 + float(s), "fim": int(h2) * 3600 + int(m2) * 60 + float(s2), "estilo": p[3], "texto": p[9], "puro": TAG.sub("", p[9])})
+        novo = {"ini": int(h) * 3600 + int(m) * 60 + float(s), "fim": int(h2) * 3600 + int(m2) * 60 + float(s2), "estilo": p[3], "texto": p[9], "puro": TAG.sub("", p[9])}
+        ant = saida[-1] if saida else None
+        if ant and ant["estilo"].startswith("Fala") and ant["estilo"] == novo["estilo"] and ant["puro"] == novo["puro"] and abs(ant["fim"] - novo["ini"]) < 0.011:
+            ant["fim"] = novo["fim"]
+            continue
+        saida.append(novo)
     return saida
 
 

@@ -3,7 +3,7 @@ import wave
 import numpy as np
 
 from scripts.video.montar import corte_pausa
-from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_musica, ler_wav, lufs
+from scripts.video.montar.audio import gerar_musica, gerar_papel, gerar_whoosh, gravar_wav, ler_musica, ler_wav, lufs, repetir
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
 from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_cabeca, conferir_recorte, rampa
 from scripts.video.montar.plano import plano
@@ -134,7 +134,7 @@ def _musica(P, dur, n):
     mus = ler_musica(caminho_de(P.raiz, ext), sr, dur) if ext else gerar_musica(dur, sr, sm.musica)
     if mus.shape[1] == 1:
         mus = np.repeat(mus, 2, axis=1)
-    mus = np.pad(mus, ((0, max(0, n - len(mus))), (0, 0)))[:n]
+    mus = repetir(mus, n, sr)
     if ext:
         tt = np.arange(n) / sr
         mus = mus * (np.clip(tt / sm.musica.entra, 0, 1) * np.clip((dur - tt) / sm.musica.sai, 0, 1))[:, None]
@@ -144,11 +144,11 @@ def _musica(P, dur, n):
 
 def _whooshes(P, segs, mix):
     sm, sr = P.pd.som, P.pd.quadro.amostragem
-    wh = gerar_whoosh(sr) * sm.whoosh_pico
+    wh = gerar_papel(sr) * sm.papel_pico if sm.efeito_de_cena == "papel" else gerar_whoosh(sr) * sm.whoosh_pico
     ini = inicio_das_cenas(segs)
     trocas = [saida(P, ini[c]) for c in sorted(ini)[1:]]
     for t in trocas:
-        i = max(0, int((t - sm.whoosh_antes) * sr))
+        i = max(0, int((t - (sm.papel_antes if sm.efeito_de_cena == "papel" else sm.whoosh_antes)) * sr))
         s = wh[: len(mix) - i]
         mix[i:i + len(s)] += s
     return trocas

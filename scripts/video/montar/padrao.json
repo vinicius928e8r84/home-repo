@@ -207,6 +207,8 @@
     "cor_cantada": "&H00FFFFFF",
     "cor_a_cantar": "&H00A8A8A8",
     "cor_forte": "&H0038CCFA",
+    "cor_caneta": "&H00F2BC59",
+    "modo": "caneta",
     "cor_contorno": "&H00000000",
     "cor_sombra": "&H64000000"
   },
@@ -235,7 +237,17 @@
     "entra_depois": 0.1,
     "sai_depois": 3.1,
     "cor_numero": "violet",
-    "cor_titulo": "black"
+    "cor_titulo": "black",
+    "modo": "assinatura",
+    "assinatura": {
+      "x": 68,
+      "y": 800,
+      "tamanho": 50,
+      "cor": "&H00F0F0F0",
+      "cor_traco": "&H00F2BC59",
+      "traco": 4,
+      "distancia": 58
+    }
   },
   "som": {
     "nivel_alvo": -16.0,
@@ -270,6 +282,9 @@
     "rampa_entra": 0.01,
     "rampa_sai": 0.04,
     "whoosh_pico": 0.22,
+    "efeito_de_cena": "papel",
+    "papel_pico": 0.07,
+    "papel_antes": 0.1,
     "whoosh_antes": 0.3,
     "voz_no_mix": 0.7071,
     "pico_maximo": 0.89,

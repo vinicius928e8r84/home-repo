@@ -21,6 +21,17 @@ def ler_musica(path, sr, dur):
     return (np.frombuffer(r.stdout, dtype="<i2").astype(np.float32) / 32768).reshape(-1, 2)
 
 
+def repetir(x, n, sr, fusao=2.0):
+    if len(x) >= n or len(x) == 0:
+        return np.pad(x, ((0, max(0, n - len(x))), (0, 0)))[:n]
+    c = min(int(fusao * sr), len(x) // 2)
+    r = np.linspace(0.0, 1.0, c, dtype=np.float32)[:, None]
+    saida = x
+    while len(saida) < n:
+        saida = np.concatenate([saida[:-c] if c else saida, saida[-c:] * (1 - r) + x[:c] * r if c else x[:0], x[c:]])
+    return saida[:n]
+
+
 def gravar_wav(path, x, sr):
     x = np.asarray(x)
     x = x.reshape(len(x), -1)
@@ -48,6 +59,16 @@ def gerar_whoosh(sr):
     saida *= np.sin(np.pi * np.clip(t / 0.6, 0, 1)) ** 2.2
     saida /= np.abs(saida).max()
     return np.stack([saida, saida[::-1]], axis=1)
+
+
+def gerar_papel(sr, dur=0.26):
+    rng = np.random.default_rng(42)
+    n = int(dur * sr)
+    t = np.arange(n) / sr
+    x = np.convolve(rng.standard_normal(n), np.ones(24) / 24, mode="same") * np.sin(np.pi * t / dur) ** 2
+    x *= np.minimum(1, t / 0.008) * np.minimum(1, (dur - t) / 0.012)
+    x /= np.abs(x).max()
+    return np.stack([x, x], axis=1)
 
 
 def _hz(m):
