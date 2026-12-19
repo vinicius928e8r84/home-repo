@@ -25,6 +25,14 @@
    "sim": "the same language"
   }
  ],
+ "termos_proibidos": [
+  {
+   "contexto": ["can't run in a test", "can't just run in a test", "can't test", "no real test", "not testable", "hard to test"],
+   "nao": ["an AI model", "AI model", "an LLM call", "LLM call", "LLM", "a language model", "model call"],
+   "sim": ["a database migration", "an email going out", "a credit card charge"],
+   "motivo": "o dono recusou um modelo de IA como exemplo de algo que não se roda num teste (18-19/12, cena 12); o exemplo é uma ação com efeito real fora do código"
+  }
+ ],
  "fala": {
   "frases": 1050,
   "palavras": 9852,

@@ -1,0 +1,42 @@
+{
+ "regras": [
+  {
+   "id": "roteiro-quem-faz-e-onde-esta",
+   "etapa": "roteiro",
+   "vezes": 2,
+   "frase": "No roteiro quem assiste só roda o skill e vê as oportunidades: apagar, aprofundar e testar é o agente. O fecho da cena diz em que passo do mapa estamos e nomeia o próximo passo; e o exemplo do que não se roda num teste é concreto (migração de banco, e-mail, cobrança no cartão), nunca um modelo de IA.",
+   "data": "2026-12-19",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/checagens-video-1612.md",
+    "secao": "Cena 12 (PR #193)"
+   },
+   "travas": [
+    {
+     "id": "quem-faz-o-trabalho",
+     "issue": 193,
+     "teste": "scripts/video/test_roteiro_quem.py::SujeitoEVerbo.test_mutante_voce_faz_o_trabalho_reprova_e_diz_o_verbo"
+    },
+    {
+     "id": "exemplo-recusado",
+     "issue": 193,
+     "teste": "scripts/video/test_roteiro_c12.py::ExemploRecusado.test_mutante_modelo_de_ia_como_exemplo_do_que_nao_se_roda_num_teste_reprova"
+    },
+    {
+     "id": "posicao-no-mapa",
+     "issue": 193,
+     "teste": "scripts/video/test_roteiro_mapa.py::PosicaoNoMapa.test_mutante_uma_coisa_so_com_quatro_passos_pela_frente_reprova"
+    },
+    {
+     "id": "proximo-passo-do-mapa",
+     "issue": 193,
+     "teste": "scripts/video/test_roteiro_mapa.py::OProximoPassoDito.test_mutante_o_proximo_passo_trocado_reprova_e_diz_o_certo"
+    },
+    {
+     "id": "fecho-nomeia-o-proximo",
+     "issue": 193,
+     "teste": "scripts/video/test_roteiro_mapa.py::FechoQueNomeiaOProximo.test_mutante_fecho_so_com_seam_reprova_e_diz_adapter"
+    }
+   ]
+  }
+ ]
+}

@@ -3,7 +3,7 @@ import os
 import sys
 
 from scripts.freios import saida_utf8
-from scripts.video import regras, roteiro_cenas, roteiro_passos, roteiro_repete, roteiro_termos
+from scripts.video import regras, roteiro_cenas, roteiro_mapa, roteiro_passos, roteiro_quem, roteiro_repete, roteiro_termos, voz_perfil
 
 USO = """Confere o roteiro de uma parte: termo explicado antes do uso, explicação que não se repete e um vídeo só.
 
@@ -18,15 +18,16 @@ Uma acusação experimental (mais de 1 termo novo no mesmo ponto: o dono mostra 
 Sai com 0 sem nenhuma acusação e com 1 quando há alguma."""
 
 
-def conferir(cenas, entradas):
-    return roteiro_termos.conferir(cenas, entradas) + roteiro_repete.repetidos(cenas) + roteiro_repete.falas_em_partes(cenas)
+def conferir(cenas, entradas, passos=(), passo=None):
+    achados = roteiro_termos.conferir(cenas, entradas) + roteiro_repete.repetidos(cenas) + roteiro_repete.falas_em_partes(cenas)
+    return achados + roteiro_quem.quem_faz(cenas) + voz_perfil.exemplos_recusados(cenas) + roteiro_mapa.conferir(cenas, passos, passo)
 
 
 TRAVA_DO_PASSO = "passo-novo-por-ponto"
 
 
-def separar(cenas, entradas):
-    achados = conferir(cenas, entradas)
+def separar(cenas, entradas, passos=(), passo=None):
+    achados = conferir(cenas, entradas, passos, passo)
     passos = roteiro_passos.novos_por_ponto(cenas, entradas)
     return (achados, passos) if regras.experimental(TRAVA_DO_PASSO) else (achados + passos, [])
 
@@ -37,15 +38,22 @@ def glossario_ao_lado(roteiro):
     return proprio if os.path.exists(proprio) else os.path.join(pasta, "termos.json")
 
 
+def glossario(argumentos):
+    caminho = argumentos.termos or glossario_ao_lado(argumentos.roteiro)
+    return roteiro_termos.ler_glossario(caminho) if argumentos.termos or os.path.exists(caminho) else []
+
+
 def main(argv=None):
     saida_utf8.configurar()
     analisador = argparse.ArgumentParser(prog="roteiro", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
     analisador.add_argument("roteiro", help="roteiro/parte-N.json (cenas, falas) ou mapa_fala.json")
     analisador.add_argument("--termos", help="glossário da parte (termos.json)")
+    analisador.add_argument("--mapa", default=roteiro_mapa.MAPA_PADRAO, help="o mapa dos passos da série (padrão: The six steps, mapa/cenas/parte-1-cena-9.json)")
+    analisador.add_argument("--passo", type=int, help="o passo do mapa que a cena fecha, quando ela não diz 'step N'")
     argumentos = analisador.parse_args(argv)
     cenas = roteiro_cenas.ler(argumentos.roteiro)
-    entradas = roteiro_termos.ler_glossario(argumentos.termos or glossario_ao_lado(argumentos.roteiro))
-    achados, experimentais = separar(cenas, entradas)
+    entradas = glossario(argumentos)
+    achados, experimentais = separar(cenas, entradas, roteiro_mapa.ler_passos(argumentos.mapa), argumentos.passo)
     sys.stdout.write(f"{len(roteiro_cenas.frases_de(cenas))} frases; {len(entradas)} termos no glossário; ACUSAÇÕES: {len(achados)}\n")
     sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in achados))
     if experimentais:
