@@ -25,5 +25,5 @@ def _mesclar(base, sobre, caminho=""):
 def carregar(sobre=None):
     dados = json.loads(ARQUIVO.read_text(encoding="utf-8"))
     if sobre:
-        dados = _mesclar(dados, json.loads(Path(sobre).read_text(encoding="utf-8")))
+        dados = _mesclar(dados, sobre if isinstance(sobre, dict) else json.loads(Path(sobre).read_text(encoding="utf-8")))
     return _como_objeto(dados)

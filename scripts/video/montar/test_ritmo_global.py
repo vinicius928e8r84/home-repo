@@ -54,5 +54,17 @@ class RitmoGlobalDaParte(unittest.TestCase):
         self.assertIn("200 palavras", linha["motivo"])
 
 
+    def test_a_lista_de_cortes_traz_o_ritmo_da_parte_e_a_linha_de_comando_manda(self):
+        from scripts.video.montar.parte import Parte
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "parte.json"
+            arq.write_text(json.dumps({"saida": "x.mp4", "cenas": {}, "trechos": [], "padrao": V7}), encoding="utf-8")
+            sobre = Path(d) / "sobre.json"
+            sobre.write_text(json.dumps({"ritmo": {"velocidade": 1.2}}), encoding="utf-8")
+            self.assertEqual(Parte(arq, d).pd.regras.palavras_por_minuto_teto, 200)
+            self.assertEqual(Parte(arq, d).pd.ritmo.velocidade, 1.15)
+            self.assertEqual(Parte(arq, d, sobre).pd.ritmo.velocidade, 1.2)
+
+
 if __name__ == "__main__":
     unittest.main()

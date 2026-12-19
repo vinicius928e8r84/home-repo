@@ -13,7 +13,7 @@ class Parte:
         self.raiz = Path(raiz).resolve()
         self.arq = Path(caminho).resolve()
         c = self.cfg = json.loads(self.arq.read_text(encoding="utf-8"))
-        self.pd = padrao.carregar(sobre)
+        self.pd = padrao.carregar(sobre or c.get("padrao"))
         self.nome = self.arq.stem
         self.trab = self.raiz / "trabalho" / self.nome
         self.clipes_dir = self.trab / "clipes"
