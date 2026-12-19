@@ -46,6 +46,13 @@ RESUMO = {
     "decision_answered": ("decisão respondida", "decisões respondidas"),
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
+TEXTOS_COM_DADOS = {
+    "fila_espera": lambda e: "%s: espera na Fila há %d min (%s)" % (e["worker"], e.get("minutos", 0), e.get("motivo")),
+    "stopped": lambda e: "%s: parou, causa: %s" % (e["worker"], e.get("cause")),
+    "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
+        e["worker"], e.get("tentativas", 0), e.get("causa")),
+    "handoff": lambda e: e["worker"],
+}
 PEDIDOS = {"decision_needed", "question_for_chief"}
 PRS_PRONTAS = {"pr_ready_review", "pr_ready_merge"}
 
@@ -132,14 +139,8 @@ def texto(evento):
         return texto_do_pedido(evento)
     if tipo == "firstmate_reply":
         return "respondeu à nota «%s»: %s" % (" ".join(evento.get("note", "").split())[:TITULO_MAXIMO], " ".join(evento.get("reply", "").split())[:RESPOSTA_MAXIMA])
-    if tipo == "fila_espera":
-        return "%s: espera na Fila há %d min (%s)" % (evento["worker"], evento.get("minutos", 0), evento.get("motivo"))
-    if tipo == "handoff":
-        return evento["worker"]
-    if tipo == "stopped":
-        return "%s: parou, causa: %s" % (evento["worker"], evento.get("cause"))
-    if tipo == "retomada_esgotada":
-        return "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (evento["worker"], evento.get("tentativas", 0), evento.get("causa"))
+    if tipo in TEXTOS_COM_DADOS:
+        return TEXTOS_COM_DADOS[tipo](evento)
     if tipo.startswith("pr_ready") or tipo == "atraso_no_lead":
         return "%s#%s «%s» (%s)" % (evento.get("repo"), evento.get("number"), evento.get("title"), evento["worker"])
     return crew.module("crew_maquinas").texto(evento) if tipo.startswith("maquina_") else "%s: %s" % (evento["worker"], TEXTOS.get(tipo, tipo))
