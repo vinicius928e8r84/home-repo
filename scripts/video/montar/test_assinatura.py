@@ -32,3 +32,14 @@ class Assinatura(unittest.TestCase):
         self.assertEqual(pd.etiqueta.modo, "assinatura")
         meio = pd.quadro.largura // 2
         self.assertLess(a.x + 532, meio - pd.legenda.largura_max // 2)
+
+
+@exige_numpy
+class AssinaturaEmTodaCena(unittest.TestCase):
+    def test_titulo_igual_no_mapa_nao_tira_a_assinatura(self):
+        from unittest import mock
+        P = SimpleNamespace(pd=_padrao(), cfg={}, cenas={1: {"nome": "What it isn't"}, 2: {"nome": "Three parts"}})
+        with mock.patch.object(rodape, "titulo_do_mapa_na_tela", return_value=True):
+            ev = rodape.etiquetas(P, {1: 0.0, 2: 30.0}, lambda P, t: t)
+        self.assertEqual(len(ev), 4)
+        self.assertIn("01 / What it isn't", ev[0])
