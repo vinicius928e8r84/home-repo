@@ -40,6 +40,10 @@ class OPropostoPassaNasRegras6E7(unittest.TestCase):
         self.assertEqual(velocidades_minimas(_lote([185 / 1.08])), [1.08])
         self.assertEqual(velocidades_minimas(_lote([185 / 1.0800000004])), [1.08])
 
+    def test_mutante_o_centesimo_que_a_divisao_perde_volta_ao_piso(self):
+        from scripts.video.montar.ritmo import velocidades_minimas
+        self.assertEqual(velocidades_minimas(_lote([172.89719626168244])), [1.07])
+
     def test_mutante_o_piso_nunca_deixa_passar_do_teto_por_um_triz(self):
         from scripts.video.montar.ritmo import cabe, velocidades_minimas
         ppm = 176.1905
