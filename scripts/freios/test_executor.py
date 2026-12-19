@@ -105,6 +105,18 @@ class TesteDaContencao(unittest.TestCase):
         self.assertIn("MemoryMax=2G", comando)
         self.assertEqual(comando[-3:], ["nice", "-n", "19"])
 
+    def test_modulo_pode_declarar_o_proprio_teto_de_memoria(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            Path(pasta, "test_a.py").write_text('MEMORIA_MAXIMA = "6G"\n')
+            Path(pasta, "test_b.py").write_text("x = 1\n")
+            Path(pasta, "test_c.py").write_text('# MEMORIA_MAXIMA = "9G"\nOUTRA = "MEMORIA_MAXIMA = \\"9G\\""\n')
+            self.assertEqual(executor.memoria_do_modulo(pasta, "test_a.py"), "6G")
+            self.assertEqual(executor.memoria_do_modulo(pasta, "test_b.py"), executor.MEMORIA_MAXIMA)
+            self.assertEqual(executor.memoria_do_modulo(pasta, "test_c.py"), executor.MEMORIA_MAXIMA)
+            self.assertEqual(executor.memoria_do_modulo(pasta, "nao_existe.py"), executor.MEMORIA_MAXIMA)
+        with mock.patch.object(executor, "systemd_disponivel", return_value=True):
+            self.assertIn("MemoryMax=6G", executor.prefixo_de_contencao("6G"))
+
     def test_sem_systemd_so_baixa_a_prioridade(self):
         with mock.patch.object(executor, "systemd_disponivel", return_value=False):
             self.assertEqual(executor.prefixo_de_contencao(), ["nice", "-n", "19"])

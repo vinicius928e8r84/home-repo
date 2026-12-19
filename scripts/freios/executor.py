@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -15,6 +16,7 @@ RAIZ_DAS_FERRAMENTAS = PASTA.parents[1]
 MEMORIA_MAXIMA = "2G"
 LINHAS_DA_SAIDA = 40
 ESPERA_DEPOIS_DE_MATAR = 5
+PADRAO_DA_MEMORIA = re.compile(r'^MEMORIA_MAXIMA = "(\d+[MG])"$', re.MULTILINE)
 _SYSTEMD = {}
 
 
@@ -46,10 +48,18 @@ def systemd_disponivel():
     return _SYSTEMD["ok"]
 
 
-def prefixo_de_contencao():
+def memoria_do_modulo(raiz, caminho):
+    try:
+        achado = PADRAO_DA_MEMORIA.search(Path(raiz, caminho).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        achado = None
+    return achado.group(1) if achado else MEMORIA_MAXIMA
+
+
+def prefixo_de_contencao(memoria=MEMORIA_MAXIMA):
     nice = ["nice", "-n", "19"] if shutil.which("nice") else []
     if systemd_disponivel():
-        return ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={MEMORIA_MAXIMA}", *nice]
+        return ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={memoria}", *nice]
     return nice
 
 
@@ -86,7 +96,8 @@ def _cauda(texto):
 def rodar_modulo(raiz, caminho, limite):
     pasta = tempfile.mkdtemp(prefix="freios-")
     gravacao = str(Path(pasta) / "gravacao.json")
-    comando = [*prefixo_de_contencao(), sys.executable, "-m", "scripts.freios.gravador", nome_do_modulo(caminho), gravacao, "unittest"]
+    memoria = memoria_do_modulo(raiz, caminho)
+    comando = [*prefixo_de_contencao(memoria), sys.executable, "-m", "scripts.freios.gravador", nome_do_modulo(caminho), gravacao, "unittest"]
     inicio = time.monotonic()
     processo = subprocess.Popen(
         comando, cwd=raiz, env=ambiente_do_filho(), stdin=subprocess.DEVNULL,
@@ -101,7 +112,7 @@ def rodar_modulo(raiz, caminho, limite):
         motivo = f"passou do limite de {limite:g} s e foi morto"
     saida = _cauda((bruto or b"").decode("utf-8", errors="replace"))
     if not motivo and processo.returncode == -signal.SIGKILL:
-        motivo = f"foi morto (provável estouro de {MEMORIA_MAXIMA} de memória)"
+        motivo = f"foi morto (provável estouro de {memoria} de memória)"
     return Resultado(caminho, processo.returncode == 0 and not motivo, saida, time.monotonic() - inicio, motivo, gravacao)
 
 
