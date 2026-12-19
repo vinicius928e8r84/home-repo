@@ -22,8 +22,27 @@ class RevisaoNaoTemPr(VigiaCase):
         with open(self.state + "/resumo.md", encoding="utf-8") as f:
             self.assertIn("1 relatório de worker com PR ou de revisão de PR", f.read())
 
-    def test_relatorio_de_revisao_sem_pr_acorda(self):
+    def test_relatorio_de_revisao_sem_numero_de_pr_nao_acorda(self):
         self.add_worker(type="review", done_when="relatório HTML da arquitetura")
+        self.add_events([dict(kind="report_written", worker="t-job")])
+        self.assertEqual(self.rodada(), [])
+
+    def test_relatorio_de_pesquisa_nao_acorda(self):
+        self.add_worker(type="research", done_when="fatos reunidos")
+        self.add_events([dict(kind="report_written", worker="t-job")])
+        self.assertEqual(self.rodada(), [])
+
+    def test_relatorio_que_diz_sem_pr_a_pedido_nao_acorda(self):
+        meta = self.add_worker(type="implement")
+        with open(meta["report"], "w", encoding="utf-8") as f:
+            f.write("**Resultado**: feito, sem PR como pedido")
+        self.add_events([dict(kind="report_written", worker="t-job")])
+        self.assertEqual(self.rodada(), [])
+
+    def test_relatorio_de_implementacao_que_nao_diz_sem_pr_acorda(self):
+        meta = self.add_worker(type="implement")
+        with open(meta["report"], "w", encoding="utf-8") as f:
+            f.write("**Resultado**: feito")
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.assertIn("relatório sem PR: t-job", self.rodada()[0])
 
@@ -90,6 +109,27 @@ class PrJaEncerrada(VigiaCase):
         self.prs = [dict(verde_com_registro(), state="MERGED")]
         self.add_events([pr_pronta()])
         self.assertEqual(self.rodada(), [])
+
+    def test_pr_mesclada_ao_vivo_nao_acorda_mesmo_com_o_arquivo_velho(self):
+        self.add_worker()
+        self.prs = [verde_com_registro()]
+        self.vivas[("Test", 12)] = dict(state="MERGED", head="a" * 40)
+        self.add_events([pr_pronta()])
+        self.assertEqual(self.rodada(), [])
+
+    def test_pr_fechada_ao_vivo_nao_acorda(self):
+        self.add_worker()
+        self.prs = [verde_com_registro()]
+        self.vivas[("Test", 12)] = dict(state="CLOSED", head="a" * 40)
+        self.add_events([pr_pronta()])
+        self.assertEqual(self.rodada(), [])
+
+    def test_pr_aberta_ao_vivo_acorda_mesmo_com_o_arquivo_dizendo_mesclada(self):
+        self.add_worker()
+        self.prs = [dict(verde_com_registro(), state="MERGED")]
+        self.vivas[("Test", 12)] = dict(state="OPEN", head="a" * 40)
+        self.add_events([pr_pronta()])
+        self.assertIn("PR pronta para merge: Test#12", self.rodada()[0])
 
     def test_pr_com_head_novo_nao_acorda_pelo_head_velho(self):
         self.add_worker()
