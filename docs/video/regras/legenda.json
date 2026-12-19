@@ -109,6 +109,22 @@
      "teste": "scripts/video/montar/test_rodape_lugar.py::RodapeForaDoTextoDoMapa.test_mutante_texto_do_mapa_no_lugar_fixo_manda_o_rodape_para_outro_canto"
     }
    ]
+  },
+  {
+   "id": "rodape-sem-titulo-repetido",
+   "frase": "O rodapé de capítulo não aparece enquanto o título do mapa na tela diz o mesmo texto.",
+   "data": "2026-12-19",
+   "fonte": {
+    "arquivo": "/home/factory/home-repo/state/crew/home-fix288/brief.md",
+    "secao": "6"
+   },
+   "travas": [
+    {
+     "id": "montar-rodape-sem-titulo-repetido",
+     "issue": null,
+     "teste": "scripts/video/montar/test_estilo_votado.py::RodapeSemTituloRepetido.test_mutante_titulo_diferente_ou_que_so_entra_depois_deixa_o_rodape"
+    }
+   ]
   }
  ]
 }

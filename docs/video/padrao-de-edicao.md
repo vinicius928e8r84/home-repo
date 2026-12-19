@@ -54,10 +54,12 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
   toda a gravação), com 15 ms de transição, sem pegar a sílaba seguinte. O tom nunca vem de outra gravação, e um estalo solto
   (menos de 30 ms) depois da fala não conta como sílaba vizinha. Esses números são `som.tom_de_sala`. O
   som corta na hora exata do começo e do fim, e a imagem no quadro (1/30 s).
-- **Pausas dentro da tomada**: o silêncio é medido no microfone (RMS de 30 ms, 25 dB abaixo da mediana da fala), não pelo tempo
-  das palavras do Whisper, que costuma incluir silêncio. Hesitação no meio da frase fica com 0,20 s (0,11 s de saída + 0,09 s de
-  entrada, `hesitacao_depois` e `hesitacao_antes`); pausa depois de fim de frase fica com 0,30 s (0,16 s + 0,14 s); depois de
-  pergunta, 0,70 s. O corte só cai onde nenhum quadro de 10 ms passa de −47 dB (`corte_teto_db`). Nada de fala é cortado: só silêncio.
+- **Pausas dentro da tomada**: o silêncio é medido no microfone (RMS de 30 ms, 25 dB abaixo da mediana da fala), não pelas
+  palavras do Whisper. Hesitação fica com 0,20 s (0,11 + 0,09 s), fim de frase com 0,30 s,
+  pergunta 0,70 s. O corte só cai onde nenhum quadro de 10 ms passa de −47 dB: só silêncio some.
+  Cai onde o rosto está mais parado; se o salto aparece, a troca de zoom o esconde. Depois de fim de frase o
+  corte é **L** (o silêncio do original continua sobre o próximo plano); depois de hesitação, **J** (o silêncio do próximo
+  plano chega antes, sobre a cauda do anterior).
 - **Transição**: corte seco. Entre cenas, um whoosh curto (seção 8) e a etiqueta de cena. Sem fusão, sem deslizar.
 
 ## 4. Zoom
@@ -128,7 +130,7 @@ Cores do mapa: fundo (12,12,12), branco (242,242,242), cinza (147,152,176), roxo
   diferentes soarem iguais. Tratamento: corte abaixo de 80 Hz, redução de ruído, equalização (+2,5 dB em 125 Hz, -3,5 dB
   em 360 Hz, +2,5 dB em 3,4 kHz, +3 dB acima de 8,5 kHz), compressor 2,5:1, de-esser e limitador em -2,5 dB.
 - **Música**: baixa e contínua, **21 dB abaixo da voz** (voz em -14,5 LUFS, música em -35,5 LUFS), com entrada de 2 s e
-  saída de 2,5 s. Se a parte não indicar um arquivo (`musica`), o `montar` gera a mesma base usada nas edições anteriores.
+  saída de 2,5 s. A faixa do padrão é **Deliberate Thought, de Kevin MacLeod** (`musica/Deliberate-Thought.mp3`, CC BY 4.0); o `montar` a usa se o arquivo existir e põe o crédito no log. Outra faixa: `musica` da parte; sem arquivo, base sintética.
 - **Efeito**: um whoosh curto e discreto (pico 0,22) em cada troca de cena, começando 0,30 s antes do corte. Nenhum outro
   efeito sonoro.
 - **Mistura final**: -14,0 LUFS.
