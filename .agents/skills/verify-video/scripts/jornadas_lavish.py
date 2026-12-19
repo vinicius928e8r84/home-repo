@@ -23,14 +23,18 @@ def sessao_do_lavish(saida):
     return achou.group(1) if achou else None
 
 
+def tem_o_seletor(quadro, seletor):
+    try:
+        return quadro.locator(seletor).count() > 0
+    except PlaywrightError:
+        return False
+
+
 def quadro_com(pagina, seletor):
     for _ in range(80):
         for quadro in pagina.frames:
-            try:
-                if quadro.locator(seletor).count():
-                    return quadro
-            except PlaywrightError:
-                continue
+            if tem_o_seletor(quadro, seletor):
+                return quadro
         time.sleep(0.5)
     raise AssertionError(f"{seletor} não apareceu em nenhum quadro da sessão do Lavish")
 
