@@ -79,7 +79,8 @@ def conserto_do_implementador(eventos, numero, de, ate):
     return min(avisos + feitos), max(feitos)
 
 
-def vao(cursor, passo, anterior, implementador, numero):
+def vao(cursor, passo, anterior, contexto):
+    implementador, numero = contexto
     fila = max(0, minutos(max(cursor, passo["entrou"]), passo["aberto"]))
     livre = passo["aberto"] - timedelta(minutes=fila)
     conserto = conserto_do_implementador(implementador, numero, cursor, livre) if anterior == "revisar" and passo["papel"] == "revisar" else None
@@ -103,15 +104,20 @@ def juntar(trechos):
     return juntos
 
 
-def medir_pr(pr, eventos, agora):
-    criada = hora(pr["createdAt"].replace("Z", "+00:00"))
-    mesclada = hora(pr["mergedAt"].replace("Z", "+00:00")) if pr.get("mergedAt") else None
+def passos_da_pr(pr, eventos, criada):
     passos = [trecho_do_worker(w, p, eventos.get(w, []), criada) for w, p in workers_da_pr(pr, eventos)]
     passos = sorted((p for p in passos if p), key=lambda p: p["aberto"])
     for passo, seguinte in zip(passos, passos[1:]):
         antes = [t for t in passo.get("prontas", []) if t < seguinte["aberto"]]
         if antes and passo["fim"] and max(antes) > passo["fim"]:
             passo["fim"] = max(antes)
+    return passos
+
+
+def medir_pr(pr, eventos, agora):
+    criada = hora(pr["createdAt"].replace("Z", "+00:00"))
+    mesclada = hora(pr["mergedAt"].replace("Z", "+00:00")) if pr.get("mergedAt") else None
+    passos = passos_da_pr(pr, eventos, criada)
     implementador = next((eventos.get(p["worker"], []) for p in passos if p["papel"] == "implementar"), [])
     trechos, cursor, anterior, consertos = [], None, None, 0
     for passo in passos:
@@ -120,7 +126,7 @@ def medir_pr(pr, eventos, agora):
             consertos += 1
             papel = "consertar" if consertos == 1 else "consertar de novo"
         if cursor is not None:
-            trechos += vao(cursor, passo, anterior, implementador, str(pr["number"]))
+            trechos += vao(cursor, passo, anterior, (implementador, str(pr["number"])))
         inicio = passo["aberto"] if cursor is None else max(cursor, passo["aberto"])
         fim = passo["fim"] or mesclada or agora
         trechos.append((papel, max(0, minutos(inicio, fim)), passo["worker"]))

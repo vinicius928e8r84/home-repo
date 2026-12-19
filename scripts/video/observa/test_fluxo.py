@@ -15,9 +15,10 @@ def ev(kind, worker, hhmm, **mais):
     return {"at": f"{DIA}{hhmm}:00+01:00", "kind": kind, "worker": worker, **mais}
 
 
-def pr(numero=300, ramo="pi/edita", titulo="Vídeo: parte 3 v2", criada="10:00", mesclada="18:00", estado="MERGED"):
+def pr(numero=300, ramo="pi/edita", titulo="Vídeo: parte 3 v2", **mais):
+    criada, mesclada = mais.get("criada", "10:00"), mais.get("mesclada", "18:00")
     return {"number": numero, "headRefName": ramo, "title": titulo, "createdAt": f"{DIA}{criada}:00+01:00",
-            "mergedAt": f"{DIA}{mesclada}:00+01:00" if mesclada else None, "state": estado}
+            "mergedAt": f"{DIA}{mesclada}:00+01:00" if mesclada else None, "state": mais.get("estado", "MERGED")}
 
 
 FLUXO_DO_DONO = [
