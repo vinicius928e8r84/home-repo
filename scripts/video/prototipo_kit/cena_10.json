@@ -1,0 +1,294 @@
+{
+  "cena": 10,
+  "titulo": "The answer: the Lavish page",
+  "tela": "Opera, Lavish page “7 shallow modules. Delete or deepen?” full screen, OBS scene Navegador.",
+  "figura": "navegador",
+  "onde": "Opera fills the screen (OBS scene Navegador). You are small, in the bottom right corner.",
+  "antes": "Lavish page open at the top; Navegador scene",
+  "entre": "Scroll the page to the top.",
+  "pinos": [],
+  "cobrir": [
+    {
+      "id": "c10-k1",
+      "ponto": "c10-p1",
+      "texto": "The page and the question"
+    },
+    {
+      "id": "c10-k2",
+      "ponto": "c10-p2",
+      "texto": "Most deepen: strong vs worth exploring"
+    },
+    {
+      "id": "c10-k3",
+      "ponto": "c10-p2",
+      "texto": "One retest, one delete + deletion test"
+    },
+    {
+      "id": "c10-k4",
+      "ponto": "c10-p3",
+      "texto": "It tells me where to start; I think big"
+    },
+    {
+      "id": "c10-k5",
+      "ponto": [
+        "c10-p4",
+        "c10-p5",
+        "c10-p6"
+      ],
+      "texto": "Strong ones in parallel; better codebase"
+    }
+  ],
+  "termos_do_kit": [
+    {
+      "frase": "c10-p1-f1",
+      "audio": "voz/c10-okay.mp3",
+      "ini": 0.1,
+      "fim": 0.45,
+      "palavra": "Okay",
+      "texto": "Okay, so it built me a page. Seven shallow modules.",
+      "respell": "oh-KAY",
+      "tip": "two full syllables, strong on KAY. Open the sentence with it, do not swallow it",
+      "prova": "practice of Dec 16: unclear in 3 of 3"
+    }
+  ],
+  "pontos": [
+    {
+      "id": "c10-p1",
+      "texto_do_kit": true,
+      "titulo": "The page",
+      "ideia": "Show the page Claude built: seven shallow modules and, for each one, the question: delete it, or deepen it?",
+      "rosto": "canto",
+      "ancoras": [
+        "built me a page",
+        "seven shallow modules",
+        "delete it or deepen it"
+      ],
+      "faz": "Look at the Lavish page, open at the top.",
+      "mostra": "The page title: “7 shallow modules. Delete or deepen?”",
+      "aponta": "Mouse on the title.",
+      "avanca": "",
+      "frases": [
+        {
+          "id": "c10-p1-f1",
+          "linhas": [
+            "Ok^ay, / so_it *buil(t)",
+            "~me_~a *p^age. ↘ /",
+            "*S^even sh^allow m^odules. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p1-f2",
+          "linhas": [
+            "~An(d) for *each one, /",
+            "~the *qu^estion_is: /",
+            "*del^e[t]e_it, ↗ / ~or *d^eepen_it? ↘ //"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c10-p2",
+      "texto_do_kit": true,
+      "titulo": "The seven at a glance",
+      "ideia": "Scroll to the overview and point at each tag. Most say deepen (some strong, some worth exploring), one says retest, and just one says delete: it has one user, so it is a middleman. That is the deletion test.",
+      "rosto": "canto",
+      "ancoras": [
+        "most of 'em say deepen",
+        "this one just says retest",
+        "just one says delete",
+        "the deletion test"
+      ],
+      "faz": "Scroll down to “The seven at a glance”.",
+      "mostra": "The seven modules, each with its tag.",
+      "aponta": "Point at each tag as you say it: stop on retest, then on the one that says delete.",
+      "avanca": "",
+      "frases": [
+        {
+          "id": "c10-p2-f1",
+          "linhas": [
+            "*M^ost ~of_'em say *d^eepen. ↘ /",
+            "*S^ome ~are *str^ong, /",
+            "~an(d) *s^ome ~are *w^orth_expl^oring. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p2-f2",
+          "linhas": [
+            "*Th^is *one jus(t) *says *ret^est. ↘ /",
+            "~The *c^ode's *f^ine, /",
+            "~the *t^ests ~are jus(t)",
+            "~in ~the *wr^ong *pl^ace. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p2-f3",
+          "linhas": [
+            "~An(d) jus(t) *one says",
+            "*del^e[t]e. ↘ / *Th^is *one. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p2-f4",
+          "linhas": [
+            "*^Only *one *f^ile",
+            "*^uses_it, / ~so_it's",
+            "k^inda jus(t)_~a *m^iddleman. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p2-f5",
+          "linhas": [
+            "~If_I *del^e[t]e_it, /",
+            "*n^othing *g^ets *h^arder. ↘ /",
+            "~That's ~the del^etion *test. ↘ //"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c10-p3",
+      "texto_do_kit": true,
+      "titulo": "Where to start",
+      "ideia": "The page tells you where to start: the core of PerpetualMiner. You did not have to find any of it yourself: the agent did the tactical work, so you get to think strategically.",
+      "rosto": "grande",
+      "rosto_porque": "It is an opinion: style rule 3 asks for the close-up face.",
+      "ancoras": [
+        "where to start",
+        "the tactical work",
+        "think strategically"
+      ],
+      "faz": "Look at the page.",
+      "mostra": "“Start here” on the page.",
+      "aponta": "Mouse on “Start here”.",
+      "avanca": "",
+      "frases": [
+        {
+          "id": "c10-p3-f1",
+          "linhas": [
+            "~It *^even *t^ells_me ~where",
+            "~to *st^art, / 'cause_it's",
+            "~the *c^ore ~of *Perp^etualMiner. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p3-f2",
+          "linhas": [
+            "~An(d)_I *d^idn't *h^ave ~to",
+            "*f^ind *^any ~of *th^is *myself. ↘ /",
+            "~The *^agent *d^id",
+            "~the *t^actical *w^ork. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p3-f3",
+          "linhas": [
+            "*S^o_I *g^et",
+            "~to *th^ink *strat^egically. ↘ //"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c10-p4",
+      "texto_do_kit": true,
+      "titulo": "What you can ask for",
+      "ideia": "From the page you can ask for all the strong ones in parallel, one agent each, and for the others to be explored first and shown to you.",
+      "rosto": "canto",
+      "ancoras": [
+        "all the strong ones",
+        "one agent each",
+        "explore the other ones first"
+      ],
+      "faz": "Keep looking at the page.",
+      "mostra": "The page, still.",
+      "aponta": "Mouse still.",
+      "avanca": "",
+      "frases": [
+        {
+          "id": "c10-p4-f1",
+          "linhas": [
+            "~An(d) ~from *h^ere, /",
+            "~you can jus(t) *^ask_it",
+            "~to *d^o *^all ~the *str^ong",
+            "*ones_in *p^arallel, /",
+            "*one *^agent *^each. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p4-f2",
+          "linhas": [
+            "~An(d) *expl^ore ~the",
+            "*^other *^ones *f^irst, /",
+            "~an(d) *sh^ow_you. ↘ //"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c10-p5",
+      "texto_do_kit": true,
+      "titulo": "Why it is worth it",
+      "ideia": "You end up with a stronger codebase with better patterns, and that helps the agent find its way around your code. More than most people think.",
+      "rosto": "canto",
+      "ancoras": [
+        "stronger codebase",
+        "find its way",
+        "more than most people think"
+      ],
+      "faz": "Keep looking at the page.",
+      "mostra": "The page, still.",
+      "aponta": "Mouse still.",
+      "avanca": "",
+      "frases": [
+        {
+          "id": "c10-p5-f1",
+          "linhas": [
+            "So_you *^end *^up",
+            "~with_a *str^onger *c^odebase, /",
+            "~with *b^etter *p^atterns. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p5-f2",
+          "linhas": [
+            "~An(d) *th^at *h^elps_a *l^ot",
+            "~when ~the *^agent *h^as ~to",
+            "*f^ind_its *w^ay",
+            "~around ~your *c^ode. ↘ //"
+          ]
+        },
+        {
+          "id": "c10-p5-f3",
+          "linhas": [
+            "*H^onestly, / *m^ore ~than",
+            "*m^ost *p^eople *th^ink. ↘ //"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c10-p6",
+      "texto_do_kit": true,
+      "titulo": "Bridge",
+      "ideia": "The bridge: one more thing you get every time you deepen a module.",
+      "rosto": "canto",
+      "ancoras": [
+        "one more thing you get"
+      ],
+      "faz": "Keep looking at the page.",
+      "mostra": "The page, still.",
+      "aponta": "Mouse still.",
+      "avanca": "",
+      "frases": [
+        {
+          "id": "c10-p6-f1",
+          "linhas": [
+            "~An(d) ~there's *one *m^ore *th^ing",
+            "~you ge[t]_*^every *t^ime",
+            "~you d^eepen_a *m^odule. ↘ //"
+          ]
+        }
+      ]
+    }
+  ]
+}
