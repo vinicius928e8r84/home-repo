@@ -3,13 +3,22 @@ import wave
 
 import numpy as np
 
-from scripts.video.montar.base import rodar
+from scripts.video.montar.base import FF, rodar
 
 
 def ler_wav(path):
     with wave.open(str(path)) as w:
         ch, raw = w.getnchannels(), w.readframes(w.getnframes())
     return (np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768).reshape(-1, ch)
+
+
+def ler_musica(path, sr, dur):
+    if str(path).lower().endswith(".wav"):
+        return ler_wav(path)
+    r = rodar(FF + ["-threads", "2", "-t", f"{dur:.3f}", "-i", str(path), "-ac", "2", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True)
+    if r.returncode or not r.stdout:
+        raise ValueError(f"nao consegui decodificar a musica {path}")
+    return (np.frombuffer(r.stdout, dtype="<i2").astype(np.float32) / 32768).reshape(-1, 2)
 
 
 def gravar_wav(path, x, sr):
