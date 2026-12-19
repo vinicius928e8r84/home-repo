@@ -18,6 +18,7 @@ function notaDoEnvio(nota, numero) {
     box: caixaDoEnvio(nota.box),
     words: nota.words,
     video: nota.video === 'old' && R.dados.antes ? R.dados.antes.arquivo : R.dados.arquivo,
+    from: nota.de || null,
   };
 }
 
@@ -32,6 +33,7 @@ function linhaDoEnvio(nota) {
   if (nota.box) extras.push('spot x ' + nota.box.x + ', y ' + nota.box.y + ', w ' + nota.box.w + ', h ' + nota.box.h);
   if (nota.words) extras.push('words “' + nota.words.text + '” (' + R.hora(nota.words.start) + '–' + R.hora(nota.words.end) + ')');
   if (nota.video !== R.dados.arquivo) extras.push('on ' + nota.video);
+  if (nota.from) extras.push('carried from ' + nota.from + ', kept as still wrong');
   const topo = nota.n + '. ' + horaDoEnvio(nota) + ' · ' + nota.kind.toUpperCase() + ' · ' + nota.text;
   return extras.length ? topo + '\n   ' + extras.join(' · ') : topo;
 }

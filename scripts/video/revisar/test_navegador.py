@@ -288,6 +288,27 @@ class PaginaNoNavegador(unittest.TestCase):
         self.assertEqual(pedido["opcoes"]["tag"], feedback.ETIQUETA)
         self.assertIn("python -m scripts.video revisar parte-1-v2.webm --guardar", pedido["texto"])
 
+    def test_sem_conferir_o_topo_avisa_que_ele_nao_rodou(self):
+        self.assertTrue(self.pagina.is_visible("#conferir"))
+        self.assertIn("did not run", self.pagina.inner_text("#conferir"))
+
+    def test_as_falhas_do_conferir_ficam_no_topo_cada_uma_com_detalhe(self):
+        self.pagina.evaluate("R.dados.conferir = {medidos: 9, arquivos: ['c.json'], falhas: [{grupo: 'regras', nome: 'regra 5', texto: 'peça curta', detalhes: ['1,47 s']}, {grupo: 'som', nome: 'pico', texto: 'alto', detalhes: []}]}; R.conferir.desenhar()")
+        texto = self.pagina.inner_text("#conferir")
+        self.assertIn("2 of 9 checks failed", texto)
+        self.assertEqual(self.pagina.locator(".conferir-falha").count(), 2)
+        self.assertIn("1,47 s", texto)
+        caixa, palco = (self.pagina.locator(s).bounding_box() for s in ("#conferir", ".palco"))
+        self.assertLess(caixa["y"], palco["y"])
+
+    def test_nota_herdada_diz_de_qual_versao_e_pergunta_se_ainda_esta_errada(self):
+        self.pagina.evaluate("R.notas.por({t: 1, kind: 'fix', text: 'velha', video: 'old', de: 'v1'})")
+        linha = self.pagina.locator(".nota.herdada")
+        self.assertEqual(linha.count(), 1)
+        self.assertIn("from v1 — still wrong?", linha.inner_text())
+        self.pagina.click("#enviar")
+        self.assertIn("carried from v1, kept as still wrong", self.pagina.input_value("#texto-saida"))
+
     def test_a_pagina_nao_tenta_mais_o_aviso_de_fechar_a_aba(self):
         self.digitar_nota("sem dialogo")
         self.assertFalse(self.pagina.evaluate("(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; })()"))

@@ -29,6 +29,10 @@ function linhaDaNota(nota, numero) {
   });
   linha.appendChild(editar);
   linha.appendChild(R.criar('span', 'nota-meta', [nota.kind, metaDaNota(nota)].filter(Boolean).join(' · ')));
+  if (nota.de) {
+    linha.classList.add('herdada');
+    linha.appendChild(R.criar('span', 'nota-de', 'from ' + nota.de + ' — still wrong? Delete it if it is fixed.'));
+  }
   linha.addEventListener('click', () => {
     irParaNota(nota);
     linha.blur();
