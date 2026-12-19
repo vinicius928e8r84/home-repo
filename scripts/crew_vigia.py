@@ -52,7 +52,8 @@ TEXTOS_COM_DADOS = {
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
-    "pr_conflito": lambda e: "%s PR %s conflito em %s: precisa de LLM" % (e.get("repo"), e.get("pr"), ", ".join(e.get("arquivos") or [])),
+    "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM: %s" % (
+        len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
 }
 PEDIDOS = {"decision_needed", "question_for_chief"}
 PRS_PRONTAS = {"pr_ready_review", "pr_ready_merge"}

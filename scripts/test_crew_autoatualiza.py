@@ -12,7 +12,7 @@ class AutoatualizaCase(CrewCase):
         self.mod = self.crew.module("crew_autoatualiza")
         self.chamadas = []
         self.mod.gh = self.gh
-        self.mod.crew.load = lambda nome: dict(uniao=["notas.md"]) if nome == "autoatualiza.json" else self.crew.load(nome)
+        self.mod.crew.load = lambda nome: dict(uniao=["notas.md"], pular=["Test#9"]) if nome == "autoatualiza.json" else self.crew.load(nome)
         self.dirty_json = None
 
     def gh(self, cwd, *args):
@@ -21,8 +21,12 @@ class AutoatualizaCase(CrewCase):
             return 0, self.dirty_json
         return 0, ""
 
-    def prs(self, *numeros):
-        self.dirty_json = json.dumps([dict(number=n, headRefName="pi/job%d" % n, mergeStateStatus="DIRTY") for n in numeros])
+    def prs(self, *numeros, head="h1", fork=False):
+        self.dirty_json = json.dumps([dict(number=n, headRefName="pi/job%d" % n, headRefOid=head, isCrossRepository=fork,
+                                           mergeStateStatus="DIRTY") for n in numeros])
+
+    def avisos_de_conflito(self):
+        return [e for e in self.crew.read_events() if e["kind"] == "pr_conflito"]
 
     def escrever(self, onde, nome, texto, msg):
         with open(os.path.join(onde, nome), "w") as f:
@@ -81,9 +85,58 @@ class Atualiza(AutoatualizaCase):
         self.assertEqual(self.rodar()["feito"], [("Test#3", "conflito", ["x.txt"])])
         self.assertEqual(self.origem("rev-parse", "pi/job3"), antes)
         self.assertEqual(len(self.etiquetas()), 1)
-        eventos = [e for e in self.crew.read_events() if e["kind"] == "pr_conflito"]
+        eventos = self.avisos_de_conflito()
         self.assertEqual(len(eventos), 1)
-        self.assertEqual(eventos[0]["arquivos"], ["x.txt"])
+        self.assertEqual(eventos[0]["prs"], [dict(repo="Test", pr=3, arquivos=["x.txt"])])
+
+    def conflito(self, n):
+        self.principal("x%d.txt" % n, "base\n")
+        self.ramo(n, "x%d.txt" % n, "ramo\n")
+        self.principal("x%d.txt" % n, "main\n")
+
+    def test_main_nova_tenta_de_novo_mas_nao_avisa_de_novo_com_o_mesmo_head(self):
+        self.conflito(3)
+        self.prs(3)
+        self.rodar(1000)
+        self.principal("y.txt", "novo")
+        self.assertEqual(len(self.rodar(2000)["feito"]), 1)
+        self.assertEqual(len(self.avisos_de_conflito()), 1)
+        self.assertEqual(len(self.etiquetas()), 1)
+
+    def test_head_novo_da_pr_avisa_de_novo(self):
+        self.conflito(3)
+        self.prs(3)
+        self.rodar(1000)
+        self.principal("y.txt", "novo")
+        self.prs(3, head="h2")
+        self.rodar(2000)
+        self.assertEqual(len(self.avisos_de_conflito()), 2)
+
+    def test_varias_prs_viram_um_aviso_so(self):
+        self.conflito(3)
+        self.conflito(4)
+        self.prs(3, 4)
+        self.rodar()
+        eventos = self.avisos_de_conflito()
+        self.assertEqual(len(eventos), 1)
+        self.assertEqual([p["pr"] for p in eventos[0]["prs"]], [3, 4])
+        self.assertEqual(len(self.etiquetas()), 2)
+
+    def test_pr_de_fork_e_ignorada(self):
+        self.conflito(3)
+        self.prs(3, fork=True)
+        self.assertEqual(self.rodar()["feito"], [])
+        self.assertEqual(self.avisos_de_conflito(), [])
+        self.assertEqual(self.chamadas[-1][:2], ("pr", "list"))
+
+    def test_pr_da_lista_pular_nao_e_tocada(self):
+        self.conflito(9)
+        antes = self.origem("rev-parse", "pi/job9")
+        self.prs(9)
+        self.assertEqual(self.rodar()["feito"], [])
+        self.assertEqual(self.origem("rev-parse", "pi/job9"), antes)
+        self.assertEqual(self.etiquetas(), [])
+        self.assertEqual(self.avisos_de_conflito(), [])
 
     def test_mesma_main_nao_tenta_de_novo_e_main_nova_tenta(self):
         self.principal("x.txt", "base\n")
@@ -94,7 +147,6 @@ class Atualiza(AutoatualizaCase):
         self.assertEqual(self.rodar(2000)["feito"], [])
         self.principal("y.txt", "novo")
         self.assertEqual(len(self.rodar(3000)["feito"]), 1)
-        self.assertEqual(len([e for e in self.crew.read_events() if e["kind"] == "pr_conflito"]), 2)
 
     def test_dentro_do_intervalo_nao_faz_nada(self):
         self.prs()
@@ -123,9 +175,10 @@ class Atualiza(AutoatualizaCase):
 
 class AcordaOChief(AutoatualizaCase):
     def test_vigia_avisa_o_conflito_com_arquivos(self):
-        self.crew.emit("pr_conflito", "Test#3", repo="Test", pr=3, arquivos=["x.txt", "y.txt"])
+        self.crew.emit("pr_conflito", "autoatualiza", prs=[dict(repo="Test", pr=3, arquivos=["x.txt", "y.txt"]),
+                                                          dict(repo="Test", pr=4, arquivos=["z.txt"])])
         vigia = self.crew.module("crew_vigia")
-        self.assertIn("PR 3 conflito em x.txt, y.txt: precisa de LLM", vigia.texto(self.crew.read_events()[-1]))
+        self.assertIn("2 PRs em conflito precisam de LLM: Test#3 (x.txt, y.txt); Test#4 (z.txt)", vigia.texto(self.crew.read_events()[-1]))
 
 
 if __name__ == "__main__":

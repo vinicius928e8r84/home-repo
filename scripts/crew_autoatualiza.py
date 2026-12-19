@@ -12,7 +12,7 @@ crew = None
 INTERVALO = 300
 ETIQUETA = "precisa-atualizar"
 EVENTO = "pr_conflito"
-CAMPOS = "number,headRefName,mergeStateStatus"
+CAMPOS = "number,headRefName,headRefOid,isCrossRepository,mergeStateStatus"
 IDENTIDADE = ["-c", "user.name=crew", "-c", "user.email=crew@localhost"]
 
 
@@ -40,7 +40,7 @@ def em_conflito(caminho):
     codigo, saida = gh(caminho, "pr", "list", "--state", "open", "--limit", "100", "--json", CAMPOS)
     if codigo != 0:
         raise Fail("gh", saida)
-    return [pr for pr in json.loads(saida) if pr.get("mergeStateStatus") == "DIRTY"]
+    return [pr for pr in json.loads(saida) if pr.get("mergeStateStatus") == "DIRTY" and not pr.get("isCrossRepository")]
 
 
 def juntar(pasta, nome):
@@ -91,10 +91,9 @@ def tentar(caminho, pr, base, enviar):
         git(caminho, "worktree", "prune")
 
 
-def escalar(repo, caminho, pr, arquivos):
+def etiquetar(caminho, pr):
     gh(caminho, "label", "create", ETIQUETA, "--color", "d93f0b")
     gh(caminho, "pr", "edit", str(pr["number"]), "--add-label", ETIQUETA)
-    crew.emit(EVENTO, "%s#%d" % (repo, pr["number"]), repo=repo, pr=pr["number"], arquivos=arquivos)
 
 
 def repos_com_clone():
@@ -112,21 +111,25 @@ def pendentes(caminho, base):
     return git(caminho, "rev-parse", "origin/%s" % base)[1], prs
 
 
-def tratar(onde, enviar, tentativas):
+def tratar(onde, enviar, estado):
     repo, caminho, base = onde
     alvo, prs = pendentes(caminho, base)
-    feito = []
+    pular = crew.load("autoatualiza.json").get("pular", [])
+    feito, novos = [], []
     for pr in prs:
         chave = "%s#%d" % (repo, pr["number"])
-        if enviar and tentativas.get(chave) == alvo:
+        if chave in pular or (enviar and estado["tentativas"].get(chave) == alvo):
             continue
         resultado, arquivos = tentar(caminho, pr, base, enviar)
         feito.append((chave, resultado, arquivos))
-        if enviar:
-            tentativas[chave] = alvo
-        if enviar and resultado == "conflito":
-            escalar(repo, caminho, pr, arquivos)
-    return feito
+        if not enviar:
+            continue
+        estado["tentativas"][chave] = alvo
+        if resultado == "conflito" and estado["avisadas"].get(chave) != pr.get("headRefOid"):
+            estado["avisadas"][chave] = pr.get("headRefOid")
+            etiquetar(caminho, pr)
+            novos.append(dict(repo=repo, pr=pr["number"], arquivos=arquivos))
+    return feito, novos
 
 
 def rodada(agora=None, enviar=True):
@@ -135,14 +138,18 @@ def rodada(agora=None, enviar=True):
     if enviar and agora - estado.get("t", 0) < INTERVALO:
         return None
     estado["t"] = agora
-    tentativas = estado.setdefault("tentativas", {})
-    feito, erros = [], []
+    estado.setdefault("tentativas", {})
+    estado.setdefault("avisadas", {})
+    feito, erros, novos = [], [], []
     for onde in repos_com_clone():
-        repo = onde[0]
         try:
-            feito += tratar(onde, enviar, tentativas)
+            f, n = tratar(onde, enviar, estado)
+            feito += f
+            novos += n
         except (Fail, ValueError) as e:
-            erros.append("%s: %s" % (repo, getattr(e, "error", e)))
+            erros.append("%s: %s" % (onde[0], getattr(e, "error", e)))
+    if novos:
+        crew.emit(EVENTO, "autoatualiza", prs=novos)
     if enviar:
         os.makedirs(crew.STATE, exist_ok=True)
         crew.write_text(arquivo(), json.dumps(estado))
