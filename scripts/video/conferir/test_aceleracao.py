@@ -10,16 +10,15 @@ if TEM_NUMPY or NO_CI:
     from scripts.video.conferir.base import Relatorio
 
 
-def parte(*velocidades, base=1.09):
-    from scripts.video.montar.test_portadas import _padrao
-    trechos = [{"i": i, "cena": i + 1, **({} if v is None else {"velocidade": v})} for i, v in enumerate(velocidades)]
-    return SimpleNamespace(pd=_padrao(ritmo__velocidade=base), trechos=trechos)
+def parte(*velocidades, base=1.09, ppms=None, cenas=None):
+    from scripts.video.montar.test_aceleracao import _P
+    return _P(*velocidades, base=base, ppms=ppms, cenas=cenas)
 
 
 @exige_numpy
 class Trava(unittest.TestCase):
-    def conferir(self, velocidades, real=None, duracao_s=2.0):
-        P = parte(*velocidades)
+    def conferir(self, velocidades, real=None, duracao_s=2.0, **mais):
+        P = parte(*velocidades, **mais)
         segs = [{"k": k, "n": int(duracao_s * 30), "t": k * duracao_s} for k in range(len(velocidades))]
         total = duracao_s * len(velocidades)
         c = SimpleNamespace(parte=P, rel=Relatorio())
@@ -43,6 +42,20 @@ class Trava(unittest.TestCase):
         itens = self.conferir([1.3, 1.3, 1.3], 1.3)
         self.assertEqual([i["estado"] for i in itens], ["falha", "ok"])
         self.assertIn("mediana dos 3 trechos é 1.30", itens[0]["detalhes"][0])
+
+    def test_mutante_trecho_a_0_80_reprova_e_a_1_05_sem_motivo_tambem(self):
+        itens = self.conferir([1.09, 0.8, 1.09], 1.0)
+        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertIn("trecho 2 (cena 2): velocidade 0.80, abaixo de 1.00", itens[0]["detalhes"][0])
+        itens = self.conferir([1.09, 1.05, 1.09], 1.077)
+        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertIn("velocidade 1.05, abaixo da base 1.09 sem motivo", itens[0]["detalhes"][0])
+
+    def test_mutante_trecho_que_desceu_pelos_185_passa_com_o_degrau_largo_ao_lado(self):
+        self.assertEqual(self.estados([1.0, 1.09], 1.045, ppms=(190, 100), cenas=(1, 1)), ["ok", "ok"])
+        self.assertEqual(self.estados([1.0, 1.09], 1.045, ppms=(100, 100), cenas=(1, 1))[0], "falha")
+        self.assertEqual(self.estados([1.05, 1.09], 1.07, ppms=(175, 100), cenas=(1, 1)), ["ok", "ok"])
+        self.assertEqual(self.estados([1.04, 1.09], 1.065, ppms=(175, 100), cenas=(1, 1))[0], "falha")
 
     def test_mutante_video_que_corre_mais_que_a_lista_reprova(self):
         itens = self.conferir([1.09, 1.09, 1.09], 1.3)

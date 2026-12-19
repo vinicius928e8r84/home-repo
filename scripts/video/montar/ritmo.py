@@ -46,19 +46,43 @@ def _frase(t, v, p, teto):
     return f"trecho {t['i'] + 1} (cena {t['cena']}): a fala corre a {round(p)} palavras por minuto a {v:.2f} vez a gravação, teto {teto}"
 
 
+def velocidades_minimas(P):
+    base, teto = P.pd.ritmo.velocidade, LIMITES["fala"]["ppm_maximo"]
+    return [_piso_do_trecho(palavras_por_minuto_do_trecho(P, t), base, teto) / 100 for t in P.trechos]
+
+
+def _abaixo_do_piso(P, t, v, minima):
+    base = P.pd.ritmo.velocidade
+    quem = f"trecho {t['i'] + 1} (cena {t['cena']}): velocidade {v:.2f}"
+    if v < PISO_DE_TUDO - 1e-9:
+        return f"{quem}, abaixo de {PISO_DE_TUDO:.2f}: a fala nunca vai mais devagar que a gravação"
+    if minima >= base - 1e-9:
+        return f"{quem}, abaixo da base {base:.2f} sem motivo: a {base:.2f} a fala cabe em {LIMITES['fala']['ppm_maximo']} palavras por minuto"
+    return f"{quem}, mais lenta que o necessário: a base {base:.2f} passaria de {LIMITES['fala']['ppm_maximo']} palavras por minuto e o mínimo que faz caber é {minima:.2f}"
+
+
+def abaixo_do_piso(P, vels=None):
+    vels = vels or [float(t.get("velocidade", P.pd.ritmo.velocidade)) for t in P.trechos]
+    return [_abaixo_do_piso(P, t, v, m) for t, v, m in zip(P.trechos, vels, velocidades_minimas(P)) if v < m - 1e-9]
+
+
+def motivo_da_descida(ppm, base):
+    return f"a {base:.2f} a fala passaria de {LIMITES['fala']['ppm_maximo']} palavras por minuto ({round(ppm * base)}); desce só o bastante"
+
+
 def regra_ritmo(P):
     teto = LIMITES["fala"]["ppm_maximo"]
     vels = [t["velocidade"] for t in P.trechos]
     acima = _acima_do_teto(P, vels)
-    viol = [_frase(t, v, p, teto) for t, v, p in acima if v > PISO_DE_TUDO + 1e-9]
+    viol = abaixo_do_piso(P, vels) + [_frase(t, v, p, teto) for t, v, p in acima if v > PISO_DE_TUDO + 1e-9]
     avisos = [_frase(t, v, p, teto) for t, v, p in acima if v <= PISO_DE_TUDO + 1e-9]
     return viol, palavras_por_minuto(P), {**propor(P), "avisos": avisos}
 
 
 def _tabela(p):
-    linhas = ["| Trecho | Cena | Palavras/min na gravação | Velocidade hoje | Velocidade proposta | Palavras/min no final |", "|---|---|---|---|---|---|"]
+    linhas = ["| Trecho | Cena | Palavras/min na gravação | Velocidade hoje | Velocidade proposta | Palavras/min no final | Motivo de ficar abaixo da base |", "|---|---|---|---|---|---|---|"]
     for r in p["trechos"]:
-        linhas.append(f"| {r['trecho']} | {r['cena']} | {r['ppm_gravado'] or '-'} | {r['atual']:.2f} | {r['proposta']:.2f}{'' if r['proposta'] == r['atual'] else ' *'} | {r['ppm_final'] or '-'}{' !' if r['sem_saida'] else ''} |")
+        linhas.append(f"| {r['trecho']} | {r['cena']} | {r['ppm_gravado'] or '-'} | {r['atual']:.2f} | {r['proposta']:.2f}{'' if r['proposta'] == r['atual'] else ' *'} | {r['ppm_final'] or '-'}{' !' if r['sem_saida'] else ''} | {r['motivo'] or ''} |")
     return linhas
 
 
@@ -123,7 +147,9 @@ def propor(P):
     novas, alvo = velocidades_propostas(P)
     atuais = [t["velocidade"] for t in P.trechos]
     ppm_hoje, ppm_novo = _por_trecho(P, atuais), _por_trecho(P, novas)
-    linhas = [{"trecho": t["i"] + 1, "cena": t["cena"], "inicio": t["inicio"], "ppm_gravado": None if a is None else round(a / v), "atual": v, "proposta": n, "ppm_final": None if b is None else round(b), "sem_saida": b is not None and b > LIMITES["fala"]["ppm_maximo"] + 1e-9}
+    base = P.pd.ritmo.velocidade
+    linhas = [{"trecho": t["i"] + 1, "cena": t["cena"], "inicio": t["inicio"], "ppm_gravado": None if a is None else round(a / v), "atual": v, "proposta": n, "ppm_final": None if b is None else round(b), "sem_saida": b is not None and b > LIMITES["fala"]["ppm_maximo"] + 1e-9,
+               "motivo": motivo_da_descida(a / v, base) if a is not None and n < base - 1e-9 else None}
               for t, v, n, a, b in zip(P.trechos, atuais, novas, ppm_hoje, ppm_novo)]
     ajustes = [{"trecho": r["trecho"], "inicio": r["inicio"], "muda": {"velocidade": r["proposta"]}} for r in linhas if abs(r["proposta"] - r["atual"]) >= 0.005]
     return {"alvo": alvo, "teto": LIMITES["fala"]["ppm_maximo"], "piso": P.pd.ritmo.velocidade, "teto_velocidade": P.pd.regras.aceleracao_teto, "mediana_maxima": P.pd.regras.aceleracao_mediana, "degrau": P.pd.regras.aceleracao_degrau,

@@ -38,7 +38,8 @@ class RitmoDoPlano(unittest.TestCase):
         from scripts.video.montar.ritmo import palavras_por_minuto, regra_ritmo
         lento, rapido = _P((0.95, _fala(167))), _P((1.2, _fala(167)))
         self.assertEqual((palavras_por_minuto(lento), palavras_por_minuto(rapido)), (159, 200))
-        self.assertEqual(regra_ritmo(lento)[0], [])
+        self.assertEqual(len(regra_ritmo(lento)[0]), 1)
+        self.assertIn("abaixo de 1.00", regra_ritmo(lento)[0][0])
         self.assertIn("200 palavras por minuto", regra_ritmo(rapido)[0][0])
 
     def test_o_teto_e_185_por_trecho_e_185_passa(self):
@@ -61,7 +62,7 @@ class RitmoDoPlano(unittest.TestCase):
 
     def test_mutante_um_trecho_rapido_reprova_mesmo_com_a_media_baixa(self):
         from scripts.video.montar.ritmo import regra_ritmo
-        P = _P((1.0, _fala(120), 1), (1.0, _fala(120), 1), (1.0, _fala(120), 1), (1.09, _fala(190), 2))
+        P = _P((1.09, _fala(120), 1), (1.09, _fala(120), 1), (1.09, _fala(120), 1), (1.09, _fala(190), 2))
         viol = regra_ritmo(P)[0]
         self.assertEqual(len(viol), 1)
         self.assertIn("trecho 4 (cena 2)", viol[0])
@@ -73,15 +74,29 @@ class RitmoDoPlano(unittest.TestCase):
 
     def test_trecho_sem_palavras_nao_quebra(self):
         from scripts.video.montar.ritmo import regra_ritmo
-        self.assertEqual(regra_ritmo(_P((1.0, [])))[0], [])
+        self.assertEqual(regra_ritmo(_P((1.09, [])))[0], [])
 
     def test_o_relatorio_traz_a_tabela_das_velocidades_propostas(self):
         from scripts.video.montar.ritmo import regra_ritmo, texto_do_ritmo
         texto = "\n".join(texto_do_ritmo(regra_ritmo(_P((1.09, _fala(120), 1), (1.09, _fala(190), 2)))))
-        self.assertIn("| 1 | 1 | 120 | 1.09 | 1.12 * | 134 |", texto)
-        self.assertIn("| 2 | 2 | 190 | 1.09 | 1.00 * | 190 ! |", texto)
+        self.assertIn("| 1 | 1 | 120 | 1.09 | 1.12 * | 134 |  |", texto)
+        self.assertIn("| 2 | 2 | 190 | 1.09 | 1.00 * | 190 ! | a 1.09 a fala passaria de 185 palavras por minuto (207); desce só o bastante |", texto)
         self.assertIn("- VIOLAÇÃO: trecho 2 (cena 2)", texto)
         self.assertIn("- AVISO: trecho 2 (cena 2): mesmo a 1.00 vez a gravação", texto)
+
+    def test_mutante_velocidade_abaixo_do_piso_reprova_na_regra_7(self):
+        from scripts.video.montar.ritmo import regra_ritmo
+        for v in (0.8, 0.95):
+            viol = regra_ritmo(_P((v, _fala(120))))[0]
+            self.assertEqual(len(viol), 1)
+            self.assertIn(f"velocidade {v:.2f}, abaixo de 1.00", viol[0])
+        viol = regra_ritmo(_P((1.05, _fala(120))))[0]
+        self.assertEqual(len(viol), 1)
+        self.assertIn("abaixo da base 1.09 sem motivo", viol[0])
+        self.assertEqual(regra_ritmo(_P((1.05, _fala(175))))[0], [])
+        viol = regra_ritmo(_P((1.04, _fala(175))))[0]
+        self.assertEqual(len(viol), 1)
+        self.assertIn("o mínimo que faz caber é 1.05", viol[0])
 
     def test_a_dica_nao_conta_como_violacao(self):
         from scripts.video.montar.ritmo import regra_ritmo, texto_do_ritmo

@@ -33,14 +33,26 @@ def _deixa_da(pal, cena, frase):
     return None
 
 
+def medida_da_etiqueta(texto, cor):
+    from scripts.video.montar import motion
+    return motion.etiqueta(texto, cor).size
+
+
 def linhas_da_coluna(P):
-    return int((P.pd.quadro.altura - MARGEM_DO_QUADRO - COLUNA["y"]) // COLUNA["passo"]) + 1
+    alto = medida_da_etiqueta("A", CORES[0])[1]
+    return int((P.pd.quadro.altura - MARGEM_DO_QUADRO - alto - COLUNA["y"]) // COLUNA["passo"]) + 1
+
+
+def _x_da_etiqueta(P, largura):
+    return max(MARGEM_DO_QUADRO, min(COLUNA["x"], P.pd.quadro.largura - MARGEM_DO_QUADRO - largura))
 
 
 def _etiqueta(P, i, frase, na):
     texto = " ".join(w["w"] for w in frase[:PALAVRAS_DA_ETIQUETA]).strip(",;:.!?")
     y = COLUNA["y"] + COLUNA["passo"] * (i % linhas_da_coluna(P))
-    return {"tipo": "etiqueta", "texto": texto, "cor": CORES[i % len(CORES)], "x": COLUNA["x"], "y": y, "na": na, "efeito": "pop", "dur": 0.32}
+    cor = CORES[i % len(CORES)]
+    x = _x_da_etiqueta(P, medida_da_etiqueta(texto, cor)[0])
+    return {"tipo": "etiqueta", "texto": texto, "cor": cor, "x": x, "y": y, "na": na, "efeito": "pop", "dur": 0.32}
 
 
 def _cauda_da(pal, cena, frase):

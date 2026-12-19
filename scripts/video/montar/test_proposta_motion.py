@@ -85,21 +85,50 @@ def _resolvido(P, segs, motion):
 NUMEROS = tuple((f"Frase numero {i} fala aqui.", 2.0 + 3.0 * i) for i in range(30))
 
 
+LARGAS = tuple((f, 2.0 + 3.0 * i) for i, f in enumerate(("And the implementation is everything else.", "Short one here.", "Wonderful extraordinarily implementation internationalization misconfiguration everything.", "Ok then it is done.")))
+
+
 @exige_numpy
 class PropostaDentroDoQuadro(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
+    def _limites(self, P, els):
+        from scripts.video.montar import motion
+        m, quadro = 90, P.pd.quadro
+        for e in els:
+            largura, alto = motion.etiqueta(e["texto"], e["cor"]).size
+            self.assertGreaterEqual(e["x"], m, e["texto"])
+            self.assertGreaterEqual(e["y"], m, e["texto"])
+            self.assertLessEqual(e["x"] + largura, quadro.largura - m, e["texto"])
+            self.assertLessEqual(e["y"] + alto, quadro.altura - m, e["texto"])
+
     def test_mutante_nenhuma_etiqueta_sai_do_quadro_nem_encosta_na_borda(self):
         P = _P(self.tmp.name, NUMEROS)
         _regra(P, [_seg(100)])
         els = _proposto(self.tmp.name)[0]["elementos"]
         self.assertEqual(len(els), 30)
-        altura = P.pd.quadro.altura
-        for e in els:
-            self.assertGreaterEqual(e["y"], 90)
-            self.assertLessEqual(e["y"], altura - 90)
+        self._limites(P, els)
+
+    def test_mutante_etiqueta_larga_usa_a_largura_medida_e_fica_dentro_dos_dois_eixos(self):
+        P = _P(self.tmp.name, LARGAS)
+        _regra(P, [_seg(100)])
+        els = _proposto(self.tmp.name)[0]["elementos"]
+        self.assertEqual(len(els), len(LARGAS))
+        self._limites(P, els)
+        self.assertGreater(len({e["x"] for e in els}), 1)
+        self.assertLess(min(e["x"] for e in els), 1300)
+
+    def test_mutante_etiqueta_mais_larga_que_o_quadro_para_na_margem_esquerda(self):
+        from scripts.video.montar.proposta_motion import _x_da_etiqueta
+        P = _P(self.tmp.name)
+        self.assertEqual((_x_da_etiqueta(P, 100), _x_da_etiqueta(P, 641), _x_da_etiqueta(P, 1800)), (1300, 1189, 90))
+
+    def test_a_etiqueta_curta_fica_na_coluna_de_1300(self):
+        P = _P(self.tmp.name)
+        _regra(P, [_seg(30)])
+        self.assertEqual({e["x"] for e in _proposto(self.tmp.name)[0]["elementos"]}, {1300})
 
     def test_as_etiquetas_que_voltam_ao_topo_da_coluna_saem_antes_de_a_nova_chegar(self):
         from scripts.video.montar.proposta_motion import linhas_da_coluna
