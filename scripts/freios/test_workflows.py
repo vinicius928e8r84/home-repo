@@ -124,6 +124,10 @@ class WorkflowRegistroDaPr(unittest.TestCase):
     def test_so_le_a_pr(self):
         self.assertRegex(self.texto, r"(?m)^permissions:\n  contents: read\n  pull-requests: read$")
 
+    def test_nenhuma_rodada_e_cancelada_por_outra(self):
+        self.assertNotIn("concurrency:", self.texto)
+        self.assertNotIn("cancel-in-progress: true", self.texto)
+
 
 class WorkflowReexecutarRegistro(unittest.TestCase):
     def setUp(self):
