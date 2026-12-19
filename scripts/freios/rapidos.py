@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import time
 
 from scripts.freios.contexto import Achado, carregar_json
 from scripts.freios.testes import ambiente_sem_git
@@ -11,6 +12,8 @@ CONSERTO = (
     "(no_pre_push: false) o módulo mais lento; o resto da suíte roda só no CI."
 )
 LINHAS_DA_SAIDA = 30
+TETO_REAL_S = 5.0
+FATOR = 2
 
 
 def segundos(medidas, nome):
@@ -34,15 +37,36 @@ def estouros(medidas):
     return problemas
 
 
+def tempos_da_saida(texto):
+    tempos = {}
+    for linha in texto.splitlines():
+        partes = linha.split()
+        if len(partes) == 3 and partes[0] == "TEMPO":
+            tempos[partes[1]] = float(partes[2])
+    return tempos
+
+
+def avisar_do_tempo(ctx, medidas, real, tempos):
+    gravado = sum(segundos(medidas, n) for n in escolhidos(medidas))
+    print(f"  rapidos: {len(escolhidos(medidas))} módulos em {real:.1f} s (gravado {gravado:.1f} s, teto {TETO_REAL_S:.0f} s)")
+    if real <= TETO_REAL_S and real <= FATOR * gravado:
+        return
+    lentos = sorted(tempos, key=lambda n: tempos[n] - segundos(medidas, n), reverse=True)[:3]
+    nomes = ", ".join(f"{n} ({tempos[n]:.2f} s, gravado {segundos(medidas, n)} s)" for n in lentos if n in medidas["modulos"])
+    ctx.avisos.append(f"rapidos: levou {real:.1f} s (teto {TETO_REAL_S:.0f} s, gravado {gravado:.1f} s); mais acima do gravado: {nomes}")
+
+
 def verificar(ctx):
     medidas = carregar_json("rapidos.json")
     problemas = estouros(medidas)
     if problemas:
         return [Achado(ID, "scripts/freios/rapidos.json", p) for p in problemas]
+    inicio = time.perf_counter()
     resposta = subprocess.run(
-        [sys.executable, "-m", "unittest", *escolhidos(medidas)],
+        [sys.executable, "-m", "scripts.freios.rapidos_tempos", *escolhidos(medidas)],
         cwd=ctx.raiz, env=ambiente_sem_git(), capture_output=True, check=False,
     )
+    avisar_do_tempo(ctx, medidas, time.perf_counter() - inicio, tempos_da_saida(resposta.stdout.decode("utf-8", errors="replace")))
     if resposta.returncode == 0:
         return []
     saida = resposta.stderr.decode("utf-8", errors="replace").strip().splitlines()

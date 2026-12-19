@@ -1,5 +1,6 @@
 import argparse
 import copy
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -9,7 +10,6 @@ from scripts.freios.apoio_de_teste import RepositorioTemporario
 from scripts.freios.contexto import RAIZ_PADRAO, carregar_json
 from scripts.freios.git import caminhos_do_push, montar_contexto
 
-TETO_DO_PRE_PUSH_S = 5.0
 
 
 def medidas_com(modulo, segundos):
@@ -22,7 +22,7 @@ class ListaDosRapidos(unittest.TestCase):
     def test_a_lista_real_cabe_no_orcamento(self):
         medidas = carregar_json("rapidos.json")
         self.assertEqual(rapidos.estouros(medidas), [])
-        self.assertLess(medidas["orcamento_s"], TETO_DO_PRE_PUSH_S * 1.5)
+        self.assertLessEqual(medidas["orcamento_s"], 3.5)
         self.assertLessEqual(medidas["teto_por_modulo_s"], 1.0)
 
     def test_cada_modulo_escolhido_existe(self):
@@ -78,6 +78,55 @@ class GanchoDoPush(unittest.TestCase):
         self.assertNotIn("--push", texto)
 
 
+class TempoEMutantes(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch("builtins.print")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_roda_o_corredor_com_os_modulos_da_lista(self):
+        with mock.patch.object(rapidos.subprocess, "run", return_value=mock.Mock(returncode=0, stdout=b"", stderr=b"")) as rodar:
+            rapidos.verificar(mock.Mock(raiz=".", avisos=[]))
+        comando = rodar.call_args[0][0]
+        self.assertEqual(comando[1:3], ["-m", "scripts.freios.rapidos_tempos"])
+        self.assertEqual(comando[3:], rapidos.escolhidos(carregar_json("rapidos.json")))
+
+    def test_o_corredor_roda_de_verdade_e_falha_quando_o_teste_falha(self):
+        ok = rapidos.subprocess.run([sys.executable, "-m", "scripts.freios.rapidos_tempos", "scripts.freios.test_sem_pulo"], capture_output=True, cwd=RAIZ_PADRAO)
+        self.assertEqual(ok.returncode, 0)
+        self.assertIn(b"TEMPO scripts.freios.test_sem_pulo", ok.stdout)
+        ruim = rapidos.subprocess.run([sys.executable, "-m", "scripts.freios.rapidos_tempos", "scripts.nao_existe"], capture_output=True, cwd=RAIZ_PADRAO)
+        self.assertNotEqual(ruim.returncode, 0)
+
+    def test_avisa_sem_reprovar_quando_passa_do_teto_e_nomeia_o_modulo(self):
+        medidas = carregar_json("rapidos.json")
+        nome = rapidos.escolhidos(medidas)[0]
+        ctx = mock.Mock(avisos=[])
+        rapidos.avisar_do_tempo(ctx, medidas, 6.0, {nome: 3.0})
+        self.assertEqual(len(ctx.avisos), 1)
+        self.assertIn(nome, ctx.avisos[0])
+
+    def test_avisa_quando_passa_do_dobro_do_gravado(self):
+        medidas = carregar_json("rapidos.json")
+        gravado = sum(rapidos.segundos(medidas, n) for n in rapidos.escolhidos(medidas))
+        ctx = mock.Mock(avisos=[])
+        rapidos.avisar_do_tempo(ctx, medidas, gravado * 2.5, {})
+        self.assertEqual(len(ctx.avisos), 1)
+
+    def test_nao_avisa_dentro_do_gravado(self):
+        ctx = mock.Mock(avisos=[])
+        rapidos.avisar_do_tempo(ctx, carregar_json("rapidos.json"), 1.5, {})
+        self.assertEqual(ctx.avisos, [])
+
+    def test_tempos_da_saida(self):
+        self.assertEqual(rapidos.tempos_da_saida("TEMPO a.b 0.250\nlixo\n"), {"a.b": 0.25})
+
+    def test_o_push_confere_o_lint_externo(self):
+        push = principal.verificacoes_do_modo(argparse.Namespace(modo="push", so=[], sem_testes=False))
+        self.assertIn(principal.externos, push)
+        self.assertIn(principal.autoria, push)
+
+
 class ArquivosDoPush(unittest.TestCase):
     def setUp(self):
         self.repo = RepositorioTemporario()
@@ -93,6 +142,14 @@ class ArquivosDoPush(unittest.TestCase):
         self.repo.adicionar("parado.md", "x\n")
         self.repo.git("commit", "-q", "-m", "mais")
         self.assertEqual(caminhos_do_push(self.repo.raiz, "origin-main"), {"novo.md", "velho.md", "parado.md"})
+
+    def test_renomeado_entra(self):
+        self.repo.adicionar("grande.md", "linha\n" * 50)
+        self.repo.commitar("grande")
+        self.repo.git("branch", "antes-do-rename")
+        self.repo.git("mv", "grande.md", "renomeado.md")
+        self.repo.commitar("renomeia")
+        self.assertEqual(caminhos_do_push(self.repo.raiz, "antes-do-rename"), {"renomeado.md"})
 
     def test_alvos_do_contexto_sao_so_os_mudados(self):
         self.repo.git("branch", "meio", "HEAD~1")
