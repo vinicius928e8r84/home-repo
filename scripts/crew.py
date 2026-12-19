@@ -375,6 +375,14 @@ def worker_name(a):
 
 
 def cmd_spawn(a):
+    try:
+        return abrir_worker(a)
+    except BaseException:
+        module("crew_uma_revisao").liberar(a, worker_name(a)[2])
+        raise
+
+
+def abrir_worker(a):
     repo, task, name = worker_name(a)
     if os.path.exists(meta_path(name)) and not read_meta(name).get("closed"):
         raise Fail("name", "worker %r already exists; `close` it or pick another task name" % name)
@@ -389,6 +397,7 @@ def cmd_spawn(a):
     if not a.done:
         raise Fail("done", "give --done: the checkable condition that tells the worker the task is finished")
     module("crew_voz").recusar_sem_a_voz(name, a.type, request, a.context)
+    module("crew_uma_revisao").conferir(a, name, a.type or load("model_routing.json").get("default"), request, a.context, repo.get("remote"))
     context_block = ""
     if a.context:
         context_block = "\n## Contexto\n\nLeia antes de começar:\n\n" + "\n".join("- " + item for item in a.context) + "\n"
@@ -892,6 +901,7 @@ def main():
     s.add_argument("repo", help="a key of repos.json")
     s.add_argument("task", help="short task name, used in the worker, worktree and branch names")
     s.add_argument("--type", help="a route of model_routing.json (default: its `default`)")
+    s.add_argument("--outra-revisao-do-dono", help="só o dono libera uma segunda revisão independente da mesma PR: as palavras dele, entre aspas; o chief nunca usa por conta própria")
     s.add_argument("--model", help="override: an on_request name (e.g. fable) or provider/id:thinking")
     s.add_argument("--request", help="what the worker must do, in the owner's own words")
     s.add_argument("--request-file", help="file holding the request")
