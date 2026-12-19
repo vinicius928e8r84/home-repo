@@ -15,6 +15,11 @@ Fail = None
 crew = None
 
 RESPIRO_MINUTOS = 3
+CARGA_LIVRE = 8.0
+CARGA_MAXIMA = 12.0
+MEMORIA_LIVRE_PARALELA_MB = 6 * 1024
+ABERTAS_EM_PARALELO = 3
+ABERTAS_NA_RODADA = {}
 COM_PRIORIDADE = ("merge", "review")
 LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 60
@@ -101,10 +106,22 @@ def lugar_de(host):
     return maquina_de(host) or host
 
 
-def recem_aberto(lugar):
+def recem_abertos(lugar):
     recentes = [meta["name"] for meta in crew.workers() if lugar_de(meta.get("host")) == lugar
                 and meta.get("started") and crew.minutes_since(meta["started"]) < RESPIRO_MINUTOS]
-    return recentes[0] if recentes else None
+    return recentes + ABERTAS_NA_RODADA.get(lugar, [])
+
+
+def carga_de(leitura):
+    return (leitura.get("cpu") or {}).get("carga_5m")
+
+
+def vagas_sem_respiro(leitura):
+    carga = carga_de(leitura)
+    livre = (leitura.get("memoria") or {}).get("livre_mb")
+    if carga is None or livre is None:
+        return 1
+    return ABERTAS_EM_PARALELO if carga < CARGA_LIVRE and livre > MEMORIA_LIVRE_PARALELA_MB else 1
 
 
 def leitura_de(maquina):
@@ -126,11 +143,16 @@ def motivo_da_cota(tipo, liberada):
     return None
 
 
-def motivo_da_maquina(host):
-    recente = recem_aberto(lugar_de(host))
-    if recente:
-        return "respiro: %s abriu no %s há menos de %d min e ainda não pesa na leitura dos recursos" % (recente, nome_de(host), RESPIRO_MINUTOS)
+def motivo_da_maquina(host, tipo=None):
+    if tipo in COM_PRIORIDADE:
+        return None
     leitura = leitura_de(maquina_de(host))
+    carga = carga_de(leitura)
+    if carga is not None and carga > CARGA_MAXIMA:
+        return "carga alta no %s: %s em 5 min (máximo %s para abrir)" % (nome_de(host), carga, CARGA_MAXIMA)
+    recentes = recem_abertos(lugar_de(host))
+    if len(recentes) >= vagas_sem_respiro(leitura):
+        return "respiro: %s abriu no %s há menos de %d min e ainda não pesa na leitura dos recursos" % (recentes[0], nome_de(host), RESPIRO_MINUTOS)
     if leitura and not leitura.get("folga", True):
         return "sem Folga no %s: %s" % (nome_de(host), leitura.get("motivo"))
     return None
@@ -167,13 +189,13 @@ def escolher(a, repo, tipo, liberada=False):
     if motivo:
         return fixa, motivo
     if fixa:
-        return fixa, motivo_da_maquina(fixa)
-    na_vps = motivo_da_maquina("vps") or sem_clone_na_vps(repo)
+        return fixa, motivo_da_maquina(fixa, tipo)
+    na_vps = motivo_da_maquina("vps", tipo) or sem_clone_na_vps(repo)
     if not na_vps:
         return "vps", None
     if maquina_de("local") == "vps":
         return None, "VPS: %s" % na_vps
-    no_pc = motivo_da_maquina("local")
+    no_pc = motivo_da_maquina("local", tipo)
     if not no_pc:
         return "local", None
     return None, "VPS: %s; PC: %s" % (na_vps, no_pc)
@@ -251,34 +273,40 @@ def fechar_o_mais_antigo():
         crew.module("crew_vigia").fechar(antigo["name"], force=True)
 
 
-def anotar_a_rodada(vistas, aberta):
+def anotar_a_rodada(vistas, abertas):
     por_nome = {tarefa["name"]: tarefa for tarefa in vistas}
     with trava():
         lidas = ler()
-        tarefas = [tarefa for tarefa in lidas if tarefa["name"] != aberta]
+        tarefas = [tarefa for tarefa in lidas if tarefa["name"] not in abertas]
         for tarefa in tarefas:
             vista = por_nome.get(tarefa["name"], {})
             tarefa["espera"] = vista.get("espera", tarefa.get("espera"))
             tarefa["avisada"] = vista.get("avisada", tarefa.get("avisada", False))
         gravar(tarefas)
-    return len(tarefas) < len(lidas)
+    return {tarefa["name"] for tarefa in lidas} - {tarefa["name"] for tarefa in tarefas}
 
 
 def rodada():
     tarefas = sorted(ler_com_trava(), key=prioridade)
-    proxima, espera_por_vaga = None, False
-    for tarefa in tarefas:
-        host, motivo = decidir(tarefa)
-        tarefa["espera"] = motivo
-        if motivo is None and proxima is None:
-            proxima = (tarefa, host)
-        elif motivo:
-            avisar_se_demorou(tarefa)
-            espera_por_vaga = espera_por_vaga or not motivo.startswith("cota")
-    tirada = anotar_a_rodada(tarefas, proxima[0]["name"] if proxima else None)
-    if proxima and tirada:
-        abrir(*proxima)
-    elif espera_por_vaga:
+    proximas, espera_por_vaga = [], False
+    ABERTAS_NA_RODADA.clear()
+    try:
+        for tarefa in tarefas:
+            host, motivo = decidir(tarefa)
+            tarefa["espera"] = motivo
+            if motivo is None:
+                proximas.append((tarefa, host))
+                ABERTAS_NA_RODADA.setdefault(lugar_de(host), []).append(tarefa["name"])
+            else:
+                avisar_se_demorou(tarefa)
+                espera_por_vaga = espera_por_vaga or not motivo.startswith("cota")
+    finally:
+        ABERTAS_NA_RODADA.clear()
+    tiradas = anotar_a_rodada(tarefas, {tarefa["name"] for tarefa, _ in proximas})
+    for tarefa, host in proximas:
+        if tarefa["name"] in tiradas:
+            abrir(tarefa, host)
+    if not tiradas and espera_por_vaga:
         fechar_o_mais_antigo()
 
 

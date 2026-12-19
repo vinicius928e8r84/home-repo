@@ -175,7 +175,7 @@ class Processo:
 
 def prefixo_do_scope(job, ligado, unidade=None, mem=None):
     nome = [f"--unit={unidade}"] if unidade else []
-    return ["systemd-run", "--user", "--scope", "-q", *nome, "-p", f"MemoryMax={mem or job.mem}"] if ligado else []
+    return ["systemd-run", "--user", "--scope", "-q", *nome, "-p", f"MemoryMax={mem or job.mem}", "-p", "OOMPolicy=continue"] if ligado else []
 
 
 def comando_do_job(job, base, python, scope):

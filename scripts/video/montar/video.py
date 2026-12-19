@@ -1,5 +1,7 @@
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
+from scripts.video.montar.andamento import Andamento
 from scripts.video.montar.base import ErroDeMontagem, dizer, rodar
 from scripts.video.montar.cobertura import gravar_cobertura
 from scripts.video.montar.compor import gravar_mapa
@@ -46,8 +48,16 @@ def video(P, de=None, ate=None):
         if not arq.exists():
             fila.append((p, arq, cmd))
     dizer(f"{len(segs)} clipes, {len(fila)} a gravar", flush=True)
+    andamento, trava = Andamento(P, "clipes gravados", len(fila)), threading.Lock()
+
+    def gravar(item):
+        ruim = _gravar_um(P, item)
+        with trava:
+            andamento.um()
+        return ruim
+
     with ThreadPoolExecutor(P.pd.codificacao.paralelo) as ex:
-        ruins = [r for r in ex.map(lambda item: _gravar_um(P, item), fila) if r]
+        ruins = [r for r in ex.map(gravar, fila) if r]
     if ruins:
         raise ErroDeMontagem("clipes que falharam:\n  " + "\n  ".join(ruins))
     dizer(f"clipes prontos em {P.clipes_dir}")

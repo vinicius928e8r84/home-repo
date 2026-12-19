@@ -4,6 +4,8 @@ from pathlib import Path
 
 from PIL import ImageFont
 
+from scripts.video.montar.base import ErroDeMontagem
+
 FONTES = Path(__file__).resolve().parents[1] / "fontes-tipo"
 
 
@@ -46,9 +48,17 @@ def largura(texto, lg):
 def margens(pd, centro):
     meio = pd.quadro.largura // 2
     esq, dir_ = (0, pd.quadro.largura - 2 * centro) if centro <= meio else (2 * centro - pd.quadro.largura, 0)
-    return esq + pd.legenda.margem_lado, dir_ + pd.legenda.margem_lado
+    sobra = max(0, (pd.quadro.largura - esq - dir_ - 2 * pd.legenda.margem_lado - pd.legenda.largura_max) // 2)
+    return esq + pd.legenda.margem_lado + sobra, dir_ + pd.legenda.margem_lado + sobra
 
 
 def largura_livre(pd, centro=None):
     esq, dir_ = margens(pd, pd.quadro.largura // 2 if centro is None else int(centro))
     return pd.quadro.largura - esq - dir_
+
+
+def conferir_estilo(pd):
+    lg = pd.legenda
+    erros = [f"{nome} {valor} passa de {teto}" for nome, valor, teto in (("tamanho", lg.tamanho, lg.tamanho_maximo), ("largura_max", lg.largura_max, lg.largura_maxima), ("piso", lg.piso, lg.piso_maximo)) if valor > teto + 1e-9]
+    if erros:
+        raise ErroDeMontagem("legenda fora do estilo do dono (uma linha segura para o corte vertical 9:16, piso 0,40 s, decisao do chief de 18/12): " + "; ".join(erros) + ". Conserto: volte legenda.tamanho, legenda.largura_max e legenda.piso para o padrao")

@@ -2,7 +2,7 @@ import math
 import re
 
 from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
-from scripts.video.montar.legenda_largura import largura, largura_livre
+from scripts.video.montar.legenda_largura import conferir_estilo, largura, largura_livre
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -101,10 +101,16 @@ def _falas(P, pal):
     return falas
 
 
-def _palavra_no_texto(w, destaques, lg):
-    if w.get("forte") or norm(w["w"]) in destaques or re.search(r"\d", w["w"]) or norm(w["w"]) in set(lg.numeros):
-        return "{\\c" + lg.destaque + "}" + w["w"] + "{\\c&HFFFFFF&}"
-    return w["w"]
+def cantar(P, b):
+    lg = P.pd.legenda
+    destaques = {norm(x) for x in P.cfg.get("destaques", [])}
+    ts = [saida(P, w["t"]) for w in b]
+    fim = saida(P, b[-1]["e"])
+    cs = [max(1, round(((ts[i + 1] if i + 1 < len(b) else max(fim, ts[i] + 0.05)) - ts[i]) * 100)) for i in range(len(b))]
+    cs[0] += round(lg.entra_antes * 100)
+    forte = "{\\1c" + lg.cor_forte + "&}"
+    volta = "{\\1c" + lg.cor_cantada + "&}"
+    return " ".join("{\\k" + str(c) + "}" + (forte + w["w"] + volta if w.get("forte") or norm(w["w"]) in destaques else w["w"]) for c, w in zip(cs, b))
 
 
 def _tela(segs, t, fps):
@@ -118,11 +124,9 @@ def _limite(P, segs):
     return de
 
 
-def _bloco(P, b, contexto):
-    segs, destaques = contexto
+def _bloco(P, b, segs):
     lg = P.pd.legenda
-    texto = " ".join(_palavra_no_texto(w, destaques, lg) for w in b)
-    return {"ini": saida(P, b[0]["t"]) - lg.entra_antes, "fim": saida(P, b[-1]["e"]) + lg.resto, "texto": texto, "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
+    return {"ini": saida(P, b[0]["t"]) - lg.entra_antes, "fim": saida(P, b[-1]["e"]) + lg.resto, "texto": cantar(P, b), "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
             "puro": _texto(b), "fortes": sum(1 for w in b if w.get("forte"))}
 
 
@@ -173,12 +177,12 @@ def _sem_curtos(P, grupos, contexto):
 
 
 def blocos(P):
+    conferir_estilo(P.pd)
     segs, total = plano(P)
     pal = palavras_no_corte(P)
     achadas = marcar_fortes(P, pal)
     if achadas and achadas[1] < achadas[0]:
         dizer(f"prosodia: {achadas[0] - achadas[1]} de {achadas[0]} frases do mapa nao foram achadas no corte (sem destaque de palavra forte nelas)")
-    destaques = {norm(x) for x in P.cfg.get("destaques", [])}
     limite = _limite(P, segs)
     grupos = [b for fala in _falas(P, pal) for b in partir(fala, limite, P.pd, (1.0, P))]
-    return _sem_curtos(P, grupos, ((segs, destaques), limite, total))
+    return _sem_curtos(P, grupos, (segs, limite, total))

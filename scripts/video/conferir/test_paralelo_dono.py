@@ -32,7 +32,13 @@ class MemoriaDoDono(unittest.TestCase):
     def test_mutante_memoria_maxima_trocada(self):
         for nome, limite in (("fundo", "2G"), ("telas", "2G"), ("sincronia", "2G"), ("leves", "2G"), ("ouvido", "4G")):
             prefixo, _ = self.comando(nome)
-            self.assertEqual(["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={limite}"], prefixo[:6])
+            self.assertEqual(["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={limite}", "-p", "OOMPolicy=continue"], prefixo[:8])
+
+    def test_mutante_sem_oompolicy_continue_o_vigia_morre_com_o_filho(self):
+        for nome in ("ouvido", "fundo", "telas", "sincronia", "leves"):
+            prefixo, _ = self.comando(nome)
+            self.assertIn("OOMPolicy=continue", prefixo)
+            self.assertEqual("-p", prefixo[prefixo.index("OOMPolicy=continue") - 1])
 
     def test_so_a_transcricao_tem_4g(self):
         for j in paralelo_plano.planejar(TUDO):
@@ -41,7 +47,7 @@ class MemoriaDoDono(unittest.TestCase):
     def test_mutante_sem_nice(self):
         for nome in ("ouvido", "fundo", "telas"):
             prefixo, _ = self.comando(nome)
-            self.assertEqual(["nice", "-n", "19"], prefixo[6:])
+            self.assertEqual(["nice", "-n", "19"], prefixo[8:])
 
     def test_sem_systemd_o_nice_continua(self):
         job = paralelo_plano.planejar(TUDO)[0]

@@ -16,7 +16,7 @@ def _seg(k, t, dur, cena=1, **mais):
 
 def _P(motions=(), coberturas=()):
     telas = {"mapa": {"zoom": "dono"}, "camera": {"zoom": "quadro"}}
-    return SimpleNamespace(pd=_pd(), telas=telas, trechos=[{"tela": "mapa"}, {"tela": "camera"}], motions=list(motions), coberturas=list(coberturas))
+    return SimpleNamespace(pd=_pd(), telas=telas, trechos=[{"tela": "mapa"}, {"tela": "camera"}], motions=list(motions), coberturas=list(coberturas), palavras_do=lambda t: [])
 
 
 def _motion(painel=None, els=(), b=20.0):
@@ -225,14 +225,14 @@ class LegendaEmUmaLinha(unittest.TestCase):
     def test_largura_do_texto_acompanha_o_libass(self):
         from scripts.video.montar.legenda_largura import largura
         lg = _pd().legenda
-        self.assertAlmostEqual(largura("Every change goes through the same five steps: explore, approve", lg), 1254, delta=8)
-        self.assertAlmostEqual(largura("So what the hell are we doing here today, honestly?", lg), 997, delta=8)
+        self.assertAlmostEqual(largura("Every change goes through the same five steps: explore, approve", lg), 910, delta=8)
+        self.assertAlmostEqual(largura("So what the hell are we doing here today, honestly?", lg), 735, delta=8)
 
     def test_largura_livre_vem_das_margens_de_cada_tela(self):
         from scripts.video.montar.legenda_largura import largura_livre
         pd = _pd()
-        self.assertEqual(largura_livre(pd), 1800)
-        self.assertEqual(largura_livre(pd, 800), 1480)
+        self.assertEqual(largura_livre(pd), 592)
+        self.assertEqual(largura_livre(pd, 800), 592)
 
 
 if __name__ == "__main__":

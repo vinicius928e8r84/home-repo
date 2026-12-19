@@ -20,7 +20,7 @@ def _instalada(ctx, ferramenta):
 
 
 def _alvos(ctx, ferramenta):
-    if ctx.execucao != "commit":
+    if ctx.execucao not in ("commit", "push"):
         return list(ferramenta["alvo_tudo"])
     extensoes = set(ferramenta["extensoes"])
     return [e.caminho for e in ctx.alvos if Path(e.caminho).suffix.lower() in extensoes]

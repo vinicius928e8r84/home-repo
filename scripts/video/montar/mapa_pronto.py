@@ -28,7 +28,7 @@ class MapaPronto:
 
     def quadro(self, s):
         alvo = min(self.ultimo, int(round(hora_no_clipe(self.mapa, s) * self.pd.quadro.fps)))
-        if self.proc is None or alvo < self.proximo - 1:
+        if self.proc is None or alvo < self.proximo - 1 or alvo > self.proximo + self.pd.quadro.fps:
             self._abrir(alvo)
         while self.proximo <= alvo:
             q = ler_rgb(self.proc, self.pd)

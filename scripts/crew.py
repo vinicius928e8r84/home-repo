@@ -375,6 +375,14 @@ def worker_name(a):
 
 
 def cmd_spawn(a):
+    try:
+        return abrir_worker(a)
+    except BaseException:
+        module("crew_uma_revisao").liberar(a, worker_name(a)[2])
+        raise
+
+
+def abrir_worker(a):
     repo, task, name = worker_name(a)
     if os.path.exists(meta_path(name)) and not read_meta(name).get("closed"):
         raise Fail("name", "worker %r already exists; `close` it or pick another task name" % name)
@@ -389,6 +397,13 @@ def cmd_spawn(a):
     if not a.done:
         raise Fail("done", "give --done: the checkable condition that tells the worker the task is finished")
     module("crew_voz").recusar_sem_a_voz(name, a.type, request, a.context)
+    tipo = a.type or load("model_routing.json").get("default")
+    parada = module("crew_triagem_pedido").conferir(a, name, tipo)
+    if parada:
+        return parada
+    pedido = request
+    request = module("crew_triagem_pedido").nota_no_pedido(a, module("crew_etapas").conferir(a, name, request))
+    module("crew_uma_revisao").conferir(a, name, pedido)
     context_block = ""
     if a.context:
         context_block = "\n## Contexto\n\nLeia antes de começar:\n\n" + "\n".join("- " + item for item in a.context) + "\n"
@@ -869,6 +884,7 @@ def watch_loop(a, beat, calar):
             for event in new:
                 print(json.dumps(event, ensure_ascii=False), flush=True)
         beat(chief)
+        module("crew_autopull").rodada()
         module("crew_vigia").rodada(chief, getattr(a, "resumo", 30))
         loops += 1
         if a.rounds and loops >= a.rounds:
@@ -892,6 +908,10 @@ def main():
     s.add_argument("repo", help="a key of repos.json")
     s.add_argument("task", help="short task name, used in the worker, worktree and branch names")
     s.add_argument("--type", help="a route of model_routing.json (default: its `default`)")
+    s.add_argument("--triagem", help="obrigatória em implement, fix e prototype: \"<rota>: <por quê>\", rota em fazer|trava|nota|prototipo|grill|wayfinder; \"nao: <por quê>\" só registra o motivo e não abre worker")
+    s.add_argument("--etapa", choices=["fix"], help="marca o spawn como o conserto de uma PR já revisada (exige --pr); o conserto dá push na PR original")
+    s.add_argument("--pr", help="a PR (N ou URL) que um fix ou um merge trata")
+    s.add_argument("--outra-revisao-do-dono", help="só o dono libera uma segunda revisão independente da mesma PR: as palavras dele, entre aspas; o chief nunca usa por conta própria")
     s.add_argument("--model", help="override: an on_request name (e.g. fable) or provider/id:thinking")
     s.add_argument("--request", help="what the worker must do, in the owner's own words")
     s.add_argument("--request-file", help="file holding the request")
@@ -904,6 +924,7 @@ def main():
     s.add_argument("--dry-run", action="store_true", help="print the plan; create nothing")
     s.set_defaults(fn=cmd_spawn)
     module("crew_quadro").registrar(sub)
+    module("crew_etapas").registrar(sub)
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)

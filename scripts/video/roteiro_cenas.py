@@ -2,12 +2,16 @@ import json
 import re
 from typing import NamedTuple
 
+from scripts.video.prototipo_kit import marcas
+
 SEPARADOR_DE_FRASE = re.compile(r"(?<=[.?!])\s+(?=[\"'(]?[A-Z0-9])")
 
 
 class Ponto(NamedTuple):
     onde: str
     frases: tuple
+    ids: tuple = ()
+    meta: tuple = ()
 
 
 class Cena(NamedTuple):
@@ -15,6 +19,7 @@ class Cena(NamedTuple):
     nome: str
     fecho: bool
     pontos: tuple
+    meta: tuple = ()
 
 
 def frases_do_texto(texto):
@@ -51,7 +56,23 @@ def e_roteiro(dados):
     return isinstance(dados, dict) and isinstance(dados.get("cenas"), dict)
 
 
+def e_kit(dados):
+    return isinstance(dados, dict) and isinstance(dados.get("pontos"), list) and "cena" in dados
+
+
+def do_kit(dados):
+    pontos = []
+    for ponto in dados["pontos"]:
+        textos = tuple(marcas.simples(f["linhas"]) for f in ponto["frases"])
+        meta = tuple(ponto.get(chave, "") for chave in ("titulo", "ideia", "faz", "mostra"))
+        pontos.append(Ponto(ponto["id"], textos, tuple(f["id"] for f in ponto["frases"]), meta))
+    recap = any(k["texto"].lower().startswith("recap") for k in dados.get("cobrir", []))
+    return [Cena(int(dados["cena"]), dados.get("tela", ""), recap, tuple(pontos), (dados.get("tela", ""),))]
+
+
 def das_cenas(dados):
+    if e_kit(dados):
+        return do_kit(dados)
     return do_roteiro(dados) if e_roteiro(dados) else do_mapa(dados)
 
 
@@ -61,4 +82,4 @@ def ler(caminho):
 
 
 def frases_de(cenas):
-    return [(ponto.onde, frase) for cena in cenas for ponto in cena.pontos for frase in ponto.frases]
+    return [(ponto.ids[n] if ponto.ids else ponto.onde, frase) for cena in cenas for ponto in cena.pontos for n, frase in enumerate(ponto.frases)]

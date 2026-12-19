@@ -40,7 +40,10 @@ class Parte:
         bruto = self.cfg.get("trechos")
         if bruto is not None:
             return bruto
-        bruto = json.loads(self.rel(self.cfg["takes"]).read_text(encoding="utf-8"))
+        caminho = self.rel(self.cfg["takes"])
+        if not caminho.is_file():
+            raise ErroDeMontagem(f"nao achei a lista de takes {caminho} (o campo takes de {self.arq.name})")
+        bruto = json.loads(caminho.read_text(encoding="utf-8"))
         return bruto["trechos"] if isinstance(bruto, dict) else bruto
 
     def _carregar_trechos(self, bruto):
@@ -69,7 +72,13 @@ class Parte:
         return {"i": i, "cena": int(t["cena"]), "fonte": f.nome, "inicio": float(t["inicio"]), "fim": float(t["fim"]),
                 "emenda": emenda, "texto": t.get("texto") or t.get("frase") or "", "tela": tela,
                 "fixa": bool(t.get("borda_fixa")), "fala_fim": t.get("fala_fim"), "antes": float(t.get("antes", self.pd.ritmo.pre)),
-                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "cortar": recorte_interno.ler(i, t), "cauda": t.get("cauda"), "velocidade": self._velocidade(i, t)}
+                "inicio_fixo": bool(t.get("inicio_fixo")), "recorte": t.get("recorte") or None, "cortar": recorte_interno.ler(i, t), "cauda": t.get("cauda"), "fim_extra": t.get("fim_extra"), "velocidade": self._velocidade(i, t), "rosto": self._rosto(i, t)}
+
+    def _rosto(self, i, t):
+        quem = [n for n in ("reacao", "aproximar") if t.get(n)]
+        if len(quem) > 1:
+            raise ErroDeMontagem(f"trecho {i + 1}: reacao e aproximar juntos; uma aproximacao so tem um dono, o roteiro (reacao) ou a edicao (aproximar)")
+        return {"reacao": "roteiro", "aproximar": "edicao"}[quem[0]] if quem else None
 
     def _velocidade(self, i, t):
         v = t.get("velocidade", self.pd.ritmo.velocidade)

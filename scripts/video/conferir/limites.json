@@ -91,15 +91,15 @@
       }
     },
     "etiqueta_caixa": [
-      1200,
-      0,
-      720,
-      140
+      60,
+      750,
+      360,
+      120
     ],
     "etiqueta_rgb": [
-      161,
-      94,
-      215
+      174,
+      62,
+      201
     ],
     "etiqueta_tolerancia": 14,
     "etiqueta_minima": 0.03,
@@ -118,7 +118,7 @@
     "rosto_no_canto_dp": 20.0
   },
   "fala": {
-    "ppm_maximo": 165,
+    "ppm_maximo": 185,
     "aceleracao_media_tolerancia": 0.01,
     "altura_maxima_st": 0.5,
     "legenda_bloco_minimo_s": 1.1,

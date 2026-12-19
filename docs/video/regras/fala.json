@@ -179,6 +179,80 @@
      "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_bloco_trocado_fora_da_pausa_ou_com_volume_sala_e_rosto_diferentes"
     }
    ]
+  },
+  {
+   "id": "fala-sem-reinicio-nem-palavra-dita-duas-vezes",
+   "frase": "Nada dito duas vezes seguidas no som final, nem palavra que recomeça mais longa (“the, the”, “with, without”); vale também para a entrega ruim do 2:07, que era esse reinício.",
+   "data": "2026-12-19",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "pontos": [
+     3,
+     5
+    ]
+   },
+   "travas": [
+    {
+     "id": "montar-fala-sem-reinicio",
+     "issue": null,
+     "teste": "scripts/video/montar/test_fala_final.py::ReinicioDeFala.test_mutante_palavra_repetida_e_recomeco_de_prefixo_reprovam"
+    }
+   ]
+  },
+  {
+   "id": "fala-no-ritmo-do-trecho",
+   "frase": "Cada trecho fala em palavras por minuto ouvidas perto da mediana; o fora da faixa reprova e diz que aceleração o levaria à mediana.",
+   "data": "2026-12-19",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "pontos": [
+     5
+    ]
+   },
+   "travas": [
+    {
+     "id": "montar-ritmo-do-trecho",
+     "issue": null,
+     "teste": "scripts/video/montar/test_fala_final.py::RitmoDoTrecho.test_mutante_trecho_lento_ou_rapido_demais_reprova_e_diz_a_aceleracao"
+    }
+   ]
+  },
+  {
+   "id": "fala-sem-silencio-longo",
+   "frase": "Sem silêncio de mais de um segundo no meio da frase (5:34 da v5) nem de mais de 0,8 s na troca de cena ou de rosto (6:02 da v5).",
+   "data": "2026-12-19",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "pontos": [
+     9,
+     10
+    ]
+   },
+   "travas": [
+    {
+     "id": "montar-silencio-na-frase-e-na-troca",
+     "issue": null,
+     "teste": "scripts/video/montar/test_fala_final.py::SilencioNoCorte.test_mutante_silencio_longo_na_frase_e_na_troca_reprova_cada_um_no_seu_limite"
+    }
+   ]
+  },
+  {
+   "id": "video-acaba-na-ultima-palavra",
+   "frase": "Depois da última palavra o vídeo só segue pela espera do fim, sem boca parada.",
+   "data": "2026-12-19",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "pontos": [
+     12
+    ]
+   },
+   "travas": [
+    {
+     "id": "montar-fim-do-video",
+     "issue": null,
+     "teste": "scripts/video/montar/test_fala_final.py::FimDoVideo.test_mutante_video_que_segue_depois_da_ultima_palavra_reprova"
+    }
+   ]
   }
  ]
 }

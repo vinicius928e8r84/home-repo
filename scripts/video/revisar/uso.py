@@ -1,0 +1,139 @@
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from scripts.video.revisar import entrada, feedback, gerar, notas, padrao
+
+USO = "python -m scripts.video revisar"
+LAVISH = ["npx", "-y", "lavish-axi"]
+SERVIDOR_DO_CHIEF = {
+    "LAVISH_AXI_PORT": "4388",
+    "LAVISH_AXI_STATE_DIR": "/home/factory/home-repo/state/crew/_mesa/lavish",
+    "LAVISH_AXI_NO_OPEN": "1",
+    "LAVISH_AXI_IDLE_TIMEOUT_MS": "off",
+    "LAVISH_AXI_DISCONNECT_GRACE_MS": "off",
+    "LAVISH_AXI_TELEMETRY": "0",
+}
+OUVIDOS = ("ouvido-conferir.json", "ouvido.json")
+
+
+def construir_parser():
+    p = argparse.ArgumentParser(prog=USO, description="Escreve a página de revisão de um vídeo (notas no segundo e no quadro exatos) e a abre no Lavish")
+    p.add_argument("video", help="o mp4 a rever")
+    p.add_argument("--antes", help="a versão anterior do mesmo vídeo, para o botão antigo/novo no mesmo tempo")
+    p.add_argument("--notas", help="notas já escritas: o JSON que a página exporta, ou um .md com itens numerados ('3. 1:07–1:09 texto')")
+    p.add_argument("--palavras", help="a transcrição por palavra do vídeo: o JSON do conferir --ouvido, ou a lista {s, e, w} (padrão: trabalho/<nome>/ouvido-conferir.json)")
+    p.add_argument("--legendas", help="o legendas.ass do montar: dá as cenas (padrão: trabalho/<nome>/legendas.ass ao lado do vídeo)")
+    p.add_argument("--pasta", help="onde escrever a página, ou onde ela está para o --guardar (padrão: .lavish/revisar-<nome>/)")
+    p.add_argument("--guardar", action="store_true", help="não gera página: guarda as notas que o dono mandou (estado do Lavish) em retro-respostas/feedback-dono-<parte>-<versão>-<data>.md")
+    p.add_argument("--guardar-de", help="como --guardar, mas lê o texto das notas deste arquivo ('-' é a entrada padrão), para quando o Lavish não estava ligado")
+    p.add_argument("--sem-abrir", action="store_true", help="só escreve a página; não chama o lavish-axi")
+    return p
+
+
+def trabalho_de(video):
+    return Path(video).parent / "trabalho" / Path(video).stem
+
+
+def legendas_de(args):
+    if args.legendas:
+        return args.legendas
+    vizinha = trabalho_de(args.video) / "legendas.ass"
+    return str(vizinha) if vizinha.is_file() else None
+
+
+def palavras_de(args):
+    if args.palavras:
+        return args.palavras
+    achadas = [trabalho_de(args.video) / nome for nome in OUVIDOS if (trabalho_de(args.video) / nome).is_file()]
+    return str(achadas[0]) if achadas else None
+
+
+def conteudo_de(args, duracao):
+    legendas, ouvido = legendas_de(args), palavras_de(args)
+    blocos = entrada.ler_legendas(legendas) if legendas else []
+    if not ouvido and not blocos:
+        raise entrada.ErroDeRevisao("revisar precisa de --palavras (o JSON do conferir --ouvido) ou de --legendas (o legendas.ass do montar)")
+    palavras = entrada.ler_palavras(ouvido) if ouvido else entrada.palavras_das_legendas(blocos)
+    palavras = [p for p in palavras if p["s"] <= duracao]
+    cenas = entrada.cenas_das_legendas(blocos)
+    return {
+        "cenas": cenas,
+        "palavras": palavras,
+        "fonte_das_palavras": "conferir" if ouvido else "legendas",
+        "notas": notas.ler(args.notas, duracao, palavras, cenas) if args.notas else [],
+        "notas_arquivo": Path(args.notas).name if args.notas else None,
+    }
+
+
+def gerar_pagina(args):
+    ausentes = [a for a in (args.video, args.antes, args.notas, args.palavras, args.legendas) if a and not os.path.isfile(a)]
+    if ausentes:
+        raise entrada.ErroDeRevisao(f"o arquivo {ausentes[0]} não existe")
+    video = {"arquivo": args.video, **entrada.sondar(args.video)}
+    dados = gerar.montar_dados(video, args.antes, conteudo_de(args, video["duracao"]))
+    pasta = args.pasta or os.path.join(".lavish", f"revisar-{dados['nome']}")
+    html, feitos = gerar.escrever(pasta, dados, args.video, args.antes)
+    return html, dados, feitos
+
+
+def resumo(html, dados, feitos):
+    video = dados["video"]
+    sem_hora = sum(1 for n in dados["notas"] if n["t"] is None)
+    linhas = [f"página: {html}",
+              f"vídeo: {dados['arquivo']}, {video['duracao']:.1f} s, {video['quadros']} quadros a {video['fps']:g} por segundo",
+              f"{len(dados['palavras'])} palavras (do {dados['fonte_das_palavras']}), {len(dados['cenas'])} cenas",
+              f"{len(dados['notas'])} notas de partida, {sem_hora} sem hora (valem para o vídeo inteiro)"]
+    linhas += [f"{nome}: {como}" for nome, como in feitos.items()]
+    return "\n".join(linhas)
+
+
+def ambiente_do_lavish():
+    ambiente = dict(os.environ)
+    for chave, valor in SERVIDOR_DO_CHIEF.items():
+        ambiente.setdefault(chave, valor)
+    return ambiente
+
+
+def abrir(html):
+    try:
+        return subprocess.run([*LAVISH, str(Path(html).resolve())], check=False, env=ambiente_do_lavish()).returncode
+    except OSError as erro:
+        sys.stderr.write(f"revisar: não consegui chamar o lavish-axi ({erro}); a página está em {html}\n")
+        return 2
+
+
+def guardar_notas(args):
+    if args.guardar_de:
+        texto = sys.stdin.read() if args.guardar_de == "-" else Path(args.guardar_de).read_text(encoding="utf-8")
+        return feedback.guardar_texto(args.video, texto)
+    return feedback.guardar(args.video, pasta=args.pasta)
+
+
+def guardar_as_da_versao_anterior(args):
+    if padrao.notas_da_versao(*padrao.versao_de(args.antes)) is not None:
+        return
+    try:
+        alvo = feedback.guardar(args.antes)
+    except entrada.ErroDeRevisao:
+        return
+    sys.stdout.write(f"notas da versão anterior guardadas em {alvo}\n")
+
+
+def main(argv):
+    args = construir_parser().parse_args(argv)
+    try:
+        if args.guardar or args.guardar_de:
+            sys.stdout.write(f"notas guardadas em {guardar_notas(args)}\n")
+            return 0
+        if args.antes:
+            guardar_as_da_versao_anterior(args)
+        html, dados, feitos = gerar_pagina(args)
+    except entrada.ErroDeRevisao as erro:
+        sys.stderr.write(f"revisar: {erro}\n")
+        return 2
+    sys.stdout.write(resumo(html, dados, feitos) + "\n")
+    sys.stdout.flush()
+    return 0 if args.sem_abrir else abrir(html)

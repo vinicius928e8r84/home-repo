@@ -35,7 +35,8 @@ class RegrasQueParamAMontagem(unittest.TestCase):
         folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
         resto = mock.MagicMock()
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
-                  (parado, "plano", (segs, None)), (pecas, "plano", (segs, None)), (pecas, "revelacoes", {}))
+                  (parado, "plano", (segs, None)), (pecas, "plano", (segs, None)), (pecas, "revelacoes", {}),
+                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])), (regras, "regras_da_fala", {"reinicio": [], "ritmo": ([], ""), "frase": [], "troca": [], "fim": ([], "")}))
         with ExitStack() as pilha:
             _calado(pilha)
             for modulo, nome, valor in trocas:
@@ -81,12 +82,14 @@ class RegrasQueParamAMontagem(unittest.TestCase):
 
 @exige_numpy
 class LegendaQueSeLe(unittest.TestCase):
+    ANTIGA = {"legenda__piso": 0.8, "legenda__piso_maximo": 0.8, "legenda__tamanho_maximo": 99, "legenda__largura_maxima": 2000, "legenda__largura_max": 1100}
+    LARGURA = ANTIGA
     FRASE = "With automated checks, automated review, lint rules, CI, CD and human review before you press merge."
 
     def _blocos(self, palavras):
         from scripts.video.montar import legenda
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in palavras]
-        P = SimpleNamespace(pd=_padrao(), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={})
+        P = SimpleNamespace(pd=_padrao(**self.LARGURA), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={})
         with ExitStack() as pilha:
             _calado(pilha)
             pilha.enter_context(mock.patch.object(legenda, "plano", return_value=([{"t": 0.0, "n": 3000, "tela": "camera"}], 40.0)))
@@ -99,7 +102,7 @@ class LegendaQueSeLe(unittest.TestCase):
     def test_mutante_legenda_em_uma_linha_que_cabe_na_largura_livre(self):
         from scripts.video.montar.base import ErroDeMontagem
         from scripts.video.montar.legenda_largura import largura, largura_livre
-        pd = _padrao()
+        pd = _padrao(**self.LARGURA)
         livre = largura_livre(pd)
         blocos = self._blocos(self._seguidas(" ".join([self.FRASE] * 3)))
         self.assertEqual(" ".join(b["puro"] for b in blocos), " ".join([self.FRASE] * 3))
@@ -113,7 +116,7 @@ class LegendaQueSeLe(unittest.TestCase):
         self.assertEqual(" ".join(b["puro"] for b in self._blocos(self._devagar(larga))), larga)
         for b in self._blocos(self._devagar(larga)):
             self.assertLessEqual(largura(b["puro"], pd.legenda), livre)
-        with self.assertRaisesRegex(ErroDeMontagem, "a palavra “" + "W" * 60 + "” tem [0-9]+ px e nao cabe numa linha de 1800 px"):
+        with self.assertRaisesRegex(ErroDeMontagem, "a palavra “" + "W" * 60 + "” tem [0-9]+ px e nao cabe numa linha de 1100 px"):
             self._blocos(self._seguidas(f"The talk is at {'W' * 60} if you want it."))
         self._quebra_na_pontuacao_e_fora_de_palavra_fraca()
         self._estende_sobre_a_pausa_e_nunca_sobrepoe_o_seguinte()
@@ -123,7 +126,7 @@ class LegendaQueSeLe(unittest.TestCase):
         self.test_bloco_curto_se_junta_ao_vizinho_quando_cabe_em_uma_linha()
 
     def _duas_frases(self, vao):
-        primeira, segunda = "Everything we shipped went through review and every check.", "Nothing reached the main branch without a green build today."
+        primeira, segunda = "Everything we shipped went through every check.", "Nothing reached main without a green build."
         ws = primeira.split() + segunda.split()
         ts = [5.0 + 0.1 * i for i in range(len(primeira.split()))]
         ts += [5.0 + vao + 0.1 * i for i in range(len(segunda.split()))]
@@ -134,10 +137,10 @@ class LegendaQueSeLe(unittest.TestCase):
 
     def test_mutante_bloco_que_nao_da_para_ler_para_a_montagem(self):
         from scripts.video.montar.base import ErroDeMontagem
-        self.assertEqual([b["puro"] for b in self._duas_frases(1.5)], ["Everything we shipped went through review and every check.", "Nothing reached the main branch without a green build today."])
-        with self.assertRaisesRegex(ErroDeMontagem, r"bloco com menos de 0.8 s na tela e sem vizinho com que caiba numa linha so.*\n  “Everything we shipped went through review and every check.” \(0.7[0-9] s, em 00:04"):
+        self.assertEqual([b["puro"] for b in self._duas_frases(1.5)], ["Everything we shipped went through every check.", "Nothing reached main without a green build."])
+        with self.assertRaisesRegex(ErroDeMontagem, r"bloco com menos de 0.8 s na tela e sem vizinho com que caiba numa linha so.*\n  “Everything we shipped went through every check.” \(0.7[0-9] s, em 00:04"):
             self._duas_frases(0.8)
-        with self.assertRaisesRegex(ErroDeMontagem, r"duracao negativa.*\n  “Everything we shipped went through review and every check.” \(-"):
+        with self.assertRaisesRegex(ErroDeMontagem, r"duracao negativa.*\n  “Everything we shipped went through every check.” \(-"):
             self._duas_frases(-0.6)
 
     def _de(self, ini, texto, passo=0.3):
@@ -152,8 +155,11 @@ class LegendaQueSeLe(unittest.TestCase):
                    ["Every change goes through the automated checks", "and a review by another agent before you press merge on it."]),
                   ("The whole point of this is that the agent reads the rules before it touches any file in the repository today.",
                    ["The whole point of this is that the agent reads the rules", "before it touches any file in the repository today."])]
+        self.LARGURA = {**self.ANTIGA, "legenda__largura_max": 1400}
+        self.addCleanup(self.LARGURA.clear)
         for frase, esperado in pontuacao + fracas:
             self.assertEqual([b["puro"] for b in self._blocos(self._de(0.0, frase))], esperado)
+        self.LARGURA = self.ANTIGA
 
     def _estende_sobre_a_pausa_e_nunca_sobrepoe_o_seguinte(self):
         com_pausa = self._blocos(self._de(5.0, "It works.", 0.2) + self._de(8.0, "Next one now.", 0.3))

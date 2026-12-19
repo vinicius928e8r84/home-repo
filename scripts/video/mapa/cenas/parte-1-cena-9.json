@@ -19,7 +19,7 @@
   {"na": "fix the shape", "pecas": [
    {"tipo": "texto", "xy": [220, 322], "escala": 1.1, "texto": "Improve the codebase"},
    {"tipo": "sub", "xy": [222, 374], "texto": "deep modules instead of shallow ones"}]},
-  {"na": "make it testable", "pecas": [
+  {"na": "make it testable", "termos": ["seam", "adapter"], "pecas": [
    {"tipo": "texto", "xy": [220, 418], "escala": 1.1, "texto": "Make it testable"},
    {"tipo": "sub", "xy": [222, 470], "texto": "seams and adapters"}]},
   {"na": "lock the shape", "pecas": [
