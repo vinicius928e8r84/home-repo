@@ -7,6 +7,8 @@ from scripts.video.montar.base import dizer
 from scripts.video.montar.legenda_largura import _medir
 
 ESTILO_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "estilo.json"
+CENAS_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "cenas"
+NA_TELA_DESDE_O_COMECO = ("@inicio", "@fixo")
 
 
 @lru_cache(maxsize=None)
@@ -55,12 +57,29 @@ def lugar_do(P, c, texto):
     return lugar(P, c, (int(larg), et.numero_tamanho + 20))
 
 
+def _igual(a, b):
+    return " ".join(a.casefold().split()) == " ".join(b.casefold().split())
+
+
+def titulo_do_mapa_na_tela(P, c, nome):
+    arquivo = (P.cenas[c].get("mapa") or {}).get("arquivo")
+    fonte = CENAS_DO_MAPA / f"{Path(arquivo).stem}.json" if arquivo else None
+    if fonte is None or not fonte.exists():
+        return False
+    passos = json.loads(fonte.read_text(encoding="utf-8")).get("passos", [])
+    return any(p.get("tipo") == "titulo" and _igual(p.get("texto") or "", nome)
+               for s in passos if s.get("na") in NA_TELA_DESDE_O_COMECO for p in s.get("pecas", []))
+
+
 def etiquetas(P, ini_das_cenas, saida):
     et = P.pd.etiqueta
     base = int(P.cfg.get("etiqueta_base", 0))
     ev = []
     for n, c in enumerate(sorted(ini_das_cenas)):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
+            continue
+        if titulo_do_mapa_na_tela(P, c, P.cenas[c]["nome"]):
+            dizer(f"rodape de capitulo: cena {c} sem rodape, o titulo do mapa na tela ja diz \"{P.cenas[c]['nome']}\"")
             continue
         t = saida(P, ini_das_cenas[c])
         texto = (f"{base + c:02d}", P.cenas[c]["nome"].capitalize())

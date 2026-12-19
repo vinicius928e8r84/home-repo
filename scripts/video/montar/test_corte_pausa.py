@@ -11,39 +11,129 @@ def _w(w, s, e):
     return {"w": w, "s": s, "e": e}
 
 
+def _tomada(pausa=(2.0, 3.0), em_pausa=None, palavras=None):
+    import numpy as np
+    db = np.full(600, -15.0)
+    db[int(pausa[0] * 100):int(pausa[1] * 100)] = -70.0
+    for t0, t1, nivel in em_pausa or ():
+        db[int(t0 * 100):int(t1 * 100)] = nivel
+    f = SimpleNamespace(db=db, limiar=-44.0, video=None)
+    P = SimpleNamespace(pd=_padrao(), fontes={"f": f}, palavras_do=lambda t: palavras)
+    return P, f, {"fonte": "f"}
+
+
+def _cortes(P, t, m=None):
+    from scripts.video.montar import plano
+    return plano._cortes_internos(P, t, m or {"fim_som": 5.9}, (0.0, 6.0))
+
+
+@exige_numpy
+class SilencioPeloNivel(unittest.TestCase):
+    def test_o_silencio_comeca_onde_a_fala_acaba_no_nivel_e_nao_no_fim_da_palavra_do_whisper(self):
+        from scripts.video.montar import corte_pausa
+        P, f, _ = _tomada()
+        f.db[190:200] = -38.0
+        (qa, qb), = corte_pausa.silencios(f, (0.5, 5.5), RT)
+        self.assertAlmostEqual(qa, 1.99, places=2)
+        self.assertAlmostEqual(qb, 3.0, places=2)
+
+    def test_mutante_nivel_de_silencio_e_a_mediana_da_fala_menos_25_db(self):
+        from scripts.video.montar import corte_pausa
+        P, f, _ = _tomada()
+        f.db[180:200] = -34.0
+        self.assertGreater(corte_pausa.silencios(f, (0.5, 5.5), RT)[0][0], 1.98)
+        RT.silencio_abaixo_da_fala, antes = 15.0, RT.silencio_abaixo_da_fala
+        try:
+            self.assertLess(corte_pausa.silencios(f, (0.5, 5.5), RT)[0][0], 1.85)
+        finally:
+            RT.silencio_abaixo_da_fala = antes
+
+    def test_pausa_mais_curta_que_a_pausa_longa_nao_e_silencio(self):
+        from scripts.video.montar import corte_pausa
+        P, f, _ = _tomada(pausa=(2.0, 2.2))
+        self.assertEqual(corte_pausa.silencios(f, (0.5, 5.5), RT), [])
+
+
 @exige_numpy
 class JanelaDoCorte(unittest.TestCase):
-    def test_o_corte_comeca_depois_do_fim_da_palavra_mais_a_margem(self):
+    def test_a_janela_deixa_o_silencio_pedido_e_uma_folga_para_achar_o_rosto_parado(self):
         from scripts.video.montar import corte_pausa
-        ini, fim = corte_pausa.janela([_w("on.", 0.5, 0.9), _w("okay", 2.5, 2.9)], (0.92, 2.4), RT, (0.16, 0.14))
-        self.assertGreaterEqual(ini, 0.9 + RT.margem_cauda - 1e-9)
-        self.assertLessEqual(fim, 2.5 - RT.margem_cabeca + 1e-9)
-
-    def test_mutante_corte_que_so_obedece_o_silencio_cortaria_a_cauda_da_palavra(self):
-        from scripts.video.montar import corte_pausa
-        ini, _ = corte_pausa.janela([_w("on.", 0.5, 1.2)], (0.92, 2.4), RT, (0.07, 0.14))
-        self.assertGreaterEqual(ini, 1.2 + RT.margem_cauda - 1e-9)
-
-    def test_palavra_dentro_do_silencio_medido_cancela_o_corte(self):
-        from scripts.video.montar import corte_pausa
-        self.assertIsNone(corte_pausa.janela([_w("a", 0.5, 0.9), _w("um", 1.0, 1.3), _w("b", 2.5, 2.9)], (0.92, 2.4), RT, (0.07, 0.14)))
+        ini, fim = corte_pausa.janela((2.0, 3.0), RT, (0.11, 0.09))
+        mexe = RT.folga_do_salto / 2
+        self.assertAlmostEqual(ini, 2.11 - mexe, places=6)
+        self.assertAlmostEqual(fim, 2.91 + mexe, places=6)
 
     def test_janela_menor_que_o_minimo_nao_corta(self):
         from scripts.video.montar import corte_pausa
-        self.assertIsNone(corte_pausa.janela([_w("a", 0.5, 0.9)], (0.92, 1.2), RT, (0.07, 0.14)))
+        self.assertIsNone(corte_pausa.janela((2.0, 2.27), RT, (0.11, 0.09)))
+
+
+@exige_numpy
+class CorteNaPausa(unittest.TestCase):
+    def test_fim_de_palavra_do_whisper_dentro_do_silencio_nao_cancela_o_corte(self):
+        P, f, t = _tomada(palavras=[_w("one", 1.0, 2.5), _w("on", 3.0, 3.4)])
+        (ini, fim, tipo), = _cortes(P, t)
+        self.assertEqual(tipo, "h")
+        self.assertAlmostEqual(fim - ini, 1.0 - RT.hesitacao_depois - RT.hesitacao_antes, places=2)
+        self.assertTrue(ini < 2.5 < fim)
+
+    def test_mutante_fala_baixa_dentro_do_silencio_cancela_o_corte(self):
+        P, f, t = _tomada(em_pausa=[(2.4, 2.6, -44.0)], palavras=[_w("on", 2.4, 2.6)])
+        self.assertEqual(_cortes(P, t), [])
+
+    def test_mutante_corte_sobre_quadro_acima_de_47_db_nao_entra(self):
+        P, f, t = _tomada(em_pausa=[(2.45, 2.46, -46.0)], palavras=[_w("a", 1.0, 2.0)])
+        self.assertEqual(_cortes(P, t), [])
+        P, f, t = _tomada(em_pausa=[(2.45, 2.46, -48.0)], palavras=[_w("a", 1.0, 2.0)])
+        (ini, fim, _), = _cortes(P, t)
+        self.assertLessEqual(float(f.db[int(ini * 100):int(fim * 100) + 1].max()), RT.corte_teto_db)
+
+    def test_fim_de_frase_fica_com_0_30_s_de_pausa(self):
+        P, f, t = _tomada(palavras=[_w("okay.", 1.0, 1.9), _w("so", 3.0, 3.4)])
+        (ini, fim, tipo), = _cortes(P, t)
+        self.assertEqual(tipo, "f")
+        self.assertAlmostEqual(1.0 - (fim - ini), 0.30, places=2)
+
+    def test_mutante_depois_de_pergunta_a_pausa_fica_com_0_70_s(self):
+        P, f, t = _tomada(pausa=(2.0, 3.4), palavras=[_w("okay?", 1.0, 1.9), _w("so", 3.4, 3.8)])
+        (ini, fim, tipo), = _cortes(P, t)
+        self.assertEqual(tipo, "f")
+        self.assertAlmostEqual(1.4 - (fim - ini), 0.70, places=2)
+
+    def test_hesitacao_no_meio_da_frase_fica_com_a_pausa_curta_do_padrao(self):
+        P, f, t = _tomada(palavras=[_w("so", 1.0, 1.9), _w("um", 3.0, 3.4)])
+        (ini, fim, tipo), = _cortes(P, t)
+        self.assertEqual(tipo, "h")
+        self.assertAlmostEqual(1.0 - (fim - ini), 0.20, places=2)
 
 
 @exige_numpy
 class RostoParado(unittest.TestCase):
-    def test_escolhe_o_par_de_quadros_mais_parecido(self):
-        from scripts.video.montar import corte_pausa
-        melhor = corte_pausa.escolher((1.0, 2.0), lambda a, b: abs(a - 1.06), RT)
-        self.assertAlmostEqual(melhor[0], 1.06, places=2)
-        self.assertAlmostEqual(melhor[1] - melhor[0], 1.0 - RT.folga_do_salto, places=6)
+    def _db(self):
+        import numpy as np
+        return np.full(600, -70.0)
 
-    def test_mutante_sem_medida_do_rosto_fica_na_borda_da_janela(self):
+    def test_escolhe_o_par_de_quadros_mais_parecido_sem_mudar_o_tamanho_do_corte(self):
         from scripts.video.montar import corte_pausa
-        self.assertEqual(corte_pausa.escolher((1.0, 2.0), None, RT), (1.0, 2.0, None))
+        jan = (1.0, 2.0)
+        ini, salto = corte_pausa.escolher(jan, lambda a, b: abs(a - 1.06), RT, self._db())
+        self.assertAlmostEqual(ini, 1.06, places=2)
+        self.assertAlmostEqual(salto, 0.0, places=2)
+
+    def test_mutante_sem_medida_do_rosto_fica_no_meio_da_janela(self):
+        from scripts.video.montar import corte_pausa
+        ini, salto = corte_pausa.escolher((1.0, 2.0), None, RT, self._db())
+        self.assertAlmostEqual(ini, 1.0 + RT.folga_do_salto / 2, places=6)
+        self.assertIsNone(salto)
+
+    def test_posicao_com_quadro_acima_do_teto_nao_entra(self):
+        from scripts.video.montar import corte_pausa
+        db = self._db()
+        db[106] = -30.0
+        ini, _ = corte_pausa.escolher((1.0, 2.0), lambda a, b: abs(a - 1.06), RT, db)
+        self.assertGreater(ini, 1.06)
+        db[:] = -30.0
+        self.assertIsNone(corte_pausa.escolher((1.0, 2.0), None, RT, db))
 
     def test_salto_visivel_marca_o_corte_para_esconder_com_troca_de_zoom(self):
         from scripts.video.montar import corte_pausa

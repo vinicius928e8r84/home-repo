@@ -80,12 +80,12 @@
     {
      "id": "montar-corte-fora-da-palavra",
      "issue": null,
-     "teste": "scripts/video/montar/test_corte_pausa.py::JanelaDoCorte.test_mutante_corte_que_so_obedece_o_silencio_cortaria_a_cauda_da_palavra"
+     "teste": "scripts/video/montar/test_corte_pausa.py::CorteNaPausa.test_mutante_corte_sobre_quadro_acima_de_47_db_nao_entra"
     },
     {
      "id": "montar-corte-no-rosto-parado",
      "issue": null,
-     "teste": "scripts/video/montar/test_corte_pausa.py::RostoParado.test_mutante_sem_medida_do_rosto_fica_na_borda_da_janela"
+     "teste": "scripts/video/montar/test_corte_pausa.py::RostoParado.test_mutante_sem_medida_do_rosto_fica_no_meio_da_janela"
     },
     {
      "id": "montar-corte-j-l",

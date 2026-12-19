@@ -60,16 +60,17 @@ def _cortes_internos(P, t, m, janela):
     f, ws, rt = P.fontes[t["fonte"]], P.palavras_do(t), P.pd.ritmo
     salto = rosto.salto_de(P, f)
     cortes = []
-    for qa, qb in quietos(f.db, f.limiar, (a + 0.05, min(m["fim_som"], b)), rt.pausa_longa):
+    for qa, qb in corte_pausa.silencios(f, (a + 0.05, min(m["fim_som"], b)), rt):
         antes = [w for w in ws if w["s"] < qa + 0.05]
         pergunta = bool(antes) and antes[-1]["w"].rstrip("\"')]").endswith("?")
-        folga, pre = (rt.folga_pergunta, rt.pre_pergunta) if pergunta else (rt.folga, rt.pre)
+        medidas = (rt.folga_pergunta, rt.pre_pergunta) if pergunta else (rt.frase_depois, rt.frase_antes)
         frase = bool(antes) and fim_de_frase(antes[-1]["w"])
-        tipo, medidas = ("f", (folga, pre)) if frase else ("h", (rt.hesitacao_depois, rt.hesitacao_antes))
-        jan = corte_pausa.janela(ws, (qa, qb), rt, medidas) if qb - qa > sum(medidas) + 0.03 else None
-        if jan is not None:
-            ini, fim, sal = corte_pausa.escolher(jan, salto, rt)
-            cortes.append((ini, fim, corte_pausa.tipo_do_corte(tipo, sal, rt)))
+        tipo, medidas = ("f", medidas) if frase else ("h", (rt.hesitacao_depois, rt.hesitacao_antes))
+        jan = corte_pausa.janela((qa, qb), rt, medidas) if qb - qa > sum(medidas) + 0.03 else None
+        escolha = corte_pausa.escolher(jan, salto, rt, f.db) if jan is not None else None
+        if escolha is not None:
+            ini, sal = escolha
+            cortes.append((ini, ini + jan[1] - jan[0] - rt.folga_do_salto, corte_pausa.tipo_do_corte(tipo, sal, rt)))
     return cortes
 
 
@@ -143,7 +144,7 @@ def _descrever(P, segs, total):
     a_quanto = f"a {vel}x" if vel is not None else "com a velocidade de cada trecho"
     dizer(f"{len(P.trechos)} trechos, {len(P.fontes)} originais, {len(segs)} pecas; {mmss(total)} antes de acelerar, {mmss(saida(P, total))} {a_quanto}")
     hes, fr = sum(s["fim"][:1] == "h" for s in segs), sum(s["fim"][:1] == "f" for s in segs)
-    dizer(f"pausas encurtadas dentro das tomadas: {hes} hesitacoes para {rt.hesitacao_depois + rt.hesitacao_antes:.2f} s e {fr} fins de frase para {rt.folga + rt.pre:.2f} s")
+    dizer(f"pausas encurtadas dentro das tomadas: {hes} hesitacoes para {rt.hesitacao_depois + rt.hesitacao_antes:.2f} s e {fr} fins de frase para {rt.frase_depois + rt.frase_antes:.2f} s")
     for t in P.trechos:
         for linha in recorte_interno.descrever(P, t, recorte_interno.cortes(P, t, (t["inicio"], t["fim"]), quietos)):
             dizer(linha)

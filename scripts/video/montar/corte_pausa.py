@@ -1,31 +1,56 @@
 import numpy as np
 
 
-def janela(ws, quieto, rt, medidas):
+def _rms30(db, janela):
+    p = np.power(10.0, np.pad(np.asarray(db, dtype=np.float64), 1, mode="edge") / 10)
+    return 10 * np.log10(np.convolve(p, np.ones(round(janela * 100)) / round(janela * 100), mode="valid") + 1e-12)
+
+
+def silencios(f, janela, rt):
+    i0, i1 = max(0, int(round(janela[0] * 100))), min(len(f.db), int(round(janela[1] * 100)))
+    db = np.asarray(f.db[i0:i1])
+    fala = db[db >= f.limiar]
+    if len(fala) == 0:
+        return []
+    quieto = _rms30(db, rt.janela_rms) < float(np.median(fala)) - rt.silencio_abaixo_da_fala
+    saida, k = [], 0
+    while k < len(quieto):
+        if not quieto[k]:
+            k += 1
+            continue
+        j = k
+        while j < len(quieto) and quieto[j]:
+            j += 1
+        if (j - k) / 100 >= rt.pausa_longa:
+            saida.append(((i0 + max(k - 1, 0)) / 100, (i0 + min(j + 1, len(quieto))) / 100))
+        k = j
+    return saida
+
+
+def janela(quieto, rt, medidas):
     qa, qb = quieto
     depois, antes = medidas
-    ini, fim = qa + depois, qb - antes
-    anteriores = [w for w in ws if w["s"] < qa + 0.05]
-    seguintes = [w for w in ws if w["s"] >= qa + 0.05]
-    if anteriores:
-        ini = max(ini, anteriores[-1]["e"] + rt.margem_cauda)
-    if seguintes:
-        fim = min(fim, seguintes[0]["s"] - rt.margem_cabeca)
-    toca = any(w["s"] - rt.margem_cabeca < fim and w["e"] + rt.margem_cauda > ini for w in ws)
-    return None if toca or fim - ini < rt.corte_minimo else (ini, fim)
+    mexe = rt.folga_do_salto / 2
+    ini, fim = qa + depois - mexe, qb - antes + mexe
+    return None if fim - ini - rt.folga_do_salto < rt.corte_minimo else (ini, fim)
 
 
-def escolher(jan, salto, rt):
+def _abaixo_do_teto(db, a, b, teto):
+    i0, i1 = int(np.floor(a * 100 + 1e-6)), int(np.ceil(b * 100 - 1e-6)) + 1
+    return b > a and len(db) >= i1 and float(np.max(db[i0:i1])) <= teto
+
+
+def escolher(jan, salto, rt, db):
     ini, fim = jan
-    folga = min(rt.folga_do_salto, fim - ini - rt.corte_minimo)
+    larg = fim - ini - rt.folga_do_salto
+    candidatos = [ini + rt.folga_do_salto * k / 4 for k in range(5)]
+    livres = [c for c in candidatos if _abaixo_do_teto(db, c, c + larg, rt.corte_teto_db)]
+    if not livres:
+        return None
     if salto is None:
-        return ini, fim, None
-    if folga <= 0:
-        return ini, fim, salto(ini, fim)
-    larg = fim - ini - folga
-    candidatos = [ini + folga * k / 4 for k in range(5)]
-    a = min(candidatos, key=lambda c: salto(c, c + larg))
-    return a, a + larg, salto(a, a + larg)
+        return min(livres, key=lambda c: abs(c - candidatos[2])), None
+    a = min(livres, key=lambda c: salto(c, c + larg))
+    return a, salto(a, a + larg)
 
 
 def tipo_do_corte(tipo, salto, rt):

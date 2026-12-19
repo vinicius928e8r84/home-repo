@@ -54,9 +54,10 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
   toda a gravação), com 15 ms de transição, sem pegar a sílaba seguinte. O tom nunca vem de outra gravação, e um estalo solto
   (menos de 30 ms) depois da fala não conta como sílaba vizinha. Esses números são `som.tom_de_sala`. O
   som corta na hora exata do começo e do fim, e a imagem no quadro (1/30 s).
-- **Pausas dentro da tomada**: hesitação de mais de 0,26 s no meio da frase vira 0,15 s (0,07 s de saída + 0,08 s de entrada,
-  `hesitacao_depois` e `hesitacao_antes`); pausa depois de fim de frase vira 0,45 s (0,30 s de folga + 0,15 s de entrada).
-  Nada de fala é cortado: só silêncio.
+- **Pausas dentro da tomada**: o silêncio é medido no microfone (RMS de 30 ms, 25 dB abaixo da mediana da fala), não pelo tempo
+  das palavras do Whisper, que costuma incluir silêncio. Hesitação no meio da frase fica com 0,20 s (0,11 s de saída + 0,09 s de
+  entrada, `hesitacao_depois` e `hesitacao_antes`); pausa depois de fim de frase fica com 0,30 s (0,16 s + 0,14 s); depois de
+  pergunta, 0,70 s. O corte só cai onde nenhum quadro de 10 ms passa de −47 dB (`corte_teto_db`). Nada de fala é cortado: só silêncio.
 - **Transição**: corte seco. Entre cenas, um whoosh curto (seção 8) e a etiqueta de cena. Sem fusão, sem deslizar.
 
 ## 4. Zoom

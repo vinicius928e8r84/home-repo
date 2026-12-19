@@ -123,13 +123,13 @@ class PlanoDoPadrao(unittest.TestCase):
         self.assertAlmostEqual(fim, 1.3)
 
     def test_pausa_de_fim_de_frase_vem_do_padrao(self):
-        (ini, fim, tipo), = self._cortes(_padrao(ritmo__folga=0.25, ritmo__pre=0.1), "done.")
+        (ini, fim, tipo), = self._cortes(_padrao(ritmo__frase_depois=0.25, ritmo__frase_antes=0.1), "done.")
         self.assertEqual(tipo, "f")
         self.assertAlmostEqual(ini, 1.25)
         self.assertAlmostEqual(fim, 1.4)
 
     def test_depois_de_pergunta_a_pausa_fica_maior(self):
-        (ini, fim, tipo), = self._cortes(_padrao(ritmo__folga=0.25, ritmo__pre=0.1, ritmo__folga_pergunta=0.3, ritmo__pre_pergunta=0.1), "ready?")
+        (ini, fim, tipo), = self._cortes(_padrao(ritmo__frase_depois=0.25, ritmo__frase_antes=0.1, ritmo__folga_pergunta=0.3, ritmo__pre_pergunta=0.1), "ready?")
         self.assertEqual(tipo, "f")
         self.assertAlmostEqual(ini, 1.3)
         self.assertAlmostEqual(fim, 1.4)
@@ -139,7 +139,7 @@ class PlanoDoPadrao(unittest.TestCase):
         self.assertEqual(self._cortes(_padrao(ritmo__hesitacao_depois=0.3, ritmo__hesitacao_antes=0.3), "well"), [])
 
     def test_pausa_curta_depois_de_fim_de_frase_nao_corta(self):
-        self.assertEqual(self._cortes(_padrao(ritmo__folga=0.4, ritmo__pre=0.1), "done."), [])
+        self.assertEqual(self._cortes(_padrao(ritmo__frase_depois=0.4, ritmo__frase_antes=0.1), "done."), [])
 
 
 @exige_numpy
