@@ -15,6 +15,7 @@ html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font:1
 .como .seta{opacity:.5}
 .versoes{display:flex;align-items:center;gap:6px}
 .versoes .ativa{background:var(--destaque);color:#111;border-color:var(--destaque)}
+.nao-enviadas{margin:6px 0 0;padding:4px 8px;border-radius:6px;background:#78350f;color:#fde68a;font-size:12px;font-weight:600}
 .salvo{font-size:12px;min-width:150px;text-align:right}
 .palco{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
 .esquerda{display:flex;flex-direction:column;gap:10px;padding:14px 18px;min-height:0;min-width:0}

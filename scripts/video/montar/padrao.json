@@ -113,7 +113,8 @@
     "ultima_peca": 1.5,
     "motion_cheio": 0.4,
     "aceleracao_teto": 1.3,
-    "aceleracao_mediana": 1.12
+    "aceleracao_mediana": 1.12,
+    "aceleracao_degrau": 0.08
   },
   "folha": {
     "passo_curto": 2.0,

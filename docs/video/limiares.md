@@ -44,8 +44,10 @@ O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, ac
 | `corte-seco-nivel`: fala no ponto do corte, abaixo do forte (percentil 90 de ±2 s) | 12 dB ou menos, nos dois lados, sem queda nem subida de 12 dB; só aviso, até o dono calibrar | `corte-seco` (#243) |
 | `corte-seco-buraco`: silêncio digital (nível de 10 ms em −100 dB ou menos) na voz pronta | 0,1 s ou mais a até 0,3 s de um corte reprova (o `montar` tem de pôr tom de sala de verdade); longe do corte, só aviso | `corte-seco` (#243) |
 | `rosto-fora-do-lugar`: desvio do rosto nos últimos 0,4 s do take | 0,2 largura de rosto | `fim-de-take` (#244) |
+| `ppm-maximo`: palavras por minuto do vídeo final, com a aceleração de 1,09 | 185 (decisão do dono em 18/12: mantém o 1,09; o roteiro segue estimado em 150 a 165 na gravação) | `ritmo` do `conferir` e regra 7 do `montar regras` |
 | `aceleracao-teto`: velocidade de um trecho contra a gravação | 1,30 vez (o dono: "até 1,30") | `aceleracao-por-trecho` (#251) |
 | `aceleracao-mediana`: mediana das velocidades dos trechos | 1,12 vez, a base só pouco acima da 1,09 | `aceleracao-por-trecho` (#251) |
+| `aceleracao-degrau`: diferença de velocidade entre dois trechos vizinhos da mesma cena | 0,08 vez (proposta do chief em 18/12; vale até o dono calibrar) | `aceleracao-por-trecho` e regra 6 do `montar regras` |
 | `pausa-da-troca`: silêncio em volta do corte entre duas passadas | 0,35 s ou mais | `bloco-trocado-na-pausa` (#251) |
 | `volume-da-troca` e `sala-da-troca`: diferença entre os dois lados do corte | 3 dB na fala e 6 dB no tom de sala, no máximo | `bloco-trocado-na-pausa` (#251) |
 | `rosto-da-troca`: rosto de um lado do corte contra o outro | 0,2 largura de rosto de desvio e 15% de tamanho, no máximo | `bloco-trocado-na-pausa` (#251) |

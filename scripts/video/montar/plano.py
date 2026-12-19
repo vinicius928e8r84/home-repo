@@ -105,11 +105,14 @@ def _pecas_do_trecho(P, k, t):
     for j, (s, e, tipo, _) in enumerate(lista):
         f0 = max(int(s * fps + 1e-6), f1 if j else 0)
         f1 = max(int(np.ceil(e * fps - 1e-6)), f0 + 1)
-        segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo})
+        segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo, "rosto": t.get("rosto")})
     _marcar_bordas(segs, len(lista), ((a, pre_real, tom_antes), (b, b_fixo, tom), fps, t.get("cauda")), m)
     recorte_interno.marcar(segs, [(j, l[3]) for j, l in enumerate(lista) if l[3]], fps, P.pd.som.tom_de_sala.transicao)
     corte_pausa.marcar(segs, [j for j, l in enumerate(lista) if not l[3] and l[2][:1] in ("h", "f") and len(l[2]) <= 2 and j < len(lista) - 1])
     return segs
+
+
+ROSTO = 1.3
 
 
 def _troca_o_zoom(segs, i, tempos, rt):
@@ -131,7 +134,8 @@ def _zoom_e_tempo(P, segs):
     for i, s in enumerate(segs):
         if _troca_o_zoom(segs, i, (desde, resto), rt):
             z, desde = z ^ 1, 0.0
-        s["zoom"], s["t"] = P.telas[s["tela"]].get("zooms", P.pd.zoom.niveis)[z], t0
+        tela = P.telas[s["tela"]]
+        s["zoom"], s["t"] = tela.get("rosto", ROSTO) if s.get("rosto") else tela.get("zooms", P.pd.zoom.niveis)[z], t0
         desde += s["n"] / fps
         t0 += s["n"] / fps
     return t0
