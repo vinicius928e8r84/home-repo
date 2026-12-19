@@ -44,7 +44,12 @@ def _por_trecho(P, velocidades):
 
 def _acima_do_teto(P, vels):
     teto = LIMITES["fala"]["ppm_maximo"]
-    return [(t, v, p) for t, v, p in zip(P.trechos, vels, _por_trecho(P, vels)) if p is not None and not p <= teto + EPSILON]
+    return [(t, v, p) for t, v, p in zip(P.trechos, vels, _por_trecho(P, vels)) if p is not None and not p <= teto + EPSILON and not t.get("dono_pediu")]
+
+
+def acima_do_teto_pedido(P, vels):
+    teto = P.pd.regras.aceleracao_teto
+    return [f"trecho {t['i'] + 1} (cena {t['cena']}): o dono pediu mais rápido, mas {v:.2f} passa do teto de {teto:.2f} vez a gravação" for t, v in zip(P.trechos, vels) if t.get("dono_pediu") and v > teto + EPSILON]
 
 
 def _frase(t, v, p, teto):
@@ -79,7 +84,7 @@ def regra_ritmo(P):
     teto = LIMITES["fala"]["ppm_maximo"]
     vels = [t["velocidade"] for t in P.trechos]
     acima = _acima_do_teto(P, vels)
-    viol = abaixo_do_piso(P, vels) + [_frase(t, v, p, teto) for t, v, p in acima if v > PISO_DE_TUDO + 1e-9]
+    viol = abaixo_do_piso(P, vels) + [_frase(t, v, p, teto) for t, v, p in acima if v > PISO_DE_TUDO + 1e-9] + acima_do_teto_pedido(P, vels)
     avisos = [_frase(t, v, p, teto) for t, v, p in acima if v <= PISO_DE_TUDO + 1e-9]
     return viol, palavras_por_minuto(P), {**propor(P), "avisos": avisos}
 
@@ -160,10 +165,11 @@ def velocidades_propostas(P):
 def propor(P):
     novas, alvo = velocidades_propostas(P)
     atuais = [t["velocidade"] for t in P.trechos]
+    novas = [v if t.get("dono_pediu") else n for t, v, n in zip(P.trechos, atuais, novas)]
     ppm_hoje, ppm_novo = _por_trecho(P, atuais), _por_trecho(P, novas)
     base = P.pd.ritmo.velocidade
-    linhas = [{"trecho": t["i"] + 1, "cena": t["cena"], "inicio": t["inicio"], "ppm_gravado": None if a is None else round(a / v), "atual": v, "proposta": n, "ppm_final": None if b is None else round(b), "sem_saida": b is not None and b > LIMITES["fala"]["ppm_maximo"] + 1e-9,
-               "motivo": motivo_da_descida(a / v, base) if a is not None and n < base - 1e-9 else None}
+    linhas = [{"trecho": t["i"] + 1, "cena": t["cena"], "inicio": t["inicio"], "ppm_gravado": None if a is None else round(a / v), "atual": v, "proposta": n, "ppm_final": None if b is None else round(b), "sem_saida": b is not None and b > LIMITES["fala"]["ppm_maximo"] + 1e-9 and not t.get("dono_pediu"),
+               "motivo": "o dono pediu mais rápido: passa do teto de palavras" if t.get("dono_pediu") else motivo_da_descida(a / v, base) if a is not None and n < base - 1e-9 else None}
               for t, v, n, a, b in zip(P.trechos, atuais, novas, ppm_hoje, ppm_novo)]
     ajustes = [{"trecho": r["trecho"], "inicio": r["inicio"], "muda": {"velocidade": r["proposta"]}} for r in linhas if abs(r["proposta"] - r["atual"]) >= 0.005]
     return {"alvo": alvo, "teto": LIMITES["fala"]["ppm_maximo"], "piso": P.pd.ritmo.velocidade, "teto_velocidade": P.pd.regras.aceleracao_teto, "mediana_maxima": P.pd.regras.aceleracao_mediana, "degrau": P.pd.regras.aceleracao_degrau,
