@@ -1,0 +1,25 @@
+{
+ "cenas": {
+  "5": {
+   "nome": "Recap",
+   "falas": [
+    {
+     "titulo": "t0",
+     "texto": "Step two is done, and now your baker kneads it, then shapes it."
+    },
+    {
+     "titulo": "t1",
+     "texto": "That's a big step, but we're only halfway there. The next step on the map is proofing it."
+    },
+    {
+     "titulo": "t2",
+     "texto": "Some steps can't be rushed: waiting an hour, covering the bowl, heating the oven."
+    },
+    {
+     "titulo": "t3",
+     "texto": "So next, we put the dough in a banneton and let the proofing do the work."
+    }
+   ]
+  }
+ }
+}
