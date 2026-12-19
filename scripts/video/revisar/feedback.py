@@ -4,7 +4,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from scripts.video.revisar import padrao
+from scripts.video.revisar import entrega, padrao
 from scripts.video.revisar.entrada import ErroDeRevisao
 
 ESTADO_PADRAO = "/home/factory/home-repo/state/crew/_mesa/lavish"
@@ -17,12 +17,31 @@ def arquivo_de_estado():
     return Path(os.environ.get("LAVISH_AXI_STATE_DIR", ESTADO_PADRAO)) / "state.json"
 
 
-def pedidos_da_pagina(nome, estado):
-    fim = f"/revisar-{nome}/index.html"
+def pasta_da_pagina(video, pasta=None):
+    return Path(pasta) if pasta else Path(".lavish") / f"revisar-{Path(video).stem}"
+
+
+def caminho_exato(caminho):
+    return os.path.realpath(str(caminho).replace("\\", "/"))
+
+
+def pacote_do_pedido(pedido):
+    try:
+        return pacote_do_texto(pedido)
+    except ErroDeRevisao:
+        return {}
+
+
+def pedidos_da_pagina(video, pagina, estado):
+    alvo = caminho_exato(pagina)
     achados = []
-    for sessao in estado.get("sessions", {}).values():
-        if str(sessao.get("file", "")).replace("\\", "/").endswith(fim):
-            achados += [p.get("prompt", "") for p in sessao.get("prompts", []) if p.get("tag") == ETIQUETA]
+    for sessao in sorted(estado.get("sessions", {}).values(), key=lambda s: str(s.get("updated_at", ""))):
+        if caminho_exato(sessao.get("file", "")) != alvo:
+            continue
+        for pedido in sessao.get("prompts", []):
+            texto = pedido.get("prompt", "")
+            if pedido.get("tag") == ETIQUETA and pacote_do_pedido(texto).get("video") == Path(video).name:
+                achados.append(texto)
     return achados
 
 
@@ -104,13 +123,25 @@ def guardar_texto(video, texto, hoje=None):
     return alvo
 
 
-def guardar(video, hoje=None):
+def conferir_a_pagina(video, pasta):
+    pagina = pasta / "index.html"
+    if not Path(video).is_file() or not pagina.is_file():
+        raise ErroDeRevisao(f"{Path(video).name} não tem página revisar em {pasta}: nada a guardar")
+    dados = entrega.dados_da_pagina(pagina.read_text(encoding="utf-8")) or {}
+    origem = pasta / dados.get("video", {}).get("src", "?")
+    if dados.get("arquivo") != Path(video).name or not entrega.mesmo_arquivo(Path(video), origem):
+        raise ErroDeRevisao(f"a página {pagina} é de outro arquivo ou de uma versão velha de {Path(video).name}: gere de novo")
+    return pagina
+
+
+def guardar(video, hoje=None, pasta=None):
     caminho = arquivo_de_estado()
     try:
         estado = json.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as erro:
         raise ErroDeRevisao(f"não li o estado do Lavish em {caminho}: {erro}") from erro
-    pedidos = pedidos_da_pagina(Path(video).stem, estado)
+    pagina = conferir_a_pagina(video, pasta_da_pagina(video, pasta))
+    pedidos = pedidos_da_pagina(video, pagina, estado)
     if not pedidos:
-        raise ErroDeRevisao(f"o Lavish não tem notas enviadas da página revisar-{Path(video).stem}")
+        raise ErroDeRevisao(f"o Lavish não tem notas enviadas da página {caminho_exato(pagina)}")
     return guardar_texto(video, pedidos[-1], hoje)

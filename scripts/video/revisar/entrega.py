@@ -22,6 +22,16 @@ def mesmo_arquivo(a, b):
     return os.path.samefile(a, b) or (a.stat().st_size == b.stat().st_size and a.stat().st_mtime_ns == b.stat().st_mtime_ns)
 
 
+def problemas_das_notas(video, antes, nome):
+    if not nome:
+        return []
+    parte, numero = padrao.versao_de(antes if antes is not None else video)
+    esperado = f"feedback-dono-{parte}-v{numero}-" if antes is not None else f"feedback-dono-{parte}-"
+    if nome.startswith(esperado) and nome.endswith(".md"):
+        return []
+    return [f"as notas da página ({nome}) não são as do dono sobre {antes.name if antes is not None else video.name} (--notas {esperado}*.md)"]
+
+
 def problemas_da_pagina(video, dados, pasta):
     achados = []
     if dados.get("arquivo") != video.name or not mesmo_arquivo(video, pasta / dados.get("video", {}).get("src", "?")):
@@ -31,6 +41,7 @@ def problemas_da_pagina(video, dados, pasta):
         achados.append(f"a página não compara com a versão anterior {antes.name} (--antes)")
     if padrao.notas_anteriores(video) is not None and not dados.get("notas"):
         achados.append("a página abriu sem as notas que o dono mandou na versão anterior (--notas)")
+    achados += problemas_das_notas(video, antes, dados.get("notas_arquivo"))
     return achados
 
 

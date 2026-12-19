@@ -10,7 +10,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from scripts.video.revisar import uso
+from scripts.video.revisar import feedback, isolado, uso
 
 try:
     from playwright.sync_api import sync_playwright
@@ -76,10 +76,12 @@ def gerar_pagina(pasta):
 class PaginaNoNavegador(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.isolamento = isolado.Isolamento().iniciar()
         cls.pasta = tempfile.TemporaryDirectory()
         cls.site = gerar_pagina(cls.pasta.name)
         if cls.site is None:
             cls.pasta.cleanup()
+            cls.isolamento.encerrar()
             raise unittest.SkipTest("o ffmpeg não gerou o vídeo de teste")
         cls.servidor = servir(cls.site)
         cls.url = f"http://127.0.0.1:{cls.servidor.server_address[1]}/index.html"
@@ -90,6 +92,7 @@ class PaginaNoNavegador(unittest.TestCase):
             cls.playwright.stop()
             cls.servidor.shutdown()
             cls.pasta.cleanup()
+            cls.isolamento.encerrar()
             raise unittest.SkipTest(f"sem navegador: {erro}") from erro
 
     @classmethod
@@ -97,14 +100,16 @@ class PaginaNoNavegador(unittest.TestCase):
         cls.navegador.close()
         cls.playwright.stop()
         cls.servidor.shutdown()
+        cls.servidor.server_close()
         cls.pasta.cleanup()
+        assert cls.isolamento.encerrar() == []
 
     def setUp(self):
         self.contexto = self.navegador.new_context(viewport={"width": 1400, "height": 900})
         self.addCleanup(self.contexto.close)
         self.pagina = self.contexto.new_page()
         self.pagina.set_default_timeout(4000)
-        self.pagina.add_init_script("window.lavish = {queuePrompt() {}, sendQueuedPrompts() {}}")
+        self.pagina.add_init_script("window.pedidos = []; window.lavish = {queuePrompt(texto, opcoes) { window.pedidos.push({texto, opcoes}); }, sendQueuedPrompts() {}}")
         self.pagina.goto(self.url)
         self.pagina.wait_for_function("document.getElementById('video-new').readyState >= 2 && document.getElementById('video-old').readyState >= 2")
 
@@ -160,6 +165,21 @@ class PaginaNoNavegador(unittest.TestCase):
         self.pagina.wait_for_function("R.notas.todas().length === 1")
         self.assertEqual(self.pagina.evaluate("R.notas.todas()[0].text"), "fica depois do reload")
 
+    def test_a_virgula_volta_um_quadro(self):
+        self.ir_ao_quadro(20)
+        self.pagina.keyboard.press(",")
+        self.pagina.wait_for_function("R.quadroDe(R.player.agora()) === 19")
+
+    def test_nota_feita_na_versao_antiga_sai_no_envio_com_o_nome_da_antiga(self):
+        self.pagina.keyboard.press("o")
+        self.pagina.wait_for_function("R.player.versao() === 'old'")
+        self.digitar_nota("so na antiga")
+        self.pagina.keyboard.press("Enter")
+        self.pagina.click("#enviar")
+        pacote = json.loads(self.pagina.input_value("#texto-saida").split("```json\n")[1].split("\n```")[0])
+        self.assertEqual(pacote["notes"][0]["video"], "parte-1-v1.webm")
+        self.assertEqual(pacote["video"], "parte-1-v2.webm")
+
     def test_a_tecla_n_abre_a_nota(self):
         self.assertTrue(self.pagina.locator("#editor").is_hidden())
         self.pagina.keyboard.press("n")
@@ -180,13 +200,98 @@ class PaginaNoNavegador(unittest.TestCase):
         self.assertTrue(self.pagina.locator("#editor").is_visible())
         self.assertEqual(self.pagina.evaluate("R.editor.rascunho().box"), [0.1, 0.1, 0.3, 0.5])
 
-    def test_fechar_com_notas_nao_enviadas_avisa_e_depois_do_envio_nao(self):
+    def digitar_nota(self, texto):
         self.pagina.keyboard.press("n")
-        self.escrever_nota("uma nota")
-        self.assertTrue(self.pagina.evaluate("(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; })()"))
+        self.pagina.type("#editor-texto", texto)
+
+    def pendentes(self):
+        return self.pagina.inner_text("#nao-enviadas") if self.pagina.locator("#nao-enviadas").is_visible() else ""
+
+    def test_cada_tecla_digitada_ja_guarda_a_nota_e_o_selo_conta(self):
+        self.assertEqual(self.pendentes(), "")
+        self.digitar_nota("ab")
+        self.assertEqual([n["text"] for n in self.guardadas()], ["ab"])
+        self.assertEqual(self.pendentes(), "1 note not sent")
+        self.pagina.type("#editor-texto", "c")
+        self.assertEqual([n["text"] for n in self.guardadas()], ["abc"])
+        self.assertTrue(self.pagina.locator("#editor").is_visible())
+
+    def test_nota_digitada_sem_enter_volta_depois_de_recarregar_com_o_selo(self):
+        self.digitar_nota("sem enter")
+        self.pagina.reload()
+        self.pagina.wait_for_function("R.notas.todas().length === 1")
+        self.assertEqual(self.pagina.evaluate("R.notas.todas()[0].text"), "sem enter")
+        self.assertEqual(self.pendentes(), "1 note not sent")
+
+    def test_mudar_o_tipo_e_a_caixa_depois_de_digitar_tambem_guarda(self):
+        self.digitar_nota("com tipo")
+        self.pagina.check("input[name=tipo][value=praise]", force=True)
+        self.assertEqual(self.guardadas()[0]["kind"], "praise")
+        self.arrastar((0.2, 0.2), (0.6, 0.6))
+        self.assertEqual(self.guardadas()[0]["box"], [0.2, 0.2, 0.4, 0.4])
+        self.assertEqual(len(self.guardadas()), 1)
+
+    def test_mover_a_nota_para_o_tempo_de_agora_tambem_guarda(self):
+        self.ir_ao_quadro(30)
+        self.digitar_nota("vai andar")
+        self.ir_ao_quadro(60)
+        self.pagina.click("#mover")
+        self.assertAlmostEqual(self.guardadas()[0]["t"], 60.5 / FPS, places=2)
+
+    def test_apagar_o_texto_nao_apaga_a_nota_ja_guardada(self):
+        self.digitar_nota("fica")
+        self.pagina.fill("#editor-texto", "")
+        self.assertEqual([n["text"] for n in self.guardadas()], ["fica"])
+
+    def test_nota_vazia_nao_e_guardada(self):
+        self.pagina.keyboard.press("n")
+        self.pagina.fill("#editor-texto", "   ")
+        self.assertEqual(self.pagina.evaluate("localStorage.getItem(R.dados.chave)"), None)
+        self.assertEqual(self.pendentes(), "")
+
+    def test_o_selo_conta_no_singular_e_no_plural(self):
+        self.digitar_nota("um")
+        self.assertEqual(self.pendentes(), "1 note not sent")
+        self.pagina.keyboard.press("Enter")
+        self.digitar_nota("dois")
+        self.assertEqual(self.pendentes(), "2 notes not sent")
+
+    def test_o_envio_zera_o_selo_e_a_nota_nova_o_rearma(self):
+        self.digitar_nota("primeira")
+        self.pagina.keyboard.press("Enter")
         self.pagina.click("#enviar")
+        self.assertEqual(self.pendentes(), "")
+        self.digitar_nota("depois do envio")
+        self.assertEqual(self.pendentes(), "2 notes not sent")
+
+    def test_o_envio_continua_enviado_depois_de_recarregar(self):
+        self.digitar_nota("enviada")
+        self.pagina.keyboard.press("Enter")
+        self.pagina.click("#enviar")
+        self.pagina.reload()
+        self.pagina.wait_for_function("R.notas.todas().length === 1")
+        self.assertEqual(self.pendentes(), "")
+
+    def test_envio_sem_lavish_nao_conta_como_enviado(self):
+        self.pagina.evaluate("delete window.lavish")
+        self.digitar_nota("so copiada")
+        self.pagina.keyboard.press("Enter")
+        self.pagina.click("#enviar")
+        self.assertIn("Lavish is not connected", self.pagina.inner_text("#estado-envio"))
+        self.assertEqual(self.pendentes(), "1 note not sent")
+
+    def test_o_pedido_ao_agente_leva_a_etiqueta_e_o_passo_de_guardar(self):
+        self.digitar_nota("para o agente")
+        self.pagina.keyboard.press("Enter")
+        self.pagina.click("#enviar")
+        pedido = self.pagina.evaluate("window.pedidos[0]")
+        self.assertEqual(pedido["opcoes"]["tag"], feedback.ETIQUETA)
+        self.assertIn("python -m scripts.video revisar parte-1-v2.webm --guardar", pedido["texto"])
+
+    def test_a_pagina_nao_tenta_mais_o_aviso_de_fechar_a_aba(self):
+        self.digitar_nota("sem dialogo")
         self.assertFalse(self.pagina.evaluate("(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; })()"))
-        self.assertIn("Closing the tab loses", self.pagina.inner_text("#aviso-fechar"))
+        self.assertIn("saved as you type", self.pagina.inner_text("#aviso-fechar"))
 
 
 if __name__ == "__main__":

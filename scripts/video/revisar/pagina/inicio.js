@@ -44,12 +44,11 @@ function aoTeclar(evento) {
   acao();
 }
 
-var enviado = false;
-
-function avisarAoFechar(evento) {
-  if (enviado || !R.notas.todas().length) return;
-  evento.preventDefault();
-  evento.returnValue = 'Closing this tab loses the notes you have not sent.';
+function mostrarPendentes() {
+  const quantas = R.guarda.naoEnviadas();
+  const aviso = R.el('nao-enviadas');
+  aviso.hidden = quantas === 0;
+  aviso.textContent = quantas + (quantas === 1 ? ' note not sent' : ' notes not sent');
 }
 
 function mostrarSalvo(texto) {
@@ -64,11 +63,13 @@ function mostrarMeta() {
 
 function carregarNotas() {
   const guardado = R.guarda.ler();
+  R.guarda.lembrar(guardado);
   R.notas.carregar(guardado);
   mostrarSalvo(guardado ? 'Your notes are back' : '');
   if (guardado) return;
   R.guarda.esperarRestauro((estado) => {
     if (R.notas.mexida()) return;
+    R.guarda.lembrar(estado);
     R.notas.carregar(estado);
     mostrarSalvo('Your notes are back');
   });
@@ -85,9 +86,9 @@ function comecar() {
   R.envio.ligar();
   R.ouvir('salvo', mostrarSalvo);
   doc.addEventListener('keydown', aoTeclar);
-  R.ouvir('enviado', (foi) => { enviado = Boolean(foi); });
-  R.ouvir('notas', () => { enviado = false; });
-  globalThis.addEventListener('beforeunload', avisarAoFechar);
+  R.ouvir('enviado', R.guarda.marcarEnviado);
+  R.ouvir('enviado', mostrarPendentes);
+  R.ouvir('notas', mostrarPendentes);
   carregarNotas();
 }
 
