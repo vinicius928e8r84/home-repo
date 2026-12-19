@@ -1,5 +1,5 @@
 {
- "orcamento_s": 6.0,
+ "orcamento_s": 5.0,
  "teto_por_modulo_s": 1.0,
  "medido_em": "VPS, nice 19, python -m unittest <módulo>, um de cada vez, com a partida do interpretador; módulo -> segundos, e {s, no_pre_push} para os que rodam no pre-push",
  "falharam_na_medicao": [
@@ -32,7 +32,7 @@
  "scripts.freios.test_principal": 1.57,
  "scripts.freios.test_reexecutar_registro": 0.25,
  "scripts.freios.test_rapidos": {"s": 0.4, "no_pre_push": true},
- "scripts.freios.test_registrar_na_pr": {"s": 0.31, "no_pre_push": true},
+ "scripts.freios.test_registrar_na_pr": 0.31,
  "scripts.freios.test_registro_da_pr": {"s": 0.72, "no_pre_push": true},
  "scripts.freios.test_segredo": {"s": 0.17, "no_pre_push": true},
  "scripts.freios.test_sem_pulo": {"s": 0.1, "no_pre_push": true},
@@ -90,7 +90,7 @@
  "scripts.test_crew_migrar": 1.41,
  "scripts.test_crew_nome_time": 26.46,
  "scripts.test_crew_painel": 0.62,
- "scripts.test_crew_pasta": {"s": 0.52, "no_pre_push": true},
+ "scripts.test_crew_pasta": 0.52,
  "scripts.test_crew_recarga": 2.56,
  "scripts.test_crew_recursos": 7.04,
  "scripts.test_crew_reflog": 0.86,
