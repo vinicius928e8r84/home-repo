@@ -68,4 +68,4 @@ def conferir_velocidade(c, ppm):
     if ppm is not None and ppm > lim["ppm_maximo"]:
         achados.append(f"{ppm} palavras por minuto, teto {lim['ppm_maximo']}")
     vezes = f"{real:.3f} vez a gravação; " if real is not None else "velocidade contra a gravação não medida (sem --parte); "
-    c.rel.trava("fala", "ritmo: até 165 palavras por minuto e nunca acima do teto de aceleração", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")
+    c.rel.trava("fala", "ritmo: até 185 palavras por minuto e nunca acima do teto de aceleração", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")

@@ -1,0 +1,64 @@
+{
+  "cena": 12,
+  "tela": "The tldraw map on scene 12, “Next: make it testable” (Alt+→ from scene 11). Or “Só eu” on the last sentence.",
+  "figura": "mapa",
+  "onde": "The map fills the screen; you are in the bottom right corner. The three boxes at the bottom stay empty, with no labels. If you switch to “Só eu” on the last sentence, it is your face full screen.",
+  "antes": "The tldraw map on scene 12 (Alt+→ from scene 11: it is the 2nd page), complete from the kit link, full screen (F11), menus hidden. The word seam is already in the subtitle, and the three empty boxes at the bottom are on screen from the start.",
+  "entre": "Erase what you drew. If you used “Só eu”, go back to the map scene in OBS.",
+  "cobrir": [
+    {"id": "c12-k1", "ponto": "c12-p1", "texto": "Recap: the language and the deletion test"},
+    {"id": "c12-k2", "ponto": "c12-p1", "texto": "Recap: ran the skill, delete or deepen, test it"},
+    {"id": "c12-k3", "ponto": "c12-p2", "texto": "Now: fewer shallow modules, small interfaces"},
+    {"id": "c12-k4", "ponto": "c12-p2", "texto": "The agent opens one module, not sixteen files"},
+    {"id": "c12-k5", "ponto": "c12-p3", "texto": "Some code you can't test from outside"},
+    {"id": "c12-k6", "ponto": "c12-p3", "texto": "For that you need a seam"}
+  ],
+  "pontos": [
+    {
+      "id": "c12-p1",
+      "titulo": "What we did",
+      "ideia": "In order: the language, the skill on the real repo, one candidate deleted or deepened, tests at the interface.",
+      "rosto": "canto",
+      "ancoras": ["step two", "the language", "run the skill", "test it at the interface"],
+      "faz": "Nothing to press: pieces 1 and 2 are already on the map.",
+      "mostra": "“What it is” and “Improve the codebase”, checked.",
+      "aponta": "Mouse on “Improve the codebase” while you list what we did.",
+      "frases": [
+        {"id": "c12-p1-f1", "linhas": ["So tha{t} ~was step *two, / §1", "~an(d) *here's wha{t} we did. ↘ / §2"]},
+        {"id": "c12-p1-f2", "linhas": ["Firs(t) ~you learned ~the *l^anguage: /", "*m^odule, ↗ *^in(t)erface, ↗ *deep ~an(d) *sh^allow, ↗", "~an(d) ~the del^etion *test. ↘ /"]},
+        {"id": "c12-p1-f3", "linhas": ["Then ~you *saw me", "*run ~the skill", "_on my real *r^epo", "~an(d) *pick one c^andidate. ↘ /"]},
+        {"id": "c12-p1-f4", "linhas": ["~An(d) then ~you *del^e[t]e_it", "~or ~you *d^eepen_it, /", "~an(d) ~you *test_i[t]", "_a{t} ~the_<y>*^in(t)erface. ↘ //"]}
+      ]
+    },
+    {
+      "id": "c12-p2",
+      "titulo": "How the codebase ends up",
+      "ideia": "Fewer shallow modules. Each deep module with one small interface and tests on it. The agent opens 1 module, not 16 files.",
+      "rosto": "canto",
+      "ancoras": ["fewer shallow modules", "one small interface", "one module, not sixteen files", "one thing left"],
+      "faz": "Mouse still. Nothing to press: piece 3 is already on the map.",
+      "mostra": "“Make it testable”, in blue.",
+      "aponta": "Nothing: talk to the camera.",
+      "frases": [
+        {"id": "c12-p2-f1", "linhas": ["So *now ~your c^odebase", "~has *f^ewer sh^allow m^odules, /", "~an(d)_each one ~you d^eepened", "~has *one small_^in(t)erface, /", "with *tests_a{t} tha[t]_^in(t)erface. ↘ //"]},
+        {"id": "c12-p2-f2", "linhas": ["~An(d) ~the_<y>^agent", "^opens *one m^odule, /", "no{t} *sixt^een files. ↘ //"]},
+        {"id": "c12-p2-f3", "linhas": ["Bu{t} there's *one thing lef{t}. ↘ // §3"]}
+      ]
+    },
+    {
+      "id": "c12-p3",
+      "titulo": "Closing: seam",
+      "ideia": "The hook for part 3: some code talks to the database, the network and the clock, and that code you cannot test from outside. Say “seam” slowly and stop.",
+      "rosto": "grande",
+      "rosto_porque": "It is the closing, and the script lets you switch to “Só eu” on the last sentence.",
+      "ancoras": ["database", "network", "clock", "from outside", "a seam"],
+      "faz": "Nothing to press: the arrow “next” is already on the map. Say seam slowly, close your mouth and count one.",
+      "mostra": "The arrow “next”. With “Só eu”: only you.",
+      "aponta": "Look at the camera on “For that”.",
+      "frases": [
+        {"id": "c12-p3-f1", "linhas": ["Bu{t} *some code", "talks ~to ~the *d^a[t]abase, ↗", "~to ~the *n^e{t}work, ↗", "~to ~the *clock, ↗ /", "~an(d) ~you *can'{t}", "test_i{t} ~from_*outs^ide, /", "^even through_a *good_^in(t)erface. ↘ //"]},
+        {"id": "c12-p3-f2", "linhas": ["~For *that,", "~you need_a *seam. ↘ // §4"]}
+      ]
+    }
+  ]
+}

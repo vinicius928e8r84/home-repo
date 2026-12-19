@@ -2,3 +2,4 @@ faster-whisper==1.2.1
 praat-parselmouth==0.4.7
 playwright==1.63.0
 opencv-python-headless~=4.13.0
+websockets==17.4

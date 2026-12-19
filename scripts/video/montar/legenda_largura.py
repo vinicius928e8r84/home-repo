@@ -46,7 +46,8 @@ def largura(texto, lg):
 def margens(pd, centro):
     meio = pd.quadro.largura // 2
     esq, dir_ = (0, pd.quadro.largura - 2 * centro) if centro <= meio else (2 * centro - pd.quadro.largura, 0)
-    return esq + pd.legenda.margem_lado, dir_ + pd.legenda.margem_lado
+    sobra = max(0, (pd.quadro.largura - esq - dir_ - 2 * pd.legenda.margem_lado - pd.legenda.largura_max) // 2)
+    return esq + pd.legenda.margem_lado + sobra, dir_ + pd.legenda.margem_lado + sobra
 
 
 def largura_livre(pd, centro=None):

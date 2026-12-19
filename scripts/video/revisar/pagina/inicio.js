@@ -44,6 +44,13 @@ function aoTeclar(evento) {
   acao();
 }
 
+function mostrarPendentes() {
+  const quantas = R.guarda.naoEnviadas();
+  const aviso = R.el('nao-enviadas');
+  aviso.hidden = quantas === 0;
+  aviso.textContent = quantas + (quantas === 1 ? ' note not sent' : ' notes not sent');
+}
+
 function mostrarSalvo(texto) {
   R.el('salvo').textContent = texto;
 }
@@ -56,11 +63,13 @@ function mostrarMeta() {
 
 function carregarNotas() {
   const guardado = R.guarda.ler();
+  R.guarda.lembrar(guardado);
   R.notas.carregar(guardado);
   mostrarSalvo(guardado ? 'Your notes are back' : '');
   if (guardado) return;
   R.guarda.esperarRestauro((estado) => {
     if (R.notas.mexida()) return;
+    R.guarda.lembrar(estado);
     R.notas.carregar(estado);
     mostrarSalvo('Your notes are back');
   });
@@ -77,6 +86,9 @@ function comecar() {
   R.envio.ligar();
   R.ouvir('salvo', mostrarSalvo);
   doc.addEventListener('keydown', aoTeclar);
+  R.ouvir('enviado', R.guarda.marcarEnviado);
+  R.ouvir('enviado', mostrarPendentes);
+  R.ouvir('notas', mostrarPendentes);
   carregarNotas();
 }
 

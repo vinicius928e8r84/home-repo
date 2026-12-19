@@ -13,6 +13,7 @@ from scripts.video import (
     inventario,
     medir,
     portao,
+    pronto,
     prosodia_texto,
     rascunho,
     registro,
@@ -25,16 +26,18 @@ from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
 from scripts.video.observa import uso as observar_uso
+from scripts.video.revisar import entrega as entrega_uso
 from scripts.video.revisar import uso as revisar_uso
 
 USO = "python -m scripts.video"
-DO_LACO = {"comentarios": comentarios, "decisao": decisao, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
+DO_LACO = {"comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
 AJUDA_DO_LACO = {
     "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
     "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
     "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
     "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",
     "rodadas": "rodadas e minutos de leitura do roteiro por parte (rodadas --help)",
+    "entregar": "confere que a versão nova tem a página revisar certa antes de ir ao dono (entregar --help)",
     "revisar": "página de revisão do vídeo no Lavish: notas no segundo, no quadro e na fala exatos (revisar --help)",
 }
 
@@ -90,6 +93,8 @@ def construir_parser():
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
     for nome, ajuda in AJUDA_DO_LACO.items():
         comandos.add_parser(nome, help=ajuda, add_help=False)
+    comandos.add_parser("pronto", help="confere o mapa de fala, as cenas, o abrir-no-pc e a faixa antes de gravar (pronto --help)", add_help=False)
+    comandos.add_parser("gravar", help="confere a gravação: checar-antes (OBS e teste de 10 s) e checar-tomada (a checagem de 30 s) (gravar --help)", add_help=False)
     comandos.add_parser("roteiro", help="confere termo explicado antes, explicação repetida e partes no roteiro (roteiro --help)", add_help=False)
     return parser
 
@@ -238,7 +243,12 @@ def main(argv):
         return voz.main(argv[1:])
     if argv[:1] and argv[0] in DO_LACO:
         return DO_LACO[argv[0]].main(argv[1:])
+    if argv[:1] == ["pronto"]:
+        return pronto.main(argv[1:])
     if argv[:1] == ["roteiro"]:
         return roteiro_trava.main(argv[1:])
+    if argv[:1] == ["gravar"]:
+        from scripts.video.gravar import uso as gravar_uso
+        return gravar_uso.main(argv[1:])
     args = construir_parser().parse_args(argv)
     return COMANDOS[args.comando](args)

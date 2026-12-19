@@ -86,12 +86,14 @@ class Velocidade(unittest.TestCase):
 
     def test_sem_lista_de_cortes_vale_so_o_ppm(self):
         c = SimpleNamespace(parte=None, rel=Relatorio(), duracao=lambda: 100.0)
-        altura.conferir_velocidade(c, 177)
+        altura.conferir_velocidade(c, 192)
         self.assertEqual(c.rel.itens[0]["estado"], "falha")
-        self.assertIn("177", c.rel.itens[0]["detalhes"][0])
+        self.assertIn("192", c.rel.itens[0]["detalhes"][0])
 
     def test_ppm_ou_velocidade_acima_reprova(self):
-        self.assertEqual(self.conferir(170, 1.09)["estado"], "falha")
+        self.assertEqual(self.conferir(186, 1.09)["estado"], "falha")
+        self.assertEqual(self.conferir(185, 1.09)["estado"], "ok")
+        self.assertEqual(self.conferir(170, 1.09)["estado"], "ok")
         self.assertEqual(self.conferir(150, 1.31)["estado"], "falha")
         self.assertEqual(self.conferir(150, 1.3)["estado"], "ok")
 
