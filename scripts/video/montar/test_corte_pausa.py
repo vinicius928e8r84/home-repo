@@ -178,6 +178,9 @@ class AudioDoCorteJeL(unittest.TestCase):
         esperado = mics["f"][60 * spf:60 * spf + d - 1].astype(np.float32) / 32768
         self.assertTrue(np.allclose(partes[1][:len(esperado) // 2], esperado[:len(esperado) // 2]))
         self.assertTrue(np.allclose(partes[1][d:], 2.0))
+        c = int(P.pd.som.jl_fusao * sr)
+        self.assertAlmostEqual(float(partes[1][d - 1]), 2.0, places=2)
+        self.assertGreater(float(partes[1][d - c // 4]), 1.0)
 
     def test_corte_j_adianta_o_silencio_do_proximo_plano_sobre_a_cauda_do_anterior(self):
         import numpy as np
