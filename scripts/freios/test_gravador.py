@@ -47,6 +47,12 @@ class TesteDoGravador(unittest.TestCase):
         self.assertEqual(gravacao["subprocessos"][0]["args"], ["echo", "oi"])
         self.assertIn(str(self.raiz / "pkg" / "test_a.py"), gravacao["modulos"])
 
+    def test_modulo_que_declara_os_filhos_conhecidos_grava_a_declaracao(self):
+        self.rodar("test_d.py", TESTE)
+        self.assertIs(json.loads(self.saida.read_text())["filhos_conhecidos"], False)
+        self.rodar("test_e.py", "FILHOS_CONHECIDOS = True\n" + TESTE)
+        self.assertIs(json.loads(self.saida.read_text())["filhos_conhecidos"], True)
+
     def test_teste_que_falha_sai_com_um_mas_ainda_grava(self):
         self.assertEqual(self.rodar("test_q.py", QUEBRADO), 1)
         self.assertTrue(self.saida.exists())
@@ -67,6 +73,21 @@ class TesteDoGancho(unittest.TestCase):
         gravacao.gancho("open", ("/x/y", "w", 0))
         gravacao.gancho("open", ("/x/y", "r", 0))
         self.assertIs(gravacao.abertos["/x/y"], False)
+
+    def test_arquivo_aberto_para_ler_e_escrever_conta_como_leitura(self):
+        for modo in ("r+", "rb+", "a+", "w+"):
+            gravacao = gravador.Gravacao()
+            gravacao.gancho("open", ("/x/y", modo, 0))
+            self.assertIs(gravacao.abertos["/x/y"], False, modo)
+        for modo in ("w", "wb", "a", "x"):
+            gravacao = gravador.Gravacao()
+            gravacao.gancho("open", ("/x/y", modo, 0))
+            self.assertIs(gravacao.abertos["/x/y"], True, modo)
+
+    def test_fork_conta_como_subprocesso(self):
+        gravacao = gravador.Gravacao()
+        gravacao.gancho("os.fork", ())
+        self.assertEqual(len(gravacao.subprocessos), 1)
 
     def test_listagem_sem_caminho_e_a_pasta_atual(self):
         gravacao = gravador.Gravacao()

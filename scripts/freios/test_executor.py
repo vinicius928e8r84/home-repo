@@ -15,6 +15,11 @@ FILHO_QUE_TRAVA = (
     "        filho = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'])\n"
     "        open(__file__ + '.pid', 'w').write(str(filho.pid))\n        import time\n        time.sleep(300)\n"
 )
+NETO_EM_OUTRA_SESSAO = (
+    "import subprocess\nimport sys\nimport time\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+    "        neto = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(40)'], start_new_session=True)\n"
+    "        open(__file__ + '.pid', 'w').write(str(neto.pid))\n        time.sleep(300)\n"
+)
 MATA_O_PROPRIO_PROCESSO = (
     "import os\nimport signal\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
     "        os.kill(os.getpid(), signal.SIGKILL)\n"
@@ -49,6 +54,20 @@ class TesteDoExecutor(unittest.TestCase):
         self.assertLess(time.monotonic() - inicio, 30)
         self.assertFalse(resultado.passou)
         self.assertIn("limite de 3 s", resultado.motivo)
+
+    def test_neto_em_outra_sessao_segurando_o_cano_nao_trava_a_rodada(self):
+        inicio = time.monotonic()
+        resultado = self.rodar("test_neto.py", NETO_EM_OUTRA_SESSAO, limite=3)
+        self.addCleanup(self.matar_neto, "test_neto.py")
+        self.assertLess(time.monotonic() - inicio, 3 + 10)
+        self.assertFalse(resultado.passou)
+        self.assertIn("limite de 3 s", resultado.motivo)
+
+    def matar_neto(self, nome):
+        try:
+            os.kill(int((self.raiz / "pkg" / f"{nome}.pid").read_text()), 9)
+        except (OSError, ValueError):
+            pass
 
     def test_o_limite_mata_tambem_os_processos_filhos(self):
         resultado = self.rodar("test_filho.py", FILHO_QUE_TRAVA, limite=3)

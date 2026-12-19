@@ -168,6 +168,8 @@ def dados_da_gravacao(raiz, repo, gravacao, fechamento):
     dados.arquivos = set(abertos["repo"]) - carregados
     dados.pastas = {p for p in listadas["repo"] if p in repo.pastas}
     dados.absolutos = abertos["fora"] | {f"{p}/" for p in listadas["fora"]}
+    if gravacao["subprocessos"] and gravacao.get("filhos_conhecidos") is not True:
+        dados.sempre.append(f"subprocesso {os.path.basename(gravacao['subprocessos'][0]['exe'])} lê o que a chave não enxerga")
     for evento in gravacao["subprocessos"]:
         _referencias_do_subprocesso(repo, raiz, evento, dados)
     dados.arquivos = _expandir(repo, dados.arquivos)

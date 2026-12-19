@@ -125,9 +125,61 @@ class TesteDasVersoes(Base):
         self.assertEqual(self.projeto.rodar(versoes=versoes_b).rodados, TODOS)
 
     def test_mutante_chave_sem_as_versoes_nao_percebe_o_pacote_novo_e_e_morto_por_este_teste(self):
-        with mock.patch.object(rapido.ambiente, "impressao", lambda versoes=None: "fixa"):
+        with mock.patch.object(rapido.ambiente, "impressao", lambda *args, **kwargs: "fixa"):
             segunda = self.cenario()
         self.assertEqual(segunda.rodados, set())
+
+
+class TesteDoAmbienteEDosFilhos(Base):
+    LE_O_CI = (
+        "import os\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+        "        os.environ.get(''.join(['C', 'I']))\n"
+    )
+    FILHO_QUE_LE_JSON = (
+        "import subprocess\nimport sys\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+        "        programa = 'import json; json.load(open(\"pkg/\" + \"dados\" + \".json\"))'\n"
+        "        subprocess.run([sys.executable, '-c', programa], check=True)\n"
+    )
+
+    def test_variavel_de_ambiente_lida_com_nome_montado_em_execucao_roda_de_novo(self):
+        self.projeto.escrever("pkg/test_ci.py", self.LE_O_CI)
+        self.projeto.repo.git("add", "pkg/test_ci.py")
+        self.projeto.rodar()
+        self.assertEqual(self.projeto.rodar().rodados, set())
+        with mock.patch.dict("os.environ", {"CI": "1"}):
+            self.assertIn("test_ci.py", self.projeto.rodar().rodados)
+
+    def test_mutante_chave_so_com_nomes_literais_deixa_o_ci_passar_e_e_morto_por_este_teste(self):
+        self.projeto.escrever("pkg/test_ci.py", self.LE_O_CI)
+        self.projeto.repo.git("add", "pkg/test_ci.py")
+        with mock.patch.object(rapido.chave, "PARTES", sem_a_parte(chave.parte_das_variaveis)):
+            self.projeto.rodar()
+        with mock.patch.object(rapido.chave, "PARTES", sem_a_parte(chave.parte_das_variaveis)), mock.patch.dict("os.environ", {"CI": "1"}):
+            self.assertNotIn("test_ci.py", self.projeto.rodar().rodados)
+
+    def test_modulo_que_inicia_subprocesso_roda_sempre_mesmo_lendo_json_com_caminho_montado(self):
+        self.projeto.escrever("pkg/dados.json", "{}")
+        self.projeto.escrever("pkg/test_filho.py", self.FILHO_QUE_LE_JSON)
+        self.projeto.repo.git("add", "pkg/test_filho.py", "pkg/dados.json")
+        self.projeto.rodar()
+        self.projeto.escrever("pkg/dados.json", "{")
+        rodada = self.projeto.rodar()
+        self.assertIn("test_filho.py", rodada.rodados)
+        self.assertIn("test_filho.py", rodada.falhas)
+
+    def test_modulo_que_declara_os_filhos_conhecidos_volta_do_cache(self):
+        filho = "import subprocess\nimport unittest\n\nFILHOS_CONHECIDOS = True\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        subprocess.run(['echo', 'oi'], check=True)\n"
+        self.projeto.escrever("pkg/test_declara.py", filho)
+        self.projeto.repo.git("add", "pkg/test_declara.py")
+        self.projeto.rodar()
+        self.assertNotIn("test_declara.py", self.projeto.rodar().rodados)
+
+    def test_node_ou_ffmpeg_diferente_roda_tudo_de_novo(self):
+        with mock.patch.object(rapido.ambiente, "ferramentas", lambda *a: ["node:1", "ffmpeg:1", "t"]):
+            self.projeto.rodar()
+            self.assertEqual(self.projeto.rodar().rodados, set())
+        with mock.patch.object(rapido.ambiente, "ferramentas", lambda *a: ["node:2", "ffmpeg:1", "t"]):
+            self.assertEqual(self.projeto.rodar().rodados, TODOS)
 
 
 class TesteDoTesteDesconhecido(Base):

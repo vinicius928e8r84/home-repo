@@ -46,7 +46,7 @@ def caminhos_do_commit(raiz):
 
 
 def caminhos_alterados(raiz, ponto):
-    saida = git(raiz, "diff", "--name-only", "--diff-filter=ACMR", "-z", ponto)
+    saida = git(raiz, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", ponto)
     return set(filter(None, saida.decode("utf-8", errors="replace").split("\0")))
 
 

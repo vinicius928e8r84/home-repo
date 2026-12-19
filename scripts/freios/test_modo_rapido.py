@@ -43,6 +43,12 @@ class TesteDosCaminhosAlterados(Base):
         ponto = ponto_de_comparacao(self.repo.raiz, "origin/main")
         self.assertEqual(caminhos_alterados(self.repo.raiz, ponto), {"a.md", "c.md"})
 
+    def test_mudanca_so_na_pasta_de_trabalho_nao_entra_porque_o_push_leva_o_indice_e_os_commits(self):
+        self.preparar_main({"a.md": "a\n", "b.md": "b\n"})
+        self.repo.escrever("a.md", "so no disco\n")
+        ponto = ponto_de_comparacao(self.repo.raiz, "origin/main")
+        self.assertEqual(caminhos_alterados(self.repo.raiz, ponto), set())
+
     def test_contexto_rapido_so_mira_nos_alterados_mas_enxerga_o_repositorio_todo(self):
         self.preparar_main({"a.md": "a\n", "b.md": "b\n"})
         self.repo.adicionar("c.md", "c\n")

@@ -14,6 +14,7 @@ from scripts.freios.ambiente import PASTA
 RAIZ_DAS_FERRAMENTAS = PASTA.parents[1]
 MEMORIA_MAXIMA = "2G"
 LINHAS_DA_SAIDA = 40
+ESPERA_DEPOIS_DE_MATAR = 5
 _SYSTEMD = {}
 
 
@@ -63,6 +64,21 @@ def _matar(processo):
         processo.kill()
 
 
+def _recolher(processo):
+    try:
+        return processo.communicate(timeout=ESPERA_DEPOIS_DE_MATAR)[0]
+    except subprocess.TimeoutExpired as erro:
+        bruto = erro.output
+    for cano in (processo.stdout, processo.stderr, processo.stdin):
+        if cano:
+            cano.close()
+    try:
+        processo.wait(timeout=ESPERA_DEPOIS_DE_MATAR)
+    except subprocess.TimeoutExpired:
+        pass
+    return bruto
+
+
 def _cauda(texto):
     return "\n".join(texto.strip().splitlines()[-LINHAS_DA_SAIDA:])
 
@@ -81,7 +97,7 @@ def rodar_modulo(raiz, caminho, limite):
         motivo = ""
     except subprocess.TimeoutExpired:
         _matar(processo)
-        bruto, _ = processo.communicate()
+        bruto = _recolher(processo)
         motivo = f"passou do limite de {limite:g} s e foi morto"
     saida = _cauda((bruto or b"").decode("utf-8", errors="replace"))
     if not motivo and processo.returncode == -signal.SIGKILL:

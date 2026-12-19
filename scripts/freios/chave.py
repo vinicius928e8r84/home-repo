@@ -3,6 +3,8 @@ import json
 import os
 from dataclasses import dataclass
 
+from scripts.freios import ambiente
+
 IGNORADOS_NA_LISTAGEM = ("__pycache__", ".git", "node_modules", ".pytest_cache")
 TAMANHO_MAXIMO_PARA_LER = 8_000_000
 
@@ -84,7 +86,7 @@ def parte_dos_dados(entrada):
 
 
 def parte_das_variaveis(entrada):
-    return {f"var:{v}": os.environ.get(v, "") for v in sorted(entrada.fechamento.variaveis)}
+    return {f"var:{nome}": valor for nome, valor in ambiente.variaveis_da_chave().items()}
 
 
 def parte_da_existencia(entrada):

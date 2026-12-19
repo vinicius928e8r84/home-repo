@@ -23,7 +23,7 @@ class TesteDeDados(unittest.TestCase):
         return os.path.join(self.raiz, rel)
 
     def gravacao(self, **partes):
-        base = {"cwd": self.raiz, "abertos": {}, "pastas": [], "subprocessos": [], "modulos": []}
+        base = {"cwd": self.raiz, "abertos": {}, "pastas": [], "subprocessos": [], "modulos": [], "filhos_conhecidos": True}
         return {**base, **partes}
 
     def calcular(self, **partes):
@@ -94,6 +94,18 @@ class TesteDeDados(unittest.TestCase):
         for comando in (["git", "init", "-q"], ["git", "init", self.caminho("p")], ["git", "clone", self.caminho("p"), "/tmp/b"]):
             achado = self.calcular(subprocessos=[{"exe": "git", "args": comando, "cwd": self.raiz}])
             self.assertEqual(len(achado.sempre), 1, comando)
+
+    def test_qualquer_subprocesso_obriga_a_rodar_sempre_se_o_modulo_nao_declara_os_filhos(self):
+        for exe in ("python3", "node", "ffmpeg", "git"):
+            subprocesso = {"exe": exe, "args": [exe, "-c", "x"], "cwd": "/tmp/xyz"}
+            achado = self.calcular(subprocessos=[subprocesso], filhos_conhecidos=False)
+            self.assertEqual(len(achado.sempre), 1, exe)
+        self.assertEqual(self.calcular(subprocessos=[subprocesso], filhos_conhecidos="sim").sempre[:1] != [], True)
+
+    def test_filhos_declarados_e_sem_subprocesso_nao_obrigam(self):
+        subprocesso = {"exe": "echo", "args": ["echo", "oi"], "cwd": "/tmp/xyz"}
+        self.assertEqual(self.calcular(subprocessos=[subprocesso]).sempre, [])
+        self.assertEqual(self.calcular(filhos_conhecidos=False).sempre, [])
 
     def test_python_com_m_traz_o_modulo_e_o_fechamento(self):
         subprocesso = {"exe": "python3", "args": ["python3", "-m", "p.usado"], "cwd": self.raiz}

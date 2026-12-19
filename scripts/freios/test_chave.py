@@ -108,7 +108,60 @@ class TesteDaChave(unittest.TestCase):
         self.assertNotEqual(chave.calcular(self.entrada(dados_extra=extra)), antes)
 
 
+class TesteDasVariaveis(unittest.TestCase):
+    entrada = TesteDaChave.entrada
+    setUp = TesteDaChave.setUp
+
+    def test_qualquer_variavel_fora_da_lista_de_ruido_muda_a_chave(self):
+        base = chave.calcular(self.entrada())
+        for nome in ("CI", "x", "NOME_QUE_O_CODIGO_MONTA_" + "EM_EXECUCAO", "minha_var"):
+            with mock.patch.dict(os.environ, {nome: "1"}):
+                self.assertNotEqual(chave.calcular(self.entrada()), base, nome)
+        with mock.patch.dict(os.environ, {"CI": "1"}):
+            com = chave.calcular(self.entrada())
+        with mock.patch.dict(os.environ, {"CI": "2"}):
+            self.assertNotEqual(chave.calcular(self.entrada()), com)
+
+    def test_ruido_do_terminal_e_da_sessao_nao_muda_a_chave(self):
+        base = chave.calcular(self.entrada())
+        ruido = {
+            "TERM": "x", "SSH_AUTH_SOCK": "x", "SSH_CONNECTION": "x", "PWD": "/x", "OLDPWD": "/y", "SHLVL": "9", "_": "x",
+            "TMUX": "x", "TMUX_PANE": "%9", "DISPLAY": ":9", "GIT_INDEX_FILE": "x", "TERM_SESSION_ID": "x", "XDG_SESSION_ID": "9",
+        }
+        with mock.patch.dict(os.environ, ruido):
+            self.assertEqual(chave.calcular(self.entrada()), base)
+
+
 class TesteDoAmbiente(unittest.TestCase):
+    def test_a_impressao_muda_com_node_ffmpeg_e_trava_do_node(self):
+        base = ambiente.impressao(lambda: [], ["node:1", "ffmpeg:1", "trava:1"])
+        for externas in (["node:2", "ffmpeg:1", "trava:1"], ["node:1", "ffmpeg:2", "trava:1"], ["node:1", "ffmpeg:1", "trava:2"]):
+            self.assertNotEqual(ambiente.impressao(lambda: [], externas), base)
+
+    def test_versao_do_programa_muda_com_a_saida_dele_e_ausente_tem_marca(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            programa = Path(pasta, "prog")
+            programa.write_text("#!/bin/sh\necho v1\n")
+            programa.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": pasta}):
+                antes = ambiente.versao_do_programa("prog", "--version")
+                programa.write_text("#!/bin/sh\necho v2\n")
+                self.assertNotEqual(ambiente.versao_do_programa("prog", "--version"), antes)
+                self.assertEqual(ambiente.versao_do_programa("nao-existe-mesmo", "-v"), "nao-existe-mesmo:ausente")
+
+    def test_trava_do_node_segue_o_lock_e_o_instalado(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            Path(pasta, "a").mkdir()
+            Path(pasta, "a", "package-lock.json").write_text("1")
+            arquivos = ["a/package-lock.json", "a/x.py"]
+            antes = ambiente.travas_do_node(pasta, arquivos)
+            Path(pasta, "a", "package-lock.json").write_text("2")
+            depois = ambiente.travas_do_node(pasta, arquivos)
+            self.assertNotEqual(depois, antes)
+            Path(pasta, "a", "node_modules").mkdir()
+            Path(pasta, "a", "node_modules", ".package-lock.json").write_text("x")
+            self.assertNotEqual(ambiente.travas_do_node(pasta, arquivos), depois)
+
     def test_a_impressao_muda_com_a_versao_de_um_pacote(self):
         self.assertNotEqual(ambiente.impressao(lambda: ["a==1"]), ambiente.impressao(lambda: ["a==2"]))
         self.assertEqual(ambiente.impressao(lambda: ["a==1"]), ambiente.impressao(lambda: ["a==1"]))

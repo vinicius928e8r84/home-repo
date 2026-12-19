@@ -8,7 +8,6 @@ PADRAO_DE_MODULO = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 PADRAO_DE_IMPORT = re.compile(r"\bfrom\s+([A-Za-z_][\w.]*)\s+import\s+([\w, ]+)")
 PADRAO_DE_VARIAVEL = re.compile(r"[A-Z][A-Z0-9_]{2,}")
 FUNCOES_DE_IMPORTACAO = {"import_module", "__import__"}
-FUNCOES_DE_AMBIENTE = {"get", "getenv", "pop", "setdefault"}
 EXTENSOES_DE_CAMINHO = (".py", ".sh", ".js", ".mjs", ".cjs", ".ts", ".mts", ".json", ".md", ".yml", ".yaml", ".toml", ".txt")
 PREFIXOS_DE_SISTEMA = ("/tmp", "/usr", "/proc", "/dev", "/sys", "/etc", "/bin", "/lib", "/var", "/opt", "/run")
 LIMITE_DE_ARQUIVOS_DE_PASTA = 400

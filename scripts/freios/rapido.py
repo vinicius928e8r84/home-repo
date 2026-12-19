@@ -134,7 +134,7 @@ def preparar(raiz, pasta_do_registro, versoes=None):
     repo = grafo.Repositorio(arquivos, ler_do_disco(raiz), memoria)
     contexto = {
         "raiz": str(raiz), "repo": repo, "memoria": memoria, "registro": registro.Registro(pasta_do_registro),
-        "digestor": chave.Digestor(str(raiz)), "impressao": ambiente.impressao(versoes),
+        "digestor": chave.Digestor(str(raiz)), "impressao": ambiente.impressao(versoes, raiz=raiz, arquivos=arquivos),
     }
     return contexto, modulos_de_teste(raiz, arquivos)
 
