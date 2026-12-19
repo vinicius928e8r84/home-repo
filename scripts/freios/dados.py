@@ -134,7 +134,7 @@ def _ruido(real, raiz):
     casa = Path.home()
     pastas = {
         "/tmp", "/var/tmp", "/dev", "/proc", "/sys", os.path.realpath(tempfile.gettempdir()), str(casa / ".cache" / "freios"),
-        str(casa / ".cache" / "Microsoft"), str(casa / ".npm"),
+        str(casa / ".cache" / "Microsoft"), str(casa / ".npm"), str(casa / ".pki"),
     }
     return any(real == p or real.startswith(p + "/") for p in pastas)
 
