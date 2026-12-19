@@ -1,5 +1,7 @@
 import numpy as np
 
+from scripts.video.montar import estalo
+
 
 def _rms30(db, janela):
     p = np.power(10.0, np.pad(np.asarray(db, dtype=np.float64), 1, mode="edge") / 10)
@@ -24,7 +26,14 @@ def silencios(f, janela, rt):
         if (j - k) / 100 >= rt.pausa_longa:
             saida.append(((i0 + max(k - 1, 0)) / 100, (i0 + min(j + 1, len(quieto))) / 100))
         k = j
-    return saida
+    forte = float(np.median(fala)) - estalo.ABAIXO_DA_FALA
+    return [(qa, _sem_estalo(f, qb, forte, janela[1])) for qa, qb in saida]
+
+
+def _sem_estalo(f, qb, forte, ate):
+    seguinte = next((w for w in getattr(f, "palavras", None) or () if w["e"] > qb), None)
+    v = estalo.vale(f.db, qb, forte, seguinte)
+    return v[1] if v and v[1] < ate else qb
 
 
 def janela(quieto, rt, medidas):
