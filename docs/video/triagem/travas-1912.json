@@ -1,0 +1,163 @@
+{
+ "nota": "Triagem das travas pedida pelo dono em 19/12 (foco: overthinking e overengineering). É só proposta: nada sai do registro sem o voto dele. reais e falsos contam o que o conferir, o montar ou os achados acusaram nas versões v2 a v5 da parte 1 (e a parte 2 v2, quando dito), conferido contra as notas do dono e a triagem da v4; null é 'nunca rodou numa versão'. O custo é o do grupo inteiro do conferir na v4 (parte-1-v4-conferir.md, 2841 s no total), não o da trava sozinha. As travas dos grupos T1 a T3 estão aqui; as de T4 a T6, em travas-1912-t4-t6.json.",
+ "grupos": {
+  "T1": {
+   "titulo": "Ficam como estão",
+   "porque": "Valem para todo vídeo, custam pouco ou pegaram defeito de verdade. Nada muda.",
+   "proposta": "fica",
+   "travas": [
+    "conferir-compressao",
+    "conferir-volume",
+    "conferir-salto-de-volume",
+    "conferir-sincronia",
+    "conferir-folgas",
+    "conferir-sem-trecho-repetido",
+    "legenda-uma-linha",
+    "fundo-unico",
+    "cursor-no-mapa",
+    "ultima-palavra",
+    "montar-tela-parada",
+    "montar-ritmo-das-pecas",
+    "montar-legenda-uma-linha",
+    "montar-legenda-que-se-le",
+    "montar-legenda-teto-de-largura",
+    "montar-legenda-longe-da-camera",
+    "montar-recorte-interno",
+    "regra-com-trava",
+    "pagina-de-voto",
+    "mapa-de-fala-completo",
+    "ponto-com-tela-aponte-marque",
+    "mapa-em-ingles",
+    "abrir-no-pc-completo",
+    "termo-do-dono-fixo",
+    "termo-explicado-antes",
+    "roteiro-sem-repeticao"
+   ]
+  },
+  "T2": {
+   "titulo": "O conferir repete o montar e só deu alarme falso",
+   "porque": "O montar já mede a mesma regra no plano, com zero alarme falso. No conferir, o classificador de tela e o Whisper erram sempre no mesmo lugar (o logo, a demo, nome próprio).",
+   "proposta": "nota experimental no conferir; o montar continua duro",
+   "travas": [
+    "conferir-troca-de-tela",
+    "conferir-frase-do-roteiro",
+    "tela-parada",
+    "aceleracao-por-trecho"
+   ]
+  },
+  "T3": {
+   "titulo": "Caras ou barulhentas: acusam dezenas, o dono confirma poucas",
+   "porque": "Cada uma acusou de 10 a 65 pontos por versão; o dono confirmou de 0 a 5. Uma lista de 50 que ninguém lê esconde as 2 reais.",
+   "proposta": "nota experimental, com teto de 5 pontos no relatório (os 5 maiores)",
+   "travas": [
+    "revelacao-sem-fantasma",
+    "bloco-trocado-na-pausa",
+    "mapa-e-motion",
+    "corte-seco",
+    "fim-de-take"
+   ]
+  },
+  "T4": {
+   "titulo": "Nunca rodaram numa versão de verdade",
+   "porque": "Saíram 'não medido' na v4 e na v5 (falta a flag ou o dado), ou não têm teste. Não pegaram nada porque nunca olharam.",
+   "proposta": "nota experimental; roda na v6; o que não acusar nada real até a retro da parte 3 sai",
+   "travas": [
+    "conferir-pausa-depois-da-ancora",
+    "nada-some",
+    "animacao-aprovada",
+    "material-presente",
+    "fala-solta-decidida",
+    "take-limpo",
+    "recorte-do-dono",
+    "decisao-do-dono",
+    "fala-reduzida",
+    "ligacoes-marcadas",
+    "palavra-que-erro-tem-dica",
+    "alvos-de-pronuncia",
+    "treino-com-fatias",
+    "treino-frase-uma-linha"
+   ]
+  },
+  "T5": {
+   "titulo": "Feitas para 1 caso que já foi consertado",
+   "porque": "Nasceram de um momento só (a cena 12 que faltou, o 'tions' em 06:13, o logo do PerpetualMiner, um bug do treino). O caso foi consertado; a trava ficou.",
+   "proposta": "sai do registro de travas; vira 1 linha na lista de conferência do worker",
+   "travas": [
+    "cenas-batem",
+    "treino-ouve-frase-por-frase",
+    "pedido-de-roteiro-cita-a-voz",
+    "um-video-so",
+    "visual-da-mencao",
+    "montar-caixa-sem-linha-cortada"
+   ]
+  },
+  "T6": {
+   "titulo": "Uma frase sua, várias travas",
+   "porque": "Uma frase do dono virou de 2 a 6 travas, algumas medindo a mesma coisa duas vezes.",
+   "proposta": "junta: uma trava dura por frase; as outras viram nota experimental dela",
+   "travas": [
+    "montar-recorte-por-dentro",
+    "paleta-do-mapa",
+    "mapa-contraste",
+    "mapa-fundo-do-motion",
+    "mapa-traco-e-letra",
+    "mapa-sem-barra-lateral",
+    "etiqueta-arredondada",
+    "quadro-tela-cheia",
+    "fundo-de-borda-a-borda",
+    "mapa-ocupacao-minima",
+    "peca-fora-da-camera",
+    "canto-da-camera-livre",
+    "peca-do-mapa-tem-fala",
+    "um-passo-por-revelacao",
+    "passo-novo-por-ponto",
+    "mapa-sem-fantasma",
+    "voz-do-roteiro",
+    "perfil-de-voz",
+    "rodadas-do-roteiro",
+    "rodada-nasce-do-audio",
+    "roteiro-passa-antes-do-dono",
+    "comentario-de-roteiro-vira-candidata",
+    "faixa-duas-linhas",
+    "faixa-legivel"
+   ]
+  }
+ },
+ "travas": [
+  {"trava": "conferir-compressao", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "grupo compressao do conferir: 2 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "passou v3, v4, v5"},
+  {"trava": "conferir-volume", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "grupo som do conferir: 70 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "passou v3, v4, v5"},
+  {"trava": "conferir-salto-de-volume", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "grupo som do conferir: 70 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "passou v3-v5; o salto de 6:02 da v5 era tom de sala, pego pelo bloco-trocado"},
+  {"trava": "conferir-sincronia", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "grupo sincronia do conferir: 119 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "passou v3-v5; erro raro e caro, fica"},
+  {"trava": "conferir-folgas", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 10, "falsos_v2_v5": 0, "custo": "grupo regras do conferir: 608 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "v3: 10 começos sem folga (0,00 a 0,12 s), consertados na v4"},
+  {"trava": "conferir-sem-trecho-repetido", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "grupo estilo do conferir: 112 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "passou v3-v5; deixou passar 'the tree, the tree' (v5 item 3): só olha 7 palavras"},
+  {"trava": "legenda-uma-linha", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 31, "falsos_v2_v5": 0, "custo": "grupo estilo do conferir: 112 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "v3: 31 blocos em 2 linhas, a sua regra de 17/12"},
+  {"trava": "fundo-unico", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 7, "falsos_v2_v5": 2, "custo": "grupo fundo do conferir: 627 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "v3: 5 de 15 regiões nos seus pontos (0:47, 1:18, 2:05, 2:36, 2:55); 02:32-02:38 na v4 e na v5 (o seu 2:37); 00:14 é a demo nas duas"},
+  {"trava": "cursor-no-mapa", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 1, "falsos_v2_v5": 0, "custo": "grupo revelacao do conferir: 520 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "v3: cursor 252 s no mapa; 0 na v4 e na v5"},
+  {"trava": "ultima-palavra", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 4, "falsos_v2_v5": 8, "custo": "grupo regras do conferir: 608 s na v4", "grupo": "T1", "proposta": "fica", "evidencia": "v2: o 'on' cortado; parte 2 v2: 4 reais, 8 falsos, 39 duvidosos"},
+  {"trava": "montar-tela-parada", "onde": "montar", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "montar regras: lê só o plano", "grupo": "T1", "proposta": "fica", "evidencia": "montar regras: 0 violações v3-v5 (guarda o plano)"},
+  {"trava": "montar-ritmo-das-pecas", "onde": "montar", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "montar regras: lê só o plano", "grupo": "T1", "proposta": "fica", "evidencia": "0 violações v3-v5"},
+  {"trava": "montar-legenda-uma-linha", "onde": "montar", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "montar regras: lê só o plano", "grupo": "T1", "proposta": "fica", "evidencia": "guarda o plano; o conferir confirma"},
+  {"trava": "montar-legenda-que-se-le", "onde": "montar", "alcance": "geral", "reais_v2_v5": 2, "falsos_v2_v5": 0, "custo": "montar regras: lê só o plano", "grupo": "T1", "proposta": "fica", "evidencia": "v3: 2 blocos com duração negativa"},
+  {"trava": "montar-legenda-teto-de-largura", "onde": "montar", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "montar regras: lê só o plano", "grupo": "T1", "proposta": "fica", "evidencia": "nasceu da v5 (itens 1 e 2); ainda não rodou numa versão"},
+  {"trava": "montar-legenda-longe-da-camera", "onde": "montar", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "montar regras: lê só o plano", "grupo": "T1", "proposta": "fica", "evidencia": "nasceu da v5 (item 2); ainda não rodou numa versão"},
+  {"trava": "montar-recorte-interno", "onde": "montar", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "montar regras: lê só o plano", "grupo": "T1", "proposta": "fica", "evidencia": "v3-v5: o recorte de 'is that the, the' passou"},
+  {"trava": "regra-com-trava", "onde": "CI", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "teste do CI", "grupo": "T1", "proposta": "fica", "evidencia": "teste do CI; é o que mantém o registro inteiro"},
+  {"trava": "pagina-de-voto", "onde": "votar", "alcance": "geral", "reais_v2_v5": 1, "falsos_v2_v5": 0, "custo": "votar: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "16/12: a página que escondia o resumo"},
+  {"trava": "mapa-de-fala-completo", "onde": "antes", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "texto: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "roda no mapa de fala, não no vídeo"},
+  {"trava": "ponto-com-tela-aponte-marque", "onde": "antes", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "texto: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "roda no mapa de fala"},
+  {"trava": "mapa-em-ingles", "onde": "antes", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "texto: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "roda no mapa e na faixa"},
+  {"trava": "abrir-no-pc-completo", "onde": "antes", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "texto: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "roda antes da gravação"},
+  {"trava": "termo-do-dono-fixo", "onde": "antes", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "texto: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "lista dos seus termos (language, não words)"},
+  {"trava": "termo-explicado-antes", "onde": "antes", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "texto: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "roda no roteiro"},
+  {"trava": "roteiro-sem-repeticao", "onde": "antes", "alcance": "geral", "reais_v2_v5": null, "falsos_v2_v5": null, "custo": "texto: segundos", "grupo": "T1", "proposta": "fica", "evidencia": "roda no roteiro"},
+  {"trava": "conferir-troca-de-tela", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 3, "custo": "grupo regras do conferir: 608 s na v4", "grupo": "T2", "proposta": "nota experimental no conferir; o montar continua duro", "evidencia": "v3, v4, v5: o mesmo ponto, o logo que escurece a câmera (00:07 a 00:10); montar regra 1: 0"},
+  {"trava": "conferir-frase-do-roteiro", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 2, "custo": "grupo regras do conferir: 608 s na v4", "grupo": "T2", "proposta": "nota experimental no conferir; o montar continua duro", "evidencia": "v4 e v5: o Whisper ouviu 'merch FK'; v3: 1 não confirmado; montar regra 2 dá a mesma lista sem o erro"},
+  {"trava": "tela-parada", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 2, "custo": "grupo estilo do conferir: 112 s na v4", "grupo": "T2", "proposta": "nota experimental no conferir; o montar continua duro", "evidencia": "v4 e v5: a demo conta como mapa; montar regras 4 e 5: 0"},
+  {"trava": "aceleracao-por-trecho", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": 0, "custo": "grupo fala do conferir: 778 s na v4", "grupo": "T2", "proposta": "nota experimental no conferir; o montar continua duro", "evidencia": "passou v4 e v5; o grupo fala custa 778 s e 4 GB; montar regra 6 mede o mesmo no plano"},
+  {"trava": "revelacao-sem-fantasma", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 3, "falsos_v2_v5": null, "custo": "grupo revelacao do conferir: 520 s na v4", "grupo": "T3", "proposta": "nota experimental, com teto de 5 pontos no relatório (os 5 maiores)", "evidencia": "v3 64, v4 65, v5 53 pontos; acertou 2:05 e 2:36 da v3; nenhum dos seus 2 da v5 (1:55, 2:37); a v4 diz que a maior parte é a área apagada do padrão"},
+  {"trava": "bloco-trocado-na-pausa", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 2, "falsos_v2_v5": null, "custo": "grupo regras do conferir: 608 s na v4", "grupo": "T3", "proposta": "nota experimental, com teto de 5 pontos no relatório (os 5 maiores)", "evidencia": "v4 45, v5 44 pontos; acertou o 5:34 e o 6:02 da v5; 42 sem confirmação"},
+  {"trava": "mapa-e-motion", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 0, "falsos_v2_v5": null, "custo": "grupo estilo do conferir: 112 s na v4", "grupo": "T3", "proposta": "nota experimental, com teto de 5 pontos no relatório (os 5 maiores)", "evidencia": "v4 7, v5 5 pontos; você não reclamou disso na v4 nem na v5"},
+  {"trava": "corte-seco", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 1, "falsos_v2_v5": null, "custo": "grupo som do conferir: 70 s na v4", "grupo": "T3", "proposta": "nota experimental, com teto de 5 pontos no relatório (os 5 maiores)", "evidencia": "v3 33 pontos; você ouviu 1 (04:46); v4 0"},
+  {"trava": "fim-de-take", "onde": "conferir", "alcance": "geral", "reais_v2_v5": 5, "falsos_v2_v5": 5, "custo": "não rodou na v4 nem na v5", "grupo": "T3", "proposta": "nota experimental, com teto de 5 pontos no relatório (os 5 maiores)", "evidencia": "v3: 10 pontos, 5 falsos; não rodou na v5, onde você viu o olhar de lado no fim (item 11)"}
+ ]
+}

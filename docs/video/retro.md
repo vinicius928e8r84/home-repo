@@ -32,6 +32,20 @@ Três números da parte ao lado dos da anterior: o tempo do dono por minuto pron
 
 A retro de um comentário do dono traz mais três números: quantos pontos viraram trava por código, quantos viraram só regra de estilo e quantos ficam só com o olho e o ouvido dele. O alvo é o máximo no primeiro.
 
+## Os números da volta
+
+Desde a retro da parte 2 (19/12), cada volta mede também, por comando:
+
+- **a gravação**, com `observar gravacao`: tomadas por frase, % de tomadas usáveis, minutos gravados por minuto do vídeo final e tropeços por minuto;
+- **o ciclo**, com `observar ciclo`: das notas do dono à versão seguinte à vista dele, por etapa, e as 3 maiores esperas. O alvo é de 1 a 2 horas;
+- **o fluxo**, com `observar fluxo`: cada PR de vídeo nas seis etapas do dono (implementar, revisar, consertar, provar, consertar, mesclar), as esperas entre elas e os desvios: segunda revisão, PR nova para o conserto e espera do chief de 15 min ou mais.
+
+Na retro da parte 2, as 50 PRs de vídeo mescladas desde 15/12 gastaram 31% do tempo implementando, 21% esperando o chief, 17% revisando, 12% consertando, 10% provando e mesclando e 9% na fila do crew. 29 delas tiveram segunda revisão, e só 11 seguiram o fluxo sem desvio.
+
+A mesma retro mediu as 79 travas: se valem para muitos casos, quantas vezes reprovaram um defeito de verdade, quantos alarmes falsos deram e quanto custam. O resultado e a proposta por grupo estão em [`triagem/travas-1912.md`](triagem/travas-1912.md). Nenhuma trava muda sem o voto do dono.
+
+A tabela de cada versão fica em `docs/video/ciclos/parte-N.json`, escrita pelo chief quando a versão chega ao dono. Os comandos estão em [`registro.md`](registro.md).
+
 ## Uma mudança por volta
 
 Fora as travas novas, a parte seguinte muda uma coisa só, com a medida que vai julgá-la.
