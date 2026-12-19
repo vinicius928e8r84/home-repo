@@ -68,8 +68,6 @@ def main(argv=None):
     cenas = roteiro_cenas.ler(argumentos.roteiro)
     entradas = glossario(argumentos)
     achados, experimentais = separar(cenas, entradas, roteiro_mapa.ler_passos(mapa), argumentos.passo)
-    if not argumentos.mapa:
-        sys.stdout.write(f"sem --mapa: usando o mapa da série de código, {os.path.relpath(mapa)} (para outro tema, passe --mapa)\n")
     sys.stdout.write(f"{len(roteiro_cenas.frases_de(cenas))} frases; {len(entradas)} termos no glossário; ACUSAÇÕES: {len(achados)}\n")
     sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in achados))
     if experimentais:
@@ -77,6 +75,8 @@ def main(argv=None):
         sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in experimentais))
     if not roteiro_sintaxe.disponivel():
         sys.stdout.write("spaCy ou en_core_web_sm ausente: quem-faz e exemplo-concreto não rodaram (pip install -r scripts/video/requirements-montar.txt)\n")
+    if not argumentos.mapa:
+        sys.stdout.write(f"sem --mapa: usando o mapa da série de código, {os.path.relpath(mapa)} (para outro tema, passe --mapa)\n")
     return 1 if achados else 0
 
 

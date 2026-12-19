@@ -103,7 +103,10 @@ class ACena12DoDono(unittest.TestCase):
         self.assertEqual(sorted(regras_da_saida(experimental)), sorted([("c12-p1-f4", "quem-faz"), ("c12-p2-f1", "quem-faz"), ("c12-p3-f1", "exemplo-concreto"), ("c12-p3-f2", "fecho-sem-o-proximo")]))
 
     def test_a_final_passa_em_todas(self):
-        self.assertEqual(rodar(FINAL), (0, "10 frases; 4 termos no glossário; ACUSAÇÕES: 0\n"))
+        codigo, texto = rodar(FINAL)
+        self.assertEqual(codigo, 0)
+        self.assertTrue(texto.startswith("10 frases; 4 termos no glossário; ACUSAÇÕES: 0\n"))
+        self.assertIn("sem --mapa: usando o mapa da série de código", texto)
 
     def test_o_passo_pode_vir_do_argumento_e_o_mapa_do_outro_arquivo(self):
         self.assertEqual(rodar(FINAL, "--passo", "2")[0], 0)
