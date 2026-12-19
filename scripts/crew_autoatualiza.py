@@ -65,7 +65,7 @@ def resolver(pasta, arquivos, uniao):
     return True
 
 
-def tentar(caminho, pr, base, uniao, enviar):
+def tentar(caminho, pr, base, enviar):
     ramo = pr["headRefName"]
     if git(caminho, "fetch", "origin", ramo, base)[0] != 0:
         return "sem_ramo", []
@@ -77,7 +77,7 @@ def tentar(caminho, pr, base, uniao, enviar):
         codigo, _ = git(pasta, "merge", "--no-edit", "origin/%s" % base)
         if codigo != 0:
             presos = git(pasta, "diff", "--name-only", "--diff-filter=U")[1].split()
-            if not resolver(pasta, presos, uniao):
+            if not resolver(pasta, presos, crew.load("autoatualiza.json").get("uniao", [])):
                 return "conflito", presos
             if git(pasta, "commit", "--no-edit")[0] != 0:
                 return "conflito", presos
@@ -104,6 +104,30 @@ def repos_com_clone():
             yield repo, caminho, dados.get("default_branch", "main")
 
 
+def pendentes(repo, caminho, base):
+    prs = em_conflito(caminho)
+    fetch = git(caminho, "fetch", "origin", base)
+    if fetch[0] != 0:
+        raise Fail("git", fetch[1])
+    return git(caminho, "rev-parse", "origin/%s" % base)[1], prs
+
+
+def tratar(repo, caminho, base, enviar, tentativas):
+    alvo, prs = pendentes(repo, caminho, base)
+    feito = []
+    for pr in prs:
+        chave = "%s#%d" % (repo, pr["number"])
+        if enviar and tentativas.get(chave) == alvo:
+            continue
+        resultado, arquivos = tentar(caminho, pr, base, enviar)
+        feito.append((chave, resultado, arquivos))
+        if enviar:
+            tentativas[chave] = alvo
+        if enviar and resultado == "conflito":
+            escalar(repo, caminho, pr, arquivos)
+    return feito
+
+
 def rodada(agora=None, enviar=True):
     agora = time.time() if agora is None else agora
     estado = crew.file_state(arquivo())
@@ -111,29 +135,12 @@ def rodada(agora=None, enviar=True):
         return None
     estado["t"] = agora
     tentativas = estado.setdefault("tentativas", {})
-    uniao = crew.load("autoatualiza.json").get("uniao", [])
     feito, erros = [], []
     for repo, caminho, base in repos_com_clone():
         try:
-            prs = em_conflito(caminho)
-            fetch = git(caminho, "fetch", "origin", base)
-            if fetch[0] != 0:
-                raise Fail("git", fetch[1])
+            feito += tratar(repo, caminho, base, enviar, tentativas)
         except (Fail, ValueError) as e:
             erros.append("%s: %s" % (repo, getattr(e, "error", e)))
-            continue
-        alvo = git(caminho, "rev-parse", "origin/%s" % base)[1]
-        for pr in prs:
-            chave = "%s#%d" % (repo, pr["number"])
-            if enviar and tentativas.get(chave) == alvo:
-                continue
-            resultado, arquivos = tentar(caminho, pr, base, uniao, enviar)
-            feito.append((chave, resultado, arquivos))
-            if not enviar:
-                continue
-            tentativas[chave] = alvo
-            if resultado == "conflito":
-                escalar(repo, caminho, pr, arquivos)
     if enviar:
         os.makedirs(crew.STATE, exist_ok=True)
         crew.write_text(arquivo(), json.dumps(estado))
