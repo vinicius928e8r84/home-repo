@@ -48,6 +48,7 @@ class Velocidade(unittest.TestCase):
         self.assertEqual(len(aceleracao.degraus_altos(vels(1.09, 1.20), 0.08, 1.09, {1})), 1)
         self.assertEqual(len(aceleracao.degraus_altos(vels(1.0, 1.20), 0.08, 1.09, {1})), 1)
 
+    @exige_numpy
     def test_mutante_a_parte_julga_o_degrau_com_o_piso_do_padrao(self):
         from scripts.video.montar import aceleracao
         P = _P(1.0, 1.09, ppms=(190, 100), cenas=(1, 1))
@@ -55,6 +56,7 @@ class Velocidade(unittest.TestCase):
         P.pd.ritmo.velocidade = 1.0
         self.assertEqual(len(aceleracao.julgar_a_parte(P, aceleracao.velocidades(P))), 1)
 
+    @exige_numpy
     def test_mutante_o_degrau_largo_so_vale_para_o_trecho_que_desceu_com_motivo(self):
         from scripts.video.montar import aceleracao
         P = _P(1.0, 1.09, ppms=(100, 100), cenas=(1, 1))
@@ -109,6 +111,7 @@ class Velocidade(unittest.TestCase):
         self.assertEqual(aceleracao.mediana_alta([], 1.12), [])
 
 
+@exige_numpy
 class PisoDaVelocidade(unittest.TestCase):
     def julgar(self, velocidade, ppm):
         from scripts.video.montar import aceleracao

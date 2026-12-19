@@ -1,7 +1,5 @@
 from statistics import median
 
-from scripts.video.montar import ritmo
-
 
 def velocidades(P):
     base = P.pd.ritmo.velocidade
@@ -25,17 +23,18 @@ def mediana_alta(vels, mediana):
     return [f"a mediana dos {len(vels)} trechos é {m:.2f} vez a gravação; a base só pode ser um pouco mais rápida (até {mediana:.2f}), o teto vale só onde a fala cabe"]
 
 
-def _degrau_permitido(a, b, degrau, piso, desceram):
-    descidas = [piso - x[2] for x in (a, b) if x[0] in desceram]
-    return max([degrau, *descidas]) if piso is not None else degrau
+def _degrau_permitido(a, b, degrau, folgas):
+    return max(degrau, folgas.get(a[0], 0.0), folgas.get(b[0], 0.0))
 
 
 def degraus_altos(vels, degrau, piso=None, desceram=()):
-    return [f"trechos {a[0]} e {b[0]} (cena {a[1]}): a velocidade pula de {a[2]:.2f} para {b[2]:.2f}, degrau de {abs(b[2] - a[2]):.2f}, máximo {_degrau_permitido(a, b, degrau, piso, desceram):.2f} dentro da cena"
-            for a, b in zip(vels, vels[1:]) if a[1] == b[1] and abs(b[2] - a[2]) > _degrau_permitido(a, b, degrau, piso, desceram) + 1e-9]
+    folgas = {} if piso is None else {n: piso - v for n, _, v in vels if n in desceram}
+    return [f"trechos {a[0]} e {b[0]} (cena {a[1]}): a velocidade pula de {a[2]:.2f} para {b[2]:.2f}, degrau de {abs(b[2] - a[2]):.2f}, máximo {_degrau_permitido(a, b, degrau, folgas):.2f} dentro da cena"
+            for a, b in zip(vels, vels[1:]) if a[1] == b[1] and abs(b[2] - a[2]) > _degrau_permitido(a, b, degrau, folgas) + 1e-9]
 
 
 def desceram_com_motivo(P, vels):
+    from scripts.video.montar import ritmo
     base = P.pd.ritmo.velocidade
     return {n for (n, _, v), m in zip(vels, ritmo.velocidades_minimas(P)) if m < base - 1e-9 and m - 1e-9 <= v < base - 1e-9}
 
@@ -45,6 +44,7 @@ def julgar(vels, teto, mediana, degrau=None):
 
 
 def julgar_a_parte(P, vels):
+    from scripts.video.montar import ritmo
     teto, mediana, degrau = limites(P)
     return (acima_do_teto(vels, teto) + ritmo.abaixo_do_piso(P, [v for _, _, v in vels]) + mediana_alta(vels, mediana)
             + degraus_altos(vels, degrau, P.pd.ritmo.velocidade, desceram_com_motivo(P, vels)))
@@ -58,6 +58,7 @@ def resumo(vels):
 
 
 def regra_aceleracao(P):
+    from scripts.video.montar import ritmo
     teto, mediana, degrau = limites(P)
     vels = velocidades(P)
     base, desceram = P.pd.ritmo.velocidade, desceram_com_motivo(P, vels)
