@@ -52,25 +52,36 @@ def _whisper_do_clip(caminho):
         return []
 
 
-def _defeitos_da_fatia(frase, fatia, pasta, sinal_da_frase, sinal):
+def _defeitos_da_fatia(frase, fatia, medir):
     ps = frase["palavras"]
     nome = f"fatia {fatia['de']}-{fatia['ate']} ('{' '.join(p['t'] for p in ps[fatia['de']:fatia['ate']])}')"
-    if fatia.get("audio"):
+    return [f"{nome}: {d}" for d in medir(fatia)]
+
+
+def _medidor(frase, pasta, sinal):
+    sinal_da_frase = sinal(os.path.join(pasta, frase["audio"]))
+    whisper = frase["whisper"]
+    mediana = fatias_corte.mediana_da_fala(sinal_da_frase, whisper)
+
+    def proprio(fatia):
         caminho = os.path.join(pasta, fatia["audio"])
         if not os.path.isfile(caminho):
-            return [f"{nome}: o áudio próprio {fatia['audio']} não existe"]
-        whisper = _whisper_do_clip(caminho)
-        if not whisper:
-            return [f"{nome}: o áudio próprio ainda não passou pelo Whisper (rode fatias_whisper)"]
-        return [f"{nome}: {d}" for d in fatias_corte.defeitos_do_audio_proprio(whisper, sinal(caminho))]
-    mediana = fatias_corte.mediana_da_fala(sinal_da_frase, frase["whisper"])
-    defeitos = []
-    for lado, t in (("começo", fatia["ini"]), ("fim", fatia["fim"])):
-        defeitos += [f"{nome}: o corte do {lado} em {t:.3f} s {d}" for d in fatias_corte.defeitos_do_corte(frase["whisper"], sinal_da_frase, mediana, t)]
-    return defeitos
+            return [f"o áudio próprio {fatia['audio']} não existe"]
+        do_clip = _whisper_do_clip(caminho)
+        if not do_clip:
+            return ["o áudio próprio ainda não passou pelo Whisper (rode fatias_whisper)"]
+        return fatias_corte.defeitos_do_audio_proprio(do_clip, sinal(caminho))
+
+    def cortada(fatia):
+        achados = []
+        for lado, t in (("começo", fatia["ini"]), ("fim", fatia["fim"])):
+            achados += [f"o corte do {lado} em {t:.3f} s {d}" for d in fatias_corte.defeitos_do_corte(whisper, sinal_da_frase, mediana, t)]
+        return achados
+
+    return lambda fatia: proprio(fatia) if fatia.get("audio") else cortada(fatia)
 
 
-def _defeitos_da_frase(frase, pasta, sinal):
+def _defeitos_dos_dados(frase, pasta):
     audio_do_modelo = frase.get("audio")
     if not audio_do_modelo or not os.path.isfile(os.path.join(pasta, audio_do_modelo)):
         return ["sem o áudio modelo"]
@@ -78,19 +89,19 @@ def _defeitos_da_frase(frase, pasta, sinal):
         return ["sem o tempo de cada palavra"]
     if len(frase["palavras"]) != len(frase["texto"].split()):
         return ["o tempo das palavras não bate com o texto"]
-    defeitos = _defeitos_do_tempo(frase)
-    if defeitos:
-        return defeitos
     if not frase.get("whisper"):
         return ["sem o tempo do Whisper desta tomada (rode python -m scripts.video.fatias_whisper dados.json)"]
-    fatias = frase.get("fatias")
-    if not fatias:
-        return ["sem as fatias gravadas (rode fatias --gravar)"]
+    return _defeitos_do_tempo(frase) or ([] if frase.get("fatias") else ["sem as fatias gravadas (rode fatias --gravar)"])
+
+
+def _defeitos_da_frase(frase, pasta, sinal):
+    defeitos = _defeitos_dos_dados(frase, pasta)
+    if defeitos:
+        return defeitos
+    fatias = frase["fatias"]
     defeitos = [f"sem a fatia {n} ({nome})" for n, nome, chave in ((3, "bloco", "bloco"), (5, "palavras fortes", "fortes")) if not fatias.get(chave)]
-    sinal_da_frase = sinal(os.path.join(pasta, audio_do_modelo))
-    for grupo in fatias.values():
-        for fatia in grupo:
-            defeitos += _defeitos_da_fatia(frase, fatia, pasta, sinal_da_frase, sinal)
+    medir = _medidor(frase, pasta, sinal)
+    defeitos += [d for grupo in fatias.values() for fatia in grupo for d in _defeitos_da_fatia(frase, fatia, medir)]
     jeitos = frase.get("jeitos") or {}
     defeitos += [f"sem o jeito {j} (fatia 6)" for j in JEITOS if not (jeitos.get(j) and os.path.isfile(os.path.join(pasta, jeitos[j])))]
     return list(dict.fromkeys(defeitos))
@@ -128,14 +139,15 @@ def _sintese(dados, pasta, sinal):
         raise fatias_sintese.ErroDeSintese("o dados.json não diz a voz e a velocidade do áudio modelo (campos voz e velocidade)")
 
     def sintese(texto):
-        relativo = fatias_sintese.sintetizar(texto, pasta, voz_do_treino, velocidade)
+        relativo = fatias_sintese.sintetizar(texto, pasta, (voz_do_treino, velocidade))
         clip = sinal(os.path.join(pasta, relativo))
         return relativo, round(len(clip[0]) / clip[1], 3)
 
     return sintese
 
 
-def preparar(dados, pasta, refazer, gravar, sintetizar, sinal=None):
+def preparar(dados, pasta, opcoes, sinal=None):
+    refazer, gravar, sintetizar = opcoes
     sinal = sinal or fatias_corte.sinal_do_audio
     sintese = _sintese(dados, pasta, sinal) if sintetizar else None
     for _, frase in _frases(dados):
@@ -177,7 +189,7 @@ def main(argv=None):
     pasta = os.path.dirname(os.path.abspath(argumentos.dados))
     try:
         if argumentos.gravar or argumentos.refazer_cortes:
-            preparar(dados, pasta, argumentos.refazer_cortes, argumentos.gravar, argumentos.sintetizar)
+            preparar(dados, pasta, (argumentos.refazer_cortes, argumentos.gravar, argumentos.sintetizar))
             with open(argumentos.dados, "w", encoding="utf-8") as arquivo:
                 json.dump(dados, arquivo, ensure_ascii=False)
         achados = conferir(dados, esperadas, pasta)

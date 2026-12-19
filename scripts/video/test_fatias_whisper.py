@@ -78,7 +78,7 @@ class Whisper(unittest.TestCase):
         dados = {"cenas": [{"cena": 1, "pontos": [{"frases": [{"audio": "a.mp3", "whisper": [{"t": "x", "inicio": 0, "fim": 1}]}]}]}]}
         with mock.patch.object(fatias_whisper, "medir_frase", return_value=[{"t": "y", "inicio": 0, "fim": 1}]):
             self.assertEqual(fatias_whisper.medir(dados, pasta, None), 0)
-            self.assertEqual(fatias_whisper.medir(dados, pasta, None, refazer=True), 1)
+            self.assertEqual(fatias_whisper.medir(dados, pasta, None, (True, None)), 1)
         self.assertEqual(dados["cenas"][0]["pontos"][0]["frases"][0]["whisper"][0]["t"], "y")
 
     def test_clip_proprio_ganha_o_whisper_no_json_ao_lado(self):

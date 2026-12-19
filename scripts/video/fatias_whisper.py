@@ -101,7 +101,8 @@ def medir_clips(dados, pasta, motor, refazer=False):
     return len(faltam)
 
 
-def medir(dados, pasta, motor, refazer=False, gravar=None):
+def medir(dados, pasta, motor, opcoes=(False, None)):
+    refazer, gravar = opcoes
     feitas = 0
     for frase in _frases(dados):
         if frase.get("whisper") and not refazer:
@@ -128,7 +129,7 @@ def rodar_aqui(caminho, refazer):
     with open(caminho, encoding="utf-8") as arquivo:
         dados = json.load(arquivo)
     motor = transcricao.carregar_modelo(MAXIMO_DE_THREADS)
-    feitas = medir(dados, os.path.dirname(os.path.abspath(caminho)), motor, refazer, lambda d: guardar(caminho, d))
+    feitas = medir(dados, os.path.dirname(os.path.abspath(caminho)), motor, (refazer, lambda d: guardar(caminho, d)))
     sys.stdout.write(f"{feitas} áudios medidos pelo Whisper\n")
     return 0
 

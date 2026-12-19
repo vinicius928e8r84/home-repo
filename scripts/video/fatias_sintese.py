@@ -26,7 +26,8 @@ async def _gravar(texto, voz, velocidade, destino):
     _escrever(destino, b"".join(dados))
 
 
-def sintetizar(texto, pasta, voz, velocidade, gravar=None):
+def sintetizar(texto, pasta, falante, gravar=None):
+    voz, velocidade = falante
     gravar = gravar or (lambda t, v, r, d: asyncio.run(_gravar(t, v, r, d)))
     relativo = f"{PASTA}/{nome_do_cache(texto, voz, velocidade)}.mp3"
     destino = os.path.join(pasta, relativo)

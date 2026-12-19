@@ -197,8 +197,8 @@ class Fatias(unittest.TestCase):
         del sem_fatias["fatias"]
         pedidos = []
 
-        def sintetizar(texto, pasta, voz, velocidade):
-            pedidos.append((texto, voz, velocidade))
+        def sintetizar(texto, pasta, falante):
+            pedidos.append((texto, falante))
             tocar(os.path.join(pasta, "voz/fatias/y.mp3"))
             return "voz/fatias/y.mp3"
 
@@ -213,7 +213,7 @@ class Fatias(unittest.TestCase):
         com_audio = [(f["de"], f["ate"]) for g in gravado.values() for f in g if f.get("audio")]
         self.assertEqual(sorted(com_audio)[:2], [(1, 2), (2, 3)])
         self.assertNotIn((0, 1), com_audio)
-        self.assertEqual(pedidos[0][1:], ("en-US-AndrewNeural", "-20%"))
+        self.assertEqual(pedidos[0][1], ("en-US-AndrewNeural", "-20%"))
 
 
 @unittest.skipUnless(os.path.isfile("/home/factory/video-dados/treino-v2/dados.json"), "dados reais só existem na VPS")

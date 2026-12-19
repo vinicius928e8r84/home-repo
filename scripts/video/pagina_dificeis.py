@@ -26,15 +26,22 @@ DESCARTADAS = (
 )
 
 
+def _com_dica(item):
+    return isinstance(item, dict) and item.get("word") and item.get("respell")
+
+
+def _ditas(mapa):
+    for cena in mapa:
+        itens = [i for ponto in cena.get("pontos", []) for i in (ponto.get("en") or {}).get("say") or []]
+        yield from ((cena["cena"], i) for i in itens if _com_dica(i))
+
+
 def dicas_do_mapa(mapa):
     achadas = {}
-    for cena in mapa:
-        for ponto in cena.get("pontos", []):
-            for item in (ponto.get("en") or {}).get("say") or []:
-                if isinstance(item, dict) and item.get("word") and item.get("respell"):
-                    dica = achadas.setdefault(item["word"], {"respell": item["respell"], "ipa": item.get("ipa", ""), "tip": item.get("tip", ""), "cenas": []})
-                    if cena["cena"] not in dica["cenas"]:
-                        dica["cenas"].append(cena["cena"])
+    for numero, item in _ditas(mapa):
+        dica = achadas.setdefault(item["word"], {"respell": item["respell"], "ipa": item.get("ipa", ""), "tip": item.get("tip", ""), "cenas": []})
+        if numero not in dica["cenas"]:
+            dica["cenas"].append(numero)
     return achadas
 
 
