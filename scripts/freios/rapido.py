@@ -5,9 +5,10 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from scripts.freios import ambiente, chave, dados, executor, grafo, registro
+from scripts.freios import ambiente, chave, dados, executor, grafo, rastro, registro
 
 PADRAO_DE_TESTE = "test"
+SUBPROCESSOS = {"subprocess", "multiprocessing"}
 
 
 @dataclass
@@ -103,7 +104,8 @@ def registrar_aprovacao(contexto, resultado, fechamento):
     if gravacao is None:
         return "sem gravação do que o teste leu"
     antes = {a: contexto["digestor"].arquivo(a) for a in fechamento.arquivos}
-    novos = dados.dados_da_gravacao(raiz, contexto["repo"], gravacao, fechamento)
+    eventos = rastro.ler(resultado.rastro, raiz) if resultado.rastreado else None
+    novos = dados.dados_da_gravacao(raiz, contexto["repo"], gravacao, fechamento, eventos)
     agora = chave.Digestor(raiz)
     if any(agora.arquivo(a) != h for a, h in antes.items()):
         return "um arquivo mudou durante a execução"
@@ -113,9 +115,15 @@ def registrar_aprovacao(contexto, resultado, fechamento):
     return novos.sempre[0] if novos.sempre else None
 
 
+def usa_subprocesso(repo, fechamento):
+    return any(m.split(".")[0] in SUBPROCESSOS for a in fechamento.arquivos if a.endswith(".py") for m in repo.analise(a).modulos)
+
+
 def processar(contexto, decisoes, opcoes):
     relatorio = Relatorio(do_cache=[d.modulo for d in decisoes if not d.motivo])
     pendentes = {d.modulo: d for d in decisoes if d.motivo}
+    suspeitos = {m for m, d in pendentes.items() if usa_subprocesso(contexto["repo"], d.fechamento)}
+    opcoes = {**opcoes, "rastrear": suspeitos}
     for resultado in executor.rodar_todos(contexto["raiz"], list(pendentes), opcoes):
         relatorio.rodados.append(resultado.modulo)
         if resultado.passou:

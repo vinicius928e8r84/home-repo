@@ -97,6 +97,36 @@ class TesteDoExecutor(unittest.TestCase):
         self.assertEqual(ambiente["PYTHONPATH"].split(os.pathsep), [str(executor.RAIZ_DAS_FERRAMENTAS), "/antigo"])
 
 
+class TesteDoRastreio(unittest.TestCase):
+    def resultado(self, passou, rastreado):
+        return executor.Resultado("m.py", passou, "", 1.0, "", "/tmp/x/gravacao.json", "/tmp/x/rastro.txt", rastreado)
+
+    def test_falha_so_com_o_strace_roda_de_novo_sem_ele_e_o_resultado_vale(self):
+        with mock.patch.object(executor, "strace_disponivel", return_value=True), mock.patch.object(
+            executor, "rodar_modulo", side_effect=[self.resultado(False, True), self.resultado(True, False)],
+        ) as rodar:
+            resultado = executor.rodar_com_rastro("/r", "m.py", 5, True)
+        self.assertTrue(resultado.passou)
+        self.assertFalse(resultado.rastreado)
+        self.assertEqual([c.args[3] for c in rodar.call_args_list], [True, False])
+
+    def test_falha_de_verdade_continua_falha(self):
+        with mock.patch.object(executor, "strace_disponivel", return_value=True), mock.patch.object(
+            executor, "rodar_modulo", side_effect=[self.resultado(False, True), self.resultado(False, False)],
+        ):
+            self.assertFalse(executor.rodar_com_rastro("/r", "m.py", 5, True).passou)
+
+    def test_modulo_que_nao_inicia_subprocesso_e_nao_e_rastreado(self):
+        pasta = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(pasta, ignore_errors=True))
+        Path(pasta, "pkg").mkdir()
+        Path(pasta, "pkg", "__init__.py").write_text("")
+        Path(pasta, "pkg", "test_x.py").write_text(PASSA)
+        resultado = executor.rodar_com_rastro(pasta, "pkg/test_x.py", 60, False)
+        self.assertTrue(resultado.passou)
+        self.assertFalse(resultado.rastreado)
+
+
 class TesteDaContencao(unittest.TestCase):
     def test_com_systemd_o_comando_limita_a_memoria_e_baixa_a_prioridade(self):
         with mock.patch.object(executor, "systemd_disponivel", return_value=True):

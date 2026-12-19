@@ -80,6 +80,7 @@ def parte_dos_dados(entrada):
     digestor, dados = entrada.digestor, entrada.dados
     partes = {f"arquivo:{a}": digestor.arquivo(a) for a in sorted(dados.arquivos)}
     partes.update({f"pasta:{p}": digestor.pasta(p) for p in sorted(dados.pastas)})
+    partes.update({f"ausente:{a}": digestor.existe(a) for a in sorted(dados.ausentes)})
     fora = dados.absolutos | set(entrada.fechamento.absolutos)
     partes.update({f"fora:{a}": digestor.externo(a) for a in sorted(fora)})
     return partes

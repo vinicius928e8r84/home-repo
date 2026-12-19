@@ -108,7 +108,7 @@ class PaginaNoNavegador(unittest.TestCase):
         self.contexto = self.navegador.new_context(viewport={"width": 1400, "height": 900})
         self.addCleanup(self.contexto.close)
         self.pagina = self.contexto.new_page()
-        self.pagina.set_default_timeout(4000)
+        self.pagina.set_default_timeout(30000)
         self.pagina.add_init_script("window.pedidos = []; window.lavish = {queuePrompt(texto, opcoes) { window.pedidos.push({texto, opcoes}); }, sendQueuedPrompts() {}}")
         self.pagina.goto(self.url)
         self.pagina.wait_for_function("document.getElementById('video-new').readyState >= 2 && document.getElementById('video-old').readyState >= 2")

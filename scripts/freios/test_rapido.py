@@ -1,10 +1,13 @@
 import json
+import os
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from scripts.freios import chave, dados, rapido
-from scripts.freios.apoio_do_cache import ARQUIVOS, TESTE_SIMPLES, RepositorioComCache
+from scripts.freios.apoio_do_cache import ARQUIVOS, SO_SEM_RASTREADOR, TESTE_SIMPLES, RepositorioComCache
 
 TODOS = {"test_meio.py", "test_dados.py", "test_outro.py"}
 
@@ -141,6 +144,15 @@ class TesteDoAmbienteEDosFilhos(Base):
         "        subprocess.run([sys.executable, '-c', programa], check=True)\n"
     )
 
+    CHAMA_FFMPEG = (
+        "import subprocess\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+        "        subprocess.run(['ffmpeg'], capture_output=True)\n"
+    )
+    FILHO_QUE_CRIA = (
+        "import subprocess\nimport sys\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+        "        subprocess.run([sys.executable, '-c', 'open(\\'pkg/saida.txt\\', \\'w\\').write(\\'x\\')'], check=True)\n"
+    )
+
     def test_variavel_de_ambiente_lida_com_nome_montado_em_execucao_roda_de_novo(self):
         self.projeto.escrever("pkg/test_ci.py", self.LE_O_CI)
         self.projeto.repo.git("add", "pkg/test_ci.py")
@@ -157,22 +169,67 @@ class TesteDoAmbienteEDosFilhos(Base):
         with mock.patch.object(rapido.chave, "PARTES", sem_a_parte(chave.parte_das_variaveis)), mock.patch.dict("os.environ", {"CI": "1"}):
             self.assertNotIn("test_ci.py", self.projeto.rodar().rodados)
 
-    def test_modulo_que_inicia_subprocesso_roda_sempre_mesmo_lendo_json_com_caminho_montado(self):
-        self.projeto.escrever("pkg/dados.json", "{}")
-        self.projeto.escrever("pkg/test_filho.py", self.FILHO_QUE_LE_JSON)
-        self.projeto.repo.git("add", "pkg/test_filho.py", "pkg/dados.json")
+    def adicionar(self, nome, conteudo):
+        self.projeto.escrever(f"pkg/{nome}", conteudo)
+        self.projeto.repo.git("add", f"pkg/{nome}")
+
+    @SO_SEM_RASTREADOR
+    def test_json_lido_so_pelo_filho_python_com_caminho_montado_roda_de_novo(self):
+        self.adicionar("dados.json", "{}")
+        self.adicionar("test_filho.py", self.FILHO_QUE_LE_JSON)
         self.projeto.rodar()
+        self.assertNotIn("test_filho.py", self.projeto.rodar().rodados)
         self.projeto.escrever("pkg/dados.json", "{")
         rodada = self.projeto.rodar()
         self.assertIn("test_filho.py", rodada.rodados)
         self.assertIn("test_filho.py", rodada.falhas)
 
-    def test_modulo_que_declara_os_filhos_conhecidos_volta_do_cache(self):
-        filho = "import subprocess\nimport unittest\n\nFILHOS_CONHECIDOS = True\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        subprocess.run(['echo', 'oi'], check=True)\n"
-        self.projeto.escrever("pkg/test_declara.py", filho)
-        self.projeto.repo.git("add", "pkg/test_declara.py")
+    def test_sem_strace_o_filho_roda_sempre_e_nao_volta_do_cache(self):
+        self.adicionar("dados.json", "{}")
+        self.adicionar("test_filho.py", self.FILHO_QUE_LE_JSON)
+        with mock.patch.object(rapido.executor, "strace_disponivel", return_value=False):
+            self.projeto.rodar()
+            self.assertIn("test_filho.py", self.projeto.rodar().rodados)
+
+    @SO_SEM_RASTREADOR
+    def test_mutante_ignorar_o_rastro_deixa_o_json_do_filho_passar_e_e_morto_por_este_teste(self):
+        self.adicionar("dados.json", "{}")
+        self.adicionar("test_filho.py", self.FILHO_QUE_LE_JSON)
+        with mock.patch.object(rapido.rastro, "ler", return_value=[("exec", "/usr/bin/python3", True)]):
+            self.projeto.rodar()
+            self.projeto.escrever("pkg/dados.json", "{")
+            self.assertNotIn("test_filho.py", self.projeto.rodar().rodados)
+
+    @SO_SEM_RASTREADOR
+    def test_binario_trocado_no_path_roda_de_novo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            falso = Path(pasta, "ffmpeg")
+            falso.write_text("#!/bin/sh\necho 1\n")
+            falso.chmod(0o755)
+            self.adicionar("test_bin.py", self.CHAMA_FFMPEG)
+            with mock.patch.dict("os.environ", {"PATH": pasta + os.pathsep + os.environ["PATH"]}):
+                self.projeto.rodar()
+                self.assertNotIn("test_bin.py", self.projeto.rodar().rodados)
+                falso.write_text("#!/bin/sh\necho 2\n")
+                self.assertIn("test_bin.py", self.projeto.rodar().rodados)
+
+    @SO_SEM_RASTREADOR
+    def test_binario_novo_antes_no_path_roda_de_novo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            self.adicionar("test_bin.py", self.CHAMA_FFMPEG)
+            with mock.patch.dict("os.environ", {"PATH": pasta + os.pathsep + os.environ["PATH"]}):
+                self.projeto.rodar()
+                self.assertNotIn("test_bin.py", self.projeto.rodar().rodados)
+                falso = Path(pasta, "ffmpeg")
+                falso.write_text("#!/bin/sh\necho 1\n")
+                falso.chmod(0o755)
+                self.assertIn("test_bin.py", self.projeto.rodar().rodados)
+
+    @SO_SEM_RASTREADOR
+    def test_filho_que_cria_arquivo_no_repositorio_roda_sempre(self):
+        self.adicionar("test_cria.py", self.FILHO_QUE_CRIA)
         self.projeto.rodar()
-        self.assertNotIn("test_declara.py", self.projeto.rodar().rodados)
+        self.assertIn("test_cria.py", self.projeto.rodar().rodados)
 
     def test_node_ou_ffmpeg_diferente_roda_tudo_de_novo(self):
         with mock.patch.object(rapido.ambiente, "ferramentas", lambda *a: ["node:1", "ffmpeg:1", "t"]):

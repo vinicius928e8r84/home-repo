@@ -19,7 +19,7 @@ class Gravacao:
             self.listar(args[0])
         elif evento == "subprocess.Popen":
             self.subprocessos.append({"exe": str(args[0]), "args": [str(a) for a in args[1]], "cwd": _texto(args[2]) or os.getcwd()})
-        elif evento in ("os.system", "os.exec", "os.posix_spawn", "os.fork", "os.forkpty"):
+        elif evento in ("os.system", "os.exec", "os.posix_spawn", "os.fork", "os.forkpty", "os.spawn"):
             self.subprocessos.append({"exe": "?", "args": [str(a) for a in args], "cwd": None})
 
     def abrir(self, caminho, modo):
@@ -36,9 +36,8 @@ class Gravacao:
         if texto is not None:
             self.pastas.add(texto)
 
-    def para_json(self, cwd, filhos_conhecidos=False):
+    def para_json(self, cwd):
         return {
-            "filhos_conhecidos": filhos_conhecidos,
             "cwd": cwd,
             "abertos": self.abertos,
             "pastas": sorted(self.pastas),
@@ -64,13 +63,11 @@ def rodar(modulo, saida):
     sys.addaudithook(gravacao.gancho)
     try:
         programa = unittest.main(module=None, argv=["unittest", modulo], exit=False)
-        conhecidos = getattr(sys.modules.get(modulo), "FILHOS_CONHECIDOS", False) is True
         passou = programa.result.wasSuccessful()
     except unittest.SkipTest:
         passou = True
-        conhecidos = False
     with open(saida, "w", encoding="utf-8") as arquivo:
-        json.dump(gravacao.para_json(cwd, conhecidos), arquivo)
+        json.dump(gravacao.para_json(cwd), arquivo)
     return 0 if passou else 1
 
 

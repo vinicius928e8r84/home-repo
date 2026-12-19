@@ -8,11 +8,11 @@ import sys
 from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent
-ARQUIVOS_DA_MAQUINARIA = ("ambiente.py", "chave.py", "dados.py", "executor.py", "grafo.py", "gravador.py", "rapido.py", "registro.py")
+ARQUIVOS_DA_MAQUINARIA = ("ambiente.py", "chave.py", "dados.py", "executor.py", "grafo.py", "gravador.py", "rapido.py", "rastro.py", "registro.py")
 PREFIXOS_DE_RUIDO = ("SSH_", "TMUX", "GIT_", "XDG_SESSION_", "TERM_", "ITERM_", "VTE_", "WT_")
 NOMES_DE_RUIDO = frozenset({
     "TERM", "PWD", "OLDPWD", "SHLVL", "_", "DISPLAY", "WINDOWID", "COLORTERM", "LINES", "COLUMNS", "STY",
-    "DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY",
+    "DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY", "INVOCATION_ID", "JOURNAL_STREAM", "MANAGERPID", "SYSTEMD_EXEC_PID",
 })
 
 

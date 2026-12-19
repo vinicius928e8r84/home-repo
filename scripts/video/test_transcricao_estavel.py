@@ -9,7 +9,6 @@ from scripts.video import transcricao
 
 MP3 = "/home/factory/video-dados/resgate-1512/pv-video/treino/audio/c4-t1-andrew.mp3"
 MEMORIA_MAXIMA = "6G"
-FILHOS_CONHECIDOS = True
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROGRAMA = (
     "import sys\nsys.path.insert(0, sys.argv[2])\nimport json, sys, tempfile, os\n"

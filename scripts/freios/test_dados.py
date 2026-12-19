@@ -23,11 +23,11 @@ class TesteDeDados(unittest.TestCase):
         return os.path.join(self.raiz, rel)
 
     def gravacao(self, **partes):
-        base = {"cwd": self.raiz, "abertos": {}, "pastas": [], "subprocessos": [], "modulos": [], "filhos_conhecidos": True}
+        base = {"cwd": self.raiz, "abertos": {}, "pastas": [], "subprocessos": [], "modulos": []}
         return {**base, **partes}
 
     def calcular(self, **partes):
-        return dados.dados_da_gravacao(self.raiz, self.repo, self.gravacao(**partes), self.fechamento)
+        return dados.dados_da_gravacao(self.raiz, self.repo, self.gravacao(**partes), self.fechamento, [])
 
     def test_arquivo_de_dados_aberto_para_leitura_entra(self):
         achado = self.calcular(abertos={self.caminho("p/dados.json"): False})
@@ -69,43 +69,46 @@ class TesteDeDados(unittest.TestCase):
         self.assertEqual(achado.pastas, {"p"})
         self.assertEqual(achado.absolutos, {"/home/ninguem/dados/"})
 
-    def test_git_rodando_no_repositorio_obriga_a_rodar_sempre(self):
-        achado = self.calcular(subprocessos=[{"exe": "git", "args": ["git", "log"], "cwd": self.raiz}])
-        self.assertEqual(len(achado.sempre), 1)
-
-    def test_git_sem_cwd_obriga_a_rodar_sempre(self):
-        achado = self.calcular(subprocessos=[{"exe": "git", "args": ["git", "log"], "cwd": None}])
-        self.assertEqual(len(achado.sempre), 1)
+    def test_git_lendo_o_estado_do_repositorio_obriga_a_rodar_sempre(self):
+        for caminho in (self.caminho(".git/HEAD"), "/home/ninguem/repo/.git/worktrees/x/index"):
+            achado = self.rastreado([("le", caminho)])
+            self.assertEqual(len(achado.sempre), 1, caminho)
 
     def test_git_em_pasta_temporaria_nao_obriga(self):
-        achado = self.calcular(subprocessos=[{"exe": "git", "args": ["git", "init"], "cwd": "/tmp/xyz"}])
+        eventos = [("le", "/tmp/xyz/.git/HEAD"), ("lista", "/tmp/xyz/.git/refs"), ("le", "/home/ninguem/.gitconfig")]
+        achado = self.rastreado(eventos)
         self.assertEqual(achado.sempre, [])
+        self.assertEqual(achado.absolutos, {"/home/ninguem/.gitconfig"})
 
-    def test_git_com_menos_c_para_pasta_temporaria_nao_obriga(self):
-        achado = self.calcular(subprocessos=[{"exe": "git", "args": ["git", "-C", "/tmp/xyz", "log"], "cwd": self.raiz}])
-        self.assertEqual(achado.sempre, [])
-
-    def test_git_init_e_clone_em_pastas_absolutas_fora_do_repositorio_nao_obrigam(self):
-        for comando in (["git", "init", "-q", "-b", "main", "/tmp/xyz"], ["git", "clone", "-q", "/tmp/a", "/tmp/b"]):
-            achado = self.calcular(subprocessos=[{"exe": "git", "args": comando, "cwd": self.raiz}])
-            self.assertEqual(achado.sempre, [], comando)
-
-    def test_git_init_sem_pasta_ou_com_pasta_dentro_do_repositorio_obriga(self):
-        for comando in (["git", "init", "-q"], ["git", "init", self.caminho("p")], ["git", "clone", self.caminho("p"), "/tmp/b"]):
-            achado = self.calcular(subprocessos=[{"exe": "git", "args": comando, "cwd": self.raiz}])
-            self.assertEqual(len(achado.sempre), 1, comando)
-
-    def test_qualquer_subprocesso_obriga_a_rodar_sempre_se_o_modulo_nao_declara_os_filhos(self):
-        for exe in ("python3", "node", "ffmpeg", "git"):
-            subprocesso = {"exe": exe, "args": [exe, "-c", "x"], "cwd": "/tmp/xyz"}
-            achado = self.calcular(subprocessos=[subprocesso], filhos_conhecidos=False)
-            self.assertEqual(len(achado.sempre), 1, exe)
-        self.assertEqual(self.calcular(subprocessos=[subprocesso], filhos_conhecidos="sim").sempre[:1] != [], True)
-
-    def test_filhos_declarados_e_sem_subprocesso_nao_obrigam(self):
+    def test_subprocesso_sem_rastro_dos_filhos_obriga_a_rodar_sempre(self):
         subprocesso = {"exe": "echo", "args": ["echo", "oi"], "cwd": "/tmp/xyz"}
+        gravacao = self.gravacao(subprocessos=[subprocesso])
+        sem_rastro = dados.dados_da_gravacao(self.raiz, self.repo, gravacao, self.fechamento, None)
+        self.assertEqual(len(sem_rastro.sempre), 1)
+        self.assertEqual(self.calcular().sempre, [])
         self.assertEqual(self.calcular(subprocessos=[subprocesso]).sempre, [])
-        self.assertEqual(self.calcular(filhos_conhecidos=False).sempre, [])
+
+    def rastreado(self, eventos):
+        subprocesso = {"exe": "echo", "args": ["echo", "oi"], "cwd": "/tmp/xyz"}
+        return dados.dados_da_gravacao(self.raiz, self.repo, self.gravacao(subprocessos=[subprocesso]), self.fechamento, eventos)
+
+    def test_o_que_o_filho_leu_entra_nos_dados(self):
+        achado = self.rastreado([
+            ("le", self.caminho("p/dados.json")), ("le", "/home/ninguem/modelo.bin"), ("le", "/usr/lib/x.so"),
+            ("lista", self.caminho("p")), ("exec", "/home/ninguem/bin/ffmpeg", True), ("exec", "/home/ninguem/bin2/ffmpeg", False),
+            ("existe", self.caminho("p/talvez.json"), False, False), ("existe", self.caminho("p/lib.py"), True, False),
+            ("le", self.caminho("p/__pycache__/a.pyc")), ("le", "/tmp/qualquer"),
+        ])
+        self.assertTrue({"p/dados.json", "p/lib.py"} <= achado.arquivos)
+        self.assertEqual(achado.absolutos, {"/home/ninguem/modelo.bin", "/home/ninguem/bin/ffmpeg"})
+        self.assertEqual(achado.pastas, {"p"})
+        self.assertEqual(achado.ausentes, {self.caminho("p/talvez.json"), "/home/ninguem/bin2/ffmpeg"})
+        self.assertEqual(achado.sempre, [])
+
+    def test_rede_e_criar_ou_remover_fora_de_tmp_obrigam_a_rodar_sempre(self):
+        self.assertEqual(len(self.rastreado([("sempre", "rede: 1.2.3.4")]).sempre), 1)
+        self.assertEqual(len(self.rastreado([("cria", self.caminho("p/novo.txt"))]).sempre), 1)
+        self.assertEqual(self.rastreado([("cria", "/tmp/x/novo.txt"), ("cria", self.caminho("p/__pycache__/a.pyc"))]).sempre, [])
 
     def test_python_com_m_traz_o_modulo_e_o_fechamento(self):
         subprocesso = {"exe": "python3", "args": ["python3", "-m", "p.usado"], "cwd": self.raiz}

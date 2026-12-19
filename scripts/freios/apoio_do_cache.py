@@ -1,8 +1,20 @@
 import tempfile
+import unittest
 from pathlib import Path
 
 from scripts.freios import rapido
 from scripts.freios.apoio_de_teste import RepositorioTemporario
+
+
+def rastreado():
+    try:
+        with open("/proc/self/status", encoding="utf-8") as arquivo:
+            return any(l.startswith("TracerPid:") and l.split()[1] != "0" for l in arquivo)
+    except OSError:
+        return False
+
+
+SO_SEM_RASTREADOR = unittest.skipIf(rastreado(), "o strace não roda dentro de outro strace; este teste roda no --tudo")
 
 TESTE_DO_MEIO = (
     "import unittest\n\nfrom pkg import meio\n\n\nclass T(unittest.TestCase):\n"

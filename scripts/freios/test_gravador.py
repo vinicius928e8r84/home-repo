@@ -47,12 +47,6 @@ class TesteDoGravador(unittest.TestCase):
         self.assertEqual(gravacao["subprocessos"][0]["args"], ["echo", "oi"])
         self.assertIn(str(self.raiz / "pkg" / "test_a.py"), gravacao["modulos"])
 
-    def test_modulo_que_declara_os_filhos_conhecidos_grava_a_declaracao(self):
-        self.rodar("test_d.py", TESTE)
-        self.assertIs(json.loads(self.saida.read_text())["filhos_conhecidos"], False)
-        self.rodar("test_e.py", "FILHOS_CONHECIDOS = True\n" + TESTE)
-        self.assertIs(json.loads(self.saida.read_text())["filhos_conhecidos"], True)
-
     def test_teste_que_falha_sai_com_um_mas_ainda_grava(self):
         self.assertEqual(self.rodar("test_q.py", QUEBRADO), 1)
         self.assertTrue(self.saida.exists())
