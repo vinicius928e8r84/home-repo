@@ -2,6 +2,8 @@ import numpy as np
 
 from scripts.video.montar import estalo
 
+BORDA_DO_ESTALO = 2
+
 
 def _rms30(db, janela):
     p = np.power(10.0, np.pad(np.asarray(db, dtype=np.float64), 1, mode="edge") / 10)
@@ -9,6 +11,10 @@ def _rms30(db, janela):
 
 
 def silencios(f, janela, rt):
+    return [(qa, qb) for qa, qb, _ in silencios_e_estalos(f, janela, rt)]
+
+
+def silencios_e_estalos(f, janela, rt):
     i0, i1 = max(0, int(round(janela[0] * 100))), min(len(f.db), int(round(janela[1] * 100)))
     db = np.asarray(f.db[i0:i1])
     fala = db[db >= f.limiar]
@@ -27,13 +33,21 @@ def silencios(f, janela, rt):
             saida.append(((i0 + max(k - 1, 0)) / 100, (i0 + min(j + 1, len(quieto))) / 100))
         k = j
     forte = float(np.median(fala)) - estalo.ABAIXO_DA_FALA
-    return [(qa, _sem_estalo(f, qb, forte, janela[1])) for qa, qb in saida]
+    return [(qa, *_sem_estalo(f, qb, forte, janela[1])) for qa, qb in saida]
 
 
 def _sem_estalo(f, qb, forte, ate):
     seguinte = next((w for w in getattr(f, "palavras", None) or () if w["e"] > qb), None)
     v = estalo.vale(f.db, qb, forte, seguinte)
-    return v[1] if v and v[1] < ate else qb
+    return (v[1], (qb, v[0])) if v and v[1] < ate else (qb, None)
+
+
+def sem_o_estalo(db, estalo_):
+    if estalo_ is None:
+        return db
+    limpo = np.array(db, dtype=np.float32)
+    limpo[int(round(estalo_[0] * 100)) - BORDA_DO_ESTALO:int(round(estalo_[1] * 100)) + 1] = -120.0
+    return limpo
 
 
 def janela(quieto, rt, medidas):
@@ -49,15 +63,23 @@ def _abaixo_do_teto(db, a, b, teto):
     return b > a and len(db) >= i1 and float(np.max(db[i0:i1])) <= teto
 
 
-def escolher(jan, salto, rt, db):
+def fim_do_estalo(db, estalo_, teto):
+    if estalo_ is None:
+        return None
+    i0, i1 = int(round(estalo_[0] * 100)) - BORDA_DO_ESTALO, int(round(estalo_[1] * 100)) + 1
+    altos = [k for k in range(max(i0, 0), min(i1, len(db))) if db[k] > teto]
+    return (altos[-1] + 1) / 100 if altos else None
+
+
+def escolher(jan, salto, rt, db, depois_de=None):
     ini, fim = jan
     larg = fim - ini - rt.folga_do_salto
-    candidatos = [ini + rt.folga_do_salto * k / 4 for k in range(5)]
+    candidatos = [c for c in (ini + rt.folga_do_salto * k / 4 for k in range(5)) if depois_de is None or c + larg >= depois_de - 1e-6]
     livres = [c for c in candidatos if _abaixo_do_teto(db, c, c + larg, rt.corte_teto_db)]
     if not livres:
         return None
     if salto is None:
-        return min(livres, key=lambda c: abs(c - candidatos[2])), None
+        return min(livres, key=lambda c: abs(c - (ini + rt.folga_do_salto / 2))), None
     a = min(livres, key=lambda c: salto(c, c + larg))
     return a, salto(a, a + larg)
 

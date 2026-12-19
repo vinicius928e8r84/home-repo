@@ -62,14 +62,15 @@ def _cortes_internos(P, t, m, janela):
     f, ws, rt = P.fontes[t["fonte"]], P.palavras_do(t), P.pd.ritmo
     salto = rosto.salto_de(P, f)
     cortes = []
-    for qa, qb in corte_pausa.silencios(f, (a + 0.05, min(m["fim_som"], b)), rt):
+    for qa, qb, estalo_ in corte_pausa.silencios_e_estalos(f, (a + 0.05, min(m["fim_som"], b)), rt):
         antes = [w for w in ws if w["s"] < qa + 0.05]
         pergunta = bool(antes) and antes[-1]["w"].rstrip("\"')]").endswith("?")
         medidas = (rt.folga_pergunta, rt.pre_pergunta) if pergunta else (rt.frase_depois, rt.frase_antes)
         frase = bool(antes) and fim_de_frase(antes[-1]["w"])
         tipo, medidas = ("f", medidas) if frase else ("h", (rt.hesitacao_depois, rt.hesitacao_antes))
         jan = corte_pausa.janela((qa, qb), rt, medidas) if qb - qa > sum(medidas) + 0.03 else None
-        escolha = corte_pausa.escolher(jan, salto, rt, f.db) if jan is not None else None
+        depois_de = corte_pausa.fim_do_estalo(f.db, estalo_, rt.corte_teto_db)
+        escolha = corte_pausa.escolher(jan, salto, rt, corte_pausa.sem_o_estalo(f.db, estalo_), depois_de) if jan is not None else None
         if escolha is not None:
             ini, sal = escolha
             cortes.append((ini, ini + jan[1] - jan[0] - rt.folga_do_salto, corte_pausa.tipo_do_corte(tipo, sal, rt)))

@@ -64,6 +64,38 @@ class EstaloAntesDaFala(unittest.TestCase):
         self.assertEqual(len(q), 1)
         self.assertAlmostEqual(q[0][1], 1.35)
 
+    def _pausa_com_estalo(self):
+        import numpy as np
+        from scripts.video.montar.corte_pausa import silencios_e_estalos
+
+        db = np.array([-14.0] * 60 + [-120.0] * 60 + ESTALO[9:] + [-120.0] * 20)
+        f = SimpleNamespace(db=db, limiar=-44.0, palavras=[_palavra(1.0, 1.8)])
+        rt = SimpleNamespace(janela_rms=0.03, silencio_abaixo_da_fala=25.0, pausa_longa=0.26, folga_do_salto=0.12, corte_teto_db=-47.0)
+        return db, rt, silencios_e_estalos(f, (0.0, 2.0), rt)
+
+    def test_o_corte_da_pausa_tira_o_estalo_inteiro(self):
+        from scripts.video.montar import corte_pausa
+
+        db, rt, ((qa, qb, estalo_),) = self._pausa_com_estalo()
+        self.assertIsNotNone(estalo_)
+        fim = corte_pausa.fim_do_estalo(db, estalo_, rt.corte_teto_db)
+        self.assertAlmostEqual(fim, 1.25)
+        jan = (qa + 0.09, qb - 0.08)
+        self.assertIsNone(corte_pausa.escolher(jan, None, rt, db, fim))
+        ini, _ = corte_pausa.escolher(jan, None, rt, corte_pausa.sem_o_estalo(db, estalo_), fim)
+        self.assertAlmostEqual(ini + jan[1] - jan[0] - rt.folga_do_salto, 1.27)
+        self.assertTrue((corte_pausa.sem_o_estalo(db, estalo_)[int(estalo_[0] * 100) - 2:int(fim * 100)] <= -47).all())
+
+    def test_sem_estalo_o_db_e_o_mesmo_e_nao_ha_limite(self):
+        from scripts.video.montar import corte_pausa
+
+        db, rt, _ = self._pausa_com_estalo()
+        self.assertIs(corte_pausa.sem_o_estalo(db, None), db)
+        import numpy as np
+        limpo = corte_pausa.sem_o_estalo(np.full(100, -10.0), (0.5, 0.6))
+        self.assertEqual([int(k) for k in np.flatnonzero(limpo < -100)], list(range(48, 61)))
+        self.assertIsNone(corte_pausa.fim_do_estalo(db, None, -47.0))
+
 
 if __name__ == "__main__":
     unittest.main()
