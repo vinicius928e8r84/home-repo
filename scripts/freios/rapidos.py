@@ -48,7 +48,7 @@ def tempos_da_saida(texto):
 
 def avisar_do_tempo(ctx, medidas, real, tempos):
     gravado = sum(segundos(medidas, n) for n in escolhidos(medidas))
-    print(f"  rapidos: {len(escolhidos(medidas))} módulos em {real:.1f} s (gravado {gravado:.1f} s, teto {TETO_REAL_S:.0f} s)")
+    sys.stdout.write(f"  rapidos: {len(escolhidos(medidas))} módulos em {real:.1f} s (gravado {gravado:.1f} s, teto {TETO_REAL_S:.0f} s)\n")
     if real <= TETO_REAL_S and real <= FATOR * gravado:
         return
     lentos = sorted(tempos, key=lambda n: tempos[n] - segundos(medidas, n), reverse=True)[:3]

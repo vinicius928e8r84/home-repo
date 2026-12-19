@@ -80,7 +80,7 @@ class GanchoDoPush(unittest.TestCase):
 
 class TempoEMutantes(unittest.TestCase):
     def setUp(self):
-        patcher = mock.patch("builtins.print")
+        patcher = mock.patch.object(rapidos.sys, "stdout")
         patcher.start()
         self.addCleanup(patcher.stop)
 
