@@ -68,8 +68,8 @@ class Selo(unittest.TestCase):
             caminho = gravar_json(pasta, "mapa_fala.json", mapa_limpo())
             selo = portao.selo_do_mapa(caminho, completa=True)
             padrao = portao.selo_do_mapa(caminho)
-        self.assertEqual(selo["por_regra"], {"prosodia": 2})
-        self.assertEqual(padrao["acusacoes"], 0)
+        self.assertEqual(selo["por_regra"], {"ligacao": 1, "prosodia": 2})
+        self.assertEqual(padrao["por_regra"], {"ligacao": 1})
 
     def test_comando_limpo_sai_com_zero_e_grava_o_selo(self):
         with tempfile.TemporaryDirectory() as pasta:

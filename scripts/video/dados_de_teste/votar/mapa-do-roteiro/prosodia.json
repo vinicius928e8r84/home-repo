@@ -8,7 +8,13 @@
    "So look at this, do you see it?"
   ],
   "entonacao": "desce",
-  "intencao": "conversacional"
+  "intencao": "conversacional",
+  "ligacoes": [
+   [
+    "look",
+    "at"
+   ]
+  ]
  },
  {
   "frase": "And then you open the repo, so you see every file.",
@@ -19,6 +25,7 @@
    "And then you open the repo, so you see every file."
   ],
   "entonacao": "desce",
-  "intencao": "conversacional"
+  "intencao": "conversacional",
+  "ligacoes": []
  }
 ]

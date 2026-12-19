@@ -114,19 +114,20 @@ class MutantesDoRoteiro(unittest.TestCase):
 
     def test_mutante_frase_com_ligacao_sem_marca_reprova(self):
         sem = [entrada(PERGUNTA, ligacoes=[])]
-        self.assertEqual(experimentais_do([ponto(PERGUNTA)], sem), {"ligacao"})
-        self.assertEqual(experimentais_do([ponto(PERGUNTA)], [entrada(PERGUNTA)]), set())
-        self.assertEqual(experimentais_do([ponto(PERGUNTA)], []), {"ligacao"})
-        self.assertEqual(regras_do([ponto(PERGUNTA)], sem, completa=False), set())
+        self.assertEqual(regras_do([ponto(PERGUNTA)], sem, completa=False), {"ligacao"})
+        self.assertEqual(regras_do([ponto(PERGUNTA)], [], completa=False), {"ligacao"})
+        self.assertEqual(regras_do([ponto(PERGUNTA)], [entrada(PERGUNTA)], completa=False), set())
+        self.assertNotIn("ligacao", {a.regra for a in resultado_do([ponto(PERGUNTA)], sem).experimentais})
         sem_ligacao = "So you do see it, do you?"
         self.assertEqual(voz_novas.ligacoes_possiveis(sem_ligacao), [])
-        self.assertEqual(experimentais_do([ponto(sem_ligacao)], [entrada(sem_ligacao)]), set())
+        self.assertEqual(regras_do([ponto(sem_ligacao)], [entrada(sem_ligacao)], completa=False), set())
         self.assertEqual(voz_novas.ligacoes_possiveis("Look at this"), [("look", "at")])
         self.assertEqual(voz_novas.ligacoes_possiveis("So you look, and see the file"), [])
         self.assertEqual(voz_novas.ligacoes_possiveis("So you look. And see the file"), [])
         self.assertEqual(voz_novas.ligacoes_possiveis("Click the file, open it"), [("open", "it")])
-        with mock.patch.object(voz.registro, "experimental", return_value=False):
-            self.assertEqual(regras_do([ponto(PERGUNTA)], sem, completa=False), {"ligacao", "faixa"})
+
+    def test_a_trava_das_ligacoes_nao_e_mais_experimental_no_registro(self):
+        self.assertFalse(voz.registro.experimental("ligacoes-marcadas"))
 
     def test_mutante_ponto_que_nao_cabe_na_faixa_reprova(self):
         tres = [PERGUNTA, "And then you open the repo, so you see every file in the folder.", "So you read the files one by one, and you pick the best one."]

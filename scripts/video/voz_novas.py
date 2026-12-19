@@ -9,7 +9,7 @@ LITERAL = re.compile(r"`[^`]*`|\"[^\"]*\"|(?<!\w)/[\w-]+")
 PADROES = tuple((forma, curta, depois, re.compile(r"(?<![a-z'])" + r"\s+".join(map(re.escape, forma.split())) + r"(?![a-z'])")) for forma, curta, depois in regras.REDUCOES)
 
 
-def reducoes(onde, frase):
+def reducoes_possiveis(frase):
     limpa = LITERAL.sub(" ", frase).lower().replace("’", "'")
     achados = []
     for forma, curta, depois, padrao in PADROES:
@@ -17,8 +17,12 @@ def reducoes(onde, frase):
             antes, adiante = palavras(limpa[:achou.start()])[-1:], palavras(limpa[achou.end():])[:1]
             if (adiante and adiante[0] in depois) or (forma in ("kind of", "sort of") and antes and antes[0] in regras.ANTES_DE_SUBSTANTIVO):
                 continue
-            achados.append(Achado(onde, "reducao", f"'{forma}' soa como '{curta}' na fala dele: {frase}"))
+            achados.append((forma, curta))
     return achados
+
+
+def reducoes(onde, frase):
+    return [Achado(onde, "reducao", f"'{forma}' soa como '{curta}' na fala dele: {frase}") for forma, curta in reducoes_possiveis(frase)]
 
 
 def e_portugues(texto):

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · Block D</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="treino.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <span class="selo">Practice</span>
+    <strong id="bloco">Block D</strong>
+    <span class="sub">shadow the model, then say it freely</span>
+  </div>
+  <nav class="abas" id="abas" aria-label="Scenes"></nav>
+</header>
+
+<div class="faixa-frase" id="faixa-frase" aria-live="off"></div>
+<main>
+  <section class="cabeca">
+    <p class="sobre" id="sobre"></p>
+    <h1 id="titulo"></h1>
+    <p class="lide">On recording day: about 10 minutes for the scenes you record. Shadow sentence by sentence, then the whole scene, then say it freely. After that, open the strip and record the three passes.</p>
+    <ol class="escada" id="escada" aria-label="Shadowing ladder"></ol>
+  </section>
+
+  <section class="take" id="take" aria-live="polite" hidden></section>
+  <div class="colunas">
+    <section class="palco" id="palco" aria-live="off"></section>
+    <aside class="lado">
+      <section class="quadro" id="erros"></section>
+      <section class="quadro" id="voz"></section>
+      <section class="quadro">
+        <h2>How to read the marks</h2>
+        <p class="apoio">The same marks as the floating strip. Connected speech is always on; <kbd>marks+</kbd> adds the rest.</p>
+        <dl class="legenda" id="legenda"></dl>
+      </section>
+    </aside>
+  </div>
+  <p class="rodape">Throwaway prototype. Your takes are kept on this server only, to compare them with the text. Speed, loop and marks stay in this browser.</p>
+</main>
+
+<footer class="barra" id="barra" aria-label="Player">
+  <div class="transporte">
+    <button type="button" id="antes" title="Previous (left arrow)" aria-label="Previous">◀</button>
+    <button type="button" id="tocar" class="forte" title="Play or stop (space)">▶ Play</button>
+    <button type="button" id="depois" title="Next (right arrow)" aria-label="Next">▶</button>
+    <button type="button" id="gravar" class="gravar" title="Record what is selected in one take, then compare it with the text (R)">● Record</button>
+    <p class="onde" id="onde" role="status"></p>
+    <a id="curvas" class="elo-botao" target="_blank" rel="noopener" title="Same sentence on the precise shadowing page: pitch curves and written forms">Precise: pitch curves ↗</a>
+  </div>
+  <div class="ajustes">
+    <div class="grupo" role="group" aria-label="Loop">
+      <span>Loop</span>
+      <button type="button" data-laco="nao" title="Play once (L changes it)">once</button>
+      <button type="button" data-laco="junto" title="Repeat right away: speak along with the model">along</button>
+      <button type="button" data-laco="eco" title="Repeat with a silence of the same length: listen, then say it">echo</button>
+    </div>
+    <div class="grupo" role="group" aria-label="Speed">
+      <span>Speed</span>
+      <button type="button" data-vel="0.8" title="Slower, same voice and same links (S changes it)">0.8</button>
+      <button type="button" data-vel="1" title="Natural speed">1.0</button>
+    </div>
+    <button type="button" id="prosodia" title="Also show the stress dots, the intonation arrows, the pauses, the weak words and the American T (M)">marks+</button>
+    <p class="relogio" title="Time with the model playing in this visit"><span id="relogio">0:00</span> of ~10 min</p>
+  </div>
+</footer>
+
+<script src="dados.js"></script>
+<script src="marcas.js"></script>
+<script src="cobrir.js"></script>
+<script src="som.js"></script>
+<script src="gravar.js"></script>
+<script src="legenda.js"></script>
+<script src="treino.js"></script>
+</body>
+</html>
