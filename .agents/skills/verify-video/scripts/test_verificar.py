@@ -1,8 +1,11 @@
+import functools
+import http.server
 import os
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,6 +20,11 @@ from playwright.sync_api import sync_playwright
 
 QUADRO = Path(__file__).resolve().parents[4] / "scripts/video/dados_de_teste/votar/quadro.html"
 JANELA = "<style>.janela{{width:400px;height:100px;overflow:hidden;font:20px/24px sans-serif}}</style><div class=janela><div class=rolo><span class=frase>{texto}</span></div></div>"
+
+
+class QuietoHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
 
 
 def jornada_de_teste(pasta):
@@ -151,6 +159,27 @@ class FraseDaFaixa(unittest.TestCase):
         self.assertTrue(medida["cortada"])
 
 
+class FaixaServida(unittest.TestCase):
+    def rodar(self, corpo):
+        with tempfile.TemporaryDirectory() as pasta:
+            (Path(pasta) / "faixa.html").write_text("<style>.janela{width:100vw;height:100vh;overflow:hidden}</style><div class=janela><span class=frase>" + corpo + "</span></div>", encoding="utf-8")
+            servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietoHandler, directory=pasta))
+            threading.Thread(target=servidor.serve_forever, daemon=True).start()
+            self.addCleanup(servidor.shutdown)
+            j = jornada_de_teste(Path(pasta) / "corrida")
+            with sync_playwright() as p:
+                navegador = p.chromium.launch(args=jornada.ARGS_DO_NAVEGADOR)
+                jornadas_paginas.checar_frase_da_faixa(j, navegador, f"http://127.0.0.1:{servidor.server_port}")
+                navegador.close()
+            return j.falhas
+
+    def test_frase_que_cabe_passa(self):
+        self.assertEqual(self.rodar("uma frase curta"), 0)
+
+    def test_defeito_plantado_frase_que_estoura_a_janela_falha_nas_duas_medidas(self):
+        self.assertEqual(self.rodar("uma frase comprida demais para qualquer janela " * 40), 2)
+
+
 class CartaoQueFalta(unittest.TestCase):
     def votar(self, html):
         with tempfile.TemporaryDirectory() as pasta:
@@ -170,7 +199,7 @@ class CartaoQueFalta(unittest.TestCase):
 
     def test_defeito_plantado_pagina_que_termina_depois_do_item_2_falha(self):
         html = QUADRO.read_text(encoding="utf-8").replace("if (atual >= ids.length)", "if (atual >= ids.length - 1)")
-        self.assertGreater(self.votar(html), 0)
+        self.assertEqual(self.votar(html), 2)
 
 
 if __name__ == "__main__":
