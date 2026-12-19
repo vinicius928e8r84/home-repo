@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Floating strip · block D</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="faixa.css">
+</head>
+<body>
+<main class="fora" id="fora">
+  <header class="cabeca">
+    <p class="sobre">Recording kit · block D · pass 1</p>
+    <h1>The floating strip</h1>
+    <p class="lide">A small window with your lines. It floats over the map, always on top, and it is <b>not in the recording</b>.</p>
+    <div class="acao">
+      <button type="button" id="abrir" class="grande" autofocus>Open the floating strip</button>
+      <p class="acao-nota"><b id="cena-de"></b><br>Use Chrome (Edge works too). Opera GX can't float it. <button type="button" id="pequena" class="elo-botao">Without it: plain small window</button></p>
+    </div>
+    <p class="erro" id="erro" role="alert" hidden></p>
+    <p class="solta-aviso" id="solta-aviso">The strip is floating. Drag it to the top of monitor 1, right under the phone. Keep this tab open: closing it closes the strip.</p>
+  </header>
+
+  <section class="bloco">
+    <h2>Where everything goes</h2>
+    <div class="mesa">
+      <figure class="tela-fig">
+        <svg viewBox="0 0 560 372" role="img" aria-labelledby="m1-t">
+          <title id="m1-t">Monitor 1: the recorded window fills it, the strip floats on top, under the phone</title>
+          <g id="m1-celular"><title>The phone is the camera, centered on top of monitor 1</title>
+            <rect x="248" y="10" width="64" height="38" rx="7" class="tr folha"/>
+            <circle cx="280" cy="29" r="8" class="tr"/><circle cx="280" cy="29" r="3" class="cheio"/>
+            <text x="322" y="33" class="rot">phone = camera</text>
+          </g>
+          <g id="m1-monitor"><title>Monitor 1</title>
+            <rect x="30" y="56" width="500" height="290" rx="10" class="tr folha"/>
+            <rect x="250" y="346" width="60" height="16" class="tr folha"/>
+          </g>
+          <g id="m1-gravada"><title>The recorded window: the map in scenes 11 and 12, VS Code in scenes 9 and 10</title>
+            <rect x="40" y="66" width="480" height="270" rx="3" class="mapa"/>
+            <rect x="62" y="150" width="120" height="12" rx="2" class="claro"/>
+            <rect x="62" y="170" width="170" height="7" rx="2" class="apagado"/>
+            <path d="M70 318h170" class="apagado-tr"/>
+            <rect x="78" y="288" width="22" height="28" rx="2" class="barra-v"/><rect x="112" y="266" width="22" height="50" rx="2" class="barra-v"/><rect x="146" y="244" width="22" height="72" rx="2" class="barra-v"/><rect x="180" y="220" width="22" height="96" rx="2" class="barra-v"/><rect x="214" y="196" width="22" height="120" rx="2" class="barra-v"/>
+            <rect x="282" y="214" width="150" height="9" rx="2" class="claro"/><rect x="282" y="234" width="110" height="9" rx="2" class="verde"/><rect x="282" y="262" width="170" height="7" rx="2" class="apagado"/><rect x="282" y="278" width="130" height="7" rx="2" class="apagado"/>
+            <rect x="44" y="70" width="472" height="262" rx="2" class="rec"/>
+            <circle cx="270" cy="318" r="4" class="voce"/>
+            <text x="282" y="322" class="rot no-escuro">OBS records this window only</text>
+          </g>
+          <g id="m1-faixa"><title>The floating strip: on top of the recorded window, under the phone, not recorded</title>
+            <rect x="186" y="74" width="188" height="52" rx="4" class="tira"/>
+            <rect x="196" y="84" width="44" height="6" rx="2" class="tinta"/><rect x="244" y="82" width="52" height="10" rx="2" class="vez"/><rect x="247" y="84" width="46" height="6" rx="2" class="tinta"/><rect x="300" y="84" width="62" height="6" rx="2" class="tinta"/>
+            <rect x="196" y="97" width="70" height="6" rx="2" class="meia"/><rect x="270" y="97" width="88" height="6" rx="2" class="meia"/>
+            <rect x="196" y="110" width="96" height="6" rx="2" class="meia"/><rect x="296" y="110" width="40" height="6" rx="2" class="meia"/>
+            <path d="M280 52v18" class="tr seta-fig"/>
+            <text x="384" y="96" class="rot no-escuro">floating strip</text>
+            <text x="384" y="112" class="rot no-escuro fraco">not recorded</text>
+          </g>
+        </svg>
+        <figcaption><b>Monitor 1</b> · only what you record: the map (scenes 11, 12) or VS Code (scenes 9, 10). The strip floats over it, right under the phone.</figcaption>
+      </figure>
+      <figure class="tela-fig">
+        <svg viewBox="0 0 560 372" role="img" aria-labelledby="m2-t">
+          <title id="m2-t">Monitor 2: OBS preview on top, the practice page below, a tab with the speech map</title>
+          <g id="m2-monitor"><title>Monitor 2</title>
+            <rect x="30" y="56" width="500" height="290" rx="10" class="tr folha"/>
+            <rect x="250" y="346" width="60" height="16" class="tr folha"/>
+          </g>
+          <g id="m2-obs"><title>OBS preview: you see yourself and the recorded window. The strip is not there</title>
+            <rect x="44" y="70" width="472" height="132" rx="4" class="tr papel"/>
+            <text x="56" y="90" class="rot forte">OBS preview</text>
+            <rect x="56" y="100" width="164" height="92" rx="2" class="mapa"/>
+            <rect x="66" y="126" width="46" height="5" rx="1" class="claro"/><rect x="66" y="136" width="64" height="3" rx="1" class="apagado"/>
+            <rect x="70" y="170" width="8" height="12" class="barra-v"/><rect x="82" y="162" width="8" height="20" class="barra-v"/><rect x="94" y="154" width="8" height="28" class="barra-v"/><rect x="106" y="146" width="8" height="36" class="barra-v"/>
+            <rect x="176" y="160" width="38" height="26" rx="2" class="tr papel"/><circle cx="195" cy="169" r="5" class="cheio"/><path d="M185 186c0-7 4-10 10-10s10 3 10 10" class="cheio"/>
+            <text x="236" y="128" class="rot">you see yourself here</text>
+            <text x="236" y="146" class="rot">the strip is <tspan class="rot forte">not</tspan> in the picture</text>
+            <circle cx="241" cy="166" r="4" class="voce"/><text x="251" y="170" class="rot fraco">REC</text>
+          </g>
+          <g id="m2-navegador"><title>A browser window below OBS: the practice page, a tab with the speech map, and this page</title>
+            <rect x="44" y="210" width="472" height="124" rx="4" class="tr papel"/>
+            <path d="M44 236h472" class="tr"/>
+            <rect x="54" y="216" width="84" height="20" rx="3" class="tr folha"/><text x="96" y="230" class="rot forte meio">practice</text>
+            <text x="194" y="230" class="rot meio">speech map</text>
+            <text x="300" y="230" class="rot meio fraco">this page</text>
+            <rect x="60" y="252" width="200" height="8" rx="2" class="meia"/><rect x="60" y="270" width="290" height="6" rx="2" class="fio"/><rect x="60" y="284" width="250" height="6" rx="2" class="fio"/><rect x="60" y="298" width="270" height="6" rx="2" class="fio"/>
+            <text x="372" y="290" class="rot fraco">between takes</text>
+          </g>
+        </svg>
+        <figcaption><b>Monitor 2</b> · everything else: OBS preview on top to see yourself, the practice page below, and a tab with the speech map. This page stays here too.</figcaption>
+      </figure>
+    </div>
+    <ol class="passos-fora">
+      <li><b>Open the floating strip</b> (the button above). The first click opens it.</li>
+      <li><b>Drag it</b> to the top of monitor 1, right under the phone, over the map. Resize it as you like: it remembers its size and letter size.</li>
+      <li><b>OBS records only the browser window with the map</b> (or the VS Code window), so the strip is not in the video. The 10-second test before scene 1 proves it.</li>
+      <li><b>Start</b> counts 5 seconds: click the recorded window and speak when the count ends. The strip scrolls by itself at your pace.</li>
+    </ol>
+  </section>
+
+  <section class="bloco">
+    <h2>This is the strip</h2>
+    <p class="lide menor">The real one, at its opening size (720 × 200). You see the whole point: the sentence you are saying in full ink, the next one right below, and a marker on the words of the moment.</p>
+    <div class="moldura">
+      <div class="moldura-topo" aria-hidden="true"><span></span>Strip</div>
+      <div id="lugar">
+<div id="faixa" class="faixa">
+  <div class="janela" id="janela">
+    <div class="rolo" id="rolo"></div>
+    <div class="contagem" id="contagem" hidden></div>
+  </div>
+  <div class="pe">
+    <button type="button" id="comecar" class="forte">start</button>
+    <span class="passadas" id="passadas" role="group" aria-label="Pass"></span>
+    <span class="onde" id="onde"></span>
+    <span class="estado" id="estado" role="timer"></span>
+    <span class="par ritmo"><button type="button" id="menos" aria-label="Slower">−</button><span id="ppm"></span><button type="button" id="mais" aria-label="Faster">+</button></span>
+    <span class="par"><button type="button" id="letra-menos" aria-label="Smaller letters">A−</button><button type="button" id="letra-mais" aria-label="Bigger letters">A+</button></span>
+    <button type="button" id="fundo" title="Dark or light background"></button>
+    <button type="button" id="prosodia" title="Also show the stress dots, the intonation arrows, the pauses, the weak words and the American T">marks+</button>
+    <button type="button" id="modo" title="Scroll by itself, or one group per space bar"></button>
+    <span class="par cenas"><button type="button" id="cena-antes" aria-label="Previous scene">◂</button><button type="button" id="cena-depois" aria-label="Next scene">▸</button></span>
+  </div>
+</div>
+      </div>
+      <p class="vazio">The strip is floating. Close its window and it comes back here.</p>
+    </div>
+    <dl class="marcas">
+      <div><dt data-exemplo="2"></dt><dd><b>Link</b> · an arc joins two words: say them as one. A small letter on it is the sound in between.</dd></div>
+      <div><dt data-exemplo="3"></dt><dd><b>Silent letter</b> · in brackets: do not say it.</dd></div>
+      <div><dt data-exemplo="1"></dt><dd><b>Contractions</b> · written the way you say them.</dd></div>
+      <div><dt data-exemplo="8" class="com-prosodia"></dt><dd><b>Stress dots, arrows and the rest</b> · off. The <kbd>marks+</kbd> button on the strip turns them on.</dd></div>
+    </dl>
+    <p class="teclas"><kbd>space</kbd> start or pause · <kbd>←</kbd> <kbd>→</kbd> one group · <kbd>↑</kbd> <kbd>↓</kbd> one sentence · <kbd>A</kbd> by itself or by space bar · <kbd>+</kbd> <kbd>−</kbd> pace · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pass · <kbd>R</kbd> from the top · mouse wheel over the strip: one group. Keys reach the strip only when its window has the focus.</p>
+    <p class="teclas"><a href="index.html">← back to the kit</a></p>
+  </section>
+</main>
+
+<script src="dados.js"></script>
+<script src="marcas.js"></script>
+<script src="cobrir.js"></script>
+<script src="faixa.js"></script>
+</body>
+</html>

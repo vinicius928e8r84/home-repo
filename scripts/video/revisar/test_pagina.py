@@ -1,0 +1,118 @@
+import contextlib
+import io
+import json
+import os
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts.video import cli
+from scripts.video.revisar import gerar, uso
+
+PAGINA = gerar.PAGINA
+SONDA = {"fps": 30.0, "largura": 1920, "altura": 1080, "duracao": 413.7, "quadros": 12411}
+PALAVRAS = '[{"w": "hello", "s": 1, "e": 1.5}, {"w": "</script>", "s": 2, "e": 2.5}]'
+NOTAS = "## Fixes\n\n1. 0:18 subtitle too wide.\n\n## Taste\n\n2. The purple flags.\n"
+
+
+def preparar(pasta):
+    video = Path(pasta) / "parte-1-v5.mp4"
+    antes = Path(pasta) / "parte-1-v4.mp4"
+    video.write_bytes(b"novo")
+    antes.write_bytes(b"velho")
+    (Path(pasta) / "ouvido.json").write_text(PALAVRAS, encoding="utf-8")
+    (Path(pasta) / "notas.md").write_text(NOTAS, encoding="utf-8")
+    return video, antes
+
+
+def rodar(argv):
+    saida, erro = io.StringIO(), io.StringIO()
+    with mock.patch("scripts.video.revisar.entrada.sondar", return_value=dict(SONDA)), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
+        codigo = uso.main(argv)
+    return codigo, saida.getvalue(), erro.getvalue()
+
+
+def dados_da(html):
+    return json.loads(re.search(r'<script type="application/json" id="dados">(.*?)</script>', html, re.S).group(1))
+
+
+class Gerar(unittest.TestCase):
+    def test_escreve_a_pagina_com_o_video_ao_lado_e_as_notas_no_lugar(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, antes = preparar(pasta)
+            saida = Path(pasta) / "pagina"
+            codigo, texto, _ = rodar([str(video), "--antes", str(antes), "--notas", str(Path(pasta) / "notas.md"), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(saida), "--sem-abrir"])
+            self.assertEqual(codigo, 0)
+            html = (saida / "index.html").read_text(encoding="utf-8")
+            self.assertEqual((saida / "video.mp4").read_bytes(), b"novo")
+            self.assertEqual((saida / "antes.mp4").read_bytes(), b"velho")
+            self.assertTrue(os.path.samefile(saida / "video.mp4", video))
+        dados = dados_da(html)
+        self.assertEqual(dados["video"]["src"], "video.mp4")
+        self.assertEqual(dados["antes"], {"src": "antes.mp4", "arquivo": "parte-1-v4.mp4"})
+        self.assertEqual([(n["t"], n["kind"]) for n in dados["notas"]], [(18, "fix"), (None, "taste")])
+        self.assertNotIn("</script>\"", html)
+        self.assertIn("2 notas de partida, 1 sem hora", texto)
+
+    def test_a_pagina_segue_o_contrato_de_voto_com_um_item(self):
+        dados = gerar.montar_dados({"arquivo": "a.mp4", **SONDA}, None, {"cenas": [], "palavras": []})
+        html = gerar.pagina(dados)
+        itens = re.search(r"data-voto-itens=\"([^\"]+)\"", html).group(1).replace("&quot;", '"')
+        self.assertEqual(json.loads(itens), ["Video review of a.mp4"])
+        self.assertEqual(html.count("data-voto-opcao="), 1)
+        self.assertEqual(html.count("data-voto-resumo"), 1)
+
+    def test_a_mesma_entrada_da_a_mesma_chave_e_notas_novas_outra(self):
+        um = gerar.chave("v", [{"t": 1}])
+        self.assertEqual(um, gerar.chave("v", [{"t": 1}]))
+        self.assertNotEqual(um, gerar.chave("v", [{"t": 2}]))
+
+    def test_sem_palavras_nem_legendas_explica_o_que_falta(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, _ = preparar(pasta)
+            codigo, _, erro = rodar([str(video), "--sem-abrir"])
+        self.assertEqual(codigo, 2)
+        self.assertIn("--palavras", erro)
+
+    def test_arquivo_que_nao_existe_sai_com_dois(self):
+        codigo, _, erro = rodar(["/nao/existe.mp4", "--sem-abrir"])
+        self.assertEqual((codigo, "não existe" in erro), (2, True))
+
+    def test_abre_no_servidor_do_chief(self):
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as chamada, mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(uso.abrir("x/index.html"), 0)
+        args, kwargs = chamada.call_args
+        self.assertEqual(args[0][:3], ["npx", "-y", "lavish-axi"])
+        self.assertEqual(kwargs["env"]["LAVISH_AXI_PORT"], "4388")
+        self.assertEqual(kwargs["env"]["LAVISH_AXI_STATE_DIR"], "/home/factory/home-repo/state/crew/_mesa/lavish")
+
+    def test_o_cli_do_video_chama_o_revisar(self):
+        with mock.patch("os.nice"), mock.patch.object(uso, "main", return_value=0) as principal:
+            self.assertEqual(cli.main(["revisar", "v.mp4", "--sem-abrir"]), 0)
+        principal.assert_called_once_with(["v.mp4", "--sem-abrir"])
+
+
+class Pecas(unittest.TestCase):
+    def test_cada_script_e_folha_de_estilo_da_pagina_existe(self):
+        html = (PAGINA / gerar.MODELO).read_text(encoding="utf-8")
+        locais = re.findall(r'(?:src|href)="([^":]+\.(?:js|css))"', html)
+        self.assertGreater(len(locais), 5)
+        for nome in locais:
+            self.assertTrue((PAGINA / nome).is_file(), nome)
+
+    def test_cada_id_que_o_codigo_pede_existe_no_html(self):
+        html = (PAGINA / gerar.MODELO).read_text(encoding="utf-8")
+        ids = set(re.findall(r'id="([^"]+)"', html))
+        pedidos = set()
+        for js in PAGINA.glob("*.js"):
+            texto = js.read_text(encoding="utf-8")
+            pedidos |= set(re.findall(r"R\.el\('([a-z-]+)'\)", texto))
+            pedidos |= {"anexo-" + i for i in re.findall(r"mostrarAnexo\('([a-z]+)'", texto)}
+            pedidos |= {"limpar-" + i for i in re.findall(r"mostrarAnexo\('([a-z]+)'", texto)}
+        self.assertFalse(pedidos - ids, sorted(pedidos - ids))
+
+
+if __name__ == "__main__":
+    unittest.main()
