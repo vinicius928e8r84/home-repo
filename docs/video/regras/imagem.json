@@ -274,6 +274,24 @@
      "teste": "scripts/video/conferir/test_mutantes.py::MutantesDasTravas.test_mutante_cursor_do_mouse_no_mapa"
     }
    ]
+  },
+  {
+   "id": "dono-sem-cabelo-solto",
+   "frase": "O cabelo do dono não flutua solto fora do corpo (2:38 da v5).",
+   "data": "2026-12-18",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "pontos": [
+     8
+    ]
+   },
+   "travas": [
+    {
+     "id": "montar-mascara-do-dono-so-o-que-toca-a-caixa",
+     "issue": null,
+     "teste": "scripts/video/montar/test_dono_cabelo.py::CabeloSolto.test_mutante_sem_filtro_de_componentes_o_cabelo_solto_entra_na_mascara"
+    }
+   ]
   }
  ]
 }
