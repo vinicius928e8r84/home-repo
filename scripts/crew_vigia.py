@@ -26,6 +26,7 @@ ACORDAM = {
     "Retomada sem sucesso": {"retomada_esgotada"},
     "ATRASO NO LEAD": {"atraso_no_lead"},
     "handoff": {"handoff"},
+    "PR em conflito": {"pr_conflito"},
 }
 SEM_PR = "relatório sem PR"
 TIPOS_SEM_PR = {"review", "research"}
@@ -51,6 +52,7 @@ TEXTOS_COM_DADOS = {
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
+    "pr_conflito": lambda e: "%s PR %s conflito em %s: precisa de LLM" % (e.get("repo"), e.get("pr"), ", ".join(e.get("arquivos") or [])),
 }
 PEDIDOS = {"decision_needed", "question_for_chief"}
 PRS_PRONTAS = {"pr_ready_review", "pr_ready_merge"}
@@ -235,6 +237,11 @@ def andar_a_fila():
         print(json.dumps(dict(ok=False, step="fila", error=e.error)), flush=True)
 
 
+def autoatualizar():
+    feito = crew.module("crew_autoatualiza").rodada() or {}
+    avisar_erro("autoatualiza", "; ".join(feito.get("erros", [])))
+
+
 def rodada_da_maquina():
     avisar_erro("recursos", crew.module("crew_recursos").refresh())
     andar_a_fila()
@@ -261,6 +268,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
     avisar_erro("gc", crew.module("crew_gc").refresh())
+    autoatualizar()
     secondmates = crew.module("secondmate_vigia")
     try:
         feito = secondmates.rodada()
