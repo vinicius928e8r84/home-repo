@@ -12,6 +12,7 @@ from scripts.video import pronto, pronto_faixa, votar_navegador
 REAL = "/tmp/protos-web/kit-bloco-d"
 RAMO_REAL = "pi/kit-faixa2"
 CAMINHO_REAL = "scripts/video/prototipo_kit/web/faixa.js"
+VIEWPORT_ALTURA = pronto_faixa.VIEWPORT["height"]
 GUARDADO = "teste-faixa"
 LINHAS = ["So look at this", "do you see it", "right here on screen"]
 PAGINA = """<!doctype html><html><head><meta charset="utf-8"><style>
@@ -247,6 +248,42 @@ class NoChromiumComAFaixaDeTeste(unittest.TestCase):
         self.assertIn("faixa: [9, 10]", saida.getvalue())
         self.assertEqual(codigo, 0)
 
+    def test_o_comando_abre_a_faixa_e_nao_o_kit_quando_a_pasta_tem_os_dois(self):
+        with tempfile.TemporaryDirectory() as pasta, contextlib.redirect_stdout(io.StringIO()) as saida:
+            for nome, html in (("faixa.html", pagina(self.cenas([LINHAS], [LINHAS]))), ("index.html", "<!doctype html><title>kit</title>")):
+                with open(os.path.join(pasta, nome), "w", encoding="utf-8") as arquivo:
+                    arquivo.write(html)
+            mapa = os.path.join(pasta, "mapa_fala.json")
+            with open(mapa, "w", encoding="utf-8") as arquivo:
+                arquivo.write('[{"cena": 9, "titulo": "Run", "pontos": []}, {"cena": 10, "titulo": "Go", "pontos": []}]')
+            codigo = pronto.main([mapa, "--faixa", pasta, "--cenas", "9-10"])
+        self.assertIn("faixa: [9, 10]", saida.getvalue())
+        self.assertEqual(codigo, 0)
+
+    def test_a_altura_da_janela_e_a_da_janela_da_faixa_e_nao_a_da_tela(self):
+        janela = medir_pagina(pagina(self.cenas([LINHAS], [LINHAS])))[0]["frases"][0]["janela"]
+        self.assertLess(janela, VIEWPORT_ALTURA)
+        self.assertGreater(janela, VIEWPORT_ALTURA - 60)
+
+    def test_duas_cenas_visiveis_param_a_medida_sem_olhar_so_a_primeira(self):
+        dupla = '<div data-faixa-cena="9"><span class="frase">a b c</span></div><div data-faixa-cena="10"><span class="frase">d e f</span></div>'
+        telas = medir_pagina(f"<!doctype html><body>{dupla}</body>")
+        self.assertEqual([(t["cena"], t["visiveis"]) for t in telas], [("9", 2)])
+
+    def test_a_pagina_e_aberta_com_a_consulta_da_janela(self):
+        html = pagina(self.cenas([LINHAS], [LINHAS])).replace("mostrar();\n</script>", "if (!/janela=1/.test(location.search)) rolo.style.fontSize = '14px';\nmostrar();\n</script>")
+        self.assertEqual(medir_pagina(html)[0]["frases"][0]["px"], 24)
+        with mock.patch.object(pronto_faixa, "com_consulta", lambda endereco: endereco):
+            self.assertEqual(medir_pagina(html)[0]["frases"][0]["px"], 14)
+
+    def test_a_palavra_com_espaco_dentro_do_p_conta_uma_so(self):
+        solta = '<span data-faixa-frase><span data-faixa-linha><span class="p">New York</span> <span class="p">is</span></span></span>'
+        html = pagina([{"n": 9, "pontos": 1, "html": solta}])
+        opcoes = pronto_faixa.Opcoes(cena="#rolo", frase="[data-faixa-frase]")
+        self.assertEqual(medir_pagina(html, opcoes)[0]["frases"][0]["palavras"], [2])
+        with mutante(("if (ps.length) return ps.length;", "")):
+            self.assertEqual(medir_pagina(html, opcoes)[0]["frases"][0]["palavras"], [3])
+
 
 def faixa_real_igual_ao_ramo():
     caminho = os.path.join(REAL, "faixa.js")
@@ -287,6 +324,16 @@ class NaFaixaRealDeKitFaixa2(unittest.TestCase):
         grande = pronto_faixa.defeitos(self.medir(pronto_faixa.Opcoes(guardado={chave: {"letra": 44}})))
         self.assertTrue(pequena and all("letra de 20 px" in a.detalhe for a in pequena))
         self.assertTrue(any("não cabe inteira" in a.detalhe for a in grande))
+
+    def test_o_comando_com_a_pasta_da_faixa_real_abre_a_faixa_e_passa(self):
+        with tempfile.TemporaryDirectory() as pasta, contextlib.redirect_stdout(io.StringIO()) as saida:
+            mapa = os.path.join(pasta, "mapa_fala.json")
+            with open(mapa, "w", encoding="utf-8") as arquivo:
+                arquivo.write(json.dumps([{"cena": n, "titulo": "t", "pontos": []} for n in (9, 10, 11, 12)]))
+            codigo = pronto.main([mapa, "--faixa", REAL, "--cenas", "9-12"])
+        self.assertIn("faixa: [9, 10, 11, 12]", saida.getvalue())
+        self.assertNotIn("nenhuma cena visível", saida.getvalue())
+        self.assertEqual(codigo, 0)
 
 
 if __name__ == "__main__":

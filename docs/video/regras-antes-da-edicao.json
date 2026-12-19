@@ -451,7 +451,7 @@
      "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_ponto_que_nao_cabe_na_faixa_reprova"
     },
     {
-     "id": "cola-duas-linhas",
+     "id": "faixa-duas-linhas",
      "issue": 236,
      "teste": "scripts/video/test_pronto_faixa.py::MutantesDaFaixa.test_mutante_frase_de_40_palavras_na_faixa_reprova"
     }

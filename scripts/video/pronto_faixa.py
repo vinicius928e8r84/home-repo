@@ -4,7 +4,7 @@ import json
 from scripts.video import votar_navegador
 from scripts.video.voz_texto import Achado
 
-REGRA = "cola-duas-linhas"
+REGRA = "faixa-duas-linhas"
 VIEWPORT = {"width": 720, "height": 200}
 CONSULTA = "janela=1"
 LETRA_MINIMA_PX = 24

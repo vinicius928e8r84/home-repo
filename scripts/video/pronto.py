@@ -65,10 +65,16 @@ def fontes_de_cenas(argumentos, mapa, telas_da_faixa):
     return fontes
 
 
+def pagina_da_faixa(origem):
+    if os.path.isdir(origem) and os.path.isfile(os.path.join(origem, "faixa.html")):
+        return os.path.join(origem, "faixa.html")
+    return origem
+
+
 def ler_faixa(argumentos):
     guardado = json.loads(argumentos.guardado) if argumentos.guardado else None
     opcoes = pronto_faixa.Opcoes(argumentos.seletor_cena, argumentos.seletor_frase, argumentos.seletor_numero, argumentos.botao_cena, argumentos.tecla, guardado)
-    with votar_navegador.endereco_da_pagina(argumentos.faixa) as endereco:
+    with votar_navegador.endereco_da_pagina(pagina_da_faixa(argumentos.faixa)) as endereco:
         return pronto_faixa.medir(endereco, opcoes)
 
 
