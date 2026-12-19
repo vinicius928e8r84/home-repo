@@ -124,9 +124,9 @@ class WorkflowRegistroDaPr(unittest.TestCase):
     def test_so_le_a_pr(self):
         self.assertRegex(self.texto, r"(?m)^permissions:\n  contents: read\n  pull-requests: read$")
 
-    def test_uma_rodada_nunca_cancela_a_outra(self):
-        self.assertRegex(self.texto, r"(?m)^  group: registro-da-pr-\$\{\{ github.event.pull_request.number \}\}-\$\{\{ github.event.pull_request.head.sha \}\}$")
-        self.assertRegex(self.texto, r"(?m)^  cancel-in-progress: false$")
+    def test_nenhuma_rodada_e_cancelada_por_outra(self):
+        self.assertNotIn("concurrency:", self.texto)
+        self.assertNotIn("cancel-in-progress: true", self.texto)
 
 
 class WorkflowReexecutarRegistro(unittest.TestCase):
