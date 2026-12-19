@@ -74,6 +74,18 @@ class TesteDeDados(unittest.TestCase):
             achado = self.rastreado([("le", caminho)])
             self.assertEqual(len(achado.sempre), 1, caminho)
 
+    def test_rede_do_ferramental_so_e_ignorada_quando_o_modulo_declara(self):
+        subprocesso = {"exe": "echo", "args": ["echo"], "cwd": "/tmp/xyz"}
+        gravacao = self.gravacao(subprocessos=[subprocesso])
+        eventos = [("sempre", "rede: 20.1.2.3"), ("cria", self.caminho("p/novo.txt"))]
+        for ignorar, esperado in ((False, 2), (True, 1)):
+            achado = dados.dados_da_gravacao(self.raiz, self.repo, gravacao, self.fechamento, eventos, ignorar)
+            self.assertEqual(len(achado.sempre), esperado)
+
+    def test_so_perguntar_se_existe_o_git_do_repositorio_nao_obriga(self):
+        achado = self.rastreado([("existe", self.caminho(".git"), True, False), ("le", self.caminho(".git"))])
+        self.assertEqual(achado.sempre, [])
+
     def test_git_em_pasta_temporaria_nao_obriga(self):
         eventos = [("le", "/tmp/xyz/.git/HEAD"), ("lista", "/tmp/xyz/.git/refs"), ("le", "/home/ninguem/.gitconfig")]
         achado = self.rastreado(eventos)

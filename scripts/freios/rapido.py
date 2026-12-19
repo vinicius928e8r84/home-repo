@@ -105,7 +105,9 @@ def registrar_aprovacao(contexto, resultado, fechamento):
         return "sem gravação do que o teste leu"
     antes = {a: contexto["digestor"].arquivo(a) for a in fechamento.arquivos}
     eventos = rastro.ler(resultado.rastro, raiz) if resultado.rastreado else None
-    novos = dados.dados_da_gravacao(raiz, contexto["repo"], gravacao, fechamento, eventos)
+    novos = dados.dados_da_gravacao(
+        raiz, contexto["repo"], gravacao, fechamento, eventos, executor.ignora_rede_do_ferramental(raiz, resultado.modulo),
+    )
     agora = chave.Digestor(raiz)
     if any(agora.arquivo(a) != h for a, h in antes.items()):
         return "um arquivo mudou durante a execução"

@@ -18,6 +18,7 @@ RAIZ_DAS_FERRAMENTAS = PASTA.parents[1]
 MEMORIA_MAXIMA = "2G"
 LINHAS_DA_SAIDA = 40
 ESPERA_DEPOIS_DE_MATAR = 5
+PADRAO_DA_REDE = re.compile(r"^REDE_DO_FERRAMENTAL_IGNORADA = True$", re.MULTILINE)
 PADRAO_DA_MEMORIA = re.compile(r'^MEMORIA_MAXIMA = "(\d+[MG])"$', re.MULTILINE)
 _SYSTEMD = {}
 
@@ -58,6 +59,13 @@ def memoria_do_modulo(raiz, caminho):
     except OSError:
         achado = None
     return achado.group(1) if achado else MEMORIA_MAXIMA
+
+
+def ignora_rede_do_ferramental(raiz, caminho):
+    try:
+        return bool(PADRAO_DA_REDE.search(Path(raiz, caminho).read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return False
 
 
 def prefixo_de_contencao(memoria=MEMORIA_MAXIMA):

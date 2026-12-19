@@ -147,6 +147,14 @@ class TesteDaContencao(unittest.TestCase):
         with mock.patch.object(executor, "systemd_disponivel", return_value=True):
             self.assertIn("MemoryMax=6G", executor.prefixo_de_contencao("6G"))
 
+    def test_modulo_declara_que_ignora_a_rede_do_ferramental(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            Path(pasta, "test_a.py").write_text("REDE_DO_FERRAMENTAL_IGNORADA = True\n")
+            Path(pasta, "test_b.py").write_text("# REDE_DO_FERRAMENTAL_IGNORADA = True\nREDE_DO_FERRAMENTAL_IGNORADA = False\n")
+            self.assertTrue(executor.ignora_rede_do_ferramental(pasta, "test_a.py"))
+            self.assertFalse(executor.ignora_rede_do_ferramental(pasta, "test_b.py"))
+            self.assertFalse(executor.ignora_rede_do_ferramental(pasta, "nao_existe.py"))
+
     def test_sem_systemd_so_baixa_a_prioridade(self):
         with mock.patch.object(executor, "systemd_disponivel", return_value=False):
             self.assertEqual(executor.prefixo_de_contencao(), ["nice", "-n", "19"])

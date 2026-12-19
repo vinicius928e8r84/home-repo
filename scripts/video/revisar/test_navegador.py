@@ -17,6 +17,7 @@ try:
 except ImportError:
     sync_playwright = None
 
+REDE_DO_FERRAMENTAL_IGNORADA = True
 LARGURA, ALTURA, FPS, SEGUNDOS = 320, 180, 30, 4
 
 

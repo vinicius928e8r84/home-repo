@@ -162,15 +162,17 @@ def _guardar_existencia(raiz, caminho, ok, eh_pasta, dados, sistema):
 
 def _do_git(caminho, raiz):
     real = _real(caminho)
-    return ".git" in real.split("/") and not _ruido(real, raiz)
+    return ".git" in real.split("/")[:-1] and not _ruido(real, raiz)
 
 
-def aplicar_rastro(raiz, repo, eventos, dados):
+def aplicar_rastro(raiz, repo, eventos, dados, ignorar_rede=False):
     sistema = prefixos_do_sistema()
     for evento in eventos:
         tipo, caminho = evento[0], evento[1]
         if tipo in ("le", "lista", "existe") and _do_git(caminho, raiz):
             dados.sempre.append(f"subprocesso leu o estado do git: {caminho}")
+        elif tipo == "sempre" and ignorar_rede and caminho.startswith("rede:"):
+            continue
         elif tipo == "sempre":
             dados.sempre.append(f"subprocesso: {caminho}")
         elif tipo == "le":
@@ -191,7 +193,7 @@ def aplicar_rastro(raiz, repo, eventos, dados):
             dados.sempre.append(f"subprocesso criou ou removeu fora de tmp: {caminho}")
 
 
-def dados_da_gravacao(raiz, repo, gravacao, fechamento, eventos=None):
+def dados_da_gravacao(raiz, repo, gravacao, fechamento, eventos=None, ignorar_rede=False):
     sistema = prefixos_do_sistema()
     abertos = {"repo": set(), "fora": set()}
     listadas = {"repo": set(), "fora": set()}
@@ -211,7 +213,7 @@ def dados_da_gravacao(raiz, repo, gravacao, fechamento, eventos=None):
     if gravacao["subprocessos"] and eventos is None:
         dados.sempre.append(f"subprocesso {os.path.basename(gravacao['subprocessos'][0]['exe'])} sem rastreio dos filhos (strace)")
     elif gravacao["subprocessos"]:
-        aplicar_rastro(raiz, repo, eventos, dados)
+        aplicar_rastro(raiz, repo, eventos, dados, ignorar_rede)
     for evento in gravacao["subprocessos"]:
         _referencias_do_subprocesso(repo, raiz, evento, dados)
     dados.arquivos = _expandir(repo, dados.arquivos)
