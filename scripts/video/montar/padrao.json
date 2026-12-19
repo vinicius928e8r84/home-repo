@@ -123,6 +123,7 @@
     "contorno": 4.5,
     "sombra": 2,
     "margem_lado": 60,
+    "largura_max": 1100,
     "margem_baixo": 58,
     "fade_entra": 80,
     "fade_sai": 60,
