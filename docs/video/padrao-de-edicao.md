@@ -54,9 +54,12 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
   toda a gravação), com 15 ms de transição, sem pegar a sílaba seguinte. O tom nunca vem de outra gravação, e um estalo solto
   (menos de 30 ms) depois da fala não conta como sílaba vizinha. Esses números são `som.tom_de_sala`. O
   som corta na hora exata do começo e do fim, e a imagem no quadro (1/30 s).
-- **Pausas dentro da tomada**: hesitação de mais de 0,26 s no meio da frase vira 0,15 s (0,07 s de saída + 0,08 s de entrada,
-  `hesitacao_depois` e `hesitacao_antes`); pausa depois de fim de frase vira 0,45 s (0,30 s de folga + 0,15 s de entrada).
-  Nada de fala é cortado: só silêncio.
+- **Pausas dentro da tomada**: o silêncio é medido no microfone (RMS de 30 ms, 25 dB abaixo da mediana da fala), não pelas
+  palavras do Whisper. Hesitação fica com 0,20 s (0,11 + 0,09 s), fim de frase com 0,30 s,
+  pergunta 0,70 s. O corte só cai onde nenhum quadro de 10 ms passa de −47 dB: só silêncio some.
+  Cai onde o rosto está mais parado; se o salto aparece, a troca de zoom o esconde. Depois de fim de frase o
+  corte é **L** (o silêncio do original continua sobre o próximo plano); depois de hesitação, **J** (o silêncio do próximo
+  plano chega antes, sobre a cauda do anterior).
 - **Transição**: corte seco. Entre cenas, um whoosh curto (seção 8) e a etiqueta de cena. Sem fusão, sem deslizar.
 
 ## 4. Zoom
@@ -110,36 +113,16 @@ desenha; a trava `animacao-aprovada` de [`travas/retro-imagem.md`](travas/retro-
 
 **Legenda** (a fala, em inglês):
 
-- **Blocos de frase**, **em uma linha só, nunca duas** (regra do dono de 16/12). O bloco aparece de uma vez e fica parado.
-  O corte mede a largura do texto na fonte do padrão (`legenda_largura.py`) e só fecha bloco que cabe na
-  **largura livre** do estilo: 1.800 px (1.920 menos 2 margens de `legenda.margem_lado`) ou 1.480 px com o dono no canto
-  (`legenda_x` 800). Palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
-- Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some
-  antes disso se o próximo bloco chegar, e então o piso é de 0,80 s (`legenda.piso`) só naquele bloco. Abaixo do piso o
-  bloco se junta ao vizinho se os dois couberem em uma linha; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
-- A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
-- Fonte **Noto Sans ExtraBold, 58 px**, branca, contorno preto de 4,5 px e sombra de 2 px (`legenda.sombra`). Entrada de 0,08 s e saída de
-  0,06 s.
-- Posição: embaixo, a 58 px da borda, centrada na tela. Quando o dono está no canto direito (mapa gravado, navegador,
-  VS Code), o centro vai para x = 800 (`legenda_x`), para não passar por cima dele.
-- **Uma só cor de destaque**: amarelo (250, 204, 56) nos números, nas palavras-chave da parte (lista `destaques`) e na **palavra
-  forte** de cada frase, tirada do mapa de prosódia congelado (`prosodia.json`, formato do `voz`). O mapa é o arquivo da chave
-  `prosodia` da lista de cortes ou, sem ela, o `prosodia.json` ao lado do arquivo `roteiro`. Cada frase do mapa é procurada no
-  corte pelas palavras de conteúdo (a mesma busca da regra 2, com a mesma cobertura mínima) e as palavras de `forte` dentro
-  dela ficam em destaque. Sem mapa, a legenda sai igual à de antes; um mapa pedido que não existe é erro. O `legendas` avisa
-  quantas frases do mapa não foram achadas no corte.
+- **Blocos de frase em uma linha só, nunca duas** (regra do dono de 16/12), de no máximo **592 px** (`legenda.largura_max`), centrado na tela (cabe no corte vertical 9:16, 664 a 1.256 px) e, com o dono no canto, à esquerda da caixa dele (margens da #278). O bloco aparece de uma vez e fica parado. `legenda_largura.py` mede o texto na fonte do padrão; palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
+- Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some antes se o próximo chegar, e então o piso é de **0,40 s** (`legenda.piso`, decisão do chief de 18/12: antes 0,80 s). Abaixo do piso o bloco junta ao vizinho se couber; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
+- A quebra prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
+- Fonte **Shantell Sans Bold, 46 px**, contorno preto de 2,5 px e sombra de 3 px; entrada de 0,08 s e saída de 0,06 s. **Karaokê** (`\k`): palavra ainda não dita em cinza (168), branca quando dita.
+- Posição: embaixo, a 70 px da borda, centrada na faixa livre.
+- **Uma só cor de destaque**: amarelo (250, 204, 56, `\1c`) nos números, nas `destaques` da parte e na **palavra forte** de cada frase, do mapa de prosódia congelado (`prosodia.json`). Sem mapa, a legenda sai sem a palavra forte; mapa pedido que não existe é erro.
 
-**Etiqueta de cena**:
+**Etiqueta de cena = rodapé de capítulo** (`rodape.py`): número em Shantell Sans Bold 120 px roxo (`violet` de `mapa/estilo.json`), nome em 72 px ao lado e risco roxo à mão por baixo (0,4 s), sem caixa. De 0,10 s a 3,10 s de cada cena, com entrada de 0,20 s e saída de 0,30 s; numeração contínua (`etiqueta_base`); `primeira_sem_etiqueta` pula a primeira cena. O lugar é escolhido por cena, fora do texto do mapa (`rodape_lugar.py`).
 
-- Canto de cima à direita (42 px da direita, 38 px do topo): caixa roxa (154, 80, 212), texto branco em **Noto Sans
-  Medium, 35 px**, no formato `NN  ·  NOME DA CENA` em maiúsculas.
-- Aparece de 0,10 s a 3,10 s de cada cena, com entrada de 0,20 s e saída de 0,30 s.
-- A numeração é contínua no vídeo inteiro (`etiqueta_base`): a parte 2 continua de onde a parte 1 parou. A primeira cena
-  de uma parte pode ficar sem etiqueta (`primeira_sem_etiqueta`) quando é a continuação direta da anterior.
-
-Cores do desenho do mapa (para referência; o padrão não desenha nada por cima): fundo (12, 12, 12), branco
-(242, 242, 242), cinza (147, 152, 176), roxo (174, 62, 201), laranja (247, 103, 7), verde (9, 146, 104), vermelho
-(224, 49, 49), azul (79, 114, 252).
+Cores do mapa: fundo (12,12,12), branco (242,242,242), cinza (147,152,176), roxo (174,62,201), laranja (247,103,7), verde (9,146,104), vermelho (224,49,49), azul (79,114,252). Fontes em `scripts/video/fontes-tipo/`. Detalhes: [`legenda-e-etiqueta.md`](legenda-e-etiqueta.md).
 
 ## 8. Som: voz, música e efeitos
 
@@ -147,7 +130,7 @@ Cores do desenho do mapa (para referência; o padrão não desenha nada por cima
   diferentes soarem iguais. Tratamento: corte abaixo de 80 Hz, redução de ruído, equalização (+2,5 dB em 125 Hz, -3,5 dB
   em 360 Hz, +2,5 dB em 3,4 kHz, +3 dB acima de 8,5 kHz), compressor 2,5:1, de-esser e limitador em -2,5 dB.
 - **Música**: baixa e contínua, **21 dB abaixo da voz** (voz em -14,5 LUFS, música em -35,5 LUFS), com entrada de 2 s e
-  saída de 2,5 s. Se a parte não indicar um arquivo (`musica`), o `montar` gera a mesma base usada nas edições anteriores.
+  saída de 2,5 s. A faixa do padrão é **Deliberate Thought, de Kevin MacLeod** (`musica/Deliberate-Thought.mp3`, CC BY 4.0); o `montar` a usa se o arquivo existir e põe o crédito no log. Outra faixa: `musica` da parte; sem arquivo, base sintética.
 - **Efeito**: um whoosh curto e discreto (pico 0,22) em cada troca de cena, começando 0,30 s antes do corte. Nenhum outro
   efeito sonoro.
 - **Mistura final**: -14,0 LUFS.
@@ -224,6 +207,6 @@ as regras novas mudam de propósito os trechos que tocam.
 
 ## 13. Fontes de tipo
 
-As fontes da legenda e da etiqueta estão em `scripts/video/fontes-tipo/`: Noto Sans ExtraBold (legenda), Medium (etiqueta) e
+As fontes da legenda e da etiqueta estão em `scripts/video/fontes-tipo/`: Shantell Sans Bold (legenda e etiqueta; instância estática de `ShantellSans.ttf`, OFL com nome reservado, por isso a instância leva o nome "Shantell Sans Bold" e não é vendida sozinha), Noto Sans ExtraBold/Medium (usadas antes) e
 SemiBold (folha de contato), versão 2.015, Copyright 2022 The Noto Project Authors, sob a **SIL Open Font License 1.1** (texto em
 `scripts/video/fontes-tipo/OFL.txt`). A licença permite redistribuí-las junto com o programa, sem vendê-las sozinhas. Black e Regular, que a cópia de segurança também trazia, nunca são usadas e ficaram de fora.

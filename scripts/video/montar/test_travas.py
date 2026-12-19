@@ -36,7 +36,7 @@ class RegrasQueParamAMontagem(unittest.TestCase):
         resto = mock.MagicMock()
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
                   (parado, "plano", (segs, None)), (pecas, "plano", (segs, None)), (pecas, "revelacoes", {}),
-                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])))
+                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])), (regras, "regras_da_fala", {"reinicio": [], "ritmo": ([], ""), "frase": [], "troca": [], "fim": ([], "")}))
         with ExitStack() as pilha:
             _calado(pilha)
             for modulo, nome, valor in trocas:
@@ -82,7 +82,8 @@ class RegrasQueParamAMontagem(unittest.TestCase):
 
 @exige_numpy
 class LegendaQueSeLe(unittest.TestCase):
-    LARGURA = {}
+    ANTIGA = {"legenda__piso": 0.8, "legenda__piso_maximo": 0.8, "legenda__tamanho_maximo": 99, "legenda__largura_maxima": 2000, "legenda__largura_max": 1100}
+    LARGURA = ANTIGA
     FRASE = "With automated checks, automated review, lint rules, CI, CD and human review before you press merge."
 
     def _blocos(self, palavras):
@@ -101,7 +102,7 @@ class LegendaQueSeLe(unittest.TestCase):
     def test_mutante_legenda_em_uma_linha_que_cabe_na_largura_livre(self):
         from scripts.video.montar.base import ErroDeMontagem
         from scripts.video.montar.legenda_largura import largura, largura_livre
-        pd = _padrao()
+        pd = _padrao(**self.LARGURA)
         livre = largura_livre(pd)
         blocos = self._blocos(self._seguidas(" ".join([self.FRASE] * 3)))
         self.assertEqual(" ".join(b["puro"] for b in blocos), " ".join([self.FRASE] * 3))
@@ -154,11 +155,11 @@ class LegendaQueSeLe(unittest.TestCase):
                    ["Every change goes through the automated checks", "and a review by another agent before you press merge on it."]),
                   ("The whole point of this is that the agent reads the rules before it touches any file in the repository today.",
                    ["The whole point of this is that the agent reads the rules", "before it touches any file in the repository today."])]
-        self.LARGURA = {"legenda__largura_max": 1800}
+        self.LARGURA = {**self.ANTIGA, "legenda__largura_max": 1400}
         self.addCleanup(self.LARGURA.clear)
         for frase, esperado in pontuacao + fracas:
             self.assertEqual([b["puro"] for b in self._blocos(self._de(0.0, frase))], esperado)
-        self.LARGURA = {}
+        self.LARGURA = self.ANTIGA
 
     def _estende_sobre_a_pausa_e_nunca_sobrepoe_o_seguinte(self):
         com_pausa = self._blocos(self._de(5.0, "It works.", 0.2) + self._de(8.0, "Next one now.", 0.3))

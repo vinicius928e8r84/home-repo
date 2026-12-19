@@ -11,7 +11,7 @@ from scripts.video.montar.legenda import blocos as blocos_do_plano
 from scripts.video.montar.texto import conteudo
 
 TAG = re.compile(r"\{[^}]*\}")
-DESTAQUE = re.compile(r"\{\\c&H38CCFA&\}(.*?)\{\\c&HFFFFFF&\}")
+DESTAQUE = re.compile(r"\{\\1c&H0038CCFA&\}(.*?)\{\\1c&H00FFFFFF&\}")
 
 
 def tokens(texto):

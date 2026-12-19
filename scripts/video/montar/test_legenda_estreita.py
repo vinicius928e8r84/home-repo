@@ -35,6 +35,14 @@ class LegendaNuncaEncheALargura(unittest.TestCase):
         self.assertLessEqual(borda_direita + FOLGA, CAIXA_DO_DONO_X)
         self.assertEqual(esq + (pd.quadro.largura - esq - dir_) // 2, CENTRO_COM_DONO)
 
+    def test_teto_vale_para_quadro_vertical(self):
+        from types import SimpleNamespace
+        from scripts.video.montar.legenda_largura import largura_livre
+        pd = _padrao()
+        vertical = SimpleNamespace(quadro=SimpleNamespace(largura=1080, altura=1920), legenda=pd.legenda)
+        self.assertLessEqual(largura_livre(vertical), 1080 - 2 * pd.legenda.margem_lado)
+        self.assertLess(largura_livre(vertical), 1080)
+
 
 if __name__ == "__main__":
     unittest.main()

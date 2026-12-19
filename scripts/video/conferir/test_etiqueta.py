@@ -48,7 +48,7 @@ class Etiqueta(unittest.TestCase):
 
     def test_fracao_do_canto_roxo(self):
         import numpy as np
-        cor = np.zeros((140, 720, 3), np.uint8)
-        cor[:, :72] = (161, 94, 215)
+        cor = np.zeros((120, 360, 3), np.uint8)
+        cor[:, :36] = (174, 62, 201)
         with mock.patch.object(etiqueta, "rodar", return_value=SimpleNamespace(stdout=cor.tobytes())):
             self.assertAlmostEqual(etiqueta.fracao_roxa("v.mp4", 1.0), 0.1, places=3)

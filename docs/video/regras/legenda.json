@@ -46,6 +46,85 @@
      "teste": "scripts/video/montar/test_legenda_estreita.py::LegendaNuncaEncheALargura.test_mutante_legenda_ao_lado_do_dono_fica_a_esquerda_da_caixa_dele"
     }
    ]
+  },
+  {
+   "id": "legenda-estilo-vertical",
+   "frase": "Legenda segura para vertical: uma linha de 592 px, letra de 46 px e piso de 0,40 s por bloco.",
+   "data": "2026-12-18",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/estilo-p1-votos-1812.md",
+    "secao": "1"
+   },
+   "travas": [
+    {
+     "id": "montar-legenda-estilo-vertical",
+     "issue": null,
+     "teste": "scripts/video/montar/test_legenda_trava.py::LegendaDoEstiloVertical.test_mutante_letra_de_54_px_para_a_montagem"
+    },
+    {
+     "id": "montar-legenda-piso",
+     "issue": null,
+     "teste": "scripts/video/montar/test_legenda_trava.py::LegendaDoEstiloVertical.test_mutante_piso_de_08_s_para_a_montagem"
+    }
+   ]
+  },
+  {
+   "id": "pausa-curta-sem-cortar-palavra",
+   "frase": "Pausas curtas que mantêm as com sentido, sem cortar palavra (o “on” final de “turn one on”), com cortes menos nítidos.",
+   "data": "2026-12-18",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/estilo-p1-votos-1812.md",
+    "secao": "8"
+   },
+   "travas": [
+    {
+     "id": "montar-corte-fora-da-palavra",
+     "issue": null,
+     "teste": "scripts/video/montar/test_corte_pausa.py::CorteNaPausa.test_mutante_corte_sobre_quadro_acima_de_47_db_nao_entra"
+    },
+    {
+     "id": "montar-corte-no-rosto-parado",
+     "issue": null,
+     "teste": "scripts/video/montar/test_corte_pausa.py::RostoParado.test_mutante_sem_medida_do_rosto_fica_no_meio_da_janela"
+    },
+    {
+     "id": "montar-corte-j-l",
+     "issue": null,
+     "teste": "scripts/video/montar/test_corte_pausa.py::AudioDoCorteJeL.test_mutante_sem_silencio_dos_dois_lados_nao_desloca_e_so_faz_rampa"
+    }
+   ]
+  },
+  {
+   "id": "rodape-fora-do-texto-do-mapa",
+   "frase": "O rodapé de capítulo no estilo do mapa nunca cobre o texto do mapa.",
+   "data": "2026-12-18",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/retro-respostas/estilo-p1-votos-1812.md",
+    "secao": "5"
+   },
+   "travas": [
+    {
+     "id": "montar-rodape-fora-do-mapa",
+     "issue": null,
+     "teste": "scripts/video/montar/test_rodape_lugar.py::RodapeForaDoTextoDoMapa.test_mutante_texto_do_mapa_no_lugar_fixo_manda_o_rodape_para_outro_canto"
+    }
+   ]
+  },
+  {
+   "id": "rodape-sem-titulo-repetido",
+   "frase": "O rodapé de capítulo não aparece enquanto o título do mapa na tela diz o mesmo texto.",
+   "data": "2026-12-19",
+   "fonte": {
+    "arquivo": "/home/factory/home-repo/state/crew/home-fix288/brief.md",
+    "secao": "6"
+   },
+   "travas": [
+    {
+     "id": "montar-rodape-sem-titulo-repetido",
+     "issue": null,
+     "teste": "scripts/video/montar/test_estilo_votado.py::RodapeSemTituloRepetido.test_mutante_titulo_diferente_ou_que_so_entra_depois_deixa_o_rodape"
+    }
+   ]
   }
  ]
 }
