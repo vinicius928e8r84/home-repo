@@ -80,6 +80,9 @@ class OProximoPassoDito(unittest.TestCase):
         for certo in ("making it testable", "to make it testable", "make it testable"):
             self.assertEqual(regras_de(corpo(f"Step two is done. The next step is {certo}.")), [], certo)
 
+    def test_mutante_o_nome_certo_com_palavras_a_mais_passa(self):
+        self.assertEqual(regras_de(corpo("Step two is done. The next step is to make your whole codebase testable.")), [])
+
     def test_mutante_sem_comparar_o_passo_qualquer_nome_passa(self):
         with mock.patch.object(roteiro_mapa, "radicais", return_value=set()):
             self.assertEqual(regras_de(corpo("Step two is done. The next step is locking the shape.")), [])
