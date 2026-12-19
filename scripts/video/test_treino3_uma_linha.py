@@ -50,16 +50,21 @@ def silencio(destino, segundos):
         arquivo.writeframes(b"\0\0" * int(TAXA_HZ * segundos))
 
 
-def montar_pagina(saida: Path) -> None:
-    base = kit.ler_kit(kit.AQUI / "bloco_d.json")
-    proprio = json.loads((montar.AQUI / "treino.json").read_text("utf-8"))
-    antigo = {"cenas": [{"cena": c["cena"], "titulo": f"Cena {c['cena']}", "pontos": []} for c in base["cenas"]]}
+def sons_do_kit(base: dict) -> dict:
     sons = {}
     for cena in base["cenas"]:
         for ponto in cena["pontos"]:
             for frase in ponto["frases"]:
                 marcado = tempos(marcas.simples(frase["linhas"]))
                 sons[frase["id"]] = {"marcas": marcado, "duracao": round(marcado[-1]["fim"] + 0.3, 3)}
+    return sons
+
+
+def montar_pagina(saida: Path) -> None:
+    base = kit.ler_kit(kit.AQUI / "bloco_d.json")
+    proprio = json.loads((montar.AQUI / "treino.json").read_text("utf-8"))
+    antigo = {"cenas": [{"cena": c["cena"], "titulo": f"Cena {c['cena']}", "pontos": []} for c in base["cenas"]]}
+    sons = sons_do_kit(base)
     pronto = montar.treino(montar.Fontes(base, proprio, antigo, [], frozenset()), sons)
     (saida / "voz").mkdir(parents=True)
     for arquivo in (montar.AQUI / "web").iterdir():
