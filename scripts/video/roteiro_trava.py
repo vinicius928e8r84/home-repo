@@ -3,7 +3,17 @@ import os
 import sys
 
 from scripts.freios import saida_utf8
-from scripts.video import regras, roteiro_cenas, roteiro_passos, roteiro_repete, roteiro_termos
+from scripts.video import (
+    regras,
+    roteiro_cenas,
+    roteiro_exemplo,
+    roteiro_mapa,
+    roteiro_passos,
+    roteiro_quem,
+    roteiro_repete,
+    roteiro_sintaxe,
+    roteiro_termos,
+)
 
 USO = """Confere o roteiro de uma parte: termo explicado antes do uso, explicação que não se repete e um vídeo só.
 
@@ -13,22 +23,26 @@ O glossário (--termos; padrão: parte-N-termos.json ou termos.json ao lado do r
 A definição é a frase exata do roteiro; "ja_explicado": true marca o termo que um trecho anterior do vídeo já explicou.
 O fecho da parte (cena marcada "fecho": true, ou de nome que começa com Recap) fica fora da conta de repetição.
 
-Uma acusação experimental (mais de 1 termo novo no mesmo ponto: o dono mostra só o próximo passo) sai em "experimental: reprovaria" e não muda o código de saída.
+Uma acusação de trava experimental (passo-novo-por-ponto, exemplo-concreto) sai em "experimental: reprovaria" e não muda o código de saída.
 
 Sai com 0 sem nenhuma acusação e com 1 quando há alguma."""
 
 
-def conferir(cenas, entradas):
-    return roteiro_termos.conferir(cenas, entradas) + roteiro_repete.repetidos(cenas) + roteiro_repete.falas_em_partes(cenas)
+TRAVAS = {"passo-novo": "passo-novo-por-ponto"}
 
 
-TRAVA_DO_PASSO = "passo-novo-por-ponto"
+def conferir(cenas, entradas, passos=(), passo=None):
+    achados = roteiro_termos.conferir(cenas, entradas) + roteiro_repete.repetidos(cenas) + roteiro_repete.falas_em_partes(cenas)
+    achados += roteiro_mapa.conferir(cenas, passos, passo)
+    if roteiro_sintaxe.disponivel():
+        achados += roteiro_quem.quem_faz(cenas) + roteiro_exemplo.exemplos(cenas)
+    return achados + roteiro_passos.novos_por_ponto(cenas, entradas)
 
 
-def separar(cenas, entradas):
-    achados = conferir(cenas, entradas)
-    passos = roteiro_passos.novos_por_ponto(cenas, entradas)
-    return (achados, passos) if regras.experimental(TRAVA_DO_PASSO) else (achados + passos, [])
+def separar(cenas, entradas, passos=(), passo=None):
+    achados = conferir(cenas, entradas, passos, passo)
+    experimental = [regras.experimental(TRAVAS.get(a.regra, a.regra)) for a in achados]
+    return [a for a, e in zip(achados, experimental) if not e], [a for a, e in zip(achados, experimental) if e]
 
 
 def glossario_ao_lado(roteiro):
@@ -37,20 +51,32 @@ def glossario_ao_lado(roteiro):
     return proprio if os.path.exists(proprio) else os.path.join(pasta, "termos.json")
 
 
+def glossario(argumentos):
+    caminho = argumentos.termos or glossario_ao_lado(argumentos.roteiro)
+    return roteiro_termos.ler_glossario(caminho) if argumentos.termos or os.path.exists(caminho) else []
+
+
 def main(argv=None):
     saida_utf8.configurar()
     analisador = argparse.ArgumentParser(prog="roteiro", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
     analisador.add_argument("roteiro", help="roteiro/parte-N.json (cenas, falas) ou mapa_fala.json")
     analisador.add_argument("--termos", help="glossário da parte (termos.json)")
+    analisador.add_argument("--mapa", help="o mapa dos passos da série (padrão: The six steps, mapa/cenas/parte-1-cena-9.json)")
+    analisador.add_argument("--passo", type=int, help="o passo do mapa que a cena fecha, quando ela não diz 'step N'")
     argumentos = analisador.parse_args(argv)
+    mapa = argumentos.mapa or roteiro_mapa.MAPA_PADRAO
     cenas = roteiro_cenas.ler(argumentos.roteiro)
-    entradas = roteiro_termos.ler_glossario(argumentos.termos or glossario_ao_lado(argumentos.roteiro))
-    achados, experimentais = separar(cenas, entradas)
+    entradas = glossario(argumentos)
+    achados, experimentais = separar(cenas, entradas, roteiro_mapa.ler_passos(mapa), argumentos.passo)
     sys.stdout.write(f"{len(roteiro_cenas.frases_de(cenas))} frases; {len(entradas)} termos no glossário; ACUSAÇÕES: {len(achados)}\n")
     sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in achados))
     if experimentais:
         sys.stdout.write(f"experimental: reprovaria: {len(experimentais)} acusações (não mudam o código de saída)\n")
         sys.stdout.write("".join(f"  {a.onde}: [{a.regra}] {a.detalhe}\n" for a in experimentais))
+    if not roteiro_sintaxe.disponivel():
+        sys.stdout.write("spaCy ou en_core_web_sm ausente: quem-faz e exemplo-concreto não rodaram (pip install -r scripts/video/requirements-montar.txt)\n")
+    if not argumentos.mapa:
+        sys.stdout.write(f"sem --mapa: usando o mapa da série de código, {os.path.relpath(mapa)} (para outro tema, passe --mapa)\n")
     return 1 if achados else 0
 
 

@@ -204,7 +204,7 @@ class ParaAMontagem(unittest.TestCase):
         resto = mock.MagicMock()
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
                   (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])),
-                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])))
+                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])), (regras, "regras_da_fala", {"reinicio": [], "ritmo": ([], ""), "frase": [], "troca": [], "fim": ([], "")}))
         with ExitStack() as pilha:
             pilha.enter_context(redirect_stdout(io.StringIO()))
             pilha.enter_context(redirect_stderr(io.StringIO()))

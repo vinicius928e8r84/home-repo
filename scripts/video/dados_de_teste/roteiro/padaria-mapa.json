@@ -1,0 +1,67 @@
+{
+ "passos": [
+  {
+   "na": "Pick the flour",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Pick the flour"
+    }
+   ]
+  },
+  {
+   "na": "Mix the dough",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Mix the dough"
+    }
+   ]
+  },
+  {
+   "na": "Proof it",
+   "termos": [
+    "banneton",
+    "proofing"
+   ],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Proof it"
+    }
+   ]
+  },
+  {
+   "na": "Bake it",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Bake it"
+    }
+   ]
+  },
+  {
+   "na": "Cool it",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Cool it"
+    }
+   ]
+  },
+  {
+   "na": "Slice it",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Slice it"
+    }
+   ]
+  }
+ ]
+}

@@ -147,7 +147,7 @@ class MutantesDasTravas(unittest.TestCase):
         forma, _ = ok.achados(quebra, ok.CURTO)
         self.assertEqual(len(forma), 1)
         self.assertIn("00:23.16", forma[0])
-        largo = ok.PEDIDO[:3] + (ok.PEDIDO[3] + ", and then the whole factory starts up by itself, every single time we ask it",)
+        largo = ok.PEDIDO[:3] + (ok.PEDIDO[3] + ", and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on",)
         forma, _ = ok.achados(largo, ok.CURTO)
         self.assertEqual(len(forma), 1)
         self.assertIn("largura livre", forma[0])

@@ -2,7 +2,8 @@ import wave
 
 import numpy as np
 
-from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_wav, lufs
+from scripts.video.montar import corte_pausa
+from scripts.video.montar.audio import gerar_musica, gerar_whoosh, gravar_wav, ler_musica, ler_wav, lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
 from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_cabeca, conferir_recorte, rampa
 from scripts.video.montar.plano import plano
@@ -74,6 +75,7 @@ def _cortar_o_microfone(P, segs):
     mics = _microfones(P)
     partes, forca = [], {}
     for p, colada in zip(segs, coladas(segs, P.pd.quadro.fps)):
+        colada = (colada[0] or p.get("cola_antes", False), colada[1] or p.get("cola_depois", False))
         x = _peca_de_voz(P, {**p, "colada": colada}, mics[p["fonte"]])
         if "tom_antes" in p and P.trechos[p["k"]].get("cortar"):
             m = conferir_cabeca(P, p, x, mics[p["fonte"]])
@@ -88,6 +90,7 @@ def _cortar_o_microfone(P, segs):
         a = forca.setdefault(p["k"], [0.0, 0])
         a[0] += float(fala.sum())
         a[1] += len(fala)
+    corte_pausa.deslocar(P, segs, partes, mics)
     return partes, forca
 
 
@@ -125,8 +128,10 @@ def _voz_pronta(P, voz, n, segs):
 
 def _musica(P, dur, n):
     sm, sr = P.pd.som, P.pd.quadro.amostragem
-    ext = P.cfg.get("musica")
-    mus = ler_wav(caminho_de(P.raiz, ext)) if ext else gerar_musica(dur, sr, sm.musica)
+    ext = P.cfg.get("musica") or (sm.musica_faixa if caminho_de(P.raiz, sm.musica_faixa).exists() else None)
+    if ext and not P.cfg.get("musica"):
+        dizer(f"musica: {ext}; credito para a descricao: {sm.musica_credito}")
+    mus = ler_musica(caminho_de(P.raiz, ext), sr, dur) if ext else gerar_musica(dur, sr, sm.musica)
     if mus.shape[1] == 1:
         mus = np.repeat(mus, 2, axis=1)
     mus = np.pad(mus, ((0, max(0, n - len(mus))), (0, 0)))[:n]
