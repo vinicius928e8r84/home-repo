@@ -1,3 +1,4 @@
+import collections
 import datetime
 import json
 import os
@@ -6,6 +7,9 @@ import subprocess
 
 Fail = None
 crew = None
+
+Alvo = collections.namedtuple("Alvo", "slug numero chave")
+Quem = collections.namedtuple("Quem", "nome revisando palavras da_fila")
 
 REGRA = "regra 87 do dono (uma revisão independente e uma prova por PR)"
 DEPOIS = "Depois do conserto, quem confere é o chief: worktree, os achados do revisor reconferidos, os mutantes dele, a suíte e a prova; ele registra CLEAN e mescla. Não existe segundo revisor."
@@ -71,7 +75,7 @@ def ler_livro():
     except FileNotFoundError:
         return {}
     except (OSError, ValueError) as e:
-        raise Fail("revisao", "não consegui ler %s (%s): por precaução o spawn de revisão fica recusado até alguém arrumar o arquivo" % (caminho_do_livro(), e))
+        raise Fail("revisao", "não consegui ler %s (%s): por precaução o spawn de revisão fica recusado até alguém arrumar o arquivo" % (caminho_do_livro(), e)) from e
     if not isinstance(livro, dict):
         raise Fail("revisao", "%s não é um objeto JSON: arrume antes de abrir revisão" % caminho_do_livro())
     return livro
@@ -90,7 +94,7 @@ def chamar_gh(argumentos):
         saida = subprocess.run(["gh", "api", *argumentos], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise Fail("revisao", "o gh não respondeu (%s)" % e)
+        raise Fail("revisao", "o gh não respondeu (%s)" % e) from e
     if saida.returncode != 0:
         raise Fail("revisao", (saida.stderr or saida.stdout).strip() or "o gh saiu com código %d" % saida.returncode)
     return saida.stdout
@@ -103,7 +107,7 @@ def textos_da_pr(slug, numero):
         try:
             textos += [json.loads(linha) for linha in bruto.splitlines() if linha.strip()]
         except ValueError as e:
-            raise Fail("revisao", "resposta do gh ilegível (%s)" % e)
+            raise Fail("revisao", "resposta do gh ilegível (%s)" % e) from e
     return [texto for texto in textos if isinstance(texto, str)]
 
 
@@ -115,7 +119,7 @@ def revisao_no_github(slug, numero):
     try:
         textos = textos_da_pr(slug, numero)
     except Fail as e:
-        raise Fail("revisao", "não consegui ler as revisões da PR %s#%d no GitHub (%s); sem poder conferir, o pedido é recusado (%s)" % (slug, numero, e.error, REGRA))
+        raise Fail("revisao", "não consegui ler as revisões da PR %s#%d no GitHub (%s); sem poder conferir, o pedido é recusado (%s)" % (slug, numero, e.error, REGRA)) from e
     for texto in textos:
         if REGISTRO.search(texto):
             achou = REVISOR.search(texto)
@@ -129,57 +133,58 @@ def head_da_pr(slug, numero):
     try:
         return chamar_gh(["repos/%s/pulls/%d" % (slug, numero), "--jq", ".head.sha"]).strip()
     except Fail as e:
-        raise Fail("revisao", "não consegui ler o head da PR %s#%d (%s)" % (slug, numero, e.error))
+        raise Fail("revisao", "não consegui ler o head da PR %s#%d (%s)" % (slug, numero, e.error)) from e
 
 
-def recusa(chave, quem, onde):
-    return Fail("revisao", "a PR %s já teve revisão independente (%s): %s. É a %s. %s Só o dono libera outra: repita com %s \"<palavras do dono>\"; o chief nunca usa isso por conta própria." % (chave, quem, onde, REGRA, DEPOIS, FLAG))
+def recusa(alvo, quem, onde):
+    return Fail("revisao", "a PR %s já teve revisão independente (%s): %s. É a %s. %s Só o dono libera outra: repita com %s \"<palavras do dono>\"; o chief nunca usa isso por conta própria." % (alvo.chave, quem, onde, REGRA, DEPOIS, FLAG))
 
 
-def conferir_uma(chave, entrada, nome, da_fila, slug, numero):
-    if entrada.get("worker") and not (da_fila and entrada["worker"] == nome):
-        raise recusa(chave, "worker %s, head %s, em %s" % (entrada["worker"], entrada.get("head") or "?", entrada.get("at") or "?"), "consta no livro state/crew/_revisoes.json")
-    if any(item.get("worker") == nome for item in entrada.get("autorizadas", [])):
+def conferir_uma(alvo, entrada, quem):
+    if entrada.get("worker") and not (quem.da_fila and entrada["worker"] == quem.nome):
+        raise recusa(alvo, "worker %s, head %s, em %s" % (entrada["worker"], entrada.get("head") or "?", entrada.get("at") or "?"), "consta no livro state/crew/_revisoes.json")
+    if any(item.get("worker") == quem.nome for item in entrada.get("autorizadas", [])):
         return
-    revisor = revisao_no_github(slug, numero)
+    revisor = revisao_no_github(alvo.slug, alvo.numero)
     if revisor is not None:
-        raise recusa(chave, "revisor %s" % revisor, "o registro \"Registro de revisão independente\" está na PR no GitHub")
+        raise recusa(alvo, "revisor %s" % revisor, "o registro \"Registro de revisão independente\" está na PR no GitHub")
 
 
 def agora():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def reservar(livro, chave, slug, numero, nome, revisando, palavras):
-    entrada = livro.setdefault(chave, {})
-    if revisando:
-        if entrada.get("worker") and entrada["worker"] != nome:
+def reservar(livro, alvo, quem):
+    entrada = livro.setdefault(alvo.chave, {})
+    if quem.revisando:
+        if entrada.get("worker") and entrada["worker"] != quem.nome:
             entrada.setdefault("antes", []).append({k: entrada.get(k) for k in ("worker", "head", "at")})
-        entrada.update(worker=nome, head=head_da_pr(slug, numero), at=agora())
-    if palavras:
-        entrada.setdefault("autorizadas", []).append(dict(worker=nome, palavras=palavras.strip(), at=agora()))
+        entrada.update(worker=quem.nome, head=head_da_pr(alvo.slug, alvo.numero), at=agora())
+    if quem.palavras:
+        entrada.setdefault("autorizadas", []).append({"worker": quem.nome, "palavras": quem.palavras.strip(), "at": agora()})
 
 
-def conferir(a, nome, tipo, pedido, contexto, remote):
+def conferir(a, nome, pedido):
+    tipo = a.type or crew.load("model_routing.json").get("default")
     revisando = e_revisao(tipo)
-    texto = "\n".join([pedido or "", *(contexto or [])])
     if not (revisando or pede_nova_revisao(pedido)):
         return
-    prs = prs_do_pedido(texto, remote)
+    remote = crew.load("repos.json").get(a.repo, {}).get("remote")
+    alvos = [Alvo(slug, numero, "%s#%d" % (slug, numero)) for slug, numero in prs_do_pedido("\n".join([pedido or "", *(a.context or [])]), remote)]
     palavras = getattr(a, "outra_revisao_do_dono", None)
     if palavras is not None and not palavras.strip():
         raise Fail("revisao", "%s veio vazio: ponha entre aspas as palavras do dono que liberam outra revisão" % FLAG)
+    quem = Quem(nome, revisando, palavras, bool(getattr(a, "da_fila", False)))
     livro = ler_livro()
-    da_fila = bool(getattr(a, "da_fila", False))
-    for slug, numero in prs:
+    for alvo in alvos:
         if not palavras:
-            conferir_uma("%s#%d" % (slug, numero), livro.get("%s#%d" % (slug, numero), {}), nome, da_fila, slug, numero)
-    if getattr(a, "dry_run", False) or not prs:
+            conferir_uma(alvo, livro.get(alvo.chave, {}), quem)
+    if getattr(a, "dry_run", False) or not alvos:
         return
-    for slug, numero in prs:
-        reservar(livro, "%s#%d" % (slug, numero), slug, numero, nome, revisando, palavras)
+    for alvo in alvos:
+        reservar(livro, alvo, quem)
     gravar_livro(livro)
-    a.reserva_de_revisao = ["%s#%d" % par for par in prs]
+    a.reserva_de_revisao = [alvo.chave for alvo in alvos]
 
 
 def liberar(a, nome):
@@ -191,7 +196,7 @@ def liberar(a, nome):
         entrada = livro.get(chave, {})
         if entrada.get("worker") == nome:
             antes = entrada.get("antes") or [{}]
-            entrada.update(antes.pop() or dict(worker=None, head=None, at=None))
+            entrada.update(antes.pop() or {"worker": None, "head": None, "at": None})
             if not entrada.get("antes"):
                 entrada.pop("antes", None)
         if not entrada.get("worker") and not entrada.get("autorizadas"):

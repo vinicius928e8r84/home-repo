@@ -397,7 +397,7 @@ def abrir_worker(a):
     if not a.done:
         raise Fail("done", "give --done: the checkable condition that tells the worker the task is finished")
     module("crew_voz").recusar_sem_a_voz(name, a.type, request, a.context)
-    module("crew_uma_revisao").conferir(a, name, a.type or load("model_routing.json").get("default"), request, a.context, repo.get("remote"))
+    module("crew_uma_revisao").conferir(a, name, request)
     context_block = ""
     if a.context:
         context_block = "\n## Contexto\n\nLeia antes de começar:\n\n" + "\n".join("- " + item for item in a.context) + "\n"

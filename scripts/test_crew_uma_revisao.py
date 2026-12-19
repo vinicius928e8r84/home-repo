@@ -30,7 +30,8 @@ class GhFalso:
 
 
 def argumentos(**campos):
-    return types.SimpleNamespace(**dict(dict(outra_revisao_do_dono=None, dry_run=False, da_fila=False), **campos))
+    padrao = {"repo": "Test", "type": "implement", "context": None, "outra_revisao_do_dono": None, "dry_run": False, "da_fila": False}
+    return types.SimpleNamespace(**{**padrao, **campos})
 
 
 class Base(CrewCase):
@@ -135,7 +136,7 @@ class UmaRevisaoPorPr(Base):
             self.spawn("rev-1", "Revise a PR #5", "review")
         self.assertEqual(self.livro(), {})
         self.crew.module("crew_retomada").abrir_painel = lambda *a, **k: "w1:p1"
-        self.assertTrue(self.mod.conferir(argumentos(), "t-rev-1", "review", "Revise a PR #5", None, REMOTE) is None)
+        self.assertTrue(self.mod.conferir(argumentos(type="review"), "t-rev-1", "Revise a PR #5") is None)
 
     def test_recusa_nao_apaga_a_revisao_antiga(self):
         self.spawn("rev-1", "Revise a PR #5", "review")
@@ -144,14 +145,14 @@ class UmaRevisaoPorPr(Base):
         self.assertEqual(self.livro()["dono/test#5"]["worker"], "t-rev-1")
 
     def test_dry_run_nao_grava(self):
-        self.mod.conferir(argumentos(dry_run=True), "t-rev-1", "review", "Revise a PR #5", None, REMOTE)
+        self.mod.conferir(argumentos(dry_run=True, type="review"), "t-rev-1", "Revise a PR #5")
         self.assertFalse(os.path.exists(os.path.join(self.state, "_revisoes.json")))
 
     def test_fila_reabre_o_mesmo_worker_sem_ser_recusada(self):
-        self.mod.conferir(argumentos(), "t-rev-1", "review", "Revise a PR #5", None, REMOTE)
-        self.mod.conferir(argumentos(da_fila=True), "t-rev-1", "review", "Revise a PR #5", None, REMOTE)
+        self.mod.conferir(argumentos(type="review"), "t-rev-1", "Revise a PR #5")
+        self.mod.conferir(argumentos(da_fila=True, type="review"), "t-rev-1", "Revise a PR #5")
         with self.assertRaises(self.crew.Fail):
-            self.mod.conferir(argumentos(), "t-rev-1", "review", "Revise a PR #5", None, REMOTE)
+            self.mod.conferir(argumentos(type="review"), "t-rev-1", "Revise a PR #5")
 
     def test_tipos_de_revisao(self):
         for tipo in ("review", "Review", "review-2", "code_review"):
@@ -189,18 +190,18 @@ class CaminhoIndireto(Base):
         for numero, pedido in enumerate(PEDEM):
             for tipo in ("implement", "research", "fix"):
                 with self.subTest(pedido=pedido, tipo=tipo), self.assertRaises(self.crew.Fail) as caught:
-                    self.mod.conferir(argumentos(), "t-job%d" % numero, tipo, pedido, None, REMOTE)
+                    self.mod.conferir(argumentos(type=tipo), "t-job%d" % numero, pedido)
                 self.assertIn("regra 87", str(caught.exception))
 
     def test_conserto_que_so_cita_a_revisao_anterior_passa(self):
         self.gh.reviews[("dono/test", 5)] = [registro()]
         for numero, pedido in enumerate(NORMAIS):
             with self.subTest(pedido=pedido):
-                self.assertIsNone(self.mod.conferir(argumentos(), "t-job%d" % numero, "implement", pedido, None, REMOTE))
+                self.assertIsNone(self.mod.conferir(argumentos(), "t-job%d" % numero, pedido))
 
     def test_pedido_de_nova_revisao_de_pr_sem_revisao_previa_passa(self):
         for numero, pedido in enumerate(PEDEM):
-            self.assertIsNone(self.mod.conferir(argumentos(), "t-job%d" % numero, "implement", pedido.replace("#5", "#6"), None, REMOTE))
+            self.assertIsNone(self.mod.conferir(argumentos(), "t-job%d" % numero, pedido.replace("#5", "#6")))
 
     def test_pedido_de_nova_revisao_no_ledger_tambem_recusa(self):
         self.spawn("rev-1", "Revise a PR #5", "review")
@@ -210,9 +211,9 @@ class CaminhoIndireto(Base):
 
     def test_o_dono_libera_o_caminho_indireto_e_fica_no_livro(self):
         self.gh.reviews[("dono/test", 5)] = [registro()]
-        self.mod.conferir(argumentos(outra_revisao_do_dono="o dono quer"), "t-job", "implement", "Faça uma nova revisão da PR #5", None, REMOTE)
+        self.mod.conferir(argumentos(outra_revisao_do_dono="o dono quer", type="implement"), "t-job", "Faça uma nova revisão da PR #5")
         self.assertEqual(self.livro()["dono/test#5"]["autorizadas"][0]["worker"], "t-job")
-        self.mod.conferir(argumentos(da_fila=True), "t-job", "implement", "Faça uma nova revisão da PR #5", None, REMOTE)
+        self.mod.conferir(argumentos(da_fila=True, type="implement"), "t-job", "Faça uma nova revisão da PR #5")
 
     def test_pede_nova_revisao_direto(self):
         for pedido in PEDEM:
@@ -221,13 +222,13 @@ class CaminhoIndireto(Base):
             self.assertFalse(self.mod.pede_nova_revisao(pedido), pedido)
 
 
-def refusa(caso, modulo, tipo, pedido, nome="t-novo"):
+def refusa(caso, modulo, tipo, pedido):
     with caso.assertRaises(caso.crew.Fail):
-        modulo.conferir(argumentos(), nome, tipo, pedido, None, REMOTE)
+        modulo.conferir(argumentos(type=tipo), "t-novo", pedido)
 
 
-def aceita(caso, modulo, tipo, pedido, nome="t-novo", **extra):
-    caso.assertIsNone(modulo.conferir(argumentos(**extra), nome, tipo, pedido, None, REMOTE))
+def aceita(caso, modulo, tipo, pedido, **extra):
+    caso.assertIsNone(modulo.conferir(argumentos(type=tipo, **extra), "t-novo", pedido))
 
 
 def cenario_livro(caso, modulo):
@@ -265,8 +266,8 @@ def cenario_lista_de_palavras(caso, modulo):
 
 
 MUTANTES = {
-    "livro": ('if entrada.get("worker") and not (da_fila and entrada["worker"] == nome):', "if False:", cenario_livro),
-    "github": ("revisor = revisao_no_github(slug, numero)\n    if revisor is not None:", "revisor = None\n    if revisor is not None:", cenario_github),
+    "livro": ('if entrada.get("worker") and not (quem.da_fila and entrada["worker"] == quem.nome):', "if False:", cenario_livro),
+    "github": ("revisor = revisao_no_github(alvo.slug, alvo.numero)", "revisor = None", cenario_github),
     "falha_aberta": ('    except Fail as e:\n        raise Fail("revisao", "não consegui ler as revisões', '    except Fail as e:\n        return None\n    except ZeroDivisionError as e:\n        raise Fail("revisao", "não consegui ler as revisões', cenario_api),
     "flag_ignorada": ("        if not palavras:\n            conferir_uma(", "        if True:\n            conferir_uma(", cenario_flag),
     "caminho_indireto": ("if not (revisando or pede_nova_revisao(pedido)):", "if not revisando:", cenario_indireto),
