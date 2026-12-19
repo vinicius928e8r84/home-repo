@@ -32,15 +32,11 @@ class RevisaoNaoTemPr(VigiaCase):
         self.add_events([dict(kind="report_written", worker="t-job")])
         self.assertEqual(self.rodada(), [])
 
-    def test_pedido_que_diz_sem_pr_nao_acorda(self):
-        self.add_worker(type="implement", request="Só a análise, sem PR.")
-        self.add_events([dict(kind="report_written", worker="t-job")])
-        self.assertEqual(self.rodada(), [])
-
-    def test_pedido_em_ingles_que_diz_no_pr_nao_acorda(self):
-        self.add_worker(type="implement", request="Write the analysis. No PR.")
-        self.add_events([dict(kind="report_written", worker="t-job")])
-        self.assertEqual(self.rodada(), [])
+    def test_implement_cujo_pedido_diz_sem_pr_continua_acordando(self):
+        for pedido in ("Só a análise, sem PR.", "Write the analysis. No PR."):
+            self.add_worker(type="implement", request=pedido)
+            self.add_events([dict(kind="report_written", worker="t-job")])
+            self.assertIn("relatório sem PR: t-job", self.rodada()[0])
 
     def test_relatorio_que_diz_ainda_sem_pr_com_pedido_normal_acorda(self):
         meta = self.add_worker(type="implement", request="Implemente o item e abra a PR.")

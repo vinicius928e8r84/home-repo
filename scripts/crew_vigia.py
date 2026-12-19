@@ -29,7 +29,6 @@ ACORDAM = {
 }
 SEM_PR = "relatório sem PR"
 TIPOS_SEM_PR = {"review", "research"}
-SEM_PR_PEDIDO = re.compile(r"\b(sem|no) PR\b", re.IGNORECASE)
 TEXTOS = {
     "gone": "o painel fechou",
     "spawn_failed": "não conseguiu abrir",
@@ -62,7 +61,7 @@ def arquivo(nome):
 
 
 def pediu_sem_pr(meta):
-    return meta.get("type") in TIPOS_SEM_PR or bool(SEM_PR_PEDIDO.search(meta.get("request") or ""))
+    return meta.get("type") in TIPOS_SEM_PR
 
 
 def sem_pr_esperada():
