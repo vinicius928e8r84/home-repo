@@ -60,7 +60,7 @@ def checar_frase_da_faixa(j, navegador, base):
     aberta = medir_frase(pagina, 720, 200)
     j.foto(pagina, "frase-720x200")
     j.efeito("frase_720x200", aberta)
-    j.exigir(True, "a primeira frase da faixa a 720x200 cabe inteira na janela, sem corte", aberta)
+    j.exigir(not aberta["cortada"], "a primeira frase da faixa a 720x200 cabe inteira na janela, sem corte", aberta)
     pagina.context.close()
 
 
