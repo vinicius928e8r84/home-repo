@@ -6,18 +6,29 @@ from scripts.video.roteiro_cenas import frases_de, frases_do_texto
 from scripts.video.roteiro_termos import Achado, contem
 
 MAPA_PADRAO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mapa", "cenas", "parte-1-cena-9.json")
-ORDINAIS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+UNIDADES = {
+    palavra: valor
+    for valor, palavra in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)
+}
+DEZENAS = {palavra: valor * 10 for valor, palavra in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
 FIM_FALSO = re.compile(
     r"\b(?:one (?:thing|step|piece) (?:left|to go|remaining)|(?:the )?(?:last|final) (?:step|thing|piece)|"
     r"(?:almost|nearly) (?:done|there|finished)|just one (?:more )?step)\b",
     re.IGNORECASE,
 )
-PASSO_DITO = re.compile(r"\bstep (one|two|three|four|five|six|[1-6])\b", re.IGNORECASE)
+PASSO_DITO = re.compile(r"\bstep (?P<n>\d+|(?:%s)(?:[- ](?:%s))?)\b" % ("|".join((*DEZENAS, *UNIDADES)), "|".join(UNIDADES)), re.IGNORECASE)
 PROXIMO_DITO = re.compile(r"\bnext step\b[^.?!:]*?(?:\bis\b|\bwill be\b|:)\s*(?P<alvo>[^.?!]+)", re.IGNORECASE)
 PROXIMO_NA_TELA = re.compile(r"\bnext:\s*(?P<alvo>[^“”\"]+)", re.IGNORECASE)
 ANUNCIO = re.compile(r"\bnext\b", re.IGNORECASE)
 SUFIXOS = ("ing", "ed", "es", "s", "e")
 LETRAS_MINIMAS = 4
+
+
+def numero_dito(texto):
+    texto = texto.lower()
+    if texto.isdigit():
+        return int(texto)
+    return sum(DEZENAS.get(p) or UNIDADES[p] for p in re.split(r"[- ]", texto))
 
 
 def ler_passos(caminho=MAPA_PADRAO):
@@ -55,8 +66,7 @@ def passo_atual(cena, passos, explicito=None):
         return explicito
     achou = PASSO_DITO.search(" ".join(frase for _onde, frase in frases_de([cena])))
     if achou:
-        dito = achou.group(1).lower()
-        return ORDINAIS.get(dito) or int(dito)
+        return numero_dito(achou.group("n"))
     return next((n for n in (passo_da_tela(passos, t) for t in cena.meta) if n), None)
 
 

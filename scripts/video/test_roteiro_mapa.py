@@ -85,7 +85,63 @@ class OProximoPassoDito(unittest.TestCase):
             self.assertEqual(regras_de(corpo("Step two is done. The next step is locking the shape.")), [])
 
 
+def padaria(quantos):
+    base = roteiro_mapa.ler_passos(PASTA + "padaria-mapa.json")
+    extras = ["Serve it", "Wrap it", "Sell it", "Count the cash"]
+    return base + [{"titulo": t, "termos": []} for t in extras[:quantos - len(base)]]
+
+
+def regras_na_padaria(quantos, *falas):
+    return [(a.regra, a.onde) for a in roteiro_mapa.conferir(corpo(*falas), padaria(quantos))]
+
+
+class MapasDeMaisDeSeisPassos(unittest.TestCase):
+    ULTIMO = "Step seven is done, and that was the last step."
+
+    def test_os_mapas_de_teste_tem_sete_e_dez_passos(self):
+        self.assertEqual((len(padaria(7)), len(padaria(10))), (7, 10))
+
+    def test_o_passo_lido_vai_alem_do_seis_em_digitos_e_por_extenso(self):
+        for dito, numero in (("seven", 7), ("Eight", 8), ("10", 10), ("ten", 10), ("twelve", 12), ("nineteen", 19), ("twenty-one", 21), ("thirty five", 35), ("16", 16), ("sixteen", 16)):
+            self.assertEqual(roteiro_mapa.passo_atual(recap(f"That was step {dito}.")[0], PASSOS), numero, dito)
+
+    def test_o_ultimo_passo_de_um_mapa_de_sete_passa(self):
+        self.assertEqual(regras_na_padaria(7, self.ULTIMO), [])
+
+    def test_o_fim_falso_no_passo_sete_de_um_mapa_de_dez_reprova(self):
+        self.assertEqual(regras_na_padaria(10, self.ULTIMO), [("posicao-no-mapa", "c1-p1")])
+        self.assertEqual(regras_na_padaria(10, "Step ten is done, and that was the last step."), [])
+
+    def test_o_penultimo_de_um_mapa_de_sete_diz_que_falta_um(self):
+        self.assertEqual(regras_na_padaria(7, "Step six is done. Just the last step now."), [])
+        self.assertEqual(regras_na_padaria(7, "Step five is done. Just the last step now."), [("posicao-no-mapa", "c1-p1")])
+
+    def test_mutante_so_ate_o_seis_a_frase_certa_do_passo_sete_reprova(self):
+        so_ate_seis = re.compile(r"\bstep (?P<n>one|two|three|four|five|six|[1-6])\b", re.IGNORECASE)
+        with mock.patch.object(roteiro_mapa, "PASSO_DITO", so_ate_seis):
+            self.assertEqual(regras_na_padaria(7, self.ULTIMO), [("posicao-no-mapa", "c1-p1")])
+
+    def test_mutante_o_proximo_passo_do_passo_sete_de_um_mapa_de_dez(self):
+        errado = regras_na_padaria(10, "Step seven is done. The next step is counting it.")
+        self.assertEqual(errado, [("proximo-passo-errado", "c1-p1")])
+        self.assertEqual(regras_na_padaria(10, "Step seven is done. The next step is to wrap it."), [])
+
+
 class OutroTema(unittest.TestCase):
+    def test_o_proximo_passo_errado_na_padaria_reprova_e_o_certo_passa(self):
+        passos = roteiro_mapa.ler_passos(PASTA + "padaria-mapa.json")
+        errado = roteiro_mapa.conferir(corpo("Step two is done. The next step is baking it."), passos)
+        self.assertEqual([(a.regra, a.onde) for a in errado], [("proximo-passo-errado", "c1-p1")])
+        self.assertIn("'Proof it'", errado[0].detalhe)
+        self.assertIn("baking it", errado[0].detalhe)
+        for certo in ("proofing it", "to proof it"):
+            self.assertEqual(roteiro_mapa.conferir(corpo(f"Step two is done. The next step is {certo}."), passos), [], certo)
+
+    def test_mutante_sem_comparar_o_passo_a_padaria_errada_passa(self):
+        passos = roteiro_mapa.ler_passos(PASTA + "padaria-mapa.json")
+        with mock.patch.object(roteiro_mapa, "radicais", return_value=set()):
+            self.assertEqual(roteiro_mapa.conferir(corpo("Step two is done. The next step is baking it."), passos), [])
+
     def test_a_padaria_antiga_reprova_nas_duas_frases_do_mapa_e_a_final_passa(self):
         passos = roteiro_mapa.ler_passos(PASTA + "padaria-mapa.json")
         antiga = roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "padaria-antes.json"), passos)
