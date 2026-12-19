@@ -71,6 +71,7 @@ class RitmoDoTrecho(unittest.TestCase):
         self.assertEqual(len(self._achados(125.0, ppm_minimo=0.8)[0]), 1)
 
 
+@exige_numpy
 class FimDoTexto(unittest.TestCase):
     def test_o_texto_lista_as_cinco_regras_e_conta_as_violacoes(self):
         from scripts.video.montar.fala_final import texto_da_fala, total_da_fala

@@ -102,7 +102,7 @@ def ritmo(P, segs):
 def _quietos(P, segs):
     fps, cel, tam = P.pd.quadro.fps, [], [0]
     refs = {}
-    for i, s in enumerate(segs):
+    for s in segs:
         f = P.fontes[s["fonte"]]
         if s["fonte"] not in refs:
             refs[s["fonte"]] = float(np.percentile(f.db, 97)) - P.pd.regras.silencio_abaixo_db
