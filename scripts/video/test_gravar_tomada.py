@@ -285,5 +285,30 @@ class OrdemDasChecagens(unittest.TestCase):
         self.assertEqual([a.nome for a in achados], ["tomadas", "b", "transcricao"])
 
 
+class SemPalavraOuvida(unittest.TestCase):
+    def _checar(self, palavras):
+        pedido = {"numero": 1, "arquivo": "a.mp4", "frases": texto.frases_da_cena(FRASES, 2), "termos": [], "mapa": []}
+        entrada = {"palavras": palavras, "frases": [], "erro_acustico": None}
+        ouvido = base.Achado("transcricao", base.OK, "0 palavras ouvidas", "", 0.0)
+        with mock.patch.object(tomada, "do_arquivo", return_value=[]), mock.patch.object(tomada, "transcrever", return_value=(entrada, None, ouvido)):
+            return tomada.checar(pedido)
+
+    def test_take_sem_palavra_ouvida_reprova_sem_estourar(self):
+        achados, resultado = self._checar([])
+        self.assertIsNone(resultado)
+        self.assertEqual(achados[-1].estado, "falhou")
+        self.assertIn("nenhuma palavra casou", achados[-1].detalhe)
+
+    def test_so_pontuacao_ouvida_tambem_reprova(self):
+        achados, _ = self._checar([{"palavra": "...", "inicio": 0, "fim": 1, "certeza": 0.5}])
+        self.assertEqual(achados[-1].estado, "falhou")
+
+    def test_com_palavras_segue_para_as_checagens_de_texto(self):
+        frases = texto.frases_da_cena(FRASES, 2)
+        with mock.patch.object(tomada.medir, "resultado", return_value={}):
+            achados, _ = self._checar(tudo_dito(frases))
+        self.assertIn("cobertura", [a.nome for a in achados])
+
+
 if __name__ == "__main__":
     unittest.main()

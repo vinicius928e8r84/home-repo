@@ -40,7 +40,10 @@ class Parte:
         bruto = self.cfg.get("trechos")
         if bruto is not None:
             return bruto
-        bruto = json.loads(self.rel(self.cfg["takes"]).read_text(encoding="utf-8"))
+        caminho = self.rel(self.cfg["takes"])
+        if not caminho.is_file():
+            raise ErroDeMontagem(f"nao achei a lista de takes {caminho} (o campo takes de {self.arq.name})")
+        bruto = json.loads(caminho.read_text(encoding="utf-8"))
         return bruto["trechos"] if isinstance(bruto, dict) else bruto
 
     def _carregar_trechos(self, bruto):
