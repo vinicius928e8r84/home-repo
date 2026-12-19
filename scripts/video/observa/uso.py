@@ -1,7 +1,9 @@
+import json
 import os
 import sys
+from datetime import datetime
 
-from scripts.video.observa import cota, dono, linhas, painel, precos, sessoes
+from scripts.video.observa import ciclo, cota, dono, gravacao, linhas, painel, precos, sessoes
 
 USO = "observar"
 
@@ -25,6 +27,15 @@ def adicionar(comandos):
     q.add_argument("serie", help="pasta da série: video-dados/<serie>")
     q.add_argument("--saida", required=True, help="o painel.html a escrever")
     q.add_argument("--estado", help="pasta do crew, para o bloco 'fora das partes'")
+    g = sub.add_parser("gravacao", help="os números da gravação: tomadas por frase, % usáveis, minutos gravados por minuto final, tropeços por minuto")
+    g.add_argument("candidatas", nargs="+", help="a saída do candidatas --saida de cada gravação (rodado com --arquivo)")
+    g.add_argument("--final", help="o mp4 do vídeo final da parte, para os minutos gravados por minuto final")
+    g.add_argument("--saida", help="grava as medidas neste JSON")
+    c = sub.add_parser("ciclo", help="o tempo das notas do dono à versão seguinte, por etapa, e as 3 maiores esperas")
+    c.add_argument("ciclo", help='JSON {"versoes": [{versao, notas_em, pronta_em, cadeia: [workers na ordem]}]}')
+    c.add_argument("--estado", default=os.environ.get("CREW_STATE_DIR", "state/crew"), help="pasta do crew com events.jsonl")
+    c.add_argument("--agora", help="hora ISO que fecha a versão ainda em aberto (padrão: agora)")
+    c.add_argument("--saida", help="grava as medidas neste JSON")
 
 
 def resumo_do_gravar(achadas, resultado, janela, sem_medida):
@@ -88,7 +99,43 @@ def comando_dono(args, escrever):
     return 1 if resultado["erros"] else 0
 
 
-COMANDOS = {"sessoes": comando_sessoes, "dono": comando_dono, "painel": comando_painel}
+def gravar_json(caminho, dados):
+    with open(caminho, "w", encoding="utf-8") as arquivo:
+        json.dump(dados, arquivo, ensure_ascii=False, indent=1)
+        arquivo.write("\n")
+
+
+def comando_gravacao(args, escrever):
+    try:
+        resultados = [gravacao.ler(c) for c in args.candidatas]
+        segundos = sum(gravacao.segundos_da_gravacao(r) for r in resultados)
+        finais = gravacao.segundos_da_gravacao({"arquivo": args.final}) if args.final else None
+    except gravacao.ErroDaGravacao as erro:
+        escrever(f"observar gravacao: {erro}", sys.stderr)
+        return 2
+    medida = gravacao.medir(resultados, segundos, finais)
+    if args.saida:
+        gravar_json(args.saida, medida)
+    for texto in gravacao.linhas(medida):
+        escrever(texto, sys.stdout)
+    return 0
+
+
+def comando_ciclo(args, escrever):
+    try:
+        agora = ciclo.hora(args.agora) if args.agora else datetime.now().astimezone()
+        medidas = ciclo.medir(ciclo.ler_ciclo(args.ciclo), ciclo.ler_eventos(args.estado), agora)
+    except ciclo.ErroDoCiclo as erro:
+        escrever(f"observar ciclo: {erro}", sys.stderr)
+        return 2
+    if args.saida:
+        gravar_json(args.saida, medidas)
+    for texto in ciclo.linhas(medidas):
+        escrever(texto, sys.stdout)
+    return 0
+
+
+COMANDOS = {"sessoes": comando_sessoes, "dono": comando_dono, "painel": comando_painel, "gravacao": comando_gravacao, "ciclo": comando_ciclo}
 
 
 def comando(args, escrever):
