@@ -61,7 +61,6 @@ def _rede(args):
     if "AF_INET" not in args:
         return None
     endereco = ENDERECO.search(args)
-    porta = PORTA.search(args)
     nome = (endereco.group(1) or endereco.group(2)) if endereco else "?"
     local = nome.startswith("127.") or nome == "::1"
     return None if local else nome
@@ -81,7 +80,9 @@ def _evento_de_abertura(args, ok, caminho):
     return ("le", caminho)
 
 
-def _eventos_do_caminho(chamada, args, ok, caminhos, base):
+def _eventos_do_caminho(chamada, args, ok, caminhos):
+    base = caminhos[1]
+    caminhos = caminhos[0]
     caminho = _absoluto(base, caminhos[0])
     if chamada in ("execve", "execveat"):
         return [("exec", caminho, ok)]
@@ -94,39 +95,54 @@ def _eventos_do_caminho(chamada, args, ok, caminhos, base):
     return [("existe", caminho, ok, "S_IFDIR" in args)]
 
 
+def _nova_pasta(chamada, args, retorno, estado):
+    ok = retorno not in ("-1", "?")
+    pid, cwds, eventos = estado["pid"], estado["cwds"], estado["eventos"]
+    if chamada == "fchdir":
+        pasta = DIRETORIO_DO_FD.match(args)
+        if pasta and ok:
+            cwds[pid] = pasta.group(1)
+        elif ok:
+            eventos.append(("sempre", "fchdir sem o caminho do descritor"))
+    else:
+        if ok and int(retorno) > 0:
+            cwds.setdefault(int(retorno), cwds.get(pid, estado["raiz"]))
+
+
+def _com_caminho(chamada, args, retorno, estado):
+    ok = retorno not in ("-1", "?")
+    caminhos = [_desfazer(c) for c in TEXTO.findall(args)]
+    if not caminhos or chamada in SEM_CAMINHO or (chamada.startswith("rename") and not ok):
+        return
+    pid, cwds = estado["pid"], estado["cwds"]
+    for evento in _eventos_do_caminho(chamada, args, ok, (caminhos, _base(pid, args, cwds, estado["raiz"]))):
+        if evento[0] != "chdir":
+            estado["eventos"].append(evento)
+        elif evento[2]:
+            cwds[pid] = evento[1]
+
+
 def interpretar(texto, raiz):
-    eventos, cwds = [], {}
+    estado = {"eventos": [], "cwds": {}, "raiz": raiz, "pid": 0}
     for pid, resto in linhas_inteiras(texto):
         achado = CHAMADA.match(resto)
         if not achado:
             continue
         chamada, args, retorno = achado.groups()
-        ok = retorno not in ("-1", "?")
-        if chamada in ("clone", "clone3", "fork", "vfork"):
-            if ok and int(retorno) > 0:
-                cwds.setdefault(int(retorno), cwds.get(pid, raiz))
-            continue
-        if chamada == "fchdir":
-            pasta = DIRETORIO_DO_FD.match(args)
-            if pasta and ok:
-                cwds[pid] = pasta.group(1)
-            elif ok:
-                eventos.append(("sempre", "fchdir sem o caminho do descritor"))
+        estado["pid"] = pid
+        if chamada in ("clone", "clone3", "fork", "vfork", "fchdir"):
+            _nova_pasta(chamada, args, retorno, estado)
         elif chamada == "connect":
             destino = _rede(args)
             if destino:
-                eventos.append(("sempre", f"rede: {destino}"))
+                estado["eventos"].append(("sempre", f"rede: {destino}"))
         else:
-            caminhos = [_desfazer(c) for c in TEXTO.findall(args)]
-            if caminhos and chamada not in SEM_CAMINHO and not (chamada.startswith("rename") and not ok):
-                novos = _eventos_do_caminho(chamada, args, ok, caminhos, _base(pid, args, cwds, raiz))
-                for evento in novos:
-                    if evento[0] == "chdir":
-                        if evento[2]:
-                            cwds[pid] = evento[1]
-                    else:
-                        eventos.append(evento)
-    return eventos
+            _com_caminho(chamada, args, retorno, estado)
+    return estado["eventos"]
+
+
+def sem_rede(eventos):
+    return [e for e in eventos if not (e[0] == "sempre" and e[1].startswith("rede:"))]
 
 
 def ler(caminho, raiz):

@@ -139,25 +139,69 @@ def _ruido(real, raiz):
     return any(real == p or real.startswith(p + "/") for p in pastas)
 
 
-def _guardar_arquivo(raiz, caminho, dados, sistema, forcar=False):
-    real = _real(caminho)
-    rel = relativo(raiz, real)
-    if rel is not None:
-        if rel != "." and _do_repositorio(rel):
-            dados.arquivos.add(rel)
-    elif forcar or not (_do_sistema(real, sistema) or _ruido(real, raiz)):
-        dados.absolutos.add(real)
+class Aplicador:
+    def __init__(self, raiz, repo, dados):
+        self.raiz, self.repo, self.dados = raiz, repo, dados
+        self.sistema = prefixos_do_sistema()
 
+    def fora_do_comum(self, real):
+        return _do_sistema(real, self.sistema) or _ruido(real, self.raiz)
 
-def _guardar_existencia(raiz, caminho, ok, eh_pasta, dados, sistema):
-    real = _real(caminho)
-    if ok and not eh_pasta:
-        return _guardar_arquivo(raiz, caminho, dados, sistema)
-    if ok or _ruido(real, raiz):
-        return
-    rel = relativo(raiz, real)
-    if rel is not None and _do_repositorio(rel) or rel is None and not _do_sistema(real, sistema):
-        dados.ausentes.add(caminho)
+    def arquivo(self, caminho, forcar=False):
+        real = _real(caminho)
+        rel = relativo(self.raiz, real)
+        if rel is not None:
+            if rel != "." and _do_repositorio(rel):
+                self.dados.arquivos.add(rel)
+        elif forcar or not self.fora_do_comum(real):
+            self.dados.absolutos.add(real)
+
+    def existencia(self, caminho, ok, eh_pasta):
+        real = _real(caminho)
+        if ok and not eh_pasta:
+            return self.arquivo(caminho)
+        if ok or _ruido(real, self.raiz):
+            return
+        rel = relativo(self.raiz, real)
+        if rel is not None and _do_repositorio(rel) or rel is None and not _do_sistema(real, self.sistema):
+            self.dados.ausentes.add(caminho)
+
+    def pasta(self, caminho):
+        rel = relativo(self.raiz, caminho)
+        if rel is not None and rel in self.repo.pastas:
+            self.dados.pastas.add(rel)
+        elif rel is None and not self.fora_do_comum(_real(caminho)):
+            self.dados.absolutos.add(f"{_real(caminho)}/")
+
+    def sempre(self, caminho):
+        self.dados.sempre.append(f"subprocesso: {caminho}")
+
+    def execucao(self, caminho, ok):
+        if ok:
+            self.arquivo(caminho, forcar=True)
+        else:
+            self.dados.ausentes.add(caminho)
+
+    def criacao(self, caminho):
+        if not _ruido(_real(caminho), self.raiz):
+            self.dados.sempre.append(f"subprocesso criou ou removeu fora de tmp: {caminho}")
+
+    def aplicar(self, evento):
+        tipo, caminho = evento[0], evento[1]
+        if tipo in ("le", "lista", "existe") and _do_git(caminho, self.raiz):
+            self.dados.sempre.append(f"subprocesso leu o estado do git: {caminho}")
+        elif tipo == "sempre":
+            self.sempre(caminho)
+        elif tipo == "le":
+            self.arquivo(caminho)
+        elif tipo == "exec":
+            self.execucao(caminho, evento[2])
+        elif tipo == "lista":
+            self.pasta(caminho)
+        elif tipo == "existe":
+            self.existencia(caminho, evento[2], evento[3])
+        elif tipo == "cria":
+            self.criacao(caminho)
 
 
 def _do_git(caminho, raiz):
@@ -165,35 +209,17 @@ def _do_git(caminho, raiz):
     return ".git" in real.split("/")[:-1] and not _ruido(real, raiz)
 
 
-def aplicar_rastro(raiz, repo, eventos, dados, ignorar_rede=False):
-    sistema = prefixos_do_sistema()
+def _aplicar_rastro(raiz, repo, gravacao, dados):
+    eventos = gravacao.get("eventos")
+    if eventos is None:
+        dados.sempre.append(f"subprocesso {os.path.basename(gravacao['subprocessos'][0]['exe'])} sem rastreio dos filhos (strace)")
+        return
+    aplicador = Aplicador(raiz, repo, dados)
     for evento in eventos:
-        tipo, caminho = evento[0], evento[1]
-        if tipo in ("le", "lista", "existe") and _do_git(caminho, raiz):
-            dados.sempre.append(f"subprocesso leu o estado do git: {caminho}")
-        elif tipo == "sempre" and ignorar_rede and caminho.startswith("rede:"):
-            continue
-        elif tipo == "sempre":
-            dados.sempre.append(f"subprocesso: {caminho}")
-        elif tipo == "le":
-            _guardar_arquivo(raiz, caminho, dados, sistema)
-        elif tipo == "exec" and evento[2]:
-            _guardar_arquivo(raiz, caminho, dados, sistema, forcar=True)
-        elif tipo == "exec":
-            dados.ausentes.add(caminho)
-        elif tipo == "lista":
-            rel = relativo(raiz, caminho)
-            if rel is not None and rel in repo.pastas:
-                dados.pastas.add(rel)
-            elif rel is None and not (_do_sistema(_real(caminho), sistema) or _ruido(_real(caminho), raiz)):
-                dados.absolutos.add(f"{_real(caminho)}/")
-        elif tipo == "existe":
-            _guardar_existencia(raiz, caminho, evento[2], evento[3], dados, sistema)
-        elif tipo == "cria" and not _ruido(_real(caminho), raiz):
-            dados.sempre.append(f"subprocesso criou ou removeu fora de tmp: {caminho}")
+        aplicador.aplicar(evento)
 
 
-def dados_da_gravacao(raiz, repo, gravacao, fechamento, eventos=None, ignorar_rede=False):
+def dados_da_gravacao(raiz, repo, gravacao, fechamento):
     sistema = prefixos_do_sistema()
     abertos = {"repo": set(), "fora": set()}
     listadas = {"repo": set(), "fora": set()}
@@ -210,10 +236,8 @@ def dados_da_gravacao(raiz, repo, gravacao, fechamento, eventos=None, ignorar_re
     dados.arquivos = set(abertos["repo"]) - carregados
     dados.pastas = {p for p in listadas["repo"] if p in repo.pastas}
     dados.absolutos = abertos["fora"] | {f"{p}/" for p in listadas["fora"]}
-    if gravacao["subprocessos"] and eventos is None:
-        dados.sempre.append(f"subprocesso {os.path.basename(gravacao['subprocessos'][0]['exe'])} sem rastreio dos filhos (strace)")
-    elif gravacao["subprocessos"]:
-        aplicar_rastro(raiz, repo, eventos, dados, ignorar_rede)
+    if gravacao["subprocessos"]:
+        _aplicar_rastro(raiz, repo, gravacao, dados)
     for evento in gravacao["subprocessos"]:
         _referencias_do_subprocesso(repo, raiz, evento, dados)
     dados.arquivos = _expandir(repo, dados.arquivos)

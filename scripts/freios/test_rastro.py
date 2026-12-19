@@ -46,10 +46,14 @@ class TesteDoRastro(unittest.TestCase):
     def test_conexao_externa_conta_e_loopback_dns_e_socket_unix_nao(self):
         def conectar(endereco, porta=443, familia="AF_INET"):
             return eventos(f'1 connect(3<socket:[1]>, {{sa_family={familia}, sin_port=htons({porta}), sin_addr=inet_addr("{endereco}")}}, 16) = 0\n')
-        self.assertEqual(conectar("1.2.3.4"), [("sempre", "rede: 1.2.3.4")])
+        self.assertEqual(conectar("203.0.113.9"), [("sempre", "rede: 203.0.113.9")])
         self.assertEqual(conectar("127.0.0.53", 53), [])
         self.assertEqual(conectar("127.0.0.1", 8000), [])
         self.assertEqual(eventos('1 connect(3, {sa_family=AF_UNIX, sun_path="/run/x"}, 16) = 0\n'), [])
+
+    def test_sem_rede_tira_so_a_rede(self):
+        entrada = [("sempre", "rede: 203.0.113.9"), ("sempre", "fchdir sem o caminho do descritor"), ("le", "/a")]
+        self.assertEqual(rastro.sem_rede(entrada), entrada[1:])
 
     def test_fchdir_usa_o_caminho_do_descritor(self):
         texto = '5 fchdir(3</repo/outra>) = 0\n5 openat(AT_FDCWD, "a.txt", O_RDONLY) = 4\n'

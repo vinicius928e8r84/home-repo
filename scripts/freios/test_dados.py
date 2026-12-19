@@ -27,7 +27,7 @@ class TesteDeDados(unittest.TestCase):
         return {**base, **partes}
 
     def calcular(self, **partes):
-        return dados.dados_da_gravacao(self.raiz, self.repo, self.gravacao(**partes), self.fechamento, [])
+        return dados.dados_da_gravacao(self.raiz, self.repo, {**self.gravacao(**partes), "eventos": []}, self.fechamento)
 
     def test_arquivo_de_dados_aberto_para_leitura_entra(self):
         achado = self.calcular(abertos={self.caminho("p/dados.json"): False})
@@ -74,14 +74,6 @@ class TesteDeDados(unittest.TestCase):
             achado = self.rastreado([("le", caminho)])
             self.assertEqual(len(achado.sempre), 1, caminho)
 
-    def test_rede_do_ferramental_so_e_ignorada_quando_o_modulo_declara(self):
-        subprocesso = {"exe": "echo", "args": ["echo"], "cwd": "/tmp/xyz"}
-        gravacao = self.gravacao(subprocessos=[subprocesso])
-        eventos = [("sempre", "rede: 20.1.2.3"), ("cria", self.caminho("p/novo.txt"))]
-        for ignorar, esperado in ((False, 2), (True, 1)):
-            achado = dados.dados_da_gravacao(self.raiz, self.repo, gravacao, self.fechamento, eventos, ignorar)
-            self.assertEqual(len(achado.sempre), esperado)
-
     def test_so_perguntar_se_existe_o_git_do_repositorio_nao_obriga(self):
         achado = self.rastreado([("existe", self.caminho(".git"), True, False), ("le", self.caminho(".git"))])
         self.assertEqual(achado.sempre, [])
@@ -95,14 +87,14 @@ class TesteDeDados(unittest.TestCase):
     def test_subprocesso_sem_rastro_dos_filhos_obriga_a_rodar_sempre(self):
         subprocesso = {"exe": "echo", "args": ["echo", "oi"], "cwd": "/tmp/xyz"}
         gravacao = self.gravacao(subprocessos=[subprocesso])
-        sem_rastro = dados.dados_da_gravacao(self.raiz, self.repo, gravacao, self.fechamento, None)
+        sem_rastro = dados.dados_da_gravacao(self.raiz, self.repo, gravacao, self.fechamento)
         self.assertEqual(len(sem_rastro.sempre), 1)
         self.assertEqual(self.calcular().sempre, [])
         self.assertEqual(self.calcular(subprocessos=[subprocesso]).sempre, [])
 
     def rastreado(self, eventos):
         subprocesso = {"exe": "echo", "args": ["echo", "oi"], "cwd": "/tmp/xyz"}
-        return dados.dados_da_gravacao(self.raiz, self.repo, self.gravacao(subprocessos=[subprocesso]), self.fechamento, eventos)
+        return dados.dados_da_gravacao(self.raiz, self.repo, {**self.gravacao(subprocessos=[subprocesso]), "eventos": eventos}, self.fechamento)
 
     def test_o_que_o_filho_leu_entra_nos_dados(self):
         achado = self.rastreado([
@@ -118,7 +110,7 @@ class TesteDeDados(unittest.TestCase):
         self.assertEqual(achado.sempre, [])
 
     def test_rede_e_criar_ou_remover_fora_de_tmp_obrigam_a_rodar_sempre(self):
-        self.assertEqual(len(self.rastreado([("sempre", "rede: 1.2.3.4")]).sempre), 1)
+        self.assertEqual(len(self.rastreado([("sempre", "rede: 203.0.113.9")]).sempre), 1)
         self.assertEqual(len(self.rastreado([("cria", self.caminho("p/novo.txt"))]).sempre), 1)
         self.assertEqual(self.rastreado([("cria", "/tmp/x/novo.txt"), ("cria", self.caminho("p/__pycache__/a.pyc"))]).sempre, [])
 
