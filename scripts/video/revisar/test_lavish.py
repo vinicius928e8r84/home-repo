@@ -33,14 +33,18 @@ def abrir_no_lavish(html, env, porta):
     return f"http://127.0.0.1:{porta}/session/{achou.group(1)}" if achou else None
 
 
+def tem_a_pagina(quadro):
+    try:
+        return quadro.locator("#enviar").count() > 0
+    except Exception:
+        return False
+
+
 def quadro_da_pagina(pagina):
     for _ in range(60):
-        for quadro in pagina.frames:
-            try:
-                if quadro.locator("#enviar").count():
-                    return quadro
-            except Exception:
-                pass
+        achados = [quadro for quadro in pagina.frames if tem_a_pagina(quadro)]
+        if achados:
+            return achados[0]
         time.sleep(0.5)
     raise AssertionError("a página revisar não apareceu dentro do Lavish")
 
