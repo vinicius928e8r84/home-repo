@@ -12,7 +12,7 @@ from unittest import mock
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
-    from scripts.video.conferir import medicao, paralelo, paralelo_exec, paralelo_plano
+    from scripts.video.conferir import paralelo, paralelo_exec, paralelo_plano
     from scripts.video.conferir.base import ErroDeConferencia
     from scripts.video.conferir.principal import Opcoes
 
@@ -65,10 +65,10 @@ class Provas(unittest.TestCase):
 
     def test_o_scope_leva_o_nome_que_o_pai_consulta_depois(self):
         job = paralelo_plano.Job("tudo", (), "", "2G")
-        prefixo, _ = paralelo_exec.comando_do_job(job, [], "py", True, "conferir-tudo-1")
+        prefixo, _ = paralelo_exec.comando_do_job(job, [], "py", paralelo_exec.prefixo_do_scope(job, True, "conferir-tudo-1"))
         self.assertIn("--unit=conferir-tudo-1", prefixo)
         self.assertEqual(prefixo[prefixo.index("-p") + 1], "MemoryMax=2G")
-        self.assertNotIn("--unit=", " ".join(paralelo_exec.comando_do_job(job, [], "py", True)[0]))
+        self.assertNotIn("--unit=", " ".join(paralelo_exec.prefixo_do_scope(job, True)))
 
     def test_o_limite_do_job_unico_cabe_dentro_do_do_pai(self):
         self.assertEqual(paralelo_exec.limite_sob_o_pai("4G", None), "4G")
@@ -93,7 +93,7 @@ class Provas(unittest.TestCase):
 class FaltaDeMemoriaDeVerdade(unittest.TestCase):
     def iniciar(self, codigo, limite="100M"):
         def criar(job, prefixo, app, pasta):
-            prefixo, _ = paralelo_exec.comando_do_job(job, [], sys.executable, True, f"conferir-teste-{os.getpid()}-{time.monotonic_ns()}", limite)
+            prefixo, _ = paralelo_exec.comando_do_job(job, [], sys.executable, paralelo_exec.prefixo_do_scope(job, True, f"conferir-teste-{os.getpid()}-{time.monotonic_ns()}", limite))
             return paralelo_exec.Processo(job, prefixo, [sys.executable, "-c", codigo], pasta)
 
         return criar

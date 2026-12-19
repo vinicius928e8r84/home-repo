@@ -173,9 +173,12 @@ class Processo:
             return []
 
 
-def comando_do_job(job, base, python, com_scope, unidade=None, mem=None):
+def prefixo_do_scope(job, ligado, unidade=None, mem=None):
     nome = [f"--unit={unidade}"] if unidade else []
-    scope = ["systemd-run", "--user", "--scope", "-q", *nome, "-p", f"MemoryMax={mem or job.mem}"] if com_scope else []
+    return ["systemd-run", "--user", "--scope", "-q", *nome, "-p", f"MemoryMax={mem or job.mem}"] if ligado else []
+
+
+def comando_do_job(job, base, python, scope):
     app = [python, "-m", "scripts.video", *base, "--so", ",".join(job.so), "--fase", job.fase, "--paralelo", "1"]
     return [*scope, "nice", "-n", "19"], app
 

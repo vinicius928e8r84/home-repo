@@ -4,6 +4,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 from scripts.video.conferir.base import ErroDeConferencia, Relatorio
 
@@ -159,14 +160,21 @@ def sobra_do_processo(medicoes, quem, desde):
     return [{"check": f"{FORA} ({quem or 'processo principal'})", "segundos": 0.0, "cpu_s": round(sobra, 1), "pico_mb": 0}] if sobra >= SOBRA_MINIMA_S else []
 
 
-def encerrar(rel, escrever, destino=None, filho=False, quem="", desde=0.0):
+class Processo(NamedTuple):
+    filho: bool = False
+    quem: str = ""
+    desde: float = 0.0
+
+
+def encerrar(rel, escrever, destino=None, processo=None):
+    processo = processo or Processo()
     medicoes = getattr(rel, "medicoes", None)
     if not medicoes:
         return 0
-    medicoes = [*medicoes, *sobra_do_processo(medicoes, quem, desde)]
+    medicoes = [*medicoes, *sobra_do_processo(medicoes, processo.quem, processo.desde)]
     if destino:
         Path(destino).write_text(json.dumps(medicoes, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    if filho:
+    if processo.filho:
         return 0
     orcamentos = carregar()
     escrever(tabela(medicoes, orcamentos), sys.stderr)

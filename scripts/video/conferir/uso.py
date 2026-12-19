@@ -114,5 +114,5 @@ def comando(args, escrever):
     if args.saida:
         principal.gravar(rel, args.video, args.saida)
     escrever(texto, sys.stdout)
-    estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde)
+    estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), medicao.Processo(bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde))
     return estourou or (1 if rel.falhas() else 0)

@@ -79,11 +79,10 @@ def job_unico(querem, op):
     return paralelo_plano.Job(TUDO, tuple(op.so), "", paralelo_exec.limite_sob_o_pai(mem, paralelo_exec.folga_do_pai_mb()))
 
 
-def rodar_jobs(jobs, op, args, sessao, pasta):
-    cache = op.cache or os.path.join(pasta, "cache")
-
+def rodar_jobs(jobs, sessao, pasta, argumentos):
     def iniciar(job):
-        prefixo, app = paralelo_exec.comando_do_job(job, argumentos_do_job(job, args, cache), sys.executable, paralelo_exec.com_systemd(), unidade_do(job))
+        scope = paralelo_exec.prefixo_do_scope(job, paralelo_exec.com_systemd(), unidade_do(job))
+        prefixo, app = paralelo_exec.comando_do_job(job, argumentos(job), sys.executable, scope)
         return sessao.iniciar_com(job, prefixo, app, pasta)
 
     medidas = {}
@@ -98,7 +97,8 @@ def conferir(video, op, args, sessao):
     jobs = [job_unico(querem, op)] if sozinho else jobs
     inicio = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="conferir-") as pasta:
-        feitos, medidas = rodar_jobs(jobs, op, args, sessao, pasta)
+        cache = op.cache or os.path.join(pasta, "cache")
+        feitos, medidas = rodar_jobs(jobs, sessao, pasta, lambda job: argumentos_do_job(job, args, cache))
         itens = {nome: ler_itens(h) for nome, h in feitos.items()}
         medicoes = medidas_dos_jobs(feitos)
         resumo = resumo_dos_tempos(feitos, time.monotonic() - inicio, medidas, sessao.limite)

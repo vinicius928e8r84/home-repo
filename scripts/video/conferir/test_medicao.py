@@ -104,7 +104,7 @@ class Medida(unittest.TestCase):
         rel.medicoes = [medida("a.b", 40), medida("amostra da imagem", 20)]
         saidas = []
         with mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS), mock.patch.object(medicao, "cpu_s", return_value=110.0):
-            medicao.encerrar(rel, lambda texto, fluxo: saidas.append(texto), None, False, "", 10.0)
+            medicao.encerrar(rel, lambda texto, fluxo: saidas.append(texto), None, medicao.Processo(False, "", 10.0))
         tabela = "\n".join(saidas)
         self.assertIn("fora das checagens (processo principal)", tabela)
         self.assertIn("100.0 s de CPU", next(l for l in tabela.splitlines() if l.startswith("total:")))
@@ -286,7 +286,7 @@ class SemMemoria(unittest.TestCase):
         rel = medicao.RelatorioMedido()
         rel.medicoes = juntas
         with mock.patch.object(medicao, "carregar", return_value=ORCAMENTOS):
-            self.assertEqual(medicao.encerrar(rel, lambda *_: None, None, True), 0)
+            self.assertEqual(medicao.encerrar(rel, lambda *_: None, None, medicao.Processo(True)), 0)
             self.assertEqual(medicao.encerrar(rel, lambda *_: None), 3)
 
 
