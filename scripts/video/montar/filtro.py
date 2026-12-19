@@ -4,6 +4,7 @@ import json
 from scripts.video.montar.base import FF, par, sem_perda
 from scripts.video.montar.compor import clipe_de_mapa, e_de_mapa
 from scripts.video.montar.motion_video import chave_do_motion
+from scripts.video.montar.selo import com_selo
 
 
 def _filtro_de_camera(P, tela, z):
@@ -36,7 +37,7 @@ def _clipe_com_motion(P, p, filtro):
     return arq, cmd
 
 
-def clipe_de(P, p):
+def _clipe_de(P, p):
     if p.get("cob") is not None:
         return _clipe_de_cobertura(P, p)
     if e_de_mapa(P, p):
@@ -52,3 +53,8 @@ def clipe_de(P, p):
     cmd = FF + ["-y", "-threads", fios, "-ss", f"{ss:.6f}", "-i", str(f.video), "-an", "-frames:v", str(p["n"]), "-filter_threads", "1",
                 "-filter_complex", f"[0:v]{filtro},fps={fps},format=yuv420p[v]", "-map", "[v]"] + sem_perda(P.pd)
     return arq, cmd
+
+
+def clipe_de(P, p):
+    arq, cmd = _clipe_de(P, p)
+    return com_selo(P, p, arq), cmd

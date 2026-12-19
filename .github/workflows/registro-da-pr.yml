@@ -10,10 +10,6 @@ permissions:
   contents: read
   pull-requests: read
 
-concurrency:
-  group: registro-da-pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   registro-da-pr:
     name: Registro da PR
