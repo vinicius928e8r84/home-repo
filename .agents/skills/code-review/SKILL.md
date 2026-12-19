@@ -13,6 +13,10 @@ Both axes run as **parallel sub-agents** so they don't pollute each other's cont
 
 The issue tracker should have been provided to you. If `docs/agents/issue-tracker.md` is missing, tell the user to run `/setup-matt-pocock-skills`.
 
+## O que a revisão não faz
+
+O revisor lê o diff e roda no máximo uma amostra curta (até 15 minutos). A prova de ponta a ponta (render inteiro, horas de medida) é a etapa de prova do chief, não da revisão: a rev275 passou 10 horas medindo. Se o achado só se confirma com a prova longa, escreva-o como "falta provar" e deixe para o chief.
+
 ## Process
 
 ### 1. Pin the fixed point

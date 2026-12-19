@@ -135,6 +135,7 @@ class RemoteCrewTest(unittest.TestCase):
         self.env.pop("HERDR_ENV", None)
 
     def crew(self, *args):
+        args += ("--triagem=fazer: x",) * (args[0] == "spawn")
         out = subprocess.run([sys.executable, "-I", CREW, *args], env=self.env, capture_output=True, text=True, encoding="utf-8")
         try:
             return json.loads(out.stdout), out
@@ -368,9 +369,10 @@ class RemoteCrewTest(unittest.TestCase):
         self.assertEqual(status["workers"][0]["state"], "idle")
 
     def test_only_the_pane_argument_is_routed_to_a_host(self):
-        self.assertEqual(crew_remote.pane_on_host(["pane", "send-text", "w1:p2", "@joao:veja"]), (None, ["pane", "send-text", "w1:p2", "@joao:veja"]))
-        self.assertEqual(crew_remote.pane_on_host(["pane", "send-text", "@vps:w1:p2", "@joao:veja"]), ("vps", ["pane", "send-text", "w1:p2", "@joao:veja"]))
-        self.assertEqual(crew_remote.pane_on_host(["tab", "create", "--label", "@joao:veja"]), (None, ["tab", "create", "--label", "@joao:veja"]))
+        host, enviar, texto = crew_remote.pane_on_host, ["pane", "send-text"], "@joao:veja"
+        self.assertEqual(host([*enviar, "w1:p2", texto]), (None, [*enviar, "w1:p2", texto]))
+        self.assertEqual(host([*enviar, "@vps:w1:p2", texto]), ("vps", [*enviar, "w1:p2", texto]))
+        self.assertEqual(host(["tab", "create", "--label", texto]), (None, ["tab", "create", "--label", texto]))
         self.spawn()
         told, _ = self.crew("tell", "home-toy", "@joao:veja")
         self.assertTrue(told["ok"], told)

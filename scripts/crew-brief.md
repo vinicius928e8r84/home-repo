@@ -60,7 +60,9 @@ O que ficou de fora e por quê; as decisões que você registrou e ainda esperam
 O que você viu e não fez porque o pedido não mandava. Uma linha cada; sem nada, escreva "nenhuma".
 
 ## Próximo passo sugerido
-Uma linha: revisar e juntar, abrir outra tarefa, ou decidir X.
+Uma linha: revisar e juntar, abrir outra tarefa, ou decidir X. Se a tarefa foi um conserto depois de uma revisão, o passo é a verificação do chief, nunca uma nova revisão.
 ```
+
+Regra do dono: cada PR tem uma revisão independente e uma prova. Depois do conserto, o chief confere sozinho (worktree, os achados do revisor, os mutantes dele, a suíte, a prova), registra CLEAN e mescla. Não peça nem sugira segunda revisão; o `spawn` a recusa. Se a tarefa é um conserto de PR, dê push na branch da PR original (o brief diz qual); nunca abra PR nova.
 
 Escreva para quem não acompanhou o trabalho: frases completas, sem siglas que você criou no caminho. Depois de escrever o arquivo, pare e espere; o orquestrador é avisado sozinho.
