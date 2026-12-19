@@ -17,9 +17,9 @@ def _P(trechos=None, **regras):
     return SimpleNamespace(pd=_pd(**regras), trechos=trechos or [{"i": 0, "cena": 1, "velocidade": 1.0}], cfg={})
 
 
-def _w(texto, t, k=0, peca=0, dur=0.3):
+def _w(texto, t, k=0, peca=0):
     from scripts.video.montar.base import norm
-    return {"w": texto, "n": norm(texto), "s": t, "e": t + dur, "t": t, "peca": peca, "k": k}
+    return {"w": texto, "n": norm(texto), "s": t, "e": t + 0.3, "t": t, "peca": peca, "k": k}
 
 
 @exige_numpy
