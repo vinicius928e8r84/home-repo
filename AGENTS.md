@@ -14,6 +14,8 @@ Um skill daqui age no repo do trabalho: glossário, ADRs, specs, tickets e pesqu
 
 `python scripts/freios/freios.py --commit` confere tamanho e comentários do que está no commit; `--tudo` confere o índice inteiro e os commits da branch. Cada verificação diz o conserto quando falha. O teto de tamanho e de comentários de cada arquivo é a medida dele na `main` (calculada na hora, no ponto em que a branch saiu dela): encolher passa sem editar nada, crescer reprova e arquivo novo nasce dentro dos limites. Os tetos ficam em `limites.json` e as exceções, com motivo, num só arquivo, `excecoes.json` (que o ruff e o ESLint também leem); mudar um deles é decisão do dono. O ESLint pede `npm ci --prefix scripts/freios` uma vez; sem isso o freio avisa e pula. Ligue os ganchos uma vez por clone com `git config core.hooksPath .githooks`.
 
+O pre-push roda `python scripts/freios/freios.py --push` em até 5 segundos: tamanho, comentários e lint só dos arquivos que mudaram contra a `main` mais os testes rápidos marcados em `scripts/freios/rapidos.json` (`no_pre_push: true`, cada módulo bem abaixo de 1 s, soma dentro do orçamento do arquivo). A suíte inteira roda só no CI (`--tudo` e `python -m unittest discover`). Para pôr um teste no pre-push, meça-o e registre em `rapidos.json`; passou do orçamento, o freio `rapidos` e `test_rapidos` reprovam e dizem qual módulo tirar.
+
 ## Wiki
 
 `wiki/index.md` lista o que se sabe sobre o usuário e o trabalho dele fora do código. Consulte-o antes de perguntar algo ao usuário e grave lá o que ele ensinar de duradouro.
