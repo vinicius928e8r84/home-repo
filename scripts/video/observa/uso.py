@@ -3,7 +3,7 @@ import os
 import sys
 from datetime import datetime
 
-from scripts.video.observa import ciclo, cota, dono, gravacao, linhas, painel, precos, sessoes
+from scripts.video.observa import ciclo, cota, dono, fluxo, gravacao, linhas, painel, precos, sessoes
 
 USO = "observar"
 
@@ -36,6 +36,12 @@ def adicionar(comandos):
     c.add_argument("--estado", default=os.environ.get("CREW_STATE_DIR", "state/crew"), help="pasta do crew com events.jsonl")
     c.add_argument("--agora", help="hora ISO que fecha a versão ainda em aberto (padrão: agora)")
     c.add_argument("--saida", help="grava as medidas neste JSON")
+    f = sub.add_parser("fluxo", help="cada PR de vídeo nas etapas implementar, revisar, consertar, provar, consertar de novo e mesclar, com as esperas e os desvios")
+    f.add_argument("prs", help="a saída de gh pr list --state all --json number,title,headRefName,createdAt,mergedAt,state")
+    f.add_argument("--estado", default=os.environ.get("CREW_STATE_DIR", "state/crew"), help="pasta do crew com events.jsonl")
+    f.add_argument("--agora", help="hora ISO que fecha as PRs ainda abertas (padrão: agora)")
+    f.add_argument("--todas", action="store_true", help="mede todas as PRs, não só as de vídeo")
+    f.add_argument("--saida", help="grava as medidas neste JSON")
 
 
 def resumo_do_gravar(achadas, resultado, janela, sem_medida):
@@ -135,7 +141,21 @@ def comando_ciclo(args, escrever):
     return 0
 
 
-COMANDOS = {"sessoes": comando_sessoes, "dono": comando_dono, "painel": comando_painel, "gravacao": comando_gravacao, "ciclo": comando_ciclo}
+def comando_fluxo(args, escrever):
+    try:
+        agora = ciclo.hora(args.agora) if args.agora else datetime.now().astimezone()
+        medidas = fluxo.medir(fluxo.ler_prs(args.prs), ciclo.ler_eventos(args.estado), agora, so_video=not args.todas)
+    except ciclo.ErroDoCiclo as erro:
+        escrever(f"observar fluxo: {erro}", sys.stderr)
+        return 2
+    if args.saida:
+        gravar_json(args.saida, medidas)
+    for texto in fluxo.linhas(medidas):
+        escrever(texto, sys.stdout)
+    return 0
+
+
+COMANDOS = {"sessoes": comando_sessoes, "dono": comando_dono, "painel": comando_painel, "gravacao": comando_gravacao, "ciclo": comando_ciclo, "fluxo": comando_fluxo}
 
 
 def comando(args, escrever):
