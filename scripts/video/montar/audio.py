@@ -32,7 +32,7 @@ def gravar_wav(path, x, sr):
 
 
 def lufs(path, fios=2):
-    r = rodar(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostats", "-threads", str(fios), "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
+    r = rodar(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostats", "-threads", str(fios), "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"],
               capture_output=True, text=True)
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)[-1])
 
