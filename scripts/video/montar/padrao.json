@@ -123,7 +123,8 @@
     "silencio_na_troca": 0.8,
     "silencio_abaixo_db": 17.0,
     "fim_tolerancia": 0.05,
-    "aceleracao_degrau": 0.08
+    "aceleracao_degrau": 0.08,
+    "palavras_por_minuto_teto": 185
   },
   "folha": {
     "passo_curto": 2.0,
