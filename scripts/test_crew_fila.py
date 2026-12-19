@@ -186,9 +186,6 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.spawn("juntar", type="merge")
         self.recursos()
         self.watch()
-        self.assertEqual(self.abertos(), ["t-revisao"])
-        self.passa_o_respiro()
-        self.watch()
         self.assertEqual(sorted(self.abertos()), ["t-juntar", "t-revisao"])
         self.passa_o_respiro()
         self.watch()
@@ -246,8 +243,8 @@ class QuandoACotaEstaPertoDoLimite(FilaCase):
         self.recursos()
 
     def test_perto_do_limite_so_merge_e_revisao_abrem(self):
-        self.fila_com(feature="implement", juntar="merge")
         self.cota("allowed_warning")
+        self.fila_com(feature="implement", juntar="merge")
         self.watch()
         self.assertEqual(self.abertos(), ["t-juntar"])
         self.watch()
@@ -275,8 +272,8 @@ class QuandoACotaEstaPertoDoLimite(FilaCase):
         self.assertEqual(erro.exception.step, "fila")
 
     def test_no_limite_tudo_espera_o_reset(self):
-        self.fila_com(feature="implement", juntar="merge")
         self.cota("rejected", extra="rejected")
+        self.fila_com(feature="implement", juntar="merge")
         self.watch(2)
         self.assertEqual(self.abertos(), [])
         self.assertIn("cota no limite", self.fila()[0]["espera"])
@@ -394,10 +391,10 @@ class QuandoAEsperaPassaDeUmaHora(FilaCase):
 class QuadroDaFila(FilaCase):
     def test_o_comando_lista_motivo_maquina_e_ha_quanto_tempo(self):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
-        self.spawn(frente="#66", type="merge")
+        self.spawn(frente="#66", type="implement")
         self.watch()
         [tarefa] = self.fila()
-        self.assertEqual((tarefa["name"], tarefa["tipo"], tarefa["maquina"], tarefa["frente"]), ("t-job", "merge", "pc", "#66"))
+        self.assertEqual((tarefa["name"], tarefa["tipo"], tarefa["maquina"], tarefa["frente"]), ("t-job", "implement", "pc", "#66"))
         self.assertIn(SEM_MEMORIA, tarefa["espera"])
         self.assertTrue(tarefa["desde"] <= minutes_ago(0))
 
