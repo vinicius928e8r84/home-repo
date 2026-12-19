@@ -74,6 +74,19 @@ def listar(repo_path, estado_pedido, limite):
     return json.loads(saida.stdout)
 
 
+def viva(repo, numero):
+    caminho = os.path.expanduser(crew.load("repos.json").get(repo, {}).get("path", ""))
+    if not caminho or not numero or not os.path.isdir(caminho):
+        return None
+    try:
+        saida = subprocess.run(["gh", "pr", "view", str(numero), "--json", "state,headRefOid"], cwd=caminho, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=30, check=False)
+        dados = json.loads(saida.stdout) if saida.returncode == 0 else {}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    return dict(state=dados["state"], head=dados["headRefOid"]) if "state" in dados and "headRefOid" in dados else None
+
+
 def repos_abertos():
     abertos = {}
     for m in crew.workers():

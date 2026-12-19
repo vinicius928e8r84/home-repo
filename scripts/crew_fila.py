@@ -143,7 +143,9 @@ def motivo_da_cota(tipo, liberada):
     return None
 
 
-def motivo_da_maquina(host):
+def motivo_da_maquina(host, tipo=None):
+    if tipo in COM_PRIORIDADE:
+        return None
     leitura = leitura_de(maquina_de(host))
     carga = carga_de(leitura)
     if carga is not None and carga > CARGA_MAXIMA:
@@ -187,13 +189,13 @@ def escolher(a, repo, tipo, liberada=False):
     if motivo:
         return fixa, motivo
     if fixa:
-        return fixa, motivo_da_maquina(fixa)
-    na_vps = motivo_da_maquina("vps") or sem_clone_na_vps(repo)
+        return fixa, motivo_da_maquina(fixa, tipo)
+    na_vps = motivo_da_maquina("vps", tipo) or sem_clone_na_vps(repo)
     if not na_vps:
         return "vps", None
     if maquina_de("local") == "vps":
         return None, "VPS: %s" % na_vps
-    no_pc = motivo_da_maquina("local")
+    no_pc = motivo_da_maquina("local", tipo)
     if not no_pc:
         return "local", None
     return None, "VPS: %s; PC: %s" % (na_vps, no_pc)
