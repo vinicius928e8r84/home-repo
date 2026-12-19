@@ -76,8 +76,8 @@ def cache_pedido(args):
 def conferir_com_paralelo(args, op, principal, escrever):
     from scripts.video.conferir import medicao
 
-    limite = getattr(args, "paralelo", 1)
-    if op.fase or os.environ.get(medicao.VARIAVEL):
+    limite = getattr(args, "paralelo", None)
+    if limite is None or op.fase or os.environ.get(medicao.VARIAVEL):
         return principal.conferir(args.video, op)
     from scripts.video.conferir import paralelo
 

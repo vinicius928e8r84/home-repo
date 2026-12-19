@@ -154,7 +154,7 @@ class LigacaoNoConferir(unittest.TestCase):
             arquivos = [os.path.join(pasta, n) for n in ("v.mp4", "d.json")]
             for arquivo in arquivos:
                 open(arquivo, "w", encoding="utf-8").close()
-            with mock.patch("os.nice"), mock.patch.object(principal, "conferir", return_value=rel) as conferir, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            with mock.patch("os.nice"), mock.patch.dict(os.environ, {"CONFERIR_EM_CURSO": os.devnull}), mock.patch.object(principal, "conferir", return_value=rel) as conferir, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 codigo = cli.main(["conferir", arquivos[0], "--so", "soltas", "--soltas", arquivos[1]])
                 self.assertEqual(arquivos[1], conferir.call_args.args[1].soltas)
                 self.assertEqual(("soltas",), conferir.call_args.args[1].so)
