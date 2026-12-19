@@ -32,6 +32,15 @@ Três números da parte ao lado dos da anterior: o tempo do dono por minuto pron
 
 A retro de um comentário do dono traz mais três números: quantos pontos viraram trava por código, quantos viraram só regra de estilo e quantos ficam só com o olho e o ouvido dele. O alvo é o máximo no primeiro.
 
+## Os números da volta
+
+Desde a retro da parte 2 (19/12), cada volta mede também, por comando:
+
+- **a gravação**, com `observar gravacao`: tomadas por frase, % de tomadas usáveis, minutos gravados por minuto do vídeo final e tropeços por minuto;
+- **o ciclo**, com `observar ciclo`: das notas do dono à versão seguinte à vista dele, por etapa, e as 3 maiores esperas. O alvo é de 1 a 2 horas.
+
+A tabela de cada versão fica em `docs/video/ciclos/parte-N.json`, escrita pelo chief quando a versão chega ao dono. Os comandos estão em [`registro.md`](registro.md).
+
 ## Uma mudança por volta
 
 Fora as travas novas, a parte seguinte muda uma coisa só, com a medida que vai julgá-la.
