@@ -1,0 +1,78 @@
+{
+  "cena": 11,
+  "tela": "Alt+Tab back to the browser: the tldraw map on scene 11, “Test coverage”, full screen.",
+  "figura": "mapa",
+  "onde": "The map fills the screen; you are in the bottom right corner. The map leaves that corner free; keep your own drawings out of it.",
+  "antes": "The tldraw map open on scene 11 (it opens there) from the kit link: complete, every piece already on screen, menus hidden. Full screen (F11).",
+  "entre": "Erase what you drew.",
+  "cobrir": [
+    {"id": "c11-k1", "ponto": "c11-p1", "texto": "What you get when you deepen: test coverage"},
+    {"id": "c11-k2", "ponto": "c11-p2", "texto": "The agent writes the tests at the interface"},
+    {"id": "c11-k3", "ponto": "c11-p2", "texto": "Tests check what comes out, not how it's done"},
+    {"id": "c11-k4", "ponto": "c11-p3", "texto": "Inside changes, tests still pass: nothing broke"},
+    {"id": "c11-k5", "ponto": "c11-p4", "texto": "Coverage goes up one module at a time"},
+    {"id": "c11-k6", "ponto": "c11-p4", "texto": "Old tests of the shallow pieces: deleted"}
+  ],
+  "pontos": [
+    {
+      "id": "c11-p1",
+      "titulo": "What you get",
+      "ideia": "The viewer's question: what do I get every time I deepen a module? Test coverage.",
+      "rosto": "canto",
+      "ancoras": ["every time I deepen a module", "test coverage"],
+      "faz": "Hands free. The map is complete: nothing to press.",
+      "mostra": "The title “Test coverage”.",
+      "aponta": "Mouse on the title on “test coverage”.",
+      "frases": [
+        {"id": "c11-p1-f1", "linhas": ["Ok^ay, bu{t} *wha(t)_~do_<w>I", "ge[t]_^every *time", "I d^eepen_a *m^odule? ↘ //"]},
+        {"id": "c11-p1-f2", "linhas": ["~The *short ^answer", "_~is *test c^overage. ↘ //"]}
+      ]
+    },
+    {
+      "id": "c11-p2",
+      "titulo": "Tests at the interface",
+      "ideia": "Every time you deepen, the agent writes the tests at the interface: they call the module the way the callers do and check what comes out, not how it is done inside.",
+      "rosto": "canto",
+      "ancoras": ["tests at the interface", "the same way the callers do", "what comes out"],
+      "faz": "Nothing to press: the whole map is already on screen.",
+      "mostra": "“Tests go through the interface”.",
+      "aponta": "Mouse on “the interface”, in green.",
+      "frases": [
+        {"id": "c11-p2-f1", "linhas": ["'Cause_*^every time", "~you d^eepen_a m^odule, /", "~your ^agent *writes ~the tests", "_a{t} ~the_<y>*^in(t)erface. ↘ // §1"]},
+        {"id": "c11-p2-f2", "linhas": ["So ~the *tests", "call ~the *m^odule", "~the *same way", "~the c^allers *do, /", "~an(d) they *check", "wha{t} comes_*out, /", "*no{t} how_it's done_ins^ide. ↘ //"]},
+        {"id": "c11-p2-f3", "linhas": ["~An(d) *why ~does tha{t} m^a[tt]er? ↘ /"]}
+      ]
+    },
+    {
+      "id": "c11-p3",
+      "titulo": "The inside changes, the tests pass",
+      "ideia": "Tomorrow the agent rewrites the inside. If the tests pass, nothing broke, so you let the agent change it. A test that breaks every time the inside changes is testing the wrong thing.",
+      "rosto": "canto",
+      "ancoras": ["rewrites the inside", "the tests still pass", "nothing broke", "the wrong thing"],
+      "faz": "Nothing to press: the whole map is already on screen.",
+      "mostra": "“inside changes, tests still pass”.",
+      "aponta": "Mouse on the green line below.",
+      "frases": [
+        {"id": "c11-p3-f1", "linhas": ["Now let's supp^ose", "~tha{t} tom^orrow ~the_<y>^agent", "*rewr^ites ~the_<y>ins^ide, /", "~to *fix_a bug", "~or ~to make_it *s^impler. ↘ /"]},
+        {"id": "c11-p3-f2", "linhas": ["If ~the tests *still pass, / §2", "then *n^othing broke, /", "so ~you ~can *le{t}", "~the_<y>^agent change ~the *code. ↘ //"]},
+        {"id": "c11-p3-f3", "linhas": ["Bu[t]_if_a test *breaks", "^every time ~the_<y>ins^ide ch^anges, /", "then_it's t^esting", "~the *wrong thing. ↘ //"]}
+      ]
+    },
+    {
+      "id": "c11-p4",
+      "titulo": "One module at a time",
+      "ideia": "That is how coverage goes up: one module at a time, not all at once. And the old tests of the shallow pieces, you delete.",
+      "rosto": "canto",
+      "ancoras": ["one module at a time", "the old tests", "cover more with less", "sum up step two"],
+      "faz": "Nothing to press: the baseline and the five bars are already on screen.",
+      "mostra": "The bars going up, one per module.",
+      "aponta": "Move the mouse up the bars, from the smallest to the biggest.",
+      "frases": [
+        {"id": "c11-p4-f1", "linhas": ["~An(d) *that's how §3", "~your test c^overage goes_*up: / §4", "no[t]_*all_a{t} once, / §5", "bu{t} *one m^odule §6", "a[t]_a *time. ↘ // §7"]},
+        {"id": "c11-p4-f2", "linhas": ["~An(d) ~the_<y>*old tests, /", "~the *ones ~from", "~the sh^allow *p^ieces? ↗ /"]},
+        {"id": "c11-p4-f3", "linhas": ["~You jus(t) *del^e[t]e_(th)em, / §8", "'cause ~the *new ones", "c^over *more with *less. ↘ //"]},
+        {"id": "c11-p4-f4", "linhas": ["Ok^ay, so l^emme", "sum_*up step *two. ↘ /"]}
+      ]
+    }
+  ]
+}
