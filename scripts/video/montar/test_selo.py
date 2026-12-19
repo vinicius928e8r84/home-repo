@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from scripts.video.montar import selo as modulo
-from scripts.video.montar.selo import com_selo, selo
+from scripts.video.montar.selo import PASTA, com_selo, renderizadores, selo
 
 
 def _P(raiz, video):
@@ -53,3 +53,26 @@ class TestSelo(unittest.TestCase):
         antes = selo(self.P, self.p)
         self.P.pd.codificacao.fios = 9
         self.assertEqual(antes, selo(self.P, self.p))
+
+
+class TestRenderizadores(unittest.TestCase):
+    def test_o_fecho_inclui_o_que_os_renderizadores_importam(self):
+        conjunto = renderizadores()
+        for nome in ("filtro", "cursor", "motion_plano", "plano", "velocidade", "compor"):
+            self.assertIn(nome, conjunto)
+
+    def test_modulos_que_nao_desenham_clipe_ficam_fora(self):
+        self.assertNotIn("legenda", renderizadores())
+
+    def test_um_byte_em_cursor_muda_o_selo(self):
+        P = _P("/tmp", Path("/nao/existe.mp4"))
+        arq = PASTA / "cursor.py"
+        original = arq.read_bytes()
+        antes = (modulo.versao_do_codigo.cache_clear(), selo(P, {"fonte": 0}))[1]
+        try:
+            arq.write_bytes(original + b"\n")
+            modulo.versao_do_codigo.cache_clear()
+            self.assertNotEqual(antes, selo(P, {"fonte": 0}))
+        finally:
+            arq.write_bytes(original)
+            modulo.versao_do_codigo.cache_clear()

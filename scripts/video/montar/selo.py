@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import json
 from functools import lru_cache
@@ -6,14 +7,37 @@ from pathlib import Path
 from scripts.video.montar.base import caminho_de
 
 PASTA = Path(__file__).resolve().parent
-RENDERIZADORES = ("base", "cobertura", "compor", "desenho", "dono", "filtro", "fundo", "geo", "imagem", "mapa_pronto", "motion", "motion_video",
-                  "placa", "revelacao", "tempo")
+RAIZ = "filtro"
+PREFIXO = "scripts.video.montar"
+
+
+def _importados(nome):
+    arvore = ast.parse((PASTA / f"{nome}.py").read_text(encoding="utf-8"))
+    achados = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.ImportFrom) and no.module == PREFIXO:
+            achados.update(a.name for a in no.names)
+        elif isinstance(no, ast.ImportFrom) and no.module and no.module.startswith(PREFIXO + "."):
+            achados.add(no.module[len(PREFIXO) + 1:].split(".")[0])
+        elif isinstance(no, ast.Import):
+            achados.update(a.name[len(PREFIXO) + 1:].split(".")[0] for a in no.names if a.name.startswith(PREFIXO + "."))
+    return {n for n in achados if (PASTA / f"{n}.py").exists()}
+
+
+def renderizadores():
+    visto, pendentes = set(), [RAIZ]
+    while pendentes:
+        nome = pendentes.pop()
+        if nome not in visto:
+            visto.add(nome)
+            pendentes.extend(_importados(nome))
+    return sorted(visto)
 
 
 @lru_cache(maxsize=None)
 def versao_do_codigo():
     h = hashlib.sha1()
-    for nome in RENDERIZADORES:
+    for nome in renderizadores():
         h.update((PASTA / f"{nome}.py").read_bytes())
     return h.hexdigest()
 
