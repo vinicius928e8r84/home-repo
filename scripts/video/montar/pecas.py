@@ -1,6 +1,7 @@
 from scripts.video.montar.base import mmss
-from scripts.video.montar.parado import maior_parada, sem_dono
+from scripts.video.montar.parado import maior_parada, sem_dono, vaos_do_trecho
 from scripts.video.montar.plano import plano
+from scripts.video.montar.proposta_motion import texto_da_proposta
 from scripts.video.montar.revelacao import revelacoes
 from scripts.video.montar.velocidade import duracao, saida
 
@@ -52,16 +53,27 @@ def trechos_de_mapa(P, segs):
     return runs
 
 
+def paradas_longas(P, run):
+    return [(a, b) for _, a, b in vaos_do_trecho(run) if duracao(P, a, b) > P.pd.regras.mapa_sem_peca + 1e-6]
+
+
 def mapa_sem_peca(P, segs):
     teto = P.pd.regras.mapa_sem_peca
     viol, maior = [], (0.0, 0.0, 0.0)
     for run in trechos_de_mapa(P, segs):
         _, a, b = maior_parada(run, P)
-        dur = duracao(P, a, b)
         maior = max(maior, (b - a, a, b))
-        if dur > teto + 1e-6:
-            viol.append(f"mapa com o dono no canto: {dur:.1f} s sem peça nova, de {mmss(saida(P, a))} a {mmss(saida(P, b))} (o limite é {teto:.0f} s)")
+        viol += [f"mapa com o dono no canto: {duracao(P, a, b):.1f} s sem peça nova, de {mmss(saida(P, a))} a {mmss(saida(P, b))} (o limite é {teto:.0f} s)" for a, b in paradas_longas(P, run)]
     return viol, maior
+
+
+def buracos_do_mapa(P, segs):
+    fps, achados = P.pd.quadro.fps, []
+    for run in trechos_de_mapa(P, segs):
+        for a, b in paradas_longas(P, run):
+            cena = next((s["cena"] for s in segs if s["t"] - 1e-6 <= a < s["t"] + s["n"] / fps), run["cena"])
+            achados.append({"cena": cena, "a": a, "b": b})
+    return achados
 
 
 def regra_pecas(P):
@@ -73,4 +85,5 @@ def regra_pecas(P):
     linhas = [f"- Maior espera no mapa com o dono no canto: {dur:.1f} s, de {mmss(saida(P, a))} a {mmss(saida(P, b))} (limite `regras.mapa_sem_peca`: {rg.mapa_sem_peca:.0f} s).",
               f"- Motions: {len(P.motions)}; a última peça de cada um fica pelo menos {rg.ultima_peca:.1f} s em tela (`regras.ultima_peca`).",
               "- Motion em tela cheia por cena (teto `regras.motion_cheio`): " + ("; ".join(f"cena {c}, {p:.0%}" for c, p in partes.items()) or "nenhum") + "."]
+    linhas += texto_da_proposta(P, segs, buracos_do_mapa(P, segs)) if v_mapa else []
     return v_mapa + ultimas_pecas(P) + v_cheio, linhas

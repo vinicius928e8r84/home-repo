@@ -1,10 +1,11 @@
 import importlib
+import time
 from pathlib import Path
 
 from scripts.video import decisao
 from scripts.video.montar.base import ErroDeMontagem, dizer
 
-SEM_MATERIAL = ("preparar", "regras", "plano", "lista", "folha")
+SEM_MATERIAL = ("preparar", "regras", "plano", "lista", "folha", "ritmo")
 
 
 def _modulo(nome):
@@ -28,17 +29,19 @@ def _decisoes(P, seguir):
         raise ErroDeMontagem("ha pergunta aberta para o dono: veja acima e grave a decisao dele; para montar mesmo assim, --seguir")
 
 
+def _etapas(P):
+    return (("plano", lambda: _modulo("plano").plano(P, falar=True)), ("geo", lambda: _modulo("geo").geo(P)), ("video", lambda: _modulo("video").video(P)),
+            ("legendas", lambda: _modulo("ass").legendas(P)), ("som", lambda: _modulo("som").som(P)), ("final", lambda: _modulo("final").final(P)),
+            ("lista", lambda: _modulo("relatorio").lista(P)), ("folha", lambda: _modulo("relatorio").folha(P)))
+
+
 def _tudo(P, seguir):
     if _modulo("regras").regras(P) and not seguir:
         raise ErroDeMontagem("ha violacao das regras do dono: veja regras.md; para montar mesmo assim, --seguir")
-    _modulo("plano").plano(P, falar=True)
-    _modulo("geo").geo(P)
-    _modulo("video").video(P)
-    _modulo("ass").legendas(P)
-    _modulo("som").som(P)
-    _modulo("final").final(P)
-    _modulo("relatorio").lista(P)
-    _modulo("relatorio").folha(P)
+    etapas, comeco = _etapas(P), time.monotonic()
+    for n, (nome, fazer) in enumerate(etapas, 1):
+        dizer(f"etapa {n} de {len(etapas)}: {nome} ({_modulo('andamento').duracao_curta(time.monotonic() - comeco)} desde o comeco)", flush=True)
+        fazer()
 
 
 def _folha(P, extras):
@@ -58,6 +61,8 @@ def _despachar(P, comando, extras, seguir):
         return 1 if _modulo("regras").regras(P) and not seguir else 0
     if comando == "plano":
         _modulo("plano").plano(P, falar=True)
+    elif comando == "ritmo":
+        return _modulo("ritmo").ritmo(P)
     elif comando == "folha":
         _folha(P, extras)
     elif comando == "amostra":
@@ -98,6 +103,8 @@ def montar(parte, comando, extras=(), opcoes=None):
     arq = arq if arq.exists() else raiz / arq
     if not arq.is_file():
         raise ErroDeMontagem(f"nao achei a lista de cortes {parte}")
+    if comando == "nova-versao":
+        return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
     P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
     if comando == "amostra" and len(extras) < 2:
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
