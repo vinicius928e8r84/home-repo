@@ -43,21 +43,25 @@ def em_conflito(caminho):
     return [pr for pr in json.loads(saida) if pr.get("mergeStateStatus") == "DIRTY"]
 
 
+def juntar(pasta, nome):
+    partes = []
+    for estagio in "213":
+        codigo, texto = git(pasta, "show", ":%s:%s" % (estagio, nome))
+        partes.append(texto + "\n" if codigo == 0 and texto else "")
+    with tempfile.TemporaryDirectory() as aqui:
+        for rotulo, texto in zip("obt", partes):
+            with open(os.path.join(aqui, rotulo), "w", encoding="utf-8", newline="") as f:
+                f.write(texto)
+        git(aqui, "merge-file", "--union", "o", "b", "t")
+        shutil.copyfile(os.path.join(aqui, "o"), os.path.join(pasta, nome))
+    git(pasta, "add", nome)
+
+
 def resolver(pasta, arquivos, uniao):
+    if not all(any(fnmatch.fnmatch(nome, padrao) for padrao in uniao) for nome in arquivos):
+        return False
     for nome in arquivos:
-        if not any(fnmatch.fnmatch(nome, padrao) for padrao in uniao):
-            return False
-        partes = []
-        for estagio in "213":
-            codigo, texto = git(pasta, "show", ":%s:%s" % (estagio, nome))
-            partes.append(texto + "\n" if codigo == 0 and texto else "")
-        with tempfile.TemporaryDirectory() as aqui:
-            for rotulo, texto in zip("obt", partes):
-                with open(os.path.join(aqui, rotulo), "w", encoding="utf-8", newline="") as f:
-                    f.write(texto)
-            git(aqui, "merge-file", "--union", "o", "b", "t")
-            shutil.copyfile(os.path.join(aqui, "o"), os.path.join(pasta, nome))
-        git(pasta, "add", nome)
+        juntar(pasta, nome)
     return True
 
 
