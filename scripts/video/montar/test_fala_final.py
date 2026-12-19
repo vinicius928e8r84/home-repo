@@ -110,6 +110,14 @@ class SilencioNoCorte(unittest.TestCase):
         self.assertIn("com troca de cena ou de tela", troca[0])
         self.assertEqual(self._achados(3.2, cena2=2, silencio_na_troca=1.1), ([], []))
 
+    def test_mutante_as_pausas_que_o_dono_apontou_na_v5_reprovam_rente_ao_limite(self):
+        frase, troca = self._achados(3.3)
+        self.assertEqual((len(frase), len(troca)), (1, 0))
+        self.assertIn("1.10 s de silêncio (o limite é 1.00 s)", frase[0])
+        frase, troca = self._achados(3.04, cena2=2)
+        self.assertEqual((len(frase), len(troca)), (0, 1))
+        self.assertIn("0.84 s de silêncio (o limite é 0.80 s)", troca[0])
+
 
 @exige_numpy
 class FimDoVideo(unittest.TestCase):
