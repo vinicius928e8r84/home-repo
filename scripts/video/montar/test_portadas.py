@@ -34,7 +34,7 @@ class TrechoDaParte(unittest.TestCase):
     BRUTO = {"arquivo": "a.mp4", "cena": 1, "inicio": 1.0, "fim": 2.0}
 
     def test_trecho_sem_antes_recebe_o_pre_do_padrao(self):
-        self.assertEqual(_parte_vazia(_padrao())._trecho(0, dict(self.BRUTO), None)["antes"], 0.15)
+        self.assertEqual(_parte_vazia(_padrao())._trecho(0, dict(self.BRUTO), None)["antes"], 0.10)
         self.assertEqual(_parte_vazia(_padrao(ritmo__pre=0.2))._trecho(0, dict(self.BRUTO), None)["antes"], 0.2)
 
     def test_antes_dado_no_trecho_vale_mais_que_o_padrao(self):
@@ -107,7 +107,7 @@ class PlanoDoPadrao(unittest.TestCase):
         P = self._P(_padrao(ritmo__folga=0.5), [self._t(0), self._t(1)], [m, m])
         self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.5)
         P = self._P(_padrao(ritmo__fim_de_cena=0.4), [self._t(0, emenda="#"), self._t(1)], [m, m])
-        self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.7)
+        self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.55)
 
     def _cortes(self, pd, palavra):
         from scripts.video.montar.plano import _cortes_internos
@@ -236,7 +236,7 @@ class NumerosDoPadrao(unittest.TestCase):
         self.assertEqual(pd.legenda.sombra, 3)
         tz = pd.som.tom_de_sala
         self.assertEqual((tz.transicao, list(tz.raios), tz.folga), (0.015, [60.0, 600.0, 1e9], 0.08))
-        self.assertEqual((pd.som.rampa_entra, pd.som.rampa_sai), (0.01, 0.02))
+        self.assertEqual((pd.som.rampa_entra, pd.som.rampa_sai), (0.01, 0.04))
         self.assertEqual(pd.revelacao.nota_minima, 0.55)
         self.assertEqual((pd.regras.cobertura_minima, pd.regras.janela_por_palavra, pd.regras.janela_minima), (0.6, 2.2, 10))
         self.assertEqual((pd.folha.passo_curto, pd.folha.passo_longo, pd.folha.passo_longo_acima_de), (2.0, 5.0, 120))

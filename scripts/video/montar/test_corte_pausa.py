@@ -88,11 +88,11 @@ class CorteNaPausa(unittest.TestCase):
         (ini, fim, _), = _cortes(P, t)
         self.assertLessEqual(float(f.db[int(ini * 100):int(fim * 100) + 1].max()), RT.corte_teto_db)
 
-    def test_fim_de_frase_fica_com_0_30_s_de_pausa(self):
+    def test_fim_de_frase_fica_com_0_25_s_de_pausa(self):
         P, f, t = _tomada(palavras=[_w("okay.", 1.0, 1.9), _w("so", 3.0, 3.4)])
         (ini, fim, tipo), = _cortes(P, t)
         self.assertEqual(tipo, "f")
-        self.assertAlmostEqual(1.0 - (fim - ini), 0.30, places=2)
+        self.assertAlmostEqual(1.0 - (fim - ini), 0.25, places=2)
 
     def test_mutante_depois_de_pergunta_a_pausa_fica_com_0_70_s(self):
         P, f, t = _tomada(pausa=(2.0, 3.4), palavras=[_w("okay?", 1.0, 1.9), _w("so", 3.4, 3.8)])

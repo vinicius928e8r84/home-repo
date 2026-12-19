@@ -23,7 +23,7 @@ para ali se houver violação (só segue com `--seguir`, e nesse caso as violaç
 |---|---|---|
 | 1 | **Nunca trocar do mapa para o terminal ou outra tela se o roteiro não pede.** | Cada cena declara em `telas` a sequência que o roteiro pede (por exemplo `["mapa"]` ou `["mapa", "vscode", "mapa"]`). O `montar` olha três quadros de cada trecho no original, reconhece a tela pela cor de fundo (`prova`) e compara a sequência que o corte mostra com a pedida. Tela a mais, tela a menos ou tela diferente da declarada é violação. Quando a gravação mostra a tela errada, o trecho só passa se estiver coberto pelo mapa em tela cheia (seção 5). |
 | 2 | **Nenhuma frase gravada do roteiro pode sumir.** | Cada frase do roteiro é procurada no corte pelas palavras de conteúdo (o dono fala do jeito dele: conta como dita com 60% ou mais dessas palavras). A frase que falta é procurada em todas as gravações da mesma cena. Se foi gravada e não está no corte, é violação. Se nunca foi dita assim em nenhuma gravação, vira aviso ("sem gravação igual"). |
-| 3 | **Nunca cortar antes de ele concluir a frase: 0,30 s de folga depois da última palavra e 0,15 s antes da primeira.** | O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Se a lista termina com menos de 0,30 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"); se a gravação não tem os 0,30 s de silêncio, completa com tom de sala (seção 3) e avisa. É violação quando não dá para estender: a lista emenda no meio da frase com a fala em curso, a fala seguinte vem colada, ou a borda é fixa e tem menos de 0,30 s. Um começo com menos de 0,15 s, porque a gravação não tem, não é violação para o `montar`: vai listado como "começo curto" (o `conferir` o reprova). Os cortes de pausa dentro de uma tomada seguem a mesma folga. |
+| 3 | **Nunca cortar antes de ele concluir a frase: 0,15 s de folga depois da última palavra e 0,10 s antes da primeira.** | O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Se a lista termina com menos de 0,15 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"); se a gravação não tem os 0,15 s de silêncio, completa com tom de sala (seção 3) e avisa. É violação quando não dá para estender: a lista emenda no meio da frase com a fala em curso, a fala seguinte vem colada, ou a borda é fixa e tem menos de 0,15 s. Um começo com menos de 0,10 s, porque a gravação não tem, não é violação para o `montar`: vai listado como "começo curto" (o `conferir` o reprova). Os cortes de pausa dentro de uma tomada seguem a mesma folga. |
 
 O `montar` nunca troca uma tomada por outra: ele só estende bordas dentro da mesma tomada. Troca de tomada é decisão de quem
 escolhe os takes.
@@ -44,18 +44,18 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
 ## 3. Ritmo
 
 - **Velocidade**: por trecho, de 1,00x a 1,30x, com a voz no mesmo tom.
-- **Começo de trecho**: 0,15 s de silêncio antes da primeira palavra (regra do dono, `ritmo.pre`). Um trecho pode pedir outro
-  valor com `antes`. A segunda metade de uma emenda de tentativas diferentes usa pelo menos 0,15 s (`ritmo.emenda_antes`). Se a
-  gravação não tem esses 0,15 s (a sílaba anterior vem colada), entra o silêncio que houver, sem a sílaba anterior, e o
+- **Começo de trecho**: 0,10 s de silêncio antes da primeira palavra (`ritmo.pre`). Um trecho pode pedir outro
+  valor com `antes`. A segunda metade de uma emenda de tentativas diferentes usa pelo menos 0,10 s (`ritmo.emenda_antes`). Se a
+  gravação não tem esses 0,10 s (a sílaba anterior vem colada), entra o silêncio que houver, sem a sílaba anterior, e o
   `regras.md` lista o "começo curto".
-- **Fim de trecho**: 0,30 s depois da última palavra (regra 3); mais 0,15 s no fim de uma cena e mais 0,50 s no fim do vídeo.
+- **Fim de trecho**: 0,15 s depois da última palavra (regra 3); mais 0,15 s no fim de uma cena e mais 0,50 s no fim do vídeo.
   Se a gravação tem menos silêncio que isso antes da fala seguinte, a imagem segue a gravação e o som do que falta é **tom de
   sala** do próprio original: um trecho quieto da mesma gravação, procurado a até 60 s do corte (depois a até 600 s, depois em
   toda a gravação), com 15 ms de transição, sem pegar a sílaba seguinte. O tom nunca vem de outra gravação, e um estalo solto
   (menos de 30 ms) depois da fala não conta como sílaba vizinha. Esses números são `som.tom_de_sala`. O
   som corta na hora exata do começo e do fim, e a imagem no quadro (1/30 s).
 - **Pausas dentro da tomada**: o silêncio é medido no microfone (RMS de 30 ms, 25 dB abaixo da mediana da fala), não pelas
-  palavras do Whisper. Hesitação fica com 0,20 s (0,11 + 0,09 s), fim de frase com 0,30 s,
+  palavras do Whisper. Hesitação fica com 0,20 s (0,11 + 0,09 s), fim de frase com 0,25 s (0,15 + 0,10),
   pergunta 0,70 s. O corte só cai onde nenhum quadro de 10 ms passa de −47 dB: só silêncio some.
   Cai onde o rosto está mais parado; se o salto aparece, a troca de zoom o esconde. Depois de fim de frase o
   corte é **L** (o silêncio do original continua sobre o próximo plano); depois de hesitação, **J** (o silêncio do próximo
@@ -162,7 +162,7 @@ Chaves da parte (o `montar` lê a lista de cortes pelo caminho dado, relativo à
 
 Chaves de cada trecho: `arquivo` (o original 1080p), `inicio` e `fim` (segundos do original), `cena`, `texto` (a fala, como
 deve aparecer na legenda), `emenda` (`.` fim de frase, `,` meio de frase, `#` fim de cena), `usar` (`false` guarda o trecho
-sem montar), `tela` (só se fugir da regra de `tela_de`), `antes` (silêncio antes da primeira palavra, se não for 0,15 s), `inicio_fixo` (o começo vale a borda da lista, para fala anterior colada), `fala_fim` (fim da fala dado à mão).
+sem montar), `tela` (só se fugir da regra de `tela_de`), `antes` (silêncio antes da primeira palavra, se não for 0,10 s), `inicio_fixo` (o começo vale a borda da lista, para fala anterior colada), `fala_fim` (fim da fala dado à mão).
 
 **Cena ainda não gravada**: a cena fica declarada com `nao_gravada: true` e os trechos de ponte ficam na lista com
 `usar: false`. Quando a gravação chegar, basta acrescentar os trechos, pôr `usar: true` na ponte e tirar `nao_gravada`.
@@ -181,7 +181,7 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 | Seção do `padrao.json` | O que define | Seção deste texto |
 |---|---|---|
 | `quadro` | 1920x1080, 30 quadros por segundo, áudio a 48 kHz | 2 |
-| `ritmo` | velocidade por trecho, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
+| `ritmo` | velocidade por trecho, folga de 0,15 s, silêncio antes (0,10 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
 | `zoom` | níveis 100% e 112%, âncora, avanço e janela (0,10 s antes, 0,25 s depois) do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
 | `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%), nota mínima do encaixe (0,55) | 6 |
 | `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase | 1 |

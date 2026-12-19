@@ -63,9 +63,9 @@ class RecorteInternoNoPlano(unittest.TestCase):
 
     def test_fala_sem_pausa_usa_a_borda_da_palavra_e_completa_cauda_e_cabeca_com_tom(self):
         c = self._cortes(np.full(3000, -10.0, dtype=np.float32), (11.0, 11.6))[0]
-        self.assertAlmostEqual(c["ca"], 10.6 + 0.30)
+        self.assertAlmostEqual(c["ca"], 10.6 + 0.15)
         self.assertAlmostEqual(c["tom"], 10.6 + 0.02)
-        self.assertAlmostEqual(c["cb"], 12.0 - 0.15)
+        self.assertAlmostEqual(c["cb"], 12.0 - 0.10)
         self.assertAlmostEqual(c["tom_ini"], 12.0 - 0.02)
         self.assertLess(c["gravado"], 0.05)
 
