@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.video import cli
-from scripts.video.revisar import gerar, uso
+from scripts.video.revisar import gerar, isolado, uso
 
 PAGINA = gerar.PAGINA
 SONDA = {"fps": 30.0, "largura": 1920, "altura": 1080, "duracao": 413.7, "quadros": 12411}
@@ -39,6 +39,13 @@ def dados_da(html):
 
 
 class Gerar(unittest.TestCase):
+    def setUp(self):
+        self.isolamento = isolado.Isolamento().iniciar()
+        self.addCleanup(self.conferir_o_isolamento)
+
+    def conferir_o_isolamento(self):
+        self.assertEqual(self.isolamento.encerrar(), [])
+
     def test_escreve_a_pagina_com_o_video_ao_lado_e_as_notas_no_lugar(self):
         with tempfile.TemporaryDirectory() as pasta:
             video, antes = preparar(pasta)

@@ -27,7 +27,9 @@ Você recebeu uma **etapa** de um vídeo do dono. O processo é um só e está e
 
 5. **Cheque.** Rode `voz` (roteiro), `checar` (takes) ou `conferir` (edição). Enquanto o comando não existir, confira à mão as travas da etapa em `docs/video/travas/` (o índice `docs/video/travas.md` diz o arquivo de cada etapa) e diga no relatório quais você conferiu e como. Trava de medida (prosódia, som, folgas, compressão) só vale conferida por código, e um comando de ffmpeg ou ffprobe serve. Sem código, ela fica "não conferida" no relatório: nunca peça a um modelo que meça ou confira no lugar do script. Vermelho volta ao passo 3. O vídeo só segue para o dono com tudo verde; se sobrou trava não conferida, a lista vai no alto do relatório e o chief decide se segue. Pronto quando o comando termina em verde, ou cada trava da etapa está conferida ou listada como não conferida, e o resultado está no relatório.
 
-6. **Relate.** Diga o que o dono tem agora, o comando que provou e o que você deixou de verificar. Escreva por onde você trabalhou (quadros, transcrição, medidas ou o vídeo com som) e aponte os trechos que pedem o ouvido dele.
+6. **Mostre ao dono só pela página `revisar`.** Toda versão nova de vídeo vai ao dono apenas pela página de `docs/video/revisar.md`, com a anterior (`--antes`) e as notas dele sobre ela (`--notas`): o `montar` imprime o comando exato ao fim. Não construa outro player nem mande o mp4 solto. Depois que ele enviar, `revisar <mp4> --guardar` grava as notas em `video-dados/retro-respostas/`, e antes de avisar o chief `python -m scripts.video entregar <mp4>` tem de passar. Pronto quando `entregar` sai com 0.
+
+7. **Relate.** Diga o que o dono tem agora, o comando que provou e o que você deixou de verificar. Escreva por onde você trabalhou (quadros, transcrição, medidas ou o vídeo com som) e aponte os trechos que pedem o ouvido dele.
 
 ## Onde está o material
 
