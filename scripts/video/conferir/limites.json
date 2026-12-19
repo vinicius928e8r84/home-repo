@@ -29,6 +29,8 @@
     "bytes_para_procurar": 134217728
   },
   "som": {
+    "musica_janela_s": 2.0,
+    "musica_piso_db": -60.0,
     "lufs": -14.0,
     "tolerancia_lufs": 1.0,
     "pico_dbfs": -1.0,
