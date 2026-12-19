@@ -40,6 +40,18 @@ class TesteDaAnalise(unittest.TestCase):
         analise = grafo.analisar("a.py", "import importlib\nimportlib.import_module(nome)\n")
         self.assertEqual(len(analise.incertezas), 1)
 
+    def test_nome_de_irmao_citado_em_texto_entra_no_fechamento(self):
+        repo = repositorio({"d/__init__.py": "", "d/a.py": "carrega = lambda n: n\ncarrega('b')\n", "d/b.py": "", "d/c.py": ""})
+        self.assertEqual(repo.fechamento("d/a.py").arquivos, {"d/__init__.py", "d/a.py", "d/b.py"})
+
+    def test_import_simples_de_modulo_da_mesma_pasta_entra_no_fechamento(self):
+        repo = repositorio({"d/a.py": "def f():\n    import b\n", "d/b.py": ""})
+        self.assertEqual(repo.fechamento("d/a.py").arquivos, {"d/a.py", "d/b.py"})
+
+    def test_pasta_citada_traz_os_arquivos_dela_menos_os_testes(self):
+        repo = repositorio({"d/a.py": "x = 'dados/'\n", "dados/um.txt": "", "dados/test_x.py": ""})
+        self.assertEqual(repo.fechamento("d/a.py").arquivos, {"d/a.py", "dados/um.txt"})
+
     def test_codigo_que_nao_compila_deixa_o_fechamento_incerto(self):
         self.assertEqual(len(grafo.analisar("a.py", "def (:\n").incertezas), 1)
 

@@ -70,7 +70,7 @@ def _cauda(texto):
 def rodar_modulo(raiz, caminho, limite):
     pasta = tempfile.mkdtemp(prefix="freios-")
     gravacao = str(Path(pasta) / "gravacao.json")
-    comando = [*prefixo_de_contencao(), sys.executable, "-m", "scripts.freios.gravador", nome_do_modulo(caminho), gravacao]
+    comando = [*prefixo_de_contencao(), sys.executable, "-m", "scripts.freios.gravador", nome_do_modulo(caminho), gravacao, "unittest"]
     inicio = time.monotonic()
     processo = subprocess.Popen(
         comando, cwd=raiz, env=ambiente_do_filho(), stdin=subprocess.DEVNULL,

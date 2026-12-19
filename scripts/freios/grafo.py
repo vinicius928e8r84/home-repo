@@ -12,6 +12,7 @@ FUNCOES_DE_AMBIENTE = {"get", "getenv", "pop", "setdefault"}
 EXTENSOES_DE_CAMINHO = (".py", ".sh", ".js", ".mjs", ".cjs", ".ts", ".mts", ".json", ".md", ".yml", ".yaml", ".toml", ".txt")
 PREFIXOS_DE_SISTEMA = ("/tmp", "/usr", "/proc", "/dev", "/sys", "/etc", "/bin", "/lib", "/var", "/opt", "/run")
 LIMITE_DE_ARQUIVOS_DE_PASTA = 400
+VERSAO_DA_ANALISE = b"2\0"
 
 
 @dataclass(frozen=True)
@@ -22,12 +23,13 @@ class Analise:
     variaveis: frozenset
     absolutos: frozenset
     incertezas: tuple
-
+    irmaos: frozenset = frozenset()
 
     def para_json(self):
         return {
             "modulos": sorted(self.modulos), "prefixos": sorted(self.prefixos), "caminhos": sorted(self.caminhos),
             "variaveis": sorted(self.variaveis), "absolutos": sorted(self.absolutos), "incertezas": list(self.incertezas),
+            "irmaos": sorted(self.irmaos),
         }
 
     @classmethod
@@ -35,6 +37,7 @@ class Analise:
         return cls(
             frozenset(dados["modulos"]), frozenset(dados["prefixos"]), frozenset(dados["caminhos"]),
             frozenset(dados["variaveis"]), frozenset(dados["absolutos"]), tuple(dados["incertezas"]),
+            frozenset(dados["irmaos"]),
         )
 
 
@@ -71,6 +74,7 @@ class _Coletor:
         self.caminhos = set()
         self.variaveis = set()
         self.absolutos = set()
+        self.irmaos = set()
         self.incertezas = []
 
     def importar(self, no):
@@ -88,6 +92,8 @@ class _Coletor:
             self.modulos.add(f"{base}.{alias.name}" if base else alias.name)
 
     def texto(self, valor):
+        if valor.isidentifier() and len(valor) <= 80:
+            self.irmaos.add(valor)
         for achado in PADRAO_DE_MODULO.findall(valor):
             self.modulos.add(achado)
         for origem, nomes in PADRAO_DE_IMPORT.findall(valor):
@@ -134,7 +140,7 @@ class _Coletor:
     def resultado(self):
         return Analise(
             frozenset(self.modulos), frozenset(self.prefixos), frozenset(self.caminhos),
-            frozenset(self.variaveis), frozenset(self.absolutos), tuple(self.incertezas),
+            frozenset(self.variaveis), frozenset(self.absolutos), tuple(self.incertezas), frozenset(self.irmaos),
         )
 
 
@@ -165,7 +171,7 @@ class Repositorio:
 
     def _analisar_ou_lembrar(self, caminho):
         dados = self.ler(caminho) or b""
-        sha = hashlib.sha256(caminho.encode() + b"\0" + dados).hexdigest()
+        sha = hashlib.sha256(VERSAO_DA_ANALISE + caminho.encode() + b"\0" + dados).hexdigest()
         lembrada = self.memoria.obter(sha) if self.memoria else None
         if lembrada is not None:
             return lembrada
@@ -200,7 +206,9 @@ class Repositorio:
             if alvo in self.arquivos:
                 achados.append(alvo)
             elif alvo in self.pastas:
-                achados += sorted(a for a in self.arquivos if a.startswith(alvo + "/"))[:LIMITE_DE_ARQUIVOS_DE_PASTA]
+                achados += sorted(a for a in self.arquivos if a.startswith(alvo + "/") and not posixpath.basename(a).startswith("test_"))[
+                    :LIMITE_DE_ARQUIVOS_DE_PASTA
+                ]
         return achados
 
     def fechamento(self, caminho):
@@ -244,6 +252,10 @@ class Repositorio:
         pasta = posixpath.dirname(atual)
         for texto in analise.caminhos:
             achados += self.arquivos_do_caminho(texto, pasta)
+        for nome in analise.irmaos | {m.split(".")[0] for m in analise.modulos}:
+            irmao = posixpath.join(pasta, nome + ".py")
+            if irmao in self.arquivos:
+                achados.append(irmao)
         return achados
 
 

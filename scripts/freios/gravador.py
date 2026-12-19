@@ -18,7 +18,7 @@ class Gravacao:
         elif evento in ("os.listdir", "os.scandir"):
             self.listar(args[0])
         elif evento == "subprocess.Popen":
-            self.subprocessos.append({"exe": str(args[0]), "args": [str(a) for a in args[1]], "cwd": _texto(args[2])})
+            self.subprocessos.append({"exe": str(args[0]), "args": [str(a) for a in args[1]], "cwd": _texto(args[2]) or os.getcwd()})
         elif evento in ("os.system", "os.exec", "os.posix_spawn"):
             self.subprocessos.append({"exe": "?", "args": [str(a) for a in args], "cwd": None})
 
@@ -60,10 +60,14 @@ def rodar(modulo, saida):
     gravacao = Gravacao()
     cwd = os.getcwd()
     sys.addaudithook(gravacao.gancho)
-    programa = unittest.main(module=None, argv=["unittest", modulo], exit=False)
+    try:
+        programa = unittest.main(module=None, argv=["unittest", modulo], exit=False)
+        passou = programa.result.wasSuccessful()
+    except unittest.SkipTest:
+        passou = True
     with open(saida, "w", encoding="utf-8") as arquivo:
         json.dump(gravacao.para_json(cwd), arquivo)
-    return 0 if programa.result.wasSuccessful() else 1
+    return 0 if passou else 1
 
 
 if __name__ == "__main__":

@@ -81,6 +81,20 @@ class TesteDeDados(unittest.TestCase):
         achado = self.calcular(subprocessos=[{"exe": "git", "args": ["git", "init"], "cwd": "/tmp/xyz"}])
         self.assertEqual(achado.sempre, [])
 
+    def test_git_com_menos_c_para_pasta_temporaria_nao_obriga(self):
+        achado = self.calcular(subprocessos=[{"exe": "git", "args": ["git", "-C", "/tmp/xyz", "log"], "cwd": self.raiz}])
+        self.assertEqual(achado.sempre, [])
+
+    def test_git_init_e_clone_em_pastas_absolutas_fora_do_repositorio_nao_obrigam(self):
+        for comando in (["git", "init", "-q", "-b", "main", "/tmp/xyz"], ["git", "clone", "-q", "/tmp/a", "/tmp/b"]):
+            achado = self.calcular(subprocessos=[{"exe": "git", "args": comando, "cwd": self.raiz}])
+            self.assertEqual(achado.sempre, [], comando)
+
+    def test_git_init_sem_pasta_ou_com_pasta_dentro_do_repositorio_obriga(self):
+        for comando in (["git", "init", "-q"], ["git", "init", self.caminho("p")], ["git", "clone", self.caminho("p"), "/tmp/b"]):
+            achado = self.calcular(subprocessos=[{"exe": "git", "args": comando, "cwd": self.raiz}])
+            self.assertEqual(len(achado.sempre), 1, comando)
+
     def test_python_com_m_traz_o_modulo_e_o_fechamento(self):
         subprocesso = {"exe": "python3", "args": ["python3", "-m", "p.usado"], "cwd": self.raiz}
         achado = self.calcular(subprocessos=[subprocesso])

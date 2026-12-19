@@ -68,10 +68,41 @@ def _executa_python(exe):
     return os.path.basename(exe).startswith("python") or os.path.realpath(exe) == os.path.realpath(sys.executable)
 
 
+def _pasta_efetiva(raiz, cwd, args):
+    pasta = cwd or raiz
+    for indice, argumento in enumerate(args[:-1]):
+        if argumento == "-C":
+            pasta = os.path.join(pasta, args[indice + 1])
+    return pasta
+
+
+def _subcomando_do_git(args):
+    pulos = 0
+    for indice, argumento in enumerate(args[1:], start=1):
+        if pulos:
+            pulos -= 1
+        elif argumento in ("-C", "-c"):
+            pulos = 1
+        elif not argumento.startswith("-"):
+            return indice
+    return None
+
+
+def _cria_repositorio_fora(raiz, args):
+    indice = _subcomando_do_git(args)
+    if indice is None or args[indice] not in ("init", "clone"):
+        return False
+    absolutos = [a for a in args[indice + 1:] if os.path.isabs(a)]
+    destino = absolutos[-1:] if args[indice] == "clone" else absolutos
+    return bool(destino) and all(relativo(raiz, a) is None for a in absolutos)
+
+
 def _referencias_do_subprocesso(repo, raiz, evento, dados):
     exe, args, cwd = evento["exe"], evento["args"], evento["cwd"]
     nome = os.path.basename(exe)
-    dentro = cwd is None or relativo(raiz, cwd) is not None
+    dentro = relativo(raiz, _pasta_efetiva(raiz, cwd, args)) is not None
+    if dentro and nome == "git" and _cria_repositorio_fora(raiz, args):
+        dentro = False
     if nome in PROGRAMAS_QUE_LEEM_O_REPOSITORIO and dentro:
         dados.sempre.append(f"subprocesso {nome} lê o estado do repositório (git)")
     for indice, argumento in enumerate(args):

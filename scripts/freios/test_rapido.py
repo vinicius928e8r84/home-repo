@@ -137,9 +137,9 @@ class TesteDoTesteDesconhecido(Base):
     )
     OCULTO = (
         "import importlib.util\nimport os\nimport sys\nimport unittest\n\n\nclass T(unittest.TestCase):\n"
-        "    def test_a(self):\n        aqui = os.path.dirname(__file__)\n"
-        "        spec = importlib.util.spec_from_file_location('oculto', os.path.join(aqui, 'o' + 'culto.py'))\n"
-        "        modulo = importlib.util.module_from_spec(spec)\n        sys.modules['oculto'] = modulo\n"
+        "    def test_a(self):\n        aqui = os.path.dirname(__file__)\n        nome = ''.join(['o', 'cul', 'to'])\n"
+        "        spec = importlib.util.spec_from_file_location(nome, os.path.join(aqui, nome + '.py'))\n"
+        "        modulo = importlib.util.module_from_spec(spec)\n        sys.modules[nome] = modulo\n"
         "        spec.loader.exec_module(modulo)\n        self.assertEqual(modulo.X, 1)\n"
     )
     COM_GIT = (

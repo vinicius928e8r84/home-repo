@@ -29,5 +29,5 @@ def achado_da_falha(resultado):
 def verificar(ctx):
     opcoes = {**PADROES, **getattr(ctx, "opcoes", {})}
     relatorio, decisoes = rapido.executar(ctx.raiz, opcoes)
-    print(resumo(relatorio, decisoes), file=sys.stdout)
+    sys.stdout.write(resumo(relatorio, decisoes) + "\n")
     return [achado_da_falha(f) for f in sorted(relatorio.falhas, key=lambda r: r.modulo)]
