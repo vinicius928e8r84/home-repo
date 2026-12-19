@@ -7,6 +7,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from scripts.video import cli, inventario, medir, prosodia, registro, voz_congelar
+from scripts.video.montar.exige_numpy import TEM_NUMPY
 from scripts.video.test_prosodia import fala
 
 BOA = {"duracao_s": 60.0, "largura": 1920, "altura": 1080, "erro": None}
@@ -141,6 +142,7 @@ class Montar(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn("nao achei a lista de cortes", erro)
 
+    @unittest.skipUnless(TEM_NUMPY, "precisa de numpy")
     def test_lista_de_takes_que_nao_existe_da_erro_claro_e_sai_com_1(self):
         with tempfile.TemporaryDirectory() as pasta:
             os.makedirs(os.path.join(pasta, "partes"))
