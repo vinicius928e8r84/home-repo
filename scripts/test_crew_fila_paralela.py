@@ -69,6 +69,34 @@ class FilaEmParalelo(Cenario):
         self.assertEqual(self.abertos(), ["t-job0"])
 
 
+class RevisaoEMergeNaoEsperamPelaCarga(Cenario):
+    def abertos_do_tipo(self, tipo, carga, recentes=0):
+        self.recursos(folga=False, motivo="memória")
+        for i in range(3):
+            self.spawn("job%d" % i, type=tipo)
+        for i in range(recentes):
+            self.add_worker(name="novo%d" % i, pane="w4:p%d" % (i + 1), started=minutes_ago(1))
+        self.leitura(carga, 7 * GB)
+        self.crew.module("crew_fila").rodada()
+        return len([n for n in self.abertos() if n.startswith("t-job")])
+
+    def test_com_carga_acima_de_12_review_e_merge_abrem(self):
+        self.assertEqual(self.abertos_do_tipo("review", 20.0), 3)
+
+    def test_o_respiro_nao_segura_merge(self):
+        self.assertEqual(self.abertos_do_tipo("merge", 10.0, recentes=3), 3)
+
+    def test_implement_com_a_mesma_carga_continua_esperando(self):
+        self.assertEqual(self.abertos_do_tipo("implement", 20.0), 0)
+        self.assertIn("carga alta", self.fila()[0]["espera"])
+
+    def test_mutante_sem_prioridade_e_pego(self):
+        fila = self.crew.module("crew_fila")
+        self.addCleanup(setattr, fila, "COM_PRIORIDADE", fila.COM_PRIORIDADE)
+        fila.COM_PRIORIDADE = ()
+        self.assertNotEqual(self.abertos_do_tipo("review", 20.0), 3)
+
+
 class MutantesDaFilaEmParalelo(Cenario):
     def mutar(self, nome, valor):
         fila = self.crew.module("crew_fila")

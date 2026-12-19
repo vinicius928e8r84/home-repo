@@ -25,8 +25,10 @@ ACORDAM = {
     "Tarefa esperando Folga": {"fila_espera"},
     "Retomada sem sucesso": {"retomada_esgotada"},
     "ATRASO NO LEAD": {"atraso_no_lead"},
+    "handoff": {"handoff"},
 }
 SEM_PR = "relatório sem PR"
+TIPOS_SEM_PR = {"review", "research"}
 TEXTOS = {
     "gone": "o painel fechou",
     "spawn_failed": "não conseguiu abrir",
@@ -43,6 +45,13 @@ RESUMO = {
     "decision_answered": ("decisão respondida", "decisões respondidas"),
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
+TEXTOS_COM_DADOS = {
+    "fila_espera": lambda e: "%s: espera na Fila há %d min (%s)" % (e["worker"], e.get("minutos", 0), e.get("motivo")),
+    "stopped": lambda e: "%s: parou, causa: %s" % (e["worker"], e.get("cause")),
+    "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
+        e["worker"], e.get("tentativas", 0), e.get("causa")),
+    "handoff": lambda e: e["worker"],
+}
 PEDIDOS = {"decision_needed", "question_for_chief"}
 PRS_PRONTAS = {"pr_ready_review", "pr_ready_merge"}
 
@@ -51,9 +60,13 @@ def arquivo(nome):
     return os.path.join(crew.STATE, nome)
 
 
+def pediu_sem_pr(meta):
+    return meta.get("type") in TIPOS_SEM_PR
+
+
 def sem_pr_esperada():
-    revisando = {m["name"] for m in crew.workers(True) if m.get("type") == "review" and re.search(r"#\d+", m.get("done_when", ""))}
-    return crew.module("crew_prs").com_pr() | revisando
+    sem_pr = {m["name"] for m in crew.workers(True) if pediu_sem_pr(m) or (m.get("type") == "review" and re.search(r"#\d+", m.get("done_when", "")))}
+    return crew.module("crew_prs").com_pr() | sem_pr
 
 
 def ciclo_de_vida(eventos):
@@ -65,6 +78,9 @@ def ciclo_de_vida(eventos):
 
 
 def pr_encerrada(evento):
+    viva = crew.module("crew_prs").viva(evento.get("repo"), evento.get("number"))
+    if viva:
+        return viva["state"] != "OPEN" or viva["head"] != evento.get("head")
     prs = crew.file_state(arquivo("prs.json")).get("prs", {})
     achada = [p for p in prs.get(evento.get("repo"), []) if p["number"] == evento.get("number")]
     return bool(achada) and (achada[0]["state"] != "OPEN" or achada[0]["head"] != evento.get("head"))
@@ -76,7 +92,7 @@ def obsoleto(evento, ciclo):
         return fechado.get("kind") == "closed"
     if tipo in PRS_PRONTAS:
         return (fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
-    if tipo == "report_written":
+    if tipo in ("report_written", "handoff"):
         return fechado.get("kind") == "closed"
     if tipo == "fila_espera":
         return evento["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()}
@@ -122,12 +138,8 @@ def texto(evento):
         return texto_do_pedido(evento)
     if tipo == "firstmate_reply":
         return "respondeu à nota «%s»: %s" % (" ".join(evento.get("note", "").split())[:TITULO_MAXIMO], " ".join(evento.get("reply", "").split())[:RESPOSTA_MAXIMA])
-    if tipo == "fila_espera":
-        return "%s: espera na Fila há %d min (%s)" % (evento["worker"], evento.get("minutos", 0), evento.get("motivo"))
-    if tipo == "stopped":
-        return "%s: parou, causa: %s" % (evento["worker"], evento.get("cause"))
-    if tipo == "retomada_esgotada":
-        return "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (evento["worker"], evento.get("tentativas", 0), evento.get("causa"))
+    if tipo in TEXTOS_COM_DADOS:
+        return TEXTOS_COM_DADOS[tipo](evento)
     if tipo.startswith("pr_ready") or tipo == "atraso_no_lead":
         return "%s#%s «%s» (%s)" % (evento.get("repo"), evento.get("number"), evento.get("title"), evento["worker"])
     return crew.module("crew_maquinas").texto(evento) if tipo.startswith("maquina_") else "%s: %s" % (evento["worker"], TEXTOS.get(tipo, tipo))
@@ -144,7 +156,7 @@ def agrupar(eventos, sem_pr, ciclo):
 
 def avisar(chief, linhas):
     try:
-        crew.tell_chief(chief, "[time] aviso automático, ninguém pediu nada: %s. (O estado completo está em `python scripts/crew.py mesa`.)" % " | ".join(linhas))
+        crew.tell_chief(chief, "[time] aviso automático: %s" % " | ".join(linhas))
     except OSError as e:
         print(json.dumps(dict(ok=False, step="notify", error=str(e))), flush=True)
         return False
@@ -181,7 +193,7 @@ def resumir(chief, eventos, minutos, sem_pr):
     elif agora - visto.get("t", agora) >= minutos * 60:
         contas = contar([e for e in eventos[visto["n"]:] if e], sem_pr, ciclo_de_vida(eventos))
         if contas:
-            guardar(chief, "- Resumo %s–%s: %s" % (hora(visto["t"]), hora(agora), contas))
+            guardar(chief, "- %s–%s: %s" % (hora(visto["t"]), hora(agora), contas))
         visto = dict(n=len(eventos), t=agora)
     crew.write_text(caminho, json.dumps(visto))
 
@@ -243,6 +255,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     crew.module("crew_cota").refresh()
     avisar_erro("recursos", crew.module("crew_recursos").refresh())
     avisar_erro("maquinas", crew.module("crew_maquinas").rodada())
+    avisar_erro("handoff", crew.module("crew_handoff").rodada())
     avisar_erro("mesa", crew.module("crew_mesa").rodada(chief))
     andar_a_fila()
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
