@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.video.revisar import entrada, gerar, notas
+from scripts.video.revisar import entrada, feedback, gerar, notas, padrao
 
 USO = "python -m scripts.video revisar"
 LAVISH = ["npx", "-y", "lavish-axi"]
@@ -26,7 +26,9 @@ def construir_parser():
     p.add_argument("--notas", help="notas já escritas: o JSON que a página exporta, ou um .md com itens numerados ('3. 1:07–1:09 texto')")
     p.add_argument("--palavras", help="a transcrição por palavra do vídeo: o JSON do conferir --ouvido, ou a lista {s, e, w} (padrão: trabalho/<nome>/ouvido-conferir.json)")
     p.add_argument("--legendas", help="o legendas.ass do montar: dá as cenas (padrão: trabalho/<nome>/legendas.ass ao lado do vídeo)")
-    p.add_argument("--pasta", help="onde escrever a página (padrão: .lavish/revisar-<nome>/)")
+    p.add_argument("--pasta", help="onde escrever a página, ou onde ela está para o --guardar (padrão: .lavish/revisar-<nome>/)")
+    p.add_argument("--guardar", action="store_true", help="não gera página: guarda as notas que o dono mandou (estado do Lavish) em retro-respostas/feedback-dono-<parte>-<versão>-<data>.md")
+    p.add_argument("--guardar-de", help="como --guardar, mas lê o texto das notas deste arquivo ('-' é a entrada padrão), para quando o Lavish não estava ligado")
     p.add_argument("--sem-abrir", action="store_true", help="só escreve a página; não chama o lavish-axi")
     return p
 
@@ -62,6 +64,7 @@ def conteudo_de(args, duracao):
         "palavras": palavras,
         "fonte_das_palavras": "conferir" if ouvido else "legendas",
         "notas": notas.ler(args.notas, duracao, palavras, cenas) if args.notas else [],
+        "notas_arquivo": Path(args.notas).name if args.notas else None,
     }
 
 
@@ -102,9 +105,31 @@ def abrir(html):
         return 2
 
 
+def guardar_notas(args):
+    if args.guardar_de:
+        texto = sys.stdin.read() if args.guardar_de == "-" else Path(args.guardar_de).read_text(encoding="utf-8")
+        return feedback.guardar_texto(args.video, texto)
+    return feedback.guardar(args.video, pasta=args.pasta)
+
+
+def guardar_as_da_versao_anterior(args):
+    if padrao.notas_da_versao(*padrao.versao_de(args.antes)) is not None:
+        return
+    try:
+        alvo = feedback.guardar(args.antes)
+    except entrada.ErroDeRevisao:
+        return
+    sys.stdout.write(f"notas da versão anterior guardadas em {alvo}\n")
+
+
 def main(argv):
     args = construir_parser().parse_args(argv)
     try:
+        if args.guardar or args.guardar_de:
+            sys.stdout.write(f"notas guardadas em {guardar_notas(args)}\n")
+            return 0
+        if args.antes:
+            guardar_as_da_versao_anterior(args)
         html, dados, feitos = gerar_pagina(args)
     except entrada.ErroDeRevisao as erro:
         sys.stderr.write(f"revisar: {erro}\n")

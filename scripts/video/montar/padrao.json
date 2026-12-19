@@ -111,7 +111,8 @@
     "silencio_na_frase": 1.0,
     "silencio_na_troca": 0.8,
     "silencio_abaixo_db": 17.0,
-    "fim_tolerancia": 0.05
+    "fim_tolerancia": 0.05,
+    "aceleracao_degrau": 0.08
   },
   "folha": {
     "passo_curto": 2.0,

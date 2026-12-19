@@ -173,11 +173,11 @@ def regras_da_fala(P):
 
 
 TITULOS = (
-    ("reinicio", "Regra 7: nada dito duas vezes seguidas, nem recomeço de palavra", "Duas ou mais palavras iguais seguidas, uma palavra repetida de um lado e do outro de um corte, ou uma palavra que recomeça mais longa logo em seguida (“with” → “without”), no som que fica depois dos cortes."),
-    ("ritmo", "Regra 8: o ritmo de cada trecho perto da mediana", "Palavras por minuto ouvidas (depois da aceleração) de cada trecho contra a mediana dos trechos; fora de `regras.ppm_minimo` a `regras.ppm_maximo` vez a mediana, o trecho reprova e diz que aceleração o levaria à mediana."),
-    ("frase", "Regra 9: sem silêncio longo no meio da fala", "Silêncio no som que fica (nível abaixo da fala em `regras.silencio_abaixo_db` dB, mais o tom de sala) acima de `regras.silencio_na_frase`, entre trechos da mesma cena e tela; a pausa depois de âncora e piada não conta."),
-    ("troca", "Regra 10: sem silêncio longo na troca de cena ou de tela", "O mesmo silêncio, acima de `regras.silencio_na_troca`, quando o corte muda de cena ou de tela (o rosto do dono troca de plano)."),
-    ("fim", "Regra 11: o vídeo acaba na última palavra mais a espera do fim", "O vídeo não segue depois da última palavra por mais que `ritmo.fim_do_video` (mais `regras.fim_tolerancia`): sem boca parada no fim."),
+    ("reinicio", "Regra 9: nada dito duas vezes seguidas, nem recomeço de palavra", "Duas ou mais palavras iguais seguidas, uma palavra repetida de um lado e do outro de um corte, ou uma palavra que recomeça mais longa logo em seguida (“with” → “without”), no som que fica depois dos cortes."),
+    ("ritmo", "Regra 10: o ritmo de cada trecho perto da mediana", "Palavras por minuto ouvidas (depois da aceleração) de cada trecho contra a mediana dos trechos; fora de `regras.ppm_minimo` a `regras.ppm_maximo` vez a mediana, o trecho reprova e diz que aceleração o levaria à mediana."),
+    ("frase", "Regra 11: sem silêncio longo no meio da fala", "Silêncio no som que fica (nível abaixo da fala em `regras.silencio_abaixo_db` dB, mais o tom de sala) acima de `regras.silencio_na_frase`, entre trechos da mesma cena e tela; a pausa depois de âncora e piada não conta."),
+    ("troca", "Regra 12: sem silêncio longo na troca de cena ou de tela", "O mesmo silêncio, acima de `regras.silencio_na_troca`, quando o corte muda de cena ou de tela (o rosto do dono troca de plano)."),
+    ("fim", "Regra 13: o vídeo acaba na última palavra mais a espera do fim", "O vídeo não segue depois da última palavra por mais que `ritmo.fim_do_video` (mais `regras.fim_tolerancia`): sem boca parada no fim."),
 )
 
 

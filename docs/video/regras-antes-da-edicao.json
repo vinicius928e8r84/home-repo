@@ -220,7 +220,7 @@
     {
      "id": "ponto-com-tela-aponte-marque",
      "issue": 236,
-     "teste": null
+     "teste": "scripts/video/test_pronto_mutantes.py::MutantesDoMapa.test_mutante_tirar_o_aponte_de_um_ponto_reprova_e_diz_o_ponto"
     }
    ]
   },
@@ -238,7 +238,7 @@
     {
      "id": "mapa-de-fala-completo",
      "issue": 236,
-     "teste": null
+     "teste": "scripts/video/test_pronto_mutantes.py::MutantesDoMapa.test_mutante_tirar_a_ponte_de_um_ponto_reprova_e_diz_o_ponto"
     }
    ]
   },
@@ -429,7 +429,7 @@
     {
      "id": "cenas-batem",
      "issue": 236,
-     "teste": null
+     "teste": "scripts/video/test_pronto_mutantes.py::MutantesDasCenas.test_mutante_tirar_a_cena_12_do_treino_reprova_e_diz_treino"
     }
    ]
   },
@@ -449,6 +449,11 @@
      "issue": 236,
      "experimental": true,
      "teste": "scripts/video/test_voz_mutantes.py::MutantesDoRoteiro.test_mutante_ponto_que_nao_cabe_na_faixa_reprova"
+    },
+    {
+     "id": "faixa-duas-linhas",
+     "issue": 236,
+     "teste": "scripts/video/test_pronto_faixa.py::MutantesDaFaixa.test_mutante_frase_de_40_palavras_na_faixa_reprova"
     }
    ],
    "ajuste": {
@@ -470,7 +475,7 @@
     {
      "id": "ponto-com-tela-aponte-marque",
      "issue": 236,
-     "teste": null
+     "teste": "scripts/video/test_pronto_mutantes.py::MutantesDoMapa.test_mutante_tirar_o_aponte_de_um_ponto_reprova_e_diz_o_ponto"
     }
    ],
    "ajuste": {
@@ -514,7 +519,7 @@
     {
      "id": "abrir-no-pc-completo",
      "issue": 236,
-     "teste": null
+     "teste": "scripts/video/test_pronto_mutantes.py::MutantesDoAbrirNoPc.test_mutante_tirar_a_janela_de_uma_tela_do_mapa_reprova"
     }
    ],
    "ajuste": {
