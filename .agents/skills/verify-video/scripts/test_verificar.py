@@ -88,6 +88,18 @@ class Corrida(unittest.TestCase):
             verificar.limpar("c1")
         parar.assert_not_called()
 
+    def test_mutante_limpar_com_servidor_que_nao_morre_sai_com_erro(self):
+        raiz, _ = self.corrida_com_servidor()
+        with mock.patch.object(verificar, "vivo", return_value=True), mock.patch.object(os, "killpg"):
+            self.assertEqual(verificar.limpar("c1"), 1)
+
+    def test_mutante_doctor_reprova_corrida_na_porta_do_dono(self):
+        raiz, filho = self.corrida_com_servidor()
+        verificar.gravar({"corrida": "c1", "raiz": str(raiz), "portas": {"lavish": 4388}, "pids": {"kit": filho.pid}})
+        with mock.patch("builtins.print") as saida:
+            self.assertEqual(verificar.doctor("c1"), 1)
+        self.assertTrue(any("4388" in str(c) and "FALHOU" in str(c) for c in saida.call_args_list))
+
     def test_ler_corrida_que_nao_existe_diz_o_conserto(self):
         with self.assertRaises(SystemExit) as erro:
             verificar.ler("nada")
