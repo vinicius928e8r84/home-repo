@@ -5,7 +5,6 @@ import subprocess
 import numpy as np
 from PIL import Image
 
-from scripts.video.montar import chave_relativa
 from scripts.video.montar.base import FF, sem_perda
 from scripts.video.montar.dono import Dono
 from scripts.video.montar.fundo import no_fundo
@@ -16,7 +15,7 @@ from scripts.video.montar.motion_video import Pintor, chave_do_motion
 from scripts.video.montar.placa import placa, placa_limpa
 from scripts.video.montar.revelacao import revelacoes
 
-VERSAO = 3
+VERSAO = 2
 SEM_GEO = {"dono": None, "zoom_ok": False, "dx": 0, "dy": 0, "nota": None}
 
 
@@ -45,7 +44,7 @@ def chave_do_mapa(P, p):
     arq = P.rel(pronto["arquivo"]) if pronto else None
     visto = [arq.stat().st_size, int(arq.stat().st_mtime)] if arq and arq.exists() else None
     motion = chave_do_motion(P, p) if p.get("mot") else None
-    return json.dumps([VERSAO, str(f.video), p["f0"], p["n"], p["zoom"], t["inicio"], t["fim"], g, pintar_de(P, f.video), chave_relativa.elementos(_revelados(P, p, g), p["t"]),
+    return json.dumps([VERSAO, str(f.video), p["f0"], p["n"], p["t"], p["zoom"], t["inicio"], t["fim"], g, pintar_de(P, f.video), _revelados(P, p, g),
                        P.pd.revelacao.duracao, pronto, visto, motion, P.pd.mapa], sort_keys=True, default=vars)
 
 

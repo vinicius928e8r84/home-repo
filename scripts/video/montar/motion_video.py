@@ -3,7 +3,7 @@ import subprocess
 
 from PIL import Image, ImageChops
 
-from scripts.video.montar import chave_relativa, desenho, motion
+from scripts.video.montar import desenho, motion
 from scripts.video.montar.base import FF, caminho_de
 from scripts.video.montar.fundo import imagem_no_fundo
 from scripts.video.montar.geo import geo_do
@@ -175,7 +175,7 @@ class Pintor:
 
 
 def chave_do_motion(P, p):
-    return json.dumps([[chave_relativa.janela(P.motions[i], p["t"]) for i in p["mot"]], p["n"], p["zoom"]], sort_keys=True)
+    return json.dumps([[P.motions[i] for i in p["mot"]], p["t"], p["n"], p["zoom"]], sort_keys=True)
 
 
 def gravar_motion(P, p, cmd):

@@ -36,7 +36,6 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
   nunca entram no vídeo final. Os tempos da lista de cortes são os do original.
 - O som é a faixa do microfone do original (`faixa_mic`), sem o som do computador.
 - Cada peça é gravada **sem perda** (x264 `-qp 0`) em `trabalho/<parte>/clipes/`. Há **uma única codificação final**.
-- O nome de cada peça é o hash do que ela mostra: o trecho do original, o filtro, o mapa, as revelações e os motions. Os tempos das revelações, dos motions e das coberturas entram contados do começo da peça (em centésimos de segundo), não do começo do vídeo. Uma versão nova só grava as peças que mudaram: o corte ou a aceleração de um trecho não muda o nome das peças seguintes. Na versão feita com `nova-versao` (campo `versao.de`), o `montar video` procura cada peça que falta em `trabalho/<versão anterior>/clipes/` e liga o arquivo igual sem gravar de novo; a linha "N clipes, M a gravar, K iguais aos de …" diz quantas vieram de lá.
 - Final: 1920x1080, 30 quadros por segundo, libx264 `slow`, CRF 14, `tune film`, perfil high, BT.709; áudio AAC 320 kbps,
   48 kHz; `+faststart`. Volume em **-14 LUFS**, pico abaixo de -1 dBFS.
 - O ffmpeg roda com `nice -n 19` e 2 fios (`codificacao.fios` nos clipes, `codificacao.fios_final` na codificação final). A cópia de segurança do script antigo usava 4 fios na codificação final; o x264 gera bits um pouco diferentes com outro número de fios (mesma imagem: 60,8 dB de PSNR entre 2 e 4 fios na amostra da parte 1), por isso o padrão ficou em 2, dentro do limite da VPS.
@@ -138,7 +137,35 @@ Cores do mapa: fundo (12,12,12), branco (242,242,242), cinza (147,152,176), roxo
 
 ## 9. A lista de cortes
 
-Os campos da lista de cortes (`partes/<parte>.json`), os ajustes por trecho e os recortes por dentro do take estão em [`lista-de-cortes.md`](lista-de-cortes.md).
+Uma parte é um arquivo `partes/<parte>.json`. O `montar` nunca escolhe tomada: ele monta o que a lista diz.
+
+Chaves da parte (o `montar` lê a lista de cortes pelo caminho dado, relativo à `--raiz`):
+
+| Chave | O que é |
+|---|---|
+| `titulo`, `saida` | Nome da parte e arquivo final (por exemplo `parte-2-v2.mp4`). |
+| `takes` (ou `trechos`) | Arquivo JSON com a lista de trechos, ou a própria lista. |
+| `roteiro` | JSON do roteiro (`cenas` → `falas`), para a regra 2. |
+| `gravacoes` | Padrões de arquivo com todas as gravações da parte, para a regra 2 achar frase gravada e não usada. |
+| `faixa_mic` | Número da faixa de áudio do microfone no original. |
+| `palavras_de` | Pasta com transcrições já feitas (opcional; sem ela o `preparar` transcreve). |
+| `telas` | As telas da parte. Cada uma: `zoom` (`quadro`, `dono` ou `nenhum`), `legenda_x`, `zooms` e `ancora` (só se fugirem do padrão), `prova` (cor de fundo e caixa onde olhar, para a regra 1), `conta_como` (o mapa em tela cheia conta como o mapa). |
+| `tela_padrao`, `tela_de` | Qual tela cada trecho mostra: por arquivo e intervalo de tempo. |
+| `pintar` | Por arquivo, as caixas da moldura a pintar com a cor do fundo; na cobertura, as caixas do tldraw a apagar do mapa. |
+| `ajustes` | Conserto de borda feito na montagem, sem mexer no arquivo de takes: `trecho` (número), `inicio` (confere que o trecho é o mesmo) e `muda` (as chaves a trocar). |
+| `cenas` | Por número: `nome`, `telas` (a sequência que o roteiro pede), `revelar` (referência + elementos com `caixa` e deixa `na`), `nao_gravada`. |
+| `coberturas` | Mapas em tela cheia: `cena`, deixas `de` e `ate`, `imagem`, `de_caixa`, `para_caixa`, `elementos`. |
+| `destaques` | Palavras-chave que ficam em amarelo na legenda. |
+| `prosodia` | Mapa de prosódia congelado (opcional): as palavras de `forte` de cada frase ficam em amarelo. Padrão: `prosodia.json` ao lado do `roteiro`. |
+| `etiqueta_base`, `primeira_sem_etiqueta` | Numeração da etiqueta de cena; em `cenas`, `sem_etiqueta` tira a etiqueta de uma cena. |
+| `musica` | Arquivo de música (opcional). |
+
+Chaves de cada trecho: `arquivo` (o original 1080p), `inicio` e `fim` (segundos do original), `cena`, `texto` (a fala, como
+deve aparecer na legenda), `emenda` (`.` fim de frase, `,` meio de frase, `#` fim de cena), `usar` (`false` guarda o trecho
+sem montar), `tela` (só se fugir da regra de `tela_de`), `antes` (silêncio antes da primeira palavra, se não for 0,10 s), `inicio_fixo` (o começo vale a borda da lista, para fala anterior colada), `fala_fim` (fim da fala dado à mão), `cortar` (recortes por dentro do take, `[de, ate]` em segundos do original; `[de, ate, "colado"]` emenda no meio do som, sem folga nem tom de sala, só para gaguejo sem pausa nenhuma, como o “a, a, a” do trecho 30 da parte 1).
+
+**Cena ainda não gravada**: a cena fica declarada com `nao_gravada: true` e os trechos de ponte ficam na lista com
+`usar: false`. Quando a gravação chegar, basta acrescentar os trechos, pôr `usar: true` na ponte e tirar `nao_gravada`.
 
 ## 10. Conferência antes de entregar
 
