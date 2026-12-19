@@ -212,7 +212,8 @@ def limpar(corrida):
     return 0
 
 
-def provar(corrida, codigo, treino_codigo, nomes, permitidas=()):
+def provar(corrida, codigo, treino_codigo, escolha):
+    nomes, permitidas = escolha
     codigo_de_saida = 0
     try:
         subir(corrida, codigo, treino_codigo)
@@ -246,7 +247,7 @@ def main(argv):
     if a.comando == "subir":
         return subir(a.corrida, Path(a.codigo), a.treino_codigo)
     if a.comando == "provar":
-        return provar(a.corrida, Path(a.codigo), a.treino_codigo, a.jornadas, a.permitir_pulada)
+        return provar(a.corrida, Path(a.codigo), a.treino_codigo, (a.jornadas, a.permitir_pulada))
     if a.comando == "doctor":
         return doctor(a.corrida)
     if a.comando == "dirigir":
