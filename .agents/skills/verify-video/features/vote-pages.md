@@ -20,7 +20,7 @@ Preconditions: the three test pages exist in the checkout; a run with a Lavish p
 
 - **Gate accepts.** `python -m scripts.video.votar unico.html quadro.html audio.html`: exit 0, one `aprovado:` per page.
 - **Gate refuses.** The journey writes `quebrada.html` (quadro.html plus CSS that hides the summary) and runs the gate: exit 1 with `o resumo para copiar não ficou visível`.
-- **Click.** For `quadro.html` and `audio.html` opened by `file://`: click the first visible enabled `[data-voto-opcao]`, then `[data-voto-avancar]` or `[data-voto-concluir]` when visible, until no option is left. `[data-voto-resumo]` is then visible and holds each item of `data-voto-itens`. Screenshots before and after.
+- **Click.** For `quadro.html` and `audio.html` opened by `file://`: click the first visible enabled `[data-voto-opcao]`, then `[data-voto-avancar]` or `[data-voto-concluir]` when visible, until no option is left. The journey FAILS unless the cards offered equal the items in `data-voto-itens`. `[data-voto-resumo]` is then visible and holds each item of `data-voto-itens`. Screenshots before and after.
 - **In Lavish.** `npx -y lavish-axi quadro.html` with the run's env; open `/session/<id>`, find the frame that has `[data-voto-itens]`, repeat the click path.
 
 ## Gotchas

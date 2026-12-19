@@ -52,7 +52,7 @@ Heavy work (ffmpeg, Whisper, the kit build) runs one at a time under the 2 GB sc
 
 ## Drive
 
-`verificar.py dirigir <run-id> [journeys…]`: `revisar`, `voto`, `kit`, `mapa`, `treino`, `cli`. Each prints one `OK` or `FALHOU` line per check and ends with `RESULTADO: tudo certo` or `RESULTADO: FALHOU (n)`; exit 0 only when nothing failed. **Read the feature file of the journey before driving, and read the screenshots after it passes.**
+`verificar.py dirigir <run-id> [journeys…]`: `revisar`, `voto`, `kit`, `mapa`, `treino`, `cli`. Each prints one `OK` or `FALHOU` line per check and ends with `RESULTADO: tudo certo`, `RESULTADO: FALHOU (n)` or `RESULTADO: PARCIAL: <journey> pulada (<why>)`; exit 0 only when nothing failed and nothing was skipped. A skipped journey (`treino` on `main`) is `PARCIAL` and exits 1 unless you pass `--permitir-pulada <journey>`; say in the PR body that it was not proven. **Read the feature file of the journey before driving, and read the screenshots after it passes.**
 
 - Existing behavior: run the journey as written.
 - New or changed behavior: add the check to the journey in `scripts/jornadas_*.py` and the line to its feature file. Locate by id, role or visible text read from the page source (`#enviar`, `#editor-texto`, `[data-voto-opcao]`, `#pequena`), never by position. Page text is English; read the exact string in the source.

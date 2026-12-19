@@ -23,6 +23,7 @@ Preconditions: `subir` built the kit (`montar-kit.txt` shows `kit em …`).
 - **Links.** The link `Open the practice page` has an `href` with port `8446`; read the attribute, do not click it.
 - **Launcher.** Open `/faixa.html`, click `#pequena`; a popup 720x200 opens at `faixa.html?cena=9&janela=1`.
 - **Run.** In the popup press `Space`: `#contagem` reads `4` or `3`. Wait 5.5 s: `#estado` no longer starts with `0:00`. Press `+`: `#ppm` changes. Press `2`, click `#prosodia`, `#letra-mais`, `#fundo`; screenshots; `localStorage` is not empty.
+- **Sentence fits.** At 1920x1080 the first `.frase` is one row and not clipped by `.janela`; at 720x200 it is not clipped. FAILS otherwise.
 
 ## Gotchas
 
