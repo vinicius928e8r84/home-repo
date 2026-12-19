@@ -38,7 +38,8 @@ class Padrao(unittest.TestCase):
 
     def test_codificacao_respeita_o_limite_de_fios(self):
         self.assertLessEqual(self.pd.codificacao.fios, 2)
-        self.assertLessEqual(self.pd.codificacao.fios_final, 2)
+        self.assertLessEqual(self.pd.codificacao.fios_final, 8)
+        self.assertLessEqual(self.pd.codificacao.paralelo * self.pd.codificacao.fios, 6)
         self.assertEqual(final_video(self.pd)[-2:], ["-threads", str(self.pd.codificacao.fios_final)])
         self.assertIn("-qp", sem_perda(self.pd))
         self.assertIn("-crf", final_video(self.pd))

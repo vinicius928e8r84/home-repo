@@ -305,7 +305,7 @@
   },
   "codificacao": {
     "fios": 2,
-    "paralelo": 1,
+    "paralelo": 3,
     "cor": [
       "-color_range",
       "tv",
@@ -350,6 +350,6 @@
       "-ar",
       "48000"
     ],
-    "fios_final": 2
+    "fios_final": 8
   }
 }
