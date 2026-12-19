@@ -62,9 +62,14 @@ def _limites(P, blocos, total):
     return list(zip(inicios, inicios[1:]))
 
 
-def _codificar(P, bloco, quadros, filtros, arq):
-    tempo, chaves = filtros
+def _filtros(P, bloco, de):
+    from scripts.video.montar.final import chaves_das_pecas, tempo_da
+    return tempo_da(P, bloco), chaves_das_pecas(P, bloco, de)
+
+
+def _codificar(P, bloco, quadros, arq):
     fps, (de, ate) = P.pd.quadro.fps, quadros
+    tempo, chaves = _filtros(P, bloco, de / fps)
     lista = arq.with_suffix(".txt")
     lista.write_text("".join(f"file '{p['arq']}'\n" for p in bloco), encoding="utf-8")
     filtro = (f"[0:v]{tempo},fps={fps},ass=legendas.ass:fontsdir={FONTES},trim=start={(de - 0.5) / fps:.6f},"
@@ -89,7 +94,7 @@ def _audio(P, pasta):
     return dest
 
 
-def final_por_blocos(P, usar, total, tempo, chaves, destino):
+def final_por_blocos(P, usar, total, destino):
     pasta = P.trab / "final-blocos"
     pasta.mkdir(parents=True, exist_ok=True)
     ass = (P.trab / "legendas.ass").read_text(encoding="utf-8")
@@ -102,7 +107,7 @@ def final_por_blocos(P, usar, total, tempo, chaves, destino):
         if arq.exists():
             reusados += 1
             continue
-        _codificar(P, bloco, quadros, (tempo(P, bloco), chaves(P, bloco, quadros[0] / P.pd.quadro.fps)), arq)
+        _codificar(P, bloco, quadros, arq)
         feitos += 1
     dizer(f"final por blocos: {len(blocos)} cenas, {feitos} codificadas, {reusados} reaproveitadas", flush=True)
     audio, lista = _audio(P, pasta), pasta / "junta.txt"

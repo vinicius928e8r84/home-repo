@@ -67,7 +67,7 @@ def final(P, de=None, ate=None):
         from scripts.video.montar.final_blocos import final_por_blocos
         tmp = P.saida.with_name(P.saida.stem + ".tmp.mp4")
         P.saida.parent.mkdir(parents=True, exist_ok=True)
-        final_por_blocos(P, usar, total, tempo_da, chaves_das_pecas, tmp)
+        final_por_blocos(P, usar, total, tmp)
         tmp.replace(P.saida)
         conferir(P, P.saida)
         dizer(revisar_padrao.aviso(P.saida))

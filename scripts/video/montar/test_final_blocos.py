@@ -89,14 +89,15 @@ class Montagem(unittest.TestCase):
             return SimpleNamespace(returncode=0)
 
         with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0), \
-                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60):
+                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60), \
+                mock.patch.object(fb, "_filtros", return_value=("setpts=PTS", [])):
             P.trab = Path(d)
             (P.trab / "legendas.ass").write_text(ASS)
             (P.trab / "som.wav").write_bytes(b"x")
             for p in segs:
                 p["arq"] = P.trab / "c.mp4"
             for _ in range(2):
-                fb.final_por_blocos(P, segs, total, lambda P, b: "setpts=PTS", lambda P, b, de: [], P.trab / "f.mp4")
+                fb.final_por_blocos(P, segs, total, P.trab / "f.mp4")
             blocos = [c.args[0] for c in roda.call_args_list if "-an" in c.args[0]]
         self.assertEqual(len(blocos), 2)
         self.assertIn("-frames:v", blocos[0])
