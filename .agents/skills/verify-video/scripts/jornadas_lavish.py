@@ -5,9 +5,9 @@ import subprocess
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
-
 import jornada
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import sync_playwright
 
 VOTAR = ("scripts/video/dados_de_teste/votar/unico.html", "scripts/video/dados_de_teste/votar/quadro.html", "scripts/video/dados_de_teste/votar/audio.html")
 
@@ -29,8 +29,8 @@ def quadro_com(pagina, seletor):
             try:
                 if quadro.locator(seletor).count():
                     return quadro
-            except Exception:
-                pass
+            except PlaywrightError:
+                continue
         time.sleep(0.5)
     raise AssertionError(f"{seletor} não apareceu em nenhum quadro da sessão do Lavish")
 

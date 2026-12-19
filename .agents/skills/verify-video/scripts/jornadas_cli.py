@@ -11,7 +11,7 @@ DADOS_DE_TESTE = "scripts/video/dados_de_teste/votar/mapa-do-roteiro"
 
 
 def video_mp4(destino, filtro_de_som, segundos=6):
-    entrada = ["-f", "lavfi", "-i", f"testsrc=size=640x360:rate=30:duration={segundos}", "-f", "lavfi", "-i", "anoisesrc=d=%d:c=pink:r=48000:a=0.5" % segundos]
+    entrada = ["-f", "lavfi", "-i", f"testsrc=size=640x360:rate=30:duration={segundos}", "-f", "lavfi", "-i", f"anoisesrc=d={segundos}:c=pink:r=48000:a=0.5"]
     comando = ["ffmpeg", "-v", "error", "-y", *entrada, "-af", filtro_de_som, "-ac", "2", "-c:v", "libx264", "-c:a", "aac", "-b:a", "320k", "-shortest", str(destino)]
     return subprocess.run(comando, check=False).returncode == 0
 

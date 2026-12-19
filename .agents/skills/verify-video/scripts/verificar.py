@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import jornada
 from jornada import PYTHON, REPO, VIVAS
+from playwright.sync_api import Error as PlaywrightError
 
 RAIZ = Path(os.environ.get("VERIFY_VIDEO_RAIZ", "/tmp/verify-video"))
 MAPAS_PRONTOS = Path(os.environ.get("VERIFY_VIDEO_MAPAS", "/tmp/protos-web/mapas-todas/tldraw"))
@@ -54,7 +55,7 @@ def esperar_http(porta, segundos=20):
         try:
             urllib.request.urlopen(f"http://127.0.0.1:{porta}/", timeout=2).close()
             return True
-        except Exception:
+        except OSError:
             time.sleep(0.3)
     return False
 
@@ -163,7 +164,7 @@ def dirigir(corrida, nomes):
         j = jornada.Jornada(nome, dados)
         try:
             todas[nome](j, dados)
-        except Exception as erro:
+        except (AssertionError, PlaywrightError, OSError, subprocess.SubprocessError, KeyError, ValueError) as erro:
             j.linha(False, f"a jornada parou: {type(erro).__name__}: {erro}")
         falhas += j.resultado()
     texto = "RESULTADO: tudo certo" if falhas == 0 else f"RESULTADO: FALHOU ({falhas})"

@@ -1,9 +1,7 @@
 import json
-from pathlib import Path
-
-from playwright.sync_api import sync_playwright
 
 import jornada
+from playwright.sync_api import sync_playwright
 
 ESPIAO_DE_SOM = """
 window.__som = {fontes: 0, contextos: []};
