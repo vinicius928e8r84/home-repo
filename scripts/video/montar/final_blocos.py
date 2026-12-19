@@ -44,12 +44,20 @@ def _ass_do_bloco(ass, de, ate, fps):
     return cabeca + falas
 
 
+CODIGO = ("final_blocos.py", "final.py", "velocidade.py", "base.py")
+
+
+def _codigo():
+    aqui = Path(__file__).parent
+    return hashlib.sha1(b"".join((aqui / nome).read_bytes() for nome in CODIGO)).hexdigest()
+
+
 def _chave(P, bloco, quadros, ass):
     c, fps = P.pd.codificacao, P.pd.quadro.fps
     de, ate = quadros
     segs = [[p["arq"].name, p["n"], velocidade_em(P, p["t"]), round(saida(P, p["t"]) * fps - de, 3)] for p in bloco]
     corpo = [segs, ate - de, list(c.final_video), list(c.cor), fps, P.pd.quadro.largura, P.pd.quadro.altura,
-             _ass_do_bloco(ass, de, ate, fps), hashlib.sha1(Path(__file__).read_bytes()).hexdigest()]
+             _ass_do_bloco(ass, de, ate, fps), _codigo()]
     return hashlib.sha1(json.dumps(corpo, sort_keys=True).encode()).hexdigest()[:20]
 
 

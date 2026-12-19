@@ -31,6 +31,10 @@ def _deslocada(ass, segundos):
     return "\n".join(saida)
 
 
+def _le(caminho, nome, antigo):
+    return antigo + b"x" if caminho.name == nome else open(caminho, "rb").read()
+
+
 def _textos(linhas):
     return [x.rsplit(",", 1)[1] for x in linhas[1:]]
 
@@ -73,6 +77,13 @@ class Chave(unittest.TestCase):
 
     def test_o_mesmo_bloco_com_outra_fase_do_quadro_tem_outra_chave(self):
         self.assertNotEqual(self._chave(atraso=1), self._chave(atraso=1.01))
+
+    def test_mudar_o_codigo_que_monta_o_filtro_muda_a_chave(self):
+        base = self._chave()
+        for nome in fb.CODIGO:
+            antigo = Path(fb.__file__).with_name(nome).read_bytes()
+            with mock.patch.object(Path, "read_bytes", lambda self, n=nome, a=antigo: _le(self, n, a)):
+                self.assertNotEqual(base, self._chave(), nome)
 
     def test_uma_legenda_de_fora_do_bloco_nao_muda_a_chave(self):
         self.assertEqual(self._chave(), self._chave(ass=ASS + "\nDialogue: 0,0:00:30.00,0:00:31.00,Fala,,0,0,0,,longe"))
