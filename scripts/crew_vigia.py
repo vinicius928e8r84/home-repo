@@ -26,6 +26,7 @@ ACORDAM = {
     "Retomada sem sucesso": {"retomada_esgotada"},
     "ATRASO NO LEAD": {"atraso_no_lead"},
     "handoff": {"handoff"},
+    "checkout do home-repo parado": {"autopull_falhou"},
 }
 SEM_PR = "relatório sem PR"
 TIPOS_SEM_PR = {"review", "research"}
@@ -51,6 +52,7 @@ TEXTOS_COM_DADOS = {
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
+    "autopull_falhou": lambda e: "o git pull automático não conseguiu avançar o checkout (%s); resolva à mão" % e.get("motivo"),
 }
 PEDIDOS = {"decision_needed", "question_for_chief"}
 PRS_PRONTAS = {"pr_ready_review", "pr_ready_merge"}

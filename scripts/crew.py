@@ -884,6 +884,7 @@ def watch_loop(a, beat, calar):
             for event in new:
                 print(json.dumps(event, ensure_ascii=False), flush=True)
         beat(chief)
+        module("crew_autopull").rodada()
         module("crew_vigia").rodada(chief, getattr(a, "resumo", 30))
         loops += 1
         if a.rounds and loops >= a.rounds:
