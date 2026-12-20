@@ -30,7 +30,7 @@ class ChaveRelativa(unittest.TestCase):
     def test_mudar_o_tempo_de_dentro_do_clipe_muda_a_chave(self):
         base = _chave(0.0)
         for campo in ("t", "fim"):
-            self.assertNotEqual(base, _chave(0.0, lambda m: m["els"][0].update({campo: m["els"][0][campo] + 0.1})))
+            self.assertNotEqual(base, _chave(0.0, lambda m, campo=campo: m["els"][0].update({campo: m["els"][0][campo] + 0.1})))
         self.assertNotEqual(base, _chave(0.0, lambda m: m["els"][0]["pulsos"].__setitem__(0, 13.1)))
         self.assertNotEqual(base, _chave(0.0, lambda m: m["els"][0]["niveis"][0].__setitem__(0, 14.1)))
         self.assertNotEqual(base, _chave(0.0, lambda m: m.update(b=16.1)))
