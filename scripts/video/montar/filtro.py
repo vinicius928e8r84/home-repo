@@ -24,7 +24,7 @@ def filtro_da(P, p):
 def _clipe_de_cobertura(P, p):
     z, rv = P.pd.zoom, P.pd.revelacao
     chave = json.dumps([chave_relativa.janela(P.coberturas[p["cob"]], p["t"]), p["n"], z.cobertura_z0, z.cobertura_avanco, rv.duracao, z.rodape], sort_keys=True)
-    return P.clipes_dir / f"cob-{hashlib.sha1(chave.encode()).hexdigest()[:16]}.mp4", None
+    return P.clipes_dir / f"cob-{hashlib.sha1(chave.encode()).hexdigest()[:16]}.mp4", None, "cobertura"
 
 
 def _clipe_com_motion(P, p, filtro):
@@ -35,14 +35,14 @@ def _clipe_com_motion(P, p, filtro):
     cmd = FF + ["-y", "-threads", str(P.pd.codificacao.fios), "-ss", f"{ss:.6f}", "-i", str(f.video), "-f", "rawvideo", "-pix_fmt", "rgba",
                 "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-frames:v", str(p["n"]), "-filter_threads", "1", "-filter_complex",
                 f"[0:v]{filtro},fps={q.fps}[b];[b][1:v]overlay=format=auto:eof_action=repeat,format=yuv420p[v]", "-map", "[v]"] + sem_perda(P.pd)
-    return arq, cmd
+    return arq, cmd, "motion_video"
 
 
 def _clipe_de(P, p):
     if p.get("cob") is not None:
         return _clipe_de_cobertura(P, p)
     if e_de_mapa(P, p):
-        return clipe_de_mapa(P, p), None
+        return clipe_de_mapa(P, p), None, "compor"
     f, fps = P.fontes[p["fonte"]], P.pd.quadro.fps
     filtro = filtro_da(P, p)
     if p.get("mot"):
@@ -53,9 +53,9 @@ def _clipe_de(P, p):
     fios = str(P.pd.codificacao.fios)
     cmd = FF + ["-y", "-threads", fios, "-ss", f"{ss:.6f}", "-i", str(f.video), "-an", "-frames:v", str(p["n"]), "-filter_threads", "1",
                 "-filter_complex", f"[0:v]{filtro},fps={fps},format=yuv420p[v]", "-map", "[v]"] + sem_perda(P.pd)
-    return arq, cmd
+    return arq, cmd, None
 
 
 def clipe_de(P, p):
-    arq, cmd = _clipe_de(P, p)
-    return com_selo(P, p, arq), cmd
+    arq, cmd, desenha = _clipe_de(P, p)
+    return com_selo(P, p, arq, cmd, desenha), cmd

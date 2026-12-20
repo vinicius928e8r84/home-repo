@@ -62,8 +62,10 @@ def _simples(P, comando):
     getattr(_modulo(modulo), funcao)(P)
 
 
-def _despachar(P, comando, extras, seguir):
-    if comando == "regras":
+def _despachar(P, comando, extras, seguir, quantos=False):
+    if quantos:
+        _modulo("video").quantos(P)
+    elif comando == "regras":
         return 1 if _modulo("regras").regras(P) and not seguir else 0
     if comando == "plano":
         _modulo("plano").plano(P, falar=True)
@@ -80,7 +82,7 @@ def _despachar(P, comando, extras, seguir):
     return 0
 
 
-def executar(P, comando, extras, seguir=False):
+def executar(P, comando, extras, seguir=False, quantos=False):
     if comando == "preparar":
         _modulo("preparar").preparar(P)
         return 0
@@ -89,7 +91,7 @@ def executar(P, comando, extras, seguir=False):
         raise ErroDeMontagem(f"rode antes: preparar (faltam {len(falta)} originais, o primeiro e {falta[0]})")
     if comando == "tudo":
         _decisoes(P, seguir)
-    return _despachar(P, comando, extras, seguir)
+    return _despachar(P, comando, extras, seguir, quantos)
 
 
 def exigir_material(P):
@@ -109,6 +111,8 @@ def montar(parte, comando, extras=(), opcoes=None):
     arq = arq if arq.exists() else raiz / arq
     if not arq.is_file():
         raise ErroDeMontagem(f"nao achei a lista de cortes {parte}")
+    if opcoes.get("quantos") and comando != "video":
+        raise ErroDeMontagem("--quantos so vale com o comando video")
     if comando == "nova-versao":
         return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
     P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
@@ -116,4 +120,4 @@ def montar(parte, comando, extras=(), opcoes=None):
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
         exigir_material(P)
-    return executar(P, comando, list(extras), bool(opcoes.get("seguir")))
+    return executar(P, comando, list(extras), bool(opcoes.get("seguir")), bool(opcoes.get("quantos")))
