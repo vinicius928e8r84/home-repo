@@ -1,3 +1,6 @@
+from scripts.video.montar import estalo
+
+
 def _indice(segundos, n):
     return max(0, min(n - 1, int(round(segundos * 100))))
 
@@ -101,4 +104,7 @@ def inicio_da_fala(db, lim, t, ws):
 def medir_trecho(db, lim, t, ws):
     fim_som, som_depois, colada = fim_da_fala(db, lim, t, ws)
     ini_som, som_antes, ini_fixo = inicio_da_fala(db, lim, t, ws)
+    v = None if ini_fixo else estalo.vale(db, ini_som, estalo.forte_do(db, lim, (t["inicio"], t["fim"])), ws[0] if ws else None)
+    if v:
+        ini_som = som_antes = v[1]
     return {"ini_som": ini_som, "fim_som": fim_som, "som_antes": som_antes, "som_depois": som_depois, "colada": colada, "ini_fixo": ini_fixo}

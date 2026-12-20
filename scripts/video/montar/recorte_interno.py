@@ -4,19 +4,24 @@ SILENCIO_MINIMO = 0.02
 RAIO = 0.05
 MARGEM = 1.0
 BORDA = 0.04
+COLADO = "colado"
 
 
 def ler(i, t):
     brutos = t.get("cortar") or []
-    if not isinstance(brutos, list) or any(not isinstance(c, (list, tuple)) or len(c) != 2 for c in brutos):
-        raise ErroDeMontagem(f"trecho {i + 1}: cortar deve ser uma lista de pares [de, ate], em segundos do original")
-    cortes = [(float(a), float(b)) for a, b in brutos]
+    if not isinstance(brutos, list) or any(not isinstance(c, (list, tuple)) or len(c) not in (2, 3) or (len(c) == 3 and c[2] != COLADO) for c in brutos):
+        raise ErroDeMontagem(f"trecho {i + 1}: cortar deve ser uma lista de pares [de, ate], em segundos do original, ou [de, ate, \"colado\"] para emendar no meio do som")
+    cortes = [(float(c[0]), float(c[1])) for c in brutos]
     for k, (a, b) in enumerate(cortes):
         if not t["inicio"] < a < b < t["fim"]:
             raise ErroDeMontagem(f"trecho {i + 1}: o recorte {a}-{b} precisa ficar por dentro do trecho ({t['inicio']}-{t['fim']}); na ponta, mude inicio ou fim")
         if k and a <= cortes[k - 1][1]:
             raise ErroDeMontagem(f"trecho {i + 1}: os recortes {cortes[k - 1][0]}-{cortes[k - 1][1]} e {a}-{b} se tocam ou estao fora de ordem")
     return cortes
+
+
+def colados(t):
+    return [(float(c[0]), float(c[1])) for c in t.get("cortar") or () if len(c) == 3]
 
 
 def _distancia(vao, ponto):
@@ -71,6 +76,11 @@ def _cabeca(P, depois):
     return inicio, tom, qb - qa
 
 
+def _colado(corte):
+    a, b = corte
+    return {"corte": corte, "ca": a, "cb": b, "tom": None, "gravado": 0.0, "tom_ini": None, "gravado_ini": 0.0, "de": a, "ate": b}
+
+
 def _um(P, f, quietos, onde):
     corte = onde[1]
     antes, depois = _vaos(P, f, quietos, onde)
@@ -81,7 +91,8 @@ def _um(P, f, quietos, onde):
 
 def cortes(P, t, janela, quietos):
     f = P.fontes[t["fonte"]]
-    saida = [_um(P, f, quietos, (t["i"], c)) for c in t.get("cortar") or ()]
+    colar = t.get("colados") or ()
+    saida = [_colado(c) if c in colar else _um(P, f, quietos, (t["i"], c)) for c in t.get("cortar") or ()]
     for c in saida:
         if c["ca"] <= janela[0] or c["cb"] >= janela[1]:
             raise ErroDeMontagem(f"trecho {t['i'] + 1}: o recorte {mmss(c['corte'][0])}-{mmss(c['corte'][1])} cai fora do trecho depois de achar a pausa; mude inicio ou fim")
@@ -115,5 +126,7 @@ def descrever(P, t, meus):
         ws = [w["w"] for w in f.palavras if c["corte"][0] <= (w["s"] + w["e"]) / 2 <= c["corte"][1]]
         cauda = f"cauda: {c['gravado']:.2f} s de silencio gravado" + (" e o resto da folga em tom de sala" if c["tom"] is not None else "")
         cabeca = f"cabeca: {c['gravado_ini']:.2f} s de silencio gravado" + (" e o resto da folga em tom de sala" if c["tom_ini"] is not None else "")
+        if c["ca"] == c["corte"][0] and c["cb"] == c["corte"][1] and c["corte"] in (t.get("colados") or ()):
+            cauda, cabeca = "emenda colada no meio do som, sem folga", "so a rampa da emenda"
         saida.append(f"trecho {t['i'] + 1} (cena {t['cena']}): sai “{' '.join(ws)}” ({mmss(c['corte'][0])} a {mmss(c['corte'][1])} do original) por dentro do take; {cauda}; {cabeca}")
     return saida

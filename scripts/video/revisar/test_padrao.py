@@ -288,6 +288,9 @@ class Entregar(Base):
         video, antes = preparar(self.raiz)
         notas_ = self.raiz / "dados" / "retro-respostas" / "feedback-dono-parte-1-v4-1712.md"
         notas_.write_text("1. 0:18 subtitle too wide.\n", encoding="utf-8")
+        conferido = self.raiz / "trabalho" / video.stem / "conferir.json"
+        conferido.parent.mkdir(parents=True, exist_ok=True)
+        conferido.write_text(json.dumps({"video": str(video), "itens": [{"grupo": "som", "nome": "pico", "estado": "ok", "texto": "ok"}]}), encoding="utf-8")
         return video, antes, notas_
 
     def test_pagina_certa_passa(self):
@@ -310,6 +313,12 @@ class Entregar(Base):
         video, antes, _ = self.preparado()
         self.gerar(video, antes, None)
         self.assertTrue(any("--notas" in a for a in self.achados(video)))
+
+    def test_mutante_pagina_sem_o_conferir_recusa(self):
+        video, antes, notas_ = self.preparado()
+        (self.raiz / "trabalho" / video.stem / "conferir.json").unlink()
+        self.gerar(video, antes, notas_)
+        self.assertTrue(any("não mostra o conferir" in a for a in self.achados(video)))
 
     def test_mutante_video_trocado_depois_da_pagina_recusa(self):
         video, antes, notas_ = self.preparado()
