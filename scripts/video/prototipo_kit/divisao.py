@@ -47,16 +47,14 @@ def partes(linhas: list[str], maximo: int = MAXIMO) -> list[list[str]]:
     return [linhas[a:b] for a, b in zip(limites, limites[1:])]
 
 
+def frases_da_cena(pasta: Path, cena: int) -> list[dict]:
+    kit = json.loads((pasta / f"cena_{cena}.json").read_text("utf-8"))
+    return [f for ponto in kit["pontos"] for f in ponto["frases"]]
+
+
 def listar(pasta: Path = AQUI, cenas=(9, 10, 11, 12)) -> list[dict]:
-    saida = []
-    for cena in cenas:
-        kit = json.loads((pasta / f"cena_{cena}.json").read_text("utf-8"))
-        for ponto in kit["pontos"]:
-            for frase in ponto["frases"]:
-                divididas = partes(frase["linhas"])
-                if len(divididas) > 1:
-                    saida.append({"id": frase["id"], "partes": [marcas.simples(p) for p in divididas]})
-    return saida
+    achadas = [(f["id"], partes(f["linhas"])) for cena in cenas for f in frases_da_cena(pasta, cena)]
+    return [{"id": i, "partes": [marcas.simples(p) for p in d]} for i, d in achadas if len(d) > 1]
 
 
 def main(argv: list[str] | None = None) -> int:
