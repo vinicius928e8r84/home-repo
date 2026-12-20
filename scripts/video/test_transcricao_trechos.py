@@ -27,6 +27,13 @@ def audio_de_tres(valores=(0.2, 0.2, 0.2)):
     return np.concatenate([fala(9, a), mudo(0.6), fala(9, b), mudo(0.6), fala(5, c)])
 
 
+def audio_de_cinco(valores=(0.2,) * 5):
+    partes = []
+    for v in valores:
+        partes += [fala(9, v), mudo(0.6)]
+    return np.concatenate(partes[:-1])
+
+
 @exige_numpy
 class Cortes(unittest.TestCase):
     def test_corta_no_meio_de_cada_silencio_longo(self):
@@ -86,11 +93,23 @@ class EmTrechos(unittest.TestCase):
         self.assertEqual((refeitos, self.chamadas, depois), (0, [], antes))
 
     def test_mudar_um_trecho_transcreve_so_ele(self):
-        antes, _ = self.rodar(audio_de_tres())
-        depois, refeitos = self.rodar(audio_de_tres((0.2, 0.3, 0.2)))
+        antes, _ = self.rodar(audio_de_cinco())
+        depois, refeitos = self.rodar(audio_de_cinco((0.2, 0.2, 0.3, 0.2, 0.2)))
         self.assertEqual(refeitos, 1)
         self.assertEqual(len(self.chamadas), 1)
-        self.assertEqual([p["palavra"] for p in depois], [antes[0]["palavra"], "v0.30", antes[2]["palavra"]])
+        self.assertEqual([p["palavra"] for p in depois], [a["palavra"] if i != 2 else "v0.30" for i, a in enumerate(antes)])
+
+    def test_acertos_abaixo_do_limiar_transcrevem_o_arquivo_inteiro_uma_vez(self):
+        self.rodar(audio_de_cinco())
+        _, refeitos = self.rodar(audio_de_cinco((0.2, 0.2, 0.3, 0.4, 0.2)))
+        self.assertEqual((refeitos, len(self.chamadas)), (2, 1))
+        self.assertGreater(self.chamadas[0], 9 * TAXA * 4)
+
+    def test_acertos_no_limiar_ficam_trecho_a_trecho(self):
+        self.rodar(audio_de_cinco())
+        _, refeitos = self.rodar(audio_de_cinco((0.2, 0.2, 0.2, 0.2, 0.3)))
+        self.assertEqual((refeitos, len(self.chamadas)), (1, 1))
+        self.assertLess(self.chamadas[0], 10 * TAXA)
 
     def test_frio_transcreve_o_audio_inteiro_numa_chamada_so(self):
         audio = audio_de_tres()
