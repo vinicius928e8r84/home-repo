@@ -262,12 +262,11 @@ class MutantesDasTravas(unittest.TestCase):
 
     def test_mutante_revelacao_com_fantasma_apagado_que_clareia(self):
         caso = test_revelacao.Fantasma("test_texto_apagado_por_2_s_que_depois_sobe_a_200_reprova")
-        self.assertEqual(caso.conferir(caso.achar(20, 5))["estado"], "experimental")
+        self.assertEqual(caso.conferir(caso.achar(20, 5))["estado"], "aviso")
         self.assertEqual(len(caso.achar(20, 5, fracao=0.3)), 1)
         self.assertEqual(len(caso.achar(20, 5, nivel=55, nivel_depois=115)), 1)
         for sem_achado in (caso.achar(5, 5), caso.achar(20, 5, nivel_depois=40), caso.achar(20, 2, espera=105), caso.achar(20, 5, fracao=0.2), caso.achar(20, 5, nivel=55, nivel_depois=114)):
             self.assertEqual(sem_achado, [])
-        self.assertTrue(test_revelacao.fantasma.experimental())
         self.rodar_todos(test_revelacao.Fantasma)
 
     def test_mutante_cursor_do_mouse_no_mapa(self):

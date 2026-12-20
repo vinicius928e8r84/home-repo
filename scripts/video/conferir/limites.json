@@ -241,6 +241,12 @@
       9
     ],
     "dura_s": 1.0,
+    "piscada_nivel": 2,
+    "piscada_px": 10000,
+    "piscada_razao": 11,
+    "piscada_pico_s": 0.3,
+    "piscada_folga_s": 1.5,
+    "piscada_junta_s": 2.0,
     "janela_s": 10.0,
     "sobe_niveis": 60,
     "sobe_fracao": 0.25,
