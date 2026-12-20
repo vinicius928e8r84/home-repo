@@ -3,7 +3,7 @@ import re
 
 from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
 from scripts.video.montar.legenda_largura import conferir_estilo, largura, largura_livre
-from scripts.video.montar.caneta import marcas
+from scripts.video.montar.caneta import destacada, marcas
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -111,7 +111,7 @@ def cantar(P, b):
     cs[0] += round(lg.entra_antes * 100)
     forte = "{\\1c" + lg.cor_forte + "&}"
     volta = "{\\1c" + lg.cor_cantada + "&}"
-    return " ".join("{\\k" + str(c) + "}" + (forte + w["w"] + volta if w.get("forte") or norm(w["w"]) in destaques else w["w"]) for c, w in zip(cs, b))
+    return " ".join("{\\k" + str(c) + "}" + (forte + w["w"] + volta if destacada(w, destaques) else w["w"]) for c, w in zip(cs, b))
 
 
 def _tela(segs, t, fps):

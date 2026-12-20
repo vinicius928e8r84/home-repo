@@ -36,6 +36,17 @@ class RodapeDeCena(unittest.TestCase):
         ev = rodape.etiquetas(_P("assinatura", etiqueta_base=4), inicios, lambda P, t: t)
         self.assertEqual([e.rsplit("}", 1)[1] for e in ev[::2]], ["05 / What it is", "07 / Next"])
 
+    def test_traco_da_assinatura_tem_largura_minima_e_cresce_com_o_titulo(self):
+        from scripts.video.montar import rodape
+        P = _P("assinatura")
+        minimo = P.pd.etiqueta.assinatura.traco_minimo
+
+        def largura(titulo):
+            caminho = rodape.assinatura(P, (0, 3), ("01", titulo))[1].rsplit("}", 1)[1]
+            return max(float(x) for x in caminho.replace("m ", "").replace("l ", "").split()[::2])
+        self.assertEqual(largura("A"), minimo)
+        self.assertGreater(largura("Why the codebase comes first and more words"), minimo)
+
     def test_risco_e_um_caminho_que_comeca_em_zero(self):
         from scripts.video.montar import rodape
         r = rodape.risco(100, 1.0)

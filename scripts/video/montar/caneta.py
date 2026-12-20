@@ -1,4 +1,12 @@
+import re
+
 from scripts.video.montar.base import norm
+
+ALGARISMO = re.compile(r"\d")
+
+
+def destacada(w, destaques):
+    return bool(w.get("forte") or norm(w["w"]) in destaques or ALGARISMO.search(w["w"]))
 
 
 def _palavra(lg, w, forte, ativa):
@@ -12,7 +20,7 @@ def _palavra(lg, w, forte, ativa):
 
 def marcas(P, b, saida):
     destaques = {norm(x) for x in P.cfg.get("destaques", [])}
-    return [(saida(P, w["t"]), w["w"], bool(w.get("forte") or norm(w["w"]) in destaques)) for w in b]
+    return [(saida(P, w["t"]), w["w"], destacada(w, destaques)) for w in b]
 
 
 def partes(lg, bloco):

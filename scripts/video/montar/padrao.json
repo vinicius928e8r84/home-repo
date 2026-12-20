@@ -247,6 +247,7 @@
       "cor": "&H00F0F0F0",
       "cor_traco": "&H00F2BC59",
       "traco": 4,
+      "traco_minimo": 300,
       "distancia": 58
     }
   },

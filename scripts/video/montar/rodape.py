@@ -65,7 +65,7 @@ def assinatura(P, janela, texto):
     fade = f"\\fad({et.fade_entra},{et.fade_sai})"
     return [
         f"Dialogue: 2,{d},Rodape,,0,0,0,,{{\\an7\\pos({a.x},{a.y}){fade}\\fn{et.fonte}\\fs{a.tamanho}\\bord0\\shad0\\1c{a.cor}}}{linha}",
-        f"Dialogue: 1,{d},Rodape,,0,0,0,,{{\\an7\\pos({a.x - 3},{a.y + a.distancia}){fade}\\bord0\\shad0\\1c{a.cor_traco}\\p1}}{faixa(larg + 6, a.traco, 1.1)}",
+        f"Dialogue: 1,{d},Rodape,,0,0,0,,{{\\an7\\pos({a.x - 3},{a.y + a.distancia}){fade}\\bord0\\shad0\\1c{a.cor_traco}\\p1}}{faixa(max(larg + 6, a.traco_minimo), a.traco, 1.1)}",
     ]
 
 

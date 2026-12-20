@@ -322,6 +322,15 @@ class PalavraForteDaLegenda(unittest.TestCase):
             texto = cantar(P, [{"w": "a", "t": 0.0, "e": 0.3}, {"w": "b", "t": 0.3, "e": 1.0}])
         self.assertRegex(texto, r"^\{\\k\d+\}a \{\\k70\}b$")
 
+    def test_cantar_destaca_numero(self):
+        from scripts.video.montar.legenda import cantar
+        P, _ = self._P({})
+        marca = "{\\1c" + P.pd.legenda.cor_forte + "&}"
+        with mock.patch("scripts.video.montar.legenda.saida", side_effect=lambda P, t: t):
+            texto = cantar(P, [{"w": "Maybe", "t": 0.0, "e": 0.3}, {"w": "200?", "t": 0.3, "e": 1.0}])
+        self.assertIn(marca + "200?", texto)
+        self.assertNotIn(marca + "Maybe", texto)
+
 
 if __name__ == "__main__":
     unittest.main()
