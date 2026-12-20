@@ -30,7 +30,7 @@ class MemoriaDoDono(unittest.TestCase):
         return paralelo_exec.comando_do_job(job, ["conferir"], "py", paralelo_exec.prefixo_do_scope(job, True))
 
     def test_mutante_memoria_maxima_trocada(self):
-        for nome, limite in (("fundo", "2G"), ("telas", "2G"), ("sincronia", "2G"), ("leves", "2G"), ("ouvido", "4G")):
+        for nome, limite in (("fundo", "2G"), ("telas", "2G"), ("sincronia", "2G"), ("leves", "2G"), ("ouvido", "5G")):
             prefixo, _ = self.comando(nome)
             self.assertEqual(["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={limite}", "-p", "OOMPolicy=continue"], prefixo[:8])
 
@@ -42,7 +42,7 @@ class MemoriaDoDono(unittest.TestCase):
 
     def test_so_a_transcricao_tem_4g(self):
         for j in paralelo_plano.planejar(TUDO):
-            self.assertEqual("4G" if j.nome == "ouvido" else "2G", j.mem)
+            self.assertEqual("5G" if j.nome == "ouvido" else "2G", j.mem)
 
     def test_mutante_sem_nice(self):
         for nome in ("ouvido", "fundo", "telas"):
