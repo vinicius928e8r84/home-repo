@@ -24,8 +24,8 @@ class LegendaVotada(unittest.TestCase):
         self.assertEqual(campos[1], "Shantell Sans Bold")
         self.assertEqual(campos[2], "46")
         self.assertEqual((campos[3], campos[4]), ("&H00FFFFFF", "&H00A8A8A8"))
-        self.assertEqual((campos[5], campos[6]), ("&H00000000", "&H64000000"))
-        self.assertEqual((campos[16], campos[17]), ("2.5", "3"))
+        self.assertEqual((campos[5], campos[6]), ("&H000E0B0B", "&H80000000"))
+        self.assertEqual((campos[16], campos[17]), ("2.2", "2.5"))
 
     def test_a_fonte_votada_esta_no_repositorio(self):
         self.assertTrue((FONTES / _padrao().legenda.arquivo_da_fonte).exists())

@@ -6,10 +6,24 @@ ALGARISMO = re.compile(r"\d")
 
 
 def destacada(w, destaques):
+    if "chave" in w:
+        return w["chave"]
     return bool(w.get("forte") or norm(w["w"]) in destaques or ALGARISMO.search(w["w"]))
 
 
+def _palavra_do_mapa(lg, w, forte, ativa):
+    e = lg.escala_falada
+    if forte:
+        corpo = "{\\1c" + lg.cor_forte + "&}" + w + "{\\1c" + lg.cor_cantada + "&}"
+        return "{\\u1\\fscx" + str(e) + "\\fscy" + str(e) + "}" + corpo + "{\\u0\\fscx100\\fscy100}" if ativa else corpo
+    if ativa:
+        return "{\\u1\\1c" + lg.cor_caneta + "&\\fscx" + str(e) + "\\fscy" + str(e) + "}" + w + "{\\u0\\1c" + lg.cor_cantada + "&\\fscx100\\fscy100}"
+    return w
+
+
 def _palavra(lg, w, forte, ativa):
+    if getattr(lg, "destaque", "lista") == "rotulos":
+        return _palavra_do_mapa(lg, w, forte, ativa)
     if forte:
         corpo = "{\\1c" + lg.cor_forte + "&}" + w + "{\\1c" + lg.cor_cantada + "&}"
         return "{\\u1}" + corpo + "{\\u0}" if ativa else corpo

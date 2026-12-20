@@ -3,7 +3,7 @@ import wave
 import numpy as np
 
 from scripts.video.montar import corte_pausa
-from scripts.video.montar.audio import gerar_musica, gerar_papel, gerar_whoosh, gravar_wav, ler_musica, ler_wav, lufs, repetir
+from scripts.video.montar.audio import gerar_musica, gerar_papel, gerar_whoosh, gravar_wav, ler_musica, ler_wav, lufs, repetir, sem_silencio_no_fim
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, rodar
 from scripts.video.montar.emenda import borda_do_tom, coladas, conferir_cabeca, conferir_recorte, rampa
 from scripts.video.montar.plano import plano
@@ -134,7 +134,7 @@ def _musica(P, dur, n):
     mus = ler_musica(caminho_de(P.raiz, ext), sr, dur) if ext else gerar_musica(dur, sr, sm.musica)
     if mus.shape[1] == 1:
         mus = np.repeat(mus, 2, axis=1)
-    mus = repetir(mus, n, sr)
+    mus = repetir(sem_silencio_no_fim(mus), n, sr, sm.musica_fusao)
     if ext:
         tt = np.arange(n) / sr
         mus = mus * (np.clip(tt / sm.musica.entra, 0, 1) * np.clip((dur - tt) / sm.musica.sai, 0, 1))[:, None]
@@ -154,6 +154,18 @@ def _whooshes(P, segs, mix):
     return trocas
 
 
+def _efeitos(P, segs, mix, v):
+    if not P.pd.som.efeitos.ativo:
+        return _whooshes(P, segs, mix)
+    from scripts.video.montar import chave_do_mapa, efeitos
+    from scripts.video.montar.plano import palavras_no_corte
+    pal = palavras_no_corte(P)
+    chave_do_mapa.marcar(P, pal)
+    trocas, pecas = efeitos.aplicar(P, segs, mix, v, pal)
+    dizer(f"som A: {len(trocas)} trocas de cena e {len(pecas)} pecas do mapa com efeito")
+    return trocas
+
+
 def som(P):
     segs, total = plano(P)
     sm, sr = P.pd.som, P.pd.quadro.amostragem
@@ -165,11 +177,11 @@ def som(P):
     del voz
     mus = _musica(P, dur, n)
     mix = np.stack([v, v], axis=1).astype(mus.dtype, copy=False)
-    del v
     mix *= sm.voz_no_mix
     mix += mus
     del mus
-    trocas = _whooshes(P, segs, mix)
+    trocas = _efeitos(P, segs, mix, v)
+    del v
     arq = P.trab / "som.wav"
     gravar_wav(arq, mix, sr)
     mix *= 10 ** ((sm.lufs_final - lufs(arq)) / 20)
