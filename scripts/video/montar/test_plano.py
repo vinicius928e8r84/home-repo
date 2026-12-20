@@ -76,6 +76,15 @@ class Pecas(unittest.TestCase):
         self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.08)
         self.assertAlmostEqual(_fim(P, 1, P.trechos[1])[0], 11.0 + P.pd.ritmo.folga + P.pd.ritmo.fim_do_video)
 
+    def test_folga_do_trecho_chega_do_json_ate_o_trecho_da_parte(self):
+        from types import SimpleNamespace
+
+        from scripts.video.montar.parte import Parte
+        eu = SimpleNamespace(fonte=lambda a: SimpleNamespace(nome="f"), telas={"mapa": {}}, pd=SimpleNamespace(ritmo=SimpleNamespace(pre=0.1)), _velocidade=lambda i, t: 1.0, _rosto=lambda i, t: None)
+        base = {"arquivo": "a.mp4", "cena": 1, "inicio": 1.0, "fim": 2.0, "tela": "mapa"}
+        self.assertEqual(Parte._trecho(eu, 0, dict(base, folga=0.08), None)["folga"], 0.08)
+        self.assertIsNone(Parte._trecho(eu, 0, base, None)["folga"])
+
     def test_fim_com_gravacao_suficiente_nao_pede_tom(self):
         from scripts.video.montar.plano import _fim
         m = {"fim_som": 11.0, "som_depois": 13.0, "colada": False}
