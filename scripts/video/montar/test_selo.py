@@ -49,6 +49,16 @@ class TestSelo(unittest.TestCase):
         arq = com_selo(self.P, self.p, Path("clipes/x.mp4"))
         self.assertEqual(arq.name, f"x-{selo(self.P, self.p)}.mp4")
 
+    def test_motion_sem_arquivo_proprio_sela_as_imagens_que_le(self):
+        png = Path(self.tmp.name) / "m.png"
+        png.write_bytes(b"1")
+        self.P.motions = [{"imagem": None, "els": [{"d": {"tipo": "texto"}}, {"d": {"tipo": "imagem", "arquivo": "m.png"}}]}, {"imagem": {"arquivo": "m.png"}, "els": []}]
+        p = {"fonte": 0, "mot": [0, 1]}
+        antes = selo(self.P, p)
+        png.write_bytes(b"22")
+        self.assertNotEqual(antes, selo(self.P, p))
+        self.assertEqual(len(modulo._arquivos_do_clipe(self.P, p)), 3)
+
     def test_threads_nao_entram_no_selo(self):
         antes = selo(self.P, self.p)
         self.P.pd.codificacao.fios = 9
