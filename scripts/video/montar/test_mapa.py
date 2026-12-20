@@ -192,6 +192,12 @@ class MapaProntoDaCena(unittest.TestCase):
         self.assertAlmostEqual(hora_no_clipe(self.MAPA, 300.0), 4.8349 + 1.0 / 1.09)
         self.assertAlmostEqual(hora_no_clipe(self.MAPA, 50.0), 0.0)
 
+    def test_ancora_com_velocidade_propria_vale_so_para_ela(self):
+        from scripts.video.montar.mapa_pronto import hora_no_clipe
+        mapa = {"arquivo": "m.mp4", "velocidade": 1.0, "ancoras": [[100.0, 104.0, 10.0, 1.25], [200.0, 202.0, 20.0]]}
+        self.assertAlmostEqual(hora_no_clipe(mapa, 102.5), 12.0)
+        self.assertAlmostEqual(hora_no_clipe(mapa, 201.0), 21.0)
+
     def _pronto(self, quadros):
         import numpy as np
         from scripts.video.montar import mapa_pronto
