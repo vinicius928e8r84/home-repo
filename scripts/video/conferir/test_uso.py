@@ -77,7 +77,7 @@ class Conferir(unittest.TestCase):
         from scripts.video.conferir.base import Relatorio
 
         for flags, so, experimentais, avisa in (([], (), False, True), (["--experimentais"], uso.GRUPOS_DAS_EXPERIMENTAIS, True, False), (["--experimentais", "--so", "som"], ("som",), True, False)):
-            with mock.patch.object(uso, "conferir_com_paralelo", side_effect=lambda a, op, p, e: seen.append(op) or Relatorio()), mock.patch.object(uso, "erro_dos_pedidos", return_value=None):
-                seen = []
+            seen = []
+            with mock.patch.object(uso, "conferir_com_paralelo", side_effect=lambda a, op, p, e, vistas=seen: vistas.append(op) or Relatorio()), mock.patch.object(uso, "erro_dos_pedidos", return_value=None):
                 _, _, erro = rodar("conferir", "v.mp4", *flags)
             self.assertEqual((seen[0].so, seen[0].experimentais, "experimentais não rodaram" in erro), (so, experimentais, avisa))

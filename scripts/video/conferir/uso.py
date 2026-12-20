@@ -86,6 +86,12 @@ def conferir_com_paralelo(args, op, principal, escrever):
     return paralelo.conferir(args.video, op, args, paralelo.Sessao(principal.GRUPOS, limite, escrever))
 
 
+def opcoes_do(args, mapa, principal):
+    experimentais = bool(getattr(args, "experimentais", False))
+    so = tuple(g for g in args.so.split(",") if g) or (GRUPOS_DAS_EXPERIMENTAIS if experimentais else ())
+    return principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais)
+
+
 def comando(args, escrever):
     desde = sum(os.times()[:4])
     from scripts.video.conferir import entradas, medicao, principal
@@ -104,9 +110,7 @@ def comando(args, escrever):
         if erro:
             escrever(erro, sys.stderr)
             return 2
-    experimentais = bool(getattr(args, "experimentais", False))
-    so = tuple(g for g in args.so.split(",") if g) or (GRUPOS_DAS_EXPERIMENTAIS if experimentais else ())
-    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais)
+    op = opcoes_do(args, mapa, principal)
     try:
         rel = conferir_com_paralelo(args, op, principal, escrever)
     except ErroDeConferencia as erro:
@@ -119,7 +123,7 @@ def comando(args, escrever):
     if args.saida:
         principal.gravar(rel, args.video, args.saida)
     escrever(texto, sys.stdout)
-    if not experimentais and not op.fase:
+    if not op.experimentais and not op.fase:
         escrever("conferir: as travas experimentais não rodaram; depois da entrega, rode de novo com --experimentais", sys.stderr)
     estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), medicao.Processo(bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde))
     return estourou or (1 if rel.falhas() else 0)
