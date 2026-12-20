@@ -28,11 +28,16 @@ class PorCena(unittest.TestCase):
         self.ass = Path(self.pasta.name) / "legendas.ass"
         self.clipes = {0: "a.mp4", 1: "b.mp4"}
         self.vel = 1.0
+        self.cod = {"fios": 2}
+        self.codigo = "v1"
+        ass = mock.patch.object(por_cena.cache, "assinatura_do_codigo", side_effect=lambda *m: self.codigo)
+        ass.start()
+        self.addCleanup(ass.stop)
 
     def cenas(self, falas=ASS, troca=None, inicios=(0.0, 8.0)):
         self.clipes.update(troca or {})
         self.ass.write_text("\n".join(falas), encoding="utf-8")
-        P = SimpleNamespace(trab=Path(self.pasta.name), trechos=[{"cena": 1}, {"cena": 2}])
+        P = SimpleNamespace(trab=Path(self.pasta.name), trechos=[{"cena": 1}, {"cena": 2}], pd=SimpleNamespace(codificacao=SimpleNamespace(**self.cod)))
         c = SimpleNamespace(parte=P, op=SimpleNamespace(legendas=None), lembrar=lambda _, f: f())
         with mock.patch.object(por_cena, "pecas_no_video", return_value=[peca(inicios[0], 0), peca(inicios[1], 1)]), \
                 mock.patch.object(por_cena, "clipe_de", side_effect=lambda P, s: (Path(self.clipes[s["k"]]), None)), \
@@ -72,7 +77,7 @@ class PorCena(unittest.TestCase):
             self.assertEqual([x["ini"] for x in self.cenas_sem_pecas()], [0.0, 8.0])
 
     def cenas_sem_pecas(self):
-        P = SimpleNamespace(trab=Path(self.pasta.name), trechos=[{"cena": 1}, {"cena": 2}])
+        P = SimpleNamespace(trab=Path(self.pasta.name), trechos=[{"cena": 1}, {"cena": 2}], pd=SimpleNamespace(codificacao=SimpleNamespace(**self.cod)))
         c = SimpleNamespace(parte=P, op=SimpleNamespace(legendas=None), lembrar=lambda _, f: f())
         with mock.patch.object(por_cena, "clipe_de", side_effect=lambda P, s: (Path(self.clipes[s["k"]]), None)), mock.patch.object(por_cena, "velocidade_em", return_value=1.0):
             return por_cena.cenas_do_video(c)
@@ -88,6 +93,16 @@ class PorCena(unittest.TestCase):
     def test_a_janela_que_so_encosta_na_borda_nao_pega_a_cena_vizinha(self):
         self.assertEqual(na_borda(8.0, 9.0), [(8.0, None)])
         self.assertEqual(na_borda(7.0, 8.0), [(0.0, 8.0)])
+
+    def test_mudar_a_codificacao_ou_o_codigo_do_final_muda_a_chave_de_todas_as_cenas(self):
+        a = self.chaves()
+        self.cod = {"fios": 4}
+        b = self.chaves()
+        self.cod = {"fios": 2}
+        self.codigo = "v2"
+        c = self.chaves()
+        for outra in (b, c):
+            self.assertEqual([x == y for x, y in zip(a, outra)], [False, False])
 
     def test_o_codigo_que_mede_entra_na_chave(self):
         c = self.contexto(self.pasta.name, [{"ini": 0.0, "fim": None, "chave": "A"}])

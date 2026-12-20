@@ -9,6 +9,8 @@ from scripts.video.conferir import cache, por_cena, varredura_pedacos
 from scripts.video.conferir.base import LIMITES
 from scripts.video.conferir.varredura import Varredura, permite_as_janelas
 
+LIMITE_BYTES = 200 << 20
+
 
 def recorte_das_janelas(janelas, cena):
     if janelas is None:
@@ -32,6 +34,8 @@ def ler_cena(destino):
 
 def guardar_cena(destino, feito):
     total, achados, s = feito
+    if s.nbytes > LIMITE_BYTES:
+        return
     meta = np.array(json.dumps([total, achados], default=cache.medir.nativo))
     cache.gravar_atomico(destino, lambda tmp: cache.salvar_npz_comprimido(tmp, {"s": s, "meta": meta}))
 

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from scripts.video.conferir import cache
 from scripts.video.conferir.cortes import pecas_no_video
+from scripts.video.montar import final
 from scripts.video.montar.filtro import clipe_de
 from scripts.video.montar.velocidade import velocidade_em
 
@@ -25,11 +26,11 @@ def falas_da_legenda(c):
     return achadas
 
 
-def chave_da_cena(pecas, falas, ini, fim):
+def chave_da_cena(pecas, falas, ini, fim, saida):
     fim_ = float("inf") if fim is None else fim
     legenda = [linha for a, b, linha in falas if a < fim_ and b > ini]
-    corpo = [[p["clipe"], p["velocidade"]] for p in pecas], legenda, ini, fim
-    return hashlib.sha1(json.dumps(corpo).encode("utf-8")).hexdigest()[:20]
+    corpo = [[p["clipe"], p["velocidade"]] for p in pecas], legenda, ini, fim, saida
+    return hashlib.sha1(json.dumps(corpo, default=vars).encode("utf-8")).hexdigest()[:20]
 
 
 def cenas_do_video(c):
@@ -42,7 +43,8 @@ def cenas_do_video(c):
     inicios = [0.0] + [g[0]["v0"] for g in grupos[1:]]
     fins = inicios[1:] + [None]
     falas = falas_da_legenda(c)
-    return [{"ini": a, "fim": b, "chave": chave_da_cena(g, falas, a, b)} for g, a, b in zip(grupos, inicios, fins)]
+    saida = [cache.assinatura_do_codigo(final), P.pd.codificacao]
+    return [{"ini": a, "fim": b, "chave": chave_da_cena(g, falas, a, b, saida)} for g, a, b in zip(grupos, inicios, fins)]
 
 
 def cenas(c):

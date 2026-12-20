@@ -47,6 +47,21 @@ class VarreduraPorCena(unittest.TestCase):
         self.assertEqual(primeiro, segundo)
         self.assertEqual(primeiro["quadros"], 40)
 
+    def test_cena_acima_do_limite_nao_e_guardada_e_mede_de_novo(self):
+        with mock.patch.object(varredura_cena, "LIMITE_BYTES", 5):
+            self.varrer(CENAS)
+            self.varrer(CENAS)
+        self.assertEqual(self.medidos, [(0, 20), (20, None)] * 2)
+
+    def test_o_limite_e_de_200_mb(self):
+        self.assertEqual(varredura_cena.LIMITE_BYTES, 200 * 1024 * 1024)
+
+    def test_cena_no_limite_e_guardada(self):
+        with mock.patch.object(varredura_cena, "LIMITE_BYTES", 12):
+            self.varrer(CENAS)
+            self.varrer(CENAS)
+        self.assertEqual(self.medidos, [(0, 20), (20, None)])
+
     def test_sem_janelas_a_cena_mede_sem_janelas_e_o_codigo_novo_mede_de_novo(self):
         recebidas = []
         self.medir = lambda video, janelas, trecho: recebidas.append(janelas) or feito(1)
