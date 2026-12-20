@@ -81,8 +81,8 @@ class EstaloAntesDaFala(unittest.TestCase):
         fim = corte_pausa.fim_do_estalo(db, estalo_, rt.corte_teto_db)
         self.assertAlmostEqual(fim, 1.25)
         jan = (qa + 0.09, qb - 0.08)
-        self.assertIsNone(corte_pausa.escolher(jan, None, rt, db, fim))
-        ini, _ = corte_pausa.escolher(jan, None, rt, corte_pausa.sem_o_estalo(db, estalo_), fim)
+        self.assertIsNone(corte_pausa.escolher((*jan, fim), None, rt, db))
+        ini, _ = corte_pausa.escolher((*jan, fim), None, rt, corte_pausa.sem_o_estalo(db, estalo_))
         self.assertAlmostEqual(ini + jan[1] - jan[0] - rt.folga_do_salto, 1.27)
         self.assertTrue((corte_pausa.sem_o_estalo(db, estalo_)[int(estalo_[0] * 100) - 2:int(fim * 100)] <= -47).all())
 

@@ -70,7 +70,7 @@ def _cortes_internos(P, t, m, janela):
         tipo, medidas = ("f", medidas) if frase else ("h", (rt.hesitacao_depois, rt.hesitacao_antes))
         jan = corte_pausa.janela((qa, qb), rt, medidas) if qb - qa > sum(medidas) + 0.03 else None
         depois_de = corte_pausa.fim_do_estalo(f.db, estalo_, rt.corte_teto_db)
-        escolha = corte_pausa.escolher(jan, salto, rt, corte_pausa.sem_o_estalo(f.db, estalo_), depois_de) if jan is not None else None
+        escolha = corte_pausa.escolher((*jan, depois_de), salto, rt, corte_pausa.sem_o_estalo(f.db, estalo_)) if jan is not None else None
         if escolha is not None:
             ini, sal = escolha
             cortes.append((ini, ini + jan[1] - jan[0] - rt.folga_do_salto, corte_pausa.tipo_do_corte(tipo, sal, rt)))

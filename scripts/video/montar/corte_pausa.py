@@ -71,8 +71,9 @@ def fim_do_estalo(db, estalo_, teto):
     return (altos[-1] + 1) / 100 if altos else None
 
 
-def escolher(jan, salto, rt, db, depois_de=None):
-    ini, fim = jan
+def escolher(jan, salto, rt, db):
+    ini, fim, *resto = jan
+    depois_de = resto[0] if resto else None
     larg = fim - ini - rt.folga_do_salto
     candidatos = [c for c in (ini + rt.folga_do_salto * k / 4 for k in range(5)) if depois_de is None or c + larg >= depois_de - 1e-6]
     livres = [c for c in candidatos if _abaixo_do_teto(db, c, c + larg, rt.corte_teto_db)]
