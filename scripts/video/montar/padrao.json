@@ -7,9 +7,9 @@
   },
   "ritmo": {
     "velocidade": 1.09,
-    "folga": 0.3,
-    "pre": 0.15,
-    "emenda_antes": 0.15,
+    "folga": 0.15,
+    "pre": 0.1,
+    "emenda_antes": 0.1,
     "fim_de_cena": 0.15,
     "fim_do_video": 0.5,
     "pausa_longa": 0.26,
@@ -22,8 +22,8 @@
     "rosto_parado": true,
     "folga_pergunta": 0.5,
     "pre_pergunta": 0.2,
-    "frase_depois": 0.16,
-    "frase_antes": 0.14,
+    "frase_depois": 0.15,
+    "frase_antes": 0.1,
     "hesitacao_depois": 0.11,
     "hesitacao_antes": 0.09,
     "min_plano": 3.0,
@@ -123,7 +123,8 @@
     "silencio_na_troca": 0.8,
     "silencio_abaixo_db": 17.0,
     "fim_tolerancia": 0.05,
-    "aceleracao_degrau": 0.08
+    "aceleracao_degrau": 0.08,
+    "palavras_por_minuto_teto": 185
   },
   "folha": {
     "passo_curto": 2.0,
@@ -207,6 +208,8 @@
     "cor_cantada": "&H00FFFFFF",
     "cor_a_cantar": "&H00A8A8A8",
     "cor_forte": "&H0038CCFA",
+    "cor_caneta": "&H00F2BC59",
+    "modo": "caneta",
     "cor_contorno": "&H00000000",
     "cor_sombra": "&H64000000"
   },
@@ -235,7 +238,18 @@
     "entra_depois": 0.1,
     "sai_depois": 3.1,
     "cor_numero": "violet",
-    "cor_titulo": "black"
+    "cor_titulo": "black",
+    "modo": "assinatura",
+    "assinatura": {
+      "x": 68,
+      "y": 800,
+      "tamanho": 50,
+      "cor": "&H00F0F0F0",
+      "cor_traco": "&H00F2BC59",
+      "traco": 4,
+      "traco_minimo": 300,
+      "distancia": 58
+    }
   },
   "som": {
     "nivel_alvo": -16.0,
@@ -268,8 +282,11 @@
       "percentil_sala": 95
     },
     "rampa_entra": 0.01,
-    "rampa_sai": 0.02,
+    "rampa_sai": 0.04,
     "whoosh_pico": 0.22,
+    "efeito_de_cena": "papel",
+    "papel_pico": 0.07,
+    "papel_antes": 0.1,
     "whoosh_antes": 0.3,
     "voz_no_mix": 0.7071,
     "pico_maximo": 0.89,

@@ -3,6 +3,7 @@ import re
 
 from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
 from scripts.video.montar.legenda_largura import conferir_estilo, largura, largura_livre
+from scripts.video.montar.caneta import destacada, marcas
 from scripts.video.montar.plano import palavras_no_corte, plano
 from scripts.video.montar.prosodia import marcar_fortes
 from scripts.video.montar.texto import fim_de_frase
@@ -110,7 +111,7 @@ def cantar(P, b):
     cs[0] += round(lg.entra_antes * 100)
     forte = "{\\1c" + lg.cor_forte + "&}"
     volta = "{\\1c" + lg.cor_cantada + "&}"
-    return " ".join("{\\k" + str(c) + "}" + (forte + w["w"] + volta if w.get("forte") or norm(w["w"]) in destaques else w["w"]) for c, w in zip(cs, b))
+    return " ".join("{\\k" + str(c) + "}" + (forte + w["w"] + volta if destacada(w, destaques) else w["w"]) for c, w in zip(cs, b))
 
 
 def _tela(segs, t, fps):
@@ -127,7 +128,7 @@ def _limite(P, segs):
 def _bloco(P, b, segs):
     lg = P.pd.legenda
     return {"ini": saida(P, b[0]["t"]) - lg.entra_antes, "fim": saida(P, b[-1]["e"]) + lg.resto, "texto": cantar(P, b), "tela": _tela(segs, b[0]["t"], P.pd.quadro.fps),
-            "puro": _texto(b), "fortes": sum(1 for w in b if w.get("forte"))}
+            "puro": _texto(b), "fortes": sum(1 for w in b if w.get("forte")), "marcas": marcas(P, b, saida)}
 
 
 def _acertar_fins(out, total_na_tela, lg):

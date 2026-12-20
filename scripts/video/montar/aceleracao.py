@@ -62,7 +62,7 @@ def regra_aceleracao(P):
     teto, mediana, degrau = limites(P)
     vels = velocidades(P)
     base, desceram = P.pd.ritmo.velocidade, desceram_com_motivo(P, vels)
-    motivos = [f"trecho {n} (cena {cena}): {v:.2f}, abaixo da base {base:.2f}: {ritmo.motivo_da_descida(ritmo.palavras_por_minuto_do_trecho(P, P.trechos[n - 1]), base)}" for n, cena, v in vels if n in desceram]
+    motivos = [f"trecho {n} (cena {cena}): {v:.2f}, abaixo da base {base:.2f}: {ritmo.motivo_da_descida(ritmo.palavras_por_minuto_do_trecho(P, P.trechos[n - 1]), base, ritmo.teto_de_palavras(P.pd))}" for n, cena, v in vels if n in desceram]
     return julgar_a_parte(P, vels), resumo(vels), (teto, mediana, degrau), motivos
 
 

@@ -26,6 +26,12 @@ def risco(largura, semente, passo=12):
     return "m " + " l ".join(f"{x} {y}" for x, y in pontos)
 
 
+def faixa(largura, espessura, semente, passo=24):
+    xs = list(range(0, int(largura) + 1, passo)) + [int(largura)]
+    cima = [(x, round(1.5 * math.sin(x / 37 + semente), 1)) for x in xs]
+    return "m " + " l ".join(f"{x} {y}" for x, y in cima + [(x, y + espessura) for x, y in reversed(cima)])
+
+
 def ass_t(t):
     cs = max(0, int(round(t * 100)))
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
@@ -47,6 +53,19 @@ def eventos(P, janela, texto, lugar):
         f"Dialogue: 2,{d},Rodape,,0,0,0,,{{\\an1\\pos({x0},{y0 + 96}){fade}{fonte}\\fs{et.numero_tamanho}\\bord0\\shad0\\1c{cor_ass(et.cor_numero)}}}{numero}",
         f"Dialogue: 2,{d},Rodape,,0,0,0,,{{\\an1\\pos({sub},{y0 + 84}){fade}{fonte}\\fs{et.titulo_tamanho}\\bord0\\shad0\\1c{cor_ass(et.cor_titulo)}}}{titulo}",
         f"Dialogue: 1,{d},Rodape,,0,0,0,,{{\\an7\\pos({sub},{y0 + 98}){fade}{revela}\\bord{et.traco}\\shad0\\1a&HFF&\\3c{cor_ass(et.cor_numero)}\\p1}}{risco(wt + 10, 1.1)}",
+    ]
+
+
+def assinatura(P, janela, texto):
+    et = P.pd.etiqueta
+    a = et.assinatura
+    linha = f"{texto[0]} / {texto[1]}"
+    larg = round(_medir(linha, et.arquivo_da_fonte, a.tamanho))
+    d = f"{ass_t(janela[0])},{ass_t(janela[1])}"
+    fade = f"\\fad({et.fade_entra},{et.fade_sai})"
+    return [
+        f"Dialogue: 2,{d},Rodape,,0,0,0,,{{\\an7\\pos({a.x},{a.y}){fade}\\fn{et.fonte}\\fs{a.tamanho}\\bord0\\shad0\\1c{a.cor}}}{linha}",
+        f"Dialogue: 1,{d},Rodape,,0,0,0,,{{\\an7\\pos({a.x - 3},{a.y + a.distancia}){fade}\\bord0\\shad0\\1c{a.cor_traco}\\p1}}{faixa(max(larg + 6, a.traco_minimo), a.traco, 1.1)}",
     ]
 
 
@@ -78,11 +97,12 @@ def etiquetas(P, ini_das_cenas, saida):
     for n, c in enumerate(sorted(ini_das_cenas)):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
             continue
-        if titulo_do_mapa_na_tela(P, c, P.cenas[c]["nome"]):
+        if et.modo != "assinatura" and titulo_do_mapa_na_tela(P, c, P.cenas[c]["nome"]):
             dizer(f"rodape de capitulo: cena {c} sem rodape, o titulo do mapa na tela ja diz \"{P.cenas[c]['nome']}\"")
             continue
         t = saida(P, ini_das_cenas[c])
         texto = (f"{base + c:02d}", P.cenas[c]["nome"].capitalize())
-        ev += eventos(P, (t + et.entra_depois, t + et.sai_depois), texto, lugar_do(P, c, texto))
-    dizer(f"rodape de capitulo: {len(ev) // 3} no estilo do mapa (cores de mapa/estilo.json), sem a caixa roxa")
+        janela = (t + et.entra_depois, t + et.sai_depois)
+        ev += assinatura(P, janela, texto) if et.modo == "assinatura" else eventos(P, janela, texto, lugar_do(P, c, texto))
+    dizer(f"rodape de capitulo: {len(ev)} eventos, modo {et.modo}")
     return ev

@@ -41,6 +41,8 @@ def problemas_da_pagina(video, dados, pasta):
         achados.append(f"a página não compara com a versão anterior {antes.name} (--antes)")
     if padrao.notas_anteriores(video) is not None and not dados.get("notas"):
         achados.append("a página abriu sem as notas que o dono mandou na versão anterior (--notas)")
+    if not dados.get("conferir"):
+        achados.append(f"a página não mostra o conferir deste vídeo: rode python -m scripts.video conferir {video} --saida {video.parent / 'trabalho' / video.stem / 'conferir.json'} e gere a página de novo")
     achados += problemas_das_notas(video, antes, dados.get("notas_arquivo"))
     return achados
 

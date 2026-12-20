@@ -80,7 +80,12 @@ def normal(nota, ordem):
         "box": nota.get("box"),
         "words": palavras_normais(nota.get("words")),
         "video": "old" if nota.get("video") == "old" else "new",
+        "de": nota["de"] if isinstance(nota.get("de"), str) and nota["de"] else None,
     }
+
+
+def herdar(notas, de):
+    return [{**nota, "de": de, "video": "old" if nota["t"] is not None else nota["video"]} for nota in notas]
 
 
 def conferir(brutas, duracao):

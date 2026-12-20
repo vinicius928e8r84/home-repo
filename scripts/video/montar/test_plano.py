@@ -65,7 +65,7 @@ class Pecas(unittest.TestCase):
         m = {"fim_som": 11.0, "som_depois": 11.2, "colada": False}
         P = self._parte([self._trecho(0), self._trecho(1)], [m, m])
         b, fixo, tom = _fim(P, 0, P.trechos[0])
-        self.assertAlmostEqual(b, 11.30)
+        self.assertAlmostEqual(b, 11.15)
         self.assertFalse(fixo)
         self.assertAlmostEqual(tom, 11.18)
 
