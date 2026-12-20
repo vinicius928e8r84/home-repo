@@ -151,6 +151,8 @@ def ler_mapa_de_prosodia(caminho):
 def comando_montar(args):
     from scripts.video.montar.base import ErroDeMontagem
     from scripts.video.montar.comando import montar
+    from scripts.reserva_nucleos import fixar_render
+    fixar_render(args.etapa)
     try:
         return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "padrao": args.padrao})
     except ErroDeMontagem as erro:

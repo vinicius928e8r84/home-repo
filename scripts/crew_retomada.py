@@ -103,7 +103,7 @@ def veredito_da_copia(caminho, ja):
 
 
 def comando_do_pi(conversa, modelo=None):
-    comando = 'pi --session-id %s --approve -e "%s"' % (conversa, crew.posix(crew.EXTENSION))
+    comando = crew.module("reserva_nucleos").prefixo_dos_outros() + 'pi --session-id %s --approve -e "%s"' % (conversa, crew.posix(crew.EXTENSION))
     return comando + (" --model " + modelo if modelo else "")
 
 
