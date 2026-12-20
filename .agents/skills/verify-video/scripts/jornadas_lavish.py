@@ -55,7 +55,36 @@ def preparar_videos(j, trabalho):
     novo, antes = trabalho / "parte-1-v2.webm", trabalho / "parte-1-v1.webm"
     j.exigir(video_com_som(novo, tom=440) and video_com_som(antes, tom=880), "ffmpeg gerou as duas versões de 8 s com imagem e som")
     (trabalho / "ouvido.json").write_text(json.dumps([{"w": "hello", "s": 0.5, "e": 1.0}, {"w": "world", "s": 1.2, "e": 1.8}]), encoding="utf-8")
+    for nome, corte in (("parte-1-v1", "00:10.00 – 00:18.00"), ("parte-1-v2", "00:12.00 – 00:20.00")):
+        (trabalho / f"{nome}-lista-de-cortes.md").write_text(f"| 1 | 1 | `/o/a.mp4` | {corte} | 00:00.00 | mapa | 100% | `.` | oi |\n", encoding="utf-8")
+    (trabalho / "feedback-dono-parte-1-v1-2012.md").write_text("1. 0:04.00 (frame 120) · FIX · nota velha que ainda vale\n2. 0:00.50 (frame 15) · FIX · nota velha de trecho cortado\n", encoding="utf-8")
+    conferido = trabalho / "trabalho" / "parte-1-v2"
+    conferido.mkdir(parents=True, exist_ok=True)
+    (conferido / "conferir.json").write_text(json.dumps({"video": str(novo), "itens": []}), encoding="utf-8")
+    (trabalho / "ia.json").write_text(json.dumps([{"t": "00:06.0", "o_que": "o revisor viu isto", "conserto": "troque", "gravidade": "alta", "tipo": "audio"}]), encoding="utf-8")
     return novo, antes
+
+
+def decidir_levadas(j, pagina, quadro):
+    quadro.click(".nota.herdada")
+    j.exigir(quadro.locator("#comparar").is_visible() and "0:04.00" in quadro.inner_text("#cmp-old-nome") and "0:02.00" in quadro.inner_text("#cmp-new-nome"), "a nota velha caiu na mesma fala (4,00 s → 2,00 s) e mostra o velho e o novo lado a lado", quadro.inner_text("#cmp-new-nome"))
+    j.foto(pagina, "comparar-velho-e-novo")
+    quadro.click("#cmp-errado")
+    quadro.click(".nota.ia .ia-confirmar")
+    j.exigir("Could not place (1)" in quadro.inner_text("#sem-lugar"), "a nota de um trecho cortado vai para a lista a parte", quadro.inner_text("#sem-lugar"))
+    quadro.click("#tela-cheia")
+    pagina.wait_for_timeout(600)
+    j.exigir(not quadro.evaluate("Boolean(document.fullscreenElement)") and "own tab" in quadro.inner_text("#aviso"), "dentro do quadro do Lavish a tela cheia é bloqueada e a página diz como abrir sozinha", quadro.inner_text("#aviso"))
+    sozinha = pagina.context.new_page()
+    sozinha.goto(quadro.evaluate("location.href"))
+    sozinha.wait_for_function("window.R && R.notas")
+    sozinha.click("#tela-cheia")
+    sozinha.wait_for_timeout(600)
+    j.exigir(sozinha.evaluate("document.fullscreenElement && document.fullscreenElement.classList.contains('app')"), "aberta na própria aba, o botão Full screen põe a página em tela cheia de verdade")
+    sozinha.keyboard.press("f")
+    sozinha.wait_for_timeout(400)
+    j.exigir(not sozinha.evaluate("Boolean(document.fullscreenElement)"), "a tecla F sai da tela cheia")
+    sozinha.close()
 
 
 def tocar_e_medir(j, pagina, quadro):
@@ -91,7 +120,7 @@ def revisar(j, corrida):
     novo, antes = preparar_videos(j, trabalho)
     env = jornada.ambiente_da_corrida(corrida)
     j.comando("entregar-antes-da-pagina", [jornada.PYTHON, "-m", "scripts.video", "entregar", str(novo)], cwd=trabalho, env=env, esperado=(1, 2))
-    aberto = j.comando("revisar", [jornada.PYTHON, "-m", "scripts.video", "revisar", str(novo), "--antes", str(antes), "--palavras", str(trabalho / "ouvido.json")], cwd=trabalho, env=env, timeout=180)
+    aberto = j.comando("revisar", [jornada.PYTHON, "-m", "scripts.video", "revisar", str(novo), "--antes", str(antes), "--notas", str(trabalho / "feedback-dono-parte-1-v1-2012.md"), "--ia", str(trabalho / "ia.json"), "--palavras", str(trabalho / "ouvido.json")], cwd=trabalho, env=env, timeout=180)
     sessao = sessao_do_lavish(aberto.stdout)
     j.exigir(sessao, "o revisar abriu uma sessão no Lavish próprio", aberto.stdout[-300:])
     url = f"http://127.0.0.1:{corrida['portas']['lavish']}/session/{sessao}"
@@ -117,11 +146,15 @@ def revisar(j, corrida):
         pagina.wait_for_timeout(2500)
         j.foto(pagina, "depois-do-envio")
         j.exigir(not quadro.locator("#nao-enviadas").is_visible(), "o selo some depois do Send notes")
+        decidir_levadas(j, pagina, quadro)
+        quadro.click("#enviar")
+        pagina.wait_for_timeout(2500)
         navegador.close()
     enviados = pedidos_enviados(corrida, "video-review")
     j.efeito("pedidos_no_state_json", [{"arquivo": a, "inicio": p.get("prompt", "")[:300]} for a, p in enviados])
     texto = enviados[-1][1].get("prompt", "") if enviados else ""
     j.exigir(enviados and "nota da prova verify-video" in texto and "parte-1-v2.webm" in texto, "o state.json do Lavish guarda a nota enviada com o nome do vídeo", texto[:200])
+    j.exigir("carried from v1 (was 0:04.00 there), kept as still wrong" in texto and "IA note, confirmed by the owner" in texto and "nota velha de trecho cortado" not in texto, "o pedido leva a nota velha marcada ainda errada e a da IA confirmada, e não a que não coube", texto[-900:])
     guardado = j.comando("revisar-guardar", [jornada.PYTHON, "-m", "scripts.video", "revisar", str(novo), "--guardar"], cwd=trabalho, env=env)
     arquivos = sorted((Path(corrida["raiz"]) / "video-dados" / "retro-respostas").glob("feedback-dono-parte-1-v2-*.md"))
     j.exigir(arquivos and "nota da prova verify-video" in arquivos[-1].read_text(encoding="utf-8"), "o --guardar gravou o feedback-dono na pasta de dados da corrida", guardado.stdout[-200:])
