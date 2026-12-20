@@ -5,6 +5,7 @@ import re
 import sys
 from pathlib import Path
 
+from scripts.video.conferir import entradas
 from scripts.video.revisar import padrao
 
 DADOS = re.compile(r'<script type="application/json" id="dados">(.*?)</script>', re.S)
@@ -32,6 +33,21 @@ def problemas_das_notas(video, antes, nome):
     return [f"as notas da página ({nome}) não são as do dono sobre {antes.name if antes is not None else video.name} (--notas {esperado}*.md)"]
 
 
+def entradas_ignoradas(video, dados, raiz=None):
+    raiz = raiz or video.parent
+    parte = raiz / "partes" / f"{video.stem}.json"
+    achadas = []
+    for item in (dados.get("conferir") or {}).get("sem_entrada", []):
+        arquivo = entradas.existente(raiz, parte, item["campo"])
+        achadas.append((item["campo"], item["texto"], arquivo))
+    return [a for a in achadas if a[2]]
+
+
+def avisos_de_entrada(video, dados):
+    achados = (dados.get("conferir") or {}).get("sem_entrada", [])
+    return [f"{i['texto']} (a entrada não existe em lugar nenhum; fica sem medir)" for i in achados if not entradas.existente(video.parent, video.parent / "partes" / f"{video.stem}.json", i["campo"])]
+
+
 def problemas_da_pagina(video, dados, pasta):
     achados = []
     if dados.get("arquivo") != video.name or not mesmo_arquivo(video, pasta / dados.get("video", {}).get("src", "?")):
@@ -43,8 +59,7 @@ def problemas_da_pagina(video, dados, pasta):
         achados.append("a página abriu sem as notas que o dono mandou na versão anterior (--notas)")
     if not dados.get("conferir"):
         achados.append(f"a página não mostra o conferir deste vídeo: rode python -m scripts.video conferir {video} --saida {video.parent / 'trabalho' / video.stem / 'conferir.json'} e gere a página de novo")
-    for nao_medido in (dados.get("conferir") or {}).get("sem_entrada", []):
-        achados.append(f"o conferir deixou um check sem medir por falta de entrada ({nao_medido}): passe a entrada (--prosodia, --soltas, --aprovado) e rode o conferir de novo")
+    achados += [f"o conferir deixou um check sem medir ({texto}) e a entrada existe ({arquivo}): rode o conferir de novo para usá-la" for _, texto, arquivo in entradas_ignoradas(video, dados)]
     achados += problemas_das_notas(video, antes, dados.get("notas_arquivo"))
     return achados
 
@@ -66,12 +81,23 @@ def problemas(video, raiz="."):
     return [f"{p}; rode: {padrao.comando(video)}" for p in problemas_da_pagina(video, dados, pasta)]
 
 
+def avisos(video, raiz="."):
+    video = Path(video)
+    try:
+        dados = dados_da_pagina((Path(raiz) / ".lavish" / f"revisar-{video.stem}" / "index.html").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    return avisos_de_entrada(video, dados) if isinstance(dados, dict) else []
+
+
 def main(argv):
     p = argparse.ArgumentParser(prog=USO, description="Confere que a versão nova tem a página revisar certa antes de ir ao dono")
     p.add_argument("video", help="o mp4 da versão que vai ao dono")
     p.add_argument("--raiz", default=".", help="a pasta que tem o .lavish/ (padrão: a atual)")
     args = p.parse_args(argv)
     achados = problemas(args.video, args.raiz)
+    for aviso in avisos(args.video, args.raiz):
+        sys.stderr.write(f"entregar: aviso: {aviso}\n")
     for achado in achados:
         sys.stderr.write(f"entregar: {achado}\n")
     if achados:

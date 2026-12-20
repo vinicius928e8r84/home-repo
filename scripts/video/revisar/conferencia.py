@@ -22,7 +22,12 @@ def falhas_de(dados, caminho):
 
 
 def sem_entrada_de(dados):
-    return [f"{i.get('nome', '')}: {i.get('texto', '')}" for i in dados["itens"] if isinstance(i, dict) and i.get("estado") == SEM and ENTRADA.search(str(i.get("texto", "")))]
+    achados = []
+    for i in dados["itens"]:
+        casou = ENTRADA.search(str(i.get("texto", ""))) if isinstance(i, dict) and i.get("estado") == SEM else None
+        if casou:
+            achados.append({"campo": casou.group(1), "texto": f"{i.get('nome', '')}: {i.get('texto', '')}"})
+    return achados
 
 
 def _mais_velho(caminho, video):
