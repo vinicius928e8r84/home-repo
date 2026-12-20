@@ -34,12 +34,35 @@ class Texto(unittest.TestCase):
         self.assertTrue(candidatas_texto.fecha_a_frase(previstas, ["not", "the", "factory"]))
         self.assertFalse(candidatas_texto.fecha_a_frase(previstas, ["the", "prompt", "is"]))
 
+    def test_homofono_do_arquivo_de_termos_vale_pela_palavra_do_roteiro(self):
+        vocab = candidatas_texto.Vocabulario(["I have Claude Code running in the repo."])
+        self.assertEqual(vocab.formas_ditas(fala("I have cloud code running in the ripple", 0)), vocab.frases[0])
+
+    def test_homofono_so_vale_quando_a_frase_tem_a_palavra(self):
+        vocab = candidatas_texto.Vocabulario(["The sky is dark today."])
+        self.assertEqual(vocab.parecida("cloud"), "cloud")
+
+    def test_ultima_palavra_trocada_ainda_fecha_a_ideia(self):
+        previstas = ["so", "i", "just", "cut", "to", "the", "answer"]
+        self.assertTrue(candidatas_texto.fecha_a_frase(previstas, ["so", "i", "just", "cut", "to", "the", "end"]))
+        self.assertFalse(candidatas_texto.fecha_a_frase(previstas, ["so", "i", "just", "cut"]))
+
+    def test_frase_curta_nao_ganha_folga_no_fim(self):
+        self.assertFalse(candidatas_texto.fecha_a_frase(["look", "at", "this"], ["look", "at"]))
+
     def test_cobertura_pesa_palavra_rara_mais_que_funcional(self):
         vocab = candidatas_texto.Vocabulario([f["frase"] for f in FRASES])
         previstas = vocab.frases[1]
         com_raras = candidatas_texto.cobertura(vocab, previstas, ["prompt", "factory"])
         com_funcionais = candidatas_texto.cobertura(vocab, previstas, ["the", "is", "not"])
         self.assertGreater(com_raras, com_funcionais)
+
+
+class Estado(unittest.TestCase):
+    def test_tentativa_incompleta_vai_para_ouvir_e_nunca_para_descartar(self):
+        resultado = candidatas.encontrar(FRASES, fala("brakes keep the garbage out of the repository", 5) + fala("brakes keep the garbage out", 30))
+        estados = {t["estado"] for c in resultado["cenas"] for t in c["tentativas"]}
+        self.assertEqual(estados, {"boa", "ouvir"})
 
 
 class Encontrar(unittest.TestCase):
