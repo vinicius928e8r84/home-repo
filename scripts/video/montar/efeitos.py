@@ -46,7 +46,7 @@ def aplicar(P, segs, mix, voz):
     ref = nivel_da_voz(v) * P.pd.som.voz_no_mix
     de = lambda db: ref * 10 ** (db / 20)
     abre = _som("open_003.wav", sr) * ef.abre
-    papel = gerar_papel(sr) * ef.papel
+    papel = gerar_papel(sr)[:, 0] * ef.papel
     cena = np.zeros(max(len(abre), len(papel)), dtype=np.float32)
     cena[:len(abre)] += abre
     cena[:len(papel)] += papel

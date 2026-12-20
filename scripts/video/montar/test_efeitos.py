@@ -1,4 +1,5 @@
 import unittest
+import unittest.mock
 from types import SimpleNamespace
 
 import numpy as np
@@ -62,7 +63,7 @@ class SomAFim(unittest.TestCase):
         voz = np.full(10000, 0.1, dtype=np.float32)
         sons = {"open_003.wav": np.ones(50, dtype=np.float32), "scratch_002.wav": np.full(20, 0.5, dtype=np.float32), "drop_002.wav": np.full(20, -0.5, dtype=np.float32)}
         with mock.patch.object(efeitos, "_som", side_effect=lambda nome, sr: sons[nome]), \
-                mock.patch.object(efeitos, "gerar_papel", return_value=np.zeros(10, dtype=np.float32)), \
+                mock.patch.object(efeitos, "gerar_papel", return_value=np.zeros((10, 2), dtype=np.float32)), \
                 mock.patch.object(efeitos, "inicio_das_cenas", return_value={1: 0.0, 2: 3.0, 3: 7.0}), \
                 mock.patch.object(efeitos, "saida", side_effect=lambda P, t: t):
             trocas, pecas = efeitos.aplicar(P, [], mix, (voz, pal))
@@ -74,6 +75,16 @@ class SomAFim(unittest.TestCase):
         self.assertEqual(float(mix[4000, 0]), 0.0)
         self.assertLess(float(mix[6000, 0]), 0.0)
         self.assertGreater(float(mix[8000, 0]), 0.0)
+
+    def test_papel_real_estereo_entra_no_efeito_de_cena(self):
+        ef = SimpleNamespace(cena_db=-20.0, cena_antes=0.0, abre=1.0, papel=1.0, peca_db=-20.0, peca_antes=0.0, intervalo=1.2)
+        P = SimpleNamespace(pd=SimpleNamespace(som=SimpleNamespace(efeitos=ef, voz_no_mix=1.0), quadro=SimpleNamespace(amostragem=1000)))
+        mix = np.zeros((6000, 2), dtype=np.float32)
+        with unittest.mock.patch.object(efeitos, "_som", return_value=np.ones(50, dtype=np.float32)), \
+                unittest.mock.patch.object(efeitos, "inicio_das_cenas", return_value={1: 0.0, 2: 3.0}), \
+                unittest.mock.patch.object(efeitos, "saida", side_effect=lambda P, t: t):
+            efeitos.aplicar(P, [], mix, (np.full(6000, 0.1, dtype=np.float32), []))
+        self.assertGreater(float(np.abs(mix[3000:3300]).max()), 0.0)
 
     def test_musica_sem_o_silencio_do_fim_e_com_limiar_inclusivo_so_acima(self):
         x = np.zeros((10, 2), dtype=np.float32)
