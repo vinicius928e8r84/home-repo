@@ -32,7 +32,7 @@ def cortes(linhas: list[str], maximo: int = MAXIMO) -> list[int]:
     melhor: dict[int, tuple[tuple[int, int], list[int]]] = {0: ((0, 0), [])}
     for fim in range(1, len(linhas) + 1):
         for inicio in range(fim):
-            if inicio not in melhor or sum(n[inicio:fim]) > maximo:
+            if inicio not in melhor or (sum(n[inicio:fim]) > maximo and fim - inicio > 1):
                 continue
             (partes, custo), lista = melhor[inicio]
             extra = custo_do_corte(itens[inicio - 1], itens[inicio]) if inicio else 0

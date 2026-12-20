@@ -56,3 +56,11 @@ class Divisao(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinhaSozinhaLonga(unittest.TestCase):
+    def test_linha_com_mais_de_14_palavras_vira_um_pedaco_sem_quebrar(self):
+        longa = " ".join(f"w{i}" for i in range(16))
+        self.assertEqual(divisao.cortes([longa, "and more"]), [1])
+        self.assertEqual(divisao.cortes([longa]), [])
+
