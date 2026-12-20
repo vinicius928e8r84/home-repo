@@ -24,6 +24,8 @@ def preparar(pasta):
     antes.write_bytes(b"velho")
     (Path(pasta) / "ouvido.json").write_text(PALAVRAS, encoding="utf-8")
     (Path(pasta) / "notas.md").write_text(NOTAS, encoding="utf-8")
+    for nome, corte in (("parte-1-v4", "00:10.00 – 07:03.70"), ("parte-1-v5", "00:20.00 – 07:13.70")):
+        (Path(pasta) / f"{nome}-lista-de-cortes.md").write_text(f"| 1 | 1 | `/o/a.mp4` | {corte} | 00:00.00 | mapa | 100% | `.` | oi |\n", encoding="utf-8")
     return video, antes
 
 
@@ -59,8 +61,9 @@ class Gerar(unittest.TestCase):
         dados = dados_da(html)
         self.assertEqual(dados["video"]["src"], "video.mp4")
         self.assertEqual(dados["antes"], {"src": "antes.mp4", "arquivo": "parte-1-v4.mp4"})
-        self.assertEqual([(n["t"], n["kind"]) for n in dados["notas"]], [(18, "fix"), (None, "taste")])
-        self.assertEqual([(n["de"], n["video"]) for n in dados["notas"]], [("v4", "old"), ("v4", "new")])
+        self.assertEqual([(n["t"], n["kind"]) for n in dados["notas"]], [(8, "fix"), (None, "taste")])
+        self.assertEqual([(n["de"], n["video"]) for n in dados["notas"]], [("v4", "new"), ("v4", "new")])
+        self.assertEqual([(n["antes"], n["t"]) for n in dados["notas"]][0], (18, 8))
         self.assertIsNone(dados["conferir"])
         self.assertIn("conferir: nenhum relatório", texto)
         self.assertNotIn("</script>\"", html)
