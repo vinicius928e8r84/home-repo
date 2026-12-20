@@ -1,9 +1,8 @@
 import os
-import wave
 
 import numpy as np
 
-from scripts.video import transcricao
+from scripts.video import transcricao, transcricao_trechos
 from scripts.video.conferir import sincronia
 from scripts.video.conferir.base import LIMITES
 from scripts.video.conferir.cortes import pecas_no_video
@@ -77,14 +76,6 @@ def trechos_a_refazer(pecas, caem):
     return trechos
 
 
-def gravar_trecho(destino, voz, ini, fim):
-    with wave.open(destino, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(TAXA)
-        w.writeframes((voz[int(ini * TAXA):int(fim * TAXA)] * 32768).astype(np.int16).tobytes())
-
-
 def ditas_pela_fonte(P, wav, pasta, carregar_motor):
     try:
         pecas = pecas_no_video(P)
@@ -100,6 +91,6 @@ def ditas_pela_fonte(P, wav, pasta, carregar_motor):
     for ini, fim in trechos_a_refazer(pecas, caem):
         motor = motor or carregar_motor()
         parcial = os.path.join(pasta, f"peca-{int(ini * 1000)}.wav")
-        gravar_trecho(parcial, voz, ini, fim)
+        transcricao_trechos.gravar_wav(parcial, voz[int(ini * TAXA):int(fim * TAXA)])
         ditas += transcricao.transcrever(motor, parcial, ini)
     return sorted(ditas, key=lambda p: p["inicio"])

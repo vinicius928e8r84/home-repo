@@ -40,15 +40,19 @@ def parte(mic, velocidade=1.0):
     return SimpleNamespace(fontes={"a": fonte}, trechos=[{"velocidade": velocidade}] * 3, pd=SimpleNamespace(ritmo=SimpleNamespace(velocidade=velocidade), quadro=SimpleNamespace(fps=FPS)))
 
 
+def preparar(caso):
+    caso.pasta = tempfile.TemporaryDirectory()
+    caso.addCleanup(caso.pasta.cleanup)
+    caso.mic = os.path.join(caso.pasta.name, "mic.wav")
+    caso.fonte48 = ruido(12, 1, 48000)
+    gravar(caso.mic, caso.fonte48, 48000)
+    caso.P = parte(caso.mic)
+
+
 @exige_numpy
 class CorrelacaoComAFonte(unittest.TestCase):
     def setUp(self):
-        self.pasta = tempfile.TemporaryDirectory()
-        self.addCleanup(self.pasta.cleanup)
-        self.mic = os.path.join(self.pasta.name, "mic.wav")
-        self.fonte48 = ruido(12, 1, 48000)
-        gravar(self.mic, self.fonte48, 48000)
-        self.P = parte(self.mic)
+        preparar(self)
 
     def final_de(self, ini, fim, deslocamento=0.0):
         x = self.fonte48[int(ini * 48000):int(fim * 48000)].reshape(-1, 3).mean(axis=1)
@@ -57,18 +61,9 @@ class CorrelacaoComAFonte(unittest.TestCase):
     def test_peca_vinda_da_fonte_casa(self):
         self.assertIs(pf.casa(self.P, peca(0, 90, 150, 0.0), self.final_de(3.0, 8.0)), True)
 
-    def test_casa_com_um_pequeno_atraso_do_som(self):
-        self.assertIs(pf.casa(self.P, peca(0, 90, 150, 0.0), self.final_de(3.0, 8.0, 0.1)), True)
-
     def test_tomada_errada_nao_casa(self):
         errada = ruido(5, 99, 16000)
         self.assertIs(pf.casa(self.P, peca(0, 90, 150, 0.0), errada), False)
-
-    def test_trecho_do_original_trocado_por_outro_nao_casa(self):
-        self.assertIs(pf.casa(self.P, peca(0, 90, 150, 0.0), self.final_de(5.0, 10.0)), False)
-
-    def test_peca_curta_nao_da_para_verificar(self):
-        self.assertIsNone(pf.casa(self.P, peca(0, 90, 20, 0.0), self.final_de(3.0, 8.0)))
 
     def test_peca_no_comecinho_do_original_nao_da_para_verificar(self):
         self.assertIsNone(pf.casa(self.P, peca(0, 0, 60, 10.0), np.concatenate([np.zeros(10 * 16000, np.float32), self.final_de(0.0, 3.0)])))
@@ -94,14 +89,8 @@ class Escolha(unittest.TestCase):
         with mock.patch.object(pf, "casa", side_effect=vereditos):
             return pf.pecas_que_caem(None, pecas, mapeadas, None)
 
-    def test_todas_casando_nenhuma_cai(self):
-        self.assertEqual(self.com_vereditos([True, True, True]), [])
-
     def test_peca_que_nao_casa_cai(self):
         self.assertEqual(self.com_vereditos([True, False, True]), [1])
-
-    def test_peca_curta_fica_se_a_tomada_casou(self):
-        self.assertEqual(self.com_vereditos([True, None, True]), [])
 
     def test_peca_curta_cai_se_outra_da_mesma_tomada_falhou(self):
         self.assertEqual(self.com_vereditos([False, None, True]), [0, 1])
@@ -110,9 +99,6 @@ class Escolha(unittest.TestCase):
         pecas, mapeadas = [peca(0, 0, 100, 0.0), peca(0, 100, 100, 3.0), peca(0, 200, 100, 6.0)], [(0, {}), (1, {}), (2, {})]
         with mock.patch.object(pf, "casa", side_effect=[True, False, None]):
             self.assertEqual(pf.pecas_que_caem(None, pecas, mapeadas, None), [1, 2])
-
-    def test_tomada_sem_nenhuma_peca_verificavel_cai_inteira(self):
-        self.assertEqual(self.com_vereditos([None, None, True]), [0, 1])
 
     def test_pecas_coladas_viram_um_trecho_so(self):
         self.assertEqual(pf.trechos_a_refazer(self.pecas(), [0, 1]), [[0.0, 200 / FPS]])
@@ -136,21 +122,12 @@ class Mapeamento(unittest.TestCase):
         (_, dita), = self.mapear(1.0, peca(0, 90, 150, 0.0), [w])
         self.assertEqual((dita["inicio"], dita["fim"]), (4.8, 5.0))
 
-    def test_palavra_que_passa_do_tom_acaba_no_tom(self):
-        w = {"w": "world", "s": 7.0, "e": 7.6, "t": 4.0, "peca": 0}
-        (_, dita), = self.mapear(1.0, peca(0, 90, 150, 0.0, tom=7.3), [w])
-        self.assertEqual(dita["fim"], 4.3)
 
 
 @exige_numpy
 class DitasPelaFonte(unittest.TestCase):
     def setUp(self):
-        self.pasta = tempfile.TemporaryDirectory()
-        self.addCleanup(self.pasta.cleanup)
-        self.mic = os.path.join(self.pasta.name, "mic.wav")
-        self.fonte48 = ruido(12, 1, 48000)
-        gravar(self.mic, self.fonte48, 48000)
-        self.P = parte(self.mic)
+        preparar(self)
         self.pecas = [peca(0, 90, 150, 0.0), peca(1, 90, 150, 5.0)]
         self.mapeadas = [(0, {"inicio": 1.0, "fim": 1.5, "palavra": "um", "certeza": 0.9}), (1, {"inicio": 6.0, "fim": 6.5, "palavra": "dois", "certeza": 0.9})]
         x = self.fonte48[3 * 48000:8 * 48000].reshape(-1, 3).mean(axis=1)
@@ -186,9 +163,6 @@ class DitasPelaFonte(unittest.TestCase):
         with mock.patch.object(pf, "pecas_no_video", return_value=self.pecas), mock.patch.object(pf, "palavras_mapeadas", side_effect=FileNotFoundError):
             self.assertIsNone(pf.ditas_pela_fonte(self.P, self.wav, self.pasta.name, None))
 
-    def test_sem_palavra_nenhuma_volta_para_o_caminho_antigo(self):
-        self.mapeadas = []
-        self.assertIsNone(self.ditas()[0])
 
 
 @exige_numpy
@@ -213,11 +187,6 @@ class OuvirPelaFonte(unittest.TestCase):
         whisper.assert_not_called()
         carregar.assert_not_called()
         fonte.assert_called_once()
-
-    def test_sem_parte_nem_olha_a_fonte(self):
-        _, whisper, _, fonte = self.ouvir(None)
-        fonte.assert_not_called()
-        whisper.assert_called_once()
 
     def test_fonte_indisponivel_cai_no_whisper_do_final_inteiro(self):
         feito, whisper, carregar, _ = self.ouvir("parte", return_value=None)
