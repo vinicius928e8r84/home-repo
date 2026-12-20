@@ -212,7 +212,7 @@ class Montagem(unittest.TestCase):
             camada.save(raiz / "mapa" / passo["arquivo"])
         (raiz / "mapa" / "p2-c9.html").write_text("<script>\nconst CENA = " + json.dumps({"chave": "p2-c9", "passos": passos}) + ";\n</script>", "utf-8")
         (raiz / "kit.json").write_text(json.dumps(base), "utf-8")
-        return ["--saida", str(raiz / "saida"), "--treino", str(treino), "--mapa", str(raiz / "mapa"), "--kit", str(raiz / "kit.json")]
+        return ["--saida", str(raiz / "saida"), "--treino", str(treino), "--mapa", str(raiz / "mapa"), "--kit", str(raiz / "kit.json"), "--quadros", str(raiz / "quadros")]
 
     def test_montar_escreve_a_pagina_os_dados_e_so_os_audios_dos_termos(self):
         base = {"bloco": "D", "treino": "https://treino/", "ritmo_ppm": 160, "focos": [], "classes": [{"n": 2, "nome": "Ligação", "como": "arco", "exemplo": "back_in"}], "cenas": [cena_do_kit(figura="mapa")]}

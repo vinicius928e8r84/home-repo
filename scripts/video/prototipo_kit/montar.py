@@ -22,6 +22,7 @@ MAPA = Path("/tmp/protos-web/mapas-todas/record")
 TELA = (1920, 1080)
 FUNDO_DO_MAPA = "#0c0c0c"
 SAIDA = Path("/tmp/protos-web/kit-bloco-d")
+QUADROS = Path("/home/factory/video-dados/mapas-estilo-astra/p2/quadros")
 VOZ_DO_KIT = Path("/home/factory/video-dados/kit-voz")
 FONTES = ("fraunces-latin-wght-normal.woff2", "inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2")
 PALAVRAS_POR_LINHA = 5
@@ -242,11 +243,42 @@ def kit(base: dict, treino: dict, tentativas: list[dict], mapas: dict[int, dict]
     return saida
 
 
-def montar(saida: Path, treino: Path, mapa: Path, base: Path) -> dict:
+def ler_quadros(pasta: Path) -> dict[int, dict]:
+    indice = pasta / "quadros.json"
+    if not indice.is_file():
+        return {}
+    achados = {}
+    for chave, cena in json.loads(indice.read_text("utf-8")).items():
+        for quadro in cena["quadros"]:
+            if not (pasta / quadro["arquivo"]).is_file():
+                raise KitInvalido(f"cena {chave}: falta o quadro {quadro['arquivo']} em {pasta}")
+        achados[int(chave)] = cena
+    return achados
+
+
+def juntar_quadros(pronto: dict, pasta: Path | None) -> None:
+    achados = ler_quadros(pasta) if pasta else {}
+    for cena in pronto["cenas"]:
+        if cena["cena"] in achados:
+            cena["quadros"] = achados.pop(cena["cena"])["quadros"]
+    pronto["so_quadros"] = [{"cena": n, "titulo": c["nome"], "quadros": c["quadros"]} for n, c in sorted(achados.items())]
+
+
+def copiar_quadros(pronto: dict, pasta: Path | None, saida: Path) -> None:
+    for cena in [*pronto["cenas"], *pronto["so_quadros"]]:
+        for quadro in cena.get("quadros", []):
+            destino = saida / "quadros" / quadro["arquivo"]
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(pasta / quadro["arquivo"], destino)
+
+
+def montar(saida: Path, treino: Path, mapas_e_quadros: tuple[Path, Path | None], base: Path) -> dict:
+    mapa, quadros = mapas_e_quadros
     tentativas = [json.loads(linha) for linha in (treino / "tentativas.jsonl").read_text("utf-8").splitlines() if linha.strip()]
     mapas = pecas_do_mapa(mapa)
     pronto = kit(ler_kit(base), json.loads((treino / "dados.json").read_text("utf-8")), tentativas, mapas)
-    for pasta in ("fontes", "voz", "mapa"):
+    juntar_quadros(pronto, quadros)
+    for pasta in ("fontes", "voz", "mapa", "quadros"):
         (saida / pasta).mkdir(parents=True, exist_ok=True)
     for arquivo in (AQUI / "web").iterdir():
         shutil.copyfile(arquivo, saida / arquivo.name)
@@ -258,6 +290,7 @@ def montar(saida: Path, treino: Path, mapa: Path, base: Path) -> dict:
             shutil.copyfile(origem if origem.exists() else VOZ_DO_KIT / Path(termo["audio"]).name, saida / termo["audio"])
         if "mapa" in cena:
             (saida / cena["mapa"]["imagem"]).write_bytes(mapas[cena["cena"]]["imagem"])
+    copiar_quadros(pronto, quadros, saida)
     texto = json.dumps(pronto, ensure_ascii=False, separators=(",", ":"))
     (saida / "dados.js").write_text(f"window.KIT = {texto};\n", "utf-8")
     listas = [{k: c[k] for k in ("cena", "titulo", "cobrir")} for c in pronto["cenas"]]
@@ -271,9 +304,10 @@ def main(args: list[str] | None = None) -> int:
     leitor.add_argument("--treino", type=Path, default=TREINO)
     leitor.add_argument("--mapa", type=Path, default=MAPA)
     leitor.add_argument("--kit", type=Path, default=AQUI / "bloco_d.json")
+    leitor.add_argument("--quadros", type=Path, default=QUADROS, help="pasta de `render.py --quadros` do Astra; sem ela o kit mostra o mapa do tldraw")
     opcoes = leitor.parse_args(args)
     try:
-        pronto = montar(opcoes.saida, opcoes.treino, opcoes.mapa, opcoes.kit)
+        pronto = montar(opcoes.saida, opcoes.treino, (opcoes.mapa, opcoes.quadros), opcoes.kit)
     except (KitInvalido, marcas.MarcaInvalida, OSError) as erro:
         sys.stderr.write(f"kit não montado: {erro}\n")
         return 1
