@@ -92,6 +92,11 @@ def opcoes_do(args, mapa, principal):
     return principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais)
 
 
+def avisar_das_experimentais(op, escrever):
+    if not op.experimentais and not op.fase:
+        escrever("conferir: as travas experimentais não rodaram; depois da entrega, rode de novo com --experimentais", sys.stderr)
+
+
 def comando(args, escrever):
     desde = sum(os.times()[:4])
     from scripts.video.conferir import entradas, medicao, principal
@@ -123,7 +128,6 @@ def comando(args, escrever):
     if args.saida:
         principal.gravar(rel, args.video, args.saida)
     escrever(texto, sys.stdout)
-    if not op.experimentais and not op.fase:
-        escrever("conferir: as travas experimentais não rodaram; depois da entrega, rode de novo com --experimentais", sys.stderr)
+    avisar_das_experimentais(op, escrever)
     estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), medicao.Processo(bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde))
     return estourou or (1 if rel.falhas() else 0)
