@@ -193,6 +193,10 @@ class Agenda(unittest.TestCase):
         feitos, _, _ = rodar(paralelo_plano.planejar(TUDO), 3, codigos={"leves": 1})
         self.assertIn("leves", feitos)
 
+    def test_codigo_3_de_orcamento_estourado_nao_aborta_e_deixa_as_medidas_chegarem(self):
+        feitos, _, _ = rodar(paralelo_plano.planejar(TUDO), 3, codigos={"leves": 3})
+        self.assertIn("leves", feitos)
+
     def test_dependencia_que_nunca_chega_nao_trava_para_sempre(self):
         orfao = paralelo_plano.Job("x", ("som",), "imagem", deps=("nao-existe",))
         with self.assertRaises(ErroDeConferencia):

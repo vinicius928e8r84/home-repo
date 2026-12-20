@@ -219,7 +219,7 @@ class Agenda:
                 continue
             del self.rodando[nome]
             self.feitos[nome] = h
-            if codigo not in (0, 1):
+            if codigo not in (0, 1, medicao.SAIDA_ESTOUROU):
                 abortar(self.rodando)
                 raise ErroDeConferencia(f"o grupo {grupos_de(job)} ({nome}) {motivo(codigo, h, job)}: {' '.join(h.ultimas_linhas())}")
 
