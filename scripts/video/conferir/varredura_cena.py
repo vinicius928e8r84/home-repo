@@ -1,3 +1,4 @@
+import functools
 import json
 import os
 import tempfile
@@ -51,7 +52,7 @@ def varrer(c, janelas, pasta, assinatura):
         trecho = (round(cena["ini"] * taxa), None if cena["fim"] is None else round(cena["fim"] * taxa))
         recorte = recorte_das_janelas(janelas, cena)
         chave = cache.chave((), ("varredura-cena", cena["chave"], recorte, assinatura))
-        total, achados, s = lembrar_cena(pasta, chave, lambda: medir_cena(c.video, recorte, trecho))
+        total, achados, s = lembrar_cena(pasta, chave, functools.partial(medir_cena, c.video, recorte, trecho))
         v.total += total
         for i, (k, nivel, regioes, vistos, seta) in enumerate(achados):
             v.juntar(k, {"s": s[i], "nivel": nivel, "regioes": regioes, "vistos": vistos, "seta": seta})
