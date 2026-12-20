@@ -2,7 +2,7 @@
   "padrao": {"cpu_s": 30, "pico_mb": 700},
   "total": {"cpu_s": 3600},
   "checagens": {
-    "varredura do mapa": {"cpu_s": 1000, "pico_mb": 820, "motivo": "decodifica o vídeo inteiro em cinza 1920x1080 a 10 quadros por segundo e mede cada quadro de mapa; medido na parte 1 v4 (414 s): 783 s de CPU, pico de 267 MB; parte 1 inteira (v7, 377 s): pico de 649 MB (+25%)"},
+    "varredura do mapa": {"cpu_s": 1000, "pico_mb": 1400, "motivo": "decodifica o vídeo inteiro em cinza 1920x1080 a 10 quadros por segundo e mede cada quadro de mapa; medido na parte 1 v4 (414 s): 783 s de CPU, pico de 267 MB; parte 1 inteira (v7, 377 s): pico de 649 a 1087 MB conforme a carga (+25%)"},
     "passada_parte.conferir_passadas": {"cpu_s": 330, "pico_mb": 850, "motivo": "pede ao ffmpeg os quadros de cada emenda do vídeo todo (rosto do lado e enquadramento); medido na parte 1 v4: 256 s de CPU, pico de 667 MB"},
     "sincronia.conferir_sincronia": {"cpu_s": 150, "pico_mb": 950, "motivo": "decodifica a faixa da boca e o som de cada trecho para achar o atraso; medido na parte 1 v4: 111 s de CPU, pico de 766 MB"},
     "som.conferir_volume": {"cpu_s": 45, "motivo": "ebur128 do arquivo inteiro; medido na parte 1 inteira: 27 a 35,6 s de CPU conforme a carga da VPS (+25%)"},
