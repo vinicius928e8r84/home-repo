@@ -48,7 +48,7 @@ class Varredura:
             self.setas.append((k, medido["seta"]))
 
     def resultado(self):
-        return {"taxa": self.taxa, "quadros": self.total, "de_mapa": self.de_mapa, "fundo": fundo.ligar(self.por_quadro, self.taxa), "fantasmas": self.fantasmas.fim(), "setas": self.setas}
+        return {"taxa": self.taxa, "quadros": self.total, "de_mapa": self.de_mapa, "fundo": fundo.ligar(self.por_quadro, self.taxa), "fantasmas": self.fantasmas.fim(), "piscadas": self.fantasmas.piscadas(), "setas": self.setas}
 
 
 def varrer(video, janelas=None, pedacos=1, pasta=""):
