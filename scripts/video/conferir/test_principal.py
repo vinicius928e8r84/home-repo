@@ -77,3 +77,8 @@ class RodadaDasExperimentais(unittest.TestCase):
 
     def test_sem_opcoes_vale_o_padrao(self):
         self.assertEqual(principal.checar(SimpleNamespace(), lambda: 1, trava=None), 1)
+
+    def test_o_fim_de_take_so_roda_na_rodada_das_experimentais(self):
+        trava = principal.SO_AVISO[0]
+        self.assertEqual(self.rodar(False, trava, False), (None, 0))
+        self.assertEqual(self.rodar(True, trava, False), (7, 1))

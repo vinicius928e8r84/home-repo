@@ -11,6 +11,7 @@ from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
+SO_AVISO = (fim_de_take.TRAVA,)
 GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais")
 
 
@@ -38,7 +39,7 @@ def na_rodada_das_experimentais(c):
 
 
 def checar(c, fn, *args, trava=None):
-    if (trava is not None and regras.experimental(trava)) == na_rodada_das_experimentais(c):
+    if (trava is not None and (trava in SO_AVISO or regras.experimental(trava))) == na_rodada_das_experimentais(c):
         return medicao.checar(c, fn, *args)
     return None
 
@@ -116,7 +117,7 @@ def etapa_do_corte(c):
     checar(c, solta_parte.etapa_do_corte, c, trava=solta_parte.TRAVA)
     if c.quer("dono"):
         checar(c, recorte.conferir_recorte, c, trava=recorte.TRAVA)
-        checar(c, fim_de_take.conferir_fim_de_take, c)
+        checar(c, fim_de_take.conferir_fim_de_take, c, trava=fim_de_take.TRAVA)
     if c.quer("regras") or c.quer("estilo"):
         im = c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
         if c.parte is not None:

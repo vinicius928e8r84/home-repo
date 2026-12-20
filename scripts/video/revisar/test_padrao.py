@@ -372,8 +372,21 @@ class Entregar(Base):
         with contextlib.redirect_stderr(erro):
             self.assertEqual(cli.main(["entregar", str(video), "--raiz", str(self.raiz)]), 1)
         self.gerar(video, antes, notas_)
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(entrega, "disparar_experimentais") as dispara:
             self.assertEqual(cli.main(["entregar", str(video), "--raiz", str(self.raiz)]), 0)
+            self.assertEqual(cli.main(["entregar", str(video), "--raiz", str(self.raiz), "--sem-experimentais"]), 0)
+        self.assertEqual(dispara.call_count, 1)
+
+    def test_a_entrega_dispara_a_rodada_das_experimentais_ao_lado_do_conferir_json(self):
+        video = self.raiz / "parte-1-v2.mp4"
+        with mock.patch.object(entrega.subprocess, "Popen") as popen:
+            entrega.disparar_experimentais(video, self.raiz)
+        comando = popen.call_args.args[0]
+        self.assertEqual(comando[:3], ["nice", "-n", "19"])
+        self.assertIn("--experimentais", comando)
+        pasta = self.raiz / "trabalho" / "parte-1-v2"
+        self.assertEqual(comando[comando.index("--saida") + 1], str(pasta / "conferir-experimentais.json"))
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
 
 if __name__ == "__main__":

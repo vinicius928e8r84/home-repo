@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -90,10 +91,28 @@ def avisos(video, raiz="."):
     return avisos_de_entrada(video, dados) if isinstance(dados, dict) else []
 
 
+def comando_das_experimentais(video, raiz="."):
+    video = Path(video)
+    pasta = video.parent / "trabalho" / video.stem
+    parte = Path(raiz) / "partes" / f"{video.stem}.json"
+    comando = ["nice", "-n", "19", sys.executable, "-m", "scripts.video", "conferir", str(video), "--experimentais", "--raiz", str(raiz),
+               "--saida", str(pasta / "conferir-experimentais.json"), "--relatorio", str(pasta / "conferir-experimentais.md")]
+    return comando + (["--parte", str(parte)] if parte.is_file() else [])
+
+
+def disparar_experimentais(video, raiz="."):
+    comando = comando_das_experimentais(video, raiz)
+    pasta = Path(comando[comando.index("--saida") + 1]).parent
+    pasta.mkdir(parents=True, exist_ok=True)
+    with open(pasta / "conferir-experimentais.log", "w", encoding="utf-8") as log:
+        return subprocess.Popen(comando, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+
+
 def main(argv):
     p = argparse.ArgumentParser(prog=USO, description="Confere que a versão nova tem a página revisar certa antes de ir ao dono")
     p.add_argument("video", help="o mp4 da versão que vai ao dono")
     p.add_argument("--raiz", default=".", help="a pasta que tem o .lavish/ (padrão: a atual)")
+    p.add_argument("--sem-experimentais", action="store_true", help="não dispara a rodada das travas experimentais em segundo plano")
     args = p.parse_args(argv)
     achados = problemas(args.video, args.raiz)
     for aviso in avisos(args.video, args.raiz):
@@ -103,4 +122,7 @@ def main(argv):
     if achados:
         return 1
     sys.stdout.write(f"entregar: {Path(args.video).name} tem a página revisar certa; abra-a no servidor do chief e avise o dono\n")
+    if not args.sem_experimentais:
+        disparar_experimentais(args.video, args.raiz)
+        sys.stdout.write("entregar: a rodada das travas experimentais corre em segundo plano (nice 19); o resultado fica em trabalho/<versão>/conferir-experimentais.md\n")
     return 0
