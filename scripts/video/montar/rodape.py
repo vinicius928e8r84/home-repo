@@ -97,11 +97,15 @@ def etiquetas(P, ini_das_cenas, saida):
     for n, c in enumerate(sorted(ini_das_cenas)):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
             continue
-        if et.modo != "assinatura" and titulo_do_mapa_na_tela(P, c, P.cenas[c]["nome"]):
+        if et.modo == "caixa" and titulo_do_mapa_na_tela(P, c, P.cenas[c]["nome"]):
             dizer(f"rodape de capitulo: cena {c} sem rodape, o titulo do mapa na tela ja diz \"{P.cenas[c]['nome']}\"")
             continue
         t = saida(P, ini_das_cenas[c])
         texto = (f"{base + c:02d}", P.cenas[c]["nome"].capitalize())
+        if et.modo == "helium":
+            from scripts.video.montar import helium
+            ev += helium.eventos(P, (t + et.helium.entra_depois, t + et.helium.sai_depois), texto)
+            continue
         janela = (t + et.entra_depois, t + et.sai_depois)
         ev += assinatura(P, janela, texto) if et.modo == "assinatura" else eventos(P, janela, texto, lugar_do(P, c, texto))
     dizer(f"rodape de capitulo: {len(ev)} eventos, modo {et.modo}")
