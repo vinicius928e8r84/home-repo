@@ -96,6 +96,12 @@ function trocarVersao(pedida) {
   R.avisar('versao', versaoAtual);
 }
 
+function telaCheia() {
+  const app = doc.querySelector('.app');
+  const pedido = doc.fullscreenElement ? doc.exitFullscreen() : app.requestFullscreen();
+  pedido.catch(() => mostrarAviso('Lavish does not allow full screen inside its frame. Open ' + globalThis.location.href + ' in its own tab and press F there (notes made there are sent with Copy text).'));
+}
+
 function ligarVideo(video) {
   video.addEventListener('play', () => {
     mostrarAviso('');
@@ -121,6 +127,10 @@ function ligarPlayer() {
       });
     });
   }
+  R.el('tela-cheia').addEventListener('click', () => {
+    telaCheia();
+    R.el('tela-cheia').blur();
+  });
   R.el('tocar').addEventListener('click', () => {
     tocarOuPausar();
     R.el('tocar').blur();
@@ -137,6 +147,7 @@ R.player = {
   tocarOuPausar,
   andarQuadros,
   trocar: trocarVersao,
+  telaCheia,
   versao: () => versaoAtual,
   duracao: duracaoDoVideo,
   cenaEm,

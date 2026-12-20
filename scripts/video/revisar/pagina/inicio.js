@@ -19,6 +19,8 @@ function teclaDoVideo(evento) {
     '.': () => R.player.andarQuadros(1),
     n: () => R.editor.abrir(null),
     N: () => R.editor.abrir(null),
+    f: () => R.player.telaCheia(),
+    F: () => R.player.telaCheia(),
     o: () => R.player.trocar(),
     O: () => R.player.trocar(),
     Escape: () => R.editor.fechar(),
@@ -84,6 +86,7 @@ function comecar() {
   R.caixa.ligar();
   R.editor.ligar();
   R.lista.ligar();
+  R.levadas.ligar();
   R.envio.ligar();
   R.ouvir('salvo', mostrarSalvo);
   doc.addEventListener('keydown', aoTeclar);

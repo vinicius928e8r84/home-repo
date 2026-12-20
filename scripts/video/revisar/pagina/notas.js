@@ -60,8 +60,21 @@ function desfazer() {
   avisarMudanca();
 }
 
+function conta(nota) {
+  if (nota.ia) return nota.veredito === 'ok';
+  if (nota.de) return nota.veredito === 'errado';
+  return true;
+}
+
+function decidir(id, veredito) {
+  const nota = achar(id);
+  if (nota) por({ ...nota, veredito });
+}
+
 R.notas = {
   todas: () => lista,
+  contam: () => lista.filter(conta),
+  decidir,
   achar,
   por,
   tirar,
