@@ -171,3 +171,12 @@ class TestQuantos(unittest.TestCase):
             (Path(d) / "p.json").write_text("{}")
             with self.assertRaises(ErroDeMontagem):
                 montar("p.json", "final", [], {"raiz": d, "quantos": True})
+
+    def test_quantos_na_linha_de_comando_nao_grava_nada(self):
+        from unittest import mock
+
+        from scripts.video.montar import comando
+        with mock.patch.object(comando, "_modulo") as modulo_de:
+            self.assertEqual(comando._despachar(None, "video", [], False, True), 0)
+        modulo_de.return_value.quantos.assert_called_once_with(None)
+        modulo_de.return_value.video.assert_not_called()

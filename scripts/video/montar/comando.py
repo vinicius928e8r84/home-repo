@@ -65,7 +65,8 @@ def _simples(P, comando):
 def _despachar(P, comando, extras, seguir, quantos=False):
     if quantos:
         _modulo("video").quantos(P)
-    elif comando == "regras":
+        return 0
+    if comando == "regras":
         return 1 if _modulo("regras").regras(P) and not seguir else 0
     if comando == "plano":
         _modulo("plano").plano(P, falar=True)
