@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.video.revisar import conferencia, entrada, feedback, gerar, notas, padrao
+from scripts.video.revisar import conferencia, entrada, feedback, gerar, ia, levar, notas, padrao
 
 USO = "python -m scripts.video revisar"
 LAVISH = ["npx", "-y", "lavish-axi"]
@@ -24,6 +24,7 @@ def construir_parser():
     p.add_argument("video", help="o mp4 a rever")
     p.add_argument("--antes", help="a versão anterior do mesmo vídeo, para o botão antigo/novo no mesmo tempo")
     p.add_argument("--notas", help="notas já escritas: o JSON que a página exporta, ou um .md com itens numerados ('3. 1:07–1:09 texto')")
+    p.add_argument("--ia", help="as notas do revisor por IA (JSON com t, o_que, conserto, gravidade, tipo): entram as 20 mais graves, marcadas IA, para o dono confirmar ou apagar")
     p.add_argument("--palavras", help="a transcrição por palavra do vídeo: o JSON do conferir --ouvido, ou a lista {s, e, w} (padrão: trabalho/<nome>/ouvido-conferir.json)")
     p.add_argument("--conferir", nargs="+", help="o JSON do conferir --saida deste vídeo (um ou mais, um por grupo); as falhas abrem no topo da página (padrão: trabalho/<nome>/conferir*.json)")
     p.add_argument("--legendas", help="o legendas.ass do montar: dá as cenas (padrão: trabalho/<nome>/legendas.ass ao lado do vídeo)")
@@ -64,12 +65,14 @@ def herdadas_de(args):
 
 
 def notas_de(args, duracao, palavras, cenas):
-    if not args.notas:
-        return []
-    de = herdadas_de(args)
-    if de is None:
-        return notas.ler(args.notas, duracao, palavras, cenas)
-    return notas.herdar(notas.ler(args.notas, entrada.sondar(args.antes)["duracao"], (), ()), de)
+    lidas, sem_lugar = [], []
+    if args.notas and not args.antes:
+        lidas = notas.ler(args.notas, duracao, palavras, cenas)
+    elif args.notas:
+        antes = entrada.sondar(args.antes)["duracao"]
+        velhas = notas.ler(args.notas, antes, (), ())
+        lidas, sem_lugar = levar.levar(velhas, levar.lista_de(args.antes, antes), levar.lista_de(args.video, duracao), herdadas_de(args))
+    return lidas + (ia.ler(args.ia, duracao) if args.ia else []), sem_lugar
 
 
 def conteudo_de(args, duracao):
@@ -80,18 +83,20 @@ def conteudo_de(args, duracao):
     palavras = entrada.ler_palavras(ouvido) if ouvido else entrada.palavras_das_legendas(blocos)
     palavras = [p for p in palavras if p["s"] <= duracao]
     cenas = entrada.cenas_das_legendas(blocos)
+    lidas, sem_lugar = notas_de(args, duracao, palavras, cenas)
     return {
         "cenas": cenas,
         "palavras": palavras,
         "fonte_das_palavras": "conferir" if ouvido else "legendas",
-        "notas": notas_de(args, duracao, palavras, cenas),
+        "notas": lidas,
+        "sem_lugar": sem_lugar,
         "notas_arquivo": Path(args.notas).name if args.notas else None,
         "conferir": conferencia.ler(conferir_de(args), args.video),
     }
 
 
 def gerar_pagina(args):
-    ausentes = [a for a in (args.video, args.antes, args.notas, args.palavras, args.legendas, *(args.conferir or ())) if a and not os.path.isfile(a)]
+    ausentes = [a for a in (args.video, args.antes, args.notas, args.ia, args.palavras, args.legendas, *(args.conferir or ())) if a and not os.path.isfile(a)]
     if ausentes:
         raise entrada.ErroDeRevisao(f"o arquivo {ausentes[0]} não existe")
     video = {"arquivo": args.video, **entrada.sondar(args.video)}
@@ -107,7 +112,7 @@ def resumo(html, dados, feitos):
     linhas = [f"página: {html}",
               f"vídeo: {dados['arquivo']}, {video['duracao']:.1f} s, {video['quadros']} quadros a {video['fps']:g} por segundo",
               f"{len(dados['palavras'])} palavras (do {dados['fonte_das_palavras']}), {len(dados['cenas'])} cenas",
-              f"{len(dados['notas'])} notas de partida, {sem_hora} sem hora (valem para o vídeo inteiro)",
+              f"{len(dados['notas'])} notas de partida, {sem_hora} sem hora (valem para o vídeo inteiro), {sum(1 for n in dados['notas'] if n['ia'])} da IA, {len(dados['sem_lugar'])} sem lugar na versão nova",
               resumo_do_conferir(dados.get("conferir"))]
     linhas += [f"{nome}: {como}" for nome, como in feitos.items()]
     return "\n".join(linhas)
