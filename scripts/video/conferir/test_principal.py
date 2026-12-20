@@ -55,3 +55,25 @@ class SemLista(unittest.TestCase):
         c = SimpleNamespace(rel=Relatorio(), quer=lambda g: g == "som")
         principal.sem_lista_de_cortes(c)
         self.assertEqual([i["grupo"] for i in c.rel.itens], ["som"])
+
+
+@exige_numpy
+class RodadaDasExperimentais(unittest.TestCase):
+    def rodar(self, experimentais, trava, experimental):
+        c = SimpleNamespace(op=SimpleNamespace(experimentais=experimentais))
+        fn = mock.Mock(__module__="x", __name__="f", return_value=7)
+        with mock.patch.object(principal.regras, "experimental", return_value=experimental):
+            return principal.checar(c, fn, c, trava=trava), fn.call_count
+
+    def test_no_padrao_so_as_que_bloqueiam_rodam(self):
+        self.assertEqual(self.rodar(False, "t", False), (7, 1))
+        self.assertEqual(self.rodar(False, None, False), (7, 1))
+        self.assertEqual(self.rodar(False, "t", True), (None, 0))
+
+    def test_na_rodada_das_experimentais_so_elas_rodam(self):
+        self.assertEqual(self.rodar(True, "t", True), (7, 1))
+        self.assertEqual(self.rodar(True, "t", False), (None, 0))
+        self.assertEqual(self.rodar(True, None, False), (None, 0))
+
+    def test_sem_opcoes_vale_o_padrao(self):
+        self.assertEqual(principal.checar(SimpleNamespace(), lambda: 1, trava=None), 1)

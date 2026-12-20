@@ -3,6 +3,7 @@ import os
 import sys
 
 USO = "conferir"
+GRUPOS_DAS_EXPERIMENTAIS = ("regras", "fala", "soltas", "dono", "aprovado", "animacoes", "visuais")
 
 
 def adicionar(comandos):
@@ -25,6 +26,7 @@ def adicionar(comandos):
     p.add_argument("--cache", default=None, help="pasta do cache das medidas pesadas (transcrição, varredura do mapa, amostra de imagem); padrão: $CONFERIR_CACHE ou ~/.cache/home-repo/conferir")
     p.add_argument("--sem-cache", action="store_true", help="mede tudo de novo e não guarda nada no cache")
     p.add_argument("--medidas", help="grava neste arquivo JSON o tempo, a CPU e o pico de memória de cada checagem")
+    p.add_argument("--experimentais", action="store_true", help="rodada das travas experimentais (as que dizem \"reprovaria\" e não mudam o código de saída), para depois da entrega; sem a flag elas não rodam. Sem --so, confere os grupos que têm travas experimentais")
     p.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
     p.add_argument("--paralelo", type=int, default=3, help="quantos grupos rodam ao mesmo tempo, cada um num processo com MemoryMax=2G (a transcrição, 4G); 1 roda tudo num processo só, um grupo depois do outro; o relatório sai igual")
     p.add_argument("--pedacos", type=int, default=None, help="em quantos pedaços de tempo a varredura do mapa roda ao mesmo tempo (padrão: 1, sem dividir)")
@@ -102,7 +104,9 @@ def comando(args, escrever):
         if erro:
             escrever(erro, sys.stderr)
             return 2
-    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, tuple(g for g in args.so.split(",") if g), args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1)
+    experimentais = bool(getattr(args, "experimentais", False))
+    so = tuple(g for g in args.so.split(",") if g) or (GRUPOS_DAS_EXPERIMENTAIS if experimentais else ())
+    op = principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais)
     try:
         rel = conferir_com_paralelo(args, op, principal, escrever)
     except ErroDeConferencia as erro:
@@ -115,5 +119,7 @@ def comando(args, escrever):
     if args.saida:
         principal.gravar(rel, args.video, args.saida)
     escrever(texto, sys.stdout)
+    if not experimentais and not op.fase:
+        escrever("conferir: as travas experimentais não rodaram; depois da entrega, rode de novo com --experimentais", sys.stderr)
     estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), medicao.Processo(bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde))
     return estourou or (1 if rel.falhas() else 0)

@@ -40,8 +40,8 @@ def estados(itens):
     return [i["estado"] for i in itens]
 
 
-def chamadas_do_corte(quer, parte="lista"):
-    c = SimpleNamespace(rel=Relatorio(), parte=parte, quer=quer, lembrar=lambda nome, fazer: "imagem")
+def chamadas_do_corte(quer, parte="lista", exp=False):
+    c = SimpleNamespace(rel=Relatorio(), parte=parte, quer=quer, lembrar=lambda nome, fazer: "imagem", op=SimpleNamespace(experimentais=exp))
     nomes = (("aceleracao", "conferir_aceleracao"), ("passada_parte", "conferir_passadas"), ("altura", "conferir_altura"), ("sincronia", "conferir_sincronia"))
     with mock.patch.multiple(principal.bordas, conferir_bordas=mock.DEFAULT), mock.patch.multiple(principal.ultima_palavra, conferir_ultima_palavra=mock.DEFAULT), \
             mock.patch.multiple(principal.som, conferir_salto=mock.DEFAULT, conferir_emendas=mock.DEFAULT), mock.patch.object(principal, "conferir_originais"), \
@@ -203,10 +203,10 @@ class MutantesDasTravas(unittest.TestCase):
         feitas["conferir_aceleracao"].assert_not_called()
 
     def emenda_so_e_conferida_com_a_lista_e_o_grupo_regras(self):
-        feitas, c = chamadas_do_corte(lambda g: g == "regras")
+        feitas, c = chamadas_do_corte(lambda g: g == "regras", exp=True)
         feitas["conferir_passadas"].assert_called_once_with(c, "imagem")
         for quer, parte in ((lambda g: g == "estilo", "lista"), (lambda g: g == "regras", None)):
-            feitas, _ = chamadas_do_corte(quer, parte)
+            feitas, _ = chamadas_do_corte(quer, parte, exp=True)
             feitas["conferir_passadas"].assert_not_called()
 
     def test_mutante_bloco_trocado_fora_da_pausa_ou_com_volume_sala_e_rosto_diferentes(self):
