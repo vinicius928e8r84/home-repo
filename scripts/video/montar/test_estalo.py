@@ -86,6 +86,42 @@ class EstaloAntesDaFala(unittest.TestCase):
         self.assertAlmostEqual(ini + jan[1] - jan[0] - rt.folga_do_salto, 1.27)
         self.assertTrue((corte_pausa.sem_o_estalo(db, estalo_)[int(estalo_[0] * 100) - 2:int(fim * 100)] <= -47).all())
 
+    def _estalo_colado_na_fala(self):
+        import numpy as np
+
+        db = np.array([-14.0] * 60 + [-120.0] * 89 + [-52, -29, -31, -38, -44, -49, -54, -36] + [-14.0] * 40 + [-120.0] * 20)
+        f = SimpleNamespace(db=db, limiar=-44.0, palavras=[_palavra(1.56, 1.97)])
+        rt = SimpleNamespace(janela_rms=0.03, silencio_abaixo_da_fala=25.0, pausa_longa=0.26, folga_do_salto=0.12, corte_teto_db=-47.0, corte_minimo=0.08)
+        return db, rt, f
+
+    def test_estalo_colado_na_fala_volta_ao_corte_que_para_antes_do_estalo(self):
+        from scripts.video.montar import corte_pausa
+
+        db, rt, f = self._estalo_colado_na_fala()
+        ((qa, qb, estalo_),) = corte_pausa.silencios_e_estalos(f, (0.0, 2.17), rt)
+        self.assertAlmostEqual(estalo_[0], 1.5)
+        self.assertAlmostEqual(corte_pausa.fim_do_estalo(db, estalo_, rt.corte_teto_db), 1.54)
+        ini, fim, _ = corte_pausa.corte_da_pausa((qa, qb, estalo_), (rt, None, (0.15, 0.10)), db)
+        self.assertAlmostEqual(ini, 0.75)
+        self.assertAlmostEqual(fim, 1.40)
+        self.assertLessEqual(fim, estalo_[0] - 0.10 + 1e-6)
+
+    def test_estalo_longe_da_fala_sai_junto_com_o_corte(self):
+        from scripts.video.montar import corte_pausa
+
+        db, rt, f = self._pausa_com_estalo_e_palavras()
+        pausa = corte_pausa.silencios_e_estalos(f, (0.0, 2.0), rt)[0]
+        ini, fim, _ = corte_pausa.corte_da_pausa(pausa, (rt, None, (0.15, 0.10)), db)
+        self.assertGreaterEqual(fim, corte_pausa.fim_do_estalo(db, pausa[2], rt.corte_teto_db))
+
+    def _pausa_com_estalo_e_palavras(self):
+        import numpy as np
+
+        db = np.array([-14.0] * 60 + [-120.0] * 60 + ESTALO[9:] + [-120.0] * 20)
+        f = SimpleNamespace(db=db, limiar=-44.0, palavras=[_palavra(1.0, 1.8)])
+        rt = SimpleNamespace(janela_rms=0.03, silencio_abaixo_da_fala=25.0, pausa_longa=0.26, folga_do_salto=0.12, corte_teto_db=-47.0, corte_minimo=0.08)
+        return db, rt, f
+
     def test_sem_estalo_o_db_e_o_mesmo_e_nao_ha_limite(self):
         from scripts.video.montar import corte_pausa
 

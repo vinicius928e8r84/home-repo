@@ -18,6 +18,10 @@ def falhas_de(dados, caminho):
             for i in itens if isinstance(i, dict) and i.get("estado") == FALHA]
 
 
+def _mais_velho(caminho, video):
+    return Path(caminho).stat().st_mtime_ns < Path(video).stat().st_mtime_ns
+
+
 def ler(caminhos, video):
     if not caminhos:
         return None
@@ -27,6 +31,8 @@ def ler(caminhos, video):
         do_video = Path(str(dados.get("video", ""))).name if isinstance(dados, dict) else ""
         if do_video != Path(video).name:
             raise ErroDeRevisao(f"{caminho} é a conferência de {do_video or 'outro vídeo'}, não de {Path(video).name}: rode o conferir neste vídeo")
+        if _mais_velho(caminho, video):
+            raise ErroDeRevisao(f"{caminho} é mais velho que {Path(video).name}: é a conferência de uma renderização anterior; rode o conferir de novo neste vídeo")
         falhas += falhas_de(dados, caminho)
         medidos += len(dados["itens"])
     return {"arquivos": [Path(c).name for c in caminhos], "medidos": medidos, "falhas": falhas}

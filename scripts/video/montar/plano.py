@@ -68,12 +68,9 @@ def _cortes_internos(P, t, m, janela):
         medidas = (rt.folga_pergunta, rt.pre_pergunta) if pergunta else (rt.frase_depois, rt.frase_antes)
         frase = bool(antes) and fim_de_frase(antes[-1]["w"])
         tipo, medidas = ("f", medidas) if frase else ("h", (rt.hesitacao_depois, rt.hesitacao_antes))
-        jan = corte_pausa.janela((qa, qb), rt, medidas) if qb - qa > sum(medidas) + 0.03 else None
-        depois_de = corte_pausa.fim_do_estalo(f.db, estalo_, rt.corte_teto_db)
-        escolha = corte_pausa.escolher((*jan, depois_de), salto, rt, corte_pausa.sem_o_estalo(f.db, estalo_)) if jan is not None else None
-        if escolha is not None:
-            ini, sal = escolha
-            cortes.append((ini, ini + jan[1] - jan[0] - rt.folga_do_salto, corte_pausa.tipo_do_corte(tipo, sal, rt)))
+        feito = corte_pausa.corte_da_pausa((qa, qb, estalo_), (rt, salto, medidas), f.db)
+        if feito is not None:
+            cortes.append((feito[0], feito[1], corte_pausa.tipo_do_corte(tipo, feito[2], rt)))
     return cortes
 
 

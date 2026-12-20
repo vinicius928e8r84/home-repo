@@ -4,6 +4,7 @@ from scripts.video.conferir.base import LIMITES, TAXA
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.sincronia import FPS, ler_trecho
 from scripts.video.montar.plano import plano
+from scripts.video.montar.ritmo import teto_de_palavras
 from scripts.video.montar.velocidade import velocidade_em
 
 
@@ -63,9 +64,10 @@ def conferir_velocidade(c, ppm):
     real = velocidade_do_video(c)
     achados = []
     teto = c.parte.pd.regras.aceleracao_teto if c.parte is not None else None
+    ppm_teto = teto_de_palavras(c.parte.pd) if c.parte is not None else lim["ppm_maximo"]
     if real is not None and teto is not None and real > teto + 0.005:
         achados.append(f"o vídeo corre {real:.3f} vezes a gravação, teto {teto}")
-    if ppm is not None and ppm > lim["ppm_maximo"]:
-        achados.append(f"{ppm} palavras por minuto, teto {lim['ppm_maximo']}")
+    if ppm is not None and ppm > ppm_teto:
+        achados.append(f"{ppm} palavras por minuto, teto {ppm_teto}")
     vezes = f"{real:.3f} vez a gravação; " if real is not None else "velocidade contra a gravação não medida (sem --parte); "
-    c.rel.trava("fala", "ritmo: até 185 palavras por minuto e nunca acima do teto de aceleração", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")
+    c.rel.trava("fala", f"ritmo: até {ppm_teto} palavras por minuto e nunca acima do teto de aceleração", achados, f"{vezes}{ppm if ppm is not None else 'sem'} palavras por minuto")

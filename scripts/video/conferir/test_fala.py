@@ -63,6 +63,29 @@ class Legenda(unittest.TestCase):
         self.assertEqual({i["nome"]: i["estado"] for i in c.rel.itens}["legenda igual à fala, palavra por palavra"], "falha")
 
 
+@exige_numpy
+class LegendaCaneta(unittest.TestCase):
+    def blocos(self, *linhas):
+        with tempfile.TemporaryDirectory() as pasta:
+            arq = Path(pasta) / "l.ass"
+            arq.write_text("[Events]\n" + "\n".join(f"Dialogue: 0,{a},{b},{e},,0,0,0,,{t}" for a, b, e, t in linhas) + "\n", encoding="utf-8")
+            return [(round(b["ini"], 2), round(b["fim"], 2), b["puro"]) for b in fala.blocos_da_legenda(arq)]
+
+    def test_o_mesmo_bloco_pintado_palavra_a_palavra_vira_um_so(self):
+        vistos = self.blocos(("0:00:01.00", "0:00:01.40", "Fala800", "{\\1c&H0038CCFA&}An{\\1c&H00FFFFFF&} agent"),
+                             ("0:00:01.40", "0:00:01.90", "Fala800", "An {\\1c&H0038CCFA&}agent"),
+                             ("0:00:01.90", "0:00:02.50", "Fala800", "Next one"))
+        self.assertEqual(vistos, [(1.0, 1.9, "An agent"), (1.9, 2.5, "Next one")])
+
+    def test_vao_estilo_diferente_ou_rodape_nao_juntam(self):
+        vistos = self.blocos(("0:00:01.00", "0:00:01.40", "Fala800", "An agent"),
+                             ("0:00:01.42", "0:00:01.90", "Fala800", "An agent"),
+                             ("0:00:01.90", "0:00:02.30", "FalaTela", "An agent"),
+                             ("0:00:03.00", "0:00:04.00", "Rodape", "01 · HOOK"),
+                             ("0:00:04.00", "0:00:05.00", "Rodape", "01 · HOOK"))
+        self.assertEqual(len(vistos), 5)
+
+
 ESTILOS = """[V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Fala960,Noto Sans ExtraBold,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,100,100,0,0,1,4.5,2,2,60,60,58,1

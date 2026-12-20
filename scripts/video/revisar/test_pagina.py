@@ -96,6 +96,18 @@ class Gerar(unittest.TestCase):
         self.assertEqual(codigo, 2)
         self.assertIn("parte-1-v4.mp4, não de parte-1-v5.mp4", erro)
 
+    def test_conferir_mais_velho_que_o_video_recusa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, _ = preparar(pasta)
+            velho = self.conferido(pasta, video, [])
+            os.utime(velho, ns=(video.stat().st_mtime_ns - 10**9, video.stat().st_mtime_ns - 10**9))
+            codigo, _, erro = rodar([str(video), "--conferir", str(velho), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+            os.utime(velho, ns=(video.stat().st_mtime_ns, video.stat().st_mtime_ns))
+            de_novo, _, _ = rodar([str(video), "--conferir", str(velho), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+        self.assertEqual(codigo, 2)
+        self.assertIn("mais velho que parte-1-v5.mp4", erro)
+        self.assertEqual(de_novo, 0)
+
     def test_json_que_nao_e_do_conferir_recusa(self):
         with tempfile.TemporaryDirectory() as pasta:
             video, _ = preparar(pasta)

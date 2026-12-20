@@ -85,6 +85,26 @@ def escolher(jan, salto, rt, db):
     return a, salto(a, a + larg)
 
 
+def _tentar(quieto, como, db, depois_de):
+    rt, salto, medidas = como
+    qa, qb = quieto
+    jan = janela(quieto, rt, medidas) if qb - qa > sum(medidas) + 0.03 else None
+    escolha = escolher((*jan, depois_de), salto, rt, db) if jan is not None else None
+    if escolha is None:
+        return None
+    ini, sal = escolha
+    return ini, ini + jan[1] - jan[0] - rt.folga_do_salto, sal
+
+
+def corte_da_pausa(pausa, como, db):
+    qa, qb, estalo_ = pausa
+    teto = como[0].corte_teto_db
+    feito = _tentar((qa, qb), como, sem_o_estalo(db, estalo_), fim_do_estalo(db, estalo_, teto))
+    if feito is None and estalo_ is not None:
+        feito = _tentar((qa, estalo_[0]), como, db, None)
+    return feito
+
+
 def tipo_do_corte(tipo, salto, rt):
     return tipo + ("!" if salto is not None and salto > rt.salto_visivel else "")
 
