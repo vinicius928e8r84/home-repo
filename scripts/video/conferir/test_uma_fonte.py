@@ -9,6 +9,7 @@ from scripts.video.conferir import uma_fonte
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
 if TEM_NUMPY or NO_CI:
+    from scripts.video.conferir import test_mapa_e_motion
     from scripts.video.conferir.base import FALHA, OK, Relatorio
 
 ASTRA = {"arquivo": "/x/mapas-estilo-astra/astra-v3/mapas-v71.mp4"}
@@ -85,6 +86,12 @@ class Conferir(unittest.TestCase):
     def test_trava_de_verdade_nas_duas_checagens(self):
         self.assertEqual(self.rodar(parte([motion()])), [FALHA, FALHA])
         self.assertEqual(self.rodar(parte(pintar=[AVISO])), [OK, OK])
+
+    def test_v71_limpa_passa_em_14_15_e_16(self):
+        limpa = parte([motion(elementos=[{"tipo": "video"}])], pintar=[AVISO])
+        sem_movimento = test_mapa_e_motion.cena(revelacao=0, motions=(), astra=uma_fonte.cena_do_astra(limpa["cenas"]["2"]))
+        self.assertEqual(test_mapa_e_motion.avaliar({2: sem_movimento})[0], [])
+        self.assertEqual(self.rodar(limpa), [OK, OK])
 
     def test_a_linha_de_comando_sai_com_1_na_v71_suja_e_0_na_limpa(self):
         pasta = Path(__import__("tempfile").mkdtemp())

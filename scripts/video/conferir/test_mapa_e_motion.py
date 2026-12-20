@@ -41,7 +41,7 @@ def peca(x=240, y=120, t=5.0, centro=False):
 
 def parte_com(*motions):
     return SimpleNamespace(raiz=".", pd=SimpleNamespace(ritmo=SimpleNamespace(velocidade=1.0), quadro=SimpleNamespace(largura=1920, altura=1080, fps=30), regras=SimpleNamespace(motion_cheio=TETO)),
-                           motions=list(motions), telas={"mapa": {}, "camera": {}}, coberturas=[])
+                           motions=list(motions), cenas={}, telas={"mapa": {}, "camera": {}}, coberturas=[])
 
 
 @exige_numpy
@@ -49,6 +49,12 @@ class Cenas(unittest.TestCase):
     def test_cena_com_revelacao_e_motion_passa(self):
         achados, conferidas, _ = avaliar({2: cena(), 3: cena()})
         self.assertEqual((achados, conferidas), ([], 2))
+
+    def test_mutante_cena_do_astra_ja_tem_movimento_e_passa_sem_motion_nem_revelacao(self):
+        achados, conferidas, _ = avaliar({2: cena(revelacao=0, motions=(), astra=True)})
+        self.assertEqual((achados, conferidas), ([], 1))
+        self.assertEqual(len(avaliar({2: cena(revelacao=0, motions=())})[0]), 1)
+        self.assertEqual(len(avaliar({2: cena(cheio=0.42, astra=True)})[0]), 1)
 
     def test_mutante_cena_sem_motion_reprova_e_diz_a_cena(self):
         achados, _, _ = avaliar({2: cena(), 3: cena(motions=())})
@@ -189,6 +195,14 @@ class DoPlano(unittest.TestCase):
         P.coberturas = [{"els": [1, 2, 3]}]
         with mock.patch.object(mapa_e_motion, "pecas_no_video", return_value=[{**self.seg(2, "mapa", (0, 10)), "cob": 0}]), mock.patch.object(mapa_e_motion, "revelacoes", return_value={}):
             self.assertEqual(mapa_e_motion.cenas_do_plano(P, {})[2]["revelacao"], 3)
+
+    def test_cena_do_astra_vem_do_arquivo_do_mapa_na_lista_de_cortes(self):
+        P = parte_com()
+        P.cenas = {2: {"mapa": {"arquivo": "/x/astra-v3/mapas.mp4"}}, 3: {"mapa": {"arquivo": "mapas/v5/c3.mp4"}}}
+        segs = [self.seg(2, "mapa", (0, 10)), self.seg(3, "mapa", (10, 20))]
+        with mock.patch.object(mapa_e_motion, "pecas_no_video", return_value=segs), mock.patch.object(mapa_e_motion, "revelacoes", return_value={}):
+            cenas = mapa_e_motion.cenas_do_plano(P, {})
+        self.assertEqual((cenas[2]["astra"], cenas[3]["astra"]), (True, False))
 
     def test_motion_que_nao_aparece_fica_so_no_plano(self):
         cenas = self.cenas([self.seg(2, "mapa", (0, 10), [0])], [{"nome": "etiquetas", "painel": None, "els": []}], {}, no_video=False)
