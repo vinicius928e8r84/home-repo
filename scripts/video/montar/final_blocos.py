@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 
+from scripts.video.montar import camada as camada_do_mapa
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, rodar
 from scripts.video.montar.imagem import quantos_quadros
 from scripts.video.montar.velocidade import saida, velocidade_em
@@ -52,12 +53,12 @@ def _codigo():
     return hashlib.sha1(b"".join((aqui / nome).read_bytes() for nome in CODIGO)).hexdigest()
 
 
-def _chave(P, bloco, quadros, ass):
+def _chave(P, bloco, quadros, ass, camada=None):
     c, fps = P.pd.codificacao, P.pd.quadro.fps
     de, ate = quadros
     segs = [[p["arq"].name, p["n"], velocidade_em(P, p["t"]), round(saida(P, p["t"]) * fps - de, 3)] for p in bloco]
     corpo = [segs, ate - de, list(c.final_video), list(c.cor), fps, P.pd.quadro.largura, P.pd.quadro.altura,
-             _ass_do_bloco(ass, de, ate, fps), _codigo()]
+             _ass_do_bloco(ass, de, ate, fps), _codigo(), camada.name if camada else None]
     return hashlib.sha1(json.dumps(corpo, sort_keys=True).encode()).hexdigest()[:20]
 
 
@@ -75,15 +76,16 @@ def _filtros(P, bloco, de):
     return tempo_da(P, bloco), chaves_das_pecas(P, bloco, de)
 
 
-def _codificar(P, bloco, quadros, arq):
+def _codificar(P, bloco, quadros, arq, camada=None):
     fps, (de, ate) = P.pd.quadro.fps, quadros
     tempo, chaves = _filtros(P, bloco, de / fps)
     lista = arq.with_suffix(".txt")
     lista.write_text("".join(f"file '{p['arq']}'\n" for p in bloco), encoding="utf-8")
-    filtro = (f"[0:v]{tempo},fps={fps},ass=legendas.ass:fontsdir={FONTES},trim=start={(de - 0.5) / fps:.6f},"
-              "setpts=PTS-STARTPTS[v]")
+    inicio = f"[0:v]{tempo},fps={fps}" if not camada else camada_do_mapa.filtro(tempo, fps, de)
+    filtro = f"{inicio},ass=legendas.ass:fontsdir={FONTES},trim=start={(de - 0.5) / fps:.6f},setpts=PTS-STARTPTS[v]"
     tmp = arq.with_suffix(".tmp.mp4")
-    cmd = FF + ["-y", "-f", "concat", "-safe", "0", "-i", str(lista), "-filter_complex", filtro, "-map", "[v]", "-an", "-frames:v", str(ate - de)] + final_video(P.pd) + chaves
+    mapa = ["-i", str(camada)] if camada else []
+    cmd = FF + ["-y", "-f", "concat", "-safe", "0", "-i", str(lista)] + mapa + ["-filter_complex", filtro, "-map", "[v]", "-an", "-frames:v", str(ate - de)] + final_video(P.pd) + chaves
     if rodar(cmd + [str(tmp)], cwd=str(P.trab)).returncode or quantos_quadros(tmp) != ate - de:
         raise ErroDeMontagem(f"falhou o bloco {arq.name} (esperava {ate - de} quadros)")
     tmp.replace(arq)
@@ -110,12 +112,13 @@ def final_por_blocos(P, usar, total, destino):
     limites = _limites(P, blocos, total)
     feitos, reusados, arqs = 0, 0, []
     for bloco, quadros in zip(blocos, limites):
-        arq = pasta / f"{_chave(P, bloco, quadros, ass)}.mp4"
+        camada = camada_do_mapa.da_cena(P, P.trechos[bloco[0]["k"]]["cena"], quadros, _ass_do_bloco(ass, *quadros, P.pd.quadro.fps))
+        arq = pasta / f"{_chave(P, bloco, quadros, ass, camada)}.mp4"
         arqs.append(arq)
         if arq.exists():
             reusados += 1
             continue
-        _codificar(P, bloco, quadros, arq)
+        _codificar(P, bloco, quadros, arq, camada)
         feitos += 1
     dizer(f"final por blocos: {len(blocos)} cenas, {feitos} codificadas, {reusados} reaproveitadas", flush=True)
     audio, lista = _audio(P, pasta), pasta / "junta.txt"

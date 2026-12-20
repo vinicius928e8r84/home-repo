@@ -32,9 +32,13 @@ def _mapa_da_cena(P, p):
     return P.cenas[p["cena"]].get("mapa")
 
 
+def _com_camada(P, p):
+    return bool(P.cenas[p["cena"]].get("camada"))
+
+
 def _revelados(P, p, g):
     rev = revelacoes(P).get(p["cena"])
-    if not rev or _mapa_da_cena(P, p) or g["nota"] is None or g["nota"] < P.cfg.get("nota_minima", P.pd.revelacao.nota_minima):
+    if not rev or _mapa_da_cena(P, p) or _com_camada(P, p) or g["nota"] is None or g["nota"] < P.cfg.get("nota_minima", P.pd.revelacao.nota_minima):
         return []
     return [dict(e, caixa=[e["caixa"][0] + g["dx"], e["caixa"][1] + g["dy"], e["caixa"][2] + g["dx"], e["caixa"][3] + g["dy"]]) for e in rev["els"]]
 
@@ -46,7 +50,7 @@ def chave_do_mapa(P, p):
     visto = [arq.stat().st_size, int(arq.stat().st_mtime)] if arq and arq.exists() else None
     motion = chave_do_motion(P, p) if p.get("mot") else None
     return json.dumps([VERSAO, str(f.video), p["f0"], p["n"], p["zoom"], t["inicio"], t["fim"], g, pintar_de(P, f.video), chave_relativa.elementos(_revelados(P, p, g), p["t"]),
-                       P.pd.revelacao.duracao, pronto, visto, motion, P.pd.mapa], sort_keys=True, default=vars)
+                       P.pd.revelacao.duracao, pronto, visto, motion, P.pd.mapa, _com_camada(P, p)], sort_keys=True, default=vars)
 
 
 def clipe_de_mapa(P, p):
@@ -76,6 +80,8 @@ class Base:
         if g["dono"]:
             x0, y0, x1, y1 = g["dono"]
             self.limpa[y0:y1, x0:x1] = self.fundo
+        if _com_camada(P, p):
+            self.limpa[:] = self.fundo
         self.estado, self.atual = None, None
 
     def quadro(self, t, s):

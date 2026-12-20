@@ -13,6 +13,7 @@ ASS = "[Events]\nDialogue: 0,0:00:00.00,0:00:02.00,Fala,,0,0,0,,um\nDialogue: 0,
 
 def _com_cenas(*cenas):
     P = _P(*[1.0] * len(cenas))
+    P.cenas = {c: {} for c in cenas}
     for t, c in zip(P.trechos, cenas):
         t["cena"] = c
     P.pd.codificacao.final_video, P.pd.codificacao.cor = ["-crf", "14"], []
