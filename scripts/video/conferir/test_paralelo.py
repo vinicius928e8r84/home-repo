@@ -72,7 +72,7 @@ class Plano(unittest.TestCase):
     def test_mutante_memoria_da_transcricao(self):
         jobs = paralelo_plano.planejar(TUDO)
         self.assertEqual("ouvido", jobs[0].nome)
-        self.assertEqual(["ouvido"], [j.nome for j in jobs if j.mem == "4G"])
+        self.assertEqual(["ouvido"], [j.nome for j in jobs if j.mem == "5G"])
 
     def test_a_parte_de_imagem_de_regras_e_estilo_e_um_job_so_e_espera_a_amostra(self):
         jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}

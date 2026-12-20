@@ -97,6 +97,7 @@ class VersaoAnterior(Base):
         with contextlib.ExitStack() as pilha:
             for nome in alvos:
                 pilha.enter_context(mock.patch.object(final, nome, return_value=mock.MagicMock(returncode=0)))
+            pilha.enter_context(mock.patch("scripts.video.montar.final_blocos.final_por_blocos"))
             final.plano.return_value = ([], 1.0)
             final._clipes_da_saida.return_value = [{"arq": Path("c.mp4"), "t": 0}]
             final._filtro_e_som.return_value = ("f", ["-i", "s"], 1.0)

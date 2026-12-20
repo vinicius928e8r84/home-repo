@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from scripts.video.conferir import decodificacao
 
 MEMORIA_PADRAO = "2G"
-MEMORIA_DO_OUVIDO = "4G"
+MEMORIA_DO_OUVIDO = "5G"
 DO_OUVIDO = ("fala", "regras", "estilo", "prosodia", "soltas", "aprovado", "material", "animacoes", "visuais")
 LEVES = ("compressao", "som", "fala", "soltas")
 PESADAS = ("dono", "telas", "sincronia", "revelacao")
