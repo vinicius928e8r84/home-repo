@@ -65,6 +65,11 @@ class EntradasDoMapa(unittest.TestCase):
         segs = [{"k": 0, "f0": 3000, "n": 300, "t": 0.0}, {"k": 1, "f0": 6000, "n": 300, "t": 10.0}]
         self.assertEqual(chave_do_mapa.entradas_do_mapa(P, segs), [1.0, 14.0])
 
+    def test_entradas_em_objetos_usam_o_campo_v71(self):
+        P = self._P([{"v71": 51.0, "palavra": "x"}], [[100.0, 110.0, 50.0, 1.0]])
+        segs = [{"k": 0, "f0": 3000, "n": 300, "t": 0.0}]
+        self.assertEqual(chave_do_mapa.entradas_do_mapa(P, segs), [1.0])
+
     def test_entrada_que_cai_num_pedaco_cortado_some(self):
         P = self._P([90.0], [[100.0, 110.0, 50.0, 1.0]])
         self.assertEqual(chave_do_mapa.entradas_do_mapa(P, []), [])

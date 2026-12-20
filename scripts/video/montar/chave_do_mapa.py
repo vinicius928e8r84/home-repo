@@ -49,6 +49,7 @@ def entradas_do_mapa(P, segs):
         if not mapa.get("entradas"):
             continue
         for entrada in json.loads(caminho_de(P.raiz, mapa["entradas"]).read_text(encoding="utf-8")):
+            entrada = entrada["v71"] if isinstance(entrada, dict) else entrada
             horas.update(round(h, 3) for h in (_da_ancora(a, mapa, entrada) for a in mapa["ancoras"]) if h is not None)
     cortes = (_no_corte(P, segs, h) for h in sorted(horas))
     return [c for c in cortes if c is not None]
