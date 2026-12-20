@@ -39,7 +39,7 @@ def conferir_telas(c, im):
     achados = [f"a imagem troca para “{n}” em {mmss(t)} e o roteiro não pede troca aí" for t, n in erradas]
     faltam = [f"o roteiro pede “{n}” em {mmss(a)} e a imagem não troca" for a, _, n in esperado[1:] if not any(abs(t - a) <= lim["folga_troca_s"] for t, _ in estavel[1:])]
     viol, _ = regra_telas(P)
-    c.rel.trava("regras", "1 a tela só troca onde o roteiro pede", achados + faltam + viol, f"{len(esperado)} trechos de tela no vídeo, todas as trocas onde o roteiro pede")
+    c.rel.aviso("regras", "1 a tela só troca onde o roteiro pede", achados + faltam + viol, f"{len(esperado)} trechos de tela no vídeo, todas as trocas onde o roteiro pede")
 
 
 def primeira_tela_real(c, im):

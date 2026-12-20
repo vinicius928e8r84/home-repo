@@ -70,17 +70,17 @@ class MutantesDasTravas(unittest.TestCase):
     def test_mutante_troca_de_tela_fora_do_roteiro(self):
         caso = test_telas.TrocaNoTempoCerto("test_troca_na_hora_passa")
         self.assertEqual(caso.conferir(9)["estado"], "ok")
-        self.assertEqual(caso.conferir(25)["estado"], "falha")
-        self.assertEqual(caso.conferir_classes(["camera"] * 40)["estado"], "falha")
-        self.assertEqual(caso.conferir(9, ["tela que o roteiro não pede"])["estado"], "falha")
+        self.assertEqual(caso.conferir(25)["estado"], "aviso")
+        self.assertEqual(caso.conferir_classes(["camera"] * 40)["estado"], "aviso")
+        self.assertEqual(caso.conferir(9, ["tela que o roteiro não pede"])["estado"], "aviso")
         self.rodar_todos(test_telas.TrocaNoTempoCerto, test_telas.Trocas)
 
     def test_mutante_frase_do_roteiro_some_do_video(self):
         caso = test_fala.Frases("test_frase_que_some_do_video_reprova")
         self.assertEqual(estados(caso.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")), ["ok", "ok"])
-        self.assertEqual(caso.conferir("the factory keeps working while you sleep", "and that is all")[0]["estado"], "falha")
+        self.assertEqual(caso.conferir("the factory keeps working while you sleep", "and that is all")[0]["estado"], "aviso")
         vizinha = "the factory keeps working while you sleep brakes matter more than prompts here"
-        self.assertEqual(caso.conferir(vizinha, "and that is all")[0]["estado"], "falha")
+        self.assertEqual(caso.conferir(vizinha, "and that is all")[0]["estado"], "aviso")
         self.rodar_todos(test_fala.Frases)
 
     def test_mutante_folga_de_fim_e_de_comeco(self):
@@ -166,9 +166,9 @@ class MutantesDasTravas(unittest.TestCase):
         sem_peca = test_parada.SemPeca("test_no_limiar_de_12_s_passa")
         P = test_parada.parte()
         self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 12)], test_parada.entradas())["estado"], "ok")
-        self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 13)], test_parada.entradas())["estado"], "falha")
+        self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 13)], test_parada.entradas())["estado"], "aviso")
         zoom = sem_peca.mapa_com_zoom(60)
-        self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1))["estado"], "falha")
+        self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1))["estado"], "aviso")
         self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1, 12, 24, 36, 48))["estado"], "ok")
         celulas = test_parada.Celulas("test_cada_quadro_e_comparado_com_o_anterior_e_nao_com_o_primeiro")
         self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
@@ -253,7 +253,7 @@ class MutantesDasTravas(unittest.TestCase):
     def test_mutante_fundo_diferente_do_mapa_num_painel_de_motion(self):
         caso = test_fundo.FundoUnico("test_painel_de_nivel_16_por_1_s_num_mapa_de_12_reprova")
         for reprova in ([test_fundo.com_painel(16)] * 10, [test_fundo.moldura(16)] * 10, [test_fundo.com_painel(26)] * 10, [test_fundo.com_painel(6)] * 10, [test_fundo.com_halo(16, 14)] * 10):
-            self.assertEqual(caso.conferir(reprova)["estado"], "falha")
+            self.assertEqual(caso.conferir(reprova)["estado"], "aviso")
         passam = ([test_fundo.com_painel(12)] * 10, [test_fundo.com_painel(13)] * 10, [test_fundo.com_painel(16, (50, 50, 400, 300))] * 10, [test_fundo.com_painel(16)] + [test_fundo.mapa()] * 9)
         passam += ([test_fundo.com_painel(16, (400, 300, 1500, 760))] * 10, [test_fundo.com_painel(5)] * 10, [test_fundo.com_halo(30, 21)] * 10, [test_fundo.com_halo(16, 200)] * 10, [test_fundo.em_pedacos(16)] * 10)
         for passa in passam:

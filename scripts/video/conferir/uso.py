@@ -86,11 +86,12 @@ def conferir_com_paralelo(args, op, principal, escrever):
 
 def comando(args, escrever):
     desde = sum(os.times()[:4])
-    from scripts.video.conferir import medicao, principal
+    from scripts.video.conferir import entradas, medicao, principal
     from scripts.video.conferir.base import ErroDeConferencia
 
     if args.congelar:
         return congelar(args, escrever)
+    entradas.completar(args, escrever)
     erro_do_pedido = erro_dos_pedidos(args)
     if erro_do_pedido:
         escrever(erro_do_pedido, sys.stderr)
