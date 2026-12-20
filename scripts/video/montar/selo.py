@@ -24,8 +24,8 @@ def _importados(nome):
     return {n for n in achados if (PASTA / f"{n}.py").exists()}
 
 
-def renderizadores():
-    visto, pendentes = set(), [RAIZ]
+def renderizadores(raiz=RAIZ):
+    visto, pendentes = set(), [raiz]
     while pendentes:
         nome = pendentes.pop()
         if nome not in visto:
@@ -35,9 +35,9 @@ def renderizadores():
 
 
 @lru_cache(maxsize=None)
-def versao_do_codigo():
+def versao_do_codigo(raiz=RAIZ):
     h = hashlib.sha1()
-    for nome in renderizadores():
+    for nome in renderizadores(raiz):
         h.update((PASTA / f"{nome}.py").read_bytes())
     return h.hexdigest()
 
