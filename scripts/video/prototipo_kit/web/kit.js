@@ -188,7 +188,8 @@
   function frase(f) {
     const fala = h("p", { class: "fala" });
     f.linhas.forEach((itens, n) => {
-      if (n) fala.append(" ");
+      if (f.cortes.includes(n)) fala.append(h("br"), h("span", { class: "corte" }, "↳ new take "));
+      else if (n) fala.append(" ");
       fala.append(M.linha(itens));
     });
     const difere = f.difere.length > 0 && h("p", { class: "difere" }, "on the practice page: ", f.difere.map((d, n) => [n ? " · " : "", h("span", {}, "“" + d.treino + "” → “" + d.kit + "”")]));

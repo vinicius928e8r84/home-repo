@@ -14,6 +14,7 @@ COBERTURA_MINIMA = 0.05
 SOLTA = "fora-do-roteiro"
 PALAVRAS_SOLTAS = 5
 REINICIOS = ("falso começo", "palavra repetida")
+EXTRA = "fora do texto"
 
 
 def frases_do_kit(cena, pasta=KIT):
@@ -38,6 +39,11 @@ def reinicios(palavras, frase):
     return [{"tipo": a["tipo"], "s": a["s"], "e": a["e"], "texto": a["texto"]} for a in achados if a["tipo"] in REINICIOS]
 
 
+def palavras_extras(palavras, frase):
+    achados = sujeira.achar(sujeira.do_ouvido(palavras), frase)
+    return sum(len(a["palavras"]) for a in achados if a["tipo"] == EXTRA)
+
+
 @contextlib.contextmanager
 def limiares_baixos():
     alvos = ((candidatas_divisao, "ACEITACAO", ACEITACAO), (candidatas_divisao, "COBERTURA_MINIMA", COBERTURA_MINIMA), (candidatas, "COBERTURA_MINIMA", COBERTURA_MINIMA))
@@ -53,6 +59,7 @@ def limiares_baixos():
 
 def peca_de(sessao, frase, tentativa, palavras):
     dentro = [p for p in palavras if tentativa["inicio"] <= p["inicio"] and p["fim"] <= tentativa["fim"]]
+    defeitos = pausas_longas(dentro) + reinicios(dentro, frase)
     return {
         "sessao": sessao,
         "inicio_s": tentativa["inicio"],
@@ -60,7 +67,9 @@ def peca_de(sessao, frase, tentativa, palavras):
         "texto_ouvido": tentativa["texto_transcrito"],
         "cobertura_pct": tentativa.get("cobertura_pct"),
         "estado": tentativa.get("estado", "ouvir"),
-        "defeitos": pausas_longas(dentro) + reinicios(dentro, frase),
+        "defeitos": defeitos,
+        "tropecos": sum(d["tipo"] in REINICIOS for d in defeitos),
+        "palavras_extras": palavras_extras(dentro, frase),
     }
 
 

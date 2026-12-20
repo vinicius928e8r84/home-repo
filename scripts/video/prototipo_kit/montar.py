@@ -13,7 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from PIL import Image
 
-from scripts.video.prototipo_kit import marcas
+from scripts.video.prototipo_kit import divisao, marcas
 from scripts.video.prototipo_kit.termos import forma, termos
 
 AQUI = Path(__file__).resolve().parent
@@ -60,6 +60,7 @@ def frase_do_kit(frase: dict, modelo: dict) -> dict:
     return {
         "id": frase["id"],
         "linhas": linhas,
+        "cortes": divisao.cortes(frase["linhas"]),
         "segundos": segundos,
         "difere": diferencas(modelo["texto"], marcas.simples(frase["linhas"])),
     }

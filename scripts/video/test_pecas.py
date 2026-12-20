@@ -37,6 +37,19 @@ class Pecas(unittest.TestCase):
         achadas = ids(pecas.pecas_da_cena(FRASES, {"s1": fala("brakes keep keep the garbage out of the repository", 5)}))
         self.assertEqual([d["tipo"] for d in achadas["b"][0]["defeitos"]], ["palavra repetida"])
 
+    def test_palavras_extras_contam_a_parte_e_nao_sao_defeito(self):
+        peca = ids(pecas.pecas_da_cena(FRASES, {"s1": fala("brakes keep the garbage you know out of the repository", 5)}))["b"][0]
+        self.assertEqual((peca["tropecos"], peca["palavras_extras"], peca["defeitos"]), (0, 2, []))
+
+    def test_pausa_longa_nao_e_tropeco(self):
+        peca = ids(pecas.pecas_da_cena(FRASES, {"s1": fala("brakes keep the", 5) + fala("garbage out of the repository", 15)}))["b"][0]
+        self.assertEqual([d["tipo"] for d in peca["defeitos"]], ["pausa longa"])
+        self.assertEqual(peca["tropecos"], 0)
+
+    def test_repeticao_conta_como_tropeco_e_nao_como_extra(self):
+        peca = ids(pecas.pecas_da_cena(FRASES, {"s1": fala("brakes keep keep the garbage out of the repository", 5)}))["b"][0]
+        self.assertEqual((peca["tropecos"], peca["palavras_extras"]), (1, 0))
+
     def test_fala_fora_do_roteiro_vira_peca_solta_e_nada_se_perde(self):
         achadas = ids(pecas.pecas_da_cena(FRASES, {"s1": fala("banana apple orange grape melon lemon", 5)}))
         self.assertEqual([p["texto_ouvido"] for p in achadas[pecas.SOLTA]], ["banana apple orange grape melon lemon"])

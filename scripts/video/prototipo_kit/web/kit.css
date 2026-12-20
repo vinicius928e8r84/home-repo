@@ -195,3 +195,4 @@ a { color: inherit; text-underline-offset: 3px; }
   .focos li span { grid-column: 2; }
   .fala { font-size: 18px; }
 }
+.fala .corte { color: var(--suave, #888); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
