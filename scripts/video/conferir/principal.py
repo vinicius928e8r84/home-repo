@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
@@ -112,6 +112,8 @@ def etapa_do_corte(c):
             medicao.checar(c, telas.conferir_telas, c, im)
             medicao.checar(c, telas.conferir_revelacao, c)
             medicao.checar(c, mapa_e_motion.conferir_mapa_e_motion, c, im)
+            if c.quer("estilo"):
+                medicao.checar(c, uma_fonte.conferir_uma_fonte, c)
             if c.quer("regras"):
                 medicao.checar(c, memoria.guardar(passada_parte.conferir_passadas), c, im)
         medicao.checar(c, telas.conferir_estilo_de_imagem, c, im)
