@@ -14,7 +14,7 @@
       imagem.src = "quadros/" + lista[n].arquivo;
       conta.textContent = "Step " + (n + 1) + " of " + lista.length;
       peca.textContent = lista[n].pecas.join(" + ");
-      if (lista[n + 1]) new Image().src = "quadros/" + lista[n + 1].arquivo;
+      if (lista[n + 1]) new window.Image().src = "quadros/" + lista[n + 1].arquivo;
     };
     ativo = (d) => mostrar(n + d);
     mostrar(0);
