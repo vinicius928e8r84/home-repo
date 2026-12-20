@@ -65,6 +65,9 @@ class CorrelacaoComAFonte(unittest.TestCase):
         errada = ruido(5, 99, 16000)
         self.assertIs(pf.casa(self.P, peca(0, 90, 150, 0.0), errada), False)
 
+    def test_peca_curta_nao_da_para_verificar(self):
+        self.assertIsNone(pf.casa(self.P, peca(0, 90, 20, 0.0), self.final_de(3.0, 8.0)))
+
     def test_peca_no_comecinho_do_original_nao_da_para_verificar(self):
         self.assertIsNone(pf.casa(self.P, peca(0, 0, 60, 10.0), np.concatenate([np.zeros(10 * 16000, np.float32), self.final_de(0.0, 3.0)])))
 
@@ -94,6 +97,9 @@ class Escolha(unittest.TestCase):
 
     def test_peca_curta_cai_se_outra_da_mesma_tomada_falhou(self):
         self.assertEqual(self.com_vereditos([False, None, True]), [0, 1])
+
+    def test_tomada_sem_nenhuma_peca_verificavel_cai_inteira(self):
+        self.assertEqual(self.com_vereditos([None, None, True]), [0, 1])
 
     def test_peca_curta_cai_se_a_tomada_tem_uma_que_casa_e_outra_que_nao(self):
         pecas, mapeadas = [peca(0, 0, 100, 0.0), peca(0, 100, 100, 3.0), peca(0, 200, 100, 6.0)], [(0, {}), (1, {}), (2, {})]
@@ -156,8 +162,8 @@ class DitasPelaFonte(unittest.TestCase):
         self.assertEqual(t.call_count, 1)
         self.assertEqual(t.call_args.args[0], "motor")
         self.assertEqual(t.call_args.args[2], 5.0)
-        with wave.open(t.call_args.args[1]):
-            pass
+        with wave.open(t.call_args.args[1]) as w:
+            self.assertEqual(w.getnframes(), 5 * 16000)
 
     def test_sem_palavras_na_fonte_volta_para_o_caminho_antigo(self):
         with mock.patch.object(pf, "pecas_no_video", return_value=self.pecas), mock.patch.object(pf, "palavras_mapeadas", side_effect=FileNotFoundError):
