@@ -30,16 +30,16 @@ def parte(palavras, f0, n, tempo=0.0):
 @exige_numpy
 class SomMantido(unittest.TestCase):
     def test_palavra_inteira_dentro_do_corte(self):
-        self.assertEqual(legenda_no_take.som_mantido(fonte([(1.0, 1.5)]).db, -50.0, 1.0, 1.5, [(0.5, 2.0)]), (0.5, 1.0))
+        self.assertEqual(legenda_no_take.som_mantido(fonte([(1.0, 1.5)]), 1.0, 1.5, [(0.5, 2.0)]), (0.5, 1.0))
 
     def test_palavra_fora_do_corte_mantem_zero(self):
-        self.assertEqual(legenda_no_take.som_mantido(fonte([(1.0, 1.5)]).db, -50.0, 1.0, 1.5, [(2.0, 3.0)]), (0.5, 0.0))
+        self.assertEqual(legenda_no_take.som_mantido(fonte([(1.0, 1.5)]), 1.0, 1.5, [(2.0, 3.0)]), (0.5, 0.0))
 
     def test_palavra_sem_som_no_take_nao_conta(self):
-        self.assertEqual(legenda_no_take.som_mantido(fonte([]).db, -50.0, 1.0, 1.5, []), (0.0, 1.0))
+        self.assertEqual(legenda_no_take.som_mantido(fonte([]), 1.0, 1.5, []), (0.0, 1.0))
 
     def test_corte_no_meio_mantem_a_metade(self):
-        _, fracao = legenda_no_take.som_mantido(fonte([(1.0, 2.0)]).db, -50.0, 1.0, 2.0, [(0.0, 1.5)])
+        _, fracao = legenda_no_take.som_mantido(fonte([(1.0, 2.0)]), 1.0, 2.0, [(0.0, 1.5)])
         self.assertAlmostEqual(fracao, 0.5)
 
 
@@ -76,11 +76,11 @@ class PalavrasSemSom(unittest.TestCase):
 class Bordas(unittest.TestCase):
     def test_som_no_limiar_conta_e_inicio_do_corte_conta(self):
         db = np.full(2000, -50.0)
-        self.assertEqual(legenda_no_take.som_mantido(db, -50.0, 1.0, 1.1, [(1.0, 2.0)]), (0.1, 1.0))
-        self.assertEqual(legenda_no_take.som_mantido(db, -50.0, 1.0, 1.1, [(1.05, 2.0)])[1], 0.5)
+        self.assertEqual(legenda_no_take.som_mantido(SimpleNamespace(db=db, limiar=-50.0), 1.0, 1.1, [(1.0, 2.0)]), (0.1, 1.0))
+        self.assertEqual(legenda_no_take.som_mantido(SimpleNamespace(db=db, limiar=-50.0), 1.0, 1.1, [(1.05, 2.0)])[1], 0.5)
 
     def test_palavra_de_duracao_zero_ainda_olha_uma_amostra(self):
-        self.assertEqual(legenda_no_take.som_mantido(fonte([(1.0, 2.0)]).db, -50.0, 1.0, 1.0, []), (0.01, 0.0))
+        self.assertEqual(legenda_no_take.som_mantido(fonte([(1.0, 2.0)]), 1.0, 1.0, []), (0.01, 0.0))
 
     def achar(self, palavras, f0, n):
         P, segs = parte(palavras, f0, n)
