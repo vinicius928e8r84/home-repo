@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from scripts.video.conferir.base import ErroDeConferencia, Relatorio, atraso_do_som, decodificar_som, nivel_db, sondar
+from scripts.video.conferir.base import ErroDeConferencia, atraso_do_som, decodificar_som, nivel_db, sondar
+from scripts.video.conferir.medicao import RelatorioMedido
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.parte import Parte
 
@@ -9,7 +10,7 @@ class Conferencia:
     def __init__(self, video, opcoes):
         self.video = Path(video)
         self.op = opcoes
-        self.rel = Relatorio()
+        self.rel = RelatorioMedido()
         self.cache = {}
         self.parte = self._parte(opcoes)
 

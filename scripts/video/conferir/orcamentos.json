@@ -1,0 +1,15 @@
+{
+  "padrao": {"cpu_s": 30, "pico_mb": 700},
+  "total": {"cpu_s": 3600},
+  "checagens": {
+    "varredura do mapa": {"cpu_s": 1000, "pico_mb": 820, "motivo": "decodifica o vídeo inteiro em cinza 1920x1080 a 10 quadros por segundo e mede cada quadro de mapa; medido na parte 1 v4 (414 s): 783 s de CPU, pico de 267 MB; parte 1 inteira (v7, 377 s): pico de 649 MB (+25%)"},
+    "passada_parte.conferir_passadas": {"cpu_s": 330, "pico_mb": 850, "motivo": "pede ao ffmpeg os quadros de cada emenda do vídeo todo (rosto do lado e enquadramento); medido na parte 1 v4: 256 s de CPU, pico de 667 MB"},
+    "sincronia.conferir_sincronia": {"cpu_s": 150, "pico_mb": 950, "motivo": "decodifica a faixa da boca e o som de cada trecho para achar o atraso; medido na parte 1 v4: 111 s de CPU, pico de 766 MB"},
+    "recorte.conferir_recorte": {"cpu_s": 450, "motivo": "decodifica o vídeo inteiro em cinza a 10 quadros por segundo; medido na parte 1 v4: 196 s de CPU; parte 1 inteira: 355 s de CPU (+25%)"},
+    "fim_de_take.conferir_fim_de_take": {"cpu_s": 380, "motivo": "decodifica o vídeo inteiro em cinza a 10 quadros por segundo; medido na parte 1 v4: 114 s de CPU; parte 1 inteira: 299 s de CPU (+25%)"},
+    "amostra da imagem": {"cpu_s": 300, "pico_mb": 700, "motivo": "decodifica as provas de imagem de cada emenda do vídeo todo e mede as classes de tela; medido na parte 1 v5 (--so regras --sem-cache): 164 s de CPU"},
+    "decodificação em cinza": {"cpu_s": 280, "motivo": "só decodifica e grava o vídeo em cinza para as outras checagens lerem (CONFERIR_DECODIFICAR_UMA_VEZ=1); medido na parte 1 v4: 220 s de CPU"},
+    "transcrição do vídeo": {"cpu_s": 1390, "pico_mb": 5040, "motivo": "faster-whisper large no vídeo inteiro, sem cache; medido na parte 1 inteira (v7, 377 s): 1111 s de CPU, pico de 4028 MB (+25%); o job do ouvido tem 5G"},
+    "som.conferir_salto": {"cpu_s": 210, "motivo": "decodifica o som de cada trecho; medido na parte 1 inteira: 166 s de CPU (+25%)"}
+  }
+}

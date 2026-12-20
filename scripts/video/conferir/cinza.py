@@ -2,12 +2,13 @@ import subprocess
 
 import numpy as np
 
+from scripts.video.conferir import decodificacao
 from scripts.video.conferir.base import FF, ErroDeConferencia
 
 LARGURA, ALTURA = 1920, 1080
 
 
-def quadros_em_cinza(video, taxa, inicio=0.0):
+def decodificar(video, taxa, inicio=0.0):
     ate = ["-ss", f"{inicio:.3f}"] if inicio > 0 else []
     cmd = FF + ate + ["-i", str(video), "-an", "-vf", f"fps={taxa},scale={LARGURA}:{ALTURA}:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
@@ -26,6 +27,22 @@ def quadros_em_cinza(video, taxa, inicio=0.0):
         p.wait()
     if not lidos:
         raise ErroDeConferencia(f"não consegui ler os quadros de {video}")
+
+
+def quadros_em_cinza(video, taxa, inicio=0.0, pasta=""):
+    if pasta and decodificacao.ligada():
+        fluxo = decodificacao.Fluxo(decodificar, video, taxa, pasta, LARGURA, ALTURA)
+        compartilhado = decodificacao.seguir(fluxo, inicio) or (decodificacao.escrever_e_repartir(fluxo) if inicio <= 0 else None)
+        if compartilhado is not None:
+            return compartilhado
+    return decodificar(video, taxa, inicio)
+
+
+def quadros_do(c, taxa, inicio=0.0):
+    pasta = getattr(getattr(c, "op", None), "cache", "")
+    if not pasta:
+        return quadros_em_cinza(c.video, taxa)
+    return quadros_em_cinza(c.video, taxa, inicio, pasta)
 
 
 def tamanho_do_video(sonda):

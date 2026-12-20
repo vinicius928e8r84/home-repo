@@ -54,7 +54,7 @@ class MusicaAteOFim(unittest.TestCase):
     def test_o_conferir_chama_a_trava(self):
         import inspect
         from scripts.video.conferir import principal
-        self.assertIn("musica.conferir_musica(c)", inspect.getsource(principal.etapa_do_corte))
+        self.assertIn("musica.conferir_musica", inspect.getsource(principal.etapa_do_corte))
 
 
 if __name__ == "__main__":

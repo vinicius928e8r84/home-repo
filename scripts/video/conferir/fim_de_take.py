@@ -153,7 +153,7 @@ def conferir_fim_de_take(c):
         c.rel.sem_medida(GRUPO, NOME, f"o vídeo é {largura}x{altura}: as regiões do rosto valem para {lim['quadro'][0]}x{lim['quadro'][1]}")
         return
     plano = plano_de_quadros(trechos_no_video(c.parte))
-    achados = detectar(cinza.quadros_em_cinza(c.video, lim["taxa"]), plano, lambda tela: regiao_da_tela(c.parte, tela))
+    achados = detectar(cinza.quadros_do(c, lim["taxa"]), plano, lambda tela: regiao_da_tela(c.parte, tela))
     problemas, sem = julgar(plano, achados)
     medidos = len(plano) - len(sem)
     c.rel.aviso(GRUPO, NOME, problemas, f"{medidos} fins de trecho medidos, nenhum com o rosto fora do lugar")

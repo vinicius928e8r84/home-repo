@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
@@ -21,7 +22,11 @@ def sistema_folgado():
 class Falso:
     def __init__(self, job, historico, como):
         self.job, self.historico, self.codigo, self.restam, self.uso = job, historico, como.get("codigos", {}).get(job.nome, 0), como.get("duracao", 2), como.get("uso", 100)
-        self.saida = None
+        self.oom = como.get("oom", ())
+        self.saida = self.em_curso = self.limite = None
+
+    def faltou_memoria(self):
+        return self.job.nome in self.oom
 
     def poll(self):
         self.restam -= 1
@@ -67,7 +72,7 @@ class Plano(unittest.TestCase):
     def test_mutante_memoria_da_transcricao(self):
         jobs = paralelo_plano.planejar(TUDO)
         self.assertEqual("ouvido", jobs[0].nome)
-        self.assertEqual(["ouvido"], [j.nome for j in jobs if j.mem == "4G"])
+        self.assertEqual(["ouvido"], [j.nome for j in jobs if j.mem == "5G"])
 
     def test_a_parte_de_imagem_de_regras_e_estilo_e_um_job_so_e_espera_a_amostra(self):
         jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}
@@ -87,6 +92,25 @@ class Plano(unittest.TestCase):
             self.assertEqual((g,), jobs["telas"].so)
             self.assertEqual((g,), jobs["amostra"].so)
 
+    def test_a_decodificacao_unica_vem_desligada_e_nao_abre_job(self):
+        self.assertNotIn("decodificar", [j.nome for j in paralelo_plano.planejar(TUDO)])
+
+    @mock.patch.dict(os.environ, {"CONFERIR_DECODIFICAR_UMA_VEZ": "1"})
+    def test_a_decodificacao_unica_abre_um_job_so_quando_dois_grupos_leem_o_cinza(self):
+        nomes = lambda *q: [j.nome for j in paralelo_plano.planejar(q)]
+        self.assertEqual(nomes("fundo", "dono").count("decodificar"), 1)
+        self.assertEqual(nomes("fundo", "revelacao").count("decodificar"), 1)
+        for so in (("fundo",), ("dono",), ("revelacao",), ("som", "fala"), ("regras", "estilo")):
+            self.assertNotIn("decodificar", nomes(*so))
+
+    @mock.patch.dict(os.environ, {"CONFERIR_DECODIFICAR_UMA_VEZ": "1"})
+    def test_mutante_a_decodificacao_unica_nao_espera_ninguem_e_vem_antes_dos_que_leem(self):
+        jobs = paralelo_plano.planejar(TUDO)
+        nomes = [j.nome for j in jobs]
+        self.assertEqual(jobs[nomes.index("decodificar")].deps, ())
+        self.assertLess(nomes.index("decodificar"), min(nomes.index(n) for n in ("fundo", "dono", "revelacao")))
+        self.assertEqual("decodificar", jobs[nomes.index("decodificar")].fase)
+
     def test_a_revelacao_espera_o_fundo(self):
         jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}
         self.assertEqual(("fundo",), jobs["revelacao"].deps)
@@ -100,7 +124,7 @@ class Plano(unittest.TestCase):
 
     def test_cada_job_roda_uma_fase_so(self):
         for j in paralelo_plano.planejar(TUDO):
-            self.assertIn(j.fase, ("imagem", "ouvido", "amostra"))
+            self.assertIn(j.fase, ("imagem", "ouvido", "amostra", "decodificar"))
 
 
 @exige_numpy
@@ -110,7 +134,7 @@ class Fusao(unittest.TestCase):
 
     def test_mutante_ordem_da_fusao(self):
         jobs = paralelo_plano.planejar(("som", "regras", "fala", "fundo"))
-        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "telas": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
+        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "telas": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "decodificar": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
         nomes = [i["nome"] for i in paralelo_plano.fundir(jobs, por_job, TUDO)]
         self.assertEqual(["s1", "r-imagem", "r-fala", "f-corte", "f-fala", "u"], nomes)
 
@@ -182,7 +206,7 @@ class Orquestra(unittest.TestCase):
         self.lancados = []
 
     def fabrica(self, quebrar=None, sem_arquivo=None):
-        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")]}
+        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")], "tudo": [("fundo", "x")]}
 
         def criar(job, prefixo, app, pasta):
             self.lancados.append((job, prefixo, app))
@@ -238,13 +262,26 @@ class Orquestra(unittest.TestCase):
         self.correr(Opcoes(cache="/c"))
         self.assertEqual({"/c"}, {app[app.index("--cache") + 1] for _, _, app in self.lancados})
 
-    def test_um_grupo_so_roda_sem_abrir_processos(self):
+    def test_um_grupo_so_roda_num_unico_processo_supervisionado(self):
+        rel = paralelo.conferir("v.mp4", Opcoes(so=("fundo",)), self.args, paralelo.Sessao(TUDO, 3, None, self.fabrica(), lambda _: None))
+        self.assertEqual(["tudo"], [j.nome for j, _, _ in self.lancados])
+        (_, _, app) = self.lancados[0]
+        self.assertEqual(["fundo", ""], [app[app.index("--so") + 1], app[app.index("--fase") + 1]])
+        self.assertEqual(["fundo"], [i["grupo"] for i in rel.itens])
+
+    def test_todo_scope_leva_um_nome_so_dele_para_o_pai_perguntar_ao_systemd_depois(self):
         from unittest import mock
 
-        with mock.patch("scripts.video.conferir.principal.conferir", return_value="r") as c:
-            self.assertEqual("r", paralelo.conferir("v.mp4", Opcoes(so=("fundo",)), self.args, paralelo.Sessao(TUDO, 3, None, self.fabrica(), lambda _: None)))
-        c.assert_called_once()
-        self.assertEqual([], self.lancados)
+        with mock.patch.object(paralelo_exec, "com_systemd", return_value=True):
+            self.correr()
+            paralelo.conferir("v.mp4", Opcoes(), self.args, paralelo.Sessao(TUDO, 1, None, self.fabrica(), lambda _: None))
+        unidades = [a for _, prefixo, _ in self.lancados for a in prefixo if a.startswith("--unit=conferir-")]
+        self.assertEqual(len(unidades), len(self.lancados))
+        self.assertEqual(len(set(unidades)), len(unidades))
+
+    def test_paralelo_1_tambem_roda_num_unico_processo_supervisionado(self):
+        paralelo.conferir("v.mp4", Opcoes(), self.args, paralelo.Sessao(TUDO, 1, None, self.fabrica(), lambda _: None))
+        self.assertEqual(["tudo"], [j.nome for j, _, _ in self.lancados])
 
     def test_os_tempos_vao_para_o_arquivo(self):
         with tempfile.TemporaryDirectory() as pasta:

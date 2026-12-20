@@ -27,10 +27,10 @@ def vivo(pid):
 class MemoriaDoDono(unittest.TestCase):
     def comando(self, nome):
         job = {j.nome: j for j in paralelo_plano.planejar(TUDO)}[nome]
-        return paralelo_exec.comando_do_job(job, ["conferir"], "py", True)
+        return paralelo_exec.comando_do_job(job, ["conferir"], "py", paralelo_exec.prefixo_do_scope(job, True))
 
     def test_mutante_memoria_maxima_trocada(self):
-        for nome, limite in (("fundo", "2G"), ("telas", "2G"), ("sincronia", "2G"), ("leves", "2G"), ("ouvido", "4G")):
+        for nome, limite in (("fundo", "2G"), ("telas", "2G"), ("sincronia", "2G"), ("leves", "2G"), ("ouvido", "5G")):
             prefixo, _ = self.comando(nome)
             self.assertEqual(["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={limite}", "-p", "OOMPolicy=continue"], prefixo[:8])
 
@@ -42,7 +42,7 @@ class MemoriaDoDono(unittest.TestCase):
 
     def test_so_a_transcricao_tem_4g(self):
         for j in paralelo_plano.planejar(TUDO):
-            self.assertEqual("4G" if j.nome == "ouvido" else "2G", j.mem)
+            self.assertEqual("5G" if j.nome == "ouvido" else "2G", j.mem)
 
     def test_mutante_sem_nice(self):
         for nome in ("ouvido", "fundo", "telas"):
@@ -51,15 +51,22 @@ class MemoriaDoDono(unittest.TestCase):
 
     def test_sem_systemd_o_nice_continua(self):
         job = paralelo_plano.planejar(TUDO)[0]
-        prefixo, _ = paralelo_exec.comando_do_job(job, ["conferir"], "py", False)
+        prefixo, _ = paralelo_exec.comando_do_job(job, ["conferir"], "py", paralelo_exec.prefixo_do_scope(job, False))
         self.assertEqual(["nice", "-n", "19"], prefixo)
 
     def test_mutante_morte_por_memoria_engolida(self):
-        for codigo in (137, -9):
+        for codigo in (137, -9, -15):
             with self.assertRaises(ErroDeConferencia) as erro:
-                rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": codigo}, duracao=3)
+                rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": codigo}, oom=("fundo",), duracao=3)
             self.assertIn("out of memory", str(erro.exception))
             self.assertIn("fundo", str(erro.exception))
+
+    def test_codigo_de_morte_sem_prova_de_oom_nao_diz_falta_de_memoria(self):
+        for codigo in (137, -9, -15):
+            with self.assertRaises(ErroDeConferencia) as erro:
+                rodar(paralelo_plano.planejar(TUDO), 3, codigos={"fundo": codigo}, duracao=3)
+            self.assertNotIn("out of memory", str(erro.exception))
+            self.assertIn(str(codigo), str(erro.exception))
 
     def test_outro_codigo_de_erro_nao_diz_falta_de_memoria(self):
         with self.assertRaises(ErroDeConferencia) as erro:
