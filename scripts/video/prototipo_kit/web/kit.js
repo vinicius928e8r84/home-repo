@@ -3,6 +3,7 @@
   const { document, history, location } = window;
   const K = window.KIT;
   const M = window.Marcas;
+  const Q = window.Quadros;
   const CHAVE = "kit-bloco-d-notas";
   const DESEMPATE = "Take tie-break: the most natural and spontaneous one";
   const PERGUNTAS = [
@@ -10,6 +11,7 @@
     { id: "eu", nome: "is it me talking?", ajuda: "in the best of the three", opcoes: ["yes", "no"], fim: true },
   ];
   const ITENS = PERGUNTAS.flatMap((p) => K.cenas.map((c) => ({ cena: c.cena, pergunta: p, fim: Boolean(p.fim), texto: "Scene " + c.cena + " · " + p.nome, chave: c.cena + "-" + p.id })));
+  const SO_QUADROS = K.so_quadros || [];
   const $ = (id) => document.getElementById(id);
   const FAIXA = (window.isSecureContext || !K.endereco ? "" : K.endereco) + "faixa.html?cena=";
   let notas = lerNotas();
@@ -154,6 +156,8 @@
   }
 
   function figura(c) {
+    const prep = h("dl", { class: "prep" }, h("dt", {}, "Before recording"), h("dd", {}, c.antes), h("dt", {}, "Between passes"), h("dd", {}, c.entre));
+    if (c.quadros) return [Q.quadros(c, h, inset()), prep];
     const palco = h("div", { class: "palco " + c.figura });
     if (c.figura === "mapa") {
       const m = c.mapa;
@@ -181,7 +185,7 @@
       c.figura === "mapa" && h("p", { class: "apoio" }, h("a", { href: K.mapas, target: "_blank", rel: "noopener" }, "Open the map (tldraw)"), ". ", K.mapa_teclas.map(([t, o], n) => [n ? " · " : "", h("kbd", {}, t), " " + o]), ". ", K.mapa_nota),
       c.figura === "mapa" && h("p", { class: "apoio" }, "The whole map is on screen from the start: nothing to advance."),
       legenda,
-      h("dl", { class: "prep" }, h("dt", {}, "Before recording"), h("dd", {}, c.antes), h("dt", {}, "Between passes"), h("dd", {}, c.entre)),
+      prep,
     );
   }
 
@@ -366,7 +370,10 @@
     $("montagem").hidden = !montagem;
     $("cena").hidden = montagem;
     for (const b of $("abas").children) b.setAttribute("aria-current", String(b.dataset.aba === String(aba)));
-    if (!montagem) $("cena").replaceChildren(...tela(K.cenas.find((c) => c.cena === aba)));
+    Q.desligar();
+    const so = !montagem && SO_QUADROS.find((c) => c.cena === aba);
+    if (so) $("cena").replaceChildren(...Q.tela(so, h, inset()));
+    else if (!montagem) $("cena").replaceChildren(...tela(K.cenas.find((c) => c.cena === aba)));
     fim();
   }
 
@@ -379,7 +386,7 @@
 
   function inicio() {
     document.body.setAttribute("data-voto-itens", JSON.stringify(ITENS.map((i) => i.texto)));
-    const abas = [{ id: "montagem", nome: "Setup", sub: "once" }].concat(K.cenas.map((c) => ({ id: c.cena, nome: "Scene " + c.cena, sub: c.titulo })));
+    const abas = [{ id: "montagem", nome: "Setup", sub: "once" }].concat([...SO_QUADROS, ...K.cenas].map((c) => ({ id: c.cena, nome: "Scene " + c.cena, sub: c.titulo })));
     $("abas").append(...abas.map((a) => h("button", { type: "button", "data-aba": a.id, onclick: () => ir(a.id) }, h("b", {}, a.nome), h("span", {}, a.sub))));
     $("focos").append(...K.focos.map((f) => h("li", {}, h("b", {}, f.nome), h("span", {}, f.como))));
     $("legenda").append(...K.classes.map((c) => h("div", { class: "classe" }, h("span", { class: "classe-n" }, String(c.n)), h("div", {}, h("b", {}, c.nome), h("p", {}, c.como)), h("p", { class: "fala" }, M.linha(c.exemplo)))));
@@ -398,7 +405,7 @@
     });
     $("abrir-faixa").href = FAIXA + K.cenas[0].cena;
     const pedido = location.hash.match(/^#(montagem|cena=(\d+))$/);
-    const cena = pedido && pedido[2] && K.cenas.find((c) => c.cena === Number(pedido[2]));
+    const cena = pedido && pedido[2] && [...SO_QUADROS, ...K.cenas].find((c) => c.cena === Number(pedido[2]));
     const falta = pendentes(false)[0];
     aba = pedido && pedido[1] === "montagem" ? "montagem" : cena ? cena.cena : falta ? falta.cena : K.cenas[K.cenas.length - 1].cena;
     desenhar();

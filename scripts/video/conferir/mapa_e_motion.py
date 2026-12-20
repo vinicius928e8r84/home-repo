@@ -6,6 +6,7 @@ from scripts.video import aprovado, regras
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.imagem import COLUNAS, LINHAS
+from scripts.video.conferir.uma_fonte import cena_do_astra
 from scripts.video.montar import desenho
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.pecas import motion_cheio
@@ -61,12 +62,15 @@ def cenas_do_plano(P, im):
     for cena, d in cenas.items():
         d["revelacao"] = len(revelacao.get(cena, {}).get("els", [])) + sum(len(P.coberturas[i]["els"]) for i in d["coberturas"])
         d["cheio"] = cheio.get(cena, 0.0)
+        d["astra"] = cena_do_astra(P.cenas.get(cena, {}))
         d["no_plano"] = [P.motions[i]["nome"] for i in sorted(d["motions"])]
         d["no_video"] = [P.motions[i]["nome"] for i in sorted(d["motions"]) if aparece_no_video(P, im, P.motions[i])]
     return cenas
 
 
 def faltas_da_cena(d):
+    if d.get("astra"):
+        return []
     if not d["revelacao"] and not d["no_video"]:
         return ["nem revelação do mapa original nem motion"]
     if not d["revelacao"]:

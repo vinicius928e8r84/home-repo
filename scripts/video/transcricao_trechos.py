@@ -13,6 +13,7 @@ QUADRO = 320
 SILENCIO_RMS = 0.03
 SILENCIO_MIN_S = 0.3
 TRECHO_MIN_S = 8.0
+ACERTOS_MIN = 0.8
 
 
 def cortes(amostras):
@@ -58,7 +59,8 @@ def transcrever_em_trechos(motor, wav, pasta, trabalho):
     limites = [0, *cortes(amostras), len(amostras)]
     pares = list(zip(limites, limites[1:]))
     config = configuracao()
-    frio = not any(guardado(pasta, amostras[i:f], config) for i, f in pares)
+    acertos = sum(guardado(pasta, amostras[i:f], config) for i, f in pares)
+    frio = acertos < ACERTOS_MIN * len(pares)
     palavras, refeitos, inteira = [], 0, []
 
     def refazer(trecho, ini, fim):

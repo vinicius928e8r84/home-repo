@@ -7,6 +7,7 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import principal
     from scripts.video.conferir.base import SEM, Relatorio
+    from scripts.video.conferir.test_mutantes import chamadas_do_corte
 
 
 @exige_numpy
@@ -82,3 +83,14 @@ class RodadaDasExperimentais(unittest.TestCase):
         trava = principal.SO_AVISO[0]
         self.assertEqual(self.rodar(False, trava, False), (None, 0))
         self.assertEqual(self.rodar(True, trava, False), (7, 1))
+
+    def test_emenda_so_e_conferida_com_a_lista_o_grupo_regras_e_a_rodada_das_experimentais(self):
+        regras = lambda g: g == "regras"  # noqa: E731
+        with mock.patch.object(principal, "na_rodada_das_experimentais", return_value=True):
+            feitas, c = chamadas_do_corte(regras)
+            feitas["conferir_passadas"].assert_called_once_with(c, "imagem")
+            for quer, parte in ((lambda g: g == "estilo", "lista"), (regras, None)):
+                feitas, _ = chamadas_do_corte(quer, parte)
+                feitas["conferir_passadas"].assert_not_called()
+        feitas, _ = chamadas_do_corte(regras)
+        feitas["conferir_passadas"].assert_not_called()
