@@ -80,7 +80,9 @@ Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP d
 
 **Antes da primeira tomada,** `cena` confere o ambiente (OBS, microfone, câmera, disco e nome do arquivo) e grava 10 s de teste, em que mede o ruído de fundo, o volume e o estouro do som.
 
-O dono grava a cena inteira e avança o mapa pela tecla enquanto fala. Errou no meio: recomeça a cena, nunca a frase.
+O dono grava a cena inteira e avança o mapa pela tecla enquanto fala.
+
+Os passos da gravação, com os testes da parte 3, estão em [`gravacao.md`](gravacao.md).
 
 **O teste da próxima gravação.** O dono escolheu testar antes de adotar (decisão 1 do ADR). Nas cenas 9 a 12 da parte 2, metade das cenas é gravada do jeito novo, ensaiada antes e inteira, e a outra metade do jeito antigo, ponto a ponto, atrás da frase modelo. Só nessas cenas a página de ensaio fica aberta: a frase modelo toca antes de cada ponto, no fone, para o microfone seguir só com a voz do dono, e `cena` conta 3 tomadas por ponto. Cada tomada leva a `variante` no registro. A retro compara os dois lados, e o jeito que ganhar vira o padrão.
 
