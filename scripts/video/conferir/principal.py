@@ -126,12 +126,16 @@ def varrer_o_mapa(c, janelas, assinatura):
     return varredura.varrer(c.video, janelas, pedacos_do(c), pasta_do_cache(c))
 
 
+def varredura_guardada(c):
+    janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
+    assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza, varredura_cena, por_cena)
+    return cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_video(c.video), ("varredura", janelas, assinatura), lambda: varrer_o_mapa(c, janelas, assinatura))
+
+
 def etapa_do_mapa(c):
     if not (c.quer("fundo") or c.quer("revelacao")):
         return
-    janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
-    assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza, varredura_cena, por_cena)
-    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_video(c.video), ("varredura", janelas, assinatura), lambda: varrer_o_mapa(c, janelas, assinatura))))
+    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: varredura_guardada(c)))
     if c.quer("fundo"):
         medicao.checar(c, fundo.conferir_fundo, c, v)
     if c.quer("revelacao"):

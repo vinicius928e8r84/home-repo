@@ -228,3 +228,28 @@ class VersoesNaAssinatura(unittest.TestCase):
             self.assertNotEqual(antes, cache.assinatura_do_codigo(modulo))
         with mock.patch.object(cache, "versao_do_ffmpeg", lambda: "ffmpeg version 99"):
             self.assertNotEqual(antes, cache.assinatura_do_codigo(modulo))
+
+
+class PlanoDaParteNaEtapaMedida(unittest.TestCase):
+    def test_janelas_e_assinatura_sao_calculadas_dentro_da_etapa_medida(self):
+        from scripts.video.conferir import principal
+
+        passos = []
+        c = SimpleNamespace(video="v.mp4", parte=object(), quer=lambda g: g == "fundo", lembrar=lambda _, fazer: fazer(), op=SimpleNamespace(cache=""), rel=None)
+
+        def etapa(_c, nome, fazer):
+            passos.append("entrou")
+            try:
+                return fazer()
+            finally:
+                passos.append("saiu")
+
+        def janelas(_p):
+            passos.append("janelas")
+            return [(0, 1)]
+
+        with mock.patch.object(principal.medicao, "etapa", side_effect=etapa), mock.patch.object(principal.varredura, "janelas_de_mapa", side_effect=janelas), \
+                mock.patch.object(principal.cache, "assinatura_do_codigo", side_effect=lambda *_: passos.append("assinatura") or "x"), mock.patch.object(principal, "varrer_o_mapa", return_value={}), \
+                mock.patch.object(principal.cache, "identidade_do_video", return_value=["v"]), mock.patch.object(principal.fundo, "conferir_fundo"):
+            principal.etapa_do_mapa(c)
+        self.assertEqual(passos[:4], ["entrou", "janelas", "assinatura", "saiu"])
