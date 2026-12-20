@@ -8,8 +8,8 @@ def _longe(ancora, s):
 
 
 def hora_no_clipe(mapa, s):
-    de, ate, clipe = min(mapa["ancoras"], key=lambda a: _longe(a, s))
-    return max(0.0, clipe + (min(max(s, de), ate) - de) / float(mapa.get("velocidade", 1.0)))
+    de, ate, clipe, *propria = min(mapa["ancoras"], key=lambda a: _longe(a, s))
+    return max(0.0, clipe + (min(max(s, de), ate) - de) / float(propria[0] if propria else mapa.get("velocidade", 1.0)))
 
 
 class MapaPronto:
