@@ -9,6 +9,7 @@ from scripts.video.montar.filtro import clipe_de
 from scripts.video.montar.geo import geo
 from scripts.video.montar.imagem import quantos_quadros
 from scripts.video.montar.motion_video import gravar_motion
+from scripts.video.montar.paralelo import quantos_clipes, sob_teto_de_memoria
 from scripts.video.montar.plano import plano
 from scripts.video.montar.velocidade import saida
 
@@ -28,7 +29,7 @@ def _gravar_um(P, item):
     elif p.get("mot"):
         ok = gravar_motion(P, p, cmd + [str(tmp)])
     else:
-        ok = rodar(cmd + [str(tmp)]).returncode == 0
+        ok = rodar(sob_teto_de_memoria(cmd + [str(tmp)], P.pd.codificacao.memoria_clipe_mb)).returncode == 0
     if ok and quantos_quadros(tmp) == p["n"]:
         tmp.rename(arq)
         return None
@@ -56,7 +57,10 @@ def video(P, de=None, ate=None):
             andamento.um()
         return ruim
 
-    with ThreadPoolExecutor(P.pd.codificacao.paralelo) as ex:
+    c = P.pd.codificacao
+    em_paralelo = quantos_clipes(c.fios, c.memoria_clipe_mb)
+    dizer(f"{em_paralelo} clipes por vez ({c.fios} fios e ate {c.memoria_clipe_mb} MB cada)", flush=True)
+    with ThreadPoolExecutor(em_paralelo) as ex:
         ruins = [r for r in ex.map(gravar, fila) if r]
     if ruins:
         raise ErroDeMontagem("clipes que falharam:\n  " + "\n  ".join(ruins))
