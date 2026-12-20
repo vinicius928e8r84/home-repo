@@ -2,7 +2,7 @@ import json
 import os
 import wave
 
-from scripts.video import audio, fala, medir, prosodia, transcricao
+from scripts.video import audio, fala, medir, prosodia, transcricao, transcricao_trechos
 from scripts.video.conferir import cache
 from scripts.video.conferir.base import ErroDeConferencia, atraso_do_som, sondar
 
@@ -16,7 +16,7 @@ def adiar_wav(caminho, atraso):
         w.writeframes(vazio + dados)
 
 
-def ouvir_o_video(video, mapa, threads):
+def ouvir_o_video(video, mapa, threads, pasta_de_trechos=""):
     atraso = atraso_do_som(sondar(video))
     try:
         motor = transcricao.carregar_modelo(threads)
@@ -24,7 +24,10 @@ def ouvir_o_video(video, mapa, threads):
             wav = audio.extrair(str(video), os.path.join(pasta, "voz.wav"), 0, (0.0, None))
             if atraso > 0:
                 adiar_wav(wav, atraso)
-            ditas = transcricao.transcrever(motor, wav, 0.0)
+            if pasta_de_trechos:
+                ditas, _ = transcricao_trechos.transcrever_em_trechos(motor, wav, pasta_de_trechos, pasta)
+            else:
+                ditas = transcricao.transcrever(motor, wav, 0.0)
             palavras = fala.sem_anuncio_de_tomada(ditas)
             erro = medir.anexar_acustica(palavras, wav, 0.0)
     except (audio.ErroDeAudio, transcricao.ErroDeTranscricao) as falha:
@@ -53,4 +56,4 @@ def ouvido_guardado(video, mapa, op):
     if op.ouvido or not pasta:
         return ouvido(video, mapa, op.threads, op.ouvido)
     assinatura = cache.assinatura_do_codigo(__file__)
-    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), assinatura), lambda: ouvir_o_video(video, mapa, op.threads))
+    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), assinatura), lambda: ouvir_o_video(video, mapa, op.threads, pasta))
