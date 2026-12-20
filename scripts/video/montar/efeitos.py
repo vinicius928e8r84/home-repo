@@ -25,8 +25,8 @@ def nivel_da_voz(v):
     return float(np.sqrt(np.mean(ativo ** 2))) if len(ativo) else 0.0
 
 
-def _na(mix, som, t, sr, ganho):
-    i = max(0, int(round(t * sr)))
+def _na(mix, som, i, ganho):
+    i = max(0, int(i))
     s = som[: max(0, len(mix) - i)] * ganho
     mix[i:i + len(s)] += s[:, None] if mix.ndim == 2 else s
 
@@ -40,7 +40,8 @@ def momentos_das_pecas(chaves, ef):
     return out
 
 
-def aplicar(P, segs, mix, v, pal):
+def aplicar(P, segs, mix, voz):
+    v, pal = voz
     ef, sr = P.pd.som.efeitos, P.pd.quadro.amostragem
     ref = nivel_da_voz(v) * P.pd.som.voz_no_mix
     de = lambda db: ref * 10 ** (db / 20)
@@ -52,10 +53,10 @@ def aplicar(P, segs, mix, v, pal):
     ini = inicio_das_cenas(segs)
     trocas = [saida(P, ini[c]) for c in sorted(ini)[1:]]
     for t in trocas:
-        _na(mix, cena, t - ef.cena_antes, sr, de(ef.cena_db) / max(1e-6, float(np.abs(cena).max())))
+        _na(mix, cena, round((t - ef.cena_antes) * sr), de(ef.cena_db) / max(1e-6, float(np.abs(cena).max())))
     sons = [_som("scratch_002.wav", sr), _som("drop_002.wav", sr)]
     pecas = momentos_das_pecas([saida(P, w["t"]) for w in pal if w.get("chave")], ef)
     for n, t in enumerate(pecas):
         s = sons[n % 2]
-        _na(mix, s, t - ef.peca_antes, sr, de(ef.peca_db) / max(1e-6, float(np.abs(s).max())))
+        _na(mix, s, round((t - ef.peca_antes) * sr), de(ef.peca_db) / max(1e-6, float(np.abs(s).max())))
     return trocas, pecas

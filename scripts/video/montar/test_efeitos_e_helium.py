@@ -21,7 +21,7 @@ class SomA(unittest.TestCase):
 
     def test_efeito_entra_antes_do_tempo_com_o_ganho_pedido(self):
         mix = np.zeros((100, 2), dtype=np.float32)
-        efeitos._na(mix, np.ones(5, dtype=np.float32), 0.5, 100, 0.25)
+        efeitos._na(mix, np.ones(5, dtype=np.float32), 50, 0.25)
         self.assertEqual(float(mix[50, 0]), 0.25)
         self.assertEqual(float(mix[49, 0]), 0.0)
         self.assertEqual(float(mix[55, 0]), 0.0)

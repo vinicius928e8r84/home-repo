@@ -161,7 +161,7 @@ def _efeitos(P, segs, mix, v):
     from scripts.video.montar.plano import palavras_no_corte
     pal = palavras_no_corte(P)
     chave_do_mapa.marcar(P, pal)
-    trocas, pecas = efeitos.aplicar(P, segs, mix, v, pal)
+    trocas, pecas = efeitos.aplicar(P, segs, mix, (v, pal))
     dizer(f"som A: {len(trocas)} trocas de cena e {len(pecas)} pecas do mapa com efeito")
     return trocas
 
