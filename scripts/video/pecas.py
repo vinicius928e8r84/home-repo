@@ -65,6 +65,8 @@ def peca_de(sessao, frase, tentativa, palavras):
         "inicio_s": tentativa["inicio"],
         "fim_s": tentativa["fim"],
         "texto_ouvido": tentativa["texto_transcrito"],
+        "cobertura_pct": tentativa.get("cobertura_pct"),
+        "estado": tentativa.get("estado", "ouvir"),
         "defeitos": defeitos,
         "tropecos": sum(d["tipo"] in REINICIOS for d in defeitos),
         "palavras_extras": palavras_extras(dentro, frase),

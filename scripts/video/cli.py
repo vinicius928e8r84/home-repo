@@ -6,6 +6,7 @@ import sys
 from scripts.video import (
     candidatas,
     candidatas_entrada,
+    cobertura,
     comentarios,
     decisao,
     folhas,
@@ -57,6 +58,8 @@ def construir_parser():
     inv = comandos.add_parser("inventario", help="lista os originais sf-v3 (1920x1080) de uma pasta de gravação, com duração, resolução e sha256")
     inv.add_argument("pasta", help="pasta da gravação: uma subpasta por sessão")
     inv.add_argument("--saida", help="grava o inventário neste arquivo (originais.json da parte)")
+    inv.add_argument("--cena", type=int, help="confere se cada frase do kit desta cena tem peça na tabela de --pecas")
+    inv.add_argument("--pecas", help="tabela de peças (pecas.json) da cena")
     inv.add_argument("--copia", help="pasta onde está a cópia; confere tamanho e sha256 de cada arquivo")
     mon = comandos.add_parser("montar", help="monta uma parte do vídeo a partir da lista de cortes", description=USO_DE_MONTAR,
                               formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -135,7 +138,10 @@ def comando_inventario(args):
     if args.saida:
         inventario.escrever(resultado, args.saida)
     escrever(inventario.resumo(resultado), sys.stdout)
-    return 1 if inventario.tem_problema(resultado) else 0
+    sem_peca = cobertura.sem_peca_na_tabela(args.cena, args.pecas) if args.pecas and args.cena else []
+    for linha in sem_peca:
+        escrever(linha, sys.stderr)
+    return 1 if sem_peca or inventario.tem_problema(resultado) else 0
 
 
 def ler_mapa_de_prosodia(caminho):
@@ -251,6 +257,8 @@ def main(argv):
         return voz.main(argv[1:])
     if argv[:1] and argv[0] in DO_LACO:
         return DO_LACO[argv[0]].main(argv[1:])
+    if argv[:1] == ["checar"]:
+        return cobertura.main(argv[1:])
     if argv[:1] == ["pronto"]:
         return pronto.main(argv[1:])
     if argv[:1] == ["roteiro"]:

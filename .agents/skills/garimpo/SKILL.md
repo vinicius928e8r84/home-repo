@@ -61,7 +61,7 @@ Grave `<out>/garimpo-A.json` no formato abaixo. Pronto quando o arquivo existe e
 
 ## 3. Passo B: audite os checks
 
-Agora abra o que os checks disseram sobre as mesmas peças: os `defeitos` da tabela de peças (`pausa longa`, `falso começo`, `palavra repetida`), o `tomadas.json` das sessões (`estado`, `motivo`, `cobertura_pct`) e o `checar`, quando existir.
+Agora abra o que os checks disseram sobre as mesmas peças: os `defeitos` da tabela de peças (`pausa longa`, `falso começo`, `palavra repetida`), o `tomadas.json` das sessões (`estado`, `motivo`, `cobertura_pct`) e o `checar`.
 
 Para cada pedaço que você escolheu (melhor ou reserva) e que um check descartou ou acusou, e para cada pedaço ruim que um check deixou passar como bom, escreva um **achado**:
 
@@ -80,7 +80,7 @@ Grave `<out>/garimpo-B.json`, igual ao A com as trocas. Pronto quando todo peda�
 
 ## 4. Portão
 
-Só fecha o garimpo quando, em `garimpo-B.json`:
+Rode `/home/factory/video-venv/bin/python -m scripts.video checar --cena N --garimpo <out>/garimpo-B.json --regravar <out>/regravar.md` (a lista do que regravar, uma linha `- <id da frase>: <motivo>` por frase). Ele reprova, com o nome da frase, quando uma frase do kit não tem `melhor` nem `regravar`, ou quando um item `cobrir` não tem pedaço nem `regravar`. O garimpo só fecha com ele em código 0; não confira essa parte de cabeça. Além disso, só fecha quando, em `garimpo-B.json`:
 
 - toda frase do kit tem `melhor`, ou `regravar` com o motivo;
 - toda `juncao_com_a_proxima` tem `ok: true`;
@@ -88,7 +88,7 @@ Só fecha o garimpo quando, em `garimpo-B.json`:
 - todo trecho de `fora-do-roteiro` da tabela tem decisão e motivo;
 - toda peça da tabela está dentro de um arquivo de `ouvidos`.
 
-O que reprova volta ao passo da falta. A lista do que regravar é a soma dos `regravar`.
+O que reprova volta ao passo da falta. A lista do que regravar é a soma dos `regravar`; grave-a em `<out>/regravar.md`.
 
 ## Formato de `garimpo-A.json` e `garimpo-B.json`
 
