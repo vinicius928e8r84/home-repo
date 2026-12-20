@@ -64,7 +64,7 @@ def conferir_salto(c):
     if c.parte is None:
         c.rel.sem_medida("som", "sem salto de volume entre trechos", "sem a lista de cortes (--parte) não sei onde cada trecho começa")
         return
-    todos = cache.do_video(c, "salto-de-volume", lambda: [(t["num"], t["t0"], t["t1"]) for t in trechos_no_video(c.parte)], (__file__,), lambda: nivel_por_trecho(c))
+    todos = cache.do_video(c, ("salto-de-volume", lambda: [(t["num"], t["t0"], t["t1"]) for t in trechos_no_video(c.parte)], (__file__,)), lambda: nivel_por_trecho(c))
     niveis = [n for n in todos if n[1] is not None]
     teto, minimo = LIMITES["som"]["salto_db"], LIMITES["som"]["trecho_sem_fala_s"]
     mudos = [f"trecho {n[0]} ({n[2]:.1f} s): sem fala que dê para medir" for n in todos if n[1] is None and n[2] >= minimo]

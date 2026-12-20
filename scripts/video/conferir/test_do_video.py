@@ -23,7 +23,7 @@ class ResultadoDoVideoInteiro(unittest.TestCase):
         def fazer():
             self.feitas.append(1)
             return {"x": [1, 2]}
-        return cache.do_video(self.c, "medida", lambda: extra, (cache.__file__,), fazer)
+        return cache.do_video(self.c, ("medida", lambda: extra, (cache.__file__,)), fazer)
 
     def test_a_segunda_vez_usa_o_guardado(self):
         self.assertEqual(self.medir(), self.medir())

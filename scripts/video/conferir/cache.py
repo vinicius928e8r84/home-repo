@@ -155,7 +155,8 @@ def identidade_do_video(video):
     return [*identidade_do_arquivo(video), resumo_dos_bytes(video)]
 
 
-def do_video(c, nome, extra, codigo, fazer):
+def do_video(c, dados, fazer):
+    nome, extra, codigo = dados
     pasta = getattr(getattr(c, "op", None), "cache", "")
     if not pasta:
         return fazer()

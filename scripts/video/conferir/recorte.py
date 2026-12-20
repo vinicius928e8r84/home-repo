@@ -126,6 +126,6 @@ def conferir_recorte(c):
         c.rel.sem_medida(GRUPO, NOME, f"o vídeo é {largura}x{altura}: a região do recorte vale para {lim['quadro'][0]}x{lim['quadro'][1]}")
         return
     fazer = lambda: achar(cinza.quadros_do(c, lim["taxa"]), dono_no_canto(c.parte))
-    trechos, medidos = cache.do_video(c, "recorte", lambda: intervalos_do_dono(c.parte), (__file__,), fazer)
+    trechos, medidos = cache.do_video(c, ("recorte", lambda: intervalos_do_dono(c.parte), (__file__,)), fazer)
     registrar = c.rel.trava_experimental if experimental() else c.rel.trava
     registrar(GRUPO, NOME, [texto_do_trecho(t) for t in trechos], f"{medidos} quadros com o dono no canto ou no motion, nenhum com borda reta entre {lim['reta_minima_px']} e {lim['reta_maxima_px']} px")

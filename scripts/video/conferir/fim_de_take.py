@@ -154,7 +154,7 @@ def conferir_fim_de_take(c):
         return
     plano = plano_de_quadros(trechos_no_video(c.parte))
     fazer = lambda: detectar(cinza.quadros_do(c, lim["taxa"]), plano, lambda tela: regiao_da_tela(c.parte, tela))
-    achados = cache.do_video(c, "fim-de-take", lambda: [plano, [regiao_da_tela(c.parte, t["tela"]) for t in plano]], (__file__,), fazer)
+    achados = cache.do_video(c, ("fim-de-take", lambda: [plano, [regiao_da_tela(c.parte, t["tela"]) for t in plano]], (__file__,)), fazer)
     problemas, sem = julgar(plano, achados)
     medidos = len(plano) - len(sem)
     c.rel.aviso(GRUPO, NOME, problemas, f"{medidos} fins de trecho medidos, nenhum com o rosto fora do lugar")
