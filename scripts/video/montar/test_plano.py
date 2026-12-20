@@ -69,6 +69,13 @@ class Pecas(unittest.TestCase):
         self.assertFalse(fixo)
         self.assertAlmostEqual(tom, 11.18)
 
+    def test_folga_do_trecho_vale_no_lugar_da_folga_do_padrao(self):
+        from scripts.video.montar.plano import _fim
+        m = {"fim_som": 11.0, "som_depois": 13.0, "colada": False}
+        P = self._parte([self._trecho(0, folga=0.08), self._trecho(1)], [m, m])
+        self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.08)
+        self.assertAlmostEqual(_fim(P, 1, P.trechos[1])[0], 11.0 + P.pd.ritmo.folga + P.pd.ritmo.fim_do_video)
+
     def test_fim_com_gravacao_suficiente_nao_pede_tom(self):
         from scripts.video.montar.plano import _fim
         m = {"fim_som": 11.0, "som_depois": 13.0, "colada": False}

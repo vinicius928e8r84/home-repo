@@ -51,7 +51,7 @@ def _fim(P, k, t):
     extra = t.get("fim_extra")
     if extra is None:
         extra = rt.fim_do_video if k == len(P.trechos) - 1 else rt.fim_de_cena if t["emenda"] == "#" else 0.0
-    b = m["fim_som"] + rt.folga + extra
+    b = m["fim_som"] + (rt.folga if t.get("folga") is None else float(t["folga"])) + extra
     if m["som_depois"] - 0.02 < b + 1.0 / P.pd.quadro.fps:
         return b, False, max(m["som_depois"] - 0.02, m["fim_som"] + 0.02)
     return b, False, None
