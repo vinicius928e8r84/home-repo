@@ -29,9 +29,15 @@ def _decisoes(P, seguir):
         raise ErroDeMontagem("ha pergunta aberta para o dono: veja acima e grave a decisao dele; para montar mesmo assim, --seguir")
 
 
+def _pulavel(P, nome, saidas, fazer):
+    return lambda: _modulo("pular").etapa(P, nome, saidas, fazer)
+
+
 def _etapas(P):
+    legendas = _pulavel(P, "legendas", ("legendas.ass",), lambda: _modulo("ass").legendas(P))
+    som = _pulavel(P, "som", ("som.wav", "voz-pronta.wav", "voz-cortada.wav"), lambda: _modulo("som").som(P))
     return (("plano", lambda: _modulo("plano").plano(P, falar=True)), ("geo", lambda: _modulo("geo").geo(P)), ("video", lambda: _modulo("video").video(P)),
-            ("legendas", lambda: _modulo("ass").legendas(P)), ("som", lambda: _modulo("som").som(P)), ("final", lambda: _modulo("final").final(P)),
+            ("legendas", legendas), ("som", som), ("final", lambda: _modulo("final").final(P)),
             ("lista", lambda: _modulo("relatorio").lista(P)), ("folha", lambda: _modulo("relatorio").folha(P)))
 
 
