@@ -57,7 +57,7 @@ def preparar(raiz):
     (treino / "tentativas.jsonl").write_text(json.dumps(tentativa("c9-p1-f2", [("down", "trocada", "on")])) + "\n", "utf-8")
     base = {"bloco": "D", "treino": "https://treino/", "mapas": DO_KIT, "ritmo_ppm": 160, "focos": [], "classes": [], "cenas": [da_cena(cena_do_kit(figura="mapa"), n) for n in PECAS]}
     (raiz / "kit.json").write_text(json.dumps(base), "utf-8")
-    return ["--saida", str(raiz / "saida"), "--treino", str(treino), "--mapa", str(mapa), "--kit", str(raiz / "kit.json")]
+    return ["--saida", str(raiz / "saida"), "--treino", str(treino), "--mapa", str(mapa), "--kit", str(raiz / "kit.json"), "--quadros", str(raiz / "sem-quadros")]
 
 
 def tamanho(caminho):
