@@ -115,12 +115,12 @@ class NoFinal(unittest.TestCase):
         P = _com_cenas(1)
         bloco = [{"arq": Path("c.mp4"), "n": 60, "t": 2.0}]
         with mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0):
-            sem, com, outra = (fb._chave(P, bloco, (60, 150), "[Events]", c) for c in (None, Path("a.mp4"), Path("b.mp4")))
+            sem, com, outra = (fb._chave(P, [dict(bloco[0], camada=c)], (60, 150), "[Events]") for c in (None, Path("a.mp4"), Path("b.mp4")))
         self.assertEqual(len({sem, com, outra}), 3)
         with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "rodar", side_effect=lambda cmd, **kw: (Path(cmd[-1]).write_bytes(b"x"), SimpleNamespace(returncode=0))[1]) as roda, \
                 mock.patch.object(fb, "quantos_quadros", return_value=90):
             P.trab = Path(d)
-            fb._codificar(P, bloco, (60, 150), Path(d) / "b.mp4", Path("a.mp4"))
+            fb._codificar(P, [dict(bloco[0], camada=Path("a.mp4"))], (60, 150), Path(d) / "b.mp4")
             cmd = roda.call_args.args[0]
         self.assertEqual(cmd[cmd.index("-i", cmd.index("-i") + 1) + 1], "a.mp4")
         self.assertIn("overlay", cmd[cmd.index("-filter_complex") + 1])

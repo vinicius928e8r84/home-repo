@@ -53,12 +53,12 @@ def _codigo():
     return hashlib.sha1(b"".join((aqui / nome).read_bytes() for nome in CODIGO)).hexdigest()
 
 
-def _chave(P, bloco, quadros, ass, camada=None):
+def _chave(P, bloco, quadros, ass):
     c, fps = P.pd.codificacao, P.pd.quadro.fps
     de, ate = quadros
     segs = [[p["arq"].name, p["n"], velocidade_em(P, p["t"]), round(saida(P, p["t"]) * fps - de, 3)] for p in bloco]
     corpo = [segs, ate - de, list(c.final_video), list(c.cor), fps, P.pd.quadro.largura, P.pd.quadro.altura,
-             _ass_do_bloco(ass, de, ate, fps), _codigo(), camada.name if camada else None]
+             _ass_do_bloco(ass, de, ate, fps), _codigo(), (bloco[0].get("camada") or Path()).name]
     return hashlib.sha1(json.dumps(corpo, sort_keys=True).encode()).hexdigest()[:20]
 
 
@@ -76,7 +76,8 @@ def _filtros(P, bloco, de):
     return tempo_da(P, bloco), chaves_das_pecas(P, bloco, de)
 
 
-def _codificar(P, bloco, quadros, arq, camada=None):
+def _codificar(P, bloco, quadros, arq):
+    camada = bloco[0].get("camada")
     fps, (de, ate) = P.pd.quadro.fps, quadros
     tempo, chaves = _filtros(P, bloco, de / fps)
     lista = arq.with_suffix(".txt")
@@ -112,13 +113,13 @@ def final_por_blocos(P, usar, total, destino):
     limites = _limites(P, blocos, total)
     feitos, reusados, arqs = 0, 0, []
     for bloco, quadros in zip(blocos, limites):
-        camada = camada_do_mapa.da_cena(P, P.trechos[bloco[0]["k"]]["cena"], quadros, _ass_do_bloco(ass, *quadros, P.pd.quadro.fps))
-        arq = pasta / f"{_chave(P, bloco, quadros, ass, camada)}.mp4"
+        bloco[0]["camada"] = camada_do_mapa.da_cena(P, P.trechos[bloco[0]["k"]]["cena"], quadros, _ass_do_bloco(ass, *quadros, P.pd.quadro.fps))
+        arq = pasta / f"{_chave(P, bloco, quadros, ass)}.mp4"
         arqs.append(arq)
         if arq.exists():
             reusados += 1
             continue
-        _codificar(P, bloco, quadros, arq, camada)
+        _codificar(P, bloco, quadros, arq)
         feitos += 1
     dizer(f"final por blocos: {len(blocos)} cenas, {feitos} codificadas, {reusados} reaproveitadas", flush=True)
     audio, lista = _audio(P, pasta), pasta / "junta.txt"

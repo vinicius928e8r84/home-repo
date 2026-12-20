@@ -32,7 +32,8 @@ def _ligar(origem, destino):
             (destino / f.name).symlink_to(f)
 
 
-def _render(P, c, n, quadros, destino):
+def _render(P, c, quadros, destino):
+    n = c["cena"]
     fps, (de, ate) = P.pd.quadro.fps, quadros
     tmp = destino.with_suffix(".tmp")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -50,10 +51,11 @@ def da_cena(P, cena, quadros, falas):
     if not c:
         return None
     n = c.get("cena", cena)
+    c = {**c, "cena": n}
     destino = P.trab / "camadas" / f"cena-{n:02d}-{_chave(c, n, quadros, falas)}.mp4"
     if not destino.exists():
         destino.parent.mkdir(parents=True, exist_ok=True)
-        _render(P, c, n, quadros, destino)
+        _render(P, c, quadros, destino)
     return destino
 
 
