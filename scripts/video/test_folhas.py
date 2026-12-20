@@ -179,7 +179,7 @@ class ComandoCandidatas(unittest.TestCase):
     def test_frase_sem_tentativa_sai_com_0_e_aparece_no_resumo_e_no_arquivo(self):
         roteiro, palavras = self.entradas([{"s": p["inicio"], "e": p["fim"], "w": p["palavra"], "p": 0.9} for p in PALAVRAS[:5]])
         saida = os.path.join(self.tmp.name, "dados", "candidatas.json")
-        codigo, texto, _ = rodar("candidatas", roteiro, palavras, "--saida", saida)
+        codigo, texto, _ = rodar("candidatas", roteiro, palavras, "--saida", saida, "--sem-inventario")
         self.assertEqual(codigo, 0)
         self.assertIn("2 frases, 1 tentativas", texto)
         self.assertIn("sem tentativa achada no texto (1): 2", texto)
@@ -194,7 +194,7 @@ class ComandoCandidatas(unittest.TestCase):
     def test_roteiro_invalido_sai_com_2(self):
         roteiro = self.gravar("r.json", {"outra": 1})
         palavras = self.gravar("p.json", [])
-        codigo, _, erro = rodar("candidatas", roteiro, palavras)
+        codigo, _, erro = rodar("candidatas", roteiro, palavras, "--sem-inventario")
         self.assertEqual(codigo, 2)
         self.assertIn("o roteiro precisa ser", erro)
 
