@@ -32,13 +32,13 @@ class CamadaDoMapa(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def _roda(self, cmd, cwd):
+    def _roda(self, cmd, cwd, **kw):
         self.chamadas.append((cmd, cwd))
         (Path(cwd) / "cena-02.mp4").write_bytes(b"x")
-        return SimpleNamespace(returncode=0)
+        return SimpleNamespace(returncode=0, stdout='{"lib": 55.3}', stderr="")
 
     def _da_cena(self, cena=2, quadros=(90, 240), falas=FALAS):
-        with mock.patch.object(camada, "rodar", side_effect=lambda cmd, cwd: self._roda(cmd, cwd)), mock.patch.object(camada, "quantos_quadros", return_value=quadros[1] - quadros[0]):
+        with mock.patch.object(camada, "rodar", side_effect=self._roda), mock.patch.object(camada, "quantos_quadros", return_value=quadros[1] - quadros[0]):
             return camada.da_cena(self.P, cena, quadros, falas)
 
     def test_cena_sem_camada_nao_chama_o_render(self):
@@ -50,12 +50,15 @@ class CamadaDoMapa(unittest.TestCase):
         cmd, cwd = self.chamadas[0]
         self.assertEqual(cmd, ["py", "render.py", "2", str(self.P.trab / "legendas.ass"), "3.000000", "8.000000"])
         self.assertTrue(arq.exists())
+        self.assertEqual(arq.with_suffix(".entradas.json").read_text(), '{"lib": 55.3}')
+        self.assertEqual(self.chamadas[1][0][:2], ["py", "-c"])
+        self.assertEqual(self.chamadas[1][0][3:], ["2", str(self.P.trab / "legendas.ass"), "3.000000", "8.000000"])
         self.assertFalse(Path(cwd).exists())
 
     def test_a_mesma_janela_reaproveita_a_camada_e_cada_mudanca_da_camada_refaz(self):
         base = self._da_cena()
         self.assertEqual(self._da_cena(), base)
-        self.assertEqual(len(self.chamadas), 1)
+        self.assertEqual(len(self.chamadas), 2)
         (self.pasta / "entradas" / "cena-02.json").write_text('[{"peca": "x"}]')
         self.assertNotEqual(self._da_cena(), base)
         (self.pasta / "render.py").write_text("# outro render")
@@ -65,22 +68,24 @@ class CamadaDoMapa(unittest.TestCase):
         self.assertNotEqual(self._da_cena(), antes)
         self.assertNotEqual(self._da_cena(falas=FALAS[:1] + ["Dialogue: 0,0:00:01.50,0:00:02.00,Fala,,0,0,0,,dois"]), base)
         self.assertNotEqual(self._da_cena(quadros=(90, 270)), base)
-        self.assertEqual(len(self.chamadas), 6)
+        self.assertEqual(len(self.chamadas), 12)
 
     def test_render_que_nao_da_os_quadros_da_janela_para_a_montagem(self):
         from scripts.video.montar.base import ErroDeMontagem
-        with mock.patch.object(camada, "rodar", side_effect=lambda cmd, cwd: self._roda(cmd, cwd)), mock.patch.object(camada, "quantos_quadros", return_value=149):
+        with mock.patch.object(camada, "rodar", side_effect=self._roda), mock.patch.object(camada, "quantos_quadros", return_value=149):
             with self.assertRaises(ErroDeMontagem):
                 camada.da_cena(self.P, 2, (90, 240), FALAS)
 
     def test_a_pasta_do_render_e_ligada_sem_levar_os_mp4_antigos(self):
         (self.pasta / "cena-02.mp4").write_bytes(b"velho")
         self._da_cena()
-        self.assertEqual(sorted(p.name for p in (self.pasta / "trab" / "camadas").iterdir()), [next((self.pasta / "trab" / "camadas").iterdir()).name])
+        nomes = sorted(p.name for p in (self.pasta / "trab" / "camadas").iterdir())
+        self.assertEqual([n.split(".", 1)[1] for n in nomes], ["entradas.json", "mp4"])
 
     def test_filtro_poe_o_clipe_sem_fundo_sobre_a_camada_deslocada_ao_inicio_do_bloco(self):
         f = camada.filtro("setpts=PTS", 30, 90)
-        self.assertIn("colorkey=0x0c0c0c", f)
+        self.assertIn("[2:v]setpts=PTS,fps=30[masc];[clipe][masc]alphamerge[dono]", f)
+        self.assertNotIn("colorkey", f)
         self.assertIn("[1:v]setpts=PTS+3.000000/TB[mapa]", f)
         self.assertIn("[mapa][dono]overlay", f)
 
@@ -116,6 +121,24 @@ class ClipeSemMapa(unittest.TestCase):
 
 
 @exige_numpy
+class MascaraDoDono(unittest.TestCase):
+    def test_com_camada_o_dono_vai_inteiro_e_a_mascara_do_quadro_leva_o_alfa_dele_no_lugar(self):
+        from PIL import Image
+        from scripts.video.montar import compor
+        P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(largura=8, altura=6)))
+        dono = mock.Mock(camada=mock.Mock(return_value=(Image.new("RGB", (2, 2), (9, 9, 9)), Image.new("L", (2, 2), 128), (3, 1))))
+        sobre, mascara = compor._dono_e_mascara(P, dono, None, True)
+        self.assertEqual(sobre[1].getpixel((0, 0)), 255)
+        self.assertEqual((mascara[1 * 8 + 3], mascara[2 * 8 + 4], mascara[0], mascara[1 * 8 + 5]), (128, 128, 0, 0))
+        self.assertEqual(compor._dono_e_mascara(P, None, None, True), (None, bytes(48)))
+        self.assertEqual(compor._dono_e_mascara(P, dono, None, False)[1], None)
+
+    def test_a_mascara_fica_ao_lado_do_clipe(self):
+        from scripts.video.montar.compor import mascara_do_clipe
+        self.assertEqual(mascara_do_clipe(Path("a/mapa-1-ab.mp4")), Path("a/mapa-1-ab.masc.mp4"))
+
+
+@exige_numpy
 class NoFinal(unittest.TestCase):
     def test_o_bloco_com_camada_tem_outra_chave_e_entra_com_a_camada_como_segunda_entrada(self):
         from scripts.video.montar.test_final_blocos import _com_cenas
@@ -131,6 +154,8 @@ class NoFinal(unittest.TestCase):
             cmd = roda.call_args.args[0]
         self.assertEqual(cmd[cmd.index("-i", cmd.index("-i") + 1) + 1], "a.mp4")
         self.assertIn("overlay", cmd[cmd.index("-filter_complex") + 1])
+        self.assertEqual(cmd.count("-i"), 3)
+        self.assertTrue(cmd[cmd.index("-i", cmd.index("-i", cmd.index("-i") + 1) + 1) + 1].endswith("b.masc.txt"))
 
 
 if __name__ == "__main__":

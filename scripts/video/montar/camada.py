@@ -5,8 +5,6 @@ from pathlib import Path
 from scripts.video.montar.base import ErroDeMontagem, rodar
 from scripts.video.montar.imagem import quantos_quadros
 
-CHAVE_DO_FUNDO = "0x0c0c0c"
-
 
 def config(P, cena):
     return P.cenas[cena].get("camada")
@@ -32,6 +30,16 @@ def _ligar(origem, destino):
             (destino / f.name).symlink_to(f)
 
 
+CODIGO_DAS_ENTRADAS = "import json, sys, timing; print(json.dumps(timing.cues(int(sys.argv[1]), sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), 0), sort_keys=True))"
+
+
+def _gravar_entradas(c, cmd, tmp, arq):
+    r = rodar([c["python"], "-c", CODIGO_DAS_ENTRADAS] + cmd[2:], cwd=str(tmp), capture_output=True, text=True)
+    if r.returncode:
+        raise ErroDeMontagem(f"camada do mapa: nao li as horas das entradas ({r.stderr.strip()[-200:]})")
+    arq.write_text(r.stdout, encoding="utf-8")
+
+
 def _render(P, c, quadros, destino):
     n = c["cena"]
     fps, (de, ate) = P.pd.quadro.fps, quadros
@@ -42,6 +50,7 @@ def _render(P, c, quadros, destino):
     cmd = [c["python"], "render.py", str(n), str(P.trab / "legendas.ass"), f"{de / fps:.6f}", f"{ate / fps:.6f}"]
     if rodar(cmd, cwd=str(tmp)).returncode or quantos_quadros(tmp / f"cena-{n:02d}.mp4") != ate - de:
         raise ErroDeMontagem(f"camada do mapa: o render da cena {n} falhou ou nao deu {ate - de} quadros")
+    _gravar_entradas(c, cmd, tmp, destino.with_suffix(".entradas.json"))
     (tmp / f"cena-{n:02d}.mp4").replace(destino)
     shutil.rmtree(tmp)
 
@@ -60,5 +69,5 @@ def da_cena(P, cena, quadros, falas):
 
 
 def filtro(tempo, fps, de):
-    return (f"[0:v]{tempo},fps={fps},colorkey={CHAVE_DO_FUNDO}:0.01:0.0[dono];[1:v]setpts=PTS+{de / fps:.6f}/TB[mapa];"
+    return (f"[0:v]{tempo},fps={fps}[clipe];[2:v]{tempo},fps={fps}[masc];[clipe][masc]alphamerge[dono];[1:v]setpts=PTS+{de / fps:.6f}/TB[mapa];"
             "[mapa][dono]overlay=eof_action=pass,format=yuv420p")

@@ -61,7 +61,7 @@ class ChaveRelativa(unittest.TestCase):
         from scripts.video.montar import compor
 
         def chave(d):
-            with mock.patch.object(compor, "_geo", return_value={"nota": 1}), mock.patch.object(compor, "_mapa_da_cena", return_value=None), \
+            with mock.patch.object(compor, "_geo", return_value={"nota": 1}), mock.patch.object(compor, "_mapa_da_cena", return_value=None), mock.patch.object(compor, "_com_camada", return_value=False), \
                     mock.patch.object(compor, "pintar_de", return_value=[]), mock.patch.object(compor, "_revelados", return_value=[{"t": 31.0 + d, "caixa": [1, 2, 3, 4]}]):
                 return compor.chave_do_mapa(self._P(d), self._p(d))
 

@@ -116,6 +116,28 @@ def _codificador(P, destino_arq):
     return subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE)
 
 
+def _codificador_da_mascara(P, destino_arq):
+    q = P.pd.quadro
+    entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an"]
+    return subprocess.Popen(FF + entrada + ["-c:v", "libx264", "-qp", "0", "-preset", "veryfast", "-pix_fmt", "gray", "-g", "30", str(destino_arq)], stdin=subprocess.PIPE)
+
+
+def mascara_do_clipe(arq):
+    return arq.with_suffix(".masc.mp4")
+
+
+def _dono_e_mascara(P, dono, quadro, com_mascara):
+    if not com_mascara:
+        return (dono.camada(quadro) if dono else None), None
+    q = P.pd.quadro
+    mascara = Image.new("L", (q.largura, q.altura), 0)
+    if dono:
+        recorte, masc, onde = dono.camada(quadro)
+        mascara.paste(masc, onde)
+        return (recorte, Image.new("L", recorte.size, 255), onde), mascara.tobytes()
+    return None, mascara.tobytes()
+
+
 def _quadros(P, p, pecas):
     base, dono, pintor, entrada = pecas
     fps = P.pd.quadro.fps
@@ -125,7 +147,8 @@ def _quadros(P, p, pecas):
             return
         t = p["t"] + i / fps
         camadas = pintor.camadas(t) if pintor else (None, None)
-        yield compor(base.quadro(t, (p["f0"] + i) / fps), camadas, dono.camada(quadro) if dono else None).tobytes()
+        sobre, mascara = _dono_e_mascara(P, dono, quadro, _com_camada(P, p))
+        yield compor(base.quadro(t, (p["f0"] + i) / fps), camadas, sobre).tobytes(), mascara
 
 
 def gravar_mapa(P, p, destino_arq):
@@ -135,15 +158,20 @@ def gravar_mapa(P, p, destino_arq):
     base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
+    masc = _codificador_da_mascara(P, mascara_do_clipe(p["arq"])) if _com_camada(P, p) else None
     try:
-        for dados in _quadros(P, p, (base, dono, pintor, entrada)):
+        for dados, mascara in _quadros(P, p, (base, dono, pintor, entrada)):
             saida.stdin.write(dados)
+            if masc:
+                masc.stdin.write(mascara)
     except BrokenPipeError:
         pass
     finally:
         saida.stdin.close()
+        if masc:
+            masc.stdin.close()
         fechar_rgb(entrada)
         base.fechar()
         if pintor:
             pintor.fechar()
-    return saida.wait() == 0
+    return saida.wait() == 0 and (masc is None or masc.wait() == 0)

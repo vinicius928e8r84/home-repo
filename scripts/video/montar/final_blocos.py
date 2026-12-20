@@ -5,6 +5,7 @@ from pathlib import Path
 
 from scripts.video.montar import camada as camada_do_mapa
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, rodar
+from scripts.video.montar.compor import mascara_do_clipe
 from scripts.video.montar.imagem import quantos_quadros
 from scripts.video.montar.velocidade import saida, velocidade_em
 
@@ -76,6 +77,12 @@ def _filtros(P, bloco, de):
     return tempo_da(P, bloco), chaves_das_pecas(P, bloco, de)
 
 
+def _mascaras(bloco, arq):
+    lista = arq.with_suffix(".masc.txt")
+    lista.write_text("".join(f"file '{mascara_do_clipe(p['arq'])}'\n" for p in bloco), encoding="utf-8")
+    return ["-f", "concat", "-safe", "0", "-i", str(lista)]
+
+
 def _codificar(P, bloco, quadros, arq):
     camada = bloco[0].get("camada")
     fps, (de, ate) = P.pd.quadro.fps, quadros
@@ -85,12 +92,13 @@ def _codificar(P, bloco, quadros, arq):
     inicio = f"[0:v]{tempo},fps={fps}" if not camada else camada_do_mapa.filtro(tempo, fps, de)
     filtro = f"{inicio},ass=legendas.ass:fontsdir={FONTES},trim=start={(de - 0.5) / fps:.6f},setpts=PTS-STARTPTS[v]"
     tmp = arq.with_suffix(".tmp.mp4")
-    mapa = ["-i", str(camada)] if camada else []
+    mapa = ["-i", str(camada)] + _mascaras(bloco, arq) if camada else []
     cmd = FF + ["-y", "-f", "concat", "-safe", "0", "-i", str(lista)] + mapa + ["-filter_complex", filtro, "-map", "[v]", "-an", "-frames:v", str(ate - de)] + final_video(P.pd) + chaves
     if rodar(cmd + [str(tmp)], cwd=str(P.trab)).returncode or quantos_quadros(tmp) != ate - de:
         raise ErroDeMontagem(f"falhou o bloco {arq.name} (esperava {ate - de} quadros)")
     tmp.replace(arq)
     lista.unlink()
+    arq.with_suffix(".masc.txt").unlink(missing_ok=True)
 
 
 def _audio(P, pasta):
