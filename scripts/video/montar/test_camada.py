@@ -60,9 +60,12 @@ class CamadaDoMapa(unittest.TestCase):
         self.assertNotEqual(self._da_cena(), base)
         (self.pasta / "render.py").write_text("# outro render")
         self.assertNotEqual(self._da_cena(), base)
+        antes = self._da_cena()
+        (self.pasta / "timing.py").write_text("# o que o render importa")
+        self.assertNotEqual(self._da_cena(), antes)
         self.assertNotEqual(self._da_cena(falas=FALAS[:1] + ["Dialogue: 0,0:00:01.50,0:00:02.00,Fala,,0,0,0,,dois"]), base)
         self.assertNotEqual(self._da_cena(quadros=(90, 270)), base)
-        self.assertEqual(len(self.chamadas), 5)
+        self.assertEqual(len(self.chamadas), 6)
 
     def test_render_que_nao_da_os_quadros_da_janela_para_a_montagem(self):
         from scripts.video.montar.base import ErroDeMontagem
@@ -96,16 +99,20 @@ class ClipeSemMapa(unittest.TestCase):
         from scripts.video.montar import compor
         p = {"k": 0, "cena": 4, "fonte": "f", "f0": 0, "n": 9, "zoom": 1.0, "t": 0.0}
         rev = {4: {"els": [{"caixa": [0, 0, 2, 2], "t": 0.0, "alfa": 1.0}]}}
-        chaves = []
+        chaves, sem_rev = [], []
         for cena in ({"camada": {"render": "a/render.py"}}, {"camada": {"render": "outro/render.py", "cena": 7}}, {}):
             P = self._P(cena)
             with mock.patch.object(compor, "geo_do", return_value=self.G), mock.patch.object(compor, "revelacoes", return_value=rev), \
                     mock.patch.object(compor, "pintar_de", return_value=None), mock.patch.object(compor, "placa_limpa", return_value=np.full((4, 4, 3), 200, dtype=np.uint8)):
                 base = compor.Base(P, p)
                 chaves.append(compor.chave_do_mapa(P, p))
+            with mock.patch.object(compor, "geo_do", return_value=self.G), mock.patch.object(compor, "revelacoes", return_value={}), mock.patch.object(compor, "pintar_de", return_value=None):
+                sem_rev.append(compor.chave_do_mapa(P, p))
             self.assertEqual(base.quadro(5.0, 0.0).tolist() == np.full((4, 4, 3), 12).tolist(), bool(cena))
         self.assertEqual(chaves[0], chaves[1])
         self.assertNotEqual(chaves[0], chaves[2])
+        self.assertNotEqual(sem_rev[0], sem_rev[2])
+        self.assertEqual(sem_rev[0], sem_rev[1])
 
 
 @exige_numpy
