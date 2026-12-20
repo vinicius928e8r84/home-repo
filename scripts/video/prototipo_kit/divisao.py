@@ -15,9 +15,9 @@ CUSTO_COMUM = 2
 CUSTO_CONJUNCAO = 1
 
 
-def custo_do_corte(anterior: list[dict], seguinte: list[dict], texto: str) -> int:
+def custo_do_corte(anterior: list[dict], seguinte: list[dict]) -> int:
     primeira = next((i for i in seguinte if "t" in i), {})
-    if "elo" in primeira or texto.startswith("_"):
+    if "elo" in primeira:
         return CUSTO_LIGADA
     if any("pausa" in i for i in anterior[-2:]):
         return 0
@@ -35,7 +35,7 @@ def cortes(linhas: list[str], maximo: int = MAXIMO) -> list[int]:
             if inicio not in melhor or sum(n[inicio:fim]) > maximo:
                 continue
             (partes, custo), lista = melhor[inicio]
-            extra = custo_do_corte(itens[inicio - 1], itens[inicio], linhas[inicio]) if inicio else 0
+            extra = custo_do_corte(itens[inicio - 1], itens[inicio]) if inicio else 0
             candidato = ((partes + 1, custo + extra), lista + ([inicio] if inicio else []))
             if fim not in melhor or candidato[0] < melhor[fim][0]:
                 melhor[fim] = candidato

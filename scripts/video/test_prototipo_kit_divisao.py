@@ -28,6 +28,18 @@ class Divisao(unittest.TestCase):
         linhas = ["one two three four five", "six seven eight nine", "and ten eleven twelve", "thirteen fourteen fifteen"]
         self.assertEqual(divisao.cortes(linhas), [2])
 
+    def test_frase_de_15_palavras_e_cortada(self):
+        linhas = ["one two three four five", "six seven eight nine ten", "eleven twelve thirteen fourteen fifteen"]
+        self.assertEqual(len(divisao.cortes(linhas)), 1)
+
+    def test_prefere_menos_partes_a_corte_mais_barato(self):
+        linhas = ["a b c d e f /", "g h i j k l", "m n o p q r /", "s t u v w x"]
+        self.assertEqual(divisao.cortes(linhas), [2])
+
+    def test_pausa_seguida_de_seta_conta_como_pausa(self):
+        linhas = ["a b c d e f g", "h i j k l / ↗", "m n o p q r s"]
+        self.assertEqual(divisao.cortes(linhas), [2])
+
     def test_nao_corta_numa_ligacao(self):
         linhas = ["one two three four five", "six seven eight nine ten", "eleven_in twelve", "_and thirteen fourteen"]
         self.assertNotIn(3, divisao.cortes(linhas))
