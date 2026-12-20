@@ -62,7 +62,8 @@ def posicao_da_palavra(fala, palavra, ocorrencia):
     return achadas[ocorrencia - 1] if 0 < ocorrencia <= len(achadas) else None
 
 
-def entradas_da_cena(falas, entradas, palavras, janelas, antes=ANTES_S):
+def entradas_da_cena(cena, palavras, janelas, antes=ANTES_S):
+    falas, entradas = cena
     entra, sem_palavra = {}, []
     for ini, fim in janelas:
         tempos = tempos_das_falas(falas, palavras_na_janela(palavras, ini, fim))
@@ -95,7 +96,7 @@ def conferir_entradas(pasta, ass, janelas, antes=ANTES_S):
     for n, caixas in sorted(janelas.items(), key=lambda x: int(x[0])):
         falas = [f["texto"] for f in roteiro[n]["falas"]]
         entradas = json.loads((Path(pasta) / "entradas" / f"cena-{int(n):02}.json").read_text(encoding="utf-8"))
-        achados += problemas_da_cena(n, *entradas_da_cena(falas, entradas, palavras, caixas, antes))
+        achados += problemas_da_cena(n, *entradas_da_cena((falas, entradas), palavras, caixas, antes))
     return achados
 
 

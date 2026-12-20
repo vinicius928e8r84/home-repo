@@ -30,7 +30,7 @@ def problemas(palavras, janelas=((0.0, 10.0),), antes=ea.ANTES_S):
     with tempfile.TemporaryDirectory() as pasta:
         arq = Path(pasta) / "a.ass"
         arq.write_text(ass(palavras), encoding="utf-8")
-        entra, sem = ea.entradas_da_cena(FALAS, ENTRADAS, list(ea.palavras_do_ass(arq)), list(janelas), antes)
+        entra, sem = ea.entradas_da_cena((FALAS, ENTRADAS), list(ea.palavras_do_ass(arq)), list(janelas), antes)
     return ea.problemas_da_cena("2", entra, sem), entra
 
 
