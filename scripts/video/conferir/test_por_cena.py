@@ -92,9 +92,9 @@ class PorCena(unittest.TestCase):
     def test_o_codigo_que_mede_entra_na_chave(self):
         c = self.contexto(self.pasta.name, [{"ini": 0.0, "fim": None, "chave": "A"}])
         with mock.patch.object(por_cena.cache, "assinatura_do_codigo", return_value="v1"):
-            por_cena.lembrar(c, "t", (0, 1), 1, (), lambda: [1])
+            por_cena.lembrar(c, (0, 1), lambda: [1], ("t", 1, ()))
         with mock.patch.object(por_cena.cache, "assinatura_do_codigo", return_value="v2"):
-            self.assertEqual(por_cena.lembrar(c, "t", (0, 1), 1, (), lambda: [2]), [2])
+            self.assertEqual(por_cena.lembrar(c, (0, 1), lambda: [2], ("t", 1, ())), [2])
 
     def test_a_velocidade_muda_a_chave(self):
         a = self.chaves()
@@ -108,7 +108,7 @@ class PorCena(unittest.TestCase):
 
     def lembrar(self, c, janela, fazer, extra=1):
         with mock.patch.object(por_cena.cache, "assinatura_do_codigo", return_value="x"):
-            return por_cena.lembrar(c, "t", janela, extra, (), fazer)
+            return por_cena.lembrar(c, janela, fazer, ("t", extra, ()))
 
     def test_so_a_cena_da_janela_entra_na_chave_do_resultado(self):
         cenas = [{"ini": 0.0, "fim": 8.0, "chave": "A"}, {"ini": 8.0, "fim": None, "chave": "B"}]
@@ -129,9 +129,9 @@ class PorCena(unittest.TestCase):
 
     def test_sem_cache_ou_sem_parte_mede_sempre(self):
         c = SimpleNamespace(parte=None, op=SimpleNamespace(cache=self.pasta.name))
-        self.assertEqual(por_cena.lembrar(c, "t", (0, 1), 1, (), lambda: [7]), [7])
+        self.assertEqual(por_cena.lembrar(c, (0, 1), lambda: [7], ("t", 1, ())), [7])
         c = SimpleNamespace(parte=object(), op=SimpleNamespace(cache=""))
-        self.assertEqual(por_cena.lembrar(c, "t", (0, 1), 1, (), lambda: [8]), [8])
+        self.assertEqual(por_cena.lembrar(c, (0, 1), lambda: [8], ("t", 1, ())), [8])
 
     def test_o_dado_diferente_mede_de_novo(self):
         cenas = [{"ini": 0.0, "fim": None, "chave": "A"}]
@@ -145,19 +145,20 @@ class PorCena(unittest.TestCase):
         fonte = SimpleNamespace(video=__file__)
         c = SimpleNamespace(parte=SimpleNamespace(fontes={"f": fonte}))
         with mock.patch.object(sincronia, "escolher", return_value=[q]), mock.patch.object(sincronia, "medir_som", return_value=(1.0, 0.9)), \
-                mock.patch.object(sincronia, "medir_imagem", return_value=5.0) as imagem, mock.patch.object(sincronia.por_cena, "lembrar", side_effect=lambda c, n, j, e, m, f: f()) as guardar:
+                mock.patch.object(sincronia, "medir_imagem", return_value=5.0) as imagem, mock.patch.object(sincronia.por_cena, "lembrar", side_effect=lambda c, j, f, d: f()) as guardar:
             saida = sincronia.medir_pecas(c)
         self.assertEqual((saida[0]["imagem"], saida[0]["som"], imagem.call_count), (5.0, 1.0, 1))
-        self.assertEqual((guardar.call_args[0][1], guardar.call_args[0][2], guardar.call_args[0][3][0]), ("sincronia-imagem", (2.0, 7.0), q))
-        self.assertEqual(guardar.call_args[0][3][1][0], str(Path(__file__).resolve()))
+        self.assertEqual((guardar.call_args[0][3][0], guardar.call_args[0][1], guardar.call_args[0][3][1][0]), ("sincronia-imagem", (2.0, 7.0), q))
+        self.assertEqual(guardar.call_args[0][3][1][1][0], str(Path(__file__).resolve()))
 
     def test_a_passada_guarda_o_enquadramento_de_cada_emenda_na_janela_dela(self):
         e = {"t": 10.0, "achados": ["a"]}
         with mock.patch.object(passada_parte.passada_imagem, "detector", return_value=None), mock.patch.object(passada_parte.passada_imagem, "enquadramento_da_emenda", return_value=["rosto"]), \
-                mock.patch.object(passada_parte.por_cena, "lembrar", side_effect=lambda c, n, j, e, m, f: f()) as guardar:
+                mock.patch.object(passada_parte.por_cena, "lembrar", side_effect=lambda c, j, f, d: f()) as guardar:
             saida = passada_parte.juntar_imagem(SimpleNamespace(video="v"), {}, [e])
         self.assertEqual((saida[0]["rosto"], saida[0]["achados"]), (["rosto"], ["a", "rosto"]))
-        self.assertEqual((guardar.call_args[0][1], guardar.call_args[0][2], guardar.call_args[0][3]), ("passada-rosto", (9.5, 10.5), e))
+        self.assertEqual((guardar.call_args[0][3][:2], guardar.call_args[0][1]), (("passada-rosto", e), (9.5, 10.5)))
+        self.assertIn(passada_parte.passada_imagem, guardar.call_args[0][3][2])
 
 
 if __name__ == "__main__":

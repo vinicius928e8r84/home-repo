@@ -1,3 +1,4 @@
+import functools
 import re
 import sys
 import wave
@@ -144,7 +145,7 @@ def medir_pecas(c):
         som = medir_som(c, q, fonte)
         if som is None or som[1] < LIMITES["sincronia"]["correlacao_minima"]:
             continue
-        imagem = por_cena.lembrar(c, "sincronia-imagem", (q["v0"], q["v1"]), [q, cache.identidade_do_arquivo(fonte.video)], (sys.modules[__name__],), lambda: medir_imagem(c, q, fonte))
+        imagem = por_cena.lembrar(c, (q["v0"], q["v1"]), functools.partial(medir_imagem, c, q, fonte), ("sincronia-imagem", [q, cache.identidade_do_arquivo(fonte.video)], (sys.modules[__name__],)))
         saida.append({"t": q["v0"], "trecho": q["k"] + 1, "som": som[0], "corr": som[1], "imagem": imagem})
     return saida
 

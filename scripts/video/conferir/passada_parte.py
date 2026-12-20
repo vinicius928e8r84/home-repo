@@ -1,3 +1,4 @@
+import functools
 import sys
 
 from scripts.video import regras
@@ -16,7 +17,7 @@ def registrar(c):
 def juntar_imagem(c, imagem, emendas):
     achar = passada_imagem.detector()
     for e in emendas:
-        e["rosto"] = por_cena.lembrar(c, "passada-rosto", (e["t"] - 0.5, e["t"] + 0.5), e, (sys.modules[__name__], passada_imagem), lambda: passada_imagem.enquadramento_da_emenda(c.video, imagem, e, achar))
+        e["rosto"] = por_cena.lembrar(c, (e["t"] - 0.5, e["t"] + 0.5), functools.partial(passada_imagem.enquadramento_da_emenda, c.video, imagem, e, achar), ("passada-rosto", e, (sys.modules[__name__], passada_imagem)))
         e["achados"] = e["achados"] + (e["rosto"] or [])
     return emendas
 

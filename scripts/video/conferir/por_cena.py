@@ -53,7 +53,8 @@ def na_janela(cena, a, b):
     return cena["ini"] < b and (cena["fim"] is None or cena["fim"] > a)
 
 
-def lembrar(c, nome, janela, extra, modulos, fazer):
+def lembrar(c, janela, fazer, dados):
+    nome, extra, modulos = dados
     pasta = getattr(getattr(c, "op", None), "cache", "")
     if not pasta or c.parte is None:
         return fazer()
