@@ -301,13 +301,64 @@ class PaginaNoNavegador(unittest.TestCase):
         caixa, palco = (self.pagina.locator(s).bounding_box() for s in ("#conferir", ".palco"))
         self.assertLess(caixa["y"], palco["y"])
 
-    def test_nota_herdada_diz_de_qual_versao_e_pergunta_se_ainda_esta_errada(self):
-        self.pagina.evaluate("R.notas.por({t: 1, kind: 'fix', text: 'velha', video: 'old', de: 'v1'})")
-        linha = self.pagina.locator(".nota.herdada")
-        self.assertEqual(linha.count(), 1)
-        self.assertIn("from v1 — still wrong?", linha.inner_text())
+    def carregar(self, notas):
+        self.pagina.evaluate("(notas) => notas.forEach((n) => R.notas.por({end: null, box: null, words: null, kind: 'fix', video: 'new', ...n}))", notas)
+
+    def test_nota_herdada_so_conta_depois_de_marcada_ainda_errada(self):
+        self.carregar([{"t": 2, "antes": 1.5, "text": "velha", "de": "v1"}, {"t": 3, "antes": 2.5, "text": "outra", "de": "v1"}, {"t": 1, "text": "nova"}])
+        self.assertIn("from v1 — still wrong? Click to compare", self.pagina.locator(".nota.herdada").first.inner_text())
+        self.assertEqual(self.pagina.inner_text("#enviar"), "Send 1 notes")
+        self.pagina.click(".nota.herdada >> nth=0")
+        self.assertTrue(self.pagina.locator("#comparar").is_visible())
+        self.assertIn("OLD v1 · 0:01.50", self.pagina.inner_text("#cmp-old-nome"))
+        self.assertIn("NEW · 0:02.00", self.pagina.inner_text("#cmp-new-nome"))
+        self.pagina.click("#cmp-errado")
+        self.assertIn("OLD v1 · 0:02.50", self.pagina.inner_text("#cmp-old-nome"))
+        self.pagina.click("#cmp-feito")
+        self.assertFalse(self.pagina.locator("#comparar").is_visible())
+        self.assertEqual(self.pagina.inner_text("#enviar"), "Send 2 notes")
         self.pagina.click("#enviar")
-        self.assertIn("carried from v1, kept as still wrong", self.pagina.input_value("#texto-saida"))
+        texto = self.pagina.input_value("#texto-saida")
+        self.assertIn("carried from v1 (was 0:01.50 there), kept as still wrong", texto)
+        self.assertNotIn("outra", texto)
+
+    def test_o_trecho_de_3_s_volta_ao_comeco_e_so_um_lado_tem_som(self):
+        self.carregar([{"t": 2, "antes": 1.5, "text": "velha", "de": "v1"}])
+        self.pagina.click(".nota.herdada")
+        self.pagina.wait_for_function("document.getElementById('cmp-new').currentTime > 1.2")
+        self.assertEqual(self.pagina.evaluate("['cmp-old', 'cmp-new'].map((id) => document.getElementById(id).muted)"), [True, False])
+        self.pagina.click("#cmp-old")
+        self.assertEqual(self.pagina.evaluate("['cmp-old', 'cmp-new'].map((id) => document.getElementById(id).muted)"), [False, True])
+        self.pagina.wait_for_timeout(3800)
+        self.assertTrue(self.pagina.evaluate("(() => { const v = document.getElementById('cmp-new'); return !v.paused && !v.ended && v.currentTime < 3.6; })()"))
+
+    def test_nota_da_ia_so_conta_confirmada_e_apagada_some(self):
+        self.carregar([{"t": 1, "text": "a", "ia": True, "id": "ia01"}, {"t": 2, "text": "b", "ia": True, "id": "ia02"}])
+        self.assertIn("IA · confirm or delete", self.pagina.locator(".nota.ia").first.inner_text())
+        self.assertEqual(self.pagina.inner_text("#enviar"), "Send notes")
+        self.pagina.click(".nota.ia >> nth=0 >> .ia-confirmar")
+        self.pagina.click(".nota.ia >> nth=1 >> .ia-apagar")
+        self.assertEqual(self.pagina.locator(".nota.ia").count(), 1)
+        self.pagina.click("#enviar")
+        self.assertIn("IA note, confirmed by the owner", self.pagina.input_value("#texto-saida"))
+
+    def test_nota_sem_lugar_fica_em_lista_a_parte_e_entra_pelo_botao(self):
+        html = self.pagina.evaluate("R.dados.sem_lugar = [{t: 17.91, de: 'v6', kind: 'fix', text: 'cortada'}]; R.levadas.ligar(); document.getElementById('sem-lugar').innerText")
+        self.assertIn("Could not place (1)", html)
+        self.pagina.click("#sem-lugar button")
+        self.assertEqual(self.pagina.evaluate("R.notas.contam().map((n) => n.text)"), ["cortada"])
+
+    def test_tela_cheia_pelo_botao_e_pela_tecla_f_mantem_a_caixa_de_nota(self):
+        self.pagina.click("#tela-cheia")
+        self.pagina.wait_for_function("document.fullscreenElement && document.fullscreenElement.classList.contains('app')")
+        self.pagina.keyboard.press("n")
+        self.assertTrue(self.pagina.locator("#editor").is_visible())
+        self.pagina.press("#editor-texto", "Escape")
+        self.arrastar((0.2, 0.2), (0.6, 0.6))
+        self.assertIn("box at 20%, 20%", self.pagina.inner_text("#anexo-caixa"))
+        self.pagina.press("#editor-texto", "Escape")
+        self.pagina.keyboard.press("f")
+        self.pagina.wait_for_function("!document.fullscreenElement")
 
     def test_a_pagina_nao_tenta_mais_o_aviso_de_fechar_a_aba(self):
         self.digitar_nota("sem dialogo")

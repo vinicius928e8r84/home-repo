@@ -19,6 +19,8 @@ function notaDoEnvio(nota, numero) {
     words: nota.words,
     video: nota.video === 'old' && R.dados.antes ? R.dados.antes.arquivo : R.dados.arquivo,
     from: nota.de || null,
+    was: nota.antes == null ? null : nota.antes,
+    source: nota.ia ? 'IA' : null,
   };
 }
 
@@ -33,7 +35,8 @@ function linhaDoEnvio(nota) {
   if (nota.box) extras.push('spot x ' + nota.box.x + ', y ' + nota.box.y + ', w ' + nota.box.w + ', h ' + nota.box.h);
   if (nota.words) extras.push('words “' + nota.words.text + '” (' + R.hora(nota.words.start) + '–' + R.hora(nota.words.end) + ')');
   if (nota.video !== R.dados.arquivo) extras.push('on ' + nota.video);
-  if (nota.from) extras.push('carried from ' + nota.from + ', kept as still wrong');
+  if (nota.from) extras.push('carried from ' + nota.from + (nota.was == null ? '' : ' (was ' + R.hora(nota.was) + ' there)') + ', kept as still wrong');
+  if (nota.source) extras.push('IA note, confirmed by the owner');
   const topo = nota.n + '. ' + horaDoEnvio(nota) + ' · ' + nota.kind.toUpperCase() + ' · ' + nota.text;
   return extras.length ? topo + '\n   ' + extras.join(' · ') : topo;
 }
@@ -43,7 +46,7 @@ function contagemDoEnvio(notas) {
 }
 
 function montarEnvio() {
-  const notas = R.notas.todas().map((nota, i) => notaDoEnvio(nota, i + 1));
+  const notas = R.notas.contam().map((nota, i) => notaDoEnvio(nota, i + 1));
   const pacote = { video: R.dados.arquivo, old: R.dados.antes ? R.dados.antes.arquivo : null, fps: R.dados.video.fps, notes: notas };
   const resumo = R.dados.item + ': sent (' + notas.length + ' notes: ' + contagemDoEnvio(notas) + ')';
   const markdown = ['# Review notes · ' + R.dados.arquivo, '', ...notas.map(linhaDoEnvio)].join('\n');

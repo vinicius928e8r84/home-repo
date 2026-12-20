@@ -8,6 +8,9 @@ The page `python -m scripts.video revisar <video> --antes <previous>` writes und
 - `revisar-swap` switches to the previous version at the same time (`O`).
 - `revisar-note` opens a note at the current frame (`N`), takes text and a box dragged on the video, saves on `Enter`.
 - `revisar-send` sends all notes with the `Send notes` button; the badge `1 note not sent` goes away.
+- `revisar-carry` `--notas <v1 notes> --antes <v1>` moves each old note to the same spoken word in the new video through the two `*-lista-de-cortes.md`; clicking it shows 3 s of old and new side by side with `Fixed` / `Still wrong`; only `Still wrong` notes count; notes in a part the new version cut go to `Could not place`.
+- `revisar-ia` `--ia <notes.json>` loads the 20 most serious reviewer notes tagged IA; `Confirm` counts them, `Delete` drops them.
+- `revisar-fullscreen` the `Full screen` button and `F` call `requestFullscreen` on the whole page (note box and frame marker stay usable). Lavish's iframe has no `allow=fullscreen`, so inside Lavish it is blocked and the page says to open its own URL in a tab.
 - `revisar-keep` stores the sent notes as `feedback-dono-<part>-v<N>-<ddmm>.md` (`revisar <mp4> --guardar`).
 - `revisar-deliver` `entregar <mp4>` refuses without a matching page and accepts with one.
 
