@@ -43,6 +43,10 @@ class LegendaB(unittest.TestCase):
         p = partes(self.LB, self.B)
         self.assertIn("{\\u1\\1c&H00F7AB4D&\\fscx105\\fscy105}So{\\u0", p[0][2])
 
+    def test_chave_falada_cresce_e_volta_ao_tamanho_normal(self):
+        b = {"ini": 1.0, "fim": 3.0, "marcas": [(1.0, "map", True)]}
+        self.assertIn("{\\u1\\fscx105\\fscy105}{\\1c&H0019C4FC&}map{\\1c&H00FFFFFF&}{\\u0\\fscx100\\fscy100}", partes(self.LB, b)[0][2])
+
     def test_palavra_chave_do_mapa_e_ambar_mesmo_sem_ser_a_falada(self):
         p = partes(self.LB, self.B)
         self.assertIn("{\\1c&H0019C4FC&}map{\\1c&H00FFFFFF&}", p[0][2])

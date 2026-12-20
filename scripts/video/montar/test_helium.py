@@ -19,6 +19,21 @@ class Helium(unittest.TestCase):
         self.assertIn("\\p1", ev[4])
         self.assertIn("0:00:01.00,0:00:04.00", ev[0])
 
+    def test_barra_e_texto_ficam_nos_vaos_pedidos(self):
+        import re
+        P = SimpleNamespace(pd=_padrao())
+        h = P.pd.etiqueta.helium
+        ev = helium.eventos(P, (1.0, 4.0), ("01", "What it is"))
+        pos = [tuple(map(int, re.search(r"\\pos\((\d+),(\d+)\)", e).groups())) for e in ev]
+        self.assertEqual(pos[0], (h.x, h.y))
+        from scripts.video.montar.legenda_largura import _medir
+        wn = _medir("01", P.pd.etiqueta.arquivo_da_fonte, h.numero_tamanho)
+        self.assertEqual(pos[1][0], round(h.x + wn + h.vao_barra))
+        self.assertEqual(pos[1][1], h.y + 18)
+        self.assertEqual(pos[2], (pos[1][0] + h.vao_texto, h.y + 12))
+        self.assertEqual(pos[3], (pos[1][0] + h.vao_texto, h.y + 36))
+        self.assertEqual(pos[4], (pos[1][0] + h.vao_texto, h.y + 108))
+
     def test_emblema_nao_chega_na_legenda_nem_na_camera(self):
         pd = _padrao()
         h = pd.etiqueta.helium

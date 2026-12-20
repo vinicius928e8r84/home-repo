@@ -42,3 +42,13 @@ class AssinaturaEmTodaCena(unittest.TestCase):
             ev = rodape.etiquetas(P, {1: 0.0, 2: 30.0}, lambda P, t: t)
         self.assertEqual(len(ev), 4)
         self.assertIn("01 / What it isn't", ev[0])
+
+
+@exige_numpy
+class HeliumEmTodaCena(unittest.TestCase):
+    def test_titulo_igual_no_mapa_nao_tira_o_emblema(self):
+        from unittest import mock
+        P = SimpleNamespace(pd=_padrao(), cfg={}, cenas={1: {"nome": "What it isn't"}, 2: {"nome": "Three parts"}})
+        with mock.patch.object(rodape, "titulo_do_mapa_na_tela", return_value=True):
+            ev = rodape.etiquetas(P, {1: 0.0, 2: 30.0}, lambda P, t: t)
+        self.assertEqual(len(ev), 10)
