@@ -24,6 +24,8 @@ class ChaveRelativa(unittest.TestCase):
     def test_o_mesmo_clipe_mais_cedo_ou_mais_tarde_no_video_tem_a_mesma_chave(self):
         self.assertEqual(_chave(0.0), _chave(7.25))
         self.assertEqual(_chave(0.0), _chave(-3.0001))
+        self.assertEqual(_chave(0.0), _chave(0.1))
+        self.assertEqual(_chave(0.0), _chave(0.7))
 
     def test_mudar_o_tempo_de_dentro_do_clipe_muda_a_chave(self):
         base = _chave(0.0)
