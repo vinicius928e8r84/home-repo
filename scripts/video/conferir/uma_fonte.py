@@ -11,7 +11,7 @@ USO = "python -m scripts.video.conferir.uma_fonte PARTE.json"
 
 
 def cena_do_astra(cena):
-    return FONTE_DO_ASTRA in str((cena.get("mapa") or {}).get("arquivo", "")).lower()
+    return bool(cena.get("camada")) or FONTE_DO_ASTRA in str((cena.get("mapa") or {}).get("arquivo", "")).lower()
 
 
 def cenas_do_astra(cfg):

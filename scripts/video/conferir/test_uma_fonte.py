@@ -30,6 +30,12 @@ def cobertura(cena=2):
 
 
 class UmaFontePorCena(unittest.TestCase):
+    def test_cena_com_camada_do_astra_conta_como_astra_sem_precisar_de_mapa(self):
+        self.assertTrue(uma_fonte.cena_do_astra({"camada": {"render": "p2/render.py"}}))
+        self.assertFalse(uma_fonte.cena_do_astra({"camada": {}}))
+        self.assertFalse(uma_fonte.cena_do_astra({"mapa": {"arquivo": "mapas/v5/cena-1.mp4"}}))
+        self.assertEqual(list(uma_fonte.cenas_do_astra({"cenas": {"2": {"camada": {"render": "r"}}, "3": {}}})), [2])
+
     def test_motion_que_desenha_numa_cena_do_astra_reprova_e_diz_cena_e_nome(self):
         achados = uma_fonte.achados_de_uma_fonte(parte([motion()]))
         self.assertEqual(len(achados), 1)
