@@ -21,6 +21,11 @@ def ler_musica(path, sr, dur):
     return (np.frombuffer(r.stdout, dtype="<i2").astype(np.float32) / 32768).reshape(-1, 2)
 
 
+def sem_silencio_no_fim(x, limiar=0.002):
+    forte = np.flatnonzero(np.abs(x).max(axis=1) > limiar) if x.ndim == 2 else np.flatnonzero(np.abs(x) > limiar)
+    return x[: forte[-1] + 1] if len(forte) else x
+
+
 def repetir(x, n, sr, fusao=2.0):
     if len(x) >= n or len(x) == 0:
         return np.pad(x, ((0, max(0, n - len(x))), (0, 0)))[:n]
