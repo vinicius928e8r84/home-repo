@@ -49,8 +49,13 @@ def _arquivos_do_clipe(P, p):
     if p.get("cob") is not None:
         achados.append(caminho_de(P.raiz, P.coberturas[p["cob"]]["imagem"]))
     for i in p.get("mot") or []:
-        achados.append(caminho_de(P.raiz, P.motions[i]["arquivo"]))
+        achados += [caminho_de(P.raiz, a) for a in _arquivos_do_motion(P.motions[i])]
     return achados
+
+
+def _arquivos_do_motion(m):
+    desenhos = [m.get("imagem") or {}] + [e.get("d") or {} for e in m.get("els", [])]
+    return [d["arquivo"] for d in desenhos if d.get("arquivo")]
 
 
 def _visto(arq):
