@@ -96,7 +96,7 @@ class EmTrechos(unittest.TestCase):
         audio = audio_de_tres()
         wav = os.path.join(self.dir.name, "a.wav")
         TT.gravar_wav(wav, audio)
-        inteira = [{"inicio": t, "fim": t + 0.4, "palavra": str(t), "certeza": 1.0} for t in (0.5, 9.3, 12.0, 18.9)]
+        inteira = [{"inicio": t, "fim": round(t + 0.4, 3), "palavra": str(t), "certeza": 1.0} for t in (0.5, 9.3, 12.0, 18.9)]
         with mock.patch.object(TT.transcricao, "transcrever", return_value=inteira) as chamada:
             palavras, refeitos = TT.transcrever_em_trechos(None, wav, self.pasta, self.dir.name)
         self.assertEqual((chamada.call_count, refeitos), (1, 3))
