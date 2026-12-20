@@ -8,7 +8,8 @@ from scripts.video.montar.velocidade import saida
 NOME = "legenda igual à fala, palavra por palavra"
 
 
-def som_mantido(db, limiar, ini, fim, mantidos):
+def som_mantido(fonte, ini, fim, mantidos):
+    db, limiar = fonte.db, fonte.limiar
     a, b = int(round(ini * 100)), int(round(fim * 100))
     tempos = np.arange(a, max(b, a + 1))
     com_som = db[np.clip(tempos, 0, len(db) - 1)] >= limiar
@@ -30,7 +31,7 @@ def palavras_sem_som(P, segs):
     for t in P.trechos:
         fonte = P.fontes[t["fonte"]]
         for w in P.palavras_do(t):
-            som, fracao = som_mantido(fonte.db, fonte.limiar, w["s"], w["e"], mantidos.get(t["i"], []))
+            som, fracao = som_mantido(fonte, w["s"], w["e"], mantidos.get(t["i"], []))
             if som >= lim["legenda_som_piso_s"] and fracao < lim["legenda_som_minimo"]:
                 quando = saida(P, no_corte(segs, t["i"], w["s"], fps))
                 achados.append(f"“{w['w']}” em {mmss(quando)}: está na legenda, mas só {fracao:.0%} do som dela ({som:.2f} s) ficou no corte")
