@@ -1,9 +1,12 @@
 import re
+import sys
 import wave
 
 import numpy as np
 
-from scripts.video.conferir.base import LIMITES, TAXA, fluxo, mmss, rodar
+from scripts.video.conferir import cache
+from scripts.video.conferir.base import LIMITES, TAXA, atraso_do_som, fluxo, mmss, rodar
+from scripts.video.conferir.memoria import pasta_do_cache
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.montar.velocidade import velocidade_em
 
@@ -135,14 +138,30 @@ def escolher(c):
     return sorted(especiais + resto[::passo][:quantas - len(especiais)], key=lambda s: s["t"])
 
 
+def identidade_da_fonte(fonte):
+    return [cache.identidade_do_arquivo(a) if a.is_file() else str(a) for a in (fonte.mic, fonte.video)]
+
+
+def medir_peca(c, q, fonte):
+    som = medir_som(c, q, fonte)
+    if som is None or som[1] < LIMITES["sincronia"]["correlacao_minima"]:
+        return None
+    return {"som": som[0], "corr": som[1], "imagem": medir_imagem(c, q, fonte)}
+
+
+def medir_peca_lembrada(c, q, fonte, atraso, assinatura):
+    plano = {k: v for k, v in q.items() if k != "k"}
+    dados = ("sincronia_peca", plano, atraso, LIMITES["sincronia"]["correlacao_minima"], assinatura)
+    return cache.lembrar_json(pasta_do_cache(c), identidade_da_fonte(fonte), dados, lambda: medir_peca(c, q, fonte))
+
+
 def medir_pecas(c):
     saida = []
+    atraso, assinatura = atraso_do_som(c.sonda()), cache.assinatura_do_codigo(sys.modules[__name__])
     for q in escolher(c):
-        fonte = c.parte.fontes[q["fonte"]]
-        som = medir_som(c, q, fonte)
-        if som is None or som[1] < LIMITES["sincronia"]["correlacao_minima"]:
-            continue
-        saida.append({"t": q["v0"], "trecho": q["k"] + 1, "som": som[0], "corr": som[1], "imagem": medir_imagem(c, q, fonte)})
+        m = medir_peca_lembrada(c, q, c.parte.fontes[q["fonte"]], atraso, assinatura)
+        if m is not None:
+            saida.append({"t": q["v0"], "trecho": q["k"] + 1, **m})
     return saida
 
 
