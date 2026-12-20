@@ -11,6 +11,6 @@
     "amostra da imagem": {"cpu_s": 300, "pico_mb": 700, "motivo": "decodifica as provas de imagem de cada emenda do vídeo todo e mede as classes de tela; medido na parte 1 v5 (--so regras --sem-cache): 164 s de CPU"},
     "decodificação em cinza": {"cpu_s": 280, "motivo": "só decodifica e grava o vídeo em cinza para as outras checagens lerem (CONFERIR_DECODIFICAR_UMA_VEZ=1); medido na parte 1 v4: 220 s de CPU"},
     "transcrição do vídeo": {"cpu_s": 1390, "pico_mb": 9100, "motivo": "faster-whisper large no vídeo inteiro, sem cache; medido na parte 1 inteira (v7, 377 s): 1111 s de CPU; o pico somado dos processos (RSS do pai e dos filhos, que repetem as páginas do modelo) deu 4028 a 7233 MB (+25%), o do cgroup 4289 MB; o job do ouvido tem 5G"},
-    "som.conferir_salto": {"cpu_s": 210, "motivo": "decodifica o som de cada trecho; medido na parte 1 inteira: 166 s de CPU (+25%)"}
+    "som.conferir_salto": {"cpu_s": 400, "motivo": "decodifica o som de cada trecho; medido na parte 1 inteira: 125 a 211 s de CPU (a CPU dos ffmpeg da decodificação compartilhada cai na checagem que está rodando quando o filho é recolhido)"}
   }
 }
