@@ -112,6 +112,25 @@ class Entrada(unittest.TestCase):
         self.assertEqual([p["w"] for p in palavras], ["hello", "there"])
         self.assertEqual((palavras[0]["s"], palavras[-1]["e"]), (1.0, 2.0))
 
+    def test_legenda_caneta_e_assinatura_do_capitulo(self):
+        ass = (
+            "[Events]\n"
+            "Dialogue: 2,0:00:26.43,0:00:29.43,Rodape,,0,0,0,,{\\an7\\pos(68,800)}01 / What it is\n"
+            "Dialogue: 1,0:00:26.43,0:00:29.43,Rodape,,0,0,0,,{\\p1}m 0 1.3 l 24 1.5\n"
+            "Dialogue: 0,0:00:00.00,0:00:00.00,Fala960,,0,0,0,,{\\u1}hello{\\u0} there\n"
+            "Dialogue: 0,0:00:00.00,0:00:01.00,Fala960,,0,0,0,,hello {\\u1}there{\\u0}\n"
+            "Dialogue: 0,0:00:01.00,0:00:02.00,Fala960,,0,0,0,,hello {\\u1}there{\\u0}\n"
+            "Dialogue: 0,0:00:03.00,0:00:04.00,Fala960,,0,0,0,,{\\u1}hello{\\u0} there\n"
+        )
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "legendas.ass"
+            caminho.write_text(ass, encoding="utf-8")
+            blocos = entrada.ler_legendas(caminho)
+        self.assertEqual(entrada.cenas_das_legendas(blocos), [{"t": 0.0, "n": "", "nome": "Opening"}, {"t": 26.43, "n": "01", "nome": "What it is"}])
+        palavras = entrada.palavras_das_legendas(blocos)
+        self.assertEqual([p["w"] for p in palavras], ["hello", "there", "hello", "there"])
+        self.assertEqual((palavras[0]["s"], palavras[1]["e"], palavras[2]["s"]), (0.0, 2.0, 3.0))
+
     def test_palavras_do_conferir_ou_da_lista_curta(self):
         with tempfile.TemporaryDirectory() as pasta:
             longa = Path(pasta) / "ouvido.json"

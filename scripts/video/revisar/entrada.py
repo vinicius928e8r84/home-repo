@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 ETIQUETA = re.compile(r"\{[^}]*\}")
-NUMERO_DA_CENA = re.compile(r"^(\d+)\s*·\s*")
+NUMERO_DA_CENA = re.compile(r"^(\d+)\s*[·/]\s*")
 ABERTURA = "Opening"
 
 
@@ -66,7 +66,7 @@ def cena_do_bloco(bloco):
 
 
 def cenas_das_legendas(blocos):
-    cenas = [cena_do_bloco(b) for b in blocos if b["estilo"] == "Cena"]
+    cenas = [cena_do_bloco(b) for b in blocos if b["estilo"] == "Cena" or (b["estilo"] == "Rodape" and NUMERO_DA_CENA.match(b["texto"]))]
     if not cenas or cenas[0]["t"] > 0.5:
         cenas.insert(0, {"t": 0.0, "n": "", "nome": ABERTURA})
     return cenas
@@ -84,9 +84,19 @@ def palavras_do_bloco(bloco):
     return palavras
 
 
+def blocos_de_fala(blocos):
+    juntos = []
+    for b in (b for b in blocos if b["estilo"].startswith("Fala")):
+        anterior = juntos[-1] if juntos else None
+        if anterior and anterior["texto"] == b["texto"] and abs(anterior["fim"] - b["ini"]) < 0.02:
+            anterior["fim"] = max(anterior["fim"], b["fim"])
+        else:
+            juntos.append(dict(b))
+    return juntos
+
+
 def palavras_das_legendas(blocos):
-    falas = [b for b in blocos if b["estilo"].startswith("Fala")]
-    return [p for b in falas for p in palavras_do_bloco(b)]
+    return [p for b in blocos_de_fala(blocos) for p in palavras_do_bloco(b)]
 
 
 def taxa(fracao):
