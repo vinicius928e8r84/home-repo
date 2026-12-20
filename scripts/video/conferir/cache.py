@@ -155,6 +155,13 @@ def identidade_do_video(video):
     return [*identidade_do_arquivo(video), resumo_dos_bytes(video)]
 
 
+def do_video(c, nome, extra, codigo, fazer):
+    pasta = getattr(getattr(c, "op", None), "cache", "")
+    if not pasta:
+        return fazer()
+    return lembrar_json(pasta, identidade_do_video(c.video), (nome, extra(), assinatura_do_codigo(*codigo)), fazer)
+
+
 def identidade_do_audio(video):
     cmd = ["nice", "-n", "19", "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", str(video), "-map", "0:a:0", "-c", "copy", "-f", "md5", "-"]
     feito = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)

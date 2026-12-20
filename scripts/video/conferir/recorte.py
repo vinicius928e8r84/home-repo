@@ -1,7 +1,7 @@
 import numpy as np
 
 from scripts.video import regras
-from scripts.video.conferir import cinza
+from scripts.video.conferir import cache, cinza
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 
@@ -85,9 +85,13 @@ def trecho_do_grupo(g):
     return {"de": g[0][0] / taxa, "ate": (g[-1][0] + 1) / taxa, **pior}
 
 
-def dono_no_canto(P):
+def intervalos_do_dono(P):
     taxa = LIMITES["recorte"]["taxa"]
-    com_dono = [(round(s["v0"] * taxa, 6), round(s["v1"] * taxa, 6)) for s in pecas_no_video(P) if P.telas[s["tela"]].get("conta_como", s["tela"]) != "camera"]
+    return [(round(s["v0"] * taxa, 6), round(s["v1"] * taxa, 6)) for s in pecas_no_video(P) if P.telas[s["tela"]].get("conta_como", s["tela"]) != "camera"]
+
+
+def dono_no_canto(P):
+    com_dono = intervalos_do_dono(P)
     return lambda k: any(a <= k < b for a, b in com_dono)
 
 
@@ -121,6 +125,7 @@ def conferir_recorte(c):
     if (largura, altura) != tuple(lim["quadro"]):
         c.rel.sem_medida(GRUPO, NOME, f"o vídeo é {largura}x{altura}: a região do recorte vale para {lim['quadro'][0]}x{lim['quadro'][1]}")
         return
-    trechos, medidos = achar(cinza.quadros_do(c, lim["taxa"]), dono_no_canto(c.parte))
+    fazer = lambda: achar(cinza.quadros_do(c, lim["taxa"]), dono_no_canto(c.parte))
+    trechos, medidos = cache.do_video(c, "recorte", lambda: intervalos_do_dono(c.parte), (__file__,), fazer)
     registrar = c.rel.trava_experimental if experimental() else c.rel.trava
     registrar(GRUPO, NOME, [texto_do_trecho(t) for t in trechos], f"{medidos} quadros com o dono no canto ou no motion, nenhum com borda reta entre {lim['reta_minima_px']} e {lim['reta_maxima_px']} px")
