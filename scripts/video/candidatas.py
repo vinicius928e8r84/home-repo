@@ -75,6 +75,7 @@ def tentativa_de(bruta, vocab, letra, frase=""):
     previstas, ditas = vocab.frases[bruta["frase"]], vocab.formas_ditas(palavras)
     certezas = [p["certeza"] for p in palavras if p.get("certeza") is not None]
     cobertura = texto.cobertura(vocab, previstas, ditas)
+    completa = texto.fecha_a_frase(previstas, ditas) and 100 * cobertura >= COMPLETA_PCT
     return {
         "letra": letra,
         "inicio": palavras[0]["inicio"],
@@ -82,7 +83,8 @@ def tentativa_de(bruta, vocab, letra, frase=""):
         "texto_transcrito": " ".join(p["palavra"] for p in palavras),
         "confianca_media": round(sum(certezas) / len(certezas), 3) if certezas else None,
         "cobertura_pct": round(100 * cobertura),
-        "completa": texto.fecha_a_frase(previstas, ditas) and 100 * cobertura >= COMPLETA_PCT,
+        "completa": completa,
+        "estado": "boa" if completa else "ouvir",
         "sujeira": sujeira_da(palavras, frase),
     }
 
