@@ -32,7 +32,7 @@ class RelatorioIgual(unittest.TestCase):
             subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=1920x1080:r=30:d=3", "-f", "lavfi", "-i", ruido, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", video], check=True)
             em_sequencia, em_paralelo = rodar(video, pasta, 1), rodar(video, pasta, 3)
         self.assertEqual(em_sequencia, em_paralelo)
-        self.assertIn("## dono", em_paralelo[3])
+        self.assertIn("## estilo", em_paralelo[3])
         itens = [(i["grupo"], i["nome"]) for i in json.loads(em_paralelo[2])["itens"]]
         self.assertEqual(len(itens), len(set(itens)))
 
