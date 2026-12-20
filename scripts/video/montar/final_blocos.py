@@ -62,7 +62,7 @@ def _chave(P, bloco, quadros, ass):
 
 
 def _fim_do_video(P, total):
-    return math.ceil(saida(P, total) * P.pd.quadro.fps - 1e-6)
+    return math.floor(saida(P, total) * P.pd.quadro.fps + 1e-6)
 
 
 def _limites(P, blocos, total):
