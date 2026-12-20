@@ -288,18 +288,10 @@ class PaginaNoNavegador(unittest.TestCase):
         self.assertEqual(pedido["opcoes"]["tag"], feedback.ETIQUETA)
         self.assertIn("python -m scripts.video revisar parte-1-v2.webm --guardar", pedido["texto"])
 
-    def test_sem_conferir_o_topo_avisa_que_ele_nao_rodou(self):
-        self.assertTrue(self.pagina.is_visible("#conferir"))
-        self.assertIn("did not run", self.pagina.inner_text("#conferir"))
-
-    def test_as_falhas_do_conferir_ficam_no_topo_cada_uma_com_detalhe(self):
-        self.pagina.evaluate("R.dados.conferir = {medidos: 9, arquivos: ['c.json'], falhas: [{grupo: 'regras', nome: 'regra 5', texto: 'peça curta', detalhes: ['1,47 s']}, {grupo: 'som', nome: 'pico', texto: 'alto', detalhes: []}]}; R.conferir.desenhar()")
-        texto = self.pagina.inner_text("#conferir")
-        self.assertIn("2 of 9 checks failed", texto)
-        self.assertEqual(self.pagina.locator(".conferir-falha").count(), 2)
-        self.assertIn("1,47 s", texto)
-        caixa, palco = (self.pagina.locator(s).bounding_box() for s in ("#conferir", ".palco"))
-        self.assertLess(caixa["y"], palco["y"])
+    def test_a_pagina_do_dono_nao_mostra_o_conferir(self):
+        self.pagina.evaluate("R.dados.conferir = {medidos: 9, arquivos: ['c.json'], falhas: [{grupo: 'regras', nome: 'regra 5', texto: 'peça curta', detalhes: []}]}")
+        self.assertEqual(self.pagina.locator("#conferir").count(), 0)
+        self.assertNotIn("Automatic check", self.pagina.inner_text("body"))
 
     def carregar(self, notas):
         self.pagina.evaluate("(notas) => notas.forEach((n) => R.notas.por({end: null, box: null, words: null, kind: 'fix', video: 'new', ...n}))", notas)

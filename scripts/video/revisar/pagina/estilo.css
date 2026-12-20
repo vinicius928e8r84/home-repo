@@ -100,12 +100,6 @@ html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font:1
 .texto-saida{width:100%;font:11px/1.4 ui-monospace,monospace;background:#0e1014}
 @media (max-width:1450px){#meta{display:none}}
 @media (max-width:1000px){.palco{grid-template-columns:1fr}.direita{border-left:0;border-top:1px solid var(--linha)}.como{display:none}.app{height:auto}}
-.conferir{margin:8px 18px 0;padding:8px 12px;border-radius:8px;border:1px solid var(--linha);font-size:13px;max-height:30vh;overflow:auto}
-.conferir-falhou{border-color:#e5484d;background:rgba(229,72,77,.12)}
-.conferir-sem{border-color:#f5a524;background:rgba(245,165,36,.12)}
-.conferir-ok{color:var(--apagado)}
-.conferir-lista{margin:6px 0 0 18px;list-style:disc}
-.conferir-detalhes{margin:2px 0 4px 18px;list-style:circle;color:var(--apagado);font-size:12px}
 .nota.herdada{border-left:3px dashed #f5a524}
 .nota-de{grid-column:2/-1;font-size:11px;color:#f5a524;font-weight:600}
 .app:fullscreen{background:var(--fundo)}
