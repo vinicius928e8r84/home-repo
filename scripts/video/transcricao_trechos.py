@@ -44,23 +44,38 @@ def configuracao():
     return [transcricao.MODELO, transcricao.REVISAO, codigo]
 
 
+def chave_do_trecho(trecho, config):
+    return ["trecho", hashlib.sha256(trecho.tobytes()).hexdigest()], ("trecho-whisper", *config)
+
+
+def guardado(pasta, trecho, config):
+    quem, dados = chave_do_trecho(trecho, config)
+    return bool(pasta) and cache.caminho(pasta, dados[0], cache.chave(quem, dados), "json").is_file()
+
+
 def transcrever_em_trechos(motor, wav, pasta, trabalho):
     amostras = transcricao.ler_wav(wav)
     limites = [0, *cortes(amostras), len(amostras)]
+    pares = list(zip(limites, limites[1:]))
     config = configuracao()
-    palavras, refeitos = [], 0
+    frio = not any(guardado(pasta, amostras[i:f], config) for i, f in pares)
+    palavras, refeitos, inteira = [], 0, []
 
-    def refazer(trecho, inicio):
+    def refazer(trecho, ini, fim):
         nonlocal refeitos
         refeitos += 1
-        parcial = os.path.join(trabalho, f"trecho-{inicio}.wav")
+        if frio:
+            if not inteira:
+                inteira.append(transcricao.transcrever(motor, wav, 0.0))
+            return [{**p, "inicio": round(p["inicio"] - ini / TAXA, 3), "fim": round(p["fim"] - ini / TAXA, 3)}
+                    for p in inteira[0] if ini <= p["inicio"] * TAXA < fim or (fim == len(amostras) and p["inicio"] * TAXA >= fim)]
+        parcial = os.path.join(trabalho, f"trecho-{ini}.wav")
         gravar_wav(parcial, trecho)
         return transcricao.transcrever(motor, parcial, 0.0)
 
-    for ini, fim in zip(limites, limites[1:]):
+    for ini, fim in pares:
         trecho = amostras[ini:fim]
-        quem = ["trecho", hashlib.sha256(trecho.tobytes()).hexdigest()]
-        dados = ("trecho-whisper", *config)
-        feitas = cache.lembrar_json(pasta, quem, dados, lambda t=trecho, i=ini: refazer(t, i))
+        quem, dados = chave_do_trecho(trecho, config)
+        feitas = cache.lembrar_json(pasta, quem, dados, lambda t=trecho, i=ini, f=fim: refazer(t, i, f))
         palavras += [{**p, "inicio": round(p["inicio"] + ini / TAXA, 3), "fim": round(p["fim"] + ini / TAXA, 3)} for p in feitas]
     return palavras, refeitos

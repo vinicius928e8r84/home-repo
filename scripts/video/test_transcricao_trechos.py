@@ -63,7 +63,10 @@ class EmTrechos(unittest.TestCase):
     def falso(self, motor, caminho, deslocamento=0.0):
         a = TT.transcricao.ler_wav(caminho)
         self.chamadas.append(len(a))
-        return [{"inicio": 0.5, "fim": 1.0, "palavra": f"v{a.max():.2f}", "certeza": 0.9}]
+        sons = np.flatnonzero(a != 0)
+        quebras = np.flatnonzero(np.diff(sons) > 1) + 1
+        ilhas = np.split(sons, quebras) if len(sons) else []
+        return [{"inicio": round(i[0] / TAXA + 0.5, 3), "fim": round(i[0] / TAXA + 1.0, 3), "palavra": f"v{a[i].max():.2f}", "certeza": 0.9} for i in ilhas]
 
     def rodar(self, audio):
         wav = os.path.join(self.dir.name, "a.wav")
@@ -75,7 +78,7 @@ class EmTrechos(unittest.TestCase):
     def test_soma_o_inicio_do_trecho_em_cada_palavra(self):
         palavras, refeitos = self.rodar(audio_de_tres())
         self.assertEqual(refeitos, 3)
-        self.assertEqual([(p["inicio"], p["fim"]) for p in palavras], [(0.5, 1.0), (9.8, 10.3), (19.4, 19.9)])
+        self.assertEqual([(p["inicio"], p["fim"]) for p in palavras], [(0.5, 1.0), (10.1, 10.6), (19.7, 20.2)])
 
     def test_segunda_vez_nao_transcreve_nada_e_devolve_o_mesmo(self):
         antes, _ = self.rodar(audio_de_tres())
@@ -88,6 +91,16 @@ class EmTrechos(unittest.TestCase):
         self.assertEqual(refeitos, 1)
         self.assertEqual(len(self.chamadas), 1)
         self.assertEqual([p["palavra"] for p in depois], [antes[0]["palavra"], "v0.30", antes[2]["palavra"]])
+
+    def test_frio_transcreve_o_audio_inteiro_numa_chamada_so(self):
+        audio = audio_de_tres()
+        wav = os.path.join(self.dir.name, "a.wav")
+        TT.gravar_wav(wav, audio)
+        inteira = [{"inicio": t, "fim": t + 0.4, "palavra": str(t), "certeza": 1.0} for t in (0.5, 9.3, 12.0, 18.9)]
+        with mock.patch.object(TT.transcricao, "transcrever", return_value=inteira) as chamada:
+            palavras, refeitos = TT.transcrever_em_trechos(None, wav, self.pasta, self.dir.name)
+        self.assertEqual((chamada.call_count, refeitos), (1, 3))
+        self.assertEqual(palavras, inteira)
 
     def test_configuracao_diferente_invalida_o_cache(self):
         self.rodar(audio_de_tres())
