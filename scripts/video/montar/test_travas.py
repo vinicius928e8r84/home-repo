@@ -34,7 +34,7 @@ class RegrasQueParamAMontagem(unittest.TestCase):
         P.trab, P.cfg, P.nome, P.arq_curto = Path(self.tmp.name), {}, "parte", "parte.json"
         folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
         resto = mock.MagicMock()
-        trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
+        trocas = ((regras, "regra_telas", ([], [])), (regras, "frases_prontas", mock.MagicMock()), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
                   (parado, "plano", (segs, None)), (pecas, "plano", (segs, None)), (pecas, "revelacoes", {}),
                   (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])), (regras, "regras_da_fala", {"reinicio": [], "ritmo": ([], ""), "frase": [], "troca": [], "fim": ([], "")}))
         with ExitStack() as pilha:
