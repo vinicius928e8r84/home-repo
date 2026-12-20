@@ -26,7 +26,8 @@ def falas_da_legenda(c):
     return achadas
 
 
-def chave_da_cena(pecas, falas, ini, fim, saida):
+def chave_da_cena(pecas, falas, janela, saida):
+    ini, fim = janela
     fim_ = float("inf") if fim is None else fim
     legenda = [linha for a, b, linha in falas if a < fim_ and b > ini]
     corpo = [[p["clipe"], p["velocidade"]] for p in pecas], legenda, ini, fim, saida
@@ -44,7 +45,7 @@ def cenas_do_video(c):
     fins = inicios[1:] + [None]
     falas = falas_da_legenda(c)
     saida = [cache.assinatura_do_codigo(final), P.pd.codificacao]
-    return [{"ini": a, "fim": b, "chave": chave_da_cena(g, falas, a, b, saida)} for g, a, b in zip(grupos, inicios, fins)]
+    return [{"ini": a, "fim": b, "chave": chave_da_cena(g, falas, (a, b), saida)} for g, a, b in zip(grupos, inicios, fins)]
 
 
 def cenas(c):
