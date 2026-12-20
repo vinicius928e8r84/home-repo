@@ -30,11 +30,6 @@ class Texto(unittest.TestCase):
         self.assertEqual(len(fala.repetidos(ouvido)), 1)
         self.assertEqual(fala.repetidos({"palavras": palavras("one two three four five six seven eight")}), [])
 
-    def test_semelhanca_da_legenda_com_a_fala(self):
-        pal = palavras("I built three tools in public")
-        self.assertGreater(fala.semelhanca("I built three tools in public", pal, 0, 3), 0.95)
-        self.assertLess(fala.semelhanca("completely different words here", pal, 0, 3), 0.3)
-
     def test_anuncio_de_tomada_sobrando_reprova(self):
         c = SimpleNamespace(rel=Relatorio())
         fala.conferir_denso(c, {"palavras": palavras("a b c"), "ditas": 5})
@@ -43,24 +38,20 @@ class Texto(unittest.TestCase):
 
 @exige_numpy
 class Legenda(unittest.TestCase):
-    def conferir(self, ass, ouvido):
+    def conferir(self, ass):
         with tempfile.TemporaryDirectory() as pasta:
             arq = Path(pasta) / "l.ass"
             arq.write_text(ass, encoding="utf-8")
             c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(pd=padrao.carregar()))
-            return c, fala.conferir_legenda(c, ouvido, arq)
+            return c, fala.conferir_legenda(c, arq)
 
     def test_le_so_os_blocos_de_fala(self):
-        c, blocos = self.conferir(ASS, {"palavras": palavras("I built three tools in public and shipped one twelve")})
+        c, blocos = self.conferir(ASS)
         self.assertEqual(len(blocos), 2)
         estados = {i["nome"]: i["estado"] for i in c.rel.itens}
         self.assertEqual(estados["5 legenda em uma linha só, dentro da largura livre"], "falha")
         self.assertEqual(estados["5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois"], "falha")
         self.assertEqual(estados["5 número em destaque na legenda"], "falha")
-
-    def test_texto_diferente_da_fala_reprova(self):
-        c, _ = self.conferir(ASS, {"palavras": palavras("nothing like that at all today friends")})
-        self.assertEqual({i["nome"]: i["estado"] for i in c.rel.itens}["legenda igual à fala, palavra por palavra"], "falha")
 
 
 @exige_numpy

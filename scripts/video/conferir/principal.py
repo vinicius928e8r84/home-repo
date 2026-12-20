@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
@@ -155,9 +155,10 @@ def etapa_da_fala(c, op):
     medicao.checar(c, solta_parte.etapa_do_video, c, ouvido)
     medicao.checar(c, take_limpo.etapa_do_video, c, ouvido)
     if P is not None and c.quer("estilo"):
+        medicao.checar(c, legenda_no_take.conferir_legenda_no_take, c)
         ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
         if ass.is_file():
-            blocos = medicao.checar(c, fala.conferir_legenda, c, ouvido, ass)
+            blocos = medicao.checar(c, fala.conferir_legenda, c, ass)
             medicao.checar(c, fala.legenda_do_plano, c, blocos)
             medicao.checar(c, destaque_das_fortes, c, (ouvido, blocos), mapa, bool(op.prosodia))
         else:

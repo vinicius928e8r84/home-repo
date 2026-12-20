@@ -118,23 +118,12 @@ def blocos_da_legenda(caminho):
     return saida
 
 
-def semelhanca(legenda, palavras, ini, fim):
-    ditas = [p for p in palavras if ini - 0.5 <= (p["inicio"] + p["fim"]) / 2 <= fim + 0.5]
-    a, b = tokens(legenda), tokens(" ".join(p["palavra"] for p in ditas))
-    if not a:
-        return 1.0
-    return sum(1 for t in a if any(parecida(t, o) for o in b)) / len(a)
-
-
-def conferir_legenda(c, ouvido, caminho):
+def conferir_legenda(c, caminho):
     lim = LIMITES["fala"]
     blocos = sorted((b for b in blocos_da_legenda(caminho) if b["estilo"].startswith("Fala")), key=lambda b: b["ini"])
-    diferentes, destaque = [], []
+    destaque = []
     for b in blocos:
         puro = b["puro"]
-        r = semelhanca(puro.replace("\\N", " "), ouvido["palavras"], b["ini"], b["fim"])
-        if r < lim["legenda_semelhanca"]:
-            diferentes.append(f"bloco de {mmss(b['ini'])}: “{puro.replace(chr(92) + 'N', ' ')}” confere {r:.0%} com o que se ouve")
         marcados = {t for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
         sem = [t for t in tokens(puro) if re.search(r"\d", t) and t not in marcados]
         destaque += [f"bloco de {mmss(b['ini'])}: o número “{t}” sem destaque" for t in sem]
@@ -142,7 +131,6 @@ def conferir_legenda(c, ouvido, caminho):
     forma = forma_dos_blocos(blocos, margens_dos_estilos(caminho), pd)
     c.rel.trava("estilo", "5 legenda em uma linha só, dentro da largura livre", forma, f"{len(blocos)} blocos, todos em uma linha e dentro da largura livre")
     c.rel.trava("estilo", "5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois", tempo_dos_blocos(blocos), f"{len(blocos)} blocos, nenhum abaixo de {lim['legenda_piso_sem_pausa_s']} s e nenhum abaixo de {lim['legenda_bloco_minimo_s']} s com pausa depois")
-    c.rel.trava("estilo", "legenda igual à fala, palavra por palavra", diferentes, f"{len(blocos)} blocos comparados com a fala transcrita de volta, todos acima de {lim['legenda_semelhanca']:.0%}")
     c.rel.trava("estilo", "5 número em destaque na legenda", destaque, "todo número tem a cor de destaque")
     return blocos
 
