@@ -29,7 +29,7 @@ O alvo é o tempo do dono numa parte de 6 a 7 minutos: 2h45 no total.
 | 4 Gravação | O dono; `cena` confere o ambiente e cada tomada; `inventario` carimba a sessão | O mapa de fala, o mapa de prosódia, o mapa em passos e o OBS no padrão | Um arquivo por tomada, o registro, o carimbo da sessão | Toda cena tem uma tomada verde ou está em `regravar.md`; nenhuma passou de 3 tomadas; o carimbo não acusa cena faltando | 45 min |
 | 5 Takes | `candidatas`, `medir` e `folhas` preparam; o Gemini 4 Neon escolhe, por `assistir`, pela assinatura do dono; `checar` aprova | Os arquivos e o registro da gravação | `escolhas.json` e `regravar.md` | As 3 regras do dono passam e toda cena ou frase tem uma escolha com motivo | 0 min |
 | 6 Edição | `montar`, com o padrão de edição; o editor escreve só a lista de revelação | `escolhas.json`, o padrão, o mapa | Vídeo 1080p, legenda, capítulos, rascunho de newsletter e artigo | `montar` terminou sem violação das 3 regras | 0 min |
-| 7 Revisão | `conferir`; o revisor por IA, quando houver um escolhido; depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
+| 7 Revisão | `conferir`; o revisor por IA (Neon); depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
 | 8 Publicação | `publicar` envia; o dono libera, no degrau 1 | Vídeo, título, descrição com capítulos, legenda, miniatura | O link do YouTube | O vídeo está público | 10 min |
 | 9 Retro da parte | `painel` compara; a IA propõe | O registro da parte, com os comentários do dono | O painel, a retro curta, um destino para cada comentário do dono e uma mudança para a parte seguinte | Cada comentário do dono virou regra com trava por código, ou com o motivo de não ter, na mesma rodada; o dono escolheu a mudança | 5 min |
 
@@ -80,7 +80,9 @@ Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP d
 
 **Antes da primeira tomada,** `cena` confere o ambiente (OBS, microfone, câmera, disco e nome do arquivo) e grava 10 s de teste, em que mede o ruído de fundo, o volume e o estouro do som.
 
-O dono grava a cena inteira e avança o mapa pela tecla enquanto fala. Errou no meio: recomeça a cena, nunca a frase.
+O dono grava a cena inteira e avança o mapa pela tecla enquanto fala.
+
+Os passos da gravação, com os testes da parte 3, estão em [`gravacao.md`](gravacao.md).
 
 **O teste da próxima gravação.** O dono escolheu testar antes de adotar (decisão 1 do ADR). Nas cenas 9 a 12 da parte 2, metade das cenas é gravada do jeito novo, ensaiada antes e inteira, e a outra metade do jeito antigo, ponto a ponto, atrás da frase modelo. Só nessas cenas a página de ensaio fica aberta: a frase modelo toca antes de cada ponto, no fone, para o microfone seguir só com a voz do dono, e `cena` conta 3 tomadas por ponto. Cada tomada leva a `variante` no registro. A retro compara os dois lados, e o jeito que ganhar vira o padrão.
 
@@ -143,7 +145,7 @@ A prosódia segue até o vídeo pronto: a legenda destaca a palavra forte de cad
 São três níveis, nesta ordem. Cada comentário, de qualquer nível, é uma linha do registro.
 
 1. **Automática.** `conferir` transcreve o vídeo pronto de volta e roda nele as travas da edição, listadas em [`travas.md`](travas.md), e cada regra de [`estilo.md`](estilo.md). Sai também o relatório de prosódia do vídeo: as palavras fortes acertadas, os trechos monótonos, as pausas, e os 10 trechos de 5 s que o dono ouve para calibrar a máquina.
-2. **Por IA.** Um modelo que vê e ouve recebe o vídeo com o roteiro, o guia de estilo e os comentários que o dono já fez em partes anteriores, e comenta por minutagem. O editor resolve cada comentário ou recusa com motivo. **O revisor ainda não foi escolhido:** o dono adiou em 16/12 o teste entre Astra, Gemini 4 Neon e Fable. Até lá, o vídeo segue para o dono com o nível 1 verde.
+2. **Por IA.** Um modelo que vê e ouve recebe o vídeo com o roteiro, o guia de estilo e os comentários que o dono já fez em partes anteriores, e comenta por minutagem. O editor resolve cada comentário ou recusa com motivo. **O revisor oficial é o Neon** (decisão do dono em 20/12; o Astra não revisa). O Neon revisa cada versão antes do dono e entrega no máximo 20 notas, as mais graves, no formato de `bench-revisao-v7/neon/notas-B.json` (`t`, `o_que`, `conserto`, `gravidade`, `tipo`). O editor conserta o que der. As notas entram na página do dono com `python -m scripts.video revisar <novo.mp4> --antes <anterior.mp4> --notas <notas anteriores> --ia <notas do Neon>`, marcadas IA, e o dono confirma ou apaga cada uma. As notas da versão anterior caem na mesma fala da nova pela lista de cortes (`<video>-lista-de-cortes.md` ao lado de cada mp4), e só contam as que o dono marcar "ainda errado".
 3. **Do dono.** Ele recebe uma página com o vídeo e comenta por minutagem, em até 2 rodadas.
 
 ## 8 Publicação

@@ -83,7 +83,7 @@ function lembrar(estado) {
 }
 
 function naoEnviadas() {
-  return enviado ? 0 : R.notas.todas().length;
+  return enviado ? 0 : R.notas.contam().length;
 }
 
 function lerGuardado() {
