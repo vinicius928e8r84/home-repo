@@ -35,7 +35,7 @@ class LegendaVotada(unittest.TestCase):
 @exige_numpy
 class RodapeVotado(unittest.TestCase):
     def _P(self, nome="What it isn't", arquivo="mapas/x/parte-1-cena-3.mp4"):
-        return SimpleNamespace(pd=_padrao(), cfg={}, trechos=[], telas={}, cenas={1: {"nome": nome, "mapa": {"arquivo": arquivo}}})
+        return SimpleNamespace(pd=_padrao(etiqueta__modo="caixa"), cfg={}, trechos=[], telas={}, cenas={1: {"nome": nome, "mapa": {"arquivo": arquivo}}})
 
     def test_o_rodape_vai_para_o_lugar_que_o_mapa_deixa_livre(self):
         from scripts.video.montar import rodape, rodape_lugar
@@ -60,7 +60,7 @@ class RodapeVotado(unittest.TestCase):
 @exige_numpy
 class RodapeSemTituloRepetido(unittest.TestCase):
     def _P(self, nome, arquivo="mapas/x/parte-1-cena-3.mp4"):
-        return SimpleNamespace(pd=_padrao(), cfg={}, trechos=[], telas={}, cenas={1: {"nome": nome, "mapa": {"arquivo": arquivo}}})
+        return SimpleNamespace(pd=_padrao(etiqueta__modo="caixa"), cfg={}, trechos=[], telas={}, cenas={1: {"nome": nome, "mapa": {"arquivo": arquivo}}})
 
     def _com_fonte(self, passos):
         pasta = tempfile.TemporaryDirectory()

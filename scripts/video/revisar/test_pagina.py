@@ -60,8 +60,69 @@ class Gerar(unittest.TestCase):
         self.assertEqual(dados["video"]["src"], "video.mp4")
         self.assertEqual(dados["antes"], {"src": "antes.mp4", "arquivo": "parte-1-v4.mp4"})
         self.assertEqual([(n["t"], n["kind"]) for n in dados["notas"]], [(18, "fix"), (None, "taste")])
+        self.assertEqual([(n["de"], n["video"]) for n in dados["notas"]], [("v4", "old"), ("v4", "new")])
+        self.assertIsNone(dados["conferir"])
+        self.assertIn("conferir: nenhum relatório", texto)
         self.assertNotIn("</script>\"", html)
         self.assertIn("2 notas de partida, 1 sem hora", texto)
+
+    def conferido(self, pasta, video, itens, nome="conferir.json"):
+        caminho = Path(pasta) / "trabalho" / video.stem / nome
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(json.dumps({"video": str(video), "itens": itens}), encoding="utf-8")
+        return caminho
+
+    def test_as_falhas_do_conferir_achado_na_pasta_de_trabalho_vao_aos_dados(self):
+        itens = [{"grupo": "som", "nome": "pico", "estado": "ok", "texto": "ok"},
+                 {"grupo": "regras", "nome": "regra 5", "estado": "falha", "texto": "peça curta", "detalhes": ["1,47 s"]},
+                 {"grupo": "fala", "nome": "lento", "estado": "aviso", "texto": "quase"}]
+        with tempfile.TemporaryDirectory() as pasta:
+            video, _ = preparar(pasta)
+            self.conferido(pasta, video, itens)
+            self.conferido(pasta, video, [{"grupo": "estilo", "nome": "emblema", "estado": "falha", "texto": "sem traço"}], "conferir-estilo.json")
+            codigo, texto, _ = rodar([str(video), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+            dados = dados_da((Path(pasta) / "pg" / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(codigo, 0)
+        self.assertEqual(dados["conferir"]["medidos"], 4)
+        self.assertEqual(dados["conferir"]["arquivos"], ["conferir-estilo.json", "conferir.json"])
+        self.assertEqual([(f["nome"], f["detalhes"]) for f in dados["conferir"]["falhas"]], [("emblema", []), ("regra 5", ["1,47 s"])])
+        self.assertIn("conferir: 2 reprovadas de 4", texto)
+
+    def test_conferir_de_outro_video_recusa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, antes = preparar(pasta)
+            errado = self.conferido(pasta, antes, [])
+            codigo, _, erro = rodar([str(video), "--conferir", str(errado), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+        self.assertEqual(codigo, 2)
+        self.assertIn("parte-1-v4.mp4, não de parte-1-v5.mp4", erro)
+
+    def test_conferir_mais_velho_que_o_video_recusa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, _ = preparar(pasta)
+            velho = self.conferido(pasta, video, [])
+            os.utime(velho, ns=(video.stat().st_mtime_ns - 10**9, video.stat().st_mtime_ns - 10**9))
+            codigo, _, erro = rodar([str(video), "--conferir", str(velho), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+            os.utime(velho, ns=(video.stat().st_mtime_ns, video.stat().st_mtime_ns))
+            de_novo, _, _ = rodar([str(video), "--conferir", str(velho), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+        self.assertEqual(codigo, 2)
+        self.assertIn("mais velho que parte-1-v5.mp4", erro)
+        self.assertEqual(de_novo, 0)
+
+    def test_json_que_nao_e_do_conferir_recusa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, _ = preparar(pasta)
+            caminho = Path(pasta) / "x.json"
+            caminho.write_text(json.dumps({"video": str(video)}), encoding="utf-8")
+            codigo, _, erro = rodar([str(video), "--conferir", str(caminho), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+        self.assertEqual(codigo, 2)
+        self.assertIn("falta a lista de itens", erro)
+
+    def test_notas_sem_versao_anterior_nao_sao_herdadas(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, _ = preparar(pasta)
+            rodar([str(video), "--notas", str(Path(pasta) / "notas.md"), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"])
+            dados = dados_da((Path(pasta) / "pg" / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual([(n["de"], n["video"]) for n in dados["notas"]], [(None, "new"), (None, "new")])
 
     def test_a_pagina_segue_o_contrato_de_voto_com_um_item(self):
         dados = gerar.montar_dados({"arquivo": "a.mp4", **SONDA}, None, {"cenas": [], "palavras": []})

@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.video.revisar import entrada, feedback, gerar, notas, padrao
+from scripts.video.revisar import conferencia, entrada, feedback, gerar, notas, padrao
 
 USO = "python -m scripts.video revisar"
 LAVISH = ["npx", "-y", "lavish-axi"]
@@ -25,6 +25,7 @@ def construir_parser():
     p.add_argument("--antes", help="a versão anterior do mesmo vídeo, para o botão antigo/novo no mesmo tempo")
     p.add_argument("--notas", help="notas já escritas: o JSON que a página exporta, ou um .md com itens numerados ('3. 1:07–1:09 texto')")
     p.add_argument("--palavras", help="a transcrição por palavra do vídeo: o JSON do conferir --ouvido, ou a lista {s, e, w} (padrão: trabalho/<nome>/ouvido-conferir.json)")
+    p.add_argument("--conferir", nargs="+", help="o JSON do conferir --saida deste vídeo (um ou mais, um por grupo); as falhas abrem no topo da página (padrão: trabalho/<nome>/conferir*.json)")
     p.add_argument("--legendas", help="o legendas.ass do montar: dá as cenas (padrão: trabalho/<nome>/legendas.ass ao lado do vídeo)")
     p.add_argument("--pasta", help="onde escrever a página, ou onde ela está para o --guardar (padrão: .lavish/revisar-<nome>/)")
     p.add_argument("--guardar", action="store_true", help="não gera página: guarda as notas que o dono mandou (estado do Lavish) em retro-respostas/feedback-dono-<parte>-<versão>-<data>.md")
@@ -51,6 +52,26 @@ def palavras_de(args):
     return str(achadas[0]) if achadas else None
 
 
+def conferir_de(args):
+    return args.conferir or conferencia.achar(trabalho_de(args.video))
+
+
+def herdadas_de(args):
+    if not args.antes:
+        return None
+    _, n = padrao.versao_de(args.antes)
+    return f"v{n}" if n is not None else Path(args.antes).stem
+
+
+def notas_de(args, duracao, palavras, cenas):
+    if not args.notas:
+        return []
+    de = herdadas_de(args)
+    if de is None:
+        return notas.ler(args.notas, duracao, palavras, cenas)
+    return notas.herdar(notas.ler(args.notas, entrada.sondar(args.antes)["duracao"], (), ()), de)
+
+
 def conteudo_de(args, duracao):
     legendas, ouvido = legendas_de(args), palavras_de(args)
     blocos = entrada.ler_legendas(legendas) if legendas else []
@@ -63,13 +84,14 @@ def conteudo_de(args, duracao):
         "cenas": cenas,
         "palavras": palavras,
         "fonte_das_palavras": "conferir" if ouvido else "legendas",
-        "notas": notas.ler(args.notas, duracao, palavras, cenas) if args.notas else [],
+        "notas": notas_de(args, duracao, palavras, cenas),
         "notas_arquivo": Path(args.notas).name if args.notas else None,
+        "conferir": conferencia.ler(conferir_de(args), args.video),
     }
 
 
 def gerar_pagina(args):
-    ausentes = [a for a in (args.video, args.antes, args.notas, args.palavras, args.legendas) if a and not os.path.isfile(a)]
+    ausentes = [a for a in (args.video, args.antes, args.notas, args.palavras, args.legendas, *(args.conferir or ())) if a and not os.path.isfile(a)]
     if ausentes:
         raise entrada.ErroDeRevisao(f"o arquivo {ausentes[0]} não existe")
     video = {"arquivo": args.video, **entrada.sondar(args.video)}
@@ -85,9 +107,16 @@ def resumo(html, dados, feitos):
     linhas = [f"página: {html}",
               f"vídeo: {dados['arquivo']}, {video['duracao']:.1f} s, {video['quadros']} quadros a {video['fps']:g} por segundo",
               f"{len(dados['palavras'])} palavras (do {dados['fonte_das_palavras']}), {len(dados['cenas'])} cenas",
-              f"{len(dados['notas'])} notas de partida, {sem_hora} sem hora (valem para o vídeo inteiro)"]
+              f"{len(dados['notas'])} notas de partida, {sem_hora} sem hora (valem para o vídeo inteiro)",
+              resumo_do_conferir(dados.get("conferir"))]
     linhas += [f"{nome}: {como}" for nome, como in feitos.items()]
     return "\n".join(linhas)
+
+
+def resumo_do_conferir(conferir):
+    if conferir is None:
+        return "conferir: nenhum relatório (a página avisa no topo que ele não rodou; passe --conferir)"
+    return f"conferir: {len(conferir['falhas'])} reprovadas de {conferir['medidos']} ({', '.join(conferir['arquivos'])}), no topo da página"
 
 
 def ambiente_do_lavish():

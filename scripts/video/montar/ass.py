@@ -1,6 +1,7 @@
 import numpy as np
 
 from scripts.video.montar.base import dizer
+from scripts.video.montar.caneta import partes
 from scripts.video.montar.legenda import blocos
 from scripts.video.montar.legenda_largura import largura as largura_do_texto, largura_livre, margens
 from scripts.video.montar.plano import plano
@@ -43,6 +44,9 @@ def _falas(P, bs):
     ev = []
     for b in bs:
         cx = int(P.telas.get(b["tela"], {}).get("legenda_x", meio))
+        if lg.modo == "caneta":
+            ev += [f"Dialogue: 0,{ass_t(a)},{ass_t(z)},Fala{cx},,0,0,0,,{t}" for a, z, t in partes(lg, b)]
+            continue
         ev.append(f"Dialogue: 0,{ass_t(b['ini'])},{ass_t(b['fim'])},Fala{cx},,0,0,0,,{{\\fad({lg.fade_entra},{lg.fade_sai})}}{b['texto']}")
     return ev
 

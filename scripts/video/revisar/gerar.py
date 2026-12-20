@@ -38,6 +38,7 @@ def montar_dados(video, antes, conteudo):
         "fonte_das_palavras": conteudo.get("fonte_das_palavras", "conferir"),
         "notas": notas,
         "notas_arquivo": conteudo.get("notas_arquivo"),
+        "conferir": conteudo.get("conferir"),
         "chave": chave(nome, notas),
     }
 

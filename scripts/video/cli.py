@@ -22,6 +22,7 @@ from scripts.video import (
     voz,
     voz_congelar,
 )
+from scripts.video import sessoes_uso
 from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
@@ -82,12 +83,14 @@ def construir_parser():
     cand.add_argument("--soltas", help="roteiro/aprovado.json: as falas de soltas entram na lista, e candidatas acha as tentativas delas como as das frases do roteiro")
     cand.add_argument("--arquivo", help="nome do original de onde vêm as palavras, para o registro")
     cand.add_argument("--saida", help="grava o resultado neste arquivo JSON (candidatas.json da parte)")
+    sessoes_uso.adicionar_trava(cand)
     fol = comandos.add_parser("folhas", help="uma folha de comparação por frase, com quadros e medidas de cada tentativa")
     fol.add_argument("candidatas", help="o candidatas.json (o de candidatas ou o antigo da parte 1)")
     fol.add_argument("palavras", help="a mesma transcrição por palavra que deu as tentativas")
     fol.add_argument("--video", required=True, help="a cópia leve (480p) da gravação, de onde saem os quadros")
     fol.add_argument("--pasta", required=True, help="pasta das folhas; recebe cNN-f01.jpg e folhas.json")
     fol.add_argument("--parte", help="pasta da parte: grava uma linha candidata de cada tentativa no registro")
+    sessoes_uso.adicionar(comandos)
     conferir_uso.adicionar(comandos)
     observar_uso.adicionar(comandos)
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
@@ -197,6 +200,10 @@ def comando_candidatas(args):
         escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
         return 2
     try:
+        recusa = sessoes_uso.recusa(args, args.roteiro)
+        if recusa:
+            escrever(recusa, sys.stderr)
+            return 2
         frases = candidatas_entrada.ler_roteiro(args.roteiro)
         frases = candidatas_entrada.juntar_soltas(frases, args.soltas) if args.soltas else frases
         palavras = candidatas_entrada.ler_palavras(args.palavras)
@@ -234,6 +241,7 @@ COMANDOS = {
     "registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir,
     "candidatas": comando_candidatas, "folhas": comando_folhas, "montar": comando_montar, "conferir": comando_conferir,
     "observar": comando_observar,
+    "inventario-pc": lambda args: sessoes_uso.comando(args, escrever),
 }
 
 

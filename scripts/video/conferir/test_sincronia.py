@@ -74,8 +74,8 @@ class Som(unittest.TestCase):
 
 @exige_numpy
 class Velocidade(unittest.TestCase):
-    def conferir(self, ppm, real):
-        parte = SimpleNamespace(pd=SimpleNamespace(regras=SimpleNamespace(aceleracao_teto=1.3)))
+    def conferir(self, ppm, real, **regras):
+        parte = SimpleNamespace(pd=SimpleNamespace(regras=SimpleNamespace(aceleracao_teto=1.3, **regras)))
         c = SimpleNamespace(parte=parte, rel=Relatorio(), duracao=lambda: 100.0)
         with mock.patch.object(altura, "plano", return_value=([], real * 100.0)):
             altura.conferir_velocidade(c, ppm)
@@ -83,6 +83,13 @@ class Velocidade(unittest.TestCase):
 
     def test_dentro_do_teto_passa(self):
         self.assertEqual(self.conferir(160, 1.09)["estado"], "ok")
+
+    def test_o_teto_de_palavras_vem_do_padrao_da_parte(self):
+        self.assertEqual(self.conferir(199, 1.09, palavras_por_minuto_teto=200)["estado"], "ok")
+        item = self.conferir(201, 1.09, palavras_por_minuto_teto=200)
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("teto 200", item["detalhes"][0])
+        self.assertEqual(self.conferir(186, 1.09)["estado"], "falha")
 
     def test_sem_lista_de_cortes_vale_so_o_ppm(self):
         c = SimpleNamespace(parte=None, rel=Relatorio(), duracao=lambda: 100.0)

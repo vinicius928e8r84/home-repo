@@ -78,6 +78,7 @@ function carregarNotas() {
 function comecar() {
   R.guarda.preparar();
   mostrarMeta();
+  R.conferir.desenhar();
   R.player.ligar();
   R.fala.ligar();
   R.caixa.ligar();
