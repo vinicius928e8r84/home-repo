@@ -85,7 +85,7 @@ class ChavesDasPecas(unittest.TestCase):
             with mock.patch.object(modulo, "plano", return_value=(segs, total)), mock.patch.object(modulo, "_clipes_da_saida", return_value=segs), \
                     mock.patch.object(modulo, "rodar", return_value=SimpleNamespace(returncode=1)) as rodar:
                 with self.assertRaises(modulo.ErroDeMontagem):
-                    modulo.final(P)
+                    modulo.final(P, 0.0, 4.0)
         cmd = rodar.call_args.args[0]
         self.assertIn("-force_key_frames", cmd)
         self.assertLess(cmd.index("-force_key_frames"), cmd.index("-movflags"))
