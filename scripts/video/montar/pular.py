@@ -5,6 +5,7 @@ from scripts.video.montar.base import caminho_de, dizer
 from scripts.video.montar.plano import plano
 from scripts.video.montar.selo import _visto, versao_do_codigo
 
+ETAPAS = {"legendas": ("ass", True), "som": ("som", False)}
 ARQUIVOS_DA_FONTE = ("palavras.json", "db10ms.npy", "mic48k.wav")
 
 
@@ -19,16 +20,17 @@ def _entradas(P):
     return [_visto(a) for a in achados if a]
 
 
-def chave(P, modulo, com_texto):
+def chave(P, nome):
+    modulo, com_texto = ETAPAS[nome]
     pd = {k: v for k, v in vars(P.pd).items() if k != "codificacao"}
     trechos = [t if com_texto else {k: v for k, v in t.items() if k != "texto"} for t in P.trechos]
     dados = [versao_do_codigo(modulo), pd, P.cfg if com_texto else P.cfg.get("musica"), trechos, P.telas, P.cenas, plano(P), _entradas(P)]
     return hashlib.sha1(json.dumps(dados, sort_keys=True, default=vars).encode()).hexdigest()
 
 
-def etapa(P, nome, modulo, saidas, fazer, com_texto=False):
+def etapa(P, nome, saidas, fazer):
     selo = P.trab / f"{nome}.chave"
-    atual = chave(P, modulo, com_texto)
+    atual = chave(P, nome)
     em_dia = selo.exists() and selo.read_text(encoding="utf-8") == atual
     if em_dia and all((P.trab / s).exists() for s in saidas):
         dizer(f"{nome}: entrada igual, pulei")
