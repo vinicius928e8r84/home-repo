@@ -53,6 +53,12 @@ def clipe_de_mapa(P, p):
     return P.clipes_dir / f"mapa-{hashlib.sha1(chave_do_mapa(P, p).encode()).hexdigest()[:16]}.mp4"
 
 
+def sem_aviso(quadro, fundo, avisos):
+    for x0, y0, x1, y1 in avisos:
+        quadro[y0:y1, x0:x1] = fundo
+    return quadro
+
+
 def revelar(limpa, els, estado, fundo):
     out = limpa.copy()
     cor = np.asarray(fundo, dtype=np.float32)
@@ -70,6 +76,7 @@ class Base:
         t, m = P.trechos[p["k"]], P.pd.mapa
         g, pronto = _geo(P, t), _mapa_da_cena(P, p)
         self.fundo, self.folga, self.dur = list(m.fundo), m.folga_do_fundo, P.pd.revelacao.duracao
+        self.avisos = m.sem_aviso
         self.pronto = MapaPronto(P, pronto) if pronto else None
         self.els = _revelados(P, p, g)
         self.limpa = placa_limpa(P, t).copy()
@@ -80,7 +87,7 @@ class Base:
 
     def quadro(self, t, s):
         if self.pronto:
-            return no_fundo(self.pronto.quadro(s), self.fundo, self.folga)
+            return sem_aviso(no_fundo(self.pronto.quadro(s), self.fundo, self.folga), self.fundo, self.avisos)
         estado = tuple(round(min(1.0, max(0.0, (t - e["t"]) / self.dur)), 3) for e in self.els)
         if estado != self.estado:
             self.estado, self.atual = estado, revelar(self.limpa, self.els, estado, self.fundo)
@@ -125,8 +132,9 @@ def _quadros(P, p, pecas):
 def gravar_mapa(P, p, destino_arq):
     t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
     g = _geo(P, t)
-    dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0) if g["dono"] else None
     base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
+    apagar = (pintar_de(P, f.video), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
+    dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0, apagar) if g["dono"] else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
     try:

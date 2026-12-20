@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from scripts.video.montar.base import norm
+from scripts.video.montar.base import caminho_de, norm
+from scripts.video.montar.tempo import no_corte
 
 CENAS_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "cenas"
 
@@ -28,3 +29,26 @@ def marcar(P, pal):
         if w["chave"]:
             vistos.add(chave)
     return sum(w["chave"] for w in pal)
+
+
+def _da_ancora(ancora, mapa, entrada):
+    de, ate, clipe, *propria = ancora
+    v = float(propria[0] if propria else mapa.get("velocidade", 1.0))
+    return de + (entrada - clipe) * v if clipe - 1e-6 <= entrada <= clipe + (ate - de) / v + 1e-6 else None
+
+
+def _no_corte(P, segs, hora):
+    t = next((t for t in P.trechos if t["inicio"] <= hora <= t["fim"]), None)
+    return None if t is None else no_corte(segs, t["i"], hora, P.pd.quadro.fps)
+
+
+def entradas_do_mapa(P, segs):
+    horas = set()
+    for cena in P.cenas.values():
+        mapa = cena.get("mapa") or {}
+        if not mapa.get("entradas"):
+            continue
+        for entrada in json.loads(caminho_de(P.raiz, mapa["entradas"]).read_text(encoding="utf-8")):
+            horas.update(round(h, 3) for h in (_da_ancora(a, mapa, entrada) for a in mapa["ancoras"]) if h is not None)
+    cortes = (_no_corte(P, segs, h) for h in sorted(horas))
+    return [c for c in cortes if c is not None]
