@@ -25,7 +25,8 @@ def stem_do_roteiro(caminho_da_parte):
 def existente(raiz, parte, campo):
     cfg, stem = stem_do_roteiro(parte)
     if campo == "soltas" and cfg.get("soltas"):
-        return Path(raiz) / cfg["soltas"]
+        caminho = Path(raiz) / cfg["soltas"]
+        return caminho if caminho.is_file() else None
     return next((c for c in candidatos(raiz, stem).get(campo, []) if c.is_file()), None) if stem else None
 
 
