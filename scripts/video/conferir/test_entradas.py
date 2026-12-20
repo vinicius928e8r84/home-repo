@@ -28,6 +28,13 @@ class PorConvencao(unittest.TestCase):
     def args(self, **extra):
         return SimpleNamespace(parte=str(self.parte), raiz=str(self.pasta), prosodia=None, soltas=None, aprovado=None, **extra)
 
+    def test_existente_usa_as_soltas_da_lista_de_cortes_so_se_o_arquivo_existe(self):
+        self.escrever_parte({"roteiro": "roteiro/parte-1.json", "soltas": "outras/soltas.json"})
+        self.assertIsNone(entradas.existente(self.pasta, self.parte, "soltas"))
+        (self.pasta / "outras").mkdir()
+        (self.pasta / "outras" / "soltas.json").write_text("{}")
+        self.assertEqual(entradas.existente(self.pasta, self.parte, "soltas"), self.pasta / "outras" / "soltas.json")
+
     def test_acha_soltas_na_pasta_do_roteiro_e_aprovado_na_pasta_das_respostas(self):
         (self.pasta / "roteiro" / "soltas-parte-1.json").write_text("{}")
         (self.pasta / "dados" / "retro-respostas" / "aprovado-parte-1.json").write_text("{}")
