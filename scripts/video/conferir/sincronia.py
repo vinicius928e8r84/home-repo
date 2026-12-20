@@ -1,8 +1,10 @@
 import re
+import sys
 import wave
 
 import numpy as np
 
+from scripts.video.conferir import cache, por_cena
 from scripts.video.conferir.base import LIMITES, TAXA, fluxo, mmss, rodar
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.montar.velocidade import velocidade_em
@@ -142,7 +144,8 @@ def medir_pecas(c):
         som = medir_som(c, q, fonte)
         if som is None or som[1] < LIMITES["sincronia"]["correlacao_minima"]:
             continue
-        saida.append({"t": q["v0"], "trecho": q["k"] + 1, "som": som[0], "corr": som[1], "imagem": medir_imagem(c, q, fonte)})
+        imagem = por_cena.lembrar(c, "sincronia-imagem", (q["v0"], q["v1"]), [q, cache.identidade_do_arquivo(fonte.video)], (sys.modules[__name__],), lambda: medir_imagem(c, q, fonte))
+        saida.append({"t": q["v0"], "trecho": q["k"] + 1, "som": som[0], "corr": som[1], "imagem": imagem})
     return saida
 
 

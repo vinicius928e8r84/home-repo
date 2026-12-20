@@ -33,6 +33,20 @@ class Principal(unittest.TestCase):
 
 
 @exige_numpy
+class VarrerOMapa(unittest.TestCase):
+    def varrer(self, parte, pasta):
+        c = SimpleNamespace(video="v.mp4", parte=parte, op=SimpleNamespace(cache=pasta, pedacos=1))
+        with mock.patch.object(principal.varredura_cena, "varrer", return_value="cena") as cena, mock.patch.object(principal.varredura, "varrer", return_value="inteira"):
+            return principal.varrer_o_mapa(c, None, "sig"), cena.called
+
+    def test_com_a_lista_de_cortes_e_o_cache_varre_por_cena(self):
+        self.assertEqual(self.varrer(object(), "/tmp/x"), ("cena", True))
+
+    def test_sem_a_lista_ou_sem_o_cache_varre_o_video_inteiro(self):
+        self.assertEqual(self.varrer(None, "/tmp/x"), ("inteira", False))
+        self.assertEqual(self.varrer(object(), ""), ("inteira", False))
+
+
 class UltimaPalavra(unittest.TestCase):
     def test_o_grupo_regras_confere_a_ultima_palavra_e_os_outros_nao(self):
         for quer, vezes in ((lambda g: g == "regras", 1), (lambda g: g == "som", 0)):

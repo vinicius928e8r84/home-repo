@@ -190,6 +190,11 @@ def salvar_npz(destino, dados):
         np.savez(f, **dados)
 
 
+def salvar_npz_comprimido(destino, dados):
+    with open(destino, "wb") as f:
+        np.savez_compressed(f, **dados)
+
+
 def lembrar_json(pasta, quem, dados, fazer):
     if not pasta:
         return fazer()

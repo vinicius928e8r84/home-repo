@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir
-from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, por_cena, varredura_cena, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
@@ -119,12 +119,18 @@ def etapa_do_corte(c):
             medicao.checar(c, etiqueta.conferir_etiqueta, c)
 
 
+def varrer_o_mapa(c, janelas, assinatura):
+    if c.parte is not None and pasta_do_cache(c):
+        return varredura_cena.varrer(c, janelas, pasta_do_cache(c), assinatura)
+    return varredura.varrer(c.video, janelas, pedacos_do(c), pasta_do_cache(c))
+
+
 def etapa_do_mapa(c):
     if not (c.quer("fundo") or c.quer("revelacao")):
         return
     janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
-    assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza)
-    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_video(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c), pasta_do_cache(c)))))
+    assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza, varredura_cena, por_cena)
+    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_video(c.video), ("varredura", janelas, assinatura), lambda: varrer_o_mapa(c, janelas, assinatura))))
     if c.quer("fundo"):
         medicao.checar(c, fundo.conferir_fundo, c, v)
     if c.quer("revelacao"):

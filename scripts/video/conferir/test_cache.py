@@ -122,7 +122,7 @@ class ChavesDeCada(unittest.TestCase):
 
     def varrer_com(self, janelas=((0, 1),)):
         c = SimpleNamespace(video=self.video, parte=object(), quer=lambda g: g == "fundo", lembrar=lambda _, fazer: fazer(), op=SimpleNamespace(cache=self.dir))
-        with mock.patch.object(self.principal.varredura, "janelas_de_mapa", return_value=janelas), mock.patch.object(self.principal.varredura, "varrer", side_effect=self.contar_json), \
+        with mock.patch.object(self.principal.varredura, "janelas_de_mapa", return_value=janelas), mock.patch.object(self.principal, "varrer_o_mapa", side_effect=self.contar_json), \
                 mock.patch.object(self.principal.fundo, "conferir_fundo"):
             self.principal.etapa_do_mapa(c)
 
@@ -158,7 +158,7 @@ class ChavesDeCada(unittest.TestCase):
         self.exige_medir_de_novo(self.varrer_com, janelas=((0, 2),))
 
     def test_mutante_a_varredura_mede_de_novo_se_mudar_cada_arquivo_de_que_depende(self):
-        for arquivo in (PASTA / "cursor.py", PASTA / "cursor-modelo.json", PASTA / "base.py", PASTA / "limites.json", PASTA / "fundo.py", PASTA / "fantasma.py", PASTA / "morfologia.py", PASTA / "cinza.py", PASTA / "varredura.py"):
+        for arquivo in (PASTA / "cursor.py", PASTA / "cursor-modelo.json", PASTA / "base.py", PASTA / "limites.json", PASTA / "fundo.py", PASTA / "fantasma.py", PASTA / "morfologia.py", PASTA / "cinza.py", PASTA / "varredura.py", PASTA / "varredura_cena.py", PASTA / "por_cena.py"):
             with self.subTest(arquivo=arquivo.name):
                 self.pasta_nova()
                 self.exige_medir_de_novo(self.varrer_com, mudando(self.cache, arquivo))
