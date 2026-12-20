@@ -321,6 +321,15 @@ class Entregar(Base):
         self.gerar(video, antes, notas_)
         self.assertTrue(any("não mostra o conferir" in a for a in self.achados(video)))
 
+    def test_check_sem_medida_por_falta_de_entrada_recusa_e_por_outro_motivo_nao(self):
+        for texto, recusa in (("passe --aprovado roteiro/aprovado.json", True), ("sem o mapa (--prosodia) não sei", True), ("nenhum quadro de mapa no vídeo", False)):
+            video, antes, notas_ = self.preparado()
+            itens = [{"grupo": "aprovado", "nome": "nada some", "estado": "sem medida", "texto": texto}]
+            (self.raiz / "trabalho" / video.stem / "conferir.json").write_text(json.dumps({"video": str(video), "itens": itens}), encoding="utf-8")
+            self.gerar(video, antes, notas_)
+            achados = [a for a in self.achados(video) if "falta de entrada" in a]
+            self.assertEqual(bool(achados), recusa, texto)
+
     def test_mutante_video_trocado_depois_da_pagina_recusa(self):
         video, antes, notas_ = self.preparado()
         self.gerar(video, antes, notas_)

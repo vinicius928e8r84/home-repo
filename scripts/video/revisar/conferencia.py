@@ -1,9 +1,12 @@
+import re
 from pathlib import Path
 
 from scripts.video.revisar.entrada import ErroDeRevisao, ler_json
 
 FALHA = "falha"
 PADRAO = "conferir*.json"
+SEM = "sem medida"
+ENTRADA = re.compile(r"--(prosodia|soltas|aprovado)\b")
 
 
 def achar(trabalho):
@@ -18,6 +21,10 @@ def falhas_de(dados, caminho):
             for i in itens if isinstance(i, dict) and i.get("estado") == FALHA]
 
 
+def sem_entrada_de(dados):
+    return [f"{i.get('nome', '')}: {i.get('texto', '')}" for i in dados["itens"] if isinstance(i, dict) and i.get("estado") == SEM and ENTRADA.search(str(i.get("texto", "")))]
+
+
 def _mais_velho(caminho, video):
     return Path(caminho).stat().st_mtime_ns < Path(video).stat().st_mtime_ns
 
@@ -25,7 +32,7 @@ def _mais_velho(caminho, video):
 def ler(caminhos, video):
     if not caminhos:
         return None
-    falhas, medidos = [], 0
+    falhas, medidos, sem_entrada = [], 0, []
     for caminho in caminhos:
         dados = ler_json(caminho)
         do_video = Path(str(dados.get("video", ""))).name if isinstance(dados, dict) else ""
@@ -35,4 +42,5 @@ def ler(caminhos, video):
             raise ErroDeRevisao(f"{caminho} é mais velho que {Path(video).name}: é a conferência de uma renderização anterior; rode o conferir de novo neste vídeo")
         falhas += falhas_de(dados, caminho)
         medidos += len(dados["itens"])
-    return {"arquivos": [Path(c).name for c in caminhos], "medidos": medidos, "falhas": falhas}
+        sem_entrada += sem_entrada_de(dados)
+    return {"arquivos": [Path(c).name for c in caminhos], "medidos": medidos, "falhas": falhas, "sem_entrada": sem_entrada}

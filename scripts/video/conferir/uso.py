@@ -91,6 +91,10 @@ def comando(args, escrever):
 
     if args.congelar:
         return congelar(args, escrever)
+    from scripts.video.conferir import entradas
+
+    for achada in entradas.completar(args):
+        escrever(f"conferir: entrada da parte achada por convenção: {achada}", sys.stderr)
     erro_do_pedido = erro_dos_pedidos(args)
     if erro_do_pedido:
         escrever(erro_do_pedido, sys.stderr)

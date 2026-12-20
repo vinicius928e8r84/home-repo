@@ -43,6 +43,8 @@ def problemas_da_pagina(video, dados, pasta):
         achados.append("a página abriu sem as notas que o dono mandou na versão anterior (--notas)")
     if not dados.get("conferir"):
         achados.append(f"a página não mostra o conferir deste vídeo: rode python -m scripts.video conferir {video} --saida {video.parent / 'trabalho' / video.stem / 'conferir.json'} e gere a página de novo")
+    for nao_medido in (dados.get("conferir") or {}).get("sem_entrada", []):
+        achados.append(f"o conferir deixou um check sem medir por falta de entrada ({nao_medido}): passe a entrada (--prosodia, --soltas, --aprovado) e rode o conferir de novo")
     achados += problemas_das_notas(video, antes, dados.get("notas_arquivo"))
     return achados
 

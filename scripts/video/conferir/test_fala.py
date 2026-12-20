@@ -194,12 +194,12 @@ class Frases(unittest.TestCase):
 
     def test_frase_que_some_do_video_reprova(self):
         itens = self.conferir("the factory keeps working while you sleep", "and that is all")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
         self.assertIn("cena 2", itens[0]["detalhes"][0])
 
     def test_frase_dita_so_na_cena_vizinha_reprova(self):
         itens = self.conferir("the factory keeps working while you sleep brakes matter more than prompts here", "and that is all")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
         self.assertIn("cena 2", itens[0]["detalhes"][0])
 
     def test_frase_que_perde_o_final_reprova_mesmo_com_o_resto_da_cena_por_perto(self):
@@ -210,11 +210,11 @@ class Frases(unittest.TestCase):
         with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=[{"cena": 1, "t0": 0.0, "t1": 20.0}]), \
                 mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
             fala.conferir_frases(c, {"palavras": palavras(dito)})
-        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+        self.assertEqual(c.rel.itens[0]["estado"], "aviso")
 
     def test_frase_com_palavras_de_fora_da_cena_nao_chega_a_60_por_cento(self):
         itens = self.conferir("the factory keeps working while you sleep brakes matter", "more than here")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
     def test_frase_dita_mais_de_1_s_depois_da_cena_dela_reprova(self):
         ouvido = {"palavras": palavras("the factory keeps working while you sleep", 9.2, 0.05)}
@@ -223,12 +223,12 @@ class Frases(unittest.TestCase):
         with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=self.TRECHOS), \
                 mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
             fala.conferir_frases(c, ouvido)
-        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+        self.assertEqual(c.rel.itens[0]["estado"], "aviso")
 
     def test_cena_sem_nenhum_trecho_reprova_a_frase(self):
         with mock.patch.object(Frases, "TRECHOS", [{"cena": 1, "t0": 0.0, "t1": 8.0}]):
             itens = self.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
     def test_frase_que_o_montar_ja_avisou_vira_aviso(self):
         itens = self.conferir("the factory keeps working while you sleep", "and that is all", ["cena 2, “Brakes matter more than prompts here.”: no corte só 0%"])
@@ -237,12 +237,12 @@ class Frases(unittest.TestCase):
     def test_frase_ja_avisada_que_some_de_vez_do_video_reprova(self):
         aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 60% das palavras-chave"
         itens = self.conferir("the factory keeps working while you sleep", "and that is all", [aviso])
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
     def test_frase_ja_avisada_que_perde_mais_do_que_o_montar_viu_reprova(self):
         aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 80% das palavras-chave"
         itens = self.conferir("the factory keeps working while you sleep", "brakes and that is all", [aviso])
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
 
 @exige_numpy

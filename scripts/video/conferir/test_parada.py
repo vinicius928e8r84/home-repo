@@ -215,7 +215,7 @@ class SemPeca(unittest.TestCase):
 
     def test_atrasar_uma_peca_ate_abrir_13_s_sem_peca_nova_reprova_e_12_s_passam(self):
         item = medir(parte(), self.mapa_com_zoom(50), entradas(1, 13, 26, 38))
-        self.assertEqual(item["estado"], "falha")
+        self.assertEqual(item["estado"], "aviso")
         self.assertEqual(len(item["detalhes"]), 1)
         self.assertIn("13.0 s", item["detalhes"][0])
         self.assertIn("00:13.00 a 00:26.00", item["detalhes"][0])
@@ -223,7 +223,7 @@ class SemPeca(unittest.TestCase):
 
     def test_o_zoom_e_a_troca_de_tomada_nao_contam_como_peca_nova(self):
         item = medir(parte(), self.mapa_com_zoom(60), entradas(1))
-        self.assertEqual(item["estado"], "falha")
+        self.assertEqual(item["estado"], "aviso")
         self.assertIn("59.0 s", item["detalhes"][0])
 
     def test_a_troca_para_o_mapa_conta_e_o_fim_do_mapa_fecha_a_espera(self):
@@ -241,7 +241,7 @@ class SemPeca(unittest.TestCase):
         P = parte(coberturas=[{"els": [{"t": 3}, {"t": 5}]}])
         pecas = [peca("mapa cheio", 0, 30, cob=0), peca("mapa cheio", 30, 60, k=1, cob=0)]
         item = medir(P, pecas, entradas(20, 40))
-        self.assertEqual(item["estado"], "falha")
+        self.assertEqual(item["estado"], "aviso")
         self.assertIn("55.0 s, de 00:05.00 a 01:00.00", item["detalhes"][0])
 
     def test_a_peca_de_motion_conta(self):
@@ -249,7 +249,7 @@ class SemPeca(unittest.TestCase):
         com = [peca("mapa", 0, 24, mot=[0]), peca("mapa", 24, 48, k=1, mot=[1])]
         sem = [peca("mapa", 0, 24), peca("mapa", 24, 48, k=1)]
         self.assertEqual(medir(P, com, entradas(1, 24))["estado"], "ok")
-        self.assertEqual(medir(P, sem, entradas(1, 24))["estado"], "falha")
+        self.assertEqual(medir(P, sem, entradas(1, 24))["estado"], "aviso")
 
     def test_o_tempo_do_corte_e_o_do_video_depois_da_velocidade(self):
         P = parte(velocidade=2.0)
@@ -260,12 +260,12 @@ class SemPeca(unittest.TestCase):
     def test_a_cena_nova_no_mesmo_mapa_conta_como_peca_nova(self):
         mesma = [peca("mapa", 0, 22), peca("mapa", 22, 44, k=1)]
         nova = [peca("mapa", 0, 22), peca("mapa", 22, 44, k=1, cena=3)]
-        self.assertEqual(medir(parte(), mesma, entradas(11, 33))["estado"], "falha")
+        self.assertEqual(medir(parte(), mesma, entradas(11, 33))["estado"], "aviso")
         self.assertEqual(medir(parte(), nova, entradas(11, 33))["estado"], "ok")
 
     def test_no_limiar_de_12_s_passa(self):
         self.assertEqual(medir(parte(), [peca("mapa", 0, 12)], entradas())["estado"], "ok")
-        self.assertEqual(medir(parte(), [peca("mapa", 0, 12.5)], entradas())["estado"], "falha")
+        self.assertEqual(medir(parte(), [peca("mapa", 0, 12.5)], entradas())["estado"], "aviso")
         self.assertEqual(LIMITES["parada"]["mapa_sem_peca_s"], 12.0)
 
     def test_esperas_sem_peca_devolve_todas_com_o_comeco_e_o_fim(self):

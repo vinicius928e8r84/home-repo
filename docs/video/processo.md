@@ -161,6 +161,12 @@ Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que m
 
 Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. Os testes abertos estão em [`registro.md`](registro.md).
 
+### As notas do dono viram check só quando repetem
+
+Depois de cada versão, a retro agrupa as notas do dono por tipo (as 52 de "cortar depois de X" são um tipo só) e decide por grupo: **check novo**, **reforçar um check que já existe** ou **ainda não**, com o motivo escrito. Um tipo que se repete em versões diferentes vira check. Nem toda nota vira check na hora: os checks nascem conforme os erros ficam mais frequentes e só passam pela retro. Isso é decisão da retro, não regra automática: o `entregar` não recusa uma versão por causa de nota sem check.
+
+Os checks que só avisam e as entradas que o `conferir` acha sozinho estão em [`checks-que-avisam.md`](checks-que-avisam.md).
+
 ## Os comandos
 
 `python -m scripts.video <comando>`, na raiz do home-repo. A tabela de cada comando está em [`comandos.md`](comandos.md).

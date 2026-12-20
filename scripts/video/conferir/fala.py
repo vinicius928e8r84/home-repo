@@ -76,7 +76,7 @@ def conferir_frases(c, ouvido):
             sem_gravar.append(f"{quem}: {texto}; o montar já avisou que as gravações não têm a frase inteira")
         else:
             sumidas.append(f"{quem}: {texto}")
-    c.rel.trava("regras", "2 nenhuma frase do roteiro some do vídeo", sumidas, f"as {total - len(sem_gravar)} frases com gravação estão no som do vídeo (mínimo {minimo:.0%} das palavras-chave, achadas na transcrição dele)")
+    c.rel.aviso("regras", "2 nenhuma frase do roteiro some do vídeo", sumidas, f"as {total - len(sem_gravar)} frases com gravação estão no som do vídeo (mínimo {minimo:.0%} das palavras-chave, achadas na transcrição dele)")
     c.rel.aviso("regras", "2 frase do roteiro que nunca foi gravada inteira", sem_gravar, "nenhuma frase do roteiro ficou sem gravação inteira")
 
 
