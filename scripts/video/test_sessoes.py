@@ -33,10 +33,13 @@ class Base(unittest.TestCase):
         dito = self.textos[os.path.basename(os.path.dirname(arquivo))]
         return dito[inicio // sessoes.JANELA_S] if isinstance(dito, list) else dito
 
+    def args(self, copiar=True):
+        return SimpleNamespace(roteiro=self.roteiro, desde="2026-12-17", dados=self.dados, saida=self.saida, sem_copiar=not copiar)
+
     def rodar(self, no_pc, copiar_pc=lambda nome, destino: None, copiar=True, cenas=None):
         with mock.patch.object(sessoes, "escutar", self.escutar), mock.patch.object(sessoes.inventario, "listar", return_value=(["sf-v3.mp4"], [])), \
                 mock.patch.object(sessoes.inventario, "sondar", return_value={"duracao_s": self.duracao}):
-            return sessoes.inventariar(self.roteiro, "2026-12-17", self.dados, self.saida, cenas, copiar, lambda desde: no_pc, copiar_pc, None)
+            return sessoes.inventariar(self.args(copiar), cenas, SimpleNamespace(listar_pc=lambda desde: no_pc, copiar_pc=copiar_pc, motor=None))
 
 
 class Classificacao(unittest.TestCase):
@@ -96,7 +99,7 @@ class Inventario(Base):
 
     def test_sessao_sem_original_vira_desconhecida_com_erro(self):
         with mock.patch.object(sessoes.inventario, "listar", return_value=([], [])):
-            inv = sessoes.inventariar(self.roteiro, "2026-12-17", self.dados, self.saida, None, True, lambda desde: [B])
+            inv = sessoes.inventariar(self.args(), None, SimpleNamespace(listar_pc=lambda desde: [B], motor=None))
         self.assertEqual((inv["desconhecidas"], inv["sessoes"][0]["erro"]), ([B], "sem sf-v3*.mp4"))
 
     def test_modelo_carrega_com_o_compute_type_pedido(self):

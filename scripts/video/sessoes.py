@@ -5,12 +5,13 @@ import os
 import re
 import subprocess
 import tempfile
+from types import SimpleNamespace
 
 from scripts.video import audio, inventario, transcricao
 from scripts.video.candidatas_entrada import ler_roteiro
 
 PC = "windows-pc"
-PASTA_NO_PC = "C:/Users/sadvi/Videos/software-factory-v3"
+PASTA_NO_PC = "Videos/software-factory-v3"
 RAIZ_DOS_DADOS = "/home/factory/video-dados"
 SESSAO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})_\d{2}-\d{2}(_\d+)?$")
 LACUNA = re.compile(r"\([^)]*\)")
@@ -73,7 +74,8 @@ def escutar(arquivo, motor, inicio):
         return " ".join(p["palavra"] for p in transcricao.transcrever(motor(), wav))
 
 
-def examinar(nome, pasta, assinadas, motor, antiga):
+def examinar(sessao, assinadas, motor, antiga):
+    nome, pasta = sessao
     originais, _ = inventario.listar(pasta)
     if not originais:
         return {"pasta": nome, "duracao_s": None, "cenas": [], "janelas": [], "erro": "sem sf-v3*.mp4"}
@@ -95,18 +97,18 @@ def guardadas(saida):
         return {}
 
 
-def inventariar(roteiro, desde, dados, saida, cenas=None, copiar=True, listar_pc=None, copiar_pc=None, motor=None):
-    assinadas = assinaturas(ler_roteiro(roteiro), cenas)
-    no_pc, na_vps = (listar_pc or listar_no_pc)(desde), listar_na_vps(dados)
-    for nome in [n for n in no_pc if n not in na_vps and copiar]:
-        dia = nome[8:10] + nome[5:7]
-        na_vps[nome] = (copiar_pc or copiar_do_pc)(nome, os.path.join(dados, f"gravacao-pc-{dia}")) or na_vps.get(nome)
-    antigas = guardadas(saida)
-    motor = motor or functools.cache(lambda: transcricao.carregar_modelo(transcricao.THREADS, "int8"))
-    sessoes = [examinar(n, na_vps[n], assinadas, motor, antigas.get(n, {})) for n in no_pc if na_vps.get(n)]
+def inventariar(args, cenas=None, ganchos=None):
+    ganchos = ganchos or SimpleNamespace(listar_pc=listar_no_pc, copiar_pc=copiar_do_pc, motor=None)
+    assinadas = assinaturas(ler_roteiro(args.roteiro), cenas)
+    no_pc, na_vps = ganchos.listar_pc(args.desde), listar_na_vps(args.dados)
+    for nome in [n for n in no_pc if n not in na_vps and not args.sem_copiar]:
+        na_vps[nome] = ganchos.copiar_pc(nome, os.path.join(args.dados, f"gravacao-pc-{nome[8:10]}{nome[5:7]}")) or na_vps.get(nome)
+    antigas = guardadas(args.saida)
+    motor = ganchos.motor or functools.cache(lambda: transcricao.carregar_modelo(transcricao.THREADS, "int8"))
+    sessoes = [examinar((n, na_vps[n]), assinadas, motor, antigas.get(n, {})) for n in no_pc if na_vps.get(n)]
     achadas = {str(c): [s["pasta"] for s in sessoes if c in s["cenas"]] for c in sorted(assinadas)}
     return {
-        "desde": desde, "pc_mais_recente": no_pc[-1] if no_pc else None, "faltando_na_vps": [n for n in no_pc if not na_vps.get(n)],
+        "desde": args.desde, "pc_mais_recente": no_pc[-1] if no_pc else None, "faltando_na_vps": [n for n in no_pc if not na_vps.get(n)],
         "sessoes": sessoes, "cenas": achadas, "desconhecidas": [s["pasta"] for s in sessoes if not s["cenas"]],
         "cenas_sem_gravacao": [int(c) for c, v in achadas.items() if not v],
     }

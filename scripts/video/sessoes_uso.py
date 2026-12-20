@@ -1,4 +1,3 @@
-import os
 import sys
 
 from scripts.video import sessoes
@@ -25,7 +24,7 @@ def comando(args, escrever):
     inicio, _, fim = (args.cenas or "").partition("-")
     try:
         cenas = set(range(int(inicio), int(fim or inicio) + 1)) if args.cenas else None
-        inv = sessoes.inventariar(args.roteiro, args.desde, args.dados, args.saida, cenas, not args.sem_copiar)
+        inv = sessoes.inventariar(args, cenas)
     except (sessoes.ErroDeInventario, ErroDeTranscricao, ValueError, OSError) as erro:
         escrever(str(erro), sys.stderr)
         return 2
