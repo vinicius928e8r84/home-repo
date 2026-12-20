@@ -32,6 +32,12 @@ class TestPular(unittest.TestCase):
         self.rodar()
         self.assertEqual(self.feitos, ["legendas"])
 
+    def test_peca_com_caminho_do_clipe_depois_do_video_nao_quebra_e_pula(self):
+        self.P._plano = ([{"k": 0, "n": 5, "arq": Path(self.tmp.name) / "clipes" / "a-1.mp4"}], 1.0)
+        self.rodar()
+        self.rodar()
+        self.assertEqual(self.feitos, ["legendas"])
+
     def test_mudar_o_texto_de_um_trecho_refaz(self):
         self.rodar()
         self.P.trechos[0]["texto"] = "tchau"
