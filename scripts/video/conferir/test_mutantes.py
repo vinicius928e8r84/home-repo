@@ -47,7 +47,7 @@ def chamadas_do_corte(quer, parte="lista"):
             mock.patch.multiple(principal.som, conferir_salto=mock.DEFAULT, conferir_emendas=mock.DEFAULT), mock.patch.object(principal, "conferir_originais"), \
             mock.patch.object(principal.corte_seco, "conferir_corte_seco"), \
             mock.patch.multiple(principal.telas, conferir_telas=mock.DEFAULT, conferir_revelacao=mock.DEFAULT, conferir_estilo_de_imagem=mock.DEFAULT), \
-            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal.mapa_e_motion, "conferir_mapa_e_motion"), mock.patch.object(principal, "sem_lista_de_cortes"):
+            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal.mapa_e_motion, "conferir_mapa_e_motion"), mock.patch.object(principal.uma_fonte, "conferir_uma_fonte"), mock.patch.object(principal, "sem_lista_de_cortes"):
         pilha = [mock.patch.object(getattr(principal, modulo), funcao) for modulo, funcao in nomes]
         feitas = [p.start() for p in pilha]
         try:
