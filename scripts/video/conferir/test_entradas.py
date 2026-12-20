@@ -11,6 +11,7 @@ from scripts.video.conferir import entradas
 
 class PorConvencao(unittest.TestCase):
     def setUp(self):
+        self.dito = []
         self.pasta = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: __import__("shutil").rmtree(self.pasta, ignore_errors=True))
         (self.pasta / "roteiro").mkdir()
@@ -31,10 +32,11 @@ class PorConvencao(unittest.TestCase):
         (self.pasta / "roteiro" / "soltas-parte-1.json").write_text("{}")
         (self.pasta / "dados" / "retro-respostas" / "aprovado-parte-1.json").write_text("{}")
         a = self.args()
-        entradas.completar(a)
+        entradas.completar(a, lambda t, f=None: self.dito.append(t))
         self.assertTrue(a.soltas.endswith("roteiro/soltas-parte-1.json"))
         self.assertTrue(a.aprovado.endswith("retro-respostas/aprovado-parte-1.json"))
         self.assertIsNone(a.prosodia)
+        self.assertEqual(len(self.dito), 2)
 
     def test_o_que_o_dono_passou_ou_a_parte_aponta_nao_e_trocado(self):
         (self.pasta / "roteiro" / "soltas-parte-1.json").write_text("{}")
@@ -42,15 +44,18 @@ class PorConvencao(unittest.TestCase):
         self.escrever_parte({"roteiro": "roteiro/parte-1.json", "soltas": "outro.json"})
         a = self.args()
         a.prosodia = "meu.json"
-        self.assertEqual(entradas.completar(a), [])
+        entradas.completar(a, lambda t, f=None: self.dito.append(t))
+        self.assertEqual(self.dito, [])
         self.assertEqual((a.prosodia, a.soltas), ("meu.json", None))
 
     def test_sem_parte_ou_sem_roteiro_nao_inventa_nada(self):
         a = self.args()
         a.parte = None
-        self.assertEqual(entradas.completar(a), [])
+        entradas.completar(a, lambda t, f=None: self.dito.append(t))
+        self.assertEqual(self.dito, [])
         self.escrever_parte({})
-        self.assertEqual(entradas.completar(self.args()), [])
+        entradas.completar(self.args(), lambda t, f=None: self.dito.append(t))
+        self.assertEqual(self.dito, [])
 
 
 if __name__ == "__main__":

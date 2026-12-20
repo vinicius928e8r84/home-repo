@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 from scripts.video.revisar import padrao
@@ -21,18 +22,16 @@ def stem_do_roteiro(caminho_da_parte):
         return {}, None
 
 
-def completar(args):
+def completar(args, escrever):
     if not args.parte:
-        return []
+        return
     cfg, stem = stem_do_roteiro(args.parte)
     if not stem:
-        return []
-    achados = []
+        return
     for campo, lista in candidatos(args.raiz, stem).items():
         if getattr(args, campo, None) or (campo == "soltas" and cfg.get("soltas")):
             continue
         achou = next((c for c in lista if c.is_file()), None)
         if achou:
             setattr(args, campo, str(achou))
-            achados.append(f"--{campo} {achou}")
-    return achados
+            escrever(f"conferir: entrada da parte achada por convenção: --{campo} {achou}", sys.stderr)
