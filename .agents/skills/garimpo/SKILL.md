@@ -53,7 +53,7 @@ Depois confira cada **junção** entre a frase e a seguinte, quando os pedaços 
 - mesmo tom e energia, e o mesmo som de sala;
 - o corte cai numa pausa, com a palavra inteira dos dois lados.
 
-Junção que falha: troque a escolha de uma das frases (a reserva, ou um pedaço da mesma tentativa da vizinha) e diga o porquê. Num trecho em que a tela acumula o que você diz, como um prompt ditado, os pedaços tendem a vir da mesma tentativa.
+Junção que falha não fica no arquivo: troque a escolha de uma das frases (a reserva, ou um pedaço da mesma tentativa da vizinha), até a junção passar, e diga o porquê no motivo. Uma frase escolhida por ser a melhor perde para uma um pouco pior que junta bem. Num trecho em que a tela acumula o que você diz, como um prompt ditado, os pedaços tendem a vir da mesma tentativa.
 
 Por fim, decida cada trecho de `fora-do-roteiro`: `entra` (fala boa que acrescenta, com a frase depois da qual entra) ou `fora`, com o motivo.
 
@@ -70,9 +70,11 @@ Para cada pedaço que você escolheu (melhor ou reserva) e que um check descarto
 - `evidência`: o que se ouve ou se vê, com o tempo;
 - `conserto`: a mudança mais simples na regra que salva o pedaço bom (ou pega o ruim) sem deixar passar pedaço ruim, e o pedaço ruim desta cena que a mudança continua pegando.
 
+Defeito que nenhum check mede (um bipe, um erro na tela) não é achado de regra: vai numa linha `- sem check: <defeito> | <pedaço>` na seção.
+
 O passo B não muda a escolha: se um check mostrou algo que você não ouviu, volte à escuta daquele pedaço, e a troca entra em `garimpo-B.json` com o motivo.
 
-Leia o `registro` e acrescente no fim uma seção desta garimpagem: `## <data> parte <P> cena <N> (<modelo>)` e uma linha por achado, `- <regra> | <pedaço> | <evidência> | <conserto>`. Uma só regra errada aparecendo em duas garimpagens do registro vira **pedido de conserto**: escreva-o no fim da sua seção, citando as duas. Um check que trava (reprova e para a montagem) não tem direito a alarme falso: o primeiro já vira pedido de conserto.
+Leia o `registro` e acrescente no fim uma seção desta garimpagem: `## <data> parte <P> cena <N> (<modelo>)` e uma linha curta por achado, `- <regra> | <pedaço> | <evidência> | <conserto>`, com a evidência e o conserto numa frase cada. Uma só regra errada aparecendo em duas garimpagens do registro vira **pedido de conserto**: escreva-o no fim da sua seção, citando as duas. Um check que trava (reprova e para a montagem) não tem direito a alarme falso: o primeiro já vira pedido de conserto.
 
 Grave `<out>/garimpo-B.json`, igual ao A com as trocas. Pronto quando todo pedaço escolhido foi conferido contra cada check que o viu e a seção está no registro.
 
@@ -81,6 +83,7 @@ Grave `<out>/garimpo-B.json`, igual ao A com as trocas. Pronto quando todo peda�
 Só fecha o garimpo quando, em `garimpo-B.json`:
 
 - toda frase do kit tem `melhor`, ou `regravar` com o motivo;
+- toda `juncao_com_a_proxima` tem `ok: true`;
 - todo item `cobrir` do kit é dito num pedaço escolhido (`cobrir[].frases`), ou está em `regravar` com o motivo;
 - todo trecho de `fora-do-roteiro` da tabela tem decisão e motivo;
 - toda peça da tabela está dentro de um arquivo de `ouvidos`.
@@ -113,7 +116,7 @@ Tempos em segundos da sessão, com duas casas. Campos fixos:
 
 ## 5. Relatório
 
-Escreva `<out>/report.md`: o tempo de parede (do primeiro comando ao último), os tokens (entrada, saída, cache) quando a ferramenta os mostra, a tabela por frase (frase, melhor, reserva, motivo curto), a lista do que regravar, os pedidos de conserto e a lista `ouvidos` com a soma das durações. Pronto quando o relatório existe e `<out>/PRONTO` foi criado.
+Escreva `<out>/report.md`: a tabela por frase (frase, melhor, reserva, motivo curto), a lista do que regravar, os pedidos de conserto e a lista `ouvidos` com a soma das durações. Pronto quando o relatório existe e `<out>/PRONTO` foi criado.
 
 ## Quem chama
 
@@ -123,4 +126,4 @@ O worker da etapa de takes não garimpa: ele chama o modelo, guarda o pedido e a
 - Astra, de segunda opinião: o mesmo pedido pelo `codex exec` (`-m gpt-6.3-astra`).
 - Outro modelo: o mesmo pedido, pela ferramenta dele.
 
-Os pedidos de conserto do relatório vão ao chief: `python scripts/crew.py ask "<pedido>" --para chief`.
+Ao fim, o worker acrescenta ao `report.md` o tempo de parede e os tokens (entrada, saída, cache) do evento `result` da rodada, e a cota antes e depois. Os pedidos de conserto do relatório vão ao chief: `python scripts/crew.py ask "<pedido>" --para chief`.
