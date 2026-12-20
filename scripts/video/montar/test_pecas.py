@@ -231,8 +231,8 @@ class LegendaEmUmaLinha(unittest.TestCase):
     def test_largura_livre_vem_das_margens_de_cada_tela(self):
         from scripts.video.montar.legenda_largura import largura_livre
         pd = _pd()
-        self.assertEqual(largura_livre(pd), 592)
-        self.assertEqual(largura_livre(pd, 800), 592)
+        self.assertEqual(largura_livre(pd), 560)
+        self.assertEqual(largura_livre(pd, 800), 560)
 
 
 if __name__ == "__main__":

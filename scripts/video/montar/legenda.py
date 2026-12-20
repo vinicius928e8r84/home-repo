@@ -1,6 +1,7 @@
 import math
 import re
 
+from scripts.video.montar import chave_do_mapa
 from scripts.video.montar.base import ErroDeMontagem, dizer, mmss, norm
 from scripts.video.montar.legenda_largura import conferir_estilo, largura, largura_livre
 from scripts.video.montar.caneta import destacada, marcas
@@ -181,6 +182,8 @@ def blocos(P):
     conferir_estilo(P.pd)
     segs, total = plano(P)
     pal = palavras_no_corte(P)
+    if P.pd.legenda.destaque == "rotulos":
+        dizer(f"legenda: {chave_do_mapa.marcar(P, pal)} palavras-chave dos rotulos do mapa (a primeira vez de cada uma na cena)")
     achadas = marcar_fortes(P, pal)
     if achadas and achadas[1] < achadas[0]:
         dizer(f"prosodia: {achadas[0] - achadas[1]} de {achadas[0]} frases do mapa nao foram achadas no corte (sem destaque de palavra forte nelas)")

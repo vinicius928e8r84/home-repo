@@ -89,7 +89,7 @@ class LegendaQueSeLe(unittest.TestCase):
     def _blocos(self, palavras):
         from scripts.video.montar import legenda
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in palavras]
-        P = SimpleNamespace(pd=_padrao(**self.LARGURA), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={})
+        P = SimpleNamespace(pd=_padrao(legenda__destaque="lista", **self.LARGURA), cfg={}, raiz=Path("."), trechos=[{"emenda": "."}], telas={})
         with ExitStack() as pilha:
             _calado(pilha)
             pilha.enter_context(mock.patch.object(legenda, "plano", return_value=([{"t": 0.0, "n": 3000, "tela": "camera"}], 40.0)))

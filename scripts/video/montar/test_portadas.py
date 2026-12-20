@@ -233,7 +233,7 @@ class NumerosDoPadrao(unittest.TestCase):
     def test_os_numeros_que_eram_fixos_estao_no_padrao(self):
         pd = _padrao()
         self.assertEqual((pd.zoom.cobertura_antes, pd.zoom.cobertura_depois), (0.1, 0.25))
-        self.assertEqual(pd.legenda.sombra, 3)
+        self.assertEqual(pd.legenda.sombra, 2.5)
         tz = pd.som.tom_de_sala
         self.assertEqual((tz.transicao, list(tz.raios), tz.folga), (0.015, [60.0, 600.0, 1e9], 0.08))
         self.assertEqual((pd.som.rampa_entra, pd.som.rampa_sai), (0.01, 0.04))
@@ -254,7 +254,7 @@ class PalavraForteDaLegenda(unittest.TestCase):
 
     def _P(self, cfg):
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in self.PALAVRAS]
-        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={})
+        P = SimpleNamespace(pd=_padrao(legenda__destaque="lista"), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={})
         return P, pal
 
     def _prosodia(self, nome, entradas, embrulho=False):
