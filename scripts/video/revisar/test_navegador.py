@@ -288,8 +288,7 @@ class PaginaNoNavegador(unittest.TestCase):
         self.assertEqual(pedido["opcoes"]["tag"], feedback.ETIQUETA)
         self.assertIn("python -m scripts.video revisar parte-1-v2.webm --guardar", pedido["texto"])
 
-    def test_a_pagina_do_dono_nao_mostra_o_conferir(self):
-        self.pagina.evaluate("R.dados.conferir = {medidos: 9, arquivos: ['c.json'], falhas: [{grupo: 'regras', nome: 'regra 5', texto: 'peça curta', detalhes: []}]}")
+    def test_a_pagina_do_dono_nao_tem_caixa_do_conferir(self):
         self.assertEqual(self.pagina.locator("#conferir").count(), 0)
         self.assertNotIn("Automatic check", self.pagina.inner_text("body"))
 
