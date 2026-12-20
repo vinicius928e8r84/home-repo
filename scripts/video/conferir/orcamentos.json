@@ -10,7 +10,7 @@
     "fim_de_take.conferir_fim_de_take": {"cpu_s": 380, "motivo": "decodifica o vídeo inteiro em cinza a 10 quadros por segundo; medido na parte 1 v4: 114 s de CPU; parte 1 inteira: 299 s de CPU (+25%)"},
     "amostra da imagem": {"cpu_s": 300, "pico_mb": 700, "motivo": "decodifica as provas de imagem de cada emenda do vídeo todo e mede as classes de tela; medido na parte 1 v5 (--so regras --sem-cache): 164 s de CPU"},
     "decodificação em cinza": {"cpu_s": 280, "motivo": "só decodifica e grava o vídeo em cinza para as outras checagens lerem (CONFERIR_DECODIFICAR_UMA_VEZ=1); medido na parte 1 v4: 220 s de CPU"},
-    "transcrição do vídeo": {"cpu_s": 1390, "pico_mb": 5040, "motivo": "faster-whisper large no vídeo inteiro, sem cache; medido na parte 1 inteira (v7, 377 s): 1111 s de CPU, pico de 4028 MB (+25%); o job do ouvido tem 5G"},
+    "transcrição do vídeo": {"cpu_s": 1390, "pico_mb": 9100, "motivo": "faster-whisper large no vídeo inteiro, sem cache; medido na parte 1 inteira (v7, 377 s): 1111 s de CPU; o pico somado dos processos (RSS do pai e dos filhos, que repetem as páginas do modelo) deu 4028 a 7233 MB (+25%), o do cgroup 4289 MB; o job do ouvido tem 5G"},
     "som.conferir_salto": {"cpu_s": 210, "motivo": "decodifica o som de cada trecho; medido na parte 1 inteira: 166 s de CPU (+25%)"}
   }
 }
