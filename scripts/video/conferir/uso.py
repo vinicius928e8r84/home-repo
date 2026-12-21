@@ -99,33 +99,26 @@ def avisar_das_experimentais(op, escrever):
 
 
 def disparar_neon(args, op, escrever):
-    if getattr(args, "neon", None) and not op.fase:
-        from scripts.video.revisar import neon
+    if not getattr(args, "neon", None) or op.fase:
+        return None
+    from scripts.video.revisar import neon
 
-        neon.disparar(args.video, args.neon)
-        escrever(f"conferir: o Neon revisa em segundo plano; as notas aparecem em {args.neon}/notas.json", sys.stdout)
+    escrever(f"conferir: o Neon revisa em segundo plano; as notas aparecem em {args.neon}/notas.json", sys.stdout)
+    return neon.disparar(args.video, args.neon)
 
 
-def comando(args, escrever):
-    desde = sum(os.times()[:4])
-    from scripts.video.conferir import entradas, medicao, principal
+def terminar_neon(processo, pasta, escrever, esperar):
+    if processo is None or not esperar:
+        return
+    from scripts.video.revisar import neon
+
+    escrever(neon.como_terminou(processo, pasta), sys.stdout)
+
+
+def conferir_e_relatar(args, op, escrever, desde):
+    from scripts.video.conferir import medicao, principal
     from scripts.video.conferir.base import ErroDeConferencia
 
-    if args.congelar:
-        return congelar(args, escrever)
-    entradas.completar(args, escrever)
-    erro_do_pedido = erro_dos_pedidos(args)
-    if erro_do_pedido:
-        escrever(erro_do_pedido, sys.stderr)
-        return 2
-    mapa = ()
-    if args.prosodia:
-        mapa, erro = mapa_aprovado(args.prosodia, escrever)
-        if erro:
-            escrever(erro, sys.stderr)
-            return 2
-    op = opcoes_do(args, mapa, principal)
-    disparar_neon(args, op, escrever)
     try:
         rel = conferir_com_paralelo(args, op, principal, escrever)
     except ErroDeConferencia as erro:
@@ -141,3 +134,33 @@ def comando(args, escrever):
     avisar_das_experimentais(op, escrever)
     estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), medicao.Processo(bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde))
     return estourou or (1 if rel.falhas() else 0)
+
+
+def comando(args, escrever):
+    desde = sum(os.times()[:4])
+    from scripts.video.conferir import entradas, principal
+
+    if args.congelar:
+        return congelar(args, escrever)
+    entradas.completar(args, escrever)
+    erro_do_pedido = erro_dos_pedidos(args)
+    if erro_do_pedido:
+        escrever(erro_do_pedido, sys.stderr)
+        return 2
+    mapa = ()
+    if args.prosodia:
+        mapa, erro = mapa_aprovado(args.prosodia, escrever)
+        if erro:
+            escrever(erro, sys.stderr)
+            return 2
+    op = opcoes_do(args, mapa, principal)
+    neon_rodando = disparar_neon(args, op, escrever)
+    try:
+        codigo = conferir_e_relatar(args, op, escrever, desde)
+        terminar_neon(neon_rodando, getattr(args, "neon", None), escrever, codigo != 2)
+    finally:
+        if neon_rodando is not None:
+            from scripts.video.revisar import neon
+
+            neon.encerrar(neon_rodando)
+    return codigo

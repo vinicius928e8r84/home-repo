@@ -1,6 +1,8 @@
 import argparse
+import contextlib
 import json
 import os
+import signal
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -17,8 +19,8 @@ REPO = Path(__file__).resolve().parents[3]
 
 def agy():
     home = os.environ.get("AGY_HOME") or next((h for h in HOMES_DO_AGY if Path(h, "bin", "agy").is_file()), None)
-    if not home:
-        raise ErroDeRevisao("não achei o agy (AGY_HOME/bin/agy); sem ele o Neon não roda")
+    if not home or not Path(home, "bin", "agy").is_file():
+        raise ErroDeRevisao(f"não achei o agy em {home or 'AGY_HOME'}/bin/agy; sem ele o Neon não roda")
     return home, str(Path(home, "bin", "agy"))
 
 
@@ -32,7 +34,10 @@ def janelas_de(arquivo, duracao):
             juntas[-1][1] = max(juntas[-1][1], b)
         else:
             juntas.append([a, b])
-    return [(a, b) for a, b in juntas if b > a]
+    dentro = [(a, b) for a, b in juntas if b > a]
+    if dados and not dentro:
+        raise ErroDeRevisao(f"todas as janelas de {arquivo} caem depois do fim do vídeo ({duracao:.1f} s)")
+    return dentro
 
 
 def cortar(video, janelas, pasta):
@@ -91,9 +96,13 @@ def rodar(r):
     pasta.mkdir(parents=True, exist_ok=True)
     saida = pasta / "notas.json"
     saida.unlink(missing_ok=True)
+    (pasta / ".rc").unlink(missing_ok=True)
+    agy()
     janelas, trechos = (), ()
-    if r.mudou_json:
+    if r.mudou_json is not None:
         janelas = janelas_de(r.mudou_json, entrada.sondar(r.video)["duracao"])
+        if not janelas:
+            return None
         trechos = cortar(r.video, janelas, pasta / "trechos")
     texto = pedido(r, janelas, trechos, notas_das_janelas(r.notas_antes, janelas))
     with open(pasta / "rodada.jsonl", "w", encoding="utf-8") as log:
@@ -108,7 +117,20 @@ def rodar(r):
 def disparar(video, pasta, extras=()):
     Path(pasta).mkdir(parents=True, exist_ok=True)
     comando = ["nice", "-n", "19", sys.executable, "-m", "scripts.video.revisar.neon", str(video), "--pasta", str(pasta), *extras]
-    return subprocess.Popen(comando, stdout=open(Path(pasta) / "neon.log", "w", encoding="utf-8"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    with open(Path(pasta) / "neon.log", "w", encoding="utf-8") as log:
+        return subprocess.Popen(comando, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def encerrar(processo):
+    if processo.poll() is None:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(processo.pid, signal.SIGTERM)
+        processo.wait()
+
+
+def como_terminou(processo, pasta):
+    codigo = processo.wait()
+    return f"conferir: o Neon terminou com código {codigo}; notas e log em {pasta}"
 
 
 def construir_parser():
@@ -131,7 +153,7 @@ def main(argv):
     except ErroDeRevisao as erro:
         sys.stderr.write(f"neon: {erro}\n")
         return 2
-    sys.stdout.write(f"neon: notas em {saida}\n")
+    sys.stdout.write(f"neon: notas em {saida}\n" if saida else "neon: nada mudou; não há o que revisar\n")
     return 0
 
 
