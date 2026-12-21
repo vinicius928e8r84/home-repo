@@ -345,3 +345,13 @@ class MotionEmCamadas(unittest.TestCase):
         self.assertEqual((img.getpixel((1, 0)), img.getpixel((1, 1))[3]), ((200, 0, 0, 255), 0))
         self.assertIs(fim, img)
         popen.return_value.stdout.read.assert_called_with(4 * 2 * 4)
+
+
+class TrechoSemMapaPronto(unittest.TestCase):
+    def test_trecho_marcado_nao_usa_o_mapa_pronto_da_cena(self):
+        from types import SimpleNamespace
+        from scripts.video.montar.compor import _mapa_da_cena
+        mapa = {"arquivo": "m.mp4"}
+        P = SimpleNamespace(cenas={8: {"mapa": mapa}}, trechos=[{"sem_mapa_pronto": False}, {"sem_mapa_pronto": True}])
+        self.assertIs(_mapa_da_cena(P, {"cena": 8, "k": 0}), mapa)
+        self.assertIsNone(_mapa_da_cena(P, {"cena": 8, "k": 1}))
