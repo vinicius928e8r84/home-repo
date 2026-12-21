@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from scripts.video.conferir import entradas
+from scripts.video.montar import previa
 from scripts.video.revisar import padrao
 
 DADOS = re.compile(r'<script type="application/json" id="dados">(.*?)</script>', re.S)
@@ -102,6 +103,9 @@ def main(argv):
     p.add_argument("--raiz", default=".", help="a pasta que tem o .lavish/ (padrão: a atual)")
     p.add_argument("--sem-experimentais", action="store_true", help="não dispara a rodada das travas experimentais em segundo plano")
     args = p.parse_args(argv)
+    if Path(args.video).is_file() and previa.e_rascunho(args.video):
+        sys.stderr.write(f"entregar: {args.video} é um rascunho: {previa.AVISO}\n")
+        return 1
     achados = problemas(args.video, args.raiz)
     for aviso in avisos(args.video, args.raiz):
         sys.stderr.write(f"entregar: aviso: {aviso}\n")

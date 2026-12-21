@@ -112,9 +112,16 @@ def _opcoes_validas(comando, opcoes):
 
 
 def _e_depois(P, comando, opcoes, saiu):
-    if comando == "tudo" and not saiu and opcoes.get("depois"):
+    if comando == "tudo" and not saiu and opcoes.get("depois") and not opcoes.get("rascunho"):
         _modulo("depois").disparar(P)
     return saiu
+
+
+def _abrir(arq, raiz, opcoes):
+    P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
+    if opcoes.get("rascunho"):
+        _modulo("previa").aplicar(P)
+    return P
 
 
 def montar(parte, comando, extras=(), opcoes=None):
@@ -127,7 +134,7 @@ def montar(parte, comando, extras=(), opcoes=None):
     _opcoes_validas(comando, opcoes)
     if comando == "nova-versao":
         return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
-    P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
+    P = _abrir(arq, raiz, opcoes)
     if opcoes.get("o_que_muda"):
         _modulo("o_que_muda").o_que_muda(P)
         return 0
