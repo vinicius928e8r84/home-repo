@@ -31,6 +31,9 @@ def adicionar(comandos):
     p.add_argument("--paralelo", type=int, default=3, help="quantos grupos rodam ao mesmo tempo, cada um num processo com MemoryMax=2G (a transcrição, 4G); 1 roda tudo num processo só, um grupo depois do outro; o relatório sai igual")
     p.add_argument("--pedacos", type=int, default=None, help="em quantos pedaços de tempo a varredura do mapa roda ao mesmo tempo (padrão: 1, sem dividir)")
     p.add_argument("--tempos", help="grava neste arquivo JSON o tempo e o pico de memória de cada processo do --paralelo")
+    p.add_argument("--antes", help="o mp4 da versão anterior: re-check só nas janelas mudadas (precisa de --antes-saida e --janelas)")
+    p.add_argument("--antes-saida", help="o --saida JSON da conferência completa do --antes")
+    p.add_argument("--janelas", help="JSON [{\"t0\":..,\"t1\":..}] com as janelas do vídeo novo que mudaram (de video mudou), em segundos")
     p.add_argument("--fase", default="", choices=("", "imagem", "ouvido", "amostra", "decodificar"), help=argparse.SUPPRESS)
 
 
@@ -64,9 +67,11 @@ def congelar(args, escrever):
 def erro_dos_pedidos(args):
     if not args.video:
         return "conferir precisa do mp4 final (ou --congelar com --aprovado)"
-    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado, args.soltas) if a]
+    from scripts.video.conferir import janelas
+
+    pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado, args.soltas, *janelas.pedidos(args)) if a]
     ausentes = [a for a in pedidos if not os.path.isfile(a)]
-    return f"o arquivo {ausentes[0]} não existe" if ausentes else None
+    return f"o arquivo {ausentes[0]} não existe" if ausentes else janelas.erro_do_pedido(args)
 
 
 def cache_pedido(args):
@@ -89,7 +94,7 @@ def conferir_com_paralelo(args, op, principal, escrever):
 def opcoes_do(args, mapa, principal):
     experimentais = bool(getattr(args, "experimentais", False))
     so = tuple(g for g in args.so.split(",") if g) or (GRUPOS_DAS_EXPERIMENTAIS if experimentais else ())
-    return principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais)
+    return principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais, *principal.janelas.pedidos(args))
 
 
 def avisar_das_experimentais(op, escrever):

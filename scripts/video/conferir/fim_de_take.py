@@ -2,7 +2,7 @@ import functools
 import math
 import statistics
 
-from scripts.video.conferir import cinza
+from scripts.video.conferir import cinza, janelas
 from scripts.video.conferir.base import LIMITES, SEM, mmss
 from scripts.video.conferir.cortes import trechos_no_video
 
@@ -153,8 +153,8 @@ def conferir_fim_de_take(c):
     if (largura, altura) != tuple(lim["quadro"]):
         c.rel.sem_medida(GRUPO, NOME, f"o vídeo é {largura}x{altura}: as regiões do rosto valem para {lim['quadro'][0]}x{lim['quadro'][1]}")
         return
-    plano = plano_de_quadros(trechos_no_video(c.parte))
-    achados = detectar(cinza.quadros_do(c, lim["taxa"]), plano, lambda tela: regiao_da_tela(c.parte, tela))
+    plano = plano_de_quadros([t for t in trechos_no_video(c.parte) if janelas.mede(c, t["t0"], t["t1"])])
+    achados = detectar(cinza.quadros_do(c, lim["taxa"]), plano, lambda tela: regiao_da_tela(c.parte, tela)) if plano else []
     problemas, sem = julgar(plano, achados)
     medidos = len(plano) - len(sem)
     c.rel.aviso(GRUPO, NOME, problemas, f"{medidos} fins de trecho medidos, nenhum com o rosto fora do lugar")

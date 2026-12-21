@@ -6,7 +6,7 @@ import time
 import uuid
 from dataclasses import dataclass
 
-from scripts.video.conferir import paralelo_exec, paralelo_plano
+from scripts.video.conferir import janelas, paralelo_exec, paralelo_plano
 from scripts.video.conferir.base import ErroDeConferencia
 from scripts.video.conferir.medicao import RelatorioMedido
 
@@ -16,7 +16,7 @@ TUDO = "tudo"
 
 def argumentos_base(args, cache):
     base = ["conferir", args.video]
-    pares = (("--parte", args.parte), ("--raiz", args.raiz), ("--comando-montar", args.comando_montar), ("--prosodia", args.prosodia), ("--soltas", args.soltas), ("--aprovado", args.aprovado), ("--legendas", args.legendas), ("--cache", cache), ("--threads", str(args.threads)))
+    pares = (("--parte", args.parte), ("--raiz", args.raiz), ("--comando-montar", args.comando_montar), ("--prosodia", args.prosodia), ("--soltas", args.soltas), ("--aprovado", args.aprovado), ("--legendas", args.legendas), ("--cache", cache), ("--threads", str(args.threads)), *zip(("--antes", "--antes-saida", "--janelas"), janelas.pedidos(args)))
     for flag, valor in pares:
         if valor:
             base += [flag, valor]

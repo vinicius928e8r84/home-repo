@@ -1,7 +1,7 @@
 import numpy as np
 
 from scripts.video import regras
-from scripts.video.conferir import cinza
+from scripts.video.conferir import cinza, janelas
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 
@@ -121,6 +121,7 @@ def conferir_recorte(c):
     if (largura, altura) != tuple(lim["quadro"]):
         c.rel.sem_medida(GRUPO, NOME, f"o vídeo é {largura}x{altura}: a região do recorte vale para {lim['quadro'][0]}x{lim['quadro'][1]}")
         return
-    trechos, medidos = achar(cinza.quadros_do(c, lim["taxa"]), dono_no_canto(c.parte))
+    no_canto, taxa = dono_no_canto(c.parte), lim["taxa"]
+    trechos, medidos = achar(cinza.quadros_do(c, taxa), lambda k: no_canto(k) and janelas.mede(c, k / taxa, (k + 1) / taxa))
     registrar = c.rel.trava_experimental if experimental() else c.rel.trava
     registrar(GRUPO, NOME, [texto_do_trecho(t) for t in trechos], f"{medidos} quadros com o dono no canto ou no motion, nenhum com borda reta entre {lim['reta_minima_px']} e {lim['reta_maxima_px']} px")
