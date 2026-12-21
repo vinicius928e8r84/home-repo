@@ -131,7 +131,7 @@ def erro_do_pedido(args):
     return None
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def selo_de(modulo):
     return cache.assinatura_do_codigo(modulo)
 
