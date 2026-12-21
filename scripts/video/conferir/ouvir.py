@@ -24,7 +24,8 @@ def ouvir_o_video(video, mapa, threads, fontes=("", None)):
             wav = audio.extrair(str(video), os.path.join(pasta, "voz.wav"), 0, (0.0, None))
             if atraso > 0:
                 adiar_wav(wav, atraso)
-            ditas = palavras_da_fonte.ditas_pela_fonte(parte, wav, pasta, lambda: transcricao.carregar_modelo(threads)) if parte is not None else None
+            achou = palavras_da_fonte.ditas_pela_fonte(parte, wav, pasta, lambda: transcricao.carregar_modelo(threads)) if parte is not None else None
+            ditas, contagem = achou or (None, None)
             if ditas is None and pasta_de_trechos:
                 ditas, _ = transcricao_trechos.transcrever_em_trechos(transcricao.carregar_modelo(threads), wav, pasta_de_trechos, pasta)
             elif ditas is None:
@@ -33,7 +34,8 @@ def ouvir_o_video(video, mapa, threads, fontes=("", None)):
             erro = medir.anexar_acustica(palavras, wav, 0.0)
     except (audio.ErroDeAudio, transcricao.ErroDeTranscricao) as falha:
         raise ErroDeConferencia(str(falha)) from falha
-    return {"ditas": len(ditas), "palavras": palavras, "erro_acustico": erro, "frases": prosodia.avaliar(palavras, mapa)}
+    feito = {"ditas": len(ditas), "palavras": palavras, "erro_acustico": erro, "frases": prosodia.avaliar(palavras, mapa)}
+    return {**feito, "fonte": contagem} if contagem else feito
 
 
 def ouvido(video, mapa, threads, cache):
@@ -57,4 +59,4 @@ def ouvido_guardado(video, mapa, op, parte=None):
     if op.ouvido or not pasta:
         return ouvido(video, mapa, op.threads, op.ouvido)
     assinatura = cache.assinatura_do_codigo(__file__, palavras_da_fonte)
-    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), parte is not None, assinatura), lambda: ouvir_o_video(video, mapa, op.threads, (pasta, parte)))
+    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), palavras_da_fonte.identidade(parte) if parte is not None else None, assinatura), lambda: ouvir_o_video(video, mapa, op.threads, (pasta, parte)))

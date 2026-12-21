@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 
 import numpy as np
@@ -16,6 +18,9 @@ MARGEM_MS = 300
 FOLGA_MS = 200
 CURTA_S = 0.8
 COLADA_S = 0.05
+BORDA_S = 0.5
+BORDA_MIN = 0.5
+BORDA_VARIA_DB = 3.0
 
 
 def envelope(x):
@@ -30,9 +35,26 @@ def da_fonte(fonte, de, ate):
     return x[: len(x) // f * f].reshape(-1, f).mean(axis=1) if f > 1 else x
 
 
+def janela(q, vel):
+    f0 = q["f0"] / sincronia.FPS
+    ini = max(q.get("a", f0), f0) + 0.05
+    fim = min(q.get("tom", q.get("b", 1e9)), (q["f0"] + q["n"]) / sincronia.FPS) - 0.05
+    T0 = q["v0"] + (ini - f0) / vel
+    if T0 < 0.35:
+        ini += (0.35 - T0) * vel
+        T0 = 0.35
+    return ini, fim - ini, T0
+
+
+def borda_confere(fonte, final):
+    if fonte.std() < BORDA_VARIA_DB:
+        return True
+    return float(np.corrcoef(fonte, final)[0, 1]) >= BORDA_MIN if final.std() > 0 else False
+
+
 def casa(P, peca, voz):
     vel = velocidade_em(P, peca["t"])
-    s0, d, T0 = sincronia.janela_do_som(peca, vel)
+    s0, d, T0 = janela(peca, vel)
     if d < CURTA_S or s0 < MARGEM_MS / 1000:
         return None
     mic = da_fonte(P.fontes[peca["fonte"]], s0 - MARGEM_MS / 1000, s0 + d + MARGEM_MS / 1000)
@@ -41,7 +63,13 @@ def casa(P, peca, voz):
     k = np.arange(int(d / vel * 1000))
     if len(ef) < MARGEM_MS + len(k) + FOLGA_MS or len(eo) < int(MARGEM_MS + k[-1] * vel) + 2:
         return None
-    return sincronia.correlacao_do_som(eo[(MARGEM_MS + k * vel).astype(int)], ef, FOLGA_MS)[1] >= LIMITES["sincronia"]["correlacao_minima"]
+    da_fonte_ = eo[(MARGEM_MS + k * vel).astype(int)]
+    atraso, corr = sincronia.correlacao_do_som(da_fonte_, ef, FOLGA_MS)
+    if corr < LIMITES["sincronia"]["correlacao_minima"] or abs(atraso) >= LIMITES["sincronia"]["maximo_ms"]:
+        return False
+    do_final = ef[MARGEM_MS + int(round(atraso)):][:len(k)]
+    n = int(BORDA_S * 1000)
+    return borda_confere(da_fonte_[:n], do_final[:n]) and borda_confere(da_fonte_[-n:], do_final[-n:])
 
 
 def palavras_mapeadas(P, pecas):
@@ -59,11 +87,16 @@ def palavras_mapeadas(P, pecas):
 
 
 def pecas_que_caem(P, pecas, mapeadas, voz):
-    vereditos = {i: casa(P, pecas[i], voz) for i in {i for i, _ in mapeadas}}
-    do_take = {}
-    for i, v in vereditos.items():
-        do_take.setdefault(pecas[i]["k"], []).append(v)
-    return sorted(i for i, v in vereditos.items() if v is False or (v is None and (False in do_take[pecas[i]["k"]] or True not in do_take[pecas[i]["k"]])))
+    vereditos = {i: casa(P, pecas[i], voz) for i in sorted({i for i, _ in mapeadas})}
+    caem = [i for i, v in vereditos.items() if v is not True]
+    contagem = {"casaram": len(vereditos) - len(caem), "whisper": len(caem), "sem_medida": sum(v is None for v in vereditos.values())}
+    return caem, contagem
+
+
+def identidade(P):
+    palavras = {n: f.palavras for n, f in sorted(P.fontes.items())}
+    texto = json.dumps([P.cfg, P.trechos, repr(P.pd), palavras], sort_keys=True, default=str)
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
 
 def trechos_a_refazer(pecas, caem):
@@ -85,7 +118,7 @@ def ditas_pela_fonte(P, wav, pasta, carregar_motor):
     if not mapeadas:
         return None
     voz = transcricao.ler_wav(wav)
-    caem = pecas_que_caem(P, pecas, mapeadas, voz)
+    caem, contagem = pecas_que_caem(P, pecas, mapeadas, voz)
     ditas = [p for i, p in mapeadas if i not in caem]
     motor = None
     for ini, fim in trechos_a_refazer(pecas, caem):
@@ -93,4 +126,4 @@ def ditas_pela_fonte(P, wav, pasta, carregar_motor):
         parcial = os.path.join(pasta, f"peca-{int(ini * 1000)}.wav")
         transcricao_trechos.gravar_wav(parcial, voz[int(ini * TAXA):int(fim * TAXA)])
         ditas += transcricao.transcrever(motor, parcial, ini)
-    return sorted(ditas, key=lambda p: p["inicio"])
+    return sorted(ditas, key=lambda p: p["inicio"]), contagem
