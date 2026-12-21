@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir, regras
-from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
@@ -125,6 +125,7 @@ def etapa_do_corte(c):
             checar(c, telas.conferir_revelacao, c)
             checar(c, mapa_e_motion.conferir_mapa_e_motion, c, im)
             if c.quer("estilo"):
+                checar(c, mapa_parado.conferir_mapa_parado, c)
                 checar(c, uma_fonte.conferir_uma_fonte, c)
             if c.quer("regras"):
                 checar(c, memoria.guardar(passada_parte.conferir_passadas), c, im, trava=passada_parte.TRAVA)
@@ -175,6 +176,7 @@ def etapa_da_fala(c, op):
             blocos = checar(c, fala.conferir_legenda, c, ass)
             checar(c, fala.legenda_do_plano, c, blocos)
             checar(c, destaque_das_fortes, c, (ouvido, blocos), mapa, bool(op.prosodia))
+            checar(c, palavra_chave.conferir_palavra_chave, c, ass)
         else:
             c.rel.sem_medida("estilo", "legenda: blocos, texto e destaque", f"não achei {ass}; rode montar legendas ou passe --legendas")
     if c.quer("estilo"):

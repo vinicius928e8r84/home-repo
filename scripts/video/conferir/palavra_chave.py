@@ -1,0 +1,20 @@
+NOME = "legenda com palavra-chave do mapa na cor de destaque"
+
+
+def hexa(cor_ass):
+    bgr = cor_ass[-6:]
+    return "#" + bgr[4:] + bgr[2:4] + bgr[:2]
+
+
+def com_a_cor(texto, cor_ass):
+    marca = ("\\1c" + cor_ass + "&").upper()
+    return sum(linha.upper().count(marca) for linha in texto.splitlines() if linha.startswith("Dialogue:"))
+
+
+def conferir_palavra_chave(c, caminho):
+    lg = c.parte.pd.legenda
+    if lg.destaque != "rotulos":
+        return c.rel.trava("estilo", NOME, [], f"o padrão não pede palavra-chave do mapa (destaque: {lg.destaque})")
+    n = com_a_cor(caminho.read_text(encoding="utf-8"), lg.cor_forte)
+    falta = [f"o padrão pede a palavra-chave do rótulo do mapa em {hexa(lg.cor_forte)}, e {caminho.name} não tem nenhuma palavra nessa cor"] if not n else []
+    c.rel.trava("estilo", NOME, falta, f"{n} palavras-chave do mapa em {hexa(lg.cor_forte)} na legenda")

@@ -10,6 +10,7 @@
     "amostra da imagem": {"cpu_s": 300, "pico_mb": 700, "motivo": "decodifica as provas de imagem de cada emenda do vídeo todo e mede as classes de tela; medido na parte 1 v5 (--so regras --sem-cache): 164 s de CPU"},
     "decodificação em cinza": {"cpu_s": 280, "motivo": "só decodifica e grava o vídeo em cinza para as outras checagens lerem (CONFERIR_DECODIFICAR_UMA_VEZ=1); medido na parte 1 v4: 220 s de CPU"},
     "transcrição do vídeo": {"cpu_s": 1390, "pico_mb": 5040, "motivo": "faster-whisper large no vídeo inteiro, sem cache; medido na parte 1 inteira (v7, 377 s): 1111 s de CPU, pico de 4028 MB (+25%); o job do ouvido tem 5G"},
+    "mapa_parado.conferir_mapa_parado": {"cpu_s": 330, "motivo": "decodifica o vídeo inteiro em cinza a 2 quadros por segundo; medido na parte 1 v7.1c (377 s): 263 s de CPU, v7: 258 s (+25%)"},
     "som.conferir_salto": {"cpu_s": 210, "motivo": "decodifica o som de cada trecho; medido na parte 1 inteira: 166 s de CPU (+25%)"}
   }
 }
