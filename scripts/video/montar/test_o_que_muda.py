@@ -1,0 +1,96 @@
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from scripts.video.montar import comando, o_que_muda as om
+from scripts.video.montar.base import ErroDeMontagem
+from scripts.video.montar.exige_numpy import exige_numpy
+
+ASS = "[Events]\nDialogue: 0,0:00:00.00,0:00:02.00,Fala,,0,0,0,,um\nDialogue: 0,0:00:03.00,0:00:05.00,Fala,,0,0,0,,dois"
+FONTE = "2026-12-09_15-34-58-017327-0156"
+
+
+class MotivoDoClipe(unittest.TestCase):
+    def test_mesmo_nome_com_outro_selo_e_selo(self):
+        self.assertEqual(om._motivo_do_clipe(f"{FONTE}-aaaaaaaaaa", {f"{FONTE}-aaaaaaaaaa-11111111.mp4"}), om.SELO)
+
+    def test_mesma_posicao_com_outro_filtro_e_filtro_e_posicao_nova_e_tempo(self):
+        cache = {f"{FONTE}-bbbbbbbbbb-11111111.mp4"}
+        self.assertIn("filtro", om._motivo_do_clipe(f"{FONTE}-aaaaaaaaaa", cache))
+        self.assertIn("tempo", om._motivo_do_clipe("2026-12-09_15-34-58-017999-0156-aaaaaaaaaa", cache))
+
+    def test_clipe_de_mapa_sem_par_e_chave_do_mapa_e_com_o_mesmo_hash_so_selo(self):
+        self.assertIn("mapa", om._motivo_do_clipe("mapa-0123456789abcdef", {"mapa-ffffffffffffffff-11111111.mp4"}))
+        self.assertEqual(om._motivo_do_clipe("mapa-0123456789abcdef", {"mapa-0123456789abcdef-11111111.mp4"}), om.SELO)
+
+
+class CamposDoBloco(unittest.TestCase):
+    P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)))
+    BLOCO, QUADROS = [{}], (0, 300)
+
+    def test_legenda_diferente_dentro_do_bloco_aparece(self):
+        campos = om._campos_do_bloco(self.P, self.BLOCO, self.QUADROS, ASS.replace("dois", "DOIS"), ASS, {})
+        self.assertEqual(campos, ["legenda"])
+
+    def test_legenda_igual_e_sem_clipe_refeito_cai_no_resto_sem_dizer_legenda(self):
+        campos = om._campos_do_bloco(self.P, self.BLOCO, self.QUADROS, ASS, ASS, {})
+        self.assertNotIn("legenda", campos)
+        self.assertIn("tempo", campos[0])
+
+    def test_clipe_refeito_do_bloco_entra_com_o_motivo(self):
+        bloco = [{}, {}]
+        campos = om._campos_do_bloco(self.P, bloco, self.QUADROS, ASS, ASS, {id(bloco[0]): om.SELO})
+        self.assertEqual(campos, [f"1 clipe(s): {om.SELO}"])
+
+
+@exige_numpy
+class Comando(unittest.TestCase):
+    def _montar(self, comando_dado, **opcoes):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "p.json").write_text("{}")
+            with mock.patch.object(comando, "_modulo") as modulo, mock.patch.object(comando, "exigir_material") as material:
+                return comando.montar("p.json", comando_dado, [], {"raiz": d, **opcoes}), modulo, material
+
+    def test_o_que_muda_so_chama_o_relatorio_e_nao_exige_material(self):
+        codigo, modulo, material = self._montar(None, o_que_muda=True)
+        self.assertEqual(codigo, 0)
+        modulo.return_value.o_que_muda.assert_called_once()
+        material.assert_not_called()
+
+    def test_sem_comando_e_sem_a_opcao_e_com_os_dois_juntos_sao_recusados(self):
+        for dado, opcoes in ((None, {}), ("video", {"o_que_muda": True})):
+            with self.assertRaises(ErroDeMontagem):
+                self._montar(dado, **opcoes)
+
+
+@exige_numpy
+class Relatorio(unittest.TestCase):
+    def test_lista_o_que_seria_refeito_e_nao_grava_nada(self):
+        with tempfile.TemporaryDirectory() as d:
+            trab = Path(d)
+            (trab / "clipes").mkdir()
+            (trab / "final-blocos").mkdir()
+            (trab / "clipes" / "mapa-0123456789abcdef-11111111.mp4").touch()
+            P = SimpleNamespace(nome="p", trab=trab, clipes_dir=trab / "clipes", trechos=[{"cena": 1}], pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)))
+            seg = {"k": 0}
+            antes = sorted(trab.rglob("*"))
+            with mock.patch.multiple(om, plano=mock.Mock(return_value=([seg], 10)), geo=mock.DEFAULT, _legendas_novas=mock.Mock(return_value=ASS), _cenas=mock.Mock(return_value=[[seg]]),
+                                     _limites=mock.Mock(return_value=[(0, 300)]), _chave=mock.Mock(return_value="k1"), _clipe_de=mock.Mock(return_value=(Path("mapa-0123456789abcdef.mp4"), None, "compor")),
+                                     com_selo=mock.Mock(return_value=Path("mapa-0123456789abcdef-22222222.mp4")), _etapa=mock.Mock(return_value="em dia")):
+                saida = io.StringIO()
+                with contextlib.redirect_stdout(saida):
+                    om.o_que_muda(P)
+            self.assertEqual(sorted(trab.rglob("*")), antes)
+        texto = saida.getvalue()
+        self.assertIn("clipes: 1 de 1 seriam refeitos", texto)
+        self.assertIn(f"1 por {om.SELO}", texto)
+        self.assertIn("bloco 1 (cena 1, 1 clipes): refeito por 1 clipe(s)", texto)
+        self.assertIn("blocos: 1 de 1 seriam refeitos", texto)
+
+
+if __name__ == "__main__":
+    unittest.main()
