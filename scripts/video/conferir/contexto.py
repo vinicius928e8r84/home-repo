@@ -13,7 +13,7 @@ class Conferencia:
         self.op = opcoes
         self.rel = RelatorioMedido()
         self.cache = {}
-        self.janelas = janelas.abrir(opcoes)
+        self.janelas = janelas.abrir(opcoes, self.video)
         self.parte = self._parte(opcoes)
         if self.parte is not None:
             self.parte.pasta_do_cache = opcoes.cache

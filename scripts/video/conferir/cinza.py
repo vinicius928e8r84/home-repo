@@ -58,3 +58,8 @@ def quadros_do(c, taxa, inicio=0.0, faixas=None):
 def tamanho_do_video(sonda):
     v = next((s for s in sonda["streams"] if s.get("codec_type") == "video"), {})
     return v.get("width"), v.get("height")
+
+
+def duracao_do_video(sonda):
+    v = next((s for s in sonda["streams"] if s.get("codec_type") == "video"), {})
+    return float(v.get("duration") or sonda["format"]["duration"])

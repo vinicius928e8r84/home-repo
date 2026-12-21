@@ -153,11 +153,12 @@ def conferir_fim_de_take(c):
     if (largura, altura) != tuple(lim["quadro"]):
         c.rel.sem_medida(GRUPO, NOME, f"o vídeo é {largura}x{altura}: as regiões do rosto valem para {lim['quadro'][0]}x{lim['quadro'][1]}")
         return
-    plano = plano_de_quadros([t for t in trechos_no_video(c.parte) if janelas.mede(c, t["t0"], t["t1"])])
+    todos = trechos_no_video(c.parte)
+    plano = plano_de_quadros([t for t in todos if janelas.mede(c, t["t0"], t["t1"])])
     faixas = janelas.faixas(c, [(p["t0"], p["t1"]) for p in plano])
     achados = detectar(cinza.quadros_do(c, lim["taxa"], faixas=faixas), plano, lambda tela: regiao_da_tela(c.parte, tela)) if plano else []
     problemas, sem = julgar(plano, achados)
-    medidos = len(plano) - len(sem)
+    medidos = (len(todos) if getattr(c, "janelas", None) is not None else len(plano)) - len(sem)
     c.rel.aviso(GRUPO, NOME, problemas, f"{medidos} fins de trecho medidos, nenhum com o rosto fora do lugar")
     if sem:
         c.rel.anotar(GRUPO, "fim de take: trechos que não deu para medir", (SEM, f"{len(sem)} trechos sem medida", detalhes_dos_sem_medida(plano, sem)))

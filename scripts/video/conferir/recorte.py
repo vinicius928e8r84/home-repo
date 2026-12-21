@@ -123,5 +123,7 @@ def conferir_recorte(c):
         return
     no_canto, taxa = dono_no_canto(c.parte), lim["taxa"]
     trechos, medidos = achar(cinza.quadros_do(c, taxa, faixas=janelas.faixas(c)), lambda k: no_canto(k) and janelas.mede(c, k / taxa, (k + 1) / taxa))
+    if getattr(c, "janelas", None) is not None:
+        medidos = sum(1 for k in range(round(cinza.duracao_do_video(c.sonda()) * taxa)) if no_canto(k))
     registrar = c.rel.trava_experimental if experimental() else c.rel.trava
     registrar(GRUPO, NOME, [texto_do_trecho(t) for t in trechos], f"{medidos} quadros com o dono no canto ou no motion, nenhum com borda reta entre {lim['reta_minima_px']} e {lim['reta_maxima_px']} px")

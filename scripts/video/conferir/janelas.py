@@ -1,6 +1,7 @@
 import functools
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,9 +12,18 @@ MARGEM_S = 1.0
 TEMPO = re.compile(r"(\d+):(\d\d(?:\.\d+)?)")
 
 
+def tempos_de(texto):
+    return [int(m) * 60 + float(s) for m, s in TEMPO.findall(texto)]
+
+
 def segundos_de(texto):
-    achado = TEMPO.search(texto)
-    return int(achado.group(1)) * 60 + float(achado.group(2)) if achado else None
+    achados = tempos_de(texto)
+    return achados[0] if achados else None
+
+
+def trecho_de(texto):
+    achados = tempos_de(texto)
+    return (min(achados), max(achados)) if achados else None
 
 
 class Janelas:
@@ -24,8 +34,17 @@ class Janelas:
     def toca(self, t0, t1):
         return any(t0 < b + self.margem and t1 > a - self.margem for a, b in self.mudadas)
 
-    def fora(self, t):
-        return not self.toca(t, t) and not any(a <= t <= b for a, b in self.medidos)
+    def fora(self, t0, t1):
+        return not self.toca(t0, t1) and not any(t0 <= b and a <= t1 for a, b in self.medidos)
+
+    def alargar(self, trechos):
+        mudou = True
+        while mudou:
+            mudou = False
+            for t0, t1 in trechos:
+                if self.toca(t0, t1) and not any(a <= t0 and t1 <= b for a, b in self.mudadas):
+                    self.mudadas.append((t0, t1))
+                    mudou = True
 
     def do_check(self, quem, selo):
         itens = [i for i in self.antes if i.get("check") == quem]
@@ -69,10 +88,32 @@ def ler_anterior(caminho):
         raise ErroDeConferencia(f"não consegui ler o relatório anterior {caminho}: {erro}") from erro
 
 
-def abrir(op):
+def pacotes(video):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags,data_hash", "-show_data_hash", "crc32", "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=False)
+    if r.returncode or not r.stdout.strip():
+        return None
+    return sorted((float(t), k.startswith("K"), h) for t, k, h in (linha.split(",") for linha in r.stdout.split()))
+
+
+def mudadas_pelos_bytes(antes, novo):
+    velhos, atuais = pacotes(antes), pacotes(novo)
+    if velhos is None or atuais is None:
+        return [(0.0, 1e9)]
+    iguais = {(t, h) for t, _, h in velhos}
+    achadas, aberta = [], None
+    for t, chave, h in atuais:
+        if aberta is not None and chave:
+            achadas.append((aberta, t))
+            aberta = None
+        if (t, h) not in iguais and aberta is None:
+            aberta = t
+    return achadas + ([(aberta, 1e9)] if aberta is not None else [])
+
+
+def abrir(op, video):
     if not getattr(op, "antes", None):
         return None
-    return Janelas(ler_janelas(op.janelas), ler_anterior(op.antes_saida).get("itens", []))
+    return Janelas(ler_janelas(op.janelas) + mudadas_pelos_bytes(op.antes, video), ler_anterior(op.antes_saida).get("itens", []))
 
 
 def pedidos(args):
@@ -97,13 +138,13 @@ def selo_de(modulo):
 
 def mesclar(itens, desde, velhos, j):
     for v in velhos:
-        ficam = [d for d in v["detalhes"] if j.fora(segundos_de(d))]
+        ficam = [d for d in v["detalhes"] if j.fora(*trecho_de(d))]
         novo = next((i for i in itens[desde:] if (i["grupo"], i["nome"]) == (v["grupo"], v["nome"])), None)
         if ficam and novo is None:
             novo = {**v, "detalhes": []}
             itens.append(novo)
         if ficam:
-            novo["detalhes"] = [*novo["detalhes"], *ficam]
+            novo["detalhes"] = sorted([*novo["detalhes"], *ficam], key=segundos_de)
             novo["estado"] = v["estado"]
             novo["texto"] = re.sub(r"^\d+", str(len(novo["detalhes"])), v["texto"])
 
@@ -121,6 +162,7 @@ def reusar(fn, margem=MARGEM_S):
             c.janelas = None
         else:
             j.margem, j.medidos = margem, []
+            j.alargar([trecho_de(d) for v in velhos for d in v["detalhes"]])
         try:
             fn(c, *args)
         finally:

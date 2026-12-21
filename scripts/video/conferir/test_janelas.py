@@ -69,7 +69,7 @@ class ReReCheck(unittest.TestCase):
     def test_trecho_medido_inteiro_nao_traz_o_resultado_antigo_de_dentro_dele(self):
         j = janelas.Janelas([(10.0, 11.0)], [])
         j.medidos.append((5.0, 30.0))
-        self.assertEqual([j.fora(t) for t in (20.0, 40.0)], [False, True])
+        self.assertEqual([j.fora(t, t) for t in (20.0, 40.0)], [False, True])
 
     def test_pedido_incompleto_ou_de_outro_video_e_recusado(self):
         com = lambda **kw: mock.Mock(antes=None, antes_saida=None, janelas=None, **kw)
