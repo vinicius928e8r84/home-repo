@@ -22,7 +22,7 @@ ABERTAS_EM_PARALELO = 3
 ABERTAS_NA_RODADA = {}
 COM_PRIORIDADE = ("merge", "review")
 LEITURA_VELHA_MINUTOS = 10
-ACORDA_APOS_MINUTOS = 60
+ACORDA_APOS_MINUTOS = 15
 OCIOSO_MINUTOS = 60
 ESPERA_DA_TRAVA_SEGUNDOS = 30
 CLONES_VALEM_SEGUNDOS = 60
@@ -131,9 +131,24 @@ def leitura_de(maquina):
     return leitura
 
 
-def motivo_da_cota(tipo, liberada):
+SEM_COTA_CLAUDE = ("agy/", "openai-codex/")
+
+
+def gasta_claude(a):
+    try:
+        modelo = crew.route_for(a.type, a.model)[0]
+    except Fail:
+        return True
+    return not modelo.startswith(SEM_COTA_CLAUDE)
+
+
+def motivo_da_cota(tipo, liberada, a):
+    if not gasta_claude(a):
+        return None
     cota = crew.module("crew_cota")
     leitura = cota.ler_arquivo()
+    if not leitura and os.path.exists(cota.arquivo()):
+        return "cota ilegível: tudo espera a leitura voltar"
     if not leitura or cota.velha(leitura):
         return None
     if leitura.get("status") == "rejected" and (leitura.get("extra") or {}).get("status") != "allowed":
@@ -185,7 +200,7 @@ def escolher(a, repo, tipo, liberada=False):
     if getattr(a, "da_fila", False):
         return a.host or repo.get("host"), None
     fixa = a.host or repo.get("host")
-    motivo = motivo_da_cota(tipo, liberada)
+    motivo = motivo_da_cota(tipo, liberada, a)
     if motivo:
         return fixa, motivo
     if fixa:
