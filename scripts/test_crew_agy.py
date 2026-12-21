@@ -58,10 +58,10 @@ class RodaOAgy(unittest.TestCase):
         with open(os.path.join(pasta, nome), encoding="utf-8") as f:
             return f.read()
 
-    def roda(self, respostas):
+    def roda(self, respostas, atraso=0):
         corpo = "".join("if [ $n = %d ]; then echo '%s'; fi\n" % (i + 1, r) for i, r in enumerate(respostas))
         with open(self.agy, "w") as f:
-            f.write("#!/bin/sh\nn=$(($(cat %s 2>/dev/null || echo 0)+1)); echo $n > %s\n%s" % (self.contador, self.contador, corpo))
+            f.write("#!/bin/sh\nn=$(($(cat %s 2>/dev/null || echo 0)+1)); echo $n > %s\nsleep %s\n%s" % (self.contador, self.contador, atraso, corpo))
         os.chmod(self.agy, os.stat(self.agy).st_mode | stat.S_IEXEC)
         pasta = os.path.join(self.tmp, "w")
         os.makedirs(pasta)
@@ -78,6 +78,21 @@ class RodaOAgy(unittest.TestCase):
     def test_passing_model_error_is_retried(self):
         pasta = self.roda(['{"event":"result","result":{"status":"ERROR","response":"invalid model selection"}}', '{"event":"result","result":{"response":"ok"}}'])
         self.assertEqual(self.ler(pasta, "report.md"), "ok")
+
+    def test_success_quoting_the_phrase_runs_once(self):
+        self.roda(['{"event":"result","result":{"status":"SUCCESS","response":"invalid model selection"}}'] * 3)
+        with open(self.contador) as f:
+            self.assertEqual(f.read().strip(), "1")
+
+    def test_heartbeat_moves_while_the_agy_is_silent(self):
+        crew_agy.BATIDA = 0.05
+        self.addCleanup(setattr, crew_agy, "BATIDA", 30)
+        batidas = []
+        original = crew_agy.estado
+        crew_agy.estado = lambda *a, **k: (batidas.append(a[1]), original(*a, **k))
+        self.addCleanup(setattr, crew_agy, "estado", original)
+        self.roda(['{"event":"result","result":{"response":"ok"}}'], atraso=0.6)
+        self.assertGreaterEqual(batidas.count("working"), 4)
 
     def test_no_result_line_still_leaves_a_report(self):
         pasta = self.roda(['{"event":"x"}'] * 3)

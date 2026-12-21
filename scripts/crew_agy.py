@@ -6,6 +6,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 Fail = None
@@ -15,6 +16,7 @@ PREFIXO = "agy/"
 CASA = "/tmp/agy-home"
 TENTATIVAS = 3
 ERRO_PASSAGEIRO = "invalid model selection"
+BATIDA = 30
 
 
 def eh_agy(modelo):
@@ -90,14 +92,27 @@ def texto_do_relatorio(final):
     return corpo if isinstance(corpo, str) and corpo.strip() else "O agy terminou sem uma resposta final legível; veja saida.jsonl nesta pasta.\n"
 
 
+def passageiro(final):
+    resultado = (final or {}).get("result") or {}
+    return resultado.get("status") == "ERROR" and ERRO_PASSAGEIRO in json.dumps(resultado)
+
+
+def bater(args, parar):
+    while not parar.wait(BATIDA):
+        estado(args.estado, "working", 0, os.getpid())
+
+
 def rodar(args):
     estado(args.estado, "working", 0, os.getpid())
+    parar = threading.Event()
+    threading.Thread(target=bater, args=(args, parar), daemon=True).start()
     final = None
     with open(os.path.join(args.pasta, "saida.jsonl"), "a", encoding="utf-8") as saida:
         for _ in range(TENTATIVAS):
             final = uma_vez(args, saida)
-            if not (final and ERRO_PASSAGEIRO in json.dumps(final)):
+            if not passageiro(final):
                 break
+    parar.set()
     gravar(os.path.join(args.pasta, "report.md"), texto_do_relatorio(final))
     estado(args.estado, "idle", 1)
 
