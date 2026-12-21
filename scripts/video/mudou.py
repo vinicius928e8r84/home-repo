@@ -132,7 +132,7 @@ def main(argv):
     try:
         r = comparar(args.a, args.b)
     except (ValueError, subprocess.CalledProcessError, OSError) as erro:
-        print(f"mudou: {erro}", file=sys.stderr)
+        sys.stderr.write(f"mudou: {erro}\n")
         return 2
-    print(json.dumps(r, ensure_ascii=False) if args.json else resumo(r))
+    sys.stdout.write((json.dumps(r, ensure_ascii=False) if args.json else resumo(r)) + "\n")
     return 0
