@@ -84,7 +84,7 @@ class SomAFim(unittest.TestCase):
                 unittest.mock.patch.object(efeitos, "gerar_papel", return_value=np.zeros((10, 2), dtype=np.float32)), \
                 unittest.mock.patch.object(efeitos, "inicio_das_cenas", return_value={1: 0.0}), \
                 unittest.mock.patch.object(efeitos, "saida", side_effect=lambda P, t: t):
-            _, pecas = efeitos.aplicar(P, [], np.zeros((6000, 2), dtype=np.float32), (np.full(6000, 0.1, dtype=np.float32), pal), [1.0, 1.5, 3.0])
+            _, pecas = efeitos.aplicar(P, [], np.zeros((6000, 2), dtype=np.float32), (np.full(6000, 0.1, dtype=np.float32), pal, [1.0, 1.5, 3.0]))
         self.assertEqual(pecas, [1.0, 3.0])
 
     def test_papel_real_estereo_entra_no_efeito_de_cena(self):

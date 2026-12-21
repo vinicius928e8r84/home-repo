@@ -42,7 +42,9 @@ def _apagar(img, retangulos, regiao, ui):
     return img
 
 
-def mascara(rec, placa, caixa, m, sem_ui=(), sem_aviso=(), regiao=(0, 0)):
+def mascara(rec, ref, m, apagar=((), (), (0, 0))):
+    placa, caixa = ref
+    sem_ui, sem_aviso, regiao = apagar
     ui = _de_ui(rec) if sem_ui or sem_aviso else None
     diferenca = _apagar(np.abs(rec[::2, ::2].astype(np.int16) - placa).max(axis=2), sem_ui, regiao, ui)
     meio = ndimage.binary_opening(diferenca > m.limiar, iterations=m.abrir)
@@ -62,7 +64,8 @@ def mascara(rec, placa, caixa, m, sem_ui=(), sem_aviso=(), regiao=(0, 0)):
 
 
 class Dono:
-    def __init__(self, pd, placa, caixa, zoom, apagar=((), ())):
+    def __init__(self, pd, ref, zoom, apagar=((), ())):
+        placa, caixa = ref
         self.m, q = pd.mapa, pd.quadro
         self.sem_ui, self.sem_aviso = apagar
         self.r = rx0, ry0, rx1, ry1 = regiao(caixa, self.m.alcance, q)
@@ -78,7 +81,7 @@ class Dono:
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r
         rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
-        im, masc = Image.fromarray(rec), mascara(rec, self.placa, self.caixa, self.m, self.sem_ui, self.sem_aviso, self.r[:2])
+        im, masc = Image.fromarray(rec), mascara(rec, (self.placa, self.caixa), self.m, (self.sem_ui, self.sem_aviso, self.r[:2]))
         if self.tamanho:
             im, masc = im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR)
         return im, masc, self.onde

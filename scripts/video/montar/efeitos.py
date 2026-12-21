@@ -40,8 +40,9 @@ def momentos_das_pecas(chaves, ef):
     return out
 
 
-def aplicar(P, segs, mix, voz, entradas=None):
-    v, pal = voz
+def aplicar(P, segs, mix, voz):
+    v, pal, *resto = voz
+    entradas = resto[0] if resto else None
     ef, sr = P.pd.som.efeitos, P.pd.quadro.amostragem
     ref = nivel_da_voz(v) * P.pd.som.voz_no_mix
     de = lambda db: ref * 10 ** (db / 20)

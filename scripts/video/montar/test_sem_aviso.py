@@ -19,7 +19,7 @@ def _mascara(sem_ui=(), sem_aviso=(), cor_do_resto=(200, 200, 200)):
     rec[620:680, 300:380] = cor_do_resto
     rec[560:600, 580:600] = cor_do_resto
     placa = np.zeros((450, 450, 3), np.int16)
-    return np.asarray(dono.mascara(rec, placa, CAIXA, _m(), sem_ui, sem_aviso))
+    return np.asarray(dono.mascara(rec, (placa, CAIXA), _m(), (sem_ui, sem_aviso, (0, 0))))
 
 
 @exige_numpy
