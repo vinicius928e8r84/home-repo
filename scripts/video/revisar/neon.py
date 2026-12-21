@@ -63,7 +63,7 @@ def pedido(video, saida, roteiro=None, janelas=(), trechos=(), notas_antes=(), m
         corpo += ["O resto do vídeo ficou igual e já foi revisado: não comente fora desses trechos. As horas das notas são do vídeo novo, não do trecho."]
     else:
         corpo = [f"Assista e ouça {video} inteiro."]
-    return "\n".join([f"Você é o revisor por IA deste vídeo (docs/video/processo.md, etapa 7). Entradas:", *entradas, "", *corpo, "",
+    return "\n".join(["Você é o revisor por IA deste vídeo (docs/video/processo.md, etapa 7). Entradas:", *entradas, "", *corpo, "",
                       f"Grave em {saida} só uma lista JSON de até 20 notas, as mais graves, cada uma com t (MM:SS.s), o_que, conserto, gravidade (alta, media, baixa) e tipo. Lista vazia se está limpo."])
 
 

@@ -45,7 +45,7 @@ class Janelas(unittest.TestCase):
         self.assertNotIn("segundo passe", neon.pedido("v1.mp4", "n.json"))
 
 
-@unittest.skipUnless(subprocess.run(["which", "ffmpeg"], capture_output=True).returncode == 0, "sem ffmpeg")
+@unittest.skipUnless(subprocess.run(["which", "ffmpeg"], capture_output=True, check=False).returncode == 0, "sem ffmpeg")
 class DeVerdade(unittest.TestCase):
     def setUp(self):
         self.pasta = Path(tempfile.mkdtemp())
@@ -54,7 +54,7 @@ class DeVerdade(unittest.TestCase):
 
     def test_corte_copy_dura_a_janela(self):
         (trecho,) = neon.cortar(self.video, [(3, 8)], self.pasta / "t")
-        duracao = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(trecho)], capture_output=True, text=True).stdout)
+        duracao = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(trecho)], capture_output=True, text=True, check=False).stdout)
         self.assertAlmostEqual(duracao, 5, delta=1.1)
 
     def test_rodar_corta_chama_o_agy_e_confere_as_notas(self):
