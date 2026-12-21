@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -91,6 +92,27 @@ class PesadoTest(unittest.TestCase):
         morta = dict(id="morta", pid=2 ** 22 + 1, em=0, estado="roda", prioridade="normal", comando="x", worker="w")
         crew_pesado.gravar(morta)
         self.assertEqual(crew_pesado.rodar(self.dormir(0), "normal", 1, 5), 0)
+
+    def test_codigo_de_sinal_vira_128_mais_o_sinal(self):
+        rc = crew_pesado.rodar(["sh", "-c", "kill -9 $$"], "normal", 2, 5)
+        self.assertEqual(rc, 137)
+
+    def test_o_log_nao_guarda_argumentos(self):
+        crew_pesado.rodar(["true", "--token=TESTE"], "normal", 2, 5)
+        self.assertNotIn("TESTE", json.dumps(self.log()))
+
+    def test_a_vaga_segue_o_comando_e_nao_o_pesado(self):
+        os.makedirs(os.path.join(self.pasta.name, "_pesado"))
+        filho = subprocess.Popen(self.dormir(5))
+        self.addCleanup(filho.kill)
+        ficha = dict(id="x", pid=2 ** 22 + 1, filho=filho.pid, em=0, estado="roda", prioridade="normal", comando="x", worker="w")
+        crew_pesado.gravar(ficha)
+        self.assertFalse(crew_pesado.minha_vez(dict(id="y", pid=os.getpid(), em=1, estado="espera", prioridade="normal"), 1, 5))
+
+    def test_traco_traco_antes_do_comando(self):
+        from importlib import reload
+        reload(crew_pesado)
+        self.assertEqual(crew_pesado.envolver(["-p", "MemoryMax=infinity"], False)[-3:], ["--", "-p", "MemoryMax=infinity"])
 
     def test_envoltura_limita_memoria_e_prioriza_o_dono(self):
         from importlib import reload

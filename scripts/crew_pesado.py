@@ -50,7 +50,7 @@ def fichas():
                 ficha = json.load(f)
         except (OSError, ValueError):
             continue
-        if vivo(ficha["pid"]):
+        if vivo(ficha.get("filho") or ficha["pid"]):
             saida.append(ficha)
         else:
             os.remove(caminho)
@@ -83,7 +83,7 @@ def minha_vez(ficha, maximo, minimo_gib):
 
 def envolver(comando, dono):
     cpu = ["-p", "CPUWeight=1000"] if dono else []
-    return ["nice", "-n", "5" if dono else "19", "systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=3G"] + cpu + comando
+    return ["nice", "-n", "5" if dono else "19", "systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=3G"] + cpu + ["--"] + comando
 
 
 def registrar_rodada(ficha, espera, duracao, rc):
@@ -96,7 +96,7 @@ def registrar_rodada(ficha, espera, duracao, rc):
 
 def rodar(comando, prioridade, maximo, minimo_gib):
     dono = prioridade == "dono"
-    ficha = dict(id=uuid.uuid4().hex, pid=os.getpid(), em=time.time(), estado="espera", prioridade=prioridade, comando=" ".join(comando), worker=os.environ.get("CREW_AGENT_NAME") or "chief")
+    ficha = dict(id=uuid.uuid4().hex, pid=os.getpid(), em=time.time(), estado="espera", prioridade=prioridade, comando=os.path.basename(comando[0]), worker=os.environ.get("CREW_AGENT_NAME") or "chief")
     os.makedirs(pasta(), exist_ok=True)
     gravar(ficha)
     try:
@@ -104,7 +104,11 @@ def rodar(comando, prioridade, maximo, minimo_gib):
             time.sleep(SONDA_SEGUNDOS)
         comeco = time.time()
         espera = round(comeco - ficha["em"])
-        rc = subprocess.call(envolver(comando, dono))
+        filho = subprocess.Popen(envolver(comando, dono))
+        ficha["filho"] = filho.pid
+        gravar(ficha)
+        rc = filho.wait()
+        rc = 128 - rc if rc < 0 else rc
         registrar_rodada(ficha, espera, round(time.time() - comeco), rc)
         return rc
     finally:
