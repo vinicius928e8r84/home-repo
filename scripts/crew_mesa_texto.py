@@ -1,5 +1,4 @@
 import datetime
-import os
 
 Fail = None
 crew = None
@@ -54,20 +53,19 @@ def vista_enxuta(v):
 
 
 def horas_desde(stamp):
-    return crew.minutes_since(stamp) / 60
+    return crew.minutes_since(stamp) / 60 if stamp else 0
 
 
-def ultimo_sinal(m):
-    try:
-        return datetime.datetime.fromtimestamp(os.path.getmtime(m["state_file"])).astimezone().isoformat()
-    except (OSError, KeyError):
-        return m["started"]
+def sumiu_em(m):
+    avisos = [e["at"] for e in crew.jsonl_entries(crew.EVENTS, crew.jsonl_lines(crew.EVENTS))[0] if e.get("kind") == "gone" and e.get("worker") == m["name"]]
+    return max(avisos, default=None)
 
 
 def separar_arquivo(abertas, everyone, grupos):
     fechados = {m["name"]: m["closed"] for m in everyone if m.get("closed")}
-    velha = lambda d: d.get("worker") in fechados and horas_desde(fechados[d["worker"]]) > ASK_FECHADO_DIAS * 24
-    sem_relatorio = lambda m: not m.get("ilegivel") and por_que(m) == "o painel fechou sem relatório" and horas_desde(ultimo_sinal(m)) > PAINEL_FECHOU_HORAS
+    velha = lambda d: (crew.module("crew_conversa").para_of(d) != "dono" and d.get("worker") in fechados
+                       and horas_desde(fechados[d["worker"]]) > ASK_FECHADO_DIAS * 24 and horas_desde(d["at"]) > ASK_FECHADO_DIAS * 24)
+    sem_relatorio = lambda m: not m.get("ilegivel") and por_que(m) == "o painel fechou sem relatório" and horas_desde(sumiu_em(m)) > PAINEL_FECHOU_HORAS
     arq_asks = [d for d in abertas if velha(d)]
     arq_paineis = [m for m in grupos["trouble"] if sem_relatorio(m)]
     grupos["trouble"] = [m for m in grupos["trouble"] if m not in arq_paineis]
