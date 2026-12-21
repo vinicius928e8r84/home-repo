@@ -69,15 +69,16 @@ def palavras(texto):
     return re.findall(r"\w+", str(texto).casefold())
 
 
-def trechos_da_lista(cfg, caminho):
+def trechos_da_lista(cfg, raiz):
     bruto = cfg.get("trechos")
     if bruto is None:
-        lido = json.loads((Path(caminho).resolve().parents[1] / cfg["takes"]).read_text(encoding="utf-8"))
+        lido = json.loads((Path(raiz) / cfg["takes"]).read_text(encoding="utf-8"))
         bruto = lido["trechos"] if isinstance(lido, dict) else lido
     usados = [dict(t) for t in bruto if t.get("usar", True)]
+    origem = [t.get("tela") or tela_de(cfg, t) for t in usados]
     for aj in cfg.get("ajustes", []):
         usados[int(aj["trecho"]) - 1].update(aj["muda"])
-    return [{"i": i, "cena": int(t["cena"]), "inicio": float(t["inicio"]), "fim": float(t["fim"]), "texto": t.get("texto") or t.get("frase") or "", "tela": t.get("tela") or tela_de(cfg, t)} for i, t in enumerate(usados)]
+    return [{"i": i, "cena": int(t["cena"]), "inicio": float(t["inicio"]), "fim": float(t["fim"]), "texto": t.get("texto") or t.get("frase") or "", "tela": t.get("tela") or tela_de(cfg, t), "origem": origem[i]} for i, t in enumerate(usados)]
 
 
 def tela_de(cfg, t):
@@ -92,6 +93,15 @@ def e_de_rosto(cfg, nome):
 
 def e_de_mapa(cfg, nome):
     return (cfg.get("telas") or {}).get(nome, {}).get("zoom") == "dono"
+
+
+def mostra_a_gravacao(cfg, t):
+    if e_de_rosto(cfg, t["tela"]):
+        return False
+    if not e_de_mapa(cfg, t["tela"]):
+        return True
+    origem = t.get("origem", t["tela"])
+    return not e_de_mapa(cfg, origem) and not e_de_rosto(cfg, origem)
 
 
 def onde_se_diz(da_cena, frase, vez=1):
@@ -136,9 +146,9 @@ def achados_de_cobertura_do_mapa(cfg, trechos):
     for cena in sorted(cenas_do_astra(cfg)):
         da_cena = [t for t in trechos if t["cena"] == cena]
         tapados = tapados_por_cobertura(cfg, da_cena, cena)
-        for t in (t for t in da_cena if not e_de_rosto(cfg, t["tela"]) and not e_de_mapa(cfg, t["tela"])):
+        for t in (t for t in da_cena if mostra_a_gravacao(cfg, t)):
             if t["i"] not in tapados and t["fim"] - t["inicio"] > CRU_MIN_S + 1e-9:
-                achados.append(f"cena {cena}: de {hora(t['inicio'])} a {hora(t['fim'])} a tela gravada (terminal/navegador) aparece crua (trecho {t['i'] + 1}, tempo da gravação; a tela não é de mapa e nenhuma cobertura o cobre por inteiro)")
+                achados.append(f"cena {cena}: de {hora(t['inicio'])} a {hora(t['fim'])} a tela gravada (terminal/navegador) aparece crua (trecho {t['i'] + 1}, tempo da gravação; a gravação não é de mapa e nenhuma cobertura o cobre por inteiro)")
     return achados
 
 
@@ -146,13 +156,13 @@ def conferir_uma_fonte(c):
     cfg = c.parte.cfg
     c.rel.trava("estilo", NOME_FONTE, achados_de_uma_fonte(cfg), "nenhuma cena de mapa do Astra tem motion ou cobertura do tldraw por cima")
     c.rel.trava("estilo", NOME_AVISO, achados_do_aviso(cfg), "o aviso do tldraw está coberto onde não há tldraw")
-    c.rel.trava("estilo", NOME_COBERTURA, achados_de_cobertura_do_mapa(cfg, c.parte.trechos), "todo trecho de cena do Astra tem mapa ou cobertura")
+    c.rel.trava("estilo", NOME_COBERTURA, achados_de_cobertura_do_mapa(cfg, trechos_da_lista(cfg, c.parte.raiz)), "todo trecho de cena do Astra tem mapa ou cobertura")
 
 
 def main(caminho):
     t0 = time.perf_counter()
     cfg = json.loads(Path(caminho).read_text(encoding="utf-8"))
-    achados = {NOME_FONTE: achados_de_uma_fonte(cfg), NOME_AVISO: achados_do_aviso(cfg), NOME_COBERTURA: achados_de_cobertura_do_mapa(cfg, trechos_da_lista(cfg, caminho))}
+    achados = {NOME_FONTE: achados_de_uma_fonte(cfg), NOME_AVISO: achados_do_aviso(cfg), NOME_COBERTURA: achados_de_cobertura_do_mapa(cfg, trechos_da_lista(cfg, Path(caminho).resolve().parents[1]))}
     for nome, lista in achados.items():
         print(f"{nome}: {len(lista)} problema(s)", *lista, sep="\n  ")
     print(f"checagem: {(time.perf_counter() - t0) * 1000:.1f} ms")

@@ -33,6 +33,10 @@ def trecho(i, inicio, fim, tela="terminal", **resto):
     return {"i": i, "cena": 2, "inicio": inicio, "fim": fim, "tela": tela, "texto": "", **resto}
 
 
+def bruto(t):
+    return {"arquivo": "/x/sf.mp4", "cena": t["cena"], "inicio": t["inicio"], "fim": t["fim"], "tela": t["tela"], "texto": t["texto"]}
+
+
 def com_mapa(ancoras=(), coberturas=()):
     return {**parte(coberturas=coberturas), "telas": TELAS, "cenas": {"2": {"nome": "Mapa", "mapa": {**ASTRA, "ancoras": [list(a) for a in ancoras]}}}}
 
@@ -136,7 +140,7 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         cfg = {**com_mapa(), "tela_padrao": "camera", "tela_de": [{"arquivo": "sf", "de": 10, "ate": 30, "tela": "terminal"}],
                "trechos": [{"cena": 2, "inicio": 20, "fim": 26, "arquivo": "/x/sf.mp4", "texto": "a"}, {"cena": 2, "inicio": 1, "fim": 2, "arquivo": "/x/sf.mp4", "usar": False}, {"cena": 2, "inicio": 50, "fim": 56, "arquivo": "/x/sf.mp4"}],
                "ajustes": [{"trecho": 2, "inicio": 50, "muda": {"fim": 58}}]}
-        lista = uma_fonte.trechos_da_lista(cfg, "/x/partes/p.json")
+        lista = uma_fonte.trechos_da_lista(cfg, "/x")
         self.assertEqual([(t["tela"], t["fim"]) for t in lista], [("terminal", 26.0), ("camera", 58.0)])
 
     def dado_real(self, nome, sem_coberturas=False, terminal_nos=()):
@@ -148,7 +152,7 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         for aj in cfg["ajustes"]:
             if aj["trecho"] in terminal_nos:
                 aj["muda"]["tela"] = "terminal"
-        return [a.split(" a tela")[0] for a in uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, arq))]
+        return [a.split(" a tela")[0] for a in uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, EDICAO))]
 
     def test_dado_real_v71_sem_a_cobertura_reprova_a_cena_2_e_com_ela_passa(self):
         sem = [a for a in self.dado_real("parte-1-v7.1.json", sem_coberturas=True) if a.startswith("cena 2:")]
@@ -156,8 +160,24 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         self.assertEqual(self.dado_real("parte-1-v7.1.json"), [])
         self.assertEqual(self.dado_real("parte-1-v7.1-mapas-antigos.json"), [])
 
+    def test_terminal_posto_em_tela_de_mapa_continua_cru_mas_rosto_e_mapa_de_origem_nao(self):
+        cfg = com_mapa()
+        cfg["trechos"] = [{"arquivo": "/x/sf.mp4", "cena": 2, "inicio": 20, "fim": 26, "tela": "terminal", "texto": "a"},
+                          {"arquivo": "/x/sf.mp4", "cena": 2, "inicio": 30, "fim": 36, "tela": "mapa", "texto": "b"},
+                          {"arquivo": "/x/sf.mp4", "cena": 2, "inicio": 40, "fim": 46, "tela": "camera", "texto": "c"},
+                          {"arquivo": "/x/sf.mp4", "cena": 2, "inicio": 50, "fim": 56, "tela": "terminal", "texto": "d"}]
+        cfg["ajustes"] = [{"trecho": n, "inicio": i, "muda": {"tela": "mapa"}} for n, i in ((1, 20), (3, 40), (4, 50))]
+        achados = uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, "/x"))
+        self.assertEqual([a.split(" a tela")[0] for a in achados], ["cena 2: de 0:20.00 a 0:26.00", "cena 2: de 0:50.00 a 0:56.00"])
+        cfg["coberturas"] = [{"cena": 2, "de": "d"}]
+        achados = uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, "/x"))
+        self.assertEqual(len(achados), 1)
+
+    def test_dado_real_v71c_render_3_reprova_os_trechos_8_e_9_postos_em_tela_de_mapa(self):
+        esperado = ["cena 2: de 13:30.95 a 13:36.45", "cena 2: de 14:09.19 a 14:17.46"]
+        self.assertEqual(self.dado_real("parte-1-v7.1c.json"), esperado)
+
     def test_mutante_dado_real_v71c_com_os_trechos_8_e_9_de_volta_a_terminal_reprova(self):
-        self.assertEqual(self.dado_real("parte-1-v7.1c.json"), [])
         achados = self.dado_real("parte-1-v7.1c.json", terminal_nos=(8, 9))
         self.assertEqual(achados, ["cena 2: de 13:30.95 a 13:36.45", "cena 2: de 14:09.19 a 14:17.46"])
 
@@ -165,7 +185,7 @@ class MapaCobreTodoTrecho(unittest.TestCase):
 @exige_numpy
 class Conferir(unittest.TestCase):
     def rodar(self, cfg, trechos=()):
-        c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(cfg=copy.deepcopy(cfg), trechos=trechos))
+        c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(cfg={**copy.deepcopy(cfg), "trechos": [bruto(t) for t in trechos]}, raiz="."))
         uma_fonte.conferir_uma_fonte(c)
         return [i["estado"] for i in c.rel.itens]
 
