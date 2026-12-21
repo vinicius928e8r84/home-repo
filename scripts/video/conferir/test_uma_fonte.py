@@ -132,17 +132,21 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         lista = uma_fonte.trechos_da_lista(cfg, "/x/partes/p.json")
         self.assertEqual([(t["tela"], t["fim"]) for t in lista], [("terminal", 26.0), ("camera", 58.0)])
 
-    def dado_real(self, nome, ainda_com_cobertura):
+    def dado_real(self, nome, sem_coberturas=False):
         arq = EDICAO / "partes" / nome
         if not arq.is_file():
             self.skipTest("a edição do dono não está nesta máquina")
         cfg = json.loads(arq.read_text(encoding="utf-8"))
+        cfg["coberturas"] = [] if sem_coberturas else cfg["coberturas"]
         return uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, arq))
 
-    def test_dado_real_v71c_reprova_a_cena_2_e_a_v71_com_cobertura_passa(self):
-        achados = self.dado_real("parte-1-v7.1c.json", False)
+    def test_dado_real_v71_sem_a_cobertura_reprova_a_cena_2_e_com_ela_passa(self):
+        achados = self.dado_real("parte-1-v7.1.json", sem_coberturas=True)
         self.assertEqual([a.split(" a tela")[0] for a in achados], ["cena 2: de 13:30.95 a 13:36.45", "cena 2: de 14:09.19 a 14:17.46"])
-        self.assertEqual(self.dado_real("parte-1-v7.1.json", True), [])
+        self.assertEqual(self.dado_real("parte-1-v7.1.json"), [])
+
+    def test_dado_real_v71c_com_as_ancoras_novas_dos_trechos_8_e_9_passa(self):
+        self.assertEqual(self.dado_real("parte-1-v7.1c.json"), [])
 
 
 @exige_numpy
