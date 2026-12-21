@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import tempfile
@@ -7,16 +8,17 @@ from scripts.video import log_etapas
 
 
 class LogEtapasTest(unittest.TestCase):
+    def etapa(self, argv, falha):
+        with log_etapas.medindo(argv):
+            log_etapas.anotar(refeitos=3)
+            if falha:
+                raise RuntimeError("quebrou")
+
     def rodar(self, argv, falha=False):
         with tempfile.TemporaryDirectory() as pasta:
             log_etapas.ARQUIVO = os.path.join(pasta, "log", "etapas.jsonl")
-            try:
-                with log_etapas.medindo(argv):
-                    log_etapas.anotar(refeitos=3)
-                    if falha:
-                        raise RuntimeError("quebrou")
-            except RuntimeError:
-                pass
+            with contextlib.suppress(RuntimeError):
+                self.etapa(argv, falha)
             if not os.path.exists(log_etapas.ARQUIVO):
                 return []
             with open(log_etapas.ARQUIVO, encoding="utf-8") as f:
