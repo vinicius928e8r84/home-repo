@@ -41,6 +41,20 @@ def mede(c, t0, t1):
     return dentro
 
 
+def faixas(c, intervalos=None):
+    j = getattr(c, "janelas", None)
+    if j is None:
+        return None
+    pedidos = intervalos if intervalos is not None else [(a - j.margem, b + j.margem) for a, b in j.mudadas]
+    juntas = []
+    for de, ate in sorted((max(0.0, a), b) for a, b in pedidos):
+        if juntas and de <= juntas[-1][1]:
+            juntas[-1][1] = max(juntas[-1][1], ate)
+        else:
+            juntas.append([de, ate])
+    return [tuple(f) for f in juntas]
+
+
 def ler_janelas(caminho):
     try:
         return [(float(j["t0"]), float(j["t1"])) for j in json.loads(Path(caminho).read_text(encoding="utf-8"))]
