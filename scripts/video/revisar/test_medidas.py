@@ -31,10 +31,26 @@ class Fechar(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = Path(pasta) / "m.json"
             arquivo.write_text(json.dumps([self.MEDIDA, {**self.MEDIDA, "consertada": False}]), encoding="utf-8")
-            self.assertEqual(medidas.ler(arquivo), [self.MEDIDA])
+            self.assertEqual(len(medidas.ler(arquivo)), 2)
             arquivo.write_text(json.dumps([{"tipo": "folga", "t": 1}]), encoding="utf-8")
             with self.assertRaises(ErroDeRevisao):
                 medidas.ler(arquivo)
+
+    def test_a_medida_mais_perto_fecha_e_a_nao_consertada_segura_a_nota(self):
+        errada = {**self.MEDIDA, "t": 10.0, "consertada": False}
+        achado = medidas.anotar([nota("cortar", t=10.0), nota("cortar", t=10.4)], [errada, {**self.MEDIDA, "t": 10.4}])
+        self.assertEqual([n["medida"] for n in achado], [None, self.MEDIDA["medida"]])
+
+    def test_tempo_booleano_recusa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta) / "m.json"
+            arquivo.write_text(json.dumps([{**self.MEDIDA, "t": False}]), encoding="utf-8")
+            with self.assertRaises(ErroDeRevisao):
+                medidas.ler(arquivo)
+
+    def test_nota_medida_mas_marcada_errada_conta_como_aberta(self):
+        self.assertTrue(medidas.fechada({"medida": "x", "veredito": None}))
+        self.assertFalse(medidas.fechada({"medida": "x", "veredito": "errado"}))
 
 
 if __name__ == "__main__":

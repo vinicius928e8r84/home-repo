@@ -122,7 +122,7 @@ def resumo(html, dados, feitos):
 
 
 def resumo_das_medidas(notas):
-    abertas = [n for n in notas if not n["medida"]]
+    abertas = [n for n in notas if not medidas.fechada(n)]
     por_tipo = ", ".join(f"{sum(1 for n in abertas if n['tipo'] == t)} {t}" for t in medidas.TIPOS)
     return f"{len(abertas)} abertas no topo ({por_tipo}; {sum(1 for n in abertas if n['origem'] == 'nova')} novas), {len(notas) - len(abertas)} consertadas (medido) na caixa fechada"
 
