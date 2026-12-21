@@ -32,7 +32,7 @@ def gravar(linha, arquivo=None):
         os.makedirs(os.path.dirname(arquivo), exist_ok=True)
         with open(arquivo, "a", encoding="utf-8") as f:
             f.write(json.dumps(linha, ensure_ascii=False) + "\n")
-    except OSError:
+    except Exception:
         return
 
 
@@ -46,8 +46,15 @@ def medindo(argv):
     try:
         yield
     finally:
+        registrar(argv, inicio, cpu0)
+
+
+def registrar(argv, inicio, cpu0):
+    try:
         cpu, pico = uso()
         parte, versao = quem_e(argv[1:])
         gravar(dict(etapa=argv[0], parte=parte, versao=versao, inicio=time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(inicio)),
-                    relogio_s=round(time.time() - inicio, 1), cpu_s=round(cpu - cpu0, 1), pico_mb=round(pico),
+                    relogio_s=round(time.time() - inicio, 1), cpu_s=round(cpu - cpu0, 1), pico_filho_mb=round(pico),
                     refeitos=extras.get("refeitos"), argumentos=argv[1:]))
+    except Exception:
+        return

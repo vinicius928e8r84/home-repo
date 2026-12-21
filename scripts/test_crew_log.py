@@ -28,7 +28,7 @@ class ResumoTest(unittest.TestCase):
             caminho = os.path.join(pasta, "etapas.jsonl")
             with open(caminho, "w", encoding="utf-8") as f:
                 for dia, relogio in (("2026-12-20", 100), ("2026-12-21", 10), ("2026-12-21", 5)):
-                    f.write(json.dumps(dict(etapa="montar", inicio=dia + "T10:00:00", relogio_s=relogio, cpu_s=2, pico_mb=300, refeitos=1)) + "\n")
+                    f.write(json.dumps(dict(etapa="montar", inicio=dia + "T10:00:00", relogio_s=relogio, cpu_s=2, pico_filho_mb=300, refeitos=1)) + "\n")
                 f.write("lixo\n")
             crew_log.ETAPAS = caminho
             texto = crew_log.por_etapa("2026-12-21")

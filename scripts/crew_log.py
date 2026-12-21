@@ -1,10 +1,11 @@
 import json
+import os
 
 crew = None
 
 PRECOS_US_POR_MILHAO_EM_ORDEM_DE_BUSCA = (("opus", 4, 20), ("sonnet", 3, 15), ("astra", 8, 40), ("neon", 3, 15), ("helium", 1.5, 7.5))
 PESO_CACHE_LIDO, PESO_CACHE_ESCRITO = 0.1, 1.25
-ETAPAS = "/home/factory/video-dados/log/etapas.jsonl"
+ETAPAS = os.environ.get("VIDEO_LOG_ETAPAS") or "/home/factory/video-dados/log/etapas.jsonl"
 
 
 def custo(linha):
@@ -63,12 +64,12 @@ def por_etapa(desde):
         g[0] += 1
         g[1] += linha.get("relogio_s") or 0
         g[2] += linha.get("cpu_s") or 0
-        g[3] = max(g[3], linha.get("pico_mb") or 0)
+        g[3] = max(g[3], linha.get("pico_filho_mb") or 0)
         g[4] += linha.get("refeitos") or 0
     filas = [[e, g[0], round(g[1]), round(g[2]), g[3], g[4]] for e, g in sorted(grupos.items())]
     if not filas:
         return "etapas do vídeo: nenhuma desde essa data"
-    return "ETAPAS do vídeo\n" + tabela(["etapa", "rodadas", "relógio s", "CPU s", "pico MB", "blocos refeitos"], filas)
+    return "ETAPAS do vídeo\n" + tabela(["etapa", "rodadas", "relógio s", "CPU s", "pico de 1 processo MB", "blocos refeitos"], filas)
 
 
 def comando(a):
