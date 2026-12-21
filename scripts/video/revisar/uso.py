@@ -26,7 +26,7 @@ def construir_parser():
     p.add_argument("--notas", help="notas já escritas: o JSON que a página exporta, ou um .md com itens numerados ('3. 1:07–1:09 texto')")
     p.add_argument("--ia", help="as notas do revisor por IA (JSON com t, o_que, conserto, gravidade, tipo): entram as 20 mais graves, marcadas IA, para o dono confirmar ou apagar")
     p.add_argument("--palavras", help="a transcrição por palavra do vídeo: o JSON do conferir --ouvido, ou a lista {s, e, w} (padrão: trabalho/<nome>/ouvido-conferir.json)")
-    p.add_argument("--conferir", nargs="+", help="o JSON do conferir --saida deste vídeo (um ou mais, um por grupo); as falhas abrem no topo da página (padrão: trabalho/<nome>/conferir*.json)")
+    p.add_argument("--conferir", nargs="+", help="o JSON do conferir --saida deste vídeo (um ou mais, um por grupo); as falhas saem no resumo do terminal, para o chief; a página do dono não as mostra (pedido do dono, 21/12) (padrão: trabalho/<nome>/conferir*.json)")
     p.add_argument("--legendas", help="o legendas.ass do montar: dá as cenas (padrão: trabalho/<nome>/legendas.ass ao lado do vídeo)")
     p.add_argument("--pasta", help="onde escrever a página, ou onde ela está para o --guardar (padrão: .lavish/revisar-<nome>/)")
     p.add_argument("--guardar", action="store_true", help="não gera página: guarda as notas que o dono mandou (estado do Lavish) em retro-respostas/feedback-dono-<parte>-<versão>-<data>.md")
@@ -120,8 +120,9 @@ def resumo(html, dados, feitos):
 
 def resumo_do_conferir(conferir):
     if conferir is None:
-        return "conferir: nenhum relatório (a página avisa no topo que ele não rodou; passe --conferir)"
-    return f"conferir: {len(conferir['falhas'])} reprovadas de {conferir['medidos']} ({', '.join(conferir['arquivos'])}), no topo da página"
+        return "conferir: nenhum relatório (passe --conferir; a entrega recusa sem ele)"
+    linhas = [f"conferir: {len(conferir['falhas'])} reprovadas de {conferir['medidos']} ({', '.join(conferir['arquivos'])}); não vão para a página do dono"]
+    return "\n".join(linhas + [f"  - {f['grupo']} · {f['nome']}: {f['texto']}" for f in conferir["falhas"]])
 
 
 def ambiente_do_lavish():
