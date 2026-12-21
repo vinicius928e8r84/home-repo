@@ -932,6 +932,7 @@ def main():
     module("crew_frota").registrar(sub)
     module("crew_doctor").registrar(sub)
     module("crew_metricas").registrar(sub)
+    module("crew_log").registrar(sub)
     module("crew_migrar").registrar(sub)
     s = sub.add_parser("ask", help="a worker asks the chief (default) or records a decision for the owner (--para dono), and keeps working")
     s.add_argument("question")

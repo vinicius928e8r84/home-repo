@@ -23,7 +23,7 @@ from scripts.video import (
     voz,
     voz_congelar,
 )
-from scripts.video import sessoes_uso
+from scripts.video import log_etapas, sessoes_uso
 from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
@@ -253,6 +253,11 @@ COMANDOS = {
 
 
 def main(argv):
+    with log_etapas.medindo(argv):
+        return executar(argv)
+
+
+def executar(argv):
     os.nice(19)
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
