@@ -64,8 +64,6 @@ def linhas_de_metricas(numero):
 
 
 def custo_de(linhas):
-    if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "crew_log.py")):
-        return None
     custos = [crew.module("crew_log").custo(m) for m in linhas]
     return round(sum(c or 0 for c in custos), 4) if any(c is not None for c in custos) else None
 
@@ -169,8 +167,6 @@ def comando(a):
     return resumo(linhas) if linhas else "nenhum ciclo gravado: o vigia grava uma linha a cada merge (`log --ciclo --reconstruir 339-353` refaz as passadas)"
 
 
-def registrar(sub):
-    s = sub.add_parser("log", help="the PR cycle log: `--ciclo` shows p50/p90 per stage, last 10 merges against the 10 before")
-    s.add_argument("--ciclo", action="store_true", required=True, help="the cycle of each merged PR, from state/crew/_log/ciclo_pr.jsonl")
-    s.add_argument("--reconstruir", metavar="N-M", help="records the already merged PRs N to M from GitHub and the metrics, if not yet in the log")
-    s.set_defaults(fn=lambda a: crew.show(comando(a)))
+def argumentos(s):
+    s.add_argument("--ciclo", action="store_true", help="the cycle of each merged PR (state/crew/_log/ciclo_pr.jsonl): p50/p90 per stage, last 10 merges against the 10 before")
+    s.add_argument("--reconstruir", metavar="N-M", help="with --ciclo: records the already merged PRs N to M from GitHub and the metrics, if not yet in the log")

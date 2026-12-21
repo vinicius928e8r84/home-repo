@@ -26,7 +26,7 @@ class CicloCase(unittest.TestCase):
         modulo = self.ciclo.crew.module
         self.addCleanup(lambda: setattr(self.ciclo.crew, "module", modulo))
         self.addCleanup(lambda: setattr(self.ciclo, "gh", self.antes[1]))
-        self.ciclo.crew.module = lambda nome: types.SimpleNamespace(gravadas=lambda: self.metricas)
+        self.ciclo.crew.module = lambda nome: types.SimpleNamespace(gravadas=lambda: self.metricas, custo=lambda m: 0.5)
         self.addCleanup(self.pasta.cleanup)
         self.addCleanup(lambda: setattr(crew_cli, "STATE", self.antes[0]))
 

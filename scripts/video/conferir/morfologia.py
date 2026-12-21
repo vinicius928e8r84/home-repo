@@ -1,6 +1,9 @@
 import cv2
 import numpy as np
 
+THREADS_DO_OPENCV = 2
+cv2.setNumThreads(THREADS_DO_OPENCV)
+
 QUATRO = 4
 OITO = 8
 
