@@ -30,8 +30,14 @@ def _cobertura(P, c, contexto):
     if n is not None and n not in fim_trecho:
         raise ErroDeMontagem(f"mapa em tela cheia: o trecho {n} (ate_trecho) nao esta no corte")
     b = b if n is None else fim_trecho[n]
-    return {"imagem": str(caminho_de(P.raiz, c["imagem"])), "de_caixa": c["de_caixa"], "para_caixa": c.get("para_caixa", c["de_caixa"]),
-            "a": a, "b": b, "els": _elementos(pal, c, P.pd.revelacao), "tela": c.get("tela", "mapa"), "fundo": c.get("fundo", [12, 12, 12]),
+    do_mapa = bool(c.get("do_mapa"))
+    if do_mapa:
+        pronto = P.cenas[c["cena"]].get("mapa")
+        if not pronto:
+            raise ErroDeMontagem(f"mapa em tela cheia: do_mapa pede o mapa pronto da cena {c['cena']}, e a cena nao tem")
+        c = dict(c, imagem=pronto["arquivo"])
+    return {"do_mapa": do_mapa, "imagem": str(caminho_de(P.raiz, c["imagem"])), "de_caixa": c["de_caixa"], "para_caixa": c.get("para_caixa", c["de_caixa"]),
+            "a": a, "b": b, "els": [] if do_mapa else _elementos(pal, c, P.pd.revelacao), "tela": c.get("tela", "mapa"), "fundo": c.get("fundo", [12, 12, 12]),
             "pintar": c.get("pintar", [])}
 
 
@@ -110,8 +116,32 @@ def _processo(P, destino_arq):
     return subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE)
 
 
+def _gravar_do_mapa(P, p, c, destino_arq):
+    from scripts.video.montar.mapa_pronto import MapaPronto
+    from scripts.video.montar.compor import sem_aviso
+    from scripts.video.montar.fundo import no_fundo
+    q, m = P.pd.quadro, P.pd.mapa
+    pronto, fundo = MapaPronto(P, P.cenas[p["cena"]]["mapa"]), tuple(c["fundo"])
+    proc = _processo(P, destino_arq)
+    try:
+        for i in range(p["n"]):
+            u = (p["t"] + i / q.fps - c["a"]) / max(1e-6, c["b"] - c["a"])
+            quadro = sem_aviso(no_fundo(pronto.quadro((p["f0"] + i) / q.fps), fundo, m.folga_do_fundo), fundo, m.sem_aviso)
+            im = Image.new("RGB", (quadro.shape[1] + 2 * MARGEM, quadro.shape[0] + 2 * MARGEM), fundo)
+            im.paste(Image.fromarray(quadro), (MARGEM, MARGEM))
+            proc.stdin.write(im.resize((q.largura, q.altura), Image.LANCZOS, box=_caixa_em(P, c, min(1.0, max(0.0, u)))).tobytes())
+    except BrokenPipeError:
+        pass
+    finally:
+        proc.stdin.close()
+        pronto.fechar()
+    return proc.wait() == 0
+
+
 def gravar_cobertura(P, p, destino_arq):
     c, q = P.coberturas[p["cob"]], P.pd.quadro
+    if c.get("do_mapa"):
+        return _gravar_do_mapa(P, p, c, destino_arq)
     im = _mapa_com_margem(c, P.pd.mapa.folga_do_fundo)
     proc = _processo(P, destino_arq)
     base, estado = None, None

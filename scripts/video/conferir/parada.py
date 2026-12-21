@@ -5,6 +5,7 @@ import numpy as np
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.imagem import corridas
+from scripts.video.montar import chave_do_mapa
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.revelacao import revelacoes
 from scripts.video.montar.velocidade import saida
@@ -30,6 +31,8 @@ def trechos_sem_mudanca(celulas, taxa):
 def pecas_novas(P, s, revelacao):
     if s.get("cob") is not None:
         ts = [e["t"] for e in P.coberturas[s["cob"]]["els"]]
+        if P.coberturas[s["cob"]].get("do_mapa"):
+            ts += chave_do_mapa.entradas_no_trecho(P, s)
     else:
         ts = [e["t"] for e in revelacao.get(s["cena"], {}).get("els", [])]
     for i in s.get("mot", []):

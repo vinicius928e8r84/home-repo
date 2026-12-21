@@ -26,7 +26,7 @@ def _leitura(m):
     rec[400:600, 400:600] = 200
     for y0, y1, x0, x1, v in PEDACOS.values():
         rec[2 * y0:2 * y1, 2 * x0:2 * x1] = v
-    saida = np.asarray(dono.mascara(rec, placa, CAIXA, m))
+    saida = np.asarray(dono.mascara(rec, (placa, CAIXA), m))
     return {k: int(saida[a:b, c:d].max()) for k, (a, b, c, d) in LEITURA.items()}
 
 

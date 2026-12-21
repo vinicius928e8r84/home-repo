@@ -50,6 +50,7 @@ def sem_efeitos_de_fundo(crew):
     triagem = crew.module("crew_triagem_pedido")
     triagem.conferir_original = triagem.conferir
     triagem.conferir = lambda a, nome, tipo: None
+    crew.module("crew_main_vermelha").gh = lambda *args: "[]"
     mesa = crew.module("crew_mesa")
     mesa.executar_original = mesa.executar
     mesa.executar = lambda argv, ambiente: ""

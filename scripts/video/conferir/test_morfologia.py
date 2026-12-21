@@ -1,4 +1,6 @@
 import importlib.util
+import subprocess
+import sys
 import unittest
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
@@ -106,6 +108,12 @@ class MorfologiaIgualAoScipy(unittest.TestCase):
             q = niveis(semente)
             esperado = ndimage.maximum_filter(q, size=3) == ndimage.minimum_filter(q, size=3)
             self.assertTrue((morfologia.lisos(q) == esperado).all(), semente)
+
+    def test_o_opencv_roda_com_no_maximo_dois_threads_em_qualquer_processo_da_conferencia(self):
+        codigo = "import cv2; cv2.setNumThreads(8); from scripts.video.conferir import morfologia; print(cv2.getNumThreads())"
+        saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(morfologia.THREADS_DO_OPENCV, 2)
+        self.assertLessEqual(int(saida), morfologia.THREADS_DO_OPENCV)
 
 
 if __name__ == "__main__":

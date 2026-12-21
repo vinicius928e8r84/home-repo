@@ -73,6 +73,12 @@ def clipe_de_mapa(P, p):
     return P.clipes_dir / f"mapa-{hashlib.sha1(chave_do_mapa(P, p).encode()).hexdigest()[:16]}.mp4"
 
 
+def sem_aviso(quadro, fundo, avisos):
+    for x0, y0, x1, y1 in avisos:
+        quadro[y0:y1, x0:x1] = fundo
+    return quadro
+
+
 def revelar(limpa, els, estado, fundo):
     out = limpa.copy()
     cor = np.asarray(fundo, dtype=np.float32)
@@ -90,6 +96,7 @@ class Base:
         t, m = P.trechos[p["k"]], P.pd.mapa
         g, pronto = _geo(P, t), _mapa_da_cena(P, p)
         self.fundo, self.folga, self.dur = list(m.fundo), m.folga_do_fundo, P.pd.revelacao.duracao
+        self.avisos = m.sem_aviso
         self.pronto = MapaPronto(P, pronto) if pronto else None
         self.els = _revelados(P, p, g)
         self.limpa = placa_limpa(P, t).copy()
@@ -102,7 +109,7 @@ class Base:
 
     def quadro(self, t, s):
         if self.pronto:
-            return no_fundo(self.pronto.quadro(s), self.fundo, self.folga)
+            return sem_aviso(no_fundo(self.pronto.quadro(s), self.fundo, self.folga), self.fundo, self.avisos)
         estado = tuple(round(min(1.0, max(0.0, (t - e["t"]) / self.dur)), 3) for e in self.els)
         if estado != self.estado:
             self.estado, self.atual = estado, revelar(self.limpa, self.els, estado, self.fundo)
@@ -113,17 +120,39 @@ class Base:
             self.pronto.fechar()
 
 
+def _por_pil(arr, camada):
+    im = Image.fromarray(arr)
+    im.paste(camada, (0, 0), camada)
+    return np.array(im)
+
+
+def _colar_dono(arr, recorte, masc, onde):
+    util = masc.getbbox()
+    if util is None:
+        return
+    x, y = onde[0] + util[0], onde[1] + util[1]
+    h, w = arr.shape[:2]
+    mh, mw = util[3] - util[1], util[2] - util[0]
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(w, x + mw), min(h, y + mh)
+    if x1 <= x0 or y1 <= y0:
+        return
+    a = np.asarray(masc)[util[1] + y0 - y:util[1] + y1 - y, util[0] + x0 - x:util[0] + x1 - x, None].astype(np.uint16)
+    fonte = np.asarray(recorte)[util[1] + y0 - y:util[1] + y1 - y, util[0] + x0 - x:util[0] + x1 - x].astype(np.uint16)
+    roi = arr[y0:y1, x0:x1]
+    tmp = roi * (255 - a) + fonte * a + 128
+    roi[:] = (tmp + (tmp >> 8)) >> 8
+
+
 def compor(base, camadas, dono):
     baixo, cima = camadas
-    im = Image.fromarray(base).copy()
+    arr = base.copy()
     if baixo is not None:
-        im.paste(baixo, (0, 0), baixo)
+        arr = _por_pil(arr, baixo)
     if dono is not None:
-        recorte, masc, onde = dono
-        im.paste(recorte, onde, masc)
+        _colar_dono(arr, *dono)
     if cima is not None:
-        im.paste(cima, (0, 0), cima)
-    return im
+        arr = _por_pil(arr, cima)
+    return arr
 
 
 def _codificador(P, destino_arq):
@@ -172,8 +201,9 @@ def gravar_mapa(P, p, destino_arq):
         raise ErroDeMontagem(f"cena {p['cena']}: motion em cena com camada do Astra nao entra na composicao final; tire o motion ou a camada")
     t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
     g = _geo(P, t)
-    dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0) if g["dono"] else None
     base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
+    apagar = ((), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
+    dono = Dono(P.pd, (placa(P, t), g["dono"]), p["zoom"] if g["zoom_ok"] else 1.0, apagar) if g["dono"] else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
     masc = _codificador_da_mascara(P, mascara_do_clipe(p["arq"])) if _com_camada(P, p) else None
