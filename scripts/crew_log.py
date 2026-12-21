@@ -17,20 +17,22 @@ def custo(linha):
     return None
 
 
+def linha_json(bruta):
+    try:
+        linha = json.loads(bruta)
+    except ValueError:
+        return None
+    return linha if isinstance(linha, dict) else None
+
+
 def linhas(caminho, desde, campo):
-    achadas = []
     try:
         with open(caminho, encoding="utf-8") as f:
-            for bruta in f:
-                try:
-                    linha = json.loads(bruta)
-                except ValueError:
-                    continue
-                if isinstance(linha, dict) and (linha.get(campo) or "")[:10] >= (desde or ""):
-                    achadas.append(linha)
+            brutas = f.read().splitlines()
     except OSError:
-        pass
-    return achadas
+        return []
+    achadas = [linha_json(bruta) for bruta in brutas]
+    return [linha for linha in achadas if linha and (linha.get(campo) or "")[:10] >= (desde or "")]
 
 
 def tabela(titulos, filas):
