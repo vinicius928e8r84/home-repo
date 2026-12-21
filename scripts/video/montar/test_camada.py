@@ -187,7 +187,6 @@ class NoFinal(unittest.TestCase):
 @exige_numpy
 class GravarMapa(unittest.TestCase):
     def _gravar(self, cena, mot=None):
-        import numpy as np
         from scripts.video.montar import compor
         P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(fps=30, largura=2, altura=2)), trechos=[{}], cenas={4: cena}, fontes={"f": SimpleNamespace(video="v.mp4")}, cfg={})
         p = {"k": 0, "cena": 4, "fonte": "f", "f0": 0, "n": 2, "zoom": 1.0, "t": 0.0, "arq": Path("/x/m.mp4")}
