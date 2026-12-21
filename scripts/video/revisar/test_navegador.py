@@ -339,6 +339,17 @@ class PaginaNoNavegador(unittest.TestCase):
         self.pagina.click("#sem-lugar button")
         self.assertEqual(self.pagina.evaluate("R.notas.contam().map((n) => n.text)"), ["cortada"])
 
+    def test_nota_herdada_medida_como_consertada_vai_para_a_caixa_fechada_e_nao_conta(self):
+        base = {"t": 1, "de": "v6", "kind": "fix", "tipo": "folga", "origem": "herdada de v6"}
+        self.carregar([{**base, "id": "a", "text": "corte a", "medida": "pausa 0,11 s"}, {**base, "id": "b", "text": "corte b"}, {**base, "id": "c", "text": "corte c", "medida": "x", "veredito": "errado"}])
+        self.assertEqual(self.pagina.locator("#lista .nota").evaluate_all("(ns) => ns.map((n) => n.dataset.id)"), ["b", "c"])
+        self.assertFalse(self.pagina.evaluate("document.getElementById('consertadas').open"))
+        self.assertIn("Fixed (measured) · 1", self.pagina.inner_text("#consertadas summary"))
+        self.assertEqual(self.pagina.evaluate("R.notas.contam().map((n) => n.id)"), ["c"])
+        self.pagina.click("#consertadas summary")
+        self.assertIn("fixed, measured: pausa 0,11 s", self.pagina.inner_text("#consertadas"))
+        self.assertIn("folga · herdada de v6", self.pagina.inner_text("#lista .nota >> nth=0"))
+
     def test_tela_cheia_pelo_botao_e_pela_tecla_f_mantem_a_caixa_de_nota(self):
         self.pagina.click("#tela-cheia")
         self.pagina.wait_for_function("document.fullscreenElement && document.fullscreenElement.classList.contains('app')")

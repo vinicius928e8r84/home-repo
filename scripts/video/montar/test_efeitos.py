@@ -76,6 +76,17 @@ class SomAFim(unittest.TestCase):
         self.assertLess(float(mix[6000, 0]), 0.0)
         self.assertGreater(float(mix[8000, 0]), 0.0)
 
+    def test_com_entradas_do_mapa_as_pecas_seguem_elas_e_nao_as_palavras(self):
+        ef = SimpleNamespace(cena_db=-20.0, cena_antes=0.0, abre=1.0, papel=1.0, peca_db=-20.0, peca_antes=0.0, intervalo=1.2)
+        P = SimpleNamespace(pd=SimpleNamespace(som=SimpleNamespace(efeitos=ef, voz_no_mix=1.0), quadro=SimpleNamespace(amostragem=1000)))
+        pal = [{"t": 2.0, "chave": True}]
+        with unittest.mock.patch.object(efeitos, "_som", return_value=np.ones(5, dtype=np.float32)), \
+                unittest.mock.patch.object(efeitos, "gerar_papel", return_value=np.zeros((10, 2), dtype=np.float32)), \
+                unittest.mock.patch.object(efeitos, "inicio_das_cenas", return_value={1: 0.0}), \
+                unittest.mock.patch.object(efeitos, "saida", side_effect=lambda P, t: t):
+            _, pecas = efeitos.aplicar(P, [], np.zeros((6000, 2), dtype=np.float32), (np.full(6000, 0.1, dtype=np.float32), pal, [1.0, 1.5, 3.0]))
+        self.assertEqual(pecas, [1.0, 3.0])
+
     def test_papel_real_estereo_entra_no_efeito_de_cena(self):
         ef = SimpleNamespace(cena_db=-20.0, cena_antes=0.0, abre=1.0, papel=1.0, peca_db=-20.0, peca_antes=0.0, intervalo=1.2)
         P = SimpleNamespace(pd=SimpleNamespace(som=SimpleNamespace(efeitos=ef, voz_no_mix=1.0), quadro=SimpleNamespace(amostragem=1000)))

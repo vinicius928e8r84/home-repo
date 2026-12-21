@@ -4,6 +4,7 @@ import math
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from scripts.video.montar import previa
 from scripts.video import log_etapas
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, rodar
 from scripts.video.montar.paralelo import quantos_clipes
@@ -64,7 +65,7 @@ def _chave(P, bloco, quadros, ass):
     de, ate = quadros
     segs = [[p["arq"].name, p["n"], velocidade_em(P, p["t"]), round(saida(P, p["t"]) * fps - de, 3)] for p in bloco]
     corpo = [segs, ate - de, list(c.final_video), list(c.cor), fps, P.pd.quadro.largura, P.pd.quadro.altura,
-             _ass_do_bloco(ass, de, ate, fps), _codigo()]
+             _ass_do_bloco(ass, de, ate, fps), _escala(P), _codigo()]
     return hashlib.sha1(json.dumps(corpo, sort_keys=True).encode()).hexdigest()[:20]
 
 
@@ -82,12 +83,16 @@ def _filtros(P, bloco, de):
     return tempo_da(P, bloco), chaves_das_pecas(P, bloco, de)
 
 
+def _escala(P):
+    return previa.escala(P)
+
+
 def _codificar(P, bloco, quadros, arq):
     fps, (de, ate) = P.pd.quadro.fps, quadros
     tempo, chaves = _filtros(P, bloco, de / fps)
     lista = arq.with_suffix(".txt")
     lista.write_text("".join(f"file '{p['arq']}'\n" for p in bloco), encoding="utf-8")
-    filtro = (f"[0:v]{tempo},fps={fps},ass=legendas.ass:fontsdir={FONTES},trim=start={(de - 0.5) / fps:.6f},"
+    filtro = (f"[0:v]{tempo},fps={fps},ass=legendas.ass:fontsdir={FONTES}{_escala(P)},trim=start={(de - 0.5) / fps:.6f},"
               "setpts=PTS-STARTPTS[v]")
     tmp = arq.with_suffix(".tmp.mp4")
     cmd = FF + ["-y", "-f", "concat", "-safe", "0", "-i", str(lista), "-filter_complex", filtro, "-map", "[v]", "-an", "-frames:v", str(ate - de)] + final_video(P.pd) + chaves
@@ -110,7 +115,7 @@ def _audio(P, pasta):
 
 
 def final_por_blocos(P, usar, total, destino):
-    pasta = P.trab / "final-blocos"
+    pasta = previa.pasta_dos_blocos(P)
     pasta.mkdir(parents=True, exist_ok=True)
     ass = (P.trab / "legendas.ass").read_text(encoding="utf-8")
     blocos = _blocos(P, usar)

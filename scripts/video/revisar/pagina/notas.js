@@ -60,7 +60,12 @@ function desfazer() {
   avisarMudanca();
 }
 
+function fechada(nota) {
+  return Boolean(nota.medida) && nota.veredito !== 'errado';
+}
+
 function conta(nota) {
+  if (fechada(nota)) return false;
   if (nota.ia) return nota.veredito === 'ok';
   if (nota.de) return nota.veredito === 'errado';
   return true;
@@ -73,6 +78,7 @@ function decidir(id, veredito) {
 
 R.notas = {
   todas: () => lista,
+  fechada,
   contam: () => lista.filter(conta),
   decidir,
   achar,

@@ -1,15 +1,27 @@
 import json
 from pathlib import Path
 
-from scripts.video.montar.base import norm
+from scripts.video.montar.base import caminho_de, norm
 
 CENAS_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "cenas"
 
 
+def _json_da_cena(cena):
+    for f in sorted(CENAS_DO_MAPA.glob("*.json")):
+        if int(cena) in [int(c) for c in json.loads(f.read_text(encoding="utf-8")).get("cenas", [])]:
+            return f
+    return None
+
+
 def rotulos(P, cena):
-    arquivo = (P.cenas[cena].get("mapa") or {}).get("arquivo")
+    mapa = P.cenas[cena].get("mapa")
+    if not mapa:
+        return set()
+    arquivo = mapa.get("arquivo")
     fonte = CENAS_DO_MAPA / f"{Path(arquivo).stem}.json" if arquivo else None
     if fonte is None or not fonte.exists():
+        fonte = _json_da_cena(cena)
+    if fonte is None:
         return set()
     fracas = set(P.pd.legenda.fracas)
     palavras = {norm(w) for s in json.loads(fonte.read_text(encoding="utf-8")).get("passos", []) for p in s.get("pecas", [])
@@ -28,3 +40,41 @@ def marcar(P, pal):
         if w["chave"]:
             vistos.add(chave)
     return sum(w["chave"] for w in pal)
+
+
+def _da_ancora(ancora, mapa, entrada):
+    de, ate, clipe, *propria = ancora
+    v = float(propria[0] if propria else mapa.get("velocidade", 1.0))
+    return de + (entrada - clipe) * v if clipe - 1e-6 <= entrada <= clipe + (ate - de) / v + 1e-6 else None
+
+
+def _no_corte(P, segs, par):
+    cena, hora = par
+    fps = P.pd.quadro.fps
+    for t in (t for t in P.trechos if t["cena"] == cena and t["inicio"] <= hora <= t["fim"]):
+        for p in (p for p in segs if p["k"] == t["i"] and p["f0"] / fps <= hora < (p["f0"] + p["n"]) / fps):
+            return p["t"] + hora - p["f0"] / fps
+    return None
+
+
+def horas_da_cena(P, cena):
+    mapa = P.cenas[cena].get("mapa") or {}
+    if not mapa.get("entradas"):
+        return []
+    horas = set()
+    for entrada in json.loads(caminho_de(P.raiz, mapa["entradas"]).read_text(encoding="utf-8")):
+        entrada = entrada["v71"] if isinstance(entrada, dict) else entrada
+        horas.update(round(h, 3) for h in (_da_ancora(a, mapa, entrada) for a in mapa["ancoras"]) if h is not None)
+    return sorted(horas)
+
+
+def entradas_no_trecho(P, s):
+    fps = P.pd.quadro.fps
+    de, ate = s["f0"] / fps, (s["f0"] + s["n"]) / fps
+    return [s["t"] + h - de for h in horas_da_cena(P, s["cena"]) if de <= h < ate]
+
+
+def entradas_do_mapa(P, segs):
+    pares = sorted({(h, cena) for cena in P.cenas for h in horas_da_cena(P, cena)})
+    cortes = (_no_corte(P, segs, (cena, h)) for h, cena in pares)
+    return [c for c in cortes if c is not None]
