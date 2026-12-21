@@ -29,7 +29,7 @@ def resumo(saida, codigo, log):
         return f"experimentais: o conferir caiu com código {codigo} sem relatório ({fim[0][:200] if fim else 'log vazio'})"
 
 
-def avisar_o_chief(video, texto, log):
+def avisar_o_chief(video, texto, log=sys.stderr):
     feito = subprocess.run([sys.executable, str(CREW), "tell", "chief", f"{Path(video).name}: {texto}"], capture_output=True, text=True, check=False)
     if feito.returncode:
         log.write(f"não consegui avisar o chief: {feito.stderr.strip()}\n")
@@ -39,6 +39,8 @@ def conferir_e_guardar(video, raiz, pasta):
     destinos = {ext: pasta / f"{NOME}.{ext}" for ext in ("json", "md")}
     provisorios = {ext: caminho.with_name(caminho.name + ".andamento") for ext, caminho in destinos.items()}
     arquivo_do_log = pasta / f"{NOME}.log"
+    for velho in destinos.values():
+        velho.unlink(missing_ok=True)
     with open(arquivo_do_log, "a", encoding="utf-8") as log:
         feito = subprocess.run(comando_do_conferir(video, raiz, provisorios["json"], provisorios["md"]), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)
         for ext, caminho in provisorios.items():
@@ -56,6 +58,7 @@ def rodar(video, raiz="."):
         try:
             fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            avisar_o_chief(video, "experimentais: já havia uma rodada, esta foi pulada")
             return 0
         return conferir_e_guardar(video, raiz, pasta)
 

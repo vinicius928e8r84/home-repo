@@ -47,12 +47,19 @@ class RodadaDasExperimentais(unittest.TestCase):
         self.assertIn("caiu com código 2", self.avisos[0])
         self.assertFalse((self.pasta / "conferir-experimentais.json").exists())
 
+    def test_json_da_rodada_anterior_nao_vale_quando_o_conferir_cai(self):
+        self.pasta.mkdir(parents=True)
+        (self.pasta / "conferir-experimentais.json").write_text(json.dumps({"itens": [{"estado": "ok"}]}), encoding="utf-8")
+        self.rodar(lambda c, **kw: SimpleNamespace(returncode=2))
+        self.assertIn("caiu com código 2", self.avisos[0])
+        self.assertFalse((self.pasta / "conferir-experimentais.json").exists())
+
     def test_dois_entregar_seguidos_nao_rodam_juntos_e_o_log_so_cresce(self):
         self.pasta.mkdir(parents=True)
         with open(self.pasta / "conferir-experimentais.lock", "w") as trava:
             fcntl.flock(trava, fcntl.LOCK_EX)
             self.assertEqual(self.rodar(conferir_que_grava(["ok"])), 0)
-        self.assertEqual(self.avisos, [])
+        self.assertIn("já havia uma rodada", self.avisos[0])
         self.assertFalse((self.pasta / "conferir-experimentais.json").exists())
         (self.pasta / "conferir-experimentais.log").write_text("antes\\n", encoding="utf-8")
         self.rodar(conferir_que_grava(["ok"], 0))
