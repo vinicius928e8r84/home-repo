@@ -88,14 +88,6 @@ class CursorDoMouse(unittest.TestCase):
         self.assertEqual(achar_cursor(_mapa(), cur), [])
         self.assertEqual(achar_cursor(_mapa(10, 10), cur), [])
 
-    def test_mutante_o_cursor_perto_da_posicao_anterior_acha_o_mesmo_e_perdido_volta_a_busca_inteira(self):
-        from scripts.video.montar.cursor import achar_cursor
-        cur = _pd().mapa.cursor
-        img = _por_cursor(_mapa(), 120, 80, cur.forma)
-        self.assertEqual(achar_cursor(img, cur, [110, 70, 124, 90]), [[120, 80, 134, 100]])
-        self.assertEqual(achar_cursor(img, cur, [300, 200, 314, 220]), [[120, 80, 134, 100]])
-        self.assertEqual(achar_cursor(_mapa(), cur, [110, 70, 124, 90]), [])
-
     def test_mutante_o_cursor_sai_e_fica_o_fundo(self):
         from scripts.video.montar.cursor import tirar_cursor
         cur = _pd().mapa.cursor
@@ -155,6 +147,9 @@ class RecorteDoDono(unittest.TestCase):
         m = np.random.default_rng(3).random((60, 80)) > 0.45
         self.assertTrue((dono._abrir(m, 2) == ndimage.binary_opening(m, iterations=2)).all())
         self.assertTrue((dono._dilatar(m, 3) == ndimage.binary_dilation(m, iterations=3)).all())
+        for z in (0, -1):
+            self.assertTrue((dono._abrir(m, z) == ndimage.binary_opening(m, iterations=z)).all())
+            self.assertTrue((dono._dilatar(m, z) == ndimage.binary_dilation(m, iterations=z)).all())
         n, rot, areas = dono._rotular(m)
         velho, n_velho = ndimage.label(m)
         self.assertEqual(n, n_velho)
@@ -199,7 +194,20 @@ class RecorteDoDono(unittest.TestCase):
         self.assertEqual(int(np.asarray(im).max()), 150)
         self.assertEqual(int(quadro.max()), 255)
 
+    def test_mutante_dois_cursores_no_quadro_seguinte_saem_os_dois(self):
+        import numpy as np
+        from scripts.video.montar.dono import Dono
+        pd, placa, quadro, caixa = self._cena()
+        d = Dono(pd, placa, caixa, 1.0)
+        _por_cursor(quadro, 213, 210, pd.mapa.cursor.forma)
+        d.camada(quadro)
+        _por_cursor(quadro, 330, 280, pd.mapa.cursor.forma)
+        im, _, _ = d.camada(quadro)
+        self.assertEqual(int(np.asarray(im).max()), 150)
+
     def test_mutante_com_zoom_o_dono_cresce_preso_ao_canto_de_baixo(self):
+        import numpy as np
+        from PIL import Image
         from scripts.video.montar.dono import Dono
         from scripts.video.montar.geo import destino
         pd, placa, quadro, caixa = self._cena()
@@ -209,9 +217,11 @@ class RecorteDoDono(unittest.TestCase):
         escala = (X1 - X0) / 150
         inteiro, canto = (round(350 * escala), round(250 * escala)), (round(X0 - 200 * escala), round(Y1 - 250 * escala))
         self.assertEqual(masc.size, im.size)
-        self.assertLess(im.size[0] * im.size[1], inteiro[0] * inteiro[1])
-        self.assertTrue(canto[0] <= onde[0] and canto[1] <= onde[1] and onde[0] + im.size[0] <= canto[0] + inteiro[0] and onde[1] + im.size[1] <= canto[1] + inteiro[1])
-        self.assertEqual(int(masc.getextrema()[1]), 255)
+        self.assertEqual(im.size, inteiro)
+        self.assertEqual(onde, canto)
+        rx0, ry0, rx1, ry1 = d.r
+        antigo = Image.fromarray(quadro[ry0:ry1, rx0:rx1]).resize(inteiro, Image.LANCZOS)
+        self.assertEqual(np.asarray(im).tolist(), np.asarray(antigo).tolist())
         self.assertGreater(escala, 1.0)
 
 

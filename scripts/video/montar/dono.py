@@ -1,5 +1,3 @@
-from math import ceil
-
 import cv2
 import numpy as np
 from PIL import Image, ImageFilter
@@ -14,18 +12,21 @@ def regiao(caixa, alcance, quadro):
     return [max(0, x0 - alcance[0]), max(0, y0 - alcance[1]), quadro.largura, quadro.altura]
 
 
-MARGEM = 3
 cv2.setNumThreads(1)
 CRUZ = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
 ZERO = dict(borderType=cv2.BORDER_CONSTANT, borderValue=0)
 
 
+def _vezes(mascara, vezes):
+    return vezes if vezes >= 1 else sum(mascara.shape)
+
+
 def _dilatar(mascara, vezes):
-    return cv2.dilate(mascara.view(np.uint8), CRUZ, iterations=vezes, **ZERO).view(bool)
+    return cv2.dilate(mascara.view(np.uint8), CRUZ, iterations=_vezes(mascara, vezes), **ZERO).view(bool)
 
 
 def _abrir(mascara, vezes):
-    return _dilatar(cv2.erode(mascara.view(np.uint8), CRUZ, iterations=vezes, **ZERO).view(bool), vezes)
+    return _dilatar(cv2.erode(mascara.view(np.uint8), CRUZ, iterations=_vezes(mascara, vezes), **ZERO).view(bool), vezes)
 
 
 def _rotular(mascara):
@@ -74,7 +75,7 @@ class Dono:
         self.r = rx0, ry0, rx1, ry1 = regiao(caixa, self.m.alcance, q)
         self.placa = placa[ry0:ry1:2, rx0:rx1:2].astype(np.int16)
         self.caixa = [caixa[0] - rx0, caixa[1] - ry0, caixa[2] - rx0, caixa[3] - ry0]
-        self.tamanho, self.onde, self.cursor = None, (rx0, ry0), None
+        self.tamanho, self.onde = None, (rx0, ry0)
         if zoom != 1.0:
             X0, Y0, X1, Y1 = destino(caixa, zoom, q.largura)
             zx, zy = (X1 - X0) / (caixa[2] - caixa[0]), (Y1 - Y0) / (caixa[3] - caixa[1])
@@ -83,15 +84,8 @@ class Dono:
 
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r
-        rec, achados = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor, self.cursor)
-        self.cursor = achados[0] if achados else None
+        rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
         im, masc = Image.fromarray(rec), mascara(rec, self.placa, self.caixa, self.m)
         if not self.tamanho:
             return im, masc, self.onde
-        (L, A), (tw, th) = im.size, self.tamanho
-        sx, sy = tw / L, th / A
-        b = masc.getbbox() or (0, 0, 1, 1)
-        x0, y0, x1, y1 = max(0, int(b[0] * sx) - MARGEM), max(0, int(b[1] * sy) - MARGEM), min(tw, ceil(b[2] * sx) + MARGEM), min(th, ceil(b[3] * sy) + MARGEM)
-        caixa = (x0 / sx, y0 / sy, x1 / sx, y1 / sy)
-        im, masc = im.resize((x1 - x0, y1 - y0), Image.LANCZOS, box=caixa), masc.resize((x1 - x0, y1 - y0), Image.BILINEAR, box=caixa)
-        return im, masc, (self.onde[0] + x0, self.onde[1] + y0)
+        return im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR), self.onde
