@@ -69,6 +69,10 @@ class UmaFontePorCena(unittest.TestCase):
         self.assertEqual(len(uma_fonte.achados_de_uma_fonte(parte(coberturas=[cobertura()]))), 1)
         self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[cobertura(1)])), [])
 
+    def test_cobertura_que_toca_o_video_do_mapa_pronto_da_cena_passa_sem_imagem(self):
+        do_mapa = {k: v for k, v in cobertura().items() if k != "imagem"} | {"do_mapa": True}
+        self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[do_mapa])), [])
+
     def test_cobertura_com_imagem_do_mapa_do_astra_da_propria_cena_passa_e_a_de_outra_pasta_reprova(self):
         propria = {**cobertura(), "imagem": "/x/mapas-estilo-astra/astra-v3/coberturas/cena-2.png"}
         self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[propria])), [])

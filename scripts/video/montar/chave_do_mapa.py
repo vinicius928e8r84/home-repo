@@ -7,10 +7,19 @@ from scripts.video.montar.tempo import no_corte
 CENAS_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "cenas"
 
 
+def _json_da_cena(cena):
+    for f in sorted(CENAS_DO_MAPA.glob("*.json")):
+        if int(cena) in [int(c) for c in json.loads(f.read_text(encoding="utf-8")).get("cenas", [])]:
+            return f
+    return None
+
+
 def rotulos(P, cena):
     arquivo = (P.cenas[cena].get("mapa") or {}).get("arquivo")
     fonte = CENAS_DO_MAPA / f"{Path(arquivo).stem}.json" if arquivo else None
     if fonte is None or not fonte.exists():
+        fonte = _json_da_cena(cena)
+    if fonte is None:
         return set()
     fracas = set(P.pd.legenda.fracas)
     palavras = {norm(w) for s in json.loads(fonte.read_text(encoding="utf-8")).get("passos", []) for p in s.get("pecas", [])

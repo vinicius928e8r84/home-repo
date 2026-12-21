@@ -25,6 +25,8 @@ def _mudancas(P, s):
     ts = []
     if s.get("cob") is not None:
         ts += [e["t"] for e in P.coberturas[s["cob"]]["els"]]
+        if P.coberturas[s["cob"]].get("do_mapa"):
+            ts += [s["t"] + i for i in range(int(s["n"] / P.pd.quadro.fps) + 1)]
     for i in s.get("mot", []):
         ts += _do_motion(P.motions[i])
     return ts

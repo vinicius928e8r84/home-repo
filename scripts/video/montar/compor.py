@@ -133,7 +133,7 @@ def gravar_mapa(P, p, destino_arq):
     t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
     g = _geo(P, t)
     base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
-    apagar = (pintar_de(P, f.video), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
+    apagar = ((), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
     dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0, apagar) if g["dono"] else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
