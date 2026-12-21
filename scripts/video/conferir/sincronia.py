@@ -6,7 +6,7 @@ import wave
 import numpy as np
 
 from scripts.video.conferir import cache
-from scripts.video.conferir.base import LIMITES, TAXA, atraso_do_som, fluxo, mmss, rodar
+from scripts.video.conferir.base import LIMITES, TAXA, fluxo, mmss, rodar
 from scripts.video.conferir.memoria import identidade_da_parte, pasta_do_cache
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.montar.velocidade import velocidade_em
@@ -68,14 +68,21 @@ def janela_do_som(q, vel):
     return s0, d, T0
 
 
+def envelope_da_fonte(c, fonte, s0, d):
+    def fazer():
+        mic, _ = ler_trecho(fonte.mic, s0 - 0.3, s0 + d + 0.3)
+        return envelope(mic).tolist()
+    return cache.lembrar_json(pasta_do_cache(c), identidade_da_fonte(fonte), ("sincronia_mic", s0, d, assinatura_do_modulo()), fazer)
+
+
 def medir_som(c, q, fonte):
     vel = velocidade_em(c.parte, q["t"])
     s0, d, T0 = janela_do_som(q, vel)
     if d < 0.8:
         return None
-    mic, _ = ler_trecho(fonte.mic, s0 - 0.3, s0 + d + 0.3)
+    eo = np.array(envelope_da_fonte(c, fonte, s0, d))
     fim = c.voz()[int((T0 - 0.3) * TAXA):int((T0 + d / vel + 0.3) * TAXA)]
-    eo, ef = envelope(mic), envelope(fim)
+    ef = envelope(fim)
     k = np.arange(int(d / vel * 1000))
     if len(ef) < 300 + len(k) + 200 or len(eo) < int(300 + k[-1] * vel) + 2:
         return None
@@ -111,6 +118,22 @@ def escolha_do_quadro(esperado, io, qo, qs):
     return None
 
 
+def quadros_da_fonte(c, fonte, alvos):
+    pasta, quem = pasta_do_cache(c), identidade_da_fonte(fonte)
+    destinos = [cache.caminho(pasta, "sincronia_quadros", cache.chave(quem, ("sincronia_quadros", a, assinatura_do_modulo())), "npz") for a in alvos] if pasta else []
+    achados = [None] * len(alvos)
+    for i, d in enumerate(destinos):
+        if d.is_file():
+            with np.load(d, allow_pickle=False) as lido:
+                achados[i] = (lido["ids"].tolist(), lido["qs"].astype(np.float32))
+    faltam = [i for i, a in enumerate(achados) if a is None]
+    for i, (ids, qs) in zip(faltam, quadros_dos_pedidos(fonte.video, [((alvos[i] - 4.5) / FPS, 9) for i in faltam]) if faltam else []):
+        achados[i] = (ids, qs)
+        if pasta:
+            cache.gravar_atomico(destinos[i], lambda tmp, ids=ids, qs=qs: cache.salvar_npz(tmp, {"ids": np.array(ids, dtype=np.int64), "qs": qs.astype(np.uint8)}))
+    return achados
+
+
 def medir_imagem(c, q, fonte):
     vel = velocidade_em(c.parte, q["t"])
     N0s = [int(round((q["v0"] + q["n"] / FPS * fr / vel) * FPS)) for fr in (0.25, 0.5, 0.75)]
@@ -119,7 +142,7 @@ def medir_imagem(c, q, fonte):
     esperados = [q["f0"] + (ids[0] / FPS - q["v0"]) * vel * FPS for ids, _ in vistos]
     if not vistos:
         return None
-    da_fonte = quadros_dos_pedidos(fonte.video, [((int(round(e)) - 4.5) / FPS, 9) for e in esperados])
+    da_fonte = quadros_da_fonte(c, fonte, [int(round(e)) for e in esperados])
     dvs = []
     for (_, qs), esperado, (io, qo) in zip(vistos, esperados, da_fonte):
         if len(io) < 5:
@@ -153,26 +176,14 @@ def identidade_da_fonte(fonte):
     return [cache.identidade_do_arquivo(a) if a.is_file() else str(a) for a in (fonte.mic, fonte.video)]
 
 
-def medir_peca(c, q, fonte):
-    som = medir_som(c, q, fonte)
-    if som is None or som[1] < LIMITES["sincronia"]["correlacao_minima"]:
-        return None
-    return {"som": som[0], "corr": som[1], "imagem": medir_imagem(c, q, fonte)}
-
-
-def medir_peca_lembrada(c, q, fonte, atraso):
-    plano = {k: v for k, v in q.items() if k != "k"}
-    dados = ("sincronia_peca", plano, atraso, LIMITES["sincronia"]["correlacao_minima"], assinatura_do_modulo())
-    return cache.lembrar_json(pasta_do_cache(c), identidade_da_fonte(fonte), dados, lambda: medir_peca(c, q, fonte))
-
-
 def medir_pecas(c):
     saida = []
-    atraso = atraso_do_som(c.sonda())
     for q in escolher(c):
-        m = medir_peca_lembrada(c, q, c.parte.fontes[q["fonte"]], atraso)
-        if m is not None:
-            saida.append({"t": q["v0"], "trecho": q["k"] + 1, **m})
+        fonte = c.parte.fontes[q["fonte"]]
+        som = medir_som(c, q, fonte)
+        if som is None or som[1] < LIMITES["sincronia"]["correlacao_minima"]:
+            continue
+        saida.append({"t": q["v0"], "trecho": q["k"] + 1, "som": som[0], "corr": som[1], "imagem": medir_imagem(c, q, fonte)})
     return saida
 
 

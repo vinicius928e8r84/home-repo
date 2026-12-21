@@ -10,121 +10,90 @@ if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import sincronia
 
 
-def peca(k, f0=100, n=90, v0=5.0, **mais):
-    return {"k": k, "t": f0 / 30, "f0": f0, "n": n, "v0": v0, "fonte": "a", **mais}
+TAXA = 48000
+Q = {"k": 0, "t": 10.0, "f0": 300, "n": 180, "v0": 5.0, "v1": 11.0, "zoom": 1.0, "fonte": "a"}
 
 
 @exige_numpy
-class PorPeca(unittest.TestCase):
+class LadoDaFonte(unittest.TestCase):
     def setUp(self):
+        import wave
+
+        import numpy as np
+
+        self.np = np
         self.pasta = tempfile.TemporaryDirectory()
         self.addCleanup(self.pasta.cleanup)
         raiz = Path(self.pasta.name)
-        (raiz / "mic.wav").write_bytes(b"mic")
-        (raiz / "fonte.mp4").write_bytes(b"video")
+        rng = np.random.default_rng(1)
+        env = np.repeat(rng.uniform(0, 1, 40 * 20) ** 3, TAXA // 20)
+        self.mic = (rng.standard_normal(40 * TAXA) * env * 0.3).astype(np.float32)
+        with wave.open(str(raiz / "mic.wav"), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(TAXA)
+            w.writeframes((self.mic * 32767).astype("<i2").tobytes())
+        (raiz / "fonte.mp4").write_bytes(b"x")
         self.fonte = SimpleNamespace(mic=raiz / "mic.wav", video=raiz / "fonte.mp4")
-        self.pecas = [peca(0), peca(1, f0=400, v0=20.0)]
-        self.chamadas = []
-        self.atraso = 0.0
+        self.cache = str(raiz / "cache")
 
-    def c(self, pasta=True):
-        sonda = {"streams": [{"codec_type": "audio", "start_time": str(self.atraso)}]}
-        return SimpleNamespace(op=SimpleNamespace(cache=str(Path(self.pasta.name) / "c") if pasta else ""), sonda=lambda: sonda, parte=SimpleNamespace(fontes={"a": self.fonte}))
+    def final(self, extra_ms):
+        n = int(round((5.0 + extra_ms / 1000) * TAXA))
+        return self.np.concatenate([self.mic[n:], self.np.zeros(n, self.np.float32)])
 
-    def som(self, c, q, fonte):
-        self.chamadas.append(("som", q["f0"]))
-        return (q["f0"] / 100, 0.9 if q["f0"] != 999 else 0.1)
+    def c(self, voz, pasta=True):
+        return SimpleNamespace(op=SimpleNamespace(cache=self.cache if pasta else ""), parte=SimpleNamespace(fontes={"a": self.fonte}), voz=lambda: voz, video=Path(self.pasta.name) / "final.mp4")
 
-    def imagem(self, c, q, fonte):
-        self.chamadas.append(("imagem", q["f0"]))
-        return q["f0"] / 50
+    def som(self, extra_ms, pasta=True):
+        with mock.patch.object(sincronia, "velocidade_em", lambda *_: 1.0):
+            return sincronia.medir_som(self.c(self.final(extra_ms), pasta), Q, self.fonte)
 
-    def medir(self, c):
-        with mock.patch.object(sincronia, "escolher", side_effect=lambda _: self.pecas), mock.patch.object(sincronia, "medir_som", self.som), mock.patch.object(sincronia, "medir_imagem", self.imagem):
-            return sincronia.medir_pecas(c)
+    def test_final_com_o_som_deslocado_na_2a_rodada_reprova_como_sem_cache(self):
+        alinhado = self.som(0)
+        deslocado = self.som(200)
+        self.assertAlmostEqual(alinhado[0], 0, delta=2)
+        self.assertAlmostEqual(deslocado[0], -200, delta=3)
+        self.assertEqual(deslocado, self.som(200, pasta=False))
 
-    def antigo(self, c):
-        saida = []
-        for q in self.pecas:
-            som = self.som(c, q, self.fonte)
-            if som is None or som[1] < sincronia.LIMITES["sincronia"]["correlacao_minima"]:
-                continue
-            saida.append({"t": q["v0"], "trecho": q["k"] + 1, "som": som[0], "corr": som[1], "imagem": self.imagem(c, q, self.fonte)})
-        return saida
+    def test_o_mic_da_fonte_so_e_lido_uma_vez_e_muda_com_o_arquivo(self):
+        with mock.patch.object(sincronia, "ler_trecho", wraps=sincronia.ler_trecho) as ler:
+            self.som(0)
+            self.som(200)
+            self.assertEqual(ler.call_count, 1)
+            self.fonte.mic.write_bytes(self.fonte.mic.read_bytes()[:-2])
+            self.som(0)
+            self.assertEqual(ler.call_count, 2)
 
-    def test_com_e_sem_cache_o_resultado_e_o_do_caminho_antigo(self):
-        esperado = self.antigo(self.c())
-        self.pecas.append(peca(2, f0=999))
-        esperado = self.antigo(self.c())
-        self.assertEqual(len(esperado), 2)
-        for _ in range(2):
-            self.assertEqual(self.medir(self.c()), esperado)
-        self.assertEqual(self.medir(self.c(pasta=False)), esperado)
+    def test_outra_peca_le_o_mic_de_novo(self):
+        with mock.patch.object(sincronia, "ler_trecho", wraps=sincronia.ler_trecho) as ler, mock.patch.object(sincronia, "velocidade_em", lambda *_: 1.0):
+            sincronia.medir_som(self.c(self.final(0)), Q, self.fonte)
+            sincronia.medir_som(self.c(self.final(0)), {**Q, "f0": 330, "v0": 6.0}, self.fonte)
+            self.assertEqual(ler.call_count, 2)
 
-    def test_segunda_rodada_nao_mede_nada(self):
-        self.medir(self.c())
-        self.chamadas.clear()
-        self.medir(self.c())
-        self.assertEqual(self.chamadas, [])
+    def quadros(self, alvos):
+        np = self.np
+        with mock.patch.object(sincronia, "quadros_dos_pedidos", side_effect=lambda v, ps: [(list(range(100, 109)), np.full((9, 2, 2), 7.0, np.float32)) for _ in ps]) as busca:
+            return sincronia.quadros_da_fonte(self.c(None), self.fonte, alvos), busca
 
-    def test_peca_descartada_por_correlacao_baixa_tambem_fica_lembrada(self):
-        self.pecas = [peca(0, f0=999)]
-        self.medir(self.c())
-        self.chamadas.clear()
-        self.assertEqual(self.medir(self.c()), [])
-        self.assertEqual(self.chamadas, [])
+    def test_quadros_da_fonte_vem_do_cache_iguais_e_so_busca_os_que_faltam(self):
+        primeira, busca = self.quadros([300, 500])
+        self.assertEqual(busca.call_count, 1)
+        segunda, busca = self.quadros([300, 500, 700])
+        self.assertEqual(busca.call_args[0][1], [((700 - 4.5) / 30, 9)])
+        for a, b in zip(primeira, segunda):
+            self.assertEqual(a[0], b[0])
+            self.assertTrue(self.np.array_equal(a[1], b[1]))
+        self.assertEqual(segunda[0][1].dtype, self.np.float32)
 
-    def test_so_a_peca_com_chave_nova_e_medida(self):
-        self.medir(self.c())
-        self.chamadas.clear()
-        self.pecas[1] = peca(1, f0=401, v0=20.0)
-        self.medir(self.c())
-        self.assertEqual(self.chamadas, [("som", 401), ("imagem", 401)])
+    def test_quadros_da_fonte_refazem_quando_o_video_da_fonte_muda(self):
+        self.quadros([300])
+        self.fonte.video.write_bytes(b"outro video")
+        _, busca = self.quadros([300])
+        self.assertEqual(busca.call_count, 1)
 
-    def test_cada_parte_da_chave_invalida_a_peca(self):
-        mudancas = {
-            "entrada": lambda: self.pecas.__setitem__(0, peca(0, f0=101)),
-            "saida": lambda: self.pecas.__setitem__(0, peca(0, n=91)),
-            "velocidade": lambda: self.pecas.__setitem__(0, peca(0, vel=1.2)),
-            "posicao no video": lambda: self.pecas.__setitem__(0, peca(0, v0=6.0)),
-            "deslocamento do mux": lambda: setattr(self, "atraso", 0.05),
-            "mic da fonte": lambda: self.fonte.mic.write_bytes(b"outro mic maior"),
-            "video da fonte": lambda: self.fonte.video.write_bytes(b"outro video maior"),
-        }
-        for nome, muda in mudancas.items():
-            with self.subTest(nome):
-                self.medir(self.c())
-                self.chamadas.clear()
-                muda()
-                self.medir(self.c())
-                self.assertTrue(self.chamadas, nome)
-
-    def test_mudar_so_o_numero_do_trecho_reaproveita_a_medida_e_atualiza_o_rotulo(self):
-        self.medir(self.c())
-        self.chamadas.clear()
-        self.pecas = [peca(7), peca(8, f0=400, v0=20.0)]
-        medidas = self.medir(self.c())
-        self.assertEqual(self.chamadas, [])
-        self.assertEqual([m["trecho"] for m in medidas], [8, 9])
-
-    def test_a_chave_nao_usa_os_bytes_do_mp4_final(self):
-        c = self.c()
-        c.video = Path(self.pasta.name) / "final.mp4"
-        c.video.write_bytes(b"v1")
-        self.medir(c)
-        self.chamadas.clear()
-        c.video.write_bytes(b"v2 outra legenda")
-        self.medir(c)
-        self.assertEqual(self.chamadas, [])
-
-    def test_a_correlacao_minima_entra_na_chave(self):
-        self.pecas = [peca(0, f0=999)]
-        self.medir(self.c())
-        self.chamadas.clear()
-        lim = {**sincronia.LIMITES["sincronia"], "correlacao_minima": 0.05}
-        with mock.patch.dict(sincronia.LIMITES, {"sincronia": lim}):
-            self.assertEqual(len(self.medir(self.c())), 1)
-        self.assertTrue(self.chamadas)
+    def test_so_o_video_da_fonte_e_buscado_pelo_cache(self):
+        _, busca = self.quadros([300])
+        self.assertEqual([c[0][0] for c in busca.call_args_list], [self.fonte.video])
 
 
 @exige_numpy
