@@ -35,6 +35,20 @@ def avisar_o_chief(video, texto, log):
         log.write(f"não consegui avisar o chief: {feito.stderr.strip()}\n")
 
 
+def conferir_e_guardar(video, raiz, pasta):
+    destinos = {ext: pasta / f"{NOME}.{ext}" for ext in ("json", "md")}
+    provisorios = {ext: caminho.with_name(caminho.name + ".andamento") for ext, caminho in destinos.items()}
+    arquivo_do_log = pasta / f"{NOME}.log"
+    with open(arquivo_do_log, "a", encoding="utf-8") as log:
+        feito = subprocess.run(comando_do_conferir(video, raiz, provisorios["json"], provisorios["md"]), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)
+        for ext, caminho in provisorios.items():
+            if caminho.is_file():
+                os.replace(caminho, destinos[ext])
+        (pasta / f"{NOME}.codigo").write_text(f"{feito.returncode}\n", encoding="utf-8")
+        avisar_o_chief(video, resumo(destinos["json"], feito.returncode, arquivo_do_log), log)
+    return feito.returncode
+
+
 def rodar(video, raiz="."):
     pasta = pasta_da(video)
     pasta.mkdir(parents=True, exist_ok=True)
@@ -43,17 +57,7 @@ def rodar(video, raiz="."):
             fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 0
-        destinos = {ext: pasta / f"{NOME}.{ext}" for ext in ("json", "md")}
-        provisorios = {ext: caminho.with_name(caminho.name + ".andamento") for ext, caminho in destinos.items()}
-        arquivo_do_log = pasta / f"{NOME}.log"
-        with open(arquivo_do_log, "a", encoding="utf-8") as log:
-            feito = subprocess.run(comando_do_conferir(video, raiz, provisorios["json"], provisorios["md"]), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)
-            for ext, caminho in provisorios.items():
-                if caminho.is_file():
-                    os.replace(caminho, destinos[ext])
-            (pasta / f"{NOME}.codigo").write_text(f"{feito.returncode}\n", encoding="utf-8")
-            avisar_o_chief(video, resumo(destinos["json"], feito.returncode, arquivo_do_log), log)
-        return feito.returncode
+        return conferir_e_guardar(video, raiz, pasta)
 
 
 if __name__ == "__main__":
