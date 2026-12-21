@@ -20,4 +20,6 @@ Só usa ffmpeg com libx264; a imagem e o som vêm só dos originais. Sem IA alé
   nova-versao vK  copia a lista de cortes para <parte>-vK.json (saída própria, `ajustes` e `motions` abertos), sem sobrescrever
   tudo       regras, plano, geo, video, legendas, som, final, lista, folha (para nas regras se houver violação, a não ser com --seguir); ao fim, dispara sozinho o conferir (do repo principal) e o Neon e avisa o chief (--sem-depois-conferir desliga)
 
+  --o-que-muda  (sem comando) lista os clipes e blocos que seriam refeitos e por qual campo mudou a chave; só lê o cache, não renderiza
+
 --raiz é a pasta de trabalho (partes/, trabalho/, folhas/); o padrão é a pasta atual."""
