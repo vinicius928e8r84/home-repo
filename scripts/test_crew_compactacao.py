@@ -12,7 +12,7 @@ from scripts import pi_falso
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SCRIPTS)
 CLI = os.path.join(SCRIPTS, "crew_compactacao.py")
-OPUS, SONNET, FABLE = "claude-bridge/claude-opus-5-5", "claude-bridge/claude-sonnet-5-5", "claude-bridge/claude-fable-5-2"
+OPUS, SONNET, FABLE = "claude-bridge/claude-opus-5-6", "claude-bridge/claude-sonnet-5-5", "claude-bridge/claude-fable-5-2"
 ROTEAMENTO = dict(
     routes=dict(plan=dict(model=OPUS, thinking="medium"), implement=dict(model=SONNET, thinking="high"), review=dict(model=OPUS, thinking="low")),
     on_request=dict(fable=dict(model=FABLE, thinking="medium")),

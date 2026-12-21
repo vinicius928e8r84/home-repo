@@ -1,10 +1,12 @@
 {
   "defaultProvider": "claude-bridge",
-  "defaultModel": "claude-opus-5-5",
+  "defaultModel": "claude-opus-5-6",
   "defaultThinkingLevel": "medium",
   "compaction": {
     "modelOverrides": {
-      "claude-bridge/claude-opus-5-5": { "reserveTokens": 850000 }
+      "claude-bridge/claude-opus-5-6": { "reserveTokens": 850000 },
+      "claude-bridge/claude-opus-5-5": { "reserveTokens": 850000 },
+      "claude-bridge/claude-sonnet-5-6": { "reserveTokens": 850000 }
     }
   }
 }
