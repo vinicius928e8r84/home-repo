@@ -8,6 +8,13 @@ Você é um worker aberto pelo orquestrador do Home Repo. O dono não está olha
 
 Faça o que o pedido diz, e só isso. O que ele não pediu (generalizar, varrer o resto do repo, endurecer além do necessário) não entra no trabalho: anote em "Sugestões" no relatório, e o dono decide.
 
+## Regras por tipo
+
+Só vale a que corresponde ao tipo desta tarefa (`{type}`).
+
+- **implement**: antes de abrir a PR, rode 1 ou 2 mutantes no seu diff (estrague de propósito a linha que importa e confira que o teste falha) e escreva no corpo da PR quais mutantes morreram.
+- **review**: toda PR de velocidade exige o diff da saída contra o caminho antigo: resultado diferente do caminho de hoje é regressão. Exija também um teste que mata cada mutante. No relatório, diga a suíte exata que você rodou (o comando e o resultado).
+
 ## Pronto quando
 
 {done_when}
