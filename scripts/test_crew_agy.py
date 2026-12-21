@@ -1,0 +1,82 @@
+import json
+import os
+import stat
+import types
+import unittest
+
+from scripts import crew_agy
+from scripts.crew_pasta import pasta_temporaria
+from scripts.test_crew import CrewCase
+
+
+class AbreAbaDoAgy(CrewCase):
+
+    def spawn(self, model):
+        args = types.SimpleNamespace(repo="Test", task="job", type=None, model=model, request="do it", request_file=None, done="done",
+                                     context=None, host="local", start_timeout=5, prompt_timeout=10, dry_run=False)
+        return self.crew.cmd_spawn(args)
+
+    def pane_run(self, step, *args):
+        self.herdr.launched[args[2]] = args[3]
+        self.herdr.write_state(args[2], "working", 0)
+        return {}
+
+    def test_agy_model_opens_the_wrapper_with_the_request_in_a_file(self):
+        self.herdr.handlers[("pane", "run")] = self.pane_run
+        result = self.spawn("agy/gemini-4-neon-medium")
+        launched = self.herdr.launched[result["pane"]]
+        self.assertIn("crew_agy.py", launched)
+        self.assertIn("--modelo gemini-4-neon-medium", launched)
+        self.assertNotIn("pi --session-id", launched)
+        pedido = os.path.join(os.path.dirname(result["state_file"]), "pedido.md")
+        self.assertIn("do it", open(pedido, encoding="utf-8").read())
+
+    def test_other_models_still_open_pi(self):
+        result = self.spawn("opus")
+        self.assertIn("pi --session-id", self.herdr.launched[result["pane"]])
+
+
+class RodaOAgy(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = pasta_temporaria(self, "crew-agy-")
+        casa = os.path.join(self.tmp, "casa")
+        os.makedirs(os.path.join(casa, "bin"))
+        self.contador = os.path.join(self.tmp, "n")
+        self.agy = os.path.join(casa, "bin", "agy")
+        self.antes = crew_agy.CASA
+        crew_agy.CASA = casa
+        self.addCleanup(setattr, crew_agy, "CASA", self.antes)
+
+    def ler(self, pasta, nome):
+        with open(os.path.join(pasta, nome), encoding="utf-8") as f:
+            return f.read()
+
+    def roda(self, respostas):
+        corpo = "".join("if [ $n = %d ]; then echo '%s'; fi\n" % (i + 1, r) for i, r in enumerate(respostas))
+        with open(self.agy, "w") as f:
+            f.write("#!/bin/sh\nn=$(($(cat %s 2>/dev/null || echo 0)+1)); echo $n > %s\n%s" % (self.contador, self.contador, corpo))
+        os.chmod(self.agy, os.stat(self.agy).st_mode | stat.S_IEXEC)
+        pasta = os.path.join(self.tmp, "w")
+        os.makedirs(pasta)
+        crew_agy.main(["--estado", os.path.join(pasta, "state.json"), "--pasta", pasta, "--worktree", self.tmp, "--modelo", "m", "--pedido", "p.md"])
+        return pasta
+
+    def test_final_answer_becomes_the_report_and_state_goes_idle(self):
+        pasta = self.roda(['{"type":"result","result":"feito"}'])
+        self.assertEqual(self.ler(pasta, "report.md"), "feito")
+        estado = json.loads(self.ler(pasta, "state.json"))
+        self.assertEqual((estado["state"], estado["turns"]), ("idle", 1))
+        self.assertIn("result", self.ler(pasta, "saida.jsonl"))
+
+    def test_passing_model_error_is_retried(self):
+        pasta = self.roda(['{"type":"result","result":"invalid model selection"}', '{"type":"result","result":"ok"}'])
+        self.assertEqual(self.ler(pasta, "report.md"), "ok")
+
+    def test_no_result_line_still_leaves_a_report(self):
+        pasta = self.roda(['{"type":"x"}'] * 3)
+        self.assertIn("saida.jsonl", self.ler(pasta, "report.md"))
+
+
+if __name__ == "__main__":
+    unittest.main()
