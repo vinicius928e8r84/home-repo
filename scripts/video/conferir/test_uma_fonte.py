@@ -119,7 +119,7 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         lista = [trecho(0, 20, 26, texto="you describe it"), trecho(1, 30, 36, texto="so you describe it again"), trecho(2, 40, 46, texto="then merged now"), trecho(3, 50, 56, texto="the end")]
 
         def crus(**cob):
-            achados = self.achar(com_mapa(coberturas=[{"cena": 2, "de": "You describe", **cob}]), *lista)
+            achados = self.achar(com_mapa(coberturas=[{"cena": 2, "de": "You describe", "imagem": "m.png", **cob}]), *lista)
             return sorted(int(a.split("(trecho ")[1].split(",")[0]) for a in achados)
 
         self.assertEqual(crus(), [])
@@ -130,7 +130,7 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         self.assertEqual(crus(ate="then merged"), [3, 4])
         self.assertEqual(crus(ate="merged now"), [4])
         self.assertEqual(crus(ate="nunca dito"), [2, 3, 4])
-        outra = self.achar(com_mapa(coberturas=[{"cena": 3, "de": "You describe"}]), *lista)
+        outra = self.achar(com_mapa(coberturas=[{"cena": 3, "de": "You describe", "imagem": "m.png"}]), *lista)
         self.assertEqual(len(outra), 4)
 
     def test_mutante_rosto_tela_de_mapa_cena_sem_astra_e_trecho_curto_passam(self):
@@ -177,7 +177,7 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         cfg["ajustes"] = [{"trecho": n, "inicio": i, "muda": {"tela": "mapa"}} for n, i in ((1, 20), (3, 40), (4, 50))]
         achados = uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, "/x"))
         self.assertEqual([a.split(" a tela")[0] for a in achados], ["cena 2: de 0:20.00 a 0:26.00", "cena 2: de 0:50.00 a 0:56.00"])
-        cfg["coberturas"] = [{"cena": 2, "de": "d"}]
+        cfg["coberturas"] = [{"cena": 2, "de": "d", "imagem": "m.png"}]
         achados = uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, "/x"))
         self.assertEqual(len(achados), 1)
 
