@@ -111,6 +111,12 @@ def _opcoes_validas(comando, opcoes):
         raise ErroDeMontagem("--quantos so vale com o comando video")
 
 
+def _e_depois(P, comando, opcoes, saiu):
+    if comando == "tudo" and not saiu and opcoes.get("depois"):
+        _modulo("depois").disparar(P)
+    return saiu
+
+
 def montar(parte, comando, extras=(), opcoes=None):
     opcoes = opcoes or {}
     raiz = Path(opcoes.get("raiz", ".")).resolve()
@@ -134,7 +140,4 @@ def montar(parte, comando, extras=(), opcoes=None):
         return 0
     if comando in _modulo("pre_voo").COMANDOS:
         _modulo("pre_voo").pre_voo(P, opcoes.get("sem_pre_voo"))
-    saiu = executar(P, comando, list(extras), bool(opcoes.get("seguir")))
-    if comando == "tudo" and not saiu and opcoes.get("depois"):
-        _modulo("depois").disparar(P)
-    return saiu
+    return _e_depois(P, comando, opcoes, executar(P, comando, list(extras), bool(opcoes.get("seguir"))))
