@@ -40,10 +40,14 @@ def _legendas_novas(P):
         return (Path(d) / "legendas.ass").read_text(encoding="utf-8")
 
 
-def _campos_do_bloco(P, bloco, quadros, ass, antigo, motivos):
-    campos = [f"{n} clipe(s): {m}" for m, n in Counter(motivos[id(p)] for p in bloco if id(p) in motivos).items()]
+def _legenda_mudou(P, quadros, ass, antigo):
     fps = P.pd.quadro.fps
-    if antigo is not None and _ass_do_bloco(antigo, *quadros, fps) != _ass_do_bloco(ass, *quadros, fps):
+    return antigo is not None and _ass_do_bloco(antigo, *quadros, fps) != _ass_do_bloco(ass, *quadros, fps)
+
+
+def _campos_do_bloco(motivos, legenda_mudou):
+    campos = [f"{n} clipe(s): {m}" for m, n in Counter(motivos).items()]
+    if legenda_mudou:
         campos.append("legenda")
     return campos or ["tempo, velocidade, codificação ou código do bloco (o cache guarda só o hash)"]
 
@@ -73,6 +77,6 @@ def o_que_muda(P):
             dizer(f"  bloco {i} (cena {P.trechos[bloco[0]['k']]['cena']}, {len(bloco)} clipes): igual")
             continue
         refeitos += 1
-        dizer(f"  bloco {i} (cena {P.trechos[bloco[0]['k']]['cena']}, {len(bloco)} clipes): refeito por " + "; ".join(_campos_do_bloco(P, bloco, quadros, ass, antigo, motivos)))
+        dizer(f"  bloco {i} (cena {P.trechos[bloco[0]['k']]['cena']}, {len(bloco)} clipes): refeito por " + "; ".join(_campos_do_bloco([motivos[id(p)] for p in bloco if id(p) in motivos], _legenda_mudou(P, quadros, ass, antigo))))
     dizer(f"blocos: {refeitos} de {len(blocos)} seriam refeitos")
     dizer(f"etapas: legendas {_etapa(P, 'legendas')}, som {_etapa(P, 'som')}")

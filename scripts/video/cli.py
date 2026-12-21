@@ -20,10 +20,10 @@ from scripts.video import (
     registro,
     rodadas,
     roteiro_trava,
+    sessoes_uso,
     voz,
     voz_congelar,
 )
-from scripts.video import sessoes_uso
 from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR

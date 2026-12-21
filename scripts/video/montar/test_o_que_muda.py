@@ -6,7 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts.video.montar import comando, o_que_muda as om
+from scripts.video.montar import comando
+from scripts.video.montar import o_que_muda as om
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.exige_numpy import exige_numpy
 
@@ -30,21 +31,23 @@ class MotivoDoClipe(unittest.TestCase):
 
 class CamposDoBloco(unittest.TestCase):
     P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)))
-    BLOCO, QUADROS = [{}], (0, 300)
 
-    def test_legenda_diferente_dentro_do_bloco_aparece(self):
-        campos = om._campos_do_bloco(self.P, self.BLOCO, self.QUADROS, ASS.replace("dois", "DOIS"), ASS, {})
-        self.assertEqual(campos, ["legenda"])
+    def test_legenda_diferente_dentro_do_bloco_e_detectada_e_igual_ou_sem_antiga_nao(self):
+        mudou = lambda novo, velho: om._legenda_mudou(self.P, (0, 300), novo, velho)
+        self.assertTrue(mudou(ASS.replace("dois", "DOIS"), ASS))
+        self.assertFalse(mudou(ASS, ASS))
+        self.assertFalse(mudou(ASS, None))
 
-    def test_legenda_igual_e_sem_clipe_refeito_cai_no_resto_sem_dizer_legenda(self):
-        campos = om._campos_do_bloco(self.P, self.BLOCO, self.QUADROS, ASS, ASS, {})
+    def test_so_a_legenda_aparece_como_legenda(self):
+        self.assertEqual(om._campos_do_bloco([], True), ["legenda"])
+
+    def test_sem_motivo_e_sem_legenda_cai_no_resto_sem_dizer_legenda(self):
+        campos = om._campos_do_bloco([], False)
         self.assertNotIn("legenda", campos)
         self.assertIn("tempo", campos[0])
 
     def test_clipe_refeito_do_bloco_entra_com_o_motivo(self):
-        bloco = [{}, {}]
-        campos = om._campos_do_bloco(self.P, bloco, self.QUADROS, ASS, ASS, {id(bloco[0]): om.SELO})
-        self.assertEqual(campos, [f"1 clipe(s): {om.SELO}"])
+        self.assertEqual(om._campos_do_bloco([om.SELO, om.SELO], False), [f"2 clipe(s): {om.SELO}"])
 
 
 @exige_numpy
