@@ -1,6 +1,7 @@
 import ast
 import hashlib
 import json
+import subprocess
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from scripts.video.montar.base import caminho_de
 PASTA = Path(__file__).resolve().parent
 RAIZ = "filtro"
 PREFIXO = "scripts.video.montar"
+JA_NO_COMANDO = ("plano", "corte_pausa", "velocidade", "selo")
 
 
 def _importados(nome):
@@ -24,20 +26,20 @@ def _importados(nome):
     return {n for n in achados if (PASTA / f"{n}.py").exists()}
 
 
-def renderizadores(raiz=RAIZ):
+def renderizadores(raiz=RAIZ, sem=()):
     visto, pendentes = set(), [raiz]
     while pendentes:
         nome = pendentes.pop()
         if nome not in visto:
             visto.add(nome)
             pendentes.extend(_importados(nome))
-    return sorted(visto)
+    return sorted(visto - set(sem))
 
 
 @lru_cache(maxsize=None)
-def versao_do_codigo(raiz=RAIZ):
+def versao_do_codigo(raiz=RAIZ, sem=()):
     h = hashlib.sha1()
-    for nome in renderizadores(raiz):
+    for nome in renderizadores(raiz, sem):
         h.update((PASTA / f"{nome}.py").read_bytes())
     return h.hexdigest()
 
@@ -66,11 +68,33 @@ def _visto(arq):
     return [str(arq), s.st_size, int(s.st_mtime)]
 
 
-def selo(P, p):
+@lru_cache(maxsize=None)
+def versao_do_ffmpeg():
+    try:
+        return subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0]
+    except (OSError, IndexError):
+        return "sem-ffmpeg"
+
+
+def _sem_fios(cmd):
+    saida, pular = [], False
+    for a in cmd or []:
+        if pular:
+            pular = False
+        elif a == "-threads":
+            pular = True
+        else:
+            saida.append(a)
+    return saida
+
+
+def selo(P, p, cmd=None, desenha=None):
     c = P.pd.codificacao
-    dados = [versao_do_codigo(), P.pd.quadro, list(c.sem_perda), list(c.cor), [_visto(a) for a in _arquivos_do_clipe(P, p)]]
+    codigo = versao_do_codigo(desenha, JA_NO_COMANDO) if desenha else None
+    dados = [codigo, versao_do_ffmpeg(), _sem_fios(cmd), P.pd.quadro, list(c.sem_perda), list(c.cor), [_visto(a) for a in _arquivos_do_clipe(P, p)]]
     return hashlib.sha1(json.dumps(dados, sort_keys=True, default=vars).encode()).hexdigest()[:8]
 
 
-def com_selo(P, p, arq):
-    return arq.with_name(f"{arq.stem}-{selo(P, p)}{arq.suffix}")
+def com_selo(P, p, clipe):
+    arq, cmd, desenha = clipe
+    return arq.with_name(f"{arq.stem}-{selo(P, p, cmd, desenha)}{arq.suffix}")

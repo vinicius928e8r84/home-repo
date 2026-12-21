@@ -2,6 +2,7 @@ from scripts.video.montar.aceleracao import regra_aceleracao, texto_da_aceleraca
 from scripts.video.montar.base import dizer, mmss
 from scripts.video.montar.fala_final import regras_da_fala, texto_da_fala, total_da_fala
 from scripts.video.montar.cauda import regra_cauda, texto_da_cauda
+from scripts.video.montar import frases_prontas
 from scripts.video.montar.frases import regra_frases
 from scripts.video.montar.parado import regra_parado
 from scripts.video.montar.pecas import regra_pecas
@@ -139,6 +140,7 @@ def regras(P):
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "regras.md").write_text("\n".join(txt), encoding="utf-8")
     (v1, _), (v2, a2, _), (a3_, _, _) = achados
+    frases_prontas.guardar(P, a2)
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     dizer(f"regras: regra 1 (telas) {len(v1)} violacoes; regra 2 (frases) {len(v2)} violacoes e {len(a2)} frases sem gravacao; "
           f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(a3_['recorte'])} recortes por dentro, {len(c3)} comecos curtos e {len(a3)} bordas estendidas "

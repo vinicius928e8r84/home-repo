@@ -35,10 +35,9 @@ def _gravar_um(P, item):
     return f"{arq.name} (trecho {p['k']}, peca {p['j']})"
 
 
-def video(P, de=None, ate=None):
+def _fila(P, de=None, ate=None):
     segs, _ = plano(P)
     geo(P, falar=False)
-    P.clipes_dir.mkdir(parents=True, exist_ok=True)
     fila = []
     for p in segs:
         if de is not None and not na_janela(P, p, de, ate):
@@ -47,7 +46,19 @@ def video(P, de=None, ate=None):
         p["arq"] = arq
         if not arq.exists():
             fila.append((p, arq, cmd))
-    dizer(f"{len(segs)} clipes, {len(fila)} a gravar", flush=True)
+    return segs, fila
+
+
+def quantos(P):
+    segs, fila = _fila(P)
+    dizer(f"{len(fila)} de {len(segs)} clipes a refazer", flush=True)
+    return fila
+
+
+def video(P, de=None, ate=None):
+    P.clipes_dir.mkdir(parents=True, exist_ok=True)
+    segs, fila = _fila(P, de, ate)
+    dizer(f"{len(fila)} de {len(segs)} clipes a refazer", flush=True)
     andamento, trava = Andamento(P, "clipes gravados", len(fila)), threading.Lock()
 
     def gravar(item):
