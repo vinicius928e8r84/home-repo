@@ -100,14 +100,12 @@ def obsoleto(evento, ciclo):
     tipo, fechado = evento["kind"], ciclo.get(evento["worker"], {})
     if tipo == "merged":
         return fechado.get("kind") == "closed"
-    if tipo in PRS_PRONTAS:
-        return (fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
+    if tipo in PRS_PRONTAS | {"pr_orfa"}:
+        return (tipo != "pr_orfa" and fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
     if tipo in ("report_written", "handoff"):
         return fechado.get("kind") == "closed"
     if tipo == "fila_espera":
         return evento["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()}
-    if tipo == "pr_orfa":
-        return pr_encerrada(evento)
     if tipo == "stopped":
         return not evento.get("maquina") and evento.get("cause") in crew.module("crew_retomada_auto").SEM_AVISO_NA_HORA
     if tipo == "atraso_no_lead":
