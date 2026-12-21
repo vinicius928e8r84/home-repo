@@ -24,25 +24,26 @@ def vivos(pasta):
     return [linha for linha in saida.splitlines() if pasta in linha and "ps -eo" not in linha]
 
 
+def esperar(condicao):
+    for _ in range(200):
+        if condicao():
+            return True
+        time.sleep(0.1)
+    return False
+
+
 class Sinal(unittest.TestCase):
     def provar(self, sinal):
         with tempfile.TemporaryDirectory() as pasta:
             marca = os.path.join(pasta, "pronto")
             coordenador = subprocess.Popen([sys.executable, "-c", COORDENADOR, pasta, marca], cwd=RAIZ, env={**os.environ, "PYTHONPATH": str(RAIZ)}, stderr=subprocess.DEVNULL)
             try:
-                for _ in range(200):
-                    if os.path.exists(marca) and Path(marca).read_text():
-                        break
-                    time.sleep(0.1)
-                self.assertTrue(os.path.exists(marca))
+                self.assertTrue(esperar(lambda: os.path.exists(marca) and Path(marca).read_text()))
                 neto = int(Path(marca).read_text())
                 self.assertTrue(vivos(pasta))
                 coordenador.send_signal(sinal)
                 coordenador.wait(timeout=20)
-                for _ in range(50):
-                    if not vivos(pasta):
-                        break
-                    time.sleep(0.1)
+                esperar(lambda: not vivos(pasta))
                 self.assertEqual([], vivos(pasta))
                 self.assertFalse(Path(f"/proc/{neto}").exists() and "sleep" in Path(f"/proc/{neto}/cmdline").read_text())
             finally:
