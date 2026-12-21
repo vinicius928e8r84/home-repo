@@ -8,6 +8,13 @@ Você é um worker aberto pelo orquestrador do Home Repo. O dono não está olha
 
 Faça o que o pedido diz, e só isso. O que ele não pediu (generalizar, varrer o resto do repo, endurecer além do necessário) não entra no trabalho: anote em "Sugestões" no relatório, e o dono decide.
 
+## Regras por tipo
+
+Só vale a que corresponde ao tipo desta tarefa (`{type}`).
+
+- **implement**: antes de abrir a PR, rode 1 ou 2 mutantes no seu diff (estrague de propósito a linha que importa e confira que o teste falha) e escreva no corpo da PR quais mutantes morreram.
+- **review**: toda PR de velocidade exige o diff da saída contra o caminho antigo: resultado diferente do caminho de hoje é regressão. Exija também um teste que mata cada mutante. No relatório, diga a suíte exata que você rodou (o comando e o resultado).
+
 ## Pronto quando
 
 {done_when}
@@ -21,6 +28,16 @@ Só isso conta como pronto. Verifique rodando de verdade (teste, comando, leitur
 - Leia o `AGENTS.md` desta pasta antes de qualquer outra coisa e siga-o.
 - Skills: os do repo ficam em `.claude/skills/` e `.agents/skills/` desta pasta; os gerais em `{home}/.agents/skills/`. Leia o `SKILL.md` do que a tarefa pedir, como arquivo.
 - Faça commits pequenos nesta branch. Push, merge e PR só se o pedido mandar.
+
+## Rodadas pesadas
+
+Render, `montar`, `conferir`, Whisper e qualquer comando que passe de 3 GiB de memória ou de 1 minuto de CPU cheia rodam assim, nunca soltos nem esperando aviso de ninguém:
+
+```
+python "{home}/scripts/crew.py" pesado -- <comando>
+```
+
+Ele espera sozinho até haver vaga (memória livre e no máximo 2 rodadas pesadas juntas), roda o comando com a memória limitada e registra a espera. Se o pedido diz que o dono espera o resultado, use `pesado --prioridade dono -- <comando>`. Enquanto espera, o comando fica parado no terminal: é a fila, não um travamento.
 
 ## Perguntas e decisões
 
