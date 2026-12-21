@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir, regras
-from scripts.video.conferir import medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir import janelas, medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
@@ -32,6 +32,9 @@ class Opcoes:
     fase: str = ""
     pedacos: int = 1
     experimentais: bool = False
+    antes: Optional[str] = None
+    antes_saida: Optional[str] = None
+    janelas: Optional[str] = None
 
 
 def na_rodada_das_experimentais(c):
@@ -116,8 +119,8 @@ def etapa_do_corte(c):
         etapa_do_som_e_da_fala_no_corte(c)
     checar(c, solta_parte.etapa_do_corte, c, trava=solta_parte.TRAVA)
     if c.quer("dono"):
-        checar(c, recorte.conferir_recorte, c, trava=recorte.TRAVA)
-        checar(c, fim_de_take.conferir_fim_de_take, c, trava=fim_de_take.TRAVA)
+        checar(c, janelas.reusar(recorte.conferir_recorte), c, trava=recorte.TRAVA)
+        checar(c, janelas.reusar(fim_de_take.conferir_fim_de_take), c, trava=fim_de_take.TRAVA)
     if c.quer("regras") or c.quer("estilo"):
         im = c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
         if c.parte is not None:
@@ -258,7 +261,7 @@ def texto_do_relatorio(rel, video):
 def gravar(rel, video, destino):
     os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
     with open(destino, "w", encoding="utf-8") as arquivo:
-        json.dump({"video": str(video), "contagem": rel.contagem(), "itens": paralelo_plano.ordenar(rel.itens, GRUPOS)}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
+        json.dump({"video": str(video), "sha": cache.resumo_dos_bytes(video), "contagem": rel.contagem(), "itens": paralelo_plano.ordenar(rel.itens, GRUPOS)}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
         arquivo.write("\n")
 
 
