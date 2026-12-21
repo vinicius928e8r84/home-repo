@@ -20,10 +20,10 @@ from scripts.video import (
     registro,
     rodadas,
     roteiro_trava,
+    sessoes_uso,
     voz,
     voz_congelar,
 )
-from scripts.video import sessoes_uso
 from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
@@ -64,11 +64,12 @@ def construir_parser():
     mon = comandos.add_parser("montar", help="monta uma parte do vídeo a partir da lista de cortes", description=USO_DE_MONTAR,
                               formatter_class=argparse.RawDescriptionHelpFormatter)
     mon.add_argument("parte", help="lista de cortes da parte (JSON), por exemplo partes/parte-1.json")
-    mon.add_argument("etapa", choices=COMANDOS_DE_MONTAR, metavar="comando")
+    mon.add_argument("etapa", nargs="?", choices=COMANDOS_DE_MONTAR, metavar="comando")
     mon.add_argument("extras", nargs="*", help="amostra: A B (segundos da saída); folha: [arquivo] [passo]")
     mon.add_argument("--raiz", default=".", help="pasta de trabalho com partes/, trabalho/ e folhas/ (padrão: a atual)")
     mon.add_argument("--padrao", default=None, help="JSON com valores que trocam os do padrao.json (só as chaves a trocar)")
     mon.add_argument("--quantos", action="store_true", help="com o comando video: diz quantos clipes seriam refeitos e não renderiza nada")
+    mon.add_argument("--o-que-muda", action="store_true", help="sem comando: lista os clipes e blocos que seriam refeitos e por qual campo da chave; só lê, não renderiza")
     mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
     med = comandos.add_parser("medir", help="mede a fala de um trecho (ppm, recomeços, pausas, ênfase, gramática)")
     med.add_argument("arquivos", nargs="+", help="gravação(ões); com várias, as medidas somam os tempos de fala")
@@ -159,7 +160,7 @@ def comando_montar(args):
     from scripts.video.montar.base import ErroDeMontagem
     from scripts.video.montar.comando import montar
     try:
-        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "padrao": args.padrao})
+        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "o_que_muda": args.o_que_muda, "padrao": args.padrao})
     except ErroDeMontagem as erro:
         escrever(str(erro), sys.stderr)
         return 1
