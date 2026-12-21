@@ -7,6 +7,7 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import principal
     from scripts.video.conferir.base import SEM, Relatorio
+    from scripts.video.conferir.test_mutantes import chamadas_do_corte
 
 
 @exige_numpy
@@ -55,3 +56,55 @@ class SemLista(unittest.TestCase):
         c = SimpleNamespace(rel=Relatorio(), quer=lambda g: g == "som")
         principal.sem_lista_de_cortes(c)
         self.assertEqual([i["grupo"] for i in c.rel.itens], ["som"])
+
+
+@exige_numpy
+class RodadaDasExperimentais(unittest.TestCase):
+    def rodar(self, experimentais, trava, experimental):
+        c = SimpleNamespace(op=SimpleNamespace(experimentais=experimentais))
+        fn = mock.Mock(__module__="x", __name__="f", return_value=7)
+        with mock.patch.object(principal.regras, "experimental", return_value=experimental):
+            return principal.checar(c, fn, c, trava=trava), fn.call_count
+
+    def test_no_padrao_so_as_que_bloqueiam_rodam(self):
+        self.assertEqual(self.rodar(False, "t", False), (7, 1))
+        self.assertEqual(self.rodar(False, None, False), (7, 1))
+        self.assertEqual(self.rodar(False, "t", True), (None, 0))
+
+    def test_na_rodada_das_experimentais_so_elas_rodam(self):
+        self.assertEqual(self.rodar(True, "t", True), (7, 1))
+        self.assertEqual(self.rodar(True, "t", False), (None, 0))
+        self.assertEqual(self.rodar(True, None, False), (None, 0))
+
+    def test_sem_opcoes_vale_o_padrao(self):
+        self.assertEqual(principal.checar(SimpleNamespace(), lambda: 1, trava=None), 1)
+
+    def test_o_fim_de_take_so_roda_na_rodada_das_experimentais(self):
+        trava = principal.SO_AVISO[0]
+        self.assertEqual(self.rodar(False, trava, False), (None, 0))
+        self.assertEqual(self.rodar(True, trava, False), (7, 1))
+
+    def test_emenda_so_e_conferida_com_a_lista_o_grupo_regras_e_a_rodada_das_experimentais(self):
+        regras = lambda g: g == "regras"  # noqa: E731
+        with mock.patch.object(principal, "na_rodada_das_experimentais", return_value=True):
+            feitas, c = chamadas_do_corte(regras)
+            feitas["conferir_passadas"].assert_called_once_with(c, "imagem")
+            for quer, parte in ((lambda g: g == "estilo", "lista"), (regras, None)):
+                feitas, _ = chamadas_do_corte(quer, parte)
+                feitas["conferir_passadas"].assert_not_called()
+        feitas, _ = chamadas_do_corte(regras)
+        feitas["conferir_passadas"].assert_not_called()
+
+
+@exige_numpy
+class LeitorDoAprovado(unittest.TestCase):
+    def rodar(self, experimentais):
+        c = SimpleNamespace(rel=Relatorio(), video="v.mp4", op=SimpleNamespace(experimentais=experimentais), quer=lambda g: g == "aprovado")
+        lido = SimpleNamespace(problemas=["fonte que não existe"], falas=[], soltas=[], removidos=lambda: [], ouvidas={})
+        with mock.patch.object(principal.aprovado, "ler", return_value=lido), mock.patch.object(principal.nada_some, "experimental", return_value=True):
+            principal.etapa_do_aprovado(c, SimpleNamespace(aprovado="a.json", threads=1, ouvido=None), {"palavras": []})
+        return [i["estado"] for i in c.rel.itens]
+
+    def test_o_leitor_do_aprovado_reprova_no_padrao_e_nao_roda_nas_experimentais(self):
+        self.assertEqual(self.rodar(False)[0], "falha")
+        self.assertNotIn("falha", self.rodar(True))

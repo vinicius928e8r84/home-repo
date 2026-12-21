@@ -8,6 +8,7 @@ from scripts.video.conferir.cortes import trechos_no_video
 
 NOME = "fim de take: o dono não vira o rosto nem relaxa antes da emenda (aviso, não trava)"
 GRUPO = "dono"
+TRAVA = "fim-de-take"
 SEM_ROSTO = {"tipo": "nenhum", "caixa": None}
 
 

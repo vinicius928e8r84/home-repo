@@ -202,13 +202,6 @@ class MutantesDasTravas(unittest.TestCase):
         feitas, _ = chamadas_do_corte(lambda g: g == "fala", parte=None)
         feitas["conferir_aceleracao"].assert_not_called()
 
-    def emenda_so_e_conferida_com_a_lista_e_o_grupo_regras(self):
-        feitas, c = chamadas_do_corte(lambda g: g == "regras")
-        feitas["conferir_passadas"].assert_called_once_with(c, "imagem")
-        for quer, parte in ((lambda g: g == "estilo", "lista"), (lambda g: g == "regras", None)):
-            feitas, _ = chamadas_do_corte(quer, parte)
-            feitas["conferir_passadas"].assert_not_called()
-
     def test_mutante_bloco_trocado_fora_da_pausa_ou_com_volume_sala_e_rosto_diferentes(self):
         self.assertEqual(passada.julgar_emenda(test_passada.medir()), [])
         for opcoes in ({"pausa": 60}, {"volume": 3.5}, {"sala": (-50.0, -40.0)}):
@@ -219,7 +212,6 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(len(passada_imagem.julgar_rosto(rosto, (rosto[0], rosto[1], rosto[2] * 1.3))), 1)
         self.outra_gravacao_depois_do_ponto_e_troca_de_passada()
         self.rosto_do_lado_e_a_mediana_dos_quadros_e_nao_o_primeiro()
-        self.emenda_so_e_conferida_com_a_lista_e_o_grupo_regras()
         self.trava_experimental_nao_muda_o_codigo_de_saida_e_diz_que_reprovaria()
         self.rodar_todos(test_passada.Passadas, test_passada.Enquadramento, test_passada.NoRelatorio)
 
