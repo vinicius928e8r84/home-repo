@@ -36,6 +36,12 @@ class AbreAbaDoAgy(CrewCase):
         self.assertIn("pi --session-id", self.herdr.launched[result["pane"]])
 
 
+    def test_an_agy_pane_is_not_flagged_as_a_lost_pi(self):
+        self.add_worker(agent="agy", model="agy/gemini-helium-medium")
+        self.watch()
+        self.assertNotIn("not_pi", [e["kind"] for e in self.events()])
+
+
 class RodaOAgy(unittest.TestCase):
 
     def setUp(self):
@@ -66,7 +72,7 @@ class RodaOAgy(unittest.TestCase):
         pasta = self.roda(['{"event":"result","result":{"response":"feito"}}'])
         self.assertEqual(self.ler(pasta, "report.md"), "feito")
         estado = json.loads(self.ler(pasta, "state.json"))
-        self.assertEqual((estado["state"], estado["turns"]), ("idle", 1))
+        self.assertEqual((estado["state"], estado["turns"], estado["pid"]), ("idle", 1, None))
         self.assertIn("result", self.ler(pasta, "saida.jsonl"))
 
     def test_passing_model_error_is_retried(self):

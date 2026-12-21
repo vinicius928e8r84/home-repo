@@ -504,7 +504,7 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
     state, agent = worker_view(meta)
     seen = file_state(meta.get("state_file", ""))
     snap = dict(state=state, turns=seen.get("turns", 0), report=os.path.exists(meta["report"]), merged=False, stalled=False,
-                agent=agent, not_pi=bool(agent and agent != "pi"))
+                agent=agent, not_pi=bool(agent and agent != "pi" and not module("crew_agy").eh_agy(meta["model"])))
     snap["cause"] = None if state == "gone" or meta.get("host") else module("crew_causa").da_parada(seen)
     before = file_state(os.path.join(STATE, meta["name"], "watch.json"))
     snap["had_turn"] = bool(snap["turns"] or before.get("turns") or before.get("had_turn"))

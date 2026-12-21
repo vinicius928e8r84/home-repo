@@ -58,8 +58,8 @@ def gravar(caminho, texto):
     os.replace(temp, caminho)
 
 
-def estado(caminho, nome, turnos, **extra):
-    gravar(caminho, json.dumps(dict(state=nome, turns=turnos, at=agora(), beat=agora(), pid=os.getpid(), outcome=None, **extra)))
+def estado(caminho, nome, turnos, pid=None):
+    gravar(caminho, json.dumps(dict(state=nome, turns=turnos, at=agora(), beat=agora(), pid=pid, outcome=None)))
 
 
 def linha_result(linha):
@@ -80,7 +80,7 @@ def uma_vez(args, saida):
         saida.flush()
         print(linha.rstrip()[:300], flush=True)
         final = linha_result(linha) or final
-        estado(args.estado, "working", 0)
+        estado(args.estado, "working", 0, os.getpid())
     proc.wait()
     return final
 
@@ -91,7 +91,7 @@ def texto_do_relatorio(final):
 
 
 def rodar(args):
-    estado(args.estado, "working", 0)
+    estado(args.estado, "working", 0, os.getpid())
     final = None
     with open(os.path.join(args.pasta, "saida.jsonl"), "a", encoding="utf-8") as saida:
         for _ in range(TENTATIVAS):
