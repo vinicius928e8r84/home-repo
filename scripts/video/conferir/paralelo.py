@@ -20,6 +20,8 @@ def argumentos_base(args, cache):
     for flag, valor in pares:
         if valor:
             base += [flag, valor]
+    if getattr(args, "experimentais", False):
+        base.append("--experimentais")
     return base
 
 

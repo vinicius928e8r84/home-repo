@@ -52,7 +52,7 @@ class ChaveRelativa(unittest.TestCase):
         return {"k": 0, "fonte": "f", "f0": 100, "n": 60, "t": 30.0 + d, "zoom": 1.0, "cob": 0}
 
     def _P(self, d):
-        pd = SimpleNamespace(revelacao=SimpleNamespace(duracao=0.4), mapa={"fundo": [0, 0, 0]}, zoom=SimpleNamespace(cobertura_z0=1.0, cobertura_avanco=0.1, rodape=0))
+        pd = SimpleNamespace(revelacao=SimpleNamespace(duracao=0.4), mapa=SimpleNamespace(fundo=[0, 0, 0]), zoom=SimpleNamespace(cobertura_z0=1.0, cobertura_avanco=0.1, rodape=0))
         cob = {"a": 29.0 + d, "b": 35.0 + d, "els": [{"t": 31.0 + d}]}
         return SimpleNamespace(trechos=[{"inicio": 1.0, "fim": 9.0}], fontes={"f": SimpleNamespace(video="v.mp4")}, pd=pd, clipes_dir=Path("c"), coberturas=[cob])
 
@@ -61,7 +61,7 @@ class ChaveRelativa(unittest.TestCase):
         from scripts.video.montar import compor
 
         def chave(d):
-            with mock.patch.object(compor, "_geo", return_value={"nota": 1}), mock.patch.object(compor, "_mapa_da_cena", return_value=None), mock.patch.object(compor, "_com_camada", return_value=False), \
+            with mock.patch.object(compor, "_geo", return_value={"nota": 1, "dono": None}), mock.patch.object(compor, "_mapa_da_cena", return_value=None), mock.patch.object(compor, "_com_camada", return_value=False), \
                     mock.patch.object(compor, "pintar_de", return_value=[]), mock.patch.object(compor, "_revelados", return_value=[{"t": 31.0 + d, "caixa": [1, 2, 3, 4]}]):
                 return compor.chave_do_mapa(self._P(d), self._p(d))
 

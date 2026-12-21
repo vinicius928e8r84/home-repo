@@ -45,6 +45,18 @@ def objetos(mascara, ligacao):
     return novo[rot], [(slice(int(y), int(y + h)), slice(int(x), int(x + w))) for x, y, w, h in estat[1:, :4]]
 
 
+def caixas(mascara, ligacao):
+    n, rot, estat, _ = cv2.connectedComponentsWithStats(bits(mascara), connectivity=ligacao)
+    if n < 2:
+        return []
+    achadas = []
+    for i in range(1, n):
+        x, y, w, h = (int(v) for v in estat[i, :4])
+        primeiro = x + int(np.argmax(rot[y, x:x + w] == i))
+        achadas.append((y, primeiro, slice(y, y + h), slice(x, x + w)))
+    return [(a, b) for _, _, a, b in sorted(achadas, key=lambda t: t[:2])]
+
+
 def lisos(s):
     cheio = np.pad(s, 1, mode="symmetric")
     h, l = s.shape
