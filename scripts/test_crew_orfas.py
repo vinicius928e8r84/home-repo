@@ -2,7 +2,7 @@ import json
 import os
 import unittest
 
-from scripts.test_crew_vigia import VigiaCase, pr, verde_sem_registro
+from scripts.test_crew_vigia import VigiaCase, verde_sem_registro
 
 
 class SemPrPelaBranch(VigiaCase):

@@ -27,7 +27,7 @@ def tem_pr_na_branch(meta):
 
 def commit_mais_antigo(meta):
     try:
-        saida = subprocess.run(crew.git_argv(meta) + ["log", "%s..%s" % (meta["base"], meta["branch"]), "--format=%ct"], capture_output=True,
+        saida = subprocess.run(crew.git_argv(meta) + ["log", meta["base"] + ".." + meta["branch"], "--format=%ct"], capture_output=True,
                                text=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -62,7 +62,7 @@ def rodada():
             avisados.add(meta["name"])
     novas = {}
     for pr in orfas():
-        chave = "%s#%d" % (pr["repo"], pr["number"])
+        chave = f"{pr['repo']}#{pr['number']}"
         antes = desde.get(chave, dict(t=agora, avisada=False))
         if not antes["avisada"] and agora - antes["t"] >= ORFA_AVISO_MIN * 60:
             crew.emit("pr_orfa", "PR #%d" % pr["number"], repo=pr["repo"], number=pr["number"], head=pr["head"], title=pr["title"], estado=pr["estado"])
