@@ -10,7 +10,7 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     import numpy as np
 
-    from scripts.video.conferir import ouvir, palavras_da_fonte as pf
+    from scripts.video.conferir import ouvir, palavras_da_fonte as pf, vocabulario_da_fonte as vocabulario
 
 FPS = 30
 
@@ -156,6 +156,11 @@ class DitasPelaFonte(unittest.TestCase):
                 mock.patch.object(pf.transcricao, "transcrever", transcrever or mock.Mock(return_value=[])) as t:
             return pf.ditas_pela_fonte(self.P, self.wav, self.pasta.name, motor), t, motor
 
+    def test_palavras_da_fonte_passam_pelo_vocabulario(self):
+        self.mapeadas[0][1]["palavra"] = "breaks"
+        (ditas, _), _, _ = self.ditas()
+        self.assertEqual(ditas[0]["palavra"], "brakes")
+
     def test_tudo_casando_nao_chama_o_whisper_nem_carrega_o_modelo(self):
         (ditas, contagem), t, motor = self.ditas()
         self.assertEqual([d["palavra"] for d in ditas], ["um", "dois"])
@@ -166,23 +171,35 @@ class DitasPelaFonte(unittest.TestCase):
     def test_peca_que_nao_casa_vai_para_o_whisper_so_ela(self):
         self.final[int(5.5 * 16000):] = ruido(5.5, 42, 16000)
         gravar(self.wav, self.final, 16000)
-        whisper = mock.Mock(return_value=[{"inicio": 6.1, "fim": 6.4, "palavra": "tres", "certeza": 0.5}])
+        whisper = mock.Mock(return_value=[{"inicio": 0.6, "fim": 0.9, "palavra": "tres", "certeza": 0.5}])
         (ditas, contagem), t, motor = self.ditas(whisper)
         self.assertEqual(contagem, {"casaram": 1, "whisper": 1, "sem_medida": 0})
         self.assertEqual([d["palavra"] for d in ditas], ["um", "tres"])
         self.assertEqual(t.call_count, 1)
         self.assertEqual(t.call_args.args[0], "motor")
-        self.assertEqual(t.call_args.args[2], 5.5)
+        self.assertEqual(t.call_args.args[2], 0.0)
+        self.assertEqual([(d["inicio"], d["fim"]) for d in ditas][1], (6.1, 6.4))
         with wave.open(t.call_args.args[1]) as w:
-            self.assertEqual(w.getnframes(), 5 * 16000)
+            self.assertEqual(w.getnframes(), 6 * 16000)
 
     def test_final_truncado_manda_a_peca_que_passa_do_fim_ao_whisper(self):
         gravar(self.wav, self.final[:int(7 * 16000)], 16000)
-        whisper = mock.Mock(return_value=[{"inicio": 6.1, "fim": 6.4, "palavra": "tres", "certeza": 0.5}])
+        whisper = mock.Mock(return_value=[{"inicio": 0.6, "fim": 0.9, "palavra": "tres", "certeza": 0.5}])
         (ditas, contagem), t, _ = self.ditas(whisper)
         self.assertEqual(contagem, {"casaram": 1, "whisper": 1, "sem_medida": 1})
         self.assertEqual([d["palavra"] for d in ditas], ["um", "tres"])
         t.assert_called_once()
+
+    def test_varias_pecas_vao_ao_whisper_numa_chamada_so_e_os_tempos_voltam(self):
+        self.pecas = [peca(0, 90, 150, 0.0), peca(1, 90, 150, 6.0), peca(1, 90, 150, 13.0)]
+        self.mapeadas = [(i, {"inicio": 1.0 + 6.5 * i, "fim": 1.5 + 6.5 * i, "palavra": "x", "certeza": 0.9}) for i in range(3)]
+        self.final = np.concatenate([self.final[:int(5.5 * 16000)], ruido(6.5, 3, 16000), ruido(5.5, 4, 16000)])
+        gravar(self.wav, np.concatenate([self.final, np.zeros(2 * 16000, np.float32)]), 16000)
+        whisper = mock.Mock(return_value=[{"inicio": 0.5, "fim": 0.8, "palavra": "a", "certeza": 1}, {"inicio": 7.0, "fim": 7.3, "palavra": "b", "certeza": 1}])
+        (ditas, contagem), t, _ = self.ditas(whisper)
+        self.assertEqual(t.call_count, 1)
+        self.assertEqual(contagem["whisper"], 2)
+        self.assertEqual([(d["palavra"], d["inicio"]) for d in ditas if d["palavra"] in ("a", "b")], [("a", 6.5), ("b", 14.0)])
 
     def test_sem_palavras_na_fonte_volta_para_o_caminho_antigo(self):
         with mock.patch.object(pf, "pecas_no_video", return_value=self.pecas), mock.patch.object(pf, "palavras_mapeadas", side_effect=FileNotFoundError):
@@ -218,6 +235,12 @@ class OuvirPelaFonte(unittest.TestCase):
         whisper_antigo.assert_called_once()
         whisper.assert_not_called()
         carregar.assert_not_called()
+
+    def test_as_pecas_que_caem_usam_o_modelo_em_int8_para_caber_em_3_gb(self):
+        _, _, _, fonte = self.ouvir("parte", return_value=(list(self.FONTE), self.CONTAGEM))
+        with mock.patch.object(ouvir.transcricao, "carregar_modelo") as carregar:
+            fonte.call_args.args[3]()
+        carregar.assert_called_once_with(2, "int8")
 
     def test_fonte_indisponivel_cai_no_whisper_do_final_inteiro(self):
         feito, whisper, carregar, _ = self.ouvir("parte", return_value=None)
@@ -265,3 +288,34 @@ class TextoDoRelatorio(unittest.TestCase):
 
     def test_sem_a_fonte_o_texto_continua_o_de_antes(self):
         self.assertIn("achadas na transcrição dele", self.texto({}))
+
+
+@exige_numpy
+class VocabularioDaFonte(unittest.TestCase):
+    FORMAS = {"brakes", "codebase", "afk", "the"}
+
+    def palavras(self, *textos):
+        return [{"inicio": i * 0.5, "fim": i * 0.5 + 0.4, "palavra": t, "certeza": 0.8} for i, t in enumerate(textos)]
+
+    def test_breaks_vira_brakes_e_code_base_vira_codebase(self):
+        feito = vocabulario.com_vocabulario(self.palavras("the", "breaks", "code", "base"), self.FORMAS)
+        self.assertEqual([(d["palavra"], d["inicio"], d["fim"]) for d in feito], [("the", 0.0, 0.4), ("brakes", 0.5, 0.9), ("codebase", 1.0, 1.9)])
+
+    def test_palavra_do_vocabulario_ou_desconhecida_fica_como_esta(self):
+        feito = vocabulario.com_vocabulario(self.palavras("brakes", "cat", "act"), self.FORMAS)
+        self.assertEqual([d["palavra"] for d in feito], ["brakes", "cat", "act"])
+        feito = vocabulario.com_vocabulario(self.palavras("act"), {"cat", "act"})
+        self.assertEqual(feito[0]["palavra"], "act")
+
+    def test_palavras_distantes_nao_se_juntam(self):
+        feito = vocabulario.com_vocabulario([{"inicio": 0, "fim": 0.4, "palavra": "code", "certeza": 1}, {"inicio": 2, "fim": 2.4, "palavra": "base", "certeza": 1}], self.FORMAS)
+        self.assertEqual(len(feito), 2)
+
+    def test_o_vocabulario_vem_do_prompt_do_whisper_e_do_roteiro(self):
+        with mock.patch.object(vocabulario, "frases_do_roteiro", return_value=[(1, "t", "Check the Codebase now.")]):
+            formas = vocabulario.formas_do_vocabulario(None)
+        self.assertLessEqual({"brakes", "codebase", "afk"}, formas)
+
+    def test_roteiro_ilegivel_deixa_so_o_vocabulario_do_whisper(self):
+        with mock.patch.object(vocabulario, "frases_do_roteiro", side_effect=KeyError("x")):
+            self.assertIn("brakes", vocabulario.formas_do_vocabulario(None))

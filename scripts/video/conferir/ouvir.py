@@ -24,7 +24,7 @@ def ouvir_o_video(video, mapa, threads, fontes=("", None)):
             wav = audio.extrair(str(video), os.path.join(pasta, "voz.wav"), 0, (0.0, None))
             if atraso > 0:
                 adiar_wav(wav, atraso)
-            achou = palavras_da_fonte.ditas_pela_fonte(parte, wav, pasta, lambda: transcricao.carregar_modelo(threads)) if parte is not None else None
+            achou = palavras_da_fonte.ditas_pela_fonte(parte, wav, pasta, lambda: transcricao.carregar_modelo(threads, "int8")) if parte is not None else None
             ditas, contagem = achou or (None, None)
             if ditas is None and pasta_de_trechos:
                 ditas, _ = transcricao_trechos.transcrever_em_trechos(transcricao.carregar_modelo(threads), wav, pasta_de_trechos, pasta)

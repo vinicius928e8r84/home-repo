@@ -8,6 +8,7 @@ from scripts.video import transcricao, transcricao_trechos
 from scripts.video.conferir import sincronia
 from scripts.video.conferir.base import LIMITES
 from scripts.video.conferir.cortes import pecas_no_video
+from scripts.video.conferir.vocabulario_da_fonte import com_vocabulario, formas_do_vocabulario
 from scripts.video.montar.fala_final import fluxo
 from scripts.video.montar.velocidade import saida, velocidade_em
 
@@ -18,6 +19,7 @@ MARGEM_MS = 300
 FOLGA_MS = 200
 CURTA_S = 0.8
 COLADA_S = 0.05
+SILENCIO_S = 1.0
 BORDA_S = 0.5
 BORDA_MIN = 0.5
 BORDA_VARIA_DB = 3.0
@@ -119,11 +121,25 @@ def ditas_pela_fonte(P, wav, pasta, carregar_motor):
         return None
     voz = transcricao.ler_wav(wav)
     caem, contagem = pecas_que_caem(P, pecas, mapeadas, voz)
-    ditas = [p for i, p in mapeadas if i not in caem]
-    motor = None
-    for ini, fim in trechos_a_refazer(pecas, caem):
-        motor = motor or carregar_motor()
-        parcial = os.path.join(pasta, f"peca-{int(ini * 1000)}.wav")
-        transcricao_trechos.gravar_wav(parcial, voz[int(ini * TAXA):int(fim * TAXA)])
-        ditas += transcricao.transcrever(motor, parcial, ini)
+    ditas = com_vocabulario([p for i, p in mapeadas if i not in caem], formas_do_vocabulario(P))
+    trechos = trechos_a_refazer(pecas, caem)
+    if trechos:
+        ditas += transcrever_juntos(carregar_motor(), voz, trechos, os.path.join(pasta, "pecas.wav"))
     return sorted(ditas, key=lambda p: p["inicio"]), contagem
+
+
+def transcrever_juntos(motor, voz, trechos, caminho):
+    pedacos, inicios, atual = [], [], 0.0
+    silencio = np.zeros(int(SILENCIO_S * TAXA), np.float32)
+    for ini, fim in trechos:
+        x = voz[int(ini * TAXA):int(fim * TAXA)]
+        inicios.append((atual, atual + len(x) / TAXA, ini))
+        pedacos += [x, silencio]
+        atual += len(x) / TAXA + SILENCIO_S
+    transcricao_trechos.gravar_wav(caminho, np.concatenate(pedacos))
+    ditas = []
+    for p in transcricao.transcrever(motor, caminho, 0.0):
+        meio = (p["inicio"] + p["fim"]) / 2
+        de, ate, ini = next(((d, a, i) for d, a, i in inicios if meio < a + SILENCIO_S / 2), inicios[-1])
+        ditas.append({**p, "inicio": round(p["inicio"] - de + ini, 3), "fim": round(p["fim"] - de + ini, 3)})
+    return ditas
