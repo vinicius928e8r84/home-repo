@@ -7,11 +7,18 @@ from fractions import Fraction
 
 HZ = 48000
 JANELA = HZ // 50
-RUIDO = 0.005
+PISO = 3e-4
+RELATIVO = 0.2
 
 
 def extrair(arquivo, *opcoes):
     return subprocess.check_output(["ffmpeg", "-v", "error", "-xerror", "-copyts", "-i", arquivo, *opcoes, "-"])
+
+
+def exibicao(arquivo):
+    campos = "stream=width,height,sample_aspect_ratio,display_aspect_ratio,pix_fmt,color_space,color_range:stream_side_data"
+    bruto = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", campos, "-of", "json", arquivo])
+    return json.loads(bruto)["streams"]
 
 
 def pacotes(arquivo):
@@ -68,9 +75,14 @@ def trecho(som, inicio, fim):
     return saida
 
 
+def rms(x):
+    import numpy as np
+    return np.sqrt((x ** 2).reshape(-1, JANELA * 2).mean(axis=1))
+
+
 def janelas_de_audio(a, b, blocos, duracao):
     import numpy as np
-    total = int(duracao * HZ) // JANELA + 1
+    total = -(-int(duracao * HZ) // JANELA)
     mudadas = np.zeros(total, dtype=bool)
     delta, pos = 0, 0
     marcos = [(int(i * HZ) // JANELA, int(f * HZ) // JANELA, d) for i, f, d in blocos]
@@ -80,8 +92,9 @@ def janelas_de_audio(a, b, blocos, duracao):
             if ultima > primeira:
                 s = primeira * JANELA
                 n = (ultima - primeira) * JANELA
-                dif = trecho(b, s, s + n) - trecho(a, s + round(desl * HZ), s + n + round(desl * HZ))
-                mudadas[primeira:ultima] = np.sqrt((dif ** 2).reshape(-1, JANELA * 2).mean(axis=1)) > RUIDO
+                velho = trecho(a, s + round(desl * HZ), s + n + round(desl * HZ))
+                novo = trecho(b, s, s + n)
+                mudadas[primeira:ultima] = rms(novo - velho) > np.maximum(RELATIVO * np.maximum(rms(novo), rms(velho)), PISO)
         pos = max(pos, min(fim, total))
         delta = delta if d is None else d
     return mudadas
@@ -101,13 +114,21 @@ def em_intervalos(mudadas):
 def comparar(arq_a, arq_b):
     a, b = pacotes(arq_a), pacotes(arq_b)
     blocos = blocos_de_video(a, b)
-    duracao = float(b[-1][1])
+    som_a, som_b = decodificar(arq_a), decodificar(arq_b)
+    fim_a, fim_b = float(a[-1][1]), float(b[-1][1])
+    duracao = max(fim_b, len(som_b) / HZ)
     mudadas_video = [(float(i), float(f)) for i, f, d in blocos if d is None]
-    audio = em_intervalos(janelas_de_audio(decodificar(arq_a), decodificar(arq_b), blocos, duracao))
+    mudou_exibicao = exibicao(arq_a) != exibicao(arq_b)
+    if mudou_exibicao:
+        mudadas_video = [(0.0, fim_b)]
+    removido = [[round(fim_b, 3), round(fim_a, 3)]] if fim_a > fim_b else []
+    audio = em_intervalos(janelas_de_audio(som_a, som_b, blocos, max(duracao, len(som_a) / HZ)))
     return {
         "duracao": round(duracao, 3),
         "video_mudado": [[round(i, 3), round(f, 3)] for i, f in mudadas_video],
         "video_deslocado": [[round(float(i), 3), round(float(f), 3), round(float(d), 3)] for i, f, d in blocos if d],
+        "video_removido_no_fim": removido,
+        "exibicao_mudou": mudou_exibicao,
         "audio_mudado": audio,
     }
 
@@ -120,6 +141,8 @@ def resumo(r):
         f"vídeo mudado: {len(r['video_mudado'])} trechos, {soma(r['video_mudado']):.2f} s",
         f"áudio mudado: {len(r['audio_mudado'])} trechos, {soma(r['audio_mudado']):.2f} s",
         f"vídeo deslocado no tempo: {len(r['video_deslocado'])} trechos",
+        f"vídeo cortado do fim de A: {soma(r['video_removido_no_fim']):.2f} s",
+        f"rotação, proporção ou formato do vídeo mudou: {'sim' if r['exibicao_mudou'] else 'não'}",
     ] + [f"  {i:.2f}–{f:.2f} s (áudio)" for i, f in r["audio_mudado"][:20]])
 
 
