@@ -29,8 +29,8 @@ TELAS = {"camera": {"zoom": "quadro"}, "mapa": {"zoom": "dono"}, "mapa cheio": {
 EDICAO = Path("/home/factory/edicao-padrao")
 
 
-def trecho(i, inicio, fim, tela="terminal", cena=2, texto=""):
-    return {"i": i, "cena": cena, "inicio": inicio, "fim": fim, "tela": tela, "texto": texto}
+def trecho(i, inicio, fim, tela="terminal", **resto):
+    return {"i": i, "cena": 2, "inicio": inicio, "fim": fim, "tela": tela, "texto": "", **resto}
 
 
 def com_mapa(ancoras=(), coberturas=()):
