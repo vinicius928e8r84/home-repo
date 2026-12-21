@@ -12,6 +12,7 @@ from scripts.video import (
     folhas,
     folhas_imagem,
     inventario,
+    log_etapas,
     medir,
     portao,
     pronto,
@@ -254,6 +255,11 @@ COMANDOS = {
 
 
 def main(argv):
+    with log_etapas.medindo(argv):
+        return executar(argv)
+
+
+def executar(argv):
     os.nice(19)
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
