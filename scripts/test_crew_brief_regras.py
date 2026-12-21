@@ -16,7 +16,7 @@ class BriefRegrasPorTipo(unittest.TestCase):
 
     def test_review_manda_diff_da_saida_teste_por_mutante_e_a_suite(self):
         texto = self.brief("review")
-        self.assertIn("exige o diff da saída contra o caminho antigo", texto)
+        self.assertIn("toda PR de velocidade exige o diff da saída contra o caminho antigo", texto)
         self.assertIn("resultado diferente do caminho de hoje é regressão", texto)
         self.assertIn("um teste que mata cada mutante", texto)
         self.assertIn("a suíte exata que você rodou", texto)
