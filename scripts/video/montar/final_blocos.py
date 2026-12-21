@@ -1,26 +1,32 @@
 import hashlib
 import json
 import math
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from scripts.video.montar import previa
 from scripts.video import log_etapas
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, rodar
+from scripts.video.montar.paralelo import quantos_clipes
 from scripts.video.montar.imagem import quantos_quadros
 from scripts.video.montar.velocidade import saida, velocidade_em
 
 FONTES = Path(__file__).resolve().parent.parent / "fontes-tipo"
 
 
-def _cenas(P, usar):
-    blocos = []
+SEGUNDOS_MAXIMOS = 8
+
+
+def _blocos(P, usar):
+    blocos, k = [], None
     for p in usar:
-        cena = P.trechos[p["k"]]["cena"]
-        if blocos and blocos[-1][0] == cena:
-            blocos[-1][1].append(p)
+        longo = blocos and saida(P, p["t"]) - saida(P, blocos[-1][0]["t"]) >= SEGUNDOS_MAXIMOS
+        if blocos and p["k"] == k and not longo:
+            blocos[-1].append(p)
         else:
-            blocos.append((cena, [p]))
-    return [b for _, b in blocos]
+            blocos.append([p])
+        k = p["k"]
+    return blocos
 
 
 def _quadro(P, t):
@@ -112,20 +118,20 @@ def final_por_blocos(P, usar, total, destino):
     pasta = previa.pasta_dos_blocos(P)
     pasta.mkdir(parents=True, exist_ok=True)
     ass = (P.trab / "legendas.ass").read_text(encoding="utf-8")
-    blocos = _cenas(P, usar)
+    blocos = _blocos(P, usar)
     limites = _limites(P, blocos, total)
-    feitos, reusados, arqs = 0, 0, []
-    for bloco, quadros in zip(blocos, limites):
-        arq = pasta / f"{_chave(P, bloco, quadros, ass)}.mp4"
-        arqs.append(arq)
-        if arq.exists():
-            reusados += 1
-            continue
-        _codificar(P, bloco, quadros, arq)
-        feitos += 1
-    log_etapas.anotar(refeitos=feitos)
-    dizer(f"final por blocos: {len(blocos)} cenas, {feitos} codificadas, {reusados} reaproveitadas", flush=True)
-    audio, lista = _audio(P, pasta), pasta / "junta.txt"
+    arqs = [pasta / f"{_chave(P, b, q, ass)}.mp4" for b, q in zip(blocos, limites)]
+    fila = list({a: (b, q, a) for b, q, a in zip(blocos, limites, arqs) if not a.exists()}.values())
+    c = P.pd.codificacao
+    simultaneos = quantos_clipes(c.fios_final, c.memoria_clipe_mb)
+    log_etapas.anotar(refeitos=len(fila))
+    dizer(f"final por blocos: {len(blocos)} blocos, {len(fila)} a codificar ({simultaneos} por vez), {len(blocos) - len(fila)} reaproveitados", flush=True)
+    with ThreadPoolExecutor(1) as som, ThreadPoolExecutor(simultaneos) as ex:
+        audio = som.submit(_audio, P, pasta)
+        for f in [ex.submit(_codificar, P, *item) for item in fila]:
+            f.result()
+        audio = audio.result()
+    lista = pasta / "junta.txt"
     lista.write_text("".join(f"file '{a}'\n" for a in arqs), encoding="utf-8")
     cmd = FF + ["-y", "-f", "concat", "-safe", "0", "-i", str(lista), "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c", "copy",
                 "-movflags", "+faststart", "-t", f"{saida(P, total):.3f}", str(destino)]

@@ -24,6 +24,8 @@ def filtro_da(P, p):
 def _clipe_de_cobertura(P, p):
     z, rv = P.pd.zoom, P.pd.revelacao
     chave = json.dumps([chave_relativa.janela(P.coberturas[p["cob"]], p["t"]), p["n"], z.cobertura_z0, z.cobertura_avanco, rv.duracao, z.rodape], sort_keys=True)
+    if P.coberturas[p["cob"]].get("do_mapa"):
+        chave += json.dumps([p["f0"], p["fonte"], P.cenas[p["cena"]]["mapa"]])
     return P.clipes_dir / f"cob-{hashlib.sha1(chave.encode()).hexdigest()[:16]}.mp4", None, "cobertura"
 
 

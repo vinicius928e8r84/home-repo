@@ -174,7 +174,7 @@ class RecorteDoDono(unittest.TestCase):
         import numpy as np
         from scripts.video.montar.dono import Dono
         pd, placa, quadro, caixa = self._cena()
-        im, masc, onde = Dono(pd, placa, caixa, 1.0).camada(quadro)
+        im, masc, onde = Dono(pd, (placa, caixa), 1.0).camada(quadro)
         self.assertEqual((onde, im.size), ((50, 50), (350, 250)))
         m = np.asarray(masc)
         self.assertEqual(int(m[190, 140]), 255)
@@ -190,7 +190,7 @@ class RecorteDoDono(unittest.TestCase):
         pd, placa, quadro, caixa = self._cena()
         _por_cursor(quadro, 213, 210, pd.mapa.cursor.forma)
         self.assertEqual(int(quadro.max()), 255)
-        im, _, _ = Dono(pd, placa, caixa, 1.0).camada(quadro)
+        im, _, _ = Dono(pd, (placa, caixa), 1.0).camada(quadro)
         self.assertEqual(int(np.asarray(im).max()), 150)
         self.assertEqual(int(quadro.max()), 255)
 
@@ -198,7 +198,7 @@ class RecorteDoDono(unittest.TestCase):
         import numpy as np
         from scripts.video.montar.dono import Dono
         pd, placa, quadro, caixa = self._cena()
-        d = Dono(pd, placa, caixa, 1.0)
+        d = Dono(pd, (placa, caixa), 1.0)
         _por_cursor(quadro, 213, 210, pd.mapa.cursor.forma)
         d.camada(quadro)
         _por_cursor(quadro, 330, 280, pd.mapa.cursor.forma)
@@ -211,7 +211,7 @@ class RecorteDoDono(unittest.TestCase):
         from scripts.video.montar.dono import Dono
         from scripts.video.montar.geo import destino
         pd, placa, quadro, caixa = self._cena()
-        d = Dono(pd, placa, caixa, 1.12)
+        d = Dono(pd, (placa, caixa), 1.12)
         im, masc, onde = d.camada(quadro)
         X0, _, X1, Y1 = destino(caixa, 1.12, 400)
         escala = (X1 - X0) / 150

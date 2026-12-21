@@ -2,6 +2,7 @@ import numpy as np
 
 from scripts.video.conferir.base import LIMITES, indice, limiar_de_fala, mmss
 from scripts.video.conferir.cortes import trechos_no_video, trocas_de_cena
+from scripts.video.montar.plano import piso_da_folga
 
 PASSO = 0.005
 
@@ -79,8 +80,9 @@ def medir_bordas(c):
             curtos.append(curto)
         elif comeco_com_tom_de_sala(tr, pre):
             comecos.append(comeco_com_tom_de_sala(tr, pre))
-        if not tr["continua"] and v[1] < folga - tol:
-            violacoes.append(f"{_linha(tr, v)}; pedido {folga:.2f} s depois")
+        piso = piso_da_folga(P, P.trechos[tr["k"]])
+        if not tr["continua"] and v[1] < piso - tol:
+            violacoes.append(f"{_linha(tr, v)}; pedido {piso:.2f} s depois")
         elif not tr["continua"] and folga_de_tom_de_sala(tr, folga):
             salas.append(folga_de_tom_de_sala(tr, folga))
         violacoes += [f"corte de pausa em {mmss(t)} (trecho {tr['num']}): {s:.2f} s de silêncio, pedido {folga + pre:.2f} s"

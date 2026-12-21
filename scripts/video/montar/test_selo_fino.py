@@ -104,6 +104,10 @@ class TestSeloPorTipoDeClipe(unittest.TestCase):
                     self.assertNotEqual(antes, _selo_de(self.P, geo), nome)
 
 
+def _mais(valor):
+    return [_mais(v) if isinstance(v, list) else v + 1 for v in valor]
+
+
 @exige_numpy
 class TestChaveSoComOQueOClipeUsa(unittest.TestCase):
     def setUp(self):
@@ -118,7 +122,7 @@ class TestChaveSoComOQueOClipeUsa(unittest.TestCase):
 
     def test_cada_campo_do_mapa_muda_a_chave_de_quem_o_usa(self):
         for campo, valor in vars(self.P.pd.mapa).items():
-            novo = "outro" if isinstance(valor, str) else [v + 1 for v in valor] if isinstance(valor, list) else valor + 1 if not hasattr(valor, "__dict__") else SimpleNamespace(**dict(vars(valor), claro=valor.claro + 1))
+            novo = "outro" if isinstance(valor, str) else _mais(valor) if isinstance(valor, list) else valor + 1 if not hasattr(valor, "__dict__") else SimpleNamespace(**dict(vars(valor), claro=valor.claro + 1))
             sem_dono = campo in SO_DO_DONO
             self.assertNotEqual(self._chave(COM_DONO), self._chave(COM_DONO, campo, novo), campo)
             self.assertEqual(self._chave(SEM_DONO) == self._chave(SEM_DONO, campo, novo), sem_dono, campo)
