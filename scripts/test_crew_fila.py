@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import time
 import types
 from unittest import mock
 
@@ -329,6 +330,24 @@ class QuandoHaFilaOVigiaFechaOOcioso(FilaCase):
         self.fila_sem_folga()
         self.watch()
         self.assertEqual(self.fechados(), [])
+
+    def pr_do_worker(self, branch, state="OPEN"):
+        with open(os.path.join(self.state, "prs.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(t=time.time(), prs=dict(Test=[dict(number=7, branch=branch, head="abc", title="t", state=state, estado="espera revisão")])), f)
+
+    def test_com_pr_aberta_fica_mesmo_ocioso_ha_muito(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/job")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), [])
+
+    def test_pr_ja_mesclada_ou_de_outra_branch_nao_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/outra")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), ["velho"])
 
     def test_sem_relatorio_fica(self):
         self.add_worker(name="sem", pane="w4:p1", state="idle", turns=3, at=utc_minutes_ago(300))
