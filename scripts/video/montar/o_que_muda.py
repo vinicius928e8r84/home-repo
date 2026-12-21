@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import re
 import tempfile
 from collections import Counter
@@ -8,14 +9,16 @@ from pathlib import Path
 from scripts.video.montar import pular
 from scripts.video.montar.ass import legendas
 from scripts.video.montar.base import dizer
+from scripts.video.montar.compor import e_de_mapa
 from scripts.video.montar.filtro import _clipe_de
 from scripts.video.montar.final_blocos import _ass_do_bloco, _cenas, _chave, _limites
-from scripts.video.montar.geo import geo
+from scripts.video.montar.geo import chave_do_trecho
 from scripts.video.montar.plano import plano
 from scripts.video.montar.selo import com_selo
 
 FONTE = re.compile(r"(.+-\d{6}-\d{4})-[0-9a-f]{10}")
 CHAVE_DE = {"mapa": "mapa (geo, tempo, mapa pronto ou estilo)", "cob": "cobertura (imagem, caixas ou tempo)", "mot": "motion (desenho ou tempo)"}
+GEO = "geo ainda não calculado (o clipe de mapa só pode ser comparado depois do geo)"
 SELO = "selo (código que desenha, ffmpeg ou arquivo de origem)"
 
 
@@ -52,24 +55,32 @@ def _campos_do_bloco(motivos, legenda_mudou):
     return campos or ["tempo, velocidade, codificação ou código do bloco (o cache guarda só o hash)"]
 
 
+def _geo_so_lendo(P):
+    g = json.loads(P.geo_arq.read_text()) if P.geo_arq.exists() else {}
+    P._geo = g
+    return [t["i"] for t in P.trechos if P.telas[t["tela"]].get("zoom") == "dono" and chave_do_trecho(P, t) not in g]
+
+
 def _etapa(P, nome):
     selo = P.trab / f"{nome}.chave"
     return "em dia" if selo.exists() and selo.read_text(encoding="utf-8") == pular.chave(P, nome) else "seria refeita"
 
 
 def o_que_muda(P):
+    sem_geo = _geo_so_lendo(P)
     segs, total = plano(P)
-    geo(P, falar=False)
     cache = {a.name for a in P.clipes_dir.iterdir()} if P.clipes_dir.is_dir() else set()
     motivos = {}
     for p in segs:
         clipe = _clipe_de(P, p)
         p["arq"] = com_selo(P, p, clipe)
         if p["arq"].name not in cache:
-            motivos[id(p)] = _motivo_do_clipe(clipe[0].stem, cache)
+            motivos[id(p)] = GEO if p["k"] in sem_geo and e_de_mapa(P, p) else _motivo_do_clipe(clipe[0].stem, cache)
     ass, velho = _legendas_novas(P), P.trab / "legendas.ass"
     antigo = velho.read_text(encoding="utf-8") if velho.exists() else None
     dizer(f"o que muda em {P.nome} (só leitura: nada foi gravado em {P.trab})")
+    if sem_geo:
+        dizer(f"geo seria calculado: {len(sem_geo)} trecho(s) (nada foi calculado nem gravado)")
     dizer(f"clipes: {len(motivos)} de {len(segs)} seriam refeitos" + "".join(f"\n  {n} por {m}" for m, n in Counter(motivos.values()).most_common()))
     blocos, refeitos = _cenas(P, segs), 0
     for i, (bloco, quadros) in enumerate(zip(blocos, _limites(P, blocos, total)), 1):

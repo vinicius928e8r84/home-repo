@@ -78,12 +78,13 @@ class Relatorio(unittest.TestCase):
             (trab / "clipes").mkdir()
             (trab / "final-blocos").mkdir()
             (trab / "clipes" / "mapa-0123456789abcdef-11111111.mp4").touch()
-            P = SimpleNamespace(nome="p", trab=trab, clipes_dir=trab / "clipes", trechos=[{"cena": 1}], pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)))
+            P = SimpleNamespace(nome="p", trab=trab, clipes_dir=trab / "clipes", trechos=[{"cena": 1, "i": 0, "tela": "t"}], telas={"t": {}}, geo_arq=trab / "geo.json",
+                                pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)))
             seg = {"k": 0}
             antes = sorted(trab.rglob("*"))
-            with mock.patch.multiple(om, plano=mock.Mock(return_value=([seg], 10)), geo=mock.DEFAULT, _legendas_novas=mock.Mock(return_value=ASS), _cenas=mock.Mock(return_value=[[seg]]),
+            with mock.patch.multiple(om, plano=mock.Mock(return_value=([seg], 10)), _legendas_novas=mock.Mock(return_value=ASS), _cenas=mock.Mock(return_value=[[seg]]),
                                      _limites=mock.Mock(return_value=[(0, 300)]), _chave=mock.Mock(return_value="k1"), _clipe_de=mock.Mock(return_value=(Path("mapa-0123456789abcdef.mp4"), None, "compor")),
-                                     com_selo=mock.Mock(return_value=Path("mapa-0123456789abcdef-22222222.mp4")), _etapa=mock.Mock(return_value="em dia")):
+                                     com_selo=mock.Mock(return_value=Path("mapa-0123456789abcdef-22222222.mp4")), _etapa=mock.Mock(return_value="em dia"), e_de_mapa=mock.Mock(return_value=False)):
                 saida = io.StringIO()
                 with contextlib.redirect_stdout(saida):
                     om.o_que_muda(P)
@@ -93,6 +94,29 @@ class Relatorio(unittest.TestCase):
         self.assertIn(f"1 por {om.SELO}", texto)
         self.assertIn("bloco 1 (cena 1, 1 clipes): refeito por 1 clipe(s)", texto)
         self.assertIn("blocos: 1 de 1 seriam refeitos", texto)
+
+
+@exige_numpy
+class SemGravar(unittest.TestCase):
+    def test_pasta_sem_geo_json_nao_ganha_arquivo_e_o_relatorio_conta_os_trechos(self):
+        from scripts.video.montar import geo as geo_modulo
+        with tempfile.TemporaryDirectory() as d:
+            trab = Path(d)
+            P = SimpleNamespace(nome="p", trab=trab, clipes_dir=trab / "clipes", trechos=[{"cena": 1, "i": 0, "tela": "t"}], telas={"t": {"zoom": "dono"}}, geo_arq=trab / "geo.json",
+                                pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)))
+            seg = {"k": 0}
+            chave = mock.Mock(return_value="k")
+            with mock.patch.object(geo_modulo, "_entrada", return_value={"dono": None}) as calculo, mock.patch.object(geo_modulo, "chave_do_trecho", chave), mock.patch.multiple(
+                    om, chave_do_trecho=chave, plano=mock.Mock(return_value=([seg], 10)), _legendas_novas=mock.Mock(return_value=ASS), _cenas=mock.Mock(return_value=[[seg]]),
+                    _limites=mock.Mock(return_value=[(0, 300)]), _chave=mock.Mock(return_value="k1"), _clipe_de=mock.Mock(return_value=(Path("mapa-0123456789abcdef.mp4"), None, "compor")),
+                    com_selo=mock.Mock(return_value=Path("mapa-0123456789abcdef-22222222.mp4")), _etapa=mock.Mock(return_value="em dia"), e_de_mapa=mock.Mock(return_value=True)):
+                saida = io.StringIO()
+                with contextlib.redirect_stdout(saida):
+                    om.o_que_muda(P)
+            self.assertEqual(sorted(trab.iterdir()), [])
+            calculo.assert_not_called()
+        self.assertIn("geo seria calculado: 1 trecho(s)", saida.getvalue())
+        self.assertIn(f"1 por {om.GEO}", saida.getvalue())
 
 
 if __name__ == "__main__":
