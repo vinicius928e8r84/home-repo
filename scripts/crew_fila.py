@@ -147,6 +147,8 @@ def motivo_da_cota(tipo, liberada, a):
         return None
     cota = crew.module("crew_cota")
     leitura = cota.ler_arquivo()
+    if not leitura and os.path.exists(cota.arquivo()):
+        return "cota ilegível: tudo espera a leitura voltar"
     if not leitura or cota.velha(leitura):
         return None
     if leitura.get("status") == "rejected" and (leitura.get("extra") or {}).get("status") != "allowed":

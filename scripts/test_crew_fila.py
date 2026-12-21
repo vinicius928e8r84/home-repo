@@ -306,6 +306,17 @@ class QuandoACotaEstaPertoDoLimite(FilaCase):
         pedido = types.SimpleNamespace(type="implement", model=None)
         self.assertIn("cota no limite", fila.motivo_da_cota("implement", False, pedido))
 
+    def test_cota_ilegivel_segura_claude_e_libera_outros_provedores(self):
+        fila = self.crew.module("crew_fila")
+        for conteudo in ("{", "{}"):
+            with open(os.path.join(self.state, "_cota.json"), "w", encoding="utf-8") as f:
+                f.write(conteudo)
+            with self.subTest(conteudo=conteudo):
+                claude = types.SimpleNamespace(type="implement", model=None)
+                self.assertIn("ilegível", fila.motivo_da_cota("implement", False, claude))
+                for modelo in ("agy/gemini-3-pro", "openai-codex/gpt-5:high"):
+                    self.assertIsNone(fila.motivo_da_cota("implement", False, types.SimpleNamespace(type="implement", model=modelo)))
+
     def test_cota_do_claude_segura_worker_claude_mesmo_com_modelo_pedido(self):
         self.cota("allowed_warning")
         self.assertTrue(self.spawn(type="implement", model="opus")["queued"])
