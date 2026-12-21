@@ -63,7 +63,7 @@ class TestSelo(unittest.TestCase):
             modulo.versao_do_codigo = original
 
     def test_o_selo_entra_no_nome_do_arquivo(self):
-        arq = com_selo(self.P, self.p, Path("clipes/x.mp4"))
+        arq = com_selo(self.P, self.p, (Path("clipes/x.mp4"), None, None))
         self.assertEqual(arq.name, f"x-{selo(self.P, self.p)}.mp4")
 
     def test_motion_sem_arquivo_proprio_sela_as_imagens_que_le(self):
@@ -176,7 +176,10 @@ class TestQuantos(unittest.TestCase):
         from unittest import mock
 
         from scripts.video.montar import comando
-        with mock.patch.object(comando, "_modulo") as modulo_de:
-            self.assertEqual(comando._despachar(None, "video", [], False, True), 0)
-        modulo_de.return_value.quantos.assert_called_once_with(None)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "p.json").write_text("{}")
+            with mock.patch.object(comando, "_modulo") as modulo_de, mock.patch.object(comando, "exigir_material"):
+                self.assertEqual(comando.montar("p.json", "video", [], {"raiz": d, "quantos": True}), 0)
+        modulo_de.return_value.quantos.assert_called_once()
         modulo_de.return_value.video.assert_not_called()
+        modulo_de.return_value.final.assert_not_called()

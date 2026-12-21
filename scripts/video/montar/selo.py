@@ -95,5 +95,6 @@ def selo(P, p, cmd=None, desenha=None):
     return hashlib.sha1(json.dumps(dados, sort_keys=True, default=vars).encode()).hexdigest()[:8]
 
 
-def com_selo(P, p, arq, cmd=None, desenha=None):
+def com_selo(P, p, clipe):
+    arq, cmd, desenha = clipe
     return arq.with_name(f"{arq.stem}-{selo(P, p, cmd, desenha)}{arq.suffix}")

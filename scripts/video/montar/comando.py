@@ -62,10 +62,7 @@ def _simples(P, comando):
     getattr(_modulo(modulo), funcao)(P)
 
 
-def _despachar(P, comando, extras, seguir, quantos=False):
-    if quantos:
-        _modulo("video").quantos(P)
-        return 0
+def _despachar(P, comando, extras, seguir):
     if comando == "regras":
         return 1 if _modulo("regras").regras(P) and not seguir else 0
     if comando == "plano":
@@ -83,7 +80,7 @@ def _despachar(P, comando, extras, seguir, quantos=False):
     return 0
 
 
-def executar(P, comando, extras, seguir=False, quantos=False):
+def executar(P, comando, extras, seguir=False):
     if comando == "preparar":
         _modulo("preparar").preparar(P)
         return 0
@@ -92,7 +89,7 @@ def executar(P, comando, extras, seguir=False, quantos=False):
         raise ErroDeMontagem(f"rode antes: preparar (faltam {len(falta)} originais, o primeiro e {falta[0]})")
     if comando == "tudo":
         _decisoes(P, seguir)
-    return _despachar(P, comando, extras, seguir, quantos)
+    return _despachar(P, comando, extras, seguir)
 
 
 def exigir_material(P):
@@ -121,4 +118,7 @@ def montar(parte, comando, extras=(), opcoes=None):
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
         exigir_material(P)
-    return executar(P, comando, list(extras), bool(opcoes.get("seguir")), bool(opcoes.get("quantos")))
+    if opcoes.get("quantos"):
+        _modulo("video").quantos(P)
+        return 0
+    return executar(P, comando, list(extras), bool(opcoes.get("seguir")))

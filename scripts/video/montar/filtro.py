@@ -57,5 +57,5 @@ def _clipe_de(P, p):
 
 
 def clipe_de(P, p):
-    arq, cmd, desenha = _clipe_de(P, p)
-    return com_selo(P, p, arq, cmd, desenha), cmd
+    clipe = _clipe_de(P, p)
+    return com_selo(P, p, clipe), clipe[1]
