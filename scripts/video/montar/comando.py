@@ -132,6 +132,8 @@ def montar(parte, comando, extras=(), opcoes=None):
     if opcoes.get("quantos"):
         _modulo("video").quantos(P)
         return 0
+    if comando in _modulo("pre_voo").COMANDOS:
+        _modulo("pre_voo").pre_voo(P, opcoes.get("sem_pre_voo"))
     saiu = executar(P, comando, list(extras), bool(opcoes.get("seguir")))
     if comando == "tudo" and not saiu and opcoes.get("depois"):
         _modulo("depois").disparar(P)
