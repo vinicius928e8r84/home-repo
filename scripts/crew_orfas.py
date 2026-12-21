@@ -36,7 +36,9 @@ def commit_mais_antigo(meta):
 
 
 def codigo_sem_pr(meta, agora):
-    if meta.get("host") or not meta.get("base") or not meta.get("branch"):
+    if meta.get("host") or not meta.get("base") or not meta.get("branch") or crew.module("crew_vigia").pediu_sem_pr(meta):
+        return False
+    if any(e and e["kind"] == "report_written" and e["worker"] == meta["name"] for e in crew.read_events()):
         return False
     primeiro = commit_mais_antigo(meta)
     if primeiro is None or agora - primeiro < CODIGO_SEM_PR_MIN * 60:

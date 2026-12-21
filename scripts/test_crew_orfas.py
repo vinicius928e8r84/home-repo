@@ -58,6 +58,21 @@ class CodigoSemPr(VigiaCase):
         self.rodada(1)
         self.assertEqual(self.avisos_de_codigo(), [])
 
+    def test_review_prova_e_research_parados_nao_avisam(self):
+        for tipo in ("review", "prova", "research"):
+            self.add_worker(name="t-" + tipo, type=tipo, state="idle", pane="w4:p" + tipo)
+        self.commit_ha(31)
+        self.rodada(1)
+        self.assertEqual(self.avisos_de_codigo(), [])
+
+    def test_quem_ja_foi_avisado_do_relatorio_sem_pr_nao_recebe_o_de_codigo(self):
+        self.add_worker(type="implement", state="idle")
+        self.add_events([dict(kind="report_written", worker="t-job")])
+        self.rodada(2)
+        self.commit_ha(31)
+        self.rodada(29)
+        self.assertEqual(self.avisos_de_codigo(), [])
+
     def test_branch_com_pr_nao_avisa(self):
         self.add_worker(state="idle")
         self.commit_ha(90)
