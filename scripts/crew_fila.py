@@ -259,15 +259,21 @@ def decidir(tarefa):
     return escolher(types.SimpleNamespace(**pedido), repo, tarefa["tipo"], tarefa.get("liberada"))
 
 
-def ocioso_ha_muito(meta, com_decisao):
+def com_pr_aberta(meta, prs, erros):
+    return meta.get("repo") in erros or any(pr.get("state") == "OPEN" and pr.get("branch") == meta.get("branch") for pr in prs.get(meta.get("repo"), []))
+
+
+def ocioso_ha_muito(meta, com_decisao, prs, erros):
     visto = crew.file_state(meta["state_file"])
     parado = visto.get("state") == "idle" and crew.minutes_since(visto.get("at")) >= OCIOSO_MINUTOS
-    return parado and os.path.exists(meta["report"]) and meta["name"] not in com_decisao
+    return parado and os.path.exists(meta["report"]) and meta["name"] not in com_decisao and not com_pr_aberta(meta, prs, erros)
 
 
 def fechar_o_mais_antigo():
     com_decisao = {d["worker"] for d in crew.decisions().values() if d.get("status") == "open"}
-    ociosos = [meta for meta in crew.workers() if ocioso_ha_muito(meta, com_decisao)]
+    lido = crew.file_state(crew.module("crew_prs").arquivo())
+    prs, erros = lido.get("prs", {}), lido.get("erros", {})
+    ociosos = [meta for meta in crew.workers() if ocioso_ha_muito(meta, com_decisao, prs, erros)]
     if ociosos:
         antigo = max(ociosos, key=lambda meta: crew.minutes_since(crew.file_state(meta["state_file"])["at"]))
         crew.module("crew_vigia").fechar(antigo["name"], force=True)

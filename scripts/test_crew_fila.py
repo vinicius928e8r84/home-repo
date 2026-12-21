@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import time
 import types
 from unittest import mock
 
@@ -329,6 +330,39 @@ class QuandoHaFilaOVigiaFechaOOcioso(FilaCase):
         self.fila_sem_folga()
         self.watch()
         self.assertEqual(self.fechados(), [])
+
+    def pr_do_worker(self, branch, state="OPEN", erros=None):
+        prs = [dict(number=7, branch=branch, head="abc", title="t", state=state, estado="espera revisão")] if branch else []
+        with open(os.path.join(self.state, "prs.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(t=time.time(), prs=dict(Test=prs), erros=erros or {}), f)
+
+    def test_com_pr_aberta_fica_mesmo_ocioso_ha_muito(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/job")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), [])
+
+    def test_pr_mesclada_da_mesma_branch_nao_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/job", state="MERGED")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), ["velho"])
+
+    def test_erro_do_gh_na_leitura_das_prs_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker(None, erros=dict(Test="gh timeout"))
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), [])
+
+    def test_pr_de_outra_branch_nao_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/outra")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), ["velho"])
 
     def test_sem_relatorio_fica(self):
         self.add_worker(name="sem", pane="w4:p1", state="idle", turns=3, at=utc_minutes_ago(300))
