@@ -18,6 +18,6 @@ Só usa ffmpeg com libx264; a imagem e o som vêm só dos originais. Sem IA alé
   amostra A B   só o trecho A..B (segundos da saída) -> <saída>-amostra.mp4, pelo mesmo caminho do final
   ritmo      propõe a velocidade de cada trecho (até 1,30, fala final até o alvo, mediana e degrau entre vizinhos dentro do limite) -> trabalho/<parte>/ritmo.json (`ajustes` prontos para colar)
   nova-versao vK  copia a lista de cortes para <parte>-vK.json (saída própria, `ajustes` e `motions` abertos), sem sobrescrever
-  tudo       regras, plano, geo, video, legendas, som, final, lista, folha (para nas regras se houver violação, a não ser com --seguir)
+  tudo       regras, plano, geo, video, legendas, som, final, lista, folha (para nas regras se houver violação, a não ser com --seguir); ao fim, dispara sozinho o conferir (do repo principal) e o Neon e avisa o chief (--sem-depois-conferir desliga)
 
 --raiz é a pasta de trabalho (partes/, trabalho/, folhas/); o padrão é a pasta atual."""

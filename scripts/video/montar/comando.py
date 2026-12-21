@@ -121,4 +121,7 @@ def montar(parte, comando, extras=(), opcoes=None):
     if opcoes.get("quantos"):
         _modulo("video").quantos(P)
         return 0
-    return executar(P, comando, list(extras), bool(opcoes.get("seguir")))
+    saiu = executar(P, comando, list(extras), bool(opcoes.get("seguir")))
+    if comando == "tudo" and not saiu and opcoes.get("depois"):
+        _modulo("depois").disparar(P)
+    return saiu
