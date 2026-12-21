@@ -7,7 +7,7 @@ from scripts.video.montar.imagem import quantos_quadros
 
 
 def config(P, cena):
-    return P.cenas[cena].get("camada")
+    return getattr(P, "cenas", {}).get(cena, {}).get("camada")
 
 
 def _entradas(c, n):
@@ -56,16 +56,21 @@ def _render(P, c, quadros, destino):
     shutil.rmtree(tmp)
 
 
-def da_cena(P, cena, quadros, falas):
+def caminho_da_cena(P, cena, quadros, falas):
     c = config(P, cena)
     if not c:
         return None
     n = c.get("cena", cena)
     c = {**c, "cena": n}
-    destino = P.trab / "camadas" / f"cena-{n:02d}-{_chave(c, n, quadros, falas)}.mp4"
-    if not destino.exists():
+    return P.trab / "camadas" / f"cena-{n:02d}-{_chave(c, n, quadros, falas)}.mp4"
+
+
+def da_cena(P, cena, quadros, falas):
+    destino = caminho_da_cena(P, cena, quadros, falas)
+    if destino and not destino.exists():
         destino.parent.mkdir(parents=True, exist_ok=True)
-        _render(P, c, quadros, destino)
+        c = config(P, cena)
+        _render(P, {**c, "cena": c.get("cena", cena)}, quadros, destino)
     return destino
 
 
