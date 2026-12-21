@@ -67,6 +67,12 @@ class UmaFontePorCena(unittest.TestCase):
         self.assertEqual(len(uma_fonte.achados_de_uma_fonte(parte(coberturas=[cobertura()]))), 1)
         self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[cobertura(1)])), [])
 
+    def test_cobertura_com_imagem_do_mapa_do_astra_da_propria_cena_passa_e_a_de_outra_pasta_reprova(self):
+        propria = {**cobertura(), "imagem": "/x/mapas-estilo-astra/astra-v3/coberturas/cena-2.png"}
+        self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[propria])), [])
+        for imagem in ("/x/mapas-estilo-astra/astra-v2/cena-2.png", "/x/mapas-estilo-astra/astra-v3-velho/cena-2.png", "mapas/v5/cena-2.png"):
+            self.assertEqual(len(uma_fonte.achados_de_uma_fonte(parte(coberturas=[{**propria, "imagem": imagem}]))), 1, imagem)
+
     def test_a_v71_limpa_nao_da_falso_alarme(self):
         limpa = parte([motion(elementos=[{"tipo": "video"}])], pintar=[AVISO])
         self.assertEqual(uma_fonte.achados_de_uma_fonte(limpa) + uma_fonte.achados_do_aviso(limpa, AVISO), [])
