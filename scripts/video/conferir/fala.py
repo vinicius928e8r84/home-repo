@@ -6,6 +6,7 @@ from itertools import accumulate
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import trechos_no_video
 from scripts.video.conferir.uma_linha import forma_dos_blocos, margens_dos_estilos, tempo_dos_blocos
+from scripts.video.montar import frases_prontas
 from scripts.video.montar.frases import frases_do_roteiro, regra_frases
 from scripts.video.montar.legenda import blocos as blocos_do_plano
 from scripts.video.montar.texto import conteudo
@@ -34,12 +35,17 @@ def melhor_trecho(alvo, fluxo, janela):
     return melhor
 
 
-def janelas_das_cenas(P):
-    folga = LIMITES["fala"]["janela_cena_folga_s"]
+def janelas_cruas(P):
     por = {}
     for tr in trechos_no_video(P):
         a, z = por.get(tr["cena"], (tr["t0"], tr["t1"]))
         por[tr["cena"]] = (min(a, tr["t0"]), max(z, tr["t1"]))
+    return por
+
+
+def janelas_das_cenas(P):
+    folga = LIMITES["fala"]["janela_cena_folga_s"]
+    por = (frases_prontas.ler(P) or {}).get("janelas") or janelas_cruas(P)
     return {cena: (a - folga, z + folga) for cena, (a, z) in por.items()}
 
 
@@ -64,7 +70,8 @@ def sumidas_do_video(c, ouvido):
 
 
 def avisadas_pelo_montar(P):
-    return {a.split(": no corte")[0]: int(re.search(r"no corte só (\d+)%", a).group(1)) / 100 for a in regra_frases(P)[1]}
+    avisos = (frases_prontas.ler(P) or {}).get("avisos")
+    return {a.split(": no corte")[0]: int(re.search(r"no corte só (\d+)%", a).group(1)) / 100 for a in (regra_frases(P)[1] if avisos is None else avisos)}
 
 
 def conferir_frases(c, ouvido):
