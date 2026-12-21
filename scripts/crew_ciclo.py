@@ -10,6 +10,7 @@ crew = None
 
 REPO = "home-repo"
 RECENTE_DIAS = 3
+LOTE = 3
 VEREDITO = re.compile(r"Veredito:\s*(\w+)")
 ETAPAS = ("impl", "espera_rev", "conserto", "ci", "espera_merge", "total")
 
@@ -129,7 +130,9 @@ def rodada():
         desde = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=RECENTE_DIAS)).strftime("%Y-%m-%dT%H:%M:%SZ")
         prs = gh("pr", "list", "--state", "merged", "--limit", "30", "--json", "number,mergedAt,headRefName")
         abertos = {m["branch"] for m in crew.workers()}
-        registrar_prs([p["number"] for p in prs if p["mergedAt"] >= desde and p["headRefName"] not in abertos])
+        feitos = {l["pr"] for l in gravadas()}
+        novos = [p["number"] for p in prs if p["mergedAt"] >= desde and p["headRefName"] not in abertos and p["number"] not in feitos]
+        registrar_prs(sorted(novos)[:LOTE])
     except (Fail, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as e:
         return getattr(e, "error", str(e))
     return None
