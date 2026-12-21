@@ -151,7 +151,7 @@ def regras(P):
     frases_prontas.guardar(P, a2)
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     dizer(f"regras: regra 1 (telas) {len(v1)} violacoes; regra 2 (frases) {len(v2)} violacoes e {len(a2)} frases sem gravacao; "
-          f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(a3_['recorte'])} recortes por dentro, {len(c3)} comecos curtos e {len(a3)} bordas estendidas, {len(a3_['ajuste'])} folgas ajustadas pelo montar e {len(a3_['dono'])} folgas escolhidas pelo dono na lista "
+          f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(a3_['recorte'])} recortes por dentro, {len(c3)} comecos curtos e {len(a3)} bordas estendidas, {len(a3_.get('ajuste', []))} folgas ajustadas pelo montar e {len(a3_.get('dono', []))} folgas escolhidas pelo dono na lista "
           f"; regra 4 (tela parada sem o dono) {len(parado[0])} violacoes; regra 5 (ritmo das pecas) {len(pecas[0])} violacoes; regra 6 (aceleracao por trecho) {len(acel[0])} violacoes; regra 7 (palavras por minuto) {len(ritmo[0])} violacoes; regra 8 (ultima palavra inteira) {len(cauda[0])} violacoes; "
           f"regras 9 a 13 (fala final) {total_da_fala(fala)} violacoes ({', '.join(f'{k} {len(v[0] if isinstance(v, tuple) else v)}' for k, v in fala.items())}) -> {P.trab / 'regras.md'}")
     return len(v1) + len(v2) + len(v3) + len(parado[0]) + len(pecas[0]) + len(acel[0]) + len(ritmo[0]) + len(cauda[0]) + total_da_fala(fala)
