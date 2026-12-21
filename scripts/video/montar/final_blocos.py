@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 from scripts.video.montar import previa
+from scripts.video import log_etapas
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, rodar
 from scripts.video.montar.imagem import quantos_quadros
 from scripts.video.montar.velocidade import saida, velocidade_em
@@ -122,6 +123,7 @@ def final_por_blocos(P, usar, total, destino):
             continue
         _codificar(P, bloco, quadros, arq)
         feitos += 1
+    log_etapas.anotar(refeitos=feitos)
     dizer(f"final por blocos: {len(blocos)} cenas, {feitos} codificadas, {reusados} reaproveitadas", flush=True)
     audio, lista = _audio(P, pasta), pasta / "junta.txt"
     lista.write_text("".join(f"file '{a}'\n" for a in arqs), encoding="utf-8")

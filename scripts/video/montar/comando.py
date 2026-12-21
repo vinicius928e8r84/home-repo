@@ -102,6 +102,15 @@ def exigir_material(P):
         raise ErroDeMontagem("material-presente: o montar parou antes de montar; falta material e não há substituição:\n  " + "\n  ".join(achados))
 
 
+def _opcoes_validas(comando, opcoes):
+    if comando is None and not opcoes.get("o_que_muda"):
+        raise ErroDeMontagem("diga o comando (veja --help) ou use --o-que-muda")
+    if opcoes.get("o_que_muda") and comando is not None:
+        raise ErroDeMontagem("--o-que-muda nao leva comando: so lista o que seria refeito")
+    if opcoes.get("quantos") and comando != "video":
+        raise ErroDeMontagem("--quantos so vale com o comando video")
+
+
 def montar(parte, comando, extras=(), opcoes=None):
     opcoes = opcoes or {}
     raiz = Path(opcoes.get("raiz", ".")).resolve()
@@ -109,13 +118,15 @@ def montar(parte, comando, extras=(), opcoes=None):
     arq = arq if arq.exists() else raiz / arq
     if not arq.is_file():
         raise ErroDeMontagem(f"nao achei a lista de cortes {parte}")
-    if opcoes.get("quantos") and comando != "video":
-        raise ErroDeMontagem("--quantos so vale com o comando video")
+    _opcoes_validas(comando, opcoes)
     if comando == "nova-versao":
         return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
     P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
     if opcoes.get("rascunho"):
         _modulo("previa").aplicar(P)
+    if opcoes.get("o_que_muda"):
+        _modulo("o_que_muda").o_que_muda(P)
+        return 0
     if comando == "amostra" and len(extras) < 2:
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
