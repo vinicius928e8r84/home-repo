@@ -50,6 +50,21 @@ class MainVermelha(CrewCase):
         self.passar("failure", 1400)
         self.assertEqual(len(self.avisos()), 1)
 
+    def test_consulta_que_falha_tambem_espera_cinco_minutos(self):
+        def quebra(*args):
+            self.chamadas.append(args)
+            raise self.crew.Fail("gh", "sem rede")
+        self.mod.gh = quebra
+        with self.assertRaises(self.crew.Fail):
+            self.mod.rodada(1000)
+        self.mod.rodada(1020)
+        self.assertEqual(len(self.chamadas), 1)
+
+    def test_resposta_que_nao_e_json_vira_erro_de_consulta(self):
+        self.mod.gh = lambda *args: "not JSON"
+        with self.assertRaises(self.crew.Fail):
+            self.mod.rodada(1000)
+
     def test_o_chief_le_o_aviso_com_o_link(self):
         self.passar("failure", 1000)
         vigia = self.crew.module("crew_vigia")

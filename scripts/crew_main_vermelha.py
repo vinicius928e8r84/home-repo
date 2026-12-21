@@ -24,7 +24,10 @@ def gh(*args):
 
 def ultimo_freios():
     saida = gh("run", "list", "--branch", "main", "--workflow", "Freios", "--status", "completed", "-L", "1", "--json", CAMPOS)
-    return (json.loads(saida) or [None])[0]
+    try:
+        return (json.loads(saida) or [None])[0]
+    except ValueError as e:
+        raise Fail("gh", "resposta que não é JSON: %s" % saida[:200]) from e
 
 
 def primeiro_teste(run):
@@ -41,6 +44,9 @@ def rodada(agora=None):
     estado = crew.file_state(caminho)
     if agora - estado.get("t", 0) < INTERVALO:
         return None
+    estado["t"] = agora
+    os.makedirs(crew.STATE, exist_ok=True)
+    crew.write_text(caminho, json.dumps(estado))
     run = ultimo_freios()
     if run and run["conclusion"] in ("success", "failure"):
         vermelha = run["conclusion"] == "failure"
@@ -50,7 +56,5 @@ def rodada(agora=None):
             else:
                 crew.emit("main_verde", "main", url=run["url"])
         estado["vermelha"] = vermelha
-    estado["t"] = agora
-    os.makedirs(crew.STATE, exist_ok=True)
     crew.write_text(caminho, json.dumps(estado))
     return None
