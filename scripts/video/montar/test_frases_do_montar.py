@@ -18,7 +18,7 @@ class ArquivoDasFrases(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         P = _P([], [{"els": []}])
         P.trab, P.cfg, P.nome, P.arq_curto, P.fontes = Path(tmp.name), {}, "parte", "parte.json", {}
-        folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
+        folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": [], "ajuste": [], "dono": []}, [], 0)
         trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", (["VIOLACAO"], ["AVISO"], [])), (regras, "regra_folga", folga),
                   (parado, "plano", ([], None)), (pecas, "plano", ([], None)), (pecas, "revelacoes", {}),
                   (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])),

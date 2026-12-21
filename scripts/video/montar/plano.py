@@ -44,14 +44,28 @@ def _comeco(P, k, t):
     return a, m["ini_som"] - a, None
 
 
+def _extra_do_fim(P, k, t):
+    extra = t.get("fim_extra")
+    if extra is None:
+        rt = P.pd.ritmo
+        extra = rt.fim_do_video if k == len(P.trechos) - 1 else rt.fim_de_cena if t["emenda"] == "#" else 0.0
+    return extra
+
+
+def _quadro_a_menos(P, k, t, fim):
+    rt, fps = P.pd.ritmo, P.pd.quadro.fps
+    alvo = rt.folga if t.get("folga") is None else float(t["folga"])
+    fu = (fim["f0"] + fim["n"]) / fps - P.medida(t)["fim_som"]
+    if _extra_do_fim(P, k, t) == 0 and fim["n"] > 1 and fu > alvo + 0.005 and fu - 1 / fps >= rt.folga_minima - 0.005:
+        return fu, fu - 1 / fps
+    return None
+
+
 def _fim(P, k, t):
     m, rt = P.medida(t), P.pd.ritmo
     if (t["emenda"] == "," and not emenda_solta(P, t)) or t["fixa"] or m["colada"]:
         return t["fim"], True, None
-    extra = t.get("fim_extra")
-    if extra is None:
-        extra = rt.fim_do_video if k == len(P.trechos) - 1 else rt.fim_de_cena if t["emenda"] == "#" else 0.0
-    b = m["fim_som"] + (rt.folga if t.get("folga") is None else float(t["folga"])) + extra
+    b = m["fim_som"] + (rt.folga if t.get("folga") is None else float(t["folga"])) + _extra_do_fim(P, k, t)
     if m["som_depois"] - 0.02 < b + 1.0 / P.pd.quadro.fps:
         return b, False, max(m["som_depois"] - 0.02, m["fim_som"] + 0.02)
     return b, False, None
@@ -106,6 +120,10 @@ def _pecas_do_trecho(P, k, t):
         f0 = max(int(s * fps + 1e-6), f1 if j else 0)
         f1 = max(int(np.ceil(e * fps - 1e-6)), f0 + 1)
         segs.append({"k": k, "j": j, "cena": t["cena"], "fonte": t["fonte"], "f0": f0, "n": f1 - f0, "tela": t["tela"], "fim": tipo, "rosto": t.get("rosto")})
+    menos = None if b_fixo or tom is not None else _quadro_a_menos(P, k, t, segs[-1])
+    if menos:
+        segs[-1]["n"] -= 1
+        segs[-1]["fim_ajuste"] = menos
     _marcar_bordas(segs, len(lista), ((a, pre_real, tom_antes), (b, b_fixo, tom), fps, t.get("cauda")), m)
     recorte_interno.marcar(segs, [(j, l[3]) for j, l in enumerate(lista) if l[3]], fps, P.pd.som.tom_de_sala.transicao)
     corte_pausa.marcar(segs, [j for j, l in enumerate(lista) if not l[3] and l[2][:1] in ("h", "f") and len(l[2]) <= 2 and j < len(lista) - 1])
