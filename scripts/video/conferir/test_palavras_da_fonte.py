@@ -121,6 +121,24 @@ class Escolha(unittest.TestCase):
 
 
 @exige_numpy
+class CortesEJanelas(unittest.TestCase):
+    def test_corte_e_onde_a_peca_nao_continua_a_anterior_na_gravacao(self):
+        continua, salta, outra = peca(0, 0, 30, 0.0), peca(0, 30, 30, 1.0), peca(0, 90, 30, 2.0)
+        self.assertEqual(pf.nucleos_dos_cortes([continua, salta]), [])
+        self.assertEqual(pf.nucleos_dos_cortes([continua, outra]), [[2.0 - pf.NUCLEO_S, 2.0 + pf.NUCLEO_S]])
+        outra_fonte = {**salta, "fonte": "b"}
+        self.assertEqual(pf.nucleos_dos_cortes([continua, outra_fonte]), [[1.0 - pf.NUCLEO_S, 1.0 + pf.NUCLEO_S]])
+
+    def test_intervalos_que_se_tocam_viram_um(self):
+        self.assertEqual(pf.unir([[5.0, 6.0], [0.0, 1.0], [0.9, 2.0]]), [[0.0, 2.0], [5.0, 6.0]])
+
+    def test_palavra_e_do_nucleo_pelo_meio_dela(self):
+        self.assertTrue(pf.dentro({"inicio": 1.9, "fim": 2.3}, [[2.0, 3.0]]))
+        self.assertFalse(pf.dentro({"inicio": 1.5, "fim": 2.0}, [[2.0, 3.0]]))
+        self.assertFalse(pf.dentro({"inicio": 3.0, "fim": 3.4}, [[2.0, 3.0]]))
+
+
+@exige_numpy
 class Mapeamento(unittest.TestCase):
     def mapear(self, velocidade, peca_, palavras):
         P = parte("x.wav", velocidade)
@@ -150,9 +168,10 @@ class DitasPelaFonte(unittest.TestCase):
         self.final = np.concatenate([x, x])
         gravar(self.wav, self.final, 16000)
 
-    def ditas(self, transcrever=None):
+    def ditas(self, transcrever=None, cortes=()):
         motor = mock.Mock(side_effect=lambda: "motor")
         with mock.patch.object(pf, "pecas_no_video", return_value=self.pecas), mock.patch.object(pf, "palavras_mapeadas", return_value=self.mapeadas), \
+                mock.patch.object(pf, "nucleos_dos_cortes", return_value=[list(c) for c in cortes]), \
                 mock.patch.object(pf.transcricao, "transcrever", transcrever or mock.Mock(return_value=[])) as t:
             return pf.ditas_pela_fonte(self.P, self.wav, self.pasta.name, motor), t, motor
 
@@ -164,7 +183,7 @@ class DitasPelaFonte(unittest.TestCase):
     def test_tudo_casando_nao_chama_o_whisper_nem_carrega_o_modelo(self):
         (ditas, contagem), t, motor = self.ditas()
         self.assertEqual([d["palavra"] for d in ditas], ["um", "dois"])
-        self.assertEqual(contagem, {"casaram": 2, "whisper": 0, "sem_medida": 0})
+        self.assertEqual(contagem, {"casaram": 2, "whisper": 0, "sem_medida": 0, "cortes": 0})
         t.assert_not_called()
         motor.assert_not_called()
 
@@ -173,7 +192,7 @@ class DitasPelaFonte(unittest.TestCase):
         gravar(self.wav, self.final, 16000)
         whisper = mock.Mock(return_value=[{"inicio": 0.6, "fim": 0.9, "palavra": "tres", "certeza": 0.5}])
         (ditas, contagem), t, motor = self.ditas(whisper)
-        self.assertEqual(contagem, {"casaram": 1, "whisper": 1, "sem_medida": 0})
+        self.assertEqual(contagem, {"casaram": 1, "whisper": 1, "sem_medida": 0, "cortes": 0})
         self.assertEqual([d["palavra"] for d in ditas], ["um", "tres"])
         self.assertEqual(t.call_count, 1)
         self.assertEqual(t.call_args.args[0], "motor")
@@ -186,7 +205,7 @@ class DitasPelaFonte(unittest.TestCase):
         gravar(self.wav, self.final[:int(7 * 16000)], 16000)
         whisper = mock.Mock(return_value=[{"inicio": 0.6, "fim": 0.9, "palavra": "tres", "certeza": 0.5}])
         (ditas, contagem), t, _ = self.ditas(whisper)
-        self.assertEqual(contagem, {"casaram": 1, "whisper": 1, "sem_medida": 1})
+        self.assertEqual(contagem, {"casaram": 1, "whisper": 1, "sem_medida": 1, "cortes": 0})
         self.assertEqual([d["palavra"] for d in ditas], ["um", "tres"])
         t.assert_called_once()
 
@@ -200,6 +219,15 @@ class DitasPelaFonte(unittest.TestCase):
         self.assertEqual(t.call_count, 1)
         self.assertEqual(contagem["whisper"], 2)
         self.assertEqual([(d["palavra"], d["inicio"]) for d in ditas if d["palavra"] in ("a", "b")], [("a", 6.5), ("b", 14.0)])
+
+    def test_o_whisper_do_final_em_volta_do_corte_troca_as_palavras_da_fonte_dali(self):
+        whisper = mock.Mock(return_value=[{"inicio": 0.5, "fim": 0.9, "palavra": "tres", "certeza": 0.5}, {"inicio": 0.0, "fim": 0.1, "palavra": "borda", "certeza": 0.5}])
+        (ditas, contagem), t, motor = self.ditas(whisper, cortes=[(5.9, 6.7)])
+        self.assertEqual([(d["palavra"], d["inicio"], d["fim"]) for d in ditas], [("um", 1.0, 1.5), ("tres", 6.2, 6.6)])
+        self.assertEqual(contagem["cortes"], 1)
+        t.assert_called_once()
+        with wave.open(t.call_args.args[1]) as w:
+            self.assertEqual(w.getnframes(), int(1.2 * 16000) + 16000)
 
     def test_sem_palavras_na_fonte_volta_para_o_caminho_antigo(self):
         with mock.patch.object(pf, "pecas_no_video", return_value=self.pecas), mock.patch.object(pf, "palavras_mapeadas", side_effect=FileNotFoundError):

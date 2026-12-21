@@ -20,6 +20,8 @@ FOLGA_MS = 200
 CURTA_S = 0.8
 COLADA_S = 0.05
 SILENCIO_S = 1.0
+NUCLEO_S = 0.6
+BORDA_JANELA_S = 0.2
 BORDA_S = 0.5
 BORDA_MIN = 0.5
 BORDA_VARIA_DB = 3.0
@@ -111,6 +113,26 @@ def trechos_a_refazer(pecas, caem):
     return trechos
 
 
+def nucleos_dos_cortes(pecas):
+    cortes = [q["v0"] for p, q in zip(pecas, pecas[1:]) if p["fonte"] != q["fonte"] or abs(q["f0"] - (p["f0"] + p["n"])) > 1]
+    return [[t - NUCLEO_S, t + NUCLEO_S] for t in cortes]
+
+
+def unir(intervalos):
+    uniao = []
+    for ini, fim in sorted(intervalos):
+        if uniao and ini - uniao[-1][1] < COLADA_S:
+            uniao[-1][1] = max(uniao[-1][1], fim)
+        else:
+            uniao.append([ini, fim])
+    return uniao
+
+
+def dentro(palavra, nucleos):
+    meio = (palavra["inicio"] + palavra["fim"]) / 2
+    return any(ini <= meio < fim for ini, fim in nucleos)
+
+
 def ditas_pela_fonte(P, wav, pasta, carregar_motor):
     try:
         pecas = pecas_no_video(P)
@@ -121,11 +143,14 @@ def ditas_pela_fonte(P, wav, pasta, carregar_motor):
         return None
     voz = transcricao.ler_wav(wav)
     caem, contagem = pecas_que_caem(P, pecas, mapeadas, voz)
-    ditas = com_vocabulario([p for i, p in mapeadas if i not in caem], formas_do_vocabulario(P))
-    trechos = trechos_a_refazer(pecas, caem)
-    if trechos:
-        ditas += transcrever_juntos(carregar_motor(), voz, trechos, os.path.join(pasta, "pecas.wav"))
-    return sorted(ditas, key=lambda p: p["inicio"]), contagem
+    refazer = trechos_a_refazer(pecas, caem)
+    cortes = nucleos_dos_cortes(pecas)
+    nucleos = refazer + cortes
+    ditas = com_vocabulario([p for i, p in mapeadas if i not in caem and not dentro(p, nucleos)], formas_do_vocabulario(P))
+    janelas = unir(refazer + [[max(0.0, ini - BORDA_JANELA_S), min(len(voz) / TAXA, fim + BORDA_JANELA_S)] for ini, fim in cortes])
+    if janelas:
+        ditas += [p for p in transcrever_juntos(carregar_motor(), voz, janelas, os.path.join(pasta, "pecas.wav")) if dentro(p, nucleos)]
+    return sorted(ditas, key=lambda p: p["inicio"]), {**contagem, "cortes": len(cortes)}
 
 
 def transcrever_juntos(motor, voz, trechos, caminho):
