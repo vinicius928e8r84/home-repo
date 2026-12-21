@@ -37,6 +37,8 @@ class VigiaCase(CrewCase):
         self.modulo.buscar = self.buscar
         self.modulo.viva = self.viva
         self.vivas = {}
+        self.branch_com_pr = False
+        self.crew.module("crew_orfas").tem_pr_na_branch = lambda meta: self.branch_com_pr
         os.makedirs(self.state, exist_ok=True)
         with open(os.path.join(self.state, "notify.cursor"), "w") as f:
             f.write("0")
