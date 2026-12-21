@@ -66,6 +66,20 @@
       12
     ],
     "folga_do_fundo": 6,
+    "sem_aviso": [
+      [
+        1810,
+        1036,
+        1920,
+        1080
+      ],
+      [
+        1040,
+        1025,
+        1165,
+        1080
+      ]
+    ],
     "quadros_da_placa": 15,
     "limiar": 8,
     "limiar_baixo": 3,
