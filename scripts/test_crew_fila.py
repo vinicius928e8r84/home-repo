@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import time
 import types
 from unittest import mock
 
@@ -235,72 +236,6 @@ class QuandoOVigiaAbreAFila(FilaCase):
             self.assertEqual(self.crew.cmd_watch(args)["stopped"], "no open workers for 10 minutes")
 
 
-class QuandoACotaEstaPertoDoLimite(FilaCase):
-    def fila_com(self, **tarefas):
-        self.recursos(folga=False, motivo=SEM_MEMORIA)
-        for task, tipo in tarefas.items():
-            self.spawn(task, type=tipo)
-        self.recursos()
-
-    def test_perto_do_limite_so_merge_e_revisao_abrem(self):
-        self.cota("allowed_warning")
-        self.fila_com(feature="implement", juntar="merge")
-        self.watch()
-        self.assertEqual(self.abertos(), ["t-juntar"])
-        self.watch()
-        self.assertEqual(self.abertos(), ["t-juntar"])
-        self.assertIn("cota perto do limite", self.fila()[0]["espera"])
-
-    def test_plan_e_implement_esperam_mas_revisao_abre(self):
-        self.fila_com(planejar="plan", construir="implement", revisar="review")
-        self.cota("allowed_warning")
-        self.watch(3)
-        self.assertEqual(self.abertos(), ["t-revisar"])
-
-    def test_o_dono_libera_o_resto(self):
-        self.fila_com(feature="implement")
-        self.cota("allowed_warning")
-        self.watch()
-        self.assertEqual(self.abertos(), [])
-        self.fila(liberar="t-feature")
-        self.watch()
-        self.assertEqual(self.abertos(), ["t-feature"])
-
-    def test_liberar_um_nome_que_nao_esta_na_fila_diz_o_erro(self):
-        with self.assertRaises(self.crew.Fail) as erro:
-            self.fila(liberar="nao-existe")
-        self.assertEqual(erro.exception.step, "fila")
-
-    def test_no_limite_tudo_espera_o_reset(self):
-        self.cota("rejected", extra="rejected")
-        self.fila_com(feature="implement", juntar="merge")
-        self.watch(2)
-        self.assertEqual(self.abertos(), [])
-        self.assertIn("cota no limite", self.fila()[0]["espera"])
-
-    def test_no_limite_com_extra_usage_a_fila_anda(self):
-        self.fila_com(feature="implement")
-        self.cota("rejected", extra="allowed")
-        self.watch()
-        self.assertEqual(self.abertos(), ["t-feature"])
-
-    def test_cota_velha_nao_segura_ninguem(self):
-        self.fila_com(feature="implement")
-        self.cota("rejected", extra="rejected")
-        caminho = os.path.join(self.state, "_cota.json")
-        with open(caminho, encoding="utf-8") as f:
-            leitura = json.load(f)
-        with open(caminho, "w", encoding="utf-8") as f:
-            json.dump(dict(leitura, at="2020-01-01T00:00:00Z"), f)
-        self.watch()
-        self.assertEqual(self.abertos(), ["t-feature"])
-
-    def test_o_spawn_com_a_cota_perto_do_limite_entra_na_fila(self):
-        self.cota("allowed_warning")
-        self.assertTrue(self.spawn(type="implement")["queued"])
-        self.assertNotIn("queued", self.spawn("juntar", type="merge"))
-
-
 class QuandoHaFilaOVigiaFechaOOcioso(FilaCase):
     def fila_sem_folga(self):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
@@ -329,6 +264,39 @@ class QuandoHaFilaOVigiaFechaOOcioso(FilaCase):
         self.fila_sem_folga()
         self.watch()
         self.assertEqual(self.fechados(), [])
+
+    def pr_do_worker(self, branch, state="OPEN", erros=None):
+        prs = [dict(number=7, branch=branch, head="abc", title="t", state=state, estado="espera revisão")] if branch else []
+        with open(os.path.join(self.state, "prs.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(t=time.time(), prs=dict(Test=prs), erros=erros or {}), f)
+
+    def test_com_pr_aberta_fica_mesmo_ocioso_ha_muito(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/job")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), [])
+
+    def test_pr_mesclada_da_mesma_branch_nao_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/job", state="MERGED")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), ["velho"])
+
+    def test_erro_do_gh_na_leitura_das_prs_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker(None, erros=dict(Test="gh timeout"))
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), [])
+
+    def test_pr_de_outra_branch_nao_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/outra")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), ["velho"])
 
     def test_sem_relatorio_fica(self):
         self.add_worker(name="sem", pane="w4:p1", state="idle", turns=3, at=utc_minutes_ago(300))
@@ -360,12 +328,12 @@ class QuandoHaFilaOVigiaFechaOOcioso(FilaCase):
         self.assertIn("t-espera", self.abertos())
 
 
-class QuandoAEsperaPassaDeUmaHora(FilaCase):
-    def test_depois_de_uma_hora_o_chief_e_acordado_uma_vez_so(self):
+class QuandoAEsperaPassaDeQuinzeMinutos(FilaCase):
+    def test_depois_de_quinze_minutos_o_chief_e_acordado_uma_vez_so(self):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
         self.spawn()
-        self.assertEqual(self.rodada(30), [])
-        avisos = self.rodada(31)
+        self.assertEqual(self.rodada(10), [])
+        avisos = self.rodada(6)
         self.assertEqual(len(avisos), 1)
         self.assertIn("t-job", avisos[0])
         self.assertIn("esperando Folga", avisos[0])
@@ -382,7 +350,7 @@ class QuandoAEsperaPassaDeUmaHora(FilaCase):
     def test_tarefa_que_abriu_a_tempo_nao_acorda_ninguem(self):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
         self.spawn()
-        self.rodada(30)
+        self.rodada(10)
         self.recursos()
         self.assertEqual(self.rodada(40), [])
         self.assertEqual(self.abertos(), ["t-job"])

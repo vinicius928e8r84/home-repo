@@ -21,7 +21,8 @@ def label(entry):
 
 def next_id(para):
     letter = LETTER[para]
-    return "%s%d" % (letter, 1 + sum(1 for key in crew.decisions() if key.startswith(letter)))
+    numeros = [int(key[1:]) for key in crew.decisions() if key.startswith(letter) and key[1:].isdigit()]
+    return "%s%d" % (letter, 1 + max(numeros, default=0))
 
 
 def chief_pane():
