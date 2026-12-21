@@ -86,7 +86,7 @@ def arquivos_esperando(decisoes):
     achadas, avisos = [], []
     for onde, ler in [("o PC", ler_do_pc)] + [(h, lambda h=h: ler_de(h)) for h in hosts()]:
         try:
-            achadas += paginas_abertas(ler(), decisoes)
+            achadas += [p for p in paginas_abertas(ler(), decisoes) if p not in achadas]
         except (Fail, ValueError, KeyError) as e:
             avisos.append("não consegui ler as páginas lavish de %s: %s" % (onde, getattr(e, "error", e)))
     return achadas, avisos
