@@ -17,7 +17,7 @@ CMD = ["ffmpeg", "-threads", "2", "-i", "a.mp4", "-filter_complex", "[0:v]null[v
 
 
 @contextmanager
-def _alterado(nome, extra=b"\n# x\n"):
+def _alterado(nome, extra=b"\n_MUDOU = 1\n"):
     arq = PASTA / f"{nome}.py"
     original = arq.read_bytes()
     modulo.versao_do_codigo.cache_clear()
@@ -97,7 +97,7 @@ class TestRenderizadores(unittest.TestCase):
         original = arq.read_bytes()
         antes = (modulo.versao_do_codigo.cache_clear(), selo(P, {"fonte": 0}, None, "compor"))[1]
         try:
-            arq.write_bytes(original + b"\n")
+            arq.write_bytes(original + b"\n_MUDOU = 1\n")
             modulo.versao_do_codigo.cache_clear()
             self.assertNotEqual(antes, selo(P, {"fonte": 0}, None, "compor"))
         finally:
