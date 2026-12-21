@@ -9,6 +9,7 @@ chief's pane inside Herdr.
   python scripts/crew.py spawn <repo> <task> --type implement --request "..." --done "..."
   python scripts/crew.py spawn <repo> <task> --host vps ...   (the worker runs on that ssh host: scripts/crew_remote.py)
   python scripts/crew.py fila            (the Tarefas waiting for Folga; spawn queues a Tarefa instead of failing)
+  python scripts/crew.py pesado [--prioridade dono] -- <command>   (a heavy run: waits for room by itself, then runs capped in memory)
   python scripts/crew.py ask "question" --recommend "..." --para chief|dono   (a worker asks the chief or the owner)
   python scripts/crew.py answer D3 "the owner's answer"   (P3: the chief answers)
   python scripts/crew.py dono add "text" | done L1   (the owner's own list, on top of `mesa`; kept outside the repo)
@@ -40,7 +41,7 @@ import sys
 import time
 
 AMBIENTE = ("STATE_DIR", "STATE_FILE", "AGENT_NAME", "HOME", "REPOS", "CHIEF_AQUI", "CHIEF_EM", "CHIEF_CREW", "CHIEF_DIR", "HERDR_SESSION", "HERDR_BIN",
-            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT")
+            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB")
 
 
 def ler_o_time(ambiente):
@@ -938,10 +939,12 @@ def main():
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
+    module("crew_pesado").registrar(sub)
     module("crew_maquinas").registrar(sub)
     module("crew_frota").registrar(sub)
     module("crew_doctor").registrar(sub)
     module("crew_metricas").registrar(sub)
+    module("crew_log").registrar(sub)
     module("crew_migrar").registrar(sub)
     s = sub.add_parser("ask", help="a worker asks the chief (default) or records a decision for the owner (--para dono), and keeps working")
     s.add_argument("question")
