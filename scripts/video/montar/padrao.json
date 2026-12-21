@@ -8,6 +8,7 @@
   "ritmo": {
     "velocidade": 1.09,
     "folga": 0.15,
+    "folga_minima": 0.08,
     "pre": 0.1,
     "emenda_antes": 0.1,
     "fim_de_cena": 0.15,

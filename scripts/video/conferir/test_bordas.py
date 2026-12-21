@@ -28,14 +28,14 @@ class Folgas(unittest.TestCase):
         self.assertEqual(bordas.quieto_ao_redor(fala, 1.5), (0.0, 0.0))
 
     def conferencia(self, trecho, fala):
-        parte = SimpleNamespace(pd=SimpleNamespace(ritmo=SimpleNamespace(pre=0.15, folga=0.30)))
+        parte = SimpleNamespace(pd=SimpleNamespace(ritmo=SimpleNamespace(pre=0.15, folga=0.30, folga_minima=0.08)), trechos=[{}])
         c = SimpleNamespace(parte=parte, rel=Relatorio(), db=lambda: db_com_fala(fala))
         with mock.patch.object(bordas, "trechos_no_video", return_value=[trecho]), mock.patch.object(bordas, "trocas_de_cena", return_value=[]):
             bordas.conferir_bordas(c)
         return c.rel
 
     def trecho(self, t0, t1, emenda="."):
-        return {"num": 1, "cena": 1, "t0": t0, "t1": t1, "emenda": emenda, "internos": [], "continua": False}
+        return {"k": 0, "num": 1, "cena": 1, "t0": t0, "t1": t1, "emenda": emenda, "internos": [], "continua": False}
 
     def test_folgas_certas_passam(self):
         rel = self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)])
@@ -112,14 +112,14 @@ class FolgasDoPadrao(unittest.TestCase):
     def conferencia(self, trecho, fala):
         from scripts.video.montar import padrao
 
-        parte = SimpleNamespace(pd=padrao.carregar())
+        parte = SimpleNamespace(pd=padrao.carregar(), trechos=[{}])
         c = SimpleNamespace(parte=parte, rel=Relatorio(), db=lambda: db_com_fala(fala))
         with mock.patch.object(bordas, "trechos_no_video", return_value=[trecho]), mock.patch.object(bordas, "trocas_de_cena", return_value=[]):
             bordas.conferir_bordas(c)
         return c.rel
 
     def trecho(self, internos=()):
-        return {"num": 1, "cena": 1, "t0": 1.0, "t1": 3.0, "emenda": ".", "internos": list(internos), "continua": False}
+        return {"k": 0, "num": 1, "cena": 1, "t0": 1.0, "t1": 3.0, "emenda": ".", "internos": list(internos), "continua": False}
 
     def test_o_padrao_pede_15_cs_depois_e_10_cs_antes(self):
         rel = self.conferencia(self.trecho(), [(1.2, 2.5), (6.0, 7.0)])
