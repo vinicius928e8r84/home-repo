@@ -8,7 +8,7 @@ NOME_FONTE = "15 uma fonte por cena: cena com mapa do Astra não tem motion nem 
 NOME_AVISO = "16 o aviso do tldraw só fica em cena com tldraw"
 ESTILO = Path(__file__).resolve().parents[1] / "mapa" / "estilo.json"
 FONTE_DO_ASTRA = "astra"
-NOME_COBERTURA = "17 todo trecho de cena do Astra está coberto pelo mapa ou por uma cobertura (a tela gravada não aparece crua)"
+NOME_COBERTURA = "17 todo trecho de cena do Astra está em tela de mapa ou inteiro sob uma cobertura (a tela gravada não aparece crua)"
 CRU_MIN_S = 0.1
 USO = "python -m scripts.video.conferir.uma_fonte PARTE.json"
 
@@ -66,7 +66,7 @@ def achados_do_aviso(cfg, alvo=None):
 
 
 def palavras(texto):
-    return " ".join(re.findall(r"\w+", str(texto).casefold()))
+    return re.findall(r"\w+", str(texto).casefold())
 
 
 def trechos_da_lista(cfg, caminho):
@@ -86,26 +86,44 @@ def tela_de(cfg, t):
     return achada or cfg.get("tela_padrao", "camera")
 
 
-def mostra_a_gravacao(cfg, nome):
-    tela = (cfg.get("telas") or {}).get(nome, {})
-    return nome != "camera" and tela.get("zoom") != "dono" and tela.get("conta_como") != "mapa"
+def e_de_rosto(cfg, nome):
+    return nome == "camera" or (cfg.get("telas") or {}).get(nome, {}).get("conta_como") == "camera"
 
 
-def onde_se_diz(da_cena, frase):
-    return next((k for k, t in enumerate(da_cena) if palavras(frase) in palavras(t["texto"])), None)
+def e_de_mapa(cfg, nome):
+    return (cfg.get("telas") or {}).get(nome, {}).get("zoom") == "dono"
+
+
+def onde_se_diz(da_cena, frase, vez=1):
+    alvo = palavras(frase)
+    for k, t in enumerate(da_cena):
+        texto = palavras(t["texto"])
+        for j in range(len(texto) - len(alvo) + 1):
+            vez -= alvo != [] and texto[j:j + len(alvo)] == alvo
+            if vez == 0:
+                return k, j, j + len(alvo) == len(texto)
+    return None
+
+
+def tapados_por_uma_cobertura(c, da_cena):
+    de = onde_se_diz(da_cena, c["de"], c.get("vez", 1))
+    if de is None:
+        return set()
+    ini = de[0] if de[1] == 0 else de[0] + 1
+    fim = len(da_cena) - 1
+    if c.get("ate_trecho") is not None:
+        fim = next((k for k, t in enumerate(da_cena) if t["i"] + 1 == int(c["ate_trecho"])), de[0])
+    elif c.get("ate"):
+        ate = onde_se_diz(da_cena, c["ate"], c.get("vez_ate", 1))
+        fim = de[0] if ate is None else ate[0] if ate[2] else ate[0] - 1
+    return {t["i"] for t in da_cena[ini:fim + 1]}
 
 
 def tapados_por_cobertura(cfg, da_cena, cena):
     tapados = set()
     for c in cfg.get("coberturas", []):
-        if int(c["cena"]) != cena:
-            continue
-        ini, fim = onde_se_diz(da_cena, c["de"]) or 0, len(da_cena) - 1
-        if c.get("ate_trecho") is not None:
-            fim = max([k for k, t in enumerate(da_cena) if t["i"] + 1 <= int(c["ate_trecho"])], default=ini)
-        elif c.get("ate") and onde_se_diz(da_cena, c["ate"]) is not None:
-            fim = onde_se_diz(da_cena, c["ate"])
-        tapados.update(t["i"] for t in da_cena[ini:fim + 1])
+        if int(c["cena"]) == cena:
+            tapados |= tapados_por_uma_cobertura(c, da_cena)
     return tapados
 
 
@@ -115,14 +133,12 @@ def hora(s):
 
 def achados_de_cobertura_do_mapa(cfg, trechos):
     achados = []
-    for cena, dados in sorted(cenas_do_astra(cfg).items()):
-        janelas = [(a[0], a[1]) for a in dados["mapa"].get("ancoras") or []]
+    for cena in sorted(cenas_do_astra(cfg)):
         da_cena = [t for t in trechos if t["cena"] == cena]
         tapados = tapados_por_cobertura(cfg, da_cena, cena)
-        for t in (t for t in da_cena if mostra_a_gravacao(cfg, t["tela"])):
-            servido = t["i"] in tapados or any(de < t["fim"] and ate > t["inicio"] for de, ate in janelas)
-            if not servido and t["fim"] - t["inicio"] > CRU_MIN_S + 1e-9:
-                achados.append(f"cena {cena}: de {hora(t['inicio'])} a {hora(t['fim'])} a tela gravada (terminal/navegador) aparece crua (trecho {t['i'] + 1}, tempo da gravação; nenhuma âncora do mapa nem cobertura o cobre)")
+        for t in (t for t in da_cena if not e_de_rosto(cfg, t["tela"]) and not e_de_mapa(cfg, t["tela"])):
+            if t["i"] not in tapados and t["fim"] - t["inicio"] > CRU_MIN_S + 1e-9:
+                achados.append(f"cena {cena}: de {hora(t['inicio'])} a {hora(t['fim'])} a tela gravada (terminal/navegador) aparece crua (trecho {t['i'] + 1}, tempo da gravação; a tela não é de mapa e nenhuma cobertura o cobre por inteiro)")
     return achados
 
 
