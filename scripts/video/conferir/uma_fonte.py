@@ -45,7 +45,7 @@ def imagem_do_astra_da_cena(cobertura, cena):
 
 
 def coberturas_sobre_o_astra(cfg, astra):
-    return [f"cena {c['cena']} ({astra[int(c['cena'])]['nome']}): a cobertura “{c['de']}” põe {c['imagem']}, do tldraw, por cima do mapa do Astra" for c in cfg.get("coberturas", []) if int(c["cena"]) in astra and not imagem_do_astra_da_cena(c, astra[int(c["cena"])])]
+    return [f"cena {c['cena']} ({astra[int(c['cena'])]['nome']}): a cobertura “{c['de']}” põe {c['imagem']}, do tldraw, por cima do mapa do Astra" for c in cfg.get("coberturas", []) if c.get("imagem") and int(c["cena"]) in astra and not imagem_do_astra_da_cena(c, astra[int(c["cena"])])]
 
 
 def achados_de_uma_fonte(cfg):
