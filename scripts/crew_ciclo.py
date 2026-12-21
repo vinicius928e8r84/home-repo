@@ -31,7 +31,7 @@ def gh(*args):
 
 
 def utc(texto):
-    if not texto:
+    if not isinstance(texto, str) or not texto:
         return None
     quando = datetime.datetime.fromisoformat(texto.replace("Z", "+00:00"))
     return quando.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -60,7 +60,7 @@ def ci_do_pr(commits):
 
 def linhas_de_metricas(numero):
     metricas = crew.module("crew_metricas").gravadas()
-    return [m for m in metricas if m.get("pr") == numero or m.get("tarefa") == "rev%d" % numero]
+    return [m for m in metricas if m.get("repo") == REPO and (m.get("pr") == numero or m.get("tarefa") == "rev%d" % numero)]
 
 
 def custo_de(linhas):
@@ -126,7 +126,7 @@ def registrar_prs(numeros):
 def rodada():
     try:
         desde = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=RECENTE_DIAS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        prs = gh("pr", "list", "--state", "merged", "--limit", "30", "--json", "number,mergedAt,headRefName")
+        prs = gh("pr", "list", "--state", "merged", "--search", "merged:>=" + desde[:10], "--limit", "100", "--json", "number,mergedAt,headRefName")
         abertos = {m["branch"] for m in crew.workers()}
         feitos = {l["pr"] for l in gravadas()}
         novos = [p["number"] for p in prs if p["mergedAt"] >= desde and p["headRefName"] not in abertos and p["number"] not in feitos]
