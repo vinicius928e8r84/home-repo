@@ -116,13 +116,13 @@ def final_por_blocos(P, usar, total, destino):
     blocos = _blocos(P, usar)
     limites = _limites(P, blocos, total)
     arqs = [pasta / f"{_chave(P, b, q, ass)}.mp4" for b, q in zip(blocos, limites)]
-    fila = [(b, q, a) for b, q, a in zip(blocos, limites, arqs) if not a.exists()]
+    fila = list({a: (b, q, a) for b, q, a in zip(blocos, limites, arqs) if not a.exists()}.values())
     c = P.pd.codificacao
     simultaneos = quantos_clipes(c.fios_final, c.memoria_clipe_mb)
     log_etapas.anotar(refeitos=len(fila))
     dizer(f"final por blocos: {len(blocos)} blocos, {len(fila)} a codificar ({simultaneos} por vez), {len(blocos) - len(fila)} reaproveitados", flush=True)
-    with ThreadPoolExecutor(simultaneos + 1) as ex:
-        audio = ex.submit(_audio, P, pasta)
+    with ThreadPoolExecutor(1) as som, ThreadPoolExecutor(simultaneos) as ex:
+        audio = som.submit(_audio, P, pasta)
         for f in [ex.submit(_codificar, P, *item) for item in fila]:
             f.result()
         audio = audio.result()

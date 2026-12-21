@@ -1,5 +1,6 @@
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -146,6 +147,64 @@ class Montagem(unittest.TestCase):
             cmds = [c.args[0] for c in roda.call_args_list]
         self.assertEqual(len([c for c in cmds if "som.wav" in c]), 1)
         self.assertEqual(len([c for c in cmds if "-an" in c]), 3)
+
+    def _montar(self, rodar, quantos, trechos, segs_n):
+        P = _com_cenas(*range(1, trechos + 1))
+        segs, total = _segs(*[2] * segs_n)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0), \
+                mock.patch.object(fb, "rodar", side_effect=rodar), mock.patch.object(fb, "quantos_quadros", return_value=60), \
+                mock.patch.object(fb, "quantos_clipes", return_value=quantos), mock.patch.object(fb, "_filtros", return_value=("setpts=PTS", [])):
+            P.trab = Path(d)
+            (P.trab / "legendas.ass").write_text(ASS)
+            (P.trab / "som.wav").write_bytes(b"x")
+            for p in segs:
+                p["arq"] = P.trab / "c.mp4"
+            try:
+                fb.final_por_blocos(P, segs, total, P.trab / "f.mp4")
+            finally:
+                self.junta = (P.trab / "final-blocos" / "junta.txt").exists()
+
+    def test_bloco_que_falha_derruba_a_montagem_antes_de_juntar(self):
+        def rodar(cmd, **kw):
+            if "-an" in cmd:
+                return SimpleNamespace(returncode=1)
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with self.assertRaises(fb.ErroDeMontagem):
+            self._montar(rodar, 2, 2, 2)
+        self.assertFalse(self.junta)
+
+    def test_blocos_com_a_mesma_chave_sao_codificados_uma_vez(self):
+        escritos = []
+
+        def rodar(cmd, **kw):
+            if "-an" in cmd:
+                escritos.append(cmd[-1])
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with mock.patch.object(fb, "_chave", return_value="igual"):
+            self._montar(rodar, 2, 2, 2)
+        self.assertEqual(len(escritos), 1)
+
+    def test_o_aac_nao_toma_a_vaga_dos_blocos(self):
+        ao_mesmo_tempo, agora, trava = [0], [0], threading.Lock()
+
+        def rodar(cmd, **kw):
+            if "-an" in cmd:
+                with trava:
+                    agora[0] += 1
+                    ao_mesmo_tempo[0] = max(ao_mesmo_tempo[0], agora[0])
+                time.sleep(0.2)
+                with trava:
+                    agora[0] -= 1
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with mock.patch.object(fb, "_audio", return_value=Path("a.m4a")):
+            self._montar(rodar, 1, 3, 3)
+        self.assertEqual(ao_mesmo_tempo[0], 1)
 
 if __name__ == "__main__":
     unittest.main()
