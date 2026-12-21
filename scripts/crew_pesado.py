@@ -104,7 +104,6 @@ def rodar(comando, prioridade, maximo, minimo_gib):
             time.sleep(SONDA_SEGUNDOS)
         comeco = time.time()
         espera = round(comeco - ficha["em"])
-        print("pesado: vez chegou depois de %ds de espera" % espera, file=sys.stderr, flush=True)
         rc = subprocess.call(envolver(comando, dono))
         registrar_rodada(ficha, espera, round(time.time() - comeco), rc)
         return rc
