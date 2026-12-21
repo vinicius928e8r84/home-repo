@@ -74,10 +74,13 @@ def por_etapa(desde):
 
 
 def comando(a):
+    if a.ciclo or a.reconstruir:
+        return crew.module("crew_ciclo").comando(a)
     return por_modelo(a.desde) + "\n\n" + por_etapa(a.desde)
 
 
 def registrar(sub):
     s = sub.add_parser("log", help="resume, por modelo (tokens, minutos e custo estimado em US$) e por etapa do vídeo (relógio, CPU, pico de memória), o que ficou logado")
     s.add_argument("--desde", help="só desde este dia (AAAA-MM-DD)")
+    crew.module("crew_ciclo").argumentos(s)
     s.set_defaults(fn=lambda a: crew.show(comando(a)))
