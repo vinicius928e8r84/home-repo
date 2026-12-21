@@ -39,6 +39,18 @@ def gravar(destino):
 
 
 @exige_numpy
+class Ordem(unittest.TestCase):
+    def test_mutante_lotes_juntados_fora_de_ordem(self):
+        juntados = []
+        quadros = ((k, None) for k in range(40))
+        with mock.patch.object(varredura_pedacos, "quadros_em_cinza", return_value=quadros), \
+                mock.patch.object(varredura_pedacos, "medir_quadro", side_effect=lambda y: {"nivel": 0}), \
+                mock.patch.object(varredura_pedacos.Varredura, "juntar", lambda self, k, medido: juntados.append(k)):
+            varredura_pedacos.varrer_em_pedacos("video", None, 3)
+        self.assertEqual(list(range(40)), juntados)
+
+
+@exige_numpy
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "precisa do ffmpeg")
 class EmPedacos(unittest.TestCase):
     @classmethod
