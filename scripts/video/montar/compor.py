@@ -105,17 +105,39 @@ class Base:
             self.pronto.fechar()
 
 
+def _por_pil(arr, camada):
+    im = Image.fromarray(arr)
+    im.paste(camada, (0, 0), camada)
+    return np.array(im)
+
+
+def _colar_dono(arr, recorte, masc, onde):
+    util = masc.getbbox()
+    if util is None:
+        return
+    x, y = onde[0] + util[0], onde[1] + util[1]
+    h, w = arr.shape[:2]
+    mh, mw = util[3] - util[1], util[2] - util[0]
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(w, x + mw), min(h, y + mh)
+    if x1 <= x0 or y1 <= y0:
+        return
+    a = np.asarray(masc)[util[1] + y0 - y:util[1] + y1 - y, util[0] + x0 - x:util[0] + x1 - x, None].astype(np.uint16)
+    fonte = np.asarray(recorte)[util[1] + y0 - y:util[1] + y1 - y, util[0] + x0 - x:util[0] + x1 - x].astype(np.uint16)
+    roi = arr[y0:y1, x0:x1]
+    tmp = roi * (255 - a) + fonte * a + 128
+    roi[:] = (tmp + (tmp >> 8)) >> 8
+
+
 def compor(base, camadas, dono):
     baixo, cima = camadas
-    im = Image.fromarray(base).copy()
+    arr = base.copy()
     if baixo is not None:
-        im.paste(baixo, (0, 0), baixo)
+        arr = _por_pil(arr, baixo)
     if dono is not None:
-        recorte, masc, onde = dono
-        im.paste(recorte, onde, masc)
+        _colar_dono(arr, *dono)
     if cima is not None:
-        im.paste(cima, (0, 0), cima)
-    return im
+        arr = _por_pil(arr, cima)
+    return arr
 
 
 def _codificador(P, destino_arq):
