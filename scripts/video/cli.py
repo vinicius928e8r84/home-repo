@@ -69,6 +69,7 @@ def construir_parser():
     mon.add_argument("--raiz", default=".", help="pasta de trabalho com partes/, trabalho/ e folhas/ (padrão: a atual)")
     mon.add_argument("--padrao", default=None, help="JSON com valores que trocam os do padrao.json (só as chaves a trocar)")
     mon.add_argument("--quantos", action="store_true", help="com o comando video: diz quantos clipes seriam refeitos e não renderiza nada")
+    mon.add_argument("--rascunho", action="store_true", help="prévia leve para revisão: 720p, x264 veryfast crf20, em <parte>-rascunho.mp4; o final de entrega continua 1080p slow crf14")
     mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
     med = comandos.add_parser("medir", help="mede a fala de um trecho (ppm, recomeços, pausas, ênfase, gramática)")
     med.add_argument("arquivos", nargs="+", help="gravação(ões); com várias, as medidas somam os tempos de fala")
@@ -159,7 +160,7 @@ def comando_montar(args):
     from scripts.video.montar.base import ErroDeMontagem
     from scripts.video.montar.comando import montar
     try:
-        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "padrao": args.padrao})
+        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "padrao": args.padrao, "rascunho": args.rascunho})
     except ErroDeMontagem as erro:
         escrever(str(erro), sys.stderr)
         return 1

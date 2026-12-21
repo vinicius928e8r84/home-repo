@@ -4,6 +4,7 @@ from pathlib import Path
 from scripts.video.montar.audio import lufs
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, mmss, rodar
 from scripts.video.montar.filtro import clipe_de
+from scripts.video.montar import previa
 from scripts.video.montar.plano import plano
 from scripts.video.montar.velocidade import saida, setpts_da_saida, uniforme
 from scripts.video.montar.video import na_janela
@@ -20,8 +21,9 @@ def conferir(P, arq):
     a = next(s for s in j["streams"] if s["codec_name"] == "aac")
     dizer(f"{arq}: {v['width']}x{v['height']} {v['r_frame_rate']} h264 {int(v['bit_rate']) // 1000} kbps, aac {int(a['bit_rate']) // 1000} kbps, "
           f"{mmss(float(j['format']['duration']))}, {int(j['format']['size']) / 1e6:.1f} MB, {lufs(arq)} LUFS")
-    if (v["width"], v["height"]) != (P.pd.quadro.largura, P.pd.quadro.altura):
-        raise ErroDeMontagem("o final nao saiu em 1080p")
+    esperado = (previa.LARGURA, previa.ALTURA) if getattr(P, "rascunho", False) else (P.pd.quadro.largura, P.pd.quadro.altura)
+    if (v["width"], v["height"]) != esperado:
+        raise ErroDeMontagem(f"o {'rascunho nao saiu em 720p' if getattr(P, 'rascunho', False) else 'final nao saiu em 1080p'}")
 
 
 def _clipes_da_saida(P, segs, janela):

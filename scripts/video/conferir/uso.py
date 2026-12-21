@@ -100,10 +100,14 @@ def avisar_das_experimentais(op, escrever):
 def comando(args, escrever):
     desde = sum(os.times()[:4])
     from scripts.video.conferir import entradas, medicao, principal
+    from scripts.video.montar import previa
     from scripts.video.conferir.base import ErroDeConferencia
 
     if args.congelar:
         return congelar(args, escrever)
+    if args.video and os.path.isfile(args.video) and previa.e_rascunho(args.video):
+        escrever(f"conferir: {previa.AVISO}; nada foi conferido e o vídeo não está aprovado", sys.stderr)
+        return 3
     entradas.completar(args, escrever)
     erro_do_pedido = erro_dos_pedidos(args)
     if erro_do_pedido:

@@ -114,6 +114,8 @@ def montar(parte, comando, extras=(), opcoes=None):
     if comando == "nova-versao":
         return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
     P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
+    if opcoes.get("rascunho"):
+        _modulo("previa").aplicar(P)
     if comando == "amostra" and len(extras) < 2:
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
