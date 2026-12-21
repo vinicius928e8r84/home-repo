@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,6 +25,17 @@ def _P(pasta, config):
 
 
 class CamadaDoMapa(unittest.TestCase):
+    def test_a_chave_muda_com_o_roteiro_e_com_a_fonte_ttf(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = _astra(Path(d))
+            chaves = [camada._chave(c, 2, (0, 9), FALAS)]
+            for nome in ("roteiro-parte-2.json", "Fonte.ttf"):
+                (Path(d) / nome).write_text("v1")
+                chaves.append(camada._chave(c, 2, (0, 9), FALAS))
+                (Path(d) / nome).write_text("v2")
+                chaves.append(camada._chave(c, 2, (0, 9), FALAS))
+        self.assertEqual(len(set(chaves)), 5)
+
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.pasta = Path(self.dir.name)
@@ -84,7 +97,7 @@ class CamadaDoMapa(unittest.TestCase):
 
     def test_filtro_poe_o_clipe_sem_fundo_sobre_a_camada_deslocada_ao_inicio_do_bloco(self):
         f = camada.filtro("setpts=PTS", 30, 90)
-        self.assertIn("[2:v]setpts=PTS,fps=30[masc];[clipe][masc]alphamerge[dono]", f)
+        self.assertIn("[2:v]setpts=PTS,fps=30,extractplanes=y[masc];[clipe][masc]alphamerge[dono]", f)
         self.assertNotIn("colorkey", f)
         self.assertIn("[1:v]setpts=PTS+3.000000/TB[mapa]", f)
         self.assertIn("[mapa][dono]overlay", f)
@@ -162,6 +175,60 @@ class NoFinal(unittest.TestCase):
         self.assertIn("overlay", cmd[cmd.index("-filter_complex") + 1])
         self.assertEqual(cmd.count("-i"), 3)
         self.assertTrue(cmd[cmd.index("-i", cmd.index("-i", cmd.index("-i") + 1) + 1) + 1].endswith("b.masc.txt"))
+
+    def test_a_lista_das_mascaras_aponta_para_os_masc_e_nao_para_os_clipes(self):
+        bloco = [{"arq": Path("/x/a.mp4")}, {"arq": Path("/x/b.mp4")}]
+        with tempfile.TemporaryDirectory() as d:
+            fb._mascaras(bloco, Path(d) / "k.mp4")
+            texto = (Path(d) / "k.masc.txt").read_text()
+        self.assertEqual(texto, "file '/x/a.masc.mp4'\nfile '/x/b.masc.mp4'\n")
+
+
+@exige_numpy
+class GravarMapa(unittest.TestCase):
+    def _gravar(self, cena, mot=None):
+        import numpy as np
+        from scripts.video.montar import compor
+        P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(fps=30, largura=2, altura=2)), trechos=[{}], cenas={4: cena}, fontes={"f": SimpleNamespace(video="v.mp4")}, cfg={})
+        p = {"k": 0, "cena": 4, "fonte": "f", "f0": 0, "n": 2, "zoom": 1.0, "t": 0.0, "arq": Path("/x/m.mp4")}
+        if mot:
+            p["mot"] = mot
+        abertos = []
+        quadro = (b"rgbrgbrgbrgb", bytes([7, 7, 7, 7]))
+        with mock.patch.object(compor, "_geo", return_value={"dono": None}), mock.patch.object(compor, "Base"), mock.patch.object(compor, "Pintor"), \
+                mock.patch.object(compor, "abrir_rgb"), mock.patch.object(compor, "fechar_rgb"), \
+                mock.patch.object(compor, "_codificador", side_effect=lambda P, a: abertos.append(("clipe", a)) or mock.Mock()), \
+                mock.patch.object(compor, "_codificador_da_mascara", side_effect=lambda P, a: abertos.append(("masc", a)) or mock.Mock()), \
+                mock.patch.object(compor, "_quadros", return_value=iter([quadro, quadro])):
+            compor.gravar_mapa(P, p, Path("/x/m.tmp.mp4"))
+        return abertos
+
+    def test_cena_com_camada_grava_a_mascara_ao_lado_do_clipe_e_a_outra_nao(self):
+        self.assertEqual(self._gravar({"camada": {"render": "r"}}), [("clipe", Path("/x/m.tmp.mp4")), ("masc", Path("/x/m.masc.mp4"))])
+        self.assertEqual(self._gravar({}), [("clipe", Path("/x/m.tmp.mp4"))])
+
+    def test_motion_em_cena_com_camada_reprova_com_mensagem_clara(self):
+        from scripts.video.montar.base import ErroDeMontagem
+        with self.assertRaisesRegex(ErroDeMontagem, "cena 4: motion em cena com camada"):
+            self._gravar({"camada": {"render": "r"}}, mot=[1])
+        self._gravar({}, mot=[1])
+
+
+class AlfaDaMascara(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ffmpeg"), "sem ffmpeg")
+    def test_o_valor_da_mascara_vira_o_alfa_sem_remapear_o_nivel(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for v in (12, 200):
+                (d / f"m{v}.raw").write_bytes(bytes([v]) * 256 * 6)
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "16x16", "-r", "30", "-i", str(d / f"m{v}.raw"), "-c:v", "libx264", "-qp", "0",
+                                "-pix_fmt", "gray", str(d / f"m{v}.mp4")], check=True)
+                dono = "color=c=white:s=16x16:r=30:d=0.2"
+                f = camada.filtro("setpts=PTS", 30, 0).split(";[1:v]")[0].replace("[0:v]", "[0:v]").replace("[dono]", "[dono];[dono]alphaextract,format=gray[v]")
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", dono, "-f", "lavfi", "-i", "color=c=black:s=16x16:r=30:d=0.2", "-i", str(d / f"m{v}.mp4"), "-filter_complex", f,
+                                "-map", "[v]", "-frames:v", "1", "-f", "rawvideo", str(d / f"o{v}.raw")], check=True)
+                medido = (d / f"o{v}.raw").read_bytes()[0]
+                self.assertEqual(medido, v)
 
 
 if __name__ == "__main__":

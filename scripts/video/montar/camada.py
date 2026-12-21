@@ -19,7 +19,8 @@ def _entradas(c, n):
 
 def _chave(c, n, quadros, falas):
     pasta = Path(c["render"]).parent
-    codigo = b"".join(f.read_bytes() for f in sorted(pasta.glob("*.py")))
+    arquivos = sorted(pasta.glob("*.py")) + sorted(pasta.glob("*.ttf")) + sorted(pasta.glob("roteiro*.json"))
+    codigo = b"".join(f.read_bytes() for f in arquivos)
     corpo = codigo + _entradas(c, n).read_bytes() + "\n".join(falas).encode() + f"|{quadros[1] - quadros[0]}".encode()
     return hashlib.sha1(corpo).hexdigest()[:16]
 
@@ -69,5 +70,5 @@ def da_cena(P, cena, quadros, falas):
 
 
 def filtro(tempo, fps, de):
-    return (f"[0:v]{tempo},fps={fps}[clipe];[2:v]{tempo},fps={fps}[masc];[clipe][masc]alphamerge[dono];[1:v]setpts=PTS+{de / fps:.6f}/TB[mapa];"
+    return (f"[0:v]{tempo},fps={fps}[clipe];[2:v]{tempo},fps={fps},extractplanes=y[masc];[clipe][masc]alphamerge[dono];[1:v]setpts=PTS+{de / fps:.6f}/TB[mapa];"
             "[mapa][dono]overlay=eof_action=pass,format=yuv420p")

@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from scripts.video.montar import chave_relativa
-from scripts.video.montar.base import FF, sem_perda
+from scripts.video.montar.base import FF, ErroDeMontagem, sem_perda
 from scripts.video.montar.dono import Dono
 from scripts.video.montar.fundo import no_fundo
 from scripts.video.montar.geo import geo_do, pintar_de
@@ -154,6 +154,8 @@ def _quadros(P, p, pecas):
 
 
 def gravar_mapa(P, p, destino_arq):
+    if p.get("mot") and _com_camada(P, p):
+        raise ErroDeMontagem(f"cena {p['cena']}: motion em cena com camada do Astra nao entra na composicao final; tire o motion ou a camada")
     t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
     g = _geo(P, t)
     dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0) if g["dono"] else None
