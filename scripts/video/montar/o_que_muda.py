@@ -11,7 +11,7 @@ from scripts.video.montar.ass import legendas
 from scripts.video.montar.base import dizer
 from scripts.video.montar.compor import e_de_mapa
 from scripts.video.montar.filtro import _clipe_de
-from scripts.video.montar.final_blocos import _ass_do_bloco, _cenas, _chave, _limites
+from scripts.video.montar.final_blocos import _ass_do_bloco, _blocos, _chave, _limites
 from scripts.video.montar.geo import chave_do_trecho
 from scripts.video.montar.plano import plano
 from scripts.video.montar.selo import com_selo
@@ -82,7 +82,7 @@ def o_que_muda(P):
     if sem_geo:
         dizer(f"geo seria calculado: {len(sem_geo)} trecho(s) (nada foi calculado nem gravado)")
     dizer(f"clipes: {len(motivos)} de {len(segs)} seriam refeitos" + "".join(f"\n  {n} por {m}" for m, n in Counter(motivos.values()).most_common()))
-    blocos, refeitos = _cenas(P, segs), 0
+    blocos, refeitos = _blocos(P, segs), 0
     for i, (bloco, quadros) in enumerate(zip(blocos, _limites(P, blocos, total)), 1):
         if (P.trab / "final-blocos" / f"{_chave(P, bloco, quadros, ass)}.mp4").exists():
             dizer(f"  bloco {i} (cena {P.trechos[bloco[0]['k']]['cena']}, {len(bloco)} clipes): igual")
