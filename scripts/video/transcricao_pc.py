@@ -9,16 +9,20 @@ VARIAVEL = "VIDEO_WHISPER_PC"
 PYTHON = os.environ.get("VIDEO_WHISPER_PC_PYTHON", r"%USERPROFILE%\video-venv\Scripts\python.exe")
 CONEXAO_S = 2
 LIMITE_S = 180
+SONDA_S = 10
+PERFIL_PC = "cuda-float16"
+estado = {}
 COMANDO = f'{PYTHON} -c "import sys;n=int(sys.stdin.buffer.readline());exec(sys.stdin.buffer.read(n))"'
 ROTEIRO = r'''
 import glob, json, os, sys
 for p in glob.glob(os.path.join(sys.prefix, "Lib", "site-packages", "nvidia", "*", "bin")):
     os.add_dll_directory(p)
     os.environ["PATH"] = p + os.pathsep + os.environ["PATH"]
-import numpy
+import numpy, threading
 from faster_whisper import WhisperModel
 from huggingface_hub import snapshot_download
 pedido = json.loads(sys.stdin.buffer.readline())
+threading.Timer(pedido["prazo"], os._exit, [3]).start()
 voz = numpy.frombuffer(sys.stdin.buffer.read(), dtype=numpy.int16).astype(numpy.float32) / 32768
 motor = WhisperModel(snapshot_download(pedido["repositorio"], revision=pedido["revisao"], allow_patterns=["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]), device="cuda", compute_type="float16")
 segmentos, _ = motor.transcribe(voz, **pedido["opcoes"])
@@ -34,12 +38,33 @@ def _ssh(host, comando, entrada, limite):
     ).stdout
 
 
+class ErroDoPC(Exception):
+    pass
+
+
+def ligado():
+    host = os.environ.get(VARIAVEL, "")
+    if not host or host == "0" or estado.get("desligado"):
+        return False
+    if "sondado" not in estado:
+        try:
+            _ssh(host, "echo ok", b"", SONDA_S)
+            estado["sondado"] = True
+        except (OSError, subprocess.SubprocessError):
+            estado["desligado"] = True
+    return not estado.get("desligado")
+
+
+def perfil(compute_type):
+    return PERFIL_PC if ligado() else f"cpu-{compute_type}"
+
+
 class MotorPC:
-    def __init__(self, host, repositorio, revisao, carregar_local):
-        self.host, self.repositorio, self.revisao, self.carregar_local, self.local, self.fora = host, repositorio, revisao, carregar_local, None, False
+    def __init__(self, host, repositorio, revisao):
+        self.host, self.repositorio, self.revisao = host, repositorio, revisao
 
     def remoto(self, voz, opcoes):
-        pedido = json.dumps({"repositorio": self.repositorio, "revisao": self.revisao, "opcoes": opcoes}).encode()
+        pedido = json.dumps({"repositorio": self.repositorio, "revisao": self.revisao, "opcoes": opcoes, "prazo": LIMITE_S - 15}).encode()
         pcm = np.rint(np.asarray(voz) * 32768).astype(np.int16).tobytes()
         saida = _ssh(self.host, COMANDO, b"%d\n" % len(ROTEIRO) + ROTEIRO + pedido + b"\n" + pcm, LIMITE_S)
         palavras = json.loads(saida.decode().rsplit("\n", 1)[1])
@@ -48,16 +73,20 @@ class MotorPC:
 
     def transcribe(self, voz, **opcoes):
         try:
-            if not self.fora:
-                return self.remoto(voz, opcoes)
-        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-            self.fora = True
-        self.local = self.local or self.carregar_local()
-        return self.local.transcribe(voz, **opcoes)
+            return self.remoto(voz, opcoes)
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError, TypeError) as erro:
+            estado["desligado"] = True
+            raise ErroDoPC(f"o PC falhou ({erro}); a conferência refaz na VPS") from erro
+
+
+def com_volta(fazer):
+    try:
+        return fazer()
+    except ErroDoPC:
+        return fazer()
 
 
 def escolher(repositorio, revisao, carregar_local):
-    host = os.environ.get(VARIAVEL, "")
-    if host and host != "0":
-        return MotorPC(host, repositorio, revisao, carregar_local)
+    if ligado():
+        return MotorPC(os.environ[VARIAVEL], repositorio, revisao)
     return carregar_local()

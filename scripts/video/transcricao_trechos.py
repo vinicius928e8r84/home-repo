@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.video import transcricao
+from scripts.video import transcricao, transcricao_pc
 from scripts.video.conferir import cache
 
 TAXA = 16000
@@ -42,7 +42,7 @@ def gravar_wav(destino, amostras):
 
 def configuracao():
     codigo = hashlib.sha256(Path(transcricao.__file__).read_bytes()).hexdigest()
-    return [transcricao.MODELO, transcricao.REVISAO, codigo]
+    return [transcricao.MODELO, transcricao.REVISAO, codigo, transcricao_pc.perfil(transcricao.COMPUTE_TYPE)]
 
 
 def chave_do_trecho(trecho, config):

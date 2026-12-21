@@ -2,7 +2,7 @@ import json
 import os
 import wave
 
-from scripts.video import audio, fala, medir, prosodia, transcricao, transcricao_trechos
+from scripts.video import audio, fala, medir, prosodia, transcricao, transcricao_pc, transcricao_trechos
 from scripts.video.conferir import cache, palavras_da_fonte
 from scripts.video.conferir.base import ErroDeConferencia, atraso_do_som, sondar
 
@@ -42,7 +42,7 @@ def ouvido(video, mapa, threads, cache):
     if cache and os.path.isfile(cache):
         with open(cache, encoding="utf-8") as arquivo:
             return json.load(arquivo)
-    feito = ouvir_o_video(video, mapa, threads)
+    feito = transcricao_pc.com_volta(lambda: ouvir_o_video(video, mapa, threads))
     if cache:
         medir.escrever(feito, cache)
     return feito
@@ -59,4 +59,4 @@ def ouvido_guardado(video, mapa, op, parte=None):
     if op.ouvido or not pasta:
         return ouvido(video, mapa, op.threads, op.ouvido)
     assinatura = cache.assinatura_do_codigo(__file__, palavras_da_fonte)
-    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), palavras_da_fonte.identidade(parte) if parte is not None else None, assinatura), lambda: ouvir_o_video(video, mapa, op.threads, (pasta, parte)))
+    return transcricao_pc.com_volta(lambda: cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), palavras_da_fonte.identidade(parte) if parte is not None else None, assinatura, transcricao_pc.perfil("int8+" + transcricao.COMPUTE_TYPE)), lambda: ouvir_o_video(video, mapa, op.threads, (pasta, parte))))
