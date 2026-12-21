@@ -8,7 +8,7 @@ from scripts.test_crew import CrewCase
 from scripts.test_crew_compactacao import janelas_do_pi
 from scripts import test_crew_remote
 
-SONNET = "claude-bridge/claude-sonnet-5-5"
+SONNET = "claude-bridge/claude-sonnet-5-6"
 FORA_DO_ROTEAMENTO = "outro/modelo-de-400k"
 JANELA_PEQUENA = "outro/modelo-de-128k"
 
