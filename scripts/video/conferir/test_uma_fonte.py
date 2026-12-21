@@ -27,6 +27,8 @@ def parte(motions=(), coberturas=(), pintar=None, mapa=ASTRA):
 
 TELAS = {"camera": {"zoom": "quadro"}, "mapa": {"zoom": "dono"}, "mapa cheio": {"zoom": "nenhum", "conta_como": "mapa"}, "demo": {"zoom": "quadro", "conta_como": "mapa"}, "terminal": {"zoom": "quadro"}}
 EDICAO = Path("/home/factory/edicao-padrao")
+DADOS = Path(__file__).parent / "dados"
+CONGELADAS = {"parte-1-v7.1c-render-3.json"}
 
 
 def trecho(i, inicio, fim, tela="terminal", **resto):
@@ -66,6 +68,12 @@ class UmaFontePorCena(unittest.TestCase):
     def test_mutante_cobertura_do_tldraw_na_cena_do_astra_reprova_e_na_outra_passa(self):
         self.assertEqual(len(uma_fonte.achados_de_uma_fonte(parte(coberturas=[cobertura()]))), 1)
         self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[cobertura(1)])), [])
+
+    def test_cobertura_com_imagem_do_mapa_do_astra_da_propria_cena_passa_e_a_de_outra_pasta_reprova(self):
+        propria = {**cobertura(), "imagem": "/x/mapas-estilo-astra/astra-v3/coberturas/cena-2.png"}
+        self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[propria])), [])
+        for imagem in ("/x/mapas-estilo-astra/astra-v2/cena-2.png", "/x/mapas-estilo-astra/astra-v3-velho/cena-2.png", "mapas/v5/cena-2.png"):
+            self.assertEqual(len(uma_fonte.achados_de_uma_fonte(parte(coberturas=[{**propria, "imagem": imagem}]))), 1, imagem)
 
     def test_a_v71_limpa_nao_da_falso_alarme(self):
         limpa = parte([motion(elementos=[{"tipo": "video"}])], pintar=[AVISO])
@@ -144,7 +152,7 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         self.assertEqual([(t["tela"], t["fim"]) for t in lista], [("terminal", 26.0), ("camera", 58.0)])
 
     def dado_real(self, nome, sem_coberturas=False, terminal_nos=()):
-        arq = EDICAO / "partes" / nome
+        arq = DADOS / nome if nome in CONGELADAS else EDICAO / "partes" / nome
         if not arq.is_file():
             self.skipTest("a edição do dono não está nesta máquina")
         cfg = json.loads(arq.read_text(encoding="utf-8"))
@@ -175,10 +183,10 @@ class MapaCobreTodoTrecho(unittest.TestCase):
 
     def test_dado_real_v71c_render_3_reprova_os_trechos_8_e_9_postos_em_tela_de_mapa(self):
         esperado = ["cena 2: de 13:30.95 a 13:36.45", "cena 2: de 14:09.19 a 14:17.46"]
-        self.assertEqual(self.dado_real("parte-1-v7.1c.json"), esperado)
+        self.assertEqual(self.dado_real("parte-1-v7.1c-render-3.json"), esperado)
 
     def test_mutante_dado_real_v71c_com_os_trechos_8_e_9_de_volta_a_terminal_reprova(self):
-        achados = self.dado_real("parte-1-v7.1c.json", terminal_nos=(8, 9))
+        achados = self.dado_real("parte-1-v7.1c-render-3.json", terminal_nos=(8, 9))
         self.assertEqual(achados, ["cena 2: de 13:30.95 a 13:36.45", "cena 2: de 14:09.19 a 14:17.46"])
 
 
