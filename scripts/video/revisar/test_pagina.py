@@ -97,6 +97,20 @@ class Gerar(unittest.TestCase):
         self.assertEqual([(f["nome"], f["detalhes"]) for f in dados["conferir"]["falhas"]], [("emblema", []), ("regra 5", ["1,47 s"])])
         self.assertIn("conferir: 2 reprovadas de 4", texto)
 
+    def test_medidas_fecham_a_nota_herdada_e_o_resumo_conta_as_abertas(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            video, antes = preparar(pasta)
+            medidas = Path(pasta) / "medidas.json"
+            medidas.write_text(json.dumps([{"tipo": "visual", "t": 8, "consertada": True, "medida": "legenda a 12 px do dono"}]), encoding="utf-8")
+            argv = [str(video), "--antes", str(antes), "--notas", str(Path(pasta) / "notas.md"), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"]
+            codigo, texto, _ = rodar(argv + ["--medidas", str(medidas)])
+            dados = dados_da((Path(pasta) / "pg" / "index.html").read_text(encoding="utf-8"))
+            sem = rodar(argv)[1]
+        self.assertEqual(codigo, 0)
+        self.assertEqual([(n["tipo"], n["origem"], n["medida"]) for n in dados["notas"]], [("visual", "herdada de v4", "legenda a 12 px do dono"), ("gosto", "herdada de v4", None)])
+        self.assertIn("1 abertas no topo (0 folga, 0 aceleracao, 0 visual, 1 gosto; 0 novas), 1 consertadas (medido)", texto)
+        self.assertIn("2 abertas no topo", sem)
+
     def test_conferir_de_outro_video_recusa(self):
         with tempfile.TemporaryDirectory() as pasta:
             video, antes = preparar(pasta)
