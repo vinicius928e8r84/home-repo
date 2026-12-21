@@ -1,4 +1,5 @@
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,10 +42,14 @@ def _textos(linhas):
 
 @exige_numpy
 class Blocos(unittest.TestCase):
-    def test_trechos_seguidos_da_mesma_cena_formam_um_bloco(self):
+    def test_cada_trecho_e_um_bloco_e_trecho_comprido_parte_em_8_s(self):
         P = _com_cenas(1, 1, 2, 3)
         segs, _ = _segs(2, 2, 2, 2)
-        self.assertEqual([[p["k"] for p in b] for b in fb._cenas(P, segs)], [[0, 1], [2], [3]])
+        self.assertEqual([[p["k"] for p in b] for b in fb._blocos(P, segs)], [[0], [1], [2], [3]])
+        longo, _ = _segs(3, 3, 3, 3, 3)
+        for p in longo:
+            p["k"] = 0 if p["k"] < 4 else 1
+        self.assertEqual([[p["t"] for p in b] for b in fb._blocos(P, longo)], [[0.0, 3.0, 6.0], [9.0], [12.0]])
 
     def test_so_as_falas_que_tocam_o_bloco_entram_com_o_tempo_a_partir_do_comeco_dele(self):
         linhas = fb._ass_do_bloco(ASS, 60, 150, 30)
@@ -100,7 +105,7 @@ class Montagem(unittest.TestCase):
             return SimpleNamespace(returncode=0)
 
         with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0), \
-                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60), \
+                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60), mock.patch.object(fb, "quantos_clipes", return_value=2), \
                 mock.patch.object(fb, "_filtros", return_value=("setpts=PTS", [])):
             P.trab = Path(d)
             (P.trab / "legendas.ass").write_text(ASS)
@@ -114,6 +119,33 @@ class Montagem(unittest.TestCase):
         self.assertIn("-frames:v", blocos[0])
         self.assertEqual(blocos[0][blocos[0].index("-frames:v") + 1], "60")
 
+
+    def test_blocos_novos_codificam_juntos_e_o_aac_so_refaz_quando_o_som_muda(self):
+        P = _com_cenas(1, 2, 3)
+        segs, total = _segs(2, 2, 2)
+        juntos = threading.Barrier(2, timeout=5)
+
+        def rodar(cmd, **kw):
+            if "-an" in cmd and not juntos.broken:
+                juntos.wait()
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0), \
+                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60), \
+                mock.patch.object(fb, "quantos_clipes", return_value=2), mock.patch.object(fb, "_filtros", return_value=("setpts=PTS", [])):
+            P.trab = Path(d)
+            (P.trab / "legendas.ass").write_text(ASS)
+            (P.trab / "som.wav").write_bytes(b"x")
+            for p in segs:
+                p["arq"] = P.trab / "c.mp4"
+            fb.final_por_blocos(P, segs[:2], 4.0, P.trab / "f.mp4")
+            juntos.abort()
+            (P.trab / "legendas.ass").write_text(ASS.replace("um", "UM"))
+            fb.final_por_blocos(P, segs[:2], 4.0, P.trab / "f.mp4")
+            cmds = [c.args[0] for c in roda.call_args_list]
+        self.assertEqual(len([c for c in cmds if "som.wav" in c]), 1)
+        self.assertEqual(len([c for c in cmds if "-an" in c]), 3)
 
 if __name__ == "__main__":
     unittest.main()
