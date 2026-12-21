@@ -31,6 +31,24 @@ class Aplicar(unittest.TestCase):
             self.assertNotEqual(fb._chave(P, bloco, (0, 30), "x"), fb._chave(Q, bloco, (0, 30), "x"))
 
 
+class Isolamento(unittest.TestCase):
+    def test_rascunho_e_final_nao_dividem_pasta_de_blocos(self):
+        P, Q = _com_cenas("a"), _com_cenas("a")
+        P.trab = Q.trab = Path("/t")
+        Q.rascunho = True
+        self.assertNotEqual(previa.pasta_dos_blocos(P), previa.pasta_dos_blocos(Q))
+        self.assertEqual(previa.pasta_dos_blocos(P), Path("/t/final-blocos"))
+
+    def test_amostra_do_rascunho_sai_em_720p(self):
+        from scripts.video.montar import final
+        P = _com_cenas("a")
+        P.rascunho = True
+        P.pd.quadro.fps = 30
+        with mock.patch.object(final, "tempo_da", return_value="setpts=PTS"):
+            filtro, _, _ = final._filtro_e_som(P, [{"t": 0.0}], 1.0, (0.0, 1.0))
+        self.assertIn("scale=1280:720", filtro)
+
+
 class Recusa(unittest.TestCase):
     def test_entregar_recusa_pelo_nome_e_pelo_x264(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -49,6 +67,15 @@ class Recusa(unittest.TestCase):
             final.write_bytes(b"x")
             with mock.patch("scripts.video.conferir.compressao.linha_do_x264", return_value="ref=5 crf=14.0 subme=8"):
                 self.assertFalse(previa.e_rascunho(final))
+
+    def test_x264_de_outro_crf_nao_e_rascunho(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "parte-1-v3.mp4"
+            video.write_bytes(b"x")
+            with mock.patch("scripts.video.conferir.compressao.linha_do_x264", return_value="subme=8 crf=30.0"):
+                self.assertFalse(previa.e_rascunho(video))
+            with mock.patch("scripts.video.conferir.compressao.linha_do_x264", return_value="subme=2 crf=20.0"):
+                self.assertTrue(previa.e_rascunho(video))
 
     def test_conferir_diz_pendente_e_nao_aprova(self):
         from scripts.video.conferir import uso

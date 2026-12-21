@@ -18,7 +18,15 @@ def e_rascunho(caminho):
     if caminho.stem.endswith(SUFIXO):
         return True
     linha = linha_do_x264(caminho) if caminho.is_file() else None
-    return linha is not None and "crf=14.0" not in linha.split()
+    return linha is not None and {"crf=20.0", "subme=2"} <= set(linha.split())
+
+
+def escala(P):
+    return f",scale={LARGURA}:{ALTURA}" if getattr(P, "rascunho", False) else ""
+
+
+def pasta_dos_blocos(P):
+    return P.trab / ("final-blocos" + SUFIXO if getattr(P, "rascunho", False) else "final-blocos")
 
 
 def aplicar(P):

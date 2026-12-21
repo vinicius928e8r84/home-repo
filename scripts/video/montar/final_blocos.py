@@ -77,7 +77,7 @@ def _filtros(P, bloco, de):
 
 
 def _escala(P):
-    return f",scale={previa.LARGURA}:{previa.ALTURA}" if getattr(P, "rascunho", False) else ""
+    return previa.escala(P)
 
 
 def _codificar(P, bloco, quadros, arq):
@@ -108,7 +108,7 @@ def _audio(P, pasta):
 
 
 def final_por_blocos(P, usar, total, destino):
-    pasta = P.trab / "final-blocos"
+    pasta = previa.pasta_dos_blocos(P)
     pasta.mkdir(parents=True, exist_ok=True)
     ass = (P.trab / "legendas.ass").read_text(encoding="utf-8")
     blocos = _cenas(P, usar)

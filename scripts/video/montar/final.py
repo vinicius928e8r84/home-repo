@@ -46,7 +46,7 @@ def _filtro_e_som(P, usar, total, janela):
     de, ate = janela
     pd = P.pd
     tempo = tempo_da(P, usar)
-    filtro = f"[0:v]{tempo},fps={pd.quadro.fps},ass=legendas.ass:fontsdir={FONTES}"
+    filtro = f"[0:v]{tempo},fps={pd.quadro.fps},ass=legendas.ass:fontsdir={FONTES}{previa.escala(P)}"
     if de is None:
         return filtro, ["-i", "som.wav"], saida(P, total)
     filtro += f",trim=start={de:.3f}:end={ate:.3f},setpts=PTS-STARTPTS"
