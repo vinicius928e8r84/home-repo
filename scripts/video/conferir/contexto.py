@@ -13,6 +13,8 @@ class Conferencia:
         self.rel = RelatorioMedido()
         self.cache = {}
         self.parte = self._parte(opcoes)
+        if self.parte is not None:
+            self.parte.pasta_do_cache = opcoes.cache
 
     @staticmethod
     def _parte(opcoes):
