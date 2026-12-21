@@ -11,13 +11,13 @@ from scripts.video.montar.test_dono_cabelo import _m
 CAIXA = (400, 400, 600, 600)
 
 
-def _mascara(sem_ui=(), sem_aviso=()):
+def _mascara(sem_ui=(), sem_aviso=(), cor_do_resto=(200, 200, 200)):
     import numpy as np
     from scripts.video.montar import dono
     rec = np.zeros((900, 900, 3), np.uint8)
     rec[400:600, 400:600] = 200
-    rec[620:680, 300:380] = 200
-    rec[560:600, 580:600] = 200
+    rec[620:680, 300:380] = cor_do_resto
+    rec[560:600, 580:600] = cor_do_resto
     placa = np.zeros((450, 450, 3), np.int16)
     return np.asarray(dono.mascara(rec, placa, CAIXA, _m(), sem_ui, sem_aviso))
 
@@ -36,6 +36,15 @@ class MarcaFora(unittest.TestCase):
         m = _mascara(sem_aviso=[(570, 550, 620, 620)])
         self.assertEqual(int(m[565:595, 585:598].max()), 0)
         self.assertEqual(int(m[420:540, 420:540].min()), 255)
+
+    def test_mao_de_cor_de_pele_em_cima_da_area_pintada_fica_e_o_cinza_sai(self):
+        pele = (230, 170, 140)
+        m = _mascara(sem_ui=[(280, 600, 400, 700)], sem_aviso=[(570, 550, 620, 620)], cor_do_resto=pele)
+        self.assertEqual(int(m[630:670, 310:370].max()), 255)
+        self.assertGreater(int(m[565:595, 585:598].max()), 200)
+        cinza = _mascara(sem_ui=[(280, 600, 400, 700)], sem_aviso=[(570, 550, 620, 620)])
+        self.assertEqual(int(cinza[630:670, 310:370].max()), 0)
+        self.assertEqual(int(cinza[565:595, 585:598].max()), 0)
 
     def test_aviso_fora_da_regiao_lida_nao_estoura(self):
         self.assertEqual(int(_mascara(sem_aviso=[(1810, 1036, 1920, 1080)])[450:550, 450:550].min()), 255)

@@ -28,14 +28,23 @@ def _borda_fraca(diferenca, firme, m):
     return perto & (diferenca > m.limiar_baixo)
 
 
-def _apagar(img, retangulos, regiao):
+def _de_ui(rec):
+    c = rec[::2, ::2].astype(np.int16)
+    mx, mn = c.max(axis=2), c.min(axis=2)
+    pele = (c[..., 0] - c[..., 2]) > 30
+    return ndimage.binary_dilation(((mx - mn < 30) & (mx > 45) | (c[..., 2] - c[..., 0] > 30)) & ~pele, iterations=2)
+
+
+def _apagar(img, retangulos, regiao, ui):
     for x0, y0, x1, y1 in retangulos:
-        img[max(0, (y0 - regiao[1]) // 2):max(0, (y1 - regiao[1] + 1) // 2), max(0, (x0 - regiao[0]) // 2):max(0, (x1 - regiao[0] + 1) // 2)] = 0
+        fatia = (slice(max(0, (y0 - regiao[1]) // 2), max(0, (y1 - regiao[1] + 1) // 2)), slice(max(0, (x0 - regiao[0]) // 2), max(0, (x1 - regiao[0] + 1) // 2)))
+        img[fatia][ui[fatia]] = 0
     return img
 
 
 def mascara(rec, placa, caixa, m, sem_ui=(), sem_aviso=(), regiao=(0, 0)):
-    diferenca = _apagar(np.abs(rec[::2, ::2].astype(np.int16) - placa).max(axis=2), sem_ui, regiao)
+    ui = _de_ui(rec) if sem_ui or sem_aviso else None
+    diferenca = _apagar(np.abs(rec[::2, ::2].astype(np.int16) - placa).max(axis=2), sem_ui, regiao, ui)
     meio = ndimage.binary_opening(diferenca > m.limiar, iterations=m.abrir)
     rot, n = ndimage.label(meio)
     if n:
@@ -48,7 +57,7 @@ def mascara(rec, placa, caixa, m, sem_ui=(), sem_aviso=(), regiao=(0, 0)):
     meio = _tocando(meio | _borda_fraca(diferenca, meio, m), (x0, y0, x1, y1), m.alcance_da_mao)
     meio = ndimage.binary_dilation(meio, iterations=m.engordar)
     pequena = Image.fromarray(meio.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(m.pena / 2))
-    pequena = Image.fromarray(_apagar(np.asarray(pequena).copy(), sem_aviso, regiao))
+    pequena = Image.fromarray(_apagar(np.asarray(pequena).copy(), sem_aviso, regiao, ui))
     return pequena.resize((rec.shape[1], rec.shape[0]), Image.BILINEAR)
 
 
