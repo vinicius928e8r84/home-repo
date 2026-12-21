@@ -78,6 +78,8 @@ def construir_parser():
     mon.add_argument("--sem-pre-voo", metavar="MOTIVO", default=None, help="pula o pré-voo (checagens da lista antes de video/tudo); o motivo vai para trabalho/<parte>/pre-voo.log")
     mon.add_argument("--o-que-muda", action="store_true", help="sem comando: lista os clipes e blocos que seriam refeitos e por qual campo da chave; só lê, não renderiza")
     mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
+    mon.add_argument("--depois-conferir", dest="depois_conferir", action="store_true", default=True, help="com tudo: ao gravar o mp4 final, dispara sozinho o conferir (do repo principal) e o Neon, e avisa o chief (padrão)")
+    mon.add_argument("--sem-depois-conferir", dest="depois_conferir", action="store_false", help="com tudo: não dispara o conferir e o Neon depois do render")
     med = comandos.add_parser("medir", help="mede a fala de um trecho (ppm, recomeços, pausas, ênfase, gramática)")
     med.add_argument("arquivos", nargs="+", help="gravação(ões); com várias, as medidas somam os tempos de fala")
     med.add_argument("--faixa", type=int, default=1, help="faixa de áudio da voz (padrão 1: 0:a:1 do sf-v3)")
@@ -167,7 +169,7 @@ def comando_montar(args):
     from scripts.video.montar.base import ErroDeMontagem
     from scripts.video.montar.comando import montar
     try:
-        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "o_que_muda": args.o_que_muda, "sem_pre_voo": args.sem_pre_voo, "padrao": args.padrao, "rascunho": args.rascunho})
+        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "o_que_muda": args.o_que_muda, "sem_pre_voo": args.sem_pre_voo, "padrao": args.padrao, "rascunho": args.rascunho, "depois": args.depois_conferir})
     except ErroDeMontagem as erro:
         escrever(str(erro), sys.stderr)
         return 1
