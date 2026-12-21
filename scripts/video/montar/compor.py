@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import subprocess
 
 import numpy as np
@@ -8,6 +9,7 @@ from PIL import Image
 from scripts.video.montar import chave_relativa
 from scripts.video.montar.base import FF, sem_perda
 from scripts.video.montar.dono import Dono
+from scripts.video.montar.fases import abrir as abrir_fases, cpu_do_processo, fase, fechar as fechar_fases, somar
 from scripts.video.montar.fundo import no_fundo
 from scripts.video.montar.geo import geo_do, pintar_de
 from scripts.video.montar.imagem import DE_RGB, abrir_rgb, fechar_rgb, ler_rgb
@@ -128,12 +130,19 @@ def _quadros(P, p, pecas):
     base, dono, pintor, entrada = pecas
     fps = P.pd.quadro.fps
     for i in range(p["n"]):
-        quadro = ler_rgb(entrada, P.pd)
+        with fase("ler fonte"):
+            quadro = ler_rgb(entrada, P.pd)
         if quadro is None:
             return
         t = p["t"] + i / fps
-        camadas = pintor.camadas(t) if pintor else (None, None)
-        yield compor(base.quadro(t, (p["f0"] + i) / fps), camadas, dono.camada(quadro) if dono else None).tobytes()
+        with fase("pintor"):
+            camadas = pintor.camadas(t) if pintor else (None, None)
+        with fase("mapa pronto" if base.pronto else "compor"):
+            fundo = base.quadro(t, (p["f0"] + i) / fps)
+        camada = dono.camada(quadro) if dono else None
+        with fase("compor"):
+            dados = compor(fundo, camadas, camada).tobytes()
+        yield dados
 
 
 def gravar_mapa(P, p, destino_arq):
@@ -141,17 +150,31 @@ def gravar_mapa(P, p, destino_arq):
     g = _geo(P, t)
     dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0) if g["dono"] else None
     base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
+    abrir_fases()
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
+    quadros = 0
     try:
         for dados in _quadros(P, p, (base, dono, pintor, entrada)):
-            saida.stdin.write(dados)
+            with fase("codificar"):
+                saida.stdin.write(dados)
+            quadros += 1
     except BrokenPipeError:
         pass
     finally:
         saida.stdin.close()
+        somar("ler fonte", cpu_do_processo(entrada.pid))
         fechar_rgb(entrada)
         base.fechar()
         if pintor:
             pintor.fechar()
-    return saida.wait() == 0
+    ok, cpu = _esperar(saida)
+    somar("codificar", cpu)
+    fechar_fases(quadros)
+    return ok
+
+
+def _esperar(proc):
+    _, status, uso = os.wait4(proc.pid, 0)
+    proc.returncode = os.waitstatus_to_exitcode(status)
+    return proc.returncode == 0, uso.ru_utime + uso.ru_stime

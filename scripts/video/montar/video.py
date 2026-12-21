@@ -1,6 +1,7 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+from scripts.video.montar import fases
 from scripts.video.montar.andamento import Andamento
 from scripts.video.montar.base import ErroDeMontagem, dizer, rodar
 from scripts.video.montar.cobertura import gravar_cobertura
@@ -60,6 +61,7 @@ def video(P, de=None, ate=None):
     P.clipes_dir.mkdir(parents=True, exist_ok=True)
     segs, fila = _fila(P, de, ate)
     dizer(f"{len(fila)} de {len(segs)} clipes a refazer", flush=True)
+    fases.zerar()
     andamento, trava = Andamento(P, "clipes gravados", len(fila)), threading.Lock()
 
     def gravar(item):
@@ -75,4 +77,8 @@ def video(P, de=None, ate=None):
         ruins = [r for r in ex.map(gravar, fila) if r]
     if ruins:
         raise ErroDeMontagem("clipes que falharam:\n  " + "\n  ".join(ruins))
+    if tabela := fases.tabela():
+        dizer(tabela, flush=True)
+        with open(P.trab / "andamento.txt", "a", encoding="utf-8") as a:
+            a.write(tabela + "\n")
     dizer(f"clipes prontos em {P.clipes_dir}")
