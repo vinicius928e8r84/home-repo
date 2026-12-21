@@ -16,7 +16,7 @@ def gh(*args):
     try:
         feito = subprocess.run(["gh"] + list(args), cwd=crew.ROOT, capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise Fail("gh", str(e))
+        raise Fail("gh", str(e)) from e
     if feito.returncode != 0:
         raise Fail("gh", (feito.stdout + feito.stderr).strip())
     return feito.stdout
