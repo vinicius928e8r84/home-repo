@@ -38,7 +38,7 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
 - Cada peça é gravada **sem perda** (x264 `-qp 0`) em `trabalho/<parte>/clipes/`. Há **uma única codificação final**.
 - Final: 1920x1080, 30 quadros por segundo, libx264 `slow`, CRF 14, `tune film`, perfil high, BT.709; áudio AAC 320 kbps,
   48 kHz; `+faststart`. Volume em **-14 LUFS**, pico abaixo de -1 dBFS.
-- O ffmpeg roda com `nice -n 19`: 2 fios por clipe (`codificacao.fios`), até 3 clipes juntos (`codificacao.paralelo`, pico de 1,4 GB) e 8 fios na final (`codificacao.fios_final`; contra 2 fios, SSIM 0,9987).
+- O ffmpeg roda com `nice -n 19`: 2 fios por clipe (`codificacao.fios`), tantos clipes juntos quantos couberem nos núcleos (núcleos ÷ fios) e na memória livre (teto `codificacao.memoria_clipe_mb` por clipe, pico medido de 1,4 GB; `montar/paralelo.py`) e 8 fios na final (`codificacao.fios_final`; contra 2 fios, SSIM 0,9987).
 - O comando `final` confere com `ffprobe` que a saída tem 1920x1080 e mede o volume; se não tiver, falha.
 
 ## 3. Ritmo

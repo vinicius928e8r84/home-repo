@@ -150,11 +150,12 @@ class Mutantes(unittest.TestCase):
                 self.assertEqual(revelacao.revelacoes(P)[2]["aprovado"], "animacoes/mapa")
         with self.subTest("o conferir roda as duas travas com --aprovado"):
             from scripts.video.conferir import material_presente, principal
-            c = SimpleNamespace(video="v.mp4", quer=lambda grupo: grupo in ("material", "animacoes"))
-            with mock.patch.object(principal.aprovado, "ler"), mock.patch.object(principal.ouvir, "ouvido"), \
-                    mock.patch.object(material_presente, "conferir_material") as mat, mock.patch.object(animacao_aprovada, "conferir_animacoes") as ani:
-                principal.etapa_do_aprovado(c, SimpleNamespace(aprovado="a.json", threads=2, ouvido=None), None)
-            self.assertEqual((mat.call_count, ani.call_count), (1, 1))
+            for experimentais, esperado in ((False, (1, 0)), (True, (0, 1))):
+                c = SimpleNamespace(video="v.mp4", quer=lambda grupo: grupo in ("material", "animacoes"), op=SimpleNamespace(experimentais=experimentais))
+                with mock.patch.object(principal.aprovado, "ler"), mock.patch.object(principal.ouvir, "ouvido"), \
+                        mock.patch.object(material_presente, "conferir_material") as mat, mock.patch.object(animacao_aprovada, "conferir_animacoes") as ani:
+                    principal.etapa_do_aprovado(c, SimpleNamespace(aprovado="a.json", threads=2, ouvido=None), None)
+                self.assertEqual((mat.call_count, ani.call_count), esperado)
 
     def test_mutante_tirar_a_peca_reprova(self):
         achados = achar([])

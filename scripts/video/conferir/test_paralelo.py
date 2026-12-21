@@ -233,6 +233,13 @@ class Orquestra(unittest.TestCase):
             self.correr(sem_arquivo="sincronia")
         self.assertIn("sincronia", str(erro.exception))
 
+    def test_cada_job_leva_a_rodada_das_experimentais_so_quando_pedida(self):
+        for pedida in (False, True):
+            self.lancados.clear()
+            self.args.experimentais = pedida
+            self.correr()
+            self.assertEqual([("--experimentais" in app) for _, _, app in self.lancados], [pedida] * len(self.lancados))
+
     def test_job_que_sai_com_erro_e_erro(self):
         with self.assertRaises(ErroDeConferencia):
             self.correr(quebrar="telas")
