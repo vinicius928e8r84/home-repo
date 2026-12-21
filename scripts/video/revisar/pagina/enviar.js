@@ -7,6 +7,10 @@ function caixaDoEnvio(caixa) {
   return caixa ? { x: caixa[0], y: caixa[1], w: caixa[2], h: caixa[3] } : null;
 }
 
+function arquivoDoEnvio(nota) {
+  return nota.video === 'old' && R.dados.antes ? R.dados.antes.arquivo : R.dados.arquivo;
+}
+
 function notaDoEnvio(nota, numero) {
   return {
     n: numero,
@@ -17,7 +21,7 @@ function notaDoEnvio(nota, numero) {
     text: nota.text,
     box: caixaDoEnvio(nota.box),
     words: nota.words,
-    video: nota.video === 'old' && R.dados.antes ? R.dados.antes.arquivo : R.dados.arquivo,
+    video: arquivoDoEnvio(nota),
     from: nota.de || null,
     was: nota.antes == null ? null : nota.antes,
     source: nota.ia ? 'IA' : null,
