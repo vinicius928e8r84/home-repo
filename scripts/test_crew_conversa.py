@@ -113,6 +113,11 @@ class DecisionForTheOwner(ConversaCase):
         self.assertEqual([d["id"] for d in self.board()["decisions"]], ["D1"])
         self.assertEqual(self.ask(para="dono")["id"], "D2")
 
+    def test_an_id_never_collides_when_earlier_ones_are_missing(self):
+        for numero in (1, 5):
+            self.crew.log_decision(dict(id="D%d" % numero, at=self.crew.now(), worker="t-job", repo="Test", question="q", recommend="r", status="open"))
+        self.assertEqual([self.ask(para="dono")["id"], self.ask(para="dono")["id"]], ["D6", "D7"])
+
     def test_the_chiefs_own_ask_is_always_the_owners(self):
         result = self.ask(worker=None, repo="Test")
         self.assertEqual((result["id"], result["para"]), ("D1", "dono"))

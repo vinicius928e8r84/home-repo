@@ -12,7 +12,9 @@ from scripts.video import (
     folhas,
     folhas_imagem,
     inventario,
+    log_etapas,
     medir,
+    mudou,
     portao,
     pronto,
     prosodia_texto,
@@ -33,8 +35,9 @@ from scripts.video.revisar import neon as neon_uso
 from scripts.video.revisar import uso as revisar_uso
 
 USO = "python -m scripts.video"
-DO_LACO = {"comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "neon": neon_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
+DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "neon": neon_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
 AJUDA_DO_LACO = {
+    "mudou": "janelas de vídeo e áudio que mudaram de A.mp4 para B.mp4, no tempo de B (mudou --help)",
     "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
     "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
     "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
@@ -66,11 +69,13 @@ def construir_parser():
     mon = comandos.add_parser("montar", help="monta uma parte do vídeo a partir da lista de cortes", description=USO_DE_MONTAR,
                               formatter_class=argparse.RawDescriptionHelpFormatter)
     mon.add_argument("parte", help="lista de cortes da parte (JSON), por exemplo partes/parte-1.json")
-    mon.add_argument("etapa", choices=COMANDOS_DE_MONTAR, metavar="comando")
+    mon.add_argument("etapa", nargs="?", choices=COMANDOS_DE_MONTAR, metavar="comando")
     mon.add_argument("extras", nargs="*", help="amostra: A B (segundos da saída); folha: [arquivo] [passo]")
     mon.add_argument("--raiz", default=".", help="pasta de trabalho com partes/, trabalho/ e folhas/ (padrão: a atual)")
     mon.add_argument("--padrao", default=None, help="JSON com valores que trocam os do padrao.json (só as chaves a trocar)")
     mon.add_argument("--quantos", action="store_true", help="com o comando video: diz quantos clipes seriam refeitos e não renderiza nada")
+    mon.add_argument("--sem-pre-voo", metavar="MOTIVO", default=None, help="pula o pré-voo (checagens da lista antes de video/tudo); o motivo vai para trabalho/<parte>/pre-voo.log")
+    mon.add_argument("--o-que-muda", action="store_true", help="sem comando: lista os clipes e blocos que seriam refeitos e por qual campo da chave; só lê, não renderiza")
     mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
     med = comandos.add_parser("medir", help="mede a fala de um trecho (ppm, recomeços, pausas, ênfase, gramática)")
     med.add_argument("arquivos", nargs="+", help="gravação(ões); com várias, as medidas somam os tempos de fala")
@@ -161,7 +166,7 @@ def comando_montar(args):
     from scripts.video.montar.base import ErroDeMontagem
     from scripts.video.montar.comando import montar
     try:
-        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "padrao": args.padrao})
+        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "o_que_muda": args.o_que_muda, "sem_pre_voo": args.sem_pre_voo, "padrao": args.padrao})
     except ErroDeMontagem as erro:
         escrever(str(erro), sys.stderr)
         return 1
@@ -255,6 +260,11 @@ COMANDOS = {
 
 
 def main(argv):
+    with log_etapas.medindo(argv):
+        return executar(argv)
+
+
+def executar(argv):
     os.nice(19)
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
