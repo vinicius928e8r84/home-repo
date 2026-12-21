@@ -252,7 +252,7 @@ class Orquestra(unittest.TestCase):
         self.assertIn("--ouvido", app)
         self.assertEqual("1", app[app.index("--paralelo") + 1])
         self.assertNotIn("--ouvido", por["fundo"][1])
-        self.assertEqual("1", por["fundo"][1][por["fundo"][1].index("--pedacos") + 1])
+        self.assertEqual("4", por["fundo"][1][por["fundo"][1].index("--pedacos") + 1])
         self.args.pedacos = 3
         self.lancados.clear()
         self.correr()
