@@ -26,21 +26,21 @@ def _importados(nome):
     return {n for n in achados if (PASTA / f"{n}.py").exists()}
 
 
-def renderizadores(raiz=RAIZ, sem=()):
+def renderizadores(raiz=RAIZ, sem=(), podar=()):
     visto, pendentes = set(), [raiz]
     while pendentes:
         nome = pendentes.pop()
-        if nome not in visto:
+        if nome not in visto and nome not in podar:
             visto.add(nome)
             pendentes.extend(_importados(nome))
     return sorted(visto - set(sem))
 
 
 @lru_cache(maxsize=None)
-def versao_do_codigo(raiz=RAIZ, sem=()):
+def versao_do_codigo(raiz=RAIZ, sem=(), podar=()):
     h = hashlib.sha1()
-    for nome in renderizadores(raiz, sem):
-        h.update((PASTA / f"{nome}.py").read_bytes())
+    for nome in renderizadores(raiz, sem, podar):
+        h.update(ast.dump(ast.parse((PASTA / f"{nome}.py").read_text(encoding="utf-8"))).encode())
     return h.hexdigest()
 
 
@@ -90,7 +90,8 @@ def _sem_fios(cmd):
 
 def selo(P, p, cmd=None, desenha=None):
     c = P.pd.codificacao
-    codigo = versao_do_codigo(desenha, JA_NO_COMANDO) if desenha else None
+    raiz, *podar = [desenha] if isinstance(desenha, str) else desenha or [None]
+    codigo = versao_do_codigo(raiz, JA_NO_COMANDO, tuple(podar)) if raiz else None
     dados = [codigo, versao_do_ffmpeg(), _sem_fios(cmd), P.pd.quadro, list(c.sem_perda), list(c.cor), [_visto(a) for a in _arquivos_do_clipe(P, p)]]
     return hashlib.sha1(json.dumps(dados, sort_keys=True, default=vars).encode()).hexdigest()[:8]
 
