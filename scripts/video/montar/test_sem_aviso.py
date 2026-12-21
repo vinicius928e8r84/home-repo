@@ -65,7 +65,7 @@ class EntradasDoMapa(unittest.TestCase):
     def _P(self, entradas, ancoras):
         arq = Path(tempfile.mkdtemp()) / "entradas.json"
         arq.write_text(json.dumps(entradas), encoding="utf-8")
-        trechos = [{"i": 0, "inicio": 100.0, "fim": 110.0}, {"i": 1, "inicio": 200.0, "fim": 210.0}]
+        trechos = [{"i": 0, "cena": 1, "inicio": 100.0, "fim": 110.0}, {"i": 1, "cena": 1, "inicio": 200.0, "fim": 210.0}]
         return SimpleNamespace(raiz=".", pd=SimpleNamespace(quadro=SimpleNamespace(fps=30)), trechos=trechos,
                                cenas={1: {"mapa": {"arquivo": "m.mp4", "entradas": str(arq), "ancoras": ancoras}}, 2: {}})
 
@@ -82,6 +82,18 @@ class EntradasDoMapa(unittest.TestCase):
     def test_entrada_que_cai_num_pedaco_cortado_some(self):
         P = self._P([90.0], [[100.0, 110.0, 50.0, 1.0]])
         self.assertEqual(chave_do_mapa.entradas_do_mapa(P, []), [])
+
+    def test_duas_fontes_com_as_mesmas_horas_cada_entrada_vai_para_o_trecho_da_sua_cena(self):
+        P = self._P([51.0], [[100.0, 110.0, 50.0, 1.0]])
+        P.trechos = [{"i": 0, "cena": 2, "inicio": 100.0, "fim": 110.0}, {"i": 1, "cena": 1, "inicio": 100.0, "fim": 110.0}]
+        segs = [{"k": 0, "f0": 3000, "n": 300, "t": 0.0}, {"k": 1, "f0": 3000, "n": 300, "t": 10.0}]
+        self.assertEqual(chave_do_mapa.entradas_do_mapa(P, segs), [11.0])
+
+    def test_entrada_dentro_de_um_corte_do_trecho_some_e_a_de_depois_do_corte_anda_com_ele(self):
+        P = self._P([55.0, 57.0], [[100.0, 110.0, 50.0, 1.0]])
+        P.trechos = [{"i": 0, "cena": 1, "inicio": 100.0, "fim": 110.0}]
+        segs = [{"k": 0, "f0": 3000, "n": 120, "t": 0.0}, {"k": 0, "f0": 3180, "n": 120, "t": 4.0}]
+        self.assertEqual(chave_do_mapa.entradas_do_mapa(P, segs), [5.0])
 
     def test_cena_sem_lista_de_entradas_nao_traz_nada(self):
         P = self._P([51.0], [[100.0, 110.0, 50.0, 1.0]])

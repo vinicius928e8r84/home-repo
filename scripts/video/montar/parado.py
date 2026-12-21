@@ -1,4 +1,6 @@
+from scripts.video.montar import chave_do_mapa
 from scripts.video.montar.base import mmss
+from scripts.video.montar.mapa_pronto import hora_no_clipe
 from scripts.video.montar.plano import plano
 from scripts.video.montar.velocidade import duracao, saida
 
@@ -21,12 +23,22 @@ def _do_motion(m):
     return ts
 
 
+def _do_mapa_pronto(P, s):
+    mapa, fps = P.cenas[s["cena"]]["mapa"], P.pd.quadro.fps
+    de = s["f0"] / fps
+    ts = chave_do_mapa.entradas_no_trecho(P, s)
+    for i in range(int(s["n"] / fps) + 1):
+        if i == 0 or hora_no_clipe(mapa, de + i) != hora_no_clipe(mapa, de + i - 1):
+            ts.append(s["t"] + i)
+    return ts
+
+
 def _mudancas(P, s):
     ts = []
     if s.get("cob") is not None:
         ts += [e["t"] for e in P.coberturas[s["cob"]]["els"]]
         if P.coberturas[s["cob"]].get("do_mapa"):
-            ts += [s["t"] + i for i in range(int(s["n"] / P.pd.quadro.fps) + 1)]
+            ts += _do_mapa_pronto(P, s)
     for i in s.get("mot", []):
         ts += _do_motion(P.motions[i])
     return ts

@@ -29,6 +29,13 @@ class ChaveDoMapa(unittest.TestCase):
         self.assertEqual(chave_do_mapa.rotulos(P, 3), {"agents", "code"})
         self.assertEqual(chave_do_mapa.rotulos(P, 4), set())
 
+    def test_cena_sem_mapa_nao_herda_rotulos_do_json_que_a_lista(self):
+        P = _P(PASSOS)
+        (chave_do_mapa.CENAS_DO_MAPA / "parte-1-cena-3.json").write_text(json.dumps({"cenas": [3, 4], "passos": PASSOS}), encoding="utf-8")
+        P.cenas[3] = {"mapa": {"arquivo": "x/mapas-v71.mp4"}}
+        self.assertEqual(chave_do_mapa.rotulos(P, 3), {"agents", "code"})
+        self.assertEqual(chave_do_mapa.rotulos(P, 4), set())
+
     def test_so_a_primeira_vez_de_cada_palavra_na_cena(self):
         P = _P(PASSOS)
         pal = [{"w": "Agents,", "k": 0}, {"w": "the", "k": 0}, {"w": "agents", "k": 0}, {"w": "code.", "k": 0}]
