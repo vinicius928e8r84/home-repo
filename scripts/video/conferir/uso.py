@@ -98,6 +98,14 @@ def avisar_das_experimentais(op, escrever):
         escrever("conferir: as travas experimentais não rodaram; depois da entrega, rode de novo com --experimentais", sys.stderr)
 
 
+def disparar_neon(args, op, escrever):
+    if getattr(args, "neon", None) and not op.fase:
+        from scripts.video.revisar import neon
+
+        neon.disparar(args.video, args.neon)
+        escrever(f"conferir: o Neon revisa em segundo plano; as notas aparecem em {args.neon}/notas.json", sys.stdout)
+
+
 def comando(args, escrever):
     desde = sum(os.times()[:4])
     from scripts.video.conferir import entradas, medicao, principal
@@ -117,10 +125,7 @@ def comando(args, escrever):
             escrever(erro, sys.stderr)
             return 2
     op = opcoes_do(args, mapa, principal)
-    if getattr(args, "neon", None) and not op.fase:
-        from scripts.video.revisar import neon
-        neon.disparar(args.video, args.neon)
-        escrever(f"conferir: o Neon revisa em segundo plano; as notas aparecem em {args.neon}/notas.json", sys.stdout)
+    disparar_neon(args, op, escrever)
     try:
         rel = conferir_com_paralelo(args, op, principal, escrever)
     except ErroDeConferencia as erro:

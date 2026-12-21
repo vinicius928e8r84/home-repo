@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.video.revisar import entrada, ia
@@ -51,44 +52,60 @@ def notas_das_janelas(notas_antes, janelas):
     return [n for n in lidas if any(a <= ia.segundos(n.get("t")) <= b for a, b in janelas)]
 
 
-def pedido(video, saida, roteiro=None, janelas=(), trechos=(), notas_antes=(), mudou=None, conferir=None):
+@dataclass
+class Rodada:
+    video: str
+    pasta: str
+    roteiro: str = None
+    conferir: str = None
+    mudou_json: str = None
+    notas_antes: str = None
+    o_que_mudou: str = None
+    previa: str = None
+
+
+def pedido(r, janelas=(), trechos=(), notas_antes=()):
     entradas = [f"- guia de estilo e travas: {REPO}/docs/video/estilo.md e {REPO}/docs/video/travas/ (leia o que tocar o que você ver)"]
-    entradas += [f"- roteiro: {roteiro} (leia só as cenas que cobrem o que você vai ver)"] if roteiro else []
-    entradas += [f"- relatório do conferir (o que a máquina já mediu; não repita): {conferir}"] if conferir else []
+    entradas += [f"- roteiro: {r.roteiro} (leia só as cenas que cobrem o que você vai ver)"] if r.roteiro else []
+    entradas += [f"- relatório do conferir (o que a máquina já mediu; não repita): {r.conferir}"] if r.conferir else []
     if trechos:
-        corpo = [f"Este é um segundo passe. Só mudaram estes trechos de {Path(video).name}, cortados sem recodificar:"]
+        corpo = [f"Este é um segundo passe. Só mudaram estes trechos de {Path(r.video).name}, cortados sem recodificar:"]
         corpo += [f"- {t} = {a:.1f}–{b:.1f} s do vídeo novo" for t, (a, b) in zip(trechos, janelas)]
-        corpo += [f"O que mudou: {mudou}"] if mudou else []
+        corpo += [f"O que mudou: {r.o_que_mudou}"] if r.o_que_mudou else []
         corpo += ["Notas do passe anterior nesses minutos (diga se cada uma foi resolvida ou segue valendo):", json.dumps(list(notas_antes), ensure_ascii=False)] if notas_antes else []
         corpo += ["O resto do vídeo ficou igual e já foi revisado: não comente fora desses trechos. As horas das notas são do vídeo novo, não do trecho."]
     else:
-        corpo = [f"Assista e ouça {video} inteiro."]
-    return "\n".join(["Você é o revisor por IA deste vídeo (docs/video/processo.md, etapa 7). Entradas:", *entradas, "", *corpo, "",
-                      f"Grave em {saida} só uma lista JSON de até 20 notas, as mais graves, cada uma com t (MM:SS.s), o_que, conserto, gravidade (alta, media, baixa) e tipo. Lista vazia se está limpo."])
+        corpo = [f"Assista e ouça {r.previa or r.video} inteiro."]
+    saida = Path(r.pasta) / "notas.json"
+    fim = f"Grave em {saida} só uma lista JSON de até 20 notas, as mais graves, cada uma com t (MM:SS.s), o_que, conserto, gravidade (alta, media, baixa) e tipo. Lista vazia se está limpo."
+    return "\n".join(["Você é o revisor por IA deste vídeo (docs/video/processo.md, etapa 7). Entradas:", *entradas, "", *corpo, "", fim])
 
 
-def rodar(video, pasta, roteiro=None, mudou_json=None, notas_antes=None, mudou=None, conferir=None, previa=None):
-    pasta = Path(pasta)
+def comando_do_agy(r, texto):
+    pasta = Path(r.pasta)
+    return [agy()[1], "-p", texto, "--model", MODELO, "--dangerously-skip-permissions", "--add-dir", str(pasta), "--add-dir", str(Path(r.video).parent), "--add-dir", str(REPO), "--output-format", "stream-json"]
+
+
+def rodar(r):
+    pasta = Path(r.pasta)
     pasta.mkdir(parents=True, exist_ok=True)
     saida = pasta / "notas.json"
     saida.unlink(missing_ok=True)
-    home, binario = agy()
     janelas, trechos = (), ()
-    if mudou_json:
-        janelas = janelas_de(mudou_json, entrada.sondar(video)["duracao"])
-        trechos = cortar(video, janelas, pasta / "trechos")
-    texto = pedido(previa or video, saida, roteiro, janelas, trechos, notas_das_janelas(notas_antes, janelas), mudou, conferir)
-    comando = [binario, "-p", texto, "--model", MODELO, "--dangerously-skip-permissions", "--add-dir", str(pasta), "--add-dir", str(Path(video).parent), "--add-dir", str(REPO), "--output-format", "stream-json"]
+    if r.mudou_json:
+        janelas = janelas_de(r.mudou_json, entrada.sondar(r.video)["duracao"])
+        trechos = cortar(r.video, janelas, pasta / "trechos")
+    texto = pedido(r, janelas, trechos, notas_das_janelas(r.notas_antes, janelas))
     with open(pasta / "rodada.jsonl", "w", encoding="utf-8") as log:
-        codigo = subprocess.run(comando, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env={**os.environ, "HOME": home}, check=False).returncode
+        codigo = subprocess.run(comando_do_agy(r, texto), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env={**os.environ, "HOME": agy()[0]}, check=False).returncode
     (pasta / ".rc").write_text(f"rc={codigo}\n", encoding="utf-8")
     if not saida.is_file():
         raise ErroDeRevisao(f"o Neon terminou (código {codigo}) sem gravar {saida}; veja {pasta / 'rodada.jsonl'}")
-    ia.ler(saida, entrada.sondar(video)["duracao"])
+    ia.ler(saida, entrada.sondar(r.video)["duracao"])
     return saida
 
 
-def disparar(video, pasta, *extras):
+def disparar(video, pasta, extras=()):
     Path(pasta).mkdir(parents=True, exist_ok=True)
     comando = ["nice", "-n", "19", sys.executable, "-m", "scripts.video.revisar.neon", str(video), "--pasta", str(pasta), *extras]
     return subprocess.Popen(comando, stdout=open(Path(pasta) / "neon.log", "w", encoding="utf-8"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
@@ -110,7 +127,7 @@ def construir_parser():
 def main(argv):
     a = construir_parser().parse_args(argv)
     try:
-        saida = rodar(a.video, a.pasta, a.roteiro, a.mudou, a.notas_antes, a.o_que_mudou, a.conferir, a.previa)
+        saida = rodar(Rodada(a.video, a.pasta, a.roteiro, a.conferir, a.mudou, a.notas_antes, a.o_que_mudou, a.previa))
     except ErroDeRevisao as erro:
         sys.stderr.write(f"neon: {erro}\n")
         return 2

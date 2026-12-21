@@ -39,10 +39,10 @@ class Janelas(unittest.TestCase):
         self.assertEqual(neon.notas_das_janelas(None, [(3, 11)]), [])
 
     def test_pedido_do_delta_traz_trechos_notas_e_o_que_mudou(self):
-        texto = neon.pedido("v2.mp4", "notas.json", "r.json", [(3, 11)], ["t/trecho-01.mp4"], [{"t": "00:05.0"}], "a legenda subiu")
+        texto = neon.pedido(neon.Rodada("v2.mp4", "out", roteiro="r.json", o_que_mudou="a legenda subiu"), [(3, 11)], ["t/trecho-01.mp4"], [{"t": "00:05.0"}])
         for esperado in ("t/trecho-01.mp4 = 3.0–11.0 s", "a legenda subiu", '"00:05.0"', "não comente fora desses trechos", "r.json"):
             self.assertIn(esperado, texto)
-        self.assertNotIn("segundo passe", neon.pedido("v1.mp4", "n.json"))
+        self.assertNotIn("segundo passe", neon.pedido(neon.Rodada("v1.mp4", "out")))
 
 
 @unittest.skipUnless(subprocess.run(["which", "ffmpeg"], capture_output=True, check=False).returncode == 0, "sem ffmpeg")
@@ -66,7 +66,7 @@ class DeVerdade(unittest.TestCase):
         janelas.write_text('[{"t0": 5, "t1": 6}]', encoding="utf-8")
         pasta = self.pasta / "out"
         with mock.patch.dict(os.environ, {"AGY_HOME": str(self.pasta / "h"), "NOTAS": str(pasta / "notas.json")}):
-            saida = neon.rodar(self.video, pasta, mudou_json=janelas, mudou="x")
+            saida = neon.rodar(neon.Rodada(self.video, pasta, mudou_json=janelas, o_que_mudou="x"))
         self.assertEqual(json.loads(saida.read_text())[0]["gravidade"], "alta")
         self.assertTrue((pasta / "trechos" / "trecho-01.mp4").is_file())
         self.assertIn("trecho-01.mp4", (agy.parent / "pedido.txt").read_text())
@@ -77,7 +77,7 @@ class DeVerdade(unittest.TestCase):
         agy.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         agy.chmod(agy.stat().st_mode | stat.S_IXUSR)
         with mock.patch.dict(os.environ, {"AGY_HOME": str(self.pasta / "h")}), self.assertRaises(ErroDeRevisao):
-            neon.rodar(self.video, self.pasta / "out")
+            neon.rodar(neon.Rodada(self.video, self.pasta / "out"))
 
 
 if __name__ == "__main__":
