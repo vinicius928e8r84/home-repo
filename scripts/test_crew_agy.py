@@ -63,18 +63,18 @@ class RodaOAgy(unittest.TestCase):
         return pasta
 
     def test_final_answer_becomes_the_report_and_state_goes_idle(self):
-        pasta = self.roda(['{"type":"result","result":"feito"}'])
+        pasta = self.roda(['{"event":"result","result":{"response":"feito"}}'])
         self.assertEqual(self.ler(pasta, "report.md"), "feito")
         estado = json.loads(self.ler(pasta, "state.json"))
         self.assertEqual((estado["state"], estado["turns"]), ("idle", 1))
         self.assertIn("result", self.ler(pasta, "saida.jsonl"))
 
     def test_passing_model_error_is_retried(self):
-        pasta = self.roda(['{"type":"result","result":"invalid model selection"}', '{"type":"result","result":"ok"}'])
+        pasta = self.roda(['{"event":"result","result":{"status":"ERROR","response":"invalid model selection"}}', '{"event":"result","result":{"response":"ok"}}'])
         self.assertEqual(self.ler(pasta, "report.md"), "ok")
 
     def test_no_result_line_still_leaves_a_report(self):
-        pasta = self.roda(['{"type":"x"}'] * 3)
+        pasta = self.roda(['{"event":"x"}'] * 3)
         self.assertIn("saida.jsonl", self.ler(pasta, "report.md"))
 
 

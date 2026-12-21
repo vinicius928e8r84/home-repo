@@ -67,7 +67,7 @@ def linha_result(linha):
         evento = json.loads(linha)
     except ValueError:
         return None
-    return evento if isinstance(evento, dict) and evento.get("type") == "result" else None
+    return evento if isinstance(evento, dict) and evento.get("event") == "result" else None
 
 
 def uma_vez(args, saida):
@@ -86,7 +86,7 @@ def uma_vez(args, saida):
 
 
 def texto_do_relatorio(final):
-    corpo = final.get("result") if final else None
+    corpo = ((final or {}).get("result") or {}).get("response")
     return corpo if isinstance(corpo, str) and corpo.strip() else "O agy terminou sem uma resposta final legível; veja saida.jsonl nesta pasta.\n"
 
 
