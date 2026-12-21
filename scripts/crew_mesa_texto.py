@@ -1,9 +1,12 @@
 import datetime
+import os
 
 Fail = None
 crew = None
 
 PARADO_HA = 20
+ASK_FECHADO_DIAS = 3
+PAINEL_FECHOU_HORAS = 48
 
 
 def por_que(m):
@@ -48,6 +51,33 @@ def enxuto(m):
 def vista_enxuta(v):
     return dict({k: v[k] for k in ("repo", "numero", "titulo", "tipo", "aberta", "url", "estado", "proximo", "espera")},
                 tarefas=[t["nome"] for t in v["tarefas"]])
+
+
+def horas_desde(stamp):
+    return crew.minutes_since(stamp) / 60
+
+
+def ultimo_sinal(m):
+    try:
+        return datetime.datetime.fromtimestamp(os.path.getmtime(m["state_file"])).astimezone().isoformat()
+    except (OSError, KeyError):
+        return m["started"]
+
+
+def separar_arquivo(abertas, everyone, grupos):
+    fechados = {m["name"]: m["closed"] for m in everyone if m.get("closed")}
+    velha = lambda d: d.get("worker") in fechados and horas_desde(fechados[d["worker"]]) > ASK_FECHADO_DIAS * 24
+    sem_relatorio = lambda m: not m.get("ilegivel") and por_que(m) == "o painel fechou sem relatório" and horas_desde(ultimo_sinal(m)) > PAINEL_FECHOU_HORAS
+    arq_asks = [d for d in abertas if velha(d)]
+    arq_paineis = [m for m in grupos["trouble"] if sem_relatorio(m)]
+    grupos["trouble"] = [m for m in grupos["trouble"] if m not in arq_paineis]
+    return [d for d in abertas if d not in arq_asks], arq_asks, arq_paineis
+
+
+def linhas_do_arquivo(asks, paineis):
+    out = ["# Arquivo: %d itens" % (len(asks) + len(paineis))]
+    out += ["- **%s** [%s · %s] %s (pedida %s)" % (d["id"], d["repo"], d["worker"], crew.first_line(d["question"]), crew.ago(d["at"])) for d in asks]
+    return out + [linha_com_problema(m) for m in paineis]
 
 
 def como_json(grupos, abertas, decisoes, frentes):
@@ -122,15 +152,20 @@ def linhas_para_colar(decisoes):
 def texto(a, frentes):
     everyone = crew.workers(True)
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
-    decisoes = crew.module("crew_conversa").open_for_owner(abertas)
     grupos = separar(everyone, abertas)
     grupos["trouble"] += crew.ilegiveis()
     if a.json:
-        return como_json(grupos, abertas, decisoes, frentes)
+        return como_json(grupos, abertas, crew.module("crew_conversa").open_for_owner(abertas), frentes)
+    abertas, arq_asks, arq_paineis = separar_arquivo(abertas, everyone, grupos)
+    decisoes = crew.module("crew_conversa").open_for_owner(abertas)
+    if getattr(a, "arquivo", False):
+        return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
     out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""] + crew.module("crew_conversa").questions_lines(abertas)
     out += linhas_das_decisoes(decisoes) + crew.module("crew_quadro").linhas_das_frentes(*frentes) + linhas_dos_workers(grupos)
     out += crew.module("crew_orfas").linhas()
+    if arq_asks or arq_paineis:
+        out += ["arquivo: %d itens (crew.py mesa --arquivo)" % (len(arq_asks) + len(arq_paineis)), ""]
     out += crew.module("crew_frota").linhas_do_board() + linhas_da_cota_e_das_maquinas()
     out += ["## Onde você parou em cada projeto"] + [linha_do_repo(r, everyone, decisoes) for r in sorted(crew.load("repos.json"))] + [""]
     return "\n".join(out + linhas_para_colar(decisoes))
