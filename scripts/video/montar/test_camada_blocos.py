@@ -83,7 +83,8 @@ class QuadrosIguaisComODeUmBlocoSo(unittest.TestCase):
             for src, dst in (("clipe", f"{nome}.mp4"), ("m", f"{nome}.masc.mp4")):
                 _ff("-i", str(d / f"{src}.mp4"), "-vf", f"trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS", *(["-c:v", "libx264", "-qp", "0", "-pix_fmt", "gray"] if src == "m" else LOSSLESS), str(d / dst))
 
-    def _bloco(self, P, d, nome, de, ate, camada_de):
+    def _bloco(self, P, d, nome, janela):
+        de, ate, camada_de = janela
         p = {"k": 0, "t": de / 30, "n": ate - de, "arq": d / f"{nome}.mp4", "camada": d / "camada.mp4", "camada_de": camada_de}
         saida = d / f"{nome}-{de}.mp4"
         with mock.patch.object(fb, "_filtros", lambda P, b, de_s: (f"setpts=PTS+{b[0]['t']:.6f}/TB", [])), mock.patch.object(fb, "_escala", return_value=""), \
@@ -99,8 +100,8 @@ class QuadrosIguaisComODeUmBlocoSo(unittest.TestCase):
             P.trab = d
             (d / "legendas.ass").write_text(ASS_VAZIA)
             self._entradas(d)
-            inteira = self._bloco(P, d, "c", 0, 60, 0)
-            partes = self._bloco(P, d, "a", 0, 30, 0) + self._bloco(P, d, "b", 30, 60, camada_de_do_2)
+            inteira = self._bloco(P, d, "c", (0, 60, 0))
+            partes = self._bloco(P, d, "a", (0, 30, 0)) + self._bloco(P, d, "b", (30, 60, camada_de_do_2))
         return inteira, partes
 
     def test_a_cena_em_dois_blocos_da_os_mesmos_quadros_da_cena_em_um(self):
