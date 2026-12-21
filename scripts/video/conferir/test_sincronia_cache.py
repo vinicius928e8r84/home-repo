@@ -64,6 +64,33 @@ class LadoDaFonte(unittest.TestCase):
             self.som(0)
             self.assertEqual(ler.call_count, 2)
 
+    def pecas(self, extra_ms=0, quadros=0, pasta=True):
+        np = self.np
+
+        def busca(video, pedidos):
+            saida = []
+            for t, n in pedidos:
+                ini = int(np.ceil(t * 30 - 1e-6))
+                ids = list(range(ini, ini + n))
+                desloc = 0 if video == self.fonte.video else 150 + quadros
+                saida.append((ids, np.array([np.full((2, 2), (i + desloc - 340) * 2.0, np.float32) for i in ids])))
+            return saida
+        c = self.c(self.final(extra_ms), pasta)
+        with mock.patch.object(sincronia, "escolher", lambda _: [Q]), mock.patch.object(sincronia, "velocidade_em", lambda *_: 1.0), mock.patch.object(sincronia, "quadros_dos_pedidos", busca):
+            return sincronia.medir_pecas(c)
+
+    def test_medir_pecas_com_cache_final_com_som_deslocado_reprova(self):
+        self.assertAlmostEqual(self.pecas()[0]["som"], 0, delta=2)
+        depois = self.pecas(extra_ms=200)
+        self.assertAlmostEqual(depois[0]["som"], -200, delta=3)
+        self.assertEqual(depois, self.pecas(extra_ms=200, pasta=False))
+
+    def test_medir_pecas_com_cache_final_com_quadros_deslocados_muda_a_imagem(self):
+        self.assertAlmostEqual(self.pecas()[0]["imagem"], 0, delta=0.01)
+        depois = self.pecas(quadros=3)
+        self.assertAlmostEqual(depois[0]["imagem"], -100, delta=0.01)
+        self.assertEqual(depois, self.pecas(quadros=3, pasta=False))
+
     def test_outra_peca_le_o_mic_de_novo(self):
         with mock.patch.object(sincronia, "ler_trecho", wraps=sincronia.ler_trecho) as ler, mock.patch.object(sincronia, "velocidade_em", lambda *_: 1.0):
             sincronia.medir_som(self.c(self.final(0)), Q, self.fonte)
