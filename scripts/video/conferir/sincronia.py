@@ -160,17 +160,17 @@ def medir_peca(c, q, fonte):
     return {"som": som[0], "corr": som[1], "imagem": medir_imagem(c, q, fonte)}
 
 
-def medir_peca_lembrada(c, q, fonte, atraso, assinatura):
+def medir_peca_lembrada(c, q, fonte, atraso):
     plano = {k: v for k, v in q.items() if k != "k"}
-    dados = ("sincronia_peca", plano, atraso, LIMITES["sincronia"]["correlacao_minima"], assinatura)
+    dados = ("sincronia_peca", plano, atraso, LIMITES["sincronia"]["correlacao_minima"], assinatura_do_modulo())
     return cache.lembrar_json(pasta_do_cache(c), identidade_da_fonte(fonte), dados, lambda: medir_peca(c, q, fonte))
 
 
 def medir_pecas(c):
     saida = []
-    atraso, assinatura = atraso_do_som(c.sonda()), assinatura_do_modulo()
+    atraso = atraso_do_som(c.sonda())
     for q in escolher(c):
-        m = medir_peca_lembrada(c, q, c.parte.fontes[q["fonte"]], atraso, assinatura)
+        m = medir_peca_lembrada(c, q, c.parte.fontes[q["fonte"]], atraso)
         if m is not None:
             saida.append({"t": q["v0"], "trecho": q["k"] + 1, **m})
     return saida
