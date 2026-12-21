@@ -18,6 +18,22 @@ def conferir_que_grava(estados, codigo=1):
     return fazer
 
 
+class PythonDoConferir(unittest.TestCase):
+    def comando(self, ambiente, venv):
+        with mock.patch.dict(rodada.os.environ, ambiente, clear=True), mock.patch.object(rodada, "VENV_DO_VIDEO", venv):
+            return rodada.comando_do_conferir("/x/p.mp4", "/x", "/x/s.json", "/x/r.md")[0]
+
+    def test_escolhe_variavel_depois_venv_depois_o_proprio_python(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            venv, outro, falta = Path(tmp) / "venv-python", Path(tmp) / "outro-python", Path(tmp) / "falta"
+            venv.write_text("")
+            outro.write_text("")
+            self.assertEqual(self.comando({}, venv), str(venv))
+            self.assertEqual(self.comando({"VIDEO_PYTHON": str(outro)}, venv), str(outro))
+            self.assertEqual(self.comando({}, falta), rodada.sys.executable)
+            self.assertEqual(self.comando({"VIDEO_PYTHON": str(falta)}, falta), rodada.sys.executable)
+
+
 class RodadaDasExperimentais(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -7,15 +7,21 @@ from pathlib import Path
 
 CREW = Path(__file__).resolve().parents[3] / "scripts" / "crew.py"
 NOME = "conferir-experimentais"
+VENV_DO_VIDEO = Path.home() / "video-venv" / "bin" / "python"
 
 
 def pasta_da(video):
     return Path(video).parent / "trabalho" / Path(video).stem
 
 
+def python_do_video():
+    escolhido = os.environ.get("VIDEO_PYTHON") or str(VENV_DO_VIDEO)
+    return escolhido if Path(escolhido).is_file() else sys.executable
+
+
 def comando_do_conferir(video, raiz, saida, relatorio):
     parte = Path(raiz) / "partes" / f"{Path(video).stem}.json"
-    comando = [sys.executable, "-m", "scripts.video", "conferir", str(video), "--experimentais", "--raiz", str(raiz), "--saida", str(saida), "--relatorio", str(relatorio)]
+    comando = [python_do_video(), "-m", "scripts.video", "conferir", str(video), "--experimentais", "--raiz", str(raiz), "--saida", str(saida), "--relatorio", str(relatorio)]
     return comando + (["--parte", str(parte)] if parte.is_file() else [])
 
 
