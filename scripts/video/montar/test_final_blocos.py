@@ -1,4 +1,6 @@
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,10 +43,14 @@ def _textos(linhas):
 
 @exige_numpy
 class Blocos(unittest.TestCase):
-    def test_trechos_seguidos_da_mesma_cena_formam_um_bloco(self):
+    def test_cada_trecho_e_um_bloco_e_trecho_comprido_parte_em_8_s(self):
         P = _com_cenas(1, 1, 2, 3)
         segs, _ = _segs(2, 2, 2, 2)
-        self.assertEqual([[p["k"] for p in b] for b in fb._cenas(P, segs)], [[0, 1], [2], [3]])
+        self.assertEqual([[p["k"] for p in b] for b in fb._blocos(P, segs)], [[0], [1], [2], [3]])
+        longo, _ = _segs(3, 3, 3, 3, 3)
+        for p in longo:
+            p["k"] = 0 if p["k"] < 4 else 1
+        self.assertEqual([[p["t"] for p in b] for b in fb._blocos(P, longo)], [[0.0, 3.0, 6.0], [9.0], [12.0]])
 
     def test_so_as_falas_que_tocam_o_bloco_entram_com_o_tempo_a_partir_do_comeco_dele(self):
         linhas = fb._ass_do_bloco(ASS, 60, 150, 30)
@@ -100,7 +106,7 @@ class Montagem(unittest.TestCase):
             return SimpleNamespace(returncode=0)
 
         with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0), \
-                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60), \
+                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60), mock.patch.object(fb, "quantos_clipes", return_value=2), \
                 mock.patch.object(fb, "_filtros", return_value=("setpts=PTS", [])):
             P.trab = Path(d)
             (P.trab / "legendas.ass").write_text(ASS)
@@ -114,6 +120,91 @@ class Montagem(unittest.TestCase):
         self.assertIn("-frames:v", blocos[0])
         self.assertEqual(blocos[0][blocos[0].index("-frames:v") + 1], "60")
 
+
+    def test_blocos_novos_codificam_juntos_e_o_aac_so_refaz_quando_o_som_muda(self):
+        P = _com_cenas(1, 2, 3)
+        segs, total = _segs(2, 2, 2)
+        juntos = threading.Barrier(2, timeout=5)
+
+        def rodar(cmd, **kw):
+            if "-an" in cmd and not juntos.broken:
+                juntos.wait()
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0), \
+                mock.patch.object(fb, "rodar", side_effect=rodar) as roda, mock.patch.object(fb, "quantos_quadros", return_value=60), \
+                mock.patch.object(fb, "quantos_clipes", return_value=2), mock.patch.object(fb, "_filtros", return_value=("setpts=PTS", [])):
+            P.trab = Path(d)
+            (P.trab / "legendas.ass").write_text(ASS)
+            (P.trab / "som.wav").write_bytes(b"x")
+            for p in segs:
+                p["arq"] = P.trab / "c.mp4"
+            fb.final_por_blocos(P, segs[:2], 4.0, P.trab / "f.mp4")
+            juntos.abort()
+            (P.trab / "legendas.ass").write_text(ASS.replace("um", "UM"))
+            fb.final_por_blocos(P, segs[:2], 4.0, P.trab / "f.mp4")
+            cmds = [c.args[0] for c in roda.call_args_list]
+        self.assertEqual(len([c for c in cmds if "som.wav" in c]), 1)
+        self.assertEqual(len([c for c in cmds if "-an" in c]), 3)
+
+    def _montar(self, rodar, quantos, trechos, segs_n):
+        P = _com_cenas(*range(1, trechos + 1))
+        segs, total = _segs(*[2] * segs_n)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(fb, "saida", side_effect=lambda P, t: t), mock.patch.object(fb, "velocidade_em", return_value=1.0), \
+                mock.patch.object(fb, "rodar", side_effect=rodar), mock.patch.object(fb, "quantos_quadros", return_value=60), \
+                mock.patch.object(fb, "quantos_clipes", return_value=quantos), mock.patch.object(fb, "_filtros", return_value=("setpts=PTS", [])):
+            P.trab = Path(d)
+            (P.trab / "legendas.ass").write_text(ASS)
+            (P.trab / "som.wav").write_bytes(b"x")
+            for p in segs:
+                p["arq"] = P.trab / "c.mp4"
+            try:
+                fb.final_por_blocos(P, segs, total, P.trab / "f.mp4")
+            finally:
+                self.junta = (P.trab / "final-blocos" / "junta.txt").exists()
+
+    def test_bloco_que_falha_derruba_a_montagem_antes_de_juntar(self):
+        def rodar(cmd, **kw):
+            if "-an" in cmd:
+                return SimpleNamespace(returncode=1)
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with self.assertRaises(fb.ErroDeMontagem):
+            self._montar(rodar, 2, 2, 2)
+        self.assertFalse(self.junta)
+
+    def test_blocos_com_a_mesma_chave_sao_codificados_uma_vez(self):
+        escritos = []
+
+        def rodar(cmd, **kw):
+            if "-an" in cmd:
+                escritos.append(cmd[-1])
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with mock.patch.object(fb, "_chave", return_value="igual"):
+            self._montar(rodar, 2, 2, 2)
+        self.assertEqual(len(escritos), 1)
+
+    def test_o_aac_nao_toma_a_vaga_dos_blocos(self):
+        ao_mesmo_tempo, agora, trava = [0], [0], threading.Lock()
+
+        def rodar(cmd, **kw):
+            if "-an" in cmd:
+                with trava:
+                    agora[0] += 1
+                    ao_mesmo_tempo[0] = max(ao_mesmo_tempo[0], agora[0])
+                time.sleep(0.2)
+                with trava:
+                    agora[0] -= 1
+            Path(cmd[-1]).write_bytes(b"x")
+            return SimpleNamespace(returncode=0)
+
+        with mock.patch.object(fb, "_audio", return_value=Path("a.m4a")):
+            self._montar(rodar, 1, 3, 3)
+        self.assertEqual(ao_mesmo_tempo[0], 1)
 
 if __name__ == "__main__":
     unittest.main()
