@@ -1,5 +1,4 @@
 from scripts.video.montar.base import ErroDeMontagem, caminho_de
-from scripts.video.montar.fases import cpu_do_processo, somar
 from scripts.video.montar.imagem import abrir_rgb, fechar_rgb, ler_rgb, quantos_quadros
 
 
@@ -42,6 +41,5 @@ class MapaPronto:
 
     def fechar(self):
         if self.proc is not None:
-            somar("mapa pronto", cpu_do_processo(getattr(self.proc, "pid", None)))
             fechar_rgb(self.proc)
             self.proc = None

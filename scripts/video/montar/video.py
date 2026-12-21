@@ -61,6 +61,7 @@ def video(P, de=None, ate=None):
     P.clipes_dir.mkdir(parents=True, exist_ok=True)
     segs, fila = _fila(P, de, ate)
     dizer(f"{len(fila)} de {len(segs)} clipes a refazer", flush=True)
+    fases.instalar(globals())
     fases.zerar()
     andamento, trava = Andamento(P, "clipes gravados", len(fila)), threading.Lock()
 

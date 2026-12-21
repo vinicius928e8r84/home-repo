@@ -4,7 +4,6 @@ from scipy import ndimage
 
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.cursor import tirar_cursor
-from scripts.video.montar.fases import fase
 from scripts.video.montar.geo import destino
 
 
@@ -61,11 +60,8 @@ class Dono:
 
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r
-        with fase("cursor"):
-            rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
-        with fase("mascara"):
-            im, masc = Image.fromarray(rec), mascara(rec, self.placa, self.caixa, self.m)
+        rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
+        im, masc = Image.fromarray(rec), mascara(rec, self.placa, self.caixa, self.m)
         if self.tamanho:
-            with fase("resize"):
-                im, masc = im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR)
+            im, masc = im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR)
         return im, masc, self.onde
