@@ -6,7 +6,7 @@ from scripts.video.montar import compor, dono, mapa_pronto, motion_video
 
 _aqui = threading.local()
 _total, _trava, _instalado = {}, threading.Lock(), []
-ORDEM = ["ler fonte", "cursor", "mascara", "resize", "pintor", "mapa pronto", "compor", "codificar", "resto"]
+ORDEM = ["ler fonte", "cursor", "mascara", "resize", "pintor", "mapa pronto", "fundo", "compor", "codificar", "resto"]
 
 
 def _soma(nome, segundos):
@@ -58,7 +58,7 @@ def _camada(funcao):
 
 def _base_quadro(funcao):
     def medida(self, t, s):
-        return _medindo("mapa pronto" if self.pronto else "compor", funcao)(self, t, s)
+        return _medindo("mapa pronto" if self.pronto else "fundo", funcao)(self, t, s)
     return medida
 
 
@@ -66,6 +66,13 @@ def _fechando(nome, funcao, onde):
     def medida(self, *a, **k):
         _filho(nome, onde(self))
         return funcao(self, *a, **k)
+    return medida
+
+
+def _fechando_rgb(orig):
+    def medida(proc):
+        _filho("ler fonte", proc)
+        return orig(proc)
     return medida
 
 
@@ -113,13 +120,14 @@ def _instalar():
     _instalado.append(1)
     compor.ler_rgb = _medindo("ler fonte", compor.ler_rgb)
     compor.compor = _medindo("compor", compor.compor)
-    compor.fechar_rgb = (lambda orig: lambda proc: (_filho("ler fonte", proc), orig(proc))[1])(compor.fechar_rgb)
+    compor.fechar_rgb = _fechando_rgb(compor.fechar_rgb)
     compor._codificador = _codificador(compor._codificador)
     compor.Base.quadro = _base_quadro(compor.Base.quadro)
     dono.tirar_cursor = _medindo("cursor", dono.tirar_cursor)
     dono.mascara = _medindo("mascara", dono.mascara)
     dono.Dono.camada = _camada(dono.Dono.camada)
     motion_video.Pintor.camadas = _medindo("pintor", motion_video.Pintor.camadas)
+    motion_video.Leitor.fechar = _fechando("pintor", motion_video.Leitor.fechar, lambda s: s.proc)
     mapa_pronto.MapaPronto.fechar = _fechando("mapa pronto", mapa_pronto.MapaPronto.fechar, lambda s: s.proc)
     compor.gravar_mapa = _gravar(compor.gravar_mapa)
 
