@@ -16,7 +16,8 @@ def adiar_wav(caminho, atraso):
         w.writeframes(vazio + dados)
 
 
-def ouvir_o_video(video, mapa, threads, pasta_de_trechos="", parte=None):
+def ouvir_o_video(video, mapa, threads, fontes=("", None)):
+    pasta_de_trechos, parte = fontes
     atraso = atraso_do_som(sondar(video))
     try:
         with audio.pasta_de_trabalho() as pasta:
@@ -56,4 +57,4 @@ def ouvido_guardado(video, mapa, op, parte=None):
     if op.ouvido or not pasta:
         return ouvido(video, mapa, op.threads, op.ouvido)
     assinatura = cache.assinatura_do_codigo(__file__, palavras_da_fonte)
-    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), parte is not None, assinatura), lambda: ouvir_o_video(video, mapa, op.threads, pasta, parte))
+    return cache.lembrar_json(pasta, cache.identidade_do_audio(video), ("ouvido", atraso_do_som(sondar(video)), list(mapa), parte is not None, assinatura), lambda: ouvir_o_video(video, mapa, op.threads, (pasta, parte)))

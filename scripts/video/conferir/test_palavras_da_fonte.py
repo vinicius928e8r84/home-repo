@@ -183,7 +183,7 @@ class OuvirPelaFonte(unittest.TestCase):
                 mock.patch.object(ouvir.medir, "anexar_acustica", return_value=None), mock.patch.object(ouvir.prosodia, "avaliar", return_value=[]), \
                 mock.patch.object(ouvir.palavras_da_fonte, "ditas_pela_fonte", **extra) as fonte:
             p.return_value.__enter__.return_value = pasta
-            feito = ouvir.ouvir_o_video("v.mp4", {}, 2, "", parte_)
+            feito = ouvir.ouvir_o_video("v.mp4", {}, 2, ("", parte_))
         return feito, whisper, carregar, fonte
 
     def test_mesmo_resultado_pela_fonte_e_pelo_whisper_nos_mesmos_dados(self):
