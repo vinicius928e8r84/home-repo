@@ -56,8 +56,8 @@ class Recusa(unittest.TestCase):
             video = Path(tmp) / "parte-1-v2-rascunho.mp4"
             video.write_bytes(b"x")
             saidas = []
-            args = SimpleNamespace(congelar=False, video=str(video))
-            self.assertEqual(uso.comando(args, lambda t, *_: saidas.append(t)), 3)
+            args = SimpleNamespace(congelar=False, video=str(video), parte=None, prosodia=None, legendas=None, aprovado=None, soltas=None)
+            self.assertEqual(uso.comando(args, lambda t, *_: saidas.append(t)), 2)
             self.assertIn("compressão do final pendente", saidas[0])
 
 
