@@ -111,6 +111,13 @@ def _opcoes_validas(comando, opcoes):
         raise ErroDeMontagem("--quantos so vale com o comando video")
 
 
+def _abrir(arq, raiz, opcoes):
+    P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
+    if opcoes.get("rascunho"):
+        _modulo("previa").aplicar(P)
+    return P
+
+
 def montar(parte, comando, extras=(), opcoes=None):
     opcoes = opcoes or {}
     raiz = Path(opcoes.get("raiz", ".")).resolve()
@@ -121,7 +128,7 @@ def montar(parte, comando, extras=(), opcoes=None):
     _opcoes_validas(comando, opcoes)
     if comando == "nova-versao":
         return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
-    P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
+    P = _abrir(arq, raiz, opcoes)
     if opcoes.get("o_que_muda"):
         _modulo("o_que_muda").o_que_muda(P)
         return 0

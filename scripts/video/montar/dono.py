@@ -1,6 +1,6 @@
+import cv2
 import numpy as np
 from PIL import Image, ImageFilter
-from scipy import ndimage
 
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.cursor import tirar_cursor
@@ -12,19 +12,43 @@ def regiao(caixa, alcance, quadro):
     return [max(0, x0 - alcance[0]), max(0, y0 - alcance[1]), quadro.largura, quadro.altura]
 
 
+cv2.setNumThreads(1)
+CRUZ = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+ZERO = dict(borderType=cv2.BORDER_CONSTANT, borderValue=0)
+
+
+def _vezes(mascara, vezes):
+    return vezes if vezes >= 1 else sum(mascara.shape)
+
+
+def _dilatar(mascara, vezes):
+    return cv2.dilate(mascara.view(np.uint8), CRUZ, iterations=_vezes(mascara, vezes), **ZERO).view(bool)
+
+
+def _abrir(mascara, vezes):
+    return _dilatar(cv2.erode(mascara.view(np.uint8), CRUZ, iterations=_vezes(mascara, vezes), **ZERO).view(bool), vezes)
+
+
+def _rotular(mascara):
+    n, rot, estat, _ = cv2.connectedComponentsWithStats(mascara.view(np.uint8), connectivity=4)
+    return n - 1, rot, estat[:, cv2.CC_STAT_AREA]
+
+
 def _tocando(meio, caixa, folga=0):
-    rot, n = ndimage.label(meio)
+    n, rot, _ = _rotular(meio)
     if not n:
         return meio
     x0, y0, x1, y1 = caixa
-    dentro = np.unique(rot[max(0, y0 - folga):y1 + folga, max(0, x0 - folga):x1 + folga])
-    return np.isin(rot, dentro[dentro > 0])
+    fica = np.zeros(n + 1, bool)
+    fica[rot[max(0, y0 - folga):y1 + folga, max(0, x0 - folga):x1 + folga].ravel()] = True
+    fica[0] = False
+    return fica[rot]
 
 
 def _borda_fraca(diferenca, firme, m):
     if m.alcance_do_cabelo < 1:
         raise ErroDeMontagem(f"mapa.alcance_do_cabelo {m.alcance_do_cabelo} nao serve: com 0 a dilatacao nao para e a borda fraca pega o quadro todo; use 1 ou mais")
-    perto = ndimage.binary_dilation(firme, iterations=m.alcance_do_cabelo)
+    perto = _dilatar(firme, m.alcance_do_cabelo)
     return perto & (diferenca > m.limiar_baixo)
 
 
@@ -32,7 +56,7 @@ def _de_ui(rec):
     c = rec[::2, ::2].astype(np.int16)
     mx, mn = c.max(axis=2), c.min(axis=2)
     pele = (c[..., 0] - c[..., 2]) > 30
-    return ndimage.binary_dilation(((mx - mn < 30) & (mx > 45) | (c[..., 2] - c[..., 0] > 30)) & ~pele, iterations=2)
+    return _dilatar(((mx - mn < 30) & (mx > 45) | (c[..., 2] - c[..., 0] > 30)) & ~pele, 2)
 
 
 def _apagar(img, retangulos, regiao, ui):
@@ -47,17 +71,17 @@ def mascara(rec, ref, m, apagar=((), (), (0, 0))):
     sem_ui, sem_aviso, regiao = apagar
     ui = _de_ui(rec) if sem_ui or sem_aviso else None
     diferenca = _apagar(np.abs(rec[::2, ::2].astype(np.int16) - placa).max(axis=2), sem_ui, regiao, ui)
-    meio = ndimage.binary_opening(diferenca > m.limiar, iterations=m.abrir)
-    rot, n = ndimage.label(meio)
+    meio = _abrir(diferenca > m.limiar, m.abrir)
+    n, rot, areas = _rotular(meio)
     if n:
-        areas = np.bincount(rot.ravel(), minlength=n + 1) * 4
+        areas = areas * 4
         areas[0] = 0
         meio = areas[rot] >= m.area_minima
     x0, y0, x1, y1 = [v // 2 for v in caixa]
     meio[y0:y1, x0:x1] = True
     meio = _tocando(meio, (x0, y0, x1, y1), m.alcance_da_mao)
     meio = _tocando(meio | _borda_fraca(diferenca, meio, m), (x0, y0, x1, y1), m.alcance_da_mao)
-    meio = ndimage.binary_dilation(meio, iterations=m.engordar)
+    meio = _dilatar(meio, m.engordar)
     pequena = Image.fromarray(meio.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(m.pena / 2))
     pequena = Image.fromarray(_apagar(np.asarray(pequena).copy(), sem_aviso, regiao, ui))
     return pequena.resize((rec.shape[1], rec.shape[0]), Image.BILINEAR)
@@ -82,6 +106,6 @@ class Dono:
         rx0, ry0, rx1, ry1 = self.r
         rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
         im, masc = Image.fromarray(rec), mascara(rec, (self.placa, self.caixa), self.m, (self.sem_ui, self.sem_aviso, self.r[:2]))
-        if self.tamanho:
-            im, masc = im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR)
-        return im, masc, self.onde
+        if not self.tamanho:
+            return im, masc, self.onde
+        return im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR), self.onde
