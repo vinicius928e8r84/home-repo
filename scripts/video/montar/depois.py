@@ -36,17 +36,29 @@ def iniciar(comando, **opcoes):
         return None
 
 
+def marca_do(video):
+    estado = os.stat(video)
+    return f"{estado.st_mtime_ns}:{estado.st_size}"
+
+
+def ler_pedido(pasta):
+    try:
+        return json.loads((Path(pasta) / "pedido.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def disparar(P, repo_principal=None):
     repo = Path(repo_principal or os.environ.get("HOME_REPO_PRINCIPAL") or Path.home() / "home-repo")
     pasta = pasta_do_depois(P)
     (pasta / "neon").mkdir(parents=True, exist_ok=True)
+    pedido = dict(video=str(P.saida), parte=str(P.arq), raiz=str(P.raiz), pasta=str(pasta), repo=str(repo), marca=marca_do(P.saida))
+    (pasta / "pedido.json").write_text(json.dumps(pedido), encoding="utf-8")
+    (pasta / "PRONTO").unlink(missing_ok=True)
     trava = travar(pasta)
     if trava is None:
         return pasta
     trava.close()
-    pedido = dict(video=str(P.saida), parte=str(P.arq), raiz=str(P.raiz), pasta=str(pasta), repo=str(repo))
-    (pasta / "pedido.json").write_text(json.dumps(pedido), encoding="utf-8")
-    (pasta / "PRONTO").unlink(missing_ok=True)
     with open(pasta / "runner.log", "ab") as log:
         subprocess.Popen([sys.executable, "-m", "scripts.video.montar.depois", str(pasta / "pedido.json")], cwd=repo, stdout=log, stderr=log, start_new_session=True)
     return pasta
@@ -92,6 +104,23 @@ def rodar(p):
     trava = travar(pasta)
     if trava is None:
         return 2
+    while True:
+        saiu = passo(p)
+        trava.close()
+        novo = ler_pedido(pasta)
+        if saiu or not novo or novo.get("marca") == p.get("marca"):
+            break
+        trava = travar(pasta)
+        if trava is None:
+            return saiu
+        p = novo
+    if not saiu:
+        (pasta / "PRONTO").touch()
+    return saiu
+
+
+def passo(p):
+    pasta = Path(p["pasta"])
     avisar_o_chief(f"render pronto ({Path(p['video']).name}): conferir e Neon esperam memória livre e rodam em seguida; resultados em {pasta}")
     if not esperar_memoria():
         avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} não rodaram: a memória livre não chegou a {MEMORIA_GIB} GiB")
@@ -102,8 +131,7 @@ def rodar(p):
         conferir = iniciar(comando_conferir(p), stdout=log_c, stderr=subprocess.STDOUT)
         neon = iniciar(comando_neon(p), stdout=log_n, stderr=subprocess.STDOUT, env=env)
         rc_conferir, rc_neon = (f.wait() if f else 127 for f in (conferir, neon))
-    (pasta / "resultado.json").write_text(json.dumps({"conferir": rc_conferir, "neon": rc_neon}), encoding="utf-8")
-    (pasta / "PRONTO").touch()
+    (pasta / "resultado.json").write_text(json.dumps({"conferir": rc_conferir, "neon": rc_neon, "video": p["video"], "marca": p.get("marca")}), encoding="utf-8")
     avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} prontos (conferir saiu {rc_conferir}, Neon saiu {rc_neon}); resultados em {pasta}")
     return 0
 
