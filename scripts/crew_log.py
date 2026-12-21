@@ -60,13 +60,14 @@ def por_modelo(desde):
 def por_etapa(desde):
     grupos = {}
     for linha in linhas(ETAPAS, desde, "inicio"):
-        g = grupos.setdefault(linha.get("etapa") or "?", [0, 0.0, 0.0, 0, 0])
+        g = grupos.setdefault(linha.get("etapa") or "?", [0, 0.0, 0.0, 0, None])
         g[0] += 1
         g[1] += linha.get("relogio_s") or 0
         g[2] += linha.get("cpu_s") or 0
         g[3] = max(g[3], linha.get("pico_filho_mb") or 0)
-        g[4] += linha.get("refeitos") or 0
-    filas = [[e, g[0], round(g[1]), round(g[2]), g[3], g[4]] for e, g in sorted(grupos.items())]
+        if linha.get("refeitos") is not None:
+            g[4] = (g[4] or 0) + linha["refeitos"]
+    filas = [[e, g[0], round(g[1]), round(g[2]), g[3], "—" if g[4] is None else g[4]] for e, g in sorted(grupos.items())]
     if not filas:
         return "etapas do vídeo: nenhuma desde essa data"
     return "ETAPAS do vídeo\n" + tabela(["etapa", "rodadas", "relógio s", "CPU s", "pico de 1 processo MB", "blocos refeitos"], filas)

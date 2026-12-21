@@ -23,6 +23,13 @@ class CustoTest(unittest.TestCase):
 
 
 class ResumoTest(unittest.TestCase):
+    def test_refeitos_ausente_aparece_como_traco(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            crew_log.ETAPAS = os.path.join(pasta, "e.jsonl")
+            with open(crew_log.ETAPAS, "w", encoding="utf-8") as f:
+                f.write(json.dumps(dict(etapa="conferir", inicio="2026-12-21T10:00:00", refeitos=None)) + "\n")
+            self.assertIn("—", crew_log.por_etapa(None))
+
     def test_resume_etapas_e_filtra_por_data(self):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = os.path.join(pasta, "etapas.jsonl")

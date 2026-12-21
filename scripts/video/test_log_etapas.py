@@ -38,10 +38,10 @@ class LogEtapasTest(unittest.TestCase):
     def test_cpu_de_um_filho_real_entra_na_conta(self):
         def etapa(argv, falha):
             with log_etapas.medindo(argv):
-                subprocess.run([sys.executable, "-c", "sum(i*i for i in range(3_000_000))"], check=True)
+                subprocess.run([sys.executable, "-c", "import time\nwhile time.process_time() < 0.5: pass"], check=True)
         self.etapa = etapa
         (linha,) = self.rodar(["montar", "a.mp4"])
-        self.assertGreater(linha["cpu_s"], 0.1)
+        self.assertGreater(linha["cpu_s"], 0.3)
 
     def test_escrita_que_falha_nao_derruba_nem_esconde_a_excecao(self):
         log_etapas.ARQUIVO = "/proc/nao/da/para/escrever.jsonl"
@@ -53,6 +53,10 @@ class LogEtapasTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             log_etapas.ARQUIVO = os.path.join(pasta, "e.jsonl")
             self.etapa(["montar", "\udcff.mp4"], False)
+
+    def test_versao_de_json_e_de_mp4(self):
+        self.assertEqual(log_etapas.quem_e(["/x/parte-1", "partes/parte-1-v7.1c.json"]), ("parte-1", "parte-1-v7.1c"))
+        self.assertEqual(log_etapas.quem_e(["parte-2-v4.mp4"])[1], "parte-2-v4")
 
     def test_outros_comandos_nao_logam(self):
         self.assertEqual(self.rodar(["medir", "a.mp4"]), [])

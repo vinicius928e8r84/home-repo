@@ -22,7 +22,7 @@ def uso():
 def quem_e(argv):
     texto = " ".join(argv)
     parte = re.search(r"(?:^|[/\s])(parte-\d+)", texto)
-    versao = re.search(r"([^/\s]+)\.mp4", texto)
+    versao = re.search(r"(parte-\d+-v[\w.]*?)(?:\.(?:mp4|json|md))?(?=\s|$)", texto) or re.search(r"([^/\s]+)\.mp4", texto)
     return (parte.group(1) if parte else None), (versao.group(1) if versao else None)
 
 
