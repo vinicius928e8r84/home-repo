@@ -82,9 +82,9 @@ def _limites(P, blocos, total):
     return list(zip(inicios, inicios[1:]))
 
 
-def camadas_dos_blocos(P, blocos, limites, ass, gerar):
+def camadas_dos_blocos(P, blocos_e_limites, ass, gerar):
     fps, janelas = P.pd.quadro.fps, {}
-    for bloco, (de, ate) in zip(blocos, limites):
+    for bloco, (de, ate) in blocos_e_limites:
         cena = P.trechos[bloco[0]["k"]]["cena"]
         if camada_do_mapa.config(P, cena):
             antes = janelas.get(cena, (de, ate))
@@ -93,7 +93,7 @@ def camadas_dos_blocos(P, blocos, limites, ass, gerar):
     for cena, quadros in janelas.items():
         falas = _ass_do_bloco(ass, *quadros, fps)
         arqs[cena] = (camada_do_mapa.da_cena if gerar else camada_do_mapa.caminho_da_cena)(P, cena, quadros, falas)
-    for bloco in blocos:
+    for bloco, _ in blocos_e_limites:
         cena = P.trechos[bloco[0]["k"]]["cena"]
         if cena in arqs:
             bloco[0]["camada"], bloco[0]["camada_de"] = arqs[cena], janelas[cena][0]
@@ -150,7 +150,7 @@ def final_por_blocos(P, usar, total, destino):
     ass = (P.trab / "legendas.ass").read_text(encoding="utf-8")
     blocos = _blocos(P, usar)
     limites = _limites(P, blocos, total)
-    camadas_dos_blocos(P, blocos, limites, ass, True)
+    camadas_dos_blocos(P, list(zip(blocos, limites)), ass, True)
     arqs = [pasta / f"{_chave(P, b, q, ass)}.mp4" for b, q in zip(blocos, limites)]
     fila = list({a: (b, q, a) for b, q, a in zip(blocos, limites, arqs) if not a.exists()}.values())
     c = P.pd.codificacao

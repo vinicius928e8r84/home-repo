@@ -38,7 +38,7 @@ class UmaCamadaPorCena(unittest.TestCase):
         P = self._P()
         blocos, limites = self._blocos(P)
         with mock.patch.object(fb.camada_do_mapa, "da_cena", return_value=Path("cena-05.mp4")) as da:
-            fb.camadas_dos_blocos(P, blocos, limites, "[Events]", True)
+            fb.camadas_dos_blocos(P, list(zip(blocos, limites)), "[Events]", True)
         self.assertEqual([c.args[1:3] for c in da.call_args_list], [(5, (0, 180))])
         self.assertEqual([(b[0]["camada"], b[0]["camada_de"]) for b in blocos], [(Path("cena-05.mp4"), 0)] * 3)
 
@@ -47,7 +47,7 @@ class UmaCamadaPorCena(unittest.TestCase):
         blocos, limites = self._blocos(P)
         with mock.patch.object(fb.camada_do_mapa, "da_cena", side_effect=AssertionError("renderizou")), \
                 mock.patch.object(fb.camada_do_mapa, "caminho_da_cena", return_value=Path("cena-05.mp4")) as nome:
-            fb.camadas_dos_blocos(P, blocos, limites, "[Events]", False)
+            fb.camadas_dos_blocos(P, list(zip(blocos, limites)), "[Events]", False)
         self.assertEqual(nome.call_count, 1)
         self.assertEqual(blocos[2][0]["camada"], Path("cena-05.mp4"))
 
@@ -55,7 +55,7 @@ class UmaCamadaPorCena(unittest.TestCase):
         P = _com_cenas(1, 1)
         blocos = [[{"k": 0, "t": 0.0, "n": 60, "arq": Path("a.mp4")}], [{"k": 1, "t": 2.0, "n": 60, "arq": Path("b.mp4")}]]
         antes = [fb._chave(P, b, q, "[Events]") for b, q in zip(blocos, [(0, 60), (60, 120)])]
-        fb.camadas_dos_blocos(P, blocos, [(0, 60), (60, 120)], "[Events]", True)
+        fb.camadas_dos_blocos(P, list(zip(blocos, [(0, 60), (60, 120)])), "[Events]", True)
         self.assertNotIn("camada", blocos[0][0])
         self.assertEqual(antes, [fb._chave(P, b, q, "[Events]") for b, q in zip(blocos, [(0, 60), (60, 120)])])
 

@@ -84,7 +84,7 @@ def o_que_muda(P):
     dizer(f"clipes: {len(motivos)} de {len(segs)} seriam refeitos" + "".join(f"\n  {n} por {m}" for m, n in Counter(motivos.values()).most_common()))
     blocos, refeitos = _blocos(P, segs), 0
     limites = _limites(P, blocos, total)
-    camadas_dos_blocos(P, blocos, limites, ass, False)
+    camadas_dos_blocos(P, list(zip(blocos, limites)), ass, False)
     for i, (bloco, quadros) in enumerate(zip(blocos, limites), 1):
         if (P.trab / "final-blocos" / f"{_chave(P, bloco, quadros, ass)}.mp4").exists():
             dizer(f"  bloco {i} (cena {P.trechos[bloco[0]['k']]['cena']}, {len(bloco)} clipes): igual")
