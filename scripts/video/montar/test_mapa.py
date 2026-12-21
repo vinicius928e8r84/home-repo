@@ -88,6 +88,14 @@ class CursorDoMouse(unittest.TestCase):
         self.assertEqual(achar_cursor(_mapa(), cur), [])
         self.assertEqual(achar_cursor(_mapa(10, 10), cur), [])
 
+    def test_mutante_o_cursor_perto_da_posicao_anterior_acha_o_mesmo_e_perdido_volta_a_busca_inteira(self):
+        from scripts.video.montar.cursor import achar_cursor
+        cur = _pd().mapa.cursor
+        img = _por_cursor(_mapa(), 120, 80, cur.forma)
+        self.assertEqual(achar_cursor(img, cur, [110, 70, 124, 90]), [[120, 80, 134, 100]])
+        self.assertEqual(achar_cursor(img, cur, [300, 200, 314, 220]), [[120, 80, 134, 100]])
+        self.assertEqual(achar_cursor(_mapa(), cur, [110, 70, 124, 90]), [])
+
     def test_mutante_o_cursor_sai_e_fica_o_fundo(self):
         from scripts.video.montar.cursor import tirar_cursor
         cur = _pd().mapa.cursor
@@ -140,6 +148,33 @@ class RecorteDoDono(unittest.TestCase):
         quadro[60:84, 110:134] = [150, 120, 100]
         return pd, placa, quadro, [250, 200, 400, 300]
 
+    def test_mutante_morfologia_do_opencv_igual_a_do_scipy_ate_na_borda_do_quadro(self):
+        import numpy as np
+        from scipy import ndimage
+        from scripts.video.montar import dono
+        m = np.random.default_rng(3).random((60, 80)) > 0.45
+        self.assertTrue((dono._abrir(m, 2) == ndimage.binary_opening(m, iterations=2)).all())
+        self.assertTrue((dono._dilatar(m, 3) == ndimage.binary_dilation(m, iterations=3)).all())
+        n, rot, areas = dono._rotular(m)
+        velho, n_velho = ndimage.label(m)
+        self.assertEqual(n, n_velho)
+        self.assertEqual(sorted(areas[1:]), sorted(np.bincount(velho.ravel())[1:]))
+
+    def test_mutante_colar_o_dono_na_roi_da_o_mesmo_que_o_paste_do_pil_mesmo_saindo_do_quadro(self):
+        import numpy as np
+        from PIL import Image
+        from scripts.video.montar.compor import _colar_dono
+        r = np.random.default_rng(5)
+        base = r.integers(0, 256, (50, 70, 3), dtype=np.uint8)
+        rec = Image.fromarray(r.integers(0, 256, (30, 40, 3), dtype=np.uint8))
+        masc = Image.fromarray(r.integers(0, 256, (30, 40), dtype=np.uint8))
+        for onde in ((10, 8), (-15, -9), (45, 30)):
+            esperado = Image.fromarray(base).copy()
+            esperado.paste(rec, onde, masc)
+            arr = base.copy()
+            _colar_dono(arr, rec, masc, onde)
+            self.assertTrue((arr == np.asarray(esperado)).all(), onde)
+
     def test_mutante_a_mao_fora_da_caixa_entra_no_recorte_com_a_forma_dela(self):
         import numpy as np
         from scripts.video.montar.dono import Dono
@@ -172,9 +207,11 @@ class RecorteDoDono(unittest.TestCase):
         im, masc, onde = d.camada(quadro)
         X0, _, X1, Y1 = destino(caixa, 1.12, 400)
         escala = (X1 - X0) / 150
-        self.assertEqual(im.size, (round(350 * escala), round(250 * escala)))
+        inteiro, canto = (round(350 * escala), round(250 * escala)), (round(X0 - 200 * escala), round(Y1 - 250 * escala))
         self.assertEqual(masc.size, im.size)
-        self.assertEqual(onde, (round(X0 - 200 * escala), round(Y1 - 250 * escala)))
+        self.assertLess(im.size[0] * im.size[1], inteiro[0] * inteiro[1])
+        self.assertTrue(canto[0] <= onde[0] and canto[1] <= onde[1] and onde[0] + im.size[0] <= canto[0] + inteiro[0] and onde[1] + im.size[1] <= canto[1] + inteiro[1])
+        self.assertEqual(int(masc.getextrema()[1]), 255)
         self.assertGreater(escala, 1.0)
 
 
@@ -263,8 +300,8 @@ class PecaDeMapaComposta(unittest.TestCase):
         cima.paste((0, 0, 90, 255), (20, 20, 30, 30))
         dono = (Image.new("RGB", (20, 20), (0, 70, 0)), Image.new("L", (20, 20), 255), (10, 10))
         im = compor(base, (baixo, cima), dono)
-        self.assertEqual([im.getpixel(p) for p in ((5, 5), (15, 15), (25, 25))], [(50, 0, 0), (0, 70, 0), (0, 0, 90)])
-        self.assertEqual(compor(base, (None, None), None).getpixel((5, 5)), (12, 12, 12))
+        self.assertEqual([im[y, x].tolist() for x, y in ((5, 5), (15, 15), (25, 25))], [[50, 0, 0], [0, 70, 0], [0, 0, 90]])
+        self.assertEqual(compor(base, (None, None), None)[5, 5].tolist(), [12, 12, 12])
         self.assertEqual(base[15, 15].tolist(), FUNDO)
 
     def test_mutante_toda_peca_de_tela_com_o_dono_vai_pelo_caminho_do_mapa(self):
