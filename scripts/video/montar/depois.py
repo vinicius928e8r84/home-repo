@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import subprocess
@@ -17,10 +18,32 @@ def pasta_do_depois(P):
     return P.trab / "depois"
 
 
+def travar(pasta):
+    arquivo = open(pasta / "trava", "w")
+    try:
+        fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        arquivo.close()
+        return None
+    return arquivo
+
+
+def iniciar(comando, **opcoes):
+    try:
+        return subprocess.Popen(comando, **opcoes)
+    except OSError as erro:
+        print(f"não consegui iniciar {comando[0]}: {erro}", file=sys.stderr)
+        return None
+
+
 def disparar(P, repo_principal=None):
     repo = Path(repo_principal or os.environ.get("HOME_REPO_PRINCIPAL") or Path.home() / "home-repo")
     pasta = pasta_do_depois(P)
     (pasta / "neon").mkdir(parents=True, exist_ok=True)
+    trava = travar(pasta)
+    if trava is None:
+        return pasta
+    trava.close()
     pedido = dict(video=str(P.saida), parte=str(P.arq), raiz=str(P.raiz), pasta=str(pasta), repo=str(repo))
     (pasta / "pedido.json").write_text(json.dumps(pedido), encoding="utf-8")
     (pasta / "PRONTO").unlink(missing_ok=True)
@@ -66,6 +89,9 @@ def comando_neon(p):
 
 def rodar(p):
     pasta = Path(p["pasta"])
+    trava = travar(pasta)
+    if trava is None:
+        return 2
     avisar_o_chief(f"render pronto ({Path(p['video']).name}): conferir e Neon esperam memória livre e rodam em seguida; resultados em {pasta}")
     if not esperar_memoria():
         avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} não rodaram: a memória livre não chegou a {MEMORIA_GIB} GiB")
@@ -73,9 +99,9 @@ def rodar(p):
     env = dict(os.environ, HOME=os.environ.get("DEPOIS_HOME_NEON", "/tmp/agy-home")) if not os.environ.get("DEPOIS_NEON") else os.environ
     with open(pasta / "conferir.log", "wb") as log_c, open(pasta / "neon" / "rodada.jsonl", "wb") as log_n:
         avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} rodando; resultados em {pasta}")
-        conferir = subprocess.Popen(comando_conferir(p), stdout=log_c, stderr=subprocess.STDOUT)
-        neon = subprocess.Popen(comando_neon(p), stdout=log_n, stderr=subprocess.STDOUT, env=env)
-        rc_conferir, rc_neon = conferir.wait(), neon.wait()
+        conferir = iniciar(comando_conferir(p), stdout=log_c, stderr=subprocess.STDOUT)
+        neon = iniciar(comando_neon(p), stdout=log_n, stderr=subprocess.STDOUT, env=env)
+        rc_conferir, rc_neon = (f.wait() if f else 127 for f in (conferir, neon))
     (pasta / "resultado.json").write_text(json.dumps({"conferir": rc_conferir, "neon": rc_neon}), encoding="utf-8")
     (pasta / "PRONTO").touch()
     avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} prontos (conferir saiu {rc_conferir}, Neon saiu {rc_neon}); resultados em {pasta}")

@@ -44,6 +44,24 @@ class Depois(unittest.TestCase):
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
         self.assertEqual(json.loads((pasta / "pedido.json").read_text())["video"], str(raiz / "v.mp4"))
 
+    def test_neon_que_nao_existe_nao_derruba_o_runner_e_o_conferir_termina(self):
+        avisos = []
+        with mock.patch.object(depois, "avisar_o_chief", avisos.append), mock.patch.object(depois, "memoria_livre_gib", return_value=9.0), \
+                mock.patch.object(depois, "comando_conferir", return_value=["true"]), mock.patch.object(depois, "comando_neon", return_value=["/nao-existe-neon"]):
+            self.assertEqual(depois.rodar(self.p), 0)
+        self.assertEqual(json.loads((self.pasta / "resultado.json").read_text()), {"conferir": 0, "neon": 127})
+        self.assertIn("Neon saiu 127", avisos[-1])
+
+    def test_segundo_runner_na_mesma_pasta_nao_roda_nada(self):
+        trava = depois.travar(self.pasta)
+        with mock.patch.object(depois.subprocess, "Popen") as popen, mock.patch.object(depois, "avisar_o_chief") as aviso:
+            self.assertEqual(depois.rodar(self.p), 2)
+            P = SimpleNamespace(trab=self.pasta.parent, saida=Path("/x/v.mp4"), arq=Path("/x/p.json"), raiz=Path("/x"))
+            depois.disparar(P, repo_principal="/r")
+        popen.assert_not_called()
+        aviso.assert_not_called()
+        trava.close()
+
     def test_neon_leva_o_video_e_a_pasta_no_pedido(self):
         pedido = depois.comando_neon(self.p)[2]
         self.assertIn("/x/v.mp4", pedido)
@@ -68,6 +86,12 @@ class Ligacao(unittest.TestCase):
         self.assertFalse(self._montar("tudo", 1, True).called)
         self.assertFalse(self._montar("tudo", 0, False).called)
         self.assertFalse(self._montar("final", 0, True).called)
+
+    def test_rascunho_nao_dispara(self):
+        from scripts.video.montar import comando as mod
+        with mock.patch.object(mod, "_modulo") as modulo:
+            mod._e_depois(object(), "tudo", {"depois": True, "rascunho": True}, 0)
+        modulo.return_value.disparar.assert_not_called()
 
 
 if __name__ == "__main__":
