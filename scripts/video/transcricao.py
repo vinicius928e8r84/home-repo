@@ -23,6 +23,12 @@ class ErroDeTranscricao(Exception):
 
 
 def carregar_modelo(threads, compute_type=COMPUTE_TYPE):
+    from scripts.video import transcricao_pc
+
+    return transcricao_pc.escolher(REPOSITORIO, REVISAO, lambda: carregar_local(threads, compute_type))
+
+
+def carregar_local(threads, compute_type):
     try:
         from faster_whisper import WhisperModel
     except ImportError as erro:
