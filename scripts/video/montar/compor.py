@@ -128,7 +128,7 @@ def _quadros(P, p, pecas):
 def gravar_mapa(P, p, destino_arq):
     t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
     g = _geo(P, t)
-    dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0) if g["dono"] else None
+    dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0, so_a_silhueta=bool(_mapa_da_cena(P, p))) if g["dono"] else None
     base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)

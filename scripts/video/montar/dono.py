@@ -45,8 +45,34 @@ def mascara(rec, placa, caixa, m):
     return pequena.resize((rec.shape[1], rec.shape[0]), Image.BILINEAR)
 
 
+def silhueta(rec, caixa, m):
+    x0, y0, x1, y1 = caixa
+    reg = rec[y0:y1, x0:x1].astype(np.int16)
+    borda = np.concatenate([reg[:6].reshape(-1, 3), reg[:, :6].reshape(-1, 3), reg[:, -6:].reshape(-1, 3)])
+    meio = np.abs(reg - np.median(borda, axis=0)).max(axis=2) > m.silhueta_limiar
+    meio = ndimage.binary_opening(meio, iterations=2)
+    meio = ndimage.binary_closing(np.pad(meio, m.silhueta_fecho + 1), iterations=m.silhueta_fecho)[m.silhueta_fecho + 1:-m.silhueta_fecho - 1, m.silhueta_fecho + 1:-m.silhueta_fecho - 1]
+    rot, n = ndimage.label(meio)
+    if not n:
+        return None
+    areas = ndimage.sum(meio, rot, range(1, n + 1))
+    meio = ndimage.binary_fill_holes(rot == 1 + int(np.argmax(areas)))
+    return meio if meio.mean() >= m.silhueta_minima else None
+
+
+def mascara_da_silhueta(rec, caixa, m, anterior):
+    s = silhueta(rec, caixa, m)
+    if s is None or (anterior is not None and abs(float(s.mean()) - float(anterior.mean())) > m.silhueta_salto * float(anterior.mean())):
+        s = anterior
+    cheia = np.zeros(rec.shape[:2], dtype=np.uint8)
+    if s is not None:
+        cheia[caixa[1]:caixa[3], caixa[0]:caixa[2]] = s.astype(np.uint8) * 255
+    return Image.fromarray(cheia).filter(ImageFilter.GaussianBlur(m.pena * 0.6)), s
+
+
 class Dono:
-    def __init__(self, pd, placa, caixa, zoom):
+    def __init__(self, pd, placa, caixa, zoom, so_a_silhueta=False):
+        self.so_a_silhueta, self.ultima = so_a_silhueta and pd.mapa.silhueta, None
         self.m, q = pd.mapa, pd.quadro
         self.r = rx0, ry0, rx1, ry1 = regiao(caixa, self.m.alcance, q)
         self.placa = placa[ry0:ry1:2, rx0:rx1:2].astype(np.int16)
@@ -61,7 +87,11 @@ class Dono:
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r
         rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
-        im, masc = Image.fromarray(rec), mascara(rec, self.placa, self.caixa, self.m)
+        im = Image.fromarray(rec)
+        if self.so_a_silhueta:
+            masc, self.ultima = mascara_da_silhueta(rec, self.caixa, self.m, self.ultima)
+        else:
+            masc = mascara(rec, self.placa, self.caixa, self.m)
         if self.tamanho:
             im, masc = im.resize(self.tamanho, Image.LANCZOS), masc.resize(self.tamanho, Image.BILINEAR)
         return im, masc, self.onde
