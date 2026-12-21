@@ -40,6 +40,8 @@ def motions_sobre_o_astra(cfg, astra):
 
 
 def imagem_do_astra_da_cena(cobertura, cena):
+    if not cena.get("mapa"):
+        return False
     pasta = Path(str(cena["mapa"]["arquivo"])).parent
     return pasta in Path(str(cobertura["imagem"])).parents
 
