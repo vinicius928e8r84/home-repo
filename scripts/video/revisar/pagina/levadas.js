@@ -32,7 +32,7 @@ function tocarTrechos(nota) {
 }
 
 function seguinte(nota) {
-  const lista = R.notas.todas().filter((n) => n.de && n.antes != null);
+  const lista = R.notas.todas().filter((n) => n.de && n.antes != null && !R.notas.fechada(n));
   return lista.slice(lista.findIndex((n) => n.id === nota.id) + 1).find((n) => !n.veredito) || null;
 }
 

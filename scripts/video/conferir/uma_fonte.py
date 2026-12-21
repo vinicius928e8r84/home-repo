@@ -40,6 +40,8 @@ def motions_sobre_o_astra(cfg, astra):
 
 
 def imagem_do_astra_da_cena(cobertura, cena):
+    if cobertura.get("do_mapa"):
+        return True
     pasta = Path(str(cena["mapa"]["arquivo"])).parent
     return pasta in Path(str(cobertura["imagem"])).parents
 
@@ -137,7 +139,7 @@ def tapados_por_uma_cobertura(c, da_cena):
 def tapados_por_cobertura(cfg, da_cena, cena):
     tapados = set()
     for c in cfg.get("coberturas", []):
-        if int(c["cena"]) == cena and c.get("imagem"):
+        if int(c["cena"]) == cena and (c.get("imagem") or c.get("do_mapa")):
             tapados |= tapados_por_uma_cobertura(c, da_cena)
     return tapados
 

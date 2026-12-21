@@ -25,7 +25,7 @@ def _fora(m):
     import numpy as np
     from scripts.video.montar import dono
     rec, placa = _cena()
-    saida = np.asarray(dono.mascara(rec, placa, (400, 400, 600, 600), m))
+    saida = np.asarray(dono.mascara(rec, (placa, (400, 400, 600, 600)), m))
     return int(saida[10:80, 10:80].max()), int(saida[450:550, 450:550].min())
 
 

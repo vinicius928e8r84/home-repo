@@ -1,6 +1,11 @@
+import json
+import os
 import unittest
 
+from scripts import crew_compactacao as compactacao
 from scripts.video.observa import exemplo, precos
+
+ROTEAMENTO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "model_routing.json")
 
 
 class Custo(unittest.TestCase):
@@ -28,6 +33,13 @@ class Custo(unittest.TestCase):
         self.assertEqual(precos.preco_do_modelo(tabela, "claude-sonnet-5-5"), {"entrada": 3.0, "saida": 15.0})
         self.assertEqual(precos.preco_do_modelo(tabela, "claude-opus-5-5"), {"entrada": 5.0, "saida": 25.0})
         self.assertEqual(precos.preco_do_modelo(tabela, "claude-bridge/claude-fable-5-2"), {"entrada": 5.0, "saida": 25.0})
+
+    def test_todo_modelo_do_roteamento_tem_preco(self):
+        with open(ROTEAMENTO, encoding="utf-8") as arquivo:
+            roteamento = json.load(arquivo)
+        tabela = precos.carregar()
+        for modelo in compactacao.modelos_do_roteamento(roteamento):
+            self.assertIsNotNone(precos.preco_do_modelo(tabela, modelo), modelo)
 
 
 if __name__ == "__main__":

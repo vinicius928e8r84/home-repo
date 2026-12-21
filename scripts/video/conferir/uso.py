@@ -2,6 +2,8 @@ import argparse
 import os
 import sys
 
+from scripts.video.montar import previa
+
 USO = "conferir"
 GRUPOS_DAS_EXPERIMENTAIS = ("regras", "fala", "soltas", "dono", "aprovado", "animacoes", "visuais")
 
@@ -29,8 +31,9 @@ def adicionar(comandos):
     p.add_argument("--experimentais", action="store_true", help="rodada das travas experimentais (as que dizem \"reprovaria\" e não mudam o código de saída), para depois da entrega; sem a flag elas não rodam. Sem --so, confere os grupos que têm travas experimentais")
     p.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
     p.add_argument("--paralelo", type=int, default=3, help="quantos grupos rodam ao mesmo tempo, cada um num processo com MemoryMax=2G (a transcrição, 4G); 1 roda tudo num processo só, um grupo depois do outro; o relatório sai igual")
-    p.add_argument("--pedacos", type=int, default=None, help="em quantos pedaços de tempo a varredura do mapa roda ao mesmo tempo (padrão: 1, sem dividir)")
+    p.add_argument("--pedacos", type=int, default=None, help="quantos processos medem os quadros do mapa ao mesmo tempo (padrão: 4; 1 mede no processo principal)")
     p.add_argument("--tempos", help="grava neste arquivo JSON o tempo e o pico de memória de cada processo do --paralelo")
+    p.add_argument("--neon", metavar="PASTA", help="dispara a revisão do Neon (vídeo inteiro) em segundo plano ao mesmo tempo que o conferir, porque os dois leem o mesmo arquivo; as notas ficam em PASTA/notas.json (para só os trechos mudados, rode `neon --mudou`)")
     p.add_argument("--fase", default="", choices=("", "imagem", "ouvido", "amostra", "decodificar"), help=argparse.SUPPRESS)
 
 
@@ -66,7 +69,9 @@ def erro_dos_pedidos(args):
         return "conferir precisa do mp4 final (ou --congelar com --aprovado)"
     pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado, args.soltas) if a]
     ausentes = [a for a in pedidos if not os.path.isfile(a)]
-    return f"o arquivo {ausentes[0]} não existe" if ausentes else None
+    if ausentes:
+        return f"o arquivo {ausentes[0]} não existe"
+    return f"conferir: {previa.AVISO}; nada foi conferido e o vídeo não está aprovado" if previa.e_rascunho(args.video) else None
 
 
 def cache_pedido(args):
@@ -97,25 +102,27 @@ def avisar_das_experimentais(op, escrever):
         escrever("conferir: as travas experimentais não rodaram; depois da entrega, rode de novo com --experimentais", sys.stderr)
 
 
-def comando(args, escrever):
-    desde = sum(os.times()[:4])
-    from scripts.video.conferir import entradas, medicao, principal
+def disparar_neon(args, op, escrever):
+    if not getattr(args, "neon", None) or op.fase:
+        return None
+    from scripts.video.revisar import neon
+
+    escrever(f"conferir: o Neon revisa em segundo plano; as notas aparecem em {args.neon}/notas.json", sys.stdout)
+    return neon.disparar(args.video, args.neon)
+
+
+def terminar_neon(processo, pasta, escrever, esperar):
+    if processo is None or not esperar:
+        return
+    from scripts.video.revisar import neon
+
+    escrever(neon.como_terminou(processo, pasta), sys.stdout)
+
+
+def conferir_e_relatar(args, op, escrever, desde):
+    from scripts.video.conferir import medicao, principal
     from scripts.video.conferir.base import ErroDeConferencia
 
-    if args.congelar:
-        return congelar(args, escrever)
-    entradas.completar(args, escrever)
-    erro_do_pedido = erro_dos_pedidos(args)
-    if erro_do_pedido:
-        escrever(erro_do_pedido, sys.stderr)
-        return 2
-    mapa = ()
-    if args.prosodia:
-        mapa, erro = mapa_aprovado(args.prosodia, escrever)
-        if erro:
-            escrever(erro, sys.stderr)
-            return 2
-    op = opcoes_do(args, mapa, principal)
     try:
         rel = conferir_com_paralelo(args, op, principal, escrever)
     except ErroDeConferencia as erro:
@@ -131,3 +138,33 @@ def comando(args, escrever):
     avisar_das_experimentais(op, escrever)
     estourou = medicao.encerrar(rel, escrever, getattr(args, "medidas", None), medicao.Processo(bool(op.fase), "+".join(op.so) + (f", {op.fase}" if op.fase else ""), desde))
     return estourou or (1 if rel.falhas() else 0)
+
+
+def comando(args, escrever):
+    desde = sum(os.times()[:4])
+    from scripts.video.conferir import entradas, principal
+
+    if args.congelar:
+        return congelar(args, escrever)
+    entradas.completar(args, escrever)
+    erro_do_pedido = erro_dos_pedidos(args)
+    if erro_do_pedido:
+        escrever(erro_do_pedido, sys.stderr)
+        return 2
+    mapa = ()
+    if args.prosodia:
+        mapa, erro = mapa_aprovado(args.prosodia, escrever)
+        if erro:
+            escrever(erro, sys.stderr)
+            return 2
+    op = opcoes_do(args, mapa, principal)
+    neon_rodando = disparar_neon(args, op, escrever)
+    try:
+        codigo = conferir_e_relatar(args, op, escrever, desde)
+        terminar_neon(neon_rodando, getattr(args, "neon", None), escrever, codigo != 2)
+    finally:
+        if neon_rodando is not None:
+            from scripts.video.revisar import neon
+
+            neon.encerrar(neon_rodando)
+    return codigo
