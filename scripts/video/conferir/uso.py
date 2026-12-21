@@ -2,6 +2,8 @@ import argparse
 import os
 import sys
 
+from scripts.video.montar import previa
+
 USO = "conferir"
 GRUPOS_DAS_EXPERIMENTAIS = ("regras", "fala", "soltas", "dono", "aprovado", "animacoes", "visuais")
 
@@ -67,7 +69,9 @@ def erro_dos_pedidos(args):
         return "conferir precisa do mp4 final (ou --congelar com --aprovado)"
     pedidos = [a for a in (args.video, args.parte, args.prosodia, args.legendas, args.aprovado, args.soltas) if a]
     ausentes = [a for a in pedidos if not os.path.isfile(a)]
-    return f"o arquivo {ausentes[0]} não existe" if ausentes else None
+    if ausentes:
+        return f"o arquivo {ausentes[0]} não existe"
+    return f"conferir: {previa.AVISO}; nada foi conferido e o vídeo não está aprovado" if previa.e_rascunho(args.video) else None
 
 
 def cache_pedido(args):
