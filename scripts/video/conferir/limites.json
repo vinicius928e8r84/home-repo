@@ -207,6 +207,20 @@
       "mapa"
     ]
   },
+  "mapa_parado": {
+    "taxa": 2,
+    "lado_px": 64,
+    "nivel": 8,
+    "quieto_s": 3.0,
+    "fala_minima": 0.5,
+    "peca_depois_do_inicio_s": 0.5,
+    "peca_antes_do_fim_s": 0.25,
+    "salto": 0.1,
+    "quieto_antes_do_salto_s": 1.0,
+    "fronteira_s": 0.51,
+    "peca_antes_do_salto_s": 0.6,
+    "peca_depois_do_salto_s": 0.1
+  },
   "quadros": {
     "taxa": 10,
     "passo": 2,

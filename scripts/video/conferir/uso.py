@@ -29,7 +29,7 @@ def adicionar(comandos):
     p.add_argument("--experimentais", action="store_true", help="rodada das travas experimentais (as que dizem \"reprovaria\" e não mudam o código de saída), para depois da entrega; sem a flag elas não rodam. Sem --so, confere os grupos que têm travas experimentais")
     p.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
     p.add_argument("--paralelo", type=int, default=3, help="quantos grupos rodam ao mesmo tempo, cada um num processo com MemoryMax=2G (a transcrição, 4G); 1 roda tudo num processo só, um grupo depois do outro; o relatório sai igual")
-    p.add_argument("--pedacos", type=int, default=None, help="em quantos pedaços de tempo a varredura do mapa roda ao mesmo tempo (padrão: 1, sem dividir)")
+    p.add_argument("--pedacos", type=int, default=None, help="quantos processos medem os quadros do mapa ao mesmo tempo (padrão: 4; 1 mede no processo principal)")
     p.add_argument("--tempos", help="grava neste arquivo JSON o tempo e o pico de memória de cada processo do --paralelo")
     p.add_argument("--antes", help="o mp4 da versão anterior: re-check só nas janelas mudadas (precisa de --antes-saida e --janelas)")
     p.add_argument("--antes-saida", help="o --saida JSON da conferência completa do --antes")

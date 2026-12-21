@@ -14,6 +14,7 @@ from scripts.video import (
     inventario,
     log_etapas,
     medir,
+    mudou,
     portao,
     pronto,
     prosodia_texto,
@@ -33,8 +34,9 @@ from scripts.video.revisar import entrega as entrega_uso
 from scripts.video.revisar import uso as revisar_uso
 
 USO = "python -m scripts.video"
-DO_LACO = {"comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
+DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
 AJUDA_DO_LACO = {
+    "mudou": "janelas de vídeo e áudio que mudaram de A.mp4 para B.mp4, no tempo de B (mudou --help)",
     "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
     "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
     "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",

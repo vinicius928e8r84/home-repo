@@ -10,7 +10,7 @@ from scripts.video.conferir import janelas, paralelo_exec, paralelo_plano
 from scripts.video.conferir.base import ErroDeConferencia
 from scripts.video.conferir.medicao import RelatorioMedido
 
-PEDACOS_DA_VARREDURA = 1
+PEDACOS_DA_VARREDURA = 4
 TUDO = "tudo"
 
 
