@@ -108,7 +108,7 @@ class SemGravar(unittest.TestCase):
             chave = mock.Mock(return_value="k")
             with mock.patch.object(geo_modulo, "_entrada", return_value={"dono": None}) as calculo, mock.patch.object(geo_modulo, "chave_do_trecho", chave), mock.patch.multiple(
                     om, chave_do_trecho=chave, plano=mock.Mock(return_value=([seg], 10)), _legendas_novas=mock.Mock(return_value=ASS), _cenas=mock.Mock(return_value=[[seg]]),
-                    _limites=mock.Mock(return_value=[(0, 300)]), _chave=mock.Mock(return_value="k1"), _clipe_de=mock.Mock(return_value=(Path("mapa-0123456789abcdef.mp4"), None, "compor")),
+                    _limites=mock.Mock(return_value=[(0, 300)]), _chave=mock.Mock(return_value="k1"), _clipe_de=lambda P, p: (geo_modulo.geo_do(P, P.trechos[0]), (Path("mapa-0123456789abcdef.mp4"), None, "compor"))[1],
                     com_selo=mock.Mock(return_value=Path("mapa-0123456789abcdef-22222222.mp4")), _etapa=mock.Mock(return_value="em dia"), e_de_mapa=mock.Mock(return_value=True)):
                 saida = io.StringIO()
                 with contextlib.redirect_stdout(saida):
