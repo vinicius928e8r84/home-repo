@@ -159,7 +159,7 @@ def etapa_da_fala(c, op):
     P = c.parte
     mapa = tuple(op.prosodia) or (mapa_do_roteiro(P) if P else ())
     texto = "\n".join(e["frase"] for e in mapa)
-    ouvido = medicao.etapa(c, "transcrição do vídeo", lambda: ouvir.ouvido_guardado(c.video, mapa, op))
+    ouvido = medicao.etapa(c, "transcrição do vídeo", lambda: ouvir.ouvido_guardado(c.video, mapa, op, c.parte))
     medidas = ouvir.medidas_do_ouvido(ouvido, mapa, texto)
     if P is not None and c.quer("regras"):
         checar(c, fala.conferir_frases, c, ouvido)

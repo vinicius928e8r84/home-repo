@@ -17,6 +17,7 @@ from scripts.video.montar.placa import placa, placa_limpa
 from scripts.video.montar.revelacao import revelacoes
 
 VERSAO = 3
+SO_DO_DONO = ("limiar", "limiar_baixo", "alcance_do_cabelo", "alcance_da_mao", "alcance", "abrir", "area_minima", "engordar", "pena")
 SEM_GEO = {"dono": None, "zoom_ok": False, "dx": 0, "dy": 0, "nota": None}
 
 
@@ -39,6 +40,19 @@ def _revelados(P, p, g):
     return [dict(e, caixa=[e["caixa"][0] + g["dx"], e["caixa"][1] + g["dy"], e["caixa"][2] + g["dx"], e["caixa"][3] + g["dy"]]) for e in rev["els"]]
 
 
+def desenha_do_mapa(P, p):
+    sem = [] if _geo(P, P.trechos[p["k"]])["dono"] else ["dono"]
+    sem += ["revelacao"] if _mapa_da_cena(P, p) else ["mapa_pronto"]
+    return ("compor", *sem, *([] if p.get("mot") else ["motion_video"]))
+
+
+def _campos_do_mapa(P, g):
+    campos = dict(vars(P.pd.mapa))
+    for c in () if g["dono"] else SO_DO_DONO:
+        campos.pop(c, None)
+    return campos
+
+
 def chave_do_mapa(P, p):
     t, f = P.trechos[p["k"]], P.fontes[p["fonte"]]
     g, pronto = _geo(P, t), _mapa_da_cena(P, p)
@@ -46,7 +60,7 @@ def chave_do_mapa(P, p):
     visto = [arq.stat().st_size, int(arq.stat().st_mtime)] if arq and arq.exists() else None
     motion = chave_do_motion(P, p) if p.get("mot") else None
     return json.dumps([VERSAO, str(f.video), p["f0"], p["n"], p["zoom"], t["inicio"], t["fim"], g, pintar_de(P, f.video), chave_relativa.elementos(_revelados(P, p, g), p["t"]),
-                       P.pd.revelacao.duracao, pronto, visto, motion, P.pd.mapa], sort_keys=True, default=vars)
+                       P.pd.revelacao.duracao, pronto, visto, motion, _campos_do_mapa(P, g)], sort_keys=True, default=vars)
 
 
 def clipe_de_mapa(P, p):

@@ -9,6 +9,7 @@ chief's pane inside Herdr.
   python scripts/crew.py spawn <repo> <task> --type implement --request "..." --done "..."
   python scripts/crew.py spawn <repo> <task> --host vps ...   (the worker runs on that ssh host: scripts/crew_remote.py)
   python scripts/crew.py fila            (the Tarefas waiting for Folga; spawn queues a Tarefa instead of failing)
+  python scripts/crew.py pesado [--prioridade dono] -- <command>   (a heavy run: waits for room by itself, then runs capped in memory)
   python scripts/crew.py ask "question" --recommend "..." --para chief|dono   (a worker asks the chief or the owner)
   python scripts/crew.py answer D3 "the owner's answer"   (P3: the chief answers)
   python scripts/crew.py dono add "text" | done L1   (the owner's own list, on top of `mesa`; kept outside the repo)
@@ -40,7 +41,7 @@ import sys
 import time
 
 AMBIENTE = ("STATE_DIR", "STATE_FILE", "AGENT_NAME", "HOME", "REPOS", "CHIEF_AQUI", "CHIEF_EM", "CHIEF_CREW", "CHIEF_DIR", "HERDR_SESSION", "HERDR_BIN",
-            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT")
+            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB")
 
 
 def ler_o_time(ambiente):
@@ -332,6 +333,8 @@ def emit(kind, name, **extra):
 
 def route_for(task_type, model):
     routing = load("model_routing.json")
+    if model and module("crew_agy").eh_agy(model):
+        return model, "agy"
     if model:
         named = routing.get("on_request", {}).get(model)
         if named:
@@ -380,6 +383,19 @@ def cmd_spawn(a):
     except BaseException:
         module("crew_uma_revisao").liberar(a, worker_name(a)[2])
         raise
+
+
+def abrir_pi(meta, model, level, a):
+    retomada = module("crew_retomada")
+    pane = retomada.abrir_painel(meta, retomada.comando_do_pi(meta["name"], "%s:%s" % (model, level)))
+    deadline = time.time() + a.start_timeout
+    while file_state(meta["state_file"]).get("state") != "idle":
+        if time.time() > deadline:
+            screen = herdr("agent", "pane", "read", pane, "--source", "recent-unwrapped", "--lines", "15")
+            tail = " | ".join(line.strip() for line in str(screen).splitlines()[-6:] if line.strip())
+            raise Fail("agent", "Pi did not become ready in %ds; the pane shows: %s" % (a.start_timeout, tail))
+        time.sleep(1)
+    deliver_brief(meta, pane, a.prompt_timeout)
 
 
 def abrir_worker(a):
@@ -437,7 +453,8 @@ def abrir_worker(a):
     if a.dry_run:
         return dict(ok=True, dry_run=True, **meta)
 
-    aviso = module("crew_compactacao").cuidar_do_spawn(model, load("model_routing.json"))
+    agy = module("crew_agy").eh_agy(model)
+    aviso = None if agy else module("crew_compactacao").cuidar_do_spawn(model, load("model_routing.json"))
     if not module("crew_empurrar").destino():
         herdr("herdr", "pane", "get", my_pane("herdr"))
     run("fetch", ["git", "-C", path, "fetch", "--quiet", "origin"])
@@ -448,16 +465,10 @@ def abrir_worker(a):
         f.write(BRIEF.format(home=posix(ROOT), context_block=context_block, **meta))
     write_meta(meta)
     try:
-        retomada = module("crew_retomada")
-        pane = retomada.abrir_painel(meta, retomada.comando_do_pi(name, "%s:%s" % (model, level)))
-        deadline = time.time() + a.start_timeout
-        while file_state(meta["state_file"]).get("state") != "idle":
-            if time.time() > deadline:
-                screen = herdr("agent", "pane", "read", pane, "--source", "recent-unwrapped", "--lines", "15")
-                tail = " | ".join(line.strip() for line in str(screen).splitlines()[-6:] if line.strip())
-                raise Fail("agent", "Pi did not become ready in %ds; the pane shows: %s" % (a.start_timeout, tail))
-            time.sleep(1)
-        deliver_brief(meta, pane, a.prompt_timeout)
+        if agy:
+            module("crew_agy").subir(meta, context_block, a.start_timeout)
+        else:
+            abrir_pi(meta, model, level, a)
     except Fail as e:
         meta["error"] = dict(step=e.step, error=e.error)
         write_meta(meta)
@@ -494,7 +505,7 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
     state, agent = worker_view(meta)
     seen = file_state(meta.get("state_file", ""))
     snap = dict(state=state, turns=seen.get("turns", 0), report=os.path.exists(meta["report"]), merged=False, stalled=False,
-                agent=agent, not_pi=bool(agent and agent != "pi"))
+                agent=agent, not_pi=bool(agent and agent != "pi" and not module("crew_agy").eh_agy(meta["model"])))
     snap["cause"] = None if state == "gone" or meta.get("host") else module("crew_causa").da_parada(seen)
     before = file_state(os.path.join(STATE, meta["name"], "watch.json"))
     snap["had_turn"] = bool(snap["turns"] or before.get("turns") or before.get("had_turn"))
@@ -928,10 +939,12 @@ def main():
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
+    module("crew_pesado").registrar(sub)
     module("crew_maquinas").registrar(sub)
     module("crew_frota").registrar(sub)
     module("crew_doctor").registrar(sub)
     module("crew_metricas").registrar(sub)
+    module("crew_log").registrar(sub)
     module("crew_migrar").registrar(sub)
     s = sub.add_parser("ask", help="a worker asks the chief (default) or records a decision for the owner (--para dono), and keeps working")
     s.add_argument("question")
