@@ -1,3 +1,4 @@
+import functools
 import re
 import sys
 import wave
@@ -6,7 +7,7 @@ import numpy as np
 
 from scripts.video.conferir import cache
 from scripts.video.conferir.base import LIMITES, TAXA, atraso_do_som, fluxo, mmss, rodar
-from scripts.video.conferir.memoria import pasta_do_cache
+from scripts.video.conferir.memoria import identidade_da_parte, pasta_do_cache
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.montar.velocidade import velocidade_em
 
@@ -129,8 +130,18 @@ def medir_imagem(c, q, fonte):
     return float(np.mean(dvs)) if dvs else None
 
 
+@functools.lru_cache(maxsize=1)
+def assinatura_do_modulo():
+    return cache.assinatura_do_codigo(sys.modules[__name__])
+
+
+def pecas_do_plano(c):
+    dados = ("sincronia_plano", identidade_da_parte(c.parte), assinatura_do_modulo())
+    return cache.lembrar_json(pasta_do_cache(c), [], dados, lambda: pecas_no_video(c.parte))
+
+
 def escolher(c):
-    segs = [s for s in pecas_no_video(c.parte) if s["n"] >= 60 and abs(s["zoom"] - 1.0) < 1e-6 and "cob" not in s]
+    segs = [s for s in pecas_do_plano(c) if s["n"] >= 60 and abs(s["zoom"] - 1.0) < 1e-6 and "cob" not in s]
     quantas = LIMITES["sincronia"]["pecas"]
     especiais = [s for s in segs if "tom" in s or "b" in s][:4]
     resto = [s for s in segs if s not in especiais]
@@ -157,7 +168,7 @@ def medir_peca_lembrada(c, q, fonte, atraso, assinatura):
 
 def medir_pecas(c):
     saida = []
-    atraso, assinatura = atraso_do_som(c.sonda()), cache.assinatura_do_codigo(sys.modules[__name__])
+    atraso, assinatura = atraso_do_som(c.sonda()), assinatura_do_modulo()
     for q in escolher(c):
         m = medir_peca_lembrada(c, q, c.parte.fontes[q["fonte"]], atraso, assinatura)
         if m is not None:

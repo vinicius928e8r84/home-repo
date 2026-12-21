@@ -127,5 +127,42 @@ class PorPeca(unittest.TestCase):
         self.assertTrue(self.chamadas)
 
 
+@exige_numpy
+class PlanoEmCache(unittest.TestCase):
+    def setUp(self):
+        self.pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.pasta.cleanup)
+        self.identidade = ["parte-1"]
+        self.vezes = 0
+        self.plano = [{"k": i, "t": float(i), "f0": 30 * i, "n": 90, "v0": float(i), "v1": i + 3.0, "zoom": 1.0, "fonte": "a", **({"tom": 9.0} if i < 2 else {})} for i in range(40)]
+
+    def c(self, video="final.mp4", pasta=True):
+        return SimpleNamespace(video=video, op=SimpleNamespace(cache=self.pasta.name if pasta else ""), parte=object())
+
+    def escolher(self, c):
+        def pecas(_):
+            self.vezes += 1
+            return self.plano
+        with mock.patch.object(sincronia, "pecas_no_video", pecas), mock.patch.object(sincronia, "identidade_da_parte", lambda _: self.identidade):
+            return sincronia.escolher(c)
+
+    def test_a_escolha_com_cache_e_a_mesma_do_caminho_sem_cache(self):
+        direto = self.escolher(self.c(pasta=False))
+        self.assertGreater(len(direto), 4)
+        for _ in range(2):
+            self.assertEqual(self.escolher(self.c()), direto)
+
+    def test_segunda_rodada_nao_refaz_o_plano_nem_com_outro_mp4(self):
+        self.escolher(self.c("v1.mp4"))
+        self.escolher(self.c("v2-outra-legenda.mp4"))
+        self.assertEqual(self.vezes, 1)
+
+    def test_parte_mudada_refaz_o_plano(self):
+        self.escolher(self.c())
+        self.identidade = ["parte-1", "outro corte"]
+        self.escolher(self.c())
+        self.assertEqual(self.vezes, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
