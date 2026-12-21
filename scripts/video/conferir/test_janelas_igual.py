@@ -26,13 +26,13 @@ def itens(c):
 
 
 class Igual(unittest.TestCase):
-    def rodar(self, check, ruins=(), antes=None, dadas=(), velhos=(), novos=()):
+    def rodar(self, check, ruins=(), antes=None, **pedido):
         ruim = lambda y: {"reta": 60 if y in ruins else 0, "eixo": "h", "onde": [1, 2]}
         with mock.patch.multiple(recorte, dono_no_canto=lambda P: lambda k: 20 <= k < 380, medir_quadro=ruim), mock.patch.object(cinza, "quadros_do", fluxo):
             if antes is None:
                 jan = None
             else:
-                with mock.patch.object(janelas, "pacotes", side_effect=[pacotes(velhos), pacotes(novos)]), mock.patch.object(janelas, "ler_janelas", return_value=list(dadas)), mock.patch.object(janelas, "ler_anterior", return_value={"itens": antes}):
+                with mock.patch.object(janelas, "pacotes", side_effect=[pacotes(pedido.get("velhos", ())), pacotes(pedido.get("novos", ()))]), mock.patch.object(janelas, "ler_janelas", return_value=list(pedido.get("dadas", ()))), mock.patch.object(janelas, "ler_anterior", return_value={"itens": antes}):
                     jan = janelas.abrir(SimpleNamespace(antes="a", antes_saida="s", janelas="j"), "n")
             c = contexto(jan)
             janelas.reusar(check)(c)
