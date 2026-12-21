@@ -29,6 +29,16 @@ Só isso conta como pronto. Verifique rodando de verdade (teste, comando, leitur
 - Skills: os do repo ficam em `.claude/skills/` e `.agents/skills/` desta pasta; os gerais em `{home}/.agents/skills/`. Leia o `SKILL.md` do que a tarefa pedir, como arquivo.
 - Faça commits pequenos nesta branch. Push, merge e PR só se o pedido mandar.
 
+## Rodadas pesadas
+
+Render, `montar`, `conferir`, Whisper e qualquer comando que passe de 3 GiB de memória ou de 1 minuto de CPU cheia rodam assim, nunca soltos nem esperando aviso de ninguém:
+
+```
+python "{home}/scripts/crew.py" pesado -- <comando>
+```
+
+Ele espera sozinho até haver vaga (memória livre e no máximo 2 rodadas pesadas juntas), roda o comando com a memória limitada e registra a espera. Se o pedido diz que o dono espera o resultado, use `pesado --prioridade dono -- <comando>`. Enquanto espera, o comando fica parado no terminal: é a fila, não um travamento.
+
 ## Perguntas e decisões
 
 Dúvida de trabalho (qual abordagem, o que o pedido quis dizer, algo que o chief sabe): pergunte ao chief. A pergunta vai para a caixa dele e nunca para o dono.
