@@ -6,7 +6,7 @@ from scripts.video.montar import frases_prontas
 from scripts.video.montar.frases import regra_frases
 from scripts.video.montar.parado import regra_parado
 from scripts.video.montar.pecas import regra_pecas
-from scripts.video.montar.plano import emenda_solta, plano
+from scripts.video.montar.plano import emenda_solta, piso_da_folga, plano
 from scripts.video.montar.ritmo import regra_ritmo, texto_do_ritmo
 from scripts.video.montar.telas import regra_telas
 
@@ -57,7 +57,7 @@ def _avaliar_folga(P, t, m, medidas):
     if m["colada"]:
         return "**fala colada**", {"viol": f"{quem}: ele continua falando sem pausa depois do fim da lista; não há silêncio onde pôr a folga"}
     pedida = folga if t.get("folga") is None else float(t["folga"])
-    piso = P.pd.ritmo.folga_minima if t.get("folga") is not None or "fim_ajuste" in ult else folga
+    piso = piso_da_folga(P, t)
     if fu < piso - 0.005:
         return f"**só {fu:.2f} s**", {"viol": f"{quem}: só há {fu:.2f} s depois da última palavra (borda fixa)"}
     if "tom" in ult and ult["gravado"] - 0.02 < pedida - 0.005:

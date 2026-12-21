@@ -52,7 +52,14 @@ def _extra_do_fim(P, k, t):
     return extra
 
 
+def piso_da_folga(P, t):
+    rt = P.pd.ritmo
+    return rt.folga if t.get("folga") is None else rt.folga_minima
+
+
 def _quadro_a_menos(P, k, t, fim):
+    if t.get("folga") is None:
+        return None
     rt, fps = P.pd.ritmo, P.pd.quadro.fps
     alvo = rt.folga if t.get("folga") is None else float(t["folga"])
     fu = (fim["f0"] + fim["n"]) / fps - P.medida(t)["fim_som"]
