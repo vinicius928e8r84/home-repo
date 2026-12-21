@@ -271,6 +271,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
     avisar_erro("gc", crew.module("crew_gc").refresh())
+    avisar_erro("ciclo", crew.module("crew_ciclo").rodada())
     autoatualizar()
     secondmates = crew.module("secondmate_vigia")
     try:
