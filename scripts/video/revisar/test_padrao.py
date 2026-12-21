@@ -319,7 +319,7 @@ class Entregar(Base):
         video, antes, notas_ = self.preparado()
         (self.raiz / "trabalho" / video.stem / "conferir.json").unlink()
         self.gerar(video, antes, notas_)
-        self.assertTrue(any("não mostra o conferir" in a for a in self.achados(video)))
+        self.assertTrue(any("o conferir não rodou" in a for a in self.achados(video)))
 
     def test_mutante_video_trocado_depois_da_pagina_recusa(self):
         video, antes, notas_ = self.preparado()
