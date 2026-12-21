@@ -319,7 +319,7 @@ class Entregar(Base):
         video, antes, notas_ = self.preparado()
         (self.raiz / "trabalho" / video.stem / "conferir.json").unlink()
         self.gerar(video, antes, notas_)
-        self.assertTrue(any("não mostra o conferir" in a for a in self.achados(video)))
+        self.assertTrue(any("o conferir não rodou" in a for a in self.achados(video)))
 
     def test_mutante_video_trocado_depois_da_pagina_recusa(self):
         video, antes, notas_ = self.preparado()
@@ -372,8 +372,17 @@ class Entregar(Base):
         with contextlib.redirect_stderr(erro):
             self.assertEqual(cli.main(["entregar", str(video), "--raiz", str(self.raiz)]), 1)
         self.gerar(video, antes, notas_)
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(entrega, "disparar_experimentais") as dispara:
             self.assertEqual(cli.main(["entregar", str(video), "--raiz", str(self.raiz)]), 0)
+            self.assertEqual(cli.main(["entregar", str(video), "--raiz", str(self.raiz), "--sem-experimentais"]), 0)
+        self.assertEqual(dispara.call_count, 1)
+
+    def test_a_entrega_dispara_a_rodada_das_experimentais_com_nice_e_sem_prender_o_terminal(self):
+        with mock.patch.object(entrega.subprocess, "Popen") as popen:
+            entrega.disparar_experimentais(self.raiz / "parte-1-v2.mp4", self.raiz)
+        self.assertEqual(popen.call_args.args[0][:3], ["nice", "-n", "19"])
+        self.assertIn("scripts.video.revisar.entrega_experimentais", popen.call_args.args[0])
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
 
 if __name__ == "__main__":

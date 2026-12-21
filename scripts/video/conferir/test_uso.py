@@ -9,6 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from scripts.video import cli
+from scripts.video.conferir import uso
 from scripts.video.montar.exige_numpy import exige_numpy
 
 PADRAO = ["-c:v", "libx264", "-preset", "slow", "-crf", "14", "-tune", "film", "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
@@ -71,3 +72,12 @@ class Conferir(unittest.TestCase):
     def test_sem_a_lista_de_cortes_as_medidas_de_corte_ficam_como_nao_medidas(self):
         _, saida, _ = rodar("conferir", self.bom, "--so", "som,sincronia")
         self.assertIn("não medido", saida)
+
+    def test_a_rodada_das_experimentais_escolhe_os_grupos_delas_e_o_padrao_avisa_que_nao_rodou(self):
+        from scripts.video.conferir.base import Relatorio
+
+        for flags, so, experimentais, avisa in (([], (), False, True), (["--experimentais"], uso.GRUPOS_DAS_EXPERIMENTAIS, True, False), (["--experimentais", "--so", "som"], ("som",), True, False)):
+            seen = []
+            with mock.patch.object(uso, "conferir_com_paralelo", side_effect=lambda a, op, p, e, vistas=seen: vistas.append(op) or Relatorio()), mock.patch.object(uso, "erro_dos_pedidos", return_value=None):
+                _, _, erro = rodar("conferir", "v.mp4", *flags)
+            self.assertEqual((seen[0].so, seen[0].experimentais, "experimentais não rodaram" in erro), (so, experimentais, avisa))

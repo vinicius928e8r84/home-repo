@@ -109,6 +109,8 @@ def montar(parte, comando, extras=(), opcoes=None):
     arq = arq if arq.exists() else raiz / arq
     if not arq.is_file():
         raise ErroDeMontagem(f"nao achei a lista de cortes {parte}")
+    if opcoes.get("quantos") and comando != "video":
+        raise ErroDeMontagem("--quantos so vale com o comando video")
     if comando == "nova-versao":
         return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
     P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
@@ -116,4 +118,7 @@ def montar(parte, comando, extras=(), opcoes=None):
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
         exigir_material(P)
+    if opcoes.get("quantos"):
+        _modulo("video").quantos(P)
+        return 0
     return executar(P, comando, list(extras), bool(opcoes.get("seguir")))

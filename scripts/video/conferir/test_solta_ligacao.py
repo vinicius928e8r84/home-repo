@@ -116,7 +116,7 @@ class Ligacao(unittest.TestCase):
 @exige_numpy
 class LigacaoNoConferir(unittest.TestCase):
     def test_a_fala_no_video_e_chamada_pela_etapa_da_fala(self):
-        c = SimpleNamespace(rel=Relatorio(), parte=None, video="v.mp4", quer=lambda g: g == "soltas")
+        c = SimpleNamespace(rel=Relatorio(), parte=None, video="v.mp4", quer=lambda g: g == "soltas", op=SimpleNamespace(experimentais=True))
         op = SimpleNamespace(prosodia=(), threads=1, ouvido=None, legendas=None, trechos_saida=None)
         with mock.patch.object(principal.ouvir, "ouvido", return_value="ouvido"), mock.patch.object(principal.ouvir, "medidas_do_ouvido", return_value={}), \
                 mock.patch.object(principal.solta_parte, "etapa_do_video") as etapa:
@@ -124,7 +124,7 @@ class LigacaoNoConferir(unittest.TestCase):
         etapa.assert_called_once_with(c, "ouvido")
 
     def test_a_etapa_do_corte_chama_o_grupo_e_so_a_etapa_da_fala_corre_com_a_lista(self):
-        c = SimpleNamespace(rel=Relatorio(), parte=None, video="v.mp4", quer=lambda g: g == "soltas")
+        c = SimpleNamespace(rel=Relatorio(), parte=None, video="v.mp4", quer=lambda g: g == "soltas", op=SimpleNamespace(experimentais=True))
         principal.etapa_do_corte(c)
         self.assertEqual(["sem medida"], estados(c))
         for parte, so, chamada in ((object(), ("soltas",), 1), (None, ("soltas",), 0), (object(), ("compressao",), 0)):

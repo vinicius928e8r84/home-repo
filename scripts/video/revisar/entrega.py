@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,7 +59,7 @@ def problemas_da_pagina(video, dados, pasta):
     if padrao.notas_anteriores(video) is not None and not dados.get("notas"):
         achados.append("a página abriu sem as notas que o dono mandou na versão anterior (--notas)")
     if not dados.get("conferir"):
-        achados.append(f"a página não mostra o conferir deste vídeo: rode python -m scripts.video conferir {video} --saida {video.parent / 'trabalho' / video.stem / 'conferir.json'} e gere a página de novo")
+        achados.append(f"o conferir não rodou neste vídeo: rode python -m scripts.video conferir {video} --saida {video.parent / 'trabalho' / video.stem / 'conferir.json'} e gere a página de novo")
     achados += [f"o conferir deixou um check sem medir ({texto}) e a entrada existe ({arquivo}): rode o conferir de novo para usá-la" for _, texto, arquivo in entradas_ignoradas(video, dados)]
     achados += problemas_das_notas(video, antes, dados.get("notas_arquivo"))
     return achados
@@ -90,10 +91,16 @@ def avisos(video, raiz="."):
     return avisos_de_entrada(video, dados) if isinstance(dados, dict) else []
 
 
+def disparar_experimentais(video, raiz="."):
+    comando = ["nice", "-n", "19", sys.executable, "-m", "scripts.video.revisar.entrega_experimentais", str(video), str(raiz)]
+    return subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+
+
 def main(argv):
     p = argparse.ArgumentParser(prog=USO, description="Confere que a versão nova tem a página revisar certa antes de ir ao dono")
     p.add_argument("video", help="o mp4 da versão que vai ao dono")
     p.add_argument("--raiz", default=".", help="a pasta que tem o .lavish/ (padrão: a atual)")
+    p.add_argument("--sem-experimentais", action="store_true", help="não dispara a rodada das travas experimentais em segundo plano")
     args = p.parse_args(argv)
     achados = problemas(args.video, args.raiz)
     for aviso in avisos(args.video, args.raiz):
@@ -103,4 +110,7 @@ def main(argv):
     if achados:
         return 1
     sys.stdout.write(f"entregar: {Path(args.video).name} tem a página revisar certa; abra-a no servidor do chief e avise o dono\n")
+    if not args.sem_experimentais:
+        disparar_experimentais(args.video, args.raiz)
+        sys.stdout.write("entregar: a rodada das travas experimentais corre em segundo plano (nice 19); o resultado fica em trabalho/<versão>/conferir-experimentais.md e o chief é avisado\n")
     return 0

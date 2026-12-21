@@ -70,6 +70,28 @@ class MorfologiaIgualAoScipy(unittest.TestCase):
         self.assertEqual(caixas, ndimage.find_objects(rot_esperado))
         self.assertEqual(caixas[0][0].start, 10)
 
+    def test_caixas_iguais_as_de_objetos_no_mesmo_dado_e_na_mesma_ordem(self):
+        for semente in range(40):
+            m = manchas(semente, densidade=0.2)
+            for ligacao in (morfologia.QUATRO, morfologia.OITO):
+                self.assertEqual(morfologia.caixas(m, ligacao), morfologia.objetos(m, ligacao)[1], (semente, ligacao))
+
+    def test_mutante_caixas_dos_dois_l_entrelacados_saem_na_ordem_do_primeiro_pixel(self):
+        m = np.zeros((30, 40), bool)
+        m[11:21, 10:12] = True
+        m[19:21, 10:30] = True
+        m[10:12, 14:35] = True
+        m[10:20, 33:35] = True
+        caixas = morfologia.caixas(m, morfologia.OITO)
+        self.assertEqual(caixas, morfologia.objetos(m, morfologia.OITO)[1])
+        o_de_cima = np.zeros((12, 12), bool)
+        o_de_cima[8, 2:5] = o_de_cima[1, 9:11] = True
+        self.assertEqual([c[0].start for c in morfologia.caixas(o_de_cima, morfologia.OITO)], [1, 8])
+
+    def test_caixas_sem_objeto_e_com_mascara_cheia(self):
+        self.assertEqual(morfologia.caixas(np.zeros((20, 20), bool), morfologia.OITO), [])
+        self.assertEqual(morfologia.caixas(np.ones((7, 9), bool), morfologia.OITO), [(slice(0, 7), slice(0, 9))])
+
     def test_mascara_toda_ligada_e_um_objeto_so(self):
         rot, caixas = morfologia.objetos(np.ones((7, 9), bool), morfologia.OITO)
         self.assertTrue((rot == 1).all())

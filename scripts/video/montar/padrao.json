@@ -372,7 +372,7 @@
   },
   "codificacao": {
     "fios": 2,
-    "paralelo": 3,
+    "memoria_clipe_mb": 2048,
     "cor": [
       "-color_range",
       "tv",
