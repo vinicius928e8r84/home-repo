@@ -7,8 +7,8 @@ from scripts.video.revisar import medidas
 from scripts.video.revisar.entrada import ErroDeRevisao
 
 
-def nota(texto, t=10.0, kind="fix", de="v6", box=None):
-    return {"kind": kind, "text": texto, "t": t, "de": de, "box": box}
+def nota(texto, t=10.0, **campos):
+    return {"kind": "fix", "text": texto, "t": t, "de": "v6", "box": None, **campos}
 
 
 class Tipos(unittest.TestCase):
