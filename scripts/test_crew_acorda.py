@@ -90,3 +90,42 @@ class Acorda(VigiaCase):
         self.rodada(1)
         self.rodada(25)
         self.assertTrue(any("PR pronta: r#7" in a for a in self.parados()))
+
+    def test_opcoes_avaliadas_de_pesquisa_nao_e_pergunta(self):
+        self.relatorio("## Opções avaliadas\nA e B foram descartadas.\n")
+        self.rodada(1)
+        self.assertEqual(self.parados(), [])
+
+    def test_pergunta_em_lista_com_hifen_avisa(self):
+        self.relatorio("## Decisão que preciso\n- Usamos A ou B?\n")
+        self.rodada(1)
+        self.assertIn("pergunta no relatório", self.parados()[0])
+
+    def test_aviso_so_traz_o_que_e_novo(self):
+        self.ask()
+        self.rodada(1)
+        self.rodada(25)
+        self.ask("P2")
+        self.rodada(1)
+        self.assertNotIn("P1", self.parados()[1])
+        self.assertIn("P2", self.parados()[1])
+
+    def test_pergunta_urgente_nao_consome_o_ask_antes_dos_20_minutos(self):
+        self.ask()
+        self.relatorio("## Opções\nA ou B?\n")
+        self.rodada(1)
+        self.assertNotIn("P1", self.parados()[0])
+        self.rodada(25)
+        self.assertTrue(any("P1" in a for a in self.parados()[1:]))
+
+    def test_pr_de_worker_fechado_nao_consulta_o_github(self):
+        chamadas = []
+        self.modulo.viva = lambda *a: chamadas.append(a)
+        eventos = [dict(kind="pr_ready_review", worker="fechado%d" % n, repo="r", number=n, head="a" * 40, title="T") for n in range(50)]
+        self.assertEqual(self.crew.module("crew_acorda").prs_prontas(eventos, {}), set())
+        self.assertEqual(chamadas, [])
+
+    def test_secao_sem_interrogacao_nao_e_pergunta(self):
+        self.relatorio("## Opções\nA e B foram descartadas.\n")
+        self.rodada(1)
+        self.assertEqual(self.parados(), [])

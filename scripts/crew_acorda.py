@@ -6,8 +6,8 @@ Fail = None
 crew = None
 
 OCIOSO_MINUTOS = 20
-SEM_PERGUNTA = re.compile(r"^\W*(nenhum|nada|n/a|-)", re.I)
-SECAO = re.compile(r"^#+\s*(decisão que preciso|opções|perguntas?)\b[^\n]*\n(.*?)(?=^#+\s|\Z)", re.I | re.M | re.S)
+SEM_PERGUNTA = re.compile(r"^\W*(nenhum|nada|n/a)", re.I)
+SECAO = re.compile(r"^#+\s*(decisão que preciso|opções|perguntas?)[ \t]*\n(.*?)(?=^#+\s|\Z)", re.I | re.M | re.S)
 
 
 def arquivo():
@@ -19,7 +19,7 @@ def pergunta_no_relatorio(texto):
         return True
     for secao in SECAO.finditer(texto):
         corpo = secao.group(2).strip()
-        if corpo and not SEM_PERGUNTA.match(corpo) and ("?" in corpo or not secao.group(1).lower().startswith("pergunta")):
+        if "?" in corpo and not SEM_PERGUNTA.match(corpo):
             return True
     return False
 
@@ -32,7 +32,8 @@ def perguntas_no_relatorio():
 
 def prs_prontas(eventos, ciclo):
     vigia = crew.module("crew_vigia")
-    ultimas = {(e.get("repo"), e.get("number")): e for e in eventos if e and e["kind"] in vigia.PRS_PRONTAS}
+    abertos = {m["name"] for m in crew.workers()}
+    ultimas = {(e.get("repo"), e.get("number")): e for e in eventos if e and e["kind"] in vigia.PRS_PRONTAS and e["worker"] in abertos}
     return {"PR pronta: %s#%s" % chave for chave, e in ultimas.items() if not vigia.obsoleto(e, ciclo)}
 
 
@@ -59,8 +60,7 @@ def rodada(chief, eventos, ciclo):
     itens = perguntas_no_relatorio() | esperando_o_chief() | prs_prontas(eventos, ciclo)
     avisados = set(visto.get("avisados", [])) & itens
     novos = itens - avisados
-    urgente = any(i.startswith("pergunta") for i in novos)
-    if novos and (urgente or parado >= OCIOSO_MINUTOS * 60):
-        if crew.module("crew_vigia").avisar(chief, ["trabalho esperando o chief há %d min sem turno: %s" % (parado // 60, "; ".join(sorted(itens)))]):
-            avisados = itens
+    dizer = novos if parado >= OCIOSO_MINUTOS * 60 else {i for i in novos if i.startswith("pergunta")}
+    if dizer and crew.module("crew_vigia").avisar(chief, ["trabalho esperando o chief há %d min sem turno: %s" % (parado // 60, "; ".join(sorted(dizer)))]):
+        avisados |= dizer
     crew.write_text(arquivo(), json.dumps(dict(visto, avisados=sorted(avisados))))
