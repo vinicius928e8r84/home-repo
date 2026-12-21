@@ -132,4 +132,6 @@ def montar(parte, comando, extras=(), opcoes=None):
     if opcoes.get("quantos"):
         _modulo("video").quantos(P)
         return 0
+    if comando in _modulo("pre_voo").COMANDOS:
+        _modulo("pre_voo").pre_voo(P, opcoes.get("sem_pre_voo"))
     return executar(P, comando, list(extras), bool(opcoes.get("seguir")))

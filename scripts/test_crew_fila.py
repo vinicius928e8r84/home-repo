@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import time
 import types
 from unittest import mock
 
@@ -295,6 +296,35 @@ class QuandoACotaEstaPertoDoLimite(FilaCase):
         self.watch()
         self.assertEqual(self.abertos(), ["t-feature"])
 
+    def test_cota_do_claude_nao_segura_worker_de_outro_provedor(self):
+        fila = self.crew.module("crew_fila")
+        for status in ("allowed_warning", "rejected"):
+            self.cota(status, extra="rejected")
+            for modelo in ("agy/gemini-3-pro", "openai-codex/gpt-5:high"):
+                with self.subTest(status=status, modelo=modelo):
+                    pedido = types.SimpleNamespace(type="implement", model=modelo)
+                    self.assertIsNone(fila.motivo_da_cota("implement", False, pedido))
+        pedido = types.SimpleNamespace(type="implement", model=None)
+        self.assertIn("cota no limite", fila.motivo_da_cota("implement", False, pedido))
+
+    def test_cota_ilegivel_segura_claude_e_libera_outros_provedores(self):
+        fila = self.crew.module("crew_fila")
+        for conteudo in ("{", "{}"):
+            with open(os.path.join(self.state, "_cota.json"), "w", encoding="utf-8") as f:
+                f.write(conteudo)
+            with self.subTest(conteudo=conteudo):
+                claude = types.SimpleNamespace(type="implement", model=None)
+                self.assertIn("ilegível", fila.motivo_da_cota("implement", False, claude))
+                for modelo in ("agy/gemini-3-pro", "openai-codex/gpt-5:high"):
+                    self.assertIsNone(fila.motivo_da_cota("implement", False, types.SimpleNamespace(type="implement", model=modelo)))
+
+    def test_cota_do_claude_segura_worker_claude_mesmo_com_modelo_pedido(self):
+        self.cota("allowed_warning")
+        self.assertTrue(self.spawn(type="implement", model="opus")["queued"])
+
+    def test_aviso_da_fila_acorda_em_15_minutos(self):
+        self.assertEqual(self.crew.module("crew_fila").ACORDA_APOS_MINUTOS, 15)
+
     def test_o_spawn_com_a_cota_perto_do_limite_entra_na_fila(self):
         self.cota("allowed_warning")
         self.assertTrue(self.spawn(type="implement")["queued"])
@@ -330,6 +360,39 @@ class QuandoHaFilaOVigiaFechaOOcioso(FilaCase):
         self.watch()
         self.assertEqual(self.fechados(), [])
 
+    def pr_do_worker(self, branch, state="OPEN", erros=None):
+        prs = [dict(number=7, branch=branch, head="abc", title="t", state=state, estado="espera revisão")] if branch else []
+        with open(os.path.join(self.state, "prs.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(t=time.time(), prs=dict(Test=prs), erros=erros or {}), f)
+
+    def test_com_pr_aberta_fica_mesmo_ocioso_ha_muito(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/job")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), [])
+
+    def test_pr_mesclada_da_mesma_branch_nao_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/job", state="MERGED")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), ["velho"])
+
+    def test_erro_do_gh_na_leitura_das_prs_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker(None, erros=dict(Test="gh timeout"))
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), [])
+
+    def test_pr_de_outra_branch_nao_segura(self):
+        self.parado_com_relatorio("velho", "w4:p2", 300)
+        self.pr_do_worker("pi/outra")
+        self.fila_sem_folga()
+        self.watch()
+        self.assertEqual(self.fechados(), ["velho"])
+
     def test_sem_relatorio_fica(self):
         self.add_worker(name="sem", pane="w4:p1", state="idle", turns=3, at=utc_minutes_ago(300))
         self.fila_sem_folga()
@@ -360,12 +423,12 @@ class QuandoHaFilaOVigiaFechaOOcioso(FilaCase):
         self.assertIn("t-espera", self.abertos())
 
 
-class QuandoAEsperaPassaDeUmaHora(FilaCase):
-    def test_depois_de_uma_hora_o_chief_e_acordado_uma_vez_so(self):
+class QuandoAEsperaPassaDeQuinzeMinutos(FilaCase):
+    def test_depois_de_quinze_minutos_o_chief_e_acordado_uma_vez_so(self):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
         self.spawn()
-        self.assertEqual(self.rodada(30), [])
-        avisos = self.rodada(31)
+        self.assertEqual(self.rodada(10), [])
+        avisos = self.rodada(6)
         self.assertEqual(len(avisos), 1)
         self.assertIn("t-job", avisos[0])
         self.assertIn("esperando Folga", avisos[0])
@@ -382,7 +445,7 @@ class QuandoAEsperaPassaDeUmaHora(FilaCase):
     def test_tarefa_que_abriu_a_tempo_nao_acorda_ninguem(self):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
         self.spawn()
-        self.rodada(30)
+        self.rodada(10)
         self.recursos()
         self.assertEqual(self.rodada(40), [])
         self.assertEqual(self.abertos(), ["t-job"])
