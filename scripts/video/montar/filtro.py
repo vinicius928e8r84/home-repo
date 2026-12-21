@@ -3,7 +3,7 @@ import json
 
 from scripts.video.montar import chave_relativa
 from scripts.video.montar.base import FF, par, sem_perda
-from scripts.video.montar.compor import clipe_de_mapa, e_de_mapa
+from scripts.video.montar.compor import clipe_de_mapa, desenha_do_mapa, e_de_mapa
 from scripts.video.montar.motion_video import chave_do_motion
 from scripts.video.montar.selo import com_selo
 
@@ -42,7 +42,7 @@ def _clipe_de(P, p):
     if p.get("cob") is not None:
         return _clipe_de_cobertura(P, p)
     if e_de_mapa(P, p):
-        return clipe_de_mapa(P, p), None, "compor"
+        return clipe_de_mapa(P, p), None, desenha_do_mapa(P, p)
     f, fps = P.fontes[p["fonte"]], P.pd.quadro.fps
     filtro = filtro_da(P, p)
     if p.get("mot"):
