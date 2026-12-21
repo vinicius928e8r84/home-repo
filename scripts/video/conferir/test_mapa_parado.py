@@ -2,6 +2,7 @@ import json
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 
@@ -44,9 +45,16 @@ class MapaParadoNosVideos(unittest.TestCase):
     def test_mutante_v71c_com_o_mapa_animado_nos_dois_trechos_passa(self):
         self.assertEqual(achados("v7.1c", animar((33.0, 36.5), (215.0, 221.0))), ([], []))
 
-    def test_v7_aprovada_ainda_acusa_oito_trechos_que_o_chief_decide(self):
+    def test_v7_aprovada_pelo_dono_ainda_da_oito_avisos_e_por_isso_a_checagem_so_avisa(self):
         parados, saltos = achados("v7")
         self.assertEqual((len(parados), len(saltos)), (5, 3))
+
+    def test_movimento_continuo_e_cena_sem_mapa_nao_dao_aviso(self):
+        serie, pecas, inicios, fala = congelado("v7.1c")
+        continuo = [(t, m, 0.03) for t, m, _ in serie]
+        sem_mapa = [(t, False, 0.0) for t, _, _ in serie]
+        for s in (continuo, sem_mapa):
+            self.assertEqual((mapa_parado.parados(s, pecas, fala), mapa_parado.saltos(s, pecas, inicios)), ([], []))
 
     def test_mutante_v7_com_um_trecho_congelado_a_mais_acusa_esse_trecho(self):
         meio = congelado("v7")[1][len(congelado("v7")[1]) // 2]
@@ -96,10 +104,12 @@ class PalavraChaveNaLegenda(unittest.TestCase):
     ASS = (DADOS / "legendas-v7.1c-excerto.ass").read_text(encoding="utf-8")
     COR = "&H0019C4FC"
 
-    def rodar(self, texto, destaque="rotulos"):
+    def rodar(self, texto, destaque="rotulos", rotulos=True):
         arq = SimpleNamespace(name="legendas.ass", read_text=lambda encoding: texto)
         c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(pd=SimpleNamespace(legenda=SimpleNamespace(destaque=destaque, cor_forte=self.COR))))
-        palavra_chave.conferir_palavra_chave(c, arq)
+        c.parte.cenas = {1: {}}
+        with mock.patch.object(palavra_chave, "rotulos", return_value={"x"} if rotulos else set()):
+            palavra_chave.conferir_palavra_chave(c, arq)
         return c.rel.itens[0]
 
     def test_legenda_real_da_v71c_sem_a_cor_reprova_e_diz_qual_cor(self):
@@ -115,6 +125,10 @@ class PalavraChaveNaLegenda(unittest.TestCase):
     def test_cor_so_no_estilo_nao_conta_e_padrao_sem_rotulos_nao_pede(self):
         self.assertEqual(self.rodar(self.ASS.replace("&H00FFFFFF,&H00A8A8A8", "&H0019C4FC,&H00A8A8A8"))["estado"], "falha")
         self.assertEqual(self.rodar(self.ASS, destaque="lista")["estado"], "ok")
+
+    def test_parte_sem_rotulos_de_mapa_passa_e_com_rotulos_sem_a_cor_reprova(self):
+        self.assertEqual(self.rodar(self.ASS, rotulos=False)["estado"], "ok")
+        self.assertEqual(self.rodar(self.ASS, rotulos=True)["estado"], "falha")
 
 
 if __name__ == "__main__":

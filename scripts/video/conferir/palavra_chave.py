@@ -1,3 +1,5 @@
+from scripts.video.montar.chave_do_mapa import rotulos
+
 NOME = "legenda com palavra-chave do mapa na cor de destaque"
 
 
@@ -15,6 +17,9 @@ def conferir_palavra_chave(c, caminho):
     lg = c.parte.pd.legenda
     if lg.destaque != "rotulos":
         return c.rel.trava("estilo", NOME, [], f"o padrão não pede palavra-chave do mapa (destaque: {lg.destaque})")
+    P = c.parte
+    if not any(rotulos(P, cena) for cena in P.cenas):
+        return c.rel.trava("estilo", NOME, [], "a parte não tem rótulos de mapa, então não há palavra-chave a destacar")
     n = com_a_cor(caminho.read_text(encoding="utf-8"), lg.cor_forte)
     falta = [f"o padrão pede a palavra-chave do rótulo do mapa em {hexa(lg.cor_forte)}, e {caminho.name} não tem nenhuma palavra nessa cor"] if not n else []
     c.rel.trava("estilo", NOME, falta, f"{n} palavras-chave do mapa em {hexa(lg.cor_forte)} na legenda")
