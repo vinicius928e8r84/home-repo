@@ -21,6 +21,8 @@ function notaDoEnvio(nota, numero) {
     from: nota.de || null,
     was: nota.antes == null ? null : nota.antes,
     source: nota.ia ? 'IA' : null,
+    type: nota.tipo || null,
+    origin: nota.origem || null,
   };
 }
 

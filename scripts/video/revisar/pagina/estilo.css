@@ -115,6 +115,8 @@ html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font:1
 .nota.ia{border-left:3px solid #38bdf8}
 .nota-ia{color:#38bdf8}
 .ia-confirmar,.ia-apagar{grid-column:auto}
+.consertadas{padding:4px 12px;border-top:1px solid var(--linha);max-height:40vh;overflow:auto;font-size:12px}
+.consertadas summary{cursor:pointer;font-weight:600}
 .sem-lugar{padding:8px 12px;border-top:1px solid var(--linha);max-height:30vh;overflow:auto;font-size:12px}
 .sem-lugar h2{margin:0 0 4px;font-size:13px}
 .sem-lugar-nota{display:grid;grid-template-columns:70px 1fr auto;gap:8px;padding:4px 0}
