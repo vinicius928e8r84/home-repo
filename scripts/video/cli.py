@@ -31,10 +31,11 @@ from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
 from scripts.video.observa import uso as observar_uso
 from scripts.video.revisar import entrega as entrega_uso
+from scripts.video.revisar import neon as neon_uso
 from scripts.video.revisar import uso as revisar_uso
 
 USO = "python -m scripts.video"
-DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
+DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "neon": neon_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
 AJUDA_DO_LACO = {
     "mudou": "janelas de vídeo e áudio que mudaram de A.mp4 para B.mp4, no tempo de B (mudou --help)",
     "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
@@ -43,6 +44,7 @@ AJUDA_DO_LACO = {
     "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",
     "rodadas": "rodadas e minutos de leitura do roteiro por parte (rodadas --help)",
     "entregar": "confere que a versão nova tem a página revisar certa antes de ir ao dono (entregar --help)",
+    "neon": "revisão do Neon (agy): o vídeo inteiro, ou só os trechos mudados ±2 s (neon --help)",
     "revisar": "página de revisão do vídeo no Lavish: notas no segundo, no quadro e na fala exatos (revisar --help)",
 }
 
