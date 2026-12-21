@@ -89,7 +89,7 @@ def viva(repo, numero):
 
 def repos_abertos():
     abertos = {}
-    for m in crew.workers():
+    for m in crew.workers(True):
         caminho = clone_local(m)
         if caminho:
             abertos[m["repo"]] = caminho

@@ -22,7 +22,7 @@ ABERTAS_EM_PARALELO = 3
 ABERTAS_NA_RODADA = {}
 COM_PRIORIDADE = ("merge", "review")
 LEITURA_VELHA_MINUTOS = 10
-ACORDA_APOS_MINUTOS = 60
+ACORDA_APOS_MINUTOS = 15
 OCIOSO_MINUTOS = 60
 ESPERA_DA_TRAVA_SEGUNDOS = 30
 CLONES_VALEM_SEGUNDOS = 60
@@ -131,9 +131,24 @@ def leitura_de(maquina):
     return leitura
 
 
-def motivo_da_cota(tipo, liberada):
+SEM_COTA_CLAUDE = ("agy/", "openai-codex/")
+
+
+def gasta_claude(a):
+    try:
+        modelo = crew.route_for(a.type, a.model)[0]
+    except Fail:
+        return True
+    return not modelo.startswith(SEM_COTA_CLAUDE)
+
+
+def motivo_da_cota(tipo, liberada, a):
+    if not gasta_claude(a):
+        return None
     cota = crew.module("crew_cota")
     leitura = cota.ler_arquivo()
+    if not leitura and os.path.exists(cota.arquivo()):
+        return "cota ilegível: tudo espera a leitura voltar"
     if not leitura or cota.velha(leitura):
         return None
     if leitura.get("status") == "rejected" and (leitura.get("extra") or {}).get("status") != "allowed":
@@ -185,7 +200,7 @@ def escolher(a, repo, tipo, liberada=False):
     if getattr(a, "da_fila", False):
         return a.host or repo.get("host"), None
     fixa = a.host or repo.get("host")
-    motivo = motivo_da_cota(tipo, liberada)
+    motivo = motivo_da_cota(tipo, liberada, a)
     if motivo:
         return fixa, motivo
     if fixa:
@@ -259,15 +274,21 @@ def decidir(tarefa):
     return escolher(types.SimpleNamespace(**pedido), repo, tarefa["tipo"], tarefa.get("liberada"))
 
 
-def ocioso_ha_muito(meta, com_decisao):
+def com_pr_aberta(meta, prs, erros):
+    return meta.get("repo") in erros or any(pr.get("state") == "OPEN" and pr.get("branch") == meta.get("branch") for pr in prs.get(meta.get("repo"), []))
+
+
+def ocioso_ha_muito(meta, com_decisao, prs, erros):
     visto = crew.file_state(meta["state_file"])
     parado = visto.get("state") == "idle" and crew.minutes_since(visto.get("at")) >= OCIOSO_MINUTOS
-    return parado and os.path.exists(meta["report"]) and meta["name"] not in com_decisao
+    return parado and os.path.exists(meta["report"]) and meta["name"] not in com_decisao and not com_pr_aberta(meta, prs, erros)
 
 
 def fechar_o_mais_antigo():
     com_decisao = {d["worker"] for d in crew.decisions().values() if d.get("status") == "open"}
-    ociosos = [meta for meta in crew.workers() if ocioso_ha_muito(meta, com_decisao)]
+    lido = crew.file_state(crew.module("crew_prs").arquivo())
+    prs, erros = lido.get("prs", {}), lido.get("erros", {})
+    ociosos = [meta for meta in crew.workers() if ocioso_ha_muito(meta, com_decisao, prs, erros)]
     if ociosos:
         antigo = max(ociosos, key=lambda meta: crew.minutes_since(crew.file_state(meta["state_file"])["at"]))
         crew.module("crew_vigia").fechar(antigo["name"], force=True)

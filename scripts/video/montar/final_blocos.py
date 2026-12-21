@@ -4,6 +4,7 @@ import math
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from scripts.video import log_etapas
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, final_video, rodar
 from scripts.video.montar.paralelo import quantos_clipes
 from scripts.video.montar.imagem import quantos_quadros
@@ -118,6 +119,7 @@ def final_por_blocos(P, usar, total, destino):
     fila = [(b, q, a) for b, q, a in zip(blocos, limites, arqs) if not a.exists()]
     c = P.pd.codificacao
     simultaneos = quantos_clipes(c.fios_final, c.memoria_clipe_mb)
+    log_etapas.anotar(refeitos=len(fila))
     dizer(f"final por blocos: {len(blocos)} blocos, {len(fila)} a codificar ({simultaneos} por vez), {len(blocos) - len(fila)} reaproveitados", flush=True)
     with ThreadPoolExecutor(simultaneos + 1) as ex:
         audio = ex.submit(_audio, P, pasta)

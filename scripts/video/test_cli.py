@@ -132,6 +132,10 @@ class Montar(unittest.TestCase):
         args = cli.construir_parser().parse_args(["montar", "partes/p.json", "amostra", "10", "25", "--raiz", "x", "--seguir"])
         self.assertEqual((args.comando, args.parte, args.etapa, args.extras, args.raiz, args.seguir), ("montar", "partes/p.json", "amostra", ["10", "25"], "x", True))
 
+    def test_o_que_muda_vale_sem_comando(self):
+        args = cli.construir_parser().parse_args(["montar", "partes/p.json", "--o-que-muda"])
+        self.assertEqual((args.etapa, args.o_que_muda, args.extras), (None, True, []))
+
     def test_comando_desconhecido_e_recusado(self):
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             cli.construir_parser().parse_args(["montar", "p.json", "dancar"])

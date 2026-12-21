@@ -2,6 +2,7 @@ import os
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from collections import namedtuple
 from dataclasses import dataclass
@@ -249,8 +250,19 @@ class Agenda:
         return self.feitos
 
 
+def encerrar_por_sinal(numero, _quadro):
+    raise KeyboardInterrupt(f"sinal {numero}")
+
+
 def executar(jobs, limite, iniciar, ambiente=None):
-    return Agenda(jobs, iniciar, ambiente or Ambiente()).rodar(limite)
+    agenda = Agenda(jobs, iniciar, ambiente or Ambiente())
+    antigo = signal.signal(signal.SIGTERM, encerrar_por_sinal) if threading.current_thread() is threading.main_thread() else None
+    try:
+        return agenda.rodar(limite)
+    finally:
+        abortar(agenda.rodando)
+        if antigo is not None:
+            signal.signal(signal.SIGTERM, antigo)
 
 
 def com_systemd():
