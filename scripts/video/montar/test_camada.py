@@ -99,6 +99,12 @@ class ClipeSemMapa(unittest.TestCase):
         return SimpleNamespace(pd=padrao.carregar(), trechos=[{"i": 0, "inicio": 1.0, "fim": 2.0}], cenas={4: cena}, cfg={}, fontes={"f": SimpleNamespace(video="v.mp4")},
                                rel=lambda x: Path(x))
 
+    def test_com_camada_nao_mede_a_cena_para_revelar(self):
+        from scripts.video.montar import compor
+        P = self._P({"camada": {"render": "r"}})
+        with mock.patch.object(compor, "revelacoes", side_effect=AssertionError("mediu")):
+            self.assertEqual(compor._revelados(P, {"cena": 4}, self.G), [])
+
     def test_com_camada_o_clipe_e_so_fundo_e_dono_mesmo_com_revelacao_e_a_chave_nao_olha_o_mapa(self):
         import numpy as np
         from scripts.video.montar import compor

@@ -37,8 +37,10 @@ def _com_camada(P, p):
 
 
 def _revelados(P, p, g):
+    if _com_camada(P, p):
+        return []
     rev = revelacoes(P).get(p["cena"])
-    if not rev or _mapa_da_cena(P, p) or _com_camada(P, p) or g["nota"] is None or g["nota"] < P.cfg.get("nota_minima", P.pd.revelacao.nota_minima):
+    if not rev or _mapa_da_cena(P, p) or g["nota"] is None or g["nota"] < P.cfg.get("nota_minima", P.pd.revelacao.nota_minima):
         return []
     return [dict(e, caixa=[e["caixa"][0] + g["dx"], e["caixa"][1] + g["dy"], e["caixa"][2] + g["dx"], e["caixa"][3] + g["dy"]]) for e in rev["els"]]
 
