@@ -94,3 +94,17 @@ class RodadaDasExperimentais(unittest.TestCase):
                 feitas["conferir_passadas"].assert_not_called()
         feitas, _ = chamadas_do_corte(regras)
         feitas["conferir_passadas"].assert_not_called()
+
+
+@exige_numpy
+class LeitorDoAprovado(unittest.TestCase):
+    def rodar(self, experimentais):
+        c = SimpleNamespace(rel=Relatorio(), video="v.mp4", op=SimpleNamespace(experimentais=experimentais), quer=lambda g: g == "aprovado")
+        lido = SimpleNamespace(problemas=["fonte que não existe"], falas=[], soltas=[], removidos=lambda: [], ouvidas={})
+        with mock.patch.object(principal.aprovado, "ler", return_value=lido), mock.patch.object(principal.nada_some, "experimental", return_value=True):
+            principal.etapa_do_aprovado(c, SimpleNamespace(aprovado="a.json", threads=1, ouvido=None), {"palavras": []})
+        return [i["estado"] for i in c.rel.itens]
+
+    def test_o_leitor_do_aprovado_reprova_no_padrao_e_nao_roda_nas_experimentais(self):
+        self.assertEqual(self.rodar(False)[0], "falha")
+        self.assertNotIn("falha", self.rodar(True))

@@ -377,15 +377,11 @@ class Entregar(Base):
             self.assertEqual(cli.main(["entregar", str(video), "--raiz", str(self.raiz), "--sem-experimentais"]), 0)
         self.assertEqual(dispara.call_count, 1)
 
-    def test_a_entrega_dispara_a_rodada_das_experimentais_ao_lado_do_conferir_json(self):
-        video = self.raiz / "parte-1-v2.mp4"
+    def test_a_entrega_dispara_a_rodada_das_experimentais_com_nice_e_sem_prender_o_terminal(self):
         with mock.patch.object(entrega.subprocess, "Popen") as popen:
-            entrega.disparar_experimentais(video, self.raiz)
-        comando = popen.call_args.args[0]
-        self.assertEqual(comando[:3], ["nice", "-n", "19"])
-        self.assertIn("--experimentais", comando)
-        pasta = self.raiz / "trabalho" / "parte-1-v2"
-        self.assertEqual(comando[comando.index("--saida") + 1], str(pasta / "conferir-experimentais.json"))
+            entrega.disparar_experimentais(self.raiz / "parte-1-v2.mp4", self.raiz)
+        self.assertEqual(popen.call_args.args[0][:3], ["nice", "-n", "19"])
+        self.assertIn("scripts.video.revisar.entrega_experimentais", popen.call_args.args[0])
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
 

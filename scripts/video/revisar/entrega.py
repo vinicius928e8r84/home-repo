@@ -91,21 +91,9 @@ def avisos(video, raiz="."):
     return avisos_de_entrada(video, dados) if isinstance(dados, dict) else []
 
 
-def comando_das_experimentais(video, raiz="."):
-    video = Path(video)
-    pasta = video.parent / "trabalho" / video.stem
-    parte = Path(raiz) / "partes" / f"{video.stem}.json"
-    comando = ["nice", "-n", "19", sys.executable, "-m", "scripts.video", "conferir", str(video), "--experimentais", "--raiz", str(raiz),
-               "--saida", str(pasta / "conferir-experimentais.json"), "--relatorio", str(pasta / "conferir-experimentais.md")]
-    return comando + (["--parte", str(parte)] if parte.is_file() else [])
-
-
 def disparar_experimentais(video, raiz="."):
-    comando = comando_das_experimentais(video, raiz)
-    pasta = Path(comando[comando.index("--saida") + 1]).parent
-    pasta.mkdir(parents=True, exist_ok=True)
-    with open(pasta / "conferir-experimentais.log", "w", encoding="utf-8") as log:
-        return subprocess.Popen(comando, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    comando = ["nice", "-n", "19", sys.executable, "-m", "scripts.video.revisar.entrega_experimentais", str(video), str(raiz)]
+    return subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
 
 
 def main(argv):
@@ -124,5 +112,5 @@ def main(argv):
     sys.stdout.write(f"entregar: {Path(args.video).name} tem a página revisar certa; abra-a no servidor do chief e avise o dono\n")
     if not args.sem_experimentais:
         disparar_experimentais(args.video, args.raiz)
-        sys.stdout.write("entregar: a rodada das travas experimentais corre em segundo plano (nice 19); o resultado fica em trabalho/<versão>/conferir-experimentais.md\n")
+        sys.stdout.write("entregar: a rodada das travas experimentais corre em segundo plano (nice 19); o resultado fica em trabalho/<versão>/conferir-experimentais.md e o chief é avisado\n")
     return 0

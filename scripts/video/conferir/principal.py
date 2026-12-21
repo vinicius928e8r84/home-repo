@@ -205,7 +205,8 @@ def etapa_do_aprovado(c, op, ouvido):
         return
     ouvido = ouvido or ouvir.ouvido(c.video, (), op.threads, op.ouvido)
     if c.quer("aprovado"):
-        checar(c, nada_some.conferir_nada_some, c, ouvido, lido, trava=nada_some.TRAVA)
+        checar(c, nada_some.conferir_leitor, c, lido)
+        checar(c, nada_some.conferir_listas, c, ouvido, lido, trava=nada_some.TRAVA)
     if c.quer("animacoes"):
         checar(c, animacao_aprovada.conferir_animacoes, c, ouvido, lido, trava=animacao_aprovada.TRAVA)
     if c.quer("visuais"):
