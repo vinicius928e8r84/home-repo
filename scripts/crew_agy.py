@@ -105,7 +105,8 @@ def bater(args, parar):
 def rodar(args):
     estado(args.estado, "working", 0, os.getpid())
     parar = threading.Event()
-    threading.Thread(target=bater, args=(args, parar), daemon=True).start()
+    batedor = threading.Thread(target=bater, args=(args, parar), daemon=True)
+    batedor.start()
     final = None
     with open(os.path.join(args.pasta, "saida.jsonl"), "a", encoding="utf-8") as saida:
         for _ in range(TENTATIVAS):
@@ -113,6 +114,7 @@ def rodar(args):
             if not passageiro(final):
                 break
     parar.set()
+    batedor.join()
     gravar(os.path.join(args.pasta, "report.md"), texto_do_relatorio(final))
     estado(args.estado, "idle", 1)
 

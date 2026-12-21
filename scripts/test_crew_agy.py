@@ -93,6 +93,7 @@ class RodaOAgy(unittest.TestCase):
         self.addCleanup(setattr, crew_agy, "estado", original)
         self.roda(['{"event":"result","result":{"response":"ok"}}'], atraso=0.6)
         self.assertGreaterEqual(batidas.count("working"), 4)
+        self.assertEqual(batidas[-1], "idle")
 
     def test_no_result_line_still_leaves_a_report(self):
         pasta = self.roda(['{"event":"x"}'] * 3)
