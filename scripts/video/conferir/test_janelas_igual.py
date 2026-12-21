@@ -59,6 +59,11 @@ class Igual(unittest.TestCase):
         with mock.patch.object(fim_de_take, "trechos_no_video", return_value=trechos), mock.patch.object(fim_de_take, "detectar", return_value=[]), mock.patch.object(fim_de_take, "julgar", return_value=([], [])):
             self.assertTrue(self.comparar(fim_de_take.conferir_fim_de_take, set(), set())["texto"].startswith("5 fins de trecho"))
 
+    def test_sem_pacotes_de_um_dos_dois_videos_a_janela_e_o_video_inteiro(self):
+        for par in ([None, pacotes()], [pacotes(), None]):
+            with mock.patch.object(janelas, "pacotes", side_effect=par):
+                self.assertEqual(janelas.mudadas_pelos_bytes("a", "n"), [(0.0, 1e9)])
+
 
 if __name__ == "__main__":
     unittest.main()
