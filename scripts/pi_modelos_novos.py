@@ -24,16 +24,16 @@ def acrescentar(texto, tabela, ids):
     fim = inicio and re.compile(fecha, re.M).search(texto, inicio.end())
     if not fim:
         raise ValueError("não achei %s: o pi-claude-bridge mudou, confira o patch" % abre)
-    bloco = re.sub(r"//[^\n]*", "", texto[inicio.end():fim.start()])
+    bloco = re.sub(r"/\*.*?\*/|//[^\n]*", "", texto[inicio.end():fim.start()], flags=re.S)
     novas = "".join(linha.format(id=i, origem=MODELOS[i][0], nome=MODELOS[i][1]) for i in ids if '"%s"' % i not in bloco)
     return texto[:inicio.end()] + novas + texto[inicio.end():]
 
 
-def aplicar(pasta, ids):
+def aplicar(pasta, fora_do_catalogo):
     caminho = os.path.join(pasta, "npm", "node_modules", "pi-claude-bridge", "src", "models.ts")
     with open(caminho, encoding="utf-8", newline="") as f:
         antes = f.read()
-    depois = acrescentar(acrescentar(antes, GATED, ids), ONE_M, ids)
+    depois = acrescentar(acrescentar(antes, GATED, fora_do_catalogo), ONE_M, MODELOS)
     if depois == antes:
         return "já aplicado em %s" % caminho
     with open(caminho + ".novo", "w", encoding="utf-8", newline="") as f:
@@ -43,18 +43,15 @@ def aplicar(pasta, ids):
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(description="Ensina ao pi-claude-bridge os modelos que o catálogo do pi-ai ainda não lista.")
+    parser = argparse.ArgumentParser(description="Ensina ao pi-claude-bridge os modelos novos: a janela de 1M sempre, o clone só se o pi-ai não os listar.")
     parser.add_argument("--pi-ai", required=True, help="pasta do pacote @earendil-works/pi-ai que o pi usa")
     parser.add_argument("pastas", nargs="+", help="pastas de agente do pi")
     args = parser.parse_args(argv)
     try:
         listados = ids_do_pi_ai(args.pi_ai)
-        faltam = [i for i in MODELOS if i not in listados]
-        if not faltam:
-            print("o pi-ai já lista %s: nada a fazer" % ", ".join(MODELOS))
-            return 0
+        fora_do_catalogo = [i for i in MODELOS if i not in listados]
         for pasta in args.pastas:
-            print(aplicar(pasta, faltam))
+            print(aplicar(pasta, fora_do_catalogo))
     except (OSError, ValueError) as erro:
         print("erro: %s" % erro, file=sys.stderr)
         return 1

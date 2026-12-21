@@ -81,15 +81,25 @@ class Script(unittest.TestCase):
         gated, one_m = self.tabelas()
         self.assertEqual([gated.count(i) for i in NOVOS] + [one_m.count(i) for i in NOVOS], [1, 1, 1, 1])
 
-    def test_nao_toca_no_modelo_que_o_pi_ai_ja_lista(self):
+    def test_modelo_que_o_pi_ai_ja_lista_nao_e_clonado_mas_ganha_1m(self):
         self.catalogo("claude-opus-5-6")
         self.assertEqual(self.rodar().returncode, 0)
-        self.assertNotIn("claude-opus-5-6", self.ler())
-        self.assertIn("claude-sonnet-5-6", self.ler())
+        self.assertEqual(self.tabelas()[0], ["claude-sonnet-5-6", "claude-mythos-5-2"])
         self.escrever(SEM_PATCH)
         self.catalogo(*NOVOS)
-        self.assertIn("nada a fazer", self.rodar().stdout)
-        self.assertEqual(self.ler(), SEM_PATCH)
+        self.assertEqual(self.rodar().returncode, 0)
+        gated, one_m = self.tabelas()
+        self.assertEqual(gated, ["claude-mythos-5-2"])
+        self.assertEqual([one_m.count(i) for i in NOVOS], [1, 1])
+
+    def test_entrada_dentro_de_comentario_de_bloco_nao_conta(self):
+        self.assertEqual(self.rodar().returncode, 0)
+        comentado = re.sub(r'(?m)^(\t"claude-(?:opus|sonnet)-5-6": \{.*)$', r"/*\n\1\n*/", self.ler())
+        self.escrever(comentado)
+        self.assertIn("aplicado em", self.rodar().stdout)
+        vivo = re.sub(r"(?s)/\*.*?\*/", "", self.ler())
+        for i in NOVOS:
+            self.assertEqual(vivo.count('"%s": {' % i), 1, i)
 
     def test_bridge_que_mudou_de_forma_sai_com_erro_e_fica_como_esta(self):
         mudado = SEM_PATCH.replace("MEASURED_ONE_M", "OUTRO_NOME")
