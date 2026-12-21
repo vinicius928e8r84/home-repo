@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -7,6 +8,8 @@ NOME_FONTE = "15 uma fonte por cena: cena com mapa do Astra não tem motion nem 
 NOME_AVISO = "16 o aviso do tldraw só fica em cena com tldraw"
 ESTILO = Path(__file__).resolve().parents[1] / "mapa" / "estilo.json"
 FONTE_DO_ASTRA = "astra"
+NOME_COBERTURA = "17 todo trecho de cena do Astra está coberto pelo mapa ou por uma cobertura (a tela gravada não aparece crua)"
+CRU_MIN_S = 0.1
 USO = "python -m scripts.video.conferir.uma_fonte PARTE.json"
 
 
@@ -62,16 +65,78 @@ def achados_do_aviso(cfg, alvo=None):
     return [f"as cenas {', '.join(map(str, sorted(astra)))} são do Astra, sem tldraw, mas nenhuma caixa de pintar cobre o aviso “Made with tldraw” do recorte da câmera (caixa {alvo}); pinte com a cor do fundo"]
 
 
+def palavras(texto):
+    return " ".join(re.findall(r"\w+", str(texto).casefold()))
+
+
+def trechos_da_lista(cfg, caminho):
+    bruto = cfg.get("trechos")
+    if bruto is None:
+        lido = json.loads((Path(caminho).resolve().parents[1] / cfg["takes"]).read_text(encoding="utf-8"))
+        bruto = lido["trechos"] if isinstance(lido, dict) else lido
+    usados = [dict(t) for t in bruto if t.get("usar", True)]
+    for aj in cfg.get("ajustes", []):
+        usados[int(aj["trecho"]) - 1].update(aj["muda"])
+    return [{"i": i, "cena": int(t["cena"]), "inicio": float(t["inicio"]), "fim": float(t["fim"]), "texto": t.get("texto") or t.get("frase") or "", "tela": t.get("tela") or tela_de(cfg, t)} for i, t in enumerate(usados)]
+
+
+def tela_de(cfg, t):
+    nome, meio = Path(t["arquivo"]).name, (float(t["inicio"]) + float(t["fim"])) / 2
+    achada = next((r["tela"] for r in cfg.get("tela_de", []) if r.get("arquivo", "") in nome and r.get("de", -1e9) <= meio < r.get("ate", 1e9)), None)
+    return achada or cfg.get("tela_padrao", "camera")
+
+
+def mostra_a_gravacao(cfg, nome):
+    tela = (cfg.get("telas") or {}).get(nome, {})
+    return nome != "camera" and tela.get("zoom") != "dono" and tela.get("conta_como") != "mapa"
+
+
+def onde_se_diz(da_cena, frase):
+    return next((k for k, t in enumerate(da_cena) if palavras(frase) in palavras(t["texto"])), None)
+
+
+def tapados_por_cobertura(cfg, da_cena, cena):
+    tapados = set()
+    for c in cfg.get("coberturas", []):
+        if int(c["cena"]) != cena:
+            continue
+        ini, fim = onde_se_diz(da_cena, c["de"]) or 0, len(da_cena) - 1
+        if c.get("ate_trecho") is not None:
+            fim = max([k for k, t in enumerate(da_cena) if t["i"] + 1 <= int(c["ate_trecho"])], default=ini)
+        elif c.get("ate") and onde_se_diz(da_cena, c["ate"]) is not None:
+            fim = onde_se_diz(da_cena, c["ate"])
+        tapados.update(t["i"] for t in da_cena[ini:fim + 1])
+    return tapados
+
+
+def hora(s):
+    return f"{int(s // 60)}:{s % 60:05.2f}"
+
+
+def achados_de_cobertura_do_mapa(cfg, trechos):
+    achados = []
+    for cena, dados in sorted(cenas_do_astra(cfg).items()):
+        janelas = [(a[0], a[1]) for a in dados["mapa"].get("ancoras") or []]
+        da_cena = [t for t in trechos if t["cena"] == cena]
+        tapados = tapados_por_cobertura(cfg, da_cena, cena)
+        for t in (t for t in da_cena if mostra_a_gravacao(cfg, t["tela"])):
+            servido = t["i"] in tapados or any(de < t["fim"] and ate > t["inicio"] for de, ate in janelas)
+            if not servido and t["fim"] - t["inicio"] > CRU_MIN_S + 1e-9:
+                achados.append(f"cena {cena}: de {hora(t['inicio'])} a {hora(t['fim'])} a tela gravada (terminal/navegador) aparece crua (trecho {t['i'] + 1}, tempo da gravação; nenhuma âncora do mapa nem cobertura o cobre)")
+    return achados
+
+
 def conferir_uma_fonte(c):
     cfg = c.parte.cfg
     c.rel.trava("estilo", NOME_FONTE, achados_de_uma_fonte(cfg), "nenhuma cena de mapa do Astra tem motion ou cobertura do tldraw por cima")
     c.rel.trava("estilo", NOME_AVISO, achados_do_aviso(cfg), "o aviso do tldraw está coberto onde não há tldraw")
+    c.rel.trava("estilo", NOME_COBERTURA, achados_de_cobertura_do_mapa(cfg, c.parte.trechos), "todo trecho de cena do Astra tem mapa ou cobertura")
 
 
 def main(caminho):
     t0 = time.perf_counter()
     cfg = json.loads(Path(caminho).read_text(encoding="utf-8"))
-    achados = {NOME_FONTE: achados_de_uma_fonte(cfg), NOME_AVISO: achados_do_aviso(cfg)}
+    achados = {NOME_FONTE: achados_de_uma_fonte(cfg), NOME_AVISO: achados_do_aviso(cfg), NOME_COBERTURA: achados_de_cobertura_do_mapa(cfg, trechos_da_lista(cfg, caminho))}
     for nome, lista in achados.items():
         print(f"{nome}: {len(lista)} problema(s)", *lista, sep="\n  ")
     print(f"checagem: {(time.perf_counter() - t0) * 1000:.1f} ms")

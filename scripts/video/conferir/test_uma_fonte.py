@@ -22,7 +22,19 @@ def motion(cena=2, **muda):
 
 def parte(motions=(), coberturas=(), pintar=None, mapa=ASTRA):
     return {"cenas": {"1": {"nome": "Abertura", "mapa": {"arquivo": "mapas/v5/cena-1.mp4"}}, "2": {"nome": "Mapa", "mapa": mapa}},
-            "motions": list(motions), "coberturas": list(coberturas), "pintar": {"gravacao": pintar or [[0, 0, 130, 46]]}}
+            "trechos": [], "motions": list(motions), "coberturas": list(coberturas), "pintar": {"gravacao": pintar or [[0, 0, 130, 46]]}}
+
+
+TELAS = {"camera": {"zoom": "quadro"}, "mapa": {"zoom": "dono"}, "mapa cheio": {"zoom": "nenhum", "conta_como": "mapa"}, "terminal": {"zoom": "quadro"}}
+EDICAO = Path("/home/factory/edicao-padrao")
+
+
+def trecho(i, inicio, fim, tela="terminal", cena=2, texto=""):
+    return {"i": i, "cena": cena, "inicio": inicio, "fim": fim, "tela": tela, "texto": texto}
+
+
+def com_mapa(ancoras=(), coberturas=()):
+    return {**parte(coberturas=coberturas), "telas": TELAS, "cenas": {"2": {"nome": "Mapa", "mapa": {**ASTRA, "ancoras": [list(a) for a in ancoras]}}}}
 
 
 def cobertura(cena=2):
@@ -76,22 +88,85 @@ class AvisoDoTldraw(unittest.TestCase):
         self.assertEqual(uma_fonte.aviso_do_tldraw(), AVISO)
 
 
+class MapaCobreTodoTrecho(unittest.TestCase):
+    def achar(self, cfg, *trechos):
+        return uma_fonte.achados_de_cobertura_do_mapa(cfg, list(trechos))
+
+    def test_trecho_de_terminal_sem_ancora_nem_cobertura_reprova_com_cena_e_tempos(self):
+        achados = self.achar(com_mapa([(10, 12, 5, 1.0)]), trecho(0, 20.0, 26.5))
+        self.assertEqual(len(achados), 1)
+        self.assertTrue(achados[0].startswith("cena 2: de 0:20.00 a 0:26.50 a tela gravada (terminal/navegador) aparece crua"))
+
+    def test_ancora_que_toca_o_trecho_cobre_e_a_que_so_encosta_ou_esta_longe_nao(self):
+        self.assertEqual(self.achar(com_mapa([(19, 21, 5, 1.0)]), trecho(0, 20.0, 26.5)), [])
+        self.assertEqual(len(self.achar(com_mapa([(10, 20.0, 5, 1.0)]), trecho(0, 20.0, 26.5))), 1)
+        self.assertEqual(len(self.achar(com_mapa([(30, 40, 5, 1.0)]), trecho(0, 20.0, 26.5))), 1)
+
+    def test_cobertura_cobre_de_a_frase_ate_o_trecho_ate_a_frase_ou_o_fim_da_cena(self):
+        lista = [trecho(0, 1, 5, "camera", texto="Hello"), trecho(1, 20, 26, texto="You describe it"), trecho(2, 30, 36, texto="then merged"), trecho(3, 40, 46, texto="the end")]
+        def sem(*coberturas):
+            return self.achar(com_mapa(coberturas=coberturas), *lista)
+
+        def achou(achados):
+            return sorted(int(a.split("(trecho ")[1].split(",")[0]) for a in achados)
+
+        self.assertEqual(achou(sem()), [2, 3, 4])
+        self.assertEqual(achou(sem({"cena": 2, "de": "you describe", "ate_trecho": 3})), [4])
+        self.assertEqual(achou(sem({"cena": 2, "de": "You describe", "ate": "then merged"})), [4])
+        self.assertEqual(achou(sem({"cena": 2, "de": "You describe"})), [])
+        self.assertEqual(achou(sem({"cena": 3, "de": "You describe"})), [2, 3, 4])
+
+    def test_mutante_rosto_tela_de_mapa_cena_sem_astra_e_trecho_curto_passam(self):
+        cfg = com_mapa()
+        self.assertEqual(self.achar(cfg, trecho(0, 20, 26, "camera")), [])
+        self.assertEqual(self.achar(cfg, trecho(0, 20, 26, "mapa"), trecho(1, 30, 36, "mapa cheio")), [])
+        self.assertEqual(self.achar(cfg, trecho(0, 20, 20.1)), [])
+        self.assertEqual(len(self.achar(cfg, trecho(0, 20, 20.11))), 1)
+        cfg["cenas"]["2"]["mapa"]["arquivo"] = "mapas/v5/cena-2.mp4"
+        self.assertEqual(self.achar(cfg, trecho(0, 20, 26)), [])
+
+    def test_trechos_da_lista_aplicam_ajustes_e_tela_de(self):
+        cfg = {**com_mapa(), "tela_padrao": "camera", "tela_de": [{"arquivo": "sf", "de": 10, "ate": 30, "tela": "terminal"}],
+               "trechos": [{"cena": 2, "inicio": 20, "fim": 26, "arquivo": "/x/sf.mp4", "texto": "a"}, {"cena": 2, "inicio": 1, "fim": 2, "arquivo": "/x/sf.mp4", "usar": False}, {"cena": 2, "inicio": 50, "fim": 56, "arquivo": "/x/sf.mp4"}],
+               "ajustes": [{"trecho": 2, "inicio": 50, "muda": {"fim": 58}}]}
+        lista = uma_fonte.trechos_da_lista(cfg, "/x/partes/p.json")
+        self.assertEqual([(t["tela"], t["fim"]) for t in lista], [("terminal", 26.0), ("camera", 58.0)])
+
+    def dado_real(self, nome, ainda_com_cobertura):
+        arq = EDICAO / "partes" / nome
+        if not arq.is_file():
+            self.skipTest("a edição do dono não está nesta máquina")
+        cfg = json.loads(arq.read_text(encoding="utf-8"))
+        return uma_fonte.achados_de_cobertura_do_mapa(cfg, uma_fonte.trechos_da_lista(cfg, arq))
+
+    def test_dado_real_v71c_reprova_a_cena_2_e_a_v71_com_cobertura_passa(self):
+        achados = self.dado_real("parte-1-v7.1c.json", False)
+        self.assertEqual([a.split(" a tela")[0] for a in achados], ["cena 2: de 13:30.95 a 13:36.45", "cena 2: de 14:09.19 a 14:17.46"])
+        self.assertEqual(self.dado_real("parte-1-v7.1.json", True), [])
+
+
 @exige_numpy
 class Conferir(unittest.TestCase):
-    def rodar(self, cfg):
-        c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(cfg=copy.deepcopy(cfg)))
+    def rodar(self, cfg, trechos=()):
+        c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(cfg=copy.deepcopy(cfg), trechos=trechos))
         uma_fonte.conferir_uma_fonte(c)
         return [i["estado"] for i in c.rel.itens]
 
     def test_trava_de_verdade_nas_duas_checagens(self):
-        self.assertEqual(self.rodar(parte([motion()])), [FALHA, FALHA])
-        self.assertEqual(self.rodar(parte(pintar=[AVISO])), [OK, OK])
+        self.assertEqual(self.rodar(parte([motion()])), [FALHA, FALHA, OK])
+        self.assertEqual(self.rodar(parte(pintar=[AVISO])), [OK, OK, OK])
 
     def test_v71_limpa_passa_em_14_15_e_16(self):
         limpa = parte([motion(elementos=[{"tipo": "video"}])], pintar=[AVISO])
         sem_movimento = test_mapa_e_motion.cena(revelacao=0, motions=(), astra=uma_fonte.cena_do_astra(limpa["cenas"]["2"]))
         self.assertEqual(test_mapa_e_motion.avaliar({2: sem_movimento})[0], [])
-        self.assertEqual(self.rodar(limpa), [OK, OK])
+        self.assertEqual(self.rodar(limpa), [OK, OK, OK])
+
+    def test_a_terceira_trava_reprova_o_trecho_cru_e_passa_com_ancora(self):
+        cfg = com_mapa([(19, 21, 5, 1.0)])
+        cfg["pintar"] = {"gravacao": [AVISO]}
+        self.assertEqual(self.rodar(cfg, [trecho(0, 20, 26)])[-1], OK)
+        self.assertEqual(self.rodar(cfg, [trecho(0, 50, 56)])[-1], FALHA)
 
     def test_a_linha_de_comando_sai_com_1_na_v71_suja_e_0_na_limpa(self):
         pasta = Path(__import__("tempfile").mkdtemp())
