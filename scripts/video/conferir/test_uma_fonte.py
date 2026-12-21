@@ -119,6 +119,13 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         self.assertEqual(len(self.achar(com_mapa([(19, 21, 5, 1.0)]), trecho(0, 20.0, 26.5, "demo"))), 1)
         self.assertEqual(len(self.achar(com_mapa([(19, 21, 5, 1.0)]), trecho(0, 20.0, 26.5, "mapa cheio"))), 1)
 
+    def test_cobertura_do_mapa_pronto_sem_imagem_tapa_o_trecho_como_a_de_imagem(self):
+        lista = [trecho(0, 20, 26, texto="you describe it"), trecho(1, 40, 46, texto="the end")]
+        com_imagem = [{"cena": 2, "de": "You describe", "imagem": "m.png", "ate": "describe it"}]
+        do_mapa = [{"cena": 2, "de": "You describe", "do_mapa": True, "ate": "describe it"}]
+        self.assertEqual(self.achar(com_mapa(coberturas=com_imagem), *lista), self.achar(com_mapa(coberturas=do_mapa), *lista))
+        self.assertEqual(len(self.achar(com_mapa(coberturas=do_mapa), *lista)), 1)
+
     def test_cobertura_so_vale_por_inteiro_vez_e_palavra_inteira(self):
         lista = [trecho(0, 20, 26, texto="you describe it"), trecho(1, 30, 36, texto="so you describe it again"), trecho(2, 40, 46, texto="then merged now"), trecho(3, 50, 56, texto="the end")]
 

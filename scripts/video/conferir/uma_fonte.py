@@ -139,7 +139,7 @@ def tapados_por_uma_cobertura(c, da_cena):
 def tapados_por_cobertura(cfg, da_cena, cena):
     tapados = set()
     for c in cfg.get("coberturas", []):
-        if int(c["cena"]) == cena and c.get("imagem"):
+        if int(c["cena"]) == cena and (c.get("imagem") or c.get("do_mapa")):
             tapados |= tapados_por_uma_cobertura(c, da_cena)
     return tapados
 
