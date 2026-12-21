@@ -29,7 +29,10 @@ def _geo(P, t):
 
 
 def _mapa_da_cena(P, p):
-    return None if P.trechos[p["k"]].get("sem_mapa_pronto") else P.cenas[p["cena"]].get("mapa")
+    t, mapa = P.trechos[p["k"]], P.cenas[p["cena"]].get("mapa")
+    if not mapa or t.get("sem_mapa_pronto"):
+        return None
+    return dict(mapa, ancoras=t["ancoras_do_mapa"]) if t.get("ancoras_do_mapa") else mapa
 
 
 def _revelados(P, p, g):
