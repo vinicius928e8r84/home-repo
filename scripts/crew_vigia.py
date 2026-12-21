@@ -28,6 +28,8 @@ ACORDAM = {
     "handoff": {"handoff"},
     "PR em conflito": {"pr_conflito"},
     "checkout do home-repo parado": {"autopull_falhou"},
+    "MAIN VERMELHA": {"main_vermelha"},
+    "main verde de novo": {"main_verde"},
 }
 SEM_PR = "relatório sem PR"
 TIPOS_SEM_PR = {"review", "research"}
@@ -55,6 +57,9 @@ TEXTOS_COM_DADOS = {
     "handoff": lambda e: e["worker"],
     "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
+    "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (
+        e.get("titulo"), e.get("teste") or "não achei no log", e.get("url")),
+    "main_verde": lambda e: "o Freios da main voltou a passar: %s" % e.get("url"),
     "autopull_falhou": lambda e: "o git pull automático não conseguiu avançar o checkout (%s); resolva à mão" % e.get("motivo"),
 }
 PEDIDOS = {"decision_needed", "question_for_chief"}
@@ -240,6 +245,13 @@ def andar_a_fila():
         print(json.dumps(dict(ok=False, step="fila", error=e.error)), flush=True)
 
 
+def vigiar_main():
+    try:
+        crew.module("crew_main_vermelha").rodada()
+    except crew.Fail as e:
+        print(json.dumps(dict(ok=False, step="main_vermelha", error=e.error)), flush=True)
+
+
 def autoatualizar():
     feito = crew.module("crew_autoatualiza").rodada() or {}
     avisar_erro("autoatualiza", "; ".join(feito.get("erros", [])))
@@ -272,6 +284,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     fechar_mesclados()
     avisar_erro("gc", crew.module("crew_gc").refresh())
     autoatualizar()
+    vigiar_main()
     secondmates = crew.module("secondmate_vigia")
     try:
         feito = secondmates.rodada()
