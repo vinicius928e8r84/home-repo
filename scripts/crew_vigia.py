@@ -28,9 +28,11 @@ ACORDAM = {
     "handoff": {"handoff"},
     "PR em conflito": {"pr_conflito"},
     "checkout do home-repo parado": {"autopull_falhou"},
+    "código sem PR": {"codigo_sem_pr"},
+    "PR órfã": {"pr_orfa"},
 }
 SEM_PR = "relatório sem PR"
-TIPOS_SEM_PR = {"review", "research"}
+TIPOS_SEM_PR = {"review", "research", "prova", "prototype"}
 TEXTOS = {
     "gone": "o painel fechou",
     "spawn_failed": "não conseguiu abrir",
@@ -38,6 +40,7 @@ TEXTOS = {
     "never_started": "o painel abriu mas o Pi nunca começou (0 turnos)",
     "merged": "a branch entrou na base",
     "report_written": "escreveu o relatório e não tem PR",
+    "codigo_sem_pr": "tem commit na branch há mais de 30 min, está parado e não abriu PR",
 }
 RESUMO = {
     "turn_ended": ("turno", "turnos"),
@@ -55,6 +58,8 @@ TEXTOS_COM_DADOS = {
     "handoff": lambda e: e["worker"],
     "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
+    "pr_orfa": lambda e: "%s#%s «%s» está aberta há mais de 2 h sem worker vivo (último veredito: %s)" % (
+        e.get("repo"), e.get("number"), e.get("title"), e.get("estado")),
     "autopull_falhou": lambda e: "o git pull automático não conseguiu avançar o checkout (%s); resolva à mão" % e.get("motivo"),
 }
 PEDIDOS = {"decision_needed", "question_for_chief"}
@@ -95,8 +100,8 @@ def obsoleto(evento, ciclo):
     tipo, fechado = evento["kind"], ciclo.get(evento["worker"], {})
     if tipo == "merged":
         return fechado.get("kind") == "closed"
-    if tipo in PRS_PRONTAS:
-        return (fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
+    if tipo in PRS_PRONTAS | {"pr_orfa"}:
+        return (tipo != "pr_orfa" and fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
     if tipo in ("report_written", "handoff"):
         return fechado.get("kind") == "closed"
     if tipo == "fila_espera":
@@ -110,13 +115,18 @@ def obsoleto(evento, ciclo):
     return False
 
 
+def branch_tem_pr(nome):
+    meta = next((m for m in crew.workers(True) if m["name"] == nome), None)
+    return bool(meta) and crew.module("crew_orfas").tem_pr_na_branch(meta)
+
+
 def motivo(evento, sem_pr, ciclo):
     if obsoleto(evento, ciclo):
         return None
     for nome, tipos in ACORDAM.items():
         if evento["kind"] in tipos:
             return nome
-    if evento["kind"] == "report_written" and evento["worker"] not in sem_pr:
+    if evento["kind"] == "report_written" and evento["worker"] not in sem_pr and not branch_tem_pr(evento["worker"]):
         return SEM_PR
     return None
 
@@ -268,6 +278,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     avisar_erro("handoff", crew.module("crew_handoff").rodada())
     avisar_erro("mesa", crew.module("crew_mesa").rodada(chief))
     andar_a_fila()
+    crew.module("crew_orfas").rodada()
     avisar_erro("retomada", crew.module("crew_retomada_auto").rodada())
     fechar_mesclados()
     avisar_erro("gc", crew.module("crew_gc").refresh())
