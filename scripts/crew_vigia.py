@@ -287,7 +287,7 @@ def fechar(nome, force=False):
 
 def mesclado_com_relatorio(meta):
     visto = crew.file_state(os.path.join(crew.STATE, meta["name"], "watch.json"))
-    return visto.get("report") and visto.get("merged")
+    return visto.get("report") and visto.get("merged") and visto.get("state") != "working"
 
 
 def fechar_mesclados():

@@ -19,11 +19,33 @@ class FechaMesclado(VigiaCase):
             self.commit(caminho, "mine")
         if mesclada:
             git(caminho, "push", "-q", "origin", "HEAD:main")
-        meta = self.add_worker(base_sha=base)
+        meta = self.add_worker(base_sha=base, state="idle")
         if relatorio:
             with open(meta["report"], "w", encoding="utf-8") as f:
                 f.write("feito")
         return meta
+
+    def test_worker_trabalhando_e_mesclado_nao_fecha(self):
+        meta = self.worker_com_branch(mesclada=True, relatorio=True)
+        with open(meta["state_file"], "w", encoding="utf-8") as f:
+            json.dump(dict(state="working", turns=1), f)
+        self.rodada()
+        self.assertEqual(len(self.crew.workers()), 1)
+        self.assertNotIn("closed", self.kinds())
+        self.assertIn("merged", self.kinds())
+
+    def test_worker_que_para_depois_de_mesclado_fecha(self):
+        meta = self.worker_com_branch(mesclada=True, relatorio=True)
+        with open(meta["state_file"], "w", encoding="utf-8") as f:
+            json.dump(dict(state="working", turns=1), f)
+        self.rodada()
+        self.assertEqual(len(self.crew.workers()), 1)
+        self.assertIn("merged", self.kinds())
+        with open(meta["state_file"], "w", encoding="utf-8") as f:
+            json.dump(dict(state="idle", turns=2), f)
+        self.rodada()
+        self.assertEqual(self.crew.workers(), [])
+        self.assertIn("closed", self.kinds())
 
     def test_worker_com_relatorio_e_branch_mesclada_e_fechado(self):
         self.worker_com_branch(mesclada=True, relatorio=True)
