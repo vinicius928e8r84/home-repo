@@ -113,10 +113,33 @@ def open_for_owner(open_entries):
     return [d for d in open_entries if para_of(d) == "dono"]
 
 
-def questions_lines(open_entries):
+def fechar_perguntas(nome):
+    for d in open_questions(crew.decisions().values()):
+        if d["worker"] == nome and d.get("status") == "open":
+            crew.log_decision(dict(id=d["id"], status="closed", closed_at=crew.now(), reason="Worker fechado com PR mesclada."))
+
+
+def answer(a):
+    entry = crew.decisions().get(a.id.upper())
+    if not entry:
+        raise Fail("answer", "no decision %r (see `mesa`)" % a.id)
+    if entry.get("status") == "closed":
+        raise Fail("answer", "%s: %s" % (entry["id"], entry["reason"]))
+    if entry.get("status") != "open":
+        raise Fail("answer", "%s was already answered: %s" % (entry["id"], entry.get("answer")))
+    note = entregar(entry, a.answer)
+    crew.log_decision(dict(id=entry["id"], status="answered", answered_at=crew.now(), answer=a.answer))
+    crew.emit("decision_answered", entry["worker"], id=entry["id"], answer=a.answer)
+    return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=note is None, note=note)
+
+
+def questions_lines(open_entries, tudo):
     mine = sorted(open_questions(open_entries), key=lambda d: d["at"])
     out = ["## Perguntas ao chief (%d)" % len(mine)]
     for d in mine:
+        if not tudo:
+            out.append("- **%s** [%s · %s] %s" % (d["id"], d["repo"], d["worker"], crew.first_line(d["question"])))
+            continue
         out.append("- **%s** [%s · %s] %s" % (d["id"], d["repo"], d["worker"], d["question"]))
         out.append("  - recomendação do worker: %s" % (d.get("recommend") or "nenhuma"))
         out.append("  - pedida %s. Responder: `python scripts/crew.py answer %s \"...\"`" % (crew.ago(d["at"]), d["id"]))

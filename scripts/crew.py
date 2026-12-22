@@ -567,15 +567,7 @@ def log_decision(entry):
 
 
 def cmd_answer(a):
-    entry = decisions().get(a.id.upper())
-    if not entry:
-        raise Fail("answer", "no decision %r (see `mesa`)" % a.id)
-    if entry.get("status") != "open":
-        raise Fail("answer", "%s was already answered: %s" % (entry["id"], entry.get("answer")))
-    note = module("crew_conversa").entregar(entry, a.answer)
-    log_decision(dict(id=entry["id"], status="answered", answered_at=now(), answer=a.answer))
-    emit("decision_answered", entry["worker"], id=entry["id"], answer=a.answer)
-    return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=note is None, note=note)
+    return module("crew_conversa").answer(a)
 
 
 def ago(stamp):
@@ -716,6 +708,8 @@ def cmd_close(a):
         raise
     meta["closed"] = now()
     write_meta(meta)
+    if snap["merged"]:
+        module("crew_conversa").fechar_perguntas(meta["name"])
     notes += module("crew_metricas").no_close(meta, snap["merged"])
     emit("closed", meta["name"], merged=snap["merged"])
     return dict(ok=True, worker=meta["name"], merged=snap["merged"], branch_kept=meta["branch"], notes=notes)
