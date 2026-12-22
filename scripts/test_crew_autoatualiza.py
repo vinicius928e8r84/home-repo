@@ -152,6 +152,12 @@ class Atualiza(AutoatualizaCase):
         self.prs()
         self.rodar(1000)
         self.assertIsNone(self.rodar(1010))
+        self.assertIsNone(self.rodar(1059))
+
+    def test_passado_um_minuto_olha_de_novo(self):
+        self.prs()
+        self.rodar(1000)
+        self.assertIsNotNone(self.rodar(1060))
 
     def test_sem_pr_em_conflito_nao_toca_em_nada(self):
         self.prs()

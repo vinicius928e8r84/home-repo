@@ -132,7 +132,7 @@ class Base(CrewCase):
             return self.crew.cmd_close(types.SimpleNamespace(name=nome, force=True))
 
     def metricas_cmd(self, **opcoes):
-        a = types.SimpleNamespace(**dict(dict(por=None, desde=None, abertos=False, recolher=False), **opcoes))
+        a = types.SimpleNamespace(**dict(dict(por=None, desde=None, abertos=False, recolher=False, chief=False), **opcoes))
         resultado = self.metricas.comando(a)
         return resultado, resultado if isinstance(resultado, str) else ""
 
@@ -234,6 +234,23 @@ class TabelaTest(Base):
         self.assertEqual(self.gravadas(), [])
         _, texto = self.metricas_cmd()
         self.assertIn("nenhuma métrica", texto)
+
+
+class ChiefTest(Base):
+    def test_numeros_do_chief_por_dia_e_buracos_acima_de_20_minutos(self):
+        os.environ["CREW_CHIEF_CWD"] = os.path.join(self.home, "chief")
+        self.addCleanup(os.environ.pop, "CREW_CHIEF_CWD")
+        dia = lambda d, h, m: "2026-12-%02dT%02d:%02d:00.000Z" % (d, h, m)
+        msg = lambda d, h, m, papel, **c: json.dumps(dict(type="message", timestamp=dia(d, h, m), message=dict(role=papel, content="segredo", **c)))
+        uso = dict(usage=dict(input=1, output=10, cacheRead=100, cacheWrite=5))
+        pasta = os.path.join(self.pi, "sessions", crew_sessao.pasta_da_sessao(os.environ["CREW_CHIEF_CWD"]))
+        gravar(os.path.join(pasta, "a.jsonl"), [msg(1, 10, 0, "user"), msg(1, 10, 5, "assistant", **uso), msg(1, 10, 25, "user"),
+                                                msg(1, 10, 45, "assistant", **uso), msg(1, 11, 5, "user"), msg(2, 9, 0, "user")])
+        _, texto = self.metricas_cmd(chief=True)
+        linhas = [x.split() for x in texto.splitlines()]
+        self.assertEqual(linhas[1], ["2026-12-01", "3", "2", "20", "200", "10", "1"])
+        self.assertEqual(linhas[2], ["2026-12-02", "1", "0", "0", "0", "0", "0"])
+        self.assertNotIn("segredo", texto)
 
 
 class HostTest(Base):

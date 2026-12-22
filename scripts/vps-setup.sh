@@ -157,6 +157,7 @@ WorkingDirectory=$HOME
 ExecStart=$CREW_HOME/bin/crew-herdr-run $HERDR $SESSION
 Restart=on-failure
 RestartSec=5
+OOMPolicy=continue
 
 [Install]
 WantedBy=default.target
