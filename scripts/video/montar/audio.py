@@ -3,13 +3,38 @@ import wave
 
 import numpy as np
 
-from scripts.video.montar.base import rodar
+from scripts.video.montar.base import FF, rodar
 
 
 def ler_wav(path):
     with wave.open(str(path)) as w:
         ch, raw = w.getnchannels(), w.readframes(w.getnframes())
     return (np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768).reshape(-1, ch)
+
+
+def ler_musica(path, sr, dur):
+    if str(path).lower().endswith(".wav"):
+        return ler_wav(path)
+    r = rodar(FF + ["-threads", "2", "-t", f"{dur:.3f}", "-i", str(path), "-ac", "2", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True)
+    if r.returncode or not r.stdout:
+        raise ValueError(f"nao consegui decodificar a musica {path}")
+    return (np.frombuffer(r.stdout, dtype="<i2").astype(np.float32) / 32768).reshape(-1, 2)
+
+
+def sem_silencio_no_fim(x, limiar=0.002):
+    forte = np.flatnonzero(np.abs(x).max(axis=1) > limiar) if x.ndim == 2 else np.flatnonzero(np.abs(x) > limiar)
+    return x[: forte[-1] + 1] if len(forte) else x
+
+
+def repetir(x, n, sr, fusao=2.0):
+    if len(x) >= n or len(x) == 0:
+        return np.pad(x, ((0, max(0, n - len(x))), (0, 0)))[:n]
+    c = min(int(fusao * sr), len(x) // 2)
+    r = np.linspace(0.0, 1.0, c, dtype=np.float32)[:, None]
+    saida = x
+    while len(saida) < n:
+        saida = np.concatenate([saida[:-c] if c else saida, saida[-c:] * (1 - r) + x[:c] * r if c else x[:0], x[c:]])
+    return saida[:n]
 
 
 def gravar_wav(path, x, sr):
@@ -23,7 +48,7 @@ def gravar_wav(path, x, sr):
 
 
 def lufs(path, fios=2):
-    r = rodar(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostats", "-threads", str(fios), "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
+    r = rodar(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostats", "-threads", str(fios), "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"],
               capture_output=True, text=True)
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)[-1])
 
@@ -39,6 +64,16 @@ def gerar_whoosh(sr):
     saida *= np.sin(np.pi * np.clip(t / 0.6, 0, 1)) ** 2.2
     saida /= np.abs(saida).max()
     return np.stack([saida, saida[::-1]], axis=1)
+
+
+def gerar_papel(sr, dur=0.26):
+    rng = np.random.default_rng(42)
+    n = int(dur * sr)
+    t = np.arange(n) / sr
+    x = np.convolve(rng.standard_normal(n), np.ones(24) / 24, mode="same") * np.sin(np.pi * t / dur) ** 2
+    x *= np.minimum(1, t / 0.008) * np.minimum(1, (dur - t) / 0.012)
+    x /= np.abs(x).max()
+    return np.stack([x, x], axis=1)
 
 
 def _hz(m):

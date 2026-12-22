@@ -14,6 +14,20 @@ function metaDaNota(nota) {
   return partes.join(' · ');
 }
 
+var VEREDITOS = { feito: '✓ fixed, not counted', errado: '✗ still wrong, counted' };
+
+function acoesDaIa(linha, nota) {
+  linha.classList.add('ia');
+  const estado = nota.veredito === 'ok' ? 'IA · confirmed, counted' : 'IA · confirm or delete';
+  const rotulo = R.criar('span', 'nota-de nota-ia', estado);
+  const confirmar = R.criar('button', 'btn btn-xs btn-success ia-confirmar', 'Confirm');
+  const apagar = R.criar('button', 'btn btn-xs btn-ghost ia-apagar', 'Delete');
+  [confirmar, apagar].forEach((botao) => { botao.type = 'button'; });
+  confirmar.addEventListener('click', (evento) => { evento.stopPropagation(); R.notas.decidir(nota.id, 'ok'); });
+  apagar.addEventListener('click', (evento) => { evento.stopPropagation(); R.notas.tirar(nota.id); R.avisar('apagada', nota); });
+  linha.append(rotulo, confirmar, apagar);
+}
+
 function linhaDaNota(nota, numero) {
   const linha = R.criar('div', 'nota k-' + nota.kind);
   linha.setAttribute('role', 'button');
@@ -28,7 +42,12 @@ function linhaDaNota(nota, numero) {
     R.editor.abrir(nota);
   });
   linha.appendChild(editar);
-  linha.appendChild(R.criar('span', 'nota-meta', [nota.kind, metaDaNota(nota)].filter(Boolean).join(' · ')));
+  linha.appendChild(R.criar('span', 'nota-meta', [nota.kind, nota.tipo, nota.origem, metaDaNota(nota)].filter(Boolean).join(' · ')));
+  if (nota.de) {
+    linha.classList.add('herdada');
+    linha.appendChild(R.criar('span', 'nota-de', 'from ' + nota.de + ' — ' + (R.notas.fechada(nota) ? '✓ fixed, measured: ' + nota.medida : VEREDITOS[nota.veredito] || 'still wrong? Click to compare old and new.')));
+  }
+  if (nota.ia) acoesDaIa(linha, nota);
   linha.addEventListener('click', () => {
     irParaNota(nota);
     linha.blur();
@@ -47,6 +66,7 @@ function irParaNota(nota) {
   R.player.pausar();
   if (R.dados.antes) R.player.trocar(nota.video || 'new');
   R.player.ir(nota.t);
+  if (nota.de && nota.antes != null) R.levadas.comparar(nota);
 }
 
 function contarTipos(notas) {
@@ -54,19 +74,32 @@ function contarTipos(notas) {
   return notas.length + (partes.length ? ' · ' + partes.map((par) => par[1] + ' ' + par[0]).join(' · ') : '');
 }
 
-function desenharLista(notas) {
+function desenharConsertadas(fechadas, numeros) {
+  const caixa = R.el('consertadas');
+  const aberta = caixa.open;
+  caixa.textContent = '';
+  caixa.hidden = !fechadas.length;
+  caixa.appendChild(R.criar('summary', '', 'Fixed (measured) · ' + fechadas.length + ' · not counted'));
+  fechadas.forEach((nota) => caixa.appendChild(linhaDaNota(nota, numeros.get(nota.id))));
+  caixa.open = aberta;
+}
+
+function desenharLista(todas) {
   const lista = R.el('lista');
   lista.textContent = '';
+  const notas = todas.filter((n) => !R.notas.fechada(n));
+  desenharConsertadas(todas.filter((n) => R.notas.fechada(n)), new Map(todas.map((n, i) => [n.id, i + 1])));
   const comHora = notas.filter((n) => n.t != null);
   const semHora = notas.filter((n) => n.t == null);
   comHora.forEach((nota, i) => lista.appendChild(linhaDaNota(nota, i + 1)));
   if (semHora.length) lista.appendChild(R.criar('div', 'grupo', 'For the whole video'));
   semHora.forEach((nota, i) => lista.appendChild(linhaDaNota(nota, comHora.length + i + 1)));
   if (!notas.length) lista.appendChild(R.criar('p', 'vazio-lista', 'No notes yet. Press N while watching, or drag a box on the video.'));
-  R.el('contagem').textContent = contarTipos(notas);
-  R.el('enviar').textContent = notas.length ? 'Send ' + notas.length + ' notes' : 'Send notes';
+  const contam = R.notas.contam().length;
+  R.el('contagem').textContent = contarTipos(notas) + (contam === notas.length ? '' : ' · ' + contam + ' count');
+  R.el('enviar').textContent = contam ? 'Send ' + contam + ' notes' : 'Send notes';
   desenharPinos(comHora);
-  R.fala.marcarNotas(notas, R.editor.rascunho());
+  R.fala.marcarNotas(todas, R.editor.rascunho());
   marcarPerto(R.player.agora());
 }
 

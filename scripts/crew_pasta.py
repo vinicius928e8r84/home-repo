@@ -3,6 +3,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import types
 
 Fail = None
 crew = None
@@ -39,3 +40,17 @@ def ambiente_isolado(caso):
     caso.addCleanup(lambda: (os.environ.clear(), os.environ.update(guardado)))
     for nome in [nome for nome in os.environ if nome.startswith(("CREW_", "TIME_"))]:
         del os.environ[nome]
+
+
+def sem_efeitos_de_fundo(crew):
+    for nome in ("crew_recursos", "crew_gc"):
+        fundo = crew.module(nome)
+        fundo.disparar_original = fundo.disparar
+        fundo.disparar = lambda: types.SimpleNamespace(poll=lambda: 0)
+    triagem = crew.module("crew_triagem_pedido")
+    triagem.conferir_original = triagem.conferir
+    triagem.conferir = lambda a, nome, tipo: None
+    crew.module("crew_main_vermelha").gh = lambda *args: "[]"
+    mesa = crew.module("crew_mesa")
+    mesa.executar_original = mesa.executar
+    mesa.executar = lambda argv, ambiente: ""

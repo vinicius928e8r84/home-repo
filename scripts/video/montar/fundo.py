@@ -1,11 +1,18 @@
+import cv2
 import numpy as np
 from PIL import Image
 
 
 def no_fundo(a, fundo, folga):
-    perto = (np.abs(a[..., :3].astype(np.int16) - np.asarray(fundo, dtype=np.int16)) <= folga).all(axis=2)
+    if a.dtype != np.uint8 or a.ndim != 3 or a.shape[2] != 3:
+        perto = (np.abs(a[..., :3].astype(np.int16) - np.asarray(fundo, dtype=np.int16)) <= folga).all(axis=2)
+        out = a.copy()
+        out[..., :3][perto] = fundo
+        return out
+    f = np.asarray(fundo, dtype=np.int16)
+    perto = cv2.inRange(np.ascontiguousarray(a), np.clip(f - folga, 0, 255).astype(np.uint8), np.clip(f + folga, 0, 255).astype(np.uint8))
     out = a.copy()
-    out[..., :3][perto] = fundo
+    cv2.copyTo(np.full_like(a, f.astype(np.uint8)), perto, out)
     return out
 
 

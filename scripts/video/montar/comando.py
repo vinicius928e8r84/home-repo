@@ -29,9 +29,15 @@ def _decisoes(P, seguir):
         raise ErroDeMontagem("ha pergunta aberta para o dono: veja acima e grave a decisao dele; para montar mesmo assim, --seguir")
 
 
+def _pulavel(P, nome, saidas, fazer):
+    return lambda: _modulo("pular").etapa(P, nome, saidas, fazer)
+
+
 def _etapas(P):
+    legendas = _pulavel(P, "legendas", ("legendas.ass",), lambda: _modulo("ass").legendas(P))
+    som = _pulavel(P, "som", ("som.wav", "voz-pronta.wav", "voz-cortada.wav"), lambda: _modulo("som").som(P))
     return (("plano", lambda: _modulo("plano").plano(P, falar=True)), ("geo", lambda: _modulo("geo").geo(P)), ("video", lambda: _modulo("video").video(P)),
-            ("legendas", lambda: _modulo("ass").legendas(P)), ("som", lambda: _modulo("som").som(P)), ("final", lambda: _modulo("final").final(P)),
+            ("legendas", legendas), ("som", som), ("final", lambda: _simples(P, "final")),
             ("lista", lambda: _modulo("relatorio").lista(P)), ("folha", lambda: _modulo("relatorio").folha(P)))
 
 
@@ -51,6 +57,8 @@ def _folha(P, extras):
 
 
 def _simples(P, comando):
+    if comando == "final":
+        _modulo("pre_voo").pre_final(P)
     modulo, funcao = {"geo": ("geo", "geo"), "video": ("video", "video"), "legendas": ("ass", "legendas"), "som": ("som", "som"),
                       "final": ("final", "final"), "lista": ("relatorio", "lista")}[comando]
     getattr(_modulo(modulo), funcao)(P)
@@ -96,6 +104,28 @@ def exigir_material(P):
         raise ErroDeMontagem("material-presente: o montar parou antes de montar; falta material e não há substituição:\n  " + "\n  ".join(achados))
 
 
+def _opcoes_validas(comando, opcoes):
+    if comando is None and not opcoes.get("o_que_muda"):
+        raise ErroDeMontagem("diga o comando (veja --help) ou use --o-que-muda")
+    if opcoes.get("o_que_muda") and comando is not None:
+        raise ErroDeMontagem("--o-que-muda nao leva comando: so lista o que seria refeito")
+    if opcoes.get("quantos") and comando != "video":
+        raise ErroDeMontagem("--quantos so vale com o comando video")
+
+
+def _e_depois(P, comando, opcoes, saiu):
+    if comando == "tudo" and not saiu and opcoes.get("depois") and not opcoes.get("rascunho"):
+        _modulo("depois").disparar(P)
+    return saiu
+
+
+def _abrir(arq, raiz, opcoes):
+    P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
+    if opcoes.get("rascunho"):
+        _modulo("previa").aplicar(P)
+    return P
+
+
 def montar(parte, comando, extras=(), opcoes=None):
     opcoes = opcoes or {}
     raiz = Path(opcoes.get("raiz", ".")).resolve()
@@ -103,11 +133,20 @@ def montar(parte, comando, extras=(), opcoes=None):
     arq = arq if arq.exists() else raiz / arq
     if not arq.is_file():
         raise ErroDeMontagem(f"nao achei a lista de cortes {parte}")
+    _opcoes_validas(comando, opcoes)
     if comando == "nova-versao":
         return _modulo("nova_versao").nova_versao(arq, extras[0] if extras else None)
-    P = _modulo("parte").Parte(arq, raiz, opcoes.get("padrao"))
+    P = _abrir(arq, raiz, opcoes)
+    if opcoes.get("o_que_muda"):
+        _modulo("o_que_muda").o_que_muda(P)
+        return 0
     if comando == "amostra" and len(extras) < 2:
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
         exigir_material(P)
-    return executar(P, comando, list(extras), bool(opcoes.get("seguir")))
+    if opcoes.get("quantos"):
+        _modulo("video").quantos(P)
+        return 0
+    if comando in _modulo("pre_voo").COMANDOS:
+        _modulo("pre_voo").pre_voo(P, opcoes.get("sem_pre_voo"))
+    return _e_depois(P, comando, opcoes, executar(P, comando, list(extras), bool(opcoes.get("seguir"))))

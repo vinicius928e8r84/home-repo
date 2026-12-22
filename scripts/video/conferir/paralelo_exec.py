@@ -2,16 +2,23 @@ import os
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from collections import namedtuple
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from scripts.video.conferir import medicao
 from scripts.video.conferir.base import ErroDeConferencia
 from scripts.video.conferir.paralelo_plano import mem_em_mb
 
 RESERVA_MB = 1024
+CGROUP_RAIZ = Path("/sys/fs/cgroup")
+MARGEM_DO_PAI_MB = 64
+PISO_MB = 64
+PROVAS_DE_OOM = (["systemctl", "--user", "show", "{}", "-p", "Result", "--value"], ["journalctl", "--user", "-u", "{}", "--no-pager", "-o", "cat"])
+SINAIS_DE_OOM = ("oom-kill", "killed by the oom killer")
 CARGA_POR_NUCLEO = 2.0
 INTERVALO_S = 0.5
 
@@ -58,6 +65,50 @@ def ler_mb(arquivo):
         return 0
 
 
+def mortes_por_memoria(pasta):
+    try:
+        for linha in (Path(pasta) / "memory.events").read_text().splitlines():
+            nome, _, valor = linha.partition(" ")
+            if nome == "oom_kill":
+                return int(valor)
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def systemd_diz_oom(unidade, rodar=subprocess.run):
+    if not unidade:
+        return False
+    nome = f"{unidade}.scope"
+    for comando in PROVAS_DE_OOM:
+        try:
+            feito = rodar([nome if a == "{}" else a for a in comando], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15, check=False)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if any(s in feito.stdout.decode("utf-8", "replace").lower() for s in SINAIS_DE_OOM):
+            rodar(["systemctl", "--user", "reset-failed", nome], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            return True
+    return False
+
+
+def folga_do_pai_mb():
+    pasta, folgas = cgroup_do(os.getpid()), []
+    while pasta is not None and pasta != CGROUP_RAIZ and CGROUP_RAIZ in pasta.parents:
+        try:
+            teto = (pasta / "memory.max").read_text().strip()
+            folgas += [] if teto == "max" else [int(teto) // (1024 * 1024) - ler_mb(pasta / "memory.current")]
+        except (OSError, ValueError):
+            pass
+        pasta = pasta.parent
+    return min(folgas) if folgas else None
+
+
+def limite_sob_o_pai(texto, folga_mb):
+    if folga_mb is None:
+        return texto
+    return f"{min(mem_em_mb(texto), max(folga_mb - MARGEM_DO_PAI_MB, PISO_MB))}M"
+
+
 def matar_grupo(pid):
     try:
         os.killpg(pid, signal.SIGTERM)
@@ -71,10 +122,15 @@ class Processo:
         self.saida = os.path.join(pasta, f"{job.nome}.json")
         self.tempo = os.path.join(pasta, f"{job.nome}.time")
         self.erros = os.path.join(pasta, f"{job.nome}.err")
-        comando = [*prefixo, "/usr/bin/time", "-f", "%e %M", "-o", self.tempo, *app, "--saida", self.saida]
+        self.medidas = os.path.join(pasta, f"{job.nome}.medidas.json")
+        self.em_curso = os.path.join(pasta, f"{job.nome}.em-curso")
+        self.unidade = next((a[len("--unit="):] for a in prefixo if a.startswith("--unit=")), None)
+        self.limite = next((a.split("=", 1)[1] for a in prefixo if a.startswith("MemoryMax=")), None)
+        self.mortes_por_memoria = 0
+        comando = [*prefixo, "/usr/bin/time", "-f", "%e %M", "-o", self.tempo, *app, "--saida", self.saida, "--medidas", self.medidas]
         self.inicio = time.monotonic()
         self.arquivo_de_erros = open(self.erros, "wb")
-        self.p = subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=self.arquivo_de_erros, start_new_session=True)
+        self.p = subprocess.Popen(comando, stdout=subprocess.DEVNULL, stderr=self.arquivo_de_erros, start_new_session=True, env={**os.environ, medicao.VARIAVEL: self.em_curso})
         self.pico_mb = 0
         self.fim = None
 
@@ -83,6 +139,7 @@ class Processo:
         if pasta is None or pasta == cgroup_do(os.getpid()):
             return 0
         self.pico_mb = max(self.pico_mb, ler_mb(pasta / "memory.peak"))
+        self.mortes_por_memoria = max(self.mortes_por_memoria, mortes_por_memoria(pasta))
         return ler_mb(pasta / "memory.current")
 
     def poll(self):
@@ -92,6 +149,9 @@ class Processo:
             self.fim = time.monotonic()
             self.arquivo_de_erros.close()
         return codigo
+
+    def faltou_memoria(self):
+        return self.mortes_por_memoria > 0 or systemd_diz_oom(self.unidade)
 
     def parar(self):
         if self.p.poll() is None:
@@ -114,15 +174,25 @@ class Processo:
             return []
 
 
-def comando_do_job(job, base, python, com_scope):
-    scope = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={job.mem}", "-p", "OOMPolicy=continue"] if com_scope else []
+def prefixo_do_scope(job, ligado, unidade=None, mem=None):
+    nome = [f"--unit={unidade}"] if unidade else []
+    return ["systemd-run", "--user", "--scope", "-q", *nome, "-p", f"MemoryMax={mem or job.mem}", "-p", "OOMPolicy=continue"] if ligado else []
+
+
+def comando_do_job(job, base, python, scope):
     app = [python, "-m", "scripts.video", *base, "--so", ",".join(job.so), "--fase", job.fase, "--paralelo", "1"]
     return [*scope, "nice", "-n", "19"], app
 
 
-def motivo(codigo):
-    if codigo in (137, -9):
-        return f"terminou com código {codigo}: out of memory (morto por falta de memória)"
+def grupos_de(job):
+    return "+".join(job.so) or "todos"
+
+
+def motivo(codigo, h=None, job=None):
+    if h is not None and h.faltou_memoria():
+        return medicao.sem_memoria(grupos_de(job), codigo, h.em_curso, h.limite or job.mem)
+    if codigo in medicao.MORTE_POR_MEMORIA:
+        return f"morreu com código {codigo} (parece falta de memória, mas nem o cgroup nem o journal registraram oom-kill)"
     return f"terminou com código {codigo}"
 
 
@@ -152,7 +222,7 @@ class Agenda:
             self.feitos[nome] = h
             if codigo not in (0, 1):
                 abortar(self.rodando)
-                raise ErroDeConferencia(f"o grupo {'+'.join(job.so)} ({nome}) {motivo(codigo)}: {' '.join(h.ultimas_linhas())}")
+                raise ErroDeConferencia(f"o grupo {grupos_de(job)} ({nome}) {motivo(codigo, h, job)}: {' '.join(h.ultimas_linhas())}")
 
     def disparar(self, limite):
         folga = self.amb.sistema()
@@ -180,8 +250,19 @@ class Agenda:
         return self.feitos
 
 
+def encerrar_por_sinal(numero, _quadro):
+    raise KeyboardInterrupt(f"sinal {numero}")
+
+
 def executar(jobs, limite, iniciar, ambiente=None):
-    return Agenda(jobs, iniciar, ambiente or Ambiente()).rodar(limite)
+    agenda = Agenda(jobs, iniciar, ambiente or Ambiente())
+    antigo = signal.signal(signal.SIGTERM, encerrar_por_sinal) if threading.current_thread() is threading.main_thread() else None
+    try:
+        return agenda.rodar(limite)
+    finally:
+        abortar(agenda.rodando)
+        if antigo is not None:
+            signal.signal(signal.SIGTERM, antigo)
 
 
 def com_systemd():

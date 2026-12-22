@@ -7,6 +7,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from scripts.video import cli, inventario, medir, prosodia, registro, voz_congelar
+from scripts.video.montar.exige_numpy import TEM_NUMPY
 from scripts.video.test_prosodia import fala
 
 BOA = {"duracao_s": 60.0, "largura": 1920, "altura": 1080, "erro": None}
@@ -131,6 +132,10 @@ class Montar(unittest.TestCase):
         args = cli.construir_parser().parse_args(["montar", "partes/p.json", "amostra", "10", "25", "--raiz", "x", "--seguir"])
         self.assertEqual((args.comando, args.parte, args.etapa, args.extras, args.raiz, args.seguir), ("montar", "partes/p.json", "amostra", ["10", "25"], "x", True))
 
+    def test_o_que_muda_vale_sem_comando(self):
+        args = cli.construir_parser().parse_args(["montar", "partes/p.json", "--o-que-muda"])
+        self.assertEqual((args.etapa, args.o_que_muda, args.extras), (None, True, []))
+
     def test_comando_desconhecido_e_recusado(self):
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             cli.construir_parser().parse_args(["montar", "p.json", "dancar"])
@@ -140,6 +145,17 @@ class Montar(unittest.TestCase):
             codigo, _, erro = rodar("montar", "partes/nao-existe.json", "plano", "--raiz", pasta)
         self.assertEqual(codigo, 1)
         self.assertIn("nao achei a lista de cortes", erro)
+
+    @unittest.skipUnless(TEM_NUMPY, "precisa de numpy")
+    def test_lista_de_takes_que_nao_existe_da_erro_claro_e_sai_com_1(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            os.makedirs(os.path.join(pasta, "partes"))
+            with open(os.path.join(pasta, "partes", "p.json"), "w", encoding="utf-8") as f:
+                json.dump({"saida": "x.mp4", "cenas": {}, "takes": "takes-v5/p.json"}, f)
+            codigo, _, erro = rodar("montar", "partes/p.json", "regras", "--raiz", pasta)
+        self.assertEqual(codigo, 1)
+        self.assertIn("nao achei a lista de takes", erro)
+        self.assertIn("takes-v5", erro)
 
 
 class Medir(unittest.TestCase):

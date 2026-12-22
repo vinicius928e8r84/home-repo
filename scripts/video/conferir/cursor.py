@@ -67,7 +67,7 @@ def procurar(y, objeto, modelo):
 
 def achar_seta(y):
     lim = LIMITES["cursor"]
-    _, caixas = morfologia.objetos(y >= lim["brilho_do_miolo"], morfologia.OITO)
+    caixas = morfologia.caixas(y >= lim["brilho_do_miolo"], morfologia.OITO)
     melhor = (0.0, None)
     for objeto in caixas:
         for modelo in MODELOS:

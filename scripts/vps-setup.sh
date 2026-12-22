@@ -9,7 +9,7 @@ PI="$CREW_HOME/bin/pi"
 PI_AGENT_DIR="$CREW_HOME/pi-agent"
 STATE_DIR="${TIME_REMOTE_DIR:-${CREW_REMOTE_DIR:-$HOME/crew-state}}"
 GH_OWNER="${GH_OWNER:-vinicius928e8r84}"
-MODEL="${MODEL:-claude-bridge/claude-sonnet-5-5}"
+MODEL="${MODEL:-claude-bridge/claude-sonnet-5-6}"
 NODE_MAJOR="${NODE_MAJOR:-24}"
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.63.0}"
 UV_VERSION="${UV_VERSION:-0.13.13}"
@@ -157,6 +157,7 @@ WorkingDirectory=$HOME
 ExecStart=$CREW_HOME/bin/crew-herdr-run $HERDR $SESSION
 Restart=on-failure
 RestartSec=5
+OOMPolicy=continue
 
 [Install]
 WantedBy=default.target
@@ -194,23 +195,6 @@ step "herdr integration for pi (in $PI_AGENT_DIR/extensions)"
 PI_CODING_AGENT_DIR="$PI_AGENT_DIR" "$HERDR" integration install pi
 PI_CODING_AGENT_DIR="$PI_AGENT_DIR" "$HERDR" integration status | grep -E '^pi:'
 
-step "pi-claude-bridge"
-if grep -q 'pi-claude-bridge' "$PI_AGENT_DIR/settings.json" 2>/dev/null; then
-  echo "already in settings"
-else
-  "$PI" install npm:pi-claude-bridge </dev/null
-fi
-"$PI" list </dev/null
-
-step "lavish-axi for the Mesa (global, in $HOME/.local/bin, so the vigia does not pay for npx on every round; keep in step with VERSAO_DO_LAVISH in scripts/crew_mesa.py)"
-LAVISH_VERSION="${LAVISH_VERSION:-0.1.99}"
-if [ "$(lavish-axi --version 2>/dev/null | tail -1 || true)" = "$LAVISH_VERSION" ]; then
-  echo "already there"
-else
-  npm install -g --silent --no-audit --no-fund --prefix "$HOME/.local" "lavish-axi@$LAVISH_VERSION" </dev/null
-fi
-lavish-axi --version | tail -1
-
 step "repos from repos.json"
 clone_or_fetch() {
   local dir="$1" name="$2"
@@ -223,6 +207,24 @@ clone_or_fetch() {
 clone_or_fetch "$HOME/home-repo" home-repo
 clone_or_fetch "$HOME/Nova-AI" Nova-AI
 clone_or_fetch "$HOME/PerpetualMiner" PerpetualMiner
+
+step "pi-claude-bridge"
+if grep -q 'pi-claude-bridge' "$PI_AGENT_DIR/settings.json" 2>/dev/null; then
+  echo "already in settings"
+else
+  "$PI" install npm:pi-claude-bridge </dev/null
+fi
+git -C "$HOME/home-repo" show origin/main:scripts/pi_modelos_novos.py | python3 - --pi-ai "$CREW_HOME/pi/node_modules/@earendil-works/pi-ai" "$PI_AGENT_DIR"
+"$PI" list </dev/null
+
+step "lavish-axi for the Mesa (global, in $HOME/.local/bin, so the vigia does not pay for npx on every round; keep in step with VERSAO_DO_LAVISH in scripts/crew_mesa.py)"
+LAVISH_VERSION="${LAVISH_VERSION:-0.1.99}"
+if [ "$(lavish-axi --version 2>/dev/null | tail -1 || true)" = "$LAVISH_VERSION" ]; then
+  echo "already there"
+else
+  npm install -g --silent --no-audit --no-fund --prefix "$HOME/.local" "lavish-axi@$LAVISH_VERSION" </dev/null
+fi
+lavish-axi --version | tail -1
 
 step "compaction override in $PI_AGENT_DIR/settings.json for every model of model_routing.json (scripts/crew_compactacao.py from origin/main)"
 routing="$(mktemp)"

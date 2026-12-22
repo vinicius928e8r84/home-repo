@@ -8,8 +8,8 @@ def _longe(ancora, s):
 
 
 def hora_no_clipe(mapa, s):
-    de, ate, clipe = min(mapa["ancoras"], key=lambda a: _longe(a, s))
-    return max(0.0, clipe + (min(max(s, de), ate) - de) / float(mapa.get("velocidade", 1.0)))
+    de, ate, clipe, *propria = min(mapa["ancoras"], key=lambda a: _longe(a, s))
+    return max(0.0, clipe + (min(max(s, de), ate) - de) / float(propria[0] if propria else mapa.get("velocidade", 1.0)))
 
 
 class MapaPronto:
@@ -28,7 +28,7 @@ class MapaPronto:
 
     def quadro(self, s):
         alvo = min(self.ultimo, int(round(hora_no_clipe(self.mapa, s) * self.pd.quadro.fps)))
-        if self.proc is None or alvo < self.proximo - 1:
+        if self.proc is None or alvo < self.proximo - 1 or alvo > self.proximo + self.pd.quadro.fps:
             self._abrir(alvo)
         while self.proximo <= alvo:
             q = ler_rgb(self.proc, self.pd)

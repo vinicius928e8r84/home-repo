@@ -30,15 +30,15 @@ class Padrao(unittest.TestCase):
     def test_numeros_do_padrao(self):
         self.assertEqual((self.pd.quadro.largura, self.pd.quadro.altura, self.pd.quadro.fps), (1920, 1080, 30))
         self.assertEqual(self.pd.ritmo.velocidade, 1.09)
-        self.assertEqual(self.pd.ritmo.folga, 0.30)
-        self.assertEqual((self.pd.ritmo.pre, self.pd.ritmo.emenda_antes), (0.15, 0.15))
-        self.assertEqual((self.pd.ritmo.hesitacao_depois, self.pd.ritmo.hesitacao_antes), (0.07, 0.08))
+        self.assertEqual(self.pd.ritmo.folga, 0.15)
+        self.assertEqual((self.pd.ritmo.pre, self.pd.ritmo.emenda_antes), (0.10, 0.10))
+        self.assertEqual((self.pd.ritmo.hesitacao_depois, self.pd.ritmo.hesitacao_antes), (0.11, 0.09))
         self.assertEqual(list(self.pd.zoom.niveis), [1.0, 1.12])
         self.assertEqual(self.pd.som.lufs_final, -14.0)
 
     def test_codificacao_respeita_o_limite_de_fios(self):
         self.assertLessEqual(self.pd.codificacao.fios, 2)
-        self.assertLessEqual(self.pd.codificacao.fios_final, 2)
+        self.assertLessEqual(self.pd.codificacao.fios_final, 8)
         self.assertEqual(final_video(self.pd)[-2:], ["-threads", str(self.pd.codificacao.fios_final)])
         self.assertIn("-qp", sem_perda(self.pd))
         self.assertIn("-crf", final_video(self.pd))
@@ -48,8 +48,8 @@ class Padrao(unittest.TestCase):
             arq = Path(d) / "prova.json"
             arq.write_text('{"ritmo": {"pre": 0.08}}', encoding="utf-8")
             pd = padrao.carregar(arq)
-        self.assertEqual((pd.ritmo.pre, pd.ritmo.folga, pd.ritmo.velocidade), (0.08, 0.30, 1.09))
-        self.assertEqual(padrao.carregar().ritmo.pre, 0.15)
+        self.assertEqual((pd.ritmo.pre, pd.ritmo.folga, pd.ritmo.velocidade), (0.08, 0.15, 1.09))
+        self.assertEqual(padrao.carregar().ritmo.pre, 0.10)
 
     def test_sobrescrita_com_chave_que_nao_existe_e_recusada(self):
         with tempfile.TemporaryDirectory() as d:

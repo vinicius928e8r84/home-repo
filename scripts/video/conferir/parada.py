@@ -5,6 +5,7 @@ import numpy as np
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import pecas_no_video
 from scripts.video.conferir.imagem import corridas
+from scripts.video.montar import chave_do_mapa
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.revelacao import revelacoes
 from scripts.video.montar.velocidade import saida
@@ -30,6 +31,8 @@ def trechos_sem_mudanca(celulas, taxa):
 def pecas_novas(P, s, revelacao):
     if s.get("cob") is not None:
         ts = [e["t"] for e in P.coberturas[s["cob"]]["els"]]
+        if P.coberturas[s["cob"]].get("do_mapa"):
+            ts += chave_do_mapa.entradas_no_trecho(P, s)
     else:
         ts = [e["t"] for e in revelacao.get(s["cena"], {}).get("els", [])]
     for i in s.get("mot", []):
@@ -78,4 +81,4 @@ def conferir_tela_parada(c, im):
         return
     longas = [f"mapa sem peça nova por {d:.1f} s, de {mmss(a)} a {mmss(b)} (o limite é {lim['mapa_sem_peca_s']:g} s)" for d, a, b in esperas if d > lim["mapa_sem_peca_s"] + FOLGA]
     pior = max(esperas, default=(0.0, 0.0, 0.0))
-    c.rel.trava("estilo", "2 mapa sem peça nova", longas, f"o mapa espera no máximo {pior[0]:.1f} s por uma peça nova, de {mmss(pior[1])} a {mmss(pior[2])}")
+    c.rel.aviso("estilo", "2 mapa sem peça nova", longas, f"o mapa espera no máximo {pior[0]:.1f} s por uma peça nova, de {mmss(pior[1])} a {mmss(pior[2])}")

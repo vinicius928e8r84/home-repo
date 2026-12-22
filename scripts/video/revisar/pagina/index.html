@@ -46,6 +46,7 @@
         <span id="quadro" class="quadro apagado">frame 0</span>
         <span id="cena" class="cena"></span>
         <span class="espaco"></span>
+        <button id="tela-cheia" type="button" class="btn btn-sm btn-ghost">Full screen <kbd class="kbd kbd-xs">F</kbd></button>
         <button id="nova" type="button" class="btn btn-sm btn-primary">New note <kbd class="kbd kbd-xs">N</kbd></button>
       </div>
 
@@ -55,6 +56,20 @@
         <div id="linha-cabeca" class="linha-cabeca"></div>
       </div>
 
+      <section id="comparar" class="comparar" aria-label="Old and new, 3 seconds" hidden>
+        <div class="comparar-par">
+          <figure><video id="cmp-old" preload="auto" playsinline muted></video><figcaption id="cmp-old-nome"></figcaption></figure>
+          <figure><video id="cmp-new" preload="auto" playsinline></video><figcaption id="cmp-new-nome"></figcaption></figure>
+        </div>
+        <p id="cmp-texto" class="comparar-texto"></p>
+        <div class="comparar-botoes">
+          <button id="cmp-feito" type="button" class="btn btn-sm btn-success">Fixed</button>
+          <button id="cmp-errado" type="button" class="btn btn-sm btn-error">Still wrong</button>
+          <button id="cmp-fechar" type="button" class="btn btn-sm btn-ghost">Close</button>
+          <span class="apagado">Click a video to hear it.</span>
+        </div>
+      </section>
+
       <div id="fala" class="fala" aria-label="What is said"></div>
 
       <p class="teclas">
@@ -62,6 +77,7 @@
         <kbd class="kbd kbd-xs">←</kbd><kbd class="kbd kbd-xs">→</kbd> 1 s
         <kbd class="kbd kbd-xs">,</kbd><kbd class="kbd kbd-xs">.</kbd> 1 frame
         <kbd class="kbd kbd-xs">N</kbd> note
+        <kbd class="kbd kbd-xs">F</kbd> full screen
         <span class="apagado">· drag on the video to mark a spot · click words to attach them</span>
       </p>
     </section>
@@ -95,10 +111,14 @@
         <h2>Notes <span id="contagem" class="apagado"></span></h2>
       </div>
       <div id="lista" class="lista"></div>
+      <details id="consertadas" class="consertadas" hidden></details>
+      <div id="sem-lugar" class="sem-lugar" hidden></div>
       <div id="desfazer" class="desfazer" hidden><span>Note deleted.</span><button id="desfazer-botao" type="button" class="btn btn-xs btn-ghost">Undo</button></div>
 
       <div class="envio">
         <button id="enviar" type="button" class="btn btn-primary btn-block" data-voto-opcao="sent">Send notes</button>
+        <p id="nao-enviadas" class="nao-enviadas" role="status" hidden></p>
+        <p id="aviso-fechar" class="apagado">Notes are saved as you type and come back when you reopen this page.</p>
       </div>
       <div id="saida" class="saida" hidden>
         <p id="estado-envio" class="estado-envio" role="status"></p>
@@ -118,6 +138,7 @@
 <script src="notas.js"></script>
 <script src="editor.js"></script>
 <script src="lista.js"></script>
+<script src="levadas.js"></script>
 <script src="enviar.js"></script>
 <script src="inicio.js"></script>
 </body>

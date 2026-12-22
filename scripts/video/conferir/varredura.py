@@ -48,14 +48,14 @@ class Varredura:
             self.setas.append((k, medido["seta"]))
 
     def resultado(self):
-        return {"taxa": self.taxa, "quadros": self.total, "de_mapa": self.de_mapa, "fundo": fundo.ligar(self.por_quadro, self.taxa), "fantasmas": self.fantasmas.fim(), "setas": self.setas}
+        return {"taxa": self.taxa, "quadros": self.total, "de_mapa": self.de_mapa, "fundo": fundo.ligar(self.por_quadro, self.taxa), "fantasmas": self.fantasmas.fim(), "piscadas": self.fantasmas.piscadas(), "setas": self.setas}
 
 
-def varrer(video, janelas=None, pedacos=1):
+def varrer(video, janelas=None, pedacos=1, pasta=""):
     if pedacos > 1:
         from scripts.video.conferir import varredura_pedacos
-        return varredura_pedacos.varrer_em_pedacos(video, janelas, pedacos)
+        return varredura_pedacos.varrer_em_pedacos(video, janelas, pedacos, pasta)
     v = Varredura(permite_as_janelas(janelas))
-    for k, y in quadros_em_cinza(video, LIMITES["quadros"]["taxa"]):
+    for k, y in quadros_em_cinza(video, LIMITES["quadros"]["taxa"], 0.0, pasta):
         v.quadro(k, y)
     return v.resultado()

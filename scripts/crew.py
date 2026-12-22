@@ -9,6 +9,7 @@ chief's pane inside Herdr.
   python scripts/crew.py spawn <repo> <task> --type implement --request "..." --done "..."
   python scripts/crew.py spawn <repo> <task> --host vps ...   (the worker runs on that ssh host: scripts/crew_remote.py)
   python scripts/crew.py fila            (the Tarefas waiting for Folga; spawn queues a Tarefa instead of failing)
+  python scripts/crew.py pesado [--prioridade dono] -- <command>   (a heavy run: waits for room by itself, then runs capped in memory)
   python scripts/crew.py ask "question" --recommend "..." --para chief|dono   (a worker asks the chief or the owner)
   python scripts/crew.py answer D3 "the owner's answer"   (P3: the chief answers)
   python scripts/crew.py dono add "text" | done L1   (the owner's own list, on top of `mesa`; kept outside the repo)
@@ -40,7 +41,7 @@ import sys
 import time
 
 AMBIENTE = ("STATE_DIR", "STATE_FILE", "AGENT_NAME", "HOME", "REPOS", "CHIEF_AQUI", "CHIEF_EM", "CHIEF_CREW", "CHIEF_DIR", "HERDR_SESSION", "HERDR_BIN",
-            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT")
+            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB", "CHIEF_CWD")
 
 
 def ler_o_time(ambiente):
@@ -332,6 +333,8 @@ def emit(kind, name, **extra):
 
 def route_for(task_type, model):
     routing = load("model_routing.json")
+    if model and module("crew_agy").eh_agy(model):
+        return model, "agy"
     if model:
         named = routing.get("on_request", {}).get(model)
         if named:
@@ -375,6 +378,27 @@ def worker_name(a):
 
 
 def cmd_spawn(a):
+    try:
+        return abrir_worker(a)
+    except BaseException:
+        module("crew_uma_revisao").liberar(a, worker_name(a)[2])
+        raise
+
+
+def abrir_pi(meta, model, level, a):
+    retomada = module("crew_retomada")
+    pane = retomada.abrir_painel(meta, retomada.comando_do_pi(meta["name"], "%s:%s" % (model, level)))
+    deadline = time.time() + a.start_timeout
+    while file_state(meta["state_file"]).get("state") != "idle":
+        if time.time() > deadline:
+            screen = herdr("agent", "pane", "read", pane, "--source", "recent-unwrapped", "--lines", "15")
+            tail = " | ".join(line.strip() for line in str(screen).splitlines()[-6:] if line.strip())
+            raise Fail("agent", "Pi did not become ready in %ds; the pane shows: %s" % (a.start_timeout, tail))
+        time.sleep(1)
+    deliver_brief(meta, pane, a.prompt_timeout)
+
+
+def abrir_worker(a):
     repo, task, name = worker_name(a)
     if os.path.exists(meta_path(name)) and not read_meta(name).get("closed"):
         raise Fail("name", "worker %r already exists; `close` it or pick another task name" % name)
@@ -389,6 +413,13 @@ def cmd_spawn(a):
     if not a.done:
         raise Fail("done", "give --done: the checkable condition that tells the worker the task is finished")
     module("crew_voz").recusar_sem_a_voz(name, a.type, request, a.context)
+    tipo = a.type or load("model_routing.json").get("default")
+    parada = module("crew_triagem_pedido").conferir(a, name, tipo)
+    if parada:
+        return parada
+    pedido = request
+    request = module("crew_triagem_pedido").nota_no_pedido(a, module("crew_etapas").conferir(a, name, request))
+    module("crew_uma_revisao").conferir(a, name, pedido)
     context_block = ""
     if a.context:
         context_block = "\n## Contexto\n\nLeia antes de começar:\n\n" + "\n".join("- " + item for item in a.context) + "\n"
@@ -422,7 +453,8 @@ def cmd_spawn(a):
     if a.dry_run:
         return dict(ok=True, dry_run=True, **meta)
 
-    aviso = module("crew_compactacao").cuidar_do_spawn(model, load("model_routing.json"))
+    agy = module("crew_agy").eh_agy(model)
+    aviso = None if agy else module("crew_compactacao").cuidar_do_spawn(model, load("model_routing.json"))
     if not module("crew_empurrar").destino():
         herdr("herdr", "pane", "get", my_pane("herdr"))
     run("fetch", ["git", "-C", path, "fetch", "--quiet", "origin"])
@@ -433,16 +465,10 @@ def cmd_spawn(a):
         f.write(BRIEF.format(home=posix(ROOT), context_block=context_block, **meta))
     write_meta(meta)
     try:
-        retomada = module("crew_retomada")
-        pane = retomada.abrir_painel(meta, retomada.comando_do_pi(name, "%s:%s" % (model, level)))
-        deadline = time.time() + a.start_timeout
-        while file_state(meta["state_file"]).get("state") != "idle":
-            if time.time() > deadline:
-                screen = herdr("agent", "pane", "read", pane, "--source", "recent-unwrapped", "--lines", "15")
-                tail = " | ".join(line.strip() for line in str(screen).splitlines()[-6:] if line.strip())
-                raise Fail("agent", "Pi did not become ready in %ds; the pane shows: %s" % (a.start_timeout, tail))
-            time.sleep(1)
-        deliver_brief(meta, pane, a.prompt_timeout)
+        if agy:
+            module("crew_agy").subir(meta, context_block, a.start_timeout)
+        else:
+            abrir_pi(meta, model, level, a)
     except Fail as e:
         meta["error"] = dict(step=e.step, error=e.error)
         write_meta(meta)
@@ -479,7 +505,7 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
     state, agent = worker_view(meta)
     seen = file_state(meta.get("state_file", ""))
     snap = dict(state=state, turns=seen.get("turns", 0), report=os.path.exists(meta["report"]), merged=False, stalled=False,
-                agent=agent, not_pi=bool(agent and agent != "pi"))
+                agent=agent, not_pi=bool(agent and agent != "pi" and not module("crew_agy").eh_agy(meta["model"])))
     snap["cause"] = None if state == "gone" or meta.get("host") else module("crew_causa").da_parada(seen)
     before = file_state(os.path.join(STATE, meta["name"], "watch.json"))
     snap["had_turn"] = bool(snap["turns"] or before.get("turns") or before.get("had_turn"))
@@ -541,15 +567,7 @@ def log_decision(entry):
 
 
 def cmd_answer(a):
-    entry = decisions().get(a.id.upper())
-    if not entry:
-        raise Fail("answer", "no decision %r (see `mesa`)" % a.id)
-    if entry.get("status") != "open":
-        raise Fail("answer", "%s was already answered: %s" % (entry["id"], entry.get("answer")))
-    note = module("crew_conversa").entregar(entry, a.answer)
-    log_decision(dict(id=entry["id"], status="answered", answered_at=now(), answer=a.answer))
-    emit("decision_answered", entry["worker"], id=entry["id"], answer=a.answer)
-    return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=note is None, note=note)
+    return module("crew_conversa").answer(a)
 
 
 def ago(stamp):
@@ -690,6 +708,8 @@ def cmd_close(a):
         raise
     meta["closed"] = now()
     write_meta(meta)
+    if snap["merged"]:
+        module("crew_conversa").fechar_perguntas(meta["name"])
     notes += module("crew_metricas").no_close(meta, snap["merged"])
     emit("closed", meta["name"], merged=snap["merged"])
     return dict(ok=True, worker=meta["name"], merged=snap["merged"], branch_kept=meta["branch"], notes=notes)
@@ -869,6 +889,7 @@ def watch_loop(a, beat, calar):
             for event in new:
                 print(json.dumps(event, ensure_ascii=False), flush=True)
         beat(chief)
+        module("crew_autopull").rodada()
         module("crew_vigia").rodada(chief, getattr(a, "resumo", 30))
         loops += 1
         if a.rounds and loops >= a.rounds:
@@ -885,13 +906,17 @@ def cmd_guard(a):
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("entregar-avisos").set_defaults(fn=lambda _: print(module("crew_vigia").entregar(sys.stdin)))
     s = sub.add_parser("spawn", help="start a worker: worktree, brief, pane, agent")
     s.add_argument("repo", help="a key of repos.json")
     s.add_argument("task", help="short task name, used in the worker, worktree and branch names")
     s.add_argument("--type", help="a route of model_routing.json (default: its `default`)")
+    s.add_argument("--triagem", help="obrigatória em implement, fix e prototype: \"<rota>: <por quê>\", rota em fazer|trava|nota|prototipo|grill|wayfinder; \"nao: <por quê>\" só registra o motivo e não abre worker")
+    s.add_argument("--etapa", choices=["fix"], help="marca o spawn como o conserto de uma PR já revisada (exige --pr); o conserto dá push na PR original")
+    s.add_argument("--pr", help="a PR (N ou URL) que um fix ou um merge trata")
+    s.add_argument("--outra-revisao-do-dono", help="só o dono libera uma segunda revisão independente da mesma PR: as palavras dele, entre aspas; o chief nunca usa por conta própria")
     s.add_argument("--model", help="override: an on_request name (e.g. fable) or provider/id:thinking")
     s.add_argument("--request", help="what the worker must do, in the owner's own words")
     s.add_argument("--request-file", help="file holding the request")
@@ -904,13 +929,16 @@ def main():
     s.add_argument("--dry-run", action="store_true", help="print the plan; create nothing")
     s.set_defaults(fn=cmd_spawn)
     module("crew_quadro").registrar(sub)
+    module("crew_etapas").registrar(sub)
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
+    module("crew_pesado").registrar(sub)
     module("crew_maquinas").registrar(sub)
     module("crew_frota").registrar(sub)
     module("crew_doctor").registrar(sub)
     module("crew_metricas").registrar(sub)
+    module("crew_log").registrar(sub)
     module("crew_migrar").registrar(sub)
     s = sub.add_parser("ask", help="a worker asks the chief (default) or records a decision for the owner (--para dono), and keeps working")
     s.add_argument("question")

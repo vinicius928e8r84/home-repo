@@ -63,9 +63,9 @@ class RecorteInternoNoPlano(unittest.TestCase):
 
     def test_fala_sem_pausa_usa_a_borda_da_palavra_e_completa_cauda_e_cabeca_com_tom(self):
         c = self._cortes(np.full(3000, -10.0, dtype=np.float32), (11.0, 11.6))[0]
-        self.assertAlmostEqual(c["ca"], 10.6 + 0.30)
+        self.assertAlmostEqual(c["ca"], 10.6 + 0.15)
         self.assertAlmostEqual(c["tom"], 10.6 + 0.02)
-        self.assertAlmostEqual(c["cb"], 12.0 - 0.15)
+        self.assertAlmostEqual(c["cb"], 12.0 - 0.10)
         self.assertAlmostEqual(c["tom_ini"], 12.0 - 0.02)
         self.assertLess(c["gravado"], 0.05)
 
@@ -82,6 +82,22 @@ class RecorteInternoNoPlano(unittest.TestCase):
         from scripts.video.montar.base import ErroDeMontagem
         with self.assertRaisesRegex(ErroDeMontagem, "trecho 1: o recorte comeca em 00:11.45 .*meio de uma palavra"):
             self._cortes(np.full(3000, -10.0, dtype=np.float32), (11.45, 12.0))
+
+    def test_colado_emenda_no_meio_do_som_sem_folga_nem_tom(self):
+        from scripts.video.montar import recorte_interno
+        bruto = _trecho(cortar=[[10.3, 10.35, "colado"], [11.0, 11.6]])
+        t = _trecho(cortar=recorte_interno.ler(0, bruto), colados=recorte_interno.colados(bruto))
+        self.assertEqual(t["cortar"], [(10.3, 10.35), (11.0, 11.6)])
+        self.assertEqual(t["colados"], [(10.3, 10.35)])
+        c = recorte_interno.cortes(self._P(np.full(3000, -10.0, dtype=np.float32)), t, (9.9, 20.1), _quietos)[0]
+        self.assertEqual((c["ca"], c["cb"], c["tom"], c["tom_ini"]), (10.3, 10.35, None, None))
+        self.assertIn("emenda colada", recorte_interno.descrever(self._P(np.full(3000, -10.0, dtype=np.float32)), {**t, "cena": 1, "cortar": [(10.3, 10.35)]}, [c])[0])
+
+    def test_colado_so_com_a_palavra_certa(self):
+        from scripts.video.montar import recorte_interno
+        from scripts.video.montar.base import ErroDeMontagem
+        with self.assertRaisesRegex(ErroDeMontagem, "colado"):
+            recorte_interno.ler(0, _trecho(cortar=[[11.0, 11.6, "colar"]]))
 
     def test_o_recorte_tira_as_palavras_da_legenda_e_das_medidas(self):
         from scripts.video.montar import recorte_interno

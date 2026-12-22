@@ -5,6 +5,7 @@ from scripts.video.revisar.entrada import ErroDeRevisao, ler_json
 
 TIPOS = ("fix", "taste", "praise")
 CAIXA = ("x", "y", "w", "h")
+VEREDITOS = ("feito", "errado", "ok")
 
 
 def numero(valor):
@@ -80,6 +81,10 @@ def normal(nota, ordem):
         "box": nota.get("box"),
         "words": palavras_normais(nota.get("words")),
         "video": "old" if nota.get("video") == "old" else "new",
+        "de": nota["de"] if isinstance(nota.get("de"), str) and nota["de"] else None,
+        "antes": None if nota.get("antes") is None else round(float(nota["antes"]), 3),
+        "ia": bool(nota.get("ia")),
+        "veredito": nota["veredito"] if nota.get("veredito") in VEREDITOS else None,
     }
 
 

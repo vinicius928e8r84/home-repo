@@ -200,11 +200,11 @@ class ParaAMontagem(unittest.TestCase):
         from scripts.video.montar import comando as cm
         from scripts.video.montar import regras
         P.trab = Path(self.tmp.name)
-        folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}, [], 0)
+        folga = ({"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": [], "ajuste": [], "dono": []}, [], 0)
         resto = mock.MagicMock()
-        trocas = ((regras, "regra_telas", ([], [])), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
+        trocas = ((regras, "regra_telas", ([], [])), (regras, "frases_prontas", mock.MagicMock()), (regras, "regra_frases", ([], [], [])), (regras, "regra_folga", folga),
                   (regras, "regra_parado", ([], [])), (regras, "regra_pecas", ([], [])),
-                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])))
+                  (regras, "regra_ritmo", ([], None, {"trechos": [], "avisos": []})), (regras, "regra_cauda", ([], [], [])), (regras, "regras_da_fala", {"reinicio": [], "ritmo": ([], ""), "frase": [], "troca": [], "fim": ([], "")}))
         with ExitStack() as pilha:
             pilha.enter_context(redirect_stdout(io.StringIO()))
             pilha.enter_context(redirect_stderr(io.StringIO()))

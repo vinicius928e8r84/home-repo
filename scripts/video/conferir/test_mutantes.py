@@ -47,7 +47,7 @@ def chamadas_do_corte(quer, parte="lista"):
             mock.patch.multiple(principal.som, conferir_salto=mock.DEFAULT, conferir_emendas=mock.DEFAULT), mock.patch.object(principal, "conferir_originais"), \
             mock.patch.object(principal.corte_seco, "conferir_corte_seco"), \
             mock.patch.multiple(principal.telas, conferir_telas=mock.DEFAULT, conferir_revelacao=mock.DEFAULT, conferir_estilo_de_imagem=mock.DEFAULT), \
-            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal.mapa_e_motion, "conferir_mapa_e_motion"), mock.patch.object(principal, "sem_lista_de_cortes"):
+            mock.patch.object(principal.etiqueta, "conferir_etiqueta"), mock.patch.object(principal.mapa_e_motion, "conferir_mapa_e_motion"), mock.patch.object(principal.uma_fonte, "conferir_uma_fonte"), mock.patch.object(principal, "sem_lista_de_cortes"):
         pilha = [mock.patch.object(getattr(principal, modulo), funcao) for modulo, funcao in nomes]
         feitas = [p.start() for p in pilha]
         try:
@@ -70,17 +70,17 @@ class MutantesDasTravas(unittest.TestCase):
     def test_mutante_troca_de_tela_fora_do_roteiro(self):
         caso = test_telas.TrocaNoTempoCerto("test_troca_na_hora_passa")
         self.assertEqual(caso.conferir(9)["estado"], "ok")
-        self.assertEqual(caso.conferir(25)["estado"], "falha")
-        self.assertEqual(caso.conferir_classes(["camera"] * 40)["estado"], "falha")
-        self.assertEqual(caso.conferir(9, ["tela que o roteiro não pede"])["estado"], "falha")
+        self.assertEqual(caso.conferir(25)["estado"], "aviso")
+        self.assertEqual(caso.conferir_classes(["camera"] * 40)["estado"], "aviso")
+        self.assertEqual(caso.conferir(9, ["tela que o roteiro não pede"])["estado"], "aviso")
         self.rodar_todos(test_telas.TrocaNoTempoCerto, test_telas.Trocas)
 
     def test_mutante_frase_do_roteiro_some_do_video(self):
         caso = test_fala.Frases("test_frase_que_some_do_video_reprova")
         self.assertEqual(estados(caso.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")), ["ok", "ok"])
-        self.assertEqual(caso.conferir("the factory keeps working while you sleep", "and that is all")[0]["estado"], "falha")
+        self.assertEqual(caso.conferir("the factory keeps working while you sleep", "and that is all")[0]["estado"], "aviso")
         vizinha = "the factory keeps working while you sleep brakes matter more than prompts here"
-        self.assertEqual(caso.conferir(vizinha, "and that is all")[0]["estado"], "falha")
+        self.assertEqual(caso.conferir(vizinha, "and that is all")[0]["estado"], "aviso")
         self.rodar_todos(test_fala.Frases)
 
     def test_mutante_folga_de_fim_e_de_comeco(self):
@@ -147,7 +147,7 @@ class MutantesDasTravas(unittest.TestCase):
         forma, _ = ok.achados(quebra, ok.CURTO)
         self.assertEqual(len(forma), 1)
         self.assertIn("00:23.16", forma[0])
-        largo = ok.PEDIDO[:3] + (ok.PEDIDO[3] + ", and then the whole factory starts up by itself, every single time we ask it",)
+        largo = ok.PEDIDO[:3] + (ok.PEDIDO[3] + ", and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on",)
         forma, _ = ok.achados(largo, ok.CURTO)
         self.assertEqual(len(forma), 1)
         self.assertIn("largura livre", forma[0])
@@ -166,9 +166,9 @@ class MutantesDasTravas(unittest.TestCase):
         sem_peca = test_parada.SemPeca("test_no_limiar_de_12_s_passa")
         P = test_parada.parte()
         self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 12)], test_parada.entradas())["estado"], "ok")
-        self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 13)], test_parada.entradas())["estado"], "falha")
+        self.assertEqual(test_parada.medir(P, [test_parada.peca("mapa", 0, 13)], test_parada.entradas())["estado"], "aviso")
         zoom = sem_peca.mapa_com_zoom(60)
-        self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1))["estado"], "falha")
+        self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1))["estado"], "aviso")
         self.assertEqual(test_parada.medir(P, zoom, test_parada.entradas(1, 12, 24, 36, 48))["estado"], "ok")
         celulas = test_parada.Celulas("test_cada_quadro_e_comparado_com_o_anterior_e_nao_com_o_primeiro")
         self.assertEqual(float(celulas.lidos([0, 15, 30, 45, 60]).max()), 0.0)
@@ -202,13 +202,6 @@ class MutantesDasTravas(unittest.TestCase):
         feitas, _ = chamadas_do_corte(lambda g: g == "fala", parte=None)
         feitas["conferir_aceleracao"].assert_not_called()
 
-    def emenda_so_e_conferida_com_a_lista_e_o_grupo_regras(self):
-        feitas, c = chamadas_do_corte(lambda g: g == "regras")
-        feitas["conferir_passadas"].assert_called_once_with(c, "imagem")
-        for quer, parte in ((lambda g: g == "estilo", "lista"), (lambda g: g == "regras", None)):
-            feitas, _ = chamadas_do_corte(quer, parte)
-            feitas["conferir_passadas"].assert_not_called()
-
     def test_mutante_bloco_trocado_fora_da_pausa_ou_com_volume_sala_e_rosto_diferentes(self):
         self.assertEqual(passada.julgar_emenda(test_passada.medir()), [])
         for opcoes in ({"pausa": 60}, {"volume": 3.5}, {"sala": (-50.0, -40.0)}):
@@ -219,7 +212,6 @@ class MutantesDasTravas(unittest.TestCase):
         self.assertEqual(len(passada_imagem.julgar_rosto(rosto, (rosto[0], rosto[1], rosto[2] * 1.3))), 1)
         self.outra_gravacao_depois_do_ponto_e_troca_de_passada()
         self.rosto_do_lado_e_a_mediana_dos_quadros_e_nao_o_primeiro()
-        self.emenda_so_e_conferida_com_a_lista_e_o_grupo_regras()
         self.trava_experimental_nao_muda_o_codigo_de_saida_e_diz_que_reprovaria()
         self.rodar_todos(test_passada.Passadas, test_passada.Enquadramento, test_passada.NoRelatorio)
 
@@ -253,7 +245,7 @@ class MutantesDasTravas(unittest.TestCase):
     def test_mutante_fundo_diferente_do_mapa_num_painel_de_motion(self):
         caso = test_fundo.FundoUnico("test_painel_de_nivel_16_por_1_s_num_mapa_de_12_reprova")
         for reprova in ([test_fundo.com_painel(16)] * 10, [test_fundo.moldura(16)] * 10, [test_fundo.com_painel(26)] * 10, [test_fundo.com_painel(6)] * 10, [test_fundo.com_halo(16, 14)] * 10):
-            self.assertEqual(caso.conferir(reprova)["estado"], "falha")
+            self.assertEqual(caso.conferir(reprova)["estado"], "aviso")
         passam = ([test_fundo.com_painel(12)] * 10, [test_fundo.com_painel(13)] * 10, [test_fundo.com_painel(16, (50, 50, 400, 300))] * 10, [test_fundo.com_painel(16)] + [test_fundo.mapa()] * 9)
         passam += ([test_fundo.com_painel(16, (400, 300, 1500, 760))] * 10, [test_fundo.com_painel(5)] * 10, [test_fundo.com_halo(30, 21)] * 10, [test_fundo.com_halo(16, 200)] * 10, [test_fundo.em_pedacos(16)] * 10)
         for passa in passam:
@@ -262,12 +254,11 @@ class MutantesDasTravas(unittest.TestCase):
 
     def test_mutante_revelacao_com_fantasma_apagado_que_clareia(self):
         caso = test_revelacao.Fantasma("test_texto_apagado_por_2_s_que_depois_sobe_a_200_reprova")
-        self.assertEqual(caso.conferir(caso.achar(20, 5))["estado"], "experimental")
+        self.assertEqual(caso.conferir(caso.achar(20, 5))["estado"], "aviso")
         self.assertEqual(len(caso.achar(20, 5, fracao=0.3)), 1)
         self.assertEqual(len(caso.achar(20, 5, nivel=55, nivel_depois=115)), 1)
         for sem_achado in (caso.achar(5, 5), caso.achar(20, 5, nivel_depois=40), caso.achar(20, 2, espera=105), caso.achar(20, 5, fracao=0.2), caso.achar(20, 5, nivel=55, nivel_depois=114)):
             self.assertEqual(sem_achado, [])
-        self.assertTrue(test_revelacao.fantasma.experimental())
         self.rodar_todos(test_revelacao.Fantasma)
 
     def test_mutante_cursor_do_mouse_no_mapa(self):

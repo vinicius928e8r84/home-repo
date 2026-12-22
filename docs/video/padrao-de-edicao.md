@@ -23,7 +23,7 @@ para ali se houver violação (só segue com `--seguir`, e nesse caso as violaç
 |---|---|---|
 | 1 | **Nunca trocar do mapa para o terminal ou outra tela se o roteiro não pede.** | Cada cena declara em `telas` a sequência que o roteiro pede (por exemplo `["mapa"]` ou `["mapa", "vscode", "mapa"]`). O `montar` olha três quadros de cada trecho no original, reconhece a tela pela cor de fundo (`prova`) e compara a sequência que o corte mostra com a pedida. Tela a mais, tela a menos ou tela diferente da declarada é violação. Quando a gravação mostra a tela errada, o trecho só passa se estiver coberto pelo mapa em tela cheia (seção 5). |
 | 2 | **Nenhuma frase gravada do roteiro pode sumir.** | Cada frase do roteiro é procurada no corte pelas palavras de conteúdo (o dono fala do jeito dele: conta como dita com 60% ou mais dessas palavras). A frase que falta é procurada em todas as gravações da mesma cena. Se foi gravada e não está no corte, é violação. Se nunca foi dita assim em nenhuma gravação, vira aviso ("sem gravação igual"). |
-| 3 | **Nunca cortar antes de ele concluir a frase: 0,30 s de folga depois da última palavra e 0,15 s antes da primeira.** | O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Se a lista termina com menos de 0,30 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"); se a gravação não tem os 0,30 s de silêncio, completa com tom de sala (seção 3) e avisa. É violação quando não dá para estender: a lista emenda no meio da frase com a fala em curso, a fala seguinte vem colada, ou a borda é fixa e tem menos de 0,30 s. Um começo com menos de 0,15 s, porque a gravação não tem, não é violação para o `montar`: vai listado como "começo curto" (o `conferir` o reprova). Os cortes de pausa dentro de uma tomada seguem a mesma folga. |
+| 3 | **Nunca cortar antes de ele concluir a frase: 0,15 s de folga depois da última palavra e 0,10 s antes da primeira.** | O começo e o fim da fala são medidos no nível do microfone, não na transcrição. Se a lista termina com menos de 0,15 s de folga, o `montar` estende a borda na mesma tomada e avisa ("borda estendida"); se a gravação não tem os 0,15 s de silêncio, completa com tom de sala (seção 3) e avisa. É violação quando não dá para estender: a lista emenda no meio da frase com a fala em curso, a fala seguinte vem colada, ou a borda é fixa e tem menos de 0,15 s. Um começo com menos de 0,10 s, porque a gravação não tem, não é violação para o `montar`: vai listado como "começo curto" (o `conferir` o reprova). Os cortes de pausa dentro de uma tomada seguem a mesma folga. A pausa medida fica na banda de `ritmo.folga_minima` (0,08 s) a `ritmo.folga` (0,15 s): quando o arredondamento para quadros a deixaria acima do alvo, o `montar` tira um quadro do fim e lista o ajuste; a `folga` escolhida pelo dono na lista (por trecho) só precisa da banda e é listada como mantida. |
 
 O `montar` nunca troca uma tomada por outra: ele só estende bordas dentro da mesma tomada. Troca de tomada é decisão de quem
 escolhe os takes.
@@ -38,25 +38,28 @@ Regras 4 e 5, recorte por dentro e motion: [`padrao-de-motion.md`](padrao-de-mot
 - Cada peça é gravada **sem perda** (x264 `-qp 0`) em `trabalho/<parte>/clipes/`. Há **uma única codificação final**.
 - Final: 1920x1080, 30 quadros por segundo, libx264 `slow`, CRF 14, `tune film`, perfil high, BT.709; áudio AAC 320 kbps,
   48 kHz; `+faststart`. Volume em **-14 LUFS**, pico abaixo de -1 dBFS.
-- O ffmpeg roda com `nice -n 19` e 2 fios (`codificacao.fios` nos clipes, `codificacao.fios_final` na codificação final). A cópia de segurança do script antigo usava 4 fios na codificação final; o x264 gera bits um pouco diferentes com outro número de fios (mesma imagem: 60,8 dB de PSNR entre 2 e 4 fios na amostra da parte 1), por isso o padrão ficou em 2, dentro do limite da VPS.
+- O ffmpeg roda com `nice -n 19`: 2 fios por clipe (`codificacao.fios`), tantos clipes juntos quantos couberem nos núcleos (núcleos ÷ fios) e na memória livre (teto `codificacao.memoria_clipe_mb` por clipe, pico medido de 1,4 GB; `montar/paralelo.py`) e 8 fios na final (`codificacao.fios_final`; contra 2 fios, SSIM 0,9987).
 - O comando `final` confere com `ffprobe` que a saída tem 1920x1080 e mede o volume; se não tiver, falha.
 
 ## 3. Ritmo
 
 - **Velocidade**: por trecho, de 1,00x a 1,30x, com a voz no mesmo tom.
-- **Começo de trecho**: 0,15 s de silêncio antes da primeira palavra (regra do dono, `ritmo.pre`). Um trecho pode pedir outro
-  valor com `antes`. A segunda metade de uma emenda de tentativas diferentes usa pelo menos 0,15 s (`ritmo.emenda_antes`). Se a
-  gravação não tem esses 0,15 s (a sílaba anterior vem colada), entra o silêncio que houver, sem a sílaba anterior, e o
+- **Começo de trecho**: 0,10 s de silêncio antes da primeira palavra (`ritmo.pre`). Um trecho pode pedir outro
+  valor com `antes`. A segunda metade de uma emenda de tentativas diferentes usa pelo menos 0,10 s (`ritmo.emenda_antes`). Se a
+  gravação não tem esses 0,10 s (a sílaba anterior vem colada), entra o silêncio que houver, sem a sílaba anterior, e o
   `regras.md` lista o "começo curto".
-- **Fim de trecho**: 0,30 s depois da última palavra (regra 3); mais 0,15 s no fim de uma cena e mais 0,50 s no fim do vídeo.
+- **Fim de trecho**: 0,15 s depois da última palavra (regra 3); mais 0,15 s no fim de uma cena e mais 0,50 s no fim do vídeo.
   Se a gravação tem menos silêncio que isso antes da fala seguinte, a imagem segue a gravação e o som do que falta é **tom de
   sala** do próprio original: um trecho quieto da mesma gravação, procurado a até 60 s do corte (depois a até 600 s, depois em
   toda a gravação), com 15 ms de transição, sem pegar a sílaba seguinte. O tom nunca vem de outra gravação, e um estalo solto
   (menos de 30 ms) depois da fala não conta como sílaba vizinha. Esses números são `som.tom_de_sala`. O
   som corta na hora exata do começo e do fim, e a imagem no quadro (1/30 s).
-- **Pausas dentro da tomada**: hesitação de mais de 0,26 s no meio da frase vira 0,15 s (0,07 s de saída + 0,08 s de entrada,
-  `hesitacao_depois` e `hesitacao_antes`); pausa depois de fim de frase vira 0,45 s (0,30 s de folga + 0,15 s de entrada).
-  Nada de fala é cortado: só silêncio.
+- **Pausas dentro da tomada**: o silêncio é medido no microfone (RMS de 30 ms, 25 dB abaixo da mediana da fala), não pelas
+  palavras do Whisper. Hesitação fica com 0,20 s (0,11 + 0,09 s), fim de frase com 0,25 s (0,15 + 0,10),
+  pergunta 0,70 s. O corte só cai onde nenhum quadro de 10 ms passa de −47 dB: só silêncio some.
+  Cai onde o rosto está mais parado; se o salto aparece, a troca de zoom o esconde. Depois de fim de frase o
+  corte é **L** (o silêncio do original continua sobre o próximo plano); depois de hesitação, **J** (o silêncio do próximo
+  plano chega antes, sobre a cauda do anterior).
 - **Transição**: corte seco. Entre cenas, um whoosh curto (seção 8) e a etiqueta de cena. Sem fusão, sem deslizar.
 
 ## 4. Zoom
@@ -110,36 +113,18 @@ desenha; a trava `animacao-aprovada` de [`travas/retro-imagem.md`](travas/retro-
 
 **Legenda** (a fala, em inglês):
 
-- **Blocos de frase**, **em uma linha só, nunca duas** (regra do dono de 16/12). O bloco aparece de uma vez e fica parado.
-  O corte mede a largura do texto na fonte do padrão (`legenda_largura.py`) e só fecha bloco que cabe na
-  **largura livre** do estilo: 1.800 px (1.920 menos 2 margens de `legenda.margem_lado`) ou 1.480 px com o dono no canto
-  (`legenda_x` 800). Palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
-- Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some
-  antes disso se o próximo bloco chegar, e então o piso é de 0,80 s (`legenda.piso`) só naquele bloco. Abaixo do piso o
-  bloco se junta ao vizinho se os dois couberem em uma linha; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
-- A quebra dos blocos prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
-- Fonte **Noto Sans ExtraBold, 58 px**, branca, contorno preto de 4,5 px e sombra de 2 px (`legenda.sombra`). Entrada de 0,08 s e saída de
-  0,06 s.
-- Posição: embaixo, a 58 px da borda, centrada na tela. Quando o dono está no canto direito (mapa gravado, navegador,
-  VS Code), o centro vai para x = 800 (`legenda_x`), para não passar por cima dele.
-- **Uma só cor de destaque**: amarelo (250, 204, 56) nos números, nas palavras-chave da parte (lista `destaques`) e na **palavra
-  forte** de cada frase, tirada do mapa de prosódia congelado (`prosodia.json`, formato do `voz`). O mapa é o arquivo da chave
-  `prosodia` da lista de cortes ou, sem ela, o `prosodia.json` ao lado do arquivo `roteiro`. Cada frase do mapa é procurada no
-  corte pelas palavras de conteúdo (a mesma busca da regra 2, com a mesma cobertura mínima) e as palavras de `forte` dentro
-  dela ficam em destaque. Sem mapa, a legenda sai igual à de antes; um mapa pedido que não existe é erro. O `legendas` avisa
-  quantas frases do mapa não foram achadas no corte.
+- **Blocos de frase em uma linha só, nunca duas** (regra do dono de 16/12), de no máximo **592 px** (`legenda.largura_max`), centrado na tela (cabe no corte vertical 9:16, 664 a 1.256 px) e, com o dono no canto, à esquerda da caixa dele (margens da #278). O bloco aparece de uma vez e fica parado. `legenda_largura.py` mede o texto na fonte do padrão; palavra que não cabe sozinha para o `montar`; o `conferir` reprova `\N` e bloco mais largo.
+- Cada bloco fica **no mínimo 1,10 s** na tela (`legenda.minimo`) e continua 0,45 s depois da última palavra; só some antes se o próximo chegar, e então o piso é de **0,40 s** (`legenda.piso`, decisão do chief de 18/12: antes 0,80 s). Abaixo do piso o bloco junta ao vizinho se couber; senão o `montar` para. Pausa de 0,70 s ou mais apaga a legenda.
+- A quebra prefere pontuação e evita terminar em palavra fraca ("the", "of", "and"...).
+- Fonte **Shantell Sans Bold, 46 px**, contorno preto de 2,5 px e sombra de 3 px; entrada de 0,08 s e saída de 0,06 s. **Caneta** (`legenda.modo: caneta`, o padrão desde a v7): o bloco inteiro fica branco e a palavra que está sendo dita ganha um sublinhado azul de caneta (`cor_caneta`), que anda palavra a palavra; cada passo é um evento do mesmo bloco, e o `conferir` e o `revisar` os juntam num bloco só. O modo antigo, `karaoke` (`\k`, palavra ainda não dita em cinza 168, branca quando dita), continua disponível.
+- Posição: embaixo, a 70 px da borda, centrada na faixa livre.
+- **Uma só cor de destaque**: amarelo (250, 204, 56, `\1c`) nos números (toda palavra com algarismo, sem precisar estar na lista), nas `destaques` da parte e na **palavra forte** de cada frase, do mapa de prosódia congelado (`prosodia.json`). Sem mapa, a legenda sai sem a palavra forte; mapa pedido que não existe é erro.
 
-**Etiqueta de cena**:
+**Etiqueta de cena = assinatura do capítulo** (`etiqueta.modo: assinatura`, o padrão desde a v7, nota 12 da v6): em toda cena, de 0,10 s a 3,10 s, a linha “NN / Nome” em branco no canto do rodapé (x 68, y 800, 50 px), com a faixa azul à mão por baixo, sem caixa nem roxo e sempre no mesmo lugar. O `conferir` (estilo 8) procura o traço azul nessa caixa fixa em toda cena.
 
-- Canto de cima à direita (42 px da direita, 38 px do topo): caixa roxa (154, 80, 212), texto branco em **Noto Sans
-  Medium, 35 px**, no formato `NN  ·  NOME DA CENA` em maiúsculas.
-- Aparece de 0,10 s a 3,10 s de cada cena, com entrada de 0,20 s e saída de 0,30 s.
-- A numeração é contínua no vídeo inteiro (`etiqueta_base`): a parte 2 continua de onde a parte 1 parou. A primeira cena
-  de uma parte pode ficar sem etiqueta (`primeira_sem_etiqueta`) quando é a continuação direta da anterior.
+O modo antigo, `caixa`, é o rodapé de capítulo (`rodape.py`): número em Shantell Sans Bold 120 px roxo (`violet` de `mapa/estilo.json`), nome em 72 px ao lado e risco roxo à mão por baixo (0,4 s), sem caixa. De 0,10 s a 3,10 s de cada cena, com entrada de 0,20 s e saída de 0,30 s; numeração contínua (`etiqueta_base`); `primeira_sem_etiqueta` pula a primeira cena. O lugar é escolhido por cena, fora do texto do mapa (`rodape_lugar.py`). No modo `assinatura`, a faixa azul nunca é mais curta que `assinatura.traco_minimo` (300 px, a caixa que o `conferir` olha em toda cena), para título curto não reprovar.
 
-Cores do desenho do mapa (para referência; o padrão não desenha nada por cima): fundo (12, 12, 12), branco
-(242, 242, 242), cinza (147, 152, 176), roxo (174, 62, 201), laranja (247, 103, 7), verde (9, 146, 104), vermelho
-(224, 49, 49), azul (79, 114, 252).
+Cores do mapa: fundo (12,12,12), branco (242,242,242), cinza (147,152,176), roxo (174,62,201), laranja (247,103,7), verde (9,146,104), vermelho (224,49,49), azul (79,114,252). Fontes em `scripts/video/fontes-tipo/`. Detalhes: [`legenda-e-etiqueta.md`](legenda-e-etiqueta.md).
 
 ## 8. Som: voz, música e efeitos
 
@@ -147,42 +132,14 @@ Cores do desenho do mapa (para referência; o padrão não desenha nada por cima
   diferentes soarem iguais. Tratamento: corte abaixo de 80 Hz, redução de ruído, equalização (+2,5 dB em 125 Hz, -3,5 dB
   em 360 Hz, +2,5 dB em 3,4 kHz, +3 dB acima de 8,5 kHz), compressor 2,5:1, de-esser e limitador em -2,5 dB.
 - **Música**: baixa e contínua, **21 dB abaixo da voz** (voz em -14,5 LUFS, música em -35,5 LUFS), com entrada de 2 s e
-  saída de 2,5 s. Se a parte não indicar um arquivo (`musica`), o `montar` gera a mesma base usada nas edições anteriores.
+  saída de 2,5 s. A faixa do padrão é **Deliberate Thought, de Kevin MacLeod** (`musica/Deliberate-Thought.mp3`, CC BY 4.0); o `montar` a usa se o arquivo existir e põe o crédito no log. Outra faixa: `musica` da parte; sem arquivo, base sintética.
 - **Efeito**: um whoosh curto e discreto (pico 0,22) em cada troca de cena, começando 0,30 s antes do corte. Nenhum outro
   efeito sonoro.
 - **Mistura final**: -14,0 LUFS.
 
 ## 9. A lista de cortes
 
-Uma parte é um arquivo `partes/<parte>.json`. O `montar` nunca escolhe tomada: ele monta o que a lista diz.
-
-Chaves da parte (o `montar` lê a lista de cortes pelo caminho dado, relativo à `--raiz`):
-
-| Chave | O que é |
-|---|---|
-| `titulo`, `saida` | Nome da parte e arquivo final (por exemplo `parte-2-v2.mp4`). |
-| `takes` (ou `trechos`) | Arquivo JSON com a lista de trechos, ou a própria lista. |
-| `roteiro` | JSON do roteiro (`cenas` → `falas`), para a regra 2. |
-| `gravacoes` | Padrões de arquivo com todas as gravações da parte, para a regra 2 achar frase gravada e não usada. |
-| `faixa_mic` | Número da faixa de áudio do microfone no original. |
-| `palavras_de` | Pasta com transcrições já feitas (opcional; sem ela o `preparar` transcreve). |
-| `telas` | As telas da parte. Cada uma: `zoom` (`quadro`, `dono` ou `nenhum`), `legenda_x`, `zooms` e `ancora` (só se fugirem do padrão), `prova` (cor de fundo e caixa onde olhar, para a regra 1), `conta_como` (o mapa em tela cheia conta como o mapa). |
-| `tela_padrao`, `tela_de` | Qual tela cada trecho mostra: por arquivo e intervalo de tempo. |
-| `pintar` | Por arquivo, as caixas da moldura a pintar com a cor do fundo; na cobertura, as caixas do tldraw a apagar do mapa. |
-| `ajustes` | Conserto de borda feito na montagem, sem mexer no arquivo de takes: `trecho` (número), `inicio` (confere que o trecho é o mesmo) e `muda` (as chaves a trocar). |
-| `cenas` | Por número: `nome`, `telas` (a sequência que o roteiro pede), `revelar` (referência + elementos com `caixa` e deixa `na`), `nao_gravada`. |
-| `coberturas` | Mapas em tela cheia: `cena`, deixas `de` e `ate`, `imagem`, `de_caixa`, `para_caixa`, `elementos`. |
-| `destaques` | Palavras-chave que ficam em amarelo na legenda. |
-| `prosodia` | Mapa de prosódia congelado (opcional): as palavras de `forte` de cada frase ficam em amarelo. Padrão: `prosodia.json` ao lado do `roteiro`. |
-| `etiqueta_base`, `primeira_sem_etiqueta` | Numeração da etiqueta de cena; em `cenas`, `sem_etiqueta` tira a etiqueta de uma cena. |
-| `musica` | Arquivo de música (opcional). |
-
-Chaves de cada trecho: `arquivo` (o original 1080p), `inicio` e `fim` (segundos do original), `cena`, `texto` (a fala, como
-deve aparecer na legenda), `emenda` (`.` fim de frase, `,` meio de frase, `#` fim de cena), `usar` (`false` guarda o trecho
-sem montar), `tela` (só se fugir da regra de `tela_de`), `antes` (silêncio antes da primeira palavra, se não for 0,15 s), `inicio_fixo` (o começo vale a borda da lista, para fala anterior colada), `fala_fim` (fim da fala dado à mão).
-
-**Cena ainda não gravada**: a cena fica declarada com `nao_gravada: true` e os trechos de ponte ficam na lista com
-`usar: false`. Quando a gravação chegar, basta acrescentar os trechos, pôr `usar: true` na ponte e tirar `nao_gravada`.
+Os campos da lista de cortes (`partes/<parte>.json`), os ajustes por trecho e os recortes por dentro do take estão em [`lista-de-cortes.md`](lista-de-cortes.md).
 
 ## 10. Conferência antes de entregar
 
@@ -198,7 +155,7 @@ Tudo o que é número do padrão está em `scripts/video/montar/padrao.json`; as
 | Seção do `padrao.json` | O que define | Seção deste texto |
 |---|---|---|
 | `quadro` | 1920x1080, 30 quadros por segundo, áudio a 48 kHz | 2 |
-| `ritmo` | velocidade por trecho, folga de 0,30 s, silêncio antes (0,15 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
+| `ritmo` | velocidade por trecho, folga de 0,15 s, silêncio antes (0,10 s), fim de cena e de vídeo, pausas encurtadas | 1, 3 |
 | `zoom` | níveis 100% e 112%, âncora, avanço e janela (0,10 s antes, 0,25 s depois) do mapa em tela cheia, rodapé livre, limite de traço sob o dono | 4, 5 |
 | `revelacao` | duração de 0,38 s, adianto de 0,10 s, brilho do elemento apagado (22%), nota mínima do encaixe (0,55) | 6 |
 | `regras` | cobertura mínima de 60% da regra 2 e o tamanho da janela de busca da frase | 1 |
@@ -224,6 +181,6 @@ as regras novas mudam de propósito os trechos que tocam.
 
 ## 13. Fontes de tipo
 
-As fontes da legenda e da etiqueta estão em `scripts/video/fontes-tipo/`: Noto Sans ExtraBold (legenda), Medium (etiqueta) e
+As fontes da legenda e da etiqueta estão em `scripts/video/fontes-tipo/`: Shantell Sans Bold (legenda e etiqueta; instância estática de `ShantellSans.ttf`, OFL com nome reservado, por isso a instância leva o nome "Shantell Sans Bold" e não é vendida sozinha), Noto Sans ExtraBold/Medium (usadas antes) e
 SemiBold (folha de contato), versão 2.015, Copyright 2022 The Noto Project Authors, sob a **SIL Open Font License 1.1** (texto em
 `scripts/video/fontes-tipo/OFL.txt`). A licença permite redistribuí-las junto com o programa, sem vendê-las sozinhas. Black e Regular, que a cópia de segurança também trazia, nunca são usadas e ficaram de fora.

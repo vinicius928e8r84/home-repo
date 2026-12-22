@@ -48,7 +48,48 @@ class Etiqueta(unittest.TestCase):
 
     def test_fracao_do_canto_roxo(self):
         import numpy as np
-        cor = np.zeros((140, 720, 3), np.uint8)
-        cor[:, :72] = (161, 94, 215)
+        cor = np.zeros((120, 360, 3), np.uint8)
+        cor[:, :36] = (174, 62, 201)
         with mock.patch.object(etiqueta, "rodar", return_value=SimpleNamespace(stdout=cor.tobytes())):
             self.assertAlmostEqual(etiqueta.fracao_roxa("v.mp4", 1.0), 0.1, places=3)
+
+
+def _assinatura():
+    a = SimpleNamespace(x=68, y=800, distancia=58, traco=4, cor_traco="&H00F2BC59")
+    P = parte()
+    P.pd.etiqueta = SimpleNamespace(entra_depois=0.1, sai_depois=3.1, modo="assinatura", assinatura=a)
+    return P
+
+
+@exige_numpy
+class AssinaturaNoConferir(unittest.TestCase):
+    def conferir(self, fracoes):
+        c = SimpleNamespace(parte=_assinatura(), video="v.mp4", rel=Relatorio())
+        chamadas = []
+        def medir(video, t, caixa=None, rgb=None):
+            chamadas.append((caixa, rgb))
+            return fracoes[len(chamadas) - 1]
+        with mock.patch.object(etiqueta, "cenas_com_etiqueta", return_value=[(1, 0.0, "01  ·  A"), (2, 20.0, "02  ·  B")]), \
+                mock.patch.object(etiqueta, "fracao_roxa", side_effect=medir):
+            etiqueta.conferir_etiqueta(c)
+        return c.rel.itens[0], chamadas
+
+    def test_mede_o_traco_azul_na_mesma_caixa_em_toda_cena(self):
+        item, chamadas = self.conferir([0.3, 0.3])
+        self.assertEqual(item["estado"], "ok")
+        self.assertIn("assinatura", item["nome"] if "nome" in item else str(item))
+        self.assertEqual(chamadas, [([65, 854, 300, 12], [89, 188, 242])] * 2)
+
+    def test_cena_sem_assinatura_reprova(self):
+        item, _ = self.conferir([0.3, 0.05])
+        self.assertEqual(item["estado"], "falha")
+        self.assertIn("cena 2", item["detalhes"][0])
+
+    def test_o_quadro_com_o_traco_azul_na_caixa(self):
+        import numpy as np
+        q = np.zeros((12, 300, 3), np.uint8)
+        q[4:8, :] = (89, 188, 242)
+        with mock.patch.object(etiqueta, "rodar", return_value=SimpleNamespace(stdout=q.tobytes())):
+            f = etiqueta.fracao_roxa("v.mp4", 1.0, [65, 854, 300, 12], [89, 188, 242])
+        self.assertAlmostEqual(f, 4 / 12, places=3)
+        self.assertGreater(f, etiqueta.LIMITES["imagem"]["assinatura_minima"])

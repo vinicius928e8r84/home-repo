@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from scripts.video.conferir.base import ErroDeConferencia, Relatorio, atraso_do_som, decodificar_som, nivel_db, sondar
+from scripts.video.conferir import cortes, janelas
+from scripts.video.conferir.base import ErroDeConferencia, atraso_do_som, decodificar_som, nivel_db, sondar
+from scripts.video.conferir.medicao import RelatorioMedido
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.parte import Parte
 
@@ -9,9 +11,14 @@ class Conferencia:
     def __init__(self, video, opcoes):
         self.video = Path(video)
         self.op = opcoes
-        self.rel = Relatorio()
+        self.rel = RelatorioMedido()
         self.cache = {}
+        self.janelas = janelas.abrir(opcoes, self.video)
         self.parte = self._parte(opcoes)
+        if self.parte is not None:
+            self.parte.pasta_do_cache = opcoes.cache
+            if opcoes.cache and not opcoes.experimentais and cortes.usa_plano(opcoes.fase, opcoes.so):
+                cortes.plano_da_parte(self.parte)
 
     @staticmethod
     def _parte(opcoes):

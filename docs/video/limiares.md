@@ -6,6 +6,8 @@ Os números que o dono confirmou em 16/12 para as travas da retro, em [`travas/`
 |---|---|---|
 | Tela sem mudança de imagem, fora da faixa da legenda | 6 s | `tela-parada` |
 | Mapa sem peça nova | 12 s | `tela-parada` |
+| Corte de fatia a mais de 40 ms da borda de uma palavra (tempo do Whisper da tomada) | 40 ms | `treino-com-fatias` (#283) |
+| Corte de fatia a menos de 25 dB abaixo da mediana da fala da tomada (RMS de 30 ms) | 25 dB | `treino-com-fatias` (#283) |
 | Última peça de uma animação na tela antes de sair | 1,5 s ou mais | `animacao-aprovada` |
 | Motion em tela cheia | até 40% da cena | `mapa-e-motion` |
 
@@ -39,7 +41,8 @@ O dono ainda **não confirmou** estes números: saíram da parte 1 v3 (16/12, ac
 |---|---|---|
 | `fundo-diferente`: diferença entre o fundo de uma área e o do mapa | mais de 1 nível (0 a 255) e até 14, em 20.000 px ou mais, por 0,3 s ou mais | `fundo-unico` (#240) |
 | `borda-reta-da-mao`: borda reta entre a mão do dono e o fundo | de 48 a 150 px | `recorte-do-dono` (#241) |
-| `fantasma-apagado`: texto ou caixa apagado antes de entrar | 1 s ou mais, e sobe mais de 60 níveis em até 10 s (experimental) | `revelacao-sem-fantasma` (#242) |
+| `fantasma-apagado`: texto ou caixa apagado antes de entrar | 1 s ou mais, e sobe mais de 60 níveis em até 10 s (aviso) | `revelacao-sem-fantasma` (#242) |
+| `piscada-do-mapa`: quadro do mapa que muda por um instante e volta | 10 000 px ou mais, e 11 vezes a mediana dos quadros vizinhos (experimental) | `revelacao-sem-fantasma` (#242) |
 | `cursor-no-mapa`: quadros de mapa com a seta do mouse | nenhum | `cursor-no-mapa` (#242) |
 | `corte-seco-nivel`: fala no ponto do corte, abaixo do forte (percentil 90 de ±2 s) | 12 dB ou menos, nos dois lados, sem queda nem subida de 12 dB; só aviso, até o dono calibrar | `corte-seco` (#243) |
 | `corte-seco-buraco`: silêncio digital (nível de 10 ms em −100 dB ou menos) na voz pronta | 0,1 s ou mais a até 0,3 s de um corte reprova (o `montar` tem de pôr tom de sala de verdade); longe do corte, só aviso | `corte-seco` (#243) |

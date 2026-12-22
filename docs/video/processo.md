@@ -29,7 +29,7 @@ O alvo é o tempo do dono numa parte de 6 a 7 minutos: 2h45 no total.
 | 4 Gravação | O dono; `cena` confere o ambiente e cada tomada; `inventario` carimba a sessão | O mapa de fala, o mapa de prosódia, o mapa em passos e o OBS no padrão | Um arquivo por tomada, o registro, o carimbo da sessão | Toda cena tem uma tomada verde ou está em `regravar.md`; nenhuma passou de 3 tomadas; o carimbo não acusa cena faltando | 45 min |
 | 5 Takes | `candidatas`, `medir` e `folhas` preparam; o Gemini 4 Neon escolhe, por `assistir`, pela assinatura do dono; `checar` aprova | Os arquivos e o registro da gravação | `escolhas.json` e `regravar.md` | As 3 regras do dono passam e toda cena ou frase tem uma escolha com motivo | 0 min |
 | 6 Edição | `montar`, com o padrão de edição; o editor escreve só a lista de revelação | `escolhas.json`, o padrão, o mapa | Vídeo 1080p, legenda, capítulos, rascunho de newsletter e artigo | `montar` terminou sem violação das 3 regras | 0 min |
-| 7 Revisão | `conferir`; o revisor por IA, quando houver um escolhido; depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
+| 7 Revisão | `conferir`; o revisor por IA (Neon); depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
 | 8 Publicação | `publicar` envia; o dono libera, no degrau 1 | Vídeo, título, descrição com capítulos, legenda, miniatura | O link do YouTube | O vídeo está público | 10 min |
 | 9 Retro da parte | `painel` compara; a IA propõe | O registro da parte, com os comentários do dono | O painel, a retro curta, um destino para cada comentário do dono e uma mudança para a parte seguinte | Cada comentário do dono virou regra com trava por código, ou com o motivo de não ter, na mesma rodada; o dono escolheu a mudança | 5 min |
 
@@ -80,7 +80,9 @@ Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP d
 
 **Antes da primeira tomada,** `cena` confere o ambiente (OBS, microfone, câmera, disco e nome do arquivo) e grava 10 s de teste, em que mede o ruído de fundo, o volume e o estouro do som.
 
-O dono grava a cena inteira e avança o mapa pela tecla enquanto fala. Errou no meio: recomeça a cena, nunca a frase.
+O dono grava a cena inteira e avança o mapa pela tecla enquanto fala.
+
+Os passos da gravação, com os testes da parte 3, estão em [`gravacao.md`](gravacao.md).
 
 **O teste da próxima gravação.** O dono escolheu testar antes de adotar (decisão 1 do ADR). Nas cenas 9 a 12 da parte 2, metade das cenas é gravada do jeito novo, ensaiada antes e inteira, e a outra metade do jeito antigo, ponto a ponto, atrás da frase modelo. Só nessas cenas a página de ensaio fica aberta: a frase modelo toca antes de cada ponto, no fone, para o microfone seguir só com a voz do dono, e `cena` conta 3 tomadas por ponto. Cada tomada leva a `variante` no registro. A retro compara os dois lados, e o jeito que ganhar vira o padrão.
 
@@ -116,17 +118,15 @@ As 3 regras do dono, que `checar` confere:
 
 `candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços) e de cada fala de `soltas`, `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado.
 
-**Quem garimpa.** O Gemini 4 Neon, com o contexto completo, pela assinatura do dono. `assistir` manda a ele os recortes de cada cena ou frase com o roteiro, o mapa, as notas de edição, as 3 regras e um trecho da edição de referência. Ele vê e ouve cada tentativa, escolhe a letra e escreve o motivo. O dono decidiu isso na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7, e a do Astra pelas folhas, sem som, em 2 (`/home/factory/video-dados/gemini-teste/votos-dono-1512.md`).
+**Quem garimpa.** O garimpo segue [`.agents/skills/garimpo/SKILL.md`](../../.agents/skills/garimpo/SKILL.md): o modelo ouve todas as tentativas e escolhe, para cada frase do kit, o melhor pedaço e uma reserva, de qualquer tentativa, com as junções que a skill pede; depois audita os checks no registro [`garimpo-checks.md`](garimpo-checks.md). O modelo é parâmetro: hoje o Gemini 4 Neon, pela assinatura do dono, com o Astra de segunda opinião. O dono escolheu o Neon na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7, e a do Astra pelas folhas, sem som, em 2 (`/home/factory/video-dados/gemini-teste/votos-dono-1512.md`).
 
 **Pela assinatura, sem API.** O teste de 15/12 rodou pela API paga. Em 16/12 o dono decidiu zero API: o Gemini é usado pela assinatura dele (Google AI Ultra). A pesquisa (`/home/factory/video-dados/gemini-assinatura/relatorio.md`) achou o caminho: o Antigravity CLI, chamado inteiro e sem janela (`agy -p`), sem copiar o token, o que os termos proíbem. O Gemini CLI deixou de usar a assinatura. Faltam o login do dono e um piloto que prove que o som do vídeo chega ao modelo. Se não chegar, o plano B é mandar pelo `agy` os quadros e a transcrição feita na máquina; julgar sem som foi o que perdeu a votação, e por isso o plano B só entra com o ok do dono. A API paga só com decisão dele, e só enquanto durar o saldo que já existe no OpenRouter.
 
-**Antes de `assistir` existir,** o worker chama o Neon à mão, por esse mesmo caminho e com o mesmo contexto, e grava o pedido e a resposta no registro. O `pede.py` de `/home/factory/video-dados/gemini-teste/` é referência do pedido, não o caminho: chama a API paga. Sem caminho pela assinatura, a etapa para e a decisão vai ao dono. O worker nunca escolhe no lugar do Neon.
+**Antes de `assistir` existir,** o worker chama o modelo à mão, por esse mesmo caminho e com o pedido da skill, e grava o pedido e a resposta no registro. O `pede.py` de `/home/factory/video-dados/gemini-teste/` é referência do pedido, não o caminho: chama a API paga. Sem caminho pela assinatura, a etapa para e a decisão vai ao dono. O worker nunca escolhe no lugar do garimpeiro.
 
-**Desempate por prosódia.** As medidas de prosódia de cada tentativa vão no pedido. Entre tentativas completas vale a de melhor prosódia, e o motivo cita a medida. A frase difícil, com muitas tentativas ou com emenda, é pedida duas vezes; se as duas respostas diferem, `checar` acusa a frase.
+**Desempate por prosódia.** As medidas de prosódia de cada tentativa vão no pedido. Entre pedaços que soam igual vale o de melhor prosódia, e o motivo cita a medida. A frase difícil, com muitas tentativas, é pedida duas vezes; se as duas respostas diferem, `checar` acusa a frase.
 
-**Emenda.** Quando nenhuma tentativa serve inteira, a escolha junta trechos de tentativas diferentes: o final bem falado de uma com a segunda metade de outra. A emenda é a exceção. Ela passa nas 3 regras do dono e em mais três: cada trecho termina com a palavra inteira, a junção cai numa pausa, e os dois trechos mostram a mesma tela. `checar` mede isso em cada emenda, e o painel conta as emendas por parte.
-
-**O worker da etapa não escolhe.** Ele roda os comandos e grava cada escolha no registro. Quando `checar` acusa a resposta do Neon (letra que não existe, trecho fora da tentativa, frase do roteiro incompleta, emenda fora de pausa, tentativa completa de prosódia melhor deixada de lado sem motivo, duas respostas diferentes), ele devolve a frase ao Neon com o motivo. Se a resposta nova também reprova, a frase vai ao dono, com as tentativas lado a lado, ou para `regravar.md`. A folha é apoio e auditoria: mostra quadros e medidas, sem som, e não decide escolha. `checar` também reprova frase sem pedido respondido e número sem origem no registro.
+**O worker da etapa não escolhe.** Ele roda os comandos e grava cada escolha no registro. Quando `checar` acusa a resposta do garimpeiro (trecho fora da tentativa, frase do roteiro incompleta, junção fora de pausa, pedaço de prosódia melhor deixado de lado sem motivo, duas respostas diferentes), ele devolve a frase ao garimpeiro com o motivo. Se a resposta nova também reprova, a frase vai ao dono, com as tentativas lado a lado, ou para `regravar.md`. A folha é apoio e auditoria: mostra quadros e medidas, sem som, e não decide escolha. `checar` também reprova frase sem pedido respondido e número sem origem no registro.
 
 `regravar.md` lista as cenas sem tomada verde e até 3 momentos da parte que ganham com mais personalidade.
 
@@ -145,7 +145,7 @@ A prosódia segue até o vídeo pronto: a legenda destaca a palavra forte de cad
 São três níveis, nesta ordem. Cada comentário, de qualquer nível, é uma linha do registro.
 
 1. **Automática.** `conferir` transcreve o vídeo pronto de volta e roda nele as travas da edição, listadas em [`travas.md`](travas.md), e cada regra de [`estilo.md`](estilo.md). Sai também o relatório de prosódia do vídeo: as palavras fortes acertadas, os trechos monótonos, as pausas, e os 10 trechos de 5 s que o dono ouve para calibrar a máquina.
-2. **Por IA.** Um modelo que vê e ouve recebe o vídeo com o roteiro, o guia de estilo e os comentários que o dono já fez em partes anteriores, e comenta por minutagem. O editor resolve cada comentário ou recusa com motivo. **O revisor ainda não foi escolhido:** o dono adiou em 16/12 o teste entre Astra, Gemini 4 Neon e Fable. Até lá, o vídeo segue para o dono com o nível 1 verde.
+2. **Por IA.** Um modelo que vê e ouve recebe o vídeo com o roteiro, o guia de estilo e os comentários que o dono já fez em partes anteriores, e comenta por minutagem. O editor resolve cada comentário ou recusa com motivo. **O revisor oficial é o Neon** (decisão do dono em 20/12; o Astra não revisa). O Neon revisa cada versão antes do dono e entrega no máximo 20 notas, as mais graves, no formato de `bench-revisao-v7/neon/notas-B.json` (`t`, `o_que`, `conserto`, `gravidade`, `tipo`). O editor conserta o que der. As notas entram na página do dono com `python -m scripts.video revisar <novo.mp4> --antes <anterior.mp4> --notas <notas anteriores> --ia <notas do Neon>`, marcadas IA, e o dono confirma ou apaga cada uma. As notas da versão anterior caem na mesma fala da nova pela lista de cortes (`<video>-lista-de-cortes.md` ao lado de cada mp4), e só contam as que o dono marcar "ainda errado".
 3. **Do dono.** Ele recebe uma página com o vídeo e comenta por minutagem, em até 2 rodadas.
 
 ## 8 Publicação
@@ -162,6 +162,12 @@ O processo começa no degrau 1. O dono passa ao degrau 2 quando as publicações
 Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte. Como a retro é feita está em [`retro.md`](retro.md): todo comentário do dono vira regra com trava por código na mesma rodada, a retro traz três números, e a parte seguinte muda uma coisa só.
 
 Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. Os testes abertos estão em [`registro.md`](registro.md).
+
+### As notas do dono viram check só quando repetem
+
+Depois de cada versão, a retro agrupa as notas do dono por tipo (as 52 de "cortar depois de X" são um tipo só) e decide por grupo: **check novo**, **reforçar um check que já existe** ou **ainda não**, com o motivo escrito. Um tipo que se repete em versões diferentes vira check. Nem toda nota vira check na hora: os checks nascem conforme os erros ficam mais frequentes e só passam pela retro. Isso é decisão da retro, não regra automática: o `entregar` não recusa uma versão por causa de nota sem check.
+
+Os checks que só avisam e as entradas que o `conferir` acha sozinho estão em [`checks-que-avisam.md`](checks-que-avisam.md).
 
 ## Os comandos
 

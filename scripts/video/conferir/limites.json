@@ -29,6 +29,8 @@
     "bytes_para_procurar": 134217728
   },
   "som": {
+    "musica_janela_s": 2.0,
+    "musica_piso_db": -60.0,
     "lufs": -14.0,
     "tolerancia_lufs": 1.0,
     "pico_dbfs": -1.0,
@@ -91,18 +93,20 @@
       }
     },
     "etiqueta_caixa": [
-      1200,
-      0,
-      720,
-      140
+      60,
+      750,
+      360,
+      120
     ],
     "etiqueta_rgb": [
-      161,
-      94,
-      215
+      174,
+      62,
+      201
     ],
     "etiqueta_tolerancia": 14,
     "etiqueta_minima": 0.03,
+    "assinatura_largura": 300,
+    "assinatura_minima": 0.15,
     "caixa_padrao": [
       100,
       120,
@@ -127,7 +131,8 @@
     "legenda_linhas": 1,
     "legenda_largura_px": 1800,
     "repeticao_palavras": 7,
-    "legenda_semelhanca": 0.6,
+    "legenda_som_minimo": 0.15,
+    "legenda_som_piso_s": 0.1,
     "parecida_minima": 0.7,
     "legenda_tempo_s": 0.06,
     "janela_cena_folga_s": 1.0,
@@ -202,6 +207,20 @@
       "mapa"
     ]
   },
+  "mapa_parado": {
+    "taxa": 2,
+    "lado_px": 64,
+    "nivel": 8,
+    "quieto_s": 3.0,
+    "fala_minima": 0.5,
+    "peca_depois_do_inicio_s": 0.5,
+    "peca_antes_do_fim_s": 0.25,
+    "salto": 0.1,
+    "quieto_antes_do_salto_s": 1.0,
+    "fronteira_s": 0.51,
+    "peca_antes_do_salto_s": 0.6,
+    "peca_depois_do_salto_s": 0.1
+  },
   "quadros": {
     "taxa": 10,
     "passo": 2,
@@ -236,6 +255,12 @@
       9
     ],
     "dura_s": 1.0,
+    "piscada_nivel": 2,
+    "piscada_px": 10000,
+    "piscada_razao": 11,
+    "piscada_pico_s": 0.3,
+    "piscada_folga_s": 1.5,
+    "piscada_junta_s": 2.0,
     "janela_s": 10.0,
     "sobe_niveis": 60,
     "sobe_fracao": 0.25,

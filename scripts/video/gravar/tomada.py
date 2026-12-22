@@ -104,6 +104,8 @@ def checar(pedido):
         entrada, opcoes, ouvido = transcrever(pedido)
     except ErroDaGravacao as erro:
         return achados + [errado("transcricao", str(erro), "confira o modelo local do faster-whisper e rode de novo")], None
+    if not roteiro.formas_das_palavras(entrada["palavras"]):
+        return achados + [errado("transcricao", "nenhuma palavra ouvida: nenhuma palavra casou com o roteiro", "confira a faixa da voz (--faixa-da-voz) e se a tomada tem fala; se não tiver, regrave")], None
     achados += [ouvido] + do_texto(entrada, pedido)
     return achados + [prazo(achados)], medir.resultado([entrada], opcoes)
 

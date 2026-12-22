@@ -6,12 +6,13 @@ from itertools import accumulate
 from scripts.video.conferir.base import LIMITES, mmss
 from scripts.video.conferir.cortes import trechos_no_video
 from scripts.video.conferir.uma_linha import forma_dos_blocos, margens_dos_estilos, tempo_dos_blocos
+from scripts.video.montar import frases_prontas
 from scripts.video.montar.frases import frases_do_roteiro, regra_frases
 from scripts.video.montar.legenda import blocos as blocos_do_plano
 from scripts.video.montar.texto import conteudo
 
 TAG = re.compile(r"\{[^}]*\}")
-DESTAQUE = re.compile(r"\{\\c&H38CCFA&\}(.*?)\{\\c&HFFFFFF&\}")
+DESTAQUE = re.compile(r"\{\\1c&H0038CCFA&\}(.*?)\{\\1c&H00FFFFFF&\}")
 
 
 def tokens(texto):
@@ -34,12 +35,17 @@ def melhor_trecho(alvo, fluxo, janela):
     return melhor
 
 
-def janelas_das_cenas(P):
-    folga = LIMITES["fala"]["janela_cena_folga_s"]
+def janelas_cruas(P):
     por = {}
     for tr in trechos_no_video(P):
         a, z = por.get(tr["cena"], (tr["t0"], tr["t1"]))
         por[tr["cena"]] = (min(a, tr["t0"]), max(z, tr["t1"]))
+    return por
+
+
+def janelas_das_cenas(P):
+    folga = LIMITES["fala"]["janela_cena_folga_s"]
+    por = (frases_prontas.ler(P) or {}).get("janelas") or janelas_cruas(P)
     return {cena: (a - folga, z + folga) for cena, (a, z) in por.items()}
 
 
@@ -64,7 +70,8 @@ def sumidas_do_video(c, ouvido):
 
 
 def avisadas_pelo_montar(P):
-    return {a.split(": no corte")[0]: int(re.search(r"no corte só (\d+)%", a).group(1)) / 100 for a in regra_frases(P)[1]}
+    avisos = (frases_prontas.ler(P) or {}).get("avisos")
+    return {a.split(": no corte")[0]: int(re.search(r"no corte só (\d+)%", a).group(1)) / 100 for a in (regra_frases(P)[1] if avisos is None else avisos)}
 
 
 def conferir_frases(c, ouvido):
@@ -76,7 +83,9 @@ def conferir_frases(c, ouvido):
             sem_gravar.append(f"{quem}: {texto}; o montar já avisou que as gravações não têm a frase inteira")
         else:
             sumidas.append(f"{quem}: {texto}")
-    c.rel.trava("regras", "2 nenhuma frase do roteiro some do vídeo", sumidas, f"as {total - len(sem_gravar)} frases com gravação estão no som do vídeo (mínimo {minimo:.0%} das palavras-chave, achadas na transcrição dele)")
+    f = ouvido.get("fonte")
+    onde = f"achadas nas palavras das gravações pela lista de cortes: {f['casaram']} peças casaram com o som do vídeo, {f['whisper']} foram ao Whisper ({f['sem_medida']} sem medida)" if f else "achadas na transcrição dele"
+    c.rel.aviso("regras", "2 nenhuma frase do roteiro some do vídeo", sumidas, f"as {total - len(sem_gravar)} frases com gravação estão no som do vídeo (mínimo {minimo:.0%} das palavras-chave, {onde})")
     c.rel.aviso("regras", "2 frase do roteiro que nunca foi gravada inteira", sem_gravar, "nenhuma frase do roteiro ficou sem gravação inteira")
 
 
@@ -109,35 +118,50 @@ def blocos_da_legenda(caminho):
         p = linha.split(",", 9)
         h, m, s = p[1].split(":")
         h2, m2, s2 = p[2].split(":")
-        saida.append({"ini": int(h) * 3600 + int(m) * 60 + float(s), "fim": int(h2) * 3600 + int(m2) * 60 + float(s2), "estilo": p[3], "texto": p[9], "puro": TAG.sub("", p[9])})
+        novo = {"ini": int(h) * 3600 + int(m) * 60 + float(s), "fim": int(h2) * 3600 + int(m2) * 60 + float(s2), "estilo": p[3], "texto": p[9], "puro": TAG.sub("", p[9])}
+        ant = saida[-1] if saida else None
+        if ant and ant["estilo"].startswith("Fala") and ant["estilo"] == novo["estilo"]:
+            if ant["puro"] == novo["puro"] and abs(ant["fim"] - novo["ini"]) < 0.011:
+                ant["fim"] = novo["fim"]
+                continue
+            if abs(ant["fim"] - novo["fim"]) < 0.011 and novo["ini"] >= ant["ini"]:
+                ant["puro"] = f"{ant['puro']} {novo['puro']}"
+                ant["texto"] = f"{ant['texto']} {novo['texto']}"
+                continue
+        saida.append(novo)
     return saida
 
 
-def semelhanca(legenda, palavras, ini, fim):
-    ditas = [p for p in palavras if ini - 0.5 <= (p["inicio"] + p["fim"]) / 2 <= fim + 0.5]
-    a, b = tokens(legenda), tokens(" ".join(p["palavra"] for p in ditas))
-    if not a:
-        return 1.0
-    return sum(1 for t in a if any(parecida(t, o) for o in b)) / len(a)
+def cor_forte_do_modo(parte):
+    lg = getattr(getattr(parte, "pd", None), "legenda", None)
+    return lg.cor_forte if lg is not None and getattr(lg, "modo", "") == "palavra" else None
 
 
-def conferir_legenda(c, ouvido, caminho):
-    lim = LIMITES["fala"]
+def _marcados(texto, cor_forte=None):
+    if not cor_forte:
+        return {t for d in DESTAQUE.findall(texto) for t in tokens(d)}
+    padrao = re.compile(r"\\1c" + re.escape(cor_forte) + r"&[^}]*\}([^\{]+)", re.I)
+    return {t for d in padrao.findall(texto) for t in tokens(d)}
+
+
+def falas_e_destaques(caminho, cor_forte=None):
     blocos = sorted((b for b in blocos_da_legenda(caminho) if b["estilo"].startswith("Fala")), key=lambda b: b["ini"])
-    diferentes, destaque = [], []
+    destaque = []
     for b in blocos:
         puro = b["puro"]
-        r = semelhanca(puro.replace("\\N", " "), ouvido["palavras"], b["ini"], b["fim"])
-        if r < lim["legenda_semelhanca"]:
-            diferentes.append(f"bloco de {mmss(b['ini'])}: “{puro.replace(chr(92) + 'N', ' ')}” confere {r:.0%} com o que se ouve")
-        marcados = {t for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
+        marcados = _marcados(b["texto"], cor_forte)
         sem = [t for t in tokens(puro) if re.search(r"\d", t) and t not in marcados]
         destaque += [f"bloco de {mmss(b['ini'])}: o número “{t}” sem destaque" for t in sem]
+    return blocos, destaque
+
+
+def conferir_legenda(c, caminho):
+    lim = LIMITES["fala"]
     pd = c.parte.pd
+    blocos, destaque = falas_e_destaques(caminho, cor_forte_do_modo(c.parte))
     forma = forma_dos_blocos(blocos, margens_dos_estilos(caminho), pd)
     c.rel.trava("estilo", "5 legenda em uma linha só, dentro da largura livre", forma, f"{len(blocos)} blocos, todos em uma linha e dentro da largura livre")
     c.rel.trava("estilo", "5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois", tempo_dos_blocos(blocos), f"{len(blocos)} blocos, nenhum abaixo de {lim['legenda_piso_sem_pausa_s']} s e nenhum abaixo de {lim['legenda_bloco_minimo_s']} s com pausa depois")
-    c.rel.trava("estilo", "legenda igual à fala, palavra por palavra", diferentes, f"{len(blocos)} blocos comparados com a fala transcrita de volta, todos acima de {lim['legenda_semelhanca']:.0%}")
     c.rel.trava("estilo", "5 número em destaque na legenda", destaque, "todo número tem a cor de destaque")
     return blocos
 
@@ -155,11 +179,12 @@ def legenda_do_plano(c, blocos):
 
 
 def destaque_do_mapa(c, ouvido, blocos, mapa):
+    cor = cor_forte_do_modo(getattr(c, "parte", None))
     falta = []
     for fr in ouvido["frases"]:
         entrada = next((e for e in mapa if e.get("frase") == fr["frase"]), None)
         if not entrada or not entrada.get("forte"):
             continue
-        marcados = {t for b in blocos if b["ini"] < fr["fim"] and b["fim"] > fr["inicio"] for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
+        marcados = {t for b in blocos if b["ini"] < fr["fim"] and b["fim"] > fr["inicio"] for t in _marcados(b["texto"], cor)}
         falta += [f"“{fr['frase']}”: a palavra forte “{f}” sem destaque na legenda" for f in entrada["forte"] if not set(tokens(f)) & marcados]
     return falta

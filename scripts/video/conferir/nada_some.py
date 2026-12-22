@@ -143,8 +143,16 @@ def conferir_lista(c, lista, removidos, fluxo):
     registrar(GRUPO, nome, achados, texto_do_ok(conferidas, removidas, de_onde))
 
 
-def conferir_nada_some(c, ouvido, aprovado):
+def conferir_leitor(c, aprovado):
     c.rel.trava(GRUPO, NOME_DO_LEITOR, aprovado.problemas, "toda entrada do aprovado.json tem fonte que existe, e as falas da edição aprovada estão congeladas")
+
+
+def conferir_nada_some(c, ouvido, aprovado):
+    conferir_leitor(c, aprovado)
+    conferir_listas(c, ouvido, aprovado)
+
+
+def conferir_listas(c, ouvido, aprovado):
     fluxo, removidos = Fluxo.do_ouvido(ouvido), aprovado.removidos()
     if aprovado.falas:
         conferir_lista(c, Lista(aprovado.falas, "falas", rotulo_da_fala), removidos, fluxo)

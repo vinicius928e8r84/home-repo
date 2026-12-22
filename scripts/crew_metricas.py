@@ -14,6 +14,8 @@ POR = ("tarefa", "tipo", "categoria", "repo", "modelo")
 ATENCOES = {"baixa": "BAIXA", "media": "MÉDIA", "alta": "ALTA"}
 COLUNAS = (("workers", "workers"), ("minutos", "minutos"), ("turnos", "turnos"), ("entrada", "entrada"), ("saida", "saída"),
            ("cache_lido", "cache lido"), ("cache_escrito", "cache escrito"), ("compactacoes", "compactações"))
+BURACO_MINUTOS = 20
+CHIEF_ZERO = dict(turnos=0, entrada=0, saida=0, cache_lido=0, cache_escrito=0, buracos=0)
 SEM_PR = dict(pr=None, categoria=None, atencao=None)
 AQUI = os.path.dirname(os.path.abspath(__file__))
 FALHAS = (OSError, ValueError, subprocess.TimeoutExpired)
@@ -187,7 +189,66 @@ def tabela(linhas, por):
     return "\n".join([alinhar(titulos)] + [alinhar(fila) for fila in corpo] + [alinhar(total)])
 
 
+def sessoes_do_chief():
+    pasta = os.path.join(crew.module("crew_retomada").pi_dir(), "sessions", crew.module("crew_sessao").pasta_da_sessao(os.environ.get("CREW_CHIEF_CWD") or crew.ROOT))
+    return sorted(os.path.join(pasta, nome) for nome in os.listdir(pasta) if nome.endswith(".jsonl")) if os.path.isdir(pasta) else []
+
+
+def numero(valor):
+    return int(valor) if isinstance(valor, (int, float)) and not isinstance(valor, bool) else 0
+
+
+def turno_da_linha(bruta, medida):
+    try:
+        entrada = json.loads(bruta)
+    except ValueError:
+        return None
+    papel = medida.papel_de(entrada) if isinstance(entrada, dict) else None
+    quando = medida.instante(entrada.get("timestamp")) if papel in medida.DO_TURNO else None
+    if not quando:
+        return None
+    uso = entrada["message"].get("usage")
+    uso = uso if papel == "assistant" and isinstance(uso, dict) else {}
+    return quando, papel, {nome: numero(uso.get(campo)) for nome, campo in medida.TOKENS}
+
+
+def turnos_do_arquivo(caminho):
+    medida = crew.module("crew_medida")
+    try:
+        f = open(caminho, encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    with f:
+        turnos = (turno_da_linha(bruta, medida) for bruta in f)
+        yield from (turno for turno in turnos if turno)
+
+
+def chief_por_dia(caminhos, desde=None):
+    turnos = sorted((par for caminho in caminhos for par in turnos_do_arquivo(caminho)), key=lambda par: par[0])
+    dias, anterior = {}, None
+    for quando, papel, tokens in turnos:
+        if anterior and quando - anterior[0] > datetime.timedelta(minutes=BURACO_MINUTOS):
+            dias.setdefault(anterior[1], dict(CHIEF_ZERO))["buracos"] += 1
+        dia = quando.astimezone(datetime.timezone.utc).strftime("%Y-%m-%d")
+        anterior = (quando, dia)
+        soma = dias.setdefault(dia, dict(CHIEF_ZERO))
+        soma["turnos"] += papel == "user"
+        for nome, valor in tokens.items():
+            soma[nome] += valor
+    return {dia: soma for dia, soma in sorted(dias.items()) if not desde or dia >= desde}
+
+
+def tabela_do_chief(dias):
+    titulos = ["dia (UTC)", "turnos", "entrada", "saída", "cache lido", "cache escrito", "buracos>%dmin" % BURACO_MINUTOS]
+    corpo = [[dia] + [str(soma[c]) for c in CHIEF_ZERO] for dia, soma in dias.items()]
+    largura = [max(len(fila[i]) for fila in [titulos] + corpo) for i in range(len(titulos))]
+    return "\n".join("  ".join(v.rjust(largura[i]) for i, v in enumerate(fila)) for fila in [titulos] + corpo)
+
+
 def comando(a):
+    if a.chief:
+        dias = chief_por_dia(sessoes_do_chief(), a.desde)
+        return tabela_do_chief(dias) if dias else "nenhuma sessão do chief no disco"
     if a.recolher:
         return recolher()
     linhas = gravadas() + (abertas() if a.abertos else [])
@@ -207,5 +268,6 @@ def registrar(sub):
     s.add_argument("--por", choices=POR, help="one row per task, type, PR category, repo or model (default: one per worker)")
     s.add_argument("--desde", type=data, help="only the workers opened on or after this day (AAAA-MM-DD)")
     s.add_argument("--abertos", action="store_true", help="also the open workers, measured now (not recorded)")
+    s.add_argument("--chief", action="store_true", help="the chief's own session, per day: turns, tokens and gaps with no turn for over 20 minutes (numbers only)")
     s.add_argument("--recolher", action="store_true", help="record the closed workers that have no line yet and whose Pi session is still on disk")
     s.set_defaults(fn=lambda a: crew.show(comando(a)))

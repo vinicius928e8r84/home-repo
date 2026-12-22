@@ -34,7 +34,7 @@ class TrechoDaParte(unittest.TestCase):
     BRUTO = {"arquivo": "a.mp4", "cena": 1, "inicio": 1.0, "fim": 2.0}
 
     def test_trecho_sem_antes_recebe_o_pre_do_padrao(self):
-        self.assertEqual(_parte_vazia(_padrao())._trecho(0, dict(self.BRUTO), None)["antes"], 0.15)
+        self.assertEqual(_parte_vazia(_padrao())._trecho(0, dict(self.BRUTO), None)["antes"], 0.10)
         self.assertEqual(_parte_vazia(_padrao(ritmo__pre=0.2))._trecho(0, dict(self.BRUTO), None)["antes"], 0.2)
 
     def test_antes_dado_no_trecho_vale_mais_que_o_padrao(self):
@@ -107,7 +107,7 @@ class PlanoDoPadrao(unittest.TestCase):
         P = self._P(_padrao(ritmo__folga=0.5), [self._t(0), self._t(1)], [m, m])
         self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.5)
         P = self._P(_padrao(ritmo__fim_de_cena=0.4), [self._t(0, emenda="#"), self._t(1)], [m, m])
-        self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.7)
+        self.assertAlmostEqual(_fim(P, 0, P.trechos[0])[0], 11.55)
 
     def _cortes(self, pd, palavra):
         from scripts.video.montar.plano import _cortes_internos
@@ -123,13 +123,23 @@ class PlanoDoPadrao(unittest.TestCase):
         self.assertAlmostEqual(fim, 1.3)
 
     def test_pausa_de_fim_de_frase_vem_do_padrao(self):
-        (ini, fim, tipo), = self._cortes(_padrao(ritmo__folga=0.25, ritmo__pre=0.1), "done.")
+        (ini, fim, tipo), = self._cortes(_padrao(ritmo__frase_depois=0.25, ritmo__frase_antes=0.1), "done.")
         self.assertEqual(tipo, "f")
         self.assertAlmostEqual(ini, 1.25)
         self.assertAlmostEqual(fim, 1.4)
 
+    def test_depois_de_pergunta_a_pausa_fica_maior(self):
+        (ini, fim, tipo), = self._cortes(_padrao(ritmo__frase_depois=0.25, ritmo__frase_antes=0.1, ritmo__folga_pergunta=0.3, ritmo__pre_pergunta=0.1), "ready?")
+        self.assertEqual(tipo, "f")
+        self.assertAlmostEqual(ini, 1.3)
+        self.assertAlmostEqual(fim, 1.4)
+        self.assertEqual(self._cortes(_padrao(ritmo__folga_pergunta=0.5, ritmo__pre_pergunta=0.2), "ready?"), [])
+
+    def test_hesitacao_que_ja_cabe_no_resto_nao_e_cortada(self):
+        self.assertEqual(self._cortes(_padrao(ritmo__hesitacao_depois=0.3, ritmo__hesitacao_antes=0.3), "well"), [])
+
     def test_pausa_curta_depois_de_fim_de_frase_nao_corta(self):
-        self.assertEqual(self._cortes(_padrao(ritmo__folga=0.4, ritmo__pre=0.1), "done."), [])
+        self.assertEqual(self._cortes(_padrao(ritmo__frase_depois=0.4, ritmo__frase_antes=0.1), "done."), [])
 
 
 @exige_numpy
@@ -216,17 +226,17 @@ class NumerosDoPadrao(unittest.TestCase):
 
     def test_sombra_da_legenda_vem_do_padrao(self):
         from scripts.video.montar.ass import _estilos
-        for sombra in (2, 3):
+        for sombra in (1, 3):
             P = SimpleNamespace(pd=_padrao(legenda__sombra=sombra), telas={"camera": {}})
             self.assertIn(f",1,{P.pd.legenda.contorno},{sombra},2,", _estilos(P)[0])
 
     def test_os_numeros_que_eram_fixos_estao_no_padrao(self):
         pd = _padrao()
         self.assertEqual((pd.zoom.cobertura_antes, pd.zoom.cobertura_depois), (0.1, 0.25))
-        self.assertEqual(pd.legenda.sombra, 2)
+        self.assertEqual(pd.legenda.sombra, 2.5)
         tz = pd.som.tom_de_sala
         self.assertEqual((tz.transicao, list(tz.raios), tz.folga), (0.015, [60.0, 600.0, 1e9], 0.08))
-        self.assertEqual((pd.som.rampa_entra, pd.som.rampa_sai), (0.01, 0.02))
+        self.assertEqual((pd.som.rampa_entra, pd.som.rampa_sai), (0.01, 0.04))
         self.assertEqual(pd.revelacao.nota_minima, 0.55)
         self.assertEqual((pd.regras.cobertura_minima, pd.regras.janela_por_palavra, pd.regras.janela_minima), (0.6, 2.2, 10))
         self.assertEqual((pd.folha.passo_curto, pd.folha.passo_longo, pd.folha.passo_longo_acima_de), (2.0, 5.0, 120))
@@ -244,7 +254,7 @@ class PalavraForteDaLegenda(unittest.TestCase):
 
     def _P(self, cfg):
         pal = [{"w": w, "t": t, "e": t + 0.25, "k": 0, "cena": 1} for w, t in self.PALAVRAS]
-        P = SimpleNamespace(pd=_padrao(), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={})
+        P = SimpleNamespace(pd=_padrao(legenda__destaque="lista"), cfg=cfg, raiz=self.raiz, trechos=[{"emenda": "."}], telas={})
         return P, pal
 
     def _prosodia(self, nome, entradas, embrulho=False):
@@ -262,15 +272,15 @@ class PalavraForteDaLegenda(unittest.TestCase):
         P, pal = self._P({})
         blocos = self._blocos(P, pal)
         self.assertEqual(sum(b["fortes"] for b in blocos), 0)
-        self.assertNotIn("{\\c", " ".join(b["texto"] for b in blocos))
+        self.assertNotIn("{\\1c", " ".join(b["texto"] for b in blocos))
 
     def test_mapa_do_cfg_destaca_a_palavra_forte(self):
         self._prosodia("roteiro/prosodia.json", [{"frase": self.FRASE, "forte": ["never"]}])
         P, pal = self._P({"prosodia": "roteiro/prosodia.json"})
         blocos = self._blocos(P, pal)
         texto = " ".join(b["texto"] for b in blocos)
-        self.assertIn("{\\c" + P.pd.legenda.destaque + "}never{\\c&HFFFFFF&}", texto)
-        self.assertEqual(texto.count("{\\c"), 2)
+        self.assertIn("{\\1c" + P.pd.legenda.cor_forte + "&}never{\\1c" + P.pd.legenda.cor_cantada + "&}", texto)
+        self.assertEqual(texto.count("{\\1c"), 2)
         self.assertEqual(sum(b["fortes"] for b in blocos), 1)
 
     def test_mapa_ao_lado_do_roteiro_e_achado_sozinho_e_aceita_frases_embrulhadas(self):
@@ -297,12 +307,29 @@ class PalavraForteDaLegenda(unittest.TestCase):
             marcar_fortes(P, pal)
 
     def test_destaque_da_palavra_forte_soma_aos_destaques_da_parte(self):
-        from scripts.video.montar.legenda import _palavra_no_texto
+        from scripts.video.montar.legenda import cantar
+        P, _ = self._P({"destaques": ["never"]})
+        marca = "{\\1c" + P.pd.legenda.cor_forte + "&}"
+        with mock.patch("scripts.video.montar.legenda.saida", side_effect=lambda P, t: t):
+            texto = cantar(P, [{"w": "never", "t": 0.0, "e": 0.3}, {"w": "do", "t": 0.3, "e": 0.5, "forte": True}, {"w": "it", "t": 0.5, "e": 0.8}])
+        self.assertEqual(texto.count(marca), 2)
+        self.assertNotIn(marca + "it", texto)
+
+    def test_cantar_da_a_cada_palavra_a_duracao_ate_a_proxima(self):
+        from scripts.video.montar.legenda import cantar
         P, _ = self._P({})
-        lg = P.pd.legenda
-        self.assertEqual(_palavra_no_texto({"w": "never", "forte": True}, set(), lg), "{\\c" + lg.destaque + "}never{\\c&HFFFFFF&}")
-        self.assertEqual(_palavra_no_texto({"w": "never"}, set(), lg), "never")
-        self.assertEqual(_palavra_no_texto({"w": "never"}, {"never"}, lg), "{\\c" + lg.destaque + "}never{\\c&HFFFFFF&}")
+        with mock.patch("scripts.video.montar.legenda.saida", side_effect=lambda P, t: t):
+            texto = cantar(P, [{"w": "a", "t": 0.0, "e": 0.3}, {"w": "b", "t": 0.3, "e": 1.0}])
+        self.assertRegex(texto, r"^\{\\k\d+\}a \{\\k70\}b$")
+
+    def test_cantar_destaca_numero(self):
+        from scripts.video.montar.legenda import cantar
+        P, _ = self._P({})
+        marca = "{\\1c" + P.pd.legenda.cor_forte + "&}"
+        with mock.patch("scripts.video.montar.legenda.saida", side_effect=lambda P, t: t):
+            texto = cantar(P, [{"w": "Maybe", "t": 0.0, "e": 0.3}, {"w": "200?", "t": 0.3, "e": 1.0}])
+        self.assertIn(marca + "200?", texto)
+        self.assertNotIn(marca + "Maybe", texto)
 
 
 if __name__ == "__main__":

@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from scripts.video import aprovado, medir
-from scripts.video.conferir import cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, fantasma, fim_de_take, fundo, imagem, mapa_e_motion, material_presente, nada_some, ouvidos, ouvir, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, varredura, varredura_pedacos, visual_da_mencao
-from scripts.video.conferir.base import EXPERIMENTAL, FALHA, OK, ROTULOS, SEM, ErroDeConferencia, sondar
+from scripts.video import aprovado, medir, regras
+from scripts.video.conferir import janelas, medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
+SO_AVISO = (fim_de_take.TRAVA,)
 GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais")
 
 
@@ -30,6 +31,20 @@ class Opcoes:
     cache: Optional[str] = ""
     fase: str = ""
     pedacos: int = 1
+    experimentais: bool = False
+    antes: Optional[str] = None
+    antes_saida: Optional[str] = None
+    janelas: Optional[str] = None
+
+
+def na_rodada_das_experimentais(c):
+    return getattr(getattr(c, "op", None), "experimentais", False)
+
+
+def checar(c, fn, *args, trava=None):
+    if (trava is not None and (trava in SO_AVISO or regras.experimental(trava))) == na_rodada_das_experimentais(c):
+        return medicao.checar(c, fn, *args)
+    return None
 
 
 def mapa_do_roteiro(P):
@@ -51,9 +66,9 @@ def conferir_originais(c):
 
 def etapa_do_arquivo(c):
     if c.quer("compressao"):
-        compressao.conferir_compressao(c)
+        checar(c, compressao.conferir_compressao, c)
     if c.quer("som"):
-        som.conferir_volume(c)
+        checar(c, som.conferir_volume, c)
 
 
 def sem_lista_de_cortes(c):
@@ -64,18 +79,18 @@ def sem_lista_de_cortes(c):
 
 def etapa_do_som_e_da_fala_no_corte(c):
     if c.quer("som"):
-        som.conferir_salto(c)
-        som.conferir_emendas(c)
-        corte_seco.conferir_corte_seco(c)
+        checar(c, som.conferir_salto, c)
+        checar(c, som.conferir_emendas, c)
+        checar(c, corte_seco.conferir_corte_seco, c)
     if c.quer("regras"):
-        bordas.conferir_bordas(c)
-        ultima_palavra.conferir_ultima_palavra(c)
-        conferir_originais(c)
+        checar(c, memoria.guardar(bordas.conferir_bordas), c)
+        checar(c, memoria.guardar(ultima_palavra.conferir_ultima_palavra), c)
+        checar(c, conferir_originais, c)
     if c.quer("sincronia"):
-        sincronia.conferir_sincronia(c)
+        checar(c, memoria.guardar(sincronia.conferir_sincronia), c)
     if c.quer("fala"):
-        altura.conferir_altura(c)
-        aceleracao.conferir_aceleracao(c)
+        checar(c, altura.conferir_altura, c)
+        checar(c, aceleracao.conferir_aceleracao, c)
 
 
 def pasta_do_cache(c):
@@ -89,7 +104,12 @@ def pedacos_do(c):
 def amostra_da_imagem(c):
     provas = imagem.provas_da_parte(c.parte)
     assinatura = cache.assinatura_do_codigo(imagem)
-    return cache.lembrar_amostra(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
+    return cache.lembrar_amostra(pasta_do_cache(c), cache.identidade_do_video(c.video), ("imagem", provas, assinatura), lambda: imagem.amostrar(c.video, provas, 6))
+
+
+def decodificar_em_cinza(c):
+    for _ in cinza.quadros_do(c, LIMITES["quadros"]["taxa"]):
+        pass
 
 
 def etapa_do_corte(c):
@@ -97,34 +117,38 @@ def etapa_do_corte(c):
         sem_lista_de_cortes(c)
     else:
         etapa_do_som_e_da_fala_no_corte(c)
-    solta_parte.etapa_do_corte(c)
+    checar(c, solta_parte.etapa_do_corte, c, trava=solta_parte.TRAVA)
     if c.quer("dono"):
-        recorte.conferir_recorte(c)
-        fim_de_take.conferir_fim_de_take(c)
+        checar(c, janelas.reusar(recorte.conferir_recorte), c, trava=recorte.TRAVA)
+        checar(c, janelas.reusar(fim_de_take.conferir_fim_de_take), c, trava=fim_de_take.TRAVA)
     if c.quer("regras") or c.quer("estilo"):
-        im = c.lembrar("imagem", lambda: amostra_da_imagem(c))
+        im = c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
         if c.parte is not None:
-            telas.conferir_telas(c, im)
-            telas.conferir_revelacao(c)
-            mapa_e_motion.conferir_mapa_e_motion(c, im)
+            checar(c, telas.conferir_telas, c, im)
+            checar(c, telas.conferir_revelacao, c)
+            checar(c, mapa_e_motion.conferir_mapa_e_motion, c, im)
+            if c.quer("estilo"):
+                checar(c, mapa_parado.conferir_mapa_parado, c)
+                checar(c, uma_fonte.conferir_uma_fonte, c)
             if c.quer("regras"):
-                passada_parte.conferir_passadas(c, im)
-        telas.conferir_estilo_de_imagem(c, im)
+                checar(c, memoria.guardar(passada_parte.conferir_passadas), c, im, trava=passada_parte.TRAVA)
+        checar(c, telas.conferir_estilo_de_imagem, c, im)
         if c.quer("estilo"):
-            etiqueta.conferir_etiqueta(c)
+            checar(c, etiqueta.conferir_etiqueta, c)
+            checar(c, musica.conferir_musica, c)
 
 
 def etapa_do_mapa(c):
-    if not (c.quer("fundo") or c.quer("revelacao")):
+    if na_rodada_das_experimentais(c) or not (c.quer("fundo") or c.quer("revelacao")):
         return
     janelas = varredura.janelas_de_mapa(c.parte) if c.parte is not None else None
     assinatura = cache.assinatura_do_codigo(varredura, varredura_pedacos, fundo, fantasma, cursor, morfologia, cinza)
-    v = c.lembrar("varredura", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_arquivo(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c))))
+    v = c.lembrar("varredura", lambda: medicao.etapa(c, "varredura do mapa", lambda: cache.lembrar_json(pasta_do_cache(c), cache.identidade_do_video(c.video), ("varredura", janelas, assinatura), lambda: varredura.varrer(c.video, janelas, pedacos_do(c), pasta_do_cache(c)))))
     if c.quer("fundo"):
-        fundo.conferir_fundo(c, v)
+        checar(c, fundo.conferir_fundo, c, v)
     if c.quer("revelacao"):
-        fantasma.conferir_fantasma(c, v)
-        cursor.conferir_cursor(c, v)
+        checar(c, fantasma.conferir_fantasma, c, v)
+        checar(c, cursor.conferir_cursor, c, v)
 
 
 def destaque_das_fortes(c, ouvido_e_blocos, mapa, tem_mapa):
@@ -139,27 +163,29 @@ def etapa_da_fala(c, op):
     P = c.parte
     mapa = tuple(op.prosodia) or (mapa_do_roteiro(P) if P else ())
     texto = "\n".join(e["frase"] for e in mapa)
-    ouvido = ouvir.ouvido_guardado(c.video, mapa, op)
+    ouvido = medicao.etapa(c, "transcrição do vídeo", lambda: ouvir.ouvido_guardado(c.video, mapa, op, c.parte))
     medidas = ouvir.medidas_do_ouvido(ouvido, mapa, texto)
     if P is not None and c.quer("regras"):
-        fala.conferir_frases(c, ouvido)
-        fala.conferir_denso(c, ouvido)
+        checar(c, fala.conferir_frases, c, ouvido)
+        checar(c, fala.conferir_denso, c, ouvido)
     if c.quer("fala"):
-        altura.conferir_velocidade(c, medidas.get("ppm"))
-    solta_parte.etapa_do_video(c, ouvido)
-    take_limpo.etapa_do_video(c, ouvido)
+        checar(c, altura.conferir_velocidade, c, medidas.get("ppm"))
+    checar(c, solta_parte.etapa_do_video, c, ouvido, trava=solta_parte.TRAVA)
+    checar(c, take_limpo.etapa_do_video, c, ouvido, trava=take_limpo.TRAVA)
     if P is not None and c.quer("estilo"):
+        checar(c, legenda_no_take.conferir_legenda_no_take, c)
         ass = Path(op.legendas) if op.legendas else P.trab / "legendas.ass"
         if ass.is_file():
-            blocos = fala.conferir_legenda(c, ouvido, ass)
-            fala.legenda_do_plano(c, blocos)
-            destaque_das_fortes(c, (ouvido, blocos), mapa, bool(op.prosodia))
+            blocos = checar(c, fala.conferir_legenda, c, ass)
+            checar(c, fala.legenda_do_plano, c, blocos)
+            checar(c, destaque_das_fortes, c, (ouvido, blocos), mapa, bool(op.prosodia))
+            checar(c, palavra_chave.conferir_palavra_chave, c, ass)
         else:
             c.rel.sem_medida("estilo", "legenda: blocos, texto e destaque", f"não achei {ass}; rode montar legendas ou passe --legendas")
     if c.quer("estilo"):
-        pausa.conferir_pausa(c, ouvido)
+        checar(c, pausa.conferir_pausa, c, ouvido)
     if c.quer("prosodia"):
-        trechos = ouvidos.conferir_prosodia(c, ouvido, medidas, mapa)
+        trechos = checar(c, ouvidos.conferir_prosodia, c, ouvido, medidas, mapa)
         if op.trechos_saida:
             ouvidos.cortar(c.video, trechos, op.trechos_saida)
     return ouvido
@@ -179,23 +205,27 @@ def etapa_do_aprovado(c, op, ouvido):
     except ValueError as erro:
         raise ErroDeConferencia(str(erro)) from erro
     if c.quer("material"):
-        material_presente.conferir_material(c, lido)
+        checar(c, material_presente.conferir_material, c, lido)
     if not any(c.quer(g) for g in ("aprovado", "animacoes", "visuais")):
         return
     ouvido = ouvido or ouvir.ouvido(c.video, (), op.threads, op.ouvido)
     if c.quer("aprovado"):
-        nada_some.conferir_nada_some(c, ouvido, lido)
+        checar(c, nada_some.conferir_leitor, c, lido)
+        checar(c, nada_some.conferir_listas, c, ouvido, lido, trava=nada_some.TRAVA)
     if c.quer("animacoes"):
-        animacao_aprovada.conferir_animacoes(c, ouvido, lido)
+        checar(c, animacao_aprovada.conferir_animacoes, c, ouvido, lido, trava=animacao_aprovada.TRAVA)
     if c.quer("visuais"):
-        visual_da_mencao.conferir_visuais(c, ouvido, lido)
+        checar(c, visual_da_mencao.conferir_visuais, c, ouvido, lido, trava=visual_da_mencao.TRAVA)
 
 
 def conferir(video, op):
     c = Conferencia(video, op)
     fase = getattr(op, "fase", "")
     if fase == "amostra":
-        c.lembrar("imagem", lambda: amostra_da_imagem(c))
+        c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
+        return c.rel
+    if fase == "decodificar":
+        medicao.etapa(c, "decodificação em cinza", lambda: decodificar_em_cinza(c))
         return c.rel
     if fase != "ouvido":
         etapa_do_arquivo(c)
@@ -231,7 +261,7 @@ def texto_do_relatorio(rel, video):
 def gravar(rel, video, destino):
     os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
     with open(destino, "w", encoding="utf-8") as arquivo:
-        json.dump({"video": str(video), "contagem": rel.contagem(), "itens": paralelo_plano.ordenar(rel.itens, GRUPOS)}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
+        json.dump({"video": str(video), "sha": cache.resumo_dos_bytes(video), "contagem": rel.contagem(), "itens": paralelo_plano.ordenar(rel.itens, GRUPOS)}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
         arquivo.write("\n")
 
 

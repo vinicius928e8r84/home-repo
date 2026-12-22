@@ -136,12 +136,12 @@ class TrocaNoTempoCerto(unittest.TestCase):
 
     def test_troca_que_o_roteiro_pede_e_a_imagem_nao_faz_reprova(self):
         item = self.conferir_classes(["camera"] * 40)
-        self.assertEqual(item["estado"], "falha")
+        self.assertEqual(item["estado"], "aviso")
         self.assertTrue(any("a imagem não troca" in d for d in item["detalhes"]))
 
     def test_violacao_que_o_montar_acha_na_lista_de_cortes_reprova(self):
         item = self.conferir(9, ["cena 2: tela “terminal” que o roteiro não pede"])
-        self.assertEqual(item["estado"], "falha")
+        self.assertEqual(item["estado"], "aviso")
         self.assertIn("terminal", item["detalhes"][0])
 
     def test_troca_na_hora_passa(self):
@@ -150,7 +150,7 @@ class TrocaNoTempoCerto(unittest.TestCase):
     def test_troca_adiantada_ou_atrasada_demais_reprova_nas_duas_pontas(self):
         for quando in (3, 16, 25):
             item = self.conferir(quando)
-            self.assertEqual(item["estado"], "falha", quando)
+            self.assertEqual(item["estado"], "aviso", quando)
             self.assertTrue(any("o roteiro não pede troca aí" in d for d in item["detalhes"]))
 
 

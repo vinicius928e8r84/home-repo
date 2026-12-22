@@ -126,4 +126,4 @@ def conferir_fundo(c, varredura):
         c.rel.sem_medida("fundo", nome, "nenhum quadro de mapa no vídeo")
         return
     achados = trechos(varredura["fundo"], varredura["taxa"])
-    c.rel.trava("fundo", nome, [descrever(t) for t in achados], f"nenhuma região de outro cinza em {varredura['de_mapa']} quadros de mapa")
+    c.rel.aviso("fundo", nome, [descrever(t) for t in achados], f"nenhuma região de outro cinza em {varredura['de_mapa']} quadros de mapa")

@@ -107,6 +107,17 @@ class DecisoesAbertas(DonoCase):
 
 
 class PaginasLavish(DonoCase):
+    def test_cinco_decisoes_nao_escondem_pagina_item_local_nem_aviso_de_leitura(self):
+        for i in range(5):
+            self.decisao("decisão %d?" % i)
+        self.paginas_na_vps(sessao("/home/x/.lavish/rodada.html", LINK_VPS))
+        os.environ["CREW_LAVISH_HOSTS"] = "vps,nowhere"
+        self.dono("add", "ligar o PC")
+        secao = self.secao()
+        self.assertIn(LINK_VPS, secao)
+        self.assertIn("ligar o PC", secao)
+        self.assertIn("não consegui ler", secao)
+
     def test_pagina_aberta_no_pc_aparece_com_o_link_do_estado_local(self):
         self.paginas_no_pc(sessao("C:/x/.lavish/rodada-do-d34.html", LINK_PC))
         linha = [x for x in self.secao().splitlines() if "rodada-do-d34" in x][0]

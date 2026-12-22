@@ -67,7 +67,7 @@ class Fantasma(unittest.TestCase):
         achados = self.achar(20, 5)
         self.assertEqual(len(achados), 1)
         item = self.conferir(achados)
-        self.assertEqual(item["estado"], "experimental")
+        self.assertEqual(item["estado"], "aviso")
         self.assertIn("00:00.00–00:02.00", item["detalhes"][0])
         self.assertIn("nível 40", item["detalhes"][0])
 
@@ -88,15 +88,21 @@ class Fantasma(unittest.TestCase):
         self.assertEqual(len(self.achar(20, 5, fracao=0.3)), 1)
         self.assertEqual(self.achar(20, 5, fracao=0.2), [])
 
-    def test_a_regra_decide_se_e_experimental(self):
-        achados = self.achar(20, 5)
-        with patch.object(fantasma, "experimental", return_value=False):
-            self.assertEqual(self.conferir(achados)["estado"], "falha")
-        with patch.object(fantasma, "experimental", return_value=True):
-            self.assertEqual(self.conferir(achados)["estado"], "experimental")
+    def test_a_piscada_e_experimental_e_o_fantasma_so_avisa(self):
+        c = SimpleNamespace(rel=Relatorio())
+        fantasma.conferir_fantasma(c, {"de_mapa": 30, "fantasmas": self.achar(20, 5), "piscadas": [{"t0": 1.0, "t1": 1.0, "px": 9000, "mediana": 3}]})
+        self.assertEqual([i["estado"] for i in c.rel.itens], ["aviso", "experimental"])
+        self.assertEqual(c.rel.falhas(), [])
+        self.assertIn("00:01.00", c.rel.itens[1]["detalhes"][0])
+
+    def test_sem_achado_nenhum_dos_dois_reclama(self):
+        c = SimpleNamespace(rel=Relatorio())
+        fantasma.conferir_fantasma(c, {"de_mapa": 30, "fantasmas": [], "piscadas": []})
+        self.assertEqual([i["estado"] for i in c.rel.itens], ["ok", "ok"])
 
     def test_a_regra_do_registro_diz_experimental(self):
-        self.assertTrue(fantasma.experimental())
+        from scripts.video import regras
+        self.assertTrue(regras.experimental(fantasma.TRAVA))
 
     def test_o_limite_de_1_s(self):
         self.assertEqual(len(self.achar(10, 3)), 1)
@@ -221,3 +227,97 @@ class SomaDaJanelaDoCursor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@exige_numpy
+class Piscada(unittest.TestCase):
+    def pontos(self, valores):
+        return list(enumerate(valores))
+
+    def test_pico_isolado_e_achado(self):
+        achados = fantasma.isoladas(self.pontos([100] * 20 + [30000] + [100] * 20), 10)
+        self.assertEqual([(a["t"], a["px"]) for a in achados], [(2.0, 30000)])
+
+    def test_pico_em_meio_a_ruido_alto_nao_conta(self):
+        self.assertEqual(fantasma.isoladas(self.pontos([20000] * 20 + [30000] + [20000] * 20), 10), [])
+
+    def test_pico_pequeno_nao_conta(self):
+        self.assertEqual(fantasma.isoladas(self.pontos([0] * 20 + [5000] + [0] * 20), 10), [])
+
+    def test_quadro_que_pisca_e_medido_contra_os_vizinhos(self):
+        a = np.full((540, 960), 12, np.uint8)
+        b = a.copy()
+        b[100:300, 100:300] = 60
+        self.assertEqual(fantasma.piscou(a, b, a), 200 * 200 * 4)
+        self.assertEqual(fantasma.piscou(a, a, a), 0)
+
+    def test_achados_proximos_viram_um_so(self):
+        juntos = fantasma.juntar_piscadas([{"t": 1.0, "px": 5, "mediana": 1}, {"t": 2.0, "px": 9, "mediana": 0}, {"t": 9.0, "px": 3, "mediana": 0}])
+        self.assertEqual([(g["t0"], g["t1"], g["px"]) for g in juntos], [(1.0, 2.0, 9), (9.0, 9.0, 3)])
+
+    def varrer(self, quadros, primeiro=0):
+        f = fantasma.Fantasmas(10)
+        for k, q in enumerate(quadros, primeiro):
+            f.quadro(k, q, 12)
+        return f.piscadas()
+
+    def test_um_quadro_claro_no_meio_de_quadros_iguais_pisca(self):
+        claro = quadro(60, (100, 100, 400, 400))
+        achados = self.varrer([quadro()] * 20 + [claro] + [quadro()] * 20)
+        self.assertEqual([(a["t0"], a["px"], a["mediana"]) for a in achados], [(2.0, 300 * 300 * 4, 0)])
+
+    def test_um_quadro_escuro_entre_quadros_claros_tambem_pisca(self):
+        claro = quadro(60, (100, 100, 400, 400))
+        self.assertEqual(len(self.varrer([claro] * 20 + [quadro()] + [claro] * 20)), 1)
+
+    def test_quadro_acima_do_nivel_maximo_nao_conta(self):
+        self.assertEqual(self.varrer([quadro()] * 20 + [quadro(150, (100, 100, 400, 400))] + [quadro()] * 20), [])
+
+    def test_salto_de_quadros_zera_a_vizinhanca(self):
+        f = fantasma.Fantasmas(10)
+        claro = quadro(60, (100, 100, 400, 400))
+        for k, q in [(0, quadro()), (1, claro), (5, quadro())]:
+            f.quadro(k, q, 12)
+        self.assertEqual(f.piscadas(), [])
+
+    def test_mudanca_de_cena_nao_pisca(self):
+        self.assertEqual(self.varrer([quadro()] * 20 + [quadro(60, (100, 100, 400, 400))] * 21), [])
+
+    def tres(self, ant, atual, prox):
+        cheio = lambda n: np.full((540, 960), n, np.uint8)
+        return fantasma.piscou(cheio(ant), cheio(atual), cheio(prox))
+
+    def test_limites_de_nivel_da_piscada(self):
+        total = 450 * 960 * 4
+        self.assertEqual(self.tres(12, 14, 12), total)
+        self.assertEqual(self.tres(12, 13, 12), 0)
+        self.assertEqual(self.tres(12, 20, 14), 0)
+        self.assertEqual(self.tres(12, 14, 13), 0)
+        self.assertEqual(self.tres(12, 110, 12), total)
+        self.assertEqual(self.tres(12, 111, 12), 0)
+        self.assertEqual(self.tres(60, 58, 60), total)
+        self.assertEqual(self.tres(60, 59, 60), 0)
+        self.assertEqual(self.tres(110, 60, 110), total)
+        self.assertEqual(self.tres(111, 60, 111), 0)
+
+    def test_pico_no_limite_de_area_e_de_razao(self):
+        self.assertEqual(len(fantasma.isoladas([(20, 10000)], 10)), 1)
+        self.assertEqual(fantasma.isoladas([(20, 9999)], 10), [])
+        self.assertEqual(len(fantasma.isoladas([(20, 11000), (30, 1000)], 10)), 1)
+        self.assertEqual(fantasma.isoladas([(20, 10999), (30, 1000)], 10), [])
+
+    def test_o_pico_maior_a_3_quadros_ou_menos_esconde_o_menor(self):
+        self.assertEqual([a["t"] for a in fantasma.isoladas([(20, 30000), (23, 40000)], 10)], [2.3])
+
+    def test_so_o_que_esta_alem_de_3_quadros_e_ate_15_conta_como_vizinho(self):
+        self.assertEqual(len(fantasma.isoladas([(17, 20000), (20, 30000), (23, 20000)], 10)), 1)
+        self.assertEqual(fantasma.isoladas([(20, 30000), (35, 5000)], 10), [])
+        self.assertEqual(len(fantasma.isoladas([(20, 30000), (36, 5000)], 10)), 1)
+
+    def test_a_mediana_ignora_um_vizinho_isolado_alto(self):
+        achados = fantasma.isoladas([(20, 30000), (10, 0), (11, 0), (30, 50000)], 10)
+        self.assertEqual([(a["t"], a["mediana"]) for a in achados if a["t"] == 2.0], [(2.0, 0)])
+
+    def test_juntar_vale_ate_2_s_e_guarda_a_menor_mediana(self):
+        juntos = fantasma.juntar_piscadas([{"t": 1.0, "px": 5, "mediana": 7}, {"t": 3.0, "px": 9, "mediana": 2}])
+        self.assertEqual([(g["px"], g["mediana"]) for g in juntos], [(9, 2)])

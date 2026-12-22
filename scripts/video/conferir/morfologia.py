@@ -1,6 +1,9 @@
 import cv2
 import numpy as np
 
+THREADS_DO_OPENCV = 2
+cv2.setNumThreads(THREADS_DO_OPENCV)
+
 QUATRO = 4
 OITO = 8
 
@@ -43,6 +46,18 @@ def objetos(mascara, ligacao):
     novo[ordem] = np.arange(1, n)
     estat = estat[np.r_[0, ordem]]
     return novo[rot], [(slice(int(y), int(y + h)), slice(int(x), int(x + w))) for x, y, w, h in estat[1:, :4]]
+
+
+def caixas(mascara, ligacao):
+    n, rot, estat, _ = cv2.connectedComponentsWithStats(bits(mascara), connectivity=ligacao)
+    if n < 2:
+        return []
+    achadas = []
+    for i in range(1, n):
+        x, y, w, h = (int(v) for v in estat[i, :4])
+        primeiro = x + int(np.argmax(rot[y, x:x + w] == i))
+        achadas.append((y, primeiro, slice(y, y + h), slice(x, x + w)))
+    return [(a, b) for _, _, a, b in sorted(achadas, key=lambda t: t[:2])]
 
 
 def lisos(s):

@@ -3,7 +3,9 @@ import re
 ITEM = re.compile(r"^(\d+)\.\s+(.*)$")
 ADENDO = re.compile(r"^[-*]\s+(\d+)\b\s*[(:\-–—]?\s*(.*?)\)?\s*$")
 TITULO = re.compile(r"^#{1,6}\s+(.*)$")
-HORA_NO_INICIO = re.compile(r"^~?\s*(\d+):(\d\d)(?:\s*[–-]\s*~?\s*(\d+):(\d\d))?[\s,:.]*")
+HORA_NO_INICIO = re.compile(r"^~?\s*(\d+):(\d\d(?:\.\d+)?)(?:\s*[–-]\s*~?\s*(\d+):(\d\d(?:\.\d+)?))?[\s,:.]*")
+PREFIXO_EXPORTADO = re.compile(r"^(?:\d+\s*)?\(frame \d+\)\s*·\s*(fix|taste|praise)\s*·\s*", re.I)
+LINHA_DE_APOIO = re.compile(r"^\s+(on \S+\.\w+|spot x |words “|carried from )")
 HORA_NO_MEIO = re.compile(r"(?<![\d:.])(\d{1,2}):([0-5]\d)(?![\d:])")
 CITACAO = re.compile(r"\"([^\"]+)\"|“([^”]+)”")
 DO_TITULO = (("taste", "taste"), ("praise", "praise"), ("liked", "praise"), ("good", "praise"))
@@ -32,6 +34,10 @@ def juntar_adendo(itens, linha):
 def itens_do_markdown(texto):
     itens, tipo = [], "fix"
     for linha in texto.splitlines():
+        if linha.startswith("```"):
+            break
+        if LINHA_DE_APOIO.match(linha):
+            continue
         titulo, item = TITULO.match(linha), ITEM.match(linha)
         if titulo:
             tipo = tipo_do_titulo(titulo.group(1))
@@ -110,13 +116,23 @@ def palavras_citadas(texto, t, palavras):
     return None
 
 
+def tirar_prefixo(nota):
+    primeiro = True
+    while (achou := PREFIXO_EXPORTADO.match(nota["text"])) and nota["text"][achou.end():].strip():
+        if primeiro:
+            nota["kind"] = achou.group(1).lower()
+        primeiro = False
+        nota["text"] = nota["text"][achou.end():].strip()
+
+
 def hora_do_texto(nota):
     inicio = HORA_NO_INICIO.match(nota["text"])
     if inicio:
         nota["text"] = nota["text"][inicio.end():].strip() or nota["text"]
-        nota["t"] = int(inicio.group(1)) * 60 + int(inicio.group(2))
+        nota["t"] = int(inicio.group(1)) * 60 + float(inicio.group(2))
         if inicio.group(3):
-            nota["end"] = int(inicio.group(3)) * 60 + int(inicio.group(4))
+            nota["end"] = int(inicio.group(3)) * 60 + float(inicio.group(4))
+        tirar_prefixo(nota)
         return
     meio = HORA_NO_MEIO.search(nota["text"])
     if meio:

@@ -79,6 +79,15 @@ function salvarRascunho() {
   fecharEditor();
 }
 
+function autoguardar() {
+  if (!rascunho) return;
+  const texto = R.el('editor-texto').value.trim();
+  if (!texto) return;
+  rascunho.id = R.notas.por({ ...rascunho, kind: tipoEscolhido(), text: texto }).id;
+  R.el('apagar').hidden = false;
+  R.el('mover').hidden = false;
+}
+
 function apagarRascunho() {
   if (!rascunho || !rascunho.id) return;
   R.notas.tirar(rascunho.id);
@@ -91,17 +100,20 @@ function moverParaAgora() {
   if (rascunho.end != null && rascunho.end < rascunho.t) rascunho.end = null;
   rascunho.video = R.player.versao();
   mostrarRascunho();
+  autoguardar();
 }
 
 function porCaixa(caixa) {
   rascunho.box = caixa;
   mostrarRascunho();
+  autoguardar();
   R.el('editor-texto').focus();
 }
 
 function porPalavras(palavras) {
   rascunho.words = palavras;
   mostrarRascunho();
+  autoguardar();
   R.el('editor-texto').focus();
 }
 
@@ -122,7 +134,13 @@ function ligarEditor() {
     salvarRascunho();
   });
   R.el('editor-texto').addEventListener('keydown', teclaNoTexto);
-  R.el('editor-texto').addEventListener('input', () => R.el('editor-texto').classList.remove('falta'));
+  R.el('editor-texto').addEventListener('input', () => {
+    R.el('editor-texto').classList.remove('falta');
+    autoguardar();
+  });
+  editor.addEventListener('change', (evento) => {
+    if (evento.target.name === 'tipo') autoguardar();
+  });
   R.el('cancelar').addEventListener('click', fecharEditor);
   R.el('editor-fechar').addEventListener('click', fecharEditor);
   R.el('apagar').addEventListener('click', apagarRascunho);

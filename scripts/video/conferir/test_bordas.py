@@ -28,14 +28,14 @@ class Folgas(unittest.TestCase):
         self.assertEqual(bordas.quieto_ao_redor(fala, 1.5), (0.0, 0.0))
 
     def conferencia(self, trecho, fala):
-        parte = SimpleNamespace(pd=SimpleNamespace(ritmo=SimpleNamespace(pre=0.15, folga=0.30)))
+        parte = SimpleNamespace(pd=SimpleNamespace(ritmo=SimpleNamespace(pre=0.15, folga=0.30, folga_minima=0.08)), trechos=[{}])
         c = SimpleNamespace(parte=parte, rel=Relatorio(), db=lambda: db_com_fala(fala))
         with mock.patch.object(bordas, "trechos_no_video", return_value=[trecho]), mock.patch.object(bordas, "trocas_de_cena", return_value=[]):
             bordas.conferir_bordas(c)
         return c.rel
 
     def trecho(self, t0, t1, emenda="."):
-        return {"num": 1, "cena": 1, "t0": t0, "t1": t1, "emenda": emenda, "internos": [], "continua": False}
+        return {"k": 0, "num": 1, "cena": 1, "t0": t0, "t1": t1, "emenda": emenda, "internos": [], "continua": False}
 
     def test_folgas_certas_passam(self):
         rel = self.conferencia(self.trecho(1.0, 3.0), [(1.2, 2.5), (6.0, 7.0)])
@@ -105,3 +105,38 @@ class Folgas(unittest.TestCase):
         rel = self.conferencia(trecho, [(1.2, 2.5), (6.0, 7.0)])
         self.assertEqual(rel.itens[0]["estado"], "ok")
         self.assertIn("0.02 s de tom de sala", rel.itens[0]["detalhes"][0])
+
+
+@exige_numpy
+class FolgasDoPadrao(unittest.TestCase):
+    def conferencia(self, trecho, fala):
+        from scripts.video.montar import padrao
+
+        parte = SimpleNamespace(pd=padrao.carregar(), trechos=[{}])
+        c = SimpleNamespace(parte=parte, rel=Relatorio(), db=lambda: db_com_fala(fala))
+        with mock.patch.object(bordas, "trechos_no_video", return_value=[trecho]), mock.patch.object(bordas, "trocas_de_cena", return_value=[]):
+            bordas.conferir_bordas(c)
+        return c.rel
+
+    def trecho(self, internos=()):
+        return {"k": 0, "num": 1, "cena": 1, "t0": 1.0, "t1": 3.0, "emenda": ".", "internos": list(internos), "continua": False}
+
+    def test_o_padrao_pede_15_cs_depois_e_10_cs_antes(self):
+        rel = self.conferencia(self.trecho(), [(1.2, 2.5), (6.0, 7.0)])
+        self.assertEqual([i["nome"] for i in rel.itens], ["3 folga de 0.15 s depois da última palavra", "3 folga de 0.10 s antes da primeira palavra"])
+
+    def test_mutante_fim_com_13_cs_passa_e_com_8_cs_reprova(self):
+        self.assertEqual(self.conferencia(self.trecho(), [(1.1, 2.87), (6.0, 7.0)]).itens[0]["estado"], "ok")
+        self.assertEqual(self.conferencia(self.trecho(), [(1.1, 2.92), (6.0, 7.0)]).itens[0]["estado"], "falha")
+
+    def test_mutante_comeco_com_8_cs_passa_e_com_5_cs_reprova(self):
+        self.assertEqual(self.conferencia(self.trecho(), [(1.08, 2.5), (6.0, 7.0)]).itens[1]["estado"], "ok")
+        self.assertEqual(self.conferencia(self.trecho(), [(1.05, 2.5), (6.0, 7.0)]).itens[1]["estado"], "falha")
+
+    def test_mutante_corte_de_pausa_pede_25_cs_de_silencio_com_3_de_tolerancia(self):
+        interno = self.trecho([(2.0, "f")])
+        passa = self.conferencia(interno, [(1.1, 1.88), (2.12, 2.5), (6.0, 7.0)])
+        self.assertEqual(passa.itens[0]["estado"], "ok")
+        falha = self.conferencia(interno, [(1.1, 1.92), (2.1, 2.5), (6.0, 7.0)])
+        self.assertEqual(falha.itens[0]["estado"], "falha")
+        self.assertIn("pedido 0.25 s", falha.itens[0]["detalhes"][0])

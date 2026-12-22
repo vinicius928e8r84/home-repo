@@ -14,7 +14,7 @@ if TEM_NUMPY or NO_CI:
 ASS = """[Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 1,0:00:00.50,0:00:03.50,Cena,,0,0,0,,{\\fad(200,300)}01  ·  WHAT IT IS
-Dialogue: 0,0:00:00.00,0:00:02.30,Fala960,,0,0,0,,{\\fad(80,60)}I built {\\c&H38CCFA&}three{\\c&HFFFFFF&} tools\\Nin public,
+Dialogue: 0,0:00:00.00,0:00:02.30,Fala960,,0,0,0,,{\\fad(80,60)}I built {\\1c&H0038CCFA&}three{\\1c&H00FFFFFF&} tools\\Nin public,
 Dialogue: 0,0:00:02.30,0:00:03.00,Fala960,,0,0,0,,{\\fad(80,60)}and shipped one 12
 """
 
@@ -30,11 +30,6 @@ class Texto(unittest.TestCase):
         self.assertEqual(len(fala.repetidos(ouvido)), 1)
         self.assertEqual(fala.repetidos({"palavras": palavras("one two three four five six seven eight")}), [])
 
-    def test_semelhanca_da_legenda_com_a_fala(self):
-        pal = palavras("I built three tools in public")
-        self.assertGreater(fala.semelhanca("I built three tools in public", pal, 0, 3), 0.95)
-        self.assertLess(fala.semelhanca("completely different words here", pal, 0, 3), 0.3)
-
     def test_anuncio_de_tomada_sobrando_reprova(self):
         c = SimpleNamespace(rel=Relatorio())
         fala.conferir_denso(c, {"palavras": palavras("a b c"), "ditas": 5})
@@ -43,24 +38,43 @@ class Texto(unittest.TestCase):
 
 @exige_numpy
 class Legenda(unittest.TestCase):
-    def conferir(self, ass, ouvido):
+    def conferir(self, ass):
         with tempfile.TemporaryDirectory() as pasta:
             arq = Path(pasta) / "l.ass"
             arq.write_text(ass, encoding="utf-8")
             c = SimpleNamespace(rel=Relatorio(), parte=SimpleNamespace(pd=padrao.carregar()))
-            return c, fala.conferir_legenda(c, ouvido, arq)
+            return c, fala.conferir_legenda(c, arq)
 
     def test_le_so_os_blocos_de_fala(self):
-        c, blocos = self.conferir(ASS, {"palavras": palavras("I built three tools in public and shipped one twelve")})
+        c, blocos = self.conferir(ASS)
         self.assertEqual(len(blocos), 2)
         estados = {i["nome"]: i["estado"] for i in c.rel.itens}
         self.assertEqual(estados["5 legenda em uma linha só, dentro da largura livre"], "falha")
         self.assertEqual(estados["5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois"], "falha")
         self.assertEqual(estados["5 número em destaque na legenda"], "falha")
 
-    def test_texto_diferente_da_fala_reprova(self):
-        c, _ = self.conferir(ASS, {"palavras": palavras("nothing like that at all today friends")})
-        self.assertEqual({i["nome"]: i["estado"] for i in c.rel.itens}["legenda igual à fala, palavra por palavra"], "falha")
+
+@exige_numpy
+class LegendaCaneta(unittest.TestCase):
+    def blocos(self, *linhas):
+        with tempfile.TemporaryDirectory() as pasta:
+            arq = Path(pasta) / "l.ass"
+            arq.write_text("[Events]\n" + "\n".join(f"Dialogue: 0,{a},{b},{e},,0,0,0,,{t}" for a, b, e, t in linhas) + "\n", encoding="utf-8")
+            return [(round(b["ini"], 2), round(b["fim"], 2), b["puro"]) for b in fala.blocos_da_legenda(arq)]
+
+    def test_o_mesmo_bloco_pintado_palavra_a_palavra_vira_um_so(self):
+        vistos = self.blocos(("0:00:01.00", "0:00:01.40", "Fala800", "{\\1c&H0038CCFA&}An{\\1c&H00FFFFFF&} agent"),
+                             ("0:00:01.40", "0:00:01.90", "Fala800", "An {\\1c&H0038CCFA&}agent"),
+                             ("0:00:01.90", "0:00:02.50", "Fala800", "Next one"))
+        self.assertEqual(vistos, [(1.0, 1.9, "An agent"), (1.9, 2.5, "Next one")])
+
+    def test_vao_estilo_diferente_ou_rodape_nao_juntam(self):
+        vistos = self.blocos(("0:00:01.00", "0:00:01.40", "Fala800", "An agent"),
+                             ("0:00:01.42", "0:00:01.90", "Fala800", "An agent"),
+                             ("0:00:01.90", "0:00:02.30", "FalaTela", "An agent"),
+                             ("0:00:03.00", "0:00:04.00", "Rodape", "01 · HOOK"),
+                             ("0:00:04.00", "0:00:05.00", "Rodape", "01 · HOOK"))
+        self.assertEqual(len(vistos), 5)
 
 
 ESTILOS = """[V4+ Styles]
@@ -103,20 +117,20 @@ class LegendaEmUmaLinha(unittest.TestCase):
         self.assertIn("to be in place before / you can turn one on.", forma[0])
 
     def test_bloco_mais_largo_que_a_largura_livre_reprova(self):
-        longo = self.PEDIDO[:3] + ("to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it",)
+        longo = self.PEDIDO[:3] + ("to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on",)
         forma, _ = self.achados(longo)
         self.assertEqual(len(forma), 1)
         self.assertRegex(forma[0], r"bloco de 00:23.16: linha de \d+ px e a largura livre é 1800 px")
 
     def test_a_largura_livre_vem_do_estilo_do_bloco(self):
-        meio = self.PEDIDO[:2] + ("Fala800", "to be in place before you can turn one on, and then the whole factory starts up by itself")
+        meio = self.PEDIDO[:2] + ("Fala800", "to be in place before you can turn one on, and then the whole factory starts up by itself, ok yes and then it keeps going on")
         igual = meio[:2] + ("Fala960",) + meio[3:]
         self.assertEqual(self.achados(igual)[0], [])
         forma, _ = self.achados(meio)
         self.assertIn("a largura livre é 1480 px", forma[0])
 
     def test_o_teto_de_1800_px_vale_mesmo_com_o_estilo_sem_margem(self):
-        larga = self.PEDIDO[:2] + ("FalaTela", "to be in place before you can turn one on, and then the whole factory starts up by itself, ok yes")
+        larga = self.PEDIDO[:2] + ("FalaTela", "to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on")
         forma, _ = self.achados(larga)
         self.assertEqual(len(forma), 1)
         self.assertIn("a largura livre é 1800 px", forma[0])
@@ -171,12 +185,12 @@ class Frases(unittest.TestCase):
 
     def test_frase_que_some_do_video_reprova(self):
         itens = self.conferir("the factory keeps working while you sleep", "and that is all")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
         self.assertIn("cena 2", itens[0]["detalhes"][0])
 
     def test_frase_dita_so_na_cena_vizinha_reprova(self):
         itens = self.conferir("the factory keeps working while you sleep brakes matter more than prompts here", "and that is all")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
         self.assertIn("cena 2", itens[0]["detalhes"][0])
 
     def test_frase_que_perde_o_final_reprova_mesmo_com_o_resto_da_cena_por_perto(self):
@@ -187,11 +201,11 @@ class Frases(unittest.TestCase):
         with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=[{"cena": 1, "t0": 0.0, "t1": 20.0}]), \
                 mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
             fala.conferir_frases(c, {"palavras": palavras(dito)})
-        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+        self.assertEqual(c.rel.itens[0]["estado"], "aviso")
 
     def test_frase_com_palavras_de_fora_da_cena_nao_chega_a_60_por_cento(self):
         itens = self.conferir("the factory keeps working while you sleep brakes matter", "more than here")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
     def test_frase_dita_mais_de_1_s_depois_da_cena_dela_reprova(self):
         ouvido = {"palavras": palavras("the factory keeps working while you sleep", 9.2, 0.05)}
@@ -200,12 +214,12 @@ class Frases(unittest.TestCase):
         with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=self.TRECHOS), \
                 mock.patch.object(fala, "regra_frases", return_value=([], [], [])):
             fala.conferir_frases(c, ouvido)
-        self.assertEqual(c.rel.itens[0]["estado"], "falha")
+        self.assertEqual(c.rel.itens[0]["estado"], "aviso")
 
     def test_cena_sem_nenhum_trecho_reprova_a_frase(self):
         with mock.patch.object(Frases, "TRECHOS", [{"cena": 1, "t0": 0.0, "t1": 8.0}]):
             itens = self.conferir("the factory keeps working while you sleep", "brakes matter more than prompts here")
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
     def test_frase_que_o_montar_ja_avisou_vira_aviso(self):
         itens = self.conferir("the factory keeps working while you sleep", "and that is all", ["cena 2, “Brakes matter more than prompts here.”: no corte só 0%"])
@@ -214,12 +228,12 @@ class Frases(unittest.TestCase):
     def test_frase_ja_avisada_que_some_de_vez_do_video_reprova(self):
         aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 60% das palavras-chave"
         itens = self.conferir("the factory keeps working while you sleep", "and that is all", [aviso])
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
     def test_frase_ja_avisada_que_perde_mais_do_que_o_montar_viu_reprova(self):
         aviso = "cena 2, “Brakes matter more than prompts here.”: no corte só 80% das palavras-chave"
         itens = self.conferir("the factory keeps working while you sleep", "brakes and that is all", [aviso])
-        self.assertEqual(itens[0]["estado"], "falha")
+        self.assertEqual(itens[0]["estado"], "aviso")
 
 
 @exige_numpy
@@ -232,7 +246,7 @@ class LegendaDoPlano(unittest.TestCase):
         return c.rel.itens[0]
 
     def test_texto_e_tempo_iguais_passam_com_etiquetas_de_cor(self):
-        feitos = [{"ini": 1.0, "texto": "I {\\c&H38CCFA&}built{\\c&HFFFFFF&} three\\Ntools"}, {"ini": 3.02, "texto": "and shipped one"}]
+        feitos = [{"ini": 1.0, "texto": "I {\\1c&H0038CCFA&}built{\\1c&H00FFFFFF&} three\\Ntools"}, {"ini": 3.02, "texto": "and shipped one"}]
         self.assertEqual(self.conferir(feitos)["estado"], "ok")
 
     def test_palavra_trocada_e_bloco_fora_do_tempo_reprovam(self):

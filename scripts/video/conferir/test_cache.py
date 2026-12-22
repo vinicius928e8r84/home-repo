@@ -65,7 +65,7 @@ class CacheDasMedidas(unittest.TestCase):
         self.assertTrue((segunda["mudou"] == primeira["mudou"]).all())
 
     def test_arquivo_ilegivel_cai_na_identidade_do_arquivo(self):
-        self.assertEqual(self.cache.identidade_do_audio(self.video), self.quem())
+        self.assertEqual(self.cache.identidade_do_audio(self.video), [*self.quem(), self.cache.resumo_dos_bytes(self.video)])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "precisa de ffmpeg")
     def test_so_o_audio_conta_para_a_chave_da_transcricao(self):

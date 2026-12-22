@@ -22,7 +22,13 @@ class ErroDeTranscricao(Exception):
     pass
 
 
-def carregar_modelo(threads):
+def carregar_modelo(threads, compute_type=COMPUTE_TYPE):
+    from scripts.video import transcricao_pc
+
+    return transcricao_pc.escolher(REPOSITORIO, REVISAO, lambda: carregar_local(threads, compute_type))
+
+
+def carregar_local(threads, compute_type):
     try:
         from faster_whisper import WhisperModel
     except ImportError as erro:
@@ -31,7 +37,7 @@ def carregar_modelo(threads):
         ) from erro
     try:
         return WhisperModel(
-            MODELO, device="cpu", compute_type=COMPUTE_TYPE, cpu_threads=threads, revision=REVISAO, local_files_only=True,
+            MODELO, device="cpu", compute_type=compute_type, cpu_threads=threads, revision=REVISAO, local_files_only=True,
         )
     except (OSError, RuntimeError, ValueError) as erro:
         raise ErroDeTranscricao(

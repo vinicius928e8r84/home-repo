@@ -1,0 +1,198 @@
+{
+ "cena": 12,
+ "tela": "The tldraw map on scene 12, “Next: make it testable” (Alt+→ from scene 11). Or “Só eu” on the last sentence.",
+ "figura": "mapa",
+ "onde": "The map fills the screen; you are in the bottom right corner. The three boxes at the bottom stay empty, with no labels. If you switch to “Só eu” on the last sentence, it is your face full screen.",
+ "antes": "The tldraw map on scene 12 (Alt+→ from scene 11: it is the 2nd page), complete from the kit link, full screen (F11), menus hidden. The word seam is already in the subtitle, and the three empty boxes at the bottom are on screen from the start.",
+ "entre": "Erase what you drew. If you used “Só eu”, go back to the map scene in OBS.",
+ "cobrir": [
+  {
+   "id": "c12-k1",
+   "ponto": "c12-p1",
+   "texto": "Recap: the language and the deletion test"
+  },
+  {
+   "id": "c12-k2",
+   "ponto": "c12-p1",
+   "texto": "Recap: the skill found opportunities, yours too"
+  },
+  {
+   "id": "c12-k3",
+   "ponto": "c12-p2",
+   "texto": "Fewer shallow modules, small tested interfaces"
+  },
+  {
+   "id": "c12-k4",
+   "ponto": "c12-p2",
+   "texto": "Halfway there: next, make it testable"
+  },
+  {
+   "id": "c12-k5",
+   "ponto": "c12-p3",
+   "texto": "DB migration, email, card charge: no real test"
+  },
+  {
+   "id": "c12-k6",
+   "ponto": "c12-p3",
+   "texto": "A seam in front, an adapter behind"
+  }
+ ],
+ "pontos": [
+  {
+   "id": "c12-p1",
+   "titulo": "What we did",
+   "ideia": "In order: the language, the skill on the real repo and the opportunities it found, and the viewer's own opportunities if they followed along.",
+   "rosto": "canto",
+   "ancoras": [
+    "step two",
+    "the language",
+    "run the skill",
+    "opportunities",
+    "what to deepen"
+   ],
+   "faz": "Nothing to press: pieces 1 and 2 are already on the map.",
+   "mostra": "“What it is” and “Improve the codebase”, checked.",
+   "aponta": "Mouse on “Improve the codebase” while you list what we did.",
+   "frases": [
+    {
+     "id": "c12-p1-f1",
+     "linhas": [
+      "So tha{t} *wraps_up",
+      "step *two, / §1 ~an(d)",
+      "*here's wha{t}_i{t} *gave you. ↘ / §2"
+     ]
+    },
+    {
+     "id": "c12-p1-f2",
+     "linhas": [
+      "*Firs(t), ~you learned ~the *l^anguage: /",
+      "*m^odule, ↗ *^in(t)erface, ↗ *deep ~an(d) *sh^allow, ↗",
+      "~an(d) ~the del^etion *test. ↘ /"
+     ]
+    },
+    {
+     "id": "c12-p1-f3",
+     "linhas": [
+      "Then ~you *saw me",
+      "*run ~the skill",
+      "_on my real *r^epo, /",
+      "~an(d) ~you saw",
+      "~the_<y>opport^unities_i{t} *found. ↘ /"
+     ]
+    },
+    {
+     "id": "c12-p1-f4",
+     "linhas": [
+      "~An(d)_if ~you've",
+      "been *f^ollowing_al^ong, /",
+      "~you've *pr^obably *run_i{t}",
+      "_on ~your *own c^odebase",
+      "by *now, ~an(d) seen",
+      "~your own_opport^unities: /",
+      "wha{t} ~to *del^ete, ↗",
+      "~an(d) wha{t} ~to *d^eepen. ↘ //"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c12-p2",
+   "titulo": "How the codebase ends up",
+   "ideia": "Once the agent deletes or deepens them: fewer shallow modules, each with a small interface and tests at it. The agent opens 1 module, not 16 files. Halfway there: next is making it testable.",
+   "rosto": "canto",
+   "ancoras": [
+    "fewer shallow modules",
+    "small interface",
+    "one module, not sixteen files",
+    "halfway there",
+    "making it testable"
+   ],
+   "faz": "Mouse still. Nothing to press: piece 3 is already on the map.",
+   "mostra": "“Make it testable”, in blue.",
+   "aponta": "Nothing: talk to the camera.",
+   "frases": [
+    {
+     "id": "c12-p2-f1",
+     "linhas": [
+      "So *once ~your_<y>^agent",
+      "del^etes_or d^eepens them, /",
+      "~your c^odebase ends_up",
+      "~with *f^ewer sh^allow m^odules, /",
+      "each one ~with_a small",
+      "_^in(t)erface, ~an(d) *tests",
+      "_a{t} tha[t]_^in(t)erface. ↘ //"
+     ]
+    },
+    {
+     "id": "c12-p2-f2",
+     "linhas": [
+      "~An(d) ~the_<y>^agent",
+      "^opens *one m^odule, /",
+      "no{t} *sixt^een files. ↘ //"
+     ]
+    },
+    {
+     "id": "c12-p2-f3",
+     "linhas": [
+      "Tha{t}'s_a *big step, /",
+      "bu{t} we're *only h^alfway there. ↘ /",
+      "~The *nex(t) step_on",
+      "~the map_is",
+      "m^aking_i{t} *t^estable. ↘ // §3"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c12-p3",
+   "titulo": "Next: make it testable",
+   "ideia": "The hook for part 3: some code touches things you can't run in a test (a database migration, an email, a credit card charge). The fix: a seam in front, an adapter behind. Say “seam” slowly.",
+   "rosto": "grande",
+   "rosto_porque": "It is the closing, and the script lets you switch to “Só eu” on the last sentence.",
+   "ancoras": [
+    "database migration",
+    "email",
+    "credit card charge",
+    "from outside",
+    "a seam",
+    "an adapter",
+    "testable"
+   ],
+   "faz": "Nothing to press: the arrow “next” is already on the map. Say seam slowly.",
+   "mostra": "The arrow “next”. With “Só eu”: only you.",
+   "aponta": "Look at the camera on “So next”.",
+   "frases": [
+    {
+     "id": "c12-p3-f1",
+     "linhas": [
+      "Bec^ause *some_of ~your code",
+      "*touches things ~you *can'{t}",
+      "just run_in_a test: /",
+      "~a *d^a[t]abase migr^ation, ↗",
+      "~an_<y>*^email going_out, ↗",
+      "~a *cr^edit card charge. ↘ /"
+     ]
+    },
+    {
+     "id": "c12-p3-f2",
+     "linhas": [
+      "^Even through_a *good",
+      "_^in(t)erface, ~you *can'{t}",
+      "tes{t} tha{t} ~from_*outs^ide. ↘ //"
+     ]
+    },
+    {
+     "id": "c12-p3-f3",
+     "linhas": [
+      "So *nex(t), /",
+      "we pu{t}_a *seam",
+      "_in front_of each one, /",
+      "~an(d)_an_<y>*ad^apter beh^ind_i{t}, /",
+      "~an(d) *^every par{t}_of",
+      "~your c^odebase bec^omes *t^estable. ↘ // §4"
+     ]
+    }
+   ]
+  }
+ ]
+}

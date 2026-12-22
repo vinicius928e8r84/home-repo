@@ -61,6 +61,13 @@ class TesteDoComando(unittest.TestCase):
         os.remove(propria)
         self.assertIn("0 termos", rodar(self.pasta.name, roteiro(DEF), {"termos": []})[1])
 
+    def test_sem_mapa_a_saida_diz_qual_mapa_vale_e_com_mapa_nao_diz(self):
+        saida = rodar(self.pasta.name, roteiro("Hello."), {"termos": []})[1]
+        self.assertIn("sem --mapa: usando o mapa da série de código, ", saida)
+        self.assertIn("parte-1-cena-9.json", saida)
+        padaria = os.path.join("scripts", "video", "dados_de_teste", "roteiro", "padaria-mapa.json")
+        self.assertNotIn("sem --mapa", rodar(self.pasta.name, roteiro("Hello."), {"termos": []}, ("--mapa", padaria))[1])
+
     def test_pelo_comando_do_pacote(self):
         from unittest import mock
 

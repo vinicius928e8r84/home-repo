@@ -52,7 +52,8 @@ def estado(pr):
 
 def resumir_pr(pr):
     return dict(number=pr["number"], branch=pr["headRefName"], head=pr["headRefOid"], title=pr.get("title", ""),
-                state=pr["state"], estado=estado(pr))
+                state=pr["state"], estado=estado(pr), freios=any(c.get("name") == "Freios" and c.get("conclusion") == "SUCCESS"
+                                                              for c in pr.get("statusCheckRollup") or []))
 
 
 def buscar(repo_path):
@@ -74,9 +75,22 @@ def listar(repo_path, estado_pedido, limite):
     return json.loads(saida.stdout)
 
 
+def viva(repo, numero):
+    caminho = os.path.expanduser(crew.load("repos.json").get(repo, {}).get("path", ""))
+    if not caminho or not numero or not os.path.isdir(caminho):
+        return None
+    try:
+        saida = subprocess.run(["gh", "pr", "view", str(numero), "--json", "state,headRefOid"], cwd=caminho, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=30, check=False)
+        dados = json.loads(saida.stdout) if saida.returncode == 0 else {}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    return dict(state=dados["state"], head=dados["headRefOid"]) if "state" in dados and "headRefOid" in dados else None
+
+
 def repos_abertos():
     abertos = {}
-    for m in crew.workers():
+    for m in crew.workers(True):
         caminho = clone_local(m)
         if caminho:
             abertos[m["repo"]] = caminho
@@ -144,7 +158,7 @@ def tem_revisor(revisores, repo, numero):
 def avisar(achados):
     nomes, revisores = autores(), revisando()
     for repo, pr in achados:
-        if pr["estado"] == "espera revisão" and tem_revisor(revisores, repo, pr["number"]):
+        if pr["estado"] == "espera revisão" and not pr.get("conserto") and tem_revisor(revisores, repo, pr["number"]):
             continue
         quem = nomes.get((repo, pr["branch"]), "PR #%d" % pr["number"])
         crew.emit(AVISAM[pr["estado"]], quem, repo=repo, number=pr["number"], head=pr["head"], title=pr["title"])
@@ -156,8 +170,11 @@ def refresh():
         return
     prs, erros = ler_repos(anterior)
     lidos = [repo for repo in prs if repo not in erros]
+    automaticas = crew.module("crew_revisor_auto").abrir(prs, lidos, anterior)
+    if automaticas is None:
+        return
     if anterior:
-        avisar(novidades(anterior, prs))
+        avisar((repo, pr) for repo, pr in novidades(anterior, prs) if chave(repo, pr) not in automaticas)
     dados = dict(t=crew.time.time(), at=crew.now(), prs=prs, visto=lembrar(anterior, prs), lidos=lidos, erros=erros)
     crew.write_text(arquivo(), json.dumps(dados, ensure_ascii=False))
 

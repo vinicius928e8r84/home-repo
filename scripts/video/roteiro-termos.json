@@ -14,6 +14,7 @@
   {"termo": "seam", "formas": ["seam", "seams"]},
   {"termo": "deletion test", "formas": ["deletion test"]}
  ],
+ "homofonos": {"claude": ["cloud"], "repo": ["ripple"], "lavish": ["leverage"]},
  "partes": [
   "part one", "part two", "part three", "part 1", "part 2", "part 3", "first part", "second part", "last part",
   "next part", "previous part", "this series", "the series", "next video", "previous video", "next episode",

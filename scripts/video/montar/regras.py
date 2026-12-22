@@ -1,10 +1,12 @@
 from scripts.video.montar.aceleracao import regra_aceleracao, texto_da_aceleracao
 from scripts.video.montar.base import dizer, mmss
+from scripts.video.montar.fala_final import regras_da_fala, texto_da_fala, total_da_fala
 from scripts.video.montar.cauda import regra_cauda, texto_da_cauda
+from scripts.video.montar import frases_prontas
 from scripts.video.montar.frases import regra_frases
 from scripts.video.montar.parado import regra_parado
 from scripts.video.montar.pecas import regra_pecas
-from scripts.video.montar.plano import emenda_solta, plano
+from scripts.video.montar.plano import emenda_solta, piso_da_folga, plano
 from scripts.video.montar.ritmo import regra_ritmo, texto_do_ritmo
 from scripts.video.montar.telas import regra_telas
 
@@ -54,13 +56,15 @@ def _avaliar_folga(P, t, m, medidas):
         return "**emenda no meio da frase**", {"viol": f"{quem}: a lista corta no meio da frase (emenda `,`), {fl:+.2f} s em relação ao fim da última palavra; {como}; não há fim de frase onde pôr a folga"}
     if m["colada"]:
         return "**fala colada**", {"viol": f"{quem}: ele continua falando sem pausa depois do fim da lista; não há silêncio onde pôr a folga"}
-    if fu < folga - 0.005:
+    pedida = folga if t.get("folga") is None else float(t["folga"])
+    piso = piso_da_folga(P, t)
+    if fu < piso - 0.005:
         return f"**só {fu:.2f} s**", {"viol": f"{quem}: só há {fu:.2f} s depois da última palavra (borda fixa)"}
-    if "tom" in ult and ult["gravado"] - 0.02 < folga - 0.005:
+    if "tom" in ult and ult["gravado"] - 0.02 < pedida - 0.005:
         g = ult["tom"] - m["fim_som"]
         return f"tom de sala (gravados {g:.2f} s)", {"sala": f"{quem}: a gravação só tem {ult['gravado']:.2f} s de silêncio depois da última palavra (a fala seguinte começa em {mmss(m['som_depois'])}); "
                                                      f"ficam {g:.2f} s da gravação e o resto da folga, até {fu:.2f} s, é tom de sala do próprio original"}
-    if fl < folga - 0.005:
+    if fl < pedida - 0.005:
         return "borda estendida", {"aviso": f"{quem}: a lista terminava {fl:.2f} s depois da última palavra; a borda foi estendida de {mmss(t['fim'])} para {mmss(usado)} (folga {fu:.2f} s), na mesma tomada"}
     return "", {}
 
@@ -68,7 +72,7 @@ def _avaliar_folga(P, t, m, medidas):
 def regra_folga(P):
     segs, _ = plano(P)
     fps = P.pd.quadro.fps
-    achados = {"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": []}
+    achados = {"viol": [], "aviso": [], "sala": [], "curto": [], "recorte": [], "ajuste": [], "dono": []}
     linhas = list(CABECA_FOLGA)
     for t in P.trechos:
         m = P.medida(t)
@@ -77,6 +81,10 @@ def regra_folga(P):
         fl, fu = t["fim"] - m["fim_som"], usado - m["fim_som"]
         antes, curto = _comeco_curto(P, t, m, meus[0])
         nota, achado = _avaliar_folga(P, t, m, (fl, fu, usado, meus[-1]))
+        if "fim_ajuste" in meus[-1]:
+            achados["ajuste"].append(f"{_quem(P, t)}: a pausa medida passaria de {meus[-1]['fim_ajuste'][0]:.2f} s (alvo {float(t['folga'] if t.get('folga') is not None else P.pd.ritmo.folga):.2f} s); o fim perdeu um quadro e ficou em {fu:.2f} s")
+        if t.get("folga") is not None:
+            achados["dono"].append(f"{_quem(P, t)}: folga de {float(t['folga']):.2f} s pedida na lista, mantida; pausa medida {fu:.2f} s")
         if curto:
             achados["curto"].append(curto)
         for tipo, texto in achado.items():
@@ -84,7 +92,7 @@ def regra_folga(P):
         if t["emenda"] == "," and emenda_solta(P, t) and t["i"] + 1 < len(P.trechos):
             nota = (nota + "; " if nota else "") + "emenda entre tentativas, com folga"
         linhas.append(f"| {t['i'] + 1} | {t['cena']} | `{P.fontes[t['fonte']].video.name[6:-4]}` | {antes} | {mmss(m['fim_som'])} | {mmss(t['fim'])} ({fl:+.2f}) | {mmss(usado)} ({fu:+.2f}) | {nota} |")
-    return achados, linhas, len([p for p in segs if p["fim"] == "f"])
+    return achados, linhas, len([p for p in segs if p["fim"][:1] == "f"])
 
 
 def _texto_das_regras(P, achados):
@@ -107,6 +115,8 @@ def _texto_das_regras(P, achados):
     txt += [f"- VIOLAÇÃO: {x}" for x in v3] or ["Nenhuma violação."]
     txt += [""] + [f"- Recorte por dentro do take: {x}" for x in a3_["recorte"]]
     txt += [""] + [f"- Folga completada com tom de sala: {x}" for x in s3]
+    txt += [""] + [f"- Folga ajustada pelo montar: {x}" for x in a3_.get("ajuste", [])]
+    txt += [""] + [f"- Folga escolhida pelo dono na lista (intacta): {x}" for x in a3_.get("dono", [])]
     txt += [""] + [f"- Começo curto: {x}" for x in c3]
     txt += [""] + [f"- Corrigido: {x}" for x in a3] + ["", *l3, ""]
     return txt
@@ -132,14 +142,16 @@ def _texto_das_pecas(achado):
 
 def regras(P):
     achados = (regra_telas(P), regra_frases(P), regra_folga(P))
-    parado, pecas, acel = regra_parado(P), regra_pecas(P), regra_aceleracao(P)
+    parado, pecas, acel, fala = regra_parado(P), regra_pecas(P), regra_aceleracao(P), regras_da_fala(P)
     ritmo, cauda = regra_ritmo(P), regra_cauda(P)
-    txt = _texto_das_regras(P, achados) + _texto_do_parado(P, parado) + _texto_das_pecas(pecas) + texto_da_aceleracao(acel) + texto_do_ritmo(ritmo) + texto_da_cauda(cauda)
+    txt = _texto_das_regras(P, achados) + _texto_do_parado(P, parado) + _texto_das_pecas(pecas) + texto_da_aceleracao(acel) + texto_do_ritmo(ritmo) + texto_da_cauda(cauda) + texto_da_fala(fala)
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "regras.md").write_text("\n".join(txt), encoding="utf-8")
     (v1, _), (v2, a2, _), (a3_, _, _) = achados
+    frases_prontas.guardar(P, a2)
     v3, a3, s3, c3 = (a3_[k] for k in ("viol", "aviso", "sala", "curto"))
     dizer(f"regras: regra 1 (telas) {len(v1)} violacoes; regra 2 (frases) {len(v2)} violacoes e {len(a2)} frases sem gravacao; "
-          f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(a3_['recorte'])} recortes por dentro, {len(c3)} comecos curtos e {len(a3)} bordas estendidas "
-          f"; regra 4 (tela parada sem o dono) {len(parado[0])} violacoes; regra 5 (ritmo das pecas) {len(pecas[0])} violacoes; regra 6 (aceleracao por trecho) {len(acel[0])} violacoes; regra 7 (palavras por minuto) {len(ritmo[0])} violacoes; regra 8 (ultima palavra inteira) {len(cauda[0])} violacoes -> {P.trab / 'regras.md'}")
-    return len(v1) + len(v2) + len(v3) + len(parado[0]) + len(pecas[0]) + len(acel[0]) + len(ritmo[0]) + len(cauda[0])
+          f"regra 3 (folga) {len(v3)} violacoes, {len(s3)} folgas completadas com tom de sala, {len(a3_['recorte'])} recortes por dentro, {len(c3)} comecos curtos e {len(a3)} bordas estendidas, {len(a3_.get('ajuste', []))} folgas ajustadas pelo montar e {len(a3_.get('dono', []))} folgas escolhidas pelo dono na lista "
+          f"; regra 4 (tela parada sem o dono) {len(parado[0])} violacoes; regra 5 (ritmo das pecas) {len(pecas[0])} violacoes; regra 6 (aceleracao por trecho) {len(acel[0])} violacoes; regra 7 (palavras por minuto) {len(ritmo[0])} violacoes; regra 8 (ultima palavra inteira) {len(cauda[0])} violacoes; "
+          f"regras 9 a 13 (fala final) {total_da_fala(fala)} violacoes ({', '.join(f'{k} {len(v[0] if isinstance(v, tuple) else v)}' for k, v in fala.items())}) -> {P.trab / 'regras.md'}")
+    return len(v1) + len(v2) + len(v3) + len(parado[0]) + len(pecas[0]) + len(acel[0]) + len(ritmo[0]) + len(cauda[0]) + total_da_fala(fala)

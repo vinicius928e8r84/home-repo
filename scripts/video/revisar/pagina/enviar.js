@@ -7,6 +7,10 @@ function caixaDoEnvio(caixa) {
   return caixa ? { x: caixa[0], y: caixa[1], w: caixa[2], h: caixa[3] } : null;
 }
 
+function arquivoDoEnvio(nota) {
+  return nota.video === 'old' && R.dados.antes ? R.dados.antes.arquivo : R.dados.arquivo;
+}
+
 function notaDoEnvio(nota, numero) {
   return {
     n: numero,
@@ -17,7 +21,12 @@ function notaDoEnvio(nota, numero) {
     text: nota.text,
     box: caixaDoEnvio(nota.box),
     words: nota.words,
-    video: nota.video === 'old' && R.dados.antes ? R.dados.antes.arquivo : R.dados.arquivo,
+    video: arquivoDoEnvio(nota),
+    from: nota.de || null,
+    was: nota.antes == null ? null : nota.antes,
+    source: nota.ia ? 'IA' : null,
+    type: nota.tipo || null,
+    origin: nota.origem || null,
   };
 }
 
@@ -32,6 +41,8 @@ function linhaDoEnvio(nota) {
   if (nota.box) extras.push('spot x ' + nota.box.x + ', y ' + nota.box.y + ', w ' + nota.box.w + ', h ' + nota.box.h);
   if (nota.words) extras.push('words “' + nota.words.text + '” (' + R.hora(nota.words.start) + '–' + R.hora(nota.words.end) + ')');
   if (nota.video !== R.dados.arquivo) extras.push('on ' + nota.video);
+  if (nota.from) extras.push('carried from ' + nota.from + (nota.was == null ? '' : ' (was ' + R.hora(nota.was) + ' there)') + ', kept as still wrong');
+  if (nota.source) extras.push('IA note, confirmed by the owner');
   const topo = nota.n + '. ' + horaDoEnvio(nota) + ' · ' + nota.kind.toUpperCase() + ' · ' + nota.text;
   return extras.length ? topo + '\n   ' + extras.join(' · ') : topo;
 }
@@ -41,7 +52,7 @@ function contagemDoEnvio(notas) {
 }
 
 function montarEnvio() {
-  const notas = R.notas.todas().map((nota, i) => notaDoEnvio(nota, i + 1));
+  const notas = R.notas.contam().map((nota, i) => notaDoEnvio(nota, i + 1));
   const pacote = { video: R.dados.arquivo, old: R.dados.antes ? R.dados.antes.arquivo : null, fps: R.dados.video.fps, notes: notas };
   const resumo = R.dados.item + ': sent (' + notas.length + ' notes: ' + contagemDoEnvio(notas) + ')';
   const markdown = ['# Review notes · ' + R.dados.arquivo, '', ...notas.map(linhaDoEnvio)].join('\n');
@@ -52,7 +63,7 @@ function montarEnvio() {
 function pedidoDoEnvio(envio) {
   return 'The owner reviewed ' + R.dados.arquivo + ' and sent ' + envio.pacote.notes.length +
     ' notes. Each note has the time, frame, kind (fix, taste, praise), an optional spot on the frame (fractions of width and height) and optional words. ' +
-    'Act on every note and account for every note number before reporting.\n\n' + envio.texto;
+    'First save them: python -m scripts.video revisar ' + R.dados.arquivo + ' --guardar. Then act on every note and account for every note number before reporting.\n\n' + envio.texto;
 }
 
 function mandarAoLavish(envio) {
@@ -80,6 +91,7 @@ function enviarNotas() {
   const estado = R.el('estado-envio');
   estado.textContent = foi ? 'Sent to the agent: ' + envio.pacote.notes.length + ' notes. The same text is below.' : 'Lavish is not connected here. Copy the text below and paste it to the agent.';
   estado.classList.toggle('ok', foi);
+  R.avisar('enviado', foi);
 }
 
 async function copiarTexto() {

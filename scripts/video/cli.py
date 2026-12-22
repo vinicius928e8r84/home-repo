@@ -6,12 +6,15 @@ import sys
 from scripts.video import (
     candidatas,
     candidatas_entrada,
+    cobertura,
     comentarios,
     decisao,
     folhas,
     folhas_imagem,
     inventario,
+    log_etapas,
     medir,
+    mudou,
     portao,
     pronto,
     prosodia_texto,
@@ -19,6 +22,7 @@ from scripts.video import (
     registro,
     rodadas,
     roteiro_trava,
+    sessoes_uso,
     voz,
     voz_congelar,
 )
@@ -26,16 +30,21 @@ from scripts.video.conferir import uso as conferir_uso
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
 from scripts.video.observa import uso as observar_uso
+from scripts.video.revisar import entrega as entrega_uso
+from scripts.video.revisar import neon as neon_uso
 from scripts.video.revisar import uso as revisar_uso
 
 USO = "python -m scripts.video"
-DO_LACO = {"comentarios": comentarios, "decisao": decisao, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
+DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "neon": neon_uso, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "rodadas": rodadas}
 AJUDA_DO_LACO = {
+    "mudou": "janelas de vídeo e áudio que mudaram de A.mp4 para B.mp4, no tempo de B (mudou --help)",
     "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
     "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
     "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
     "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",
     "rodadas": "rodadas e minutos de leitura do roteiro por parte (rodadas --help)",
+    "entregar": "confere que a versão nova tem a página revisar certa antes de ir ao dono (entregar --help)",
+    "neon": "revisão do Neon (agy): o vídeo inteiro, ou só os trechos mudados ±2 s (neon --help)",
     "revisar": "página de revisão do vídeo no Lavish: notas no segundo, no quadro e na fala exatos (revisar --help)",
 }
 
@@ -54,15 +63,23 @@ def construir_parser():
     inv = comandos.add_parser("inventario", help="lista os originais sf-v3 (1920x1080) de uma pasta de gravação, com duração, resolução e sha256")
     inv.add_argument("pasta", help="pasta da gravação: uma subpasta por sessão")
     inv.add_argument("--saida", help="grava o inventário neste arquivo (originais.json da parte)")
+    inv.add_argument("--cena", type=int, help="confere se cada frase do kit desta cena tem peça na tabela de --pecas")
+    inv.add_argument("--pecas", help="tabela de peças (pecas.json) da cena")
     inv.add_argument("--copia", help="pasta onde está a cópia; confere tamanho e sha256 de cada arquivo")
     mon = comandos.add_parser("montar", help="monta uma parte do vídeo a partir da lista de cortes", description=USO_DE_MONTAR,
                               formatter_class=argparse.RawDescriptionHelpFormatter)
     mon.add_argument("parte", help="lista de cortes da parte (JSON), por exemplo partes/parte-1.json")
-    mon.add_argument("etapa", choices=COMANDOS_DE_MONTAR, metavar="comando")
+    mon.add_argument("etapa", nargs="?", choices=COMANDOS_DE_MONTAR, metavar="comando")
     mon.add_argument("extras", nargs="*", help="amostra: A B (segundos da saída); folha: [arquivo] [passo]")
     mon.add_argument("--raiz", default=".", help="pasta de trabalho com partes/, trabalho/ e folhas/ (padrão: a atual)")
     mon.add_argument("--padrao", default=None, help="JSON com valores que trocam os do padrao.json (só as chaves a trocar)")
+    mon.add_argument("--quantos", action="store_true", help="com o comando video: diz quantos clipes seriam refeitos e não renderiza nada")
+    mon.add_argument("--rascunho", action="store_true", help="prévia leve para revisão: 720p, x264 veryfast crf20, em <parte>-rascunho.mp4; o final de entrega continua 1080p slow crf14")
+    mon.add_argument("--sem-pre-voo", metavar="MOTIVO", default=None, help="pula o pré-voo (checagens da lista antes de video/tudo); o motivo vai para trabalho/<parte>/pre-voo.log")
+    mon.add_argument("--o-que-muda", action="store_true", help="sem comando: lista os clipes e blocos que seriam refeitos e por qual campo da chave; só lê, não renderiza")
     mon.add_argument("--seguir", action="store_true", help="monta mesmo com violação das regras do dono")
+    mon.add_argument("--depois-conferir", dest="depois_conferir", action="store_true", default=True, help="com tudo: ao gravar o mp4 final, dispara sozinho o conferir (do repo principal) e o Neon, e avisa o chief (padrão)")
+    mon.add_argument("--sem-depois-conferir", dest="depois_conferir", action="store_false", help="com tudo: não dispara o conferir e o Neon depois do render")
     med = comandos.add_parser("medir", help="mede a fala de um trecho (ppm, recomeços, pausas, ênfase, gramática)")
     med.add_argument("arquivos", nargs="+", help="gravação(ões); com várias, as medidas somam os tempos de fala")
     med.add_argument("--faixa", type=int, default=1, help="faixa de áudio da voz (padrão 1: 0:a:1 do sf-v3)")
@@ -80,12 +97,14 @@ def construir_parser():
     cand.add_argument("--soltas", help="roteiro/aprovado.json: as falas de soltas entram na lista, e candidatas acha as tentativas delas como as das frases do roteiro")
     cand.add_argument("--arquivo", help="nome do original de onde vêm as palavras, para o registro")
     cand.add_argument("--saida", help="grava o resultado neste arquivo JSON (candidatas.json da parte)")
+    sessoes_uso.adicionar_trava(cand)
     fol = comandos.add_parser("folhas", help="uma folha de comparação por frase, com quadros e medidas de cada tentativa")
     fol.add_argument("candidatas", help="o candidatas.json (o de candidatas ou o antigo da parte 1)")
     fol.add_argument("palavras", help="a mesma transcrição por palavra que deu as tentativas")
     fol.add_argument("--video", required=True, help="a cópia leve (480p) da gravação, de onde saem os quadros")
     fol.add_argument("--pasta", required=True, help="pasta das folhas; recebe cNN-f01.jpg e folhas.json")
     fol.add_argument("--parte", help="pasta da parte: grava uma linha candidata de cada tentativa no registro")
+    sessoes_uso.adicionar(comandos)
     conferir_uso.adicionar(comandos)
     observar_uso.adicionar(comandos)
     comandos.add_parser("voz", help="confere o roteiro e o mapa de fala da parte (voz --help)", add_help=False)
@@ -130,7 +149,10 @@ def comando_inventario(args):
     if args.saida:
         inventario.escrever(resultado, args.saida)
     escrever(inventario.resumo(resultado), sys.stdout)
-    return 1 if inventario.tem_problema(resultado) else 0
+    sem_peca = cobertura.sem_peca_na_tabela(args.cena, args.pecas) if args.pecas and args.cena else []
+    for linha in sem_peca:
+        escrever(linha, sys.stderr)
+    return 1 if sem_peca or inventario.tem_problema(resultado) else 0
 
 
 def ler_mapa_de_prosodia(caminho):
@@ -147,7 +169,7 @@ def comando_montar(args):
     from scripts.video.montar.base import ErroDeMontagem
     from scripts.video.montar.comando import montar
     try:
-        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "padrao": args.padrao})
+        return montar(args.parte, args.etapa, args.extras, {"raiz": args.raiz, "seguir": args.seguir, "quantos": args.quantos, "o_que_muda": args.o_que_muda, "sem_pre_voo": args.sem_pre_voo, "padrao": args.padrao, "rascunho": args.rascunho, "depois": args.depois_conferir})
     except ErroDeMontagem as erro:
         escrever(str(erro), sys.stderr)
         return 1
@@ -195,6 +217,10 @@ def comando_candidatas(args):
         escrever(f"o arquivo {ausentes[0]} não existe", sys.stderr)
         return 2
     try:
+        recusa = sessoes_uso.recusa(args, args.roteiro)
+        if recusa:
+            escrever(recusa, sys.stderr)
+            return 2
         frases = candidatas_entrada.ler_roteiro(args.roteiro)
         frases = candidatas_entrada.juntar_soltas(frases, args.soltas) if args.soltas else frases
         palavras = candidatas_entrada.ler_palavras(args.palavras)
@@ -232,15 +258,23 @@ COMANDOS = {
     "registrar": comando_registrar, "inventario": comando_inventario, "medir": comando_medir,
     "candidatas": comando_candidatas, "folhas": comando_folhas, "montar": comando_montar, "conferir": comando_conferir,
     "observar": comando_observar,
+    "inventario-pc": lambda args: sessoes_uso.comando(args, escrever),
 }
 
 
 def main(argv):
+    with log_etapas.medindo(argv):
+        return executar(argv)
+
+
+def executar(argv):
     os.nice(19)
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
     if argv[:1] and argv[0] in DO_LACO:
         return DO_LACO[argv[0]].main(argv[1:])
+    if argv[:1] == ["checar"]:
+        return cobertura.main(argv[1:])
     if argv[:1] == ["pronto"]:
         return pronto.main(argv[1:])
     if argv[:1] == ["roteiro"]:

@@ -8,7 +8,7 @@ from scripts.test_crew import CrewCase
 from scripts.test_crew_compactacao import janelas_do_pi
 from scripts import test_crew_remote
 
-SONNET = "claude-bridge/claude-sonnet-5-5"
+SONNET = "claude-bridge/claude-sonnet-5-6"
 FORA_DO_ROTEAMENTO = "outro/modelo-de-400k"
 JANELA_PEQUENA = "outro/modelo-de-128k"
 
@@ -86,7 +86,7 @@ class SpawnRemoto(unittest.TestCase):
         self.settings = self.base.vps + "/.local/share/crew/pi-agent/settings.json"
 
     def spawn(self, *extra):
-        resultado, _ = self.base.crew("spawn", "home-repo", "toy", "--request", "x", "--done", "y", "--start-timeout", "20", *extra)
+        resultado, _ = self.base.crew("spawn", "home-repo", "toy", "--request", "x", "--done", "y", "--triagem", "fazer: teste", "--start-timeout", "20", *extra)
         self.assertTrue(resultado["ok"], resultado)
         return resultado
 
@@ -129,7 +129,7 @@ class SpawnRemoto(unittest.TestCase):
         self.assertEqual(self.ler(), "{")
 
     def test_dry_run_nao_toca_no_host(self):
-        resultado, _ = self.base.crew("spawn", "home-repo", "toy", "--request", "x", "--done", "y", "--dry-run")
+        resultado, _ = self.base.crew("spawn", "home-repo", "toy", "--request", "x", "--done", "y", "--triagem", "fazer: teste", "--dry-run")
         self.assertTrue(resultado["dry_run"])
         self.assertFalse(os.path.exists(self.settings))
 

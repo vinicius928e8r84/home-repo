@@ -95,9 +95,12 @@
     }
     p.frases.forEach((frase, k) => {
       if (k) d.append(" ");
-      const f = d.appendChild(no("span", "frase"));
+      let f = d.appendChild(no("span", "frase"));
       frase.linhas.forEach((itens, j) => {
-        if (j && !comecaLigada(itens)) f.append(" ");
+        if (frase.cortes.includes(j)) {
+          d.append(" ");
+          f = d.appendChild(no("span", "frase"));
+        } else if (j && !comecaLigada(itens)) f.append(" ");
         const l = f.appendChild(M.linha(itens));
         passos.push({ no: l, frase: f, ponto: d, n, rosto: p.rosto, s: frase.segundos[j] });
       });

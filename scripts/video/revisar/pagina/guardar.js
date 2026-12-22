@@ -6,6 +6,8 @@ var CAIXAS = 80;
 var ESPERA_MS = 250;
 var ESPERAS = 20;
 
+var enviado = false;
+
 function armazem() {
   try {
     const local = globalThis.localStorage;
@@ -50,8 +52,8 @@ function estadoDe(texto) {
   }
 }
 
-function guardar(notas) {
-  const texto = JSON.stringify({ chave: R.dados.chave, notas });
+function persistir(notas) {
+  const texto = JSON.stringify({ chave: R.dados.chave, notas, enviado });
   const local = armazem();
   let onde = '';
   try {
@@ -64,6 +66,24 @@ function guardar(notas) {
   }
   if (escreverNaGuarda(texto) && !onde) onde = R.temLavish() ? 'Saved in this Lavish tab' : '';
   R.avisar('salvo', onde || 'Not saved: copy the notes before closing');
+}
+
+function guardar(notas) {
+  enviado = false;
+  persistir(notas);
+}
+
+function marcarEnviado(foi) {
+  enviado = Boolean(foi);
+  persistir(R.notas.todas());
+}
+
+function lembrar(estado) {
+  enviado = Boolean(estado && estado.enviado);
+}
+
+function naoEnviadas() {
+  return enviado ? 0 : R.notas.contam().length;
 }
 
 function lerGuardado() {
@@ -84,4 +104,4 @@ function esperarRestauro(quandoVier) {
   globalThis.setTimeout(olhar, ESPERA_MS);
 }
 
-R.guarda = { preparar: prepararGuarda, guardar, ler: lerGuardado, esperarRestauro };
+R.guarda = { preparar: prepararGuarda, guardar, ler: lerGuardado, esperarRestauro, marcarEnviado, lembrar, naoEnviadas };

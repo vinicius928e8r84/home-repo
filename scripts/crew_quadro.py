@@ -196,4 +196,6 @@ def registrar(sub):
                        "with its state, next step and who it waits for, the avulsas Tarefas, running, ready to review, quota and machines; `board` is its old name")
     s.add_argument("--frente", help="only the Quadro of this Frente, as its issue (e.g. #26 or home-repo#26)")
     s.add_argument("--json", action="store_true", help="machine-readable instead of text")
+    s.add_argument("--tudo", action="store_true", help="show every item and the full questions instead of the five-item summary")
+    s.add_argument("--arquivo", action="store_true", help="only what the Mesa moved to its one-line archive: asks of workers closed over 3 days ago and old panels closed without a report")
     s.set_defaults(fn=lambda a: crew.cmd_mesa(a))
