@@ -52,7 +52,8 @@ def estado(pr):
 
 def resumir_pr(pr):
     return dict(number=pr["number"], branch=pr["headRefName"], head=pr["headRefOid"], title=pr.get("title", ""),
-                state=pr["state"], estado=estado(pr))
+                state=pr["state"], estado=estado(pr), freios=any(c.get("name") == "Freios" and c.get("conclusion") == "SUCCESS"
+                                                              for c in pr.get("statusCheckRollup") or []))
 
 
 def buscar(repo_path):
@@ -157,7 +158,7 @@ def tem_revisor(revisores, repo, numero):
 def avisar(achados):
     nomes, revisores = autores(), revisando()
     for repo, pr in achados:
-        if pr["estado"] == "espera revisão" and tem_revisor(revisores, repo, pr["number"]):
+        if pr["estado"] == "espera revisão" and not pr.get("conserto") and tem_revisor(revisores, repo, pr["number"]):
             continue
         quem = nomes.get((repo, pr["branch"]), "PR #%d" % pr["number"])
         crew.emit(AVISAM[pr["estado"]], quem, repo=repo, number=pr["number"], head=pr["head"], title=pr["title"])
@@ -169,8 +170,11 @@ def refresh():
         return
     prs, erros = ler_repos(anterior)
     lidos = [repo for repo in prs if repo not in erros]
+    automaticas = crew.module("crew_revisor_auto").abrir(prs, lidos, anterior)
+    if automaticas is None:
+        return
     if anterior:
-        avisar(novidades(anterior, prs))
+        avisar((repo, pr) for repo, pr in novidades(anterior, prs) if chave(repo, pr) not in automaticas)
     dados = dict(t=crew.time.time(), at=crew.now(), prs=prs, visto=lembrar(anterior, prs), lidos=lidos, erros=erros)
     crew.write_text(arquivo(), json.dumps(dados, ensure_ascii=False))
 
