@@ -86,9 +86,11 @@ class Relatorio(unittest.TestCase):
                                      _limites=mock.Mock(return_value=[(0, 300)]), _chave=mock.Mock(return_value="k1"), _clipe_de=mock.Mock(return_value=(Path("mapa-0123456789abcdef.mp4"), None, "compor")),
                                      com_selo=mock.Mock(return_value=Path("mapa-0123456789abcdef-22222222.mp4")), _etapa=mock.Mock(return_value="em dia"), e_de_mapa=mock.Mock(return_value=False)):
                 saida = io.StringIO()
-                with contextlib.redirect_stdout(saida):
+                with contextlib.redirect_stdout(saida), mock.patch.object(om, "camadas_dos_blocos") as camadas:
                     om.o_que_muda(P)
             self.assertEqual(sorted(trab.rglob("*")), antes)
+            camadas.assert_called_once()
+            self.assertIs(camadas.call_args.args[-1], False)
         texto = saida.getvalue()
         self.assertIn("clipes: 1 de 1 seriam refeitos", texto)
         self.assertIn(f"1 por {om.SELO}", texto)

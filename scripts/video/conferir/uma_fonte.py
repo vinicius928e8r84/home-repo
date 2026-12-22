@@ -14,7 +14,7 @@ USO = "python -m scripts.video.conferir.uma_fonte PARTE.json"
 
 
 def cena_do_astra(cena):
-    return FONTE_DO_ASTRA in str((cena.get("mapa") or {}).get("arquivo", "")).lower()
+    return bool(cena.get("camada")) or FONTE_DO_ASTRA in str((cena.get("mapa") or {}).get("arquivo", "")).lower()
 
 
 def cenas_do_astra(cfg):
@@ -42,6 +42,8 @@ def motions_sobre_o_astra(cfg, astra):
 def imagem_do_astra_da_cena(cobertura, cena):
     if cobertura.get("do_mapa"):
         return True
+    if not cena.get("mapa"):
+        return False
     pasta = Path(str(cena["mapa"]["arquivo"])).parent
     return pasta in Path(str(cobertura["imagem"])).parents
 

@@ -31,6 +31,8 @@ def _cobertura(P, c, contexto):
         raise ErroDeMontagem(f"mapa em tela cheia: o trecho {n} (ate_trecho) nao esta no corte")
     b = b if n is None else fim_trecho[n]
     do_mapa = bool(c.get("do_mapa"))
+    if do_mapa and P.cenas[c["cena"]].get("camada"):
+        raise ErroDeMontagem(f"mapa em tela cheia: do_mapa nao vale na cena {c['cena']}, que tem a camada do Astra (o mapa pronto nao existe nela); tire o do_mapa ou a camada")
     if do_mapa:
         pronto = P.cenas[c["cena"]].get("mapa")
         if not pronto:
