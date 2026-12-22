@@ -6,8 +6,9 @@ import time
 import uuid
 from dataclasses import dataclass
 
-from scripts.video.conferir import janelas, paralelo_exec, paralelo_plano
+from scripts.video.conferir import cortes, janelas, paralelo_exec, paralelo_plano
 from scripts.video.conferir.base import ErroDeConferencia
+from scripts.video.conferir.contexto import Conferencia
 from scripts.video.conferir.medicao import RelatorioMedido
 
 PEDACOS_DA_VARREDURA = 4
@@ -92,6 +93,16 @@ def rodar_jobs(jobs, sessao, pasta, argumentos):
     return feitos, medidas
 
 
+def preparar_plano(op, jobs, cache):
+    if not op.parte or op.experimentais:
+        return
+    if sum(cortes.usa_plano(j.fase, j.so) for j in jobs) < 2:
+        return
+    parte = Conferencia._parte(op)
+    parte.pasta_do_cache = cache
+    cortes.plano_da_parte(parte)
+
+
 def conferir(video, op, args, sessao):
     querem = tuple(g for g in sessao.ordem if g in (op.so or sessao.ordem))
     jobs = paralelo_plano.planejar(querem)
@@ -100,6 +111,7 @@ def conferir(video, op, args, sessao):
     inicio = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="conferir-") as pasta:
         cache = op.cache or os.path.join(pasta, "cache")
+        preparar_plano(op, jobs, cache)
         feitos, medidas = rodar_jobs(jobs, sessao, pasta, lambda job: argumentos_do_job(job, args, cache))
         itens = {nome: ler_itens(h) for nome, h in feitos.items()}
         medicoes = medidas_dos_jobs(feitos)
