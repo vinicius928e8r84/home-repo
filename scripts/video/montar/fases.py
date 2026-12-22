@@ -125,6 +125,8 @@ def _instalar():
     compor.Base.quadro = _base_quadro(compor.Base.quadro)
     dono.tirar_cursor = _medindo("cursor", dono.tirar_cursor)
     dono.mascara = _medindo("mascara", dono.mascara)
+    dono.silhueta = _medindo("mascara", dono.silhueta)
+    dono._mascara_cheia = _medindo("mascara", dono._mascara_cheia)
     dono.Dono.camada = _camada(dono.Dono.camada)
     motion_video.Pintor.camadas = _medindo("pintor", motion_video.Pintor.camadas)
     motion_video.Leitor.fechar = _fechando("pintor", motion_video.Leitor.fechar, lambda s: s.proc)
