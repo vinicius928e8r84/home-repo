@@ -1,4 +1,5 @@
 import hashlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -73,6 +74,7 @@ class UmaCamadaPorCena(unittest.TestCase):
         self.assertEqual(len({chave(), chave(camada=Path("a.mp4"), camada_de=0), chave(camada=Path("b.mp4"), camada_de=0), chave(camada=Path("a.mp4"), camada_de=30)}), 4)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "sem ffmpeg")
 class QuadrosIguaisComODeUmBlocoSo(unittest.TestCase):
 
     def _entradas(self, d):
