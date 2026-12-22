@@ -1,0 +1,9 @@
+{
+ "nota": "Uma versão por linha: notas_em é a hora em que as notas do dono chegaram (o arquivo de feedback ou a anotação do chief), pronta_em a hora em que a versão seguinte ficou à vista do dono, e cadeia os workers do caminho crítico, na ordem. observar ciclo lê o resto do events.jsonl.",
+ "versoes": [
+  {"versao": "v2 → v3", "notas_em": "2026-12-16T15:30:00+01:00", "pronta_em": "2026-12-16T21:29:00+01:00", "cadeia": ["home-edicao-p1v3", "home-edicao-p1v3b"]},
+  {"versao": "v3 → v4", "notas_em": "2026-12-16T22:57:00+01:00", "pronta_em": "2026-12-18T03:27:00+01:00", "cadeia": ["home-achados-p1v3", "home-edicao-p1v4", "home-edicao-p1v4b", "home-rev270"]},
+  {"versao": "v4 → v5", "notas_em": "2026-12-18T06:20:00+01:00", "pronta_em": "2026-12-18T18:30:00+01:00", "cadeia": ["home-mapas-p1", "home-rev276", "home-fix276"]},
+  {"versao": "v5 → v6", "notas_em": "2026-12-18T18:34:00+01:00", "pronta_em": null, "cadeia": ["home-retro-v5", "home-retro-v5b", "home-rev287", "home-fix287"]}
+ ]
+}
