@@ -56,6 +56,18 @@ class SilhuetaDoDono(unittest.TestCase):
         self.assertIsNone(usada)
         self.assertEqual(int(np.asarray(masc).max()), 0)
 
+    def test_folga_de_cima_sobe_a_caixa_sem_passar_do_quadro(self):
+        from scripts.video.montar import dono
+        m = _m(silhueta_folga_cima=40, silhueta_folga_lado=0)
+        self.assertEqual(dono.caixa_da_silhueta([100, 300, 500, 1000], m, 640), [100, 260, 500, 1000])
+        self.assertEqual(dono.caixa_da_silhueta([100, 10, 500, 1000], m, 640), [100, 0, 500, 1000])
+
+    def test_folga_de_lado_alarga_a_caixa_sem_sair_do_quadro(self):
+        from scripts.video.montar import dono
+        m = _m(silhueta_folga_cima=0, silhueta_folga_lado=100)
+        self.assertEqual(dono.caixa_da_silhueta([150, 300, 500, 1000], m, 640), [50, 300, 600, 1000])
+        self.assertEqual(dono.caixa_da_silhueta([30, 300, 560, 1000], m, 640), [0, 300, 640, 1000])
+
     def test_mutante_sem_fechar_buracos_o_furo_aparece(self):
         from scripts.video.montar import dono
         import numpy as np

@@ -70,6 +70,11 @@ def mascara_da_silhueta(rec, caixa, m, anterior):
     return Image.fromarray(cheia).filter(ImageFilter.GaussianBlur(m.pena * 0.6)), s
 
 
+def caixa_da_silhueta(caixa, m, largura):
+    x0, y0, x1, y1 = caixa
+    return [max(0, x0 - m.silhueta_folga_lado), max(0, y0 - m.silhueta_folga_cima), min(largura, x1 + m.silhueta_folga_lado), y1]
+
+
 class Dono:
     def __init__(self, pd, placa, caixa, zoom, so_a_silhueta=False):
         self.so_a_silhueta, self.ultima = so_a_silhueta and pd.mapa.silhueta, None

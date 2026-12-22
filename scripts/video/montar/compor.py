@@ -7,7 +7,7 @@ from PIL import Image
 
 from scripts.video.montar import chave_relativa
 from scripts.video.montar.base import FF, sem_perda
-from scripts.video.montar.dono import Dono
+from scripts.video.montar.dono import Dono, caixa_da_silhueta
 from scripts.video.montar.fundo import no_fundo
 from scripts.video.montar.geo import geo_do, pintar_de
 from scripts.video.montar.imagem import DE_RGB, abrir_rgb, fechar_rgb, ler_rgb
@@ -128,7 +128,9 @@ def _quadros(P, p, pecas):
 def gravar_mapa(P, p, destino_arq):
     t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
     g = _geo(P, t)
-    dono = Dono(P.pd, placa(P, t), g["dono"], p["zoom"] if g["zoom_ok"] else 1.0, so_a_silhueta=bool(_mapa_da_cena(P, p))) if g["dono"] else None
+    com_mapa = bool(_mapa_da_cena(P, p))
+    caixa = caixa_da_silhueta(g["dono"], P.pd.mapa, P.pd.quadro.largura) if g["dono"] and com_mapa and P.pd.mapa.silhueta else g["dono"]
+    dono = Dono(P.pd, placa(P, t), caixa, p["zoom"] if g["zoom_ok"] else 1.0, so_a_silhueta=com_mapa) if g["dono"] else None
     base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
