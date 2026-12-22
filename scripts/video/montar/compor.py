@@ -208,7 +208,7 @@ def gravar_mapa(P, p, destino_arq):
     com_mapa = bool(_mapa_da_cena(P, p))
     caixa = caixa_da_silhueta(g["dono"], P.pd.mapa, P.pd.quadro.largura) if g["dono"] and com_mapa and P.pd.mapa.silhueta else g["dono"]
     apagar = ((), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
-    dono = Dono(P.pd, (placa(P, t), caixa), p["zoom"] if g["zoom_ok"] else 1.0, apagar, so_a_silhueta=com_mapa) if g["dono"] else None
+    dono = Dono(P.pd, (placa(P, t), caixa), p["zoom"] if g["zoom_ok"] else 1.0, apagar).sobre_mapa(com_mapa) if g["dono"] else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
     masc = _codificador_da_mascara(P, mascara_do_clipe(p["arq"])) if _com_camada(P, p) else None

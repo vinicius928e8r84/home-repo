@@ -119,9 +119,13 @@ def caixa_da_silhueta(caixa, m, largura):
 
 
 class Dono:
-    def __init__(self, pd, ref, zoom, apagar=((), ()), so_a_silhueta=False):
+    def sobre_mapa(self, com_mapa):
+        self.so_a_silhueta = com_mapa and self.m.silhueta
+        return self
+
+    def __init__(self, pd, ref, zoom, apagar=((), ())):
         placa, caixa = ref
-        self.so_a_silhueta, self.ultima = so_a_silhueta and pd.mapa.silhueta, None
+        self.so_a_silhueta, self.ultima = False, None
         self.m, q = pd.mapa, pd.quadro
         self.sem_ui, self.sem_aviso = apagar
         self.r = rx0, ry0, rx1, ry1 = regiao(caixa, self.m.alcance, q)

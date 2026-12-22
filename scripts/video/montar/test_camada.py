@@ -167,7 +167,7 @@ class MascaraDoDono(unittest.TestCase):
         P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(largura=260, altura=260), mapa=m))
         quadro = np.full((260, 260, 3), 11, np.uint8)
         quadro[80:220, 70:170] = 120
-        dono = Dono(P.pd, (quadro, [20, 20, 220, 220]), 1.0, so_a_silhueta=True)
+        dono = Dono(P.pd, (quadro, [20, 20, 220, 220]), 1.0).sobre_mapa(True)
         sobre, mascara = compor._dono_e_mascara(P, dono, quadro, True)
         arr = np.frombuffer(mascara, np.uint8).reshape(260, 260)
         self.assertEqual(sobre[1].getpixel((0, 0)), 255)

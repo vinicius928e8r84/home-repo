@@ -31,10 +31,10 @@ class LegendaNaoAtravessaCena(unittest.TestCase):
         from scripts.video.montar import legenda
         P = _P([1, 2])
         grupos = [_palavras([0])[:1], [dict(_palavras([1, 1])[1], k=1)]]
-        self.assertIsNone(legenda._par_que_cabe(P, grupos, 0, lambda _: 10 ** 6, SimpleNamespace()))
+        self.assertIsNone(legenda._par_que_cabe(P, grupos, 0, lambda _: 10 ** 6))
         P = _P([1, 1])
         with mock.patch.object(legenda, "largura", return_value=1):
-            self.assertEqual(legenda._par_que_cabe(P, grupos, 0, lambda _: 10 ** 6, SimpleNamespace()), 0)
+            self.assertEqual(legenda._par_que_cabe(P, grupos, 0, lambda _: 10 ** 6), 0)
 
 
 if __name__ == "__main__":
