@@ -253,6 +253,26 @@ class ChiefTest(Base):
         self.assertNotIn("segredo", texto)
 
 
+    def sessao_do_chief(self, linhas):
+        os.environ["CREW_CHIEF_CWD"] = os.path.join(self.home, "chief")
+        self.addCleanup(os.environ.pop, "CREW_CHIEF_CWD")
+        gravar(os.path.join(self.pi, "sessions", crew_sessao.pasta_da_sessao(os.environ["CREW_CHIEF_CWD"]), "a.jsonl"), linhas)
+
+    def test_valor_de_uso_nao_numerico_conta_zero_e_nao_aparece_no_erro(self):
+        ruim = linha("message", 5, message=dict(role="assistant", usage=dict(input="SEGREDO", output=True, cacheRead=None, cacheWrite=7)))
+        self.sessao_do_chief([pedido(10), ruim, resposta(1, (1, 2, 3, 4))])
+        _, texto = self.metricas_cmd(chief=True)
+        self.assertEqual(texto.splitlines()[1].split()[1:6], ["1", "1", "2", "3", "11"])
+        self.assertNotIn("SEGREDO", texto)
+
+    def test_le_linha_a_linha_sem_guardar_a_mensagem(self):
+        self.sessao_do_chief([pedido(10), resposta(5, (1, 2, 3, 4))])
+        (_, _, guardado), = list(self.metricas.turnos_do_arquivo(os.path.join(self.pi, "sessions", crew_sessao.pasta_da_sessao(os.environ["CREW_CHIEF_CWD"]), "a.jsonl")))[1:]
+        self.assertEqual(guardado, dict(entrada=1, saida=2, cache_lido=3, cache_escrito=4))
+        self.assertNotIn("message", json.dumps(guardado))
+        self.assertIn("dia (UTC)", self.metricas_cmd(chief=True)[1])
+
+
 class HostTest(Base):
     def test_worker_da_vps_e_medido_la_e_a_linha_chega_aqui(self):
         vps = os.path.join(self.tmp, "vps", "home")

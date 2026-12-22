@@ -194,25 +194,46 @@ def sessoes_do_chief():
     return sorted(os.path.join(pasta, nome) for nome in os.listdir(pasta) if nome.endswith(".jsonl")) if os.path.isdir(pasta) else []
 
 
-def chief_por_dia(caminhos, desde=None):
+def numero(valor):
+    return int(valor) if isinstance(valor, (int, float)) and not isinstance(valor, bool) else 0
+
+
+def turnos_do_arquivo(caminho):
     medida = crew.module("crew_medida")
-    eventos = [(medida.instante(e.get("timestamp")), e) for caminho in caminhos for e in medida.entradas_de(caminho) if medida.papel_de(e) in medida.DO_TURNO]
+    try:
+        with open(caminho, encoding="utf-8", errors="replace") as f:
+            for bruta in f:
+                try:
+                    entrada = json.loads(bruta)
+                except ValueError:
+                    continue
+                papel = medida.papel_de(entrada) if isinstance(entrada, dict) else None
+                quando = medida.instante(entrada.get("timestamp")) if papel in medida.DO_TURNO else None
+                if quando:
+                    uso = entrada["message"].get("usage")
+                    uso = uso if papel == "assistant" and isinstance(uso, dict) else {}
+                    yield quando, papel, {nome: numero(uso.get(campo)) for nome, campo in medida.TOKENS}
+    except OSError:
+        return
+
+
+def chief_por_dia(caminhos, desde=None):
+    turnos = sorted((par for caminho in caminhos for par in turnos_do_arquivo(caminho)), key=lambda par: par[0])
     dias, anterior = {}, None
-    for quando, entrada in sorted((par for par in eventos if par[0]), key=lambda par: par[0]):
+    for quando, papel, tokens in turnos:
         if anterior and quando - anterior[0] > datetime.timedelta(minutes=BURACO_MINUTOS):
             dias.setdefault(anterior[1], dict(CHIEF_ZERO))["buracos"] += 1
         dia = quando.astimezone(datetime.timezone.utc).strftime("%Y-%m-%d")
         anterior = (quando, dia)
         soma = dias.setdefault(dia, dict(CHIEF_ZERO))
-        if medida.papel_de(entrada) == "user":
-            soma["turnos"] += 1
-        elif medida.papel_de(entrada) == "assistant":
-            medida.somar_tokens(soma, entrada["message"])
+        soma["turnos"] += papel == "user"
+        for nome, valor in tokens.items():
+            soma[nome] += valor
     return {dia: soma for dia, soma in sorted(dias.items()) if not desde or dia >= desde}
 
 
 def tabela_do_chief(dias):
-    titulos = ["dia", "turnos", "entrada", "saída", "cache lido", "cache escrito", "buracos>%dmin" % BURACO_MINUTOS]
+    titulos = ["dia (UTC)", "turnos", "entrada", "saída", "cache lido", "cache escrito", "buracos>%dmin" % BURACO_MINUTOS]
     corpo = [[dia] + [str(soma[c]) for c in CHIEF_ZERO] for dia, soma in dias.items()]
     largura = [max(len(fila[i]) for fila in [titulos] + corpo) for i in range(len(titulos))]
     return "\n".join("  ".join(v.rjust(largura[i]) for i, v in enumerate(fila)) for fila in [titulos] + corpo)
