@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 from types import SimpleNamespace
@@ -27,7 +28,7 @@ def protegido(funcao):
                     crew.emit("revisao_auto", "vigia", resultado=motivo)
                     AVISADOS.add(motivo)
                 except Exception as falha:
-                    print(motivo, falha, flush=True)
+                    logging.error("Revisão automática: %s; falha ao avisar: %s", motivo, falha)
             return set()
     return executar
 
