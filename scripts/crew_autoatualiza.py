@@ -9,7 +9,7 @@ import time
 Fail = None
 crew = None
 
-INTERVALO = 300
+INTERVALO = 60
 ETIQUETA = "precisa-atualizar"
 EVENTO = "pr_conflito"
 CAMPOS = "number,headRefName,headRefOid,isCrossRepository,mergeStateStatus"

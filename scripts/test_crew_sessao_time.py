@@ -173,6 +173,7 @@ class UnidadeDaVps(unittest.TestCase):
         with open(self.unidades + "/time-herdr.service", encoding="utf-8") as f:
             unidade = f.read()
         self.assertIn("Environment=HERDR_SESSION=time\n", unidade)
+        self.assertIn("\nOOMPolicy=continue\n", unidade)
         self.assertIn("/crew/bin/crew-herdr-run %s/herdr time\n" % self.bin, unidade)
         self.assertIn("systemctl --user enable time-herdr.service", chamadas)
         self.assertIn("systemctl --user start time-herdr.service", chamadas)
