@@ -126,6 +126,18 @@ class PedidoDaMaquina(Repasse):
         self.watch()
         return local["id"]
 
+    def test_close_repassado_so_fecha_a_pergunta_espelhada_com_merge(self):
+        self.pedir()
+        self.pedir("dono")
+        for mesclado in (False, True):
+            self.resposta = dict(ok=True, worker="pc-job", merged=mesclado)
+            self.na_vps_rodar("close", name="pc-job", force=not mesclado)
+            with self.na_vps():
+                ds = self.crew.decisions()
+            self.assertEqual(ds["D1"]["status"], "open")
+            self.assertEqual(ds["P1"]["status"], "closed" if mesclado else "open")
+        self.assertIn("PR mesclada", ds["P1"]["reason"])
+
     def test_pergunta_de_worker_do_pc_chega_ao_chief_e_a_resposta_volta_ao_pc(self):
         local = self.pedir()
         avisos = " ".join(self.vigia_da_vps())

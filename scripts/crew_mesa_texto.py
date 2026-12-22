@@ -175,10 +175,8 @@ def texto(a, frentes):
         return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
     tudo = getattr(a, "tudo", False)
-    dono = crew.module("crew_dono").linhas(decisoes)
+    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""]
     perguntas = crew.module("crew_conversa").questions_lines(abertas, tudo)
-    out += dono if tudo else resumir(dono, max(5, len(decisoes)))
-    out += [crew.module("logins").linha(), ""]
     out += perguntas if tudo else resumir(perguntas)
     out += linhas_das_decisoes(decisoes)
     blocos = crew.module("crew_quadro").linhas_das_frentes(*frentes) + linhas_dos_workers(grupos)

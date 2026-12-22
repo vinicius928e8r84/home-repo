@@ -33,10 +33,9 @@ class IdsDeChamadasSimultaneas(DonoCase):
         ids = self.rodar_juntos(lambda i: ["dono", "add", "item %d" % i])
         self.assertEqual(len(set(ids)), JUNTOS)
         self.assertEqual(sorted(self.ids_gravados("dono.jsonl")), sorted(ids))
-        self.assertIn("mais 5 (crew.py mesa --tudo)", self.secao())
-        completa = subprocess.check_output([sys.executable, "-I", CREW, "mesa", "--tudo"], text=True, encoding="utf-8")
+        secao = self.secao()
         for i in range(JUNTOS):
-            self.assertIn("item %d." % i, completa)
+            self.assertIn("item %d." % i, secao)
         self.assertEqual(sorted("L%d" % n for n in range(1, JUNTOS + 1)), sorted(ids))
 
 
