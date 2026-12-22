@@ -1,10 +1,13 @@
+import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 from scripts.video.conferir import etiqueta as conf_etiqueta, fala as conf_fala
-from scripts.video.montar import ass, palavra, pular, rodape, rota, selo
+from scripts.video.montar import ass, palavra, pre_voo, pular, rodape, rota, selo
 from scripts.video.montar.legenda_largura import margens
 from scripts.video.montar.padrao import carregar
 
@@ -53,7 +56,7 @@ class TesteEstiloNovo(unittest.TestCase):
         self.assertTrue(any("What it isn't" in e for e in ev1))
         self.assertTrue(any("\\an5\\pos(146,908)" in e and "}2" in e for e in ev1))
         ev_muitos = rota.eventos(P, 30.0, ("12", "Final"), (11, 12))
-        self.assertTrue(any("\\an5\\pos(" in e and "}12" in e for e in ev_muitos))
+        self.assertTrue(any("\\an5\\pos(513,908)" in e and "}12" in e for e in ev_muitos))
 
     def test_sem_modo_novo_igual_a_hoje(self):
         P = _parte()
@@ -90,6 +93,65 @@ class TesteEstiloNovo(unittest.TestCase):
             b_sem = {**b, "marcas": [(1.03, "take", False), (1.3, "2", False), (1.6, "now", False)]}
             arq.write_text("[Events]\n" + "\n".join(palavra.eventos(P, b_sem, 960)) + "\n", encoding="utf-8")
             self.assertEqual(len(conf_fala.falas_e_destaques(arq, P.pd.legenda.cor_forte)[1]), 1)
+
+    def test_destaque_do_mapa_reconhece_modo_palavra(self):
+        P = _parte(legenda_modo="palavra")
+        b = {"ini": 1.0, "fim": 2.8, "tela": "camera", "puro": "when you decide",
+             "marcas": [(1.03, "when", False), (1.3, "you", False), (1.6, "decide", True)]}
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "legendas.ass"
+            arq.write_text("[Events]\n" + "\n".join(palavra.eventos(P, b, 960)) + "\n", encoding="utf-8")
+            blocos = conf_fala.blocos_da_legenda(arq)
+        ouvido = {"frases": [{"frase": "when you decide", "inicio": 1.0, "fim": 2.8}]}
+        mapa = [{"frase": "when you decide", "forte": ["decide"]}]
+        self.assertEqual(conf_fala.destaque_do_mapa(SimpleNamespace(parte=P), ouvido, blocos, mapa), [])
+        mapa_sem = [{"frase": "when you decide", "forte": ["when"]}]
+        self.assertEqual(len(conf_fala.destaque_do_mapa(SimpleNamespace(parte=P), ouvido, blocos, mapa_sem)), 1)
+        P_antigo = _parte(legenda_modo="caneta")
+        self.assertEqual(len(conf_fala.destaque_do_mapa(SimpleNamespace(parte=P_antigo), ouvido, blocos, mapa)), 1)
+
+    def test_pre_final_passa_cor_forte_do_modo_palavra(self):
+        P = _parte(legenda_modo="palavra")
+        b = {"ini": 1.0, "fim": 2.8, "tela": "camera", "puro": "take 2 now",
+             "marcas": [(1.03, "take", False), (1.3, "2", True), (1.6, "now", False)]}
+        with tempfile.TemporaryDirectory() as d:
+            P.trab = Path(d)
+            (P.trab / "legendas.ass").write_text("[Events]\n" + "\n".join(palavra.eventos(P, b, 960)) + "\n", encoding="utf-8")
+            pre_voo.pre_final(P)
+            avisos = json.loads((P.trab / "pre-final.json").read_text(encoding="utf-8"))
+        self.assertEqual(avisos["número sem destaque"], [])
+
+    def test_rota_tem_minimo_proprio_sem_afrouxar_assinatura(self):
+        P = _parte(etiqueta_modo="rota")
+        min_rota = conf_etiqueta._como_medir(P.pd.etiqueta)[3]
+        P_ass = _parte(etiqueta_modo="assinatura")
+        min_ass = conf_etiqueta._como_medir(P_ass.pd.etiqueta)[3]
+        self.assertEqual(min_ass, conf_etiqueta.LIMITES["imagem"]["assinatura_minima"])
+        self.assertLess(min_rota, min_ass)
+        self.assertGreater(min_rota, 0)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "sem ffmpeg")
+    def test_rota_sinal_no_render_real(self):
+        P = _parte(etiqueta_modo="rota")
+        _, caixa, rgb, minimo, _ = conf_etiqueta._como_medir(P.pd.etiqueta)
+        casos = [((0, 8), "01"), ((0, 1), "01"), ((7, 8), "08"), ((11, 12), "12"), (None, "01")]
+        cab = ass.CABECALHO.format(largura=1920, altura=1080, estilos="\n".join(ass._estilos(P)))
+        for lugar, num in casos:
+            with tempfile.TemporaryDirectory() as d:
+                arq = Path(d) / "t.ass"
+                ev = rota.eventos(P, 0.0, (num, "What it is"), lugar) if lugar else []
+                arq.write_text(cab + "\n".join(ev) + "\n", encoding="utf-8")
+                vid = Path(d) / "v.mp4"
+                subprocess.run(
+                    ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x111111:s=1920x1080:d=3:r=10",
+                     "-vf", f"ass={arq}", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(vid)],
+                    check=True,
+                )
+                f = conf_etiqueta.fracao_roxa(vid, 2.0, caixa, rgb)
+                if lugar:
+                    self.assertGreaterEqual(f, minimo, f"lugar {lugar}: {f:.4%} < {minimo:.4%}")
+                else:
+                    self.assertLess(f, minimo, f"sem selo passou: {f:.4%} >= {minimo:.4%}")
 
 
 if __name__ == "__main__":

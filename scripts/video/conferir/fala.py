@@ -132,6 +132,11 @@ def blocos_da_legenda(caminho):
     return saida
 
 
+def cor_forte_do_modo(parte):
+    lg = getattr(getattr(parte, "pd", None), "legenda", None)
+    return lg.cor_forte if lg is not None and getattr(lg, "modo", "") == "palavra" else None
+
+
 def _marcados(texto, cor_forte=None):
     if not cor_forte:
         return {t for d in DESTAQUE.findall(texto) for t in tokens(d)}
@@ -153,8 +158,7 @@ def falas_e_destaques(caminho, cor_forte=None):
 def conferir_legenda(c, caminho):
     lim = LIMITES["fala"]
     pd = c.parte.pd
-    cor = pd.legenda.cor_forte if getattr(pd.legenda, "modo", "") == "palavra" else None
-    blocos, destaque = falas_e_destaques(caminho, cor)
+    blocos, destaque = falas_e_destaques(caminho, cor_forte_do_modo(c.parte))
     forma = forma_dos_blocos(blocos, margens_dos_estilos(caminho), pd)
     c.rel.trava("estilo", "5 legenda em uma linha só, dentro da largura livre", forma, f"{len(blocos)} blocos, todos em uma linha e dentro da largura livre")
     c.rel.trava("estilo", "5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois", tempo_dos_blocos(blocos), f"{len(blocos)} blocos, nenhum abaixo de {lim['legenda_piso_sem_pausa_s']} s e nenhum abaixo de {lim['legenda_bloco_minimo_s']} s com pausa depois")
@@ -175,11 +179,12 @@ def legenda_do_plano(c, blocos):
 
 
 def destaque_do_mapa(c, ouvido, blocos, mapa):
+    cor = cor_forte_do_modo(getattr(c, "parte", None))
     falta = []
     for fr in ouvido["frases"]:
         entrada = next((e for e in mapa if e.get("frase") == fr["frase"]), None)
         if not entrada or not entrada.get("forte"):
             continue
-        marcados = {t for b in blocos if b["ini"] < fr["fim"] and b["fim"] > fr["inicio"] for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
+        marcados = {t for b in blocos if b["ini"] < fr["fim"] and b["fim"] > fr["inicio"] for t in _marcados(b["texto"], cor)}
         falta += [f"“{fr['frase']}”: a palavra forte “{f}” sem destaque na legenda" for f in entrada["forte"] if not set(tokens(f)) & marcados]
     return falta

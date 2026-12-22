@@ -51,9 +51,9 @@ def pre_final(P):
     except Exception as erro:
         avisos["som não medido"] = [str(erro)]
     try:
-        from scripts.video.conferir.fala import falas_e_destaques
+        from scripts.video.conferir.fala import cor_forte_do_modo, falas_e_destaques
 
-        _, avisos["número sem destaque"] = falas_e_destaques(P.trab / "legendas.ass")
+        _, avisos["número sem destaque"] = falas_e_destaques(P.trab / "legendas.ass", cor_forte_do_modo(P))
     except Exception as erro:
         avisos["legenda não medida"] = [str(erro)]
     try:
