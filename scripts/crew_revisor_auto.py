@@ -7,6 +7,7 @@ from types import SimpleNamespace
 crew = Fail = None
 REPO = "home-repo"
 NEON = "agy/gemini-4-neon-medium"
+AUTORES = ("astra", "claude", "helium")
 TETO = 2
 AVISADOS = set()
 
@@ -109,7 +110,7 @@ def abrir(prs, lidos, anterior):
         pr["desde"] = antes.get("desde", agora) if antes.get("head") == pr["head"] else agora
         autor = autores.get(pr["branch"], {})
         modelo = autor.get("model", "").lower()
-        if pr["estado"] != "espera revisão" or not pr["freios"] or not ("astra" in modelo or "claude" in modelo):
+        if pr["estado"] != "espera revisão" or not pr["freios"] or not any(a in modelo for a in AUTORES):
             continue
         entrada = livro.get(f"{slug.lower()}#{pr['number']}", {})
         if entrada.get("worker"):
