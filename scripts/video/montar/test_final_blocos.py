@@ -114,13 +114,21 @@ class Montagem(unittest.TestCase):
             (P.trab / "som.wav").write_bytes(b"x")
             for p in segs:
                 p["arq"] = P.trab / "c.mp4"
-            for _ in range(2):
+            padrao = P.pd.codificacao.fios_final
+            for fios in (8, padrao):
+                P.pd.codificacao.fios_final = fios
                 fb.final_por_blocos(P, segs, total, P.trab / "f.mp4")
             blocos = [c.args[0] for c in roda.call_args_list if "-an" in c.args[0]]
         self.assertEqual(len(blocos), 2)
         self.assertIn("-frames:v", blocos[0])
         self.assertEqual(blocos[0][blocos[0].index("-frames:v") + 1], "60")
 
+
+    def test_oito_nucleos_dividem_dois_blocos_se_couberem_na_memoria(self):
+        c = _com_cenas(1).pd.codificacao
+        self.assertEqual(c.fios_final, 4)
+        for livre, esperado in ((4096, 2), (4095, 1)):
+            self.assertEqual(fb.quantos_clipes(c.fios_final, c.memoria_clipe_mb, nucleos=8, livre_mb=livre), esperado)
 
     def test_blocos_novos_codificam_juntos_e_o_aac_so_refaz_quando_o_som_muda(self):
         P = _com_cenas(1, 2, 3)
