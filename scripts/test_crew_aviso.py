@@ -12,12 +12,34 @@ PANE = "w3:p3"
 HARNESS = """
 const [file, inbox, lines, throwing, wait, folder, session, volta] = process.argv.slice(1);
 const fs = await import("node:fs");
+const scenario = process.argv[11];
+let first = true;
+if (scenario === "read") {
+  const read = fs.readFileSync;
+  fs.default.readFileSync = (path, ...args) => {
+    if (path === inbox && first) { first = false; throw new Error("EACCES"); }
+    return read(path, ...args);
+  };
+}
+if (scenario === "crash") {
+  const child = await import("node:child_process");
+  const run = child.execFile;
+  child.default.execFile = (file, args, opts) => run(file, args, opts, (error, output) => {
+    if (error) throw error;
+    console.log(JSON.stringify({ output }));
+    process.exit(0);
+  });
+}
+(await import("node:module")).syncBuiltinESMExports();
 const handlers = {};
 const sent = [];
 const users = [];
 const pi = {
   on: (name, fn) => { handlers[name] = fn; },
-  sendMessage: async (message, options) => { if (throwing === "1") throw new Error("busy"); sent.push([message, options]); },
+  sendMessage: async (message, options) => {
+    if (throwing === "1" || (scenario === "retry" && first)) { first = false; throw new Error("busy"); }
+    sent.push([message, options]);
+  },
   sendUserMessage: async (text, options) => { users.push([text, options]); },
 };
 const { default: extension } = await import(new URL("file:///" + file.replace(/\\\\/g, "/")).href);
@@ -58,7 +80,7 @@ class ExtensaoDeAviso(unittest.TestCase):
             env["CREW_STATE_FILE"] = os.path.join(self.tmp, "state.json")
         arquivo = str(ROOT / ".pi" / "extensions" / extensao)
         args = [arquivo, self.inbox, json.dumps(linhas), "1" if falha else "0", "600", str(ROOT), conversa, volta]
-        args.extend([str(opcoes.get("respondidas", "")), opcoes.get("sem_python", "")])
+        args.extend([str(opcoes.get("respondidas", "")), opcoes.get("sem_python", ""), opcoes.get("cenario", "")])
         feito = subprocess.run(["node", "--input-type=module", "-e", HARNESS, *args], capture_output=True, text=True, env=env,
                                encoding="utf-8", timeout=60, cwd=self.tmp)
         self.assertEqual(feito.returncode, 0, feito.stderr)
@@ -72,6 +94,27 @@ class ExtensaoDeAviso(unittest.TestCase):
         saida = self.entregar("crew-aviso.ts", [linha], respondidas=n, **args)
         self.assertIsNone(saida["left"])
         return [m["content"] for m, _ in saida["sent"]]
+
+    def test_mesa_fura_a_fila(self):
+        dados = self.entregar("crew-aviso.ts", ["comum", "[mesa] dono"], respondidas=-1)
+        self.assertEqual([m["content"] for m, _ in dados["sent"]], ["[mesa] dono", "comum"])
+
+    def test_queda_na_conferencia(self):
+        linha = '[time] aviso automático: [{"worker":"w","kind":"handoff","texto":"antigo"}]'
+        interrompido = self.entregar("crew-aviso.ts", [linha], volta="voltei", cenario="crash")
+        self.assertIn("antigo", interrompido["output"])
+        self.assertTrue(Path(self.inbox + ".taken").exists())
+        dados = self.entregar("crew-aviso.ts", ["novo"])
+        mensagem, = dados["sent"]
+        for parte in ("voltei", "antigo", "novo"):
+            self.assertIn(parte, mensagem[0]["content"])
+        self.assertFalse(list(Path(self.inbox).parent.glob("*.taken")))
+
+    def test_urgente_reenviado_durante_a_corrida(self):
+        self.assertEqual(self.lote(-1, cenario="retry")[0], "[time] aviso automático: fechou")
+
+    def test_erro_transitorio_de_leitura(self):
+        self.assertEqual(self.lote(-1, cenario="read")[0], "[time] aviso automático: fechou")
 
     def test_tres_resolvidas(self):
         self.assertEqual(self.lote(3), ["[time] aviso automático: P3\n[time] aviso automático: P4"])

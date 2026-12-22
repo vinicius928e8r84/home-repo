@@ -9,14 +9,18 @@ const sessionIdOf = (ctx: any): string | undefined => ctx?.sessionManager?.getSe
 
 function takeLines(inbox: string): string[] {
   const taken = `${inbox}.taken`;
-  try {
-    fs.renameSync(inbox, taken);
-  } catch {
-    return [];
+  if (!fs.existsSync(inbox)) return [];
+  fs.renameSync(inbox, taken);
+  return fs.readFileSync(taken, "utf8").split(/\r?\n/).filter((line) => line.trim());
+}
+
+function finish(files: string[], delivered: boolean) {
+  for (const file of files) {
+    const taken = `${file}.taken`;
+    if (!fs.existsSync(taken)) continue;
+    if (!delivered) fs.appendFileSync(file, fs.readFileSync(taken));
+    fs.rmSync(taken);
   }
-  const lines = fs.readFileSync(taken, "utf8").split(/\r?\n/).filter((line) => line.trim());
-  fs.rmSync(taken, { force: true });
-  return lines;
 }
 
 const prefix = "[time] aviso automático: ";
@@ -28,20 +32,22 @@ function batch(line: string): any[] {
 }
 const plain = (e: any) => prefix + (e.motivo ? e.motivo + ": " : "") + e.texto;
 
-function emergencies(inbox: string): string[] {
-  if (!fs.existsSync(inbox)) return [];
-  const pending = fs.readFileSync(inbox, "utf8").split(/\r?\n/).flatMap(batch);
-  if (!pending.some(e => urgent.has(e.kind))) return [];
+const owner = (line: string) => line.startsWith("[mesa]");
+
+async function emergencies(inbox: string, send: (text: string) => Promise<void>) {
+  if (!fs.existsSync(inbox)) return;
+  const pending = fs.readFileSync(inbox, "utf8").split(/\r?\n/);
+  if (!pending.some(line => owner(line) || batch(line).some(e => urgent.has(e.kind)))) return;
   const keep = [], now = [];
   for (const line of takeLines(inbox)) {
     const items = batch(line);
-    if (!items.length) keep.push(line);
+    if (!items.length) (owner(line) ? now : keep).push(line);
     const rest = items.filter(e => !urgent.has(e.kind));
     now.push(...items.filter(e => urgent.has(e.kind)).map(plain));
     if (rest.length) keep.push(prefix + JSON.stringify(rest));
   }
+  await send(now.join("\n"));
   if (keep.length) fs.appendFileSync(inbox, keep.join("\n") + "\n");
-  return now;
 }
 
 function check(folder: string, lines: string[]): Promise<string> {
@@ -58,24 +64,20 @@ function check(folder: string, lines: string[]): Promise<string> {
 export default function (pi: any) {
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const send = async (inbox: string, lines: string[], triggerTurn: boolean, content = lines.join("\n")) => {
-    if (lines.length === 0) return;
-    try {
-      await pi.sendMessage({ customType: "time", display: false, content }, { deliverAs: "followUp", triggerTurn });
-    } catch {
-      fs.appendFileSync(inbox, lines.join("\n") + "\n");
-    }
+  const send = async (content: string, triggerTurn = true) => {
+    if (content) await pi.sendMessage({ customType: "time", display: false, content }, { deliverAs: "followUp", triggerTurn });
   };
 
   const deliver = async (inbox: string, comeback: string | undefined, folder: string, idle: () => boolean) => {
-    if (!idle()) return send(inbox, emergencies(inbox), true);
+    if (!idle()) return emergencies(inbox, send);
     const lines = [...(comeback ? takeLines(comeback) : []), ...takeLines(inbox)];
-    await send(inbox, lines.filter((line) => line.startsWith(RESUMO)), false);
-    const notices = lines.filter(line => !line.startsWith(RESUMO));
+    await send(lines.filter(owner).join("\n"));
+    await send(lines.filter(line => line.startsWith(RESUMO)).join("\n"), false);
+    const notices = lines.filter(line => !owner(line) && !line.startsWith(RESUMO));
     if (!notices.length) return;
     const content = await check(folder, notices);
     if (!idle()) fs.appendFileSync(inbox, notices.join("\n") + "\n");
-    else if (content) await send(inbox, notices, true, content);
+    else await send(content);
   };
 
   pi.on("session_start", async (_event: any, ctx: any) => {
@@ -85,12 +87,21 @@ export default function (pi: any) {
     if (!folder) return;
     const inbox = inboxOf(folder, sessionIdOf(ctx));
     const comeback = returnOf(folder, sessionIdOf(ctx));
+    const files = comeback ? [comeback, inbox] : [inbox];
     let running = false;
     timer = setInterval(async () => {
       if (running) return;
       running = true;
-      try { await deliver(inbox, comeback, folder, () => ctx.isIdle?.() ?? true); }
-      finally { running = false; }
+      try {
+        finish(files, false);
+        let delivered = false;
+        try {
+          await deliver(inbox, comeback, folder, () => ctx.isIdle?.() ?? true);
+          delivered = true;
+        } finally { finish(files, delivered); }
+      } catch {
+        return;
+      } finally { running = false; }
     }, POLL_MS);
     timer.unref?.();
   });
