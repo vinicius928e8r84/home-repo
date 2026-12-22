@@ -27,7 +27,7 @@ def adicionar(comandos):
     q.add_argument("serie", help="pasta da série: video-dados/<serie>")
     q.add_argument("--saida", required=True, help="o painel.html a escrever")
     q.add_argument("--estado", help="pasta do crew, para o bloco 'fora das partes'")
-    g = sub.add_parser("gravacao", help="os números da gravação: tomadas por frase, % usáveis, minutos gravados por minuto final, tropeços por minuto")
+    g = sub.add_parser("gravacao", help="os números da gravação: tomadas por frase, %% usáveis, minutos gravados por minuto final, tropeços por minuto")
     g.add_argument("candidatas", nargs="+", help="a saída do candidatas --saida de cada gravação (rodado com --arquivo)")
     g.add_argument("--final", help="o mp4 do vídeo final da parte, para os minutos gravados por minuto final")
     g.add_argument("--saida", help="grava as medidas neste JSON")
