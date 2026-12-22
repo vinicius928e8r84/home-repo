@@ -156,6 +156,25 @@ class MascaraDoDono(unittest.TestCase):
         from scripts.video.montar.compor import mascara_do_clipe
         self.assertEqual(mascara_do_clipe(Path("a/mapa-1-ab.mp4")), Path("a/mapa-1-ab.masc.mp4"))
 
+    def test_com_camada_e_silhueta_a_mascara_leva_so_a_silhueta_do_dono(self):
+        import numpy as np
+        from scripts.video.montar import compor
+        from scripts.video.montar.dono import Dono
+        from scripts.video.montar.padrao import carregar
+        m = carregar().mapa
+        m.alcance, m.fundo, m.silhueta = (0, 0), (11, 11, 11), True
+        m.silhueta_limiar, m.silhueta_fecho, m.silhueta_minima, m.silhueta_salto, m.pena = 5, 14, 0.05, 0.35, 2.0
+        P = SimpleNamespace(pd=SimpleNamespace(quadro=SimpleNamespace(largura=260, altura=260), mapa=m))
+        quadro = np.full((260, 260, 3), 11, np.uint8)
+        quadro[80:220, 70:170] = 120
+        dono = Dono(P.pd, (quadro, [20, 20, 220, 220]), 1.0, so_a_silhueta=True)
+        sobre, mascara = compor._dono_e_mascara(P, dono, quadro, True)
+        arr = np.frombuffer(mascara, np.uint8).reshape(260, 260)
+        self.assertEqual(sobre[1].getpixel((0, 0)), 255)
+        self.assertGreater(int(arr[150, 120]), 250)
+        self.assertEqual(int(arr[30:60, 30:60].max()), 0)
+        self.assertEqual(int(arr[0:15, :].max()), 0)
+
 
 @exige_numpy
 class NoFinal(unittest.TestCase):

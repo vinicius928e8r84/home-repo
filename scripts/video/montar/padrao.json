@@ -91,7 +91,7 @@
     ],
     "abrir": 2,
     "area_minima": 1200,
-    "engordar": 2,
+    "engordar": 2, "silhueta": false, "silhueta_limiar": 5, "silhueta_fecho": 14, "silhueta_minima": 0.05, "silhueta_salto": 0.35, "silhueta_folga_cima": 0, "silhueta_folga_lado": 0,
     "pena": 2.0,
     "cursor": {
       "forma": [
