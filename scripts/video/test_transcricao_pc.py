@@ -1,6 +1,9 @@
 import os
 import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import numpy as np
@@ -80,6 +83,21 @@ class TranscricaoPcTest(unittest.TestCase):
             na_cpu = transcricao_trechos.configuracao()
         self.assertNotEqual(no_pc, na_cpu)
         self.assertIn(transcricao_pc.PERFIL_PC, no_pc)
+
+    def test_o_roteiro_termina_logo_sem_esperar_o_prazo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            Path(pasta, "faster_whisper.py").write_text(
+                "class WhisperModel:\n"
+                "    def __init__(self, *a, **k): pass\n"
+                "    def transcribe(self, voz, **k): return [], None\n"
+            )
+            Path(pasta, "huggingface_hub.py").write_text("def snapshot_download(*a, **k): return ''\n")
+            pedido = b'{"repositorio": "r", "revisao": "v", "opcoes": {}, "prazo": 60}\n'
+            feito = subprocess.run(
+                [sys.executable, "-c", transcricao_pc.ROTEIRO.decode()], input=pedido + b"\0\0",
+                capture_output=True, timeout=30, env={**os.environ, "PYTHONPATH": pasta},
+            )
+        self.assertEqual((feito.returncode, feito.stdout), (0, b"\n[]"))
 
     def test_o_pc_pede_prazo_proprio_menor_que_o_do_ssh(self):
         with mock.patch.object(transcricao_pc, "_ssh", return_value=b"a\n[]") as ssh:
