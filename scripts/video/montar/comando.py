@@ -1,5 +1,7 @@
+import copy
 import importlib
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from scripts.video import decisao
@@ -33,21 +35,70 @@ def _pulavel(P, nome, saidas, fazer):
     return lambda: _modulo("pular").etapa(P, nome, saidas, fazer)
 
 
-def _etapas(P):
-    legendas = _pulavel(P, "legendas", ("legendas.ass",), lambda: _modulo("ass").legendas(P))
-    som = _pulavel(P, "som", ("som.wav", "voz-pronta.wav", "voz-cortada.wav"), lambda: _modulo("som").som(P))
+def _copia_da_parte(P):
+    arq = getattr(P, "arq", None)
+    if not isinstance(arq, Path) or not arq.is_file():
+        return P
+    nova = _modulo("parte").Parte(arq, P.raiz)
+    nova.pd = copy.deepcopy(P.pd)
+    nova.trab, nova.clipes_dir, nova.saida, nova.geo_arq = P.trab, P.clipes_dir, P.saida, P.geo_arq
+    if getattr(P, "rascunho", False):
+        nova.rascunho = True
+    return nova
+
+
+def _etapas(P, p_leg=None, p_som=None):
+    legendas = _pulavel(p_leg or P, "legendas", ("legendas.ass",), lambda: _modulo("ass").legendas(p_leg or P))
+    som = _pulavel(p_som or P, "som", ("som.wav", "voz-pronta.wav", "voz-cortada.wav"), lambda: _modulo("som").som(p_som or P))
     return (("plano", lambda: _modulo("plano").plano(P, falar=True)), ("geo", lambda: _modulo("geo").geo(P)), ("video", lambda: _modulo("video").video(P)),
             ("legendas", legendas), ("som", som), ("final", lambda: _simples(P, "final")),
             ("lista", lambda: _modulo("relatorio").lista(P)), ("folha", lambda: _modulo("relatorio").folha(P)))
 
 
+def _anunciar(n, total, nome, comeco):
+    dizer(f"etapa {n} de {total}: {nome} ({_modulo('andamento').duracao_curta(time.monotonic() - comeco)} desde o comeco)", flush=True)
+
+
 def _tudo(P, seguir):
     if _modulo("regras").regras(P) and not seguir:
         raise ErroDeMontagem("ha violacao das regras do dono: veja regras.md; para montar mesmo assim, --seguir")
-    etapas, comeco = _etapas(P), time.monotonic()
-    for n, (nome, fazer) in enumerate(etapas, 1):
-        dizer(f"etapa {n} de {len(etapas)}: {nome} ({_modulo('andamento').duracao_curta(time.monotonic() - comeco)} desde o comeco)", flush=True)
-        fazer()
+    p_leg, p_som = _copia_da_parte(P), _copia_da_parte(P)
+    etapas, comeco = dict(_etapas(P, p_leg, p_som)), time.monotonic()
+    total = len(etapas)
+    for n, nome in ((1, "plano"), (2, "geo")):
+        _anunciar(n, total, nome, comeco)
+        etapas[nome]()
+    fb = _modulo("final_blocos")
+
+    def som_e_audio():
+        etapas["som"]()
+        fb.adiantar_audio(p_som)
+
+    falhou = False
+    try:
+        with ThreadPoolExecutor(2) as ex:
+            _anunciar(4, total, "legendas", comeco)
+            fut_leg = ex.submit(etapas["legendas"])
+            _anunciar(5, total, "som", comeco)
+            fut_som = ex.submit(som_e_audio)
+            _anunciar(3, total, "video", comeco)
+            etapas["video"]()
+            fut_leg.result()
+            fut_som.result()
+        for n, nome in ((6, "final"), (7, "lista"), (8, "folha")):
+            _anunciar(n, total, nome, comeco)
+            etapas[nome]()
+    except Exception:
+        falhou = True
+        raise
+    finally:
+        if falhou:
+            try:
+                fb._aguardar_audio_em_voo(p_som, _modulo("previa").pasta_dos_blocos(p_som))
+            except Exception:
+                pass
+        else:
+            fb._aguardar_audio_em_voo(p_som, _modulo("previa").pasta_dos_blocos(p_som))
 
 
 def _folha(P, extras):

@@ -132,7 +132,35 @@ def _codificar(P, bloco, quadros, arq):
     arq.with_suffix(".masc.txt").unlink(missing_ok=True)
 
 
+_AUDIO_EM_VOO = {}
+
+
+def _chave_audio(P, pasta):
+    return (Path(P.trab).resolve(), Path(pasta).resolve())
+
+
+def adiantar_audio(P, pasta=None):
+    pasta = pasta or previa.pasta_dos_blocos(P)
+    chave = _chave_audio(P, pasta)
+    ex = ThreadPoolExecutor(1)
+    fut = ex.submit(_audio, P, pasta)
+    _AUDIO_EM_VOO[chave] = (ex, fut)
+    return fut
+
+
+def _aguardar_audio_em_voo(P, pasta):
+    item = _AUDIO_EM_VOO.pop(_chave_audio(P, pasta), None)
+    if item is None:
+        return None
+    ex, fut = item
+    try:
+        return fut.result()
+    finally:
+        ex.shutdown(wait=True)
+
+
 def _audio(P, pasta):
+    pasta.mkdir(parents=True, exist_ok=True)
     c = P.pd.codificacao
     chave = hashlib.sha1((P.trab / "som.wav").read_bytes() + json.dumps(list(c.final_audio)).encode()).hexdigest()[:20]
     dest = pasta / f"audio-{chave}.m4a"
@@ -142,6 +170,11 @@ def _audio(P, pasta):
             raise ErroDeMontagem("falhou o audio do final")
         tmp.replace(dest)
     return dest
+
+
+def _audio_do_final(P, pasta):
+    pronto = _aguardar_audio_em_voo(P, pasta)
+    return pronto if pronto is not None else _audio(P, pasta)
 
 
 def final_por_blocos(P, usar, total, destino):
@@ -158,7 +191,7 @@ def final_por_blocos(P, usar, total, destino):
     log_etapas.anotar(refeitos=len(fila))
     dizer(f"final por blocos: {len(blocos)} blocos, {len(fila)} a codificar ({simultaneos} por vez), {len(blocos) - len(fila)} reaproveitados", flush=True)
     with ThreadPoolExecutor(1) as som, ThreadPoolExecutor(simultaneos) as ex:
-        audio = som.submit(_audio, P, pasta)
+        audio = som.submit(_audio_do_final, P, pasta)
         for f in [ex.submit(_codificar, P, *item) for item in fila]:
             f.result()
         audio = audio.result()
