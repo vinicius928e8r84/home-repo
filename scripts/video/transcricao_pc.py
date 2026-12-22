@@ -61,7 +61,8 @@ def ligado():
 
 def _em_teste():
     principal = sys.modules.get("__main__")
-    return getattr(principal, "__package__", None) in ("unittest", "pytest")
+    arquivo = os.path.basename(getattr(principal, "__file__", None) or "")
+    return getattr(principal, "__package__", None) in ("unittest", "pytest") or arquivo.startswith("test_")
 
 
 def ambiente_padrao(env=None):
@@ -75,10 +76,25 @@ def perfil(compute_type):
     return PERFIL_PC if ligado() else f"cpu-{compute_type}"
 
 
-def origem(compute_type="int8+float32"):
-    if ligado():
+class MotorAnotado:
+    def __init__(self, motor, usados):
+        self.motor, self.usados = motor, usados
+
+    def __getattr__(self, nome):
+        return getattr(self.motor, nome)
+
+    def transcribe(self, voz, **opcoes):
+        feito = self.motor.transcribe(voz, **opcoes)
+        self.usados.append("pc" if isinstance(self.motor, MotorPC) else "cpu")
+        return feito
+
+
+def origem(usados):
+    if not usados:
+        return "nenhuma (palavras das gravações ou do cache)"
+    if "pc" in usados:
         return f"pc ({os.environ.get(VARIAVEL, HOST_PADRAO)}, {PERFIL_PC})"
-    return f"cpu (cpu-{compute_type})"
+    return "cpu"
 
 
 class MotorPC:

@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -114,12 +115,18 @@ class TranscricaoPcTest(unittest.TestCase):
             self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({"PYTEST_CURRENT_TEST": "t"}))
         self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({}))
 
-    def test_origem_diz_pc_ou_cpu(self):
+    def test_origem_diz_o_motor_que_transcreveu_e_nao_a_sonda(self):
         a, b = self.ambiente("windows-pc")
         with a, b:
-            self.assertEqual(transcricao_pc.origem(), "pc (windows-pc, cuda-float16)")
-        with mock.patch.dict(os.environ, {transcricao_pc.VARIAVEL: "0"}):
-            self.assertEqual(transcricao_pc.origem(), "cpu (cpu-int8+float32)")
+            usados = []
+            transcricao_pc.MotorAnotado(SimpleNamespace(transcribe=lambda voz: ([], None)), usados)
+            self.assertIn("nenhuma", transcricao_pc.origem(usados))
+            transcricao_pc.MotorAnotado(SimpleNamespace(transcribe=lambda voz: ([], None)), usados).transcribe(None)
+            self.assertEqual(transcricao_pc.origem(usados), "cpu")
+            pc = transcricao_pc.MotorPC("windows-pc", "r", "v")
+            with mock.patch.object(pc, "remoto", return_value=([], None)):
+                transcricao_pc.MotorAnotado(pc, usados).transcribe(None)
+            self.assertEqual(transcricao_pc.origem(usados), "pc (windows-pc, cuda-float16)")
 
 
 if __name__ == "__main__":

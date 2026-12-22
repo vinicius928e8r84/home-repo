@@ -19,22 +19,27 @@ def adiar_wav(caminho, atraso):
 def ouvir_o_video(video, mapa, threads, fontes=("", None)):
     pasta_de_trechos, parte = fontes
     atraso = atraso_do_som(sondar(video))
+    usados = []
+
+    def motor(*tipo):
+        return transcricao_pc.MotorAnotado(transcricao.carregar_modelo(threads, *tipo), usados)
+
     try:
         with audio.pasta_de_trabalho() as pasta:
             wav = audio.extrair(str(video), os.path.join(pasta, "voz.wav"), 0, (0.0, None))
             if atraso > 0:
                 adiar_wav(wav, atraso)
-            achou = palavras_da_fonte.ditas_pela_fonte(parte, wav, pasta, lambda: transcricao.carregar_modelo(threads, "int8")) if parte is not None else None
+            achou = palavras_da_fonte.ditas_pela_fonte(parte, wav, pasta, lambda: motor("int8")) if parte is not None else None
             ditas, contagem = achou or (None, None)
             if ditas is None and pasta_de_trechos:
-                ditas, _ = transcricao_trechos.transcrever_em_trechos(transcricao.carregar_modelo(threads), wav, pasta_de_trechos, pasta)
+                ditas, _ = transcricao_trechos.transcrever_em_trechos(motor(), wav, pasta_de_trechos, pasta)
             elif ditas is None:
-                ditas = transcricao.transcrever(transcricao.carregar_modelo(threads), wav, 0.0)
+                ditas = transcricao.transcrever(motor(), wav, 0.0)
             palavras = fala.sem_anuncio_de_tomada(ditas)
             erro = medir.anexar_acustica(palavras, wav, 0.0)
     except (audio.ErroDeAudio, transcricao.ErroDeTranscricao) as falha:
         raise ErroDeConferencia(str(falha)) from falha
-    feito = {"ditas": len(ditas), "palavras": palavras, "erro_acustico": erro, "frases": prosodia.avaliar(palavras, mapa), "motor": transcricao_pc.origem("int8+" + transcricao.COMPUTE_TYPE)}
+    feito = {"ditas": len(ditas), "palavras": palavras, "erro_acustico": erro, "frases": prosodia.avaliar(palavras, mapa), "motor": transcricao_pc.origem(usados)}
     return {**feito, "fonte": contagem} if contagem else feito
 
 
