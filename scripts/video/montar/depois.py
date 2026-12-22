@@ -126,9 +126,11 @@ def passo(p):
         avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} não rodaram: a memória livre não chegou a {MEMORIA_GIB} GiB")
         return 1
     env = dict(os.environ, HOME=os.environ.get("DEPOIS_HOME_NEON", "/tmp/agy-home")) if not os.environ.get("DEPOIS_NEON") else os.environ
+    from scripts.video import transcricao_pc
+    env_conferir = transcricao_pc.ambiente_padrao(os.environ)
     with open(pasta / "conferir.log", "wb") as log_c, open(pasta / "neon" / "rodada.jsonl", "wb") as log_n:
         avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} rodando; resultados em {pasta}")
-        conferir = iniciar(comando_conferir(p), stdout=log_c, stderr=subprocess.STDOUT)
+        conferir = iniciar(comando_conferir(p), stdout=log_c, stderr=subprocess.STDOUT, env=env_conferir)
         neon = iniciar(comando_neon(p), stdout=log_n, stderr=subprocess.STDOUT, env=env)
         rc_conferir, rc_neon = (f.wait() if f else 127 for f in (conferir, neon))
     (pasta / "resultado.json").write_text(json.dumps({"conferir": rc_conferir, "neon": rc_neon, "video": p["video"], "marca": p.get("marca")}), encoding="utf-8")

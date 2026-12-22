@@ -37,7 +37,8 @@ def adicionar(comandos):
     p.add_argument("--antes-saida", help="o --saida JSON da conferência completa do --antes")
     p.add_argument("--janelas", help="JSON [{\"t0\":..,\"t1\":..}] com as janelas do vídeo novo que mudaram (de video mudou), em segundos")
     p.add_argument("--neon", metavar="PASTA", help="dispara a revisão do Neon (vídeo inteiro) em segundo plano ao mesmo tempo que o conferir, porque os dois leem o mesmo arquivo; as notas ficam em PASTA/notas.json (para só os trechos mudados, rode `neon --mudou`)")
-    p.add_argument("--fase", default="", choices=("", "imagem", "ouvido", "amostra", "decodificar"), help=argparse.SUPPRESS)
+    p.add_argument("--fase", default="", choices=("", "imagem", "ouvido", "amostra", "decodificar", "mapa_parado", "plano"), help=argparse.SUPPRESS)
+    p.add_argument("--sem-mapa-parado", action="store_true", help=argparse.SUPPRESS)
 
 
 def mapa_aprovado(caminho, escrever):
@@ -101,7 +102,7 @@ def conferir_com_paralelo(args, op, principal, escrever):
 def opcoes_do(args, mapa, principal):
     experimentais = bool(getattr(args, "experimentais", False))
     so = tuple(g for g in args.so.split(",") if g) or (GRUPOS_DAS_EXPERIMENTAIS if experimentais else ())
-    return principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais, *principal.janelas.pedidos(args))
+    return principal.Opcoes(args.parte, args.raiz, args.comando_montar, mapa, so, args.ouvido, args.legendas, args.trechos, min(args.threads, 2), args.aprovado, args.soltas, cache_pedido(args), getattr(args, "fase", ""), getattr(args, "pedacos", None) or 1, experimentais, *principal.janelas.pedidos(args), bool(getattr(args, "sem_mapa_parado", False)))
 
 
 def avisar_das_experimentais(op, escrever):
@@ -165,6 +166,11 @@ def comando(args, escrever):
             escrever(erro, sys.stderr)
             return 2
     op = opcoes_do(args, mapa, principal)
+    from scripts.video import transcricao_pc
+    if not op.fase and transcricao_pc.VARIAVEL not in os.environ:
+        padrao = transcricao_pc.ambiente_padrao(os.environ)
+        if transcricao_pc.VARIAVEL in padrao:
+            os.environ[transcricao_pc.VARIAVEL] = padrao[transcricao_pc.VARIAVEL]
     neon_rodando = disparar_neon(args, op, escrever)
     try:
         codigo = conferir_e_relatar(args, op, escrever, desde)
