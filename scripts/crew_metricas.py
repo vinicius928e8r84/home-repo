@@ -215,13 +215,12 @@ def turno_da_linha(bruta, medida):
 def turnos_do_arquivo(caminho):
     medida = crew.module("crew_medida")
     try:
-        with open(caminho, encoding="utf-8", errors="replace") as f:
-            for bruta in f:
-                turno = turno_da_linha(bruta, medida)
-                if turno:
-                    yield turno
+        f = open(caminho, encoding="utf-8", errors="replace")
     except OSError:
         return
+    with f:
+        turnos = (turno_da_linha(bruta, medida) for bruta in f)
+        yield from (turno for turno in turnos if turno)
 
 
 def chief_por_dia(caminhos, desde=None):
