@@ -38,8 +38,15 @@ def fracao_roxa(video, t, caixa=None, rgb=None):
     return float((np.abs(q - np.array(rgb or lim["etiqueta_rgb"])).max(axis=2) <= lim["etiqueta_tolerancia"]).mean())
 
 
+ROTA_MINIMO = 0.003
+
+
 def _como_medir(et):
-    if getattr(et, "modo", "caixa") != "assinatura":
+    modo = getattr(et, "modo", "caixa")
+    if modo == "rota":
+        return ("8 rota do capítulo no rodapé, em toda cena", [70, 880, 500, 70], [77, 171, 247],
+                ROTA_MINIMO, "a rota azul do capítulo na caixa [70, 880, 500, 70]")
+    if modo != "assinatura":
         return "8 etiqueta de cena no canto, em toda cena", None, None, LIMITES["imagem"]["etiqueta_minima"], "a caixa roxa da etiqueta no canto"
     a = et.assinatura
     return ("8 assinatura do capítulo no rodapé, na mesma caixa em toda cena", caixa_da_assinatura(a), cor_do_traco(a),
@@ -52,11 +59,12 @@ def conferir_etiqueta(c):
         c.rel.sem_medida("estilo", nome, "sem a lista de cortes (--parte) não sei onde cada cena começa")
         return
     et = c.parte.pd.etiqueta
-    meio = (et.entra_depois + et.sai_depois) / 2
+    meio = 2.0 if getattr(et, "modo", "caixa") == "rota" else (et.entra_depois + et.sai_depois) / 2
     faltam = []
     esperadas = cenas_com_etiqueta(c.parte)
     for cena, t, texto in esperadas:
         f = fracao_roxa(c.video, t + meio, caixa, rgb)
         if f < minimo:
-            faltam.append(f"cena {cena}, “{texto}”: sem {o_que} em {mmss(t + meio)} ({f:.1%} da caixa, mínimo {minimo:.0%})")
+            lim_txt = f"{minimo:.1%}" if minimo < 0.01 else f"{minimo:.0%}"
+            faltam.append(f"cena {cena}, “{texto}”: sem {o_que} em {mmss(t + meio)} ({f:.1%} da caixa, mínimo {lim_txt})")
     c.rel.trava("estilo", nome, faltam, f"{len(esperadas)} cenas com {o_que}, vista no quadro de cada uma")
