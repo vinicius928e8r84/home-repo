@@ -12,6 +12,31 @@ class QuandoACotaEstaPertoDoLimite(FilaCase):
             self.spawn(task, type=tipo)
         self.recursos()
 
+    def ler_quota_axi(self, horas, semana):
+        cota = self.crew.module("crew_cota")
+        janelas = [dict(id="five_hour", percentUsed=horas), dict(id="seven_day", percentRemaining=100 - semana)]
+        leitura = cota.da_leitura(dict(providers=[dict(provider="claude", windows=janelas)]))
+        cota.gravar(cota.arquivo(), leitura)
+        return leitura
+
+    def test_quota_axi_avisa_por_janela_e_prevalece_a_mais_usada(self):
+        for uso, esperado in [(89, "allowed"), (90, "allowed_warning"), (100, "rejected")]:
+            with self.subTest(uso=uso):
+                leitura = self.ler_quota_axi(uso, 50)
+                self.assertEqual(leitura["status"], esperado)
+                self.assertEqual(leitura["janelas"]["5h"]["status"], esperado)
+                self.assertEqual(leitura["janelas"]["7d"]["status"], "allowed")
+
+    def test_quota_axi_a_98_por_cento_so_abre_revisao_com_claude(self):
+        leitura = self.ler_quota_axi(50, 98)
+        self.assertEqual(leitura["janelas"]["7d"]["status"], "allowed_warning")
+        self.assertTrue(self.spawn(type="implement", model="opus")["queued"])
+        self.assertNotIn("queued", self.spawn("revisar", type="review", model="opus"))
+
+    def test_quota_axi_a_50_por_cento_abre_implement_com_claude(self):
+        self.ler_quota_axi(50, 50)
+        self.assertNotIn("queued", self.spawn(type="implement", model="opus"))
+
     def test_perto_do_limite_so_merge_e_revisao_abrem(self):
         self.cota("allowed_warning")
         self.fila_com(feature="implement", juntar="merge")

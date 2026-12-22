@@ -11,6 +11,7 @@ crew = None
 VELHA_MINUTOS = 15
 ESPERA_APOS_FALHA = 60
 LIMITE_DA_LEITURA = 60
+AVISO_PERCENTUAL_DA_FILA = 90
 JANELAS = {"five_hour": "5h", "seven_day": "7d"}
 HOSTS = {"win32": "pc", "darwin": "mac"}
 
@@ -91,6 +92,12 @@ def extra_de(janela):
                 gasto_usd=janela.get("spentUsd"), limite_usd=janela.get("limitUsd"))
 
 
+def status_da_janela(percentual):
+    if percentual >= 100:
+        return "rejected"
+    return "allowed_warning" if percentual >= AVISO_PERCENTUAL_DA_FILA else "allowed"
+
+
 def da_leitura(saida):
     claude = next((p for p in saida.get("providers", []) if p.get("provider") == "claude"), {})
     achadas = {j.get("id"): j for j in claude.get("windows", [])}
@@ -98,8 +105,8 @@ def da_leitura(saida):
     if not usos:
         motivo = (claude.get("state") or {}).get("error")
         raise Fail("cota", "o quota-axi não trouxe a janela semanal nem a de 5 h da conta Claude" + (" (%s)" % motivo if motivo else ""))
-    status = "rejected" if max(usos.values()) >= 100 else "allowed"
-    janelas = {curto: dict(usado=usos[nome], reset=reset(achadas[nome]), status=status) if nome in usos else None
+    status = status_da_janela(max(usos.values()))
+    janelas = {curto: dict(usado=usos[nome], reset=reset(achadas[nome]), status=status_da_janela(usos[nome])) if nome in usos else None
                for nome, curto in JANELAS.items()}
     return dict(at=texto_da_hora(agora_utc()), fonte="quota-axi", host=HOSTS.get(sys.platform, "vps"), status=status,
                 limitante=max(usos, key=usos.get), janelas=janelas, extra=extra_de(achadas.get("extra_usage")))
