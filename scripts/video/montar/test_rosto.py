@@ -149,7 +149,7 @@ class PastaDoConferir(unittest.TestCase):
         parte = SimpleNamespace()
         for pasta in ("", "/x/cache"):
             with mock.patch.object(Conferencia, "_parte", staticmethod(lambda op: parte)):
-                Conferencia("v.mp4", SimpleNamespace(parte="p", cache=pasta))
+                Conferencia("v.mp4", SimpleNamespace(parte="p", cache=pasta, experimentais=False, fase="", so=()))
             self.assertEqual(parte.pasta_do_cache, pasta)
 
 
