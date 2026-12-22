@@ -10,6 +10,8 @@ from scripts.video.montar.velocidade import saida
 def usa_plano(fase, grupos):
     if fase == "ouvido":
         return "estilo" in grupos
+    if fase == "mapa_parado":
+        return True
     return fase == "imagem" and bool({"regras", "estilo", "sincronia", "fundo", "revelacao", "som", "fala"}.intersection(grupos))
 
 

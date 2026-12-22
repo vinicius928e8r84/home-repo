@@ -105,6 +105,22 @@ class TranscricaoPcTest(unittest.TestCase):
         self.assertIn(b'"prazo": %d' % (transcricao_pc.LIMITE_S - 15), ssh.call_args.args[2])
         self.assertLess(transcricao_pc.LIMITE_S - 15, ssh.call_args.args[3])
 
+    def test_ambiente_padrao_liga_windows_pc_so_fora_de_teste_e_ci_e_respeita_zero(self):
+        with mock.patch.object(transcricao_pc, "_em_teste", return_value=False):
+            self.assertEqual(transcricao_pc.ambiente_padrao({})[transcricao_pc.VARIAVEL], "windows-pc")
+            self.assertEqual(transcricao_pc.ambiente_padrao({transcricao_pc.VARIAVEL: "0"})[transcricao_pc.VARIAVEL], "0")
+            self.assertEqual(transcricao_pc.ambiente_padrao({transcricao_pc.VARIAVEL: "outro"})[transcricao_pc.VARIAVEL], "outro")
+            self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({"CI": "true"}))
+            self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({"PYTEST_CURRENT_TEST": "t"}))
+        self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({}))
+
+    def test_origem_diz_pc_ou_cpu(self):
+        a, b = self.ambiente("windows-pc")
+        with a, b:
+            self.assertEqual(transcricao_pc.origem(), "pc (windows-pc, cuda-float16)")
+        with mock.patch.dict(os.environ, {transcricao_pc.VARIAVEL: "0"}):
+            self.assertEqual(transcricao_pc.origem(), "cpu (cpu-int8+float32)")
+
 
 if __name__ == "__main__":
     unittest.main()

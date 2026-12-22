@@ -1,11 +1,13 @@
 import json
 import os
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import numpy as np
 
 VARIAVEL = "VIDEO_WHISPER_PC"
+HOST_PADRAO = "windows-pc"
 PYTHON = os.environ.get("VIDEO_WHISPER_PC_PYTHON", r"%USERPROFILE%\video-venv\Scripts\python.exe")
 CONEXAO_S = 2
 LIMITE_S = 180
@@ -57,8 +59,26 @@ def ligado():
     return not estado.get("desligado")
 
 
+def _em_teste():
+    principal = sys.modules.get("__main__")
+    return getattr(principal, "__package__", None) in ("unittest", "pytest")
+
+
+def ambiente_padrao(env=None):
+    atual = os.environ if env is None else env
+    if VARIAVEL in atual or atual.get("CI") or atual.get("PYTEST_CURRENT_TEST") or _em_teste():
+        return atual
+    return {**atual, VARIAVEL: HOST_PADRAO}
+
+
 def perfil(compute_type):
     return PERFIL_PC if ligado() else f"cpu-{compute_type}"
+
+
+def origem(compute_type="int8+float32"):
+    if ligado():
+        return f"pc ({os.environ.get(VARIAVEL, HOST_PADRAO)}, {PERFIL_PC})"
+    return f"cpu (cpu-{compute_type})"
 
 
 class MotorPC:

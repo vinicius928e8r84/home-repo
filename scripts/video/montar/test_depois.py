@@ -88,6 +88,20 @@ class Depois(unittest.TestCase):
         self.assertIn("/x/v.mp4", pedido)
         self.assertIn(str(self.pasta) + "/neon/notas.json", pedido)
 
+    def test_passo_passa_env_padrao_para_o_conferir(self):
+        from scripts.video import transcricao_pc
+        chamadas = []
+
+        def iniciar_falso(comando, **opcoes):
+            chamadas.append((comando, opcoes.get("env")))
+            return SimpleNamespace(wait=lambda: 0)
+
+        with mock.patch.object(depois, "avisar_o_chief"), mock.patch.object(depois, "memoria_livre_gib", return_value=9.0), \
+                mock.patch.object(depois, "iniciar", side_effect=iniciar_falso), \
+                mock.patch.object(transcricao_pc, "ambiente_padrao", return_value={"VIDEO_WHISPER_PC": "windows-pc"}):
+            self.assertEqual(depois.rodar(self.p), 0)
+        self.assertEqual(chamadas[0][1]["VIDEO_WHISPER_PC"], "windows-pc")
+
 
 class Ligacao(unittest.TestCase):
     def _montar(self, comando, saiu, depois_ligado):

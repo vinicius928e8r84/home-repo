@@ -42,13 +42,24 @@ class PlanoCompartilhado(unittest.TestCase):
         return contexto.Conferencia("v.mp4", op).parte
 
     def test_plano_pronto_antes_dos_tres_grupos_e_igual_ao_calculado(self):
+        from scripts.video.conferir import principal
         op = Opcoes(parte=str(self.lista), so=self.grupos, cache=self.cache)
-        def iniciar(*_):
-            self.calculo.assert_called_once()
+        vistos = []
+
+        def iniciar(jobs, *_):
+            vistos.extend(jobs)
             raise StopIteration
 
         with mock.patch.object(paralelo, "rodar_jobs", iniciar), self.assertRaises(StopIteration):
             paralelo.conferir("v.mp4", op, None, paralelo.Sessao(self.grupos, 3))
+        por = {j.nome: j for j in vistos}
+        self.assertEqual(por["plano"].fase, "plano")
+        self.assertEqual(por["plano"].deps, ())
+        for nome in ("fundo", "telas", "sincronia"):
+            self.assertIn("plano", por[nome].deps)
+        self.assertNotIn("plano", por["amostra"].deps)
+        principal.conferir("v.mp4", Opcoes(parte=str(self.lista), fase="plano", cache=self.cache))
+        self.calculo.assert_called_once()
         referencia = self.parte()
         esperado = self.calcular(referencia)
         for grupo in self.grupos:

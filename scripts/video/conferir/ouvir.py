@@ -34,7 +34,7 @@ def ouvir_o_video(video, mapa, threads, fontes=("", None)):
             erro = medir.anexar_acustica(palavras, wav, 0.0)
     except (audio.ErroDeAudio, transcricao.ErroDeTranscricao) as falha:
         raise ErroDeConferencia(str(falha)) from falha
-    feito = {"ditas": len(ditas), "palavras": palavras, "erro_acustico": erro, "frases": prosodia.avaliar(palavras, mapa)}
+    feito = {"ditas": len(ditas), "palavras": palavras, "erro_acustico": erro, "frases": prosodia.avaliar(palavras, mapa), "motor": transcricao_pc.origem("int8+" + transcricao.COMPUTE_TYPE)}
     return {**feito, "fonte": contagem} if contagem else feito
 
 

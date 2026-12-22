@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 from scripts.video.conferir import cortes, janelas, paralelo_exec, paralelo_plano
 from scripts.video.conferir.base import ErroDeConferencia
-from scripts.video.conferir.contexto import Conferencia
 from scripts.video.conferir.medicao import RelatorioMedido
 
 PEDACOS_DA_VARREDURA = 4
@@ -26,21 +25,28 @@ def argumentos_base(args, cache):
     return base
 
 
-def argumentos_do_job(job, args, cache):
+def argumentos_do_job(job, args, cache, sem_mapa_parado=False):
     base = argumentos_base(args, cache)
     if job.nome in ("ouvido", TUDO):
         base += [a for par in (("--ouvido", args.ouvido), ("--trechos", args.trechos)) if par[1] for a in par]
     if job.nome in ("fundo", "revelacao", TUDO):
         base += ["--pedacos", str(getattr(args, "pedacos", None) or PEDACOS_DA_VARREDURA)]
+    if job.nome == "telas" and sem_mapa_parado:
+        base.append("--sem-mapa-parado")
     return base
 
 
-def ler_itens(processo):
+def ler_relatorio(processo):
     try:
         with open(processo.saida, encoding="utf-8") as arquivo:
-            return json.load(arquivo)["itens"]
+            dados = json.load(arquivo)
+            return dados["itens"], dados.get("transcricao")
     except (OSError, ValueError, KeyError) as erro:
         raise ErroDeConferencia(f"o grupo {paralelo_exec.grupos_de(processo.job)} ({processo.job.nome}) não deixou relatório: {erro}") from erro
+
+
+def ler_itens(processo):
+    return ler_relatorio(processo)[0]
 
 
 def medidas_dos_jobs(feitos):
@@ -93,27 +99,24 @@ def rodar_jobs(jobs, sessao, pasta, argumentos):
     return feitos, medidas
 
 
-def preparar_plano(op, jobs, cache):
-    if not op.parte or op.experimentais:
-        return
-    if sum(cortes.usa_plano(j.fase, j.so) for j in jobs) < 2:
-        return
-    parte = Conferencia._parte(op)
-    parte.pasta_do_cache = cache
-    cortes.plano_da_parte(parte)
+def precisa_plano(op, jobs):
+    return bool(op.parte and not op.experimentais and sum(cortes.usa_plano(j.fase, j.so) for j in jobs) >= 2)
 
 
 def conferir(video, op, args, sessao):
     querem = tuple(g for g in sessao.ordem if g in (op.so or sessao.ordem))
-    jobs = paralelo_plano.planejar(querem)
-    sozinho = sessao.limite <= 1 or len(querem) <= 1 or len(jobs) <= 1
-    jobs = [job_unico(querem, op)] if sozinho else jobs
+    base_jobs = paralelo_plano.planejar(querem)
+    sozinho = sessao.limite <= 1 or len(querem) <= 1 or len(base_jobs) <= 1
+    com_plano = not sozinho and precisa_plano(op, base_jobs)
+    jobs = [job_unico(querem, op)] if sozinho else (paralelo_plano.planejar(querem, com_plano=True) if com_plano else base_jobs)
+    tem_mapa_parado = any(j.nome == "mapa_parado" for j in jobs)
     inicio = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="conferir-") as pasta:
         cache = op.cache or os.path.join(pasta, "cache")
-        preparar_plano(op, jobs, cache)
-        feitos, medidas = rodar_jobs(jobs, sessao, pasta, lambda job: argumentos_do_job(job, args, cache))
-        itens = {nome: ler_itens(h) for nome, h in feitos.items()}
+        feitos, medidas = rodar_jobs(jobs, sessao, pasta, lambda job: argumentos_do_job(job, args, cache, tem_mapa_parado))
+        relatorios = {nome: ler_relatorio(h) for nome, h in feitos.items()}
+        itens = {nome: r[0] for nome, r in relatorios.items()}
+        transcricao = next((r[1] for r in relatorios.values() if r[1]), None)
         medicoes = medidas_dos_jobs(feitos)
         resumo = resumo_dos_tempos(feitos, time.monotonic() - inicio, medidas, sessao.limite)
     if sessao.escrever is not None and not sozinho:
@@ -124,4 +127,6 @@ def conferir(video, op, args, sessao):
     rel = RelatorioMedido()
     rel.medicoes = medicoes
     rel.itens = paralelo_plano.fundir(jobs, itens, sessao.ordem)
+    if transcricao:
+        rel.transcricao = transcricao
     return rel
