@@ -127,8 +127,7 @@ def blocos_da_legenda(caminho):
     return saida
 
 
-def conferir_legenda(c, caminho):
-    lim = LIMITES["fala"]
+def falas_e_destaques(caminho):
     blocos = sorted((b for b in blocos_da_legenda(caminho) if b["estilo"].startswith("Fala")), key=lambda b: b["ini"])
     destaque = []
     for b in blocos:
@@ -136,6 +135,12 @@ def conferir_legenda(c, caminho):
         marcados = {t for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
         sem = [t for t in tokens(puro) if re.search(r"\d", t) and t not in marcados]
         destaque += [f"bloco de {mmss(b['ini'])}: o número “{t}” sem destaque" for t in sem]
+    return blocos, destaque
+
+
+def conferir_legenda(c, caminho):
+    lim = LIMITES["fala"]
+    blocos, destaque = falas_e_destaques(caminho)
     pd = c.parte.pd
     forma = forma_dos_blocos(blocos, margens_dos_estilos(caminho), pd)
     c.rel.trava("estilo", "5 legenda em uma linha só, dentro da largura livre", forma, f"{len(blocos)} blocos, todos em uma linha e dentro da largura livre")
