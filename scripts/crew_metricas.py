@@ -198,21 +198,28 @@ def numero(valor):
     return int(valor) if isinstance(valor, (int, float)) and not isinstance(valor, bool) else 0
 
 
+def turno_da_linha(bruta, medida):
+    try:
+        entrada = json.loads(bruta)
+    except ValueError:
+        return None
+    papel = medida.papel_de(entrada) if isinstance(entrada, dict) else None
+    quando = medida.instante(entrada.get("timestamp")) if papel in medida.DO_TURNO else None
+    if not quando:
+        return None
+    uso = entrada["message"].get("usage")
+    uso = uso if papel == "assistant" and isinstance(uso, dict) else {}
+    return quando, papel, {nome: numero(uso.get(campo)) for nome, campo in medida.TOKENS}
+
+
 def turnos_do_arquivo(caminho):
     medida = crew.module("crew_medida")
     try:
         with open(caminho, encoding="utf-8", errors="replace") as f:
             for bruta in f:
-                try:
-                    entrada = json.loads(bruta)
-                except ValueError:
-                    continue
-                papel = medida.papel_de(entrada) if isinstance(entrada, dict) else None
-                quando = medida.instante(entrada.get("timestamp")) if papel in medida.DO_TURNO else None
-                if quando:
-                    uso = entrada["message"].get("usage")
-                    uso = uso if papel == "assistant" and isinstance(uso, dict) else {}
-                    yield quando, papel, {nome: numero(uso.get(campo)) for nome, campo in medida.TOKENS}
+                turno = turno_da_linha(bruta, medida)
+                if turno:
+                    yield turno
     except OSError:
         return
 
