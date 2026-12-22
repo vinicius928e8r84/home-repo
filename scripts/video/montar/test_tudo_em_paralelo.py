@@ -1,3 +1,4 @@
+import json
 import tempfile
 import threading
 import unittest
@@ -167,6 +168,24 @@ class TestTudoEmParalelo(unittest.TestCase):
             dest = final_blocos._audio_do_final(self.P, pasta)
 
         self.assertTrue(dest.exists())
+
+    def test_copia_da_parte_tem_os_tempos_do_padrao_pedido_e_nao_divide_estado(self):
+        raiz = Path(self.tmp.name)
+        lista = raiz / "p.json"
+        lista.write_text(json.dumps({"saida": "s.mp4", "cenas": {"1": {}}, "trechos": [
+            {"arquivo": "a.mp4", "inicio": 1, "fim": 11, "cena": 1}]}), encoding="utf-8")
+        pedido = raiz / "padrao.json"
+        pedido.write_text(json.dumps({"ritmo": {"pre": 0.3, "velocidade": 1.25}}), encoding="utf-8")
+        P = comando._abrir(lista, raiz, {"padrao": str(pedido), "rascunho": True})
+        a, b = comando._copia_da_parte(P), comando._copia_da_parte(P)
+        self.assertEqual((P.trechos[0]["antes"], P.trechos[0]["velocidade"]), (0.3, 1.25))
+        for nova in (a, b):
+            self.assertEqual(nova.trechos, P.trechos)
+            self.assertEqual((nova.saida, nova.rascunho), (P.saida, True))
+            self.assertEqual(nova.pd.codificacao.final_video, P.pd.codificacao.final_video)
+            self.assertIsNot(nova.trechos[0], P.trechos[0])
+            self.assertIsNot(nova._medidas, P._medidas)
+        self.assertIsNot(a.trechos[0], b.trechos[0])
 
 
 if __name__ == "__main__":

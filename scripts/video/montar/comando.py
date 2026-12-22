@@ -36,15 +36,7 @@ def _pulavel(P, nome, saidas, fazer):
 
 
 def _copia_da_parte(P):
-    arq = getattr(P, "arq", None)
-    if not isinstance(arq, Path) or not arq.is_file():
-        return P
-    nova = _modulo("parte").Parte(arq, P.raiz)
-    nova.pd = copy.deepcopy(P.pd)
-    nova.trab, nova.clipes_dir, nova.saida, nova.geo_arq = P.trab, P.clipes_dir, P.saida, P.geo_arq
-    if getattr(P, "rascunho", False):
-        nova.rascunho = True
-    return nova
+    return copy.deepcopy(P)
 
 
 def _etapas(P, p_leg=None, p_som=None):
