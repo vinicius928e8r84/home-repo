@@ -10,7 +10,7 @@ from scripts.crew_pasta import pasta_temporaria, sem_o_time
 ROOT = Path(__file__).resolve().parent.parent
 PANE = "w3:p3"
 HARNESS = """
-const [file, inbox, lines, throwing, wait, folder, session, volta] = process.argv.slice(1);
+const [file, inbox, lines, throwing, timeout, folder, session, volta] = process.argv.slice(1);
 const fs = await import("node:fs");
 const scenario = process.argv[11];
 let first = true;
@@ -44,6 +44,26 @@ const pi = {
 };
 const { default: extension } = await import(new URL("file:///" + file.replace(/\\\\/g, "/")).href);
 extension(pi);
+const deadline = setTimeout(() => { throw new Error("tempo de entrega esgotado"); }, Number(timeout));
+const interval = globalThis.setInterval;
+let nextPass = async () => {};
+globalThis.setInterval = (poll, ms) => {
+  let active = null;
+  let notify;
+  nextPass = async () => {
+    if (active) await active;
+    await new Promise(resolve => { notify = resolve; });
+  };
+  return interval(() => {
+    if (active) return;
+    const done = notify;
+    notify = undefined;
+    active = Promise.resolve(poll()).finally(() => {
+      active = null;
+      done?.();
+    });
+  }, ms);
+};
 const [answered, failCheck] = process.argv.slice(9);
 let idle = !answered;
 if (failCheck) process.env.PATH = "";
@@ -52,13 +72,15 @@ fs.mkdirSync(inbox.replace(/[^\\\\/]+$/, ""), { recursive: true });
 fs.writeFileSync(inbox, JSON.parse(lines).join("\\n") + "\\n");
 if (volta) fs.writeFileSync(inbox.replace(/inbox$/, "volta"), volta + "\\n");
 if (!idle) {
-  await new Promise(resolve => setTimeout(resolve, 200));
+  await nextPass();
+  if (answered < 0 && !sent.length) await nextPass();
   if (sent.length !== Number(answered < 0)) throw new Error("entrega durante a corrida");
   fs.writeFileSync(process.env.CREW_STATE_DIR + "/decisions.jsonl", Array.from({length: Number(answered)},
     (_, i) => JSON.stringify({id: "P" + i, status: "answered"})).join("\\n"));
   idle = true;
 }
-await new Promise((resolve) => setTimeout(resolve, Number(wait)));
+await nextPass();
+clearTimeout(deadline);
 await handlers.session_shutdown?.();
 const left = fs.existsSync(inbox) ? fs.readFileSync(inbox, "utf8") : null;
 console.log(JSON.stringify({ sent, users, left }));
@@ -79,7 +101,7 @@ class ExtensaoDeAviso(unittest.TestCase):
         if worker:
             env["CREW_STATE_FILE"] = os.path.join(self.tmp, "state.json")
         arquivo = str(ROOT / ".pi" / "extensions" / extensao)
-        args = [arquivo, self.inbox, json.dumps(linhas), "1" if falha else "0", "600", str(ROOT), conversa, volta]
+        args = [arquivo, self.inbox, json.dumps(linhas), "1" if falha else "0", "20000", str(ROOT), conversa, volta]
         args.extend([str(opcoes.get("respondidas", "")), opcoes.get("sem_python", ""), opcoes.get("cenario", "")])
         feito = subprocess.run(["node", "--input-type=module", "-e", HARNESS, *args], capture_output=True, text=True, env=env,
                                encoding="utf-8", timeout=60, cwd=self.tmp)
