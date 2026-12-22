@@ -22,10 +22,20 @@ const pi = {
 };
 const { default: extension } = await import(new URL("file:///" + file.replace(/\\\\/g, "/")).href);
 extension(pi);
-await handlers.session_start?.({}, { cwd: folder, sessionManager: { getSessionId: () => session } });
+const [answered, failCheck] = process.argv.slice(9);
+let idle = !answered;
+if (failCheck) process.env.PATH = "";
+await handlers.session_start?.({}, { cwd: folder, isIdle: () => idle, sessionManager: { getSessionId: () => session } });
 fs.mkdirSync(inbox.replace(/[^\\\\/]+$/, ""), { recursive: true });
 fs.writeFileSync(inbox, JSON.parse(lines).join("\\n") + "\\n");
 if (volta) fs.writeFileSync(inbox.replace(/inbox$/, "volta"), volta + "\\n");
+if (!idle) {
+  await new Promise(resolve => setTimeout(resolve, 200));
+  if (sent.length !== Number(answered < 0)) throw new Error("entrega durante a corrida");
+  fs.writeFileSync(process.env.CREW_STATE_DIR + "/decisions.jsonl", Array.from({length: Number(answered)},
+    (_, i) => JSON.stringify({id: "P" + i, status: "answered"})).join("\\n"));
+  idle = true;
+}
 await new Promise((resolve) => setTimeout(resolve, Number(wait)));
 await handlers.session_shutdown?.();
 const left = fs.existsSync(inbox) ? fs.readFileSync(inbox, "utf8") : null;
@@ -48,10 +58,34 @@ class ExtensaoDeAviso(unittest.TestCase):
             env["CREW_STATE_FILE"] = os.path.join(self.tmp, "state.json")
         arquivo = str(ROOT / ".pi" / "extensions" / extensao)
         args = [arquivo, self.inbox, json.dumps(linhas), "1" if falha else "0", "600", str(ROOT), conversa, volta]
+        args.extend([str(opcoes.get("respondidas", "")), opcoes.get("sem_python", "")])
         feito = subprocess.run(["node", "--input-type=module", "-e", HARNESS, *args], capture_output=True, text=True, env=env,
                                encoding="utf-8", timeout=60, cwd=self.tmp)
         self.assertEqual(feito.returncode, 0, feito.stderr)
         return json.loads(feito.stdout.strip().splitlines()[-1])
+
+    def lote(self, n, **args):
+        itens = [dict(kind="question_for_chief", pedido=["P", str(i)], worker="w", texto="P%d" % i) for i in range(5)]
+        if n < 0:
+            itens.append(dict(kind="gone", worker="w", texto="fechou"))
+        linha = "[time] aviso automático: " + json.dumps(itens)
+        saida = self.entregar("crew-aviso.ts", [linha], respondidas=n, **args)
+        self.assertIsNone(saida["left"])
+        return [m["content"] for m, _ in saida["sent"]]
+
+    def test_tres_resolvidas(self):
+        self.assertEqual(self.lote(3), ["[time] aviso automático: P3\n[time] aviso automático: P4"])
+
+    def test_todas_resolvidas(self):
+        self.assertEqual(self.lote(5), [])
+
+    def test_falha_entrega_tudo(self):
+        self.assertEqual(self.lote(5, sem_python="1"), ["\n".join("[time] aviso automático: P%d" % i for i in range(5))])
+
+    def test_urgente_nao_arrasta_os_outros(self):
+        urgente, resto = self.lote(-1)
+        self.assertEqual(urgente, "[time] aviso automático: fechou")
+        self.assertIn("P4", resto)
 
     def test_avisos_viram_uma_mensagem_invisivel_que_acorda(self):
         saida = self.entregar("crew-aviso.ts", ["[crew] erro: a", "[crew] parado: b"])
