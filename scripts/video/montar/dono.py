@@ -1,7 +1,8 @@
+import math
+
 import cv2
 import numpy as np
 from PIL import Image, ImageFilter
-from scipy import ndimage
 
 from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.cursor import tirar_cursor
@@ -91,29 +92,64 @@ def mascara(rec, ref, m, apagar=((), (), (0, 0))):
 def _dentro_da_caixa(meio, caixa, original):
     if original is None:
         return meio
-    rot, n = ndimage.label(meio)
-    if not n:
+    u8 = meio.view(np.uint8) if meio.dtype == bool else meio
+    n, rot, _, _ = cv2.connectedComponentsWithStats(u8, connectivity=4)
+    if n <= 1:
         return meio
     x0, y0 = caixa[0], caixa[1]
     ox0, oy0 = max(0, original[0] - x0), max(0, original[1] - y0)
-    ox1, oy1 = min(meio.shape[1], original[2] - x0), min(meio.shape[0], original[3] - y0)
-    fica = np.unique(rot[oy0:oy1, ox0:ox1])
-    return np.isin(rot, fica[fica > 0])
+    ox1, oy1 = min(u8.shape[1], original[2] - x0), min(u8.shape[0], original[3] - y0)
+    fica = np.zeros(n, bool)
+    fica[rot[oy0:oy1, ox0:ox1].ravel()] = True
+    fica[0] = False
+    return fica[rot]
+
+
+def _fora_da_faixa(reg, med, limiar):
+    lo, hi = np.empty(3, np.int32), np.empty(3, np.int32)
+    for c in range(3):
+        lo[c], hi[c] = int(math.ceil(med[c] - limiar)), int(math.floor(med[c] + limiar))
+        while lo[c] > 0 and abs((lo[c] - 1) - med[c]) <= limiar:
+            lo[c] -= 1
+        while lo[c] <= 255 and abs(lo[c] - med[c]) > limiar:
+            lo[c] += 1
+        while hi[c] < 255 and abs((hi[c] + 1) - med[c]) <= limiar:
+            hi[c] += 1
+        while hi[c] >= 0 and abs(hi[c] - med[c]) > limiar:
+            hi[c] -= 1
+    if np.any(lo > hi) or np.any(lo > 255) or np.any(hi < 0):
+        return np.ones(reg.shape[:2], np.uint8)
+    dentro = cv2.inRange(reg, np.clip(lo, 0, 255).astype(np.uint8), np.clip(hi, 0, 255).astype(np.uint8))
+    return (dentro == 0).view(np.uint8)
+
+
+def _fechar(meio_u8, k):
+    pad = cv2.copyMakeBorder(meio_u8, k + 1, k + 1, k + 1, k + 1, cv2.BORDER_CONSTANT, value=0)
+    pad = cv2.erode(cv2.dilate(pad, CRUZ, iterations=k, **ZERO), CRUZ, iterations=k, **ZERO)
+    return pad[k + 1:-k - 1, k + 1:-k - 1]
+
+
+def _preencher_buracos(comp_u8):
+    h, w = comp_u8.shape
+    pad = np.zeros((h + 2, w + 2), np.uint8)
+    pad[1:-1, 1:-1] = comp_u8
+    cv2.floodFill(pad, None, (0, 0), 2)
+    return pad[1:-1, 1:-1] != 2
 
 
 def silhueta(rec, caixa, m, original=None):
     x0, y0, x1, y1 = caixa
-    reg = rec[y0:y1, x0:x1].astype(np.int16)
+    reg = rec[y0:y1, x0:x1]
     borda = np.concatenate([reg[:6].reshape(-1, 3), reg[:, :6].reshape(-1, 3), reg[:, -6:].reshape(-1, 3)])
-    meio = np.abs(reg - np.median(borda, axis=0)).max(axis=2) > m.silhueta_limiar
-    meio = ndimage.binary_opening(meio, iterations=2)
-    meio = _dentro_da_caixa(meio, caixa, original)
-    meio = ndimage.binary_closing(np.pad(meio, m.silhueta_fecho + 1), iterations=m.silhueta_fecho)[m.silhueta_fecho + 1:-m.silhueta_fecho - 1, m.silhueta_fecho + 1:-m.silhueta_fecho - 1]
-    rot, n = ndimage.label(meio)
-    if not n:
+    meio_u8 = _fora_da_faixa(reg, np.median(borda, axis=0), m.silhueta_limiar)
+    meio_u8 = _dilatar(cv2.erode(meio_u8, CRUZ, iterations=2, **ZERO).view(bool), 2).view(np.uint8)
+    meio_u8 = _dentro_da_caixa(meio_u8.view(bool), caixa, original).view(np.uint8)
+    meio_u8 = _fechar(meio_u8, m.silhueta_fecho)
+    n, rot, estat, _ = cv2.connectedComponentsWithStats(meio_u8, connectivity=4)
+    if n <= 1:
         return None
-    areas = ndimage.sum(meio, rot, range(1, n + 1))
-    meio = ndimage.binary_fill_holes(rot == 1 + int(np.argmax(areas)))
+    maior = 1 + int(np.argmax(estat[1:, cv2.CC_STAT_AREA]))
+    meio = _preencher_buracos((rot == maior).astype(np.uint8))
     return meio if meio.mean() >= m.silhueta_minima else None
 
 
@@ -125,9 +161,17 @@ def _estavel(s, anterior, m):
 
 def _mascara_cheia(s, rec, caixa, m):
     cheia = np.zeros(rec.shape[:2], dtype=np.uint8)
-    if s is not None:
-        cheia[caixa[1]:caixa[3], caixa[0]:caixa[2]] = s.astype(np.uint8) * 255
-    return Image.fromarray(cheia).filter(ImageFilter.GaussianBlur(m.pena * 0.6))
+    if s is None:
+        return Image.fromarray(cheia)
+    raio = m.pena * 0.6
+    margem = max(1, int(math.ceil(raio * 3)) + 2)
+    h, w = rec.shape[:2]
+    x0, y0, x1, y1 = caixa
+    bx0, by0, bx1, by1 = max(0, x0 - margem), max(0, y0 - margem), min(w, x1 + margem), min(h, y1 + margem)
+    roi = np.zeros((by1 - by0, bx1 - bx0), dtype=np.uint8)
+    roi[y0 - by0:y1 - by0, x0 - bx0:x1 - bx0] = s.view(np.uint8) * 255
+    cheia[by0:by1, bx0:bx1] = np.asarray(Image.fromarray(roi).filter(ImageFilter.GaussianBlur(raio)))
+    return Image.fromarray(cheia)
 
 
 def mascara_da_silhueta(rec, caixa, m, anterior):
