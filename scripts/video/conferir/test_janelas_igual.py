@@ -61,6 +61,11 @@ class Igual(unittest.TestCase):
     def test_aviso_atravessa_o_corte_entao_mede_tudo(self):
         self.comparar(recorte.conferir_recorte, range(95, 105), range(99, 104), corte=2)
 
+    def test_aviso_deslocado_para_minuto_exato_nao_mostra_60_segundos(self):
+        for antigo, delta, esperado in [("01:04.10", 4.1, "01:00.00"), ("02:08.20", 8.2, "02:00.00"), ("04:16.40", 16.4, "04:00.00")]:
+            with self.subTest(antigo=antigo):
+                self.assertEqual(janelas.transpor(antigo, [(20, 300, delta)]), esperado)
+
     def test_nao_adivinha_a_numeracao_dos_trechos_deslocados(self):
         self.assertIsNone(janelas.transpor("trecho 2 (fim em 00:11.00): x", [(10, 20, 0.2)]))
 

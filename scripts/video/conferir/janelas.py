@@ -157,7 +157,7 @@ def transpor(detalhe, iguais):
         return detalhe
     if detalhe.startswith("trecho "):
         return None
-    return TEMPO.sub(lambda m: mmss(segundos_de(m[0]) - deltas[0]), detalhe)
+    return TEMPO.sub(lambda m: mmss(round(segundos_de(m[0]) - deltas[0], 2)), detalhe)
 
 
 def abrir(op, video):
