@@ -66,7 +66,7 @@ def chave_do_mapa(P, p):
     visto = [arq.stat().st_size, int(arq.stat().st_mtime)] if arq and arq.exists() else None
     motion = chave_do_motion(P, p) if p.get("mot") else None
     return json.dumps([VERSAO, str(f.video), p["f0"], p["n"], p["zoom"], t["inicio"], t["fim"], g, pintar_de(P, f.video), chave_relativa.elementos(_revelados(P, p, g), p["t"]),
-                       P.pd.revelacao.duracao, pronto, visto, motion, _campos_do_mapa(P, g), _com_camada(P, p)], sort_keys=True, default=vars)
+                       P.pd.revelacao.duracao, pronto, visto, motion, _campos_do_mapa(P, g), *(["camada"] if _com_camada(P, p) else [])], sort_keys=True, default=vars)
 
 
 def clipe_de_mapa(P, p):
