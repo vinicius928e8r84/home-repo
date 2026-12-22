@@ -1,4 +1,6 @@
+import json
 import time
+from types import SimpleNamespace
 from datetime import datetime
 
 from scripts.video.conferir import uma_fonte
@@ -27,3 +29,41 @@ def pre_voo(P, motivo=None):
         linhas = [f"{nome}:\n    " + "\n    ".join(lista) for nome, lista in ruins.items()]
         raise ErroDeMontagem("pre-voo: a lista de cortes tem defeito que o render so mostraria horas depois; conserte antes de renderizar:\n  " + "\n  ".join(linhas) + "\n(para pular, com motivo: --sem-pre-voo \"motivo\")")
     dizer(f"pre-voo ok em {time.perf_counter() - t0:.2f} s")
+
+
+def avisos_do_som(P):
+    from scripts.video.conferir import base, bordas, som
+
+    voz = base.decodificar_som(P.trab / "som.wav").mean(axis=1)
+    db = base.nivel_db(voz)
+    c = SimpleNamespace(parte=P, voz=lambda: voz, db=lambda: db, rel=base.Relatorio())
+    antes, depois, _ = bordas.medir_bordas(c)
+    som.conferir_emendas(c)
+    return {"folga antes": antes, "folga depois": depois, "emendas": c.rel.itens[0]["detalhes"]}
+
+
+def pre_final(P):
+    from scripts.video.montar import aceleracao
+
+    avisos = {}
+    try:
+        avisos.update(avisos_do_som(P))
+    except Exception as erro:
+        avisos["som não medido"] = [str(erro)]
+    try:
+        from scripts.video.conferir.fala import falas_e_destaques
+
+        _, avisos["número sem destaque"] = falas_e_destaques(P.trab / "legendas.ass")
+    except Exception as erro:
+        avisos["legenda não medida"] = [str(erro)]
+    try:
+        avisos["aceleração"] = aceleracao.julgar_a_parte(P, aceleracao.velocidades(P))
+    except Exception as erro:
+        avisos["aceleração não medida"] = [str(erro)]
+    for nome, lista in avisos.items():
+        for item in lista:
+            dizer(f"aviso pré-final ({nome}): {item}")
+    try:
+        (P.trab / "pre-final.json").write_text(json.dumps(avisos, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError as erro:
+        dizer(f"aviso pré-final: não consegui gravar pre-final.json: {erro}")

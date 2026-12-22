@@ -37,7 +37,7 @@ def _etapas(P):
     legendas = _pulavel(P, "legendas", ("legendas.ass",), lambda: _modulo("ass").legendas(P))
     som = _pulavel(P, "som", ("som.wav", "voz-pronta.wav", "voz-cortada.wav"), lambda: _modulo("som").som(P))
     return (("plano", lambda: _modulo("plano").plano(P, falar=True)), ("geo", lambda: _modulo("geo").geo(P)), ("video", lambda: _modulo("video").video(P)),
-            ("legendas", legendas), ("som", som), ("final", lambda: _modulo("final").final(P)),
+            ("legendas", legendas), ("som", som), ("final", lambda: _simples(P, "final")),
             ("lista", lambda: _modulo("relatorio").lista(P)), ("folha", lambda: _modulo("relatorio").folha(P)))
 
 
@@ -57,6 +57,8 @@ def _folha(P, extras):
 
 
 def _simples(P, comando):
+    if comando == "final":
+        _modulo("pre_voo").pre_final(P)
     modulo, funcao = {"geo": ("geo", "geo"), "video": ("video", "video"), "legendas": ("ass", "legendas"), "som": ("som", "som"),
                       "final": ("final", "final"), "lista": ("relatorio", "lista")}[comando]
     getattr(_modulo(modulo), funcao)(P)
