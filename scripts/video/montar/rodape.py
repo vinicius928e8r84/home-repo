@@ -93,8 +93,9 @@ def titulo_do_mapa_na_tela(P, c, nome):
 def etiquetas(P, ini_das_cenas, saida):
     et = P.pd.etiqueta
     base = int(P.cfg.get("etiqueta_base", 0))
+    cenas = sorted(ini_das_cenas)
     ev = []
-    for n, c in enumerate(sorted(ini_das_cenas)):
+    for n, c in enumerate(cenas):
         if (n == 0 and P.cfg.get("primeira_sem_etiqueta", False)) or P.cenas[c].get("sem_etiqueta"):
             continue
         if et.modo == "caixa" and titulo_do_mapa_na_tela(P, c, P.cenas[c]["nome"]):
@@ -105,6 +106,10 @@ def etiquetas(P, ini_das_cenas, saida):
         if et.modo == "helium":
             from scripts.video.montar import helium
             ev += helium.eventos(P, (t + et.helium.entra_depois, t + et.helium.sai_depois), texto)
+            continue
+        if et.modo == "rota":
+            from scripts.video.montar import rota
+            ev += rota.eventos(P, t, texto, n, len(cenas))
             continue
         janela = (t + et.entra_depois, t + et.sai_depois)
         ev += assinatura(P, janela, texto) if et.modo == "assinatura" else eventos(P, janela, texto, lugar_do(P, c, texto))

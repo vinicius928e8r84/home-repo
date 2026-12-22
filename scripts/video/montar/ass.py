@@ -36,6 +36,8 @@ def _estilos(P):
                        f"{ml},{mr},{lg.margem_baixo},1")
     et = P.pd.etiqueta
     estilos.append(f"Style: Rodape,{et.fonte},{et.titulo_tamanho},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,1,0,0,0,1")
+    if lg.modo == "palavra":
+        estilos.append(f"Style: Sublinhado,{lg.fonte},{lg.tamanho},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1")
     return estilos
 
 
@@ -46,6 +48,10 @@ def _falas(P, bs):
         cx = int(P.telas.get(b["tela"], {}).get("legenda_x", meio))
         if lg.modo == "caneta":
             ev += [f"Dialogue: 0,{ass_t(a)},{ass_t(z)},Fala{cx},,0,0,0,,{t}" for a, z, t in partes(lg, b)]
+            continue
+        if lg.modo == "palavra":
+            from scripts.video.montar import palavra
+            ev += palavra.eventos(P, b, cx)
             continue
         ev.append(f"Dialogue: 0,{ass_t(b['ini'])},{ass_t(b['fim'])},Fala{cx},,0,0,0,,{{\\fad({lg.fade_entra},{lg.fade_sai})}}{b['texto']}")
     return ev

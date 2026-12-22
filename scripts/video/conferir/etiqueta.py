@@ -39,7 +39,11 @@ def fracao_roxa(video, t, caixa=None, rgb=None):
 
 
 def _como_medir(et):
-    if getattr(et, "modo", "caixa") != "assinatura":
+    modo = getattr(et, "modo", "caixa")
+    if modo == "rota":
+        return ("8 rota do capítulo no rodapé, em toda cena", [70, 880, 500, 70], [77, 171, 247],
+                LIMITES["imagem"]["assinatura_minima"], "a rota azul do capítulo na caixa [70, 880, 500, 70]")
+    if modo != "assinatura":
         return "8 etiqueta de cena no canto, em toda cena", None, None, LIMITES["imagem"]["etiqueta_minima"], "a caixa roxa da etiqueta no canto"
     a = et.assinatura
     return ("8 assinatura do capítulo no rodapé, na mesma caixa em toda cena", caixa_da_assinatura(a), cor_do_traco(a),
@@ -52,7 +56,7 @@ def conferir_etiqueta(c):
         c.rel.sem_medida("estilo", nome, "sem a lista de cortes (--parte) não sei onde cada cena começa")
         return
     et = c.parte.pd.etiqueta
-    meio = (et.entra_depois + et.sai_depois) / 2
+    meio = 2.0 if getattr(et, "modo", "caixa") == "rota" else (et.entra_depois + et.sai_depois) / 2
     faltam = []
     esperadas = cenas_com_etiqueta(c.parte)
     for cena, t, texto in esperadas:

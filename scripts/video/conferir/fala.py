@@ -120,19 +120,31 @@ def blocos_da_legenda(caminho):
         h2, m2, s2 = p[2].split(":")
         novo = {"ini": int(h) * 3600 + int(m) * 60 + float(s), "fim": int(h2) * 3600 + int(m2) * 60 + float(s2), "estilo": p[3], "texto": p[9], "puro": TAG.sub("", p[9])}
         ant = saida[-1] if saida else None
-        if ant and ant["estilo"].startswith("Fala") and ant["estilo"] == novo["estilo"] and ant["puro"] == novo["puro"] and abs(ant["fim"] - novo["ini"]) < 0.011:
-            ant["fim"] = novo["fim"]
-            continue
+        if ant and ant["estilo"].startswith("Fala") and ant["estilo"] == novo["estilo"]:
+            if ant["puro"] == novo["puro"] and abs(ant["fim"] - novo["ini"]) < 0.011:
+                ant["fim"] = novo["fim"]
+                continue
+            if abs(ant["fim"] - novo["fim"]) < 0.011 and novo["ini"] >= ant["ini"]:
+                ant["puro"] = f"{ant['puro']} {novo['puro']}"
+                ant["texto"] = f"{ant['texto']} {novo['texto']}"
+                continue
         saida.append(novo)
     return saida
 
 
-def falas_e_destaques(caminho):
+def _marcados(texto, cor_forte=None):
+    if not cor_forte:
+        return {t for d in DESTAQUE.findall(texto) for t in tokens(d)}
+    padrao = re.compile(r"\\1c" + re.escape(cor_forte) + r"&[^}]*\}([^\{]+)", re.I)
+    return {t for d in padrao.findall(texto) for t in tokens(d)}
+
+
+def falas_e_destaques(caminho, cor_forte=None):
     blocos = sorted((b for b in blocos_da_legenda(caminho) if b["estilo"].startswith("Fala")), key=lambda b: b["ini"])
     destaque = []
     for b in blocos:
         puro = b["puro"]
-        marcados = {t for d in DESTAQUE.findall(b["texto"]) for t in tokens(d)}
+        marcados = _marcados(b["texto"], cor_forte)
         sem = [t for t in tokens(puro) if re.search(r"\d", t) and t not in marcados]
         destaque += [f"bloco de {mmss(b['ini'])}: o número “{t}” sem destaque" for t in sem]
     return blocos, destaque
@@ -140,8 +152,9 @@ def falas_e_destaques(caminho):
 
 def conferir_legenda(c, caminho):
     lim = LIMITES["fala"]
-    blocos, destaque = falas_e_destaques(caminho)
     pd = c.parte.pd
+    cor = pd.legenda.cor_forte if getattr(pd.legenda, "modo", "") == "palavra" else None
+    blocos, destaque = falas_e_destaques(caminho, cor)
     forma = forma_dos_blocos(blocos, margens_dos_estilos(caminho), pd)
     c.rel.trava("estilo", "5 legenda em uma linha só, dentro da largura livre", forma, f"{len(blocos)} blocos, todos em uma linha e dentro da largura livre")
     c.rel.trava("estilo", "5 legenda com 1,1 s na tela, ou 0,8 s sem pausa depois", tempo_dos_blocos(blocos), f"{len(blocos)} blocos, nenhum abaixo de {lim['legenda_piso_sem_pausa_s']} s e nenhum abaixo de {lim['legenda_bloco_minimo_s']} s com pausa depois")
