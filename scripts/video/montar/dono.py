@@ -88,12 +88,26 @@ def mascara(rec, ref, m, apagar=((), (), (0, 0))):
     return pequena.resize((rec.shape[1], rec.shape[0]), Image.BILINEAR)
 
 
-def silhueta(rec, caixa, m):
+def _dentro_da_caixa(meio, caixa, original):
+    if original is None:
+        return meio
+    rot, n = ndimage.label(meio)
+    if not n:
+        return meio
+    x0, y0 = caixa[0], caixa[1]
+    ox0, oy0 = max(0, original[0] - x0), max(0, original[1] - y0)
+    ox1, oy1 = min(meio.shape[1], original[2] - x0), min(meio.shape[0], original[3] - y0)
+    fica = np.unique(rot[oy0:oy1, ox0:ox1])
+    return np.isin(rot, fica[fica > 0])
+
+
+def silhueta(rec, caixa, m, original=None):
     x0, y0, x1, y1 = caixa
     reg = rec[y0:y1, x0:x1].astype(np.int16)
     borda = np.concatenate([reg[:6].reshape(-1, 3), reg[:, :6].reshape(-1, 3), reg[:, -6:].reshape(-1, 3)])
     meio = np.abs(reg - np.median(borda, axis=0)).max(axis=2) > m.silhueta_limiar
     meio = ndimage.binary_opening(meio, iterations=2)
+    meio = _dentro_da_caixa(meio, caixa, original)
     meio = ndimage.binary_closing(np.pad(meio, m.silhueta_fecho + 1), iterations=m.silhueta_fecho)[m.silhueta_fecho + 1:-m.silhueta_fecho - 1, m.silhueta_fecho + 1:-m.silhueta_fecho - 1]
     rot, n = ndimage.label(meio)
     if not n:
@@ -103,14 +117,22 @@ def silhueta(rec, caixa, m):
     return meio if meio.mean() >= m.silhueta_minima else None
 
 
-def mascara_da_silhueta(rec, caixa, m, anterior):
-    s = silhueta(rec, caixa, m)
+def _estavel(s, anterior, m):
     if s is None or (anterior is not None and abs(float(s.mean()) - float(anterior.mean())) > m.silhueta_salto * float(anterior.mean())):
-        s = anterior
+        return anterior
+    return s
+
+
+def _mascara_cheia(s, rec, caixa, m):
     cheia = np.zeros(rec.shape[:2], dtype=np.uint8)
     if s is not None:
         cheia[caixa[1]:caixa[3], caixa[0]:caixa[2]] = s.astype(np.uint8) * 255
-    return Image.fromarray(cheia).filter(ImageFilter.GaussianBlur(m.pena * 0.6)), s
+    return Image.fromarray(cheia).filter(ImageFilter.GaussianBlur(m.pena * 0.6))
+
+
+def mascara_da_silhueta(rec, caixa, m, anterior):
+    s = _estavel(silhueta(rec, caixa, m), anterior, m)
+    return _mascara_cheia(s, rec, caixa, m), s
 
 
 def caixa_da_silhueta(caixa, m, largura):
@@ -119,13 +141,14 @@ def caixa_da_silhueta(caixa, m, largura):
 
 
 class Dono:
-    def sobre_mapa(self, com_mapa):
+    def sobre_mapa(self, com_mapa, original=None):
         self.so_a_silhueta = com_mapa and self.m.silhueta
+        self.original = [original[0] - self.r[0], original[1] - self.r[1], original[2] - self.r[0], original[3] - self.r[1]] if original else None
         return self
 
     def __init__(self, pd, ref, zoom, apagar=((), ())):
         placa, caixa = ref
-        self.so_a_silhueta, self.ultima = False, None
+        self.so_a_silhueta, self.ultima, self.original = False, None, None
         self.m, q = pd.mapa, pd.quadro
         self.sem_ui, self.sem_aviso = apagar
         self.r = rx0, ry0, rx1, ry1 = regiao(caixa, self.m.alcance, q)
@@ -143,7 +166,8 @@ class Dono:
         rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
         im = Image.fromarray(rec)
         if self.so_a_silhueta:
-            masc, self.ultima = mascara_da_silhueta(rec, self.caixa, self.m, self.ultima)
+            s = _estavel(silhueta(rec, self.caixa, self.m, self.original), self.ultima, self.m)
+            masc, self.ultima = _mascara_cheia(s, rec, self.caixa, self.m), s
         else:
             masc = mascara(rec, (self.placa, self.caixa), self.m, (self.sem_ui, self.sem_aviso, self.r[:2]))
         if not self.tamanho:

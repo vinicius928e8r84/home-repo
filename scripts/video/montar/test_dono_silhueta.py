@@ -76,6 +76,65 @@ class SilhuetaDoDono(unittest.TestCase):
             masc, _ = dono.mascara_da_silhueta(_quadro(furo=True), CAIXA, _m(), None)
         self.assertEqual(int(np.asarray(masc)[150, 110]), 0)
 
+    def test_texto_na_folga_nao_gruda_e_ombro_continua(self):
+        from scripts.video.montar import dono
+        import numpy as np
+        rec = np.full((260, 260, 3), 11, np.uint8)
+        orig = [90, 80, 210, 220]
+        folga = [20, 40, 220, 220]
+        rec[90:220, 60:200] = 120
+        rec[105:130, 32:50] = 200
+        s = dono.silhueta(rec, folga, _m(), orig)
+        self.assertTrue(bool(s[120 - folga[1], 70 - folga[0]]))
+        self.assertFalse(bool(s[115 - folga[1], 40 - folga[0]]))
+
+    def test_dono_silhueta_desligada_nao_muda(self):
+        from scripts.video.montar import dono
+        import numpy as np
+        m = _m(silhueta=False, fundo=(12, 12, 12), alcance=(20, 20))
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=260, altura=260))
+        placa = np.full((260, 260, 3), 11, np.uint8)
+        d = dono.Dono(pd, (placa, [20, 40, 220, 220]), 1.0).sobre_mapa(True, [90, 80, 210, 220])
+        self.assertFalse(d.so_a_silhueta)
+
+    def test_dono_com_silhueta_aplica_caixa_original(self):
+        from scripts.video.montar import dono
+        import numpy as np
+        m = _m(silhueta=True, fundo=(12, 12, 12), alcance=(20, 20), cursor=None)
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=260, altura=260))
+        rec = np.full((260, 260, 3), 11, np.uint8)
+        rec[90:220, 60:200] = 120
+        rec[105:130, 32:50] = 200
+        d = dono.Dono(pd, (rec, [20, 40, 220, 220]), 1.0).sobre_mapa(True, [90, 80, 210, 220])
+        with unittest.mock.patch.object(dono, "tirar_cursor", side_effect=lambda q, f, c: (q, [])):
+            _, masc, onde = d.camada(rec)
+        a = np.asarray(masc)
+        self.assertGreater(int(a[120 - onde[1], 70 - onde[0]]), 250)
+        self.assertEqual(int(a[115 - onde[1], 40 - onde[0]]), 0)
+
+    def test_mutante_sem_filtrar_antes_do_fecho_o_texto_gruda(self):
+        from scripts.video.montar import dono
+        import numpy as np
+        rec = np.full((260, 260, 3), 11, np.uint8)
+        orig = [90, 80, 210, 220]
+        folga = [20, 40, 220, 220]
+        rec[90:220, 60:200] = 120
+        rec[105:130, 32:50] = 200
+        with unittest.mock.patch.object(dono, "_dentro_da_caixa", side_effect=lambda meio, caixa, original: meio):
+            s = dono.silhueta(rec, folga, _m(), orig)
+        self.assertTrue(bool(s[115 - folga[1], 40 - folga[0]]))
+
+    def test_mutante_filtrando_so_depois_do_fecho_o_texto_gruda(self):
+        from scripts.video.montar import dono
+        import numpy as np
+        rec = np.full((260, 260, 3), 11, np.uint8)
+        orig = [90, 80, 210, 220]
+        folga = [20, 40, 220, 220]
+        rec[90:220, 60:200] = 120
+        rec[105:130, 32:50] = 200
+        s = dono._dentro_da_caixa(dono.silhueta(rec, folga, _m(), None), folga, orig)
+        self.assertTrue(bool(s[115 - folga[1], 40 - folga[0]]))
+
 
 if __name__ == "__main__":
     unittest.main()
