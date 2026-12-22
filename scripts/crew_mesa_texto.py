@@ -147,6 +147,21 @@ def linhas_para_colar(decisoes):
     return out
 
 
+def resumir(linhas, limite=5):
+    out = []
+    itens = 0
+    for linha in linhas:
+        if not linha:
+            if itens > limite:
+                out.append("… mais %d (crew.py mesa --tudo)" % (itens - limite))
+            itens = 0
+        elif linha.startswith("- "):
+            itens += 1
+        if itens <= limite:
+            out.append(linha)
+    return out
+
+
 def texto(a, frentes):
     everyone = crew.workers(True)
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
@@ -159,11 +174,18 @@ def texto(a, frentes):
     if getattr(a, "arquivo", False):
         return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
-    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""] + crew.module("crew_conversa").questions_lines(abertas)
-    out += linhas_das_decisoes(decisoes) + crew.module("crew_quadro").linhas_das_frentes(*frentes) + linhas_dos_workers(grupos)
-    out += crew.module("crew_orfas").linhas()
+    tudo = getattr(a, "tudo", False)
+    dono = crew.module("crew_dono").linhas(decisoes)
+    perguntas = crew.module("crew_conversa").questions_lines(abertas, tudo)
+    out += dono if tudo else resumir(dono, max(5, len(decisoes)))
+    out += [crew.module("logins").linha(), ""]
+    out += perguntas if tudo else resumir(perguntas)
+    out += linhas_das_decisoes(decisoes)
+    blocos = crew.module("crew_quadro").linhas_das_frentes(*frentes) + linhas_dos_workers(grupos)
+    blocos += crew.module("crew_orfas").linhas()
     if arq_asks or arq_paineis:
-        out += ["arquivo: %d itens (crew.py mesa --arquivo)" % (len(arq_asks) + len(arq_paineis)), ""]
-    out += crew.module("crew_frota").linhas_do_board() + linhas_da_cota_e_das_maquinas()
-    out += ["## Onde você parou em cada projeto"] + [linha_do_repo(r, everyone, decisoes) for r in sorted(crew.load("repos.json"))] + [""]
+        blocos += ["arquivo: %d itens (crew.py mesa --arquivo)" % (len(arq_asks) + len(arq_paineis)), ""]
+    blocos += crew.module("crew_frota").linhas_do_board() + linhas_da_cota_e_das_maquinas()
+    blocos += ["## Onde você parou em cada projeto"] + [linha_do_repo(r, everyone, decisoes) for r in sorted(crew.load("repos.json"))] + [""]
+    out += blocos if tudo else resumir(blocos)
     return "\n".join(out + linhas_para_colar(decisoes))
