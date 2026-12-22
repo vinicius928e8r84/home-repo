@@ -7,12 +7,32 @@ crew = Fail = None
 REPO = "home-repo"
 NEON = "agy/gemini-4-neon-medium"
 TETO = 2
+AVISADOS = set()
 
 
 def arquivo():
     return os.path.join(crew.STATE, "revisor-auto.json")
 
 
+def protegido(funcao):
+    def executar(*args, **kwargs):
+        try:
+            with open(arquivo() + ".lock", "a+b") as trava:
+                if crew.module("crew_fila").tentar_travar(trava):
+                    return funcao(*args, **kwargs)
+        except Exception as erro:
+            motivo = str(erro)
+            if motivo not in AVISADOS:
+                try:
+                    crew.emit("revisao_auto", "vigia", resultado=motivo)
+                    AVISADOS.add(motivo)
+                except Exception as falha:
+                    print(motivo, falha, flush=True)
+            return set()
+    return executar
+
+
+@protegido
 def concluir():
     dados = crew.file_state(arquivo())
     ativos = dados.get("ativos", {})
@@ -37,7 +57,7 @@ def concluir():
         crew.write_text(arquivo(), json.dumps(dados))
 
 
-def solicitar(pr, dados):
+def solicitar(pr, dados, slug):
     uma = crew.module("crew_uma_revisao")
     numero, head = pr["number"], pr["head"]
     task = f"auto-r{numero}-{head[:8]}"
@@ -45,9 +65,6 @@ def solicitar(pr, dados):
     if nome in dados.get("tentadas", []):
         return
     try:
-        slug = uma.repositorio(crew.load("repos.json")[REPO]["remote"]).lower()
-        if uma.ler_livro().get("%s#%d" % (slug, numero), {}).get("worker"):
-            return
         atual = json.loads(uma.chamar_gh(["repos/%s/pulls/%d" % (slug, numero)]))
         if atual["head"]["sha"] != head or atual["draft"] or atual["state"] != "open":
             return
@@ -69,12 +86,18 @@ def solicitar(pr, dados):
     crew.write_text(arquivo(), json.dumps(dados))
 
 
+@protegido
 def abrir(prs, lidos, anterior):
     tratadas = set()
     if REPO not in lidos or not os.path.isfile(os.path.join(crew.STATE, "revisor-auto.ligado")):
         return tratadas
     dados = crew.file_state(arquivo())
     ativos = dados.setdefault("ativos", {})
+    uma = crew.module("crew_uma_revisao")
+    slug = uma.repositorio(crew.load("repos.json")[REPO].get("remote"))
+    if not slug:
+        raise ValueError("home-repo sem remote GitHub em repos.json")
+    livro = uma.ler_livro()
     anteriores = {p["number"]: p for p in anterior.get("prs", {}).get(REPO, [])}
     autores = {m["branch"]: m for m in crew.workers(True) if m["repo"] == REPO}
     recursos = crew.module("crew_recursos")
@@ -87,10 +110,14 @@ def abrir(prs, lidos, anterior):
         modelo = autor.get("model", "").lower()
         if pr["estado"] != "espera revisão" or not pr["freios"] or not ("astra" in modelo or "claude" in modelo):
             continue
+        entrada = livro.get(f"{slug.lower()}#{pr['number']}", {})
+        if entrada.get("worker"):
+            pr["conserto"] = entrada.get("head") != pr["head"]
+            continue
         tratadas.add(crew.module("crew_prs").chave(REPO, pr))
         if not folga or len(ativos) >= TETO or agora - pr["desde"] < 300:
             continue
         if not autor.get("closed") and crew.worker_state(autor) not in ("idle", "gone"):
             continue
-        solicitar(pr, dados)
+        solicitar(pr, dados, slug)
     return tratadas

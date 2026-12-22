@@ -158,7 +158,7 @@ def tem_revisor(revisores, repo, numero):
 def avisar(achados):
     nomes, revisores = autores(), revisando()
     for repo, pr in achados:
-        if pr["estado"] == "espera revisão" and tem_revisor(revisores, repo, pr["number"]):
+        if pr["estado"] == "espera revisão" and not pr.get("conserto") and tem_revisor(revisores, repo, pr["number"]):
             continue
         quem = nomes.get((repo, pr["branch"]), "PR #%d" % pr["number"])
         crew.emit(AVISAM[pr["estado"]], quem, repo=repo, number=pr["number"], head=pr["head"], title=pr["title"])
@@ -171,6 +171,8 @@ def refresh():
     prs, erros = ler_repos(anterior)
     lidos = [repo for repo in prs if repo not in erros]
     automaticas = crew.module("crew_revisor_auto").abrir(prs, lidos, anterior)
+    if automaticas is None:
+        return
     if anterior:
         avisar((repo, pr) for repo, pr in novidades(anterior, prs) if chave(repo, pr) not in automaticas)
     dados = dict(t=crew.time.time(), at=crew.now(), prs=prs, visto=lembrar(anterior, prs), lidos=lidos, erros=erros)

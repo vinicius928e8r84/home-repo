@@ -67,10 +67,32 @@ class RevisorAuto(CrewCase):
         self.rodada()
         self.assertFalse(self.abertos or self.uma.ler_livro())
 
-    def test_reserva_anterior_no_livro(self):
-        self.uma.gravar_livro({"x/home-repo#12": {"worker": "manual"}})
+    def test_fix_avisa_mesmo_com_revisor_anterior_aberto(self):
         self.rodada()
-        self.assertFalse(self.abertos or self.avisos())
+        self.crew.write_text(self.abertos[0]["report"], "Veredito: ACHADOS")
+        self.pr["headRefOid"] = "c" * 40
+        self.rodada()
+        self.rodada()
+        self.assertEqual(len(self.abertos), 1)
+        self.assertEqual([e["head"] for e in self.events() if e["kind"] == "pr_ready_review"], ["c" * 40])
+
+    def test_trava_ocupada_deixa_para_proxima_passada(self):
+        with open(self.auto.arquivo() + ".lock", "a+b") as trava:
+            self.assertTrue(self.crew.module("crew_fila").tentar_travar(trava))
+            self.rodada()
+            self.assertFalse(self.abertos or self.uma.ler_livro())
+        self.rodada()
+        self.assertEqual(len(self.abertos), 1)
+
+    def test_erro_ao_concluir_e_abrir_avisa_uma_vez_por_motivo(self):
+        self.rodada()
+        self.crew.write_text(self.abertos[0]["report"], "erro")
+        self.crew.write_text(self.uma.caminho_do_livro(), "{corrupt")
+        self.crew.write_text(os.environ["CREW_REPOS"], '{"home-repo": {}}')
+        self.rodada()
+        self.rodada()
+        self.assertEqual(len([e for e in self.events() if e["kind"] == "revisao_auto"]), 2)
+        self.assertEqual(self.crew.file_state(self.prs.arquivo())["t"], self.clock.time())
 
     def test_head_mudou(self):
         self.pr["headRefOid"] = "b" * 40
