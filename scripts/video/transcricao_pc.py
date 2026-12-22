@@ -22,7 +22,9 @@ import numpy, threading
 from faster_whisper import WhisperModel
 from huggingface_hub import snapshot_download
 pedido = json.loads(sys.stdin.buffer.readline())
-threading.Timer(pedido["prazo"], os._exit, [3]).start()
+relogio = threading.Timer(pedido["prazo"], os._exit, [3])
+relogio.daemon = True
+relogio.start()
 voz = numpy.frombuffer(sys.stdin.buffer.read(), dtype=numpy.int16).astype(numpy.float32) / 32768
 motor = WhisperModel(snapshot_download(pedido["repositorio"], revision=pedido["revisao"], allow_patterns=["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]), device="cuda", compute_type="float16")
 segmentos, _ = motor.transcribe(voz, **pedido["opcoes"])
