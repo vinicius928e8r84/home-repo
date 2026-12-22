@@ -3,10 +3,12 @@ import json
 import re
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 
+from scripts.video import mudou
 from scripts.video.conferir import cache
-from scripts.video.conferir.base import SEM, ErroDeConferencia
+from scripts.video.conferir.base import LIMITES, SEM, ErroDeConferencia, mmss
 
 MARGEM_S = 1.0
 TEMPO = re.compile(r"(\d+):(\d\d(?:\.\d+)?)")
@@ -89,31 +91,92 @@ def ler_anterior(caminho):
 
 
 def pacotes(video):
-    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags,data_hash", "-show_data_hash", "crc32", "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=False)
-    if r.returncode or not r.stdout.strip():
+    campos = "stream=time_base:packet=pts,duration,flags,data_hash"
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", campos, "-show_data_hash", "sha256", "-of", "json", str(video)]
+    try:
+        dados = json.loads(subprocess.check_output(cmd))
+        base = Fraction(dados["streams"][0]["time_base"])
+        return sorted((p["pts"] * base, "K" in p["flags"], p["data_hash"], p["duration"] * base) for p in dados["packets"])
+    except (subprocess.CalledProcessError, ValueError, KeyError, IndexError, TypeError):
         return None
-    return sorted((float(t), k.startswith("K"), h) for t, k, h in (linha.split(",") for linha in r.stdout.split()))
+
+
+def grupos(lista):
+    fim, quadros, saida = 0, [], []
+    for t, chave, h, duracao in lista:
+        if t != fim or duracao <= 0:
+            return []
+        if chave:
+            if quadros:
+                saida.append((inicio, t, tuple(quadros)))
+            inicio, quadros = t, []
+        elif not quadros:
+            return []
+        quadros.append((h, duracao))
+        fim = t + duracao
+    if quadros:
+        saida.append((inicio, fim, tuple(quadros)))
+    return saida
 
 
 def mudadas_pelos_bytes(antes, novo):
-    velhos, atuais = pacotes(antes), pacotes(novo)
-    if velhos is None or atuais is None:
-        return [(0.0, 1e9)]
-    iguais = {(t, h) for t, _, h in velhos}
-    achadas, aberta = [], None
-    for t, chave, h in atuais:
-        if aberta is not None and chave:
-            achadas.append((aberta, t))
-            aberta = None
-        if (t, h) not in iguais and aberta is None:
-            aberta = t
-    return achadas + ([(aberta, 1e9)] if aberta is not None else [])
+    velhos, atuais = grupos(pacotes(antes) or []), grupos(pacotes(novo) or [])
+    try:
+        if not velhos or not atuais or mudou.exibicao(antes) != mudou.exibicao(novo):
+            return None
+    except (subprocess.CalledProcessError, ValueError, KeyError):
+        return None
+    taxas = [LIMITES[n]["taxa"] for n in ("recorte", "fim_de_take")]
+    iguais, mudadas = [], []
+    for a, b, delta in mudou.blocos_de_video(velhos, atuais):
+        if delta is None or any(delta * taxa % 1 for taxa in taxas):
+            mudadas.append((float(a), float(b)))
+        else:
+            if delta or a:
+                mudadas.append((float(a), float(a)))
+            iguais.append((float(a + delta), float(b + delta), float(delta)))
+    origens = sorted(iguais)
+    if not iguais or any(b > c for (_, b, _), (c, _, _) in zip(origens, origens[1:])):
+        return None
+    if iguais[-1][1] != float(velhos[-1][1]):
+        fim = float(atuais[-1][1])
+        mudadas.append((fim, fim))
+    return mudadas, iguais
+
+
+def transpor(detalhe, iguais):
+    trecho = trecho_de(detalhe)
+    if not trecho:
+        return None
+    de, ate = trecho
+    deltas = [d for a, b, d in iguais if a <= de and ate <= b]
+    if len(deltas) != 1:
+        return None
+    if not deltas[0]:
+        return detalhe
+    if detalhe.startswith("trecho "):
+        return None
+    return TEMPO.sub(lambda m: mmss(segundos_de(m[0]) - deltas[0]), detalhe)
 
 
 def abrir(op, video):
     if not getattr(op, "antes", None):
         return None
-    return Janelas(ler_janelas(op.janelas) + mudadas_pelos_bytes(op.antes, video), ler_anterior(op.antes_saida).get("itens", []))
+    dadas = ler_janelas(op.janelas)
+    resultado = mudadas_pelos_bytes(op.antes, video)
+    if resultado is None:
+        return None
+    mudadas, iguais = resultado
+    itens, sem_prova = [], set()
+    for item in ler_anterior(op.antes_saida).get("itens", []):
+        if not item.get("check"):
+            continue
+        detalhes = [transpor(d, iguais) for d in item["detalhes"]]
+        if None in detalhes:
+            sem_prova.add(item["check"])
+        else:
+            itens.append({**item, "detalhes": detalhes})
+    return Janelas(dadas + mudadas, [i for i in itens if i["check"] not in sem_prova])
 
 
 def pedidos(args):
