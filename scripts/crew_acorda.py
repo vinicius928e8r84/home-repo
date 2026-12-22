@@ -31,10 +31,14 @@ def perguntas_no_relatorio():
 
 
 def prs_prontas(eventos, ciclo):
+    return set(eventos_prontos(eventos, ciclo))
+
+
+def eventos_prontos(eventos, ciclo):
     vigia = crew.module("crew_vigia")
     abertos = {m["name"] for m in crew.workers()}
     ultimas = {(e.get("repo"), e.get("number")): e for e in eventos if e and e["kind"] in vigia.PRS_PRONTAS and e["worker"] in abertos}
-    return {"PR pronta: %s#%s" % chave for chave, e in ultimas.items() if not vigia.obsoleto(e, ciclo)}
+    return {"PR pronta: %s#%s" % chave: e for chave, e in ultimas.items() if not vigia.obsoleto(e, ciclo)}
 
 
 def esperando_o_chief():
@@ -57,10 +61,20 @@ def parado_ha(visto, turnos):
 def rodada(chief, eventos, ciclo):
     visto = crew.file_state(arquivo())
     parado = parado_ha(visto, crew.module("crew_chief").visto().get("turns"))
-    itens = perguntas_no_relatorio() | esperando_o_chief() | prs_prontas(eventos, ciclo)
+    prontas = eventos_prontos(eventos, ciclo)
+    itens = perguntas_no_relatorio() | esperando_o_chief() | prontas.keys()
     avisados = set(visto.get("avisados", [])) & itens
     novos = itens - avisados
     dizer = novos if parado >= OCIOSO_MINUTOS * 60 else {i for i in novos if i.startswith("pergunta")}
-    if dizer and crew.module("crew_vigia").avisar(chief, ["trabalho esperando o chief há %d min sem turno: %s" % (parado // 60, "; ".join(sorted(dizer)))]):
+    vigia = crew.module("crew_vigia")
+    linhas = []
+    for item in sorted(dizer):
+        nome = item.split(": ", 1)[1]
+        e = prontas.get(item) or dict(kind="lembrete", worker=nome, item=item)
+        if item.startswith("ask"):
+            e = dict(kind="question_for_chief", id=nome, worker=crew.decisions().get(nome, {}).get("worker", nome))
+        texto = "trabalho esperando o chief há %d min sem turno: %s" % (parado // 60, item)
+        linhas.append(dict(vigia.aviso(e, texto), lembrete=True))
+    if linhas and vigia.avisar(chief, linhas):
         avisados |= dizer
     crew.write_text(arquivo(), json.dumps(dict(visto, avisados=sorted(avisados))))

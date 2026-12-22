@@ -105,12 +105,13 @@ def pr_encerrada(evento):
 
 def obsoleto(evento, ciclo):
     tipo, fechado = evento["kind"], ciclo.get(evento["worker"], {})
-    if tipo == "merged":
+    if tipo == "lembrete":
+        acorda = crew.module("crew_acorda")
+        return evento["item"] not in acorda.perguntas_no_relatorio() | acorda.esperando_o_chief()
+    if tipo in ("merged", "report_written", "handoff"):
         return fechado.get("kind") == "closed"
     if tipo in PRS_PRONTAS | {"pr_orfa"}:
         return (tipo != "pr_orfa" and fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
-    if tipo in ("report_written", "handoff"):
-        return fechado.get("kind") == "closed"
     if tipo == "fila_espera":
         return evento["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()}
     if tipo == "stopped":
@@ -170,22 +171,75 @@ def texto(evento):
     return crew.module("crew_maquinas").texto(evento) if tipo.startswith("maquina_") else "%s: %s" % (evento["worker"], TEXTOS.get(tipo, tipo))
 
 
-def agrupar(eventos, sem_pr, ciclo):
-    grupos = {}
+PREFIXO = "[time] aviso automático: "
+
+
+def aviso(evento, mensagem):
+    dados = {k: evento[k] for k in ("kind", "worker", "repo", "number", "head", "cause", "maquina", "item") if k in evento}
+    if evento["kind"] in PEDIDOS and evento.get("id"):
+        dados["pedido"] = [evento["id"][0], evento["id"][1:]]
+    return dict(dados, texto=mensagem)
+
+
+def agrupar(eventos, sem_pr, ciclo, caixa=False):
+    grupos, avisos = {}, []
     for evento in eventos:
         nome = motivo(evento, sem_pr, ciclo)
-        if nome and texto(evento) not in grupos.get(nome, []):
-            grupos.setdefault(nome, []).append(texto(evento))
+        if nome and (item := texto(evento)) not in grupos.get(nome, []):
+            dados = aviso(evento, item)
+            if nome in grupos:
+                dados["motivo"] = nome
+            else:
+                dados["texto"] = nome + ": " + item
+            avisos.append(dados)
+            grupos.setdefault(nome, []).append(item)
+    if caixa:
+        return avisos
     return ["%s: %s" % (nome, "; ".join(lista)) for nome, lista in grupos.items()]
 
 
 def avisar(chief, linhas):
     try:
-        crew.tell_chief(chief, "[time] aviso automático: %s" % " | ".join(linhas))
+        corpo = json.dumps(linhas, ensure_ascii=False) if isinstance(linhas[0], dict) else " | ".join(linhas)
+        crew.tell_chief(chief, PREFIXO + corpo)
     except OSError as e:
         print(json.dumps(dict(ok=False, step="notify", error=str(e))), flush=True)
         return False
     return True
+
+
+def chave(e):
+    if e.get("pedido"):
+        e["id"] = "".join(e["pedido"])
+        return e["id"]
+    if e["kind"] in PRS_PRONTAS | {"pr_orfa"}:
+        return e["repo"], e["number"], e.get("head")
+    return e["worker"], e.get("item", e["kind"])
+
+
+def entregar(linhas):
+    ciclo = ciclo_de_vida(crew.read_events())
+    itens = {}
+    for i, linha in enumerate(linhas):
+        if not linha.startswith(PREFIXO + "[{"):
+            itens[i] = linha.rstrip("\r\n")
+            continue
+        for e in json.loads(linha[len(PREFIXO):]):
+            k = chave(e)
+            if not obsoleto(e, ciclo) and (k not in itens or not e.get("lembrete")):
+                itens[k] = e
+    prs = [k for k in itens if isinstance(k, tuple) and len(k) == 3]
+    for k, e in list(itens.items()):
+        if isinstance(k, str):
+            pares = [p for p in prs if re.search(r"#%s\b" % p[1], e["texto"]) and (
+                itens[p]["worker"] == e["worker"] or "%s#%s" % p[:2] in e["texto"])]
+            if len(pares) == 1:
+                itens[pares[0]]["texto"] += " | " + itens.pop(k)["texto"]
+    return "\n".join(formatar(e) if isinstance(e, dict) else e for e in itens.values())
+
+
+def formatar(e):
+    return PREFIXO + (e["motivo"] + ": " if "motivo" in e else "") + e["texto"]
 
 
 def contar(eventos, sem_pr, ciclo):
@@ -312,7 +366,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     eventos = crew.read_events()
     avisados = crew.notice_cursor(len(eventos))
     sem_pr = sem_pr_esperada()
-    linhas = agrupar(secondmates.para_o_chief([e for e in eventos[avisados:] if e]), sem_pr, ciclo_de_vida(eventos))
+    linhas = agrupar(secondmates.para_o_chief([e for e in eventos[avisados:] if e]), sem_pr, ciclo_de_vida(eventos), caixa=True)
     if linhas and not avisar(chief, linhas):
         return
     crew.write_text(crew.NOTIFIED, str(len(eventos)))

@@ -906,9 +906,9 @@ def cmd_guard(a):
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("entregar-avisos").set_defaults(fn=lambda _: print(module("crew_vigia").entregar(sys.stdin)))
     s = sub.add_parser("spawn", help="start a worker: worktree, brief, pane, agent")
     s.add_argument("repo", help="a key of repos.json")
     s.add_argument("task", help="short task name, used in the worker, worktree and branch names")
