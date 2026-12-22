@@ -46,13 +46,13 @@ class TesteEstiloNovo(unittest.TestCase):
 
     def test_rota_oito_e_mais_capitulos(self):
         P = _parte(etiqueta_modo="rota")
-        ev0 = rota.eventos(P, 10.0, ("01", "What it is"), 0, 8)
-        ev1 = rota.eventos(P, 20.0, ("02", "What it isn't"), 1, 8)
+        ev0 = rota.eventos(P, 10.0, ("01", "What it is"), (0, 8))
+        ev1 = rota.eventos(P, 20.0, ("02", "What it isn't"), (1, 8))
         self.assertFalse(any("\\move(84," in e and ",146," in e for e in ev0))
         self.assertTrue(any("\\move(84,922,146,908)" in e for e in ev1))
         self.assertTrue(any("What it isn't" in e for e in ev1))
         self.assertTrue(any("\\an5\\pos(146,908)" in e and "}2" in e for e in ev1))
-        ev_muitos = rota.eventos(P, 30.0, ("12", "Final"), 11, 12)
+        ev_muitos = rota.eventos(P, 30.0, ("12", "Final"), (11, 12))
         self.assertTrue(any("\\an5\\pos(" in e and "}12" in e for e in ev_muitos))
 
     def test_sem_modo_novo_igual_a_hoje(self):

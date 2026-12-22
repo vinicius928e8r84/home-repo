@@ -42,7 +42,8 @@ def _circulo(r, semente=0, n=20, amp=0.0):
     return "m " + " l ".join(f"{x} {y}" for x, y in pts)
 
 
-def eventos(P, t0, texto, idx, total):
+def eventos(P, t0, texto, lugar):
+    idx, total = lugar
     et = P.pd.etiqueta
     num = str(int(texto[0]))
     titulo = texto[1]
@@ -85,11 +86,11 @@ def eventos(P, t0, texto, idx, total):
         f"\\bord3.5\\shad0\\1c{FUNDO}\\3c{AZUL}\\p1}}{_circulo(25, idx + 1, 24, 1.0)}"
     )
     ev.append(
-        f"Dialogue: 4,{dg},Rodape,,0,0,0,,{{\\an5\\pos({cx},{cy})\\fn{et.fonte}\\fs30"
+        f"Dialogue: 4,{dg},Rodape,,0,0,0,,{{\\an5\\pos({cx},{cy})\\fn{et.fonte}\\fs52"
         f"\\1c{BRANCO}\\bord0\\shad0\\fad(80,{FADE_SAI})}}{num}"
     )
     ev.append(
         f"Dialogue: 4,{ass_t(ini + 0.85)},{ass_t(fim)},Rodape,,0,0,0,,{{\\an1\\move(74,861,74,851,0,300)"
-        f"\\fn{et.fonte}\\fs50\\1c{BRANCO}\\bord2.5\\3c&H000C0C0C&\\shad0\\fad(300,{FADE_SAI})}}{titulo}"
+        f"\\fn{et.fonte}\\fs86\\1c{BRANCO}\\bord2.5\\3c&H000C0C0C&\\shad0\\fad(300,{FADE_SAI})}}{titulo}"
     )
     return ev

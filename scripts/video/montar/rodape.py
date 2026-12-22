@@ -109,7 +109,7 @@ def etiquetas(P, ini_das_cenas, saida):
             continue
         if et.modo == "rota":
             from scripts.video.montar import rota
-            ev += rota.eventos(P, t, texto, n, len(cenas))
+            ev += rota.eventos(P, t, texto, (n, len(cenas)))
             continue
         janela = (t + et.entra_depois, t + et.sai_depois)
         ev += assinatura(P, janela, texto) if et.modo == "assinatura" else eventos(P, janela, texto, lugar_do(P, c, texto))
