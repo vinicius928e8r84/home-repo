@@ -102,7 +102,8 @@ def pacotes(video):
 
 
 def grupos(lista):
-    fim, quadros, saida = 0, [], []
+    inicio = fim = 0
+    quadros, saida = [], []
     for t, chave, h, duracao in lista:
         if t != fim or duracao <= 0:
             return []
