@@ -20,6 +20,7 @@ ACORDAM = {
     "pedido": {"decision_needed", "question_for_chief"},
     "resposta do firstmate": {"firstmate_reply"},
     "PR pronta para revisão": {"pr_ready_review"},
+    "Revisão automática": {"revisao_auto"},
     "PR pronta para merge": {"pr_ready_merge"},
     "branch mesclada": {"merged"},
     "Tarefa esperando Folga": {"fila_espera"},
@@ -53,6 +54,7 @@ RESUMO = {
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
 TEXTOS_COM_DADOS = {
+    "revisao_auto": lambda e: "%s: %s" % (e["worker"], e["resultado"]),
     "fila_espera": lambda e: "%s: espera na Fila há %d min (%s)" % (e["worker"], e.get("minutos", 0), e.get("motivo")),
     "stopped": lambda e: "%s: parou, causa: %s" % (e["worker"], e.get("cause")),
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
@@ -126,6 +128,9 @@ def branch_tem_pr(nome):
 
 
 def motivo(evento, sem_pr, ciclo):
+    if evento["kind"] in {"spawn_failed", "gone", "stopped", "never_started"} and evento["worker"].startswith("home-auto-r"):
+        if evento["worker"] in crew.file_state(crew.module("crew_revisor_auto").arquivo()).get("tentadas", []):
+            return None
     if obsoleto(evento, ciclo):
         return None
     for nome, tipos in ACORDAM.items():
@@ -280,8 +285,8 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     if crew.module("crew_empurrar").destino():
         rodada_da_maquina()
         return
-    prs = crew.module("crew_prs")
-    prs.refresh()
+    crew.module("crew_revisor_auto").concluir()
+    crew.module("crew_prs").refresh()
     crew.module("crew_atraso").refresh()
     crew.module("crew_frentes").refresh()
     crew.module("crew_cota").refresh()

@@ -52,7 +52,8 @@ def estado(pr):
 
 def resumir_pr(pr):
     return dict(number=pr["number"], branch=pr["headRefName"], head=pr["headRefOid"], title=pr.get("title", ""),
-                state=pr["state"], estado=estado(pr))
+                state=pr["state"], estado=estado(pr), freios=any(c.get("name") == "Freios" and c.get("conclusion") == "SUCCESS"
+                                                              for c in pr.get("statusCheckRollup") or []))
 
 
 def buscar(repo_path):
@@ -169,8 +170,9 @@ def refresh():
         return
     prs, erros = ler_repos(anterior)
     lidos = [repo for repo in prs if repo not in erros]
+    automaticas = crew.module("crew_revisor_auto").abrir(prs, lidos, anterior)
     if anterior:
-        avisar(novidades(anterior, prs))
+        avisar((repo, pr) for repo, pr in novidades(anterior, prs) if chave(repo, pr) not in automaticas)
     dados = dict(t=crew.time.time(), at=crew.now(), prs=prs, visto=lembrar(anterior, prs), lidos=lidos, erros=erros)
     crew.write_text(arquivo(), json.dumps(dados, ensure_ascii=False))
 
