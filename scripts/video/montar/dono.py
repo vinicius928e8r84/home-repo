@@ -124,6 +124,8 @@ def _fora_da_faixa(reg, med, limiar):
 
 
 def _fechar(meio_u8, k):
+    if k < 1:
+        return np.zeros_like(meio_u8)
     pad = cv2.copyMakeBorder(meio_u8, k + 1, k + 1, k + 1, k + 1, cv2.BORDER_CONSTANT, value=0)
     pad = cv2.erode(cv2.dilate(pad, CRUZ, iterations=k, **ZERO), CRUZ, iterations=k, **ZERO)
     return pad[k + 1:-k - 1, k + 1:-k - 1]

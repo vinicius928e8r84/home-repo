@@ -55,7 +55,7 @@ class FundoUnico(unittest.TestCase):
             imagem.abrir_rgb(pd, "/x/a.mp4", 2.5, 7)
         cmd = popen.call_args.args[0]
         self.assertIn("in_color_matrix=bt709:in_range=tv:out_range=pc", cmd[cmd.index("-vf") + 1])
-        self.assertEqual(cmd[cmd.index("-vf") + 1].count("scale="), 1)
+        self.assertTrue(cmd[cmd.index("-vf") + 1].endswith(imagem.EM_RGB))
         self.assertEqual((cmd[cmd.index("-ss") + 1], cmd[cmd.index("-frames:v") + 1]), ("2.500000", "7"))
         self.assertIn("out_color_matrix=bt709:out_range=tv", imagem.DE_RGB)
 

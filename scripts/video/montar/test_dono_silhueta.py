@@ -76,6 +76,13 @@ class SilhuetaDoDono(unittest.TestCase):
             masc, _ = dono.mascara_da_silhueta(_quadro(furo=True), CAIXA, _m(), None)
         self.assertEqual(int(np.asarray(masc)[150, 110]), 0)
 
+    def test_mutante_fecho_zero_passado_direto_ao_opencv_mostraria_o_dono(self):
+        from scripts.video.montar import dono
+        import numpy as np
+        masc, ultima = dono.mascara_da_silhueta(_quadro(), CAIXA, _m(silhueta_fecho=0), None)
+        self.assertIsNone(ultima)
+        self.assertEqual(int(np.asarray(masc).max()), 0)
+
     def test_texto_na_folga_nao_gruda_e_ombro_continua(self):
         from scripts.video.montar import dono
         import numpy as np
