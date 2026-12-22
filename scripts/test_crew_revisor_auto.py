@@ -54,6 +54,13 @@ class RevisorAuto(CrewCase):
         self.assertIn("ACHADOS", self.avisos()[0])
         self.assertTrue(self.uma.ler_livro())
 
+    def test_autor_helium_abre_e_autor_neon_nao(self):
+        meta = self.crew.file_state(self.crew.meta_path(self.autor["name"]))
+        for modelo, abertos in (("agy/gemini-4-neon-medium", 0), ("agy/gemini-helium-medium", 1)):
+            self.crew.write_text(self.crew.meta_path(self.autor["name"]), json.dumps(dict(meta, model=modelo)))
+            self.rodada()
+            self.assertEqual(len(self.abertos), abertos, modelo)
+
     def test_anterior(self):
         self.uma.revisao_no_github = lambda *_: "outro"
         self.rodada()
