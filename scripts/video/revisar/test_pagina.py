@@ -6,6 +6,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video import cli
@@ -68,6 +69,16 @@ class Gerar(unittest.TestCase):
         self.assertIn("conferir: nenhum relatório", texto)
         self.assertNotIn("</script>\"", html)
         self.assertIn("2 notas de partida, 1 sem hora", texto)
+
+    def test_a_previa_acha_as_legendas_da_versao_e_nao_a_transcricao_do_final(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            trabalho = Path(pasta) / "trabalho" / "parte-1-v5"
+            trabalho.mkdir(parents=True)
+            (trabalho / "legendas.ass").write_text("x", encoding="utf-8")
+            (trabalho / "ouvido.json").write_text("[]", encoding="utf-8")
+            args = SimpleNamespace(video=str(Path(pasta) / "parte-1-v5-rascunho.mp4"), legendas=None, palavras=None)
+            self.assertEqual(uso.legendas_de(args), str(trabalho / "legendas.ass"))
+            self.assertIsNone(uso.palavras_de(args))
 
     def conferido(self, pasta, video, itens, nome="conferir.json"):
         caminho = Path(pasta) / "trabalho" / video.stem / nome

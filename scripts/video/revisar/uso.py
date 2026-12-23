@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scripts.video.montar import previa
 from scripts.video.revisar import conferencia, entrada, feedback, gerar, ia, levar, medidas, notas, padrao
 
 USO = "python -m scripts.video revisar"
@@ -43,7 +44,7 @@ def trabalho_de(video):
 def legendas_de(args):
     if args.legendas:
         return args.legendas
-    vizinha = trabalho_de(args.video) / "legendas.ass"
+    vizinha = trabalho_de(previa.sem_sufixo(args.video)) / "legendas.ass"
     return str(vizinha) if vizinha.is_file() else None
 
 

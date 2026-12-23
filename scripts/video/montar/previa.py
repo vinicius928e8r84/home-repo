@@ -11,6 +11,11 @@ def com_sufixo(caminho):
     return caminho if caminho.stem.endswith(SUFIXO) else caminho.with_name(caminho.stem + SUFIXO + caminho.suffix)
 
 
+def sem_sufixo(caminho):
+    caminho = Path(caminho)
+    return caminho.with_name(caminho.stem.removesuffix(SUFIXO) + caminho.suffix)
+
+
 def e_rascunho(caminho):
     from scripts.video.conferir.compressao import linha_do_x264
 

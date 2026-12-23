@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -8,6 +9,7 @@ from scripts.video.montar.imagem import quadro_rgb
 from scripts.video.montar.plano import plano
 from scripts.video.montar.velocidade import saida, uniforme
 
+QUADROS_JUNTOS = 4
 CABECA = ["| # | Cena | Original | De – até (no original) | Entra em (vídeo final) | Tela | Zoom | Emenda | Fala |", "|---|---|---|---|---|---|---|---|---|"]
 
 
@@ -49,8 +51,9 @@ def _duracao(arq):
 
 def _folha(P, arq, lote, fonte):
     f = Image.new("RGB", (1920, 270 * ((len(lote) + 3) // 4)))
-    for j, t in enumerate(lote):
-        q = quadro_rgb(P.pd, arq, t, (480, 270))
+    with ThreadPoolExecutor(QUADROS_JUNTOS) as ex:
+        quadros = list(ex.map(lambda t: quadro_rgb(P.pd, arq, t, (480, 270)), lote))
+    for j, (t, q) in enumerate(zip(lote, quadros)):
         if q is None:
             continue
         im = Image.fromarray(q)
