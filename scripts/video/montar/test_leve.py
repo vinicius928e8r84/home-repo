@@ -180,7 +180,7 @@ def _gravar_placa(pasta, barreira, saida):
         original(self, *a, **k)
         barreira.wait(20)
     with mock.patch.object(placa, "_um_quadro", return_value=np.zeros((4, 4, 3), np.uint8)), mock.patch.object(placa.Image.Image, "save", salvar), \
-            mock.patch.object(placa.threading, "get_ident", return_value=1):
+            mock.patch.object(placa, "threading", SimpleNamespace(get_ident=lambda: 1)):
         try:
             placa.placa(P, {"fonte": 0, "inicio": 0.0, "fim": 1.0, "i": 0})
             saida.put("ok")
@@ -205,9 +205,10 @@ FUNDO, DONO, FIM = (40, 120, 200), [1500, 700, 1800, 1080], 12
 CURSOR = (1502, 800)
 
 
-def _gravacao(pasta, com_cursor=True):
+def _gravacao(pasta):
     arq = Path(pasta) / "gravacao.mp4"
-    pd = _padrao()
+    claro, _ = cursor.molde(_padrao().mapa.cursor.forma)
+    h, w = claro.shape
     cmd = FF + ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1920x1080", "-r", "30", "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-qp", "0",
                 "-preset", "ultrafast"] + COR + [str(arq)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -216,10 +217,7 @@ def _gravacao(pasta, com_cursor=True):
         q[200:400, 300:900] = (220, 220, 60)
         if i % 4 == 0:
             q[620 + i:1080, 1520:1780] = (150, 90, 70)
-            if com_cursor:
-                for dy, linha in enumerate(pd.mapa.cursor.forma):
-                    for dx, c in enumerate(linha):
-                        q[CURSOR[1] + dy, CURSOR[0] + dx] = 255 if c == "#" else 0
+            q[CURSOR[1]:CURSOR[1] + h, CURSOR[0]:CURSOR[0] + w] = np.where(claro[..., None], 255, 0)
         proc.stdin.write(q.tobytes())
     proc.stdin.close()
     proc.wait()
