@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from scripts.video.montar import chave_relativa
-from scripts.video.montar.base import FF, ErroDeMontagem, sem_perda
+from scripts.video.montar.base import FF, ErroDeMontagem, com_cano_largo, sem_perda
 from scripts.video.montar.dono import Dono, caixa_da_silhueta
 from scripts.video.montar.fundo import no_fundo
 from scripts.video.montar.geo import geo_do, pintar_de
@@ -161,7 +161,7 @@ def compor(base, camadas, dono):
 def _codificador(P, destino_arq):
     q = P.pd.quadro
     entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-vf", DE_RGB]
-    return subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE)
+    return com_cano_largo(subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE))
 
 
 def _codificador_da_mascara(P, destino_arq):
@@ -199,16 +199,21 @@ def _quadros(P, p, pecas):
         yield compor(base.quadro(t, (p["f0"] + i) / fps), camadas, sobre).tobytes(), mascara
 
 
-def gravar_mapa(P, p, destino_arq):
-    if p.get("mot") and _com_camada(P, p):
-        raise ErroDeMontagem(f"cena {p['cena']}: motion em cena com camada do Astra nao entra na composicao final; tire o motion ou a camada")
-    t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
-    g = _geo(P, t)
-    base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
+def base_e_dono(P, p):
+    t = P.trechos[p["k"]]
+    g, base = _geo(P, t), Base(P, p)
     com_mapa = bool(_mapa_da_cena(P, p))
     caixa = caixa_da_silhueta(g["dono"], P.pd.mapa, P.pd.quadro.largura) if g["dono"] and com_mapa and P.pd.mapa.silhueta else g["dono"]
     apagar = ((), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
     dono = Dono(P.pd, (placa(P, t), caixa), p["zoom"] if g["zoom_ok"] else 1.0, apagar).sobre_mapa(com_mapa, g["dono"]) if g["dono"] else None
+    return base, dono
+
+
+def gravar_mapa(P, p, destino_arq):
+    if p.get("mot") and _com_camada(P, p):
+        raise ErroDeMontagem(f"cena {p['cena']}: motion em cena com camada do Astra nao entra na composicao final; tire o motion ou a camada")
+    f, fps = P.fontes[p["fonte"]], P.pd.quadro.fps
+    (base, dono), pintor = base_e_dono(P, p), Pintor(P, p) if p.get("mot") else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
     masc = _codificador_da_mascara(P, mascara_do_clipe(p["arq"])) if _com_camada(P, p) else None

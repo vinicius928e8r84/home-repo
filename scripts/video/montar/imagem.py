@@ -2,7 +2,7 @@ import subprocess
 
 import numpy as np
 
-from scripts.video.montar.base import FF, rodar
+from scripts.video.montar.base import FF, com_cano_largo, rodar
 
 
 def quadros(pd, video, janela, formato):
@@ -41,7 +41,7 @@ def abrir_rgb(pd, video, desde, quantos=None):
     limite = [] if quantos is None else ["-frames:v", str(quantos)]
     cmd = FF + ["-threads", fios, "-ss", f"{max(0.0, desde):.6f}", "-i", str(video), "-an"] + limite + [
         "-vf", f"fps={q.fps},scale={q.largura}:{q.altura}:flags=bicubic,{EM_RGB}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-threads", fios, "-"]
-    return subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    return com_cano_largo(subprocess.Popen(cmd, stdout=subprocess.PIPE))
 
 
 def ler_rgb(proc, pd):

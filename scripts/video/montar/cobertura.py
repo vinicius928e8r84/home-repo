@@ -4,7 +4,7 @@ import threading
 
 from PIL import Image, ImageDraw
 
-from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, sem_perda
+from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, com_cano_largo, sem_perda
 from scripts.video.montar.fundo import imagem_no_fundo
 from scripts.video.montar.imagem import DE_RGB
 from scripts.video.montar.tempo import alfa_do_elemento, deixa, fim_das_cenas, janela_da_cobertura, palavras_em
@@ -115,7 +115,7 @@ def _revelar(im, c, estado):
 def _processo(P, destino_arq):
     q = P.pd.quadro
     entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-vf", DE_RGB]
-    return subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE)
+    return com_cano_largo(subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE))
 
 
 def _gravar_do_mapa(P, p, c, destino_arq):

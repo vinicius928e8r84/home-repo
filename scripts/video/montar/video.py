@@ -1,9 +1,9 @@
-import threading
-from concurrent.futures import ThreadPoolExecutor
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
-from scripts.video.montar import fases
+from scripts.video.montar import fases, leve
 from scripts.video.montar.andamento import Andamento
-from scripts.video.montar.base import ErroDeMontagem, dizer, rodar
+from scripts.video.montar.base import ErroDeMontagem, dizer, rodar, segurar_memoria
 from scripts.video.montar.cobertura import gravar_cobertura
 from scripts.video.montar.compor import gravar_mapa
 from scripts.video.montar.filtro import clipe_de
@@ -12,6 +12,7 @@ from scripts.video.montar.imagem import quantos_quadros
 from scripts.video.montar.motion_video import gravar_motion
 from scripts.video.montar.paralelo import quantos_clipes, sob_teto_de_memoria
 from scripts.video.montar.plano import plano
+from scripts.video.montar.revelacao import revelacoes
 from scripts.video.montar.velocidade import saida
 
 
@@ -23,7 +24,9 @@ def na_janela(P, p, de, ate):
 def _gravar_um(P, item):
     p, arq, cmd = item
     tmp = arq.with_suffix(".tmp.mp4")
-    if p.get("cob") is not None:
+    if leve.vale(P):
+        ok = leve.gravar(P, item, tmp)
+    elif p.get("cob") is not None:
         ok = gravar_cobertura(P, p, tmp)
     elif cmd is None:
         ok = gravar_mapa(P, p, tmp)
@@ -57,25 +60,46 @@ def quantos(P):
     return fila
 
 
+_DO_PROCESSO = {}
+
+
+def _preparar_processo(P):
+    segurar_memoria()
+    fases.instalar(globals())
+    _DO_PROCESSO["P"] = P
+
+
+def _gravar_no_processo(item):
+    ruim = _gravar_um(_DO_PROCESSO["P"], item)
+    return ruim, fases.colher()
+
+
+def _gravar_todos(P, fila, quantos_por_vez, feito):
+    if any(cmd is None for _, _, cmd in fila):
+        revelacoes(P)
+    ruins, contexto = [], multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(min(quantos_por_vez, len(fila)), mp_context=contexto, initializer=_preparar_processo, initargs=(P,)) as ex:
+        for f in as_completed([ex.submit(_gravar_no_processo, item) for item in sorted(fila, key=lambda i: -i[0]["n"])]):
+            ruim, medido = f.result()
+            fases.somar(medido)
+            feito()
+            if ruim:
+                ruins.append(ruim)
+    return ruins
+
+
 def video(P, de=None, ate=None):
     P.clipes_dir.mkdir(parents=True, exist_ok=True)
     segs, fila = _fila(P, de, ate)
     dizer(f"{len(fila)} de {len(segs)} clipes a refazer", flush=True)
-    fases.instalar(globals())
     fases.zerar()
-    andamento, trava = Andamento(P, "clipes gravados", len(fila)), threading.Lock()
-
-    def gravar(item):
-        ruim = _gravar_um(P, item)
-        with trava:
-            andamento.um()
-        return ruim
+    andamento = Andamento(P, "clipes gravados", len(fila))
 
     c = P.pd.codificacao
-    em_paralelo = quantos_clipes(c.fios, c.memoria_clipe_mb)
-    dizer(f"{em_paralelo} clipes por vez ({c.fios} fios e ate {c.memoria_clipe_mb} MB cada)", flush=True)
-    with ThreadPoolExecutor(em_paralelo) as ex:
-        ruins = [r for r in ex.map(gravar, fila) if r]
+    fios, memoria = (leve.FIOS, leve.MEMORIA_MB) if leve.vale(P) else (c.fios, c.memoria_clipe_mb)
+    em_paralelo = quantos_clipes(fios, memoria)
+    dizer(f"{em_paralelo} clipes por vez ({fios} fios e ate {memoria} MB cada)", flush=True)
+    ruins = _gravar_todos(P, fila, em_paralelo, andamento.um) if fila else []
     if ruins:
         raise ErroDeMontagem("clipes que falharam:\n  " + "\n  ".join(ruins))
     if tabela := fases.tabela():
