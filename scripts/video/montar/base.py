@@ -1,3 +1,5 @@
+import ctypes
+import fcntl
 import re
 import subprocess
 import sys
@@ -24,6 +26,28 @@ def norm(w):
 
 def rodar(cmd, **kw):
     return subprocess.run(cmd, check=False, **kw)
+
+
+CANO = 1 << 20
+M_TRIM_THRESHOLD, M_MMAP_THRESHOLD = -1, -3
+
+
+def com_cano_largo(proc):
+    for ponta in (proc.stdin, proc.stdout):
+        if ponta is not None:
+            try:
+                fcntl.fcntl(ponta, fcntl.F_SETPIPE_SZ, CANO)
+            except (OSError, AttributeError, TypeError, ValueError):
+                continue
+    return proc
+
+
+def segurar_memoria():
+    try:
+        libc = ctypes.CDLL(None)
+        return bool(libc.mallopt(M_MMAP_THRESHOLD, 32 << 20) and libc.mallopt(M_TRIM_THRESHOLD, 256 << 20))
+    except (OSError, AttributeError):
+        return False
 
 
 def dizer(texto, flush=False):

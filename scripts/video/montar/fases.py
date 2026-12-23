@@ -144,6 +144,19 @@ def tabela():
     return "\n".join(linhas)
 
 
+def colher():
+    with _trava:
+        parte = dict(_total)
+        _total.clear()
+    return parte
+
+
+def somar(parte):
+    with _trava:
+        for k, v in parte.items():
+            _total[k] = _total.get(k, 0) + v
+
+
 def zerar():
     with _trava:
         _total.clear()

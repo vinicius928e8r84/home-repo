@@ -15,7 +15,7 @@ from scripts.video.revisar import entrega
 class Aplicar(unittest.TestCase):
     def test_troca_saida_e_codificacao(self):
         P = _com_cenas("a")
-        P.saida = Path("/x/parte-1-v2.mp4")
+        P.saida, P.trab, P.clipes_dir = Path("/x/parte-1-v2.mp4"), Path("/t"), Path("/t/clipes")
         previa.aplicar(P)
         self.assertEqual(P.saida, Path("/x/parte-1-v2-rascunho.mp4"))
         self.assertIn("veryfast", P.pd.codificacao.final_video)

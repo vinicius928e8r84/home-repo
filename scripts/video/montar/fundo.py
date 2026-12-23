@@ -1,6 +1,15 @@
+from functools import lru_cache
+
 import cv2
 import numpy as np
 from PIL import Image
+
+
+@lru_cache(maxsize=8)
+def _liso(forma, cor):
+    liso = np.full(forma, cor, dtype=np.uint8)
+    liso.flags.writeable = False
+    return liso
 
 
 def no_fundo(a, fundo, folga):
@@ -12,7 +21,7 @@ def no_fundo(a, fundo, folga):
     f = np.asarray(fundo, dtype=np.int16)
     perto = cv2.inRange(np.ascontiguousarray(a), np.clip(f - folga, 0, 255).astype(np.uint8), np.clip(f + folga, 0, 255).astype(np.uint8))
     out = a.copy()
-    cv2.copyTo(np.full_like(a, f.astype(np.uint8)), perto, out)
+    cv2.copyTo(_liso(a.shape, tuple(int(v) for v in f)), perto, out)
     return out
 
 

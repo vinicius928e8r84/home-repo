@@ -15,6 +15,7 @@ def regiao(caixa, alcance, quadro):
 
 
 cv2.setNumThreads(1)
+BORDA_DA_SILHUETA, ABRIR_DA_SILHUETA = 6, 2
 CRUZ = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
 ZERO = dict(borderType=cv2.BORDER_CONSTANT, borderValue=0)
 
@@ -142,9 +143,10 @@ def _preencher_buracos(comp_u8):
 def silhueta(rec, caixa, m, original=None):
     x0, y0, x1, y1 = caixa
     reg = rec[y0:y1, x0:x1]
-    borda = np.concatenate([reg[:6].reshape(-1, 3), reg[:, :6].reshape(-1, 3), reg[:, -6:].reshape(-1, 3)])
+    b, vezes = getattr(m, "silhueta_borda", BORDA_DA_SILHUETA), getattr(m, "silhueta_abrir", ABRIR_DA_SILHUETA)
+    borda = np.concatenate([reg[:b].reshape(-1, 3), reg[:, :b].reshape(-1, 3), reg[:, -b:].reshape(-1, 3)])
     meio_u8 = _fora_da_faixa(reg, np.median(borda, axis=0), m.silhueta_limiar)
-    meio_u8 = _dilatar(cv2.erode(meio_u8, CRUZ, iterations=2, **ZERO).view(bool), 2).view(np.uint8)
+    meio_u8 = _dilatar(cv2.erode(meio_u8, CRUZ, iterations=vezes, **ZERO).view(bool), vezes).view(np.uint8)
     meio_u8 = _dentro_da_caixa(meio_u8.view(bool), caixa, original).view(np.uint8)
     meio_u8 = _fechar(meio_u8, m.silhueta_fecho)
     n, rot, estat, _ = cv2.connectedComponentsWithStats(meio_u8, connectivity=4)

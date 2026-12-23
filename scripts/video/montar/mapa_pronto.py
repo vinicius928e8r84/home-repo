@@ -26,12 +26,15 @@ class MapaPronto:
         fps = self.pd.quadro.fps
         self.proc, self.proximo = abrir_rgb(self.pd, self.arq, max(0.0, (indice - 0.25) / fps)), indice
 
+    def _ler(self):
+        return ler_rgb(self.proc, self.pd)
+
     def quadro(self, s):
         alvo = min(self.ultimo, int(round(hora_no_clipe(self.mapa, s) * self.pd.quadro.fps)))
         if self.proc is None or alvo < self.proximo - 1 or alvo > self.proximo + self.pd.quadro.fps:
             self._abrir(alvo)
         while self.proximo <= alvo:
-            q = ler_rgb(self.proc, self.pd)
+            q = self._ler()
             if q is None:
                 break
             self.atual, self.proximo = q, self.proximo + 1
