@@ -11,7 +11,7 @@ from unittest import mock
 import cv2
 import numpy as np
 
-from scripts.video.montar import dono, leve, placa, previa, video
+from scripts.video.montar import cursor, dono, leve, placa, previa, video
 from scripts.video.montar.base import FF, ErroDeMontagem, com_cano_largo
 from scripts.video.montar.imagem import fechar_rgb, quantos_quadros
 from scripts.video.montar.test_final_blocos import _com_cenas
@@ -224,6 +224,32 @@ def _gravacao(pasta, com_cursor=True):
     proc.stdin.close()
     proc.wait()
     return arq
+
+
+class BuscaDoCursor(unittest.TestCase):
+    def _bruta(self, img, cur):
+        claro, escuro = cursor.molde(cur.forma)
+        h, w = claro.shape
+        brilho = (img >= cur.claro).all(axis=2)
+        jan = np.lib.stride_tricks.sliding_window_view(brilho, (h, w))
+        acertos, enganos = (jan & claro).sum(axis=(2, 3)), (jan & escuro).sum(axis=(2, 3))
+        ys, xs = np.nonzero((acertos >= cur.acerto * claro.sum()) & (enganos <= cur.engano * escuro.sum()))
+        return [[int(x), int(y), int(x) + w, int(y) + h] for y, x in zip(ys, xs)]
+
+    def test_acha_o_mesmo_que_a_conta_completa_mesmo_com_ruido(self):
+        cur, r, achados = _padrao().mapa.cursor, np.random.default_rng(7), 0
+        claro, _ = cursor.molde(cur.forma)
+        h, w = claro.shape
+        for i in range(60):
+            img = r.integers(0, (60, 256)[i % 2], (70, 90, 3)).astype(np.uint8)
+            for _ in range(i % 3):
+                y, x = int(r.integers(0, 70 - h)), int(r.integers(0, 90 - w))
+                img[y:y + h, x:x + w] = np.where(claro[..., None], 255, 10)
+            img = np.where(r.random((70, 90, 1)) < 0.03, 255 - img, img)
+            esperado = self._bruta(img, cur)
+            achados += len(esperado)
+            self.assertEqual(cursor.achar_cursor(img, cur), esperado)
+        self.assertGreater(achados, 20)
 
 
 @SEM_FFMPEG
