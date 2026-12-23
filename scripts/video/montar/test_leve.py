@@ -1,3 +1,6 @@
+import fcntl
+import multiprocessing
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -8,10 +11,11 @@ from unittest import mock
 import cv2
 import numpy as np
 
-from scripts.video.montar import leve, previa, video
+from scripts.video.montar import dono, leve, placa, previa, video
 from scripts.video.montar.base import FF, ErroDeMontagem, com_cano_largo
 from scripts.video.montar.imagem import fechar_rgb, quantos_quadros
 from scripts.video.montar.test_final_blocos import _com_cenas
+from scripts.video.montar.test_portadas import _padrao
 
 COR = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 
@@ -66,12 +70,16 @@ class Comando(unittest.TestCase):
             leve._comando(self.P, ["ffmpeg", "-filter_complex", "[0:v]null[v]", "-map", "[v]"])
 
 
+SEM_FFMPEG = unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "sem ffmpeg")
+
+
+@SEM_FFMPEG
 class Quadros(unittest.TestCase):
     def test_ida_e_volta_guarda_a_cor_e_o_numero_de_quadros(self):
         with tempfile.TemporaryDirectory() as tmp:
             fonte, sai = _fonte(tmp), Path(tmp) / "sai.mp4"
             entrada, saida = leve._abrir(_pd(), fonte, 0.0, 5), leve._escritor(_pd(), sai)
-            while (q := leve._ler(entrada, leve.TAMANHO)) is not None:
+            while (q := leve._ler(entrada)) is not None:
                 saida.stdin.write(cv2.cvtColor(q, cv2.COLOR_RGB2YUV_I420))
             saida.stdin.close()
             fechar_rgb(entrada)
@@ -85,7 +93,7 @@ class Quadros(unittest.TestCase):
             for arq in (grande, pequena):
                 proc = leve._abrir(_pd(), arq, 0.0, 5)
                 lidos = 0
-                while leve._ler(proc, leve.TAMANHO) is not None:
+                while leve._ler(proc) is not None:
                     lidos += 1
                 fechar_rgb(proc)
                 self.assertEqual(lidos, 5)
@@ -98,6 +106,7 @@ class Quadros(unittest.TestCase):
         self.assertAlmostEqual(float(yuv[0, 0]), y, delta=1.5)
 
 
+@SEM_FFMPEG
 class Gravar(unittest.TestCase):
     def test_clipe_cheio_pronto_e_so_encolhido(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -151,11 +160,142 @@ class _NoMesmo:
         return r
 
 
+class ProcessoMorto(unittest.TestCase):
+    def test_vira_erro_de_montagem_com_os_clipes_que_faltam(self):
+        P = _com_cenas("a")
+        P.pd.codificacao = SimpleNamespace(fios=1, memoria_clipe_mb=100)
+        with tempfile.TemporaryDirectory() as tmp:
+            P.clipes_dir = Path(tmp)
+            fila = [({"n": 1}, Path(tmp) / "falta.mp4", ["x"])]
+            with mock.patch.object(video, "_fila", return_value=(fila, fila)), mock.patch.object(video, "Andamento"), \
+                    mock.patch.object(video, "_gravar_todos", side_effect=video.BrokenProcessPool()), self.assertRaisesRegex(ErroDeMontagem, "falta.mp4"):
+                video.video(P)
+
+
+def _gravar_placa(pasta, barreira, saida):
+    P = SimpleNamespace(trab=Path(pasta), fontes={0: SimpleNamespace(video="v.mp4")}, pd=SimpleNamespace(mapa=SimpleNamespace(quadros_da_placa=1)))
+    original = placa.Image.Image.save
+
+    def salvar(self, *a, **k):
+        original(self, *a, **k)
+        barreira.wait(20)
+    with mock.patch.object(placa, "_um_quadro", return_value=np.zeros((4, 4, 3), np.uint8)), mock.patch.object(placa.Image.Image, "save", salvar), \
+            mock.patch.object(placa.threading, "get_ident", return_value=1):
+        try:
+            placa.placa(P, {"fonte": 0, "inicio": 0.0, "fim": 1.0, "i": 0})
+            saida.put("ok")
+        except OSError as erro:
+            saida.put(repr(erro))
+
+
+class PlacaEntreProcessos(unittest.TestCase):
+    def test_dois_processos_gravam_a_mesma_placa_sem_se_atropelar(self):
+        c = multiprocessing.get_context("spawn")
+        with tempfile.TemporaryDirectory() as tmp:
+            barreira, saida = c.Barrier(2), c.Queue()
+            ps = [c.Process(target=_gravar_placa, args=(tmp, barreira, saida)) for _ in range(2)]
+            for p in ps:
+                p.start()
+            self.assertEqual([saida.get(timeout=30) for _ in ps], ["ok", "ok"])
+            for p in ps:
+                p.join()
+
+
+FUNDO, DONO, FIM = (40, 120, 200), [1500, 700, 1800, 1080], 12
+CURSOR = (1502, 800)
+
+
+def _gravacao(pasta, com_cursor=True):
+    arq = Path(pasta) / "gravacao.mp4"
+    pd = _padrao()
+    cmd = FF + ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1920x1080", "-r", "30", "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-qp", "0",
+                "-preset", "ultrafast"] + COR + [str(arq)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    for i in range(FIM):
+        q = np.full((1080, 1920, 3), FUNDO, np.uint8)
+        q[200:400, 300:900] = (220, 220, 60)
+        if i % 4 == 0:
+            q[620 + i:1080, 1520:1780] = (150, 90, 70)
+            if com_cursor:
+                for dy, linha in enumerate(pd.mapa.cursor.forma):
+                    for dx, c in enumerate(linha):
+                        q[CURSOR[1] + dy, CURSOR[0] + dx] = 255 if c == "#" else 0
+        proc.stdin.write(q.tobytes())
+    proc.stdin.close()
+    proc.wait()
+    return arq
+
+
+@SEM_FFMPEG
+class ComposicaoReduzida(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pasta = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.pasta.cleanup)
+        cls.video = _gravacao(cls.pasta.name)
+
+    def _P(self):
+        pd = _padrao()
+        pd.mapa.fundo, pd.mapa.sem_aviso = list(FUNDO), []
+        t = {"i": 0, "cena": 1, "fonte": 0, "inicio": 0.0, "fim": FIM / 30}
+        P = SimpleNamespace(pd=pd, trab=Path(self.pasta.name), cfg={}, trechos=[t], fontes={0: SimpleNamespace(video=self.video)}, cenas={1: {}}, telas={"mapa": {"zoom": "dono"}})
+        P._geo = {leve.chave_do_trecho(P, t): {"dono": DONO, "zoom_ok": True, "dx": 0, "dy": 0, "nota": 1.0}}
+        P._rev = {1: {"els": [{"caixa": [300, 200, 600, 400], "alfa": 1.0, "t": 100.0}]}}
+        return P
+
+    def _par(self, zoom=1.0):
+        P, p = self._P(), {"k": 0, "j": 0, "cena": 1, "fonte": 0, "tela": "mapa", "zoom": zoom, "f0": 0, "n": FIM, "t": 0.0, "arq": Path("a.mp4")}
+        cheio, curto = P.trab / "cheio.mp4", P.trab / "curto.mp4"
+        self.assertTrue(leve.compor.gravar_mapa(P, p, cheio))
+        self.assertTrue(leve._mapa_leve(P, p, curto))
+        self.assertEqual(quantos_quadros(curto), FIM)
+        a, b = (_yuv(x, f)[:1280 * 720].reshape(720, 1280) for x, f in ((cheio, "scale=1280:720:flags=area,"), (curto, "")))
+        return a, b
+
+    def test_revelacao_e_dono_batem_com_o_cheio_encolhido(self):
+        for zoom in (1.0, 1.12):
+            with self.subTest(zoom=zoom):
+                a, b = self._par(zoom)
+                dif = np.abs(a - b)
+                self.assertLessEqual(np.median(dif), 1)
+                self.assertLess((dif > 2).mean(), 0.02)
+                self.assertLess((dif > 12).mean(), 0.003)
+
+    def test_silhueta_fina_sobrevive_igual_no_tamanho_menor(self):
+        P = self._P()
+        grande = np.full((360, 360, 3), FUNDO, np.uint8)
+        grande[90:330, 120:240] = 150
+        grande[150:159, 240:300] = 150
+        pequena = cv2.resize(grande, (240, 240), interpolation=cv2.INTER_AREA)
+        a = dono.silhueta(grande, [30, 30, 330, 330], P.pd.mapa)
+        b = dono.silhueta(pequena, [20, 20, 220, 220], leve._padrao_leve(P).mapa)
+        a = cv2.resize(a.astype(np.float32), (200, 200), interpolation=cv2.INTER_AREA) > 0.5
+        self.assertLess((a != b).mean(), 0.01)
+
+    def test_fundo_pintado_e_fundo_da_gravacao_tem_a_mesma_cor(self):
+        _, b = self._par()
+        escondido, fora = b[150:250, 220:380], b[20:100, 220:380]
+        self.assertLessEqual(abs(np.median(escondido) - np.median(fora)), 1)
+
+    def test_cursor_perto_do_dono_some(self):
+        a, b = self._par()
+        x, y = (int(v / 1.5) for v in CURSOR)
+        for q in (a, b):
+            self.assertLessEqual(np.ptp(q[y - 4:y + 18, x:x + 10]), 3)
+
+    def test_medidas_em_pixels_sao_encolhidas(self):
+        P = self._P()
+        m, cheio = leve._padrao_leve(P).mapa, P.pd.mapa
+        self.assertEqual(m.area_minima, round(cheio.area_minima * 4 / 9))
+        self.assertEqual((m.silhueta_borda, m.silhueta_abrir), (4, 1))
+        self.assertEqual(m.alcance_da_mao, 40)
+
+
 class Cano(unittest.TestCase):
     def test_alarga_e_ignora_processo_sem_cano(self):
         proc = com_cano_largo(subprocess.Popen(["true"], stdout=subprocess.PIPE))
+        self.assertEqual(fcntl.fcntl(proc.stdout, fcntl.F_GETPIPE_SZ), 1 << 20)
         proc.communicate()
-        self.assertEqual(proc.returncode, 0)
         falso = SimpleNamespace(stdin=None, stdout=object())
         self.assertIs(com_cano_largo(falso), falso)
 

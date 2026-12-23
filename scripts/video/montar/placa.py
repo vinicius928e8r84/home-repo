@@ -1,4 +1,5 @@
 import hashlib
+import os
 import threading
 
 import numpy as np
@@ -46,7 +47,7 @@ def placa(P, t):
             raise ErroDeMontagem(f"trecho {t['i'] + 1}: nao consegui ler quadros para a placa do mapa")
         pl = mediana(quadros)
         arq.parent.mkdir(parents=True, exist_ok=True)
-        tmp = arq.with_name(f"{arq.stem}.{threading.get_ident()}.tmp.png")
+        tmp = arq.with_name(f"{arq.stem}.{os.getpid()}.{threading.get_ident()}.tmp.png")
         Image.fromarray(pl).save(tmp)
         tmp.replace(arq)
     P._placa = (t["i"], pl)

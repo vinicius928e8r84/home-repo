@@ -1,5 +1,6 @@
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 
 from scripts.video.montar import fases, leve
 from scripts.video.montar.andamento import Andamento
@@ -99,7 +100,11 @@ def video(P, de=None, ate=None):
     fios, memoria = (leve.FIOS, leve.MEMORIA_MB) if leve.vale(P) else (c.fios, c.memoria_clipe_mb)
     em_paralelo = quantos_clipes(fios, memoria)
     dizer(f"{em_paralelo} clipes por vez ({fios} fios e ate {memoria} MB cada)", flush=True)
-    ruins = _gravar_todos(P, fila, em_paralelo, andamento.um) if fila else []
+    try:
+        ruins = _gravar_todos(P, fila, em_paralelo, andamento.um) if fila else []
+    except BrokenProcessPool as erro:
+        faltam = [arq.name for _, arq, _ in fila if not arq.exists()]
+        raise ErroDeMontagem("um processo de clipe morreu (memoria?); rode de novo, faltam:\n  " + "\n  ".join(faltam)) from erro
     if ruins:
         raise ErroDeMontagem("clipes que falharam:\n  " + "\n  ".join(ruins))
     if tabela := fases.tabela():

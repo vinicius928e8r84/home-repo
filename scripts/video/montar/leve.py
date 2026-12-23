@@ -1,4 +1,5 @@
 import copy
+import math
 import re
 import subprocess
 
@@ -8,6 +9,8 @@ import numpy as np
 from scripts.video.montar import compor, previa
 from scripts.video.montar.base import FF, ErroDeMontagem, com_cano_largo, par, rodar
 from scripts.video.montar.cobertura import gravar_cobertura
+from scripts.video.montar.cursor import achar_cursor
+from scripts.video.montar.dono import ABRIR_DA_SILHUETA, BORDA_DA_SILHUETA
 from scripts.video.montar.geo import chave_do_trecho, geo
 from scripts.video.montar.imagem import fechar_rgb
 from scripts.video.montar.mapa_pronto import MapaPronto
@@ -44,6 +47,10 @@ def _placa_leve(img):
     return cv2.transform(_pequena(img), DE_709_PARA_601)
 
 
+def _cor_leve(cor):
+    return [int(v) for v in cv2.transform(np.array([[cor]], dtype=np.uint8), DE_709_PARA_601)[0, 0]]
+
+
 def _abrir(pd, video, desde, quantos=None):
     q, limite = pd.quadro, [] if quantos is None else ["-frames:v", str(quantos)]
     cmd = FF + ["-threads", str(FIOS), "-filter_threads", "1", "-ss", f"{max(0.0, desde):.6f}", "-i", str(video), "-an"] + limite + [
@@ -51,18 +58,44 @@ def _abrir(pd, video, desde, quantos=None):
     return com_cano_largo(subprocess.Popen(cmd, stdout=subprocess.PIPE))
 
 
-def _ler(proc, de):
-    w, h = de
+def _ler_i420(proc):
+    w, h = TAMANHO
     dados = proc.stdout.read(w * h * 3 // 2)
     if len(dados) < w * h * 3 // 2:
         return None
-    y = np.frombuffer(dados, dtype=np.uint8)
+    return np.frombuffer(dados, dtype=np.uint8)
+
+
+def _em_rgb(y):
+    w, h = TAMANHO
     lado = (previa.LARGURA, previa.ALTURA)
     planos, a = [], 0
     for larg, alt, para in ((w, h, lado), (w // 2, h // 2, (lado[0] // 2, lado[1] // 2)), (w // 2, h // 2, (lado[0] // 2, lado[1] // 2))):
         planos.append(cv2.resize(y[a:a + larg * alt].reshape(alt, larg), para, interpolation=cv2.INTER_LINEAR).ravel())
         a += larg * alt
     return cv2.cvtColor(np.concatenate(planos).reshape(lado[1] * 3 // 2, lado[0]), cv2.COLOR_YUV2RGB_I420)
+
+
+def _ler(proc):
+    y = _ler_i420(proc)
+    return None if y is None else _em_rgb(y)
+
+
+def _cursores(P, y, regiao):
+    w, h = TAMANHO
+    rx0, ry0 = int(regiao[0] * w / previa.LARGURA), int(regiao[1] * h / previa.ALTURA)
+    recorte = y[:w * h].reshape(h, w)[ry0:, rx0:]
+    claro = cv2.convertScaleAbs(recorte, alpha=255 / 219, beta=-16 * 255 / 219)
+    caixas = achar_cursor(np.broadcast_to(claro[..., None], (*claro.shape, 3)), P.pd.mapa.cursor)
+    m, lado = P.pd.mapa.cursor.margem, previa.LARGURA / w
+    return [[int((x0 + rx0 - m) * lado), int((y0 + ry0 - m) * lado), math.ceil((x1 + rx0 + m) * lado), math.ceil((y1 + ry0 + m) * lado)] for x0, y0, x1, y1 in caixas]
+
+
+def _dono_leve(P, L, dono, y):
+    quadro = _em_rgb(y)
+    for x0, y0, x1, y1 in _cursores(P, y, dono.r):
+        quadro[max(0, y0):y1, max(0, x0):x1] = L.pd.mapa.fundo
+    return dono.camada(quadro)
 
 
 def _escritor(pd, destino):
@@ -77,7 +110,7 @@ class MapaLeve(MapaPronto):
         self.proc, self.proximo = _abrir(self.pd, self.arq, max(0.0, (indice - 0.25) / self.pd.quadro.fps)), indice
 
     def _ler(self):
-        return _ler(self.proc, TAMANHO)
+        return _ler(self.proc)
 
 
 def _padrao_leve(P):
@@ -89,6 +122,8 @@ def _padrao_leve(P):
     m.area_minima, m.pena = round(_lado(P, _lado(P, m.area_minima))), _lado(P, m.pena)
     m.sem_aviso = [_caixa(P, c) for c in m.sem_aviso]
     m.cursor.claro = SEM_CURSOR
+    m.fundo = _cor_leve(m.fundo)
+    m.silhueta_borda, m.silhueta_abrir = round(_lado(P, BORDA_DA_SILHUETA)), max(1, round(_lado(P, ABRIR_DA_SILHUETA)))
     pd.quadro.largura, pd.quadro.altura = previa.LARGURA, previa.ALTURA
     pd.codificacao.sem_perda, pd.codificacao.fios = list(CODIFICAR), FIOS
     return pd
@@ -134,10 +169,10 @@ def _mapa_leve(P, p, destino):
     entrada, saida = _abrir(L.pd, P.fontes[p["fonte"]].video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"]), _escritor(L.pd, destino)
     try:
         for i in range(p["n"]):
-            quadro = _ler(entrada, TAMANHO)
-            if quadro is None:
+            y = _ler_i420(entrada)
+            if y is None:
                 break
-            pronto = compor.compor(base.quadro(p["t"] + i / fps, (p["f0"] + i) / fps), (None, None), dono.camada(quadro) if dono else None)
+            pronto = compor.compor(base.quadro(p["t"] + i / fps, (p["f0"] + i) / fps), (None, None), _dono_leve(P, L, dono, y) if dono else None)
             saida.stdin.write(cv2.cvtColor(pronto, cv2.COLOR_RGB2YUV_I420))
         saida.stdin.close()
     except BrokenPipeError:
