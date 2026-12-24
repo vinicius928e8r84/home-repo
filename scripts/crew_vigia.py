@@ -381,4 +381,4 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     resumir(chief, eventos, minutos, sem_pr)
     avisar_erro("avise", crew.module("crew_avise").rodada())
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))
-    crew.module("crew_prazos").rodada(chief)
+    avisar_erro("prazos", crew.module("crew_prazos").rodada(chief))

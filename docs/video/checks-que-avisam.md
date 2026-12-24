@@ -23,4 +23,6 @@ O `conferir --parte` acha sozinho as entradas da parte quando o arquivo existe: 
 
 ## Vídeo final sem conferir
 
-O vigia do crew avisa o chief, uma vez por vídeo, quando um vídeo final passa de 4 h sem resultado do `conferir`, nem o de segundo plano (`trabalho/<versão>/depois/`) nem um rodado à mão. A cópia da pasta de trabalho para outra versão não repete o aviso.
+O vigia do crew avisa o chief, uma vez por vídeo, quando um vídeo final passa de 4 h sem resultado do `conferir`, nem o de segundo plano (`trabalho/<versão>/depois/`) nem um rodado à mão. A idade conta do arquivo do vídeo. O aviso traz o comando que confere e grava o resultado. A cópia da pasta de trabalho para outra versão não repete o aviso.
+
+Ele só vê o vídeo que o `montar` mandou conferir (`depois/pedido.json`): ficam de fora o final montado sem esse pedido e a pasta de trabalho renomeada. Um `conferir*.json` parcial, rodado à mão, conta como conferido.

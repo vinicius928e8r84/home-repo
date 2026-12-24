@@ -1,4 +1,5 @@
 import json
+import shlex
 import time
 from pathlib import Path
 
@@ -6,33 +7,38 @@ PRAZO_H = 4
 DE_OUTRA_RODADA = "conferir-experimentais.json"
 
 
-def ler(caminho):
-    try:
-        pedido = json.loads(caminho.read_text(encoding="utf-8"))
-        return pedido if Path(pedido["pasta"]) == caminho.parent else None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
-def conferido(pasta, video):
+def conferido(pasta, video, feito):
     achados = [*pasta.glob("conferir.json"), *(video.parent / "trabalho" / video.stem).glob("conferir*.json")]
-    feito = video.stat().st_mtime
     return any(c.name != DE_OUTRA_RODADA and c.stat().st_mtime >= feito for c in achados)
 
 
+def comando(pedido):
+    conferir = [f"{pedido['raiz']}/venv/bin/python", "-m", "scripts.video", "conferir", pedido["video"], "--parte", pedido["parte"],
+                "--raiz", pedido["raiz"], "--saida", f"{pedido['pasta']}/conferir.json"]
+    return f"cd {shlex.quote(pedido['repo'])} && python3 scripts/crew.py pesado -- {shlex.join(conferir)}"
+
+
 def atrasado(caminho, agora):
-    pedido = ler(caminho)
-    if pedido is None:
+    pedido = json.loads(caminho.read_text(encoding="utf-8"))
+    if Path(pedido["pasta"]) != caminho.parent:
         return None
-    try:
-        video = Path(pedido["video"])
-        horas = (agora - caminho.stat().st_mtime) / 3600
-        return (video, int(horas)) if horas >= PRAZO_H and not conferido(caminho.parent, video) else None
-    except (OSError, KeyError, TypeError):
+    pedido["video"].encode("utf-8")
+    video = Path(pedido["video"])
+    feito = video.stat().st_mtime
+    horas = (agora - feito) / 3600
+    if horas < PRAZO_H or conferido(caminho.parent, video, feito):
         return None
+    return {"video": video, "feito": int(feito), "horas": int(horas), "comando": comando(pedido)}
 
 
 def atrasados(raiz, agora=None):
     agora = time.time() if agora is None else agora
-    achados = (atrasado(c, agora) for c in sorted(Path(raiz).glob("trabalho/*/depois/pedido.json")))
-    return [a for a in achados if a]
+    achados, erros = [], []
+    for caminho in sorted(Path(raiz).glob("trabalho/*/depois/pedido.json")):
+        try:
+            achados.append(atrasado(caminho, agora))
+        except FileNotFoundError:
+            continue
+        except Exception as erro:
+            erros.append(f"{caminho}: {type(erro).__name__}: {erro}")
+    return [a for a in achados if a], erros
