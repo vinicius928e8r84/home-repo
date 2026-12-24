@@ -9,11 +9,16 @@ import tempfile
 import threading
 import time
 
+try:
+    from scripts import agy_contas
+except ModuleNotFoundError:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import agy_contas
+
 Fail = None
 crew = None
 
 PREFIXO = "agy/"
-CASA = "/tmp/agy-home"
 TENTATIVAS = 3
 ERRO_PASSAGEIRO = "invalid model selection"
 BATIDA = 30
@@ -64,27 +69,21 @@ def estado(caminho, nome, turnos, pid=None):
     gravar(caminho, json.dumps(dict(state=nome, turns=turnos, at=agora(), beat=agora(), pid=pid, outcome=None)))
 
 
-def linha_result(linha):
-    try:
-        evento = json.loads(linha)
-    except ValueError:
-        return None
-    return evento if isinstance(evento, dict) and evento.get("event") == "result" else None
-
-
-def uma_vez(args, saida):
-    argv = [os.path.join(CASA, "bin", "agy"), "-p", "Leia o arquivo %s e siga-o." % args.pedido, "--model", args.modelo,
-            "--dangerously-skip-permissions", "--add-dir", args.worktree, "--output-format", "stream-json"]
-    proc = subprocess.Popen(argv, cwd=args.worktree, env=dict(os.environ, HOME=CASA), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
-    final = None
-    for linha in proc.stdout:
+def registrar_linhas(linhas, saida, args):
+    for linha in linhas:
         saida.write(linha)
         saida.flush()
         print(linha.rstrip()[:300], flush=True)
-        final = linha_result(linha) or final
         estado(args.estado, "working", 0, os.getpid())
-    proc.wait()
-    return final
+        yield linha
+
+
+def uma_vez(args, saida, casa):
+    argv = [os.path.join(casa, "bin", "agy"), "-p", "Leia o arquivo %s e siga-o." % args.pedido, "--model", args.modelo,
+            "--dangerously-skip-permissions", "--add-dir", args.worktree, "--output-format", "stream-json"]
+    proc = subprocess.Popen(argv, cwd=args.worktree, env=agy_contas.ambiente(casa), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+    with proc:
+        return agy_contas.ler_saida(registrar_linhas(proc.stdout, saida, args))
 
 
 def texto_do_relatorio(final):
@@ -107,24 +106,30 @@ def rodar(args):
     parar = threading.Event()
     batedor = threading.Thread(target=bater, args=(args, parar), daemon=True)
     batedor.start()
+    codigo = 0
     final = None
     with open(os.path.join(args.pasta, "saida.jsonl"), "a", encoding="utf-8") as saida:
         for _ in range(TENTATIVAS):
-            final = uma_vez(args, saida)
+            try:
+                final = agy_contas.executar(lambda casa: uma_vez(args, saida, casa))
+            except agy_contas.SemCota as erro:
+                codigo = 3
+                final = {"result": {"response": str(erro)}}
             if not passageiro(final):
                 break
     parar.set()
     batedor.join()
     gravar(os.path.join(args.pasta, "report.md"), texto_do_relatorio(final))
     estado(args.estado, "idle", 1)
+    return codigo
 
 
 def main(argv=None):
     p = argparse.ArgumentParser()
     for nome in ("estado", "pasta", "worktree", "modelo", "pedido"):
         p.add_argument("--" + nome, required=True)
-    rodar(p.parse_args(argv))
+    return rodar(p.parse_args(argv))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

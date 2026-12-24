@@ -60,6 +60,12 @@ class Janelas(unittest.TestCase):
 class DeVerdade(unittest.TestCase):
     def setUp(self):
         self.pasta = Path(tempfile.mkdtemp())
+        casas = tuple(str(self.pasta / nome) for nome in ("conta1", "conta2"))
+        self.enterContext(mock.patch.object(neon.agy_contas, "CONTAS", casas))
+        self.enterContext(mock.patch.dict(os.environ, CREW_STATE_DIR=str(self.pasta)))
+        binario = Path(casas[0], "bin", "agy")
+        binario.parent.mkdir(parents=True)
+        binario.touch()
         self.video = self.pasta / "v.mp4"
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=12:s=160x90:r=10", "-f", "lavfi", "-i", "sine=d=12", "-g", "10", "-shortest", str(self.video)], check=True)
 

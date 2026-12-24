@@ -8,20 +8,19 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from scripts import agy_contas
 from scripts.video.revisar import entrada, ia
 from scripts.video.revisar.entrada import ErroDeRevisao, ler_json
 
 MODELO = "gemini-4-neon-medium"
 MARGEM_S = 2.0
-HOMES_DO_AGY = ("/tmp/agy-home", "/home/factory/video-dados/agy-home")
 REPO = Path(__file__).resolve().parents[3]
 
 
-def agy():
-    home = os.environ.get("AGY_HOME") or next((h for h in HOMES_DO_AGY if Path(h, "bin", "agy").is_file()), None)
+def agy(home):
     if not home or not Path(home, "bin", "agy").is_file():
         raise ErroDeRevisao(f"não achei o agy em {home or 'AGY_HOME'}/bin/agy; sem ele o Neon não roda")
-    return home, str(Path(home, "bin", "agy"))
+    return str(Path(home, "bin", "agy"))
 
 
 def janelas_de(arquivo, duracao):
@@ -86,9 +85,9 @@ def pedido(r, janelas=(), trechos=(), notas_antes=()):
     return "\n".join(["Você é o revisor por IA deste vídeo (docs/video/processo.md, etapa 7). Entradas:", *entradas, "", *corpo, "", fim])
 
 
-def comando_do_agy(r, texto):
+def comando_do_agy(r, texto, casa):
     pasta = Path(r.pasta)
-    return [agy()[1], "-p", texto, "--model", MODELO, "--dangerously-skip-permissions", "--add-dir", str(pasta), "--add-dir", str(Path(r.video).parent), "--add-dir", str(REPO), "--output-format", "stream-json"]
+    return [agy(casa), "-p", texto, "--model", MODELO, "--dangerously-skip-permissions", "--add-dir", str(pasta), "--add-dir", str(Path(r.video).parent), "--add-dir", str(REPO), "--output-format", "stream-json"]
 
 
 def rodar(r):
@@ -97,7 +96,10 @@ def rodar(r):
     saida = pasta / "notas.json"
     saida.unlink(missing_ok=True)
     (pasta / ".rc").unlink(missing_ok=True)
-    agy()
+    fixa = os.environ.get("AGY_HOME")
+    if not fixa and not Path(agy_contas.CONTAS[0], "bin", "agy").is_file():
+        fixa = next((h for h in agy_contas.CONTAS[1:] if Path(h, "bin", "agy").is_file()), "/home/factory/video-dados/agy-home")
+    agy(fixa or agy_contas.CONTAS[0])
     janelas, trechos = (), ()
     if r.mudou_json is not None:
         janelas = janelas_de(r.mudou_json, entrada.sondar(r.video)["duracao"])
@@ -105,8 +107,14 @@ def rodar(r):
             return None
         trechos = cortar(r.video, janelas, pasta / "trechos")
     texto = pedido(r, janelas, trechos, notas_das_janelas(r.notas_antes, janelas))
-    with open(pasta / "rodada.jsonl", "w", encoding="utf-8") as log:
-        codigo = subprocess.run(comando_do_agy(r, texto), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env={**os.environ, "HOME": agy()[0]}, check=False).returncode
+
+    def tentar(casa, log):
+        return subprocess.run(comando_do_agy(r, texto, casa), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=agy_contas.ambiente(casa), check=False).returncode
+
+    try:
+        codigo = agy_contas.neon(pasta, tentar, fixa)
+    except agy_contas.SemCota as erro:
+        raise ErroDeRevisao(str(erro)) from erro
     (pasta / ".rc").write_text(f"rc={codigo}\n", encoding="utf-8")
     if not saida.is_file():
         raise ErroDeRevisao(f"o Neon terminou (código {codigo}) sem gravar {saida}; veja {pasta / 'rodada.jsonl'}")
