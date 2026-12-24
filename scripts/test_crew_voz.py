@@ -1,11 +1,23 @@
+import os
 import types
+import unittest.mock
+from pathlib import Path
 
 from scripts.test_crew import CrewCase
 
-VOZ = "conteudo/voz-vinicius.md"
+VOZ = "pessoal/voz/perfil.md"
 
 
 class PedidoDeRoteiroCitaAVoz(CrewCase):
+    def setUp(self):
+        super().setUp()
+        self.pessoal = Path(self.tmp, "pessoal")
+        (self.pessoal / "voz").mkdir(parents=True)
+        (self.pessoal / "voz/perfil.md").write_text("voz", encoding="utf-8")
+        ambiente = unittest.mock.patch.dict(os.environ, HOME_PESSOAL=str(self.pessoal))
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+
     def spawn(self, task, request="do it", context=None, tipo=None):
         args = types.SimpleNamespace(repo="Test", task=task, type=tipo, model=None, request=request, request_file=None, done="done",
             context=context, host="local", start_timeout=5, prompt_timeout=10, dry_run=False)
@@ -32,6 +44,14 @@ class PedidoDeRoteiroCitaAVoz(CrewCase):
                 voz.recusar_sem_a_voz("job", tipo, "do it", ["x"])
         with self.assertRaises(self.crew.Fail):
             voz.recusar_sem_a_voz("roteiro", "implement", "cite conteudo/outra-voz.md", ["x"])
+
+    def test_sem_o_arquivo_na_pasta_pessoal_o_spawn_para_e_diz_o_caminho(self):
+        (self.pessoal / "voz/perfil.md").unlink()
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.spawn("roteiro", request="Read %s" % VOZ)
+        self.assertEqual(caught.exception.step, "voz")
+        self.assertIn(str(self.pessoal / "voz/perfil.md"), str(caught.exception))
+        self.assertTrue(self.spawn("job")["ok"])
 
     def test_o_tipo_do_worker_tambem_conta(self):
         voz = self.crew.module("crew_voz")

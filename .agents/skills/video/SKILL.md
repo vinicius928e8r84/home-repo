@@ -35,4 +35,4 @@ Você recebeu uma **etapa** de um vídeo do dono. O processo é um só e está e
 
 - Os originais ficam no PC do dono, só para leitura. Trabalhe pela cópia leve; a montagem final roda no PC.
 - Os dados da parte ficam em `video-dados/<serie>/parte-<n>/`. Arquivo de trabalho também vai para lá, em `trabalho/`. O git desse repositório guarda só texto: áudio, vídeo e imagem ficam na pasta, fora do git, e nunca vão ao GitHub.
-- O perfil de voz (`conteudo/voz-vinicius.md`) é local e fica fora de commit, PR e página.
+- O perfil de voz (`python scripts/pessoal.py voz/perfil.md` dá o caminho) é local e fica fora de commit, PR e página.

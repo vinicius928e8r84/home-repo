@@ -18,14 +18,10 @@ O pre-push roda `freios.py --push` em até 5 s: só os arquivos mudados e os tes
 
 ## Wiki
 
-`wiki/index.md` lista o que se sabe sobre o usuário e o trabalho dele fora do código. Consulte-o antes de perguntar algo ao usuário e grave lá o que ele ensinar de duradouro.
+`wiki/index.md` é o ponto de entrada. Consulte antes de perguntar algo ao usuário; o que ele ensinar de duradouro sobre si vai para a pasta pessoal (`scripts/pessoal.py`), fora deste repo.
 
 ## Outros repos
 
 Antes de trabalhar em um deles, rode `git pull` (o clone local fica atrás do GitHub) e leia o AGENTS.md dele. Os skills de um repo não carregam aqui: quando a tarefa pedir um, leia o `SKILL.md` dele em `.claude/skills/<nome>/` como arquivo e siga-o.
 
 Para delegar a agentes, cada um no seu worktree: `python scripts/crew.py --help`. Os caminhos e remotes dos repos estão em `repos.json`. O chief e o vigia rodam na VPS (`CREW_CHIEF_AQUI=1`): sem `--host`, a Tarefa fica lá e, sem Folga, entra na Fila (`python scripts/crew.py fila`). PC e Mac são máquinas de trabalho: o vigia de cada uma empurra o estado para a VPS (`CREW_CHIEF_EM=vps`) e o board mostra os workers delas. `--host pc` ou `--host mac` só para prova que precisa da máquina; os comandos desses workers vão por ssh ao `crew.py` dela. A VPS se refaz do zero com `tr -d '\r' < scripts/vps-setup.sh | ssh vps bash -s`.
-
-- Nova-AI (port do Nova AI para macOS + iPhone, em Electron).
-- PerpetualMiner (extensão Chrome que minera frases e as envia ao Anki).
-- Firstmate: desativado (morreu com a VPS velha); o vigia não o consulta mais.

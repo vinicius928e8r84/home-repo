@@ -53,7 +53,7 @@ O resto da cena o dono diz na hora. As perguntas e as falas soltas que ele diz f
 
 ### A voz e a prosódia
 
-Ler `conteudo/voz-vinicius.md` vem antes (`spawn` recusa sem). O texto soa como o dono contando a um amigo. `voz` roda em todo roteiro e reprova o que soa a apresentação: fala sem pausa acima do p90 dele, forma sem contração, construção de texto escrito, erro de gramática.
+Ler `~/pessoal/voz/perfil.md` vem antes (`spawn` recusa sem). O texto soa como o dono contando a um amigo. `voz` roda em todo roteiro e reprova o que soa a apresentação: fala sem pausa acima do p90 dele, forma sem contração, construção de texto escrito, erro de gramática.
 
 Cada frase escrita tem um **mapa de prosódia**: a palavra forte, os blocos, a entonação, a emoção, as ligações e os termos difíceis, cada um com saída segura. Uma IA propõe o mapa, uma vez por roteiro, pela assinatura; `voz` confere por código que ele está completo; o dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`. Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. O tom de conversa e o mapa de prosódia estão descritos em [`fala.md`](fala.md).
 

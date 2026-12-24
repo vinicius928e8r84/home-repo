@@ -19,7 +19,7 @@ Um exemplo que o dono deu, para a direção e não para copiar:
 |---|---|
 | "And the crazy part here is that just one single feature needs sixteen files." | "You see these orange files? That's a report button. Sixteen files for a freaking report button." |
 
-`voz` roda em todo roteiro contra o perfil de voz (`conteudo/voz-vinicius.md`, que é local e fica fora de commit) e reprova forma sem contração, termo que o dono trocou por sinônimo, fala sem pausa acima do p90 dele e parte longe do perfil de voz (`scripts/video/voz-perfil.json`, medido das falas dele, sem teto rígido de palavras), construção de texto escrito e erro de gramática. As travas do roteiro estão em [`travas/roteiro.md`](travas/roteiro.md).
+`voz` roda em todo roteiro contra o perfil de voz (`~/pessoal/voz/perfil.md`, fora do Git) e reprova forma sem contração, termo que o dono trocou por sinônimo, fala sem pausa acima do p90 dele e parte longe do perfil de voz (`scripts/video/voz-perfil.json`, medido das falas dele, sem teto rígido de palavras), construção de texto escrito e erro de gramática. As travas do roteiro estão em [`travas/roteiro.md`](travas/roteiro.md).
 
 ## O mapa de prosódia
 
