@@ -29,8 +29,20 @@ class DecisoesCase(ConversaCase):
         self.levados = []
         self.crew.module("crew_conversa").entregar = lambda d, texto: self.levados.append((d["id"], texto))
 
-    def perguntar(self, question="Seguimos?", **extra):
-        return self.ask(question, para="dono", **dict(dict(opcoes="Sim|Não", recomendada="Sim"), **extra))["id"]
+    def slide(self, question="Seguimos?", **campos):
+        base = dict(pergunta=question, opcoes=[dict(nome="Sim"), dict(nome="Não")], recomendada="Sim", motivo="já funcionou",
+                    se_errar="Volta fácil.", visual=dict(tipo="numeros", legenda="por dia", itens=[dict(valor="1", nome="hoje")]))
+        caminho = os.path.join(self.state, "slide.json")
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in dict(base, **campos).items() if v is not None}, f)
+        return caminho
+
+    def perguntar(self, question="Seguimos?", worker="t-job", **campos):
+        return self.ask(question, para="dono", worker=worker, slide=self.slide(question, **campos))["id"]
+
+    def pular(self, ident, modo):
+        d = self.crew.decisions()[ident]
+        return self.d.pular(dict(id=ident, versao=d.get("reaberta_at") or d["at"], modo=modo, tela_ms=900))
 
     def mudar(self, ident, **campos):
         self.d.gravar(dict(id=ident, **campos))
@@ -186,7 +198,7 @@ class Resposta(DecisoesCase):
 
 class Aprovacao(DecisoesCase):
     def gasto(self):
-        return self.perguntar(tipo="gasto", efeito="gasta até US$ 9, uma vez")
+        return self.perguntar(opcoes=[dict(nome="Sim", aprova=True), dict(nome="Não")], tipo="gasto", efeito="gasta até US$ 9, uma vez")
 
     def test_so_vale_com_o_sim_confirmado_e_leva_o_que_foi_aprovado(self):
         ident = self.gasto()
@@ -201,18 +213,86 @@ class Aprovacao(DecisoesCase):
         self.responder(ident, texto="sim, pode")
         self.assertTrue(self.crew.decisions()[ident]["answer"].startswith("O dono comentou, sem aprovar"))
 
-    def test_o_pedido_sem_efeito_e_recusado(self):
-        for errado in (dict(tipo="merge"), dict(recomendada="Talvez"), dict(prazo="amanhã"), dict(pagina="http://x/")):
-            with self.subTest(errado), self.assertRaises(self.crew.Fail):
+
+class Slide(DecisoesCase):
+    def test_o_que_nao_cabe_num_slide_e_recusado(self):
+        sim, nao = dict(nome="Sim"), dict(nome="Não")
+        placar = dict(tipo="placar", legenda="votos", feito=3, precisa=8, total=9)
+        errados = dict(
+            longa=dict(pergunta="a " * 13), motivo_longo=dict(motivo="a " * 9), sem_motivo=dict(motivo=None), sem_risco=dict(se_errar=None), sem_diferenca=dict(visual=None),
+            quatro=dict(opcoes=[sim, nao, dict(nome="C"), dict(nome="D")]), uma=dict(opcoes=[sim]), iguais=dict(opcoes=[sim, sim]), fora=dict(recomendada="Talvez"),
+            merge_sem_efeito=dict(tipo="merge"), aprova_sem_tipo=dict(opcoes=[dict(sim, aprova=True), nao]), efeito_sem_aprova=dict(tipo="gasto", efeito="gasta US$ 9"),
+            numero_solto=dict(opcoes=[dict(sim, valor=10), nao]), item_solto=dict(visual=dict(tipo="numeros", legenda="x", itens=[dict(valor=1, nome="hoje")])),
+            legenda=dict(visual=dict(placar, legenda=3)), placar=dict(visual=dict(placar, feito=10)), prazo=dict(prazo="amanhã"), pagina=dict(pagina="http://x/"),
+            inventado=dict(cor="azul"), meia_foto=dict(opcoes=[dict(sim, imagem="a.png"), nao]), svg=dict(opcoes=[dict(sim, imagem="a.svg"), dict(nao, imagem="b.svg")]))
+        for nome, errado in errados.items():
+            with self.subTest(nome), self.assertRaisesRegex(self.crew.Fail, "slide: "):
                 self.perguntar(**errado)
+        self.assertEqual(self.crew.decisions(), {})
+        self.assertTrue(self.perguntar(visual=placar))
+
+    def test_slide_so_vale_para_o_dono(self):
         with self.assertRaisesRegex(self.crew.Fail, "só vale com --para dono"):
-            self.ask(prazo="2099-01-01T10:00")
+            self.ask(slide=self.slide())
+
+    def test_a_foto_fica_guardada_mesmo_se_o_original_sumir(self):
+        fotos = [os.path.join(self.state, n + ".png") for n in "ab"]
+        for foto in fotos:
+            with open(foto, "wb") as f:
+                f.write(foto.encode())
+        self.perguntar(visual=None, opcoes=[dict(nome="Sim", imagem="a.png"), dict(nome="Não", imagem="b.png")])
+        for foto in fotos:
+            os.remove(foto)
+        nomes = [o["imagem"] for o in self.d.lista()["faltam"][0]["opcoes"]]
+        self.assertEqual(sorted(nomes), sorted(os.listdir(self.crew.module("crew_slide").pasta())))
+
+    def test_pergunta_antiga_sem_slide_ainda_da_para_responder(self):
+        ident = self.ask("Pode seguir? Longa explicação.", para="dono")["id"]
+        cartao = self.d.lista()["faltam"][0]
+        self.assertEqual((cartao["titulo"], cartao["recomendada"]), ("Pode seguir?", "Fazer o recomendado"))
+        self.responder(ident, opcao="Fazer o recomendado")
+
+
+class Pular(DecisoesCase):
+    def test_depois_continua_na_lista_e_nao_e_resposta(self):
+        ident = self.perguntar()
+        self.pular(ident, "depois")
+        self.pular(ident, "depois")
+        self.d.rodada()
+        d = self.crew.decisions()[ident]
+        self.assertEqual((d["status"], d["depois"], d["tela_ms"], self.faltam(), self.levados), ("open", 2, 900, [ident], []))
+
+    def test_nao_sei_sai_avisa_o_chief_uma_vez_e_da_para_desfazer(self):
+        ident = self.perguntar()
+        self.pular(ident, "nao-sei")
+        self.d.rodada()
+        self.assertEqual((self.faltam(), self.told_chief(), self.levados), ([], [], []))
+        self.mudar(ident, nao_sei_at=ha(31))
+        self.d.rodada()
+        self.d.rodada()
+        self.assertEqual(sum("Não sei" in a for a in self.told_chief()), 1)
+        self.d.desfazer(dict(id=ident))
+        self.assertEqual((self.faltam(), self.crew.decisions()[ident]["status"]), ([ident], "open"))
+
+    def test_modo_inventado_e_pergunta_respondida_sao_recusados(self):
+        ident = self.perguntar()
+        with self.assertRaisesRegex(self.crew.Fail, "não entendi"):
+            self.pular(ident, "nunca")
+        self.responder(ident, opcao="Sim")
+        with self.assertRaisesRegex(self.crew.Fail, "já foi respondida"):
+            self.pular(ident, "nao-sei")
+
+    def test_tempo_de_tela_so_guarda_numero_que_faz_sentido(self):
+        for veio, fica in ((1200, 1200), (-1, None), (True, None), ("9", None), (10 ** 9, None)):
+            ident = self.perguntar()
+            self.responder(ident, opcao="Sim", tela_ms=veio)
+            self.assertEqual(self.crew.decisions()[ident]["tela_ms"], fica)
 
 
 class Paginas(DecisoesCase):
     def pagina(self):
         self.sessao()
-        return self.perguntar(opcoes=None, recomendada=None, pagina=PAGINA)
+        return self.perguntar(opcoes=None, recomendada=None, motivo=None, se_errar=None, visual=None, pagina=PAGINA)
 
     def test_enviou_na_pagina_a_resposta_anda_sozinha(self):
         ident = self.pagina()
@@ -285,6 +365,14 @@ class Porta(DecisoesCase):
         self.assertEqual(self.chamar("/api/responder", dict(id="x" * 50000))[0], 400)
         self.assertEqual(self.chamar("/../crew.py")[0], 404)
         self.assertEqual(self.chamar("/")[0], 200)
+
+    def test_pular_foto_e_letra_pela_porta(self):
+        ident = self.perguntar()
+        pedido = dict(id=ident, versao=self.crew.decisions()[ident]["at"], modo="nao-sei")
+        self.assertEqual(self.chamar("/api/pular", pedido, Origin="https://mau.teste")[0], 403)
+        self.assertEqual(self.chamar("/api/pular", pedido)[0], 200)
+        for fora in ("/midia/../../decisions.jsonl", "/midia/..%2f..%2fdecisions.jsonl", "/midia/" + "a" * 24 + ".png"):
+            self.assertEqual(self.chamar(fora)[0], 404)
 
     def test_sem_disco_nao_diz_recebido(self):
         ident = self.perguntar()

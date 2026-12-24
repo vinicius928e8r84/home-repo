@@ -68,6 +68,7 @@ def conferir_opcoes(s):
     exigir(isinstance(opcoes, list) and len(opcoes) in (2, 3), "são 2 ou 3 opções")
     for o in opcoes:
         exigir(isinstance(o, dict) and texto(o.get("nome")) and set(o) <= DA_OPCAO, "cada opção tem nome e, se quiser, %s" % ", ".join(sorted(DA_OPCAO - {"nome"})))
+        exigir(all(texto(v) for campo, v in o.items() if campo != "aprova"), "o que a opção mostra vai entre aspas, até número")
         exigir(o.get("aprova", True) is True, "aprova é true ou não aparece")
     nomes = [o["nome"] for o in opcoes]
     exigir(len(set(nomes)) == len(nomes), "há opções com o mesmo nome")
@@ -88,9 +89,10 @@ def conferir_visual(s):
         exigir("pagina" in s or "imagem" in s["opcoes"][0], "falta o que mostra a diferença: visual, ou uma imagem por opção")
         return
     exigir(isinstance(visual, dict) and visual.get("tipo") in VISUAIS and set(visual) - {"tipo"} == VISUAIS[visual["tipo"]], "visual é um de %s" % json.dumps({k: sorted(v) for k, v in VISUAIS.items()}))
+    exigir(texto(visual.get("legenda", "-")), "a legenda precisa ser um texto")
     if visual["tipo"] == "numeros":
         itens = visual["itens"]
-        exigir(isinstance(itens, list) and len(itens) in (1, 2) and all(isinstance(i, dict) and set(i) == {"valor", "nome"} for i in itens), "numeros leva 1 ou 2 itens com valor e nome")
+        exigir(isinstance(itens, list) and len(itens) in (1, 2) and all(isinstance(i, dict) and set(i) == {"valor", "nome"} and all(map(texto, i.values())) for i in itens), "numeros leva 1 ou 2 itens com valor e nome, entre aspas")
     if visual["tipo"] == "placar":
         numeros = [visual[k] for k in ("feito", "precisa", "total")]
         exigir(all(type(n) is int for n in numeros) and 0 <= min(numeros) and max(numeros) == visual["total"] <= 20, "placar leva números inteiros, com total até 20")
