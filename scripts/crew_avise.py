@@ -14,10 +14,10 @@ PASSO = "avise"
 LIMITE_MINUTOS = 90
 ABRIR_SEGUNDOS = 120
 LOG_DIAS = 7
-FINAL_LINHAS = 6
-FINAL_LETRAS = 600
-AJUDA = ("run a command in the background and tell the chief when it ends, with exit code, last lines and log; returns at once. "
-         "For anything the chief would wait for: CI, a merge, a suite, a render (`avise -- crew.py pesado -- ...`)")
+CONFIRA = " Confira o que já foi feito antes de repetir"
+AJUDA = ("run a command in the background and tell the chief when it ends, with exit code and log path; returns at once. "
+         "For anything the chief would wait for: CI, a merge, a suite, a render (`avise -- crew.py pesado -- ...`). "
+         "The notice never carries the command or its output")
 
 
 def pasta():
@@ -33,20 +33,41 @@ def fichas():
     return [ficha for ficha in (crew.file_state(os.path.join(pasta(), nome)) for nome in nomes if nome.endswith(".json")) if ficha]
 
 
-def final_do_log(ident):
+def so_do_dono(alvo, modos):
+    return os.open(alvo, modos, 0o600)
+
+
+def gravar(ficha):
+    novo = caminho(ficha["id"], "tmp")
+    with open(novo, "w", encoding="utf-8", opener=so_do_dono) as f:
+        json.dump(ficha, f, ensure_ascii=False)
+    os.replace(novo, caminho(ficha["id"], "json"))
+
+
+def processo(pid):
     try:
-        with open(caminho(ident, "log"), encoding="utf-8", errors="replace") as f:
-            linhas = [linha.strip() for linha in f if linha.strip()]
+        with open("/proc/%d/stat" % pid, encoding="utf-8", errors="replace") as f:
+            campos = f.read().rpartition(")")[2].split()
     except OSError:
-        return ""
-    return " / ".join(linhas[-FINAL_LINHAS:])[-FINAL_LETRAS:]
+        return dict(pid=pid, nasceu=None)
+    return dict(pid=pid, nasceu=None if campos[0] in "ZX" else campos[19])
 
 
-def contar(ficha, desfecho):
+def vivo(visto):
+    if visto["nasceu"] is None:
+        return not os.path.isdir("/proc/self") and crew.module("crew_causa").vivo(visto["pid"])
+    return processo(visto["pid"]) == visto
+
+
+def contar(ficha, texto):
     pane = crew.module("crew_conversa").chief_pane()
-    final = final_do_log(ficha["id"])
-    crew.tell_chief(pane, "[time] acabou: %s — %s. %sLog: %s" % (
-        ficha["nome"], desfecho, "Final: %s. " % final if final else "", caminho(ficha["id"], "log")))
+    crew.tell_chief(pane, "[time] %s: %s. Log: %s" % (ficha["nome"], texto, caminho(ficha["id"], "log")))
+
+
+def encerrar(ficha, desfecho):
+    with contextlib.suppress(OSError):
+        gravar(dict(ficha, desfecho=desfecho))
+    contar(ficha, desfecho)
     with contextlib.suppress(FileNotFoundError):
         os.remove(caminho(ficha["id"], "json"))
 
@@ -62,29 +83,33 @@ def matar(filho):
         filho.wait()
 
 
-def executar(ident):
-    ficha = crew.file_state(caminho(ident, "json"))
-    ficha["pid"] = os.getpid()
-    crew.write_text(caminho(ident, "json"), json.dumps(ficha, ensure_ascii=False))
-    comeco = crew.time.time()
-    with open(caminho(ident, "log"), "w", encoding="utf-8") as log:
+def esperar(filho, ficha):
+    try:
+        rc = filho.wait(ficha["limite"] * 60)
+    except subprocess.TimeoutExpired:
+        matar(filho)
+        return "CORTADO no limite de %g min.%s" % (ficha["limite"], CONFIRA)
+    return "acabou, deu certo" if rc == 0 else "acabou, FALHOU (código %d)" % rc
+
+
+def executar(ident, cmd):
+    ficha = dict(crew.file_state(caminho(ident, "json")), vigilante=processo(os.getpid()))
+    gravar(ficha)
+    with open(caminho(ident, "log"), "w", encoding="utf-8", opener=so_do_dono) as log:
         try:
-            filho = subprocess.Popen(ficha["comando"], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            filho = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         except OSError as e:
-            contar(ficha, "não abriu (%s)" % e)
+            encerrar(ficha, "não abriu (%s)" % e.strerror)
             return
-        try:
-            rc = filho.wait(ficha["limite"] * 60)
-            desfecho = "deu certo" if rc == 0 else "FALHOU (código %d)" % rc
-        except subprocess.TimeoutExpired:
-            matar(filho)
-            desfecho = "CORTADO no limite de %g min" % ficha["limite"]
-    contar(ficha, "%s em %d s" % (desfecho, round(crew.time.time() - comeco)))
+        ficha["filho"] = processo(filho.pid)
+        gravar(ficha)
+        desfecho = esperar(filho, ficha)
+    encerrar(ficha, desfecho)
 
 
 def comando(a):
     if a.executar:
-        executar(a.executar)
+        executar(a.executar, json.load(sys.stdin))
         return None
     if os.environ.get("CREW_AGENT_NAME"):
         raise Fail(PASSO, "o aviso vai para o chief; worker espera no próprio terminal")
@@ -95,35 +120,73 @@ def comando(a):
         raise Fail(PASSO, "--limite precisa ser maior que zero")
     ident = uuid.uuid4().hex[:8]
     os.makedirs(pasta(), exist_ok=True)
-    ficha = dict(id=ident, nome=a.nome or " ".join(cmd)[:80], comando=cmd, limite=a.limite, em=crew.now(), pid=None)
-    crew.write_text(caminho(ident, "json"), json.dumps(ficha, ensure_ascii=False))
-    filho = subprocess.Popen([sys.executable, os.path.join(crew.ROOT, "scripts", "crew.py"), PASSO, "--executar", ident],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    return dict(ok=True, id=ident, pid=filho.pid, log=caminho(ident, "log"), next="siga com o dono; o aviso chega sozinho quando acabar")
+    os.chmod(pasta(), 0o700)
+    gravar(dict(id=ident, nome=a.nome or "comando sem nome", limite=a.limite, em=crew.now()))
+    return dict(ok=True, id=ident, pid=abrir(ident, cmd), log=caminho(ident, "log"), next="siga com o dono; o aviso chega sozinho quando acabar", **vigiar())
 
 
-def perdida(ficha, agora):
-    idade = agora - os.path.getmtime(caminho(ficha["id"], "json"))
-    if not ficha.get("pid"):
-        return idade > ABRIR_SEGUNDOS
-    return idade > ficha["limite"] * 60 + ABRIR_SEGUNDOS or not crew.module("crew_causa").vivo(ficha["pid"])
+def abrir(ident, cmd):
+    vigilante = subprocess.Popen([sys.executable, os.path.join(crew.ROOT, "scripts", "crew.py"), PASSO, "--executar", ident],
+                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    with vigilante.stdin as entrada:
+        entrada.write(json.dumps(cmd).encode())
+    return vigilante.pid
+
+
+def vigiar():
+    try:
+        crew.module("crew_fila").ligar_o_vigia()
+    except Fail as e:
+        return dict(vigia_erro=e.error)
+    return {}
+
+
+def laudo(ficha, agora):
+    if ficha.get("desfecho"):
+        return ficha["desfecho"]
+    if not ficha.get("vigilante"):
+        return "não chegou a começar" if agora - os.path.getmtime(caminho(ficha["id"], "json")) > ABRIR_SEGUNDOS else None
+    if not ficha.get("filho"):
+        return "não sei se o comando chegou a rodar: quem o vigiava caiu na largada.%s" % CONFIRA
+    if not vivo(ficha["filho"]):
+        return "MORREU ou acabou sem registrar o resultado: quem o vigiava caiu, e o comando não roda mais.%s" % CONFIRA
+    return None
+
+
+def conferir(vista, agora):
+    if vista.get("vigilante") and vivo(vista["vigilante"]):
+        return
+    ficha = crew.file_state(caminho(vista["id"], "json"))
+    if not ficha or ficha.get("vigilante") != vista.get("vigilante"):
+        return
+    desfecho = laudo(ficha, agora)
+    if desfecho:
+        encerrar(ficha, desfecho)
+    elif ficha.get("filho") and not ficha.get("solto"):
+        contar(ficha, "não sei o resultado: quem o vigiava caiu, mas o comando ainda roda (pid %d).%s; aviso de novo quando ele parar" % (ficha["filho"]["pid"], CONFIRA))
+        gravar(dict(ficha, solto=True))
 
 
 def rodada():
-    agora = crew.time.time()
-    for ficha in fichas():
-        with contextlib.suppress(FileNotFoundError):
-            if perdida(ficha, agora):
-                contar(ficha, "MORREU sem terminar")
+    agora, abertas = crew.time.time(), fichas()
+    for ficha in abertas:
+        try:
+            conferir(ficha, agora)
+        except OSError as e:
+            print(json.dumps(dict(ok=False, step=PASSO, error=str(e))), flush=True)
+    limpar({ficha["id"] for ficha in abertas}, agora)
+
+
+def limpar(abertas, agora):
     for nome in os.listdir(pasta()) if os.path.isdir(pasta()) else []:
         log = os.path.join(pasta(), nome)
-        if nome.endswith(".log") and agora - os.path.getmtime(log) > LOG_DIAS * 86400:
+        if nome.endswith(".log") and nome[:-4] not in abertas and agora - os.path.getmtime(log) > LOG_DIAS * 86400:
             os.remove(log)
 
 
 def registrar(sub):
     s = sub.add_parser(PASSO, help=AJUDA)
-    s.add_argument("--nome", help="what it is, for the notice (default: the command)")
+    s.add_argument("--nome", help="what it is, for the notice (without it the notice says only `comando sem nome`)")
     s.add_argument("--limite", type=float, default=LIMITE_MINUTOS, help="minutes before it is killed and reported as cut (default %d)" % LIMITE_MINUTOS)
     s.add_argument("--executar", help=argparse.SUPPRESS)
     s.add_argument("comando", nargs=argparse.REMAINDER, help="after `--`: the command")

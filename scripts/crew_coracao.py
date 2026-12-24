@@ -102,7 +102,7 @@ def derrubar_travado(pid, parado):
 
 
 def guardar(espera, agora=None):
-    if not (crew.workers() or crew.module("crew_frota").abertos_nas_maquinas()) or crew.watcher_alive():
+    if not (crew.workers() or crew.module("crew_avise").fichas() or crew.module("crew_frota").abertos_nas_maquinas()) or crew.watcher_alive():
         return dict(ok=True, revived=False)
     batida = ultima_batida()
     pid = batida.get("pid")

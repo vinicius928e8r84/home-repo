@@ -26,6 +26,7 @@ function semDestacado(comando: string): string {
   const resto = String.raw`(?:${TEXTO}|\\\n|[^;\n&|'"])*`;
   return comando
     .replace(new RegExp(String.raw`\bcrew\.py["']?\s+avise\b${resto}`, "g"), " ")
+    .replace(new RegExp(String.raw`\btimeout\s+(?:-\S+\s+)*1?\ds?\s${resto}`, "g"), " ")
     .replace(new RegExp(String.raw`\bsystemd-run\b${resto}`, "g"), (trecho) => (/\s--(?:scope|wait|pipe|pty)\b/.test(trecho) ? trecho : " "));
 }
 
@@ -54,7 +55,7 @@ export function comandoLimpo(comando: string): string {
 
 function sleeps(comando: string): number[] {
   const unidades: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
-  const achados = [...comando.matchAll(/\bsleep\s+(?:(\d+(?:\.\d+)?)([smhd]?)(?![\d>])|\$|Q)/g)];
+  const achados = [...comando.matchAll(/(?<!\becho\s+)\bsleep\s+(?:(\d+(?:\.\d+)?)([smhd]?)(?![\d>])|\$|Q)/g)];
   return achados.map(([, numero, unidade]) => (numero ? Number(numero) * (unidades[unidade] ?? 1) : SLEEP_MAXIMO));
 }
 
@@ -63,12 +64,23 @@ function lacoQueEspera(comando: string): boolean {
   return lacos.some((laco) => sleeps(laco).some((segundos) => !laco.startsWith("for") || segundos >= SLEEP_DE_LACO));
 }
 
+const PRENDEM: [RegExp, string][] = [
+  [/\bgh\s+run\b[^\n;|&]*\swatch\b/, "`gh run watch`"],
+  [/\bgh\s+pr\s+checks\b[^\n;|&]*--watch/, "`gh pr checks --watch`"],
+  [/(?:^|[\n;&])\s*wait(?=\s*(?:[\n;|&]|$|[$%\d-]))/, "`wait`"],
+  [/\btail\b[^\n;|&]*\s(?:-\w*[fF]\b|--follow|--pid)/, "`tail -f`"],
+];
+
+function mesclaQueEspera(comando: string): boolean {
+  const chamada = new RegExp(String.raw`(?:^|[\s/])mescla\.sh\b[^\n;|&]*${FIM}`);
+  return chamada.test(comando) && !/\b(?:cat|sed|rm|chmod|ls|grep|mv|cp|head|tail|git|wc|diff)\s[^\n;|&]*mescla\.sh/.test(comando);
+}
+
 export function espera(comando: string): string | undefined {
   const limpo = comandoLimpo(comando);
-  if (/\bgh\s+run\s+watch\b/.test(limpo)) return "`gh run watch`";
-  if (new RegExp(String.raw`\bgh\s+pr\s+checks\b[^\n;|&]*--watch`).test(limpo)) return "`gh pr checks --watch`";
-  if (/\btail\s+(?:-\w*[fF]\b|[^\n;|&]*(?:--follow|--pid))/.test(limpo)) return "`tail -f`";
-  if (new RegExp(String.raw`(?:^|[\s/])mescla\.sh\b[^\n;|&]*${FIM}`).test(limpo) && !/\b(?:cat|sed|rm|chmod|ls|grep)\s[^\n;|&]*mescla\.sh/.test(limpo)) return "`mescla.sh`";
+  const preso = PRENDEM.find(([forma]) => forma.test(limpo));
+  if (preso) return preso[1];
+  if (mesclaQueEspera(limpo)) return "`mescla.sh`";
   if (lacoQueEspera(limpo)) return "laço com `sleep`";
   const segundos = sleeps(limpo).reduce((soma, valor) => soma + valor, 0);
   return segundos >= SLEEP_MAXIMO ? `\`sleep\` de ${segundos} s` : undefined;

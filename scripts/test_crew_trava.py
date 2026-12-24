@@ -38,6 +38,13 @@ ESPERAS = {
     "escondido no heredoc do bash": "bash <<'E'\nsleep 60\nE",
     "depois do avise": "python3 scripts/crew.py avise -- gh run watch 5; sleep 60",
     "fundo e depois espera": "sleep 5 & sleep 30",
+    "tail com -f no fim": "tail -n 50 -f /tmp/x.log",
+    "gh run watch com -R": "gh run -R dono/repo watch 5",
+    "fundo e wait": "pytest > /tmp/x 2>&1 & wait",
+    "sleep no limite": "sleep 20",
+    "laço de sleep 5": "for i in 1 2 3; do date; sleep 5; done",
+    "escondido no heredoc do ssh": "ssh vps <<'E'\nsleep 60\nE",
+    "timeout longo": "timeout 90 tail -f /tmp/x.log",
     "systemd-run que segura": "systemd-run --user --scope bash -c 'sleep 60'",
 }
 LIVRES = {
@@ -54,6 +61,11 @@ LIVRES = {
     "texto que fala de sleep": "python3 scripts/crew.py tell home-x \"troque o sleep 30 por um evento; nada de gh run watch\"",
     "nota no heredoc": "cat >> notas.md <<'E'\no laço for x; do sleep 30; done prendeu o chief\nE",
     "matar um sleep": "for p in $(pgrep x); do pkill -P $p sleep 2>/dev/null; kill $p; done",
+    "sleep logo abaixo do limite": "sleep 19",
+    "tail curto por timeout": "timeout 5 tail -f /tmp/x.log",
+    "copiar o mescla.sh": "cp /tmp/chief-scr/mescla.sh /tmp/x.sh; git add scripts/mescla.sh; head -5 mescla.sh",
+    "sleep que é só texto": "echo sleep 30",
+    "palavra wait no meio": "grep -n wait scripts/crew.py; echo wait",
     "ler o mescla.sh": "cat /tmp/chief-scr/mescla.sh",
     "procurar sleep no código": "grep -rn 'sleep 30' scripts",
 }
@@ -100,7 +112,10 @@ class TravaDoChief(unittest.TestCase):
     def test_comando_cortado_ensina_a_saida(self):
         cortado = dict(tipo="tool_result", toolName="bash", isError=True, content=[dict(type="text", text="Command timed out after 120 seconds")])
         outro = dict(cortado, content=[dict(type="text", text="exit 1")])
-        com, sem = self.rodar([cortado, outro])
+        certo = dict(cortado, isError=False)
+        com, sem, bom = self.rodar([cortado, outro, certo])
+        self.assertIn("confira o que já foi feito", com["feito"]["content"][-1]["text"])
+        self.assertIsNone(bom["feito"])
         self.assertIn("crew.py avise", com["feito"]["content"][-1]["text"])
         self.assertEqual(com["feito"]["content"][0], cortado["content"][0])
         self.assertIsNone(sem["feito"])

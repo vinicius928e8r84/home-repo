@@ -608,7 +608,7 @@ def cmd_mesa(a):
 
 def ensure_watcher():
     sync_remote()
-    if workers() and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
+    if (workers() or module("crew_avise").fichas()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
         try:
             start_watcher(my_pane("watch"))
         except Fail:
@@ -857,7 +857,7 @@ def watch_loop(a, beat, calar):
         sync_remote()
         beat(chief)
         open_workers = workers()
-        if open_workers or module("crew_fila").pendentes() or module("crew_frota").abertos_nas_maquinas():
+        if open_workers or module("crew_avise").fichas() or module("crew_fila").pendentes() or module("crew_frota").abertos_nas_maquinas():
             quiet_since = time.time()
         elif time.time() - quiet_since > 600:
             calar()

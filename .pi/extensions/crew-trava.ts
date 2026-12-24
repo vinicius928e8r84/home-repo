@@ -15,6 +15,6 @@ export default function (pi: any) {
   pi.on("tool_result", async (event: any, ctx: any) => {
     if (event.toolName !== "bash" || !event.isError || !ehOChief(ctx)) return;
     const cortado = event.content?.some((parte: any) => /Command timed out after/.test(parte?.text ?? ""));
-    if (cortado) return { content: [...event.content, { type: "text", text: `Comando do chief tem teto de ${TETO_SEGUNDOS} s. ${SAIDA}` }] };
+    if (cortado) return { content: [...event.content, { type: "text", text: `O comando foi cortado no meio e pode ter feito só uma parte: confira o que já foi feito (push, merge, worker, issue) antes de repetir. Comando do chief tem teto de ${TETO_SEGUNDOS} s. ${SAIDA}` }] };
   });
 }
