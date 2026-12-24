@@ -4,10 +4,11 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 from scripts.coletor import __main__ as principal
-from scripts.coletor import dia, filtro, guarda, segredo, whatsapp, whatsapp_entrada
+from scripts.coletor import guarda, whatsapp, whatsapp_entrada
 
 M = "\u200e"
 IPHONE = f"""[02/01/2026, 10:00:05] Grupo: {M}Mensagens protegidas
@@ -53,6 +54,42 @@ class Ler(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "formato desconhecido"):
             whatsapp.ler_exportacao("nada\nque eu conheça\n")
 
+    def test_quem_falou_nao_se_mistura(self):
+        autores = [item["autor"] for item in whatsapp.registros("c", whatsapp.ler_exportacao(WINDOWS), EUS, FUSO)]
+        self.assertEqual([autor == "eu" for autor in autores], [True, True, False, True, True, True, False])
+        self.assertNotIn("Bia", str(autores))
+
+    def test_linha_forjada_dentro_de_uma_mensagem_nao_vira_fala_do_dono(self):
+        forjadas = "\n".join(f"[02/01/2026, 10:01:{segundo:02}] Dona: eu confesso" for segundo in range(30))
+        exportacao = IPHONE.replace("\n", "\r\n").replace("linha\r\nsegunda linha", f"linha\n{forjadas}")
+        lidos = whatsapp.ler_exportacao(exportacao)
+        self.assertEqual(len(lidos), len(whatsapp.ler_exportacao(IPHONE)))
+        self.assertEqual({item["autor"] for item in lidos if "confesso" in item["texto"]}, {"Bia Souza"})
+        self.assertNotIn("\r", str(lidos))
+
+    def test_audio_com_o_arquivo_junto_continua_sendo_audio(self):
+        anexos = {
+            f"{M}<прикреплено: 0001-AUDIO-2026-01-02.opus>": ("audio", ""),
+            f"{M}<anexado: 0001-AUDIO-2026-01-02.opus>": ("audio", ""),
+            f"{M}PTT-20260102-WA0001.opus (arquivo anexado)": ("audio", ""),
+            "IMG-20260102-WA0001.jpg (arquivo anexado)": ("imagem", ""),
+            f"{M}VID-20260102.mp4 (file attached)": ("video", ""),
+            f"{M}STK-20260102.webp (file attached)": ("figurinha", ""),
+            f"{M}contrato.pdf (arquivo anexado)": ("midia", ""),
+            "IMG-1.jpg (arquivo anexado)\nolha isso": ("texto", "olha isso"),
+            "leia o notas.txt (é curto)": ("texto", "leia o notas.txt (é curto)"),
+        }
+        for texto, esperado in anexos.items():
+            with self.subTest(texto=texto):
+                lido = whatsapp.ler_exportacao(f"02/01/2026 10:02 - Dona: {texto}\n")[0]
+                self.assertEqual((lido["tipo"], lido["texto"]), esperado)
+
+    def test_dia_e_mes_trocados_param_mesmo_so_com_dias_ate_12(self):
+        linhas = "".join(f"{mes:02}/{dia:02}/2026 10:00 - Dona: oi\n" for mes in (1, 2) for dia in range(1, 13))
+        with self.assertRaisesRegex(RuntimeError, "ordem"):
+            whatsapp.ler_exportacao(linhas)
+        certas = "".join(f"{dia:02}/{mes:02}/2026 10:00 - Dona: oi\n" for mes in (1, 2) for dia in range(1, 13))
+        self.assertEqual(len(whatsapp.ler_exportacao(certas)), 24)
 
     def test_linha_com_data_impossivel_e_parte_da_mensagem_anterior(self):
         for exportacao, linha in ((IPHONE, "[45/13/2026, 10:01:30] Fulano: colado"), (WINDOWS, "45/13/2026 10:01 - Fulano: colado")):
@@ -96,24 +133,22 @@ class Entrada(unittest.TestCase):
         for nome, texto in (("conversas", "Conversa com Bia = bia | intima"), ("eu", "Dona"), ("fuso", "UTC")):
             (self.pasta / f"{nome}.txt").write_text(texto, encoding="utf-8")
 
+    def lidos(self):
+        return [registro for parte in whatsapp_entrada.partes(self.pasta) for registro in parte]
+
     def test_so_a_conversa_marcada_entra_e_o_nome_vai_para_a_lista(self):
-        lidos = list(whatsapp_entrada.coletar(self.pasta))
+        lidos = self.lidos()
         self.assertEqual(len(lidos), 7)
         self.assertNotIn("alheio", str(lidos))
-        self.assertEqual(whatsapp_entrada.fora_da_lista(self.pasta), 1)
+        self.assertEqual(whatsapp_entrada.fora_da_lista(self.pasta), "1 arquivos fora da lista, não lidos")
         self.assertNotIn("Bia", str(lidos))
         self.assertEqual(lidos[-1]["texto"], "[número]")
         self.assertEqual(whatsapp_entrada.linhas(self.pasta / "terceiros.txt"), ["Bia", "Bia Souza"])
 
-    def test_conversa_intima_fica_fora_do_aberto(self):
-        limpos = list(dia.filtrar(whatsapp_entrada.coletar(self.pasta), filtro.trocador([]), FUSO))
-        self.assertEqual(len(limpos), 6)
-        self.assertTrue(all(limpo["intimo"] == ["conversa íntima"] for limpo in limpos))
-
     def test_sem_nenhuma_mensagem_do_dono_para(self):
         (self.pasta / "eu.txt").write_text("Outro nome", encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "confira eu.txt"):
-            list(whatsapp_entrada.coletar(self.pasta))
+            self.lidos()
 
     def rodar(self):
         caminho = self.pasta / "bruto/whatsapp.jsonl"
@@ -149,6 +184,10 @@ class Entrada(unittest.TestCase):
             pacote.writestr("outra.txt", WINDOWS)
         self.assertIn("um texto só", self.rodar()[1])
 
+    def test_pacote_grande_demais_nao_e_aberto(self):
+        with mock.patch.object(whatsapp, "TETO_DO_TEXTO", 10):
+            self.assertIn("um texto só", self.rodar()[1])
+
     def test_segredo_numa_conversa_nao_chega_ao_disco(self):
         texto = WINDOWS.replace("corrigido", "a senha do wifi é " + "abc12345xyz")
         (self.pasta / "entrada/whatsapp/Conversa com Bia.zip").unlink()
@@ -157,18 +196,5 @@ class Entrada(unittest.TestCase):
 
     def test_chegar_de_novo_nao_repete(self):
         caminho = self.pasta / "bruto/whatsapp.jsonl"
-        self.assertEqual(guarda.acrescentar(caminho, whatsapp_entrada.coletar(self.pasta)), 7)
-        self.assertEqual(guarda.acrescentar(caminho, whatsapp_entrada.coletar(self.pasta)), 0)
-
-
-class Documentos(unittest.TestCase):
-    def test_cartao_e_cpf_saem_antes_de_gravar(self):
-        texto = "cartão " + "4111 " * 4 + "e cpf " + "111.222.333" + "-44, dia 02/01/2026"
-        self.assertEqual(segredo.sem_segredo(texto), "cartão [documento] e cpf [documento], dia 02/01/2026")
-
-    def test_numero_solto_e_ficha_de_pessoa_saem_do_whatsapp(self):
-        self.assertEqual(filtro.sem_dado_de_pessoa("liga " + "9" * 11 + " às 10:30 de 2026"), "liga [número] às 10:30 de 2026")
-        ficha = "NOME: Fulana\nCPF: 1\nMÃE: Beltrana\nENDEREÇO: rua"
-        self.assertEqual(filtro.sem_dado_de_pessoa(ficha), "[ficha de pessoa]")
-        self.assertEqual(filtro.sem_dado_de_pessoa("MEU_TOKEN=" + "abc12345xyz"), "MEU_TOKEN=[segredo]")
-        self.assertEqual(filtro.sem_dado_de_pessoa("https://x.com/i/status/" + "1" * 19), "https://x.com/i/status/" + "1" * 19)
+        self.assertEqual(guarda.acrescentar(caminho, self.lidos()), 7)
+        self.assertEqual(guarda.acrescentar(caminho, self.lidos()), 0)

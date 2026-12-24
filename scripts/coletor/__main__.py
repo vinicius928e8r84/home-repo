@@ -14,8 +14,10 @@ from scripts.coletor import (
     guarda,
     ia,
     lavish,
+    pessoa,
     segredo,
     whatsapp_entrada,
+    whatsapp_lista,
     x,
     x_conta,
     x_leitura,
@@ -44,7 +46,8 @@ def _desde(caminho, pedido):
 
 
 def _sem_segredo(registro):
-    return {**registro, "texto": segredo.sem_segredo(registro["texto"])}
+    regra = pessoa.sem_dado_de_pessoa if registro["fonte"] == "whatsapp" else segredo.sem_segredo
+    return {**registro, "texto": regra(registro["texto"])}
 
 
 def _partes(fonte, caminho, desde):
@@ -52,7 +55,7 @@ def _partes(fonte, caminho, desde):
         return [ia.coletar(SESSOES, REPO_DA_CONVERSA)]
     if fonte == "whatsapp":
         pasta = caminho.parent.parent
-        print(f"whatsapp: {whatsapp_entrada.fora_da_lista(pasta)} arquivos fora da lista, não lidos")
+        print(f"whatsapp: {whatsapp_entrada.fora_da_lista(pasta)}")
         return whatsapp_entrada.partes(pasta)
     if fonte == "github":
         return [github.coletar(_desde(caminho, desde))]
@@ -148,11 +151,19 @@ def _tirar_dias_que_sairam(pasta, dias):
                 arquivo.unlink()
 
 
+def _da_lista(pasta):
+    lista = whatsapp_lista.Lista(pasta / "conversas.txt")
+    brutos = [registro for fonte in FONTES for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
+    for aviso in lista.avisos(brutos):
+        print(f"whatsapp: {aviso}")
+    return list(lista.decidir(brutos)), not lista.linhas_ruins
+
+
 def montar(pasta):
     trocar = filtro.trocador(_linhas(pasta / "terceiros.txt"))
     fuso = next((ZoneInfo(linha.strip()) for linha in _linhas(pasta / "fuso.txt") if linha.strip()), None)
-    brutos = [registro for fonte in FONTES for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
-    dias = dia.por_dia(dia.filtrar(brutos, trocar, fuso))
+    brutos, lista_certa = _da_lista(pasta)
+    dias = dia.por_dia(whatsapp_lista.com_os_vizinhos(dia.filtrar(brutos, trocar, fuso)))
     for data, registros in dias.items():
         abertos, intimos = dia.separar(registros)
         linhas = "".join(json.dumps(registro, ensure_ascii=False) + "\n" for registro in abertos)
@@ -164,7 +175,8 @@ def montar(pasta):
     linhas = "".join(json.dumps(ficha, ensure_ascii=False) + "\n" for ficha in fichas)
     guarda.trocar(pasta / "catalogo.jsonl", linhas)
     _tirar_dias_que_sairam(pasta, dias)
-    return len(dias)
+    print(f"{len(dias)} dias montados")
+    return lista_certa
 
 
 def main(argumentos=None):
@@ -173,6 +185,9 @@ def main(argumentos=None):
     analisador.add_argument("--desde", type=date.fromisoformat, help="para o GitHub e a primeira vez do X: AAAA-MM-DD")
     analisador.add_argument("--limpar", action="store_true", help="aplica a regra de segredo ao que já está guardado")
     analisador.add_argument("--liberar-x", action="store_true", help="depois do teto de leituras: segue de onde parou")
+    analisador.add_argument(
+        "--apagar-exportacao", action="store_true", help="apaga de entrada/whatsapp o que já está inteiro no bruto"
+    )
     opcoes = analisador.parse_args(argumentos)
     with guarda.tranca(opcoes.pasta):
         if opcoes.limpar:
@@ -180,8 +195,10 @@ def main(argumentos=None):
         if opcoes.liberar_x:
             liberar_x(opcoes.pasta)
         falhas = coletar(opcoes.pasta, opcoes.desde)
-        print(f"{montar(opcoes.pasta)} dias montados")
-    return 1 if falhas else 0
+        lista_certa = montar(opcoes.pasta)
+        if opcoes.apagar_exportacao:
+            print(f"whatsapp: {whatsapp_entrada.apagar_guardadas(opcoes.pasta)} exportações já guardadas, apagadas")
+    return 1 if falhas or not lista_certa else 0
 
 
 if __name__ == "__main__":

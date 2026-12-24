@@ -3,11 +3,14 @@ import zipfile
 from collections import Counter
 from datetime import datetime, timedelta
 from hashlib import sha256
+from itertools import pairwise
 
-from scripts.coletor import filtro
+from scripts.coletor import filtro, pessoa
 
 TETO_DO_TEXTO = 200_000_000
 DATAS_IMPOSSIVEIS = 0.1
+VOLTA_NORMAL = timedelta(days=1)
+COM_SENHA = 1
 MARCA = "\u200e"
 INVISIVEIS = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 DATA = r"(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2}),? (\d{1,2}):(\d{2})(?::(\d{2}))?"
@@ -17,20 +20,39 @@ MIDIA_NO_FIM = re.compile(rf"\s*(?:{MARCA}(?P<iphone>[^{MARCA}<>\n]{{3,40}})|<(?
 AUSENTE = re.compile(r"отсутству|не добавлен|без медиа|omitid|ocult|omitted|nao incluid")
 EDITADA = re.compile(rf"\s*{MARCA}?<[^<>\n]*(?:измен|editad|edited)[^<>\n]*>\s*$", re.I)
 ESPECIES = (
-    ("audio", re.compile(r"аудио|audio")),
-    ("imagem", re.compile(r"изображ|imagem|image")),
-    ("video", re.compile(r"видео|video")),
-    ("figurinha", re.compile(r"стикер|figurinha|sticker")),
+    ("audio", re.compile(r"аудио|audio|^ptt-|\.(?:opus|ogg|m4a|mp3|aac|amr|wav)$")),
+    ("figurinha", re.compile(r"стикер|figurinha|sticker|\.webp$")),
+    ("video", re.compile(r"видео|video|\.(?:mp4|mov|3gp|gif)$")),
+    ("imagem", re.compile(r"изображ|imagem|image|photo|\.(?:jpe?g|png|heic|heif)$")),
 )
+NOME_DE_ANEXO = r"(?P<nome>[^<>\n]{1,200}\.\w{2,5})"
+ANEXOS = (
+    re.compile(rf"\s*{MARCA}?<(?P<rotulo>[^<>:\n]{{3,20}}): {NOME_DE_ANEXO}>"),
+    re.compile(rf"^{MARCA}?{NOME_DE_ANEXO} \((?P<rotulo>[^()\n]{{3,30}})\)", re.M),
+)
+ANEXADO = re.compile(r"(?:^|\s)(?:anexad|attached|adjunt|прикрепл|добавлен|вложен)")
+
+
+def _especie(nome):
+    return next((especie for especie, padrao in ESPECIES if padrao.search(nome)), "midia")
+
+
+def _anexo(texto):
+    for padrao in ANEXOS:
+        achado = padrao.search(texto)
+        if achado and (MARCA in achado[0] or ANEXADO.search(filtro.dobrar(achado["rotulo"]))):
+            return _especie(filtro.dobrar(achado["nome"])), texto[: achado.start()] + texto[achado.end() :]
+    return None
 
 
 def _midia(texto):
+    if anexo := _anexo(texto):
+        return anexo
     achado = MIDIA_NO_FIM.search(texto)
     nome = filtro.dobrar(achado["iphone"] or achado["windows"]) if achado else ""
     if not AUSENTE.search(nome):
         return None, texto
-    especie = next((especie for especie, padrao in ESPECIES if padrao.search(nome)), "midia")
-    return especie, texto[: achado.start()]
+    return _especie(nome), texto[: achado.start()]
 
 
 def _separar(texto):
@@ -41,12 +63,18 @@ def _separar(texto):
     return ("texto" if limpo else especie or "sistema"), limpo
 
 
-def _quando(achado):
-    dia, mes, ano, hora, minuto, segundo = (int(parte or 0) for parte in achado.groups()[:6])
+def _data(partes, mes_primeiro=False):
+    dia, mes, ano, hora, minuto, segundo = (int(parte or 0) for parte in partes)
+    if mes_primeiro:
+        dia, mes = mes, dia
     try:
-        return datetime(ano + (2000 if len(achado[3]) == 2 else 0), mes, dia, hora, minuto, segundo)
+        return datetime(ano + (2000 if len(partes[2]) == 2 else 0), mes, dia, hora, minuto, segundo)
     except ValueError:
         return None
+
+
+def _quando(achado):
+    return _data(achado.groups()[:6])
 
 
 def _mensagem(achado):
@@ -55,32 +83,60 @@ def _mensagem(achado):
     return {"quando": quando, "autor": INVISIVEIS.sub("", autor or "").strip(), "tipo": tipo, "texto": limpo}
 
 
+def _voltas(datas):
+    if None in datas:
+        return len(datas)
+    return sum(seguinte < anterior - VOLTA_NORMAL for anterior, seguinte in pairwise(datas))
+
+
+def _comecos(linhas, formato):
+    achados = {posicao: achado for posicao, linha in enumerate(linhas) if (achado := formato.match(linha))}
+    inteiras = {posicao for posicao in achados if posicao == 0 or linhas[posicao - 1].endswith("\r")}
+    fecha_com_cr = linhas[0].endswith("\r") or len(inteiras) * 2 > len(achados)
+    return {posicao: achados[posicao] for posicao in inteiras} if fecha_com_cr else achados
+
+
+def _conferir_ordem(comecos):
+    partes = [achado.groups()[:6] for achado in comecos]
+    datas = [_data(parte) for parte in partes]
+    trocadas = _voltas([_data(parte, mes_primeiro=True) for parte in partes]) < _voltas([data for data in datas if data])
+    if trocadas or datas.count(None) > len(datas) * DATAS_IMPOSSIVEIS:
+        raise RuntimeError("exportação com as datas em outra ordem")
+
+
 def ler_exportacao(texto):
-    linhas = texto.lstrip("\ufeff").replace("\r\n", "\n").split("\n")
+    linhas = texto.lstrip("\ufeff").split("\n")
     formato = next((forma for forma in (DO_IPHONE, DO_WINDOWS) if any(map(forma.match, linhas[:20]))), None)
     if formato is None:
         raise RuntimeError("exportação em formato desconhecido")
-    comecos = {posicao: _quando(achado) for posicao, linha in enumerate(linhas) if (achado := formato.match(linha))}
-    if list(comecos.values()).count(None) > len(comecos) * DATAS_IMPOSSIVEIS:
-        raise RuntimeError("exportação com as datas em outra ordem")
+    comecos = _comecos(linhas, formato)
+    _conferir_ordem(comecos.values())
     blocos = []
     for posicao, linha in enumerate(linhas):
-        if comecos.get(posicao) or not blocos:
+        if posicao in comecos and _quando(comecos[posicao]):
             blocos.append(linha)
-        else:
+        elif blocos:
             blocos[-1] += "\n" + linha
-    achados = (formato.match(bloco.rstrip("\n")) for bloco in blocos)
-    return [_mensagem(achado) for achado in achados if achado and _quando(achado)]
+    return [_mensagem(formato.match(bloco.replace("\r\n", "\n").rstrip("\r\n"))) for bloco in blocos]
 
 
 def abrir(caminho):
     if caminho.suffix != ".zip":
         return caminho.read_bytes().decode("utf-8", "replace")
     with zipfile.ZipFile(caminho) as pacote:
+        if any(item.flag_bits & COM_SENHA for item in pacote.infolist()):
+            raise RuntimeError("o pacote tem senha")
         textos = [item for item in pacote.infolist() if item.filename.endswith(".txt")]
         if len(textos) != 1 or textos[0].file_size > TETO_DO_TEXTO:
             raise RuntimeError("o pacote não tem um texto só")
         return pacote.read(textos[0]).decode("utf-8", "replace")
+
+
+def so_tem_texto(caminho):
+    if caminho.suffix != ".zip":
+        return True
+    with zipfile.ZipFile(caminho) as pacote:
+        return len(pacote.infolist()) == 1
 
 
 def _chave(mensagem, eus):
@@ -90,6 +146,10 @@ def _chave(mensagem, eus):
 
 def _curto(*partes):
     return sha256("\0".join(partes).encode()).hexdigest()[:20]
+
+
+def codigo(conversa):
+    return _curto(conversa)[:8]
 
 
 def registros(conversa, mensagens, eus, fuso):
@@ -104,8 +164,8 @@ def registros(conversa, mensagens, eus, fuso):
             "fonte": "whatsapp",
             "data": mensagem["quando"].replace(tzinfo=fuso).isoformat(),
             "tipo": mensagem["tipo"],
-            "texto": filtro.sem_dado_de_pessoa(mensagem["texto"]),
-            "conversa": _curto(conversa)[:8],
+            "texto": pessoa.sem_dado_de_pessoa(mensagem["texto"]),
+            "conversa": codigo(conversa),
             "autor": "eu" if chave[1] == "eu" else _curto(mensagem["autor"])[:8],
         }
 

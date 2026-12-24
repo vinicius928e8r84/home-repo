@@ -2,6 +2,7 @@ from collections import Counter, defaultdict
 
 from scripts.coletor import filtro, ia, lavish
 from scripts.coletor.guarda import momento
+from scripts.coletor.temas import temas_intimos
 
 GUARDADOS = ("fala", "repasse", "escolha", "colado", "anexo", "zap", "zap_outro")
 TETO_DO_TRECHO = 1500
@@ -36,7 +37,7 @@ def filtrar(registros, trocar, fuso=None):
             limpo["comentarios"] = [trocar(comentario) for comentario in comentarios]
         if "link" in registro and not publica:
             limpo["link"] = trocar(registro["link"])
-        temas = [] if publica and tipo not in DE_OUTROS else filtro.temas_intimos("\n".join([texto, *comentarios]))
+        temas = [] if publica and tipo not in DE_OUTROS else temas_intimos("\n".join([texto, *comentarios]))
         if limpo.pop("intima", False):
             temas = ["conversa íntima", *temas]
         if temas:
@@ -51,13 +52,13 @@ def por_dia(registros):
     return dias
 
 
-def _encurtar(texto):
-    return texto if len(texto) <= TETO_DO_TRECHO else texto[:TETO_DO_TRECHO].rstrip() + " (continua no filtrado)"
-
-
 def separar(registros):
     abertos = [registro for registro in registros if not registro.get("intimo")]
     return abertos, [registro for registro in registros if registro.get("intimo") and registro["tipo"] not in DE_OUTROS]
+
+
+def _encurtar(texto):
+    return texto if len(texto) <= TETO_DO_TRECHO else texto[:TETO_DO_TRECHO].rstrip() + " (continua no filtrado)"
 
 
 def _citar(texto):
