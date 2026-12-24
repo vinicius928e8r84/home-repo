@@ -1,0 +1,26 @@
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #12110f; color: #f4efe6; font: 18px/1.45 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 110px; }
+h1 { margin: 4px 0 16px; font-size: 24px; }
+h2 { margin: 0; font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+#quantas { color: #ffc04d; }
+#falha { padding: 12px 14px; border-radius: 10px; background: #5a1f1a; }
+article { margin: 0 0 14px; padding: 16px; border-radius: 12px; background: #26231d; }
+article p, article details { margin: 8px 0 0; color: #d8d0c1; font-size: 16px; overflow-wrap: anywhere; }
+.prazo { margin: 0 0 6px !important; color: #ffc04d !important; font-weight: 600; }
+.efeito { padding: 10px 12px; border-left: 3px solid #ffc04d; background: #312c22; }
+summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+.botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+button, .abrir { flex: 1 1 120px; min-height: 50px; padding: 10px 14px; border: 1px solid #6b6353; border-radius: 10px; background: transparent; color: #f4efe6; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.principal { border-color: #ffc04d; background: #ffc04d; color: #1b1710; }
+button small { display: block; font-size: 13px; font-weight: 500; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+textarea { display: block; width: 100%; min-height: 50px; margin-top: 12px; padding: 12px; border: 1px solid #4a4438; border-radius: 10px; background: #1b1915; color: inherit; font: inherit; font-size: 16px; resize: vertical; }
+textarea::placeholder { color: #a79f8f; }
+#esperam, #vazio { color: #cfc7b8; }
+#respondidas article button { flex: 0 0 auto; min-height: 44px; margin-top: 10px; }
+#recibo { position: fixed; right: 12px; bottom: 12px; left: 12px; display: flex; align-items: center; gap: 12px; max-width: 616px; margin: 0 auto; padding: 10px 10px 10px 16px; border-radius: 12px; background: #f4efe6; color: #1b1710; }
+#recibo span { flex: 1; }
+#recibo button { flex: 0 0 auto; border-color: #1b1710; color: inherit; }
