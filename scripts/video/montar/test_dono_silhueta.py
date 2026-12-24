@@ -190,6 +190,12 @@ class MaoSolta(unittest.TestCase):
         self.assertGreater(int(com[180, 330]), 250)
         self.assertEqual(int(com[197, 390]), 0)
 
+    def test_ombro_na_margem_do_corpo_continua(self):
+        rec = _com_mao(lado=0)
+        rec[150:220, 200:240] = 40
+        com, _ = self._mascara(rec, 1500)
+        self.assertGreater(int(com[190, 230]), 250)
+
     def test_barra_dentro_da_caixa_do_dono_sai_pelo_retangulo_do_aviso(self):
         from scripts.video.montar import dono
         rec = _com_mao(lado=0)

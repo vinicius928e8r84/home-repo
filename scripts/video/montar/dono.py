@@ -191,9 +191,9 @@ def so_pele_fora_do_corpo(s, rec, caixa, m, original, barras=()):
     grande[rot[miolo]] = True
     perto = _preencher_buracos(_fechar(_dilatar(grande[rot], max(1, round(lado / 14))).astype(np.uint8), max(1, round(lado / 8))).astype(np.uint8))
     corpo = np.zeros_like(perto)
-    corpo[:, max(0, original[0] - x0):max(0, original[2] - x0)] = True
-    for a, b, c, d in barras:
-        corpo[max(0, b - y0):max(0, d - y0), max(0, a - x0):max(0, c - x0)] = False
+    corpo[:, max(0, original[0] - x0 - lado * 3 // 2):max(0, original[2] - x0 + lado * 3 // 2)] = True
+    for _, b, c, d in barras:
+        corpo[max(0, b - y0):max(0, d - y0), :max(0, c - x0)] = False
     perto |= corpo
     return s & perto
 
