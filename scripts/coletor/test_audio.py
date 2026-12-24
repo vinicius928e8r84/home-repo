@@ -1,0 +1,149 @@
+import contextlib
+import io
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from scripts.coletor import __main__ as principal
+from scripts.coletor import audio, guarda, x_conta
+
+M = "\u200e"
+CONVERSA = f"""02/01/2026 10:00 - Dona: bom dia
+02/01/2026 10:01 - Dona: {M}um.opus (arquivo anexado)
+02/01/2026 13:00 - Bia Souza: {M}dois.opus (arquivo anexado)
+02/01/2026 16:00 - Dona: {M}nunca-baixado.opus (arquivo anexado)
+"""
+FALAS = {b"um": "gravei o roteiro, senha 4 5 6 7", b"dois": "a Bia Souza chegou"}
+
+
+class Motor:
+    def __init__(self, falas=FALAS):
+        self.falas, self.ouvidos = falas, []
+
+    def transcribe(self, som, **_):
+        dito = som.read()
+        self.ouvidos.append(dito)
+        if dito not in self.falas:
+            raise ValueError
+        return [SimpleNamespace(text=f" {self.falas[dito]} ")], None
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        temporaria = tempfile.TemporaryDirectory()
+        self.addCleanup(temporaria.cleanup)
+        self.pasta = Path(temporaria.name) / "persona"
+        (self.pasta / "entrada/whatsapp").mkdir(parents=True)
+        for nome, texto in (("eu.txt", "Dona"), ("fuso.txt", "UTC"), ("conversas.txt", "Bia = bia")):
+            (self.pasta / nome).write_text(texto, encoding="utf-8")
+        for alvo, nome, valor in ((x_conta, "ARQUIVO", self.pasta / "sem.json"), (principal, "FONTES", ("whatsapp",))):
+            troca = mock.patch.object(alvo, nome, valor)
+            troca.start()
+            self.addCleanup(troca.stop)
+        self.pacote = self.empacotar("Bia")
+
+    def empacotar(self, nome, conversa=CONVERSA, **audios):
+        caminho = self.pasta / "entrada/whatsapp" / f"{nome}.zip"
+        with zipfile.ZipFile(caminho, "w") as pacote:
+            pacote.writestr("conversa.txt", conversa)
+            for membro, som in (audios or {"um": b"um", "dois": b"dois"}).items():
+                pacote.writestr(f"{membro}.opus", som)
+        return caminho
+
+    def membros(self):
+        with zipfile.ZipFile(self.pacote) as pacote:
+            return sorted(pacote.namelist())
+
+    def guardados(self):
+        return [item["texto"] for item in guarda.ler(self.pasta / "bruto/whatsapp-audio.jsonl")]
+
+    def lido(self, nome):
+        return "".join(arquivo.read_text(encoding="utf-8") for arquivo in sorted((self.pasta / nome).glob("*")))
+
+    def rodar(self, *opcoes, motor=None):
+        motor = motor or Motor()
+
+        def pelo_pesado(comando, **_):
+            self.comandos.append(comando)
+            with mock.patch.object(audio.modelo, "carregar", lambda _: motor):
+                return SimpleNamespace(returncode=audio.main(comando[-1:]))
+
+        self.comandos = []
+        with mock.patch.object(principal.subprocess, "run", pelo_pesado):
+            with contextlib.redirect_stdout(io.StringIO()) as saida:
+                codigo = principal.main(["--pasta", str(self.pasta), *opcoes])
+        return codigo, saida.getvalue()
+
+
+class Transcricao(Base):
+    def test_texto_passa_pelos_filtros_e_chega_ao_dia(self):
+        self.assertEqual(self.rodar("--audios")[0], 0)
+        self.assertEqual(self.guardados(), ["gravei o roteiro, senha [segredo]", "a Bia Souza chegou"])
+        self.assertIn("- 10:01 gravei o roteiro, senha [segredo]", self.lido("dia"))
+        self.assertIn("a [pessoa] chegou", self.lido("filtrado"))
+        self.assertNotIn("4 5 6 7", self.lido("bruto") + self.lido("filtrado") + self.lido("dia"))
+
+    def test_audio_intimo_sai_da_parte_aberta_e_fecha_o_vizinho(self):
+        self.rodar("--audios", motor=Motor({**FALAS, b"um": "minha mãe está no hospital"}))
+        self.assertNotIn("hospital", self.lido("filtrado") + self.lido("dia"))
+        self.assertNotIn("bom dia", self.lido("filtrado"))
+        self.assertIn("hospital", self.lido("autoconhecimento"))
+
+    def test_roda_pela_fila_do_pesado_e_nao_repete(self):
+        motor = Motor()
+        self.rodar("--audios", motor=motor)
+        self.assertEqual(self.comandos[0][1:4], [str(principal.CREW), "pesado", "--"])
+        self.empacotar("Bia outra vez")
+        (self.pasta / "conversas.txt").write_text("Bia = bia\nBia outra vez = bia", encoding="utf-8")
+        self.rodar("--audios", motor=motor)
+        self.assertEqual((motor.ouvidos, self.comandos), ([b"um", b"dois"], []))
+
+    def test_conversa_fora_da_lista_ou_parada_nao_e_ouvida(self):
+        for lista in ("Outra = outra", "Bia = bia | intma"):
+            with self.subTest(lista=lista):
+                (self.pasta / "conversas.txt").write_text(lista, encoding="utf-8")
+                motor = Motor()
+                self.rodar("--audios", motor=motor)
+                self.assertEqual((motor.ouvidos, self.comandos), ([], []))
+
+    def test_sem_a_opcao_nao_transcreve(self):
+        self.rodar()
+        self.assertEqual((self.guardados(), self.comandos), ([], []))
+
+    def test_um_audio_ruim_nao_derruba_os_outros(self):
+        codigo, saida = self.rodar("--audios", motor=Motor({b"dois": "segue"}))
+        self.assertEqual(codigo, 1)
+        self.assertEqual(self.guardados(), ["segue"])
+        self.assertIn("um áudio não foi lido (ValueError)", saida)
+
+    def test_lote_cheio_devolve_a_vez_e_continua(self):
+        falas = {f"{numero}".encode(): f"fala {numero}" for numero in range(5)}
+        linhas = "".join(f"03/01/2026 10:0{numero} - Dona: {M}a{numero}.opus (arquivo anexado)\n" for numero in range(5))
+        self.empacotar("Bia", linhas, **{f"a{numero}": f"{numero}".encode() for numero in range(5)})
+        with mock.patch.object(audio.transcrever, "__defaults__", (2,)):
+            self.rodar("--audios", motor=Motor(falas))
+        self.assertEqual((len(self.comandos), len(self.guardados())), (3, 5))
+
+
+class Apagar(Base):
+    def test_so_com_a_opcao(self):
+        self.rodar("--audios")
+        self.assertEqual(self.membros(), ["conversa.txt", "dois.opus", "um.opus"])
+        self.assertIn("2 já transcritos, apagados", self.rodar("--apagar-audio")[1])
+        self.assertEqual(self.membros(), ["conversa.txt"])
+        self.assertEqual(self.pacote.stat().st_mode & 0o077, 0)
+
+    def test_o_que_falhou_ou_veio_mudo_fica(self):
+        self.rodar("--audios", "--apagar-audio", motor=Motor({b"dois": ""}))
+        self.assertEqual(self.membros(), ["conversa.txt", "dois.opus", "um.opus"])
+
+
+class Modulo(unittest.TestCase):
+    def test_o_comando_que_vai_para_a_fila_existe(self):
+        comando = [sys.executable, "-m", "scripts.coletor.audio", "--help"]
+        self.assertEqual(subprocess.run(comando, cwd=principal.REPO, capture_output=True, check=False).returncode, 0)

@@ -47,8 +47,27 @@ def _ler(pasta, caminho):
     return mensagens, eus
 
 
+def _fuso(pasta):
+    return ZoneInfo(linhas(pasta / "fuso.txt")[0])
+
+
+def pacotes(pasta):
+    if not (pasta / "entrada/whatsapp").exists():
+        return []
+    lista = Lista(pasta / "conversas.txt")
+    quais = [caminho for caminho in _arquivos(pasta) if caminho.suffix == ".zip" and lista.pode_ler(caminho.stem)]
+    return [(caminho, lista.conversa_do(caminho.stem)) for caminho in quais]
+
+
+def audios(pasta, caminho, conversa):
+    mensagens, eus = _ler(pasta, caminho)
+    faladas = [mensagem for mensagem in mensagens if mensagem["tipo"] != "sistema"]
+    registros = whatsapp.registros(conversa, faladas, eus, _fuso(pasta))
+    return [(mensagem["anexo"], registro) for mensagem, registro in zip(faladas, registros) if mensagem["anexo"]]
+
+
 def _da_conversa(pasta, caminho, conversa):
-    fuso = ZoneInfo(linhas(pasta / "fuso.txt")[0])
+    fuso = _fuso(pasta)
     mensagens, eus = _ler(pasta, caminho)
     conhecidos = set(linhas(pasta / "terceiros.txt"))
     nomes = _nomes(mensagens, eus)

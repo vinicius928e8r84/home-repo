@@ -40,13 +40,14 @@ def _anexo(texto):
     for padrao in ANEXOS:
         achado = padrao.search(texto)
         if achado and (MARCA in achado[0] or ANEXADO.search(filtro.dobrar(achado["rotulo"]))):
-            return _especie(filtro.dobrar(achado["nome"])), texto[: achado.start()] + texto[achado.end() :]
+            resto = texto[: achado.start()] + texto[achado.end() :]
+            return _especie(filtro.dobrar(achado["nome"])), resto, achado["nome"]
     return None
 
 
 def _midia(texto):
     if anexo := _anexo(texto):
-        return anexo
+        return anexo[:2]
     achado = MIDIA_NO_FIM.search(texto)
     nome = filtro.dobrar(achado["iphone"] or achado["windows"]) if achado else ""
     if not AUSENTE.search(nome):
@@ -79,7 +80,14 @@ def _quando(achado):
 def _mensagem(achado):
     quando, autor, texto = _quando(achado), *achado.groups()[6:]
     tipo, limpo = _separar(texto) if autor else ("sistema", "")
-    return {"quando": quando, "autor": INVISIVEIS.sub("", autor or "").strip(), "tipo": tipo, "texto": limpo}
+    anexo = _anexo(texto) if tipo == "audio" else None
+    return {
+        "quando": quando,
+        "autor": INVISIVEIS.sub("", autor or "").strip(),
+        "tipo": tipo,
+        "texto": limpo,
+        "anexo": INVISIVEIS.sub("", anexo[2]).strip() if anexo else "",
+    }
 
 
 def _voltas(datas):
