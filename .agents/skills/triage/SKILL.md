@@ -51,7 +51,7 @@ Um "Registro da PR" vermelho velho ao lado de um verde no mesmo head não é fal
 
 ### O passo de cada dono
 
-- **Chief, falta revisor**: `python scripts/crew.py spawn <repo> rev-<n> --type review` com um `--done` que cite `#<n> ` (o número seguido de espaço): é por ele que o Vigia e esta volta reconhecem o revisor.
+- **Chief, falta revisor**: `python scripts/crew.py spawn <repo> rev-<n> --type review --revisa <repo>#<n>` com um `--done` que cite `#<n> ` (o número seguido de espaço): é por ele que o Vigia e esta volta reconhecem o revisor.
 - **Chief, falta prova em lote**: a prova segue as regras de prova do Dono na Wiki (`wiki/index.md`); uma corrida prova todas as PRs do lote naquela máquina.
 - **Chief, pronta para mesclar**: a regra de quem mescla o quê está na Wiki (`wiki/index.md`). Merge que é do Dono vira Decisão: `python scripts/crew.py ask "<a PR e o que ela muda>" --recommend "<mesclar ou não, e por quê>" --para dono`.
 - **Worker que não age**: aberto e parado, `python scripts/crew.py tell <nome> "<o passo>"`; caído, `python scripts/crew.py retomar <nome>`; fechado ou ausente, um Worker novo com o passo no `--request` e a PR no `--context`.

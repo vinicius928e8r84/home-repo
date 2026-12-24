@@ -53,11 +53,14 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
         self.assertEqual((lido.repo, lido.task, lido.host, lido.request, lido.done), ("home", "tarefa", "local", "faça x", "x feito"))
         self.assertEqual(resposta["maquina"], "pc")
 
-    def test_liberacao_do_dono_viaja_com_o_recado(self):
+    def test_prs_e_liberacao_do_dono_viajam_com_o_recado_e_com_o_spawn(self):
         self.worker_no_pc()
-        self.na_vps_rodar("tell", name="pc-job", message="oi", outra_revisao_do_dono="pode, disse o dono")
-        lido = self.analisar(self.enviados[0][1])
-        self.assertEqual((lido.message, lido.outra_revisao_do_dono), ("oi", "pode, disse o dono"))
+        campos = dict(revisa=["home#7", "home#9"], outra_revisao_do_dono="pode, disse o dono")
+        self.na_vps_rodar("tell", name="pc-job", message="oi", **campos)
+        self.na_vps_rodar("spawn", repo="home", task="tarefa", host="pc", request="faça x", type="review", **campos)
+        for _, argv in self.enviados:
+            lido = self.analisar(argv)
+            self.assertEqual(dict(revisa=lido.revisa, outra_revisao_do_dono=lido.outra_revisao_do_dono), campos)
 
     def test_tell_read_close_e_retomar_de_worker_do_pc_vao_ao_pc(self):
         self.worker_no_pc()

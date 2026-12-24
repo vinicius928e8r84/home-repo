@@ -47,7 +47,7 @@ class FilaCase(VigiaCase):
                       host="local", frente=None, start_timeout=5, prompt_timeout=10, dry_run=False)
         if extra.get("type") == "review":
             self.revisoes = getattr(self, "revisoes", 0) + 1
-            campos["request"] = "Revise https://github.com/dono/Test/pull/%d" % self.revisoes
+            campos["revisa"] = ["dono/test#%d" % self.revisoes]
         return self.crew.cmd_spawn(types.SimpleNamespace(**dict(campos, **extra)))
 
     def fila(self, **extra):
@@ -195,6 +195,11 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.passa_o_respiro()
         self.watch()
         self.assertEqual(sorted(self.abertos()), ["t-antiga", "t-juntar", "t-revisao"])
+
+    def test_a_pr_do_campo_atravessa_a_fila(self):
+        self.enfileirar("leitura", revisa=["dono/test#1"])
+        tarefa, = self.crew.module("crew_fila").ler_com_trava()
+        self.assertEqual((tarefa["name"], tarefa["pedido"]["revisa"]), ("t-leitura", ["dono/test#1"]))
 
     def test_tarefa_presa_a_vps_espera_por_ela_mesmo_com_o_pc_livre(self):
         self.recursos("vps", folga=False, motivo=SEM_MEMORIA)
