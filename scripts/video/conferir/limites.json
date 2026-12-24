@@ -47,6 +47,13 @@
     "quadros_minimos": 40,
     "trecho_sem_fala_s": 1.0
   },
+  "piscada": {
+    "largura": 96,
+    "altura": 54,
+    "quadros": 10,
+    "muda": 4.0,
+    "volta": 2.0
+  },
   "bordas": {
     "tolerancia_s": 0.03,
     "continua_s": 0.02

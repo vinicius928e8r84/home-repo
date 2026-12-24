@@ -60,7 +60,7 @@ TEXTOS_COM_DADOS = {
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
-    "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM: %s" % (
+    "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM ou de decisão: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
     "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (
         e.get("titulo"), e.get("teste") or "não achei no log", e.get("url")),
@@ -103,11 +103,18 @@ def pr_encerrada(evento):
     return bool(achada) and (achada[0]["state"] != "OPEN" or achada[0]["head"] != evento.get("head"))
 
 
+def lembretes_do_chief(_item):
+    acorda = crew.module("crew_acorda")
+    return acorda.perguntas_no_relatorio() | acorda.esperando_o_chief()
+
+
+LEMBRETES = {"lembrete": lembretes_do_chief, "prazo": lambda item: crew.module("crew_prazos").itens({item})}
+
+
 def obsoleto(evento, ciclo):
     tipo, fechado = evento["kind"], ciclo.get(evento["worker"], {})
-    if tipo == "lembrete":
-        acorda = crew.module("crew_acorda")
-        return evento["item"] not in acorda.perguntas_no_relatorio() | acorda.esperando_o_chief()
+    if tipo in LEMBRETES:
+        return evento["item"] not in LEMBRETES[tipo](evento["item"])
     if tipo in ("merged", "report_written", "handoff"):
         return fechado.get("kind") == "closed"
     if tipo in PRS_PRONTAS | {"pr_orfa"}:
@@ -291,7 +298,8 @@ def mesclado_com_relatorio(meta):
 
 
 def fechar_mesclados():
-    prontos = [meta for meta in crew.workers() if mesclado_com_relatorio(meta)]
+    com_pergunta = {d["worker"] for d in crew.module("crew_prazos").perguntas_do_dono()}
+    prontos = [meta for meta in crew.workers() if meta["name"] not in com_pergunta and mesclado_com_relatorio(meta)]
     if not prontos:
         return
     dono = crew.module("crew_dono")
@@ -372,3 +380,4 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     crew.write_text(crew.NOTIFIED, str(len(eventos)))
     resumir(chief, eventos, minutos, sem_pr)
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))
+    crew.module("crew_prazos").rodada(chief)

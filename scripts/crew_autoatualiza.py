@@ -1,10 +1,12 @@
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import time
+import types
 
 Fail = None
 crew = None
@@ -12,20 +14,26 @@ crew = None
 INTERVALO = 60
 ETIQUETA = "precisa-atualizar"
 EVENTO = "pr_conflito"
+AVISAM = {"conflito", "sem_identidade", "revisada", "com_worker"}
 CAMPOS = "number,headRefName,headRefOid,isCrossRepository,mergeStateStatus"
-IDENTIDADE = ["-c", "user.name=crew", "-c", "user.email=crew@localhost"]
+AUTORIA_DO_AMBIENTE = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+SEM_IDENTIDADE = "o clone não tem user.name e user.email configurados; não empurrei"
+REVISADA = "head com CLEAN registrado; não empurrei, porque head novo invalida a revisão"
+RECADO = "Vigia: a PR %s está em conflito com a main. O ramo é seu, então não mexi nele. Traga a main você mesmo; se a PR já está em revisão ou CLEAN, fale antes com o chief."
+CLEAN = re.compile(r"^\W*veredito:[ \t*_`]*clean\b", re.I | re.M)
 
 
-def executar(cmd, cwd, entrada=None):
+def executar(cmd, cwd):
+    ambiente = {nome: valor for nome, valor in os.environ.items() if nome not in AUTORIA_DO_AMBIENTE}
     try:
-        feito = subprocess.run(cmd, cwd=cwd, input=entrada, capture_output=True, text=True, timeout=180)
+        feito = subprocess.run(cmd, cwd=cwd, env=ambiente, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, str(e)
-    return feito.returncode, (feito.stdout + feito.stderr).rstrip()
+    return feito.returncode, (feito.stdout if feito.returncode == 0 else feito.stdout + feito.stderr).rstrip()
 
 
 def git(cwd, *args):
-    return executar(["git"] + list(IDENTIDADE) + list(args), cwd)
+    return executar(["git"] + list(args), cwd)
 
 
 def gh(cwd, *args):
@@ -65,30 +73,92 @@ def resolver(pasta, arquivos, uniao):
     return True
 
 
+def sem_identidade(caminho):
+    return not all(git(caminho, "config", "--get", campo)[1] for campo in ("user.name", "user.email"))
+
+
+def juntar_a_main(pasta, base):
+    if git(pasta, "merge", "--no-edit", "origin/%s" % base)[0] == 0:
+        return None
+    presos = git(pasta, "diff", "--name-only", "--diff-filter=U")[1].split()
+    if resolver(pasta, presos, crew.load("autoatualiza.json").get("uniao", [])) and git(pasta, "commit", "--no-edit")[0] == 0:
+        return None
+    return presos
+
+
+def empurrar(pasta, local, ramo):
+    codigo, saida = git(pasta, "push", "origin", "refs/heads/%s:refs/heads/%s" % (local, ramo))
+    if codigo == 0:
+        return "atualizada", []
+    return "conflito", ["push recusado: %s" % " ".join(saida.split())[:300]]
+
+
 def tentar(caminho, pr, base, enviar):
     ramo = pr["headRefName"]
+    local = "autoatualiza/%s" % ramo
+    if sem_identidade(caminho):
+        return "sem_identidade", [SEM_IDENTIDADE]
     if git(caminho, "fetch", "origin", ramo, base)[0] != 0:
         return "sem_ramo", []
     pasta = tempfile.mkdtemp(prefix="autoatualiza-")
     try:
-        if git(caminho, "worktree", "add", "--detach", pasta, "FETCH_HEAD")[0] != 0:
+        if git(caminho, "worktree", "add", "--no-track", "-B", local, pasta, "origin/%s" % ramo)[0] != 0:
             return "sem_ramo", []
-        git(pasta, "reset", "--hard", "origin/%s" % ramo)
-        codigo, _ = git(pasta, "merge", "--no-edit", "origin/%s" % base)
-        if codigo != 0:
-            presos = git(pasta, "diff", "--name-only", "--diff-filter=U")[1].split()
-            if not resolver(pasta, presos, crew.load("autoatualiza.json").get("uniao", [])):
-                return "conflito", presos
-            if git(pasta, "commit", "--no-edit")[0] != 0:
-                return "conflito", presos
-        if not enviar:
-            return "limpo", []
-        if git(pasta, "push", "origin", "HEAD:refs/heads/%s" % ramo)[0] != 0:
-            return "conflito", ["push"]
-        return "atualizada", []
+        presos = juntar_a_main(pasta, base)
+        if presos is not None:
+            return "conflito", presos
+        return empurrar(pasta, local, ramo) if enviar else ("limpo", [])
     finally:
         shutil.rmtree(pasta, ignore_errors=True)
         git(caminho, "worktree", "prune")
+        git(caminho, "branch", "-D", local)
+
+
+def ja_revisada(caminho, pr):
+    codigo, saida = gh(caminho, "pr", "view", str(pr["number"]), "--json", "comments,reviews")
+    if codigo != 0:
+        raise Fail("gh", saida)
+    lido = json.loads(saida)
+    textos = [item.get("body") or "" for item in lido.get("comments", []) + lido.get("reviews", [])]
+    return any(CLEAN.search(texto) and pr["headRefOid"] in texto for texto in textos)
+
+
+def pastas_no_ramo(caminho, ramo):
+    blocos = git(caminho, "worktree", "list", "--porcelain")[1].split("\n\n")
+    return {os.path.realpath(bloco.splitlines()[0][len("worktree "):]) for bloco in blocos if "branch refs/heads/%s" % ramo in bloco.splitlines()}
+
+
+def worker_do_ramo(repo, caminho, ramo):
+    pastas = pastas_no_ramo(caminho, ramo)
+    for meta in crew.workers():
+        if meta["repo"] == repo and (meta["branch"] == ramo or os.path.realpath(meta["worktree"]) in pastas):
+            return meta["name"]
+    return None
+
+
+def cuidar(onde, pr, enviar):
+    repo, caminho, base = onde
+    try:
+        if ja_revisada(caminho, pr):
+            return "revisada", [REVISADA]
+    except (Fail, ValueError) as e:
+        return "nao_li", [getattr(e, "error", str(e))]
+    dono = worker_do_ramo(repo, caminho, pr["headRefName"])
+    return ("com_worker", [dono]) if dono else tentar(caminho, pr, base, enviar)
+
+
+def avisou_o_worker(nome, chave):
+    try:
+        crew.cmd_tell(types.SimpleNamespace(name=nome, message=RECADO % chave))
+    except Fail:
+        return False
+    return True
+
+
+def para_o_chief(chave, resultado, arquivos):
+    if resultado != "com_worker":
+        return arquivos
+    return None if avisou_o_worker(arquivos[0], chave) else ["ramo do worker %s, que não recebeu o aviso; não empurrei" % arquivos[0]]
 
 
 def etiquetar(caminho, pr):
@@ -111,6 +181,18 @@ def pendentes(caminho, base):
     return git(caminho, "rev-parse", "origin/%s" % base)[1], prs
 
 
+def avisar(onde, pr, achado, estado):
+    chave, resultado, arquivos = achado
+    marca = pr.get("headRefOid") if resultado == "conflito" else "%s %s" % (pr.get("headRefOid"), resultado)
+    if resultado not in AVISAM or estado["avisadas"].get(chave) == marca:
+        return []
+    estado["avisadas"][chave] = marca
+    if resultado == "conflito":
+        etiquetar(onde[1], pr)
+    textos = para_o_chief(chave, resultado, arquivos)
+    return [] if textos is None else [dict(repo=onde[0], pr=pr["number"], arquivos=textos)]
+
+
 def tratar(onde, enviar, estado):
     repo, caminho, base = onde
     alvo, prs = pendentes(caminho, base)
@@ -120,15 +202,11 @@ def tratar(onde, enviar, estado):
         chave = "%s#%d" % (repo, pr["number"])
         if chave in pular or (enviar and estado["tentativas"].get(chave) == alvo):
             continue
-        resultado, arquivos = tentar(caminho, pr, base, enviar)
-        feito.append((chave, resultado, arquivos))
-        if not enviar:
-            continue
-        estado["tentativas"][chave] = alvo
-        if resultado == "conflito" and estado["avisadas"].get(chave) != pr.get("headRefOid"):
-            estado["avisadas"][chave] = pr.get("headRefOid")
-            etiquetar(caminho, pr)
-            novos.append(dict(repo=repo, pr=pr["number"], arquivos=arquivos))
+        achado = (chave, *cuidar(onde, pr, enviar))
+        feito.append(achado)
+        if enviar and achado[1] != "nao_li":
+            estado["tentativas"][chave] = alvo
+            novos += avisar(onde, pr, achado, estado)
     return feito, novos
 
 
@@ -148,6 +226,7 @@ def rodada(agora=None, enviar=True):
             novos += n
         except (Fail, ValueError) as e:
             erros.append("%s: %s" % (onde[0], getattr(e, "error", e)))
+    erros += ["%s: não li a revisão, não empurrei: %s" % (chave, textos[0]) for chave, resultado, textos in feito if resultado == "nao_li"]
     if novos:
         crew.emit(EVENTO, "autoatualiza", prs=novos)
     if enviar:
