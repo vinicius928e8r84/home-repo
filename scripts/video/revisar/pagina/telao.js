@@ -148,15 +148,20 @@ function doTelao(dado) {
   if (dado.passo === 'voltar') recolher(dado);
 }
 
+function doLavish(dado) {
+  if (dado.entrada && !noTelao) entrarNoTelao(dado.entrada);
+}
+
+function daJanela(dado, origem) {
+  if (!janela && !dado.passo && !origem.closed) acompanhar(origem);
+  if (origem === janela) doTelao(dado);
+}
+
 function aoReceber(evento) {
   const dado = evento.data;
   if (!dado || dado.telao !== R.dados.chave) return;
-  if (evento.source === globalThis.opener) {
-    if (dado.entrada && !noTelao) entrarNoTelao(dado.entrada);
-    return;
-  }
-  if (!janela && !dado.passo && !evento.source.closed) acompanhar(evento.source);
-  if (evento.source === janela) doTelao(dado);
+  if (evento.source === globalThis.opener) doLavish(dado);
+  else daJanela(dado, evento.source);
 }
 
 function aoMudarTelaInteira() {
