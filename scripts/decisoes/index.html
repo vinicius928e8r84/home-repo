@@ -2,24 +2,25 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>Para você decidir</title>
 <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
-<main>
-<h1>Para você decidir <span id="quantas"></span></h1>
+<header>
+<p id="conta"></p>
+<p id="guardado" role="status"></p>
+<button type="button" id="desfazer" hidden>↶ Desfazer</button>
+</header>
 <p id="falha" role="alert" hidden></p>
-<div id="faltam"></div>
-<p id="vazio" hidden>Nada espera por você.</p>
-<p id="esperam" hidden></p>
-<details id="feitas" hidden>
-<summary>Respondidas</summary>
-<div id="respondidas"></div>
-</details>
-</main>
-<div id="recibo" role="status" hidden><span></span><button type="button">Desfazer</button></div>
+<main id="slide" tabindex="-1"></main>
+<dialog id="folha" aria-labelledby="folha-titulo">
+<h2 id="folha-titulo"></h2>
+<div id="folha-corpo"></div>
+<div class="pe"><button type="button" id="folha-fechar">Fechar</button><button type="button" id="folha-enviar">Enviar</button></div>
+</dialog>
+<script src="/visual.js"></script>
 <script src="/pagina.js"></script>
 </body>
 </html>

@@ -1,17 +1,21 @@
 "use strict";
 
 const doc = globalThis.document;
-const VOLTA_MS = 10000;
-const RECIBO_MS = 30000;
-const APROVA = { gasto: "Aprovar o gasto", publicar: "Aprovar e publicar", merge: "Aprovar e juntar" };
+const { criar, foto, desenhar } = globalThis.visual;
 const alvo = (id) => doc.getElementById(id);
-const estado = { cartoes: new Map(), recibo: 0, desfazer: "" };
+const TROCA_MS = 350;
+const PAUSA_DO_GASTO_MS = 700;
+const CONFIRMA_MS = 8000;
+const estado = { faltam: [], esperam: 0, respondidas: [], depois: new Set(), feitas: new Set(), ultima: "", atual: null, chave: "", livreEm: 0, toqueEm: 0, ocupado: false, armada: null };
+const relogio = { soma: 0, desde: 0 };
 
-function criar(nome, texto, classe) {
-  const feito = doc.createElement(nome);
-  if (texto) feito.textContent = texto;
-  if (classe) feito.className = classe;
-  return feito;
+function zerarRelogio() {
+  relogio.soma = 0;
+  relogio.desde = doc.hidden ? 0 : performance.now();
+}
+
+function tempoDeTela() {
+  return Math.round(relogio.soma + (relogio.desde ? performance.now() - relogio.desde : 0));
 }
 
 function rascunho(id, texto) {
@@ -38,164 +42,290 @@ async function pedir(caminho, corpo) {
   return lido;
 }
 
-function motivo(erro) {
+function motivoDaFalha(erro) {
   return erro instanceof TypeError || erro.name === "TimeoutError" ? "sem conexão com a máquina" : erro.message;
 }
 
-function mostrarRecibo(texto, id) {
-  alvo("recibo").querySelector("span").textContent = texto;
-  alvo("recibo").querySelector("button").hidden = !id;
-  alvo("recibo").hidden = false;
-  estado.desfazer = id;
-  clearTimeout(estado.recibo);
-  estado.recibo = setTimeout(() => { alvo("recibo").hidden = true; }, RECIBO_MS);
+async function guardar(caminho, corpo, recibo) {
+  if (estado.ocupado) return false;
+  estado.ocupado = true;
+  doc.body.classList.add("ocupado");
+  const d = estado.atual;
+  try {
+    await pedir(caminho, { id: d.id, versao: d.versao, tela_ms: tempoDeTela(), ...corpo });
+  } catch (erro) {
+    falhar("Não guardei: " + motivoDaFalha(erro) + ". Toque de novo.");
+    desarmar();
+    return false;
+  } finally {
+    estado.ocupado = false;
+    doc.body.classList.remove("ocupado");
+  }
+  falhar("");
+  alvo("guardado").textContent = recibo;
+  return true;
+}
+
+async function responder(corpo, recibo) {
+  const { id } = estado.atual;
+  if (!(await guardar("/api/responder", corpo, recibo + " ✓"))) return;
+  rascunho(id, "");
+  alvo("folha").close();
+  estado.feitas.add(id);
+  estado.ultima = id;
+  await atualizar();
+}
+
+async function pular(modo) {
+  const { id } = estado.atual;
+  if (!(await guardar("/api/pular", { modo }, modo === "depois" ? "Fica para depois" : "Sem problema, eu explico melhor"))) return;
+  if (modo === "depois") {
+    estado.depois.add(id);
+    estado.ultima = "";
+  } else {
+    estado.feitas.add(id);
+    estado.ultima = id;
+  }
+  await atualizar();
+}
+
+async function desfazer(id) {
+  if (estado.ocupado || !id) return;
+  try {
+    const feito = await pedir("/api/desfazer", { id });
+    alvo("guardado").textContent = feito.avisado ? "Desfeito. Aviso o agente para parar" : "Desfeito";
+  } catch (erro) {
+    falhar("Não desfiz: " + motivoDaFalha(erro) + ".");
+    return;
+  }
+  estado.feitas.delete(id);
+  estado.depois.delete(id);
+  estado.ultima = "";
+  await atualizar(id);
+}
+
+function cedoDemais() {
+  return estado.toqueEm < estado.livreEm;
+}
+
+function anotarToque(evento) {
+  if (evento.isTrusted) estado.toqueEm = evento.timeStamp;
+}
+
+function desarmar() {
+  if (!estado.armada) return;
+  clearTimeout(estado.armada.volta);
+  estado.armada.botao.classList.remove("armada");
+  estado.armada.aviso.remove();
+  estado.armada = null;
+}
+
+function armar(botao) {
+  desarmar();
+  const aviso = criar("span", "Toque de novo para aprovar", "aviso");
+  botao.classList.add("armada");
+  botao.append(aviso);
+  estado.livreEm = performance.now() + PAUSA_DO_GASTO_MS;
+  estado.armada = { botao, aviso, volta: setTimeout(desarmar, CONFIRMA_MS) };
+}
+
+function tocar(botao, d, o) {
+  if (estado.ocupado || cedoDemais()) return;
+  const confirmado = estado.armada?.botao === botao;
+  if (o.aprova && !confirmado) {
+    armar(botao);
+    return;
+  }
+  desarmar();
+  botao.classList.add("tocada");
+  responder({ opcao: o.nome, confirmado }, o.nome).finally(() => botao.classList.remove("tocada"));
+}
+
+function botaoDaOpcao(d, o, i) {
+  const recomendada = o.nome === d.recomendada;
+  const botao = criar("button", "", "opcao" + (recomendada ? " recomendada" : ""));
+  botao.type = "button";
+  botao.dataset.tecla = String(i + 1);
+  if (o.imagem) botao.append(foto(o.imagem, ""));
+  const letra = criar("span", "", "rotulo");
+  if (o.valor) letra.append(criar("b", o.valor, "valor"));
+  if (o.nota) letra.append(criar("span", o.nota, "nota"));
+  letra.append(criar("strong", o.nome, "nome"));
+  if (recomendada && d.motivo) letra.append(criar("span", d.motivo, "motivo"));
+  botao.append(letra, criar("kbd", String(i + 1)));
+  if (recomendada) botao.append(criar("span", "★ " + (d.motivo || "eu iria nesta"), "selo"));
+  botao.addEventListener("click", () => tocar(botao, d, o));
+  return botao;
+}
+
+function abrirFolha(titulo, corpo, enviar) {
+  desarmar();
+  alvo("folha-titulo").textContent = titulo;
+  alvo("folha-corpo").replaceChildren(corpo);
+  alvo("folha-enviar").hidden = !enviar;
+  alvo("folha-enviar").onclick = enviar;
+  alvo("folha").showModal();
+}
+
+function escrever(d) {
+  const texto = criar("textarea");
+  texto.placeholder = "Escreva ou dite";
+  texto.setAttribute("aria-label", "Sua resposta");
+  texto.value = rascunho(d.id);
+  texto.addEventListener("input", () => rascunho(d.id, texto.value));
+  abrirFolha(d.titulo, texto, () => { if (texto.value.trim()) responder({ texto: texto.value }, "Sua resposta"); });
+  texto.focus();
+}
+
+function atalho(texto, tecla, fazer) {
+  const botao = criar("button", texto);
+  botao.type = "button";
+  if (tecla) botao.append(criar("kbd", tecla));
+  botao.addEventListener("click", () => { if (!cedoDemais()) fazer(); });
+  return botao;
 }
 
 function quando(iso) {
   const data = new Date(iso);
   const hora = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  if (data.toDateString() === new Date().toDateString()) return "hoje, " + hora;
-  return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", " + hora;
+  return data.toDateString() === new Date().toDateString() ? "até hoje, " + hora : "até " + data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", " + hora;
 }
 
-async function enviar(cartao, dados) {
-  const botoes = cartao.querySelectorAll("button");
-  botoes.forEach((botao) => { botao.disabled = true; });
-  try {
-    await pedir("/api/responder", { id: dados.id, versao: dados.versao, opcao: dados.opcao, texto: cartao.querySelector("textarea").value, confirmado: dados.confirmado });
-  } catch (erro) {
-    botoes.forEach((botao) => { botao.disabled = false; });
-    falhar("Não guardei a resposta: " + motivo(erro) + ". O que você escreveu continua aqui.");
-    return;
-  }
-  rascunho(dados.id, "");
-  falhar("");
-  mostrarRecibo("Recebido.", dados.id);
-  await atualizar();
+function rodape(d) {
+  const pe = criar("footer");
+  if (d.se_errar) pe.append(criar("p", d.se_errar, "risco"));
+  const linha = criar("nav");
+  linha.setAttribute("aria-label", "Outras saídas");
+  if (d.saber) linha.append(atalho("Saber mais", "", () => abrirFolha(d.titulo, criar("p", d.saber))));
+  if (!d.pagina) linha.append(atalho("Escrever", "", () => escrever(d)));
+  linha.append(atalho("Não sei", "", () => pular("nao-sei")), atalho("Depois", "→", () => pular("depois")));
+  pe.append(linha);
+  return pe;
 }
 
-function pedirSim(cartao, dados) {
-  const botoes = cartao.querySelector(".botoes");
-  const antes = [...botoes.children];
-  const sim = criar("button", APROVA[dados.tipo], "principal");
-  const voltar = criar("button", "Voltar");
-  sim.addEventListener("click", () => enviar(cartao, { ...dados, confirmado: true }));
-  voltar.addEventListener("click", () => botoes.replaceChildren(...antes));
-  botoes.replaceChildren(voltar, sim);
-}
-
-function botaoDaOpcao(cartao, d, opcao) {
-  const botao = criar("button", opcao, opcao === d.recomendada ? "principal" : "");
-  if (opcao === d.recomendada && d.opcoes.length > 1) botao.append(criar("small", "Recomendado"));
-  const dados = { id: d.id, versao: d.versao, tipo: d.tipo, opcao };
-  const pedeSim = d.tipo && !/^n[ãa]o$/i.test(opcao);
-  botao.addEventListener("click", () => (pedeSim ? pedirSim(cartao, dados) : enviar(cartao, dados)));
-  return botao;
-}
-
-function campo(cartao, d) {
-  const texto = criar("textarea");
-  const mandar = criar("button", "Enviar só o texto");
-  texto.rows = 1;
-  texto.placeholder = "Escreva ou dite, se quiser";
-  texto.setAttribute("aria-label", "Escreva ou dite sobre: " + d.titulo);
-  texto.value = rascunho(d.id);
-  mandar.hidden = !texto.value.trim();
-  texto.addEventListener("input", () => {
-    rascunho(d.id, texto.value);
-    mandar.hidden = !texto.value.trim();
-  });
-  mandar.addEventListener("click", () => enviar(cartao, { id: d.id, versao: d.versao }));
-  return [texto, mandar];
-}
-
-function explicacao(d) {
-  if (!d.texto) return [];
-  if (d.texto.length < 240) return [criar("p", d.texto)];
-  const feito = criar("details");
-  feito.append(criar("summary", "Ler a pergunta inteira"), criar("p", d.texto));
-  return [feito];
-}
-
-function montarCartao(d) {
-  const cartao = criar("article");
-  const botoes = criar("div", "", "botoes");
-  if (d.prazo) cartao.append(criar("p", (new Date(d.prazo) < new Date() ? "Venceu: " : "Até ") + quando(d.prazo), "prazo"));
-  cartao.append(criar("h2", d.titulo), ...explicacao(d));
-  if (d.trava) cartao.append(criar("p", "Parado até você responder: " + d.trava));
-  if (d.efeito) cartao.append(criar("p", "Se você aprovar: " + d.efeito, "efeito"));
-  if (d.recomenda) cartao.append(criar("p", "Recomendo: " + d.recomenda));
+function escolhas(d) {
+  const caixa = criar("div", "", "opcoes");
   if (d.pagina) {
-    const abrir = criar("a", "Abrir", "abrir principal");
+    const abrir = criar("a", "Abrir", "opcao recomendada abrir");
     abrir.href = d.pagina;
-    botoes.append(abrir);
-    cartao.append(botoes);
-    return cartao;
+    caixa.append(abrir);
+    return caixa;
   }
-  const [texto, mandar] = campo(cartao, d);
-  botoes.append(...d.opcoes.map((opcao) => botaoDaOpcao(cartao, d, opcao)));
-  cartao.append(botoes, texto, mandar);
-  return cartao;
+  caixa.append(...d.opcoes.map((o, i) => botaoDaOpcao(d, o, i)));
+  caixa.dataset.quantas = String(d.opcoes.length);
+  return caixa;
 }
 
-function pintarFaltam(faltam) {
-  const novos = new Map();
-  for (const d of faltam) {
-    const chave = JSON.stringify(d);
-    novos.set(chave, estado.cartoes.get(chave) || montarCartao(d));
+function tipoDoSlide(d) {
+  if (d.opcoes[0]?.imagem) return "de-imagens";
+  return d.opcoes.length && d.opcoes.every((o) => o.valor) ? "com-valor" : "de-texto";
+}
+
+function pintarSlide(d) {
+  const feito = [criar("h1", d.titulo)];
+  if (d.prazo) feito.unshift(criar("p", quando(d.prazo), "prazo"));
+  if (d.trava) feito.push(criar("p", "Parado até você responder: " + d.trava, "trava"));
+  if (d.opcoes[0]?.imagem && d.motivo) feito.push(criar("p", d.recomendada + ": " + d.motivo, "por-que"));
+  if (d.visual) feito.push(desenhar(d.visual, d.titulo));
+  if (d.efeito) feito.push(criar("p", d.efeito, "efeito"));
+  alvo("slide").className = tipoDoSlide(d);
+  alvo("slide").replaceChildren(...feito, escolhas(d), rodape(d));
+}
+
+function linhaRespondida(d) {
+  const linha = criar("li");
+  const botao = criar("button", "Desfazer");
+  botao.type = "button";
+  botao.setAttribute("aria-label", "Desfazer: " + d.titulo);
+  botao.addEventListener("click", () => desfazer(d.id));
+  linha.append(criar("span", d.titulo), criar("b", d.resposta.slice(0, 80)), botao);
+  return linha;
+}
+
+function pintarFim() {
+  const feito = [criar("h1", "Acabou.")];
+  if (estado.depois.size) {
+    const botao = criar("button", "Ver as que deixei para depois (" + estado.depois.size + ")", "opcao");
+    botao.type = "button";
+    botao.addEventListener("click", () => { estado.depois.clear(); mostrar(); });
+    feito.push(botao);
   }
-  for (const [chave, cartao] of estado.cartoes) if (!novos.has(chave)) cartao.remove();
-  [...novos.values()].forEach((cartao, i) => {
-    const naVez = alvo("faltam").children[i];
-    if (naVez !== cartao) alvo("faltam").insertBefore(cartao, naVez || null);
-  });
-  estado.cartoes = novos;
-}
-
-async function desfazer(id) {
-  try {
-    const feito = await pedir("/api/desfazer", { id });
-    mostrarRecibo(feito.avisado ? "Desfeito. O agente vai receber o aviso para parar; o que ele já fez não volta sozinho." : "Desfeito antes de chegar ao agente.", "");
-  } catch (erro) {
-    falhar("Não desfiz: " + motivo(erro) + ".");
-    return;
+  if (estado.esperam) feito.push(criar("p", estado.esperam === 1 ? "Mais 1 fica para amanhã." : "Mais " + estado.esperam + " ficam para amanhã."));
+  if (estado.respondidas.length) {
+    const gaveta = criar("details");
+    const lista = criar("ul");
+    lista.append(...estado.respondidas.map(linhaRespondida));
+    gaveta.append(criar("summary", "Respondidas (" + estado.respondidas.length + ")"), lista);
+    feito.push(gaveta);
   }
-  await atualizar();
+  alvo("slide").className = "fim";
+  alvo("slide").replaceChildren(...feito);
+  doc.dispatchEvent(new Event("acabou"));
 }
 
-function pintarRespondidas(respondidas) {
-  const chave = JSON.stringify(respondidas);
-  if (alvo("respondidas").dataset.chave === chave) return;
-  alvo("respondidas").dataset.chave = chave;
-  alvo("respondidas").replaceChildren(...respondidas.map((d) => {
-    const cartao = criar("article");
-    const botao = criar("button", "Desfazer");
-    botao.setAttribute("aria-label", "Desfazer a resposta de: " + d.titulo);
-    botao.addEventListener("click", () => desfazer(d.id));
-    cartao.append(criar("h2", d.titulo), criar("p", d.resposta.length > 300 ? d.resposta.slice(0, 300) + "…" : d.resposta), botao);
-    return cartao;
-  }));
+function escolherAtual(primeiro) {
+  const naFila = estado.faltam.filter((d) => !estado.depois.has(d.id));
+  return naFila.find((d) => d.id === primeiro) || naFila.find((d) => d.id === estado.atual?.id) || naFila[0] || null;
 }
 
-async function atualizar() {
+function mostrar(primeiro) {
+  const d = escolherAtual(primeiro);
+  const chave = JSON.stringify([d, d ? 0 : [estado.respondidas, estado.esperam, estado.depois.size]]);
+  estado.atual = d;
+  const passaram = estado.feitas.size + estado.depois.size;
+  alvo("conta").textContent = d ? passaram + 1 + " de " + (estado.feitas.size + estado.faltam.length) : "";
+  alvo("desfazer").hidden = !estado.ultima;
+  if (chave === estado.chave) return;
+  estado.chave = chave;
+  desarmar();
+  if (d) pintarSlide(d);
+  else pintarFim();
+  estado.livreEm = performance.now() + TROCA_MS;
+  zerarRelogio();
+  alvo("slide").focus({ preventScroll: true });
+}
+
+async function atualizar(primeiro) {
   let lido;
   try {
     lido = await pedir("/api/lista");
   } catch (erro) {
-    falhar("Não consegui atualizar a lista: " + motivo(erro) + ".");
+    falhar("Não consegui abrir as decisões: " + motivoDaFalha(erro) + ".");
     return;
   }
-  if (alvo("falha").textContent.startsWith("Não consegui atualizar")) falhar("");
-  pintarFaltam(lido.faltam);
-  pintarRespondidas(lido.respondidas);
-  alvo("quantas").textContent = lido.faltam.length ? "(" + lido.faltam.length + ")" : "";
-  alvo("vazio").hidden = lido.faltam.length > 0;
-  alvo("esperam").hidden = !lido.esperam;
-  alvo("esperam").textContent = lido.esperam === 1 ? "Mais 1 fica para amanhã." : "Mais " + lido.esperam + " ficam para amanhã.";
-  alvo("feitas").hidden = !lido.respondidas.length;
+  Object.assign(estado, { faltam: lido.faltam, esperam: lido.esperam, respondidas: lido.respondidas });
+  doc.body.dataset.cara = lido.cara;
+  mostrar(primeiro);
 }
 
-alvo("recibo").querySelector("button").addEventListener("click", () => desfazer(estado.desfazer));
-globalThis.addEventListener("pageshow", atualizar);
-doc.addEventListener("visibilitychange", () => { if (!doc.hidden) atualizar(); });
-setInterval(() => { if (!doc.hidden) atualizar(); }, VOLTA_MS);
+const TECLAS = {
+  ArrowRight: () => { if (estado.atual && !cedoDemais()) pular("depois"); },
+  ArrowLeft: () => desfazer(estado.ultima),
+  Enter: () => alvo("slide").querySelector(".recomendada")?.click(),
+};
+
+function teclar(evento) {
+  const comTecla = evento.ctrlKey || evento.metaKey || evento.altKey || evento.repeat;
+  if (comTecla || alvo("folha").open) return;
+  if (evento.key === "Enter" && evento.target.closest("button, a, summary")) return;
+  const numerada = /^[1-3]$/.test(evento.key) && alvo("slide").querySelector('[data-tecla="' + evento.key + '"]');
+  const fazer = numerada ? () => numerada.click() : TECLAS[evento.key];
+  if (!fazer) return;
+  evento.preventDefault();
+  fazer();
+}
+
+alvo("desfazer").addEventListener("click", () => desfazer(estado.ultima));
+alvo("folha-fechar").addEventListener("click", () => alvo("folha").close());
+for (const tipo of ["click", "keydown"]) doc.addEventListener(tipo, anotarToque, true);
+doc.addEventListener("keydown", teclar);
+globalThis.addEventListener("pageshow", () => atualizar());
+doc.addEventListener("visibilitychange", () => {
+  if (doc.hidden) {
+    relogio.soma = tempoDeTela();
+    relogio.desde = 0;
+    return;
+  }
+  relogio.desde = performance.now();
+  atualizar();
+});

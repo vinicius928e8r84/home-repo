@@ -15,55 +15,23 @@ RESPONDIDAS_H = 48
 RESPONDIDAS_MAX = 20
 TEXTO_MAX = 5000
 AVISO_MAX = 1500
-TIPOS = {"gasto": "gastar", "publicar": "publicar", "merge": "juntar ao código principal"}
-SESSAO = re.compile(r"/session/([0-9a-f]{8,})")
-CAMPOS = ("titulo", "opcoes", "recomendada", "pagina", "prazo", "trava", "tipo", "efeito")
 RECOMENDADO = "Fazer o recomendado"
-NEGA = ("não", "nao")
+TELA_MAX_MS = 3_600_000
+CARAS = ("1", "2", "3")
 CACHE = {}
 
 
 def argumentos(s):
-    s.add_argument("--titulo", help="with --para dono: the short line the owner reads first")
-    s.add_argument("--opcoes", help="with --para dono: the buttons, split by | (\"Sim|Não\")")
-    s.add_argument("--recomendada", help="with --para dono: which of the --opcoes is recommended")
-    s.add_argument("--pagina", metavar="URL", help="with --para dono: the Lavish page to open; its submit answers the decision by itself")
-    s.add_argument("--prazo", metavar="AAAA-MM-DDTHH:MM", help="with --para dono: until when the answer is needed")
-    s.add_argument("--trava", help="with --para dono: what stands still until the owner answers")
-    s.add_argument("--tipo", choices=tuple(TIPOS), help="with --para dono: an approval that spends, publishes or merges; needs --efeito and --opcoes")
-    s.add_argument("--efeito", help="with --tipo: in plain words, what happens if the owner says yes")
-
-
-def recusar(motivo):
-    raise Fail("ask", motivo)
-
-
-def conferir_prazo(prazo):
-    try:
-        return datetime.datetime.fromisoformat(prazo).astimezone().isoformat(timespec="minutes")
-    except ValueError:
-        return recusar("--prazo precisa ser AAAA-MM-DDTHH:MM, e veio %r" % prazo)
-
-
-def conferir_opcoes(feito):
-    if feito.get("recomendada") and feito["recomendada"] not in feito.get("opcoes", []):
-        recusar("--recomendada precisa ser uma das --opcoes")
-    if feito.get("tipo") and not (feito.get("efeito") and feito.get("opcoes")):
-        recusar("--tipo %s pede --efeito (o que acontece se o dono aprovar) e --opcoes" % feito["tipo"])
+    s.add_argument("--slide", metavar="JSON", help="with --para dono: the file that fills the owner's slide (docs/decisoes.md)")
 
 
 def detalhes(a, para):
-    feito = {campo: getattr(a, campo, None) for campo in CAMPOS if getattr(a, campo, None)}
-    if feito and para != "dono":
-        recusar("--%s só vale com --para dono" % next(iter(feito)))
-    if "opcoes" in feito:
-        feito["opcoes"] = [o.strip() for o in feito["opcoes"].split("|") if o.strip()]
-    conferir_opcoes(feito)
-    if "prazo" in feito:
-        feito["prazo"] = conferir_prazo(feito["prazo"])
-    if "pagina" in feito and not SESSAO.search(feito["pagina"]):
-        recusar("--pagina precisa ser o endereço de uma sessão do Lavish (.../session/<chave>)")
-    return feito
+    caminho = getattr(a, "slide", None)
+    if not caminho:
+        return {}
+    if para != "dono":
+        raise Fail("ask", "--slide só vale com --para dono")
+    return crew.module("crew_slide").preparar(caminho)
 
 
 def agora():
@@ -115,7 +83,7 @@ def sessoes():
 
 
 def sessao_de(d, abertas):
-    return (abertas or {}).get(SESSAO.search(d["pagina"]).group(1)) if d.get("pagina") else None
+    return (abertas or {}).get(crew.module("crew_slide").SESSAO.search(d["pagina"]).group(1)) if d.get("pagina") else None
 
 
 def do_dono():
@@ -145,6 +113,8 @@ def worker_fechado(d):
 def por_que_fora(d, lavish):
     if d.get("reaberta_at"):
         return None
+    if d.get("nao_sei_at"):
+        return "o dono tocou em Não sei"
     if worker_fechado(d):
         return "o agente que perguntou já fechou"
     if segundos_desde(d["at"]) > VELHA_DIAS * 86400:
@@ -188,7 +158,9 @@ def com_teto(dentro):
 
 
 def opcoes_de(d):
-    return d.get("opcoes") or ([RECOMENDADO] if d.get("recommend") and not d.get("pagina") else [])
+    if d.get("pagina") or d.get("opcoes"):
+        return d.get("opcoes") or []
+    return [dict(nome=RECOMENDADO), dict(nome="Não fazer")] if d.get("recommend") else []
 
 
 def titulo_de(d):
@@ -198,10 +170,10 @@ def titulo_de(d):
 def cartao(d, lavish):
     sessao = sessao_de(d, lavish)
     viva = lavish is None or (sessao or {}).get("status", "ended") != "ended"
-    titulo, inteira = titulo_de(d), " ".join(d["question"].split())
-    return dict(id=d["id"], versao=d.get("reaberta_at") or d["at"], titulo=titulo, texto="" if inteira == titulo else inteira, recomenda=d.get("recommend") or "",
-                opcoes=opcoes_de(d), recomendada=d.get("recomendada") or (None if d.get("opcoes") else RECOMENDADO), pagina=d.get("pagina") if viva else None,
-                prazo=d.get("prazo"), trava=d.get("trava") or "", tipo=d.get("tipo"), efeito=d.get("efeito") or "")
+    solto = "" if d.get("opcoes") else " ".join(filter(None, (d["question"], d.get("recommend"))))
+    dados = {campo: d.get(campo) or "" for campo in ("motivo", "se_errar", "trava", "tipo", "efeito")}
+    return dict(dados, id=d["id"], versao=d.get("reaberta_at") or d["at"], titulo=titulo_de(d), saber=d.get("saber") or solto, opcoes=opcoes_de(d), visual=d.get("visual"),
+                recomendada=d.get("recomendada") or (None if d.get("opcoes") else RECOMENDADO), pagina=d.get("pagina") if viva else None, prazo=d.get("prazo"))
 
 
 def respondidas():
@@ -210,10 +182,15 @@ def respondidas():
     return [dict(id=d["id"], titulo=titulo_de(d), resposta=d.get("answer") or "", quando=d["answered_at"]) for d in feitas[:RESPONDIDAS_MAX]]
 
 
+def cara():
+    escolhida = os.environ.get("CREW_DECISOES_CARA")
+    return escolhida if escolhida in CARAS else CARAS[0]
+
+
 def lista():
     lavish = sessoes()
     mostrar, esperam = com_teto(separar()[0])
-    return dict(faltam=[cartao(d, lavish) for d in mostrar], esperam=len(esperam), respondidas=respondidas())
+    return dict(cara=cara(), faltam=[cartao(d, lavish) for d in mostrar], esperam=len(esperam), respondidas=respondidas())
 
 
 def compor(d, pedido):
@@ -225,12 +202,13 @@ def compor(d, pedido):
         raise Fail("responder", "a resposta veio vazia")
     if opcao is None:
         return "O dono comentou, sem aprovar: " + texto if d.get("tipo") else texto
-    if opcao not in opcoes_de(d):
+    escolhida = next((o for o in opcoes_de(d) if o["nome"] == opcao), None)
+    if not escolhida:
         raise Fail("responder", "essa opção não existe mais; recarregue a página")
     resposta = opcao
-    if d.get("tipo") and opcao.casefold() not in NEGA:
+    if escolhida.get("aprova"):
         if pedido.get("confirmado") is not True:
-            raise Fail("responder", "falta confirmar que você aprova %s" % TIPOS[d["tipo"]])
+            raise Fail("responder", "falta confirmar que você aprova %s" % crew.module("crew_slide").TIPOS[d["tipo"]])
         resposta += " (aprovou exatamente isto: %s)" % d["efeito"]
     return resposta + (". O dono acrescentou: " + texto if texto else "")
 
@@ -242,27 +220,51 @@ def achar(ident):
     return d
 
 
+def tela_ms(pedido):
+    ms = pedido.get("tela_ms")
+    return ms if type(ms) is int and 0 <= ms <= TELA_MAX_MS else None
+
+
+def conferir_aberta(d, pedido):
+    if d.get("status") != "open":
+        raise Fail("responder", "essa pergunta já foi respondida")
+    if pedido.get("versao") != (d.get("reaberta_at") or d["at"]):
+        raise Fail("responder", "a pergunta mudou; recarregue a página")
+
+
+def pular(pedido):
+    with trancado():
+        d = achar(pedido.get("id"))
+        conferir_aberta(d, pedido)
+        feito = dict(id=d["id"], tela_ms=tela_ms(pedido))
+        if pedido.get("modo") == "nao-sei":
+            gravar(dict(feito, nao_sei_at=crew.now(), reaberta_at=None))
+        elif pedido.get("modo") == "depois":
+            gravar(dict(feito, depois=(d.get("depois") or 0) + 1))
+        else:
+            raise Fail("responder", "não entendi o toque")
+    return dict(ok=True, id=d["id"])
+
+
 def responder(pedido):
     with trancado():
         d = achar(pedido.get("id"))
         resposta = compor(d, pedido)
         if d.get("status") == "answered" and d.get("answer") == resposta:
             return dict(ok=True, id=d["id"])
-        if d.get("status") != "open":
-            raise Fail("responder", "essa pergunta já foi respondida")
-        if pedido.get("versao") != (d.get("reaberta_at") or d["at"]):
-            raise Fail("responder", "a pergunta mudou; recarregue a página")
-        gravar(dict(id=d["id"], status="answered", answered_at=crew.now(), answer=resposta, via="pagina", entrega="pendente", nota=None))
+        conferir_aberta(d, pedido)
+        gravar(dict(id=d["id"], status="answered", answered_at=crew.now(), answer=resposta, via="pagina", entrega="pendente", nota=None, tela_ms=tela_ms(pedido), cara=cara()))
     return dict(ok=True, id=d["id"])
 
 
 def desfazer(pedido):
     with trancado():
         d = achar(pedido.get("id"))
-        if d.get("status") != "answered":
+        respondida = d.get("status") == "answered"
+        if not respondida and not d.get("nao_sei_at"):
             raise Fail("desfazer", "essa pergunta já está aberta")
-        avisado = d.get("entrega") != "pendente"
-        volta = dict(id=d["id"], status="open", reaberta_at=agora().isoformat(), answer=None, entrega=None, via=None)
+        avisado = respondida and d.get("entrega") != "pendente"
+        volta = dict(id=d["id"], status="open", reaberta_at=agora().isoformat(), answer=None, entrega=None, via=None, nao_sei_at=None, fora=None)
         if avisado:
             volta["desfeita"] = d.get("answer") or ""
         gravar(volta)
@@ -321,7 +323,7 @@ def recolher_das_paginas():
 
 def avisar_as_que_sairam():
     for d, motivo in separar()[1]:
-        if d.get("fora") != motivo:
+        if d.get("fora") != motivo and not (d.get("nao_sei_at") and segundos_desde(d["nao_sei_at"]) < GRACA_S):
             ao_chief("[decisões] %s saiu da lista do dono sem resposta: %s («%s»). Refaça a pergunta, ou feche com `crew.py answer %s \"...\"`" % (
                 d["id"], motivo, titulo_de(d)[:120], d["id"]))
             gravar(dict(id=d["id"], fora=motivo))

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import threading
 import time
 import urllib.parse
@@ -11,10 +12,28 @@ crew = None
 ENDERECO = "127.0.0.1"
 VOLTA_S = 5
 TETO = 40_000
-PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "decisoes")
-ARQUIVOS = {"/": ("index.html", "text/html"), "/estilo.css": ("estilo.css", "text/css"), "/pagina.js": ("pagina.js", "text/javascript")}
+AQUI = os.path.dirname(os.path.abspath(__file__))
+LETRA = os.path.join(AQUI, "video", "fontes-tipo", "ShantellSans-Bold.ttf")
+PASTA = os.path.join(AQUI, "decisoes")
+ARQUIVOS = {"/": ("index.html", "text/html"), "/estilo.css": ("estilo.css", "text/css"), "/pagina.js": ("pagina.js", "text/javascript"), "/visual.js": ("visual.js", "text/javascript")}
 CABECALHOS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-              "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
+              "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
+
+
+GUARDAVEL = {"Cache-Control": "private, max-age=604800, immutable"}
+MIDIA = re.compile(r"/midia/([0-9a-f]{24}(\.[a-z]+))")
+
+
+def achar_arquivo(pedido):
+    if pedido in ARQUIVOS:
+        return os.path.join(PASTA, ARQUIVOS[pedido][0]), ARQUIVOS[pedido][1], False
+    if pedido == "/letra.ttf":
+        return LETRA, "font/ttf", True
+    slide = crew.module("crew_slide")
+    midia = MIDIA.fullmatch(pedido)
+    if midia and midia.group(2) in slide.IMAGENS:
+        return os.path.join(slide.pasta(), midia.group(1)), slide.IMAGENS[midia.group(2)], True
+    return None, None, False
 
 
 class Porteiro(BaseHTTPRequestHandler):
@@ -23,11 +42,11 @@ class Porteiro(BaseHTTPRequestHandler):
     def log_message(self, *argumentos):
         return None
 
-    def mandar(self, codigo, tipo, dados):
+    def mandar(self, codigo, tipo, dados, cabecalhos=None):
         self.send_response(codigo)
-        self.send_header("Content-Type", tipo + "; charset=utf-8")
+        self.send_header("Content-Type", tipo + "; charset=utf-8" * tipo.startswith(("text/", "application/")))
         self.send_header("Content-Length", str(len(dados)))
-        for nome, valor in CABECALHOS.items():
+        for nome, valor in dict(CABECALHOS, **(cabecalhos or {})).items():
             self.send_header(nome, valor)
         self.end_headers()
         self.wfile.write(dados)
@@ -47,12 +66,18 @@ class Porteiro(BaseHTTPRequestHandler):
             self.recusar(403, "endereço recusado")
         elif self.path == "/api/lista":
             self.responder(200, crew.module("crew_decisoes").lista())
-        elif self.path in ARQUIVOS:
-            nome, tipo = ARQUIVOS[self.path]
-            with open(os.path.join(PASTA, nome), "rb") as f:
-                self.mandar(200, tipo, f.read())
         else:
+            self.mandar_arquivo()
+
+    def mandar_arquivo(self):
+        caminho, tipo, guardar = achar_arquivo(self.path)
+        try:
+            with open(caminho, "rb") as f:
+                dados = f.read()
+        except (OSError, TypeError):
             self.recusar(404, "não existe")
+            return
+        self.mandar(200, tipo, dados, GUARDAVEL if guardar else None)
 
     def pedido(self):
         declarado = self.headers.get("Content-Length") or ""
@@ -66,7 +91,7 @@ class Porteiro(BaseHTTPRequestHandler):
 
     def do_POST(self):
         decisoes = crew.module("crew_decisoes")
-        acao = {"/api/responder": decisoes.responder, "/api/desfazer": decisoes.desfazer}.get(self.path)
+        acao = {"/api/responder": decisoes.responder, "/api/desfazer": decisoes.desfazer, "/api/pular": decisoes.pular}.get(self.path)
         if not self.casa_certa() or self.headers.get("Origin") not in self.server.origens:
             self.recusar(403, "origem recusada")
             return
