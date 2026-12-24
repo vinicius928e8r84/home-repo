@@ -103,7 +103,6 @@ function porVelocidade(valor) {
   ['video-new', 'video-old'].forEach((id) => {
     const video = R.el(id);
     video.preservesPitch = true;
-    video.defaultPlaybackRate = velocidade;
     video.playbackRate = velocidade;
   });
   R.el('velocidade').textContent = velocidade + 'x';

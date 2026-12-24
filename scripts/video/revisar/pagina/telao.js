@@ -100,14 +100,19 @@ function alternar() {
 }
 
 function ficarSozinha() {
+  globalThis.clearInterval(vigia);
   noTelao = false;
   porGrande(false);
   R.player.avisar('The Lavish page was closed. Your notes are still here: press Send notes, copy the text and paste it to the agent.');
 }
 
+function lavishFechou() {
+  return !globalThis.opener || globalThis.opener.closed;
+}
+
 function mandar(parte) {
   if (!noTelao) return;
-  if (!globalThis.opener || globalThis.opener.closed) ficarSozinha();
+  if (lavishFechou()) ficarSozinha();
   else globalThis.opener.postMessage({ telao: R.dados.chave, ...parte }, '*');
 }
 
@@ -128,6 +133,9 @@ function entrarNoTelao(estado) {
   if (!estado.tocando) R.player.avisar('Click the video or press Space: it plays on the whole screen.');
   R.ouvir('notas', (notas) => mandar({ notas }));
   R.ouvir('tempo', () => mandar(estadoDoPlayer()));
+  vigia = globalThis.setInterval(() => {
+    if (lavishFechou()) ficarSozinha();
+  }, OLHAR_MS);
 }
 
 function doTelao(dado) {
