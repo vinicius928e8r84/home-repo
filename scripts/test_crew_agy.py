@@ -50,9 +50,14 @@ class RodaOAgy(unittest.TestCase):
         os.makedirs(os.path.join(casa, "bin"))
         self.contador = os.path.join(self.tmp, "n")
         self.agy = os.path.join(casa, "bin", "agy")
-        self.antes = crew_agy.CASA
-        crew_agy.CASA = casa
-        self.addCleanup(setattr, crew_agy, "CASA", self.antes)
+        contas = crew_agy.agy_contas
+        self.addCleanup(setattr, contas, "CONTAS", contas.CONTAS)
+        contas.CONTAS = (casa, casa + "2")
+        os.symlink(casa, casa + "2", target_is_directory=True)
+        from unittest.mock import patch
+        estado = patch.dict(os.environ, CREW_STATE_DIR=self.tmp)
+        estado.start()
+        self.addCleanup(estado.stop)
 
     def ler(self, pasta, nome):
         with open(os.path.join(pasta, nome), encoding="utf-8") as f:
@@ -74,6 +79,11 @@ class RodaOAgy(unittest.TestCase):
         estado = json.loads(self.ler(pasta, "state.json"))
         self.assertEqual((estado["state"], estado["turns"], estado["pid"]), ("idle", 1, None))
         self.assertIn("result", self.ler(pasta, "saida.jsonl"))
+
+    def test_troca_por_cota(self):
+        pasta = self.roda(['{"event":"result","result":{"status":"ERROR","response":"429 Resets in 58h18m39s"}}', '{"event":"result","result":{"response":"ok"}}'])
+        self.assertEqual(self.ler(pasta, "report.md"), "ok")
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "agy-1.reset")))
 
     def test_passing_model_error_is_retried(self):
         pasta = self.roda(['{"event":"result","result":{"status":"ERROR","response":"invalid model selection"}}', '{"event":"result","result":{"response":"ok"}}'])

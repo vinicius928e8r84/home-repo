@@ -6,9 +6,10 @@ import sys
 import time
 from pathlib import Path
 
+from scripts import agy_contas
+
 MEMORIA_GIB = float(os.environ.get("DEPOIS_MEMORIA_GIB", "5"))
 ESPERA_MAXIMA = float(os.environ.get("DEPOIS_ESPERA_S", str(3 * 3600)))
-AGY = "/tmp/agy-home/bin/agy"
 PEDIDO_NEON = """Você é o revisor por IA (Neon) do vídeo {video}. Siga a seção "Por IA" de {repo}/docs/video/processo.md e o guia {repo}/docs/video/estilo.md.
 Veja e ouça o vídeo inteiro e escreva, em {pasta}/neon/notas.json, no máximo 20 notas, as mais graves, cada uma com t, o_que, conserto, gravidade e tipo.
 Escreva um resumo em {pasta}/neon/report.md. Não altere nenhum outro arquivo."""
@@ -91,11 +92,12 @@ def comando_conferir(p):
             "--relatorio", p["pasta"] + "/conferir.md", "--saida", p["pasta"] + "/conferir.json"]
 
 
-def comando_neon(p):
+def comando_neon(p, casa=None):
     if os.environ.get("DEPOIS_NEON"):
         return [os.environ["DEPOIS_NEON"], p["pasta"] + "/neon"]
     pedido = PEDIDO_NEON.format(**p)
-    return [AGY, "-p", pedido, "--model", "gemini-4-neon-medium", "--dangerously-skip-permissions", "--add-dir", "/home/factory/video-dados",
+    binario = Path(casa if casa in agy_contas.CONTAS else agy_contas.CONTAS[0], "bin", "agy")
+    return [str(binario), "-p", pedido, "--model", "gemini-4-neon-medium", "--dangerously-skip-permissions", "--add-dir", "/home/factory/video-dados",
             "--add-dir", p["repo"], "--add-dir", p["pasta"], "--output-format", "stream-json"]
 
 
@@ -119,20 +121,37 @@ def rodar(p):
     return saiu
 
 
+def rodar_neon(p):
+    pasta = Path(p["pasta"]) / "neon"
+
+    def tentar(casa, log):
+        env = agy_contas.ambiente(casa) if casa else os.environ
+        processo = iniciar(comando_neon(p, casa), stdout=log, stderr=subprocess.STDOUT, env=env)
+        return processo.wait() if processo else 127
+
+    if os.environ.get("DEPOIS_NEON"):
+        with (pasta / "rodada.jsonl").open("wb") as log:
+            return tentar(None, log)
+    try:
+        return agy_contas.neon(pasta, tentar, os.environ.get("DEPOIS_HOME_NEON"), ("notas.json", "report.md"))
+    except agy_contas.SemCota as erro:
+        avisar_o_chief(str(erro))
+        return 3
+
+
 def passo(p):
     pasta = Path(p["pasta"])
     avisar_o_chief(f"render pronto ({Path(p['video']).name}): conferir e Neon esperam memória livre e rodam em seguida; resultados em {pasta}")
     if not esperar_memoria():
         avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} não rodaram: a memória livre não chegou a {MEMORIA_GIB} GiB")
         return 1
-    env = dict(os.environ, HOME=os.environ.get("DEPOIS_HOME_NEON", "/tmp/agy-home")) if not os.environ.get("DEPOIS_NEON") else os.environ
     from scripts.video import transcricao_pc
     env_conferir = transcricao_pc.ambiente_padrao(os.environ)
-    with open(pasta / "conferir.log", "wb") as log_c, open(pasta / "neon" / "rodada.jsonl", "wb") as log_n:
+    with open(pasta / "conferir.log", "wb") as log_c:
         avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} rodando; resultados em {pasta}")
         conferir = iniciar(comando_conferir(p), stdout=log_c, stderr=subprocess.STDOUT, env=env_conferir)
-        neon = iniciar(comando_neon(p), stdout=log_n, stderr=subprocess.STDOUT, env=env)
-        rc_conferir, rc_neon = (f.wait() if f else 127 for f in (conferir, neon))
+        rc_neon = rodar_neon(p)
+        rc_conferir = conferir.wait() if conferir else 127
     (pasta / "resultado.json").write_text(json.dumps({"conferir": rc_conferir, "neon": rc_neon, "video": p["video"], "marca": p.get("marca")}), encoding="utf-8")
     avisar_o_chief(f"conferir e Neon de {Path(p['video']).name} prontos (conferir saiu {rc_conferir}, Neon saiu {rc_neon}); resultados em {pasta}")
     return 0
