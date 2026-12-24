@@ -20,3 +20,7 @@ O grupo `piscada` já nasceu avisando: ele acusa a tela que muda e volta em até
 ## Entradas da parte
 
 O `conferir --parte` acha sozinho as entradas da parte quando o arquivo existe: `roteiro/soltas-<roteiro>.json` (`--soltas`), `roteiro/prosodia-<roteiro>.json` (`--prosodia`) e `roteiro/aprovado-<roteiro>.json` ou `video-dados/retro-respostas/aprovado-<roteiro>.json` (`--aprovado`), onde `<roteiro>` é o nome do arquivo do roteiro da parte (`parte-1`). O que o dono passa na linha de comando ou a lista de cortes aponta vale mais. O `entregar` recusa a versão cujo `conferir` deixou um check "não medido" por falta de `--prosodia`, `--soltas` ou `--aprovado`.
+
+## Vídeo final sem conferir
+
+O vigia do crew avisa o chief, uma vez por vídeo, quando um vídeo final passa de 4 h sem resultado do `conferir`, nem o de segundo plano (`trabalho/<versão>/depois/`) nem um rodado à mão. A cópia da pasta de trabalho para outra versão não repete o aviso.

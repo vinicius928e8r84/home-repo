@@ -8,6 +8,7 @@ PERGUNTA_HORAS = 24
 DISCO_AVISOS_GB = (25, 15)
 DISCO_REARMA_GB = 30
 LEITURA_VELHA_MINUTOS = 15
+VIDEOS = os.path.join("~", "edicao-padrao")
 
 
 def arquivo():
@@ -58,6 +59,12 @@ def recusar_fechar(meta):
             nome, ", ".join(abertas), abertas[0], meta.get("pane"), onde))
 
 
+def finais_sem_conferir():
+    achados = crew.module("video/revisar/sem_conferir").atrasados(os.path.expanduser(VIDEOS))
+    return {"final sem conferir %s %d" % (video, video.stat().st_mtime): "%s ficou pronto e não tem resultado do conferir há %d h: rode `python -m scripts.video conferir %s --parte <lista de cortes>` na fila do pesado" % (video.name, horas, video)
+            for video, horas in achados}
+
+
 def ja_avisados():
     lido = crew.file_state(arquivo())
     lista = lido.get("avisados") if isinstance(lido, dict) else None
@@ -65,7 +72,7 @@ def ja_avisados():
 
 
 def itens(avisados):
-    return {**discos(avisados), **perguntas_velhas()}
+    return {**discos(avisados), **perguntas_velhas(), **finais_sem_conferir()}
 
 
 def rodada(chief):

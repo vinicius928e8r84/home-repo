@@ -29,6 +29,34 @@ class PrazosCase(VigiaCase):
             json.dump(leitura, f)
 
 
+class FinalSemConferir(PrazosCase):
+    def setUp(self):
+        super().setUp()
+        raiz = os.path.join(self.tmp, "videos")
+        depois = os.path.join(raiz, "trabalho", "parte-1-v8.2", "depois")
+        os.makedirs(depois)
+        self.video, pedido = os.path.join(raiz, "parte-1-v8.2.mp4"), os.path.join(depois, "pedido.json")
+        with open(self.video, "w") as f:
+            f.write("v")
+        with open(pedido, "w") as f:
+            json.dump(dict(video=self.video, pasta=depois), f)
+        for caminho in (self.video, pedido):
+            os.utime(caminho, (1000, 1000))
+        self.resultado = os.path.join(depois, "conferir.json")
+        self.prazos.VIDEOS = raiz
+
+    def test_avisa_uma_vez(self):
+        self.rodada()
+        self.rodada()
+        self.assertEqual(len(self.ditos("não tem resultado do conferir")), 1)
+
+    def test_com_resultado_nao_avisa(self):
+        with open(self.resultado, "w") as f:
+            f.write("{}")
+        self.rodada()
+        self.assertEqual(self.ditos("não tem resultado do conferir"), [])
+
+
 class DiscoAvisaAntesDeTravar(PrazosCase):
     def test_avisa_uma_vez_abaixo_de_25_e_outra_abaixo_de_15(self):
         vistos = []
