@@ -1,7 +1,10 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from scripts.video.montar.base import ErroDeMontagem
 from scripts.video.montar.exige_numpy import exige_numpy
 
 
@@ -33,3 +36,29 @@ class MusicaEmBlocos(unittest.TestCase):
             gravar_wav(Path(pasta) / "m.wav", np.zeros((som.SR, 2)), som.SR)
             with self.assertRaisesRegex(ValueError, "vazia"):
                 som.Musica(Path(pasta) / "m.wav", som.SR)
+
+
+@exige_numpy
+class MedidorDeVolume(unittest.TestCase):
+    def medir(self, **rodou):
+        from scripts.video.montar import audio
+
+        with mock.patch.object(audio, "rodar", **rodou):
+            return audio.lufs("som.wav")
+
+    def test_mutante_so_vale_o_resumo_final_de_um_ffmpeg_que_deu_certo(self):
+        parcial = "[Parsed_ebur128] t: 0.1  I: -28.0 LUFS\n"
+        resumo = parcial + "Summary:\n\n  Integrated loudness:\n    I:  -14.2 LUFS\n"
+        self.assertEqual(self.medir(return_value=subprocess.CompletedProcess([], 0, "", resumo)), -14.2)
+        for caso, codigo, dito in (("morto depois do resumo", -9, resumo), ("sem resumo", 0, parcial)):
+            with self.subTest(caso), self.assertRaisesRegex(ErroDeMontagem, "morreu antes do fim"):
+                self.medir(return_value=subprocess.CompletedProcess([], codigo, "", dito))
+
+    def test_mutante_medidor_que_nao_acaba_e_parado(self):
+        from scripts.video.montar import audio
+
+        def dormir(_, **opcoes):
+            return subprocess.run(["sleep", "5"], **opcoes)
+
+        with mock.patch.object(audio, "LIMITE_DO_VOLUME_S", 0.2), self.assertRaisesRegex(ErroDeMontagem, "foi parado"):
+            self.medir(side_effect=dormir)
