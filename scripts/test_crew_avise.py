@@ -159,8 +159,8 @@ class Avise(unittest.TestCase):
     def test_caixa_sem_escrita_nao_derruba_a_rodada_nem_perde_o_aviso(self):
         self.guardar_ficha(vigilante=dict(pid=os.getpid(), nasceu="1"), desfecho="acabou, deu certo")
         with mock.patch.object(crew, "tell_chief", side_effect=OSError("caixa fora")):
-            self.avise.rodada()
-        self.avise.rodada()
+            self.assertEqual(self.avise.rodada(), "caixa fora")
+        self.assertIsNone(self.avise.rodada())
         self.assertEqual(len(self.caixa()), 1)
 
     def test_segredo_do_comando_e_da_saida_nao_chega_ao_aviso_nem_a_ficha(self):

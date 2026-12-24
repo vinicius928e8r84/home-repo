@@ -168,13 +168,14 @@ def conferir(vista, agora):
 
 
 def rodada():
-    agora, abertas = crew.time.time(), fichas()
+    agora, abertas, erros = crew.time.time(), fichas(), []
     for ficha in abertas:
         try:
             conferir(ficha, agora)
         except OSError as e:
-            print(json.dumps(dict(ok=False, step=PASSO, error=str(e))), flush=True)
+            erros.append(str(e))
     limpar({ficha["id"] for ficha in abertas}, agora)
+    return "; ".join(erros) or None
 
 
 def limpar(abertas, agora):
