@@ -44,6 +44,10 @@ class Ler(unittest.TestCase):
         self.assertEqual(ids(IPHONE), ids(WINDOWS))
         self.assertEqual(len(set(ids(IPHONE))), 7)
 
+    def test_o_jeito_de_terminar_a_linha_nao_muda_as_mensagens(self):
+        for exportacao in (IPHONE, WINDOWS):
+            self.assertEqual(ids(exportacao), ids(exportacao.replace("\n", "\r\n")))
+
     def test_tipos_e_textos(self):
         lidos = [(item["tipo"], item["texto"]) for item in whatsapp.ler_exportacao(IPHONE)]
         self.assertEqual(lidos[0], ("sistema", ""))
