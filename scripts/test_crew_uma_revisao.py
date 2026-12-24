@@ -60,6 +60,9 @@ class Base(CrewCase):
                                   host="local", start_timeout=5, prompt_timeout=10, dry_run=False, **extra)
         return self.crew.cmd_spawn(a)
 
+    def revisar(self, task, *prs, pedido="Revise", **extra):
+        return self.spawn(task, pedido, "review", revisa=["Test#%d" % n for n in prs], **extra)
+
     def livro(self):
         with open(os.path.join(self.state, "_revisoes.json"), encoding="utf-8") as f:
             return json.load(f)
@@ -67,17 +70,17 @@ class Base(CrewCase):
 
 class UmaRevisaoPorPr(Base):
     def test_primeira_revisao_passa_e_entra_no_livro(self):
-        resposta = self.spawn("rev-1", "Revise a PR #5", "review")
+        resposta = self.revisar("rev-1", 5)
         self.assertTrue(resposta["ok"])
         entrada = self.livro()["dono/test#5"]
         self.assertEqual((entrada["worker"], entrada["head"]), ("t-rev-1", HEAD))
         self.assertTrue(entrada["at"])
 
-    def test_pr_com_revisao_no_livro_recusa_a_segunda_pelo_link_e_pelo_numero(self):
-        self.spawn("rev-1", "Revise a PR #5", "review")
-        for pedido in ("Revise a PR #5", "Revise https://github.com/dono/Test/pull/5 de novo", "veja PR#5 e PR #7"):
-            with self.subTest(pedido), self.assertRaises(self.crew.Fail) as caught:
-                self.spawn("rev-2", pedido, "review")
+    def test_pr_com_revisao_no_livro_recusa_a_segunda_em_qualquer_forma_do_campo(self):
+        self.revisar("rev-1", 5)
+        for prs in (["Test#5"], ["dono/test#5"], ["Test#7", "Dono/Test#5"]):
+            with self.subTest(prs), self.assertRaises(self.crew.Fail) as caught:
+                self.spawn("rev-2", "Revise", "review", revisa=prs)
             erro = str(caught.exception)
             self.assertEqual(caught.exception.step, "revisao")
             for trecho in ("regra 87", "t-rev-1", "dono/test#5", "--outra-revisao-do-dono", "não existe segundo revisor"):
@@ -87,7 +90,7 @@ class UmaRevisaoPorPr(Base):
     def test_registro_independente_no_github_recusa_mesmo_sem_livro(self):
         self.gh.reviews[("dono/test", 9)] = ["Resumo\n", registro()]
         with self.assertRaises(self.crew.Fail) as caught:
-            self.spawn("rev-1", "Revise a PR #9", "review")
+            self.revisar("rev-1", 9)
         self.assertIn("worker t-rev-1", str(caught.exception))
         self.assertIn("GitHub", str(caught.exception))
         self.assertFalse(os.path.exists(os.path.join(self.state, "_revisoes.json")))
@@ -95,65 +98,103 @@ class UmaRevisaoPorPr(Base):
     def test_registro_em_comentario_tambem_conta(self):
         self.gh.comentarios[("dono/test", 9)] = [registro()]
         with self.assertRaises(self.crew.Fail):
-            self.spawn("rev-1", "Revise a PR #9", "review")
+            self.revisar("rev-1", 9)
 
     def test_registro_do_chief_nao_e_revisao_independente(self):
         for indice, revisor in enumerate(("chief", "worker chief", "Chief")):
             self.gh.reviews[("dono/test", 9)] = [registro(revisor)]
-            self.assertTrue(self.spawn("rev-%d" % indice, "Revise a PR #9", "review")["ok"])
+            self.assertTrue(self.revisar("rev-%d" % indice, 9)["ok"])
             os.remove(os.path.join(self.state, "_revisoes.json"))
 
     def test_erro_da_api_recusa_dizendo_o_motivo(self):
         self.gh.erro = self.crew.Fail("revisao", "HTTP 502 do GitHub")
         with self.assertRaises(self.crew.Fail) as caught:
-            self.spawn("rev-1", "Revise a PR #5", "review")
+            self.revisar("rev-1", 5)
         self.assertIn("HTTP 502", str(caught.exception))
         self.assertIn("recusado", str(caught.exception))
 
-    def test_pedido_sem_pr_nao_consulta_nada(self):
-        self.assertTrue(self.spawn("rev-1", "Revise o repositório", "review")["ok"])
+    def test_sem_o_campo_a_revisao_e_recusada_com_a_linha_pronta_e_nada_e_anotado(self):
+        for pedido, linha in {
+            "Revise a PR #5. Ela bloqueia a PR #7": "--revisa dono/test#5 --revisa dono/test#7 (tire as que o texto só cita)",
+            "Revise https://github.com/outro/Repo/pull/9": "--revisa outro/repo#9 (tire", "Revise o repositório": "--revisa Test#N (tire",
+        }.items():
+            with self.subTest(pedido), self.assertRaises(self.crew.Fail) as caught:
+                self.spawn("rev-1", pedido, "review")
+            self.assertIn(linha, str(caught.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.state, "_revisoes.json")))
+        self.assertTrue(self.spawn("rev-1", "Revise o repositório", "research")["ok"])
         self.assertEqual(self.gh.chamadas, [])
 
+    def test_pr_so_citada_nao_conta_como_revisada(self):
+        self.revisar("rev-1", 5, pedido="Revisão independente da PR #5. Ela bloqueia 3 PRs de trava (#246, #247, #249)")
+        self.assertEqual(list(self.livro()), ["dono/test#5"])
+        self.assertTrue(self.revisar("rev-2", 246)["ok"])
+
+    def test_campo_malformado_e_recusado(self):
+        for valor in ("5", "Test", "Test#5 e #6", "nao-existe#5"):
+            with self.subTest(valor), self.assertRaises(self.crew.Fail):
+                self.spawn("rev-1", "Revise a PR #5", "review", revisa=[valor])
+
+    def test_segundo_revisor_da_1220_e_recusado(self):
+        self.revisar("rev-1", 1220)
+        pedido = "Segunda revisão independente, das PRs do PerpetualMiner #1211 (head edf590bd) e #1220 (head 6663a685, contém a #1211). Leia AGENTS.md."
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.revisar("rev-1b", 1211, 1220, pedido=pedido)
+        self.assertIn("dono/test#1220", str(caught.exception))
+        self.assertEqual(list(self.livro()), ["dono/test#1220"])
+
+    def test_worker_de_outro_tipo_com_o_campo_entra_no_livro(self):
+        self.spawn("job", "Leia e diga o que acha", "research", revisa=["Test#5"])
+        with self.assertRaises(self.crew.Fail):
+            self.revisar("rev-1", 5)
+
     def test_o_dono_libera_com_as_palavras_dele_e_o_livro_guarda(self):
-        self.spawn("rev-1", "Revise a PR #5", "review")
-        self.assertTrue(self.spawn("rev-2", "Revise a PR #5", "review", outra_revisao_do_dono="quero outra revisão, disse o dono")["ok"])
+        self.revisar("rev-1", 5)
+        self.assertTrue(self.revisar("rev-2", 5, outra_revisao_do_dono="quero outra revisão, disse o dono")["ok"])
         entrada = self.livro()["dono/test#5"]
         self.assertEqual(entrada["worker"], "t-rev-2")
         self.assertEqual(entrada["antes"][0]["worker"], "t-rev-1")
         self.assertEqual(entrada["autorizadas"][0]["palavras"], "quero outra revisão, disse o dono")
         with self.assertRaises(self.crew.Fail):
-            self.spawn("rev-3", "Revise a PR #5", "review")
+            self.revisar("rev-3", 5)
 
     def test_flag_vazia_nao_libera(self):
-        self.spawn("rev-1", "Revise a PR #5", "review")
+        self.revisar("rev-1", 5)
+        for tipo in ("review", "implement"):
+            with self.assertRaises(self.crew.Fail) as caught:
+                self.spawn("rev-2", "Revise a PR #5", tipo, outra_revisao_do_dono="pode")
+            self.assertIn("--revisa dono/test#5", str(caught.exception))
         for palavras in ("", "   "):
             with self.assertRaises(self.crew.Fail) as caught:
-                self.spawn("rev-2", "Revise a PR #5", "review", outra_revisao_do_dono=palavras)
+                self.revisar("rev-2", 5, outra_revisao_do_dono=palavras)
             self.assertIn("vazio", str(caught.exception))
 
     def test_spawn_que_falha_devolve_a_reserva(self):
         self.crew.module("crew_retomada").abrir_painel = lambda *a, **k: (_ for _ in ()).throw(self.crew.Fail("agent", "sem painel"))
         with self.assertRaises(self.crew.Fail):
-            self.spawn("rev-1", "Revise a PR #5", "review")
+            self.revisar("rev-1", 5)
         self.assertEqual(self.livro(), {})
         self.crew.module("crew_retomada").abrir_painel = lambda *a, **k: "w1:p1"
-        self.assertTrue(self.mod.conferir(argumentos(type="review"), "t-rev-1", "Revise a PR #5") is None)
+        self.assertTrue(self.mod.conferir(argumentos(type="review", revisa=["Test#5"]), "t-rev-1", "Revise a PR #5") is None)
 
     def test_recusa_nao_apaga_a_revisao_antiga(self):
-        self.spawn("rev-1", "Revise a PR #5", "review")
+        self.revisar("rev-1", 5)
         with self.assertRaises(self.crew.Fail):
-            self.spawn("rev-1", "Revise a PR #5", "review")
+            self.revisar("rev-1", 5)
         self.assertEqual(self.livro()["dono/test#5"]["worker"], "t-rev-1")
 
     def test_dry_run_nao_grava(self):
-        self.mod.conferir(argumentos(dry_run=True, type="review"), "t-rev-1", "Revise a PR #5")
+        self.mod.conferir(argumentos(dry_run=True, type="review", revisa=["Test#5"]), "t-rev-1", "Revise a PR #5")
         self.assertFalse(os.path.exists(os.path.join(self.state, "_revisoes.json")))
 
     def test_fila_reabre_o_mesmo_worker_sem_ser_recusada(self):
-        self.mod.conferir(argumentos(type="review"), "t-rev-1", "Revise a PR #5")
-        self.mod.conferir(argumentos(da_fila=True, type="review"), "t-rev-1", "Revise a PR #5")
+        self.mod.conferir(argumentos(type="review", revisa=["Test#5"]), "t-rev-1", "Revise a PR #5")
+        self.mod.conferir(argumentos(da_fila=True, type="review", revisa=["Test#5"]), "t-rev-1", "Revise a PR #5")
         with self.assertRaises(self.crew.Fail):
-            self.mod.conferir(argumentos(type="review"), "t-rev-1", "Revise a PR #5")
+            self.mod.conferir(argumentos(type="review", revisa=["Test#5"]), "t-rev-1", "Revise a PR #5")
+
+    def test_tarefa_que_ja_estava_na_fila_sem_o_campo_abre(self):
+        self.assertIsNone(self.mod.conferir(argumentos(da_fila=True, type="review"), "t-rev-1", "Revise a PR #5"))
 
     def test_tipos_de_revisao(self):
         for tipo in ("review", "Review", "review-2", "code_review"):
@@ -205,14 +246,14 @@ class CaminhoIndireto(Base):
             self.assertIsNone(self.mod.conferir(argumentos(), "t-job%d" % numero, pedido.replace("#5", "#6")))
 
     def test_pedido_de_nova_revisao_no_ledger_tambem_recusa(self):
-        self.spawn("rev-1", "Revise a PR #5", "review")
+        self.revisar("rev-1", 5)
         with self.assertRaises(self.crew.Fail):
             self.spawn("job", "Faça uma nova revisão da PR #5")
         self.assertTrue(self.spawn("job", "Corrija os achados da revisão independente do head x na PR #5")["ok"])
 
     def test_o_dono_libera_o_caminho_indireto_e_fica_no_livro(self):
         self.gh.reviews[("dono/test", 5)] = [registro()]
-        self.mod.conferir(argumentos(outra_revisao_do_dono="o dono quer", type="implement"), "t-job", "Faça uma nova revisão da PR #5")
+        self.mod.conferir(argumentos(outra_revisao_do_dono="o dono quer", type="implement", revisa=["Test#5"]), "t-job", "Faça uma nova revisão da PR #5")
         self.assertEqual(self.livro()["dono/test#5"]["autorizadas"][0]["worker"], "t-job")
         self.mod.conferir(argumentos(da_fila=True, type="implement"), "t-job", "Faça uma nova revisão da PR #5")
 
@@ -223,13 +264,17 @@ class CaminhoIndireto(Base):
             self.assertFalse(self.mod.pede_nova_revisao(pedido), pedido)
 
 
+def campo(tipo):
+    return ["Test#5"] if tipo == "review" else None
+
+
 def refusa(caso, modulo, tipo, pedido):
     with caso.assertRaises(caso.crew.Fail):
-        modulo.conferir(argumentos(type=tipo), "t-novo", pedido)
+        modulo.conferir(argumentos(type=tipo, revisa=campo(tipo)), "t-novo", pedido)
 
 
 def aceita(caso, modulo, tipo, pedido, **extra):
-    caso.assertIsNone(modulo.conferir(argumentos(type=tipo, **extra), "t-novo", pedido))
+    caso.assertIsNone(modulo.conferir(argumentos(type=tipo, revisa=campo(tipo), **extra), "t-novo", pedido))
 
 
 def cenario_livro(caso, modulo):
@@ -270,8 +315,8 @@ MUTANTES = {
     "livro": ('if entrada.get("worker") and not (quem.da_fila and entrada["worker"] == quem.nome):', "if False:", cenario_livro),
     "github": ("revisor = revisao_no_github(alvo.slug, alvo.numero)", "revisor = None", cenario_github),
     "falha_aberta": ('    except Fail as e:\n        raise Fail("revisao", "não consegui ler as revisões', '    except Fail as e:\n        return None\n    except ZeroDivisionError as e:\n        raise Fail("revisao", "não consegui ler as revisões', cenario_api),
-    "flag_ignorada": ("        if not palavras:\n            conferir_uma(", "        if True:\n            conferir_uma(", cenario_flag),
-    "caminho_indireto": ("if not (revisando or pede_nova_revisao(pedido)):", "if not revisando:", cenario_indireto),
+    "flag_ignorada": ("        if not quem.palavras:\n            conferir_uma(", "        if True:\n            conferir_uma(", cenario_flag),
+    "caminho_indireto": ("if not revisao and pede_nova_revisao(pedido):", "if False:", cenario_indireto),
     "lista_de_palavras": ("if SOLTA.search(frase) or COM_VERBO.search(frase):", 'if re.search(r"revis|review", frase, re.I):', cenario_lista_de_palavras),
 }
 
