@@ -36,7 +36,7 @@ ESPERA_DO_RERUN = 15
 LIMITE_DO_RERUN = 900
 PROVAS = {
     "Nova-AI": (
-        "O merge espera só a prova do Mac: `python \"{home}/scripts/crew.py\" spawn Nova-AI prova-mac-<dia> --type review --request "
+        "O merge espera só a prova do Mac: `python \"{home}/scripts/crew.py\" spawn Nova-AI prova-mac-<dia> --type research --model opus --request "
         "\"Nova-AI: rode node scripts/prova/lote.js mac --publicar --pr <A> --pr <B> (leia scripts/prova/README.md); o lote pega lockf /tmp/fm-mac.lock "
         "sozinho. Confira antes que os heads não mudaram. Solte a trava assim que o lote acabar, publique a prova no head exato e diga o estado do "
         "Registro de cada PR.\" --done \"Prova do lote do Mac publicada em cada PR no head exato e o estado do Registro no relatório.\"`. "
@@ -44,7 +44,7 @@ PROVAS = {
         "`node scripts/prova/lote.js windows --publicar --pr ...` segurando `ssh vps flock /tmp/iphone8-pc.lock`."
     ),
     "cloakbrowser-perfis": (
-        "Corrida única no Mac: `python \"{home}/scripts/crew.py\" spawn cloakbrowser-perfis prova-<dia> --type review --request "
+        "Corrida única no Mac: `python \"{home}/scripts/crew.py\" spawn cloakbrowser-perfis prova-<dia> --type research --model opus --request "
         "\"cloakbrowser-perfis: corrida única no Mac de prova dos roteiros scripts/prova/roteiros/<PR>.md das PRs #<A>, #<B> (revisão CLEAN no head; "
         "confira os heads com gh pr view). Pegue lockf -t 3600 /tmp/fm-mac.lock uma vez para a corrida e solte assim que ela acabar. Rode com "
         "LIC_OFF=1 e o navegador oficial baixado na hora, pastas de dados temporárias, nunca os perfis reais do dono. Publique a Prova real no head "
