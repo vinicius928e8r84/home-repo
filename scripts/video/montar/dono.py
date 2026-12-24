@@ -140,12 +140,16 @@ def _preencher_buracos(comp_u8):
     return pad[1:-1, 1:-1] != 2
 
 
+def _borda(reg, m):
+    b = getattr(m, "silhueta_borda", BORDA_DA_SILHUETA)
+    return np.concatenate([reg[:b].reshape(-1, 3), reg[:, :b].reshape(-1, 3), reg[:, -b:].reshape(-1, 3)])
+
+
 def silhueta(rec, caixa, m, original=None):
     x0, y0, x1, y1 = caixa
     reg = rec[y0:y1, x0:x1]
-    b, vezes = getattr(m, "silhueta_borda", BORDA_DA_SILHUETA), getattr(m, "silhueta_abrir", ABRIR_DA_SILHUETA)
-    borda = np.concatenate([reg[:b].reshape(-1, 3), reg[:, :b].reshape(-1, 3), reg[:, -b:].reshape(-1, 3)])
-    meio_u8 = _fora_da_faixa(reg, np.median(borda, axis=0), m.silhueta_limiar)
+    vezes = getattr(m, "silhueta_abrir", ABRIR_DA_SILHUETA)
+    meio_u8 = _fora_da_faixa(reg, np.median(_borda(reg, m), axis=0), m.silhueta_limiar)
     meio_u8 = _dilatar(cv2.erode(meio_u8, CRUZ, iterations=vezes, **ZERO).view(bool), vezes).view(np.uint8)
     meio_u8 = _dentro_da_caixa(meio_u8.view(bool), caixa, original).view(np.uint8)
     meio_u8 = _fechar(meio_u8, m.silhueta_fecho)
@@ -155,6 +159,47 @@ def silhueta(rec, caixa, m, original=None):
     maior = 1 + int(np.argmax(estat[1:, cv2.CC_STAT_AREA]))
     meio = _preencher_buracos((rot == maior).astype(np.uint8))
     return meio if meio.mean() >= m.silhueta_minima else None
+
+
+def _de_pele(reg):
+    c = reg.astype(np.int16)
+    return (c[..., 0] - c[..., 2] > 30) & (c[..., 0] > c[..., 1]) & (c[..., 0] > 60)
+
+
+DENTRO_DO_CORPO = 0.9
+
+
+def maos_soltas(reg, corpo, m, antes=False):
+    lado = math.sqrt(m.silhueta_mao)
+    miolo = cv2.erode(_de_pele(reg).view(np.uint8), CRUZ, iterations=max(1, round(lado / 8)), **ZERO)
+    limite = m.silhueta_mao / (4 if antes else 2)
+    n, rot, estat, _ = cv2.connectedComponentsWithStats(miolo, connectivity=4)
+    dentro = np.bincount(rot[corpo], minlength=n)
+    no_corpo = {i for i in range(1, n) if dentro[i] >= DENTRO_DO_CORPO * estat[i, cv2.CC_STAT_AREA]}
+    sementes = np.isin(rot, [i for i in range(1, n) if estat[i, cv2.CC_STAT_AREA] >= limite and i not in no_corpo])
+    if not sementes.any():
+        return None
+    meio = _dilatar(sementes, max(2, round(lado / 4))) & _fora_da_faixa(reg, np.median(_borda(reg, m), axis=0), m.silhueta_limiar).view(bool)
+    return _preencher_buracos(_fechar(meio.astype(np.uint8), max(1, round(lado / 8))).astype(np.uint8))
+
+
+def _pele_da_mao(reg, lado):
+    pele = _de_pele(reg)
+    miolo = cv2.erode(pele.view(np.uint8), CRUZ, iterations=max(1, round(lado / 8)), **ZERO).view(bool)
+    n, rot, _ = _rotular(pele)
+    grande = np.zeros(n + 1, bool)
+    grande[rot[miolo]] = True
+    cheia = _dilatar(grande[rot], max(1, round(lado / 14))).astype(np.uint8)
+    return _preencher_buracos(_fechar(cheia, max(1, round(lado / 8))).astype(np.uint8))
+
+
+def _corpo_sem_as_barras(forma, original, barras, margem):
+    x0, _, x1, _ = original
+    corpo = np.zeros(forma, bool)
+    corpo[:, max(0, x0 - margem):max(0, x1 + margem)] = True
+    for a, b, c, d in barras:
+        corpo[max(0, b):max(0, d), 0 if c < (x0 + x1) / 2 else a:max(0, c)] = False
+    return corpo
 
 
 def _estavel(s, anterior, m):
@@ -196,7 +241,7 @@ class Dono:
 
     def __init__(self, pd, ref, zoom, apagar=((), ())):
         placa, caixa = ref
-        self.so_a_silhueta, self.ultima, self.original = False, None, None
+        self.so_a_silhueta, self.ultima, self.original, self.com_mao = False, None, None, False
         self.m, q = pd.mapa, pd.quadro
         self.sem_ui, self.sem_aviso = apagar
         self.r = rx0, ry0, rx1, ry1 = regiao(caixa, self.m.alcance, q)
@@ -209,13 +254,32 @@ class Dono:
             self.tamanho = (round((rx1 - rx0) * zx), round((ry1 - ry0) * zy))
             self.onde = (round(X0 - (caixa[0] - rx0) * zx), round(Y1 - (caixa[3] - ry0) * zy))
 
+    def _na_caixa(self, c):
+        x, y = self.caixa[:2]
+        return [c[0] - x, c[1] - y, c[2] - x, c[3] - y]
+
+    def _com_as_maos(self, s, rec):
+        if s is None or not getattr(self.m, "silhueta_mao", 0):
+            return s
+        x0, y0, x1, y1 = self.caixa
+        reg, lado = rec[y0:y1, x0:x1], round(math.sqrt(self.m.silhueta_mao))
+        maos = maos_soltas(reg, s, self.m, self.com_mao)
+        self.com_mao = maos is not None
+        s = s if maos is None else s | maos
+        if not self.original:
+            return s
+        rx, ry = self.r[:2]
+        barras = [self._na_caixa([a - rx, b - ry, c - rx, d - ry]) for a, b, c, d in getattr(self.m, "sem_aviso", ())]
+        margem = getattr(self.m, "silhueta_margem", 0) or lado * 3 // 2
+        return s & (_corpo_sem_as_barras(s.shape, self._na_caixa(self.original), barras, margem) | _pele_da_mao(reg, lado))
+
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r
         rec, _ = tirar_cursor(quadro[ry0:ry1, rx0:rx1], self.m.fundo, self.m.cursor)
         im = Image.fromarray(rec)
         if self.so_a_silhueta:
             s = _estavel(silhueta(rec, self.caixa, self.m, self.original), self.ultima, self.m)
-            masc, self.ultima = _mascara_cheia(s, rec, self.caixa, self.m), s
+            masc, self.ultima = _mascara_cheia(self._com_as_maos(s, rec), rec, self.caixa, self.m), s
         else:
             masc = mascara(rec, (self.placa, self.caixa), self.m, (self.sem_ui, self.sem_aviso, self.r[:2]))
         if not self.tamanho:

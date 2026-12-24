@@ -24,7 +24,7 @@ SEM_CURSOR = 256
 TAMANHO = (1920, 1080)
 DE_709_PARA_601 = np.array([[0.9136, 0.0785, 0.0079], [-0.105, 1.1722, -0.0671], [0.0096, 0.0322, 0.9582]], dtype=np.float32)
 NO_FIM = ",format=yuv420p[v]"
-LADOS = ("alcance_do_cabelo", "alcance_da_mao", "abrir", "engordar", "silhueta_fecho", "silhueta_folga_cima", "silhueta_folga_lado")
+LADOS = ("alcance_do_cabelo", "alcance_da_mao", "abrir", "engordar", "silhueta_fecho", "silhueta_folga_cima", "silhueta_folga_lado", "silhueta_margem")
 
 
 def vale(P):
@@ -120,6 +120,7 @@ def _padrao_leve(P):
         setattr(m, nome, max(1, round(_lado(P, getattr(m, nome)))) if getattr(m, nome) else 0)
     m.alcance = [par(_lado(P, v)) for v in m.alcance]
     m.area_minima, m.pena = round(_lado(P, _lado(P, m.area_minima))), _lado(P, m.pena)
+    m.silhueta_mao = round(_lado(P, _lado(P, getattr(m, "silhueta_mao", 0))))
     m.sem_aviso = [_caixa(P, c) for c in m.sem_aviso]
     m.cursor.claro = SEM_CURSOR
     m.fundo = _cor_leve(m.fundo)

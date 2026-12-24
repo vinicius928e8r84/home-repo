@@ -143,5 +143,126 @@ class SilhuetaDoDono(unittest.TestCase):
         self.assertTrue(bool(s[115 - folga[1], 40 - folga[0]]))
 
 
+def _com_mao(cor=(200, 140, 110), lado=60):
+    import numpy as np
+    rec = np.full((260, 460, 3), 11, np.uint8)
+    rec[90:220, 60:200] = 120
+    rec[150:150 + lado, 300:300 + lado] = cor
+    return rec
+
+
+@exige_numpy
+class MaoSolta(unittest.TestCase):
+    def _mascara(self, rec, mao, d=None):
+        from scripts.video.montar import dono
+        import numpy as np
+        m = _m(silhueta=True, silhueta_mao=mao, fundo=(12, 12, 12), alcance=(20, 20), cursor=None)
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=460, altura=260))
+        d = d or dono.Dono(pd, (rec, [20, 40, 420, 230]), 1.0).sobre_mapa(True, [60, 90, 200, 220])
+        with unittest.mock.patch.object(dono, "tirar_cursor", side_effect=lambda q, f, c: (q, [])):
+            _, masc, onde = d.camada(rec)
+        a = np.zeros((260, 460), np.uint8)
+        a[onde[1]:onde[1] + masc.height, onde[0]:onde[0] + masc.width] = np.asarray(masc)
+        return a, d
+
+    def test_a_mao_solta_fica_e_sem_o_campo_some(self):
+        com, _ = self._mascara(_com_mao(), 1500)
+        sem, _ = self._mascara(_com_mao(), 0)
+        self.assertGreater(int(com[180, 330]), 250)
+        self.assertEqual(int(sem[180, 330]), 0)
+        self.assertTrue(bool((com[:, :250] == sem[:, :250]).all()))
+
+    def test_mao_que_encosta_no_corpo_fica_inteira_com_a_silhueta_recusada(self):
+        sem_mao = _com_mao(lado=0)
+        encostada = sem_mao.copy()
+        encostada[120:220, 190:290] = (200, 140, 110)
+        _, d = self._mascara(sem_mao, 1500)
+        antes = d.ultima
+        com, d = self._mascara(encostada, 1500, d)
+        self.assertIs(d.ultima, antes)
+        self.assertGreater(int(com[130:210, 195:280].min()), 250)
+
+    def test_barra_da_esquerda_apaga_ate_a_borda_e_a_da_direita_so_o_retangulo(self):
+        from scripts.video.montar import dono
+        corpo = dono._corpo_sem_as_barras((100, 300), [100, 0, 200, 100], [[70, 10, 90, 30], [210, 50, 230, 70]], 60)
+        self.assertFalse(bool(corpo[20, 40:90].any()))
+        self.assertTrue(bool(corpo[20, 90:260].all()))
+        self.assertFalse(bool(corpo[60, 210:230].any()))
+        self.assertTrue(bool(corpo[60, 40:210].all() and corpo[60, 230:260].all()))
+
+    def test_campo_zerado_nao_entra_na_chave_do_clipe(self):
+        from scripts.video.montar import compor
+        P = SimpleNamespace(pd=SimpleNamespace(mapa=SimpleNamespace(silhueta=True, silhueta_mao=0, silhueta_margem=0)))
+        self.assertEqual(set(compor._campos_do_mapa(P, {"dono": [0, 0, 1, 1]})), {"silhueta"})
+        P.pd.mapa.silhueta_mao, P.pd.mapa.silhueta_margem = 3000, 120
+        campos = compor._campos_do_mapa(P, {"dono": [0, 0, 1, 1]})
+        self.assertEqual((campos["silhueta_mao"], campos["silhueta_margem"]), (3000, 120))
+
+    def _ombro(self, **campos):
+        from scripts.video.montar import dono
+        rec = _com_mao(lado=0)
+        rec[150:220, 200:310] = 40
+        m = _m(silhueta=True, silhueta_mao=1500, fundo=(12, 12, 12), alcance=(20, 20), cursor=None, **campos)
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=460, altura=260))
+        d = dono.Dono(pd, (rec, [20, 40, 420, 230]), 1.0).sobre_mapa(True, [60, 90, 200, 220])
+        return self._mascara(rec, 1500, d)[0][160:210, 205:300]
+
+    def test_ombro_largo_fica_inteiro_com_a_margem_e_sai_cortado_sem_ela(self):
+        self.assertGreater(int(self._ombro(silhueta_margem=120).min()), 250)
+        self.assertEqual(int(self._ombro()[:, -20:].max()), 0)
+        self.assertTrue(bool((self._ombro() == self._ombro(silhueta_margem=0)).all()))
+
+    def test_a_parte_desliga_a_caixa_do_selo_e_o_ombro_fica_inteiro(self):
+        from scripts.video.montar import padrao
+        selo = [[240, 185, 460, 260]]
+        self.assertEqual(int(self._ombro(silhueta_margem=120, sem_aviso=selo)[40:, 50:].max()), 0)
+        desligado = padrao.carregar({"mapa": {"sem_aviso": []}}).mapa.sem_aviso
+        self.assertEqual(list(desligado), [])
+        self.assertGreater(int(self._ombro(silhueta_margem=120, sem_aviso=desligado).min()), 250)
+
+    def test_bloco_cinza_do_tamanho_da_mao_nao_volta(self):
+        com, _ = self._mascara(_com_mao(cor=(180, 180, 180)), 1500)
+        self.assertEqual(int(com[180, 330]), 0)
+
+    def test_traco_fino_com_cor_de_pele_nao_volta(self):
+        rec = _com_mao(lado=0)
+        rec[150:156, 230:400] = (220, 140, 60)
+        com, _ = self._mascara(rec, 1500)
+        self.assertEqual(int(com[153, 330]), 0)
+
+    def test_barra_cinza_encostada_na_mao_nao_entra(self):
+        rec = _com_mao()
+        rec[150:210, 200:300] = (200, 140, 110)
+        rec[190:205, 360:410] = 60
+        com, _ = self._mascara(rec, 1500)
+        self.assertGreater(int(com[180, 330]), 250)
+        self.assertEqual(int(com[197, 390]), 0)
+
+    def test_ombro_na_margem_do_corpo_continua(self):
+        rec = _com_mao(lado=0)
+        rec[150:220, 200:240] = 40
+        com, _ = self._mascara(rec, 1500)
+        self.assertGreater(int(com[190, 230]), 250)
+
+    def test_barra_dentro_da_caixa_do_dono_sai_pelo_retangulo_do_aviso(self):
+        from scripts.video.montar import dono
+        rec = _com_mao(lado=0)
+        rec[190:210, 40:64] = 60
+        m = _m(silhueta=True, silhueta_mao=1500, fundo=(12, 12, 12), alcance=(20, 20), cursor=None, sem_aviso=[[30, 185, 60, 220]])
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=460, altura=260))
+        d = dono.Dono(pd, (rec, [20, 40, 420, 230]), 1.0).sobre_mapa(True, [35, 90, 200, 220])
+        self.assertEqual(int(self._mascara(rec, 1500, d)[0][200, 50]), 0)
+        m.sem_aviso = []
+        self.assertGreater(int(self._mascara(rec, 1500, d)[0][200, 50]), 250)
+
+    def test_mao_que_ja_estava_na_tela_so_sai_quando_fica_bem_menor(self):
+        pequena = _com_mao(lado=36)
+        nova, _ = self._mascara(pequena, 1500)
+        _, d = self._mascara(_com_mao(), 1500)
+        segue, _ = self._mascara(pequena, 1500, d)
+        self.assertEqual(int(nova[168, 318]), 0)
+        self.assertGreater(int(segue[168, 318]), 250)
+
+
 if __name__ == "__main__":
     unittest.main()
