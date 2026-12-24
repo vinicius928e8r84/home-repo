@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 
@@ -11,16 +12,29 @@ MUDOU = 18
 TINTA = 30
 PIXELS_QUE_MUDARAM = 12
 CADA_S = 1.0
+FALTA_S = 1.5
+
+
+def duracao(video):
+    lida = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video], capture_output=True, text=True).stdout.strip()
+    try:
+        return float(lida)
+    except ValueError:
+        raise SystemExit("a gravação não diz quanto dura; ela pode estar incompleta") from None
 
 
 def quadros(video):
-    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-i", video, "-an", "-vf", f"fps=1/{CADA_S:g}:round=down,scale={LARGURA}:{ALTURA}", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"]
-    processo = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    total, lidos, pai = duracao(video), 0, os.getppid()
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-threads", "2", "-i", video, "-an", "-vf", f"fps=1/{CADA_S:g}:round=down,scale={LARGURA}:{ALTURA}", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"]
     tamanho = LARGURA * ALTURA * 3
-    while len(lido := processo.stdout.read(tamanho)) == tamanho:
-        yield np.frombuffer(lido, np.uint8).reshape(ALTURA, LARGURA, 3)
-    if processo.wait():
-        raise SystemExit(f"o ffmpeg não leu {video} inteiro")
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as processo:
+        while len(lido := processo.stdout.read(tamanho)) == tamanho:
+            if os.getppid() != pai:
+                raise SystemExit("quem pediu a leitura parou")
+            lidos += 1
+            yield np.frombuffer(lido, np.uint8).reshape(ALTURA, LARGURA, 3)
+    if processo.returncode or not lidos or lidos * CADA_S + FALTA_S < total:
+        raise SystemExit(f"só li {lidos * CADA_S:.0f} de {total:.0f} s; a gravação pode estar cortada ou estragada")
 
 
 def regioes_que_mudaram(mudou):

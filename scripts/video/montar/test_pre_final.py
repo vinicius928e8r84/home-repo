@@ -2,11 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video.montar import comando, pre_voo
 from scripts.video.montar.exige_numpy import exige_numpy
 from scripts.video.montar.test_aceleracao import _P
+from scripts.video.tela import nome as nome_na_tela
 
 
 @exige_numpy
@@ -61,3 +63,23 @@ class PreFinal(unittest.TestCase):
             self.assertIn("200", avisos["número sem destaque"][0])
             self.assertIn("1.50", avisos["aceleração"][0])
             self.assertEqual(avisos["som não medido"], ["sem som"])
+
+    def test_mutante_o_montar_procura_o_nome_e_diz_quando_nao_procurou(self):
+        casos = (({"return_value": ["trecho 7"]}, "nome na tela", "trecho 7"),
+                 ({"side_effect": nome_na_tela.SemLeitura("sem a lista")}, "nome na tela não procurado", "sem a lista"))
+        for troca, chave, texto in casos:
+            with mock.patch.object(pre_voo, "avisos_do_som", return_value={}), mock.patch.object(nome_na_tela, "achados_da_parte", **troca), \
+                 mock.patch.object(pre_voo, "dizer") as dizer:
+                pre_voo.pre_final(self.p)
+            self.assertIn(f"({chave}): {texto}", str(dizer.call_args_list))
+            self.assertEqual(json.loads((self.p.trab / "pre-final.json").read_text(encoding="utf-8"))[chave], [texto])
+
+    def test_mutante_o_preparar_le_a_tela_so_das_gravacoes_que_transcreveu(self):
+        from scripts.video.montar import preparar
+
+        nova, antiga = SimpleNamespace(nome="nova"), SimpleNamespace(nome="antiga")
+        p = SimpleNamespace(cfg={}, fontes={"nova": nova, "antiga": antiga}, raiz=self.p.trab)
+        with mock.patch.object(preparar, "_preparar_uma", side_effect=lambda P, f, de: f is nova), mock.patch.object(preparar, "_transcrever"), \
+             mock.patch.object(preparar, "dizer"), mock.patch.object(nome_na_tela, "ler_as_que_chegaram") as leu:
+            preparar.preparar(p)
+        self.assertEqual(leu.call_args.args[0], [nova])

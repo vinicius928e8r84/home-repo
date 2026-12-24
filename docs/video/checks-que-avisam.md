@@ -19,11 +19,15 @@ O grupo `piscada` já nasceu avisando: ele acusa a tela que muda e volta em até
 
 ## Nome na tela
 
-O `preparar` lê o texto da tela de cada gravação que acabou de transcrever, uma vez, e guarda em `trabalho/fontes/<gravação>/texto-na-tela.json`. Antes do render final, o `montar` avisa quando um trecho usado mostra um nome da lista sem o `pintar` cobrir a caixa toda, e diz quais gravações ainda não foram lidas. Gravação antiga: `nome-na-tela <gravação> --pasta <raiz>/trabalho/fontes`.
+O `preparar` lê o texto da tela de cada gravação que acabou de transcrever, uma vez, e guarda em `trabalho/fontes/<gravação>/texto-na-tela.json`, com permissão 600, porque ali fica todo o texto da tela. Gravação trocada, cortada ou estragada não vale como lida. Antes do render final, o `montar` avisa quando um trecho usado, com 1 segundo de sobra de cada lado, mostra um nome da lista sem cobertura, e diz quais gravações ainda não foram lidas.
 
-A lista fica fora do repositório, em `~/.config/video/nomes-na-tela.json` (ou no caminho de `VIDEO_NOMES_NA_TELA`): `{"nomes": ["..."], "python": "o Python com rapidocr_onnxruntime e cv2"}`. O aviso nunca repete o nome.
+O `pintar` só vale como cobertura onde o `montar` pinta: em tela de zoom `dono`, com a caixa toda dentro da área pintada e fora do recorte do dono. Em tela `quadro` ou `nenhum` ele não pinta nada: não use o trecho.
 
-O que ele não vê: texto que fica menos de 1 segundo na tela, nome que a leitura errou por outra letra que não `l`, `1`, `|`, `!` ou `0`, e imagem posta por cima (`coberturas`, motion), mesmo feita a partir de uma gravação. Foi assim que o nome passou no vídeo inteiro v2. Para esse caso, rode `nome-na-tela` na gravação de onde a imagem saiu.
+Gravação antiga ou com a transcrição reaproveitada (`palavras_de`) o `preparar` não lê: `python3 scripts/crew.py pesado -- python -m scripts.video nome-na-tela <gravação> --pasta <raiz>/trabalho/fontes`. A leitura leva mais ou menos a duração da gravação e para depois de 2 horas.
+
+A lista fica fora do repositório, em `~/.config/video/nomes-na-tela.json` (ou no caminho de `VIDEO_NOMES_NA_TELA`): `{"nomes": ["..."], "python": "o Python com rapidocr_onnxruntime e cv2"}`. O aviso nunca repete o nome, e o erro não mostra caminho de arquivo, que pode conter o nome.
+
+O que ele não vê: texto que fica menos de 1 segundo na tela, estrago na gravação que custe até 1,5 segundo de imagem, nome que a leitura errou por outra letra que não `l`, `1`, `|`, `!` ou `0`, e imagem posta por cima (`coberturas`, motion), mesmo feita a partir de uma gravação. Foi assim que o nome passou no vídeo inteiro v2. Para esse caso, rode `nome-na-tela` na gravação de onde a imagem saiu.
 
 ## Entradas da parte
 

@@ -1,6 +1,12 @@
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 
 @unittest.skipUnless(importlib.util.find_spec("cv2") and importlib.util.find_spec("numpy"), "sem cv2 ou numpy")
@@ -70,3 +76,35 @@ class Ler(unittest.TestCase):
         outro[5:15, 10:60:6] = 255
         lidos = [leitor(q, lambda c: False)[0][0] for q in (um, outro, um)]
         self.assertEqual((lidos, len(pedidos)), (["n1", "n2", "n1"], 2))
+
+    def test_mudanca_fraca_na_tela_tambem_e_lida(self):
+        self.ler.ler([self.tela(), self.tela((300, 300, 100)), self.tela((300, 300, 130))], self.leitor)
+        self.assertEqual(len(self.vistas), 3)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "sem ffmpeg")
+    def test_mutante_gravacao_cortada_ou_curta_demais_nao_vale_como_lida(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            inteiro, cortado, curto = (Path(pasta) / n for n in ("inteiro.mkv", "cortado.mkv", "curto.mkv"))
+            furado = Path(pasta) / "furado.mkv"
+            for arq, dura in ((inteiro, "8.5"), (curto, "0.4")):
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc=s=320x180:r=10:d={dura}", "-g", "10", str(arq)], check=True)
+            dados = inteiro.read_bytes()
+            cortado.write_bytes(dados[:len(dados) // 2])
+            furado.write_bytes(dados[:len(dados) * 2 // 5] + bytes(len(dados) // 5) + dados[len(dados) * 3 // 5:])
+            self.assertGreaterEqual(len(list(self.ler.quadros(str(inteiro)))), 8)
+            for ruim in (cortado, curto, furado):
+                with self.assertRaisesRegex(SystemExit, "cortada"):
+                    list(self.ler.quadros(str(ruim)))
+            with mock.patch.object(os, "getppid", side_effect=[1, 2]), self.assertRaisesRegex(SystemExit, "parou"):
+                list(self.ler.quadros(str(inteiro)))
+
+    def test_mutante_leitura_que_termina_em_erro_nao_vale_nem_com_todos_os_quadros(self):
+        abrir, tamanho = subprocess.Popen, self.ler.LARGURA * self.ler.ALTURA * 3
+        for saida, vale in ((0, True), (1, False)):
+            falso = lambda *_, saida=saida, **extra: abrir(["sh", "-c", f"head -c {tamanho} /dev/zero; exit {saida}"], **extra)
+            with mock.patch.object(self.ler, "duracao", return_value=1.0), mock.patch.object(self.ler.subprocess, "Popen", falso):
+                if vale:
+                    self.assertEqual(len(list(self.ler.quadros("v.mkv"))), 1)
+                else:
+                    with self.assertRaisesRegex(SystemExit, "estragada"):
+                        list(self.ler.quadros("v.mkv"))

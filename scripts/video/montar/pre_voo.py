@@ -64,7 +64,7 @@ def pre_final(P):
     try:
         avisos["nome na tela"] = nome_na_tela.achados_da_parte(P)
     except Exception as erro:
-        avisos["nome na tela não procurado"] = [str(erro)]
+        avisos["nome na tela não procurado"] = [nome_na_tela.motivo(erro)]
     for nome, lista in avisos.items():
         for item in lista:
             dizer(f"aviso pré-final ({nome}): {item}")
