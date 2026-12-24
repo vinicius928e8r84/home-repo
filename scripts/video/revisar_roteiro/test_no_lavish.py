@@ -136,6 +136,18 @@ class NoLavish(unittest.TestCase):
         self.assertEqual(dados["notas"][39]["texto"], "comentário 39 " + "ç" * 400)
         self.assertEqual(dados["notas"][0]["frases"], ["Look at this kettle.", "It whistles when the water is ready."])
 
+    def test_depois_do_poll_as_notas_saem_da_saida_dele(self):
+        _, quadro = self.abrir()
+        self.anotar(quadro, "nota", 'com "aspas", vírgula e \\barra')
+        quadro.click("#enviar")
+        self.esperar_no_lavish()
+        saida = subprocess.run([*LAVISH, "poll", str(self.html)], env=self.env, capture_output=True, text=True, timeout=ESPERA_S, check=False).stdout
+        with self.assertRaisesRegex(entregue.ErroDeRoteiro, "não tem notas"):
+            entregue.do_lavish(self.html, self.roteiro.name)
+        dados = json.loads(entregue.guardar(self.roteiro, saida).read_text(encoding="utf-8"))
+        self.assertTrue(self.roteiro.with_name("notas-chaleira.md").read_text(encoding="utf-8").startswith("# Notas do dono"))
+        self.assertEqual(dados["notas"][0]["texto"], 'com "aspas", vírgula e \\barra')
+
     def esperar_no_lavish(self):
         for _ in range(40):
             try:
@@ -204,7 +216,7 @@ class NoLavish(unittest.TestCase):
         nota = {"n": 1, "tipo": "ia", "cena": "the-kettle", "titulo": "The kettle", "trecho": "It whistles", "texto": "", "pedacos": [{"texto": "It whistles"}]}
         notas.write_text(json.dumps({"notas": [nota], "aprovadas": ["the-timer"]}), encoding="utf-8")
         feitos.write_text(json.dumps({"1": "Troquei a frase."}), encoding="utf-8")
-        self.gerar(antes=antes, notas=notas, feitos=feitos)
+        self.gerar(antes=antes, resposta=(notas, feitos))
         pagina, quadro = self.abrir()
         self.assertIn("Troquei a frase.", quadro.inner_text("#cena-the-kettle .pedidos"))
         self.assertEqual(quadro.inner_text("#cena-the-kettle .velha"), "It whistles when the water is ready.")

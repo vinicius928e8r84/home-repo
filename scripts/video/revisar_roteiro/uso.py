@@ -18,7 +18,7 @@ def construir_parser():
     p.add_argument("--escolhidos", help="JSON {\"trechos\": [{\"nome\": ..., \"frases\": [...]}]} com os trechos que o dono já escolheu; reprova se algum não estiver igual no roteiro")
     p.add_argument("--pasta", help="onde escrever a página, ou onde ela está para o --guardar (padrão: .lavish/revisar-<nome>/)")
     p.add_argument("--guardar", action="store_true", help="não gera página: grava as notas que o dono mandou em notas-<roteiro>.json e .md, ao lado do roteiro")
-    p.add_argument("--guardar-de", help="como --guardar, mas lê o texto das notas deste arquivo ('-' é a entrada padrão)")
+    p.add_argument("--guardar-de", help="como --guardar, mas lê as notas deste arquivo ('-' é a entrada padrão): o texto copiado da página ou a saída do lavish-axi poll, que tira as notas do estado do Lavish")
     p.add_argument("--sem-abrir", action="store_true", help="só escreve a página; não liga o guarda-notas nem chama o lavish-axi")
     return p
 
@@ -63,7 +63,7 @@ def main(argv):
         if args.guardar or args.guardar_de:
             sys.stdout.write(f"notas guardadas em {guardar(args)}\n")
             return 0
-        dados = gerar.montar(args.roteiro, args.antes, args.notas, args.feitos, args.escolhidos)
+        dados = gerar.montar(args.roteiro, args.antes, (args.notas, args.feitos), args.escolhidos)
         html = gerar.escrever(pasta_de(args), dados)
     except (ErroDeRoteiro, OSError) as erro:
         sys.stderr.write(f"revisar-roteiro: {erro}\n")

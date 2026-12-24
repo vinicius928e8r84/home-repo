@@ -19,7 +19,6 @@ body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.5 
 button { font: inherit; color: inherit; background: var(--papel); border: 1px solid var(--linha); border-radius: 8px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
 button:hover { border-color: var(--acento); }
 button.principal { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 600; }
-button:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 textarea { font: inherit; color: inherit; background: var(--papel); border: 1px solid var(--linha); border-radius: 8px; padding: 8px 10px; width: 100%; resize: none; }
 code { font-family: ui-monospace, monospace; font-size: .88em; }

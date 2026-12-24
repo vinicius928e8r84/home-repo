@@ -100,9 +100,9 @@ class Entregue(unittest.TestCase):
 
     def test_guarda_ao_lado_do_roteiro_e_recusa_o_de_outro(self):
         with tempfile.TemporaryDirectory() as pasta:
-            alvo = entregue.guardar(Path(pasta) / "chaleira.md", envio(pacote(total=1, notas=[nota(1, "x")])))
+            alvo = entregue.guardar(Path(pasta) / "chaleira.md", "Instrução ao agente.\n\n" + envio(pacote(total=1, notas=[nota(1, "x")])))
             self.assertEqual(json.loads(alvo.read_text())["total"], 1)
-            self.assertNotIn("```", alvo.with_suffix(".md").read_text())
+            self.assertEqual(alvo.with_suffix(".md").read_text(), "# Notas do dono\n")
             with self.assertRaisesRegex(ErroDeRoteiro, "chaleira"):
                 entregue.guardar(Path(pasta) / "outro.md", envio(pacote()))
 

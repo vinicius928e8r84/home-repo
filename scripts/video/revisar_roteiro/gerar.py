@@ -25,7 +25,8 @@ def abrir_json(caminho, o_que):
         raise ErroDeRoteiro(f"não li {o_que} em {caminho}: {erro}") from erro
 
 
-def montar(roteiro, antes=None, notas=None, feitos=None, escolhidos=None):
+def montar(roteiro, antes=None, resposta=(None, None), escolhidos=None):
+    notas, feitos = resposta
     if (notas or feitos) and not antes:
         raise ErroDeRoteiro("--notas e --feitos são da rodada seguinte: passe também --antes, o roteiro que recebeu as notas")
     novo = ler.ler(roteiro)

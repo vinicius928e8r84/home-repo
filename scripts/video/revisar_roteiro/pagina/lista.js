@@ -90,7 +90,6 @@ function pintarMarcas(notas) {
 }
 
 function atualizarEnvio() {
-  R.el('enviar').disabled = !R.notas.pendente();
   R.el('enviar').textContent = R.notas.pendente() || !R.notas.estado().enviado ? 'Enviar' : 'Enviado';
 }
 
