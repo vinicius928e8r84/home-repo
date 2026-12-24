@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 PRAZO_H = 4
+PYTHON = "/home/factory/video-venv/bin/python"
 DE_OUTRA_RODADA = "conferir-experimentais.json"
 
 
@@ -13,7 +14,7 @@ def conferido(pasta, video, feito):
 
 
 def comando(pedido):
-    conferir = [f"{pedido['raiz']}/venv/bin/python", "-m", "scripts.video", "conferir", pedido["video"], "--parte", pedido["parte"],
+    conferir = [PYTHON, "-m", "scripts.video", "conferir", pedido["video"], "--parte", pedido["parte"],
                 "--raiz", pedido["raiz"], "--saida", f"{pedido['pasta']}/conferir.json"]
     return f"cd {shlex.quote(pedido['repo'])} && python3 scripts/crew.py pesado -- {shlex.join(conferir)}"
 

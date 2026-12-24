@@ -45,6 +45,7 @@ class SemConferir(unittest.TestCase):
         comando = sem_conferir.atrasados(self.raiz, 5 * HORA)[0][0]["comando"]
         self.assertTrue(comando.startswith("cd /repo && python3 scripts/crew.py pesado -- "))
         palavras = shlex.split(comando)
+        self.assertEqual(palavras[palavras.index("--") + 1], "/home/factory/video-venv/bin/python", "é o ambiente que tem todos os pacotes do conferir")
         analise = argparse.ArgumentParser()
         uso.adicionar(analise.add_subparsers())
         args = analise.parse_args(palavras[palavras.index("conferir"):])
