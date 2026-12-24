@@ -8,6 +8,7 @@ from scripts.video.revisar.entrada import ErroDeRevisao
 
 PAGINA = Path(__file__).resolve().parent / "pagina"
 MODELO = "index.html"
+CHEIA = "cheia.html"
 VIDEO = "video"
 ANTES = "antes"
 MARCA_DOS_DADOS = "__DADOS__"
@@ -83,5 +84,6 @@ def escrever(pasta, dados, video, antes=None):
     for peca in sorted(PAGINA.iterdir()):
         if peca.name != MODELO and peca.is_file():
             shutil.copyfile(peca, pasta / peca.name)
-    (pasta / MODELO).write_text(pagina(dados), encoding="utf-8")
+    for nome in (MODELO, CHEIA):
+        (pasta / nome).write_text(pagina(dados), encoding="utf-8")
     return pasta / MODELO, feitos
