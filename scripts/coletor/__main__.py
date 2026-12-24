@@ -1,6 +1,7 @@
 import argparse
 import json
 import re
+import subprocess
 import sys
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -8,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from scripts.coletor import (
+    audio,
     dia,
     filtro,
     github,
@@ -15,6 +17,7 @@ from scripts.coletor import (
     ia,
     lavish,
     pessoa,
+    saida,
     segredo,
     whatsapp_entrada,
     whatsapp_lista,
@@ -26,6 +29,12 @@ from scripts.coletor import (
 CASA = Path.home()
 SESSOES = CASA / ".local/share/crew/pi-agent/sessions"
 REPO_DA_CONVERSA = "-home-repo--"
+REPO = Path(__file__).resolve().parents[2]
+CREW = CASA / "home-repo/scripts/crew.py"
+PYTHON_DA_VOZ = CASA / "video-venv/bin/python"
+LIGADA = "rotina-ligada"
+COMO_LIGAR = f"""a rotina diária vem desligada. Para ligar: crie o arquivo {LIGADA} na pasta privada e agende, uma vez por dia:
+XDG_RUNTIME_DIR=/run/user/$(id -u) {PYTHON_DA_VOZ} -m scripts.coletor --rotina   (a partir de {CASA}/home-repo)"""
 ESTADOS_DO_LAVISH = (
     CASA / ".lavish-axi/state.json",
     CASA / "home-repo/state/crew/_mesa/lavish/state.json",
@@ -153,9 +162,11 @@ def _tirar_dias_que_sairam(pasta, dias):
 
 def _da_lista(pasta):
     lista = whatsapp_lista.Lista(pasta / "conversas.txt")
-    brutos = [registro for fonte in FONTES for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
+    brutos = [registro for fonte in (*FONTES, audio.BRUTO) for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
     for aviso in lista.avisos(brutos):
         print(f"whatsapp: {aviso}")
+    apagados = {registro["id"] for registro in guarda.ler(pasta / "bruto" / x_leitura.APAGADOS)}
+    brutos = [registro for registro in brutos if registro["id"] not in apagados]
     return list(lista.decidir(brutos)), not lista.linhas_ruins
 
 
@@ -164,6 +175,10 @@ def montar(pasta):
     fuso = next((ZoneInfo(linha.strip()) for linha in _linhas(pasta / "fuso.txt") if linha.strip()), None)
     brutos, lista_certa = _da_lista(pasta)
     dias = dia.por_dia(whatsapp_lista.com_os_vizinhos(dia.filtrar(brutos, trocar, fuso)))
+    abertos = [registro for registros in dias.values() for registro in dia.separar(registros)[0]]
+    proibidos = saida.usuarios_do_pc(brutos) | set(_linhas(pasta / saida.PROIBIDOS))
+    passam, retidos = saida.do_dono(abertos, proibidos)
+    saida.revisar(pasta, passam)
     for data, registros in dias.items():
         abertos, intimos = dia.separar(registros)
         linhas = "".join(json.dumps(registro, ensure_ascii=False) + "\n" for registro in abertos)
@@ -176,7 +191,57 @@ def montar(pasta):
     guarda.trocar(pasta / "catalogo.jsonl", linhas)
     _tirar_dias_que_sairam(pasta, dias)
     print(f"{len(dias)} dias montados")
-    return lista_certa
+    return lista_certa, passam, retidos
+
+
+def transcrever(pasta):
+    if next(audio.pendentes(pasta), None) is None:
+        return True
+    comando = [sys.executable, str(CREW), "pesado", "--"]
+    comando += [str(PYTHON_DA_VOZ), "-m", "scripts.coletor.audio", str(pasta.resolve())]
+    while (codigo := subprocess.run(comando, cwd=REPO, check=False).returncode) == audio.SOBRAM:
+        pass
+    return codigo == 0
+
+
+def _transcrever_sem_derrubar(pasta):
+    try:
+        inteira = transcrever(pasta)
+    except Exception as erro:
+        print(_aviso("audios", erro))
+        return False
+    if not inteira:
+        print("audios: falhou, o que faltou fica para a próxima rodada")
+    return inteira
+
+
+def _avisar_o_chief(falhas):
+    texto = f"coletor: a rotina diária falhou em {', '.join(falhas)}; o resto foi coletado. Detalhe na saída dela."
+    subprocess.run([sys.executable, str(CREW), "tell", "chief", texto], check=False, timeout=60)
+
+
+def rodar(opcoes):
+    pasta, hoje = opcoes.pasta, date.today()
+    if opcoes.limpar:
+        limpar(pasta)
+    if opcoes.liberar_x:
+        liberar_x(pasta)
+    falhas = coletar(pasta, opcoes.desde)
+    if (opcoes.audios or opcoes.rotina) and not _transcrever_sem_derrubar(pasta):
+        falhas.append("audios")
+    if opcoes.apagar_audio:
+        print(f"audios: {audio.apagar(pasta)} já transcritos, apagados")
+    lista_certa, passam, retidos = montar(pasta)
+    if not lista_certa:
+        falhas.append("conversas.txt")
+    if opcoes.apagar_exportacao:
+        print(f"whatsapp: {whatsapp_entrada.apagar_guardadas(pasta)} exportações já guardadas, apagadas")
+    if opcoes.rotina:
+        novos, fora = saida.escrever(pasta, hoje, passam, retidos, falhas)
+        print(f"saida: {novos} itens novos em {saida.arquivo(pasta, hoje)}, {fora} deixados de fora na dúvida")
+        if falhas:
+            _avisar_o_chief(falhas)
+    return 1 if falhas else 0
 
 
 def main(argumentos=None):
@@ -188,17 +253,18 @@ def main(argumentos=None):
     analisador.add_argument(
         "--apagar-exportacao", action="store_true", help="apaga de entrada/whatsapp o que já está inteiro no bruto"
     )
+    analisador.add_argument("--audios", action="store_true", help="transcreve os áudios novos das conversas da lista")
+    analisador.add_argument("--apagar-audio", action="store_true", help="tira do pacote o áudio já transcrito")
+    analisador.add_argument("--rotina", action="store_true", help="a rodada do dia; só roda se estiver ligada")
     opcoes = analisador.parse_args(argumentos)
     with guarda.tranca(opcoes.pasta):
-        if opcoes.limpar:
-            limpar(opcoes.pasta)
-        if opcoes.liberar_x:
-            liberar_x(opcoes.pasta)
-        falhas = coletar(opcoes.pasta, opcoes.desde)
-        lista_certa = montar(opcoes.pasta)
-        if opcoes.apagar_exportacao:
-            print(f"whatsapp: {whatsapp_entrada.apagar_guardadas(opcoes.pasta)} exportações já guardadas, apagadas")
-    return 1 if falhas or not lista_certa else 0
+        if opcoes.rotina and not (opcoes.pasta / LIGADA).exists():
+            print(COMO_LIGAR)
+            return 0
+        if opcoes.rotina and saida.arquivo(opcoes.pasta, date.today()).exists():
+            print("a rotina de hoje já rodou")
+            return 0
+        return rodar(opcoes)
 
 
 if __name__ == "__main__":
