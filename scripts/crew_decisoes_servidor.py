@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import sys
 import threading
 import time
 import urllib.parse
@@ -115,7 +116,7 @@ def girar():
         try:
             crew.module("crew_decisoes").rodada()
         except Exception as e:
-            print(json.dumps(dict(ok=False, step="decisoes", error="%s: %s" % (type(e).__name__, getattr(e, "error", e))), ensure_ascii=False), flush=True)
+            sys.stderr.write(json.dumps(dict(ok=False, step="decisoes", error="%s: %s" % (type(e).__name__, getattr(e, "error", e))), ensure_ascii=False) + "\n")
         time.sleep(VOLTA_S)
 
 

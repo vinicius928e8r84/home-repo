@@ -141,18 +141,22 @@ function tocar(botao, d, o) {
   responder({ opcao: o.nome, confirmado }, o.nome).finally(() => botao.classList.remove("tocada"));
 }
 
+function rotulo(o, motivo) {
+  const letra = criar("span", "", "rotulo");
+  if (o.valor) letra.append(criar("b", o.valor, "valor"));
+  if (o.nota) letra.append(criar("span", o.nota, "nota"));
+  letra.append(criar("strong", o.nome, "nome"));
+  if (motivo) letra.append(criar("span", motivo, "motivo"));
+  return letra;
+}
+
 function botaoDaOpcao(d, o, i) {
   const recomendada = o.nome === d.recomendada;
   const botao = criar("button", "", "opcao" + (recomendada ? " recomendada" : ""));
   botao.type = "button";
   botao.dataset.tecla = String(i + 1);
   if (o.imagem) botao.append(foto(o.imagem, ""));
-  const letra = criar("span", "", "rotulo");
-  if (o.valor) letra.append(criar("b", o.valor, "valor"));
-  if (o.nota) letra.append(criar("span", o.nota, "nota"));
-  letra.append(criar("strong", o.nome, "nome"));
-  if (recomendada && d.motivo) letra.append(criar("span", d.motivo, "motivo"));
-  botao.append(letra, criar("kbd", String(i + 1)));
+  botao.append(rotulo(o, recomendada && d.motivo), criar("kbd", String(i + 1)));
   if (recomendada) botao.append(criar("span", "★ " + (d.motivo || "eu iria nesta"), "selo"));
   botao.addEventListener("click", () => tocar(botao, d, o));
   return botao;
@@ -304,12 +308,19 @@ const TECLAS = {
   Enter: () => alvo("slide").querySelector(".recomendada")?.click(),
 };
 
-function teclar(evento) {
+function naoEhParaMim(evento) {
   const comTecla = evento.ctrlKey || evento.metaKey || evento.altKey || evento.repeat;
-  if (comTecla || alvo("folha").open) return;
-  if (evento.key === "Enter" && evento.target.closest("button, a, summary")) return;
-  const numerada = /^[1-3]$/.test(evento.key) && alvo("slide").querySelector('[data-tecla="' + evento.key + '"]');
-  const fazer = numerada ? () => numerada.click() : TECLAS[evento.key];
+  const noBotao = evento.key === "Enter" && evento.target.closest("button, a, summary");
+  return comTecla || alvo("folha").open || noBotao;
+}
+
+function gestoDa(tecla) {
+  const numerada = /^[1-3]$/.test(tecla) && alvo("slide").querySelector('[data-tecla="' + tecla + '"]');
+  return numerada ? () => numerada.click() : TECLAS[tecla];
+}
+
+function teclar(evento) {
+  const fazer = naoEhParaMim(evento) ? null : gestoDa(evento.key);
   if (!fazer) return;
   evento.preventDefault();
   fazer();
