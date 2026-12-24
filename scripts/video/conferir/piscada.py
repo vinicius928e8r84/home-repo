@@ -11,7 +11,7 @@ TAXA = 30
 
 
 def ler_quadros(video):
-    lim = LIMITES[GRUPO]
+    lim = LIMITES["piscada"]
     largura, altura = lim["largura"], lim["altura"]
     cmd = [*FF, "-i", str(video), "-an", "-vf", f"fps={TAXA},scale={largura}:{altura}", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
     processo = subprocess.Popen(cmd, stdout=subprocess.PIPE)
@@ -29,7 +29,8 @@ def diferenca(a, b):
     return float(np.abs(a - b).mean())
 
 
-def quadros_ate_voltar(janela, lim):
+def quadros_ate_voltar(janela):
+    lim = LIMITES["piscada"]
     antes, novo = janela[0], janela[1]
     if diferenca(antes, novo) <= lim["muda"]:
         return 0
@@ -39,15 +40,15 @@ def quadros_ate_voltar(janela, lim):
     return 0
 
 
-def piscadas(quadros, lim=None):
-    lim = lim or LIMITES[GRUPO]
+def piscadas(quadros):
+    lim = LIMITES["piscada"]
     quadros, janela, i, achadas = iter(quadros), deque(), 1, []
     while True:
         while len(janela) < lim["quadros"] + 2 and (q := next(quadros, None)) is not None:
             janela.append(q)
         if len(janela) < 3:
             return achadas
-        dura = quadros_ate_voltar(janela, lim)
+        dura = quadros_ate_voltar(janela)
         if dura:
             achadas.append((i, dura))
         for _ in range(dura + 1):
@@ -57,4 +58,5 @@ def piscadas(quadros, lim=None):
 
 def conferir_piscada(c):
     achados = [f"{mmss(i / TAXA)}: a tela muda por {n} quadro{'s' if n > 1 else ''} e volta" for i, n in piscadas(ler_quadros(c.video))]
-    c.rel.aviso(GRUPO, NOME, achados, f"nenhuma tela que muda e volta em até {LIMITES[GRUPO]['quadros']} quadros")
+    limite = LIMITES["piscada"]["quadros"]
+    c.rel.aviso(GRUPO, NOME, achados, f"nenhuma tela que muda e volta em até {limite} quadros")
