@@ -224,6 +224,107 @@ class PerguntaAoDonoNaoEnvelhece(PrazosCase):
         self.assertNotIn("D90", vigia.entregar(self.avisos()))
 
 
+class ParadoComRelatorio(PrazosCase):
+    def parado(self, nome="t-cobertura", minutos=65 * 60, estado="idle", relatorio=True):
+        meta = self.add_worker(nome, state=estado, at=utc_minutes_ago(minutos), branch="pi/" + nome)
+        if relatorio:
+            with open(meta["report"], "w", encoding="utf-8") as f:
+                f.write("pronto")
+
+    def gravar_prs(self, *lista):
+        with open(self.crew.module("crew_prs").arquivo(), "w", encoding="utf-8") as f:
+            json.dump(dict(prs={self.crew.read_meta("t-cobertura")["repo"]: list(lista)}), f)
+
+    def test_caso_da_384_parado_ha_65_h_com_pr_aberta_avisa_uma_vez(self):
+        self.parado()
+        self.gravar_prs(dict(number=383, state="OPEN", branch="pi/outra"), dict(number=300, state="MERGED", branch="pi/t-cobertura"),
+                        dict(number=384, state="OPEN", branch="pi/t-cobertura", estado="espera CI"))
+        self.prazos.rodada("w1:p1")
+        self.prazos.rodada("w1:p1")
+        ditos = self.ditos("entregou o relatório")
+        self.assertEqual(len(ditos), 1)
+        self.assertIn("t-cobertura entregou o relatório e está parado há 65 h com a PR #384 aberta: leia", ditos[0])
+        self.assertIn("`crew.py close t-cobertura`", ditos[0])
+
+    def test_avisa_a_partir_de_6_horas_tambem_sem_pr(self):
+        self.parado("t-quase", 5.9 * 60)
+        self.parado("t-passou", 6.1 * 60)
+        self.rodada()
+        self.assertEqual(self.ditos("t-quase entregou"), [])
+        self.assertIn("t-passou entregou o relatório e está parado há 6 h: leia", self.ditos("entregou o relatório")[0])
+
+    def ler(self, caminho):
+        with open(caminho, encoding="utf-8") as f:
+            return f.read()
+
+    def escrever(self, caminho, texto):
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.write(texto)
+
+    def quebrados(self):
+        meta = self.crew.read_meta("t-cobertura")
+        ficha = os.path.join(self.state, "t-cobertura", "meta.json")
+        prs, repo = self.crew.module("crew_prs").arquivo(), meta["repo"]
+        sem = {"meta.json sem %s" % campo: (ficha, {k: v for k, v in meta.items() if k != campo}) for campo in ("report", "state_file", "branch")}
+        return {"estado do worker como lista": (meta["state_file"], []), "estado do worker null": (meta["state_file"], None), **sem,
+                "prs.json como lista": (prs, []), "prs null": (prs, dict(prs=None)), "repo null": (prs, dict(prs={repo: None})),
+                "PR sem number": (prs, dict(prs={repo: [dict(state="OPEN", branch=meta["branch"])]}))}
+
+    def rodada_estragada(self, caminho, conteudo):
+        for resto in ("prazos.json", os.path.join("_chief", "chief.inbox")):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(os.path.join(self.state, resto))
+        self.assertFalse(self.prazos.rodada("w1:p1"))
+        certo = self.ler(caminho)
+        self.escrever(caminho, json.dumps(conteudo))
+        self.disco(7)
+        erro = self.prazos.rodada("w1:p1")
+        self.escrever(caminho, certo)
+        self.assertRegex(erro, "^parados: (AttributeError|TypeError|KeyError)")
+        self.assertFalse(self.prazos.rodada("w1:p1"))
+        self.assertEqual(len(self.ditos("entregou o relatório")), 1)
+        self.assertEqual(len(self.ditos("disco do VPS")), 1)
+        os.remove(self.crew.module("crew_recursos").arquivo("vps"))
+
+    def test_dado_estragado_nao_cala_os_outros_avisos_nem_repete_o_de_parado(self):
+        self.parado()
+        self.gravar_prs(dict(number=384, state="OPEN", branch="pi/t-cobertura"))
+        for nome, (caminho, conteudo) in self.quebrados().items():
+            with self.subTest(nome):
+                self.rodada_estragada(caminho, conteudo)
+
+    def test_o_erro_sai_como_erro_do_vigia(self):
+        with mock.patch.object(self.prazos, "achar_parados", side_effect=KeyError("report")), contextlib.redirect_stdout(io.StringIO()) as saida:
+            self.crew.module("crew_vigia").rodada("w1:p1")
+        self.assertIn('"step": "prazos", "error": "parados: KeyError', saida.getvalue())
+
+    def test_espera_justa_nao_avisa(self):
+        self.parado("t-trabalha", estado="working")
+        self.parado("t-sem-relatorio", relatorio=False)
+        self.parado("t-pergunta-ao-dono")
+        self.parado("t-pergunta-ao-chief")
+        self.pergunta("D1", worker="t-pergunta-ao-dono", horas=1)
+        self.pergunta("P1", worker="t-pergunta-ao-chief", horas=1)
+        self.rodada()
+        self.assertEqual(self.ditos("entregou o relatório"), [])
+
+    def test_quem_voltou_a_trabalhar_e_parou_de_novo_avisa_de_novo(self):
+        vistos = []
+        for minutos, estado in ((400, "idle"), (0, "working"), (10, "idle"), (370, "idle")):
+            self.parado(minutos=minutos, estado=estado)
+            self.prazos.rodada("w1:p1")
+            vistos.append(len(self.ditos("entregou o relatório")))
+        self.assertEqual(vistos, [1, 1, 1, 2])
+
+    def test_aviso_na_caixa_some_se_o_worker_voltou_antes(self):
+        self.parado()
+        self.rodada()
+        vigia = self.crew.module("crew_vigia")
+        self.assertIn("entregou o relatório", vigia.entregar(self.avisos()))
+        self.parado(minutos=0, estado="working")
+        self.assertNotIn("entregou o relatório", vigia.entregar(self.avisos()))
+
+
 class FecharComPerguntaAberta(PrazosCase):
     def fechar(self, nome="t-job", merged=False):
         self.crew.snapshot = lambda meta, full: dict(merged=merged)
