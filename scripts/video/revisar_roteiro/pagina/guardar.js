@@ -103,6 +103,7 @@ function salvar(estado) {
   porSalvar = JSON.stringify({ chave: R.dados.chave, ...estado });
   noNavegador(porSalvar);
   naAba(porSalvar);
+  if (!R.el('salvo').classList.contains('perigo')) dizer('Salvando');
   globalThis.clearTimeout(relogio);
   relogio = globalThis.setTimeout(salvarJa, DEPOIS_MS);
 }

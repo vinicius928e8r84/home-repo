@@ -169,7 +169,9 @@ class NoLavish(unittest.TestCase):
     def test_trecho_que_mudou_no_mesmo_arquivo_avisa_e_vai_no_envio(self):
         pagina, quadro = self.abrir()
         self.anotar(quadro, "ia", onde=(1, 0, 1, 11))
-        quadro.click("#cena-the-kettle .aprovar")
+        self.salvo(quadro)
+        logo = "(() => { document.querySelector('#cena-the-kettle .aprovar').click(); return document.getElementById('salvo').textContent; })()"
+        self.assertEqual(quadro.evaluate(logo), "Salvando")
         self.salvo(quadro)
         pagina.context.close()
         self.roteiro.write_text(V2, encoding="utf-8")
