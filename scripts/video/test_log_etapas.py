@@ -33,6 +33,10 @@ class LogEtapasTest(unittest.TestCase):
         self.assertGreaterEqual(linha["relogio_s"], 0)
         self.assertGreater(linha["pico_filho_mb"], 0)
 
+    def test_o_preparar_do_montar_fica_com_nome_proprio(self):
+        (linha,) = self.rodar(["montar", "/x/partes/parte-2-v4.json", "preparar"])
+        self.assertEqual((linha["etapa"], linha["versao"]), ("preparar", "parte-2-v4"))
+
     def test_etapa_que_falha_tambem_fica_logada(self):
         self.assertEqual(len(self.rodar(["conferir", "a.mp4"], falha=True)), 1)
 

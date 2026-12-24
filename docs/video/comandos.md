@@ -29,7 +29,7 @@
 
 ## O tempo de cada etapa
 
-`montar`, `juntar`, `conferir`, `revisar` e `entregar` gravam uma linha por rodada em `/home/factory/video-dados/log/etapas.jsonl` (`VIDEO_LOG_ETAPAS` troca o caminho). Erro ao medir nunca derruba a etapa.
+`montar`, `juntar`, `conferir`, `revisar` e `entregar` gravam uma linha por rodada em `/home/factory/video-dados/log/etapas.jsonl` (`VIDEO_LOG_ETAPAS` troca o caminho). O `montar <parte> preparar` sai com a etapa `preparar`. Erro ao medir nunca derruba a etapa.
 
 - Sempre: `inicio`, `fim`, `relogio_s`, `cpu_s`, `pico_filho_mb` (o maior processo sozinho) e `falha` (vazio quando deu certo).
 - No `montar` que grava vídeo: `clipes_refeitos` e `clipes_reusados`. `refeitos` conta blocos do final, não clipes.

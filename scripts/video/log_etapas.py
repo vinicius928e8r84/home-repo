@@ -37,6 +37,10 @@ def gravar(linha, arquivo=None):
         return
 
 
+def nome_da(argv):
+    return "preparar" if argv[0] == "montar" and "preparar" in argv else argv[0]
+
+
 def saiu(codigo):
     extras["saida"] = codigo
     return codigo
@@ -113,7 +117,7 @@ def registrar(argv, inicio, cpu0, erro=None):
         fim = time.time()
         cpu, pico = uso()
         parte, versao = (None, extras["versao"]) if "versao" in extras else quem_e(argv[1:])
-        gravar(dict(etapa=argv[0], parte=parte, versao=versao, inicio=hora(inicio), fim=hora(fim),
+        gravar(dict(etapa=nome_da(argv), parte=parte, versao=versao, inicio=hora(inicio), fim=hora(fim),
                     relogio_s=round(fim - inicio, 1), cpu_s=round(cpu - cpu0, 1), pico_filho_mb=round(pico),
                     refeitos=extras.get("refeitos"), falha=falha(erro), argumentos=argv[1:],
                     **tentar(dos_clipes), **tentar(do_pedido), **tentar(do_dono, argv, fim)))
