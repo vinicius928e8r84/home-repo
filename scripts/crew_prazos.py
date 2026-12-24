@@ -9,6 +9,8 @@ PARADO_HORAS = 6
 DISCO_AVISOS_GB = (25, 15)
 DISCO_REARMA_GB = 30
 LEITURA_VELHA_MINUTOS = 15
+FINAL = "final sem conferir "
+VIDEOS = os.path.join("~", "edicao-padrao")
 
 
 def arquivo():
@@ -77,22 +79,35 @@ def recusar_fechar(meta):
             nome, ", ".join(abertas), abertas[0], meta.get("pane"), onde))
 
 
+def finais_sem_conferir(avisados, erros):
+    try:
+        achados, falhas = crew.module("video/revisar/sem_conferir").atrasados(os.path.expanduser(VIDEOS))
+    except Exception as e:
+        achados, falhas = [], ["%s: %s" % (type(e).__name__, e)]
+    erros += falhas
+    itens = {item: None for item in avisados if falhas and item.startswith(FINAL)}
+    itens.update({"%s%s %d" % (FINAL, a["video"], a["feito"]): "%s ficou pronto há %d h e não tem resultado do conferir: rode `%s`" % (a["video"].name, a["horas"], a["comando"]) for a in achados})
+    return itens
+
+
 def ja_avisados():
     lido = crew.file_state(arquivo())
     lista = lido.get("avisados") if isinstance(lido, dict) else None
     return set(lista) if isinstance(lista, list) else set()
 
 
-def itens(avisados):
-    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio()}
+def itens(avisados, erros=None):
+    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio(), **finais_sem_conferir(avisados, [] if erros is None else erros)}
 
 
 def rodada(chief):
-    avisados = ja_avisados()
-    agora = itens(avisados)
+    avisados, erros = ja_avisados(), []
+    agora = itens(avisados, erros)
     novos = {item: texto for item, texto in agora.items() if texto and item not in avisados}
     vigia = crew.module("crew_vigia")
     linhas = [vigia.aviso(dict(kind="prazo", worker="chief", item=item), texto) for item, texto in novos.items()]
     if linhas and not vigia.avisar(chief, linhas):
         agora = {item: texto for item, texto in agora.items() if item not in novos}
-    crew.write_text(arquivo(), json.dumps(dict(avisados=sorted(agora)), ensure_ascii=False))
+    guardados = {*agora, *(item for item in avisados if item.startswith(FINAL))}
+    crew.write_text(arquivo(), json.dumps(dict(avisados=sorted(guardados)), ensure_ascii=False))
+    return "; ".join(erros)

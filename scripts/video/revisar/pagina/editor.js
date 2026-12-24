@@ -60,6 +60,10 @@ function abrirEditor(nota, t) {
   globalThis.setTimeout(() => R.el('editor-texto').focus(), 0);
 }
 
+function levarRascunho() {
+  return rascunho ? { ...rascunho, kind: tipoEscolhido(), text: R.el('editor-texto').value.trim() } : null;
+}
+
 function fecharEditor() {
   rascunho = null;
   R.el('editor').hidden = true;
@@ -156,6 +160,7 @@ R.editor = {
   fechar: fecharEditor,
   aberto: editorAberto,
   rascunho: () => rascunho,
+  levar: levarRascunho,
   porCaixa,
   porPalavras,
 };

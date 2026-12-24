@@ -1,4 +1,6 @@
+import contextlib
 import datetime
+import io
 import json
 import os
 import types
@@ -27,6 +29,80 @@ class PrazosCase(VigiaCase):
         leitura = dict(at=utc_minutes_ago(minutos), alcancavel=True, historico=[dict(disco_livre_gb=n) for n in livres], **campos)
         with open(self.crew.module("crew_recursos").arquivo(maquina), "w", encoding="utf-8") as f:
             json.dump(leitura, f)
+
+
+class FinalSemConferir(PrazosCase):
+    def setUp(self):
+        super().setUp()
+        self.padrao = self.prazos.VIDEOS
+        raiz = os.path.join(self.tmp, "videos")
+        depois = os.path.join(raiz, "trabalho", "parte-1-v8.2", "depois")
+        os.makedirs(depois)
+        self.video, pedido = os.path.join(raiz, "parte-1-v8.2.mp4"), os.path.join(depois, "pedido.json")
+        with open(self.video, "w") as f:
+            f.write("v")
+        with open(pedido, "w") as f:
+            json.dump(dict(video=self.video, pasta=depois, parte="p.json", raiz=raiz, repo="/repo"), f)
+        for caminho in (self.video, pedido):
+            os.utime(caminho, (1000, 1000))
+        self.pedido = pedido
+        self.resultado = os.path.join(depois, "conferir.json")
+        self.prazos.VIDEOS = raiz
+
+    def test_avisa_uma_vez(self):
+        self.rodada()
+        self.rodada()
+        self.assertEqual(len(self.ditos("não tem resultado do conferir")), 1)
+
+    def ditos_do_video(self):
+        return len(self.ditos("não tem resultado do conferir"))
+
+    def test_a_hora_que_vira_nao_repete_e_o_video_refeito_avisa(self):
+        modulo = self.crew.module("video/revisar/sem_conferir")
+        for hora in (5, 6, 7):
+            with mock.patch.object(modulo, "time", types.SimpleNamespace(time=lambda hora=hora: 1000 + hora * 3600)):
+                self.rodada()
+        self.assertEqual(self.ditos_do_video(), 1)
+        os.utime(self.video, (2000, 2000))
+        self.rodada()
+        self.assertEqual(self.ditos_do_video(), 2)
+
+    def test_video_que_some_e_volta_nao_repete(self):
+        self.rodada()
+        os.rename(self.video, self.video + ".fora")
+        self.rodada()
+        os.rename(self.video + ".fora", self.video)
+        self.rodada()
+        self.assertEqual(self.ditos_do_video(), 1)
+
+    def test_olha_a_pasta_dos_videos_do_dono(self):
+        self.assertEqual(self.padrao, "~/edicao-padrao")
+
+    def test_erro_nos_videos_nao_cala_o_disco_e_sai_como_erro_do_vigia(self):
+        with open(self.pedido, "w") as f:
+            f.write("[" * 100000)
+        self.disco(7)
+        with contextlib.redirect_stdout(io.StringIO()) as saida:
+            self.crew.module("crew_vigia").rodada("w1:p1")
+        self.assertEqual(len(self.ditos("disco do VPS")), 1)
+        erros = [json.loads(linha) for linha in saida.getvalue().splitlines() if '"prazos"' in linha]
+        self.assertEqual([e["ok"] for e in erros], [False])
+        self.assertIn("RecursionError", erros[0]["error"])
+
+    def test_checagem_inteira_quebrada_nao_cala_o_disco_nem_perde_o_aviso_na_caixa(self):
+        self.rodada()
+        self.disco(7)
+        with mock.patch.object(self.crew.module("video/revisar/sem_conferir"), "atrasados", side_effect=RuntimeError("quebrou")):
+            self.assertEqual(self.prazos.rodada("w1:p1"), "RuntimeError: quebrou")
+            entregue = self.crew.module("crew_vigia").entregar(self.avisos())
+        self.assertIn("disco do VPS", entregue)
+        self.assertIn("parte-1-v8.2.mp4", entregue)
+
+    def test_com_resultado_nao_avisa(self):
+        with open(self.resultado, "w") as f:
+            f.write("{}")
+        self.rodada()
+        self.assertEqual(self.ditos("não tem resultado do conferir"), [])
 
 
 class DiscoAvisaAntesDeTravar(PrazosCase):
