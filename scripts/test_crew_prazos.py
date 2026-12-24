@@ -84,6 +84,14 @@ class DiscoAvisaAntesDeTravar(PrazosCase):
                 self.rodada()
                 self.assertEqual(len(self.ditos("disco do VPS")), antes + 1)
 
+    def test_leitura_vale_por_15_minutos_em_qualquer_maquina(self):
+        self.disco(7, maquina="mac", minutos=16)
+        self.rodada(0)
+        self.assertEqual(self.ditos("disco do"), [])
+        self.disco(7, maquina="mac", minutos=14)
+        self.rodada(0)
+        self.assertEqual(len(self.ditos("disco do Mac")), 1)
+
     def test_leitura_perdida_nao_repete_o_aviso(self):
         self.disco(24)
         self.rodada()
@@ -107,6 +115,12 @@ class PerguntaAoDonoNaoEnvelhece(PrazosCase):
         self.assertIn("D90 espera o dono há 141 h (home-rev279)", ditos[0])
         for outra in ("D97", "P3", "D80"):
             self.assertNotIn(outra, ditos[0])
+
+    def test_avisa_a_partir_de_24_horas(self):
+        self.pergunta("D1", horas=23.9)
+        self.pergunta("D2", horas=24.1)
+        self.rodada()
+        self.assertEqual([len(self.ditos(d + " espera")) for d in ("D1", "D2")], [0, 1])
 
     def test_numero_reaproveitado_avisa_de_novo(self):
         self.pergunta("D90", horas=30)
@@ -156,6 +170,8 @@ class FecharComPerguntaAberta(PrazosCase):
         self.pergunta("D1", status="answered")
         self.pergunta("P2")
         self.pergunta("D3", worker="t-outro")
+        self.pergunta("D4", worker="t-job-2")
+        self.pergunta("D5", worker="t-jo")
         self.assertTrue(self.fechar()["ok"])
 
     def test_pr_mesclada_tambem_segura(self):
