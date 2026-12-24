@@ -250,8 +250,53 @@ class ParadoComRelatorio(PrazosCase):
         self.parado("t-quase", 5.9 * 60)
         self.parado("t-passou", 6.1 * 60)
         self.rodada()
-        self.assertEqual(self.ditos("t-quase"), [])
+        self.assertEqual(self.ditos("t-quase entregou"), [])
         self.assertIn("t-passou entregou o relatório e está parado há 6 h: leia", self.ditos("entregou o relatório")[0])
+
+    def ler(self, caminho):
+        with open(caminho, encoding="utf-8") as f:
+            return f.read()
+
+    def escrever(self, caminho, texto):
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.write(texto)
+
+    def quebrados(self):
+        meta = self.crew.read_meta("t-cobertura")
+        ficha = os.path.join(self.state, "t-cobertura", "meta.json")
+        prs, repo = self.crew.module("crew_prs").arquivo(), meta["repo"]
+        sem = {"meta.json sem %s" % campo: (ficha, {k: v for k, v in meta.items() if k != campo}) for campo in ("report", "state_file", "branch")}
+        return {"estado do worker como lista": (meta["state_file"], []), "estado do worker null": (meta["state_file"], None), **sem,
+                "prs.json como lista": (prs, []), "prs null": (prs, dict(prs=None)), "repo null": (prs, dict(prs={repo: None})),
+                "PR sem number": (prs, dict(prs={repo: [dict(state="OPEN", branch=meta["branch"])]}))}
+
+    def rodada_estragada(self, caminho, conteudo):
+        for resto in ("prazos.json", os.path.join("_chief", "chief.inbox")):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(os.path.join(self.state, resto))
+        self.assertFalse(self.prazos.rodada("w1:p1"))
+        certo = self.ler(caminho)
+        self.escrever(caminho, json.dumps(conteudo))
+        self.disco(7)
+        erro = self.prazos.rodada("w1:p1")
+        self.escrever(caminho, certo)
+        self.assertRegex(erro, "^parados: (AttributeError|TypeError|KeyError)")
+        self.assertFalse(self.prazos.rodada("w1:p1"))
+        self.assertEqual(len(self.ditos("entregou o relatório")), 1)
+        self.assertEqual(len(self.ditos("disco do VPS")), 1)
+        os.remove(self.crew.module("crew_recursos").arquivo("vps"))
+
+    def test_dado_estragado_nao_cala_os_outros_avisos_nem_repete_o_de_parado(self):
+        self.parado()
+        self.gravar_prs(dict(number=384, state="OPEN", branch="pi/t-cobertura"))
+        for nome, (caminho, conteudo) in self.quebrados().items():
+            with self.subTest(nome):
+                self.rodada_estragada(caminho, conteudo)
+
+    def test_o_erro_sai_como_erro_do_vigia(self):
+        with mock.patch.object(self.prazos, "achar_parados", side_effect=KeyError("report")), contextlib.redirect_stdout(io.StringIO()) as saida:
+            self.crew.module("crew_vigia").rodada("w1:p1")
+        self.assertIn('"step": "prazos", "error": "parados: KeyError', saida.getvalue())
 
     def test_espera_justa_nao_avisa(self):
         self.parado("t-trabalha", estado="working")

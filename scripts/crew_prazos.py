@@ -6,6 +6,7 @@ crew = None
 
 PERGUNTA_HORAS = 24
 PARADO_HORAS = 6
+PARADO = "parado "
 DISCO_AVISOS_GB = (25, 15)
 DISCO_REARMA_GB = 30
 LEITURA_VELHA_MINUTOS = 15
@@ -58,7 +59,15 @@ def pr_aberta(meta):
     return next((" com a PR #%d aberta" % pr["number"] for pr in prs if pr.get("state") == "OPEN" and pr.get("branch") == meta["branch"]), "")
 
 
-def parados_com_relatorio():
+def parados_com_relatorio(avisados, erros):
+    try:
+        return achar_parados()
+    except Exception as e:
+        erros.append("parados: %s: %s" % (type(e).__name__, e))
+        return {item: None for item in avisados if item.startswith(PARADO)}
+
+
+def achar_parados():
     com_pergunta, itens = {d["worker"] for d in crew.decisions().values() if d.get("status") == "open"}, {}
     for meta in crew.workers():
         visto = crew.file_state(meta["state_file"])
@@ -66,7 +75,7 @@ def parados_com_relatorio():
             continue
         horas = crew.minutes_since(visto.get("at")) // 60
         if horas >= PARADO_HORAS:
-            itens["parado %s" % meta["name"]] = "%s entregou o relatório e está parado há %d h%s: leia %s e feche com `crew.py close %s`, ou mande o próximo passo" % (
+            itens[PARADO + meta["name"]] = "%s entregou o relatório e está parado há %d h%s: leia %s e feche com `crew.py close %s`, ou mande o próximo passo" % (
                 meta["name"], horas, pr_aberta(meta), meta["report"], meta["name"])
     return itens
 
@@ -97,7 +106,8 @@ def ja_avisados():
 
 
 def itens(avisados, erros=None):
-    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio(), **finais_sem_conferir(avisados, [] if erros is None else erros)}
+    erros = [] if erros is None else erros
+    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio(avisados, erros), **finais_sem_conferir(avisados, erros)}
 
 
 def rodada(chief):
