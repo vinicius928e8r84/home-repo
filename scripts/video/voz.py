@@ -27,7 +27,8 @@ Palavra forte, blocos, entonação e intenção ficam desligados; se vierem, sã
 Os blocos juntos refazem a frase inteira; "tela" é opcional. A chave "prosodia" dentro do mapa_fala.json não é lida. O caminho padrão é prosodia.json na pasta do mapa_fala.json. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
 Cada termo difícil é um item de "en.say" e leva "respell" (a dica) e "saida_segura" (outra forma de dizer a mesma coisa).
 Tudo em inglês: título, tela e frases em português são trava (mapa-em-ingles). Experimentais (não mudam o código de saída): forma cheia que ele diria
-reduzida (wanna, gonna, gotta, lemme, kinda, sorta, gimme, dunno, outta, lotta), ponto que não cabe em 6 linhas da faixa, ligação sem marca.
+reduzida (wanna, gonna, gotta, lemme, kinda, sorta, gimme, dunno, outta, lotta), ponto que não cabe em 6 linhas da faixa, ligação sem marca, cena com muitas
+frases curtas em sequência (picada).
 Depois da aprovação do dono, "--aprovar" congela o mapa (grava o sha256 ao lado, em prosodia.sha256), e só se não
 houver nenhuma acusação, de regra antiga ou nova. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
 
@@ -94,7 +95,7 @@ def _regras_da_cena(cena, prosodia):
 
 def _regras_da_cena_com_frases(cena, prosodia):
     frases = [frase for ponto in cena["pontos"] for frase in frases_do_ponto(ponto)]
-    achados = voz_cena.conversa_da_cena(f"c{cena['cena']}", frases)
+    achados = voz_cena.conversa_da_cena(f"c{cena['cena']}", frases) + voz_cena.picada(f"c{cena['cena']}", frases)
     for numero, ponto in enumerate(cena["pontos"], 1):
         por_frase = {voz_marcas.chave(e["frase"]): e for e in prosodia if isinstance(e, dict) and isinstance(e.get("frase"), str)}
         for frase in frases_do_ponto(ponto):
@@ -186,7 +187,8 @@ def conferir_roteiro(dados, meta=None):
             achados += voz_texto.contracao(onde, frase) + voz_texto.apresentacao(onde, frase)
         achados += _regras_de_texto(onde, ponto["modelo"])
     for cena in mapa:
-        achados += voz_cena.conversa_da_cena(f"c{cena['cena']}", [f for p in cena["pontos"] for f in p["modelo"]])
+        frases = [f for p in cena["pontos"] for f in p["modelo"]]
+        achados += voz_cena.conversa_da_cena(f"c{cena['cena']}", frases) + voz_cena.picada(f"c{cena['cena']}", frases)
         achados += voz_novas.ingles(f"c{cena['cena']}", "o título da cena", cena["titulo"])
     return _resultado(mapa, achados, None, meta)
 
