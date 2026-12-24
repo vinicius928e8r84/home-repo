@@ -11,6 +11,12 @@ Regra do dono: um alarme falso nunca fica num check que bloqueia. Estes quatro s
 | `2 mapa sem peça nova` | ignorar os sobrepostos aprovados |
 | `fundo-unico` | ignorar os sobrepostos aprovados |
 
+O grupo `piscada` já nasceu avisando: ele acusa a tela que muda e volta em até 10 quadros. A força da mudança não separa o defeito do movimento normal, por isso ele não trava.
+
+## Conferência curta do rascunho
+
+`montar tudo --rascunho` roda no fim `conferir` só com os grupos `som` e `piscada`, mostra o resultado e o guarda em `trabalho/<nome do rascunho>/conferir.json`, de onde o `revisar` o leva para a página. Ela só avisa: erro ou demora de mais de 10 minutos não muda o resultado do `montar`, e o rascunho continua sem aprovação. `--sem-depois-conferir` desliga.
+
 ## Nome na tela
 
 O `preparar` lê o texto da tela de cada gravação que acabou de transcrever, uma vez, e guarda em `trabalho/fontes/<gravação>/texto-na-tela.json`. Antes do render final, o `montar` avisa quando um trecho usado mostra um nome da lista sem o `pintar` cobrir a caixa toda, e diz quais gravações ainda não foram lidas. Gravação antiga: `nome-na-tela <gravação> --pasta <raiz>/trabalho/fontes`.

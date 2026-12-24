@@ -276,6 +276,22 @@
    ]
   },
   {
+   "id": "nenhuma-tela-pisca",
+   "frase": "Nenhuma tela aparece por um instante e some: em 13:09 o terminal entrou por 1 quadro e em 14:49 um X vermelho entrou por 2.",
+   "data": "2026-12-24",
+   "fonte": {
+    "arquivo": "docs/video/checks-que-avisam.md",
+    "secao": "Check que só avisa, e quando volta a travar"
+   },
+   "travas": [
+    {
+     "id": "piscada",
+     "issue": 437,
+     "teste": "scripts/video/conferir/test_piscada.py::Piscadas.test_mutante_tela_que_pisca_avisa_e_corte_ou_zoom_nao"
+    }
+   ]
+  },
+  {
    "id": "fundo-sem-fantasma-atras-do-mapa",
    "frase": "Nenhuma tela de fundo quase invisível atrás do mapa (1:55 da v5): a máscara do dono só guarda o que toca a caixa.",
    "data": "2026-12-18",
