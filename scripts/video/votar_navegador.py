@@ -93,6 +93,13 @@ class AlvoPlaywright:
         achados = self.pagina.locator(f"[{atributo}]")
         return achados.first.evaluate("e => Object.fromEntries(Array.from(e.attributes, a => [a.name, a.value]))") if achados.count() else None
 
+    def valores(self, atributo):
+        return self.pagina.locator(f"[{atributo}]").evaluate_all("(es, a) => es.map(e => e.getAttribute(a))", atributo)
+
+    def visivel_e_texto(self, atributo):
+        achado = self.pagina.locator(f"[{atributo}]").first
+        return achado.is_visible(), achado.inner_text()
+
     def prontas(self):
         todas = self.pagina.locator(f"[{OPCAO}]")
         estados = todas.evaluate_all(PRONTAS)

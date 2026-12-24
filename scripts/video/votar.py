@@ -4,8 +4,8 @@ import os
 import sys
 import tempfile
 
-from scripts.video import portao, votar_navegador, votar_regras, votar_roteiro
-from scripts.video.votar_mutantes import DEFEITOS, FIXTURES, MAPA_DO_ROTEIRO, PASTA, mutante
+from scripts.video import portao, votar_cego, votar_navegador, votar_regras, votar_roteiro
+from scripts.video.votar_mutantes import DEFEITOS, FIXTURES, GABARITO_DO_CEGO, MAPA_DO_ROTEIRO, PASTA, mutante
 
 USO = "python -m scripts.video.votar"
 
@@ -14,14 +14,16 @@ def escrever(texto, destino=None):
     (destino or sys.stdout).write(texto + "\n")
 
 
-def percorrer(alvo, roteiro=False, mapa=None):
+def percorrer(alvo, roteiro=False, mapa=None, gabarito=None):
+    do_cego, avisos = votar_cego.conferir(alvo, gabarito)
     resultado = votar_regras.percorrer(alvo)
-    resultado["problemas"] = resultado["problemas"] + votar_roteiro.faltas(alvo, roteiro, mapa)
+    resultado["problemas"] = resultado["problemas"] + votar_roteiro.faltas(alvo, roteiro, mapa) + do_cego
+    resultado["avisos"] = avisos
     return resultado
 
 
-def verificar(origem, roteiro=False, mapa=None):
-    funcao = functools.partial(percorrer, roteiro=roteiro, mapa=mapa)
+def verificar(origem, **opcoes):
+    funcao = functools.partial(percorrer, **opcoes)
     with votar_navegador.endereco_da_pagina(origem) as url:
         return votar_navegador.com_pagina(url, funcao, not votar_navegador.escrita_permitida(origem))
 
@@ -30,6 +32,7 @@ def relatorio(origem, resultado):
     linhas = [f"votar: {origem}", f"  itens no contrato: {resultado['itens']}; votos dados: {resultado['votos']}"]
     if resultado["escritas_barradas"]:
         linhas.append(f"  {len(resultado['escritas_barradas'])} envio(s) ao servidor barrados (a trava nunca grava voto de verdade)")
+    linhas += [f"  aviso: {aviso}" for aviso in resultado.get("avisos", [])]
     for problema in resultado["problemas"]:
         linhas.append(f"  reprovado: {problema}")
     if resultado["problemas"] and resultado["escritas_barradas"]:
@@ -59,6 +62,8 @@ def casos_do_autoteste(pasta):
 
 
 def opcoes_do_caso(descricao):
+    if descricao.startswith("cego "):
+        return {"gabarito": GABARITO_DO_CEGO}
     return {"roteiro": True, "mapa": portao.selo_do_mapa(MAPA_DO_ROTEIRO)} if descricao.startswith("roteiro ") else {}
 
 
@@ -77,10 +82,11 @@ def comando_autoteste():
     return 1 if erros else 0
 
 
-def opcoes_do_roteiro(args):
+def opcoes_da_pagina(args):
+    cego = {"gabarito": args.gabarito} if args.gabarito else {}
     if not (args.roteiro or args.mapa):
-        return {}
-    return {"roteiro": True, "mapa": portao.selo_do_mapa(args.mapa) if args.mapa else None}
+        return cego
+    return {**cego, "roteiro": True, "mapa": portao.selo_do_mapa(args.mapa) if args.mapa else None}
 
 
 def construir_parser():
@@ -88,6 +94,7 @@ def construir_parser():
     parser.add_argument("origens", nargs="*", help="URL, pasta (com index.html) ou arquivo .html da página de voto")
     parser.add_argument("--roteiro", action="store_true", help="a página é de roteiro: exige o resultado do voz com 0 acusações (as que têm data-pagina=\"roteiro\" já são tratadas assim)")
     parser.add_argument("--mapa", help="mapa_fala.json da página de roteiro: o votar roda o voz nele (exige 0 acusações) e o sha256 do selo precisa ser o dele; sem ele, página de roteiro reprova")
+    parser.add_argument("--gabarito", help="gabarito do teste cego, {\"item\": {\"A\": \"nome\"}}: quem está nele tem de ser quem a página declara em data-voto-concorrentes")
     parser.add_argument("--autoteste", action="store_true", help=f"prova a trava no Chromium com as páginas de {PASTA}: a boa passa e o defeito de 16/12 reprova")
     return parser
 
@@ -99,7 +106,7 @@ def main(argv):
         escrever(f"votar: diga a página ({USO} <url|pasta>) ou use --autoteste", sys.stderr)
         return 2
     try:
-        return comando_autoteste() if args.autoteste else comando_verificar(args.origens, opcoes_do_roteiro(args))
+        return comando_autoteste() if args.autoteste else comando_verificar(args.origens, opcoes_da_pagina(args))
     except (votar_navegador.AmbienteSemNavegador, FileNotFoundError) as erro:
         escrever(f"votar: {erro}", sys.stderr)
         return 2
