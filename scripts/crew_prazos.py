@@ -5,6 +5,7 @@ Fail = None
 crew = None
 
 PERGUNTA_HORAS = 24
+PARADO_HORAS = 6
 DISCO_AVISOS_GB = (25, 15)
 DISCO_REARMA_GB = 30
 LEITURA_VELHA_MINUTOS = 15
@@ -50,6 +51,24 @@ def perguntas_velhas():
     return itens
 
 
+def pr_aberta(meta):
+    prs = crew.file_state(crew.module("crew_prs").arquivo()).get("prs", {}).get(meta["repo"], [])
+    return next((" com a PR #%d aberta" % pr["number"] for pr in prs if pr.get("state") == "OPEN" and pr.get("branch") == meta["branch"]), "")
+
+
+def parados_com_relatorio():
+    com_pergunta, itens = {d["worker"] for d in crew.decisions().values() if d.get("status") == "open"}, {}
+    for meta in crew.workers():
+        visto = crew.file_state(meta["state_file"])
+        if visto.get("state") != "idle" or meta["name"] in com_pergunta or not os.path.exists(meta["report"]):
+            continue
+        horas = crew.minutes_since(visto.get("at")) // 60
+        if horas >= PARADO_HORAS:
+            itens["parado %s" % meta["name"]] = "%s entregou o relatório e está parado há %d h%s: leia %s e feche com `crew.py close %s`, ou mande o próximo passo" % (
+                meta["name"], horas, pr_aberta(meta), meta["report"], meta["name"])
+    return itens
+
+
 def recusar_fechar(meta):
     nome, onde = meta["name"], " na máquina %s" % meta["host"] if meta.get("host") else ""
     abertas = [d["id"] for d in perguntas_do_dono() if d["worker"] == nome]
@@ -65,7 +84,7 @@ def ja_avisados():
 
 
 def itens(avisados):
-    return {**discos(avisados), **perguntas_velhas()}
+    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio()}
 
 
 def rodada(chief):

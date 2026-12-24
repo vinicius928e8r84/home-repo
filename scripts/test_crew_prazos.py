@@ -148,6 +148,62 @@ class PerguntaAoDonoNaoEnvelhece(PrazosCase):
         self.assertNotIn("D90", vigia.entregar(self.avisos()))
 
 
+class ParadoComRelatorio(PrazosCase):
+    def parado(self, nome="t-cobertura", minutos=65 * 60, estado="idle", relatorio=True):
+        meta = self.add_worker(nome, state=estado, at=utc_minutes_ago(minutos), branch="pi/" + nome)
+        if relatorio:
+            with open(meta["report"], "w", encoding="utf-8") as f:
+                f.write("pronto")
+
+    def gravar_prs(self, *lista):
+        with open(self.crew.module("crew_prs").arquivo(), "w", encoding="utf-8") as f:
+            json.dump(dict(prs={self.crew.read_meta("t-cobertura")["repo"]: list(lista)}), f)
+
+    def test_caso_da_384_parado_ha_65_h_com_pr_aberta_avisa_uma_vez(self):
+        self.parado()
+        self.gravar_prs(dict(number=383, state="OPEN", branch="pi/outra"), dict(number=300, state="MERGED", branch="pi/t-cobertura"),
+                        dict(number=384, state="OPEN", branch="pi/t-cobertura", estado="espera CI"))
+        self.prazos.rodada("w1:p1")
+        self.prazos.rodada("w1:p1")
+        ditos = self.ditos("entregou o relatório")
+        self.assertEqual(len(ditos), 1)
+        self.assertIn("t-cobertura entregou o relatório e está parado há 65 h com a PR #384 aberta: leia", ditos[0])
+        self.assertIn("`crew.py close t-cobertura`", ditos[0])
+
+    def test_avisa_a_partir_de_6_horas_tambem_sem_pr(self):
+        self.parado("t-quase", 5.9 * 60)
+        self.parado("t-passou", 6.1 * 60)
+        self.rodada()
+        self.assertEqual(self.ditos("t-quase"), [])
+        self.assertIn("t-passou entregou o relatório e está parado há 6 h: leia", self.ditos("entregou o relatório")[0])
+
+    def test_espera_justa_nao_avisa(self):
+        self.parado("t-trabalha", estado="working")
+        self.parado("t-sem-relatorio", relatorio=False)
+        self.parado("t-pergunta-ao-dono")
+        self.parado("t-pergunta-ao-chief")
+        self.pergunta("D1", worker="t-pergunta-ao-dono", horas=1)
+        self.pergunta("P1", worker="t-pergunta-ao-chief", horas=1)
+        self.rodada()
+        self.assertEqual(self.ditos("entregou o relatório"), [])
+
+    def test_quem_voltou_a_trabalhar_e_parou_de_novo_avisa_de_novo(self):
+        vistos = []
+        for minutos, estado in ((400, "idle"), (0, "working"), (10, "idle"), (370, "idle")):
+            self.parado(minutos=minutos, estado=estado)
+            self.prazos.rodada("w1:p1")
+            vistos.append(len(self.ditos("entregou o relatório")))
+        self.assertEqual(vistos, [1, 1, 1, 2])
+
+    def test_aviso_na_caixa_some_se_o_worker_voltou_antes(self):
+        self.parado()
+        self.rodada()
+        vigia = self.crew.module("crew_vigia")
+        self.assertIn("entregou o relatório", vigia.entregar(self.avisos()))
+        self.parado(minutos=0, estado="working")
+        self.assertNotIn("entregou o relatório", vigia.entregar(self.avisos()))
+
+
 class FecharComPerguntaAberta(PrazosCase):
     def fechar(self, nome="t-job", merged=False):
         self.crew.snapshot = lambda meta, full: dict(merged=merged)
