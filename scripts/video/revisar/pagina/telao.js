@@ -132,7 +132,7 @@ function entrarNoTelao(estado) {
   retomar(estado);
   if (!estado.tocando) R.player.avisar('Click the video or press Space: it plays on the whole screen.');
   R.ouvir('notas', (notas) => mandar({ notas }));
-  R.ouvir('tempo', () => mandar(estadoDoPlayer()));
+  ['tempo', 'velocidade'].forEach((nome) => R.ouvir(nome, () => mandar(estadoDoPlayer())));
   vigia = globalThis.setInterval(() => {
     if (lavishFechou()) ficarSozinha();
   }, OLHAR_MS);
@@ -145,6 +145,7 @@ function doTelao(dado) {
   }
   if (dado.notas) R.notas.trocar(dado.notas);
   if (dado.t != null) ultimo = { t: dado.t, versao: dado.versao, velocidade: dado.velocidade };
+  if (dado.velocidade && dado.velocidade !== R.player.velocidade()) R.player.escolherVelocidade(dado.velocidade);
   if (dado.passo === 'voltar') recolher(dado);
 }
 

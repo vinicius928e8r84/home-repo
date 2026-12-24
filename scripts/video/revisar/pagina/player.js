@@ -114,6 +114,7 @@ function porVelocidade(valor) {
 function escolherVelocidade(valor) {
   porVelocidade(valor);
   R.guarda.guardarVelocidade(velocidade);
+  R.avisar('velocidade', velocidade);
 }
 
 function mudarVelocidade(passo) {

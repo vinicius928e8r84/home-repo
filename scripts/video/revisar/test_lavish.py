@@ -239,6 +239,43 @@ class PaginaDentroDoLavish(unittest.TestCase):
         quadro.wait_for_function("window.R && R.player && R.player.velocidade() === 1.75", timeout=30000)
         self.assertEqual(quadro.evaluate("document.getElementById('video-new').playbackRate"), 1.75)
 
+    def acelerar_pausado_na_janela(self):
+        pagina, quadro = self.preparar_no_tempo(1)
+        quadro.wait_for_function("assentada", timeout=30000)
+        janela = self.abrir_a_janela(pagina, lambda: quadro.click("#tela-cheia"))
+        janela.click("#velocidade")
+        janela.click("[data-velocidade='1.75']")
+        self.assertFalse(janela.evaluate("R.player.tocando()"))
+        return pagina, quadro, janela
+
+    def conferir_velocidade_ao_voltar_e_recarregar(self, pagina, quadro):
+        quadro.locator("#fora").wait_for(state="hidden")
+        self.assertEqual(quadro.inner_text("#velocidade"), "1.75x")
+        pagina.wait_for_timeout(ESPERA_DO_LAVISH_MS)
+        pagina.reload()
+        quadro = quadro_da_pagina(pagina)
+        quadro.wait_for_function("window.R && R.player && assentada", timeout=30000)
+        self.assertEqual(quadro.inner_text("#velocidade"), "1.75x")
+
+    def test_a_velocidade_mudada_na_janela_grande_fica_ao_voltar_com_f_e_recarregar(self):
+        pagina, quadro, janela = self.acelerar_pausado_na_janela()
+        with janela.expect_event("close"):
+            janela.keyboard.press("f")
+        self.conferir_velocidade_ao_voltar_e_recarregar(pagina, quadro)
+
+    def test_a_velocidade_mudada_com_o_video_pausado_fica_ao_fechar_pelo_x(self):
+        pagina, quadro, janela = self.acelerar_pausado_na_janela()
+        janela.close()
+        self.conferir_velocidade_ao_voltar_e_recarregar(pagina, quadro)
+
+    def test_a_velocidade_mudada_com_o_video_pausado_fica_ao_recarregar_a_janela_e_trazer_de_volta(self):
+        pagina, quadro, janela = self.acelerar_pausado_na_janela()
+        janela.reload()
+        janela.wait_for_function("window.R && document.querySelector('.app.grande')")
+        self.assertEqual(janela.inner_text("#velocidade"), "1.75x")
+        quadro.click("#trazer")
+        self.conferir_velocidade_ao_voltar_e_recarregar(pagina, quadro)
+
 
 if __name__ == "__main__":
     unittest.main()
