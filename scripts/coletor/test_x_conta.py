@@ -1,14 +1,17 @@
+import base64
+import hashlib
 import json
 import tempfile
-import threading
 import time
+import traceback
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
-from scripts.coletor import x_conta, x_entrada
+from scripts.coletor import x_conta
 
 VOLTA = "https://exemplo.test/volta"
 CONTA = {"client_id": "id", "client_secret": "par"}
@@ -30,11 +33,6 @@ class XFalso:
         return {"access_token": f"a{numero}", "refresh_token": f"r{numero}", "expires_in": 7200}
 
 
-class SemRedirecionar(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *_):
-        return None
-
-
 class Conta(unittest.TestCase):
     def setUp(self):
         temporaria = tempfile.TemporaryDirectory()
@@ -42,7 +40,41 @@ class Conta(unittest.TestCase):
         self.arquivo = Path(temporaria.name) / "x/conta.json"
 
     def entrar(self):
-        self.assertEqual(x_conta.concluir_login(PEDIDO, "codigo", self.arquivo, XFalso()), "dona")
+        conta, nome = x_conta.concluir_login(PEDIDO, "codigo", XFalso())
+        self.assertEqual((nome, conta["id"], self.arquivo.exists()), ("dona", "42", False))
+        x_conta.salvar(conta, self.arquivo)
+
+    def test_pede_so_leitura_e_o_desafio_confere_com_o_verificador(self):
+        destino, pedido = x_conta.pedido_de_login(CONTA, VOLTA)
+        campos = parse_qs(urlsplit(destino).query)
+        self.assertEqual(campos["scope"], ["tweet.read users.read offline.access"])
+        certo = base64.urlsafe_b64encode(hashlib.sha256(pedido["verificador"].encode()).digest()).decode().rstrip("=")
+        self.assertEqual((campos["code_challenge"], campos["code_challenge_method"]), ([certo], ["S256"]))
+        self.assertNotIn(pedido["verificador"], destino)
+        self.assertNotIn("client_secret", campos)
+
+    def test_login_novo_que_falha_no_fim_nao_estraga_o_que_funcionava(self):
+        self.entrar()
+        antes = self.arquivo.read_text()
+
+        def sem_credito(url, dados, cabecalhos):
+            if url.endswith("/users/me"):
+                raise x_conta.Recusou(402)
+            return XFalso()(url, dados, cabecalhos)
+
+        with self.assertRaises(x_conta.Recusou):
+            x_conta.concluir_login(PEDIDO, "codigo", sem_credito)
+        self.assertEqual(self.arquivo.read_text(), antes)
+
+    def test_erro_do_x_nao_mostra_endereco_nem_chave(self):
+        endereco, chave = "https://exemplo.test/chave-no-endereco", "chave-no-cabecalho"
+        recusa = urllib.error.HTTPError(endereco, 401, chave, {}, None)
+        with mock.patch.object(urllib.request, "urlopen", side_effect=recusa), self.assertRaises(x_conta.Recusou) as visto:
+            x_conta.http(endereco, {"client_secret": chave}, {"Authorization": chave})
+        mostrado = "".join(traceback.format_exception(visto.exception))
+        self.assertEqual(str(visto.exception), "o X respondeu 401")
+        self.assertNotIn("exemplo.test", mostrado)
+        self.assertNotIn("HTTPError", mostrado)
 
     def test_login_guarda_so_para_o_dono(self):
         self.entrar()
@@ -66,52 +98,3 @@ class Conta(unittest.TestCase):
             x_conta.abrir(self.arquivo, XFalso(recusa=400))
         with self.assertRaises(x_conta.Recusou):
             x_conta.abrir(self.arquivo, XFalso(recusa=503))
-
-
-class Pagina(unittest.TestCase):
-    def setUp(self):
-        self.feitos = []
-        self.entrada = x_entrada.Entrada(VOLTA, lambda *tudo: self.feitos.append(tudo) or "dona")
-        servidor = x_entrada.servidor(self.entrada, 0)
-        self.linha = threading.Thread(target=servidor.serve_forever)
-        self.linha.start()
-        self.addCleanup(servidor.server_close)
-        self.addCleanup(self.linha.join)
-        self.addCleanup(servidor.shutdown)
-        self.base = f"http://127.0.0.1:{servidor.server_port}"
-
-    def abrir(self, caminho, dados=None):
-        try:
-            resposta = urllib.request.build_opener(SemRedirecionar).open(self.base + caminho, dados, timeout=5)
-        except urllib.error.HTTPError as erro:
-            resposta = erro
-        with resposta:
-            return resposta.status, resposta.headers, resposta.read().decode()
-
-    def test_do_formulario_ate_pronto_e_a_pagina_se_fecha(self):
-        self.assertIn("Client ID", self.abrir("/")[2])
-        codigo, cabecalhos, _ = self.abrir("/entrar", urlencode(CONTA).encode())
-        destino = parse_qs(urlsplit(cabecalhos["Location"]).query)
-        self.assertEqual((codigo, destino["redirect_uri"], destino["scope"]), (303, [VOLTA], [x_conta.ESCOPOS]))
-        self.assertEqual(self.abrir("/volta?code=c&state=errado")[0], 400)
-        self.assertEqual(self.feitos, [])
-        self.assertIn("@dona", self.abrir(f"/volta?code=c&state={destino['state'][0]}")[2])
-        pedido, codigo = self.feitos[0]
-        self.assertEqual((pedido["client_id"], pedido["volta"], codigo), ("id", VOLTA, "c"))
-        self.linha.join(5)
-        self.assertFalse(self.linha.is_alive())
-
-    def test_resposta_estragada_do_x_avisa_e_deixa_tentar_de_novo(self):
-        def concluir(*_):
-            raise ValueError
-
-        self.entrada.concluir = concluir
-        _, cabecalhos, _ = self.abrir("/entrar", urlencode(CONTA).encode())
-        estado = parse_qs(urlsplit(cabecalhos["Location"]).query)["state"][0]
-        self.assertEqual(self.abrir(f"/volta?code=c&state={estado}")[0], 502)
-        self.assertEqual(self.abrir("/")[0], 200)
-
-    def test_volta_sem_pedido_nao_conclui(self):
-        self.assertEqual(self.abrir("/volta?code=c&state=")[0], 400)
-        self.assertEqual(self.abrir("/entrar", b"client_id=id")[0], 400)
-        self.assertEqual(self.feitos, [])

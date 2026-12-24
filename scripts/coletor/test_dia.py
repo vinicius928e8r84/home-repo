@@ -44,6 +44,14 @@ class Filtrar(unittest.TestCase):
         self.assertEqual(limpo["link"], "/casa/[pessoa].html")
         self.assertIn("estou em depressão", dia.pagina_intima("2026-01-02", [limpo]))
 
+    def test_mencao_intima_nao_vai_para_lugar_nenhum_e_post_do_dono_segue_publico(self):
+        base = {"fonte": "x", "data": "2026-01-02T12:00:00Z", "texto": "sua mãe está com câncer, @dona"}
+        registros = filtrar([{**base, "id": "1", "tipo": "mencao"}, {**base, "id": "2", "tipo": "post"}])
+        abertos, intimos = dia.separar(registros)
+        self.assertEqual(([item["id"] for item in abertos], intimos), (["2"], []))
+        self.assertEqual(abertos[0]["texto"], "sua mãe está com câncer, [pessoa]")
+        self.assertIn("0 trechos íntimos ficaram na pasta de autoconhecimento e 1 de outras pessoas", dia.pagina("2026-01-02", registros))
+
 
 class Pagina(unittest.TestCase):
     def test_intimo_fica_fora_da_pagina_aberta(self):

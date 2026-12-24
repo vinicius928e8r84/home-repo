@@ -74,7 +74,7 @@ def salvar(conta, arquivo=ARQUIVO):
     guarda.trocar(arquivo, json.dumps(conta))
 
 
-def concluir_login(pedido, codigo, arquivo=ARQUIVO, chamar=http):
+def concluir_login(pedido, codigo, chamar=http):
     dados = {
         "grant_type": "authorization_code",
         "code": codigo,
@@ -83,16 +83,12 @@ def concluir_login(pedido, codigo, arquivo=ARQUIVO, chamar=http):
     }
     conta = {nome: pedido[nome] for nome in ("client_id", "client_secret")}
     conta = _pedir_token(conta, dados, chamar)
-    salvar(conta, arquivo)
     eu = chamar(f"{API}/users/me", None, {"Authorization": f"Bearer {conta['acesso']}"})["data"]
-    salvar({**conta, "id": eu["id"]}, arquivo)
-    return eu["username"]
+    return {**conta, "id": eu["id"]}, eu["username"]
 
 
 def abrir(arquivo=ARQUIVO, chamar=http):
     conta = json.loads(arquivo.read_text(encoding="utf-8"))
-    if "id" not in conta:
-        raise PrecisaEntrar("o login do X não terminou")
     if conta["vence"] - FOLGA_DO_TOKEN < time.time():
         try:
             conta = _pedir_token(conta, {"grant_type": "refresh_token", "refresh_token": conta["renovar"]}, chamar)

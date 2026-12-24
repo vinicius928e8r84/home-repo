@@ -5,12 +5,12 @@ import json
 import subprocess
 import tempfile
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from unittest import mock
 
 from scripts.coletor import __main__ as principal
-from scripts.coletor import guarda, x, x_conta
+from scripts.coletor import guarda, x_conta, x_leitura
 
 SEGREDO = "sk-" + "aB3" * 12
 
@@ -72,14 +72,34 @@ class Rodar(unittest.TestCase):
         def chamar(url, *_):
             return {"data": [{**item, "public_metrics": medida}], "meta": {"result_count": 1}} if "/tweets?" in url else {"meta": {"result_count": 0}}
 
-        leitor = functools.partial(x.Leitor, chamar=chamar)
-        with mock.patch.object(x_conta, "abrir", lambda _: ("42", {})), mock.patch.object(x, "Leitor", leitor):
+        leitor = functools.partial(x_leitura.Leitor, chamar=chamar)
+        with mock.patch.object(x_conta, "abrir", lambda _: ("42", {})), mock.patch.object(x_leitura, "Leitor", leitor):
             self.assertIn("x: 1 novos, 1 no total", self.rodar()[1])
         pagina = (self.pasta / "dia/2026-01-03.md").read_text(encoding="utf-8")
         self.assertIn("## Postou no X", pagina)
         self.assertIn("gostei [pessoa]", pagina)
         ficha = json.loads((self.pasta / "catalogo.jsonl").read_text(encoding="utf-8"))
-        self.assertEqual(ficha["metricas"]["visualizacoes"], 5)
+        self.assertEqual((ficha["metricas"]["visualizacoes"], ficha["texto"]), (5, "gostei [pessoa]"))
+
+    def test_liberar_o_x_solta_a_trava_e_diz_quanto_ja_gastou(self):
+        caderno = x_leitura.Caderno(self.pasta)
+        mes = x_leitura.mes_de(datetime.now(UTC))
+        caderno.gastar(mes, x_leitura.TETO_DO_MES)
+        caderno.parar()
+        self.assertIn(f"este mês já teve {x_leitura.TETO_DO_MES}", self.rodar("--liberar-x")[1])
+        solto = x_leitura.Caderno(self.pasta)
+        self.assertEqual((solto.dados["parado"], solto.restam(mes)), (False, x_leitura.TETO_DA_RODADA))
+
+    def test_a_mesma_falha_em_varias_partes_aparece_uma_vez(self):
+        def quebra():
+            yield 1, 0
+            raise RuntimeError("fora do ar")
+
+        with mock.patch.object(principal, "_tarefas", lambda *_: [quebra, quebra]):
+            with contextlib.redirect_stdout(io.StringIO()) as saida:
+                self.assertFalse(principal._coletar_fonte("x", self.pasta / "bruto/x.jsonl", None))
+        self.assertEqual(saida.getvalue().count("fora do ar"), 1)
+        self.assertIn("x: 2 novos", saida.getvalue())
 
     def test_so_o_dono_le(self):
         self.rodar()
