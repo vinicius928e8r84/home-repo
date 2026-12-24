@@ -102,7 +102,7 @@ def juntar(args):
     onde = comecos(partes)
     trab.mkdir(parents=True)
     try:
-        pico, pausas = gravar(args, partes, onde, trab, fim)
+        pico, pausas = gravar(args, partes, onde, fim)
     except BaseException:
         shutil.rmtree(trab)
         raise
@@ -110,7 +110,8 @@ def juntar(args):
     dizer(f"{fim}: {sum(p['quadros'] for p in partes)} quadros, pico {pico:.2f}")
 
 
-def gravar(args, partes, onde, trab, fim):
+def gravar(args, partes, onde, fim):
+    trab = args.raiz / "trabalho" / args.saida
     pico, pausas = fazer_som(partes, args, trab / "som.wav")
     (trab / "legendas.ass").write_text(textos.legendas([p["legendas"].read_text(encoding="utf-8") for p in partes], onde), encoding="utf-8")
     tmp = trab / "video.tmp.mp4"
