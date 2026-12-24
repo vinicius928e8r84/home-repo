@@ -95,6 +95,7 @@ def conteudo_de(args, duracao):
         "sem_lugar": sem_lugar,
         "notas_arquivo": Path(args.notas).name if args.notas else None,
         "conferir": conferencia.ler(conferir_de(args), args.video),
+        "rascunho": previa.e_rascunho(args.video),
     }
 
 
@@ -131,7 +132,7 @@ def resumo_das_medidas(notas):
 def resumo_do_conferir(conferir):
     if conferir is None:
         return "conferir: nenhum relatório (passe --conferir; a entrega recusa sem ele)"
-    linhas = [f"conferir: {len(conferir['falhas'])} reprovadas de {conferir['medidos']} ({', '.join(conferir['arquivos'])}); não vão para a página do dono"]
+    linhas = [f"conferir: {len(conferir['falhas'])} reprovadas de {conferir['medidos']} ({', '.join(conferir['arquivos'])}); só as do rascunho vão para a página do dono"]
     return "\n".join(linhas + [f"  - {f['grupo']} · {f['nome']}: {f['texto']}" for f in conferir["falhas"]])
 
 
