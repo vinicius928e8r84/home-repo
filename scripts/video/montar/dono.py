@@ -181,7 +181,7 @@ def maos_soltas(rec, corpo, caixa, m, antes=False):
     return _preencher_buracos(_fechar(meio.astype(np.uint8), max(1, round(lado / 8))).astype(np.uint8))
 
 
-def so_pele_fora_do_corpo(s, rec, caixa, m, original):
+def so_pele_fora_do_corpo(s, rec, caixa, m, original, barras=()):
     x0, y0, x1, y1 = caixa
     lado = round(math.sqrt(m.silhueta_mao))
     pele = _de_pele(rec[y0:y1, x0:x1])
@@ -190,7 +190,11 @@ def so_pele_fora_do_corpo(s, rec, caixa, m, original):
     grande = np.zeros(n + 1, bool)
     grande[rot[miolo]] = True
     perto = _preencher_buracos(_fechar(_dilatar(grande[rot], max(1, round(lado / 14))).astype(np.uint8), max(1, round(lado / 8))).astype(np.uint8))
-    perto[:, max(0, original[0] - x0):max(0, original[2] - x0)] = True
+    corpo = np.zeros_like(perto)
+    corpo[:, max(0, original[0] - x0):max(0, original[2] - x0)] = True
+    for a, b, c, d in barras:
+        corpo[max(0, b - y0):max(0, d - y0), max(0, a - x0):max(0, c - x0)] = False
+    perto |= corpo
     return s & perto
 
 
@@ -252,7 +256,11 @@ class Dono:
         maos = maos_soltas(rec, s, self.caixa, self.m, self.com_mao)
         self.com_mao = maos is not None
         s = s if maos is None else s | maos
-        return so_pele_fora_do_corpo(s, rec, self.caixa, self.m, self.original) if self.original else s
+        if not self.original:
+            return s
+        meio, (rx, ry) = (self.original[0] + self.original[2]) / 2, self.r[:2]
+        barras = [[a - rx, b - ry, c - rx, d - ry] for a, b, c, d in getattr(self.m, "sem_aviso", ()) if c - rx < meio]
+        return so_pele_fora_do_corpo(s, rec, self.caixa, self.m, self.original, barras)
 
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r

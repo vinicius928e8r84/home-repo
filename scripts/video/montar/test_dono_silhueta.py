@@ -190,6 +190,17 @@ class MaoSolta(unittest.TestCase):
         self.assertGreater(int(com[180, 330]), 250)
         self.assertEqual(int(com[197, 390]), 0)
 
+    def test_barra_dentro_da_caixa_do_dono_sai_pelo_retangulo_do_aviso(self):
+        from scripts.video.montar import dono
+        rec = _com_mao(lado=0)
+        rec[190:210, 40:64] = 60
+        m = _m(silhueta=True, silhueta_mao=1500, fundo=(12, 12, 12), alcance=(20, 20), cursor=None, sem_aviso=[[30, 185, 60, 220]])
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=460, altura=260))
+        d = dono.Dono(pd, (rec, [20, 40, 420, 230]), 1.0).sobre_mapa(True, [35, 90, 200, 220])
+        self.assertEqual(int(self._mascara(rec, 1500, d)[0][200, 50]), 0)
+        m.sem_aviso = []
+        self.assertGreater(int(self._mascara(rec, 1500, d)[0][200, 50]), 250)
+
     def test_mao_que_ja_estava_na_tela_so_sai_quando_fica_bem_menor(self):
         pequena = _com_mao(lado=36)
         nova, _ = self._mascara(pequena, 1500)
