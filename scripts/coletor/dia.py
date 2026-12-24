@@ -1,4 +1,3 @@
-import re
 from collections import Counter, defaultdict
 
 from scripts.coletor import filtro, ia, lavish
@@ -7,7 +6,7 @@ from scripts.coletor.guarda import momento
 GUARDADOS = ("fala", "repasse", "escolha", "colado", "anexo", "zap", "zap_outro")
 TETO_DO_TRECHO = 1500
 PUBLICAS = ("github", "x")
-PERFIL = re.compile(r"(?<![\w@])@\w{1,15}\b")
+DE_OUTROS = ("mencao", "zap_outro")
 
 
 def classificar(registro):
@@ -26,7 +25,7 @@ def filtrar(registros, trocar, fuso=None):
         tipo, texto, comentarios = classificar(registro)
         publica = registro["fonte"] in PUBLICAS
         if registro["fonte"] == "x":
-            texto = PERFIL.sub("[pessoa]", texto)
+            texto = filtro.sem_perfil(texto)
         quando = momento(registro["data"], fuso)
         chave = registro["id"] if publica or registro["fonte"] == "whatsapp" else (quando.date(), filtro.dobrar(texto))
         if chave in vistos or not texto or not (publica or tipo in GUARDADOS):
@@ -37,7 +36,7 @@ def filtrar(registros, trocar, fuso=None):
             limpo["comentarios"] = [trocar(comentario) for comentario in comentarios]
         if "link" in registro and not publica:
             limpo["link"] = trocar(registro["link"])
-        temas = [] if publica else filtro.temas_intimos("\n".join([texto, *comentarios]))
+        temas = [] if publica and tipo not in DE_OUTROS else filtro.temas_intimos("\n".join([texto, *comentarios]))
         if limpo.pop("intima", False):
             temas = ["conversa íntima", *temas]
         if temas:
@@ -54,6 +53,11 @@ def por_dia(registros):
 
 def _encurtar(texto):
     return texto if len(texto) <= TETO_DO_TRECHO else texto[:TETO_DO_TRECHO].rstrip() + " (continua no filtrado)"
+
+
+def separar(registros):
+    abertos = [registro for registro in registros if not registro.get("intimo")]
+    return abertos, [registro for registro in registros if registro.get("intimo") and registro["tipo"] not in DE_OUTROS]
 
 
 def _citar(texto):
@@ -85,7 +89,7 @@ def _feito(registros):
 
 
 def pagina(dia, registros):
-    abertos = [registro for registro in registros if not registro.get("intimo")]
+    abertos, intimos = separar(registros)
     tipos = defaultdict(list)
     for registro in abertos:
         tipos[registro["tipo"]].append(registro)
@@ -105,7 +109,8 @@ def pagina(dia, registros):
     linhas.append(
         f"{contas['fala']} falas, {contas['escolha']} decisões, {contas['pr_mesclada']} PRs mescladas, "
         f"{contas['issue_aberta']} issues abertas e {contas['issue_fechada']} fechadas. "
-        f"{len(registros) - len(abertos)} trechos íntimos ficaram na pasta de autoconhecimento."
+        f"{len(intimos)} trechos íntimos ficaram na pasta de autoconhecimento e "
+        f"{len(registros) - len(abertos) - len(intimos)} de outras pessoas ficaram só no bruto."
     )
     for titulo, corpo in secoes:
         if corpo:

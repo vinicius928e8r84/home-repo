@@ -2,12 +2,24 @@ import argparse
 import json
 import re
 import sys
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scripts.coletor import dia, filtro, github, guarda, ia, lavish, segredo, whatsapp_entrada, x, x_conta
+from scripts.coletor import (
+    dia,
+    filtro,
+    github,
+    guarda,
+    ia,
+    lavish,
+    segredo,
+    whatsapp_entrada,
+    x,
+    x_conta,
+    x_leitura,
+)
 
 CASA = Path.home()
 SESSOES = CASA / ".local/share/crew/pi-agent/sessions"
@@ -59,36 +71,37 @@ def _ainda_dependem(pasta):
 def _guardar(caminho, parte):
     lidos = list(parte)
     registros = [_sem_segredo(registro) for registro in lidos if registro is not None]
-    return guarda.acrescentar(caminho, registros), len(lidos) - len(registros)
+    yield guarda.acrescentar(caminho, registros), len(lidos) - len(registros)
 
 
-def _avisar(fonte, erro):
+def _aviso(fonte, erro):
     detalhe = f": {erro}" if isinstance(erro, RuntimeError) else ""
-    print(f"{fonte}: falhou ({type(erro).__name__}{detalhe})")
+    return f"{fonte}: falhou ({type(erro).__name__}{detalhe})"
 
 
 def _tarefas(fonte, caminho, desde):
     if fonte == "x":
-        leitor = x.Leitor(x_conta.abrir(x_conta.ARQUIVO))
-        return [partial(x.coletar, caminho.parent.parent, leitor, desde or date.today() - PRIMEIRA_VEZ)]
+        caderno = x_leitura.Caderno(caminho.parent.parent)
+        leitor = x_leitura.Leitor(x_conta.abrir(x_conta.ARQUIVO), caderno, datetime.now(UTC))
+        return x_leitura.tarefas(leitor, desde or date.today() - PRIMEIRA_VEZ)
     return [partial(_guardar, caminho, parte) for parte in _partes(fonte, caminho, desde)]
 
 
 def _coletar_fonte(fonte, caminho, desde):
     novos = ilegiveis = 0
-    inteira = True
+    avisos = []
     for tarefa in _tarefas(fonte, caminho, desde):
         try:
-            contas = tarefa()
+            for entraram, estragados in tarefa():
+                novos += entraram
+                ilegiveis += estragados
         except Exception as erro:
-            inteira = False
-            _avisar(fonte, erro)
-            continue
-        novos += contas[0]
-        ilegiveis += contas[1]
+            avisos.append(_aviso(fonte, erro))
+    for aviso in dict.fromkeys(avisos):
+        print(aviso)
     aviso = f", {ilegiveis} ilegíveis" if ilegiveis else ""
     print(f"{fonte}: {novos} novos, {len(guarda.ler(caminho))} no total{aviso}")
-    return inteira
+    return not avisos
 
 
 def coletar(pasta, desde=None):
@@ -101,7 +114,7 @@ def coletar(pasta, desde=None):
             inteira = _coletar_fonte(fonte, pasta / "bruto" / f"{fonte}.jsonl", desde)
         except Exception as erro:
             inteira = False
-            _avisar(fonte, erro)
+            print(_aviso(fonte, erro))
         if not inteira:
             falhas.append(fonte)
     return falhas
@@ -115,6 +128,13 @@ def limpar(pasta):
         if mudaram:
             guarda.trocar(caminho, "".join(json.dumps(limpo, ensure_ascii=False) + "\n" for limpo in limpos))
         print(f"{caminho.stem}: {mudaram} limpos")
+
+
+def liberar_x(pasta):
+    mes = x_leitura.mes_de(datetime.now(UTC))
+    caderno = x_leitura.Caderno(pasta)
+    caderno.liberar(mes)
+    print(f"x: liberado para mais {x_leitura.TETO_DA_RODADA} leituras; este mês já teve {caderno.gasto(mes)}")
 
 
 def _linhas(caminho):
@@ -134,14 +154,13 @@ def montar(pasta):
     brutos = [registro for fonte in FONTES for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
     dias = dia.por_dia(dia.filtrar(brutos, trocar, fuso))
     for data, registros in dias.items():
-        abertos = [registro for registro in registros if not registro.get("intimo")]
-        intimos = [registro for registro in registros if registro.get("intimo") and registro["tipo"] != "zap_outro"]
+        abertos, intimos = dia.separar(registros)
         linhas = "".join(json.dumps(registro, ensure_ascii=False) + "\n" for registro in abertos)
         guarda.trocar(pasta / "filtrado" / f"{data}.jsonl", linhas)
         guarda.trocar(pasta / "dia" / f"{data}.md", dia.pagina(data, registros))
         guarda.trocar(pasta / "autoconhecimento" / f"{data}.md", dia.pagina_intima(data, intimos))
     posts = [registro for registro in brutos if registro["fonte"] == "x" and registro["tipo"] != "mencao"]
-    fichas = x.catalogo(posts, guarda.ler(pasta / "bruto/x-medicoes.jsonl"))
+    fichas = x.catalogo(posts, guarda.ler(pasta / "bruto/x-medicoes.jsonl"), trocar)
     linhas = "".join(json.dumps(ficha, ensure_ascii=False) + "\n" for ficha in fichas)
     guarda.trocar(pasta / "catalogo.jsonl", linhas)
     _tirar_dias_que_sairam(pasta, dias)
@@ -153,10 +172,13 @@ def main(argumentos=None):
     analisador.add_argument("--pasta", type=Path, default=CASA / "video-dados/persona", help="fica só sua (700)")
     analisador.add_argument("--desde", type=date.fromisoformat, help="para o GitHub e a primeira vez do X: AAAA-MM-DD")
     analisador.add_argument("--limpar", action="store_true", help="aplica a regra de segredo ao que já está guardado")
+    analisador.add_argument("--liberar-x", action="store_true", help="depois do teto de leituras: segue de onde parou")
     opcoes = analisador.parse_args(argumentos)
     with guarda.tranca(opcoes.pasta):
         if opcoes.limpar:
             limpar(opcoes.pasta)
+        if opcoes.liberar_x:
+            liberar_x(opcoes.pasta)
         falhas = coletar(opcoes.pasta, opcoes.desde)
         print(f"{montar(opcoes.pasta)} dias montados")
     return 1 if falhas else 0

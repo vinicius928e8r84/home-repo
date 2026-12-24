@@ -50,6 +50,9 @@ class FechamentoEMesa(ConversaCase):
         self.crew.cmd_answer(types.SimpleNamespace(id="P2", answer="sim"))
         self.add_worker(name="outro", pane="w5:p1")
         self.ask(worker="outro")
+        with self.assertRaisesRegex(self.crew.Fail, "pergunta ao dono sem resposta .D1."):
+            self.crew.cmd_close(types.SimpleNamespace(name="t-job", force=False))
+        self.crew.cmd_answer(types.SimpleNamespace(id="D1", answer="aprovado"))
         self.crew.cmd_close(types.SimpleNamespace(name="t-job", force=False))
         ds = self.crew.decisions()
         self.assertEqual(ds["P1"]["status"], "closed")
@@ -58,7 +61,7 @@ class FechamentoEMesa(ConversaCase):
             self.crew.cmd_answer(types.SimpleNamespace(id="P1", answer="tarde"))
         self.assertEqual(ds["P2"]["status"], "answered")
         self.assertEqual(ds["P3"]["status"], "open")
-        self.assertEqual(ds["D1"]["status"], "open")
+        self.assertEqual(ds["D1"]["status"], "answered")
 
     def test_sem_merge_nao_fecha_pergunta(self):
         self.ask()
