@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from scripts.video.gravar.base import ErroDaGravacao
 from scripts.video.montar.exige_numpy import exige_numpy
 
 ROTEIRO = {"cenas": {"1": {"nome": "a", "tela": "Camera.", "falas": [{"titulo": "t", "texto": "The cache stores the latest build."}, {"titulo": "t", "texto": "Deploy it to the staging cluster."}]}}}
@@ -43,7 +44,7 @@ class Bloco(unittest.TestCase):
         self.assertIn("Nenhuma frase faltando", self.bloco.texto_do_regravar(frases, prontas, [1]))
 
     def test_cena_que_o_roteiro_nao_tem_recusa(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ErroDaGravacao):
             self.bloco.frases_do_bloco(self.roteiro, [7], self.pasta)
 
     def test_transcricao_vai_para_o_cache_com_nome_sem_espaco_e_nao_roda_duas_vezes(self):
