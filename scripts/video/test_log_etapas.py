@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest import mock
 
-from scripts.video import log_etapas
+from scripts.video import log_etapas, vigia_da_etapa
 
 
 class LogEtapasTest(unittest.TestCase):
@@ -110,9 +110,10 @@ class LogEtapasTest(unittest.TestCase):
                 for filho in [subprocess.Popen([sys.executable, "-c", gasta]) for _ in range(2)]:
                     filho.wait()
         self.etapa = etapa
+        ja_usava = vigia_da_etapa.memoria_kb(os.getpid()) / 1024
         (linha,) = self.rodar(["montar", "a.mp4"])
-        self.assertGreater(linha["pico_total_mb"], 240)
-        self.assertLess(linha["pico_total_mb"], 400)
+        self.assertGreater(linha["pico_total_mb"] - ja_usava, 200)
+        self.assertLess(linha["pico_total_mb"] - ja_usava, 400)
 
     def etapa_morta(self, sinal, pasta):
         arquivo = os.path.join(pasta, "e.jsonl")
