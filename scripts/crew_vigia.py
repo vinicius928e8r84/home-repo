@@ -60,7 +60,7 @@ TEXTOS_COM_DADOS = {
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
-    "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM: %s" % (
+    "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM ou de decisão: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
     "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (
         e.get("titulo"), e.get("teste") or "não achei no log", e.get("url")),
@@ -379,5 +379,6 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
         return
     crew.write_text(crew.NOTIFIED, str(len(eventos)))
     resumir(chief, eventos, minutos, sem_pr)
+    avisar_erro("avise", crew.module("crew_avise").rodada())
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))
     crew.module("crew_prazos").rodada(chief)

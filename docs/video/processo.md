@@ -37,7 +37,7 @@ Cada etapa é uma tarefa curta, com arquivo de entrada e de saída. Um worker fa
 
 ## 2 Roteiro e mapa
 
-O roteiro nasce do áudio da ideia, escrito por um worker só, em até 2 rodadas com o dono ([o laço](laco-do-roteiro.md)).
+O roteiro nasce do áudio da ideia, escrito por um worker só com o Neon, o escritor oficial, em até 2 rodadas com o dono ([o laço](laco-do-roteiro.md)).
 
 ### O mapa de fala
 

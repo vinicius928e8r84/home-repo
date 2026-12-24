@@ -5,6 +5,7 @@ import sys
 from scripts.video.montar import previa
 
 USO = "conferir"
+DO_RASCUNHO = ("som", "piscada")
 GRUPOS_DAS_EXPERIMENTAIS = ("regras", "fala", "soltas", "dono", "aprovado", "animacoes", "visuais")
 
 
@@ -15,7 +16,7 @@ def adicionar(comandos):
     p.add_argument("--raiz", default=".", help="pasta de trabalho do montar (partes/, trabalho/)")
     p.add_argument("--comando-montar", help="o comando (ou arquivo com o comando) que gravou o vídeo; sem ele vale o padrao.json do montar")
     p.add_argument("--prosodia", help="roteiro/prosodia.json, o mapa de prosódia aprovado")
-    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, soltas, fundo, revelacao, dono, aprovado, material, animacoes, visuais")
+    p.add_argument("--so", default="", help="só estes grupos, separados por vírgula: compressao, som, regras, sincronia, estilo, fala, prosodia, soltas, fundo, revelacao, dono, aprovado, material, animacoes, visuais, piscada. Um rascunho só passa pela conferência curta (som, piscada), que não aprova o vídeo")
     p.add_argument("--soltas", help="JSON com a decisão de cada fala fora do roteiro (fica ou sai, quem decidiu, motivo); sem ele vale \"soltas\" da lista de cortes")
     p.add_argument("--aprovado", help="roteiro/aprovado.json: toda fala da edição aprovada e toda fala solta tem de estar no vídeo (nada some), todo material de animacoes e visuais tem de existir (material-presente) e toda animação aprovada tem de estar na edição (animacao-aprovada) e todo visual citado tem a peça na tela na hora da deixa (visual-da-mencao)")
     p.add_argument("--congelar", action="store_true", help="transcreve a edição aprovada do --aprovado uma vez e grava as falas dela; não confere nenhum vídeo")
@@ -78,8 +79,16 @@ def erro_dos_pedidos(args):
     if ausentes:
         return f"o arquivo {ausentes[0]} não existe"
     if previa.e_rascunho(args.video):
-        return f"conferir: {previa.AVISO}; nada foi conferido e o vídeo não está aprovado"
+        fora = sorted({g for g in (args.so or "").split(",") if g} - set(DO_RASCUNHO))
+        if fora or getattr(args, "experimentais", False):
+            return f"conferir: {previa.AVISO}; no rascunho só rodam {' e '.join(DO_RASCUNHO)}; nada foi conferido e o vídeo não está aprovado"
     return janelas.erro_do_pedido(args)
+
+
+def encurtar_no_rascunho(args, escrever):
+    if previa.e_rascunho(args.video):
+        args.so = args.so or ",".join(DO_RASCUNHO)
+        escrever("conferir: conferência curta do rascunho; ela não aprova o vídeo", sys.stderr)
 
 
 def cache_pedido(args):
@@ -159,6 +168,7 @@ def comando(args, escrever):
     if erro_do_pedido:
         escrever(erro_do_pedido, sys.stderr)
         return 2
+    encurtar_no_rascunho(args, escrever)
     mapa = ()
     if args.prosodia:
         mapa, erro = mapa_aprovado(args.prosodia, escrever)

@@ -1,8 +1,10 @@
 import json
 import os
 import re
+import subprocess
 import types
 import unittest
+from unittest import mock
 
 from scripts.test_crew import CHIEF, CrewCase, minutes_ago
 
@@ -33,7 +35,7 @@ class VigiaCase(CrewCase):
         self.prs = []
         self.gh_quebrado = False
         self.modulo = self.crew.module("crew_prs")
-        self.buscar_real = self.modulo.buscar
+        self.buscar_real = self.modulo.buscar_original
         self.modulo.buscar = self.buscar
         self.modulo.viva = self.viva
         self.vivas = {}
@@ -66,6 +68,14 @@ class VigiaCase(CrewCase):
 
     def kinds(self):
         return [e["kind"] for e in self.events()]
+
+
+class SemProgramaDeFora(CrewCase):
+    def test_a_rodada_nao_chama_o_gh_de_verdade(self):
+        self.add_worker(turns=1)
+        with mock.patch.object(subprocess, "Popen", wraps=subprocess.Popen) as aberto:
+            self.watch()
+        self.assertEqual([c.args[0] for c in aberto.call_args_list if c.args[0][0] == "gh"], [])
 
 
 class QuemAcorda(VigiaCase):
