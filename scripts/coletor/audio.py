@@ -1,6 +1,6 @@
 import argparse
-import io
 import os
+import subprocess
 import sys
 import zipfile
 from collections import defaultdict
@@ -13,6 +13,8 @@ from scripts.video.transcricao import THREADS
 BRUTO = "whatsapp-audio"
 LOTE = 50
 SOBRAM = 3
+SO_PELO_PIPE = ("-protocol_whitelist", "cache,pipe", "-i", "cache:pipe:0")
+CONVERTER_SEM_O_AV = ("ffmpeg", "-v", "error", *SO_PELO_PIPE, "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1")
 
 
 def _guardados(pasta):
@@ -39,8 +41,15 @@ def pendentes(pasta):
                 yield caminho, membro, registro
 
 
+def _amostras(som):
+    import numpy
+
+    bruto = subprocess.run(CONVERTER_SEM_O_AV, input=som, capture_output=True, check=True, timeout=300).stdout
+    return numpy.frombuffer(bruto, dtype=numpy.int16).astype(numpy.float32) / 32768
+
+
 def _ouvir(motor, som):
-    trechos, _ = motor.transcribe(io.BytesIO(som), vad_filter=True, condition_on_previous_text=False)
+    trechos, _ = motor.transcribe(_amostras(som), vad_filter=True, condition_on_previous_text=False)
     return " ".join(trecho.text.strip() for trecho in trechos).strip()
 
 

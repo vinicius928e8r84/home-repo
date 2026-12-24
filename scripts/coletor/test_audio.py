@@ -1,5 +1,7 @@
 import contextlib
+import importlib.util
 import io
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,12 +23,15 @@ CONVERSA = f"""02/01/2026 10:00 - Dona: bom dia
 FALAS = {b"um": "gravei o roteiro, senha 4 5 6 7", b"dois": "a Bia Souza chegou"}
 
 
+def converter_nada(som):
+    return som
+
+
 class Motor:
     def __init__(self, falas=FALAS):
         self.falas, self.ouvidos = falas, []
 
-    def transcribe(self, som, **_):
-        dito = som.read()
+    def transcribe(self, dito, **_):
         self.ouvidos.append(dito)
         if dito not in self.falas:
             raise ValueError
@@ -41,7 +46,11 @@ class Base(unittest.TestCase):
         (self.pasta / "entrada/whatsapp").mkdir(parents=True)
         for nome, texto in (("eu.txt", "Dona"), ("fuso.txt", "UTC"), ("conversas.txt", "Bia = bia")):
             (self.pasta / nome).write_text(texto, encoding="utf-8")
-        for alvo, nome, valor in ((x_conta, "ARQUIVO", self.pasta / "sem.json"), (principal, "FONTES", ("whatsapp",))):
+        for alvo, nome, valor in (
+            (x_conta, "ARQUIVO", self.pasta / "sem.json"),
+            (principal, "FONTES", ("whatsapp",)),
+            (audio, "_amostras", converter_nada),
+        ):
             troca = mock.patch.object(alvo, nome, valor)
             troca.start()
             self.addCleanup(troca.stop)
@@ -141,6 +150,19 @@ class Apagar(Base):
     def test_o_que_falhou_ou_veio_mudo_fica(self):
         self.rodar("--audios", "--apagar-audio", motor=Motor({b"dois": ""}))
         self.assertEqual(self.membros(), ["conversa.txt", "dois.opus", "um.opus"])
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and importlib.util.find_spec("numpy"), "precisa do ffmpeg e do numpy")
+class Conversao(unittest.TestCase):
+    def test_o_audio_vira_as_amostras_que_o_modelo_recebe(self):
+        tom = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "libopus", "-f", "ogg", "pipe:1"]
+        amostras = audio._amostras(subprocess.run(tom, capture_output=True, check=True).stdout)
+        self.assertAlmostEqual(len(amostras), 16000, delta=800)
+        self.assertTrue(0.01 < abs(amostras).max() <= 1)
+
+    def test_lista_de_arquivos_disfarcada_de_audio_nao_e_seguida(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            audio._amostras(b"ffconcat version 1.0\nfile /etc/hostname\n")
 
 
 class Modulo(unittest.TestCase):
