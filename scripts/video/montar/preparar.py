@@ -9,6 +9,7 @@ import numpy as np
 
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, rodar
 from scripts.video.montar.fonte import Fonte
+from scripts.video.tela import nome as nome_na_tela
 
 
 def _todas_as_fontes(P):
@@ -78,4 +79,5 @@ def preparar(P):
     falta = [f for f in todas.values() if _preparar_uma(P, f, de)]
     if falta:
         _transcrever(P, falta)
+    nome_na_tela.ler_as_que_chegaram(falta, dizer)
     dizer(f"{len(P.fontes)} originais da lista e {len(todas) - len(P.fontes)} outras gravacoes prontos em {P.raiz / 'trabalho' / 'fontes'} ({len(falta)} transcritos agora)")

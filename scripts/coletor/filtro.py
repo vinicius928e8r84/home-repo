@@ -1,0 +1,57 @@
+import re
+import unicodedata
+
+EMAIL = re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")
+TELEFONE = re.compile(
+    r"(?<![\w/])(?:\+\d[\d ()-]{8,}\d|\(\d{2}\)\s?9?\d{4}[ -]?\d{4}|\d{2}\s9\d{4}[ -]?\d{4}"
+    r"|(?:55)?[1-9]\d9\d{4}-?\d{4}|9\d{4}-\d{4})(?!\w)"
+)
+LINK_DE_CONVERSA = re.compile(r"(?i)(wa\.me/|\bphone=)\+?\d{8,15}")
+INTIMO = {
+    "saúde": r"medic[oa]s?|remedios?|doen[cç]as?|doente|ansiedade|ansios[oa]|depress\w+|deprimid[oa]|terapia|terapeuta"
+    r"|psic[oó]log\w+|psiquiatr\w+|hospital|internad[oa]|cirurgia|exames? de|insonia|tdah|autis\w+|panico|burnout"
+    r"|cancer|tumor|diabet\w+|gravid[ae]\w*|rivotril|ritalina|venvanse|sertralina|antidepressivos?"
+    r"|(?:minha|sua|nossa) saude|problemas? de saude",
+    "família": r"(?:meus?|nossos?) (?:pai|pais|filhos?|irmaos?|avos?|tios?|primos?|sogros?|sobrinhos?)|mamae|papai"
+    r"|(?:minhas?|nossas?) (?:mae|filhas?|irmas?|familia|avos?|tias?|primas?|sogras?|sobrinhas?)|my (?:mom|mother|dad|father|wife|son|daughter|family)",
+    "relacionamento": r"namor\w+|noiv[oa]s?|esposa|meu marido|minha mulher|(?:minha|meu) ex|casamento|divorci\w+"
+    r"|separacao|relacionamento|(?:termin|briguei|sai|fiquei)\w* com el[ae]",
+    "dinheiro": r"dinheiro|grana|salarios?|dividas?|endividad[oa]|falid[oa]|conta [^.]{0,12}no vermelho|aluguel|boletos?|minha renda|conta bancaria"
+    r"|emprestimo|usdt|(?:to|estou|estava|fiquei) devendo|(?:um|meu|o) pix|pix de|ganho [^ ]+ (?:mil|reais|k)"
+    r"|(?:conseguir|ganhar) [^ ]+ (?:dolar\w*|reais)|money|debt|broke",
+}
+
+
+def dobrar(texto):
+    decomposto = unicodedata.normalize("NFKD", texto)
+    return "".join(letra for letra in decomposto if not unicodedata.combining(letra)).casefold()
+
+
+TEMAS = {tema: re.compile(rf"\b(?:{dobrar(termos)})\b") for tema, termos in INTIMO.items()}
+
+
+LETRAS = {}
+for codigo in (*range(0xC0, 0x530), *range(0x1E00, 0x1F00)):
+    LETRAS[dobrar(chr(codigo))] = LETRAS.get(dobrar(chr(codigo)), "") + chr(codigo)
+
+
+def _letra(letra):
+    return f"[{re.escape(letra)}{LETRAS.get(letra, '')}][\u0300-\u036f]*"
+
+
+def trocador(nomes):
+    nomes = sorted({dobrar(nome.strip()) for nome in nomes if nome.strip()}, key=len, reverse=True)
+    opcoes = "|".join("".join(map(_letra, nome)) for nome in nomes)
+    padrao = re.compile(rf"(?<![^\W_])(?:{opcoes})(?![^\W_])", re.I) if nomes else None
+
+    def trocar(texto):
+        texto = LINK_DE_CONVERSA.sub(r"\1[telefone]", EMAIL.sub("[email]", texto))
+        texto = TELEFONE.sub("[telefone]", texto)
+        return padrao.sub("[pessoa]", texto) if padrao else texto
+
+    return trocar
+
+
+def temas_intimos(texto):
+    simples = dobrar(texto)
+    return [tema for tema, padrao in TEMAS.items() if padrao.search(simples)]

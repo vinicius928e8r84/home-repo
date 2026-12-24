@@ -5,14 +5,14 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir, regras
-from scripts.video.conferir import janelas, medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir import janelas, medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, piscada, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
 SO_AVISO = (fim_de_take.TRAVA,)
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais", "piscada")
 
 
 @dataclass
@@ -35,6 +35,7 @@ class Opcoes:
     antes: Optional[str] = None
     antes_saida: Optional[str] = None
     janelas: Optional[str] = None
+    sem_mapa_parado: bool = False
 
 
 def na_rodada_das_experimentais(c):
@@ -69,6 +70,8 @@ def etapa_do_arquivo(c):
         checar(c, compressao.conferir_compressao, c)
     if c.quer("som"):
         checar(c, som.conferir_volume, c)
+    if c.quer(piscada.GRUPO):
+        checar(c, piscada.conferir_piscada, c)
 
 
 def sem_lista_de_cortes(c):
@@ -112,6 +115,12 @@ def decodificar_em_cinza(c):
         pass
 
 
+def _estilo_da_parte(c):
+    if not getattr(getattr(c, "op", None), "sem_mapa_parado", False):
+        checar(c, mapa_parado.conferir_mapa_parado, c)
+    checar(c, uma_fonte.conferir_uma_fonte, c)
+
+
 def etapa_do_corte(c):
     if c.parte is None:
         sem_lista_de_cortes(c)
@@ -121,21 +130,21 @@ def etapa_do_corte(c):
     if c.quer("dono"):
         checar(c, janelas.reusar(recorte.conferir_recorte), c, trava=recorte.TRAVA)
         checar(c, janelas.reusar(fim_de_take.conferir_fim_de_take), c, trava=fim_de_take.TRAVA)
-    if c.quer("regras") or c.quer("estilo"):
-        im = c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
-        if c.parte is not None:
-            checar(c, telas.conferir_telas, c, im)
-            checar(c, telas.conferir_revelacao, c)
-            checar(c, mapa_e_motion.conferir_mapa_e_motion, c, im)
-            if c.quer("estilo"):
-                checar(c, mapa_parado.conferir_mapa_parado, c)
-                checar(c, uma_fonte.conferir_uma_fonte, c)
-            if c.quer("regras"):
-                checar(c, memoria.guardar(passada_parte.conferir_passadas), c, im, trava=passada_parte.TRAVA)
-        checar(c, telas.conferir_estilo_de_imagem, c, im)
+    if not (c.quer("regras") or c.quer("estilo")):
+        return
+    im = c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
+    if c.parte is not None:
+        checar(c, telas.conferir_telas, c, im)
+        checar(c, telas.conferir_revelacao, c)
+        checar(c, mapa_e_motion.conferir_mapa_e_motion, c, im)
         if c.quer("estilo"):
-            checar(c, etiqueta.conferir_etiqueta, c)
-            checar(c, musica.conferir_musica, c)
+            _estilo_da_parte(c)
+        if c.quer("regras"):
+            checar(c, memoria.guardar(passada_parte.conferir_passadas), c, im, trava=passada_parte.TRAVA)
+    checar(c, telas.conferir_estilo_de_imagem, c, im)
+    if c.quer("estilo"):
+        checar(c, etiqueta.conferir_etiqueta, c)
+        checar(c, musica.conferir_musica, c)
 
 
 def etapa_do_mapa(c):
@@ -159,11 +168,17 @@ def destaque_das_fortes(c, ouvido_e_blocos, mapa, tem_mapa):
     c.rel.trava("estilo", nome, fala.destaque_do_mapa(c, *ouvido_e_blocos, mapa), "toda palavra forte do mapa tem a cor de destaque")
 
 
+def _registrar_transcricao(c, ouvido):
+    if isinstance(ouvido, dict) and ouvido.get("motor"):
+        c.rel.transcricao = ouvido["motor"]
+
+
 def etapa_da_fala(c, op):
     P = c.parte
     mapa = tuple(op.prosodia) or (mapa_do_roteiro(P) if P else ())
     texto = "\n".join(e["frase"] for e in mapa)
     ouvido = medicao.etapa(c, "transcrição do vídeo", lambda: ouvir.ouvido_guardado(c.video, mapa, op, c.parte))
+    _registrar_transcricao(c, ouvido)
     medidas = ouvir.medidas_do_ouvido(ouvido, mapa, texto)
     if P is not None and c.quer("regras"):
         checar(c, fala.conferir_frases, c, ouvido)
@@ -218,14 +233,28 @@ def etapa_do_aprovado(c, op, ouvido):
         checar(c, visual_da_mencao.conferir_visuais, c, ouvido, lido, trava=visual_da_mencao.TRAVA)
 
 
+def _rodar_fase_unica(c, fase):
+    if fase == "amostra":
+        c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
+        return True
+    if fase == "plano":
+        if c.parte is not None:
+            medicao.etapa(c, "plano de cortes", lambda: cortes.plano_da_parte(c.parte))
+        return True
+    if fase == "mapa_parado":
+        if c.parte is not None:
+            checar(c, mapa_parado.conferir_mapa_parado, c)
+        return True
+    if fase == "decodificar":
+        medicao.etapa(c, "decodificação em cinza", lambda: decodificar_em_cinza(c))
+        return True
+    return False
+
+
 def conferir(video, op):
     c = Conferencia(video, op)
     fase = getattr(op, "fase", "")
-    if fase == "amostra":
-        c.lembrar("imagem", lambda: medicao.etapa(c, "amostra da imagem", lambda: amostra_da_imagem(c)))
-        return c.rel
-    if fase == "decodificar":
-        medicao.etapa(c, "decodificação em cinza", lambda: decodificar_em_cinza(c))
+    if _rodar_fase_unica(c, fase):
         return c.rel
     if fase != "ouvido":
         etapa_do_arquivo(c)
@@ -248,6 +277,8 @@ def experimentais(cont):
 def texto_do_relatorio(rel, video):
     cont = rel.contagem()
     linhas = [f"# Conferência de {Path(video).name}", "", f"{cont[OK]} passaram, {cont[FALHA]} reprovaram, {cont['aviso']} avisos, {cont[SEM]} não medidos.{experimentais(cont)}", ""]
+    if getattr(rel, "transcricao", None):
+        linhas.insert(3, f"Transcrição: {rel.transcricao}.")
     for grupo in GRUPOS:
         itens = [i for i in rel.itens if i["grupo"] == grupo]
         if itens:
@@ -260,8 +291,11 @@ def texto_do_relatorio(rel, video):
 
 def gravar(rel, video, destino):
     os.makedirs(os.path.dirname(os.path.abspath(destino)), exist_ok=True)
+    dados = {"video": str(video), "sha": cache.resumo_dos_bytes(video), "contagem": rel.contagem(), "itens": paralelo_plano.ordenar(rel.itens, GRUPOS)}
+    if getattr(rel, "transcricao", None):
+        dados["transcricao"] = rel.transcricao
     with open(destino, "w", encoding="utf-8") as arquivo:
-        json.dump({"video": str(video), "sha": cache.resumo_dos_bytes(video), "contagem": rel.contagem(), "itens": paralelo_plano.ordenar(rel.itens, GRUPOS)}, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
+        json.dump(dados, arquivo, ensure_ascii=False, indent=1, default=medir.nativo)
         arquivo.write("\n")
 
 

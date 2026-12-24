@@ -73,6 +73,10 @@ class TestSeloPorTipoDeClipe(unittest.TestCase):
         self.assertEqual(compor.desenha_do_mapa(self._com(SEM_DONO, None, False), _p()), ("compor", "dono", "mapa_pronto", "motion_video"))
         self.assertEqual(compor.desenha_do_mapa(self._com(COM_DONO, {"a": 1}, True), _p(True)), ("compor", "revelacao"))
 
+    def test_cena_com_camada_tira_a_revelacao_do_selo(self):
+        self.P.cenas[0] = {"camada": {"cena": 1}}
+        self.assertEqual(compor.desenha_do_mapa(self._com(SEM_DONO, None, False), _p()), ("compor", "dono", "revelacao", "motion_video"))
+
     def _com(self, geo, pronto, mot):
         self.enterContext(_com(self.P, geo, pronto, mot))
         return self.P

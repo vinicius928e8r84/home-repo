@@ -71,6 +71,13 @@ class RecarregaOCodigo(CrewCase):
         self.assertEqual(resposta["rounds"], 2)
         self.assertEqual(len(self.religados), 1)
 
+    def test_o_modulo_dos_videos_mudou_tambem_recarrega(self):
+        nome = os.path.join("video", "revisar", "sem_conferir.py")
+        os.makedirs(os.path.join(self.codigo, "video", "revisar"))
+        self.escrever(nome, "antes")
+        self.mudar_na_volta = {1: nome}
+        self.assertEqual(self.vigiar(5)["rounds"], 1)
+
     def test_sem_mudanca_o_vigia_segue_e_nao_abre_outro(self):
         self.assertEqual(self.vigiar(3), dict(ok=True, rounds=3))
         self.assertEqual(self.religados, [])

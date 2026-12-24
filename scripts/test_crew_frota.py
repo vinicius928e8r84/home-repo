@@ -53,6 +53,15 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
         self.assertEqual((lido.repo, lido.task, lido.host, lido.request, lido.done), ("home", "tarefa", "local", "faça x", "x feito"))
         self.assertEqual(resposta["maquina"], "pc")
 
+    def test_prs_e_liberacao_do_dono_viajam_com_o_recado_e_com_o_spawn(self):
+        self.worker_no_pc()
+        campos = dict(revisa=["home#7", "home#9"], outra_revisao_do_dono="pode, disse o dono")
+        self.na_vps_rodar("tell", name="pc-job", message="oi", **campos)
+        self.na_vps_rodar("spawn", repo="home", task="tarefa", host="pc", request="faça x", type="review", **campos)
+        for _, argv in self.enviados:
+            lido = self.analisar(argv)
+            self.assertEqual(dict(revisa=lido.revisa, outra_revisao_do_dono=lido.outra_revisao_do_dono), campos)
+
     def test_tell_read_close_e_retomar_de_worker_do_pc_vao_ao_pc(self):
         self.worker_no_pc()
         self.na_vps_rodar("tell", name="pc-job", message="oi")
@@ -125,6 +134,18 @@ class PedidoDaMaquina(Repasse):
         local = conversa.register("pc-job", "home", dict(question="qual banco?", recommend="sqlite"), para)
         self.watch()
         return local["id"]
+
+    def test_close_repassado_so_fecha_a_pergunta_espelhada_com_merge(self):
+        self.pedir()
+        self.pedir("dono")
+        for mesclado in (False, True):
+            self.resposta = dict(ok=True, worker="pc-job", merged=mesclado)
+            self.na_vps_rodar("close", name="pc-job", force=not mesclado)
+            with self.na_vps():
+                ds = self.crew.decisions()
+            self.assertEqual(ds["D1"]["status"], "open")
+            self.assertEqual(ds["P1"]["status"], "closed" if mesclado else "open")
+        self.assertIn("PR mesclada", ds["P1"]["reason"])
 
     def test_pergunta_de_worker_do_pc_chega_ao_chief_e_a_resposta_volta_ao_pc(self):
         local = self.pedir()

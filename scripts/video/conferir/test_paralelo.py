@@ -124,7 +124,26 @@ class Plano(unittest.TestCase):
 
     def test_cada_job_roda_uma_fase_so(self):
         for j in paralelo_plano.planejar(TUDO):
-            self.assertIn(j.fase, ("imagem", "ouvido", "amostra", "decodificar"))
+            self.assertIn(j.fase, ("imagem", "ouvido", "amostra", "decodificar", "mapa_parado", "plano"))
+
+    def test_mapa_parado_nao_espera_a_amostra_e_nao_esta_duplicado(self):
+        jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO)}
+        self.assertEqual("mapa_parado", jobs["mapa_parado"].fase)
+        self.assertEqual(("estilo",), jobs["mapa_parado"].so)
+        self.assertEqual((), jobs["mapa_parado"].deps)
+        self.assertNotIn("mapa_parado", jobs["telas"].deps)
+
+    def test_com_plano_amostra_e_dono_nao_esperam_o_plano(self):
+        jobs = {j.nome: j for j in paralelo_plano.planejar(TUDO, com_plano=True)}
+        self.assertEqual("plano", jobs["plano"].fase)
+        self.assertEqual((), jobs["plano"].deps)
+        self.assertEqual((), jobs["amostra"].deps)
+        self.assertEqual((), jobs["dono"].deps)
+        self.assertIn("plano", jobs["telas"].deps)
+        self.assertIn("plano", jobs["fundo"].deps)
+        self.assertIn("plano", jobs["mapa_parado"].deps)
+        self.assertIn("plano", jobs["sincronia"].deps)
+        self.assertIn("plano", jobs["leves"].deps)
 
 
 @exige_numpy
@@ -134,7 +153,7 @@ class Fusao(unittest.TestCase):
 
     def test_mutante_ordem_da_fusao(self):
         jobs = paralelo_plano.planejar(("som", "regras", "fala", "fundo"))
-        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "telas": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "decodificar": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
+        por_job = {"leves": [self.item("som", "s1"), self.item("fala", "f-corte")], "telas": [self.item("regras", "r-imagem")], "fundo": [self.item("fundo", "u")], "amostra": [], "decodificar": [], "mapa_parado": [], "plano": [], "ouvido": [self.item("regras", "r-fala"), self.item("fala", "f-fala")]}
         nomes = [i["nome"] for i in paralelo_plano.fundir(jobs, por_job, TUDO)]
         self.assertEqual(["s1", "r-imagem", "r-fala", "f-corte", "f-fala", "u"], nomes)
 
@@ -206,7 +225,7 @@ class Orquestra(unittest.TestCase):
         self.lancados = []
 
     def fabrica(self, quebrar=None, sem_arquivo=None):
-        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")], "tudo": [("fundo", "x")]}
+        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "mapa_parado": [("estilo", "mp")], "plano": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")], "tudo": [("fundo", "x")], "piscada": [("piscada", "p")]}
 
         def criar(job, prefixo, app, pasta):
             self.lancados.append((job, prefixo, app))
@@ -226,7 +245,7 @@ class Orquestra(unittest.TestCase):
 
     def test_mutante_relatorio_junto_perde_ou_troca_grupo(self):
         rel = self.correr()
-        self.assertEqual(["som", "regras", "regras", "sincronia", "estilo", "fala", "fundo", "revelacao", "dono"], [i["grupo"] for i in rel.itens])
+        self.assertEqual(["som", "regras", "regras", "sincronia", "estilo", "estilo", "fala", "fundo", "revelacao", "dono", "piscada"], [i["grupo"] for i in rel.itens])
 
     def test_mutante_job_sem_relatorio_vira_grupo_a_menos(self):
         with self.assertRaises(ErroDeConferencia) as erro:
@@ -258,6 +277,8 @@ class Orquestra(unittest.TestCase):
         self.correr()
         fundo = [app for j, _, app in self.lancados if j.nome == "fundo"][0]
         self.assertEqual("3", fundo[fundo.index("--pedacos") + 1])
+        self.assertIn("--sem-mapa-parado", por["telas"][1])
+        self.assertEqual("mapa_parado", por["mapa_parado"][1][por["mapa_parado"][1].index("--fase") + 1])
 
     def test_sem_cache_os_processos_dividem_uma_pasta_temporaria(self):
         self.correr()
@@ -296,8 +317,22 @@ class Orquestra(unittest.TestCase):
             self.correr()
             with open(self.args.tempos, encoding="utf-8") as f:
                 dado = json.load(f)
-        self.assertEqual(8, len(dado["jobs"]))
+        self.assertEqual(10, len(dado["jobs"]))
         self.assertEqual(3, dado["paralelo"])
+
+    def test_transcricao_vai_para_o_relatorio_e_json(self):
+        from scripts.video.conferir import principal
+        rel = self.correr()
+        rel.transcricao = "pc (windows-pc, cuda-float16)"
+        self.assertIn("Transcrição: pc (windows-pc, cuda-float16).", principal.texto_do_relatorio(rel, "v.mp4"))
+        with tempfile.TemporaryDirectory() as pasta:
+            video = os.path.join(pasta, "v.mp4")
+            saida = os.path.join(pasta, "r.json")
+            with open(video, "wb") as f:
+                f.write(b"x")
+            principal.gravar(rel, video, saida)
+            with open(saida, encoding="utf-8") as arq:
+                self.assertEqual(json.load(arq)["transcricao"], "pc (windows-pc, cuda-float16)")
 
 
 if __name__ == "__main__":

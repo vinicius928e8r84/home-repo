@@ -1,6 +1,7 @@
 import os
 import subprocess
 import unittest
+from unittest import mock
 
 from scripts.crew_pasta import pasta_temporaria
 from scripts.test_crew import CrewCase
@@ -57,6 +58,15 @@ class AutopullCase(CrewCase):
 
     def test_sem_novidade_nao_faz_nada(self):
         self.assertIsNone(self.rodar())
+
+    def test_com_estado_isolado_nao_mexe_no_checkout_de_verdade(self):
+        self.publicar("b.txt", "novo\n")
+        with mock.patch.object(self.crew, "ROOT", self.raiz):
+            self.assertIsNone(self.auto.rodada())
+            self.assertFalse(os.path.exists(os.path.join(self.raiz, "b.txt")))
+            with mock.patch.dict(os.environ):
+                del os.environ["CREW_STATE_DIR"]
+                self.assertEqual(self.auto.rodada(), "atualizado")
 
     def test_respeita_o_intervalo(self):
         self.publicar("b.txt", "novo\n")

@@ -1,8 +1,37 @@
+from scripts.video.conferir import cache, memoria
 from scripts.video.conferir.base import LIMITES
+from scripts.video.montar import parte, plano as montagem
 from scripts.video.montar.emenda import coladas
 from scripts.video.montar.plano import plano
 from scripts.video.montar.tempo import inicio_das_cenas
 from scripts.video.montar.velocidade import saida
+
+
+def usa_plano(fase, grupos):
+    if fase == "ouvido":
+        return "estilo" in grupos
+    if fase == "mapa_parado":
+        return True
+    return fase == "imagem" and bool({"regras", "estilo", "sincronia", "fundo", "revelacao", "som", "fala"}.intersection(grupos))
+
+
+def plano_da_parte(P):
+    if getattr(P, "_plano", None):
+        return P._plano
+    pasta = getattr(P, "pasta_do_cache", "")
+    if not pasta:
+        return plano(P)
+
+    def calcular():
+        resultado = plano(P)
+        return resultado, P.coberturas, P.motions, getattr(P, "_fatias_de_velocidade", None)
+
+    dados = ("plano_de_cortes", memoria.identidade_da_parte(P), str(P.raiz), cache.assinatura_do_codigo(montagem, parte))
+    resultado, P.coberturas, P.motions, fatias = cache.lembrar_json(pasta, [], dados, calcular)
+    if fatias is not None:
+        P._fatias_de_velocidade = tuple(fatias)
+    P._plano = tuple(resultado)
+    return P._plano
 
 
 def enxerto_de_tom(seg, fps):
@@ -12,7 +41,7 @@ def enxerto_de_tom(seg, fps):
 
 
 def trechos_no_video(P):
-    segs, _ = plano(P)
+    segs, _ = plano_da_parte(P)
     fps = P.pd.quadro.fps
     por = {}
     for s, (colada, _) in zip(segs, coladas(segs, fps)):
@@ -37,12 +66,12 @@ def trechos_no_video(P):
 
 
 def trocas_de_cena(P):
-    segs, _ = plano(P)
+    segs, _ = plano_da_parte(P)
     ini = inicio_das_cenas(segs)
     return [saida(P, ini[c]) for c in sorted(ini)[1:]]
 
 
 def pecas_no_video(P):
-    segs, _ = plano(P)
+    segs, _ = plano_da_parte(P)
     fps = P.pd.quadro.fps
     return [{**s, "v0": saida(P, s["t"]), "v1": saida(P, s["t"] + s["n"] / fps)} for s in segs]

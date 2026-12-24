@@ -5,6 +5,19 @@ import * as path from "node:path";
 
 const MARCA = "[[ouvir:";
 const MAX_S = 60;
+const QUEM_OUVE = ["openai-codex/gpt-6.3-astra"];
+
+const DE_DENTRO = "ouvir chamado de dentro de outra ferramenta (codemode): o som não chega ao modelo e nada foi ouvido. Chame ouvir direto, fora do script.";
+
+function nomeDo(model: any): string {
+  return model?.id ? `${model.provider}/${model.id}` : "desconhecido";
+}
+
+export function exigirQuemOuve(model: any): void {
+  const atual = nomeDo(model);
+  if (QUEM_OUVE.includes(atual)) return;
+  throw new Error(`O modelo desta conversa (${atual}) não recebe áudio: nada foi ouvido. Quem ouve é ${QUEM_OUVE.join(", ")}: peça a escuta a um worker com ele, ou diga que não ouviu.`);
+}
 
 export function cortar(caminho: string, inicio: number, fim: number): string {
   const duracao = Math.min(fim - inicio, MAX_S);
@@ -37,11 +50,19 @@ export function troca(payload: any, forma: string, lerBase64 = (p: string) => fs
   return { ...payload, input: [...input, ...extra] };
 }
 
+export function semSom(payload: any, atual: string): any {
+  if (!payload || !Array.isArray(payload.input)) return undefined;
+  const comMarca = (item: any) => item?.type === "function_call_output" && typeof item.output === "string" && item.output.includes(MARCA);
+  if (!payload.input.some(comMarca)) return undefined;
+  const output = `Som ouvido antes por outro modelo. O modelo atual (${atual}) não recebe áudio, então o som não foi anexado.`;
+  return { ...payload, input: payload.input.map((item: any) => (comMarca(item) ? { ...item, output } : item)) };
+}
+
 export default function (pi: any) {
   pi.registerTool({
     name: "ouvir",
     label: "Ouvir",
-    description: "Ouve um trecho de audio (ate 60 s) de um arquivo local. O audio chega ao modelo como entrada de audio.",
+    description: "Ouve um trecho de audio (ate 60 s) de um arquivo local. O audio chega ao modelo como entrada de audio. So funciona com o gpt-6.3-astra; nos outros da erro.",
     parameters: {
       type: "object",
       properties: {
@@ -51,13 +72,19 @@ export default function (pi: any) {
       },
       required: ["caminho", "inicio_s", "fim_s"],
     },
-    async execute(_id: string, args: any) {
+    async execute(...partes: any[]) {
+      const [, args, , , ctx] = partes;
+      exigirQuemOuve(ctx?.model);
       const wav = cortar(args.caminho, args.inicio_s, args.fim_s);
       return { content: [{ type: "text", text: `${MARCA}${wav}]]` }], details: {} };
     },
   });
 
-  pi.on("before_provider_request", (event: any) => {
+  pi.on("tool_call", (event: any) => (event.toolName === "ouvir" && event.parentToolCallId ? { block: true, reason: DE_DENTRO } : undefined));
+
+  pi.on("before_provider_request", (event: any, ctx: any) => {
+    const atual = nomeDo(ctx?.model);
+    if (!QUEM_OUVE.includes(atual)) return semSom(event.payload, atual);
     const novo = troca(event.payload, process.env.OUVIR_FORMA || "user");
     if (novo && process.env.OUVIR_LOG) fs.appendFileSync(process.env.OUVIR_LOG, `payload com audio (forma ${process.env.OUVIR_FORMA || "user"})\n`);
     return novo;

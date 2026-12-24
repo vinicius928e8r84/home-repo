@@ -7,7 +7,7 @@ import sys
 import types
 import unittest
 
-from scripts.test_crew import CHIEF
+from scripts.test_crew import CHIEF, git
 from scripts.test_crew_vigia import VigiaCase
 
 
@@ -31,11 +31,57 @@ class ConversaCase(VigiaCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return self.crew.cmd_mesa(types.SimpleNamespace(json=True))
 
-    def board_text(self):
+    def board_text(self, tudo=False):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.crew.cmd_mesa(types.SimpleNamespace(json=False))
+            self.crew.cmd_mesa(types.SimpleNamespace(json=False, tudo=tudo))
         return out.getvalue()
+
+
+class FechamentoEMesa(ConversaCase):
+    def test_so_fecha_as_perguntas_abertas_do_worker_mesclado_ao_chief(self):
+        meta = self.crew.read_meta("t-job")
+        git(self.repo, "worktree", "add", "-q", "-b", meta["branch"], meta["worktree"], "origin/main")
+        self.commit(meta["worktree"], "mine")
+        git(meta["worktree"], "push", "-q", "origin", "HEAD:main")
+        self.ask()
+        self.ask(para="dono")
+        self.ask()
+        self.crew.cmd_answer(types.SimpleNamespace(id="P2", answer="sim"))
+        self.add_worker(name="outro", pane="w5:p1")
+        self.ask(worker="outro")
+        with self.assertRaisesRegex(self.crew.Fail, "pergunta ao dono sem resposta .D1."):
+            self.crew.cmd_close(types.SimpleNamespace(name="t-job", force=False))
+        self.crew.cmd_answer(types.SimpleNamespace(id="D1", answer="aprovado"))
+        self.crew.cmd_close(types.SimpleNamespace(name="t-job", force=False))
+        ds = self.crew.decisions()
+        self.assertEqual(ds["P1"]["status"], "closed")
+        self.assertIn("PR mesclada", ds["P1"]["reason"])
+        with self.assertRaisesRegex(self.crew.Fail, "PR mesclada"):
+            self.crew.cmd_answer(types.SimpleNamespace(id="P1", answer="tarde"))
+        self.assertEqual(ds["P2"]["status"], "answered")
+        self.assertEqual(ds["P3"]["status"], "open")
+        self.assertEqual(ds["D1"]["status"], "answered")
+
+    def test_sem_merge_nao_fecha_pergunta(self):
+        self.ask()
+        self.crew.cmd_close(types.SimpleNamespace(name="t-job", force=True))
+        self.assertEqual(self.crew.decisions()["P1"]["status"], "open")
+
+    def test_sessenta_perguntas_e_seis_decisoes(self):
+        for i in range(60):
+            self.ask("assunto\n%d?" % i)
+        for i in range(6):
+            self.ask("decidir %d?" % i, para="dono")
+        texto = self.board_text()
+        perguntas = texto.split("## Perguntas ao chief (60)\n")[1].split("\n\n")[0].splitlines()
+        self.assertEqual(len(perguntas), 6)
+        self.assertIn("assunto 4?", perguntas[4])
+        self.assertIn("mais 55 (crew.py mesa --tudo)", perguntas[5])
+        self.assertIn("decidir 5?", texto.split("## Perguntas")[0])
+        self.assertIn("decidir 5?", texto.split("## Cole no fim")[1])
+        self.assertIn("assunto\n59?", self.board_text(tudo=True))
+        self.assertEqual(len(self.board()["questions"]), 60)
 
 
 class QuestionToTheChief(ConversaCase):

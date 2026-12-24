@@ -97,7 +97,7 @@ def _falas(P, pal):
     for i, w in enumerate(pal):
         atual.append(w)
         prox = pal[i + 1] if i + 1 < len(pal) else None
-        if prox is None or fim_de_frase(w["w"]) or prox["t"] - w["e"] > P.pd.legenda.vao * velocidade_em(P, w["e"]) or (prox["k"] != w["k"] and P.trechos[w["k"]]["emenda"] != ","):
+        if prox is None or fim_de_frase(w["w"]) or prox["t"] - w["e"] > P.pd.legenda.vao * velocidade_em(P, w["e"]) or (prox["k"] != w["k"] and (P.trechos[w["k"]]["emenda"] != "," or P.trechos[w["k"]]["cena"] != P.trechos[prox["k"]]["cena"])):
             falas.append(atual)
             atual = []
     return falas
@@ -146,11 +146,11 @@ def _fora_de_ordem(out):
         raise ErroDeMontagem("legenda: bloco com duracao negativa (as palavras do trecho estao fora de ordem no tempo?):\n  " + "\n  ".join(negativos))
 
 
-def _par_que_cabe(grupos, i, limite, lg):
+def _par_que_cabe(P, grupos, i, limite):
     for a in (i, i - 1):
         if 0 <= a < len(grupos) - 1:
             junto = grupos[a] + grupos[a + 1]
-            if largura(_texto(junto), lg) <= limite(junto[0]):
+            if P.trechos[grupos[a][-1]["k"]].get("cena") == P.trechos[grupos[a + 1][0]["k"]].get("cena") and largura(_texto(junto), P.pd.legenda) <= limite(junto[0]):
                 return a
     return None
 
@@ -166,7 +166,7 @@ def _sem_curtos(P, grupos, contexto):
         curtos = [i for i, b in enumerate(out) if b["fim"] - b["ini"] < lg.piso - 1e-6 and b["ini"] not in presos]
         if not curtos:
             break
-        a = _par_que_cabe(grupos, curtos[0], limite, lg)
+        a = _par_que_cabe(P, grupos, curtos[0], limite)
         if a is None:
             presos.add(out[curtos[0]]["ini"])
         else:

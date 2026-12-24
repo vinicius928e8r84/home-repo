@@ -60,6 +60,12 @@ def maquina_do_pedido(id_na_vps):
     return next(((m, local) for m in frota() for local, vps in pedidos_de(m).items() if vps == id_na_vps), (None, None))
 
 
+def da_revisao(a):
+    palavras = getattr(a, "outra_revisao_do_dono", None)
+    liberada = [] if palavras is None else ["--outra-revisao-do-dono=%s" % palavras]
+    return ["--revisa=%s" % pr for pr in getattr(a, "revisa", None) or []] + liberada
+
+
 def argv_do_spawn(a):
     pedido = a.request
     if a.request_file:
@@ -68,7 +74,7 @@ def argv_do_spawn(a):
     argv = ["spawn", "--host=local", "--start-timeout=%s" % a.start_timeout, "--prompt-timeout=%s" % a.prompt_timeout]
     for opcao, valor in (("--type", a.type), ("--model", a.model), ("--request", pedido), ("--done", a.done), ("--frente", a.frente)):
         argv += ["%s=%s" % (opcao, valor)] if valor else []
-    argv += ["--context=%s" % item for item in a.context or []]
+    argv += ["--context=%s" % item for item in a.context or []] + da_revisao(a)
     return argv + (["--dry-run"] if a.dry_run else []) + ["--", a.repo, a.task]
 
 
@@ -76,7 +82,7 @@ def argv_de(a):
     if a.cmd == "spawn":
         return argv_do_spawn(a)
     if a.cmd == "tell":
-        return ["tell", "--", a.name, a.message]
+        return ["tell", *da_revisao(a), "--", a.name, a.message]
     if a.cmd == "read":
         return ["read", "--lines=%s" % a.lines, "--", a.name]
     if a.cmd == "close":
@@ -125,10 +131,12 @@ def roteador(a):
         return a.fn
     if a.cmd == "spawn":
         recusar_nome(nome_do_spawn(a), na_vps_tambem=True)
-    return lambda a: ligar_o_vigia(a, repassar(maquina, argv_de(a), espera_de(a)))
+    return lambda a: apos_repasse(a, repassar(maquina, argv_de(a), espera_de(a)))
 
 
-def ligar_o_vigia(a, resposta):
+def apos_repasse(a, resposta):
+    if a.cmd == "close" and resposta.get("merged"):
+        crew.module("crew_conversa").fechar_perguntas(a.name)
     if a.cmd == "spawn" and not a.dry_run and not crew.watcher_alive() and os.environ.get("HERDR_PANE_ID"):
         crew.start_watcher(crew.my_pane("watch"))
     return resposta

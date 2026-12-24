@@ -125,6 +125,8 @@ def _instalar():
     compor.Base.quadro = _base_quadro(compor.Base.quadro)
     dono.tirar_cursor = _medindo("cursor", dono.tirar_cursor)
     dono.mascara = _medindo("mascara", dono.mascara)
+    dono.silhueta = _medindo("mascara", dono.silhueta)
+    dono._mascara_cheia = _medindo("mascara", dono._mascara_cheia)
     dono.Dono.camada = _camada(dono.Dono.camada)
     motion_video.Pintor.camadas = _medindo("pintor", motion_video.Pintor.camadas)
     motion_video.Leitor.fechar = _fechando("pintor", motion_video.Leitor.fechar, lambda s: s.proc)
@@ -140,6 +142,19 @@ def tabela():
     linhas = [f"CPU por fase do clipe de mapa ({n} quadros, {soma:.1f} CPU-s, {soma / n:.3f} CPU-s por quadro):"]
     linhas += [f"  {k:12s} {_total.get(k, 0.0):8.1f} s  {_total.get(k, 0.0) / n:.4f} s/quadro  {_total.get(k, 0.0) / soma * 100:4.1f}%" for k in ORDEM]
     return "\n".join(linhas)
+
+
+def colher():
+    with _trava:
+        parte = dict(_total)
+        _total.clear()
+    return parte
+
+
+def somar(parte):
+    with _trava:
+        for k, v in parte.items():
+            _total[k] = _total.get(k, 0) + v
 
 
 def zerar():

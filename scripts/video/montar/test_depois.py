@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,9 @@ class Depois(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        casas = tuple(str(Path(self.tmp.name) / nome) for nome in ("conta1", "conta2"))
+        self.enterContext(mock.patch.object(depois.agy_contas, "CONTAS", casas))
+        self.enterContext(mock.patch.dict(os.environ, CREW_STATE_DIR=self.tmp.name, DEPOIS_NEON="", DEPOIS_HOME_NEON=""))
         self.pasta = Path(self.tmp.name) / "depois"
         (self.pasta / "neon").mkdir(parents=True)
         self.p = dict(video="/x/v.mp4", parte="/x/p.json", raiz="/x", pasta=str(self.pasta), repo="/r")
@@ -25,6 +29,36 @@ class Depois(unittest.TestCase):
         self.assertTrue((self.pasta / "PRONTO").exists())
         self.assertEqual(len(avisos), 3)
         self.assertIn("prontos (conferir saiu 3, Neon saiu 0)", avisos[-1])
+
+    def test_depois_home_neon_fixa_a_segunda_conta_mesmo_sem_cota(self):
+        casa = depois.agy_contas.CONTAS[1]
+
+        def iniciar(comando, **opcoes):
+            self.assertEqual(opcoes["env"]["HOME"], casa)
+            opcoes["stdout"].write("AGY_ERROR: 429 Resets in 1h")
+            return SimpleNamespace(wait=lambda: 3)
+
+        with mock.patch.dict(os.environ, DEPOIS_HOME_NEON=casa), mock.patch.object(depois, "avisar_o_chief") as aviso, \
+                mock.patch.object(depois, "iniciar", side_effect=iniciar) as processo:
+            self.assertEqual(depois.rodar_neon(self.p), 3)
+        processo.assert_called_once()
+        self.assertIn("conta fixada", aviso.call_args.args[0])
+
+    def test_conferir_e_neon_iniciam_antes_de_esperar_qualquer_um(self):
+        iniciados = []
+
+        def esperar():
+            self.assertEqual(set(iniciados), {"conferir", "neon"})
+            return 0
+
+        def iniciar(comando, **opcoes):
+            iniciados.append(comando[0])
+            return SimpleNamespace(wait=esperar)
+
+        with mock.patch.object(depois, "avisar_o_chief"), mock.patch.object(depois, "esperar_memoria", return_value=True), \
+                mock.patch.object(depois, "comando_conferir", return_value=["conferir"]), mock.patch.object(depois, "comando_neon", return_value=["neon"]), \
+                mock.patch.object(depois, "iniciar", side_effect=iniciar):
+            self.assertEqual(depois.passo(self.p), 0)
 
     def test_sem_memoria_nao_roda_nada_e_avisa(self):
         avisos = []
@@ -87,6 +121,20 @@ class Depois(unittest.TestCase):
         pedido = depois.comando_neon(self.p)[2]
         self.assertIn("/x/v.mp4", pedido)
         self.assertIn(str(self.pasta) + "/neon/notas.json", pedido)
+
+    def test_passo_passa_env_padrao_para_o_conferir(self):
+        from scripts.video import transcricao_pc
+        chamadas = []
+
+        def iniciar_falso(comando, **opcoes):
+            chamadas.append((comando, opcoes.get("env")))
+            return SimpleNamespace(wait=lambda: 0)
+
+        with mock.patch.object(depois, "avisar_o_chief"), mock.patch.object(depois, "memoria_livre_gib", return_value=9.0), \
+                mock.patch.object(depois, "iniciar", side_effect=iniciar_falso), \
+                mock.patch.object(transcricao_pc, "ambiente_padrao", return_value={"VIDEO_WHISPER_PC": "windows-pc"}):
+            self.assertEqual(depois.rodar(self.p), 0)
+        self.assertEqual(chamadas[0][1]["VIDEO_WHISPER_PC"], "windows-pc")
 
 
 class Ligacao(unittest.TestCase):

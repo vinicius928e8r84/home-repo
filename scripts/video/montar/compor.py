@@ -6,8 +6,8 @@ import numpy as np
 from PIL import Image
 
 from scripts.video.montar import chave_relativa
-from scripts.video.montar.base import FF, sem_perda
-from scripts.video.montar.dono import Dono
+from scripts.video.montar.base import FF, ErroDeMontagem, com_cano_largo, sem_perda
+from scripts.video.montar.dono import Dono, caixa_da_silhueta
 from scripts.video.montar.fundo import no_fundo
 from scripts.video.montar.geo import geo_do, pintar_de
 from scripts.video.montar.imagem import DE_RGB, abrir_rgb, fechar_rgb, ler_rgb
@@ -30,10 +30,19 @@ def _geo(P, t):
 
 
 def _mapa_da_cena(P, p):
-    return P.cenas[p["cena"]].get("mapa")
+    t, mapa = P.trechos[p["k"]], P.cenas[p["cena"]].get("mapa")
+    if not mapa or t.get("sem_mapa_pronto"):
+        return None
+    return dict(mapa, ancoras=t["ancoras_do_mapa"]) if t.get("ancoras_do_mapa") else mapa
+
+
+def _com_camada(P, p):
+    return bool(P.cenas[p["cena"]].get("camada"))
 
 
 def _revelados(P, p, g):
+    if _com_camada(P, p):
+        return []
     rev = revelacoes(P).get(p["cena"])
     if not rev or _mapa_da_cena(P, p) or g["nota"] is None or g["nota"] < P.cfg.get("nota_minima", P.pd.revelacao.nota_minima):
         return []
@@ -42,12 +51,12 @@ def _revelados(P, p, g):
 
 def desenha_do_mapa(P, p):
     sem = [] if _geo(P, P.trechos[p["k"]])["dono"] else ["dono"]
-    sem += ["revelacao"] if _mapa_da_cena(P, p) else ["mapa_pronto"]
+    sem += ["revelacao"] if _mapa_da_cena(P, p) or _com_camada(P, p) else ["mapa_pronto"]
     return ("compor", *sem, *([] if p.get("mot") else ["motion_video"]))
 
 
 def _campos_do_mapa(P, g):
-    campos = dict(vars(P.pd.mapa))
+    campos = {c: v for c, v in vars(P.pd.mapa).items() if c not in ("silhueta_mao", "silhueta_margem") or v}
     for c in () if g["dono"] else SO_DO_DONO:
         campos.pop(c, None)
     return campos
@@ -60,7 +69,7 @@ def chave_do_mapa(P, p):
     visto = [arq.stat().st_size, int(arq.stat().st_mtime)] if arq and arq.exists() else None
     motion = chave_do_motion(P, p) if p.get("mot") else None
     return json.dumps([VERSAO, str(f.video), p["f0"], p["n"], p["zoom"], t["inicio"], t["fim"], g, pintar_de(P, f.video), chave_relativa.elementos(_revelados(P, p, g), p["t"]),
-                       P.pd.revelacao.duracao, pronto, visto, motion, _campos_do_mapa(P, g)], sort_keys=True, default=vars)
+                       P.pd.revelacao.duracao, pronto, visto, motion, _campos_do_mapa(P, g), *(["camada"] if _com_camada(P, p) else [])], sort_keys=True, default=vars)
 
 
 def clipe_de_mapa(P, p):
@@ -97,6 +106,8 @@ class Base:
         if g["dono"]:
             x0, y0, x1, y1 = g["dono"]
             self.limpa[y0:y1, x0:x1] = self.fundo
+        if _com_camada(P, p):
+            self.limpa[:] = self.fundo
         self.estado, self.atual = None, None
 
     def quadro(self, t, s):
@@ -150,7 +161,29 @@ def compor(base, camadas, dono):
 def _codificador(P, destino_arq):
     q = P.pd.quadro
     entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an", "-vf", DE_RGB]
-    return subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE)
+    return com_cano_largo(subprocess.Popen(FF + entrada + sem_perda(P.pd) + [str(destino_arq)], stdin=subprocess.PIPE))
+
+
+def _codificador_da_mascara(P, destino_arq):
+    q = P.pd.quadro
+    entrada = ["-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{q.largura}x{q.altura}", "-r", str(q.fps), "-i", "-", "-an"]
+    return subprocess.Popen(FF + entrada + ["-c:v", "libx264", "-qp", "0", "-preset", "veryfast", "-pix_fmt", "gray", "-g", "30", str(destino_arq)], stdin=subprocess.PIPE)
+
+
+def mascara_do_clipe(arq):
+    return arq.with_suffix(".masc.mp4")
+
+
+def _dono_e_mascara(P, dono, quadro, com_mascara):
+    if not com_mascara:
+        return (dono.camada(quadro) if dono else None), None
+    q = P.pd.quadro
+    mascara = Image.new("L", (q.largura, q.altura), 0)
+    if dono:
+        recorte, masc, onde = dono.camada(quadro)
+        mascara.paste(masc, onde)
+        return (recorte, Image.new("L", recorte.size, 255), onde), mascara.tobytes()
+    return None, mascara.tobytes()
 
 
 def _quadros(P, p, pecas):
@@ -162,26 +195,41 @@ def _quadros(P, p, pecas):
             return
         t = p["t"] + i / fps
         camadas = pintor.camadas(t) if pintor else (None, None)
-        yield compor(base.quadro(t, (p["f0"] + i) / fps), camadas, dono.camada(quadro) if dono else None).tobytes()
+        sobre, mascara = _dono_e_mascara(P, dono, quadro, _com_camada(P, p))
+        yield compor(base.quadro(t, (p["f0"] + i) / fps), camadas, sobre).tobytes(), mascara
+
+
+def base_e_dono(P, p):
+    t = P.trechos[p["k"]]
+    g, base = _geo(P, t), Base(P, p)
+    com_mapa = bool(_mapa_da_cena(P, p))
+    caixa = caixa_da_silhueta(g["dono"], P.pd.mapa, P.pd.quadro.largura) if g["dono"] and com_mapa and P.pd.mapa.silhueta else g["dono"]
+    apagar = ((), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
+    dono = Dono(P.pd, (placa(P, t), caixa), p["zoom"] if g["zoom_ok"] else 1.0, apagar).sobre_mapa(com_mapa, g["dono"]) if g["dono"] else None
+    return base, dono
 
 
 def gravar_mapa(P, p, destino_arq):
-    t, f, fps = P.trechos[p["k"]], P.fontes[p["fonte"]], P.pd.quadro.fps
-    g = _geo(P, t)
-    base, pintor = Base(P, p), Pintor(P, p) if p.get("mot") else None
-    apagar = ((), P.pd.mapa.sem_aviso) if base.pronto else ((), ())
-    dono = Dono(P.pd, (placa(P, t), g["dono"]), p["zoom"] if g["zoom_ok"] else 1.0, apagar) if g["dono"] else None
+    if p.get("mot") and _com_camada(P, p):
+        raise ErroDeMontagem(f"cena {p['cena']}: motion em cena com camada do Astra nao entra na composicao final; tire o motion ou a camada")
+    f, fps = P.fontes[p["fonte"]], P.pd.quadro.fps
+    (base, dono), pintor = base_e_dono(P, p), Pintor(P, p) if p.get("mot") else None
     entrada = abrir_rgb(P.pd, f.video, int(p["f0"] * 1e6 / fps) / 1e6, p["n"])
     saida = _codificador(P, destino_arq)
+    masc = _codificador_da_mascara(P, mascara_do_clipe(p["arq"])) if _com_camada(P, p) else None
     try:
-        for dados in _quadros(P, p, (base, dono, pintor, entrada)):
+        for dados, mascara in _quadros(P, p, (base, dono, pintor, entrada)):
             saida.stdin.write(dados)
+            if masc:
+                masc.stdin.write(mascara)
     except BrokenPipeError:
         pass
     finally:
         saida.stdin.close()
+        if masc:
+            masc.stdin.close()
         fechar_rgb(entrada)
         base.fechar()
         if pintor:
             pintor.fechar()
-    return saida.wait() == 0
+    return saida.wait() == 0 and (masc is None or masc.wait() == 0)

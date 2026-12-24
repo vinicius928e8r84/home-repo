@@ -15,7 +15,7 @@ from scripts.video.revisar import entrega
 class Aplicar(unittest.TestCase):
     def test_troca_saida_e_codificacao(self):
         P = _com_cenas("a")
-        P.saida = Path("/x/parte-1-v2.mp4")
+        P.saida, P.trab, P.clipes_dir = Path("/x/parte-1-v2.mp4"), Path("/t"), Path("/t/clipes")
         previa.aplicar(P)
         self.assertEqual(P.saida, Path("/x/parte-1-v2-rascunho.mp4"))
         self.assertIn("veryfast", P.pd.codificacao.final_video)
@@ -77,13 +77,13 @@ class Recusa(unittest.TestCase):
             with mock.patch("scripts.video.conferir.compressao.linha_do_x264", return_value="subme=2 crf=20.0"):
                 self.assertTrue(previa.e_rascunho(video))
 
-    def test_conferir_diz_pendente_e_nao_aprova(self):
+    def test_conferir_fora_da_conferencia_curta_diz_pendente_e_nao_aprova(self):
         from scripts.video.conferir import uso
         with tempfile.TemporaryDirectory() as tmp:
             video = Path(tmp) / "parte-1-v2-rascunho.mp4"
             video.write_bytes(b"x")
             saidas = []
-            args = SimpleNamespace(congelar=False, video=str(video), parte=None, prosodia=None, legendas=None, aprovado=None, soltas=None)
+            args = SimpleNamespace(congelar=False, video=str(video), parte=None, prosodia=None, legendas=None, aprovado=None, soltas=None, so="estilo")
             self.assertEqual(uso.comando(args, lambda t, *_: saidas.append(t)), 2)
             self.assertIn("compressão do final pendente", saidas[0])
 

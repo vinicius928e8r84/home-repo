@@ -58,6 +58,14 @@ class PedidoRespondido(VigiaCase):
             self.crew.log_decision(dict(id=numero, status="answered", answered_at=minutes_ago(1), answer="a"))
         self.add_events([dict(kind="question_for_chief", worker="t-job", id=numero, question="q")])
 
+    def test_pergunta_e_pr_viram_um_item(self):
+        self.add_worker()
+        self.add_events([pr_pronta(), dict(kind="question_for_chief", worker="t-job", id="P1", question="PR #12 pronta?")])
+        linhas = self.rodada()
+        item, = self.crew.module("crew_vigia").entregar(linhas * 2).splitlines()
+        self.assertIn("Test#12", item)
+        self.assertEqual(item.count("P1"), 1)
+
     def test_pedido_ja_respondido_nao_acorda(self):
         self.add_worker()
         self.pedido("P4", respondido=True)

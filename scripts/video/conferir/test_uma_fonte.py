@@ -48,6 +48,12 @@ def cobertura(cena=2):
 
 
 class UmaFontePorCena(unittest.TestCase):
+    def test_cena_com_camada_do_astra_conta_como_astra_sem_precisar_de_mapa(self):
+        self.assertTrue(uma_fonte.cena_do_astra({"camada": {"render": "p2/render.py"}}))
+        self.assertFalse(uma_fonte.cena_do_astra({"camada": {}}))
+        self.assertFalse(uma_fonte.cena_do_astra({"mapa": {"arquivo": "mapas/v5/cena-1.mp4"}}))
+        self.assertEqual(list(uma_fonte.cenas_do_astra({"cenas": {"2": {"camada": {"render": "r"}}, "3": {}}})), [2])
+
     def test_motion_que_desenha_numa_cena_do_astra_reprova_e_diz_cena_e_nome(self):
         achados = uma_fonte.achados_de_uma_fonte(parte([motion()]))
         self.assertEqual(len(achados), 1)
@@ -78,6 +84,9 @@ class UmaFontePorCena(unittest.TestCase):
         self.assertEqual(uma_fonte.achados_de_uma_fonte(parte(coberturas=[propria])), [])
         for imagem in ("/x/mapas-estilo-astra/astra-v2/cena-2.png", "/x/mapas-estilo-astra/astra-v3-velho/cena-2.png", "mapas/v5/cena-2.png"):
             self.assertEqual(len(uma_fonte.achados_de_uma_fonte(parte(coberturas=[{**propria, "imagem": imagem}]))), 1, imagem)
+
+    def test_cobertura_em_cena_so_com_camada_reprova_sem_quebrar(self):
+        self.assertFalse(uma_fonte.imagem_do_astra_da_cena(cobertura(), {"camada": {"render": "p2/render.py"}}))
 
     def test_a_v71_limpa_nao_da_falso_alarme(self):
         limpa = parte([motion(elementos=[{"tipo": "video"}])], pintar=[AVISO])

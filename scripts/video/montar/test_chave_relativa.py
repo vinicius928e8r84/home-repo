@@ -61,11 +61,24 @@ class ChaveRelativa(unittest.TestCase):
         from scripts.video.montar import compor
 
         def chave(d):
-            with mock.patch.object(compor, "_geo", return_value={"nota": 1, "dono": None}), mock.patch.object(compor, "_mapa_da_cena", return_value=None), \
+            with mock.patch.object(compor, "_geo", return_value={"nota": 1, "dono": None}), mock.patch.object(compor, "_mapa_da_cena", return_value=None), mock.patch.object(compor, "_com_camada", return_value=False), \
                     mock.patch.object(compor, "pintar_de", return_value=[]), mock.patch.object(compor, "_revelados", return_value=[{"t": 31.0 + d, "caixa": [1, 2, 3, 4]}]):
                 return compor.chave_do_mapa(self._P(d), self._p(d))
 
         self.assertEqual(chave(0.0), chave(12.5))
+
+    def test_a_chave_do_clipe_de_mapa_sem_camada_tem_os_15_campos_da_main_e_com_camada_um_a_mais(self):
+        import json
+        from unittest import mock
+        from scripts.video.montar import compor
+
+        def campos(com):
+            with mock.patch.object(compor, "_geo", return_value={"nota": 1, "dono": None}), mock.patch.object(compor, "_mapa_da_cena", return_value=None), mock.patch.object(compor, "_com_camada", return_value=com), \
+                    mock.patch.object(compor, "pintar_de", return_value=[]), mock.patch.object(compor, "_revelados", return_value=[]), mock.patch.object(compor.json, "dumps", wraps=json.dumps) as dumps:
+                compor.chave_do_mapa(self._P(0.0), self._p(0.0))
+            return dumps.call_args.args[0]
+
+        self.assertEqual((len(campos(False)), len(campos(True))), (15, 16))
 
     def test_a_chave_da_cobertura_nao_muda_com_o_lugar_do_clipe(self):
         from scripts.video.montar import filtro

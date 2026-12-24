@@ -46,7 +46,11 @@
         <span id="quadro" class="quadro apagado">frame 0</span>
         <span id="cena" class="cena"></span>
         <span class="espaco"></span>
-        <button id="tela-cheia" type="button" class="btn btn-sm btn-ghost">Full screen <kbd class="kbd kbd-xs">F</kbd></button>
+        <div class="velocidade">
+          <button id="velocidade" type="button" class="btn btn-sm btn-ghost" aria-label="Speed" title="Speed: &lt; slower, &gt; faster">1x</button>
+          <div id="velocidades" class="velocidades" hidden></div>
+        </div>
+        <button id="tela-cheia" type="button" class="btn btn-sm btn-ghost"><span id="tela-cheia-nome">Full screen</span> <kbd class="kbd kbd-xs">F</kbd></button>
         <button id="nova" type="button" class="btn btn-sm btn-primary">New note <kbd class="kbd kbd-xs">N</kbd></button>
       </div>
 
@@ -78,8 +82,10 @@
         <kbd class="kbd kbd-xs">,</kbd><kbd class="kbd kbd-xs">.</kbd> 1 frame
         <kbd class="kbd kbd-xs">N</kbd> note
         <kbd class="kbd kbd-xs">F</kbd> full screen
+        <kbd class="kbd kbd-xs">&lt;</kbd><kbd class="kbd kbd-xs">&gt;</kbd> speed
         <span class="apagado">· drag on the video to mark a spot · click words to attach them</span>
       </p>
+      __CURTA__
     </section>
 
     <aside class="direita">
@@ -96,7 +102,7 @@
         <textarea id="editor-texto" class="textarea editor-texto" rows="3" placeholder="What do you see or hear?"></textarea>
         <div class="anexos">
           <div class="anexo"><span class="anexo-nome">Spot</span><span id="anexo-caixa" class="anexo-valor"></span><button id="limpar-caixa" type="button" class="btn btn-xs btn-ghost" hidden>clear</button></div>
-          <div class="anexo"><span class="anexo-nome">Words</span><span id="anexo-palavras" class="anexo-valor"></span><button id="limpar-palavras" type="button" class="btn btn-xs btn-ghost" hidden>clear</button></div>
+          <div class="anexo anexo-da-fala"><span class="anexo-nome">Words</span><span id="anexo-palavras" class="anexo-valor"></span><button id="limpar-palavras" type="button" class="btn btn-xs btn-ghost" hidden>clear</button></div>
         </div>
         <div class="editor-botoes">
           <button id="salvar" type="submit" class="btn btn-sm btn-primary">Save <kbd class="kbd kbd-xs">Enter</kbd></button>
@@ -127,6 +133,10 @@
       </div>
     </aside>
   </main>
+  <div id="fora" class="fora" hidden>
+    <p>The video is open in the full screen window. Your notes come back here.</p>
+    <button id="trazer" type="button" class="btn btn-primary">Bring it back <kbd class="kbd kbd-xs">F</kbd></button>
+  </div>
   <div id="guarda" data-lavish-question="revisar-notas-guardadas" hidden></div>
 </div>
 <script type="application/json" id="dados">__DADOS__</script>
@@ -140,6 +150,7 @@
 <script src="lista.js"></script>
 <script src="levadas.js"></script>
 <script src="enviar.js"></script>
+<script src="telao.js"></script>
 <script src="inicio.js"></script>
 </body>
 </html>

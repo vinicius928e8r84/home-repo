@@ -23,6 +23,8 @@ def arquivo():
 
 
 def rodada(raiz=None, agora=None):
+    if raiz is None and os.environ.get("CREW_STATE_DIR"):
+        return None
     raiz = raiz or crew.ROOT
     agora = time.time() if agora is None else agora
     estado = crew.file_state(arquivo())

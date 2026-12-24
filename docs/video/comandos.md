@@ -5,6 +5,7 @@
 | Comando | O que faz |
 |---|---|
 | `voz` | Confere o roteiro: tom de conversa, tamanho das frases, gramática, termos difíceis e o mapa de prosódia completo |
+| `revisar-roteiro` | A página em que o dono lê o roteiro, anota qualquer trecho e aprova cena a cena; `--guardar` entrega as notas ao escritor ([`revisar-roteiro.md`](revisar-roteiro.md)) |
 | `cena` | Confere o ambiente antes da sessão, anuncia a intenção da tomada, roda a checagem de 30 segundos no PC e conta as tomadas |
 | `gravar` | As checagens da gravação, na VPS: `checar-antes` fala com o OBS do PC pelo obs-websocket e confere o teste de 10 s; `checar-tomada` roda a checagem de 30 s sobre o arquivo da tomada e grava a linha no registro |
 | `inventario` | Carimba a sessão: arquivos, duração, sha256, uma linha por tentativa e o que falta contra o roteiro |
@@ -21,6 +22,7 @@
 | `registrar` | Grava uma decisão ou um comentário do agente no registro |
 | `checar` | As 3 regras do dono, a cobertura, as folgas, as emendas, o desempate por prosódia e a auditoria das escolhas; reprovado, a montagem não roda |
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
+| `nome-na-tela` | Lê a tela de uma gravação, uma vez, e diz onde aparece um nome da lista local; só avisa, e é pesado: rode pela fila ([`checks-que-avisam.md`](checks-que-avisam.md#nome-na-tela)) |
 | `conferir` | Transcreve o vídeo pronto de volta, roda as travas da edição e escreve o relatório de prosódia |
 | `publicar` | Confere o arquivo e os textos, e envia ao YouTube no degrau em vigor, com capítulos, legenda e miniatura |
 | `painel` | Escreve o painel de evolução a partir dos registros |

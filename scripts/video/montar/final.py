@@ -75,7 +75,7 @@ def final(P, de=None, ate=None):
         dizer(revisar_padrao.aviso(P.saida))
         return P.saida
     lista = P.trab / ("clipes.txt" if de is None else "clipes-amostra.txt")
-    lista.write_text("".join(f"file 'clipes/{p['arq'].name}'\n" for p in usar), encoding="utf-8")
+    lista.write_text("".join(f"file '{p['arq']}'\n" for p in usar), encoding="utf-8")
     saida = P.saida if de is None else P.saida.with_name(P.saida.stem + "-amostra.mp4")
     saida.parent.mkdir(parents=True, exist_ok=True)
     tmp = saida.with_name(saida.stem + ".tmp.mp4")

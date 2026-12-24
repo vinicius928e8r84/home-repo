@@ -197,7 +197,8 @@ class ResultadoGuardado(unittest.TestCase):
         self.conferir()
         self.conferir()
         self.assertEqual(len(CHAMADAS), 1)
-        cauda = Path(self.video).read_bytes()[:-1] + b"x"
+        dados = Path(self.video).read_bytes()
+        cauda = dados[:-1] + bytes([dados[-1] ^ 1])
         self.tocar(self.video, cauda)
         self.conferir()
         self.assertEqual(len(CHAMADAS), 2)

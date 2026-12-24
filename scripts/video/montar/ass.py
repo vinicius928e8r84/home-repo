@@ -7,6 +7,7 @@ from scripts.video.montar.legenda_largura import largura as largura_do_texto, la
 from scripts.video.montar.plano import plano
 from scripts.video.montar.rodape import ass_t, etiquetas
 from scripts.video.montar.tempo import inicio_das_cenas
+from scripts.video.montar.tropecos import avisos
 from scripts.video.montar.velocidade import saida
 
 CABECALHO = """[Script Info]
@@ -36,6 +37,8 @@ def _estilos(P):
                        f"{ml},{mr},{lg.margem_baixo},1")
     et = P.pd.etiqueta
     estilos.append(f"Style: Rodape,{et.fonte},{et.titulo_tamanho},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,1,0,0,0,1")
+    if lg.modo == "palavra":
+        estilos.append(f"Style: Sublinhado,{lg.fonte},{lg.tamanho},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1")
     return estilos
 
 
@@ -46,6 +49,10 @@ def _falas(P, bs):
         cx = int(P.telas.get(b["tela"], {}).get("legenda_x", meio))
         if lg.modo == "caneta":
             ev += [f"Dialogue: 0,{ass_t(a)},{ass_t(z)},Fala{cx},,0,0,0,,{t}" for a, z, t in partes(lg, b)]
+            continue
+        if lg.modo == "palavra":
+            from scripts.video.montar import palavra
+            ev += palavra.eventos(P, b, cx)
             continue
         ev.append(f"Dialogue: 0,{ass_t(b['ini'])},{ass_t(b['fim'])},Fala{cx},,0,0,0,,{{\\fad({lg.fade_entra},{lg.fade_sai})}}{b['texto']}")
     return ev
@@ -59,6 +66,8 @@ def legendas(P):
     ev = etiquetas(P, inicio_das_cenas(segs), saida) + _falas(P, bs)
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "legendas.ass").write_text(cab + "\n".join(ev) + "\n", encoding="utf-8")
+    for aviso in avisos(bs):
+        dizer(aviso)
     dur = [b["fim"] - b["ini"] for b in bs]
     maior = max(largura_do_texto(b["puro"], P.pd.legenda) for b in bs)
     fortes = sum(b["fortes"] for b in bs)

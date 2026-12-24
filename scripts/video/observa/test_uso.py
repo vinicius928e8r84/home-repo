@@ -59,6 +59,14 @@ class Comandos(unittest.TestCase):
         self.assertEqual(rodar("observar", "dono", parte, "--etapa", "ensaio")[0], 2)
         self.assertEqual(rodar("observar", "dono", parte, "--etapa", "ensaio", "--pontos", os.path.join(self.pasta, "nao"))[0], 2)
 
+    def test_observar_help_exibe_subcomandos(self):
+        saida, erro = io.StringIO(), io.StringIO()
+        with redirect_stdout(saida), redirect_stderr(erro), self.assertRaises(SystemExit) as ctx:
+            cli.main(["observar", "--help"])
+        self.assertEqual(ctx.exception.code, 0)
+        self.assertEqual(erro.getvalue(), "")
+        self.assertIn("% usáveis", saida.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

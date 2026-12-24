@@ -6,6 +6,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video import cli
@@ -69,6 +70,16 @@ class Gerar(unittest.TestCase):
         self.assertNotIn("</script>\"", html)
         self.assertIn("2 notas de partida, 1 sem hora", texto)
 
+    def test_a_previa_acha_as_legendas_da_versao_e_nao_a_transcricao_do_final(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            trabalho = Path(pasta) / "trabalho" / "parte-1-v5"
+            trabalho.mkdir(parents=True)
+            (trabalho / "legendas.ass").write_text("x", encoding="utf-8")
+            (trabalho / "ouvido.json").write_text("[]", encoding="utf-8")
+            args = SimpleNamespace(video=str(Path(pasta) / "parte-1-v5-rascunho.mp4"), legendas=None, palavras=None)
+            self.assertEqual(uso.legendas_de(args), str(trabalho / "legendas.ass"))
+            self.assertIsNone(uso.palavras_de(args))
+
     def conferido(self, pasta, video, itens, nome="conferir.json"):
         caminho = Path(pasta) / "trabalho" / video.stem / nome
         caminho.parent.mkdir(parents=True, exist_ok=True)
@@ -89,6 +100,8 @@ class Gerar(unittest.TestCase):
             pagina = list(Path(pasta, "pg").iterdir())
         self.assertEqual(codigo, 0)
         self.assertNotIn('id="conferir"', html)
+        self.assertNotIn('id="curta"', html)
+        self.assertNotIn("__CURTA__", html)
         self.assertNotIn("conferir.js", [a.name for a in pagina])
         self.assertIn("  - regras · regra 5: peça curta", texto)
         self.assertIn("  - estilo · emblema: sem traço", texto)
@@ -110,6 +123,22 @@ class Gerar(unittest.TestCase):
         self.assertEqual([(n["tipo"], n["origem"], n["medida"]) for n in dados["notas"]], [("visual", "herdada de v4", "legenda a 12 px do dono"), ("gosto", "herdada de v4", None)])
         self.assertIn("1 abertas no topo (0 folga, 0 aceleracao, 0 visual, 1 gosto; 0 novas), 1 consertadas (medido)", texto)
         self.assertIn("2 abertas no topo", sem)
+
+    def test_o_rascunho_mostra_a_conferencia_curta_e_diz_quando_ela_nao_rodou(self):
+        itens = [{"grupo": "som", "nome": "pico", "estado": "ok", "texto": "ok"}, {"grupo": "som", "nome": "emendas", "estado": "sem medida", "texto": "sem lista"},
+                 {"grupo": "piscada", "nome": "nenhuma tela pisca", "estado": "aviso", "texto": "1 aviso(s)", "detalhes": ["13:09.53: <a tela muda>"]}]
+        with tempfile.TemporaryDirectory() as pasta:
+            final, _ = preparar(pasta)
+            video = final.rename(final.with_name(final.stem + "-rascunho.mp4"))
+            args = [str(video), "--palavras", str(Path(pasta) / "ouvido.json"), "--pasta", str(Path(pasta) / "pg"), "--sem-abrir"]
+            self.assertEqual(rodar(args)[0], 0)
+            sem = (Path(pasta) / "pg" / "index.html").read_text(encoding="utf-8")
+            self.conferido(pasta, video, itens)
+            self.assertEqual(rodar(args)[0], 0)
+            com = (Path(pasta) / "pg" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("This draft was not checked.", sem)
+        self.assertIn("1 to look at, 1 not measured.", com)
+        self.assertIn("<li>nenhuma tela pisca: 13:09.53: &lt;a tela muda&gt;</li>", com)
 
     def test_conferir_de_outro_video_recusa(self):
         with tempfile.TemporaryDirectory() as pasta:

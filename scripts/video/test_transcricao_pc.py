@@ -1,6 +1,10 @@
 import os
 import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -81,11 +85,48 @@ class TranscricaoPcTest(unittest.TestCase):
         self.assertNotEqual(no_pc, na_cpu)
         self.assertIn(transcricao_pc.PERFIL_PC, no_pc)
 
+    def test_o_roteiro_termina_logo_sem_esperar_o_prazo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            Path(pasta, "faster_whisper.py").write_text(
+                "class WhisperModel:\n"
+                "    def __init__(self, *a, **k): pass\n"
+                "    def transcribe(self, voz, **k): return [], None\n"
+            )
+            Path(pasta, "huggingface_hub.py").write_text("def snapshot_download(*a, **k): return ''\n")
+            pedido = b'{"repositorio": "r", "revisao": "v", "opcoes": {}, "prazo": 60}\n'
+            feito = subprocess.run(
+                [sys.executable, "-c", transcricao_pc.ROTEIRO.decode()], input=pedido + b"\0\0",
+                capture_output=True, timeout=30, env={**os.environ, "PYTHONPATH": pasta},
+            )
+        self.assertEqual((feito.returncode, feito.stdout), (0, b"\n[]"))
+
     def test_o_pc_pede_prazo_proprio_menor_que_o_do_ssh(self):
         with mock.patch.object(transcricao_pc, "_ssh", return_value=b"a\n[]") as ssh:
             motor().transcribe(np.zeros(1, np.float32))
         self.assertIn(b'"prazo": %d' % (transcricao_pc.LIMITE_S - 15), ssh.call_args.args[2])
         self.assertLess(transcricao_pc.LIMITE_S - 15, ssh.call_args.args[3])
+
+    def test_ambiente_padrao_liga_windows_pc_so_fora_de_teste_e_ci_e_respeita_zero(self):
+        with mock.patch.object(transcricao_pc, "_em_teste", return_value=False):
+            self.assertEqual(transcricao_pc.ambiente_padrao({})[transcricao_pc.VARIAVEL], "windows-pc")
+            self.assertEqual(transcricao_pc.ambiente_padrao({transcricao_pc.VARIAVEL: "0"})[transcricao_pc.VARIAVEL], "0")
+            self.assertEqual(transcricao_pc.ambiente_padrao({transcricao_pc.VARIAVEL: "outro"})[transcricao_pc.VARIAVEL], "outro")
+            self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({"CI": "true"}))
+            self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({"PYTEST_CURRENT_TEST": "t"}))
+        self.assertNotIn(transcricao_pc.VARIAVEL, transcricao_pc.ambiente_padrao({}))
+
+    def test_origem_diz_o_motor_que_transcreveu_e_nao_a_sonda(self):
+        a, b = self.ambiente("windows-pc")
+        with a, b:
+            usados = []
+            transcricao_pc.MotorAnotado(SimpleNamespace(transcribe=lambda voz: ([], None)), usados)
+            self.assertIn("nenhuma", transcricao_pc.origem(usados))
+            transcricao_pc.MotorAnotado(SimpleNamespace(transcribe=lambda voz: ([], None)), usados).transcribe(None)
+            self.assertEqual(transcricao_pc.origem(usados), "cpu")
+            pc = transcricao_pc.MotorPC("windows-pc", "r", "v")
+            with mock.patch.object(pc, "remoto", return_value=([], None)):
+                transcricao_pc.MotorAnotado(pc, usados).transcribe(None)
+            self.assertEqual(transcricao_pc.origem(usados), "pc (windows-pc, cuda-float16)")
 
 
 if __name__ == "__main__":
