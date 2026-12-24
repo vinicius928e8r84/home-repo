@@ -8,6 +8,8 @@ var ESPERAS = 20;
 var DEPOIS_MS = 300;
 var TENTAR_DE_NOVO_MS = 5000;
 var MAXIMO_NO_ADEUS = 60000;
+var LIMITE_MS = 5000;
+var SEM_ABRIR = 'Notas não abriram, tentando';
 var relogio = null;
 var porSalvar = null;
 
@@ -77,30 +79,50 @@ function dizerSemServidor(texto) {
 }
 
 async function noServidor(texto) {
-  const resposta = await globalThis.fetch(endereco(), { method: 'POST', body: texto });
+  const pedido = texto ? { method: 'POST', body: texto } : {};
+  const resposta = await globalThis.fetch(endereco(), { ...pedido, signal: globalThis.AbortSignal.timeout(LIMITE_MS) });
   if (!resposta.ok) throw new Error('guarda ' + resposta.status);
   return resposta.json();
 }
 
+function emTexto(estado) {
+  return JSON.stringify({ chave: R.dados.chave, ...estado });
+}
+
+async function sincronizar() {
+  trazer(await noServidor());
+  const texto = emTexto(R.notas.estado());
+  porSalvar = texto;
+  const junto = await noServidor(texto);
+  if (porSalvar === texto) {
+    porSalvar = null;
+    dizer('Salvo');
+  }
+  trazer(junto);
+}
+
+async function juntar() {
+  try {
+    await sincronizar();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function salvarJa() {
   globalThis.clearTimeout(relogio);
-  const texto = porSalvar;
   try {
-    const junto = await noServidor(texto);
-    if (porSalvar === texto) {
-      porSalvar = null;
-      dizer('Salvo');
-    }
-    if (R.notas.juntar(junto)) R.avisar('mudou');
+    await sincronizar();
   } catch {
-    dizerSemServidor(texto);
+    dizerSemServidor(emTexto(R.notas.estado()));
     globalThis.clearTimeout(relogio);
     relogio = globalThis.setTimeout(() => { if (porSalvar) salvarJa(); }, TENTAR_DE_NOVO_MS);
   }
 }
 
 function salvar(estado) {
-  porSalvar = JSON.stringify({ chave: R.dados.chave, ...estado });
+  porSalvar = emTexto(estado);
   noNavegador(porSalvar);
   naAba(porSalvar);
   if (!R.el('salvo').classList.contains('perigo')) dizer('Salvando');
@@ -120,16 +142,21 @@ function trazer(lido) {
 
 function esperarAAba(vezes) {
   const lido = abrir(caixas().map((c) => c.value).join(''));
-  if (lido) trazer(lido);
-  else if (vezes < ESPERAS) globalThis.setTimeout(() => esperarAAba(vezes + 1), ESPERA_MS);
+  if (lido) {
+    trazer(lido);
+    salvar(R.notas.estado());
+  } else if (vezes < ESPERAS) globalThis.setTimeout(() => esperarAAba(vezes + 1), ESPERA_MS);
 }
 
 async function buscar() {
   try {
-    const resposta = await globalThis.fetch(endereco());
-    trazer(await resposta.json());
+    trazer(await noServidor());
+    if (R.el('salvo').textContent === SEM_ABRIR) dizer('');
   } catch {
-    return;
+    if (porSalvar) return;
+    dizer(SEM_ABRIR, true);
+    globalThis.clearTimeout(relogio);
+    relogio = globalThis.setTimeout(buscar, TENTAR_DE_NOVO_MS);
   }
 }
 
@@ -143,4 +170,4 @@ function comecar() {
   doc.addEventListener('visibilitychange', () => (doc.hidden ? aoSair() : buscar()));
 }
 
-R.guarda = { comecar, salvar };
+R.guarda = { comecar, salvar, juntar };

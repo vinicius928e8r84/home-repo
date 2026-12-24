@@ -14,6 +14,19 @@ function lembrarDoTempo() {
   ultimoEm = Math.max(ultimoEm, estado.enviado, ...tempos);
 }
 
+function porEnviar(quemEnviou) {
+  for (const grupo of ['notas', 'cenas']) {
+    for (const [id, valor] of Object.entries(estado[grupo])) {
+      const enviada = (quemEnviou[grupo] || {})[id];
+      if (valor.em <= estado.enviado && !(enviada && enviada.em >= valor.em)) estado[grupo][id] = { ...valor, em: agora() };
+    }
+  }
+}
+
+function fotografia() {
+  return { notas: { ...estado.notas }, cenas: { ...estado.cenas }, enviado: estado.enviado };
+}
+
 function juntarGrupo(meu, outro) {
   let mudou = false;
   for (const [id, valor] of Object.entries(outro || {})) {
@@ -56,12 +69,14 @@ R.notas = {
   },
   juntar(outro) {
     if (!outro) return false;
+    const [meu, dele] = [estado.enviado, outro.enviado || 0];
+    const quemEnviou = dele > meu ? outro : fotografia();
     const notas = juntarGrupo(estado.notas, outro.notas);
     const cenas = juntarGrupo(estado.cenas, outro.cenas);
-    const enviou = (outro.enviado || 0) > estado.enviado;
-    if (enviou) estado.enviado = outro.enviado;
+    estado.enviado = Math.max(meu, dele);
     lembrarDoTempo();
-    return notas || cenas || enviou;
+    porEnviar(quemEnviou);
+    return notas || cenas || dele > meu;
   },
   criar(tipo, pedacos, cena, texto) {
     const em = agora();
@@ -102,8 +117,9 @@ R.notas = {
     const mexidas = [...Object.values(estado.notas), ...Object.values(estado.cenas)];
     return mexidas.some((v) => v.em > estado.enviado && !(v.apagada && !estado.enviado));
   },
-  marcarEnviado() {
-    estado.enviado = agora();
+  oQueVai: () => ({ ...fotografia(), enviado: agora() }),
+  marcarEnviado(foto) {
+    R.notas.juntar(foto);
     mexer();
   },
 };

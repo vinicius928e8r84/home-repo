@@ -18,6 +18,8 @@ TETO = 2_000_000
 ORIGEM_DO_LAVISH = "null"
 ASSINATURA = "guarda-de-notas-do-roteiro"
 ESPERA_S = 5
+UM_DIA_MS = 86_400_000
+TEXTOS_DA_NOTA = ("id", "tipo", "texto", "cena", "titulo")
 TRAVA = threading.Lock()
 
 
@@ -43,11 +45,28 @@ def juntar(velho, novo):
     return junto
 
 
+def hora_boa(valor):
+    return isinstance(valor, (int, float)) and 0 <= valor <= time.time() * 1000 + UM_DIA_MS
+
+
+def pedaco_bom(pedaco):
+    return isinstance(pedaco, dict) and all(isinstance(pedaco.get(c), str) for c in ("u", "texto")) and all(isinstance(pedaco.get(c), int) for c in ("de", "ate"))
+
+
+def nota_boa(nota):
+    return (isinstance(nota, dict) and hora_boa(nota.get("em")) and all(isinstance(nota.get(c), str) for c in TEXTOS_DA_NOTA)
+            and isinstance(nota.get("pedacos"), list) and all(pedaco_bom(p) for p in nota["pedacos"]))
+
+
+def cena_boa(cena):
+    return isinstance(cena, dict) and hora_boa(cena.get("em")) and isinstance(cena.get("ok"), bool) and isinstance(cena.get("sha"), str)
+
+
 def valido(estado):
-    if not isinstance(estado, dict) or not isinstance(estado.get("enviado", 0), (int, float)):
+    if not isinstance(estado, dict) or not hora_boa(estado.get("enviado", 0)):
         return False
-    grupos = [estado.get(g, {}) for g in ("notas", "cenas")]
-    return all(isinstance(g, dict) and all(isinstance(v, dict) and isinstance(v.get("em"), (int, float)) for v in g.values()) for g in grupos)
+    grupos = ((estado.get("notas", {}), nota_boa), (estado.get("cenas", {}), cena_boa))
+    return all(isinstance(grupo, dict) and all(serve(v) for v in grupo.values()) for grupo, serve in grupos)
 
 
 def ler(pasta, nome):
@@ -55,8 +74,23 @@ def ler(pasta, nome):
     return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.is_file() else {}
 
 
+def ler_ou_vazio(pasta, nome):
+    try:
+        return ler(pasta, nome)
+    except ValueError:
+        return {}
+
+
+def por_de_lado_o_estragado(pasta, nome):
+    try:
+        ler(pasta, nome)
+    except ValueError:
+        os.replace(Path(pasta) / f"{nome}.json", Path(pasta) / f"{nome}.estragado-{time.time_ns()}")
+
+
 def guardar(pasta, nome, novo):
     with TRAVA:
+        por_de_lado_o_estragado(pasta, nome)
         junto = juntar(ler(pasta, nome), novo)
         Path(pasta).mkdir(parents=True, exist_ok=True)
         provisorio = Path(pasta) / f"{nome}.novo"
@@ -97,13 +131,18 @@ class Porteiro(BaseHTTPRequestHandler):
             return
         nome = self.nome()
         if nome:
-            self.responder(200, ler(self.server.pasta, nome))
+            self.responder(200, ler_ou_vazio(self.server.pasta, nome))
 
     def do_POST(self):
         nome = self.nome()
         if not nome:
             return
-        tamanho = int(self.headers.get("Content-Length") or 0)
+        declarado = self.headers.get("Content-Length") or "0"
+        if not (declarado.isascii() and declarado.isdigit()):
+            self.close_connection = True
+            self.responder(400, {"erro": "tamanho inválido"})
+            return
+        tamanho = int(declarado)
         if tamanho > TETO:
             self.close_connection = True
             self.responder(413, {"erro": "grande demais"})

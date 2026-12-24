@@ -17,7 +17,7 @@ def construir_parser():
     p.add_argument("--feitos", help="JSON do escritor, {\"número da nota\": \"o que fiz\"}")
     p.add_argument("--escolhidos", help="JSON {\"trechos\": [{\"nome\": ..., \"frases\": [...]}]} com os trechos que o dono já escolheu; reprova se algum não estiver igual no roteiro")
     p.add_argument("--pasta", help="onde escrever a página, ou onde ela está para o --guardar (padrão: .lavish/revisar-<nome>/)")
-    p.add_argument("--guardar", action="store_true", help="não gera página: grava as notas que o dono mandou em notas-<roteiro>.json e .md, ao lado do roteiro")
+    p.add_argument("--guardar", action="store_true", help="não gera página: junta todos os envios do dono com o que está no guarda-notas e grava notas-<roteiro>.json e .md ao lado do roteiro")
     p.add_argument("--guardar-de", help="como --guardar, mas lê as notas deste arquivo ('-' é a entrada padrão): o texto copiado da página ou a saída do lavish-axi poll, que tira as notas do estado do Lavish")
     p.add_argument("--sem-abrir", action="store_true", help="só escreve a página; não liga o guarda-notas nem chama o lavish-axi")
     return p
@@ -29,10 +29,15 @@ def pasta_de(args):
 
 def guardar(args):
     if args.guardar_de:
-        texto = sys.stdin.read() if args.guardar_de == "-" else Path(args.guardar_de).read_text(encoding="utf-8")
+        textos = entregue.do_texto(sys.stdin.read() if args.guardar_de == "-" else Path(args.guardar_de).read_text(encoding="utf-8"))
     else:
-        texto = entregue.do_lavish(pasta_de(args) / "index.html", Path(args.roteiro).name)
-    return entregue.guardar(args.roteiro, texto)
+        textos = entregue.do_lavish(pasta_de(args) / "index.html")
+    try:
+        disco = guarda.ler(guarda.pasta_padrao(), gerar.chave(args.roteiro))
+    except ValueError as erro:
+        raise ErroDeRoteiro(f"o arquivo do guarda-notas em {guarda.pasta_padrao()} está estragado: {erro}") from erro
+    alvo, contas = entregue.guardar(args.roteiro, textos, disco)
+    return "\n".join([f"notas guardadas em {alvo}", *contas]) + "\n"
 
 
 def avisos(args, dados):
@@ -61,7 +66,7 @@ def main(argv):
     args = construir_parser().parse_args(argv)
     try:
         if args.guardar or args.guardar_de:
-            sys.stdout.write(f"notas guardadas em {guardar(args)}\n")
+            sys.stdout.write(guardar(args))
             return 0
         dados = gerar.montar(args.roteiro, args.antes, (args.notas, args.feitos), args.escolhidos)
         html = gerar.escrever(pasta_de(args), dados)

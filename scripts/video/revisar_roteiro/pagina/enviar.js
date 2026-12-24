@@ -1,6 +1,12 @@
 var R = globalThis.R || (globalThis.R = {});
 var doc = globalThis.document;
 
+var ALVO = '#enviar';
+var CONFIRMAR_MS = 15000;
+var indo = false;
+var naFila = false;
+var aoConfirmar = null;
+
 function frasesDe(ancora) {
   return ancora.map((p) => R.unidade(p.u).textContent);
 }
@@ -10,12 +16,14 @@ function notaDoEnvio(nota, i) {
   const cena = R.cena(R.notas.cenaDaNota(nota));
   return {
     n: i + 1,
+    id: nota.id,
+    em: nota.em,
     tipo: nota.tipo,
     cena: cena ? cena.id : nota.cena,
     titulo: cena ? cena.en : nota.titulo,
     lingua: nota.pedacos.length ? nota.pedacos[0].u.slice(-2) : null,
     trecho: R.escolha.trecho(nota.pedacos),
-    frases: ancora ? frasesDe(ancora) : [],
+    frases: ancora ? frasesDe(ancora) : nota.pedacos.map((p) => p.frase).filter(Boolean),
     texto: nota.texto.trim(),
     pedacos: ancora || nota.pedacos,
     trecho_mudou: !ancora,
@@ -27,7 +35,7 @@ function linhaDoEnvio(nota) {
   const linhas = [nota.n + '. ' + alvo, '   ' + R.tipo(nota.tipo).nome + (nota.texto ? ': ' + nota.texto : '')];
   const inteira = nota.frases.join(' ');
   if (nota.trecho && inteira && inteira !== nota.trecho) linhas.push('   Na frase: "' + inteira + '"');
-  if (nota.trecho_mudou) linhas.push('   Este trecho já não está igual no roteiro: ache o que ficou no lugar dele.');
+  if (nota.trecho_mudou) linhas.push('   A frase mudou no roteiro: ache o que ficou no lugar dela.');
   return linhas.join('\n');
 }
 
@@ -52,32 +60,61 @@ function instrucoes(envio) {
     '> --pasta <pasta desta página> --guardar. Depois mande o notas-' + R.dados.nome + '.md ao escritor, que responde a cada número de nota num JSON {"1": "o que fiz"} para o --feitos da rodada seguinte.\n\n' + envio.texto;
 }
 
-function mandarAoLavish(envio) {
+function aoOuvirOLavish(evento) {
+  const recado = evento.data || {};
+  if (evento.source !== globalThis.parent || recado.type !== 'lavish:queuedAnchors') return;
+  const estava = naFila;
+  naFila = (recado.selectors || []).includes(ALVO);
+  if (estava && !naFila && aoConfirmar) aoConfirmar(true);
+}
+
+function confirmacao() {
+  return new Promise((pronto) => {
+    aoConfirmar = pronto;
+    globalThis.setTimeout(() => pronto(false), CONFIRMAR_MS);
+  });
+}
+
+async function mandarAoLavish(envio) {
   if (!R.temLavish()) return false;
+  const chegou = confirmacao();
   try {
     globalThis.lavish.queuePrompt(instrucoes(envio), {
       tag: 'script-review',
       text: envio.resumo,
       queueKey: 'roteiro-' + R.dados.chave,
       element: R.el('enviar'),
+      selector: ALVO,
       data: { roteiro: R.dados.arquivo, notas: envio.pacote.total },
     });
     globalThis.lavish.sendQueuedPrompts();
-    return true;
+    return await chegou;
   } catch {
     return false;
+  } finally {
+    aoConfirmar = null;
   }
 }
 
-function enviar() {
+function marcarIndo(sim) {
+  indo = sim;
+  R.avisar('pendencia');
+}
+
+async function enviar() {
+  if (indo) return;
   R.escolha.fechar();
+  marcarIndo(true);
+  const juntou = await R.guarda.juntar();
   const envio = montar();
-  const foi = mandarAoLavish(envio);
+  const foto = R.notas.oQueVai();
+  const foi = await mandarAoLavish(envio);
+  marcarIndo(false);
   R.el('texto-saida').value = envio.texto;
   R.el('saida').hidden = foi;
   if (!foi) return;
-  R.notas.marcarEnviado();
-  R.lista.recado('Enviado: ' + envio.pacote.total + (envio.pacote.total === 1 ? ' nota.' : ' notas.'));
+  R.notas.marcarEnviado(foto);
+  R.lista.recado('Enviado: ' + envio.pacote.total + (envio.pacote.total === 1 ? ' nota.' : ' notas.') + (juntou ? '' : ' Não deu para juntar as de outro aparelho.'));
 }
 
 async function copiar() {
@@ -94,7 +131,9 @@ async function copiar() {
 
 R.envio = {
   montar,
+  indo: () => indo,
   comecar() {
+    globalThis.addEventListener('message', aoOuvirOLavish);
     R.el('enviar').addEventListener('click', enviar);
     R.el('copiar').addEventListener('click', copiar);
   },

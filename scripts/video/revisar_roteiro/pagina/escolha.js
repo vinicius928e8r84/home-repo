@@ -5,6 +5,7 @@ var ESPERA_DA_SELECAO_MS = 250;
 var FOLGA = 10;
 var atual = null;
 var tipoAberto = null;
+var rascunho = null;
 var espera = null;
 var apertado = false;
 
@@ -50,23 +51,32 @@ function escolher(pedacos, cena) {
 
 function fecharEscrita() {
   tipoAberto = null;
+  rascunho = null;
   R.el('escrever').hidden = true;
   R.el('escrito').value = '';
   doc.querySelectorAll('#tipos [data-tipo]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
 }
 
 function guardarOEscrito() {
-  const texto = R.el('escrito').value.trim();
-  if (!atual || !tipoAberto || !texto || texto === trechoDe(atual.pedacos)) return;
-  R.notas.criar(tipoAberto, atual.pedacos, atual.cena, texto);
+  const texto = R.el('escrito').value;
+  const vazio = !texto.trim() || texto.trim() === trechoDe(atual.pedacos);
+  if (vazio && rascunho) {
+    R.notas.apagar(rascunho);
+    rascunho = null;
+  } else if (rascunho) {
+    R.notas.escrever(rascunho, texto);
+    R.avisar('mudou');
+  } else if (!vazio) {
+    rascunho = R.notas.criar(tipoAberto, atual.pedacos, atual.cena, texto).id;
+  }
+}
+
+function aoEscrever() {
+  crescer(R.el('escrito'));
+  if (atual && tipoAberto) guardarOEscrito();
 }
 
 function fechar() {
-  guardarOEscrito();
-  descartar();
-}
-
-function descartar() {
   if (!atual) return;
   fecharEscrita();
   atual = null;
@@ -79,6 +89,11 @@ function trechoDe(pedacos) {
 }
 
 function abrirEscrita(tipo) {
+  if (tipo === tipoAberto) {
+    R.el('escrito').focus({ preventScroll: true });
+    return;
+  }
+  fecharEscrita();
   tipoAberto = tipo;
   doc.querySelectorAll('#tipos [data-tipo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tipo === tipo)));
   const caixa = R.el('escrito');
@@ -103,7 +118,7 @@ function anotar(tipo) {
     return;
   }
   const { pedacos, cena } = atual;
-  descartar();
+  fechar();
   limparSelecao();
   R.notas.criar(tipo, pedacos, cena, '');
 }
@@ -205,7 +220,7 @@ function aoTeclarNaEscrita(evento) {
   }
   if (evento.key === 'Escape') {
     evento.stopPropagation();
-    descartar();
+    fechar();
   }
 }
 
@@ -218,8 +233,9 @@ function comecar() {
   R.el('roteiro').addEventListener('click', aoClicarNoRoteiro);
   R.el('salvar').addEventListener('click', salvar);
   R.el('escrito').addEventListener('keydown', aoTeclarNaEscrita);
-  R.el('escrito').addEventListener('input', () => crescer(R.el('escrito')));
+  R.el('escrito').addEventListener('input', aoEscrever);
+  ['pointerdown', 'focusin'].forEach((nome) => R.el('painel').addEventListener(nome, fechar));
   globalThis.addEventListener('resize', () => { if (atual) lugarDoMenu(); });
 }
 
-R.escolha = { comecar, fechar, descartar, anotar, andar, estender, crescer, trecho: trechoDe, cena: (cena) => escolher([], cena.id), atual: () => atual };
+R.escolha = { comecar, fechar, anotar, andar, estender, crescer, trecho: trechoDe, cena: (cena) => escolher([], cena.id), atual: () => atual };

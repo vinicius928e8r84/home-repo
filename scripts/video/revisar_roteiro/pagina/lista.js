@@ -72,7 +72,7 @@ function montarNota(nota) {
   const trecho = R.botao('trecho', '', () => irAoTrecho(nota));
   trecho.append(R.criar('span', '', nota.pedacos.length ? '“' + R.escolha.trecho(nota.pedacos) + '”' : 'Cena: ' + nota.titulo));
   no.append(topo, trecho);
-  if (!R.notas.ancora(nota)) no.append(R.criar('p', 'alerta', 'Este trecho mudou no roteiro. A nota continua valendo e vai no envio.'));
+  if (!R.notas.ancora(nota)) no.append(R.criar('p', 'alerta', 'A frase mudou. A nota vai no envio.'));
   no.append(campoDeTexto(nota));
   return no;
 }
@@ -90,7 +90,8 @@ function pintarMarcas(notas) {
 }
 
 function atualizarEnvio() {
-  R.el('enviar').textContent = R.notas.pendente() || !R.notas.estado().enviado ? 'Enviar' : 'Enviado';
+  if (R.envio.indo()) R.el('enviar').textContent = 'Enviando';
+  else R.el('enviar').textContent = R.notas.pendente() || !R.notas.estado().enviado ? 'Enviar' : 'Enviado';
 }
 
 function atualizar() {

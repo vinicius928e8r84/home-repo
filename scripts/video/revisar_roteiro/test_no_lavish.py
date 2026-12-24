@@ -130,7 +130,7 @@ class NoLavish(unittest.TestCase):
         quadro.click("#enviar")
         quadro.wait_for_function("document.getElementById('enviar').textContent === 'Enviado'")
         texto = self.esperar_no_lavish()
-        alvo = entregue.guardar(self.roteiro, texto)
+        alvo = entregue.guardar(self.roteiro, [texto], {})[0]
         dados = json.loads(alvo.read_text(encoding="utf-8"))
         self.assertEqual((dados["total"], dados["aprovadas"]), (40, ["the-timer"]))
         self.assertEqual(dados["notas"][39]["texto"], "comentário 39 " + "ç" * 400)
@@ -143,15 +143,15 @@ class NoLavish(unittest.TestCase):
         self.esperar_no_lavish()
         saida = subprocess.run([*LAVISH, "poll", str(self.html)], env=self.env, capture_output=True, text=True, timeout=ESPERA_S, check=False).stdout
         with self.assertRaisesRegex(entregue.ErroDeRoteiro, "não tem notas"):
-            entregue.do_lavish(self.html, self.roteiro.name)
-        dados = json.loads(entregue.guardar(self.roteiro, saida).read_text(encoding="utf-8"))
+            entregue.do_lavish(self.html)
+        dados = json.loads(entregue.guardar(self.roteiro, entregue.do_texto(saida), {})[0].read_text(encoding="utf-8"))
         self.assertTrue(self.roteiro.with_name("notas-chaleira.md").read_text(encoding="utf-8").startswith("# Notas do dono"))
         self.assertEqual(dados["notas"][0]["texto"], 'com "aspas", vírgula e \\barra')
 
     def esperar_no_lavish(self):
         for _ in range(40):
             try:
-                return entregue.do_lavish(self.html, self.roteiro.name)
+                return entregue.do_lavish(self.html)[-1]
             except entregue.ErroDeRoteiro as erro:
                 ultimo = erro
                 time.sleep(0.25)
@@ -181,6 +181,127 @@ class NoLavish(unittest.TestCase):
         self.assertTrue(quadro.is_visible("#cena-the-kettle .alerta"))
         enviada = quadro.evaluate("R.envio.montar().pacote")
         self.assertEqual((enviada["aprovadas"], enviada["notas"][0]["trecho_mudou"], enviada["notas"][0]["trecho"]), ([], True, "It whistles"))
+
+    def test_a_nota_nao_gruda_em_outra_frase_com_a_mesma_palavra(self):
+        pagina, quadro = self.abrir()
+        self.anotar(quadro, "nota", "esta chaleira", onde=(0, 13, 0, 19))
+        self.salvo(quadro)
+        antes = quadro.evaluate("R.notas.ancora(R.notas.todas()[0])[0].texto")
+        pagina.context.close()
+        self.roteiro.write_text(V1.replace("Look at this kettle.", "Look at this.").replace("I never burn my tea anymore.", "Hug my other kettle."), encoding="utf-8")
+        self.gerar()
+        _, quadro = self.abrir()
+        quadro.wait_for_function("R.notas.todas().length === 1")
+        nota = quadro.evaluate("R.envio.montar().pacote.notas[0]")
+        self.assertEqual((antes, nota["trecho_mudou"], nota["frases"]), ("kettle", True, ["Look at this kettle."]))
+        self.assertIn("A frase mudou", quadro.inner_text("#notas .alerta"))
+
+    def test_a_nota_segue_a_frase_que_so_mudou_de_lugar(self):
+        pagina, quadro = self.abrir()
+        self.anotar(quadro, "nota", "segue", onde=(0, 13, 0, 19))
+        self.salvo(quadro)
+        pagina.context.close()
+        self.roteiro.write_text(V1.replace("- Look at this kettle.", "- One kettle more.\n  *Mais uma.*\n- Look at this kettle."), encoding="utf-8")
+        self.gerar()
+        _, quadro = self.abrir()
+        quadro.wait_for_function("R.notas.todas().length === 1")
+        nota = quadro.evaluate("R.envio.montar().pacote.notas[0]")
+        self.assertEqual((nota["trecho_mudou"], nota["frases"]), (False, ["Look at this kettle."]))
+
+    def test_com_o_guarda_notas_fora_do_ar_a_abertura_avisa_e_depois_traz_as_notas(self):
+        pagina, quadro = self.abrir()
+        self.anotar(quadro, "nota", "já salva")
+        self.salvo(quadro)
+        pagina.context.close()
+        self.desligar_a_guarda()
+        _, quadro = self.abrir()
+        quadro.wait_for_function("document.getElementById('salvo').textContent.includes('não abriram')")
+        self.ligar_a_guarda()
+        quadro.wait_for_function("R.notas.todas().length === 1 && !document.getElementById('salvo').textContent")
+
+    def test_o_envio_leva_as_notas_do_outro_aparelho(self):
+        _, no_pc = self.abrir()
+        _, no_celular = self.abrir(TELAS[2])
+        self.anotar(no_pc, "nota", "do pc")
+        self.salvo(no_pc)
+        self.anotar(no_celular, "nota", "do celular")
+        self.salvo(no_celular)
+        no_pc.evaluate("document.getElementById('enviar').click()")
+        no_pc.wait_for_function("document.getElementById('enviar').textContent === 'Enviado'")
+        chegou = entregue.pacote_do_texto(self.esperar_no_lavish())
+        self.assertEqual(sorted(n["texto"] for n in chegou["notas"]), ["do celular", "do pc"])
+
+    def test_a_nota_que_ficou_fora_do_envio_do_outro_aparelho_continua_por_enviar(self):
+        _, quadro = self.abrir()
+        self.anotar(quadro, "nota", "sem rede")
+        quadro.evaluate("R.notas.juntar({ notas: {}, cenas: {}, enviado: Date.now() + 1000 })")
+        self.assertTrue(quadro.evaluate("R.notas.pendente()"))
+
+    def test_com_o_lavish_fora_do_ar_nao_diz_enviado_e_a_segunda_tentativa_chega(self):
+        pagina, quadro = self.abrir()
+        self.anotar(quadro, "nota", "não me perca")
+        self.salvo(quadro)
+        pagina.route("**/prompts", lambda rota: rota.abort())
+        quadro.click("#enviar")
+        pagina.wait_for_timeout(3000)
+        self.assertNotIn("Enviado", quadro.inner_text("#enviar") + quadro.inner_text("#recado"))
+        quadro.wait_for_selector("#saida:not([hidden])", timeout=30000)
+        self.assertIn("não me perca", quadro.input_value("#texto-saida"))
+        self.assertEqual(quadro.inner_text("#enviar"), "Enviar")
+        pagina.unroute("**/prompts")
+        quadro.evaluate("document.getElementById('enviar').click()")
+        quadro.wait_for_function("document.getElementById('enviar').textContent === 'Enviado'")
+        self.assertIn("não me perca", self.esperar_no_lavish())
+        self.assertFalse(quadro.is_visible("#saida"))
+
+    def comecar_a_escrever(self, quadro, tipo, texto):
+        quadro.evaluate(ARRASTAR, [0, 8, 1, 11])
+        quadro.click(f"[data-tipo={tipo}]")
+        quadro.press("#escrito", "ControlOrMeta+a")
+        quadro.locator("#escrito").press_sequentially(texto)
+
+    def test_o_texto_na_caixa_nao_some_ao_mudar_de_lugar(self):
+        _, quadro = self.abrir()
+        saidas = {
+            "outra frase": lambda: quadro.click(".fala .un[lang=en] >> nth=3"),
+            "outro tipo que escreve": lambda: quadro.click("[data-tipo=diria]"),
+            "outro tipo": lambda: quadro.click("[data-tipo=cortar]"),
+            "o mesmo tipo": lambda: quadro.click("[data-tipo=nota]"),
+            "mais uma frase": lambda: quadro.click("#mais"),
+            "anotar a cena": lambda: quadro.evaluate("R.escolha.cena(R.dados.cenas[1])"),
+            "esc": lambda: quadro.press("#escrito", "Escape"),
+            "lista": lambda: quadro.click("#notas textarea >> nth=0"),
+        }
+        for saida, sair in saidas.items():
+            with self.subTest(saida=saida):
+                self.comecar_a_escrever(quadro, "nota", f"texto {saida}")
+                sair()
+                achadas = quadro.evaluate("t => R.notas.todas().filter((n) => n.texto === t).map((n) => [n.tipo, n.pedacos.map((p) => p.texto).join(' ')])", f"texto {saida}")
+                self.assertEqual(achadas, [["nota", "this kettle. It whistles"]])
+                quadro.evaluate("R.escolha.fechar()")
+
+    def test_o_texto_na_caixa_volta_ao_recarregar_e_ao_fechar_na_mesma_hora(self):
+        pagina, quadro = self.abrir()
+        self.comecar_a_escrever(quadro, "nota", "pela metade")
+        pagina.reload()
+        quadro = self.quadro(pagina)
+        quadro.wait_for_function("R.notas.todas().some((n) => n.texto === 'pela metade')")
+        self.assertEqual(quadro.input_value("#notas textarea"), "pela metade")
+        self.comecar_a_escrever(quadro, "diria", "do meu jeito")
+        pagina.close(run_before_unload=True)
+        _, quadro = self.abrir()
+        quadro.wait_for_function("R.notas.todas().some((n) => n.texto === 'do meu jeito')")
+        self.assertEqual(quadro.evaluate("R.notas.todas().length"), 2)
+
+    def test_caixa_vazia_ou_igual_ao_roteiro_nao_vira_nota(self):
+        _, quadro = self.abrir()
+        self.comecar_a_escrever(quadro, "nota", "x")
+        quadro.press("#escrito", "Backspace")
+        quadro.press("#escrito", "Enter")
+        quadro.evaluate(ARRASTAR, [0, 8, 1, 11])
+        quadro.click("[data-tipo=diria]")
+        quadro.press("#escrito", "Enter")
+        self.assertEqual(quadro.evaluate("R.notas.todas().length"), 0)
 
     def test_teclado_editar_apagar_desfazer_e_ir_ao_trecho(self):
         _, quadro = self.abrir()

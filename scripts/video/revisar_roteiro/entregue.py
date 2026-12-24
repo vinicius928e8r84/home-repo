@@ -4,6 +4,7 @@ from pathlib import Path
 
 from scripts.video.revisar.entrada import ErroDeRevisao
 from scripts.video.revisar.feedback import BLOCO, arquivo_de_estado, caminho_exato
+from scripts.video.revisar_roteiro import ler, uniao
 from scripts.video.revisar_roteiro.ler import ErroDeRoteiro
 
 ETIQUETA = "script-review"
@@ -12,9 +13,10 @@ ENTRE_ASPAS = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 
 def pacote_do_texto(texto):
-    blocos = BLOCO.findall(texto or "")
+    inteiro = f"\n{texto or ''}"
+    bloco = BLOCO.search(inteiro, max(inteiro.rfind("\n```json\n"), 0))
     try:
-        pacote = json.loads(blocos[-1]) if blocos else None
+        pacote = json.loads(bloco.group(1)) if bloco else None
     except ValueError as erro:
         raise ErroDeRoteiro(f"o bloco json das notas não abre: {erro}") from erro
     if not isinstance(pacote, dict) or not isinstance(pacote.get("notas"), list) or not isinstance(pacote.get("aprovadas"), list):
@@ -24,18 +26,13 @@ def pacote_do_texto(texto):
     return pacote
 
 
-def do_poll(texto):
+def do_texto(texto):
     if BLOCO.search(texto):
-        return texto
-    achados = [json.loads(t) for t in ENTRE_ASPAS.findall(texto) if INICIO in t and "```json" in t]
-    return achados[-1] if achados else texto
+        return [texto]
+    return [json.loads(t) for t in ENTRE_ASPAS.findall(texto) if INICIO in t and "```json" in t] or [texto]
 
 
-def para_o_escritor(texto):
-    return texto[max(0, texto.find(INICIO)):].split("```json")[0].strip() + "\n"
-
-
-def do_lavish(pagina, arquivo):
+def do_lavish(pagina):
     caminho = arquivo_de_estado()
     try:
         estado = json.loads(caminho.read_text(encoding="utf-8"))
@@ -47,19 +44,41 @@ def do_lavish(pagina, arquivo):
             achados += [p["prompt"] for p in sessao.get("prompts", []) if p.get("tag") == ETIQUETA]
     if not achados:
         raise ErroDeRoteiro(f"o Lavish não tem notas enviadas da página {caminho_exato(pagina)}")
-    pacote = pacote_do_texto(achados[-1])
+    return achados
+
+
+def pacote_deste(texto, arquivo):
+    pacote = pacote_do_texto(texto)
     if pacote.get("roteiro") != arquivo:
         raise ErroDeRoteiro(f"as notas são do roteiro {pacote.get('roteiro')}, não de {arquivo}")
-    return achados[-1]
+    return pacote
 
 
-def guardar(roteiro, texto):
+def ja_guardados(bruto):
+    return json.loads(bruto.read_text(encoding="utf-8"))["envios"] if bruto.is_file() else []
+
+
+def escrever_json(alvo, dados):
+    alvo.write_text(json.dumps(dados, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def contas(pacotes, disco, pacote, trocadas):
+    apagadas = sum(1 for n in disco.get("notas", {}).values() if n.get("apagada"))
+    por_envio = " + ".join(str(len(p["notas"])) for p in pacotes)
+    linhas = [f"{len(pacotes)} envios ({por_envio} notas); guarda-notas: {len(disco.get('notas', {})) - apagadas} notas e {apagadas} apagadas; juntas: {pacote['total']}"]
+    return linhas + [f'ficou de fora, porque o guarda-notas tem outro texto no mesmo trecho: "{n["texto"]}" em "{" ".join(p["texto"] for p in n["pedacos"])}"' for n in trocadas]
+
+
+def guardar(roteiro, textos, disco):
     roteiro = Path(roteiro)
-    texto = do_poll(texto)
-    pacote = pacote_do_texto(texto)
-    if pacote.get("roteiro") != roteiro.name:
-        raise ErroDeRoteiro(f"as notas são do roteiro {pacote.get('roteiro')}, não de {roteiro.name}")
     alvo = roteiro.with_name(f"notas-{roteiro.stem}.json")
-    alvo.write_text(json.dumps(pacote, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    alvo.with_suffix(".md").write_text(para_o_escritor(texto), encoding="utf-8")
-    return alvo
+    bruto = alvo.with_name(f"{alvo.stem}-bruto.json")
+    envios = list(dict.fromkeys([*ja_guardados(bruto), *textos]))
+    pacotes = [pacote_deste(t, roteiro.name) for t in envios]
+    escrever_json(bruto, {"envios": envios, "disco": disco})
+    lido = ler.ler(roteiro)
+    pacote, trocadas = uniao.unir(pacotes, disco, lido)
+    pacote = {"roteiro": roteiro.name, **pacote}
+    escrever_json(alvo, pacote)
+    alvo.with_suffix(".md").write_text(uniao.markdown(pacote, lido), encoding="utf-8")
+    return alvo, contas(pacotes, disco, pacote, trocadas)

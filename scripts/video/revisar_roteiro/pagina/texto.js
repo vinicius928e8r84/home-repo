@@ -54,7 +54,7 @@ function emPalavras(corte) {
 R.pedaco = function pedaco(unidade, de, ate) {
   const texto = unidade.textContent;
   const fim = ate == null ? texto.length : ate;
-  return { u: unidade.dataset.u, de: de || 0, ate: fim, texto: texto.slice(de || 0, fim) };
+  return { u: unidade.dataset.u, de: de || 0, ate: fim, texto: texto.slice(de || 0, fim), frase: texto };
 };
 
 R.pedacosDaFaixa = function pedacosDaFaixa(faixa) {
@@ -92,26 +92,22 @@ R.realcar = function realcar(nome, pedacos) {
   globalThis.CSS.highlights.set(nome, new globalThis.Highlight(...pedacos.map(R.faixaDe).filter(Boolean)));
 };
 
-function noMesmoLugar(pedaco) {
-  const unidade = R.unidade(pedaco.u);
-  return unidade && unidade.textContent.slice(pedaco.de, pedaco.ate) === pedaco.texto ? pedaco : null;
-}
-
-function acharEm(unidades, pedaco) {
-  const lingua = pedaco.u.slice(-2);
-  for (const unidade of unidades) {
-    const de = unidade.dataset.u.endsWith(lingua) ? unidade.textContent.indexOf(pedaco.texto) : -1;
-    if (de >= 0) return R.pedaco(unidade, de, de + pedaco.texto.length);
-  }
-  return null;
+function combina(pedaco) {
+  return (unidade) => {
+    const texto = unidade.textContent;
+    return texto.slice(pedaco.de, pedaco.ate) === pedaco.texto && (!pedaco.frase || pedaco.frase === texto);
+  };
 }
 
 function acharPedaco(pedaco) {
-  const mesmo = noMesmoLugar(pedaco);
-  if (mesmo) return mesmo;
-  const todas = R.unidades();
-  const daCena = todas.filter((u) => R.cenaDe(u.dataset.u) === R.cenaDe(pedaco.u));
-  return acharEm(daCena, pedaco) || (pedaco.texto.includes(' ') ? acharEm(todas, pedaco) : null);
+  const serve = combina(pedaco);
+  const mesma = R.unidade(pedaco.u);
+  if (mesma && serve(mesma)) return R.pedaco(mesma, pedaco.de, pedaco.ate);
+  if (!pedaco.frase) return null;
+  const iguais = R.unidades().filter((u) => u.dataset.u.endsWith(pedaco.u.slice(-3)) && serve(u));
+  const daCena = iguais.filter((u) => R.cenaDe(u.dataset.u) === R.cenaDe(pedaco.u));
+  const achadas = R.cena(R.cenaDe(pedaco.u)) ? daCena : iguais;
+  return achadas.length ? R.pedaco(achadas[0], pedaco.de, pedaco.ate) : null;
 }
 
 R.ancorar = function ancorar(nota) {

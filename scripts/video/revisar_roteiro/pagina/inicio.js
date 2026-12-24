@@ -19,7 +19,7 @@ function acaoDaTecla(evento) {
     ArrowUp: () => (evento.shiftKey ? R.escolha.estender(-1) : R.escolha.andar(-1)),
     a: aprovarAqui,
     p: trocarPortugues,
-    escape: R.escolha.descartar,
+    escape: R.escolha.fechar,
   }[evento.key.length === 1 || evento.key === 'Escape' ? evento.key.toLowerCase() : evento.key] || null;
 }
 
