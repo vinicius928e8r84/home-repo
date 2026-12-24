@@ -76,7 +76,9 @@ def argv_de(a):
     if a.cmd == "spawn":
         return argv_do_spawn(a)
     if a.cmd == "tell":
-        return ["tell", "--", a.name, a.message]
+        palavras = getattr(a, "outra_revisao_do_dono", None)
+        liberada = [] if palavras is None else ["--outra-revisao-do-dono=%s" % palavras]
+        return ["tell", *liberada, "--", a.name, a.message]
     if a.cmd == "read":
         return ["read", "--lines=%s" % a.lines, "--", a.name]
     if a.cmd == "close":

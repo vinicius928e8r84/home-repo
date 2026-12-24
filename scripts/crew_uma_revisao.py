@@ -17,7 +17,9 @@ FLAG = "--outra-revisao-do-dono"
 REGISTRO = re.compile(r"^\s*Registro de revisão independente\s*$", re.I | re.M)
 REVISOR = re.compile(r"^\s*Revisor:\s*(.+?)\s*$", re.I | re.M)
 LINK = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", re.I)
-CURTA = re.compile(r"(?<![\w/#])PR\s*#(\d+)", re.I)
+LISTA = r"#\d+(?:\s*(?:,|\+|e|and)\s*(?:as?\s+)?(?:PRs?\s*)?#\d+)*"
+CURTA = re.compile(r"(?<![\w/#])(?:PR\s*|PRs\b[^#.;\n]{0,60})%s" % LISTA, re.I)
+ENTRE_PARENTESES = re.compile(r"\s*\((?!\s*(?:#|PR))[^()]*\)", re.I)
 DO_REPO = re.compile(r"github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", re.I)
 TIPO_REVISAO = re.compile(r"(?:^|[-_])review(?:$|[-_])")
 SOLTAS = (
@@ -56,11 +58,16 @@ def repositorio(remote):
     return achou.group(1) if achou else None
 
 
+def curtas(texto):
+    trechos = CURTA.findall(ENTRE_PARENTESES.sub("", texto))
+    return [int(n) for trecho in trechos for n in re.findall(r"#(\d+)", trecho)]
+
+
 def prs_do_pedido(texto, remote):
     achadas = [(slug.lower(), int(n)) for slug, n in LINK.findall(texto)]
     slug = repositorio(remote)
     if slug:
-        achadas += [(slug.lower(), int(n)) for n in CURTA.findall(texto)]
+        achadas += [(slug.lower(), int(n)) for n in curtas(texto)]
     return list(dict.fromkeys(achadas))
 
 
@@ -176,6 +183,8 @@ def conferir(a, nome, pedido):
     palavras = getattr(a, "outra_revisao_do_dono", None)
     if palavras is not None and not palavras.strip():
         raise Fail("revisao", "%s veio vazio: ponha entre aspas as palavras do dono que liberam outra revisão" % FLAG)
+    if revisando and not alvos and not palavras:
+        raise Fail("revisao", "o pedido de revisão não diz qual é a PR: escreva \"PR #N\" ou o link dela, para conferir a %s. Leitura que não é de PR vai com --type research." % REGRA)
     quem = Quem(nome, revisando, palavras, bool(getattr(a, "da_fila", False)))
     livro = ler_livro()
     for alvo in alvos:
@@ -187,6 +196,21 @@ def conferir(a, nome, pedido):
         reservar(livro, alvo, quem)
     gravar_livro(livro)
     a.reserva_de_revisao = sorted({*getattr(a, "reserva_de_revisao", []), *(alvo.chave for alvo in alvos)})
+
+
+def entregou_relatorio(nome):
+    try:
+        return os.path.getsize(os.path.join(crew.STATE, nome, "report.md")) > 0
+    except OSError:
+        return False
+
+
+def conferir_recado(meta, palavras):
+    if palavras is not None and not palavras.strip():
+        raise Fail("revisao", "%s veio vazio: ponha entre aspas as palavras do dono que liberam outra revisão" % FLAG)
+    if palavras or not e_revisao(meta.get("type")) or not entregou_relatorio(meta["name"]):
+        return
+    raise Fail("revisao", "%s já entregou o relatório da revisão; outro recado abriria uma nova rodada. É a %s. %s Só o dono libera outra: repita com %s \"<palavras do dono>\"; o chief nunca usa isso por conta própria." % (meta["name"], REGRA, DEPOIS, FLAG))
 
 
 def liberar(a, nome):

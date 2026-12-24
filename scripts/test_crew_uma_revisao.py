@@ -110,9 +110,31 @@ class UmaRevisaoPorPr(Base):
         self.assertIn("HTTP 502", str(caught.exception))
         self.assertIn("recusado", str(caught.exception))
 
-    def test_pedido_sem_pr_nao_consulta_nada(self):
-        self.assertTrue(self.spawn("rev-1", "Revise o repositório", "review")["ok"])
+    def test_revisao_que_nao_diz_a_pr_e_recusada_e_leitura_comum_passa(self):
+        for pedido in ("Revise o repositório", "Revise a #5", "Revise a PR do painel"):
+            with self.subTest(pedido), self.assertRaises(self.crew.Fail) as caught:
+                self.spawn("rev-1", pedido, "review")
+            self.assertIn("não diz qual é a PR", str(caught.exception))
+        self.assertTrue(self.spawn("rev-1", "Revise o repositório", "research")["ok"])
+        self.assertTrue(self.spawn("rev-2", "Revise o repositório", "review", outra_revisao_do_dono="pode, disse o dono")["ok"])
         self.assertEqual(self.gh.chamadas, [])
+
+    def test_segundo_revisor_da_1220_e_recusado(self):
+        self.spawn("rev-1", "Revise a PR #1220", "review")
+        pedido = "Segunda revisão independente, das PRs do PerpetualMiner #1211 (head edf590bd) e #1220 (head 6663a685, contém a #1211). Leia AGENTS.md."
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.spawn("rev-1b", pedido, "review")
+        self.assertIn("dono/test#1220", str(caught.exception))
+
+    def test_le_todas_as_prs_da_lista_e_so_elas(self):
+        for texto, numeros in {
+            "das PRs do PerpetualMiner #1211 (head edf) e #1220 (head 666, contém a #1200)": [1211, 1220],
+            "Revisão independente de duas PRs do home-repo: #399 e #400": [399, 400],
+            "PRs #1, #2 e a #3": [1, 2, 3], "PRs (#1 e #2)": [1, 2], "PR #5 e PR #7": [5, 7], "a tarefa (PR #5)": [5],
+            "Revise a PR #5. Ela fecha a issue #9": [5], "Revise a PR #5, que fecha a #9": [5], "as PRs seguem abertas. Veja #9": [],
+        }.items():
+            with self.subTest(texto):
+                self.assertEqual([n for _, n in self.mod.prs_do_pedido(texto, REMOTE)], numeros)
 
     def test_o_dono_libera_com_as_palavras_dele_e_o_livro_guarda(self):
         self.spawn("rev-1", "Revise a PR #5", "review")
@@ -160,6 +182,47 @@ class UmaRevisaoPorPr(Base):
             self.assertTrue(self.mod.e_revisao(tipo), tipo)
         for tipo in ("implement", "preview", "reviewer-x", None, "plan"):
             self.assertFalse(self.mod.e_revisao(tipo), tipo)
+
+
+class RecadoAoRevisor(Base):
+    def setUp(self):
+        super().setUp()
+        self.spawn("rev-1", "Revise a PR #5", "review")
+        self.spawn("job", "Corrija a tela")
+        self.enviados = []
+        self.crew.send = lambda passo, painel, texto: self.enviados.append(texto)
+
+    def recado(self, texto="Segunda rodada, mesmas regras", palavras=None, nome="t-rev-1"):
+        return self.crew.cmd_tell(types.SimpleNamespace(name=nome, message=texto, outra_revisao_do_dono=palavras))
+
+    def relatorio(self, nome="t-rev-1", texto="Veredito: CLEAN"):
+        with open(os.path.join(self.state, nome, "report.md"), "w", encoding="utf-8") as f:
+            f.write(texto)
+
+    def test_nova_rodada_depois_do_relatorio_e_recusada_como_no_rev_vel(self):
+        self.relatorio()
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.recado()
+        for trecho in ("t-rev-1", "regra 87", "quem confere é o chief", "--outra-revisao-do-dono"):
+            self.assertIn(trecho, str(caught.exception))
+        self.assertEqual(self.enviados, [])
+
+    def test_antes_do_relatorio_o_recado_passa(self):
+        self.assertTrue(self.recado("O head da PR mudou")["ok"])
+        self.relatorio(texto="")
+        self.assertTrue(self.recado("Pare os testes de navegador")["ok"])
+        self.assertEqual(len(self.enviados), 2)
+
+    def test_quem_conserta_recebe_recado_mesmo_com_relatorio(self):
+        self.relatorio("t-job")
+        self.assertTrue(self.recado("Conserte os 3 achados da revisão", nome="t-job")["ok"])
+
+    def test_so_as_palavras_do_dono_liberam_e_ficam_no_registro(self):
+        self.relatorio()
+        with self.assertRaises(self.crew.Fail):
+            self.recado(palavras="  ")
+        self.assertTrue(self.recado(palavras="pode revisar de novo")["ok"])
+        self.assertEqual([e.get("liberada") for e in self.crew.read_events() if e["kind"] == "told"], ["pode revisar de novo"])
 
 
 PEDEM = (

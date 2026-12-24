@@ -19,6 +19,7 @@ class FilaCase(VigiaCase):
         self.crew.module("crew_recursos").aqui = lambda: "pc"
         self.clonado, self.vps_fora, self.ssh_feitos = True, False, []
         self.crew.module("crew_remote").ssh = self.ssh
+        self.crew.module("crew_uma_revisao").chamar_gh = lambda argumentos: ""
         self.recursos()
 
     def ssh(self, host, comando, step="remote", stdin=None):
@@ -44,6 +45,9 @@ class FilaCase(VigiaCase):
     def spawn(self, task="job", **extra):
         campos = dict(repo="Test", task=task, type=None, model=None, request="do it", request_file=None, done="done", context=None,
                       host="local", frente=None, start_timeout=5, prompt_timeout=10, dry_run=False)
+        if extra.get("type") == "review":
+            self.revisoes = getattr(self, "revisoes", 0) + 1
+            campos["request"] = "Revise https://github.com/dono/Test/pull/%d" % self.revisoes
         return self.crew.cmd_spawn(types.SimpleNamespace(**dict(campos, **extra)))
 
     def fila(self, **extra):

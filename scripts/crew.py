@@ -659,8 +659,10 @@ def cmd_tell(a):
     if a.name == "chief":
         return module("crew_conversa").tell(a)
     meta = read_meta(a.name)
+    palavras = getattr(a, "outra_revisao_do_dono", None)
+    module("crew_uma_revisao").conferir_recado(meta, palavras)
     send("prompt", meta["pane"], "[chief] " + a.message)
-    emit("told", meta["name"], message=a.message)
+    emit("told", meta["name"], message=a.message, **({"liberada": palavras} if palavras else {}))
     return dict(ok=True, worker=meta["name"], state=worker_state(meta))
 
 
@@ -970,6 +972,7 @@ def main():
     s = sub.add_parser("tell", help="send a message to a worker as a prompt, mid-run included; `tell chief` goes to the chief's inbox")
     s.add_argument("name")
     s.add_argument("message")
+    s.add_argument("--outra-revisao-do-dono", help="libera uma nova rodada de um revisor que já entregou o relatório: as palavras do dono, entre aspas")
     s.set_defaults(fn=cmd_tell)
     s = sub.add_parser("read", help="a worker's recent terminal output")
     s.add_argument("name")
