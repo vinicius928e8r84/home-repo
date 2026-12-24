@@ -2,6 +2,7 @@ import os
 
 PASTA = "scripts/video/dados_de_teste/votar"
 MAPA_DO_ROTEIRO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_de_teste", "votar", "mapa-do-roteiro", "mapa_fala.json")
+GABARITO_DO_CEGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_de_teste", "votar", "gabarito-do-cego.json")
 DEFEITOS = {
     "quadro": {
         "resumo escondido (16/12)": (("el('fim').style.display = 'block'", "el('fim').style.display = ''"),),
@@ -28,6 +29,10 @@ DEFEITOS = {
         "página sem o resultado do voz": (("data-voz-resultado ", ""),),
         "voz com acusações": (('data-acusacoes="0"', 'data-acusacoes="393"'),),
         "sha256 do mapa quebrado": (('dcaec34"', 'dcaec3"'),),
+    },
+    "cego": {
+        "concorrente combinado que ficou de fora (24/12)": (('"Neon"]', '"Neon", "Opus 5.6"]'), ("e Neon.", "Neon e Opus 5.6.")),
+        "nomes de quem concorre escondidos": (("<p data-voto-concorrentes", "<p hidden data-voto-concorrentes"),),
     },
 }
 

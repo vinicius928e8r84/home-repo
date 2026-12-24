@@ -125,6 +125,22 @@
      "teste": "scripts/video/montar/test_estilo_votado.py::RodapeSemTituloRepetido.test_mutante_titulo_diferente_ou_que_so_entra_depois_deixa_o_rodape"
     }
    ]
+  },
+  {
+   "id": "legenda-sem-tropeco",
+   "frase": "A legenda segue o que ele diz, com só os tropeços limpos: hesitação, nome trocado e construção quebrada não ficam na tela.",
+   "data": "2026-12-24",
+   "fonte": {
+    "arquivo": "docs/video/checks-que-avisam.md",
+    "secao": "Tropeços na legenda"
+   },
+   "travas": [
+    {
+     "id": "legenda-tropecos",
+     "issue": 449,
+     "teste": "scripts/video/montar/test_tropecos.py::Tropecos.test_mutante_os_tres_tropecos_da_v3"
+    }
+   ]
   }
  ]
 }

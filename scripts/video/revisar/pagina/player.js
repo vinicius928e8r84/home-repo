@@ -1,7 +1,9 @@
 var R = globalThis.R || (globalThis.R = {});
 var doc = globalThis.document;
 
+var VELOCIDADES = [1, 1.25, 1.5, 1.75, 2];
 var versaoAtual = 'new';
+var velocidade = 1;
 
 function videoDe(versao) {
   return R.el(versao === 'old' ? 'video-old' : 'video-new');
@@ -96,10 +98,47 @@ function trocarVersao(pedida) {
   R.avisar('versao', versaoAtual);
 }
 
-function telaCheia() {
-  const app = doc.querySelector('.app');
-  const pedido = doc.fullscreenElement ? doc.exitFullscreen() : app.requestFullscreen();
-  pedido.catch(() => mostrarAviso('Lavish does not allow full screen inside its frame. Open ' + globalThis.location.href + ' in its own tab and press F there (notes made there are sent with Copy text).'));
+function porVelocidade(valor) {
+  velocidade = VELOCIDADES.includes(valor) ? valor : 1;
+  ['video-new', 'video-old'].forEach((id) => {
+    const video = R.el(id);
+    video.preservesPitch = true;
+    video.playbackRate = velocidade;
+  });
+  R.el('velocidade').textContent = velocidade + 'x';
+  R.el('velocidades').querySelectorAll('button').forEach((botao) => {
+    botao.classList.toggle('ativa', Number(botao.dataset.velocidade) === velocidade);
+  });
+}
+
+function escolherVelocidade(valor) {
+  porVelocidade(valor);
+  R.guarda.guardarVelocidade(velocidade);
+  R.avisar('velocidade', velocidade);
+}
+
+function mudarVelocidade(passo) {
+  escolherVelocidade(VELOCIDADES[R.limitar(VELOCIDADES.indexOf(velocidade) + passo, 0, VELOCIDADES.length - 1)]);
+}
+
+function ligarVelocidade() {
+  const opcoes = R.el('velocidades');
+  VELOCIDADES.forEach((valor) => {
+    const botao = R.criar('button', 'btn btn-sm btn-ghost', valor + 'x');
+    botao.type = 'button';
+    botao.dataset.velocidade = String(valor);
+    botao.addEventListener('click', () => {
+      escolherVelocidade(valor);
+      opcoes.hidden = true;
+      botao.blur();
+    });
+    opcoes.appendChild(botao);
+  });
+  R.el('velocidade').addEventListener('click', () => {
+    opcoes.hidden = !opcoes.hidden;
+    R.el('velocidade').blur();
+  });
+  porVelocidade(1);
 }
 
 function ligarVideo(video) {
@@ -107,7 +146,7 @@ function ligarVideo(video) {
     mostrarAviso('');
     globalThis.requestAnimationFrame(aCadaQuadro);
   });
-  ['pause', 'seeked', 'loadedmetadata', 'ended'].forEach((nome) => video.addEventListener(nome, mostrarTempo));
+  ['pause', 'seeked', 'loadedmetadata', 'timeupdate', 'ended'].forEach((nome) => video.addEventListener(nome, mostrarTempo));
   video.addEventListener('error', () => mostrarAviso('The video did not load (' + video.getAttribute('src') + '). Run the revisar command again.'));
 }
 
@@ -127,14 +166,11 @@ function ligarPlayer() {
       });
     });
   }
-  R.el('tela-cheia').addEventListener('click', () => {
-    telaCheia();
-    R.el('tela-cheia').blur();
-  });
   R.el('tocar').addEventListener('click', () => {
     tocarOuPausar();
     R.el('tocar').blur();
   });
+  ligarVelocidade();
   marcarVersao();
   mostrarTempo();
 }
@@ -147,7 +183,12 @@ R.player = {
   tocarOuPausar,
   andarQuadros,
   trocar: trocarVersao,
-  telaCheia,
+  avisar: mostrarAviso,
+  tocando: () => !videoAtivo().paused,
+  velocidade: () => velocidade,
+  porVelocidade,
+  escolherVelocidade,
+  mudarVelocidade,
   versao: () => versaoAtual,
   duracao: duracaoDoVideo,
   cenaEm,

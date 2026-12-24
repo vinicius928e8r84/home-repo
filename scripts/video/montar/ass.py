@@ -7,6 +7,7 @@ from scripts.video.montar.legenda_largura import largura as largura_do_texto, la
 from scripts.video.montar.plano import plano
 from scripts.video.montar.rodape import ass_t, etiquetas
 from scripts.video.montar.tempo import inicio_das_cenas
+from scripts.video.montar.tropecos import avisos
 from scripts.video.montar.velocidade import saida
 
 CABECALHO = """[Script Info]
@@ -65,6 +66,8 @@ def legendas(P):
     ev = etiquetas(P, inicio_das_cenas(segs), saida) + _falas(P, bs)
     P.trab.mkdir(parents=True, exist_ok=True)
     (P.trab / "legendas.ass").write_text(cab + "\n".join(ev) + "\n", encoding="utf-8")
+    for aviso in avisos(bs):
+        dizer(aviso)
     dur = [b["fim"] - b["ini"] for b in bs]
     maior = max(largura_do_texto(b["puro"], P.pd.legenda) for b in bs)
     fortes = sum(b["fortes"] for b in bs)

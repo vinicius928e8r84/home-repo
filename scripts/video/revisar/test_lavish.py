@@ -131,6 +131,151 @@ class PaginaDentroDoLavish(unittest.TestCase):
         quadro.wait_for_function("window.R && R.notas && R.notas.todas().length >= 1", timeout=30000)
         self.assertFalse(quadro.locator("#nao-enviadas").is_visible())
 
+    def preparar_no_tempo(self, tempo):
+        pagina, quadro = self.abrir()
+        quadro.wait_for_function("document.getElementById('video-new').readyState >= 2")
+        quadro.locator("body").click(position={"x": 5, "y": 5})
+        quadro.evaluate(f"R.player.ir({tempo})")
+        quadro.locator("body").press(">")
+        return pagina, quadro
+
+    def abrir_a_janela(self, pagina, acao):
+        with pagina.expect_popup() as aberta:
+            acao()
+        janela = aberta.value
+        janela.set_default_timeout(8000)
+        janela.wait_for_function("window.R && document.querySelector('.app.grande') && document.getElementById('video-new').readyState >= 2")
+        return janela
+
+    def escrever(self, janela, texto):
+        janela.keyboard.press("n")
+        janela.wait_for_function("document.activeElement.id === 'editor-texto'")
+        janela.keyboard.type(texto)
+
+    def textos(self, quadro):
+        return quadro.evaluate("R.notas.todas().map((n) => n.text)")
+
+    def test_o_botao_abre_o_video_grande_no_mesmo_tempo_e_f_volta_com_tempo_velocidade_e_notas(self):
+        pagina, quadro = self.preparar_no_tempo(1.5)
+        antes = self.textos(quadro)
+        self.assertFalse(quadro.evaluate("document.fullscreenEnabled"))
+        janela = self.abrir_a_janela(pagina, lambda: quadro.click("#tela-cheia"))
+        self.assertAlmostEqual(janela.evaluate("R.player.agora()"), 1.5, places=2)
+        self.assertEqual(janela.inner_text("#velocidade"), "1.25x")
+        self.assertTrue(quadro.locator("#fora").is_visible())
+        janela.keyboard.press("ArrowRight")
+        janela.wait_for_function("document.fullscreenElement !== null")
+        largura, altura = janela.evaluate("[document.getElementById('tela').offsetWidth / innerWidth, document.getElementById('tela').offsetHeight / innerHeight]")
+        self.assertGreater(max(largura, altura), 0.9)
+        self.escrever(janela, "nota feita na tela cheia")
+        janela.keyboard.press("Enter")
+        janela.keyboard.press(">")
+        with janela.expect_event("close"):
+            janela.keyboard.press("f")
+        quadro.locator("#fora").wait_for(state="hidden")
+        self.assertAlmostEqual(quadro.evaluate("R.player.agora()"), 2.5, places=2)
+        self.assertEqual(quadro.inner_text("#velocidade"), "1.5x")
+        self.assertEqual(sorted(self.textos(quadro)), sorted([*antes, "nota feita na tela cheia"]))
+        self.assertTrue(quadro.locator("#nao-enviadas").is_visible())
+
+    def test_tocando_continua_tocando_e_o_primeiro_clique_so_poe_em_tela_cheia(self):
+        pagina, quadro = self.preparar_no_tempo(0)
+        quadro.locator("body").press("Space")
+        janela = self.abrir_a_janela(pagina, lambda: quadro.click("#tela-cheia"))
+        self.assertTrue(quadro.evaluate("document.getElementById('video-new').paused"))
+        self.assertTrue(janela.evaluate("R.player.tocando()"))
+        janela.click("#camada")
+        janela.wait_for_function("document.fullscreenElement !== null && R.player.tocando()")
+
+    def test_fechar_a_janela_no_meio_da_nota_nao_perde_o_texto_nem_o_tempo(self):
+        pagina, quadro = self.preparar_no_tempo(1)
+        janela = self.abrir_a_janela(pagina, lambda: quadro.locator("body").press("f"))
+        janela.keyboard.press("ArrowRight")
+        self.escrever(janela, "sem apertar enter")
+        janela.close()
+        quadro.locator("#fora").wait_for(state="hidden")
+        self.assertIn("sem apertar enter", self.textos(quadro))
+        self.assertAlmostEqual(quadro.evaluate("R.player.agora()"), 2, places=2)
+
+    def test_a_nota_ja_guardada_sobrevive_a_recarregar_a_janela_grande(self):
+        pagina, quadro = self.preparar_no_tempo(1)
+        janela = self.abrir_a_janela(pagina, lambda: quadro.click("#tela-cheia"))
+        self.escrever(janela, "antes de recarregar")
+        janela.reload()
+        janela.wait_for_function("window.R && document.querySelector('.app.grande')")
+        self.assertIn("antes de recarregar", self.textos(janela))
+        quadro.click("#trazer")
+        self.assertFalse(quadro.locator("#fora").is_visible())
+        self.assertIn("antes de recarregar", self.textos(quadro))
+
+    def test_se_o_lavish_fechar_a_janela_grande_guarda_as_notas_e_mostra_como_enviar(self):
+        pagina, quadro = self.preparar_no_tempo(1)
+        janela = self.abrir_a_janela(pagina, lambda: quadro.click("#tela-cheia"))
+        self.escrever(janela, "o lavish sumiu")
+        janela.keyboard.press("Enter")
+        pagina.close()
+        janela.click("#enviar")
+        self.assertIn("The Lavish page was closed", janela.inner_text("#aviso"))
+        self.assertIn("o lavish sumiu", janela.input_value("#texto-saida"))
+
+    def test_sem_janela_o_video_cresce_na_propria_pagina_e_f_volta(self):
+        _, quadro = self.preparar_no_tempo(1)
+        largura = quadro.evaluate("document.getElementById('tela').offsetWidth")
+        quadro.evaluate("window.open = () => null")
+        quadro.click("#tela-cheia")
+        self.assertGreater(quadro.evaluate("document.getElementById('tela').offsetWidth"), largura)
+        self.assertIn("Press F to go back", quadro.inner_text("#aviso"))
+        quadro.locator("body").press("f")
+        self.assertEqual(quadro.evaluate("document.getElementById('tela').offsetWidth"), largura)
+
+    def test_a_velocidade_volta_ao_recarregar_dentro_do_lavish(self):
+        pagina, quadro = self.abrir()
+        quadro.wait_for_function("assentada", timeout=30000)
+        quadro.click("#velocidade")
+        quadro.click("[data-velocidade='1.75']")
+        pagina.wait_for_timeout(ESPERA_DO_LAVISH_MS)
+        pagina.reload()
+        quadro = quadro_da_pagina(pagina)
+        quadro.wait_for_function("window.R && R.player && R.player.velocidade() === 1.75", timeout=30000)
+        self.assertEqual(quadro.evaluate("document.getElementById('video-new').playbackRate"), 1.75)
+
+    def acelerar_pausado_na_janela(self):
+        pagina, quadro = self.preparar_no_tempo(1)
+        quadro.wait_for_function("assentada", timeout=30000)
+        janela = self.abrir_a_janela(pagina, lambda: quadro.click("#tela-cheia"))
+        janela.click("#velocidade")
+        janela.click("[data-velocidade='1.75']")
+        self.assertFalse(janela.evaluate("R.player.tocando()"))
+        return pagina, quadro, janela
+
+    def conferir_velocidade_ao_voltar_e_recarregar(self, pagina, quadro):
+        quadro.locator("#fora").wait_for(state="hidden")
+        self.assertEqual(quadro.inner_text("#velocidade"), "1.75x")
+        pagina.wait_for_timeout(ESPERA_DO_LAVISH_MS)
+        pagina.reload()
+        quadro = quadro_da_pagina(pagina)
+        quadro.wait_for_function("window.R && R.player && assentada", timeout=30000)
+        self.assertEqual(quadro.inner_text("#velocidade"), "1.75x")
+
+    def test_a_velocidade_mudada_na_janela_grande_fica_ao_voltar_com_f_e_recarregar(self):
+        pagina, quadro, janela = self.acelerar_pausado_na_janela()
+        with janela.expect_event("close"):
+            janela.keyboard.press("f")
+        self.conferir_velocidade_ao_voltar_e_recarregar(pagina, quadro)
+
+    def test_a_velocidade_mudada_com_o_video_pausado_fica_ao_fechar_pelo_x(self):
+        pagina, quadro, janela = self.acelerar_pausado_na_janela()
+        janela.close()
+        self.conferir_velocidade_ao_voltar_e_recarregar(pagina, quadro)
+
+    def test_a_velocidade_mudada_com_o_video_pausado_fica_ao_recarregar_a_janela_e_trazer_de_volta(self):
+        pagina, quadro, janela = self.acelerar_pausado_na_janela()
+        janela.reload()
+        janela.wait_for_function("window.R && document.querySelector('.app.grande')")
+        self.assertEqual(janela.inner_text("#velocidade"), "1.75x")
+        quadro.click("#trazer")
+        self.conferir_velocidade_ao_voltar_e_recarregar(pagina, quadro)
+
 
 if __name__ == "__main__":
     unittest.main()

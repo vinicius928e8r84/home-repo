@@ -101,6 +101,22 @@
      "teste": "scripts/video/test_decisao.py::Mutantes.test_mutante_pergunta_aberta_sem_decisao_reprova_e_a_decidida_passa_ou_se_reaproveita"
     }
    ]
+  },
+  {
+   "id": "nome-do-computador-fora-da-tela",
+   "frase": "O nome de usuário do computador não aparece no vídeo: ele passou duas vezes, dentro de gravações do terminal.",
+   "data": "2026-12-24",
+   "fonte": {
+    "arquivo": "docs/video/checks-que-avisam.md",
+    "secao": "Nome na tela"
+   },
+   "travas": [
+    {
+     "id": "nome-na-tela",
+     "issue": 442,
+     "teste": "scripts/video/tela/test_nome.py::Nome.test_mutante_nome_descoberto_no_trecho_avisa"
+    }
+   ]
   }
  ]
 }

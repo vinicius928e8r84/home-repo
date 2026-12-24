@@ -22,6 +22,7 @@
 | `registrar` | Grava uma decisão ou um comentário do agente no registro |
 | `checar` | As 3 regras do dono, a cobertura, as folgas, as emendas, o desempate por prosódia e a auditoria das escolhas; reprovado, a montagem não roda |
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
+| `nome-na-tela` | Lê a tela de uma gravação, uma vez, e diz onde aparece um nome da lista local; só avisa, e é pesado: rode pela fila ([`checks-que-avisam.md`](checks-que-avisam.md#nome-na-tela)) |
 | `conferir` | Transcreve o vídeo pronto de volta, roda as travas da edição e escreve o relatório de prosódia |
 | `publicar` | Confere o arquivo e os textos, e envia ao YouTube no degrau em vigor, com capítulos, legenda e miniatura |
 | `painel` | Escreve o painel de evolução a partir dos registros |
