@@ -120,6 +120,7 @@ def _padrao_leve(P):
         setattr(m, nome, max(1, round(_lado(P, getattr(m, nome)))) if getattr(m, nome) else 0)
     m.alcance = [par(_lado(P, v)) for v in m.alcance]
     m.area_minima, m.pena = round(_lado(P, _lado(P, m.area_minima))), _lado(P, m.pena)
+    m.silhueta_mao = round(_lado(P, _lado(P, getattr(m, "silhueta_mao", 0))))
     m.sem_aviso = [_caixa(P, c) for c in m.sem_aviso]
     m.cursor.claro = SEM_CURSOR
     m.fundo = _cor_leve(m.fundo)

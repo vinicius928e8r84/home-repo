@@ -143,5 +143,61 @@ class SilhuetaDoDono(unittest.TestCase):
         self.assertTrue(bool(s[115 - folga[1], 40 - folga[0]]))
 
 
+def _com_mao(cor=(200, 140, 110), lado=60):
+    import numpy as np
+    rec = np.full((260, 460, 3), 11, np.uint8)
+    rec[90:220, 60:200] = 120
+    rec[150:150 + lado, 300:300 + lado] = cor
+    return rec
+
+
+@exige_numpy
+class MaoSolta(unittest.TestCase):
+    def _mascara(self, rec, mao, d=None):
+        from scripts.video.montar import dono
+        import numpy as np
+        m = _m(silhueta=True, silhueta_mao=mao, fundo=(12, 12, 12), alcance=(20, 20), cursor=None)
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=460, altura=260))
+        d = d or dono.Dono(pd, (rec, [20, 40, 420, 230]), 1.0).sobre_mapa(True, [60, 90, 200, 220])
+        with unittest.mock.patch.object(dono, "tirar_cursor", side_effect=lambda q, f, c: (q, [])):
+            _, masc, onde = d.camada(rec)
+        a = np.zeros((260, 460), np.uint8)
+        a[onde[1]:onde[1] + masc.height, onde[0]:onde[0] + masc.width] = np.asarray(masc)
+        return a, d
+
+    def test_a_mao_solta_fica_e_sem_o_campo_some(self):
+        com, _ = self._mascara(_com_mao(), 1500)
+        sem, _ = self._mascara(_com_mao(), 0)
+        self.assertGreater(int(com[180, 330]), 250)
+        self.assertEqual(int(sem[180, 330]), 0)
+        self.assertTrue(bool((com[:, :250] == sem[:, :250]).all()))
+
+    def test_bloco_cinza_do_tamanho_da_mao_nao_volta(self):
+        com, _ = self._mascara(_com_mao(cor=(180, 180, 180)), 1500)
+        self.assertEqual(int(com[180, 330]), 0)
+
+    def test_traco_fino_com_cor_de_pele_nao_volta(self):
+        rec = _com_mao(lado=0)
+        rec[150:156, 230:400] = (220, 140, 60)
+        com, _ = self._mascara(rec, 1500)
+        self.assertEqual(int(com[153, 330]), 0)
+
+    def test_barra_cinza_encostada_na_mao_nao_entra(self):
+        rec = _com_mao()
+        rec[150:210, 200:300] = (200, 140, 110)
+        rec[190:205, 360:410] = 60
+        com, _ = self._mascara(rec, 1500)
+        self.assertGreater(int(com[180, 330]), 250)
+        self.assertEqual(int(com[197, 390]), 0)
+
+    def test_mao_que_ja_estava_na_tela_so_sai_quando_fica_bem_menor(self):
+        pequena = _com_mao(lado=36)
+        nova, _ = self._mascara(pequena, 1500)
+        _, d = self._mascara(_com_mao(), 1500)
+        segue, _ = self._mascara(pequena, 1500, d)
+        self.assertEqual(int(nova[168, 318]), 0)
+        self.assertGreater(int(segue[168, 318]), 250)
+
+
 if __name__ == "__main__":
     unittest.main()
