@@ -27,8 +27,14 @@ python -m scripts.video revisar <video.mp4> [--antes <versão anterior.mp4>] [--
 | `N`, botão New note | pausa e abre a nota no tempo e quadro de agora |
 | arrastar no vídeo | marca o ponto da tela (caixa em frações do quadro) |
 | clicar ou selecionar palavras | prende a fala à nota aberta; com a nota fechada, pula para a palavra |
+| `F`, botão Full screen | abre o vídeo ocupando a tela; `F` ou `Esc` volta no mesmo tempo |
+| `>` `<`, botão da velocidade (mostra a atual) | 1x, 1.25x, 1.5x, 1.75x ou 2x, sem mudar o tom da voz |
 | `O` | troca para a versão anterior no mesmo tempo (com `--antes`) |
 | `Enter` / `Esc` | salva / fecha a nota |
+
+**Tela cheia.** O iframe do Lavish não dá permissão de tela cheia (`allow="fullscreen"`), então `requestFullscreen` é sempre recusado lá dentro. Por isso o botão e o `F` abrem `cheia.html` (cópia do `index.html` que o `revisar` escreve ao lado; o Lavish a serve sem o token que o `index.html` exige) numa janela do tamanho da tela. O vídeo segue no mesmo tempo, velocidade e versão. O navegador só libera a tela cheia de verdade com um gesto dentro da própria janela: o primeiro clique ou tecla nela esconde a barra do navegador. Lá se anota do mesmo jeito, e cada nota vai para a página do Lavish enquanto é digitada; fechar a janela não perde nada. O envio continua na página do Lavish. Se o navegador bloquear a janela, o vídeo cresce dentro da própria página; se o Lavish for fechado antes, a janela guarda as notas e mostra o texto para copiar. A lógica está em `pagina/telao.js`.
+
+**Velocidade.** A escolha fica ao pausar, pular, clicar numa nota, ir à tela cheia e recarregar. O tempo e o quadro das notas são sempre os do vídeo. A comparação de 3 s entre o velho e o novo toca em 1x.
 
 Cada nota é guardada a cada tecla digitada (e ao mudar tipo, caixa ou fala), sem precisar de Enter, e volta ao reabrir a página. Elas ficam no `localStorage` do navegador; dentro do Lavish (iframe sem origem, sem `localStorage`) ficam no estado da aba do Lavish. O iframe do Lavish não tem `allow-modals`, então a página não tenta avisar ao fechar a aba: um selo "N notes not sent" fica visível até o envio (e volta a aparecer com qualquer nota nova ou editada). "Send notes" monta o texto (markdown e JSON com tempo, quadro, caixa, palavras, tipo e texto), chama `window.lavish.queuePrompt` e mostra o texto para copiar.
 
