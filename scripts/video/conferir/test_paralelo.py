@@ -225,7 +225,7 @@ class Orquestra(unittest.TestCase):
         self.lancados = []
 
     def fabrica(self, quebrar=None, sem_arquivo=None):
-        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "mapa_parado": [("estilo", "mp")], "plano": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")], "tudo": [("fundo", "x")]}
+        itens = {"ouvido": [("regras", "frase")], "leves": [("som", "volume"), ("fala", "altura")], "fundo": [("fundo", "x")], "amostra": [], "decodificar": [], "mapa_parado": [("estilo", "mp")], "plano": [], "dono": [("dono", "d")], "telas": [("regras", "borda"), ("estilo", "e")], "sincronia": [("sincronia", "s")], "revelacao": [("revelacao", "r")], "tudo": [("fundo", "x")], "piscada": [("piscada", "p")]}
 
         def criar(job, prefixo, app, pasta):
             self.lancados.append((job, prefixo, app))
@@ -245,7 +245,7 @@ class Orquestra(unittest.TestCase):
 
     def test_mutante_relatorio_junto_perde_ou_troca_grupo(self):
         rel = self.correr()
-        self.assertEqual(["som", "regras", "regras", "sincronia", "estilo", "estilo", "fala", "fundo", "revelacao", "dono"], [i["grupo"] for i in rel.itens])
+        self.assertEqual(["som", "regras", "regras", "sincronia", "estilo", "estilo", "fala", "fundo", "revelacao", "dono", "piscada"], [i["grupo"] for i in rel.itens])
 
     def test_mutante_job_sem_relatorio_vira_grupo_a_menos(self):
         with self.assertRaises(ErroDeConferencia) as erro:
@@ -317,7 +317,7 @@ class Orquestra(unittest.TestCase):
             self.correr()
             with open(self.args.tempos, encoding="utf-8") as f:
                 dado = json.load(f)
-        self.assertEqual(9, len(dado["jobs"]))
+        self.assertEqual(10, len(dado["jobs"]))
         self.assertEqual(3, dado["paralelo"])
 
     def test_transcricao_vai_para_o_relatorio_e_json(self):

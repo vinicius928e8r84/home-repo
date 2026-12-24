@@ -4,6 +4,7 @@ import os
 import shutil
 from pathlib import Path
 
+from scripts.video.revisar import curta
 from scripts.video.revisar.entrada import ErroDeRevisao
 
 PAGINA = Path(__file__).resolve().parent / "pagina"
@@ -13,6 +14,7 @@ ANTES = "antes"
 MARCA_DOS_DADOS = "__DADOS__"
 MARCA_DO_TITULO = "__TITULO__"
 MARCA_DO_ITEM = "__ITEM__"
+MARCA_DA_CURTA = "__CURTA__"
 
 
 def item_do_voto(arquivo):
@@ -40,6 +42,7 @@ def montar_dados(video, antes, conteudo):
         "sem_lugar": conteudo.get("sem_lugar", []),
         "notas_arquivo": conteudo.get("notas_arquivo"),
         "conferir": conteudo.get("conferir"),
+        "rascunho": bool(conteudo.get("rascunho")),
         "chave": chave(nome, notas),
     }
 
@@ -55,7 +58,7 @@ def no_atributo(texto):
 def pagina(dados):
     modelo = (PAGINA / MODELO).read_text(encoding="utf-8")
     item = no_atributo(json.dumps([dados["item"]], ensure_ascii=False))
-    return modelo.replace(MARCA_DO_TITULO, no_atributo(dados["arquivo"])).replace(MARCA_DO_ITEM, item).replace(MARCA_DOS_DADOS, no_script(dados))
+    return modelo.replace(MARCA_DO_TITULO, no_atributo(dados["arquivo"])).replace(MARCA_DO_ITEM, item).replace(MARCA_DA_CURTA, curta.html(dados)).replace(MARCA_DOS_DADOS, no_script(dados))
 
 
 def ligar(origem, destino):
