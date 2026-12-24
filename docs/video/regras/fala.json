@@ -253,6 +253,25 @@
      "teste": "scripts/video/montar/test_fala_final.py::FimDoVideo.test_mutante_video_que_segue_depois_da_ultima_palavra_reprova"
     }
    ]
+  },
+  {
+   "id": "escrita-sem-frase-picada",
+   "etapa": "roteiro",
+   "vezes": 1,
+   "frase": "Frases curtas em sequência (\"No plug. No socket.\") têm cara de IA; a fala liga as ideias com so, because e and.",
+   "data": "2026-12-24",
+   "fonte": {
+    "arquivo": "/home/factory/video-dados/roteiro-resto-2412/votos-escrita.md",
+    "secao": "Frases que ele marcou como IA"
+   },
+   "travas": [
+    {
+     "id": "escrita-picada",
+     "issue": 460,
+     "experimental": true,
+     "teste": "scripts/video/test_voz_cena.py::TesteDaEscritaPicada.test_mutante_trecho_que_o_dono_marcou_avisa_mesmo_vindo_num_texto_so"
+    }
+   ]
   }
  ]
 }
