@@ -46,11 +46,11 @@ class Filtrar(unittest.TestCase):
 
     def test_mencao_intima_nao_vai_para_lugar_nenhum_e_post_do_dono_segue_publico(self):
         base = {"fonte": "x", "data": "2026-01-02T12:00:00Z", "texto": "sua mãe está com câncer, @dona"}
-        registros = filtrar([{**base, "id": "1", "tipo": "mencao"}, {**base, "id": "2", "tipo": "post"}])
+        registros = filtrar([{**base, "id": "1", "tipo": "mencao"}, {**base, "id": "2", "tipo": "post"}, fala("3", base["data"], "minha mãe piorou")])
         abertos, intimos = dia.separar(registros)
-        self.assertEqual(([item["id"] for item in abertos], intimos), (["2"], []))
+        self.assertEqual([[item["id"] for item in parte] for parte in (abertos, intimos)], [["2"], ["3"]])
         self.assertEqual(abertos[0]["texto"], "sua mãe está com câncer, [pessoa]")
-        self.assertIn("0 trechos íntimos ficaram na pasta de autoconhecimento e 1 de outras pessoas", dia.pagina("2026-01-02", registros))
+        self.assertIn("1 trechos íntimos ficaram na pasta de autoconhecimento e 1 de outras pessoas", dia.pagina("2026-01-02", registros))
 
 
 class Pagina(unittest.TestCase):

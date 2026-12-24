@@ -66,7 +66,8 @@ class Rodar(unittest.TestCase):
     def test_x_sem_login_nao_e_falha_e_com_login_vai_para_o_dia_e_o_catalogo(self):
         self.assertIn("x: ainda sem login", self.rodar()[1])
         self.conta.write_text("{}", encoding="utf-8")
-        item = {"id": "1", "conversation_id": "1", "created_at": "2026-01-03T12:00:00Z", "text": "gostei @alguem"}
+        (self.pasta / "terceiros.txt").write_text("Fulana", encoding="utf-8")
+        item = {"id": "1", "conversation_id": "1", "created_at": "2026-01-03T12:00:00Z", "text": "gostei @alguem, Fulana"}
         medida = {"impression_count": 5, "like_count": 1, "reply_count": 0, "repost_count": 0}
 
         def chamar(url, *_):
@@ -77,9 +78,9 @@ class Rodar(unittest.TestCase):
             self.assertIn("x: 1 novos, 1 no total", self.rodar()[1])
         pagina = (self.pasta / "dia/2026-01-03.md").read_text(encoding="utf-8")
         self.assertIn("## Postou no X", pagina)
-        self.assertIn("gostei [pessoa]", pagina)
+        self.assertIn("gostei [pessoa], [pessoa]", pagina)
         ficha = json.loads((self.pasta / "catalogo.jsonl").read_text(encoding="utf-8"))
-        self.assertEqual((ficha["metricas"]["visualizacoes"], ficha["texto"]), (5, "gostei [pessoa]"))
+        self.assertEqual((ficha["metricas"]["visualizacoes"], ficha["texto"]), (5, "gostei [pessoa], [pessoa]"))
 
     def test_liberar_o_x_solta_a_trava_e_diz_quanto_ja_gastou(self):
         caderno = x_leitura.Caderno(self.pasta)
