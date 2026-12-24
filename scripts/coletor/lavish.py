@@ -2,6 +2,8 @@ import hashlib
 import json
 import re
 
+from scripts.coletor.guarda import momento
+
 CONTEXTO = re.compile(r"\n+Context data:\s*\n(?P<json>\{.*)\Z", re.S)
 TESTE = re.compile(r"teste do (?:worker|construtor|agente)|nota de teste|geral de teste", re.I)
 MODELO = re.compile(
@@ -65,16 +67,31 @@ def classificar(registro):
     return "escolha", visivel, _sem_repetir([*_comentarios(dados), *notas])
 
 
+def _registro(arquivo, mensagem):
+    if mensagem.get("role") != "user":
+        return {}
+    texto, data = mensagem["text"], mensagem["at"]
+    momento(data)
+    if not texto.strip() or arquivo.startswith("/tmp/") or TESTE.search(texto):
+        return {}
+    marca = hashlib.sha256(f"{arquivo}\n{data}\n{texto}".encode()).hexdigest()[:20]
+    return {"id": f"lavish:{marca}", "fonte": "lavish", "data": data, "texto": texto, "link": arquivo}
+
+
+def _da_sessao(sessao):
+    for mensagem in sessao.get("chat") or []:
+        try:
+            registro = _registro(sessao.get("file") or "", mensagem)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            registro = None
+        if registro != {}:
+            yield registro
+
+
 def coletar(caminho):
-    dados = json.loads(caminho.read_text(encoding="utf-8"))
-    sessoes = dados.get("sessions") or {}
+    sessoes = json.loads(caminho.read_text(encoding="utf-8")).get("sessions") or {}
     for sessao in sessoes.values() if isinstance(sessoes, dict) else sessoes:
-        arquivo = sessao.get("file", "")
-        for mensagem in sessao.get("chat") or []:
-            texto = mensagem.get("text", "")
-            if mensagem.get("role") != "user" or not texto.strip():
-                continue
-            if arquivo.startswith("/tmp/") or TESTE.search(texto):
-                continue
-            marca = hashlib.sha256(f"{arquivo}\n{mensagem['at']}\n{texto}".encode()).hexdigest()[:20]
-            yield {"id": f"lavish:{marca}", "fonte": "lavish", "data": mensagem["at"], "texto": texto, "link": arquivo}
+        if isinstance(sessao, dict):
+            yield from _da_sessao(sessao)
+        else:
+            yield None

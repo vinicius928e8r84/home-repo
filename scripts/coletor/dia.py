@@ -28,7 +28,9 @@ def filtrar(registros, trocar, fuso=None):
         limpo = {**registro, "tipo": tipo, "texto": trocar(texto), "dia": f"{quando:%Y-%m-%d}", "hora": f"{quando:%H:%M}"}
         if comentarios:
             limpo["comentarios"] = [trocar(comentario) for comentario in comentarios]
-        temas = [] if do_github else filtro.temas_intimos(texto)
+        if "link" in registro and not do_github:
+            limpo["link"] = trocar(registro["link"])
+        temas = [] if do_github else filtro.temas_intimos("\n".join([texto, *comentarios]))
         if temas:
             limpo["intimo"] = temas
         yield limpo
@@ -90,5 +92,6 @@ def pagina(dia, registros):
 def pagina_intima(dia, registros):
     linhas = [f"# {dia}: autoconhecimento, privado", ""]
     for registro in registros:
-        linhas.append(f"**{registro['hora']}** ({', '.join(registro['intimo'])})\n{_citar(registro['texto'])}\n")
+        ditos = [registro["texto"], *(nota for nota in registro.get("comentarios", []) if nota not in registro["texto"])]
+        linhas.append(f"**{registro['hora']}** ({', '.join(registro['intimo'])})\n{_citar(chr(10).join(ditos))}\n")
     return "\n".join(linhas)

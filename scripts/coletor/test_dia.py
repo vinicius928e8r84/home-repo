@@ -1,3 +1,4 @@
+import json
 import unittest
 from zoneinfo import ZoneInfo
 
@@ -33,6 +34,15 @@ class Filtrar(unittest.TestCase):
 
     def test_aviso_nao_entra(self):
         self.assertEqual(filtrar([fala("1", "2026-01-02T12:00:00Z", "[crew] pronto")]), [])
+
+    def test_comentario_intimo_marca_a_decisao_e_o_nome_sai(self):
+        dados = json.dumps({"escolha": "A", "comentario": "a Fulana sabe que estou em depressão"})
+        registro = {"id": "1", "fonte": "lavish", "data": "2026-01-02T12:00:00Z", "link": "/casa/Fulana.html"}
+        limpo = filtrar([{**registro, "texto": f"Decisão tomada: A\n\nContext data:\n{dados}"}])[0]
+        self.assertEqual(limpo["intimo"], ["saúde"])
+        self.assertEqual(limpo["comentarios"], ["a [pessoa] sabe que estou em depressão"])
+        self.assertEqual(limpo["link"], "/casa/[pessoa].html")
+        self.assertIn("estou em depressão", dia.pagina_intima("2026-01-02", [limpo]))
 
 
 class Pagina(unittest.TestCase):

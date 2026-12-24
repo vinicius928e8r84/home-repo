@@ -1,6 +1,8 @@
 import json
 import re
 
+from scripts.coletor.guarda import momento
+
 AVISO = re.compile(
     r"\[(?:crew|time|resumo|lavish|chief|Lembrete de hora em hora|Request interrupted|Your context was compacted)\b"
     r"|The conversation history before this point"
@@ -49,6 +51,21 @@ def classificar(registro):
     return ("colado" if COLADO.match(limpo) else "fala"), limpo
 
 
+def _registro(linha, caminho):
+    try:
+        mensagem = json.loads(linha)
+        momento(mensagem["timestamp"])
+        return {
+            "id": f"ia:{caminho.stem}:{mensagem['id']}",
+            "fonte": "ia",
+            "data": mensagem["timestamp"],
+            "texto": texto_de(mensagem["message"]).strip(),
+            "link": f"{caminho.parent.name}/{caminho.name}",
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def ler_sessao(caminho):
     de_worker = "worktrees" in caminho.parent.name
     primeira = True
@@ -56,18 +73,13 @@ def ler_sessao(caminho):
         for linha in linhas:
             if MARCA not in linha[:COMECO]:
                 continue
-            mensagem = json.loads(linha)
-            registro = {
-                "id": f"ia:{caminho.stem}:{mensagem['id']}",
-                "fonte": "ia",
-                "data": mensagem["timestamp"],
-                "texto": texto_de(mensagem["message"]).strip(),
-                "link": f"{caminho.parent.name}/{caminho.name}",
-                "worker": de_worker,
-                "primeira": primeira,
-            }
+            registro = _registro(linha, caminho)
+            if registro:
+                registro |= {"worker": de_worker, "primeira": primeira}
             primeira = False
-            if registro["texto"] and (not de_worker or classificar(registro)[0] == "fala"):
+            if not registro:
+                yield None
+            elif registro["texto"] and (not de_worker or classificar(registro)[0] == "fala"):
                 yield registro
 
 
