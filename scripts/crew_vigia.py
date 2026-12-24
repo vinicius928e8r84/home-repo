@@ -379,5 +379,6 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
         return
     crew.write_text(crew.NOTIFIED, str(len(eventos)))
     resumir(chief, eventos, minutos, sem_pr)
+    avisar_erro("avise", crew.module("crew_avise").rodada())
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))
     crew.module("crew_prazos").rodada(chief)
