@@ -21,6 +21,18 @@ O `montar` procura na legenda uma lista curta de tropeços conhecidos (`scripts/
 
 `montar tudo --rascunho` roda no fim `conferir` só com os grupos `som` e `piscada`, mostra o resultado e o guarda em `trabalho/<nome do rascunho>/conferir.json`, de onde o `revisar` o leva para a página. Ela só avisa: erro ou demora de mais de 10 minutos não muda o resultado do `montar`, e o rascunho continua sem aprovação. `--sem-depois-conferir` desliga.
 
+## Nome na tela
+
+O `preparar` lê o texto da tela de cada gravação que acabou de transcrever, uma vez, e guarda em `trabalho/fontes/<gravação>/texto-na-tela.json`, com permissão 600, porque ali fica todo o texto da tela. Gravação trocada, cortada ou estragada não vale como lida. Antes do render final, o `montar` avisa quando um trecho usado, com 1 segundo de sobra de cada lado, mostra um nome da lista sem cobertura, e diz quais gravações ainda não foram lidas.
+
+O `pintar` só vale como cobertura onde o `montar` pinta: em tela de zoom `dono`, com a caixa toda dentro da área pintada e fora do recorte do dono. Em tela `quadro` ou `nenhum` ele não pinta nada: não use o trecho.
+
+Gravação antiga ou com a transcrição reaproveitada (`palavras_de`) o `preparar` não lê: `python3 scripts/crew.py pesado -- python -m scripts.video nome-na-tela <gravação> --pasta <raiz>/trabalho/fontes`. A leitura leva mais ou menos a duração da gravação e para depois de 2 horas.
+
+A lista fica fora do repositório, em `~/.config/video/nomes-na-tela.json` (ou no caminho de `VIDEO_NOMES_NA_TELA`): `{"nomes": ["..."], "python": "o Python com rapidocr_onnxruntime e cv2"}`. O aviso nunca repete o nome, e o erro não mostra caminho de arquivo, que pode conter o nome.
+
+O que ele não vê: texto que fica menos de 1 segundo na tela, estrago na gravação que custe até 1,5 segundo de imagem, nome que a leitura errou por outra letra que não `l`, `1`, `|`, `!` ou `0`, e imagem posta por cima (`coberturas`, motion), mesmo feita a partir de uma gravação. Foi assim que o nome passou no vídeo inteiro v2. Para esse caso, rode `nome-na-tela` na gravação de onde a imagem saiu.
+
 ## Entradas da parte
 
 O `conferir --parte` acha sozinho as entradas da parte quando o arquivo existe: `roteiro/soltas-<roteiro>.json` (`--soltas`), `roteiro/prosodia-<roteiro>.json` (`--prosodia`) e `roteiro/aprovado-<roteiro>.json` ou `video-dados/retro-respostas/aprovado-<roteiro>.json` (`--aprovado`), onde `<roteiro>` é o nome do arquivo do roteiro da parte (`parte-1`). O que o dono passa na linha de comando ou a lista de cortes aponta vale mais. O `entregar` recusa a versão cujo `conferir` deixou um check "não medido" por falta de `--prosodia`, `--soltas` ou `--aprovado`.
