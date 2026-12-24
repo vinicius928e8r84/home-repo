@@ -93,7 +93,7 @@ def _gravar_todos(P, fila, quantos_por_vez, feito):
 def video(P, de=None, ate=None):
     P.clipes_dir.mkdir(parents=True, exist_ok=True)
     segs, fila = _fila(P, de, ate)
-    log_etapas.anotar(clipes=len(segs), clipes_refeitos=len(fila))
+    log_etapas.anotar(clipes_reusados=len(segs) - len(fila), clipes_refeitos=0)
     dizer(f"{len(fila)} de {len(segs)} clipes a refazer", flush=True)
     fases.zerar()
     andamento = Andamento(P, "clipes gravados", len(fila))
@@ -107,6 +107,8 @@ def video(P, de=None, ate=None):
     except BrokenProcessPool as erro:
         faltam = [arq.name for _, arq, _ in fila if not arq.exists()]
         raise ErroDeMontagem("um processo de clipe morreu (memoria?); rode de novo, faltam:\n  " + "\n  ".join(faltam)) from erro
+    finally:
+        log_etapas.anotar(clipes_refeitos=sum(arq.exists() for _, arq, _ in fila))
     if ruins:
         raise ErroDeMontagem("clipes que falharam:\n  " + "\n  ".join(ruins))
     if tabela := fases.tabela():

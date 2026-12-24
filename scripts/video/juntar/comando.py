@@ -1,13 +1,16 @@
 import argparse
+import contextlib
 import json
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from scripts.video import log_etapas
 from scripts.video.juntar import textos
-from scripts.video.montar.base import FF, caminho_de, dizer, mmss
+from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, mmss
 
 PAUSA_MINIMA_S = 0.5
 LIMITE_S = 900
@@ -42,9 +45,11 @@ def caminhos_da_parte(raiz, nome, sufixo):
     if not lista.is_file():
         raise ErroDeJuntar(f"nao achei {lista}")
     cfg = json.loads(lista.read_text(encoding="utf-8"))
+    if not cfg.get("musica"):
+        raise ErroDeJuntar(f"{nome} nao tem musica propria na lista da parte (campo `musica`); o juntar precisa dela")
     saida = caminho_de(raiz, cfg["saida"])
     video, trab = saida.with_name(saida.stem + sufixo + ".mp4"), raiz / "trabalho" / nome
-    parte = {"nome": nome, "cfg": cfg, "video": video, "trab": trab, "legendas": trab / "legendas.ass", "lista": video.with_name(video.stem + "-lista-de-cortes.md")}
+    parte = {"nome": nome, "cfg": cfg, "video": video, "trab": trab, "legendas": trab / "legendas.ass", "lista": lista_do(video)}
     precisa = [video, parte["legendas"], parte["lista"], *(trab / n for n in ("som.wav", "musica.wav", "voz-pronta.wav"))]
     faltam = [str(p) for p in precisa if not p.is_file()]
     if faltam:
@@ -53,11 +58,17 @@ def caminhos_da_parte(raiz, nome, sufixo):
 
 
 def ler_partes(raiz, nomes, sufixo):
+    from scripts.video.juntar import som
+
     partes = [caminhos_da_parte(raiz, n, sufixo) for n in nomes]
     for p in partes:
         p.update(sondar(p["video"]))
         if p["formato"] != partes[0]["formato"]:
             raise ErroDeJuntar(f"{p['nome']} tem outro formato de video que {partes[0]['nome']}: {p['formato']} e {partes[0]['formato']}")
+        p["amostras"], p["cortes"] = som.conferir_pecas(p), p["lista"].read_text(encoding="utf-8")
+        textos.conferir_cortes(p["nome"], p["cortes"], p["quadros"] / p["fps"])
+    if len({p["cfg"]["musica"] for p in partes}) > 1:
+        dizer(f"aviso: as partes tem musicas diferentes; vale a de {partes[0]['nome']}")
     return partes
 
 
@@ -72,10 +83,13 @@ def comecos(partes):
 def fazer_som(partes, args, destino):
     from scripts.video.juntar import som
 
-    prontas = [som.sem_a_musica(p["trab"], round(p["quadros"] * som.SR / p["fps"]), args.timbre.get(p["nome"])) for p in partes]
-    limpos, volumes, vozes = zip(*prontas)
-    musica = som.musica_inteira(caminho_de(args.raiz, partes[0]["cfg"]["musica"]), sum(map(len, limpos)), args.adianta_musica)
-    return som.misturar(limpos, volumes, musica, destino), som.pausas(vozes)
+    prontas = [som.medir(p["trab"], p["amostras"], args.timbre.get(p["nome"])) for p in partes]
+    precisa, aberta = sum(p.n for p in prontas) + round(args.adianta_musica * som.SR), destino.with_name("musica-aberta.wav")
+    filho(FF + ["-threads", "2", "-t", f"{precisa / som.SR:.3f}", "-i", str(caminho_de(args.raiz, partes[0]["cfg"]["musica"])), "-vn", "-ac", "2", "-ar", str(som.SR), "-c:a", "pcm_s16le", str(aberta)], "abrir a musica")
+    with som.Musica(aberta, precisa) as musica:
+        pico = som.misturar(prontas, musica, args.adianta_musica, destino)
+    aberta.unlink()
+    return pico, som.pausas(prontas)
 
 
 def fazer_video(partes, som, tmp, trab):
@@ -93,11 +107,16 @@ def avisar_pausas(pausas, onde):
         dizer(f"{'aviso: ' if pausa < PAUSA_MINIMA_S else ''}emenda em {mmss(t)}: {pausa:.2f} s de pausa na fala (minimo {PAUSA_MINIMA_S:g} s)")
 
 
+def lista_do(video):
+    return video.with_name(video.stem + "-lista-de-cortes.md")
+
+
 def juntar(args):
     sufixo = "-rascunho" if args.rascunho else ""
     fim, trab = args.raiz / f"{args.saida}{sufixo}.mp4", args.raiz / "trabalho" / args.saida
-    if fim.exists() or trab.exists():
-        raise ErroDeJuntar(f"{args.saida} ja existe ({fim if fim.exists() else trab}); de outro nome a versao nova")
+    if existe := [p for p in (fim, lista_do(fim), trab) if p.exists()]:
+        so_a_pasta = " (sem video pronto: pode ser sobra de uma juncao que morreu)" if existe == [trab] else ""
+        raise ErroDeJuntar(f"{args.saida} ja existe: {existe[0]}{so_a_pasta}; de outro nome a versao nova")
     partes = ler_partes(args.raiz, args.partes, sufixo)
     onde = comecos(partes)
     trab.mkdir(parents=True)
@@ -116,9 +135,14 @@ def gravar(args, partes, onde, fim):
     (trab / "legendas.ass").write_text(textos.legendas([p["legendas"].read_text(encoding="utf-8") for p in partes], onde), encoding="utf-8")
     tmp = trab / "video.tmp.mp4"
     fazer_video(partes, trab / "som.wav", tmp, trab)
-    cortes = textos.lista_de_cortes(fim.stem, args.partes, [p["lista"].read_text(encoding="utf-8") for p in partes], onde)
-    tmp.rename(fim)
-    fim.with_name(fim.stem + "-lista-de-cortes.md").write_text(cortes, encoding="utf-8")
+    cortes = trab / "lista-de-cortes.md"
+    cortes.write_text(textos.lista_de_cortes(fim.stem, args.partes, [p["cortes"] for p in partes], onde), encoding="utf-8")
+    cortes.rename(lista_do(fim))
+    try:
+        tmp.rename(fim)
+    except BaseException:
+        lista_do(fim).unlink()
+        raise
     return pico, pausas
 
 
@@ -155,12 +179,25 @@ def ler_args(argv):
     return args
 
 
+@contextlib.contextmanager
+def sigterm_limpa():
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    antes = signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, antes)
+
+
 def main(argv):
     args = ler_args(argv)
     log_etapas.anotar(versao=args.saida)
     try:
-        juntar(args)
-    except (ErroDeJuntar, OSError, ValueError, KeyError) as erro:
+        with sigterm_limpa():
+            juntar(args)
+    except (ErroDeJuntar, ErroDeMontagem, OSError, ValueError, KeyError) as erro:
         sys.stderr.write(f"juntar: {erro}\n")
         return 1
     return 0

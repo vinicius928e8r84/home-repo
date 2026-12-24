@@ -19,7 +19,7 @@
 | `folhas` | Uma folha por cena ou frase, com quadros e medidas lado a lado |
 | `assistir` | Manda recortes ou o vídeo, com o contexto, ao Gemini, pela assinatura do dono; grava a resposta e a cota gasta no registro |
 | `decisao` | O que o garimpo não sabe vai para o dono: `decisao <pasta>` lista as perguntas abertas (itens abaixo do limiar da categoria sem decisão em `decisoes-do-dono.json`), reaproveita a decisão de outro vídeo com `--historico <pasta>` e `--gravar`, e dá o placar por categoria; o `montar tudo` lê `decisoes/<parte>/` na raiz |
-| `juntar` | `juntar <saída> <parte> <parte> --raiz PASTA [--rascunho]`: junta partes já montadas num vídeo só, com a música contínua em −14 LUFS, as legendas e a lista de cortes do vídeo inteiro. Não sobrescreve versão que existe. `--adianta-musica S` tira a emenda de uma pausa da música; `--timbre PARTE=AGUDO,GRAVE` ajusta a voz de uma parte, em dB acima de 6 kHz e abaixo de 110 Hz. As duas vêm desligadas |
+| `juntar` | `juntar <saída> <parte> <parte> --raiz PASTA [--rascunho]`: junta partes já montadas num vídeo só, com a música contínua em −14 LUFS, as legendas e a lista de cortes do vídeo inteiro. Não sobrescreve versão que existe. Recusa parte com lista de cortes vazia, incompleta ou de outra versão, parte com som mais de 2 quadros maior ou menor que o vídeo, e som pronto com pico acima do teto do `montar` (`pico_maximo`). O vídeo só ganha o nome final depois de tudo gravado. `--adianta-musica S` tira a emenda de uma pausa da música; `--timbre PARTE=AGUDO,GRAVE` ajusta a voz de uma parte, em dB acima de 6 kHz e abaixo de 110 Hz. As duas vêm desligadas |
 | `registrar` | Grava uma decisão ou um comentário do agente no registro |
 | `checar` | As 3 regras do dono, a cobertura, as folgas, as emendas, o desempate por prosódia e a auditoria das escolhas; reprovado, a montagem não roda |
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
@@ -30,10 +30,11 @@
 
 ## O tempo de cada etapa
 
-`montar`, `juntar`, `conferir`, `revisar` e `entregar` gravam uma linha por rodada em `/home/factory/video-dados/log/etapas.jsonl` (`VIDEO_LOG_ETAPAS` troca o caminho). O `montar <parte> preparar` sai com a etapa `preparar`. Erro ao medir nunca derruba a etapa.
+`montar`, `juntar`, `conferir`, `revisar` e `entregar` gravam uma linha em `/home/factory/video-dados/log/etapas.jsonl` (`VIDEO_LOG_ETAPAS` troca o caminho). O `montar <parte> preparar` sai com a etapa `preparar`. Erro ao medir nunca derruba a etapa. Um `conferir` grava várias linhas: a dele e a de cada grupo que ele roda à parte, então não some as linhas dele como se fossem rodadas.
 
-- Sempre: `inicio`, `fim`, `relogio_s`, `cpu_s`, `pico_filho_mb` (o maior processo sozinho) e `falha` (vazio quando deu certo).
-- No `montar` que grava vídeo: `clipes_refeitos` e `clipes_reusados`. `refeitos` conta blocos do final, não clipes.
-- Dentro do `crew.py pesado`: `espera_s`, `pico_pedido_mb` (o pedido inteiro, com o cache de disco) e `pedido`. Etapas do mesmo pedido repetem a mesma espera: conte uma vez por `pedido`.
+- Sempre: `inicio`, `fim`, `relogio_s`, `cpu_s`, `pico_filho_mb` (o maior processo sozinho), `pico_total_mb` (a etapa e todos os filhos juntos, olhados uma vez por segundo; pico mais curto que isso escapa) e `falha` (vazio quando deu certo).
+- Etapa morta de fora, por falta de memória ou por sinal: a linha sai com `falha` igual a `morta sem avisar` e com os números da última olhada. Queda da máquina inteira não deixa linha.
+- No `montar` que grava vídeo: `clipes_refeitos` (os que ficaram prontos, mesmo se o `montar` falhou depois) e `clipes_reusados`. `refeitos` conta blocos do final, não clipes.
+- Dentro do `crew.py pesado`: `espera_s` e `pedido`. Etapas do mesmo pedido repetem a mesma espera: conte uma vez por `pedido`.
 - `liberado_ao_dono`, no `entregar` que passou: a versão podia ir ao dono, não a hora em que ele a viu.
 - `notas_do_dono`, no `revisar --notas`: a hora em que o arquivo das notas foi gravado.

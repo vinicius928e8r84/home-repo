@@ -1,9 +1,11 @@
 import contextlib
 import json
 import os
-import tempfile
+import signal
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -78,7 +80,7 @@ class LogEtapasTest(unittest.TestCase):
 
     def test_fim_clipes_e_espera_na_fila(self):
         with mock.patch.dict(os.environ, {"CREW_PESADO_ID": "abc", "CREW_PESADO_ESPERA_S": "638"}):
-            linha = self.codigo(["montar", "a.mp4"], 0, clipes=164, clipes_refeitos=4)
+            linha = self.codigo(["montar", "a.mp4"], 0, clipes_reusados=160, clipes_refeitos=4)
         self.assertEqual((linha["clipes_refeitos"], linha["clipes_reusados"], linha["pedido"], linha["espera_s"]), (4, 160, "abc", 638))
         self.assertGreaterEqual(linha["fim"], linha["inicio"])
 
@@ -95,6 +97,40 @@ class LogEtapasTest(unittest.TestCase):
     def test_medida_quebrada_nao_apaga_a_linha(self):
         with mock.patch.object(log_etapas, "do_pedido", side_effect=ValueError("ruim")):
             self.assertEqual(self.codigo(["montar", "a.mp4"], 0)["etapa"], "montar")
+
+    def test_notas_com_sinal_de_igual(self):
+        with tempfile.NamedTemporaryFile() as notas:
+            os.utime(notas.name, (1000, 1000))
+            self.assertEqual(self.codigo(["revisar", "a.mp4", f"--notas={notas.name}"], 0)["notas_do_dono"], log_etapas.hora(1000))
+
+    def test_mutante_memoria_dos_filhos_entra_na_soma(self):
+        def etapa(argv, falha):
+            with log_etapas.medindo(argv):
+                gasta = "import time; x = bytearray(b'1') * (120 << 20); time.sleep(2.5)"
+                for filho in [subprocess.Popen([sys.executable, "-c", gasta]) for _ in range(2)]:
+                    filho.wait()
+        self.etapa = etapa
+        (linha,) = self.rodar(["montar", "a.mp4"])
+        self.assertGreater(linha["pico_total_mb"], 240)
+        self.assertLess(linha["pico_total_mb"], 400)
+
+    def etapa_morta(self, sinal, pasta):
+        arquivo = os.path.join(pasta, "e.jsonl")
+        codigo = "import os, sys, time; from scripts.video import log_etapas\nwith log_etapas.medindo(['juntar', 'v9.mp4']): time.sleep(0.5); os.kill(os.getpid(), int(sys.argv[1]))"
+        subprocess.run([sys.executable, "-c", codigo, str(int(sinal))], env={**os.environ, "VIDEO_LOG_ETAPAS": arquivo}, stderr=subprocess.DEVNULL)
+        limite = time.time() + 10
+        while not os.path.exists(arquivo) and time.time() < limite:
+            time.sleep(0.05)
+        with open(arquivo, encoding="utf-8") as f:
+            return [json.loads(texto) for texto in f]
+
+    def test_mutante_etapa_morta_deixa_linha(self):
+        for sinal in (signal.SIGKILL, signal.SIGTERM):
+            with self.subTest(sinal), tempfile.TemporaryDirectory() as pasta:
+                (linha,) = self.etapa_morta(sinal, pasta)
+                self.assertEqual((linha["etapa"], linha["versao"], linha["falha"]), ("juntar", "v9", "morta sem avisar"))
+                self.assertGreaterEqual(linha["relogio_s"], 0.4)
+                self.assertGreater(linha["pico_total_mb"], 0)
 
     def test_outros_comandos_nao_logam(self):
         self.assertEqual(self.rodar(["medir", "a.mp4"]), [])
