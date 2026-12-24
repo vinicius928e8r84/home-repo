@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scripts.coletor import dia, filtro, github, guarda, ia, lavish, x, x_conta
+from scripts.coletor import dia, filtro, github, guarda, ia, lavish, whatsapp_entrada, x, x_conta
 
 CASA = Path.home()
 SESSOES = CASA / ".local/share/crew/pi-agent/sessions"
@@ -14,7 +14,7 @@ ESTADOS_DO_LAVISH = (
     CASA / ".lavish-axi/state.json",
     CASA / "home-repo/state/crew/_mesa/lavish/state.json",
 )
-FONTES = ("ia", "lavish", "github", "x")
+FONTES = ("ia", "lavish", "github", "x", "whatsapp")
 FOLGA = timedelta(days=2)
 PRIMEIRA_VEZ = timedelta(days=30)
 
@@ -33,9 +33,22 @@ def _sem_segredo(registros):
 def _ler_fonte(fonte, caminho, desde):
     if fonte == "ia":
         return ia.coletar(SESSOES, REPO_DA_CONVERSA)
+    if fonte == "whatsapp":
+        pasta = caminho.parent.parent
+        print(f"whatsapp: {whatsapp_entrada.fora_da_lista(pasta)} arquivos fora da lista, não lidos")
+        return whatsapp_entrada.coletar(pasta)
     if fonte == "github":
         return github.coletar(_desde(caminho, desde))
     return (registro for estado in ESTADOS_DO_LAVISH if estado.exists() for registro in lavish.coletar(estado))
+
+
+def _ainda_dependem(pasta):
+    depende = {}
+    if not x_conta.ARQUIVO.exists():
+        depende["x"] = "ainda sem login"
+    if not (pasta / "entrada/whatsapp").exists():
+        depende["whatsapp"] = "ainda sem exportação"
+    return depende
 
 
 def _guardar(fonte, caminho, desde):
@@ -47,8 +60,8 @@ def _guardar(fonte, caminho, desde):
 def coletar(pasta, desde=None):
     falhas = []
     for fonte in FONTES:
-        if fonte == "x" and not x_conta.ARQUIVO.exists():
-            print("x: ainda sem login")
+        if fonte in (depende := _ainda_dependem(pasta)):
+            print(f"{fonte}: {depende[fonte]}")
             continue
         caminho = pasta / "bruto" / f"{fonte}.jsonl"
         try:
@@ -72,7 +85,7 @@ def montar(pasta):
     dias = dia.por_dia(dia.filtrar(brutos, trocar, fuso))
     for data, registros in dias.items():
         abertos = [registro for registro in registros if not registro.get("intimo")]
-        intimos = [registro for registro in registros if registro.get("intimo")]
+        intimos = [registro for registro in registros if registro.get("intimo") and registro["tipo"] != "zap_outro"]
         linhas = "".join(json.dumps(registro, ensure_ascii=False) + "\n" for registro in abertos)
         guarda.trocar(pasta / "filtrado" / f"{data}.jsonl", linhas)
         guarda.trocar(pasta / "dia" / f"{data}.md", dia.pagina(data, registros))

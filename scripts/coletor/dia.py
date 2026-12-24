@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from scripts.coletor import filtro, ia, lavish
 from scripts.coletor.guarda import momento
 
-GUARDADOS = ("fala", "repasse", "escolha", "colado", "anexo")
+GUARDADOS = ("fala", "repasse", "escolha", "colado", "anexo", "zap", "zap_outro")
 TETO_DO_TRECHO = 1500
 PUBLICAS = ("github", "x")
 PERFIL = re.compile(r"(?<![\w@])@\w{1,15}\b")
@@ -15,6 +15,8 @@ def classificar(registro):
         return registro["tipo"], registro["texto"], []
     if registro["fonte"] == "lavish":
         return lavish.classificar(registro)
+    if registro["fonte"] == "whatsapp":
+        return ("zap" if registro["autor"] == "eu" else "zap_outro"), registro["texto"], []
     return *ia.classificar(registro), []
 
 
@@ -26,14 +28,16 @@ def filtrar(registros, trocar, fuso=None):
         if registro["fonte"] == "x":
             texto = PERFIL.sub("[pessoa]", texto)
         quando = momento(registro["data"], fuso)
-        chave = registro["id"] if publica else (quando.date(), filtro.dobrar(texto))
-        if chave in vistos or not (publica or tipo in GUARDADOS):
+        chave = registro["id"] if publica or registro["fonte"] == "whatsapp" else (quando.date(), filtro.dobrar(texto))
+        if chave in vistos or not texto or not (publica or tipo in GUARDADOS):
             continue
         vistos.add(chave)
         limpo = {**registro, "tipo": tipo, "texto": trocar(texto), "dia": f"{quando:%Y-%m-%d}", "hora": f"{quando:%H:%M}"}
         if comentarios:
             limpo["comentarios"] = [trocar(comentario) for comentario in comentarios]
         temas = [] if publica else filtro.temas_intimos(texto)
+        if limpo.pop("intima", False):
+            temas = ["conversa íntima", *temas]
         if temas:
             limpo["intimo"] = temas
         yield limpo
@@ -46,14 +50,25 @@ def por_dia(registros):
     return dias
 
 
+def _encurtar(texto):
+    return texto if len(texto) <= TETO_DO_TRECHO else texto[:TETO_DO_TRECHO].rstrip() + " (continua no filtrado)"
+
+
 def _citar(texto):
-    if len(texto) > TETO_DO_TRECHO:
-        texto = texto[:TETO_DO_TRECHO].rstrip() + " (continua no filtrado)"
-    return "\n".join(f"> {linha}".rstrip() for linha in texto.splitlines())
+    return "\n".join(f"> {linha}".rstrip() for linha in _encurtar(texto).splitlines())
 
 
 def _falas(registros):
     return [f"**{registro['hora']}**\n{_citar(registro['texto'])}\n" for registro in registros]
+
+
+def _conversas(registros):
+    grupos = defaultdict(list)
+    for registro in registros:
+        grupos[registro["conversa"]].append(registro)
+    for conversa, itens in grupos.items():
+        yield f"### Conversa {conversa}"
+        yield from (f"- {item['hora']} {_encurtar(' '.join(item['texto'].split()))}" for item in itens)
 
 
 def _feito(registros):
@@ -80,6 +95,7 @@ def pagina(dia, registros):
         ("Falaram com ele no X", _falas(tipos["mencao"])),
         ("Decidiu nas páginas", _falas(tipos["escolha"])),
         ("Disse", _falas(tipos["fala"])),
+        ("Disse no WhatsApp", list(_conversas(tipos["zap"]))),
         ("Pediu por outro agente (resumo, não é a voz dele)", _falas(tipos["repasse"])),
         ("Abriu para fazer", _feito(tipos["issue_aberta"])),
     )

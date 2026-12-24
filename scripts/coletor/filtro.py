@@ -17,6 +17,10 @@ EMAIL = re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")
 TELEFONE = re.compile(
     r"(?<![\w/])(?:\+\d[\d ()-]{8,}\d|\(\d{2}\)\s?9?\d{4}[ -]?\d{4}|\d{2}\s9\d{4}[ -]?\d{4})(?!\w)"
 )
+DOCUMENTO = re.compile(r"(?<![\w.-])(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{4}[ .-]?\d{4}[ .-]?\d{4}[ .-]?\d{4})(?![\w-])")
+NUMERO_LONGO = re.compile(r"(?<![\w/=.-])\+?(?:\d[ ()./-]{0,2}){9,}\d(?!\w)")
+CAMPO_DE_FICHA = re.compile(r"\b(?:cpf|rg|nome|mae|pai|nascimento|nasc|endereco|cep|telefones?|cartoes|renda)\b[^\n]{0,20}[:\]]")
+CAMPOS_DE_UMA_FICHA = 3
 INTIMO = {
     "saúde": r"medic[oa]s?|remedios?|doen[cç]as?|doente|ansiedade|ansios[oa]|depress\w+|terapia|terapeuta|psic[oó]log\w+"
     r"|psiquiatr\w+|hospital|cirurgia|exames? de|insonia|tdah|autis\w+",
@@ -38,8 +42,14 @@ TEMAS = {tema: re.compile(rf"\b(?:{dobrar(termos)})\b") for tema, termos in INTI
 def sem_segredo(texto):
     for padrao in SEGREDOS:
         texto = padrao.sub("[segredo]", texto)
-    texto = NA_URL.sub(r"\1[segredo]", texto)
+    texto = NA_URL.sub(r"\1[segredo]", DOCUMENTO.sub("[documento]", texto))
     return SENHA.sub(r"\1\2[segredo]", texto)
+
+
+def sem_dado_de_pessoa(texto):
+    if len(set(CAMPO_DE_FICHA.findall(dobrar(texto)))) >= CAMPOS_DE_UMA_FICHA:
+        return "[ficha de pessoa]"
+    return NUMERO_LONGO.sub("[número]", sem_segredo(texto))
 
 
 def trocador(nomes):
