@@ -33,9 +33,7 @@ def alvo_de(texto):
 
 
 def alvo_do_texto(texto, a):
-    remote = crew.load("repos.json").get(getattr(a, "repo", None), {}).get("remote")
-    achados = uma().prs_do_pedido(texto, remote)
-    return [uma().Alvo(slug, numero, "%s#%d" % (slug, numero)) for slug, numero in achados]
+    return uma().do_texto(getattr(a, "repo", None), texto)
 
 
 def etapa_atual(alvo, entrada):
@@ -109,9 +107,9 @@ def instrucao_do_fix(alvo, ramo, etapa):
             "Quando terminar, o próximo passo é a verificação do chief, não outra revisão." % (etapa, alvo.chave, ramo, ramo, ramo, ramo, ramo))
 
 
-def conferir_revisao(a, nome, texto):
+def conferir_revisao(a, nome):
     livro = uma().ler_livro()
-    for alvo in alvo_do_texto(texto, a):
+    for alvo in uma().do_campo(a):
         entrada = livro.get(alvo.chave, {})
         historico = entrada.get("historico") or [{}]
         reaberta = getattr(a, "da_fila", False) and historico[-1].get("worker") == nome
@@ -126,7 +124,7 @@ def conferir(a, nome, pedido):
         return pedido
     texto = "\n".join([pedido or "", getattr(a, "done", None) or "", *(a.context or [])])
     if etapa == "review":
-        conferir_revisao(a, nome, texto)
+        conferir_revisao(a, nome)
         return pedido
     alvo = escolher_alvo(a, texto, etapa)
     if alvo is None:
