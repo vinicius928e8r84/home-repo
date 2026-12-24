@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 
 
@@ -16,13 +17,15 @@ class Ler(unittest.TestCase):
             q[y:y + 20, x:x + 100] = tom
         return q
 
-    def leitor(self, recorte):
+    def leitor(self, recorte, ja_lida):
         self.vistas.append(recorte.shape[:2])
         achados = []
         for tom in (100, 200):
             ys, xs = self.np.where(recorte[..., 0] == tom)
             if len(ys):
-                achados.append((f"texto {tom}", [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]))
+                caixa = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+                if not ja_lida(caixa):
+                    achados.append((f"texto {tom}", caixa))
         return achados
 
     def test_tela_parada_e_lida_uma_vez(self):
@@ -36,3 +39,34 @@ class Ler(unittest.TestCase):
         self.assertLess(self.vistas[1][0] * self.vistas[1][1], self.ler.LARGURA * self.ler.ALTURA / 4)
         self.assertEqual([(x["texto"], x["de"], x["ate"]) for x in linhas], [("texto 100", 0.0, 4.0), ("texto 200", 0.0, 3.0)])
         self.assertEqual(linhas[1]["caixa"], [1500, 900, 1600, 920])
+
+    def test_texto_parado_ao_lado_do_que_mexe_nao_e_lido_de_novo(self):
+        cenas = [self.tela((300, 300, 100), (300 + 100 * (i % 2), 340, 200)) for i in range(4)]
+        linhas = self.ler.ler(cenas, self.leitor)
+        self.assertEqual([(a["de"], a["ate"]) for a in linhas if a["texto"] == "texto 100"], [(0.0, 4.0)])
+
+    def test_leitura_vira_json(self):
+        a, b = self.tela((300, 300, 100)), self.tela((300, 300, 100), (1500, 900, 200))
+        self.assertTrue(json.dumps(self.ler.ler([a, b], self.leitor)))
+
+    def test_recorte_igual_e_reconhecido_uma_vez_e_diferente_nao_se_confunde(self):
+        pedidos = []
+
+        class Motor:
+            def text_det(self, imagem):
+                return [np.array([[0, 0], [80, 0], [80, 20], [0, 20]])], 0
+
+            def get_crop_img_list(self, imagem, pontos):
+                return [imagem[0:20, 0:80].copy() for _ in pontos]
+
+            def text_rec(self, recortes):
+                pedidos.extend(recortes)
+                return [(f"n{len(pedidos)}", 1.0)], 0
+
+        np = self.np
+        leitor = self.ler.Leitor(Motor())
+        um, outro = np.zeros((20, 80, 3), np.uint8), np.zeros((20, 80, 3), np.uint8)
+        um[5:15, 10:60:10] = 255
+        outro[5:15, 10:60:6] = 255
+        lidos = [leitor(q, lambda c: False)[0][0] for q in (um, outro, um)]
+        self.assertEqual((lidos, len(pedidos)), (["n1", "n2", "n1"], 2))
