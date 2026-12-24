@@ -96,16 +96,17 @@ def conferir_resumo(visivel, texto, votos):
     return []
 
 
-def faltas_no_celular(sobra, culpado, erros):
-    faltas = []
-    if sobra > FOLGA_PX:
-        faltas.append(reprovar(
-            f"no celular ({CELULAR_PX} px) a página sobra {sobra} px para o lado{f' (o que vai mais à direita: {culpado})' if culpado else ''}",
-            "deixe a tabela ou o bloco largo rolar dentro dele (overflow-x: auto) ou quebrar a linha",
-        ))
-    if erros:
-        faltas.append(reprovar(f"no celular ({CELULAR_PX} px) o código da página deu erro ao abrir: {erros[0]}", "abra a página com o console aberto e corrija o erro"))
-    return faltas
+def faltas_no_celular(tela, erros):
+    culpado = f" (o que vai mais à direita: {tela['culpado']})" if tela["culpado"] else ""
+    casos = (
+        (tela["largura"] > CELULAR_PX, f"a página é montada com {tela['largura']} px e encolhida, com a letra miúda",
+         'ponha <meta name="viewport" content="width=device-width, initial-scale=1"> no <head>'),
+        (tela["sobra"] > FOLGA_PX, f"a página sobra {tela['sobra']} px para o lado{culpado}", "deixe a tabela ou o bloco largo rolar dentro dele (overflow-x: auto) ou quebrar a linha"),
+        (tela["cortado"], f"{tela['cortado']} é cortado na borda e não há como rolar até o resto", "tire o overflow hidden ou deixe o bloco rolar (overflow-x: auto) ou quebrar a linha"),
+        (tela["escondidas"] > 0, f"somem opções de voto que aparecem no computador: {tela['escondidas']}", f"mostre todas as opções {OPCAO} também em tela estreita"),
+        (erros, f"o código da página deu erro ao abrir: {''.join(erros[:1])}", "abra a página com o console aberto e corrija o erro"),
+    )
+    return [reprovar(f"no celular ({CELULAR_PX} px) {o_que}", conserto) for falhou, o_que, conserto in casos if falhou]
 
 
 def resumo_antes_do_fim(alvo):

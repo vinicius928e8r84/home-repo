@@ -25,6 +25,7 @@ Os atributos podem ser postos pelo código da página (`setAttribute`), desde qu
 Exemplo mínimo, de uma página que mostra um item por vez e o painel do fim:
 
 ```html
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <div id="voto" data-voto-itens='["par-01", "par-02"]'>
   <button data-voto-opcao="A">A</button>
   <button data-voto-opcao="B">B</button>
@@ -55,7 +56,7 @@ O selo é só o que a página diz: ele não vale por si. Por isso a página de r
 5. O resumo não está vazio e lista todos os itens (um item só conta se aparece inteiro: `c1` não é achado dentro de `c10`).
 6. Cada item recebeu o voto que a trava deu: a linha do item no resumo traz o valor da opção votada nele. Página que para de avançar no meio deixa itens sem o voto, e reprova dizendo quais.
 
-7. No celular: aberta de novo com 390 px de largura, a página não passa mais de 8 px para o lado nem dá erro de código ao abrir. A trava não vota nessa largura.
+7. No celular, emulado com 390 px de largura, ao abrir: a página tem a etiqueta `viewport`, sem a qual o celular a monta com 980 px e a encolhe; não passa mais de 8 px para o lado; nenhum texto, botão ou imagem fica cortado por `overflow: hidden` ou `clip`; mostra tantas opções de voto quanto no computador; e não dá erro de código.
 
 Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato reprova com a lista do que pôr.
 
@@ -63,6 +64,7 @@ Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato repr
 
 - **Não grava voto de verdade.** Todo envio (POST, PUT, DELETE) que a página faz a um servidor é barrado e respondido com `200 {}` pela trava, a não ser que a página esteja numa URL da própria máquina (`http://127.0.0.1:<porta>/...`). Por isso a `/voto` do treino se prova numa cópia do servidor com os dados numa pasta de teste (`TREINO_V2_PASTA`), nunca no endereço do dono: o voto de teste apareceria como último voto dele.
 - **Não prova que o servidor guarda o voto.** Prova que a página, depois de votar, mostra o resumo.
+- **No celular, só olha a página ao abrir.** A trava não vota nem rola a 390 px: bloco largo que só aparece depois de um toque ou no painel final passa. Corte por painel fixo, por elemento com `transform` ou com reticências (`text-overflow: ellipsis`) e texto só para leitor de tela (`clip-path`) são tomados por intencionais e passam. Se a página já tentou um envio, que é barrado, o erro de código que vem depois não conta.
 - **Não julga a aparência.** Um resumo visível mas fora da tela, ilegível ou em cinza claro passa.
 - **A ordem dos itens** não é conferida: a trava vota no que a página oferece e confere o resumo no fim.
 - **O que o dono vê numa página que trava** não é julgado além disso: a trava só sabe que o voto não chegou ao resumo.
