@@ -26,7 +26,7 @@ ESPECIES = (
 )
 NOME_DE_ANEXO = r"(?P<nome>[^<>\n]{1,200}\.\w{2,5})"
 ANEXOS = (
-    re.compile(rf"\s*{MARCA}?<(?P<rotulo>[^<>:\n]{{3,20}}): {NOME_DE_ANEXO}>"),
+    re.compile(rf"\s*{MARCA}?<(?P<rotulo>[^<>:\n]{{2,20}}): {NOME_DE_ANEXO}>"),
     re.compile(rf"^{MARCA}?{NOME_DE_ANEXO} \((?P<rotulo>[^()\n]{{3,30}})\)", re.M),
 )
 ANEXADO = re.compile(r"(?:^|\s)(?:anexad|attached|adjunt|прикрепл|добавлен|вложен)")
