@@ -12,6 +12,7 @@ import time
 try:
     from scripts import agy_contas
 except ModuleNotFoundError:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import agy_contas
 
 Fail = None
@@ -68,32 +69,21 @@ def estado(caminho, nome, turnos, pid=None):
     gravar(caminho, json.dumps(dict(state=nome, turns=turnos, at=agora(), beat=agora(), pid=pid, outcome=None)))
 
 
-def linha_result(linha):
-    try:
-        evento = json.loads(linha)
-    except ValueError:
-        return None
-    return evento if isinstance(evento, dict) and evento.get("event") == "result" else None
+def registrar_linhas(linhas, saida, args):
+    for linha in linhas:
+        saida.write(linha)
+        saida.flush()
+        print(linha.rstrip()[:300], flush=True)
+        estado(args.estado, "working", 0, os.getpid())
+        yield linha
 
 
 def uma_vez(args, saida, casa):
     argv = [os.path.join(casa, "bin", "agy"), "-p", "Leia o arquivo %s e siga-o." % args.pedido, "--model", args.modelo,
             "--dangerously-skip-permissions", "--add-dir", args.worktree, "--output-format", "stream-json"]
     proc = subprocess.Popen(argv, cwd=args.worktree, env=agy_contas.ambiente(casa), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
-    final = None
-    erros = []
-    for linha in proc.stdout:
-        erro = agy_contas.erro_da_linha(linha)
-        if erro:
-            erros.append(erro)
-        saida.write(linha)
-        saida.flush()
-        print(linha.rstrip()[:300], flush=True)
-        final = linha_result(linha) or final
-        estado(args.estado, "working", 0, os.getpid())
-    proc.stdout.close()
-    proc.wait()
-    return final, "".join(erros)
+    with proc:
+        return agy_contas.ler_saida(registrar_linhas(proc.stdout, saida, args))
 
 
 def texto_do_relatorio(final):

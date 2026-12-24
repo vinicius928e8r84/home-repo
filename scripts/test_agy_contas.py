@@ -15,7 +15,8 @@ class Contas(unittest.TestCase):
         self.pasta = Path(tmp.name)
         self.enterContext(patch.dict(os.environ, CREW_STATE_DIR=tmp.name, SSH_CONNECTION="herdada"))
         self.agora = self.enterContext(patch.object(agy.time, "time", return_value=1000))
-        self.a, self.b = agy.CONTAS
+        self.a, self.b = str(self.pasta / "a"), str(self.pasta / "b")
+        self.enterContext(patch.object(agy, "CONTAS", (self.a, self.b)))
 
     def test_ambiente_de_cada_login(self):
         self.assertNotIn("SSH_CONNECTION", agy.ambiente(self.a))
@@ -49,6 +50,20 @@ class Contas(unittest.TestCase):
             agy.executar(tentar, self.b)
         tentar.assert_called_once_with(self.b)
 
+    def test_sem_cota_na_ultima_tentativa_apaga_as_duas_saidas(self):
+        arquivos = ("notas.json", "report.md")
+
+        def tentar(casa, log):
+            for nome in arquivos:
+                (self.pasta / nome).write_text(casa)
+            log.write('{"event":"result","result":{"status":"ERROR","error":"Individual quota reached. Resets in 1h"}}')
+            return 3
+
+        with self.assertRaises(agy.SemCota):
+            agy.neon(self.pasta, tentar, arquivos=arquivos)
+        for nome in arquivos:
+            self.assertFalse((self.pasta / nome).exists())
+
     def test_neon_limpa_parciais_e_nao_confunde_sucesso_com_erro(self):
         def tentar(casa, log):
             for nome in ("report.md", "notas.json"):
@@ -56,8 +71,9 @@ class Contas(unittest.TestCase):
                 self.assertFalse(arquivo.exists())
                 arquivo.write_text(casa)
             if casa == self.a:
-                log.write("RESOURCE_EXHAUSTED Resets in 1h")
+                log.write("AGY_ERROR: RESOURCE_EXHAUSTED Resets in 1h")
                 return 3
+            log.write("AGY_ERROR: 429 Resets in 3h\n")
             log.write('{"event":"result","result":{"status":"SUCCESS","response":"429"}}')
             return 0
 

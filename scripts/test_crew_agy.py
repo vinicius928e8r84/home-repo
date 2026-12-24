@@ -81,9 +81,21 @@ class RodaOAgy(unittest.TestCase):
         self.assertIn("result", self.ler(pasta, "saida.jsonl"))
 
     def test_troca_por_cota(self):
-        pasta = self.roda(['{"event":"result","result":{"status":"ERROR","response":"429 Resets in 58h18m39s"}}', '{"event":"result","result":{"response":"ok"}}'])
+        erro = ('AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 58h18m39s.","error_code":429}\n'
+                '{"event":"result","result":{"status":"ERROR","error":"Individual quota reached. Resets in 58h18m39s","response":"parcial"}}')
+        pasta = self.roda([erro, '{"event":"result","result":{"status":"SUCCESS","response":"ok"}}'])
         self.assertEqual(self.ler(pasta, "report.md"), "ok")
         self.assertTrue(os.path.isfile(os.path.join(self.tmp, "agy-1.reset")))
+
+    def test_erro_de_rede_nao_troca_por_429_na_resposta(self):
+        resposta = "Implementei a troca no 429 (Resets in 95h0m0s)"
+        pasta = self.roda([json.dumps({"event": "result", "result": {"status": "ERROR", "error": "connection reset by peer", "response": resposta}})])
+        self.assertEqual(self.ler(pasta, "report.md"), resposta)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "agy-1.reset")))
+
+    def test_linha_solteira_nao_e_erro_de_cota(self):
+        pasta = self.roda(['tentativa recebeu 429\n{"event":"result","result":{"status":"ERROR","error":"falha","response":"pare"}}'])
+        self.assertEqual(self.ler(pasta, "report.md"), "pare")
 
     def test_passing_model_error_is_retried(self):
         pasta = self.roda(['{"event":"result","result":{"status":"ERROR","response":"invalid model selection"}}', '{"event":"result","result":{"response":"ok"}}'])

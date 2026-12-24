@@ -23,7 +23,7 @@ def ambiente(casa):
 
 
 def prazo(erro):
-    if not re.search(r"RESOURCE_EXHAUSTED|\b429\b", erro):
+    if not re.search(r"RESOURCE_EXHAUSTED|\b429\b|Individual quota reached", erro):
         return None
     reset = re.search(r"Resets in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", erro, re.IGNORECASE)
     if not reset or not any(reset.groups()):
@@ -67,27 +67,47 @@ def executar(tentar, fixa=None):
     raise SemCota(f"Gemini sem cota {onde}; próxima volta: {hora}")
 
 
-def erro_da_linha(linha):
+def evento_da_linha(linha):
+    if linha.startswith("AGY_ERROR:"):
+        return {"error": linha}
     try:
         evento = json.loads(linha)
     except ValueError:
-        return linha
-    if not isinstance(evento, dict):
-        return linha if evento == 429 else ""
-    resultado = evento.get("result")
-    if evento.get("event") == "error" or evento.get("error") or isinstance(resultado, dict) and resultado.get("status") == "ERROR":
-        return linha
-    return ""
+        return {}
+    return evento if isinstance(evento, dict) else {}
+
+
+def ler_saida(linhas):
+    final = None
+    erros = []
+    for linha in linhas:
+        evento = evento_da_linha(linha)
+        if evento.get("event") == "result":
+            final = evento
+        if evento.get("error"):
+            erros.append(str(evento["error"]))
+    resultado = (final or {}).get("result") or {}
+    if resultado.get("status") == "SUCCESS":
+        return final, ""
+    erros.append(str(resultado.get("error") or ""))
+    return final, "\n".join(erros)
 
 
 def neon(pasta, rodar, fixa=None, arquivos=("notas.json",)):
-    def tentativa(casa):
+    def limpar():
         for nome in arquivos:
             (pasta / nome).unlink(missing_ok=True)
+
+    def tentativa(casa):
+        limpar()
         with (pasta / "rodada.jsonl").open("w+", encoding="utf-8", errors="replace") as log:
             codigo = rodar(casa, log)
             log.seek(0)
-            erro = "".join(map(erro_da_linha, log))
+            _, erro = ler_saida(log)
         return codigo, erro
 
-    return executar(tentativa, fixa)
+    try:
+        return executar(tentativa, fixa)
+    except SemCota:
+        limpar()
+        raise
