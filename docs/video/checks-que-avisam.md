@@ -17,6 +17,10 @@ O grupo `piscada` já nasceu avisando: ele acusa a tela que muda e volta em até
 
 `montar tudo --rascunho` roda no fim `conferir` só com os grupos `som` e `piscada`, mostra o resultado e o guarda em `trabalho/<nome do rascunho>/conferir.json`, de onde o `revisar` o leva para a página. Ela só avisa: erro ou demora de mais de 10 minutos não muda o resultado do `montar`, e o rascunho continua sem aprovação. `--sem-depois-conferir` desliga.
 
+## Pausa na emenda das partes
+
+O `juntar` mede a pausa na fala em cada emenda e avisa abaixo de 0,5 s. Só existe uma emenda medida até hoje, então a taxa de alarme falso não é conhecida.
+
 ## Entradas da parte
 
 O `conferir --parte` acha sozinho as entradas da parte quando o arquivo existe: `roteiro/soltas-<roteiro>.json` (`--soltas`), `roteiro/prosodia-<roteiro>.json` (`--prosodia`) e `roteiro/aprovado-<roteiro>.json` ou `video-dados/retro-respostas/aprovado-<roteiro>.json` (`--aprovado`), onde `<roteiro>` é o nome do arquivo do roteiro da parte (`parte-1`). O que o dono passa na linha de comando ou a lista de cortes aponta vale mais. O `entregar` recusa a versão cujo `conferir` deixou um check "não medido" por falta de `--prosodia`, `--soltas` ou `--aprovado`.

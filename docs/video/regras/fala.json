@@ -253,6 +253,22 @@
      "teste": "scripts/video/montar/test_fala_final.py::FimDoVideo.test_mutante_video_que_segue_depois_da_ultima_palavra_reprova"
     }
    ]
+  },
+  {
+   "id": "pausa-na-emenda-das-partes",
+   "frase": "A passagem de uma parte para a outra tem de 0,5 a 0,7 s de pausa: em 5:52 da v3 a pausa era de 0,21 s e a emenda soou como salto.",
+   "data": "2026-12-24",
+   "fonte": {
+    "arquivo": "docs/video/checks-que-avisam.md",
+    "secao": "Pausa na emenda das partes"
+   },
+   "travas": [
+    {
+     "id": "pausa-na-emenda",
+     "issue": 443,
+     "teste": "scripts/video/juntar/test_comando.py::Juntar.test_mutante_pausa_curta_na_emenda_avisa"
+    }
+   ]
   }
  ]
 }

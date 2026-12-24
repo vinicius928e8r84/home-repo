@@ -2,6 +2,7 @@ import multiprocessing
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 
+from scripts.video import log_etapas
 from scripts.video.montar import fases, leve
 from scripts.video.montar.andamento import Andamento
 from scripts.video.montar.base import ErroDeMontagem, dizer, rodar, segurar_memoria
@@ -92,6 +93,7 @@ def _gravar_todos(P, fila, quantos_por_vez, feito):
 def video(P, de=None, ate=None):
     P.clipes_dir.mkdir(parents=True, exist_ok=True)
     segs, fila = _fila(P, de, ate)
+    log_etapas.anotar(clipes=len(segs), clipes_refeitos=len(fila))
     dizer(f"{len(fila)} de {len(segs)} clipes a refazer", flush=True)
     fases.zerar()
     andamento = Andamento(P, "clipes gravados", len(fila))

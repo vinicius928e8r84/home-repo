@@ -18,9 +18,20 @@
 | `folhas` | Uma folha por cena ou frase, com quadros e medidas lado a lado |
 | `assistir` | Manda recortes ou o vídeo, com o contexto, ao Gemini, pela assinatura do dono; grava a resposta e a cota gasta no registro |
 | `decisao` | O que o garimpo não sabe vai para o dono: `decisao <pasta>` lista as perguntas abertas (itens abaixo do limiar da categoria sem decisão em `decisoes-do-dono.json`), reaproveita a decisão de outro vídeo com `--historico <pasta>` e `--gravar`, e dá o placar por categoria; o `montar tudo` lê `decisoes/<parte>/` na raiz |
+| `juntar` | `juntar <saída> <parte> <parte> --raiz PASTA [--rascunho]`: junta partes já montadas num vídeo só, com a música contínua em −14 LUFS, as legendas e a lista de cortes do vídeo inteiro. Não sobrescreve versão que existe. `--adianta-musica S` tira a emenda de uma pausa da música; `--timbre PARTE=AGUDO,GRAVE` ajusta a voz de uma parte, em dB acima de 6 kHz e abaixo de 110 Hz. As duas vêm desligadas |
 | `registrar` | Grava uma decisão ou um comentário do agente no registro |
 | `checar` | As 3 regras do dono, a cobertura, as folgas, as emendas, o desempate por prosódia e a auditoria das escolhas; reprovado, a montagem não roda |
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
 | `conferir` | Transcreve o vídeo pronto de volta, roda as travas da edição e escreve o relatório de prosódia |
 | `publicar` | Confere o arquivo e os textos, e envia ao YouTube no degrau em vigor, com capítulos, legenda e miniatura |
 | `painel` | Escreve o painel de evolução a partir dos registros |
+
+## O tempo de cada etapa
+
+`montar`, `juntar`, `conferir`, `revisar` e `entregar` gravam uma linha por rodada em `/home/factory/video-dados/log/etapas.jsonl` (`VIDEO_LOG_ETAPAS` troca o caminho). Erro ao medir nunca derruba a etapa.
+
+- Sempre: `inicio`, `fim`, `relogio_s`, `cpu_s`, `pico_filho_mb` (o maior processo sozinho) e `falha` (vazio quando deu certo).
+- No `montar` que grava vídeo: `clipes_refeitos` e `clipes_reusados`. `refeitos` conta blocos do final, não clipes.
+- Dentro do `crew.py pesado`: `espera_s`, `pico_pedido_mb` (o pedido inteiro, com o cache de disco) e `pedido`. Etapas do mesmo pedido repetem a mesma espera: conte uma vez por `pedido`.
+- `liberado_ao_dono`, no `entregar` que passou: a versão podia ir ao dono, não a hora em que ele a viu.
+- `notas_do_dono`, no `revisar --notas`: a hora em que o arquivo das notas foi gravado.
