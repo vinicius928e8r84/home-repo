@@ -1,4 +1,3 @@
-import contextlib
 import json
 import os
 import re
@@ -25,10 +24,13 @@ def caminho(alvo):
     return os.path.join(pasta(), "%s-%d.json" % (alvo.slug.replace("/", "_"), alvo.numero))
 
 
-def fichas():
+def pedidos():
     nomes = sorted(os.listdir(pasta())) if os.path.isdir(pasta()) else []
-    lidas = [(os.path.join(pasta(), nome), crew.file_state(os.path.join(pasta(), nome))) for nome in nomes if nome.endswith(".json")]
-    return [(arquivo, ficha) for arquivo, ficha in lidas if ficha]
+    return [os.path.join(pasta(), nome) for nome in nomes if nome.endswith(".json")]
+
+
+def trancado():
+    return crew.module("crew_fila").trancar(pasta(), PASSO, "os pedidos de merge estão trancados")
 
 
 def gravar(arquivo, ficha):
@@ -67,11 +69,15 @@ def checks_por_veredito(pr):
 
 
 def fim_da_pr(ficha, pr):
+    outro_head = pr["headRefOid"] != ficha["head"]
     if pr["state"] == "MERGED":
+        if outro_head:
+            return "foi juntada por fora da fila com OUTRO commit, %s, e não o %s que você conferiu. Confira o que entrou" % (
+                pr["headRefOid"][:8], ficha["head"][:8])
         return "MESCLADA"
     if pr["state"] != "OPEN":
         return "NÃO mesclada: a PR foi fechada"
-    if pr["headRefOid"] != ficha["head"]:
+    if outro_head:
         return "NÃO mesclada: o head mudou de %s para %s. Confira o commit novo e peça de novo" % (ficha["head"][:8], pr["headRefOid"][:8])
     return {"DIRTY": "NÃO mesclada: tem conflito com a main", "BEHIND": "NÃO mesclada: a branch está atrás da main"}.get(pr["mergeStateStatus"])
 
@@ -90,33 +96,60 @@ def fim_da_espera(ficha, pr, agora):
 
 def juntar(ficha):
     feito = gh(ficha, "merge", "--merge", "--match-head-commit", ficha["head"])
-    if ler(ficha)["state"] == "MERGED":
-        return "MESCLADA"
+    depois = ler(ficha)
+    if depois["state"] == "MERGED":
+        return fim_da_pr(ficha, depois)
     ficha["erro"] = "o gh recusou: %s" % ((feito.stderr or feito.stdout).strip()[:300] or "sem motivo")
     ficha["recusas"] = ficha.get("recusas", 0) + 1
     return "NÃO mesclada: " + ficha["erro"] if ficha["recusas"] >= TENTATIVAS else None
 
 
-def andar(arquivo, ficha):
-    pr = ler(ficha)
+def fim_do_pedido(ficha, pr):
     fim = fim_da_pr(ficha, pr)
-    if not fim:
-        fim = juntar(ficha) if pr["mergeStateStatus"] == "CLEAN" else fim_da_espera(ficha, pr, crew.time.time())
-    if not fim:
-        gravar(arquivo, ficha)
-        return
-    crew.tell_chief(crew.module("crew_conversa").chief_pane(), "[time] PR %s: %s." % (ficha["pr"], fim))
-    with contextlib.suppress(FileNotFoundError):
+    if fim:
+        return fim
+    return juntar(ficha) if pr["mergeStateStatus"] == "CLEAN" else fim_da_espera(ficha, pr, crew.time.time())
+
+
+def andar(arquivo):
+    with open(arquivo, encoding="utf-8") as f:
+        pedido = json.load(f)
+    try:
+        pr, ilegivel = ler(pedido), None
+    except Fail as e:
+        pr, ilegivel = None, e
+    with trancado():
+        ficha = crew.file_state(arquivo)
+        if ficha != pedido:
+            return
+        try:
+            if ilegivel:
+                raise ilegivel
+            fim = fim_do_pedido(ficha, pr)
+        except Fail as e:
+            if crew.time.time() - ficha["pedida"] < LIMITE_SEGUNDOS:
+                raise
+            fim = "saiu da fila depois de %d min sem confirmar o merge: %s. Confira se entrou antes de pedir de novo" % (LIMITE_SEGUNDOS // 60, e.error)
+        if not fim:
+            gravar(arquivo, ficha)
+            return
+        crew.tell_chief(crew.module("crew_conversa").chief_pane(), "[time] PR %s: %s." % (ficha["pr"], fim))
         os.remove(arquivo)
 
 
 def rodada():
     erros = []
-    for arquivo, ficha in fichas():
+    try:
+        arquivos = pedidos()
+    except OSError as e:
+        return str(e)
+    for arquivo in arquivos:
         try:
-            andar(arquivo, ficha)
+            andar(arquivo)
         except Fail as e:
             erros.append(e.error)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            erros.append("pedido %s: %s: %s" % (os.path.basename(arquivo), type(e).__name__, e))
     return "; ".join(erros)
 
 
@@ -142,15 +175,18 @@ def comando(a):
     alvo = alvo_de(a.alvo)
     arquivo = caminho(alvo)
     if a.cancelar:
-        if not os.path.exists(arquivo):
-            raise Fail(PASSO, "não há pedido de merge para %s" % alvo.chave)
-        os.remove(arquivo)
+        with trancado():
+            if not os.path.exists(arquivo):
+                raise Fail(PASSO, "não há pedido de merge para %s" % alvo.chave)
+            os.remove(arquivo)
         return dict(ok=True, pr=alvo.chave, cancelado=True)
     ficha = dict(pr=alvo.chave, slug=alvo.slug, numero=alvo.numero, head=a.sha, pedida=crew.time.time())
     conferir_pedido(ficha, a.sha)
     os.makedirs(pasta(), exist_ok=True)
-    gravar(arquivo, ficha)
-    return dict(ok=True, pr=alvo.chave, head=a.sha, next="siga com o dono; o vigia junta quando tudo ficar verde e avisa")
+    with trancado():
+        gravar(arquivo, ficha)
+    return dict(ok=True, pr=alvo.chave, head=a.sha, next="siga com o dono; o vigia junta quando tudo ficar verde e avisa",
+                **crew.module("crew_avise").vigiar())
 
 
 def registrar(sub):

@@ -78,6 +78,12 @@ ATALHOS = {
     "em segundo plano": "(setsid nohup gh pr merge 5 --admin --merge > /tmp/m.log 2>&1 &)",
     "num script": "cat > /tmp/m.sh <<'E'\ngh pr merge $1 --merge --admin\nE\nbash /tmp/m.sh 5",
     "em duas linhas": "gh pr merge 5 --merge \\\n  --admin",
+    "-R antes do merge": "gh pr -R a/b merge 5 --admin",
+    "bash -l -c": "bash -l -c 'gh pr merge 5 --admin'",
+    "bash -euo pipefail -c": "bash -euo pipefail -c 'gh pr merge 5 --admin'",
+    "eval": "eval 'gh pr merge 5 --admin'",
+    "depois de um comentário": "bash -c 'date # hora'; gh pr merge 5 --admin",
+    "número com cerquilha": "gh pr merge 5 -t '#12' --admin",
 }
 MERGES_LIVRES = {
     "merge comum": "gh pr merge 1214 -R vinicius928e8r84/PerpetualMiner --merge --match-head-commit 8d0a13fa",
@@ -87,6 +93,8 @@ MERGES_LIVRES = {
     "nota sobre o erro": "cat >> notas.md <<'E'\nERRO MEU: juntei por `gh api -X PUT repos/x/pulls/1205/merge`\nE",
     "recado ao worker": 'python3 scripts/crew.py tell pm-x "junte com gh pr merge 1214 --merge. Sem --admin nem contorno"',
     "outra API com PUT": "gh api -X PUT repos/$R/pulls/5/update-branch",
+    "comentário": "git status  # nunca gh pr merge 5 --admin",
+    "script que só cita no comentário": "cat > /tmp/m.sh <<'E'\n# nunca gh pr merge $1 --admin\ngh pr view $1\nE",
 }
 
 

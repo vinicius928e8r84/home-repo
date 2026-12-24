@@ -61,18 +61,18 @@ export function comandoLimpo(comando: string): string {
 }
 
 function comArgumentos(comando: string): string {
-  const executado = new RegExp(String.raw`(\b(?:bash|sh)\s+-\w*c\s+|\bssh\s+[^'"\n;|&]*\s)(${TEXTO})|(${TEXTO})`, "g");
+  const executado = new RegExp(String.raw`(\b(?:bash|sh)(?:\s+-[\w-]+|\s+pipefail)*\s+-\w*c\s+|\beval\s+|\bssh\s+[^'"\n;|&]*\s)(${TEXTO})|(${TEXTO})`, "g");
   return comando.replace(/\\\n/g, " ").replace(executado, (_tudo, abre, corpo, solto) => {
     if (abre) return `${abre};${comArgumentos(corpo.slice(1, -1))};`;
-    if (!/\s/.test(solto)) return solto.slice(1, -1);
+    if (!/\s/.test(solto)) return solto[1] === "#" ? "Q" : solto.slice(1, -1);
     return solto.startsWith('"') ? (solto.match(/\$\([^()]*\)/g) ?? ["Q"]).map((dentro: string) => `;${dentro.slice(2, -1)};`).join(" ") : "Q";
   });
 }
 
 export function atalhoDeMerge(comando: string): string | undefined {
   const corpo = semHeredoc(comando, (linha, antes) => ABRE_SHELL.test(antes) || ESCREVE_SCRIPT.test(linha));
-  const partes = comArgumentos(semRedirecionar(corpo)).split(/[;\n&|]/);
-  if (partes.some((parte) => /\bgh\s+pr\s+merge\b.*\s--admin\b/.test(parte))) return "`gh pr merge --admin`";
+  const partes = comArgumentos(semRedirecionar(corpo)).split(/[;\n&|]/).map((parte) => parte.replace(/(^|\s)#.*/, ""));
+  if (partes.some((parte) => /\bgh\s+pr\s+(?:(?:-R|--repo)[\s=]*\S+\s+)?merge\b.*\s--admin\b/.test(parte))) return "`gh pr merge --admin`";
   const pelaApi = (parte: string) => /\bgh\s+api\b/.test(parte) && /\/pulls\/\S+\/merge\b/.test(parte) && /(?:-X|--method)[\s=]*PUT\b/i.test(parte);
   return partes.some(pelaApi) ? "`gh api …/merge`" : undefined;
 }
