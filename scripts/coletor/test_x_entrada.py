@@ -128,6 +128,7 @@ class Porta(Pagina):
         self.assertEqual(self.abrir("/confirmar", codigo="", resposta="sim")[0], 400)
         self.voltar(self.entrar())
         self.assertEqual(self.abrir("/confirmar", codigo="errado", resposta="sim")[0], 400)
+        self.assertEqual(self.voltar("errado")[0], 400)
         self.assertEqual(self.salvos, [])
 
     def test_so_atende_a_propria_maquina(self):
@@ -142,19 +143,28 @@ class Porta(Pagina):
 
     def test_nada_vai_para_o_registro(self):
         with contextlib.redirect_stderr(io.StringIO()) as saida:
-            self.voltar(self.entrar())
+            estado = self.entrar()
+            self.nome = AttributeError("chave-no-erro")
+            with self.assertRaises(OSError):
+                self.voltar(estado)
         self.assertEqual(saida.getvalue(), "")
 
 
 class Prazo(Pagina):
-    def test_conexao_parada_nao_trava_os_outros_e_cai_no_prazo(self):
-        with mock.patch.object(x_entrada.Atendente, "timeout", 0.3), contextlib.redirect_stderr(io.StringIO()) as saida:
-            with socket.create_connection(self.servidor.server_address, timeout=5) as parada:
-                parada.sendall(b"POST /entrar HTTP/1.0\r\nContent-Length: 10\r\n\r\n")
-                self.assertEqual(self.abrir("/")[0], 404)
-                self.assertEqual(parada.recv(100), b"")
-        self.assertEqual(saida.getvalue(), "")
-        self.assertLessEqual(x_entrada.PRAZO_DA_CONEXAO, 30)
+    def parada(self):
+        conexao = socket.create_connection(self.servidor.server_address, timeout=5)
+        self.addCleanup(conexao.close)
+        conexao.sendall(b"POST /entrar HTTP/1.0\r\nContent-Length: 10\r\n\r\n")
+        return conexao
+
+    def test_conexao_parada_nao_trava_os_outros(self):
+        self.parada()
+        self.assertEqual(self.abrir("/")[0], 404)
+
+    def test_conexao_parada_cai_no_prazo(self):
+        self.assertLessEqual(x_entrada.Atendente.timeout, 30)
+        with mock.patch.object(x_entrada.Atendente, "timeout", 0.3):
+            self.assertEqual(self.parada().recv(100), b"")
 
 
 class Programa(unittest.TestCase):

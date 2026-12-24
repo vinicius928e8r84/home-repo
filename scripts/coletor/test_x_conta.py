@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-from scripts.coletor import x_conta
+from scripts.coletor import guarda, x_conta
 
 VOLTA = "https://exemplo.test/volta"
 CONTA = {"client_id": "id", "client_secret": "par"}
@@ -62,8 +62,9 @@ class Conta(unittest.TestCase):
                 raise x_conta.Recusou(402)
             return XFalso()(url, dados, cabecalhos)
 
-        with self.assertRaises(x_conta.Recusou):
+        with mock.patch.object(guarda, "trocar") as gravou, self.assertRaises(x_conta.Recusou):
             x_conta.concluir_login(PEDIDO, "codigo", sem_credito)
+        gravou.assert_not_called()
         self.assertEqual(self.arquivo.read_text(), antes)
 
     def test_erro_do_x_nao_mostra_endereco_nem_chave(self):
