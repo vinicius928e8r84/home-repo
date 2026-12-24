@@ -75,6 +75,7 @@ def endereco_da_pagina(origem):
 class AlvoPlaywright:
     def __init__(self, pagina):
         self.pagina = pagina
+        self.telas = []
 
     def esperar_visivel(self, seletor, ms):
         try:
@@ -93,6 +94,13 @@ class AlvoPlaywright:
         achados = self.pagina.locator(f"[{atributo}]")
         return achados.first.evaluate("e => Object.fromEntries(Array.from(e.attributes, a => [a.name, a.value]))") if achados.count() else None
 
+    def valores(self, atributo):
+        return self.pagina.locator(f"[{atributo}]").evaluate_all("(es, a) => es.map(e => e.getAttribute(a))", atributo)
+
+    def visivel_e_texto(self, atributo):
+        achado = self.pagina.locator(f"[{atributo}]").first
+        return achado.is_visible(), achado.inner_text()
+
     def prontas(self):
         todas = self.pagina.locator(f"[{OPCAO}]")
         estados = todas.evaluate_all(PRONTAS)
@@ -101,7 +109,12 @@ class AlvoPlaywright:
     def opcoes_prontas(self):
         self.esperar_visivel(f"[{OPCAO}]", ESPERA_MS)
         self.pagina.wait_for_timeout(ASSENTAMENTO_MS)
-        return len(self.prontas())
+        prontas = self.prontas()
+        self.telas.append({
+            "botoes": [(p.get_attribute(OPCAO), p.evaluate("e => e.outerHTML")) for p in prontas],
+            "texto": self.pagina.content() + "\n" + self.pagina.inner_text("body"),
+        })
+        return len(prontas)
 
     def votar(self, indice):
         alvo = self.prontas()[indice]

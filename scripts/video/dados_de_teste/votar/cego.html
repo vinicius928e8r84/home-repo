@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Página de voto de teste: teste cego com os concorrentes à vista</title>
+<main id="julgar">
+<p data-voto-concorrentes='["Fable 5.2", "Astra", "Neon"]'>Concorrem Fable 5.2, Astra e Neon. As letras mudam de dono a cada trecho.</p>
+<p id="progresso"></p>
+<div data-voto-itens='["abertura","virada"]'>
+<button data-voto-opcao="A">É esta</button>
+<button data-voto-opcao="B">É esta</button>
+<button data-voto-opcao="C">É esta</button>
+</div>
+</main>
+<section id="final" hidden><pre data-voto-resumo></pre></section>
+<script>
+const ids = JSON.parse(document.querySelector('[data-voto-itens]').dataset.votoItens);
+const votos = [];
+const el = id => document.getElementById(id);
+const mostrar = () => { el('progresso').textContent = `Trecho ${votos.length + 1} de ${ids.length}: ${ids[votos.length]}`; };
+document.querySelectorAll('[data-voto-opcao]').forEach(b => b.onclick = () => {
+  votos.push(b.dataset.votoOpcao);
+  if (votos.length < ids.length) return mostrar();
+  el('julgar').hidden = true;
+  el('final').hidden = false;
+  el('final').querySelector('pre').textContent = ids.map((id, i) => `${id}: ${votos[i]}`).join('\n');
+});
+mostrar();
+</script></html>
