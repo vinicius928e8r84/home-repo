@@ -166,9 +166,7 @@ def _de_pele(reg):
     return (c[..., 0] - c[..., 2] > 30) & (c[..., 0] > c[..., 1]) & (c[..., 0] > 60)
 
 
-def maos_soltas(rec, corpo, caixa, m, antes=False):
-    x0, y0, x1, y1 = caixa
-    reg = rec[y0:y1, x0:x1]
+def maos_soltas(reg, corpo, m, antes=False):
     lado = math.sqrt(m.silhueta_mao)
     miolo = cv2.erode(_de_pele(reg).view(np.uint8), CRUZ, iterations=max(1, round(lado / 8)), **ZERO)
     limite = m.silhueta_mao / (4 if antes else 2)
@@ -181,21 +179,23 @@ def maos_soltas(rec, corpo, caixa, m, antes=False):
     return _preencher_buracos(_fechar(meio.astype(np.uint8), max(1, round(lado / 8))).astype(np.uint8))
 
 
-def so_pele_fora_do_corpo(s, rec, caixa, m, original, barras=()):
-    x0, y0, x1, y1 = caixa
-    lado = round(math.sqrt(m.silhueta_mao))
-    pele = _de_pele(rec[y0:y1, x0:x1])
+def _pele_da_mao(reg, lado):
+    pele = _de_pele(reg)
     miolo = cv2.erode(pele.view(np.uint8), CRUZ, iterations=max(1, round(lado / 8)), **ZERO).view(bool)
     n, rot, _ = _rotular(pele)
     grande = np.zeros(n + 1, bool)
     grande[rot[miolo]] = True
-    perto = _preencher_buracos(_fechar(_dilatar(grande[rot], max(1, round(lado / 14))).astype(np.uint8), max(1, round(lado / 8))).astype(np.uint8))
-    corpo = np.zeros_like(perto)
-    corpo[:, max(0, original[0] - x0 - lado * 3 // 2):max(0, original[2] - x0 + lado * 3 // 2)] = True
-    for _, b, c, d in barras:
-        corpo[max(0, b - y0):max(0, d - y0), :max(0, c - x0)] = False
-    perto |= corpo
-    return s & perto
+    cheia = _dilatar(grande[rot], max(1, round(lado / 14))).astype(np.uint8)
+    return _preencher_buracos(_fechar(cheia, max(1, round(lado / 8))).astype(np.uint8))
+
+
+def _corpo_sem_as_barras(forma, original, barras, lado):
+    x0, _, x1, _ = original
+    corpo = np.zeros(forma, bool)
+    corpo[:, max(0, x0 - lado * 3 // 2):max(0, x1 + lado * 3 // 2)] = True
+    for a, b, c, d in barras:
+        corpo[max(0, b):max(0, d), 0 if c < (x0 + x1) / 2 else a:max(0, c)] = False
+    return corpo
 
 
 def _estavel(s, anterior, m):
@@ -250,17 +250,23 @@ class Dono:
             self.tamanho = (round((rx1 - rx0) * zx), round((ry1 - ry0) * zy))
             self.onde = (round(X0 - (caixa[0] - rx0) * zx), round(Y1 - (caixa[3] - ry0) * zy))
 
+    def _na_caixa(self, c):
+        x, y = self.caixa[:2]
+        return [c[0] - x, c[1] - y, c[2] - x, c[3] - y]
+
     def _com_as_maos(self, s, rec):
         if s is None or not getattr(self.m, "silhueta_mao", 0):
             return s
-        maos = maos_soltas(rec, s, self.caixa, self.m, self.com_mao)
+        x0, y0, x1, y1 = self.caixa
+        reg, lado = rec[y0:y1, x0:x1], round(math.sqrt(self.m.silhueta_mao))
+        maos = maos_soltas(reg, s, self.m, self.com_mao)
         self.com_mao = maos is not None
         s = s if maos is None else s | maos
         if not self.original:
             return s
-        meio, (rx, ry) = (self.original[0] + self.original[2]) / 2, self.r[:2]
-        barras = [[a - rx, b - ry, c - rx, d - ry] for a, b, c, d in getattr(self.m, "sem_aviso", ()) if c - rx < meio]
-        return so_pele_fora_do_corpo(s, rec, self.caixa, self.m, self.original, barras)
+        rx, ry = self.r[:2]
+        barras = [self._na_caixa([a - rx, b - ry, c - rx, d - ry]) for a, b, c, d in getattr(self.m, "sem_aviso", ())]
+        return s & (_corpo_sem_as_barras(s.shape, self._na_caixa(self.original), barras, lado) | _pele_da_mao(reg, lado))
 
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r
