@@ -22,7 +22,7 @@ TERMOS = {
         r"бабушк\w+|дедушк\w+|семь(?:я|и|е|ю|еи)",
     ),
     "relacionamento": (
-        r"namor\w+|noiv[oa]s?|esposa|meu marido|minha mulher|(?:minha|meu) ex|casamento|divorci\w+|divorce\w*",
+        r"namor(?!al\b)\w+|noiv[oa]s?|esposa|meu marido|minha mulher|(?:minha|meu) ex|casamento|divorci\w+|divorce\w*",
         r"separacao|relacionamento|(?:termin|briguei|sai|fiquei)\w* com el[ae]|traicao|traiu|traind[oa]|me trai|chifre|amante",
         r"sexo|sexual\w*|trans(?:ar|ei|ou|ando)|tesao|camisinha|nudes?|(?:have|having|had) sex|girlfriend|boyfriend|cheat(?:ed|ing) on",
         r"novi[oa]s?|espos[oa]s|mi (?:mujer|marido)|infiel|me engano con",

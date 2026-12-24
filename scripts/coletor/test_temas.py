@@ -61,6 +61,7 @@ class Intimo(unittest.TestCase):
             "reunião sex 14h",
             "the build broke again",
             "uma borracha apaga",
+            "namoral, ficou bom",
             "a aposta do canal é o vídeo longo",
         ):
             with self.subTest(texto=texto):

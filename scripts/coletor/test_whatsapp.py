@@ -65,12 +65,13 @@ class Ler(unittest.TestCase):
         lidos = whatsapp.ler_exportacao(exportacao)
         self.assertEqual(len(lidos), len(whatsapp.ler_exportacao(IPHONE)))
         self.assertEqual({item["autor"] for item in lidos if "confesso" in item["texto"]}, {"Bia Souza"})
-        self.assertNotIn("\r", str(lidos))
+        self.assertFalse(any("\r" in item["texto"] for item in lidos))
 
     def test_audio_com_o_arquivo_junto_continua_sendo_audio(self):
         anexos = {
             f"{M}<прикреплено: 0001-AUDIO-2026-01-02.opus>": ("audio", ""),
             f"{M}<anexado: 0001-AUDIO-2026-01-02.opus>": ("audio", ""),
+            f"{M}<附件: 0001-AUDIO-2026-01-02.opus>": ("audio", ""),
             f"{M}PTT-20260102-WA0001.opus (arquivo anexado)": ("audio", ""),
             "IMG-20260102-WA0001.jpg (arquivo anexado)": ("imagem", ""),
             f"{M}VID-20260102.mp4 (file attached)": ("video", ""),

@@ -9,7 +9,6 @@ from scripts.coletor import filtro, pessoa
 
 TETO_DO_TEXTO = 200_000_000
 DATAS_IMPOSSIVEIS = 0.1
-VOLTA_NORMAL = timedelta(days=1)
 COM_SENHA = 1
 MARCA = "\u200e"
 INVISIVEIS = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
@@ -20,7 +19,7 @@ MIDIA_NO_FIM = re.compile(rf"\s*(?:{MARCA}(?P<iphone>[^{MARCA}<>\n]{{3,40}})|<(?
 AUSENTE = re.compile(r"отсутству|не добавлен|без медиа|omitid|ocult|omitted|nao incluid")
 EDITADA = re.compile(rf"\s*{MARCA}?<[^<>\n]*(?:измен|editad|edited)[^<>\n]*>\s*$", re.I)
 ESPECIES = (
-    ("audio", re.compile(r"аудио|audio|^ptt-|\.(?:opus|ogg|m4a|mp3|aac|amr|wav)$")),
+    ("audio", re.compile(r"аудио|audio|\.(?:opus|ogg|m4a|mp3|aac|amr|wav)$")),
     ("figurinha", re.compile(r"стикер|figurinha|sticker|\.webp$")),
     ("video", re.compile(r"видео|video|\.(?:mp4|mov|3gp|gif)$")),
     ("imagem", re.compile(r"изображ|imagem|image|photo|\.(?:jpe?g|png|heic|heif)$")),
@@ -86,7 +85,7 @@ def _mensagem(achado):
 def _voltas(datas):
     if None in datas:
         return len(datas)
-    return sum(seguinte < anterior - VOLTA_NORMAL for anterior, seguinte in pairwise(datas))
+    return sum(seguinte < anterior for anterior, seguinte in pairwise(datas))
 
 
 def _comecos(linhas, formato):

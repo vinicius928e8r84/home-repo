@@ -64,7 +64,7 @@ class Marca(Base):
 
     def test_marca_desconhecida_para_a_conversa_e_avisa_sem_dizer_o_nome(self):
         self.escrever("Caio", OUTRA)
-        for linha in ("Bia = bia | intma", "Bia = bia |", "Bia = bia intima", "Bia", "Bia = "):
+        for linha in ("Bia = bia | intma", "Bia = bia |", "Bia = bia intima", "Bia", "Bia = ", " = bia"):
             with self.subTest(linha=linha):
                 self.listar("Caio = caio", linha)
                 codigo, saida = self.rodar()
@@ -90,7 +90,9 @@ class Marca(Base):
                 self.assertNotIn("roteiro", self.aberto())
 
     def test_o_mesmo_arquivo_em_duas_conversas_para(self):
-        self.listar("Bia = bia | íntima", "Bia = outra")
+        self.listar("Bia = bia")
+        self.rodar()
+        self.listar("Bia = bia", "Bia = outra")
         self.assertEqual(self.rodar()[0], 1)
         self.assertNotIn("roteiro", self.aberto())
 
@@ -202,6 +204,13 @@ class Nomes(Base):
         self.listar("Bia = bia")
         self.assertEqual(self.nomes("Minha Vida"), set())
         self.assertEqual(self.nomes("Doutora Helena"), {"Doutora Helena", "Helena"})
+
+    def test_nome_do_dono_e_nome_curto_demais_nao_vao_para_a_lista(self):
+        self.listar("Bia = bia")
+        (self.pasta / "eu.txt").write_text("Zeca Prado", encoding="utf-8")
+        self.escrever("Bia", CONVERSA.replace("Dona", "Zeca Prado").replace("Bia Souza", "Li Wen"))
+        self.rodar()
+        self.assertEqual(whatsapp_entrada.linhas(self.pasta / "terceiros.txt"), ["Li Wen"])
 
     def test_nome_que_ja_estava_na_lista_continua(self):
         self.listar("Bia = bia")
