@@ -104,8 +104,6 @@ html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font:1
 @media (max-width:1000px){.palco{grid-template-columns:1fr}.direita{border-left:0;border-top:1px solid var(--linha)}.como{display:none}.app{height:auto}}
 .nota.herdada{border-left:3px dashed #f5a524}
 .nota-de{grid-column:2/-1;font-size:11px;color:#f5a524;font-weight:600}
-.app:fullscreen{background:var(--fundo)}
-.app:fullscreen .tela{width:min(100%,calc(72vh * var(--proporcao,1.7778)))}
 .esquerda{overflow-y:auto}
 .comparar{padding:10px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
 .comparar-par{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -123,3 +121,17 @@ html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font:1
 .sem-lugar h2{margin:0 0 4px;font-size:13px}
 .sem-lugar-nota{display:grid;grid-template-columns:70px 1fr auto;gap:8px;padding:4px 0}
 .esquerda>*{flex-shrink:0}
+.velocidade{position:relative}
+.velocidades{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;padding:4px;border-radius:8px;background:#262b38;box-shadow:0 4px 16px #000}
+.velocidades .ativa{background:var(--destaque);color:#111}
+.fora{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(14,16,20,.94);font-size:16px;text-align:center}
+.app.grande{--barra:76px;position:fixed;inset:0;z-index:10;height:auto;min-height:0;background:#000}
+.grande .topo,.grande .fala,.grande .teclas,.grande .comparar,.grande .anexo-da-fala,.grande .direita>:not(.editor,.desfazer){display:none}
+.grande .palco{display:block}
+.grande .esquerda{height:100%;gap:4px;padding:0;overflow:hidden}
+.grande .tela{width:min(100vw,calc((100vh - var(--barra)) * var(--proporcao,1.7778)));width:min(100vw,calc((100dvh - var(--barra)) * var(--proporcao,1.7778)));margin:auto;border-radius:0;box-shadow:none}
+.grande .controles{height:36px;padding:0 12px}
+.grande .linha{height:28px;border-radius:0}
+.grande .direita{position:fixed;right:12px;bottom:calc(var(--barra) + 8px);width:min(360px,calc(100vw - 24px));border:0;background:transparent}
+.grande .editor,.grande .desfazer{margin:0;box-shadow:0 4px 24px #000}
+@media (max-width:700px){.controles{gap:4px}.controles .quadro,.controles .cena,.controles kbd{display:none}}
