@@ -1,5 +1,6 @@
 import json
-from datetime import timedelta
+import re
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from urllib.parse import urlencode
 
@@ -21,6 +22,9 @@ CAMPOS = f"{CAMPOS_DA_MENCAO},entities,attachments,public_metrics"
 NOMES = (("post.fields", "note_post"), ("tweet.fields", "note_tweet"))
 LIBERAR = "python3 -m scripts.coletor --liberar-x"
 APAGADOS = "x-apagados.jsonl"
+ENDERECO_DO_POST = re.compile(
+    r"(?:x:|(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com/\w+(?:/web)?/status/)?(\d+)(?:[/?#]\S*)?"
+)
 
 
 class GastoAlto(RuntimeError):
@@ -141,7 +145,40 @@ def _guardar(caminho, lidos):
     return guarda.acrescentar(caminho, legiveis), len(lidos) - len(legiveis)
 
 
+def post_do_x(link_ou_id):
+    achado = ENDERECO_DO_POST.fullmatch(link_ou_id.strip())
+    if not achado:
+        raise ValueError(link_ou_id)
+    return f"x:{achado[1]}"
+
+
+def _apagados(bruto):
+    return {registro["id"] for registro in guarda.ler(bruto / APAGADOS)}
+
+
+def _marcar_apagados(bruto, posts):
+    guarda.acrescentar(bruto / APAGADOS, [{"id": post["id"], "fonte": "x", "data": post["data"], "texto": ""} for post in posts])
+
+
+def expurgar(bruto):
+    apagados = _apagados(bruto)
+    for nome, chave in (("x", "id"), ("x-medicoes", "post")):
+        caminho = bruto / f"{nome}.jsonl"
+        guardados = guarda.ler(caminho)
+        ficam = [registro for registro in guardados if registro.get(chave) not in apagados]
+        if len(ficam) < len(guardados):
+            guarda.trocar(caminho, "".join(json.dumps(registro, ensure_ascii=False) + "\n" for registro in ficam))
+
+
+def remover(bruto, post):
+    estava = any(registro["id"] == post for registro in guarda.ler(bruto / "x.jsonl"))
+    _marcar_apagados(bruto, [{"id": post, "data": x.hora(datetime.now(UTC))}])
+    return estava
+
+
 def _guardar_pagina(bruto, fluxo, itens, agora):
+    apagados = _apagados(bruto)
+    itens = [item for item in itens if f"x:{item.get('id')}" not in apagados]
     if fluxo == MENCOES:
         return _guardar(bruto / "x.jsonl", [_ou_nada(x.mencao, item) for item in itens])
     novos, sem_post = _guardar(bruto / "x.jsonl", [_ou_nada(x.registro, item) for item in itens])
@@ -163,11 +200,11 @@ def _ate_onde_leu(itens, fim):
 def _anotar_apagados(bruto, inicio, fim, vieram):
     desde, ate = guarda.momento(inicio), guarda.momento(fim)
     sumidos = [
-        {"id": post["id"], "fonte": "x", "data": post["data"], "texto": ""}
+        post
         for post in guarda.ler(bruto / "x.jsonl")
         if post.get("tipo") != "mencao" and post["id"] not in vieram and desde <= guarda.momento(post["data"]) < ate
     ]
-    guarda.acrescentar(bruto / APAGADOS, sumidos)
+    _marcar_apagados(bruto, sumidos)
 
 
 def _ler_fluxo(leitor, fluxo):

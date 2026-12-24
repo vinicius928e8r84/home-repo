@@ -77,6 +77,16 @@ class Janelas(Base):
         self.rodar(falso, INICIO + DIA + timedelta(hours=12))
         self.assertEqual([item["id"] for item in self.bruto("x-apagados")], ["x:7"])
 
+    def test_post_removido_a_mao_nao_volta_quando_o_x_e_relido(self):
+        falso = XFalso(varios(3, INICIO + timedelta(hours=1)))
+        self.rodar(falso, INICIO + timedelta(hours=12))
+        self.assertTrue(x_leitura.remover(self.pasta / "bruto", "x:2"))
+        self.assertFalse(x_leitura.remover(self.pasta / "bruto", "x:9"))
+        x_leitura.expurgar(self.pasta / "bruto")
+        self.rodar(falso, INICIO + DIA + timedelta(hours=12))
+        self.assertEqual([item["id"] for item in self.bruto()], ["x:3", "x:1"])
+        self.assertEqual({item["post"] for item in self.bruto("x-medicoes")}, {"x:1", "x:3"})
+
     def test_leitura_que_falha_no_meio_nao_marca_nada_como_apagado(self):
         falso = XFalso(varios(150, INICIO + timedelta(hours=1)))
         self.rodar(falso, INICIO + timedelta(hours=12))

@@ -8,7 +8,8 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.coletor import __main__ as principal
-from scripts.coletor import guarda, x_conta
+from scripts.coletor import guarda, x, x_conta
+from scripts.coletor.x_falso import NUMEROS, post
 
 AGORA = datetime.now(UTC).replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=1)
 
@@ -93,20 +94,41 @@ class Rotina(Base):
 
 
 class Apagado(Base):
-    def test_post_apagado_no_x_sai_da_saida_do_dia_e_do_catalogo(self):
+    def setUp(self):
+        super().setUp()
         self.ligar()
-        self.fontes["ia"] = [fala("x:1", "post que sumiu", "x", tipo="post", link="https://exemplo.invalid/2")]
-        with mock.patch.object(principal, "_coletar_fonte", self.coletar_no_x):
-            self.rodar("--rotina")
-            self.assertIn("post que sumiu", self.textos())
-            guarda.acrescentar(self.pasta / "bruto/x-apagados.jsonl", [fala("x:1", "", "x")])
-            self.rodar()
-        self.assertNotIn("post que sumiu", self.textos())
-        self.assertNotIn("sumiu", "".join(arquivo.read_text(encoding="utf-8") for arquivo in (self.pasta / "dia").iterdir()))
+        com_o_x = mock.patch.object(principal, "FONTES", (*principal.FONTES, "x"))
+        com_o_x.start()
+        self.addCleanup(com_o_x.stop)
+        item = {**post(1, AGORA, "post que sumiu"), "public_metrics": NUMEROS}
+        guarda.acrescentar(self.pasta / "bruto/x.jsonl", [x.registro(item)])
+        guarda.acrescentar(self.pasta / "bruto/x-medicoes.jsonl", [x.medicao(item, "24h", AGORA + timedelta(days=1))])
+        self.rodar("--rotina")
+        (self.pasta / f"saida/{date.today()}.json").rename(self.pasta / "saida/2026-01-01.json")
 
-    def coletar_no_x(self, fonte, caminho, _desde):
-        guarda.acrescentar(caminho, self.fontes[fonte])
-        return True
+    def guardado(self):
+        arquivos = (arquivo for arquivo in self.pasta.rglob("*") if arquivo.is_file())
+        return "".join(arquivo.read_text(encoding="utf-8") for arquivo in arquivos)
+
+    def test_o_comando_tira_o_post_de_todo_lugar_sem_coletar(self):
+        self.assertIn("post que sumiu", (self.pasta / "catalogo.jsonl").read_text(encoding="utf-8"))
+        with mock.patch.object(principal, "coletar") as coletar:
+            codigo, saida = self.rodar("--remover-post", "https://x.com/dona/status/1?s=20")
+        self.assertEqual((codigo, "removido" in saida), (0, True))
+        coletar.assert_not_called()
+        self.assertNotIn("post que sumiu", self.guardado())
+        self.assertIn("gravei o vídeo novo", self.guardado())
+
+    def test_o_que_o_x_apagou_sai_do_bruto_na_rodada(self):
+        guarda.acrescentar(self.pasta / "bruto/x-apagados.jsonl", [fala("x:1", "", "x")])
+        self.rodar()
+        self.assertNotIn("post que sumiu", self.guardado())
+
+    def test_o_que_nao_e_post_e_recusado(self):
+        for torto in ("abc", "https://exemplo.invalid/status/1", "x:mencao:1"):
+            with self.subTest(torto=torto), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.rodar("--remover-post", torto)
+        self.assertIn("post que sumiu", self.guardado())
 
 
 class Saida(Base):

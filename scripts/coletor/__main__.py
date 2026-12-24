@@ -149,6 +149,15 @@ def liberar_x(pasta):
     print(f"x: liberado para mais {x_leitura.TETO_DA_RODADA} leituras; este mês já teve {caderno.gasto(mes)}")
 
 
+def remover_post(pasta, post):
+    estava = x_leitura.remover(pasta / "bruto", post)
+    montar(pasta)
+    if estava:
+        print("x: post removido do bruto, do catálogo, das páginas e da saída")
+    else:
+        print("x: esse post não estava guardado; fica marcado para não entrar")
+
+
 def _linhas(caminho):
     return caminho.read_text(encoding="utf-8").split("\n") if caminho.exists() else []
 
@@ -165,14 +174,13 @@ def _da_lista(pasta):
     brutos = [registro for fonte in (*FONTES, audio.BRUTO) for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
     for aviso in lista.avisos(brutos):
         print(f"whatsapp: {aviso}")
-    apagados = {registro["id"] for registro in guarda.ler(pasta / "bruto" / x_leitura.APAGADOS)}
-    brutos = [registro for registro in brutos if registro["id"] not in apagados]
     return list(lista.decidir(brutos)), not lista.linhas_ruins
 
 
 def montar(pasta):
     trocar = filtro.trocador(_linhas(pasta / "terceiros.txt"))
     fuso = next((ZoneInfo(linha.strip()) for linha in _linhas(pasta / "fuso.txt") if linha.strip()), None)
+    x_leitura.expurgar(pasta / "bruto")
     brutos, lista_certa = _da_lista(pasta)
     dias = dia.por_dia(whatsapp_lista.com_os_vizinhos(dia.filtrar(brutos, trocar, fuso)))
     abertos = [registro for registros in dias.values() for registro in dia.separar(registros)[0]]
@@ -256,8 +264,14 @@ def main(argumentos=None):
     analisador.add_argument("--audios", action="store_true", help="transcreve os áudios novos das conversas da lista")
     analisador.add_argument("--apagar-audio", action="store_true", help="tira do pacote o áudio já transcrito")
     analisador.add_argument("--rotina", action="store_true", help="a rodada do dia; só roda se estiver ligada")
+    analisador.add_argument(
+        "--remover-post", type=x_leitura.post_do_x, metavar="LINK_OU_ID", help="só apaga um post do X daqui, sem coletar"
+    )
     opcoes = analisador.parse_args(argumentos)
     with guarda.tranca(opcoes.pasta):
+        if opcoes.remover_post:
+            remover_post(opcoes.pasta, opcoes.remover_post)
+            return 0
         if opcoes.rotina and not (opcoes.pasta / LIGADA).exists():
             print(COMO_LIGAR)
             return 0
