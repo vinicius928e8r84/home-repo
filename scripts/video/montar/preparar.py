@@ -22,9 +22,10 @@ def _todas_as_fontes(P):
 
 def _copiar_palavras(nome, pal, de):
     for cand in (nome, nome.removeprefix("sf-v3_")):
-        if (Path(de) / cand / "palavras.json").exists():
-            shutil.copy(Path(de) / cand / "palavras.json", pal)
-            return
+        for achado in (Path(de) / cand / "palavras.json", Path(de) / f"{cand}.json"):
+            if achado.exists():
+                shutil.copy(achado, pal)
+                return
 
 
 def _tirar_microfone(P, f):

@@ -34,7 +34,7 @@ def transcrever(arquivo, faixa, motor):
 
 
 def palavras_do_arquivo(arquivo, saida, faixa, abrir_motor):
-    cache = os.path.join(saida, CACHE, os.path.splitext(os.path.basename(arquivo))[0] + ".json")
+    cache = os.path.join(saida, CACHE, os.path.splitext(os.path.basename(arquivo))[0].replace(" ", "_") + ".json")
     if os.path.isfile(cache) and os.path.getmtime(cache) >= os.path.getmtime(arquivo):
         return candidatas_entrada.ler_palavras(cache)
     palavras = transcrever(arquivo, faixa, abrir_motor())
