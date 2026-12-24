@@ -1,3 +1,4 @@
+import re
 from collections import Counter, defaultdict
 
 from scripts.coletor import filtro, ia, lavish
@@ -5,10 +6,12 @@ from scripts.coletor.guarda import momento
 
 GUARDADOS = ("fala", "repasse", "escolha", "colado", "anexo")
 TETO_DO_TRECHO = 1500
+PUBLICAS = ("github", "x")
+PERFIL = re.compile(r"(?<![\w@])@\w{1,15}\b")
 
 
 def classificar(registro):
-    if registro["fonte"] == "github":
+    if registro["fonte"] in PUBLICAS:
         return registro["tipo"], registro["texto"], []
     if registro["fonte"] == "lavish":
         return lavish.classificar(registro)
@@ -19,16 +22,18 @@ def filtrar(registros, trocar, fuso=None):
     vistos = set()
     for registro in sorted(registros, key=lambda registro: momento(registro["data"])):
         tipo, texto, comentarios = classificar(registro)
-        do_github = registro["fonte"] == "github"
+        publica = registro["fonte"] in PUBLICAS
+        if registro["fonte"] == "x":
+            texto = PERFIL.sub("[pessoa]", texto)
         quando = momento(registro["data"], fuso)
-        chave = registro["id"] if do_github else (quando.date(), filtro.dobrar(texto))
-        if chave in vistos or not (do_github or tipo in GUARDADOS):
+        chave = registro["id"] if publica else (quando.date(), filtro.dobrar(texto))
+        if chave in vistos or not (publica or tipo in GUARDADOS):
             continue
         vistos.add(chave)
         limpo = {**registro, "tipo": tipo, "texto": trocar(texto), "dia": f"{quando:%Y-%m-%d}", "hora": f"{quando:%H:%M}"}
         if comentarios:
             limpo["comentarios"] = [trocar(comentario) for comentario in comentarios]
-        temas = [] if do_github else filtro.temas_intimos(texto)
+        temas = [] if publica else filtro.temas_intimos(texto)
         if temas:
             limpo["intimo"] = temas
         yield limpo
@@ -70,6 +75,9 @@ def pagina(dia, registros):
     contas = Counter(registro["tipo"] for registro in abertos)
     secoes = (
         ("Entregou (PRs mescladas)", _feito(tipos["pr_mesclada"])),
+        ("Postou no X", _falas(tipos["post"] + tipos["citacao"] + tipos["fio"])),
+        ("Respondeu no X", _falas(tipos["resposta"])),
+        ("Falaram com ele no X", _falas(tipos["mencao"])),
         ("Decidiu nas páginas", _falas(tipos["escolha"])),
         ("Disse", _falas(tipos["fala"])),
         ("Pediu por outro agente (resumo, não é a voz dele)", _falas(tipos["repasse"])),

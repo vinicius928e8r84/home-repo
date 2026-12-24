@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scripts.coletor import dia, filtro, github, guarda, ia, lavish
+from scripts.coletor import dia, filtro, github, guarda, ia, lavish, x, x_conta
 
 CASA = Path.home()
 SESSOES = CASA / ".local/share/crew/pi-agent/sessions"
@@ -14,7 +14,7 @@ ESTADOS_DO_LAVISH = (
     CASA / ".lavish-axi/state.json",
     CASA / "home-repo/state/crew/_mesa/lavish/state.json",
 )
-FONTES = ("ia", "lavish", "github")
+FONTES = ("ia", "lavish", "github", "x")
 FOLGA = timedelta(days=2)
 PRIMEIRA_VEZ = timedelta(days=30)
 
@@ -38,12 +38,21 @@ def _ler_fonte(fonte, caminho, desde):
     return (registro for estado in ESTADOS_DO_LAVISH if estado.exists() for registro in lavish.coletar(estado))
 
 
+def _guardar(fonte, caminho, desde):
+    if fonte == "x":
+        return x.coletar(caminho.parent.parent, x.Leitor(x_conta.abrir(x_conta.ARQUIVO)), desde or date.today() - PRIMEIRA_VEZ)
+    return guarda.acrescentar(caminho, _sem_segredo(_ler_fonte(fonte, caminho, desde)))
+
+
 def coletar(pasta, desde=None):
     falhas = []
     for fonte in FONTES:
+        if fonte == "x" and not x_conta.ARQUIVO.exists():
+            print("x: ainda sem login")
+            continue
         caminho = pasta / "bruto" / f"{fonte}.jsonl"
         try:
-            novos = guarda.acrescentar(caminho, _sem_segredo(_ler_fonte(fonte, caminho, desde)))
+            novos = _guardar(fonte, caminho, desde)
         except (OSError, ValueError, KeyError, RuntimeError) as erro:
             falhas.append(fonte)
             print(f"{fonte}: falhou ({type(erro).__name__})")
@@ -68,13 +77,17 @@ def montar(pasta):
         guarda.trocar(pasta / "filtrado" / f"{data}.jsonl", linhas)
         guarda.trocar(pasta / "dia" / f"{data}.md", dia.pagina(data, registros))
         guarda.trocar(pasta / "autoconhecimento" / f"{data}.md", dia.pagina_intima(data, intimos))
+    posts = [registro for registro in brutos if registro["fonte"] == "x" and registro["tipo"] != "mencao"]
+    fichas = x.catalogo(posts, guarda.ler(pasta / "bruto/x-medicoes.jsonl"))
+    linhas = "".join(json.dumps(ficha, ensure_ascii=False) + "\n" for ficha in fichas)
+    guarda.trocar(pasta / "catalogo.jsonl", linhas)
     return len(dias)
 
 
 def main(argumentos=None):
     analisador = argparse.ArgumentParser(prog="python -m scripts.coletor")
     analisador.add_argument("--pasta", type=Path, default=CASA / "video-dados/persona")
-    analisador.add_argument("--desde", type=date.fromisoformat, help="só para o GitHub: AAAA-MM-DD")
+    analisador.add_argument("--desde", type=date.fromisoformat, help="para o GitHub e a primeira vez do X: AAAA-MM-DD")
     opcoes = analisador.parse_args(argumentos)
     with guarda.tranca(opcoes.pasta):
         falhas = coletar(opcoes.pasta, opcoes.desde)

@@ -1,4 +1,5 @@
 import contextlib
+import functools
 import io
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.coletor import __main__ as principal
-from scripts.coletor import guarda
+from scripts.coletor import guarda, x, x_conta
 
 SEGREDO = "sk-" + "aB3" * 12
 
@@ -27,6 +28,10 @@ class Rodar(unittest.TestCase):
         temporaria = tempfile.TemporaryDirectory()
         self.addCleanup(temporaria.cleanup)
         self.pasta = Path(temporaria.name) / "persona"
+        self.conta = Path(temporaria.name) / "conta.json"
+        troca = mock.patch.object(x_conta, "ARQUIVO", self.conta)
+        troca.start()
+        self.addCleanup(troca.stop)
 
     def rodar(self):
         with mock.patch.object(principal, "_ler_fonte", ler_fonte), contextlib.redirect_stdout(io.StringIO()) as saida:
@@ -46,6 +51,24 @@ class Rodar(unittest.TestCase):
         self.assertFalse([arquivo for arquivo in arquivos if SEGREDO in arquivo.read_text(encoding="utf-8")])
         self.assertNotIn("mãe", (self.pasta / "filtrado/2026-01-02.jsonl").read_text(encoding="utf-8"))
         self.assertIn("mãe", (self.pasta / "autoconhecimento/2026-01-02.md").read_text(encoding="utf-8"))
+
+    def test_x_sem_login_nao_e_falha_e_com_login_vai_para_o_dia_e_o_catalogo(self):
+        self.assertIn("x: ainda sem login", self.rodar()[1])
+        self.conta.write_text("{}", encoding="utf-8")
+        item = {"id": "1", "conversation_id": "1", "created_at": "2026-01-03T12:00:00Z", "text": "gostei @alguem"}
+        medida = {"impression_count": 5, "like_count": 1, "reply_count": 0, "repost_count": 0}
+
+        def chamar(url, *_):
+            return {"data": [{**item, "public_metrics": medida}]} if "/tweets?" in url else {}
+
+        leitor = functools.partial(x.Leitor, chamar=chamar)
+        with mock.patch.object(x_conta, "abrir", lambda _: ("42", {})), mock.patch.object(x, "Leitor", leitor):
+            self.assertIn("x: 1 novos, 1 no total", self.rodar()[1])
+        pagina = (self.pasta / "dia/2026-01-03.md").read_text(encoding="utf-8")
+        self.assertIn("## Postou no X", pagina)
+        self.assertIn("gostei [pessoa]", pagina)
+        [ficha] = guarda.ler(self.pasta / "catalogo.jsonl")
+        self.assertEqual(ficha["metricas"]["visualizacoes"], 5)
 
     def test_so_o_dono_le(self):
         self.rodar()
