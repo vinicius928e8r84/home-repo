@@ -18,16 +18,19 @@ def gh(*argumentos):
 
 
 def _buscar(consulta, chamar):
-    itens = []
+    itens = {}
     pagina = 1
     while True:
-        campos = ("-f", f"q={consulta}", "-F", f"per_page={POR_PAGINA}", "-F", f"page={pagina}")
-        resposta = chamar("api", "-X", "GET", "search/issues", *campos)
+        campos = ("-f", f"q={consulta}", "-f", "sort=created", "-f", "order=asc")
+        resposta = chamar("api", "-X", "GET", "search/issues", *campos, "-F", f"per_page={POR_PAGINA}", "-F", f"page={pagina}")
         if resposta["total_count"] > TETO_DA_BUSCA or resposta.get("incomplete_results"):
             raise RuntimeError("a busca do GitHub veio incompleta: use um --desde mais recente")
-        itens += resposta["items"]
-        if len(itens) >= resposta["total_count"] or not resposta["items"]:
-            return itens
+        antes = len(itens)
+        itens.update((item["html_url"], item) for item in resposta["items"])
+        if len(itens) >= resposta["total_count"]:
+            return list(itens.values())
+        if len(itens) == antes:
+            raise RuntimeError("a busca do GitHub veio incompleta: rode de novo")
         pagina += 1
 
 

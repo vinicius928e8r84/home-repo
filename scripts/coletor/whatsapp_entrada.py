@@ -1,3 +1,4 @@
+from itertools import chain
 from zoneinfo import ZoneInfo
 
 from scripts.coletor import guarda, whatsapp
@@ -31,20 +32,25 @@ def _nomes(mensagens, eus):
     return {nome for nome in autores | primeiros if len(nome) >= NOME_MINIMO and any(map(str.isalpha, nome))}
 
 
-def coletar(pasta):
-    lista, eus = marcadas(pasta), set(linhas(pasta / "eu.txt"))
+def _da_conversa(pasta, caminho, conversa, intima):
+    eus = set(linhas(pasta / "eu.txt"))
     fuso = ZoneInfo(linhas(pasta / "fuso.txt")[0])
+    mensagens = whatsapp.ler_exportacao(whatsapp.abrir(caminho))
+    if not eus & {mensagem["autor"] for mensagem in mensagens}:
+        raise RuntimeError("uma conversa não tem nenhuma mensagem do dono: confira eu.txt")
     conhecidos = set(linhas(pasta / "terceiros.txt"))
-    nomes = set()
-    for caminho in sorted((pasta / "entrada/whatsapp").iterdir()):
-        if caminho.stem not in lista:
-            continue
-        conversa, intima = lista[caminho.stem]
-        mensagens = whatsapp.ler_exportacao(whatsapp.abrir(caminho))
-        if not eus & {mensagem["autor"] for mensagem in mensagens}:
-            raise ValueError("uma conversa não tem nenhuma mensagem do dono: confira eu.txt")
-        nomes |= _nomes(mensagens, eus)
-        for registro in whatsapp.registros(conversa, mensagens, eus, fuso):
-            yield {**registro, "intima": True} if intima else registro
+    nomes = _nomes(mensagens, eus)
     if nomes - conhecidos:
         guarda.trocar(pasta / "terceiros.txt", "\n".join(sorted(conhecidos | nomes)) + "\n")
+    for registro in whatsapp.registros(conversa, mensagens, eus, fuso):
+        yield {**registro, "intima": True} if intima else registro
+
+
+def partes(pasta):
+    lista = marcadas(pasta)
+    arquivos = sorted((pasta / "entrada/whatsapp").iterdir())
+    return [_da_conversa(pasta, caminho, *lista[caminho.stem]) for caminho in arquivos if caminho.stem in lista]
+
+
+def coletar(pasta):
+    return chain.from_iterable(partes(pasta))

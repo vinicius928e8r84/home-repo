@@ -1,11 +1,13 @@
 import argparse
 import json
+import re
 import sys
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scripts.coletor import dia, filtro, github, guarda, ia, lavish, whatsapp_entrada, x, x_conta
+from scripts.coletor import dia, filtro, github, guarda, ia, lavish, segredo, whatsapp_entrada, x, x_conta
 
 CASA = Path.home()
 SESSOES = CASA / ".local/share/crew/pi-agent/sessions"
@@ -15,31 +17,34 @@ ESTADOS_DO_LAVISH = (
     CASA / "home-repo/state/crew/_mesa/lavish/state.json",
 )
 FONTES = ("ia", "lavish", "github", "x", "whatsapp")
+MONTADAS = ("filtrado", "dia", "autoconhecimento")
+DE_UM_DIA = re.compile(r"\d{4}-\d{2}-\d{2}\.(?:jsonl|md)")
 FOLGA = timedelta(days=2)
 PRIMEIRA_VEZ = timedelta(days=30)
 
 
 def _desde(caminho, pedido):
-    if pedido:
-        return pedido
     datas = [guarda.momento(registro["data"]).date() for registro in guarda.ler(caminho)]
-    return max(datas) - FOLGA if datas else date.today() - PRIMEIRA_VEZ
+    seguinte = max(datas) - FOLGA if datas else None
+    if pedido and seguinte and pedido > seguinte:
+        print(f"{caminho.stem}: sem coleta entre {seguinte} e {pedido}; para completar, use --desde {seguinte}")
+    return pedido or seguinte or date.today() - PRIMEIRA_VEZ
 
 
-def _sem_segredo(registros):
-    return ({**registro, "texto": filtro.sem_segredo(registro["texto"])} for registro in registros)
+def _sem_segredo(registro):
+    return {**registro, "texto": segredo.sem_segredo(registro["texto"])}
 
 
-def _ler_fonte(fonte, caminho, desde):
+def _partes(fonte, caminho, desde):
     if fonte == "ia":
-        return ia.coletar(SESSOES, REPO_DA_CONVERSA)
+        return [ia.coletar(SESSOES, REPO_DA_CONVERSA)]
     if fonte == "whatsapp":
         pasta = caminho.parent.parent
         print(f"whatsapp: {whatsapp_entrada.fora_da_lista(pasta)} arquivos fora da lista, não lidos")
-        return whatsapp_entrada.coletar(pasta)
+        return whatsapp_entrada.partes(pasta)
     if fonte == "github":
-        return github.coletar(_desde(caminho, desde))
-    return (registro for estado in ESTADOS_DO_LAVISH if estado.exists() for registro in lavish.coletar(estado))
+        return [github.coletar(_desde(caminho, desde))]
+    return [lavish.coletar(estado) for estado in ESTADOS_DO_LAVISH if estado.exists()]
 
 
 def _ainda_dependem(pasta):
@@ -51,10 +56,39 @@ def _ainda_dependem(pasta):
     return depende
 
 
-def _guardar(fonte, caminho, desde):
+def _guardar(caminho, parte):
+    lidos = list(parte)
+    registros = [_sem_segredo(registro) for registro in lidos if registro is not None]
+    return guarda.acrescentar(caminho, registros), len(lidos) - len(registros)
+
+
+def _avisar(fonte, erro):
+    detalhe = f": {erro}" if isinstance(erro, RuntimeError) else ""
+    print(f"{fonte}: falhou ({type(erro).__name__}{detalhe})")
+
+
+def _tarefas(fonte, caminho, desde):
     if fonte == "x":
-        return x.coletar(caminho.parent.parent, x.Leitor(x_conta.abrir(x_conta.ARQUIVO)), desde or date.today() - PRIMEIRA_VEZ)
-    return guarda.acrescentar(caminho, _sem_segredo(_ler_fonte(fonte, caminho, desde)))
+        leitor = x.Leitor(x_conta.abrir(x_conta.ARQUIVO))
+        return [partial(x.coletar, caminho.parent.parent, leitor, desde or date.today() - PRIMEIRA_VEZ)]
+    return [partial(_guardar, caminho, parte) for parte in _partes(fonte, caminho, desde)]
+
+
+def _coletar_fonte(fonte, caminho, desde):
+    novos = ilegiveis = 0
+    inteira = True
+    for tarefa in _tarefas(fonte, caminho, desde):
+        try:
+            contas = tarefa()
+        except Exception as erro:
+            inteira = False
+            _avisar(fonte, erro)
+            continue
+        novos += contas[0]
+        ilegiveis += contas[1]
+    aviso = f", {ilegiveis} ilegíveis" if ilegiveis else ""
+    print(f"{fonte}: {novos} novos, {len(guarda.ler(caminho))} no total{aviso}")
+    return inteira
 
 
 def coletar(pasta, desde=None):
@@ -63,19 +97,35 @@ def coletar(pasta, desde=None):
         if fonte in (depende := _ainda_dependem(pasta)):
             print(f"{fonte}: {depende[fonte]}")
             continue
-        caminho = pasta / "bruto" / f"{fonte}.jsonl"
         try:
-            novos = _guardar(fonte, caminho, desde)
-        except (OSError, ValueError, KeyError, RuntimeError) as erro:
+            inteira = _coletar_fonte(fonte, pasta / "bruto" / f"{fonte}.jsonl", desde)
+        except Exception as erro:
+            inteira = False
+            _avisar(fonte, erro)
+        if not inteira:
             falhas.append(fonte)
-            print(f"{fonte}: falhou ({type(erro).__name__})")
-            continue
-        print(f"{fonte}: {novos} novos, {len(guarda.ler(caminho))} no total")
     return falhas
+
+
+def limpar(pasta):
+    for caminho in sorted((pasta / "bruto").glob("*.jsonl")):
+        antigos = guarda.ler(caminho)
+        limpos = [_sem_segredo(registro) for registro in antigos]
+        mudaram = sum(antigo != limpo for antigo, limpo in zip(antigos, limpos))
+        if mudaram:
+            guarda.trocar(caminho, "".join(json.dumps(limpo, ensure_ascii=False) + "\n" for limpo in limpos))
+        print(f"{caminho.stem}: {mudaram} limpos")
 
 
 def _linhas(caminho):
     return caminho.read_text(encoding="utf-8").split("\n") if caminho.exists() else []
+
+
+def _tirar_dias_que_sairam(pasta, dias):
+    for nome in MONTADAS:
+        for arquivo in (pasta / nome).glob("*"):
+            if DE_UM_DIA.fullmatch(arquivo.name) and arquivo.stem not in dias:
+                arquivo.unlink()
 
 
 def montar(pasta):
@@ -94,15 +144,19 @@ def montar(pasta):
     fichas = x.catalogo(posts, guarda.ler(pasta / "bruto/x-medicoes.jsonl"))
     linhas = "".join(json.dumps(ficha, ensure_ascii=False) + "\n" for ficha in fichas)
     guarda.trocar(pasta / "catalogo.jsonl", linhas)
+    _tirar_dias_que_sairam(pasta, dias)
     return len(dias)
 
 
 def main(argumentos=None):
     analisador = argparse.ArgumentParser(prog="python -m scripts.coletor")
-    analisador.add_argument("--pasta", type=Path, default=CASA / "video-dados/persona")
+    analisador.add_argument("--pasta", type=Path, default=CASA / "video-dados/persona", help="fica só sua (700)")
     analisador.add_argument("--desde", type=date.fromisoformat, help="para o GitHub e a primeira vez do X: AAAA-MM-DD")
+    analisador.add_argument("--limpar", action="store_true", help="aplica a regra de segredo ao que já está guardado")
     opcoes = analisador.parse_args(argumentos)
     with guarda.tranca(opcoes.pasta):
+        if opcoes.limpar:
+            limpar(opcoes.pasta)
         falhas = coletar(opcoes.pasta, opcoes.desde)
         print(f"{montar(opcoes.pasta)} dias montados")
     return 1 if falhas else 0

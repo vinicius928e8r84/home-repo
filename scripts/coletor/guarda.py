@@ -8,7 +8,7 @@ CAMPOS = ("id", "fonte", "data", "texto")
 
 
 def pasta_privada(caminho):
-    caminho.mkdir(parents=True, exist_ok=True)
+    caminho.mkdir(mode=0o700, parents=True, exist_ok=True)
     caminho.chmod(0o700)
     return caminho
 
@@ -20,16 +20,31 @@ def tranca(pasta):
         yield
 
 
+def _falta(registro):
+    if not isinstance(registro, dict):
+        return "campos"
+    faltam = [campo for campo in CAMPOS if not isinstance(registro.get(campo), str)]
+    if faltam:
+        return ", ".join(faltam)
+    try:
+        momento(registro["data"])
+    except ValueError:
+        return "data válida"
+    return ""
+
+
 def ler(caminho):
     if not caminho.exists():
         return []
     registros = []
-    with open(caminho, encoding="utf-8") as linhas:
+    with open(caminho, "rb") as linhas:
         for linha in linhas:
             try:
-                registros.append(json.loads(linha))
-            except json.JSONDecodeError:
+                registro = json.loads(linha.decode("utf-8"))
+            except ValueError:
                 continue
+            if not _falta(registro):
+                registros.append(registro)
     return registros
 
 
@@ -45,9 +60,9 @@ def acrescentar(caminho, registros):
     vistos = {registro["id"] for registro in ler(caminho)}
     novos = []
     for registro in registros:
-        faltam = [campo for campo in CAMPOS if campo not in registro]
-        if faltam:
-            raise ValueError(f"registro sem {', '.join(faltam)}")
+        falta = _falta(registro)
+        if falta:
+            raise ValueError(f"registro sem {falta}")
         if registro["id"] not in vistos:
             vistos.add(registro["id"])
             novos.append(registro)

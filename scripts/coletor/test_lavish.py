@@ -30,6 +30,17 @@ class Classificar(unittest.TestCase):
 
 
 class Coletar(unittest.TestCase):
+    def test_mensagem_estragada_nao_derruba_as_outras(self):
+        boa = {"role": "user", "at": "2026-01-02T10:00:00Z", "text": "gostei"}
+        conversa = [{"role": "user", "text": "sem hora"}, "solta", {**boa, "at": "ontem"}, {**boa, "text": None}, boa]
+        with tempfile.TemporaryDirectory() as nome:
+            estado = Path(nome) / "state.json"
+            sessoes = {"a": {"file": "/casa/p.html", "chat": conversa}, "b": None}
+            estado.write_text(json.dumps({"sessions": sessoes}), encoding="utf-8")
+            achados = list(lavish.coletar(estado))
+        self.assertEqual([item["texto"] for item in achados if item], ["gostei"])
+        self.assertEqual(achados.count(None), 5)
+
     def test_deixa_de_fora_agente_teste_e_pagina_temporaria(self):
         conversa = [
             {"role": "user", "at": "2026-01-02T10:00:00Z", "text": "gostei"},

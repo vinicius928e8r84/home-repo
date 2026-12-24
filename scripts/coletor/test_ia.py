@@ -43,6 +43,23 @@ class Classificar(unittest.TestCase):
         self.assertEqual(ia.classificar(registro("faça a tarefa", True, True))[0], "agente")
 
 
+class Estragada(unittest.TestCase):
+    def ler(self, conteudo, pasta="--casa--"):
+        with tempfile.TemporaryDirectory() as nome:
+            (Path(nome) / pasta).mkdir()
+            (Path(nome) / pasta / "s.jsonl").write_text(conteudo, encoding="utf-8")
+            return [item and item["texto"] for item in ia.coletar(Path(nome), "-casa--")]
+
+    def test_uma_linha_estragada_nao_derruba_as_outras(self):
+        sem_data = linha("3", "user", "tres").replace("2026-01-02T10:00:00Z", "ontem")
+        conversa = linha("1", "user", "um")[:-9] + "\n" + linha("2", "user", "dois") + sem_data
+        self.assertEqual(self.ler(conversa), [None, "dois", None])
+
+    def test_pedido_estragado_do_worker_nao_faz_o_seguinte_virar_pedido(self):
+        conversa = linha("1", "user", "faça a tarefa")[:-9] + "\n" + linha("2", "user", "quero ver antes")
+        self.assertEqual(self.ler(conversa, "--worktrees-um--"), [None, "quero ver antes"])
+
+
 class Coletar(unittest.TestCase):
     def test_le_so_o_que_a_pessoa_escreveu(self):
         with tempfile.TemporaryDirectory() as nome:

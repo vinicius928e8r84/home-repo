@@ -101,6 +101,16 @@ class Pagina(unittest.TestCase):
         self.linha.join(5)
         self.assertFalse(self.linha.is_alive())
 
+    def test_resposta_estragada_do_x_avisa_e_deixa_tentar_de_novo(self):
+        def concluir(*_):
+            raise ValueError
+
+        self.entrada.concluir = concluir
+        _, cabecalhos, _ = self.abrir("/entrar", urlencode(CONTA).encode())
+        estado = parse_qs(urlsplit(cabecalhos["Location"]).query)["state"][0]
+        self.assertEqual(self.abrir(f"/volta?code=c&state={estado}")[0], 502)
+        self.assertEqual(self.abrir("/")[0], 200)
+
     def test_volta_sem_pedido_nao_conclui(self):
         self.assertEqual(self.abrir("/volta?code=c&state=")[0], 400)
         self.assertEqual(self.abrir("/entrar", b"client_id=id")[0], 400)
