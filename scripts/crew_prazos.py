@@ -1,0 +1,71 @@
+import json
+import os
+
+Fail = None
+crew = None
+
+PERGUNTA_HORAS = 24
+DISCO_AVISOS_GB = (25, 15)
+DISCO_REARMA_GB = 30
+LEITURA_VELHA_MINUTOS = 15
+
+
+def arquivo():
+    return os.path.join(crew.STATE, "prazos.json")
+
+
+def disco_livre(maquina):
+    recursos = crew.module("crew_recursos")
+    lido = recursos.ler_arquivo(maquina)
+    if not lido.get("alcancavel") or crew.minutes_since(lido.get("at")) > LEITURA_VELHA_MINUTOS:
+        return None
+    return recursos.mediana(lido.get("historico") or [], "disco_livre_gb")
+
+
+def discos(avisados):
+    recursos, itens = crew.module("crew_recursos"), {}
+    for maquina in recursos.MAQUINAS:
+        livre = disco_livre(maquina)
+        chaves = {limite: "disco %s abaixo de %d" % (maquina, limite) for limite in DISCO_AVISOS_GB}
+        if livre is None or livre <= DISCO_REARMA_GB:
+            itens.update({item: None for item in chaves.values() if item in avisados})
+        abaixo = [limite for limite in DISCO_AVISOS_GB if livre is not None and livre < limite]
+        itens.update({chaves[limite]: None for limite in abaixo})
+        if abaixo:
+            itens[chaves[min(abaixo)]] = "disco do %s com %s GB livres: apague o que sobra antes que as tarefas novas parem" % (recursos.NOMES[maquina], recursos.decimal(livre))
+    return itens
+
+
+def perguntas_do_dono():
+    return [d for d in crew.decisions().values() if d.get("status") == "open" and d["id"].startswith("D")]
+
+
+def perguntas_velhas():
+    itens = {}
+    for d in perguntas_do_dono():
+        horas = crew.minutes_since(d["at"]) // 60
+        if horas >= PERGUNTA_HORAS:
+            itens["pergunta %s de %s" % (d["id"], d["at"])] = "%s espera o dono há %d h (%s): lembre-o, ou registre com `answer` por que ela perdeu o sentido «%s»" % (
+                d["id"], horas, d["worker"], " ".join(d["question"].split())[:80])
+    return itens
+
+
+def recusar_fechar(nome):
+    abertas = [d["id"] for d in perguntas_do_dono() if d["worker"] == nome]
+    if abertas:
+        raise Fail("close", "%s tem pergunta ao dono sem resposta (%s): leve-a ao dono antes de fechar; se ela perdeu o sentido, registre por que com `crew.py answer %s \"...\"`" % (nome, ", ".join(abertas), abertas[0]))
+
+
+def itens(avisados=()):
+    return {**discos(avisados), **perguntas_velhas()}
+
+
+def rodada(chief):
+    avisados = set(crew.file_state(arquivo()).get("avisados", []))
+    agora = itens(avisados)
+    novos = {item: texto for item, texto in agora.items() if texto and item not in avisados}
+    vigia = crew.module("crew_vigia")
+    linhas = [vigia.aviso(dict(kind="prazo", worker="chief", item=item), texto) for item, texto in novos.items()]
+    if linhas and not vigia.avisar(chief, linhas):
+        agora = {item: texto for item, texto in agora.items() if item not in novos}
+    crew.write_text(arquivo(), json.dumps(dict(avisados=sorted(agora)), ensure_ascii=False))

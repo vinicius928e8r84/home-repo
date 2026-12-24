@@ -1,0 +1,155 @@
+import datetime
+import json
+import os
+import types
+from unittest import mock
+
+from scripts.test_crew_fila import utc_minutes_ago
+from scripts.test_crew_vigia import VigiaCase
+
+
+class PrazosCase(VigiaCase):
+    def setUp(self):
+        super().setUp()
+        self.prazos = self.crew.module("crew_prazos")
+
+    def ditos(self, trecho):
+        return [a for a in self.avisos() if trecho in a]
+
+    def pergunta(self, ident="D90", worker="t-job", horas=25, **campos):
+        os.makedirs(self.state, exist_ok=True)
+        at = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=horas)).isoformat(timespec="seconds")
+        with open(os.path.join(self.state, "decisions.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(dict(id=ident, worker=worker, status="open", question="Letra de 40 px na trava da cola?", repo="r", at=at), **campos)) + "\n")
+
+    def disco(self, *livres, maquina="vps", minutos=0, **campos):
+        os.makedirs(self.state, exist_ok=True)
+        leitura = dict(at=utc_minutes_ago(minutos), alcancavel=True, historico=[dict(disco_livre_gb=n) for n in livres], **campos)
+        with open(self.crew.module("crew_recursos").arquivo(maquina), "w", encoding="utf-8") as f:
+            json.dump(leitura, f)
+
+
+class DiscoAvisaAntesDeTravar(PrazosCase):
+    def test_avisa_uma_vez_abaixo_de_25_e_outra_abaixo_de_15(self):
+        vistos = []
+        for livre in (40, 26, 24.9, 20, 24, 14.8, 7):
+            self.disco(livre)
+            self.rodada()
+            vistos.append(len(self.ditos("disco do VPS")))
+        self.assertEqual(vistos, [0, 0, 1, 1, 1, 2, 2])
+        self.assertIn("24,9 GB livres", self.ditos("disco do VPS")[0])
+
+    def test_queda_direta_da_um_aviso_so(self):
+        self.disco(7)
+        self.rodada()
+        self.rodada()
+        self.assertEqual(len(self.ditos("disco do VPS")), 1)
+
+    def test_so_volta_a_avisar_depois_de_passar_de_30(self):
+        vistos = []
+        for livre in (24, 29, 24, 31, 24):
+            self.disco(livre)
+            self.rodada()
+            vistos.append(len(self.ditos("disco do VPS")))
+        self.assertEqual(vistos, [1, 1, 1, 1, 2])
+
+    def test_leitura_velha_queda_de_um_instante_ou_maquina_fora_nao_avisam(self):
+        self.disco(7, minutos=60)
+        self.disco(40, 40, 7, maquina="mac")
+        self.disco(maquina="pc", erro="fora")
+        self.rodada()
+        self.assertEqual(self.ditos("disco do"), [])
+
+    def test_leitura_perdida_nao_repete_o_aviso(self):
+        self.disco(24)
+        self.rodada()
+        self.disco(24, minutos=60)
+        self.rodada()
+        self.disco(24)
+        self.rodada()
+        self.assertEqual(len(self.ditos("disco do VPS")), 1)
+
+
+class PerguntaAoDonoNaoEnvelhece(PrazosCase):
+    def test_a_d90_avisa_uma_vez_e_as_de_hoje_nao(self):
+        self.pergunta("D90", worker="home-rev279", horas=141)
+        self.pergunta("D97", horas=5)
+        self.pergunta("P3", horas=100)
+        self.pergunta("D80", horas=300, status="answered")
+        self.rodada()
+        self.rodada()
+        ditos = self.ditos("espera o dono")
+        self.assertEqual(len(ditos), 1)
+        self.assertIn("D90 espera o dono há 141 h (home-rev279)", ditos[0])
+        for outra in ("D97", "P3", "D80"):
+            self.assertNotIn(outra, ditos[0])
+
+    def test_numero_reaproveitado_avisa_de_novo(self):
+        self.pergunta("D90", horas=30)
+        self.rodada()
+        self.pergunta("D90", horas=26)
+        self.rodada()
+        self.assertEqual(len(self.ditos("D90 espera")), 2)
+
+    def test_aviso_que_nao_chegou_sai_na_rodada_seguinte(self):
+        self.pergunta()
+        with self.sem_caixa():
+            self.prazos.rodada("w1:p1")
+        self.prazos.rodada("w1:p1")
+        self.assertEqual(len(self.ditos("D90 espera")), 1)
+
+    def sem_caixa(self):
+        return mock.patch.object(self.crew, "tell_chief", side_effect=OSError("caixa fora"))
+
+    def test_aviso_na_caixa_some_quando_a_resposta_chega_antes(self):
+        self.pergunta()
+        self.rodada()
+        vigia = self.crew.module("crew_vigia")
+        self.assertIn("D90", vigia.entregar(self.avisos()))
+        self.pergunta(status="answered")
+        self.assertNotIn("D90", vigia.entregar(self.avisos()))
+
+
+class FecharComPerguntaAberta(PrazosCase):
+    def fechar(self, nome="t-job", merged=False):
+        self.crew.snapshot = lambda meta, full: dict(merged=merged)
+        self.crew.take_down = lambda meta, force: []
+        return self.crew.cmd_close(types.SimpleNamespace(name=nome, force=True))
+
+    def test_recusa_ate_com_force_e_o_worker_segue_aberto(self):
+        self.add_worker()
+        self.pergunta(horas=1)
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.fechar()
+        self.assertIn("pergunta ao dono sem resposta (D90)", caught.exception.error)
+        meta = self.crew.read_meta("t-job")
+        self.assertNotIn("closed", meta)
+        self.assertNotIn("closing", meta)
+
+    def test_pergunta_respondida_ao_chief_ou_de_outro_nao_segura(self):
+        self.add_worker()
+        self.pergunta("D1", status="answered")
+        self.pergunta("P2")
+        self.pergunta("D3", worker="t-outro")
+        self.assertTrue(self.fechar()["ok"])
+
+    def test_pr_mesclada_tambem_segura(self):
+        self.add_worker()
+        self.pergunta()
+        with self.assertRaises(self.crew.Fail):
+            self.fechar(merged=True)
+
+    def test_vigia_nem_tenta_fechar_o_mesclado_que_espera_o_dono(self):
+        vigia, fechados = self.crew.module("crew_vigia"), []
+        vigia.mesclado_com_relatorio, vigia.fechar = lambda meta: True, fechados.append
+        self.add_worker("t-job")
+        self.add_worker("t-livre")
+        self.pergunta()
+        vigia.fechar_mesclados()
+        self.assertEqual(fechados, ["t-livre"])
+
+
+if __name__ == "__main__":
+    import unittest
+
+    unittest.main()
