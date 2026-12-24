@@ -73,7 +73,7 @@ def gerar_pagina(pasta):
 
 
 @unittest.skipUnless(sync_playwright and shutil.which("ffmpeg"), "playwright ou ffmpeg ausente: use o venv do vídeo")
-class PaginaNoNavegador(unittest.TestCase):
+class ComNavegador(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.isolamento = isolado.Isolamento().iniciar()
@@ -134,6 +134,12 @@ class PaginaNoNavegador(unittest.TestCase):
     def guardadas(self):
         return json.loads(self.pagina.evaluate("localStorage.getItem(R.dados.chave)"))["notas"]
 
+    def digitar_nota(self, texto):
+        self.pagina.keyboard.press("n")
+        self.pagina.type("#editor-texto", texto)
+
+
+class PaginaNoNavegador(ComNavegador):
     def test_nota_com_caixa_quadro_tipo_e_envio(self):
         self.ir_ao_quadro(45)
         self.arrastar((0.25, 0.25), (0.75, 0.5))
@@ -199,10 +205,6 @@ class PaginaNoNavegador(unittest.TestCase):
         self.arrastar((0.1, 0.1), (0.4, 0.6))
         self.assertTrue(self.pagina.locator("#editor").is_visible())
         self.assertEqual(self.pagina.evaluate("R.editor.rascunho().box"), [0.1, 0.1, 0.3, 0.5])
-
-    def digitar_nota(self, texto):
-        self.pagina.keyboard.press("n")
-        self.pagina.type("#editor-texto", texto)
 
     def pendentes(self):
         return self.pagina.inner_text("#nao-enviadas") if self.pagina.locator("#nao-enviadas").is_visible() else ""
