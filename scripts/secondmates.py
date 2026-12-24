@@ -253,14 +253,22 @@ def parar_vigia():
     return dict(parado=True, pid=vivo["pid"])
 
 
+def fechar_um(nome):
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return crew.cmd_close(types.SimpleNamespace(name=nome, force=True)), None
+    except crew.Fail as e:
+        return None, e.error
+
+
 def cmd_desligar(a):
-    fechados = {}
+    fechados, falhas = {}, {}
     for repo, meta in vigia().de_cada_projeto().items():
         if repo in projetos(a):
-            with contextlib.redirect_stdout(io.StringIO()):
-                fechados[repo] = crew.cmd_close(types.SimpleNamespace(name=meta["name"], force=True))
+            feito, erro = fechar_um(meta["name"])
+            (falhas if erro else fechados)[repo] = erro or feito
     sobra = [repo for repo in vigia().de_cada_projeto() if repo in vigia().PROJETOS]
-    return dict(ok=True, fechados=fechados, vigia=parar_vigia() if not sobra else dict(parado=False, motivo="ainda há secondmates no ar: " + ", ".join(sobra)))
+    return dict(ok=not falhas, fechados=fechados, falhas=falhas, vigia=parar_vigia() if not sobra else dict(parado=False, motivo="ainda há secondmates no ar: " + ", ".join(sobra)))
 
 
 def cmd_estado(a):
