@@ -2,6 +2,7 @@ import json
 import os
 import types
 import unittest
+from unittest import mock
 
 from scripts import secondmates
 from scripts.test_crew import CrewCase
@@ -158,6 +159,26 @@ class Ligar(SecondmatesCase):
     def test_projeto_sem_secondmate_falha(self):
         with self.assertRaises(self.crew.Fail):
             self.ligar("home-repo")
+
+
+class Desligar(SecondmatesCase):
+    def test_quem_tem_pergunta_ao_dono_nao_impede_os_outros_de_fechar(self):
+        regras = types.SimpleNamespace(PROJETOS=("a", "b"), de_cada_projeto=lambda: {r: dict(name="s-" + r) for r in ("a", "b") if r not in fechados})
+        fechados = []
+
+        def fechar(pedido):
+            if pedido.name == "s-a":
+                raise self.crew.Fail("close", "s-a tem pergunta ao dono sem resposta (D9)")
+            fechados.append("b")
+            return dict(ok=True)
+
+        self.crew.cmd_close = fechar
+        with mock.patch.object(secondmates, "vigia", lambda: regras):
+            saida = secondmates.cmd_desligar(types.SimpleNamespace(repos=[]))
+        self.assertEqual(list(saida["fechados"]), ["b"])
+        self.assertIn("D9", saida["falhas"]["a"])
+        self.assertFalse(saida["ok"])
+        self.assertFalse(saida["vigia"]["parado"])
 
 
 class Vigiar(SecondmatesCase):
