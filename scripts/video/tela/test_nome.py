@@ -9,7 +9,7 @@ from unittest import mock
 
 from scripts.video.tela import nome
 
-FALSO = "import json,sys\nopen(sys.argv[2],'w').write(json.dumps([dict(texto='C:/Users/fulano/x',caixa=[10,10,90,30],de=4.0,ate=8.0)]))\n"
+FALSO = "import json,sys\nopen(sys.argv[2],'w').write(json.dumps([dict(texto='pasta do fulano',caixa=[10,10,90,30],de=4.0,ate=8.0)]))\n"
 
 
 class Nome(unittest.TestCase):
