@@ -98,13 +98,13 @@ class Ler(unittest.TestCase):
             with mock.patch.object(os, "getppid", side_effect=[1, 2]), self.assertRaisesRegex(SystemExit, "parou"):
                 list(self.ler.quadros(str(inteiro)))
 
-    def test_mutante_leitura_que_termina_em_erro_nao_vale_nem_com_todos_os_quadros(self):
+    def ler_um_quadro_e_sair_com(self, codigo):
         abrir, tamanho = subprocess.Popen, self.ler.LARGURA * self.ler.ALTURA * 3
-        for saida, vale in ((0, True), (1, False)):
-            falso = lambda *_, saida=saida, **extra: abrir(["sh", "-c", f"head -c {tamanho} /dev/zero; exit {saida}"], **extra)
-            with mock.patch.object(self.ler, "duracao", return_value=1.0), mock.patch.object(self.ler.subprocess, "Popen", falso):
-                if vale:
-                    self.assertEqual(len(list(self.ler.quadros("v.mkv"))), 1)
-                else:
-                    with self.assertRaisesRegex(SystemExit, "estragada"):
-                        list(self.ler.quadros("v.mkv"))
+        falso = lambda *_, **extra: abrir(["sh", "-c", f"head -c {tamanho} /dev/zero; exit {codigo}"], **extra)
+        with mock.patch.object(self.ler, "duracao", return_value=1.0), mock.patch.object(self.ler.subprocess, "Popen", falso):
+            return len(list(self.ler.quadros("v.mkv")))
+
+    def test_mutante_leitura_que_termina_em_erro_nao_vale_nem_com_todos_os_quadros(self):
+        self.assertEqual(self.ler_um_quadro_e_sair_com(0), 1)
+        with self.assertRaisesRegex(SystemExit, "estragada"):
+            self.ler_um_quadro_e_sair_com(1)
