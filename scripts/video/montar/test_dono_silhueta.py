@@ -172,6 +172,54 @@ class MaoSolta(unittest.TestCase):
         self.assertEqual(int(sem[180, 330]), 0)
         self.assertTrue(bool((com[:, :250] == sem[:, :250]).all()))
 
+    def test_mao_que_encosta_no_corpo_fica_inteira_com_a_silhueta_recusada(self):
+        sem_mao = _com_mao(lado=0)
+        encostada = sem_mao.copy()
+        encostada[120:220, 190:290] = (200, 140, 110)
+        _, d = self._mascara(sem_mao, 1500)
+        antes = d.ultima
+        com, d = self._mascara(encostada, 1500, d)
+        self.assertIs(d.ultima, antes)
+        self.assertGreater(int(com[130:210, 195:280].min()), 250)
+
+    def test_barra_da_esquerda_apaga_ate_a_borda_e_a_da_direita_so_o_retangulo(self):
+        from scripts.video.montar import dono
+        corpo = dono._corpo_sem_as_barras((100, 300), [100, 0, 200, 100], [[70, 10, 90, 30], [210, 50, 230, 70]], 60)
+        self.assertFalse(bool(corpo[20, 40:90].any()))
+        self.assertTrue(bool(corpo[20, 90:260].all()))
+        self.assertFalse(bool(corpo[60, 210:230].any()))
+        self.assertTrue(bool(corpo[60, 40:210].all() and corpo[60, 230:260].all()))
+
+    def test_campo_zerado_nao_entra_na_chave_do_clipe(self):
+        from scripts.video.montar import compor
+        P = SimpleNamespace(pd=SimpleNamespace(mapa=SimpleNamespace(silhueta=True, silhueta_mao=0, silhueta_margem=0)))
+        self.assertEqual(set(compor._campos_do_mapa(P, {"dono": [0, 0, 1, 1]})), {"silhueta"})
+        P.pd.mapa.silhueta_mao, P.pd.mapa.silhueta_margem = 3000, 120
+        campos = compor._campos_do_mapa(P, {"dono": [0, 0, 1, 1]})
+        self.assertEqual((campos["silhueta_mao"], campos["silhueta_margem"]), (3000, 120))
+
+    def _ombro(self, **campos):
+        from scripts.video.montar import dono
+        rec = _com_mao(lado=0)
+        rec[150:220, 200:310] = 40
+        m = _m(silhueta=True, silhueta_mao=1500, fundo=(12, 12, 12), alcance=(20, 20), cursor=None, **campos)
+        pd = SimpleNamespace(mapa=m, quadro=SimpleNamespace(largura=460, altura=260))
+        d = dono.Dono(pd, (rec, [20, 40, 420, 230]), 1.0).sobre_mapa(True, [60, 90, 200, 220])
+        return self._mascara(rec, 1500, d)[0][160:210, 205:300]
+
+    def test_ombro_largo_fica_inteiro_com_a_margem_e_sai_cortado_sem_ela(self):
+        self.assertGreater(int(self._ombro(silhueta_margem=120).min()), 250)
+        self.assertEqual(int(self._ombro()[:, -20:].max()), 0)
+        self.assertTrue(bool((self._ombro() == self._ombro(silhueta_margem=0)).all()))
+
+    def test_a_parte_desliga_a_caixa_do_selo_e_o_ombro_fica_inteiro(self):
+        from scripts.video.montar import padrao
+        selo = [[240, 185, 460, 260]]
+        self.assertEqual(int(self._ombro(silhueta_margem=120, sem_aviso=selo)[40:, 50:].max()), 0)
+        desligado = padrao.carregar({"mapa": {"sem_aviso": []}}).mapa.sem_aviso
+        self.assertEqual(list(desligado), [])
+        self.assertGreater(int(self._ombro(silhueta_margem=120, sem_aviso=desligado).min()), 250)
+
     def test_bloco_cinza_do_tamanho_da_mao_nao_volta(self):
         com, _ = self._mascara(_com_mao(cor=(180, 180, 180)), 1500)
         self.assertEqual(int(com[180, 330]), 0)

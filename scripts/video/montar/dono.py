@@ -166,12 +166,16 @@ def _de_pele(reg):
     return (c[..., 0] - c[..., 2] > 30) & (c[..., 0] > c[..., 1]) & (c[..., 0] > 60)
 
 
+DENTRO_DO_CORPO = 0.9
+
+
 def maos_soltas(reg, corpo, m, antes=False):
     lado = math.sqrt(m.silhueta_mao)
     miolo = cv2.erode(_de_pele(reg).view(np.uint8), CRUZ, iterations=max(1, round(lado / 8)), **ZERO)
     limite = m.silhueta_mao / (4 if antes else 2)
     n, rot, estat, _ = cv2.connectedComponentsWithStats(miolo, connectivity=4)
-    no_corpo = set(np.unique(rot[corpo]))
+    dentro = np.bincount(rot[corpo], minlength=n)
+    no_corpo = {i for i in range(1, n) if dentro[i] >= DENTRO_DO_CORPO * estat[i, cv2.CC_STAT_AREA]}
     sementes = np.isin(rot, [i for i in range(1, n) if estat[i, cv2.CC_STAT_AREA] >= limite and i not in no_corpo])
     if not sementes.any():
         return None
@@ -189,10 +193,10 @@ def _pele_da_mao(reg, lado):
     return _preencher_buracos(_fechar(cheia, max(1, round(lado / 8))).astype(np.uint8))
 
 
-def _corpo_sem_as_barras(forma, original, barras, lado):
+def _corpo_sem_as_barras(forma, original, barras, margem):
     x0, _, x1, _ = original
     corpo = np.zeros(forma, bool)
-    corpo[:, max(0, x0 - lado * 3 // 2):max(0, x1 + lado * 3 // 2)] = True
+    corpo[:, max(0, x0 - margem):max(0, x1 + margem)] = True
     for a, b, c, d in barras:
         corpo[max(0, b):max(0, d), 0 if c < (x0 + x1) / 2 else a:max(0, c)] = False
     return corpo
@@ -266,7 +270,8 @@ class Dono:
             return s
         rx, ry = self.r[:2]
         barras = [self._na_caixa([a - rx, b - ry, c - rx, d - ry]) for a, b, c, d in getattr(self.m, "sem_aviso", ())]
-        return s & (_corpo_sem_as_barras(s.shape, self._na_caixa(self.original), barras, lado) | _pele_da_mao(reg, lado))
+        margem = getattr(self.m, "silhueta_margem", 0) or lado * 3 // 2
+        return s & (_corpo_sem_as_barras(s.shape, self._na_caixa(self.original), barras, margem) | _pele_da_mao(reg, lado))
 
     def camada(self, quadro):
         rx0, ry0, rx1, ry1 = self.r

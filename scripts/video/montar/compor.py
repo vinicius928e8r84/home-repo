@@ -56,7 +56,7 @@ def desenha_do_mapa(P, p):
 
 
 def _campos_do_mapa(P, g):
-    campos = {c: v for c, v in vars(P.pd.mapa).items() if c != "silhueta_mao" or v}
+    campos = {c: v for c, v in vars(P.pd.mapa).items() if c not in ("silhueta_mao", "silhueta_margem") or v}
     for c in () if g["dono"] else SO_DO_DONO:
         campos.pop(c, None)
     return campos

@@ -309,7 +309,9 @@ class ComposicaoReduzida(unittest.TestCase):
 
     def test_medidas_em_pixels_sao_encolhidas(self):
         P = self._P()
+        P.pd.mapa.silhueta_mao, P.pd.mapa.silhueta_margem = 3000, 120
         m, cheio = leve._padrao_leve(P).mapa, P.pd.mapa
+        self.assertEqual((m.silhueta_mao, m.silhueta_margem), (1333, 80))
         self.assertEqual(m.area_minima, round(cheio.area_minima * 4 / 9))
         self.assertEqual((m.silhueta_borda, m.silhueta_abrir), (4, 1))
         self.assertEqual(m.alcance_da_mao, 40)

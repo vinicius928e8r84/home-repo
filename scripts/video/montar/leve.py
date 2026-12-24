@@ -24,7 +24,7 @@ SEM_CURSOR = 256
 TAMANHO = (1920, 1080)
 DE_709_PARA_601 = np.array([[0.9136, 0.0785, 0.0079], [-0.105, 1.1722, -0.0671], [0.0096, 0.0322, 0.9582]], dtype=np.float32)
 NO_FIM = ",format=yuv420p[v]"
-LADOS = ("alcance_do_cabelo", "alcance_da_mao", "abrir", "engordar", "silhueta_fecho", "silhueta_folga_cima", "silhueta_folga_lado")
+LADOS = ("alcance_do_cabelo", "alcance_da_mao", "abrir", "engordar", "silhueta_fecho", "silhueta_folga_cima", "silhueta_folga_lado", "silhueta_margem")
 
 
 def vale(P):
