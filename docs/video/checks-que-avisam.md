@@ -23,7 +23,7 @@ O `preparar` lê o texto da tela de cada gravação que acabou de transcrever, u
 
 A lista fica fora do repositório, em `~/.config/video/nomes-na-tela.json` (ou no caminho de `VIDEO_NOMES_NA_TELA`): `{"nomes": ["..."], "python": "o Python com rapidocr_onnxruntime e cv2"}`. O aviso nunca repete o nome.
 
-O que ele não vê: texto que fica menos de 1 segundo na tela, nome que a leitura errou por outra letra que não `l`, `1`, `|`, `!` ou `0`, e imagem posta por cima (`coberturas`, motion), que não vem de gravação.
+O que ele não vê: texto que fica menos de 1 segundo na tela, nome que a leitura errou por outra letra que não `l`, `1`, `|`, `!` ou `0`, e imagem posta por cima (`coberturas`, motion), mesmo feita a partir de uma gravação. Foi assim que o nome passou no vídeo inteiro v2. Para esse caso, rode `nome-na-tela` na gravação de onde a imagem saiu.
 
 ## Entradas da parte
 
