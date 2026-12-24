@@ -45,11 +45,16 @@ No teste cego o dono vota sem saber quem fez cada versão, mas tem de saber quem
 python -m scripts.video.votar <página> --gabarito <gabarito.json>
 ```
 
-O gabarito diz, por item, de quem é cada letra: `{"abertura": {"A": "Neon", "B": "Opus 5.6"}}`. Ele fica fora da pasta da página, que é servida ao dono. A trava reprova se:
+O gabarito diz, por item, de quem é cada letra: `{"abertura": {"A": "Neon", "B": "Opus 5.6"}}`. Ele fica fora da pasta da página, que é servida ao dono. Os itens do gabarito são os mesmos textos de `data-voto-itens`, e as letras de cada item são as opções dele (`A` casa com `Versão A`; "Tanto faz" e outras que não são letra ficam de fora). A trava reprova se:
 
 - um nome de `data-voto-concorrentes` não está no gabarito, ou o gabarito tem um nome que a página não declara (a grafia é a mesma nos dois);
 - o dono não lê os nomes na página;
-- a página declara concorrentes e foi votada sem `--gabarito`, ou o contrário.
+- a página declara concorrentes e foi votada sem `--gabarito`, ou o contrário;
+- falta ou sobra item no gabarito; num item, uma letra não tem botão, um botão de letra não tem dono ou um nome se repete;
+- o gabarito está na pasta da página;
+- um nome está num botão de voto (texto ou atributo), ou a página liga letra e nome (`A = Neon`, `"A": "Neon"`) no texto ou no código.
+
+A procura por quem entrega a resposta não é completa: não vê nome de arquivo de áudio ou imagem, script em arquivo à parte, rótulo ao lado do botão nem a ligação escrita de outro jeito. Quando a origem é uma URL, a pasta servida não é conhecida e não é conferida.
 
 Quando passa, a trava imprime os nomes: eles vão no aviso ao dono, sem dizer qual é qual. Página sem `data-voto-concorrentes` e votada sem `--gabarito` não é tratada como cega. Se as opções dela são só letras (A/B, X/Y, Versão A), sai um aviso, que não reprova.
 

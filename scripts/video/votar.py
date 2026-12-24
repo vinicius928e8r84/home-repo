@@ -16,7 +16,10 @@ def escrever(texto, destino=None):
 
 def percorrer(alvo, roteiro=False, mapa=None, gabarito=None):
     do_cego, avisos = votar_cego.conferir(alvo, gabarito)
+    itens = votar_regras.ler_itens(alvo.itens_bruto())[0] if gabarito else []
     resultado = votar_regras.percorrer(alvo)
+    if gabarito:
+        do_cego += votar_cego.faltas_das_versoes(gabarito, itens, alvo.telas, resultado["votos"])
     resultado["problemas"] = resultado["problemas"] + votar_roteiro.faltas(alvo, roteiro, mapa) + do_cego
     resultado["avisos"] = avisos
     return resultado
@@ -25,7 +28,9 @@ def percorrer(alvo, roteiro=False, mapa=None, gabarito=None):
 def verificar(origem, **opcoes):
     funcao = functools.partial(percorrer, **opcoes)
     with votar_navegador.endereco_da_pagina(origem) as url:
-        return votar_navegador.com_pagina(url, funcao, not votar_navegador.escrita_permitida(origem))
+        resultado = votar_navegador.com_pagina(url, funcao, not votar_navegador.escrita_permitida(origem))
+    resultado["problemas"] += votar_cego.faltas_da_pasta(origem, opcoes.get("gabarito"))
+    return resultado
 
 
 def relatorio(origem, resultado):

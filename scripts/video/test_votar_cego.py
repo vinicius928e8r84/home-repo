@@ -1,10 +1,11 @@
+import itertools
 import json
 import os
 import tempfile
 import unittest
 from unittest import mock
 
-from scripts.video import votar, votar_cego, votar_mutantes, votar_regras
+from scripts.video import votar, votar_cego, votar_mutantes, votar_navegador, votar_regras
 
 DE_24_12 = {
     "explicacao": {"A": "roteiro-unico", "B": "claude-fable-5-2", "C": "gpt-6.3-astra"},
@@ -15,8 +16,13 @@ NO_GABARITO = ["roteiro-unico", "claude-fable-5-2", "gpt-6.3-astra"]
 ESPERADOS = ["claude-opus-5-6", "gemini-4-neon-medium", "gemini-helium-medium"]
 
 
+def tela(*valores, atributos="", texto=""):
+    return {"botoes": [(v, f'<button data-voto-opcao="{v}" {atributos}>É esta</button>') for v in valores], "texto": texto}
+
+
 class Pagina:
     def __init__(self, nomes=None, texto=None, visivel=True, opcoes=("A", "B", "C")):
+        self.telas = [tela(*opcoes), tela(*opcoes)]
         self.bruto = nomes if nomes is None or isinstance(nomes, str) else json.dumps(nomes)
         self.texto = " e ".join(nomes or []) if texto is None else texto
         self.visivel, self.opcoes = visivel, opcoes
@@ -32,6 +38,9 @@ class Pagina:
 
     def contar(self, _):
         return 0
+
+    def itens_bruto(self):
+        return json.dumps(["abertura", "virada"])
 
 
 class TesteCego(unittest.TestCase):
@@ -120,6 +129,69 @@ class NoComando(unittest.TestCase):
     def test_gabarito_que_nao_existe_e_erro_de_uso(self):
         with self.assertRaises(FileNotFoundError):
             votar_cego.conferir(Pagina(["a", "b"]), "/nao/existe.json")
+
+
+class Achados(unittest.TestCase):
+    CHAVE = {"abertura": {"A": "Fable 5.2", "B": "Astra"}, "virada": {"A": "Astra", "B": "Fable 5.2"}}
+    NOMES = ["Fable 5.2", "Astra"]
+
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.pasta = pasta.name
+
+    def gravar(self, dados, *partes):
+        caminho = os.path.join(self.pasta, *(partes or ("gabarito.json",)))
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        with open(caminho, "w", encoding="utf-8") as saida:
+            json.dump(dados, saida)
+        return caminho
+
+    def problemas(self, chave=None, nomes=None, telas=None):
+        chave = chave or self.CHAVE
+        andou = {"itens": 2, "votos": 2, "problemas": [], "escritas_barradas": []}
+        alvo = Pagina(nomes or self.NOMES)
+        alvo.telas = telas or [tela("A", "B"), tela("A", "B")]
+        with mock.patch.object(votar_regras, "percorrer", lambda _: dict(andou)):
+            return "\n".join(votar.percorrer(alvo, gabarito=self.gravar(chave))["problemas"])
+
+    def test_versao_que_a_pagina_nao_oferece_item_a_item_reprova(self):
+        a, v = self.CHAVE["abertura"], self.CHAVE["virada"]
+        casos = (
+            ("letra sem botão", {"abertura": {**a, "D": "Opus"}, "virada": v}, self.NOMES + ["Opus"], ("A", "B"), "D"),
+            ("repetido no lugar de outro", {"abertura": a, "virada": {"A": "Astra", "B": "Astra"}}, None, ("A", "B"), "repete Astra"),
+            ("falta um item", {"abertura": a}, None, ("A", "B"), "virada"),
+            ("item que a página não tem", {"abertura": a, "virada": v, "final": v}, None, ("A", "B"), "final"),
+            ("botão sem dono", self.CHAVE, None, ("A", "B", "C"), "C"),
+        )
+        for rotulo, chave, nomes, opcoes, esperado in casos:
+            with self.subTest(rotulo):
+                self.assertIn(esperado, self.problemas(chave, nomes, [tela(*opcoes), tela(*opcoes)]))
+        for opcoes in (("A", "B"), ("Versão A", "Versão B", "Tanto faz"), ("a", "b", "iguais")):
+            with self.subTest(opcoes=opcoes):
+                self.assertEqual(self.problemas(telas=[tela(*opcoes), tela(*opcoes)]), "")
+
+    def test_pagina_que_entrega_a_resposta_reprova(self):
+        casos = (
+            ("dica do botão", tela("A", "B", atributos='title="Fable 5.2"')),
+            ("atributo do botão", tela("A", "B", atributos='data-quem="astra"')),
+            ("texto à vista", tela("A", "B", texto="A = Fable 5.2, B = Astra")),
+            ("no código", tela("A", "B", texto='<script>const chave = {"A": "Fable 5.2"}</script>')),
+            ("no atributo, escapado", tela("A", "B", texto='<div data-chave="{&quot;B&quot;:&quot;Astra&quot;}">')),
+        )
+        for rotulo, entrega in casos:
+            with self.subTest(rotulo):
+                self.assertIn("entrega quem é", self.problemas(telas=[tela("A", "B"), entrega]))
+        pagina = os.path.join(self.pasta, "pagina")
+        fora = self.gravar(self.CHAVE)
+        self.gravar([], "pagina", "index.html")
+        dentro = [self.gravar(self.CHAVE, "pagina", "gabarito.json"), self.gravar(self.CHAVE, "pagina", "dados", "g.json")]
+        andou = {"problemas": [], "escritas_barradas": []}
+        with mock.patch.object(votar_navegador, "com_pagina", lambda *_: {**andou, "problemas": []}):
+            for origem, gabarito in itertools.product((pagina, os.path.join(pagina, "index.html")), dentro + [fora]):
+                with self.subTest(origem=origem, gabarito=gabarito):
+                    falta = "".join(votar.verificar(origem, gabarito=gabarito)["problemas"])
+                    self.assertEqual("pasta da página" in falta, gabarito != fora, falta)
 
 
 if __name__ == "__main__":

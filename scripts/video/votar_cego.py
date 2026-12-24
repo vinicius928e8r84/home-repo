@@ -1,10 +1,12 @@
+import html
 import json
+import os
 import re
 
-from scripts.video.votar_regras import OPCAO, reprovar
+from scripts.video.votar_regras import OPCAO, contem, reprovar
 
 CONCORRENTES = "data-voto-concorrentes"
-SO_LETRA = re.compile(r"(?:(?:vers[ãa]o|op[çc][ãa]o|lado|roteiro)\s+)?(?:[a-z]|\d{1,2})", re.IGNORECASE)
+SO_LETRA = re.compile(r"(?:(?:vers[ãa]o|op[çc][ãa]o|lado|roteiro)\s+)?([a-z]|\d{1,2})", re.IGNORECASE)
 
 
 def ler_lista(bruto):
@@ -26,7 +28,7 @@ def ler_gabarito(caminho):
     itens = list(dados.values()) if isinstance(dados, dict) else []
     if not itens or not all(isinstance(i, dict) and i and all(isinstance(n, str) for n in i.values()) for i in itens):
         return None
-    return [set(i.values()) for i in itens]
+    return dados
 
 
 def faltas_da_lista(alvo, nomes):
@@ -41,7 +43,7 @@ def faltas_da_lista(alvo, nomes):
 
 
 def faltas_do_gabarito(nomes, itens):
-    no_gabarito = set().union(*itens)
+    no_gabarito = set().union(*(versoes.values() for versoes in itens.values()))
     fora, a_mais = sorted(set(nomes) - no_gabarito), sorted(no_gabarito - set(nomes))
     faltas = []
     if fora:
@@ -59,6 +61,72 @@ def faltas_do_cego(alvo, nomes, gabarito):
     if itens is None:
         return faltas + [reprovar(f"não entendi o gabarito {gabarito}", "use o formato {\"item\": {\"A\": \"nome\", \"B\": \"nome\"}}")]
     return faltas + faltas_do_gabarito(nomes, itens)
+
+
+def letra(valor):
+    achado = SO_LETRA.fullmatch(valor.strip())
+    return achado[1].upper() if achado else valor.strip()
+
+
+def faltas_dos_itens(itens, chave):
+    sem_chave, sem_pagina = [i for i in itens if i not in chave], [i for i in chave if i not in itens]
+    if not sem_chave and not sem_pagina:
+        return []
+    return [reprovar(
+        f"os itens do gabarito não são os da página: faltam no gabarito [{', '.join(sem_chave)}], a página não tem [{', '.join(sem_pagina)}]",
+        "use no gabarito os mesmos textos de data-voto-itens, todos e só eles",
+    )]
+
+
+def faltas_das_letras(item, versoes, botoes):
+    pedidas = {letra(v) for v in versoes}
+    sem_botao = sorted(pedidas - {letra(valor) for valor, _ in botoes})
+    sem_dono = sorted({letra(valor) for valor, _ in botoes if SO_LETRA.fullmatch(valor.strip())} - pedidas)
+    repetidos = sorted({n for n in versoes.values() if list(versoes.values()).count(n) > 1})
+    faltas = []
+    if sem_botao:
+        faltas.append(reprovar(f"no item {item} o gabarito tem {', '.join(sem_botao)} e a página não oferece", f"ponha o botão da versão, com o {OPCAO} igual à letra do gabarito"))
+    if sem_dono:
+        faltas.append(reprovar(f"no item {item} a página oferece {', '.join(sem_dono)} e o gabarito não diz de quem é", "ponha no gabarito todas as letras oferecidas no item"))
+    if repetidos:
+        faltas.append(reprovar(f"no item {item} o gabarito repete {', '.join(repetidos)}", "cada versão do item é de um concorrente diferente"))
+    return faltas
+
+
+def entrega(nome, letra_dele, tela):
+    par = rf"""(?<![\w-])["']?{re.escape(letra_dele)}["']?\s*[:=]\s*["']?(?i:{re.escape(nome)})(?![\w-])"""
+    return any(contem(html.unescape(botao), nome) for _, botao in tela["botoes"]) or re.search(par, html.unescape(tela["texto"]))
+
+
+def faltas_de_entrega(chave, telas):
+    pares = {(nome, l) for versoes in chave.values() for l, nome in versoes.items()}
+    nomes = sorted({nome for nome, l in pares if any(entrega(nome, l, tela) for tela in telas)})
+    if not nomes:
+        return []
+    return [reprovar(
+        f"a página entrega quem é quem ({', '.join(nomes)}): o nome está no botão de voto, ou ao lado da letra no texto ou no código",
+        "tire da página tudo o que liga a letra ao nome; só o gabarito, fora dela, sabe",
+    )]
+
+
+def faltas_das_versoes(gabarito, itens, telas, votos):
+    chave = ler_gabarito(gabarito)
+    if chave is None or not itens:
+        return []
+    faltas = faltas_dos_itens(itens, chave)
+    for item, tela in zip(itens, telas, strict=votos == len(itens)):
+        if item in chave:
+            faltas += faltas_das_letras(item, chave[item], tela["botoes"])
+    return faltas + faltas_de_entrega(chave, telas)
+
+
+def faltas_da_pasta(origem, gabarito):
+    if not gabarito or not os.path.exists(origem):
+        return []
+    pasta = origem if os.path.isdir(origem) else os.path.dirname(os.path.abspath(origem))
+    if not any(resolver(gabarito).startswith(resolver(pasta) + os.sep) for resolver in (os.path.abspath, os.path.realpath)):
+        return []
+    return [reprovar(f"o gabarito está na pasta da página, que é servida ao dono: {gabarito}", "mova o gabarito para fora dela e apague as cópias de dentro")]
 
 
 def aviso_de_letras(alvo):
