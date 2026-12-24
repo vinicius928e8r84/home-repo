@@ -20,6 +20,7 @@ CAMPOS_DA_MENCAO = "created_at,text,conversation_id"
 CAMPOS = f"{CAMPOS_DA_MENCAO},entities,attachments,public_metrics"
 NOMES = (("post.fields", "note_post"), ("tweet.fields", "note_tweet"))
 LIBERAR = "python3 -m scripts.coletor --liberar-x"
+APAGADOS = "x-apagados.jsonl"
 
 
 class GastoAlto(RuntimeError):
@@ -159,17 +160,31 @@ def _ate_onde_leu(itens, fim):
     return min(fim, x.hora(datas[-1] + SEGUNDO))
 
 
+def _anotar_apagados(bruto, inicio, fim, vieram):
+    desde, ate = guarda.momento(inicio), guarda.momento(fim)
+    sumidos = [
+        {"id": post["id"], "fonte": "x", "data": post["data"], "texto": ""}
+        for post in guarda.ler(bruto / "x.jsonl")
+        if post.get("tipo") != "mencao" and post["id"] not in vieram and desde <= guarda.momento(post["data"]) < ate
+    ]
+    guarda.acrescentar(bruto / APAGADOS, sumidos)
+
+
 def _ler_fluxo(leitor, fluxo):
     caderno = leitor.caderno
     trechos = caderno.dados["falta"][fluxo]
     while trechos:
         inicio, fim = trechos[0]
+        vieram = set()
         for itens, inteira in leitor.paginas(fluxo, inicio, fim):
+            vieram.update(f"x:{item.get('id')}" for item in itens)
             yield _guardar_pagina(caderno.caminho.parent, fluxo, itens, leitor.agora)
             if not inteira:
                 raise RuntimeError("a resposta do X veio incompleta: rode de novo")
             trechos[0][1] = _ate_onde_leu(itens, trechos[0][1])
             caderno.gravar()
+        if fluxo in x.IDADES:
+            _anotar_apagados(caderno.caminho.parent, inicio, fim, vieram)
         trechos.pop(0)
         caderno.gravar()
 

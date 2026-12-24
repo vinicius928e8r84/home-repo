@@ -68,6 +68,22 @@ class Janelas(Base):
         self.rodar(falso, INICIO + 21 * DIA)
         self.assertEqual([(item["marca"], item["idade_h"]) for item in self.bruto("x-medicoes")], [("474h", 474)])
 
+    def test_post_apagado_no_x_e_anotado_quando_o_periodo_e_relido(self):
+        posts = varios(150, INICIO + timedelta(hours=1))
+        falso = XFalso(posts)
+        self.rodar(falso, INICIO + timedelta(hours=12))
+        self.assertEqual(self.bruto("x-apagados"), [])
+        falso.listas["tweets"] = [item for item in posts if item["id"] != "7"]
+        self.rodar(falso, INICIO + DIA + timedelta(hours=12))
+        self.assertEqual([item["id"] for item in self.bruto("x-apagados")], ["x:7"])
+
+    def test_leitura_que_falha_no_meio_nao_marca_nada_como_apagado(self):
+        falso = XFalso(varios(150, INICIO + timedelta(hours=1)))
+        self.rodar(falso, INICIO + timedelta(hours=12))
+        falso.enderecos, falso.quebras = [], {("tweets", 3): FORA_DO_AR}
+        self.assertTrue(self.rodar(falso, INICIO + DIA + timedelta(hours=12))[1])
+        self.assertEqual(self.bruto("x-apagados"), [])
+
     def test_primeira_vez_pagina_ate_o_fim_e_le_cada_post_uma_vez(self):
         falso = XFalso(varios(250))
         self.assertEqual(self.rodar(falso, INICIO + 60 * DIA), ([250, 0], []))
