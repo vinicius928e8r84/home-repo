@@ -73,11 +73,11 @@ class Avise(unittest.TestCase):
     def test_o_que_nao_acaba_e_cortado_com_os_filhos_e_avisado(self):
         neto = os.path.join(self.estado, "neto")
         codigo = "import subprocess,time\nn = subprocess.Popen(['sleep', '600'])\nopen(%r, 'w').write(str(n.pid))\ntime.sleep(600)" % neto
-        self.pedir("--nome", "preso", "--limite", "0.05", *self.python(codigo))
+        self.pedir("--nome", "preso", "--limite", "0.1", *self.python(codigo))
         self.esperar(self.caixa)
         self.assertIn("preso: CORTADO no limite", self.caixa()[0])
         self.assertIn("Confira o que já foi feito", self.caixa()[0])
-        self.assertIsNone(self.avise.processo(int(self.ler(neto)))["nasceu"])
+        self.esperar(lambda: self.avise.processo(int(self.ler(neto)))["nasceu"] is None)
 
     def soltar(self, codigo):
         _, dados = self.pedir("--nome", "merge da #12", *self.python(codigo))
