@@ -696,6 +696,7 @@ def drop_folder(meta, notes):
 
 def cmd_close(a):
     meta = read_meta(a.name)
+    module("crew_prazos").recusar_fechar(meta)
     snap = snapshot(meta, True)
     if not snap["merged"] and not a.force:
         raise Fail("close", "branch %s is not merged into %s; merge it first or pass --force to drop the worktree anyway" % (meta["branch"], meta["base"]))
