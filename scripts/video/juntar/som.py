@@ -26,11 +26,19 @@ def no_tamanho(path, n):
     return np.pad(x, ((0, n - len(x)), (0, 0)))
 
 
+def quanto_de_cada(som, musica, voz):
+    def vezes(a, b):
+        return float(np.einsum("i,i->", a, b, dtype=np.float64))
+
+    cruzado = vezes(musica, voz)
+    pares = [[vezes(musica, musica), cruzado], [cruzado, vezes(voz, voz)]]
+    return np.linalg.lstsq(np.array(pares), np.array([vezes(musica, som), vezes(voz, som)]), rcond=None)[0]
+
+
 def sem_a_musica(trab, n, timbre=None):
     som, musica, voz = (no_tamanho(trab / nome, n) for nome in ("som.wav", "musica.wav", "voz-pronta.wav"))
     voz = voz[:, :1]
-    pares = np.stack([musica[:, 0], voz[:, 0]], axis=1).astype(np.float64)
-    (da_musica, da_voz), *_ = np.linalg.lstsq(pares, som[:, 0].astype(np.float64), rcond=None)
+    da_musica, da_voz = quanto_de_cada(som[:, 0], musica[:, 0], voz[:, 0])
     limpo = som - np.float32(da_musica) * musica
     if timbre:
         crua = np.float32(da_voz) * voz
@@ -70,7 +78,9 @@ def misturar(limpos, volumes, musica, destino):
     ganho = sum(v * n for v, n in zip(volumes, tamanhos)) / total / float(np.sqrt((musica ** 2).mean()))
     t = np.arange(total) / SR
     fades = (np.clip(t / ENTRADA_S, 0, 1) * np.clip((total / SR - t) / ENTRADA_S, 0, 1)).astype(np.float32)
-    mix = np.concatenate(limpos) + musica * (np.float32(ganho) * fades)[:, None]
+    musica *= (np.float32(ganho) * fades)[:, None]
+    mix = np.concatenate(limpos)
+    mix += musica
     gravar_wav(destino, mix, SR)
     mix *= 10 ** ((ALVO_LUFS - lufs(destino)) / 20)
     gravar_wav(destino, mix, SR)
