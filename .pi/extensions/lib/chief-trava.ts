@@ -5,15 +5,22 @@ const SLEEP_DE_LACO = 5;
 export const SAIDA =
   "Rode em segundo plano e siga com o dono: `python3 scripts/crew.py avise --nome \"o que é\" -- <comando>`. " +
   "O aviso com o resultado chega sozinho quando acabar; não fique perguntando se já acabou. " +
-  "Com laço ou pipe: `avise -- bash -c '...'`.";
+  "Com laço ou pipe: `avise -- bash -c '...'`. Para juntar PR: `crew.py mesclar <repo>#N <SHA>`.";
+
+export const SAIDA_DO_MERGE =
+  "Use `python3 scripts/crew.py mesclar <repo>#N <SHA conferido>`: o vigia junta quando tudo ficar verde e avisa. " +
+  "Se um check antigo ficou vermelho ou cancelado, rode-o de novo com `gh run rerun`, um por vez. Passar por cima da proteção é só com o dono, clicando no GitHub.";
 
 const FIM = String.raw`(?=[;\n&|]|$)`;
 const TEXTO = String.raw`'[^']*'|"(?:\\.|[^"\\])*"`;
 
-function semHeredoc(comando: string): string {
+const ABRE_SHELL = /(?:^|[;&|]|\s)(?:bash|sh|ssh)\b[^;&|]*$/;
+const ESCREVE_SCRIPT = />\s*\S+\.sh\b/;
+
+function semHeredoc(comando: string, executa: (linha: string, antes: string) => boolean): string {
   return comando.replace(/^([^\n]*)<<-?[ \t]*(['"]?)(\w+)\2([^\n]*)\n([\s\S]*?)\n[ \t]*\3[ \t]*(?=\n|$)/gm, (...partes) => {
     const [, antes, , , depois, corpo] = partes;
-    return /(?:^|[;&|]|\s)(?:bash|sh|ssh)\b[^;&|]*$/.test(antes) ? `${antes}${depois}\n${corpo}` : `${antes}${depois}`;
+    return executa(`${antes}${depois}`, antes) ? `${antes}${depois}\n${corpo}` : `${antes}${depois}`;
   });
 }
 
@@ -50,7 +57,24 @@ function semRedirecionar(comando: string): string {
 }
 
 export function comandoLimpo(comando: string): string {
-  return semFundo(semRedirecionar(semAspas(semDestacado(semRedirecionar(semHeredoc(comando))))));
+  return semFundo(semRedirecionar(semAspas(semDestacado(semRedirecionar(semHeredoc(comando, (_linha, antes) => ABRE_SHELL.test(antes)))))));
+}
+
+function comArgumentos(comando: string): string {
+  const executado = new RegExp(String.raw`(\b(?:bash|sh)\s+-\w*c\s+|\bssh\s+[^'"\n;|&]*\s)(${TEXTO})|(${TEXTO})`, "g");
+  return comando.replace(/\\\n/g, " ").replace(executado, (_tudo, abre, corpo, solto) => {
+    if (abre) return `${abre};${comArgumentos(corpo.slice(1, -1))};`;
+    if (!/\s/.test(solto)) return solto.slice(1, -1);
+    return solto.startsWith('"') ? (solto.match(/\$\([^()]*\)/g) ?? ["Q"]).map((dentro: string) => `;${dentro.slice(2, -1)};`).join(" ") : "Q";
+  });
+}
+
+export function atalhoDeMerge(comando: string): string | undefined {
+  const corpo = semHeredoc(comando, (linha, antes) => ABRE_SHELL.test(antes) || ESCREVE_SCRIPT.test(linha));
+  const partes = comArgumentos(semRedirecionar(corpo)).split(/[;\n&|]/);
+  if (partes.some((parte) => /\bgh\s+pr\s+merge\b.*\s--admin\b/.test(parte))) return "`gh pr merge --admin`";
+  const pelaApi = (parte: string) => /\bgh\s+api\b/.test(parte) && /\/pulls\/\S+\/merge\b/.test(parte) && /(?:-X|--method)[\s=]*PUT\b/i.test(parte);
+  return partes.some(pelaApi) ? "`gh api …/merge`" : undefined;
 }
 
 function sleeps(comando: string): number[] {
