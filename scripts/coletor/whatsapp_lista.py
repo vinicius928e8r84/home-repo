@@ -12,10 +12,13 @@ MARCAS = {"intima": INTIMA, "intimo": INTIMA}
 PERTO = timedelta(minutes=10)
 
 
+def _numeradas(caminho):
+    texto = caminho.read_text(encoding="utf-8-sig") if caminho.exists() else ""
+    return [(numero, linha.strip()) for numero, linha in enumerate(texto.splitlines(), 1) if linha.strip()]
+
+
 def linhas(caminho):
-    if not caminho.exists():
-        return []
-    return [linha.strip() for linha in caminho.read_text(encoding="utf-8-sig").splitlines() if linha.strip()]
+    return [linha for _, linha in _numeradas(caminho)]
 
 
 def nome_de_arquivo(texto):
@@ -34,7 +37,7 @@ def _ler(linha):
 class Lista:
     def __init__(self, caminho):
         self.arquivos, self.estados, self.linhas_ruins = {}, {}, []
-        for numero, linha in enumerate(linhas(caminho), 1):
+        for numero, linha in _numeradas(caminho):
             arquivo, conversa, estado = _ler(linha)
             if self.arquivos.get(arquivo, conversa) != conversa:
                 self._marcar(self.arquivos[arquivo], PARADA)

@@ -81,6 +81,10 @@ class Marca(Base):
         self.rodar()
         self.assertNotIn("roteiro", self.aberto() + self.lido("autoconhecimento"))
 
+    def test_aviso_diz_a_linha_certa_com_linha_em_branco_antes(self):
+        self.listar("", "Bia = bia | intma")
+        self.assertIn("linha 2", self.rodar()[1])
+
     def test_a_marca_mais_fechada_vale_quando_a_conversa_tem_dois_arquivos(self):
         self.escrever("Bia nova", CONVERSA)
         for linhas in (("Bia = bia | íntima", "Bia nova = Bia"), ("Bia nova = Bia", "Bia = bia | íntima")):
@@ -152,6 +156,13 @@ class Vizinhos(Base):
         self.rodar()
         self.assertEqual([hora in self.aberto() for hora in (f"fala das {hora}" for hora in horas)], [True, False, False, True])
 
+    def test_mensagens_antigas_que_chegam_depois_tambem_fecham_as_vizinhas(self):
+        self.listar("Bia = bia")
+        for dia in ("05", "02"):
+            self.escrever("Bia", f"{dia}/01/2026 10:00 - Dona: minha namorada\n{dia}/01/2026 10:05 - Dona: fala do dia {dia}\n")
+            self.rodar()
+        self.assertNotIn("fala do dia", self.aberto())
+
     def test_pagina_do_dia_conta_so_o_que_esta_na_pasta_intima(self):
         self.listar("Bia = bia | íntima")
         self.rodar()
@@ -187,6 +198,22 @@ class Arquivos(Base):
         self.assertIn("1 exportações já guardadas, apagadas", self.rodar("--apagar-exportacao")[1])
         ficaram = sorted(arquivo.name for arquivo in self.entrada.iterdir())
         self.assertEqual(ficaram, ["Caio.txt", "Com audio.zip", "Estragada.txt", "Parada.txt"])
+
+    def test_apagar_nao_mexe_em_conversa_parada_que_ja_estava_guardada(self):
+        self.listar("Bia = bia")
+        self.rodar()
+        self.listar("Bia = bia | intma")
+        self.rodar("--apagar-exportacao")
+        self.assertTrue((self.entrada / "Bia.txt").exists())
+
+    def test_limpar_refaz_o_bruto_antigo_com_a_regra_de_dado_de_pessoa(self):
+        self.listar("Bia = bia")
+        self.rodar()
+        bruto = self.pasta / "bruto/whatsapp.jsonl"
+        bruto.write_text(bruto.read_text(encoding="utf-8").replace("gravei o vídeo", "cvv " + "123"), encoding="utf-8")
+        self.rodar("--limpar")
+        self.assertNotIn("cvv 123", self.lido("bruto"))
+        self.assertIn("cvv [segredo]", self.lido("bruto"))
 
     def test_apagar_deixa_o_arquivo_que_nao_entrou_inteiro(self):
         self.listar("Bia = bia")
