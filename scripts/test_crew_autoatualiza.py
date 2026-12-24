@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 import unittest
 
 from scripts.test_crew import CrewCase, git
@@ -302,6 +303,11 @@ class RespeitaORepositorio(AutoatualizaCase):
         self.com_clean(antes)
         self.assertEqual(self.rodar()["feito"][0][1], "revisada")
         self.assertEqual(len(self.avisos_de_conflito()), 1)
+
+    def test_dica_do_gh_no_stderr_nao_estraga_a_leitura_e_o_erro_aparece(self):
+        fala = "import sys; print('{}'); print('dica', file=sys.stderr); sys.exit(%d)"
+        self.assertEqual(self.mod.executar([sys.executable, "-c", fala % 0], self.tmp), (0, "{}"))
+        self.assertIn("dica", self.mod.executar([sys.executable, "-c", fala % 1], self.tmp)[1])
 
     def test_sem_conseguir_ler_a_revisao_nao_empurra_e_tenta_na_rodada_seguinte(self):
         antes = self.atrasada()

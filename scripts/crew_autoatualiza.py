@@ -29,7 +29,7 @@ def executar(cmd, cwd):
         feito = subprocess.run(cmd, cwd=cwd, env=ambiente, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, str(e)
-    return feito.returncode, (feito.stdout + feito.stderr).rstrip()
+    return feito.returncode, (feito.stdout if feito.returncode == 0 else feito.stdout + feito.stderr).rstrip()
 
 
 def git(cwd, *args):
