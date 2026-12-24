@@ -4,7 +4,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
-from scripts.coletor import filtro, guarda
+from scripts.coletor import guarda, segredo
 from scripts.coletor.x_conta import API, Recusou, http
 
 MARCAS = {"24h": timedelta(days=1), "7d": timedelta(days=7), "30d": timedelta(days=30)}
@@ -49,16 +49,21 @@ class Leitor:
 
     def ler(self, lista, inicio, fim, campos=CAMPOS, **extras):
         extras |= {"max_results": POR_PAGINA, "start_time": _hora(inicio), "end_time": _hora(fim)}
+        paginas = set()
         while True:
             if self.lidos >= TETO_DE_LEITURAS:
                 raise GastoAlto(f"passou de {TETO_DE_LEITURAS} leituras")
             resposta = self._pagina(lista, campos, extras)
             itens = resposta.get("data", [])
             self.lidos += len(itens)
+            meta = resposta.get("meta", {})
+            proxima = meta.get("next_token")
+            if len(itens) != meta.get("result_count") or proxima in paginas:
+                raise RuntimeError("a resposta do X veio incompleta: rode de novo")
             yield from itens
-            proxima = resposta.get("meta", {}).get("next_token")
             if not proxima:
                 return
+            paginas.add(proxima)
             extras["pagination_token"] = proxima
 
 
@@ -79,12 +84,13 @@ def _tipo(item):
 
 
 def registro(item, tipo=None):
+    guarda.momento(item["created_at"])
     return {
         "id": f"x:{item['id']}",
         "fonte": "x",
         "data": item["created_at"],
         "tipo": tipo or _tipo(item),
-        "texto": filtro.sem_segredo(_texto(item)),
+        "texto": segredo.sem_segredo(_texto(item)),
         "link": f"https://x.com/i/status/{item['id']}",
         "midia": bool(item.get("attachments")),
     }
@@ -118,15 +124,29 @@ def _janelas(anterior, agora, primeira):
             yield marca, anterior - idade, agora - idade
 
 
+def _ou_nada(funcao, *argumentos):
+    try:
+        return funcao(*argumentos)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _so_legiveis(lidos):
+    legiveis = [item for item in lidos if item is not None]
+    if lidos and not legiveis:
+        raise RuntimeError("o X não mandou nada legível: o formato pode ter mudado")
+    return legiveis
+
+
 def _ler_tudo(leitor, anterior, agora, primeira):
     posts, medicoes = [], []
     for marca, inicio, fim in _janelas(anterior, agora, primeira):
         campos = CAMPOS + (",non_public_metrics" if marca in SO_DO_DONO else "")
         for item in leitor.ler("tweets", inicio, fim, campos, exclude="retweets"):
-            posts.append(registro(item))
-            medicoes.append(medicao(item, marca, agora))
+            posts.append(_ou_nada(registro, item))
+            medicoes.append(_ou_nada(medicao, item, marca, agora))
     for item in leitor.ler("mentions", anterior, agora, "created_at,text,conversation_id"):
-        posts.append(registro(item, "mencao"))
+        posts.append(_ou_nada(registro, item, "mencao"))
     return posts, medicoes
 
 
@@ -139,16 +159,17 @@ def coletar(pasta, leitor, desde, agora=None):
     primeira = "ate" not in estado
     anterior = guarda.momento(f"{desde}T00:00:00Z" if primeira else estado["ate"])
     if agora - anterior < ATRASO:
-        return 0
+        return 0, 0
     try:
         posts, medicoes = _ler_tudo(leitor, anterior, agora, primeira)
     except GastoAlto:
         guarda.trocar(caminho, json.dumps({**estado, "parado": True}))
         raise
-    novos = guarda.acrescentar(pasta / "bruto/x.jsonl", posts)
-    guarda.acrescentar(pasta / "bruto/x-medicoes.jsonl", medicoes)
+    posts_bons, medicoes_boas = _so_legiveis(posts), _so_legiveis(medicoes)
+    novos = guarda.acrescentar(pasta / "bruto/x.jsonl", posts_bons)
+    guarda.acrescentar(pasta / "bruto/x-medicoes.jsonl", medicoes_boas)
     guarda.trocar(caminho, json.dumps({"ate": _hora(agora), "lidos": leitor.lidos}))
-    return novos
+    return novos, posts.count(None) + medicoes.count(None)
 
 
 def catalogo(posts, medicoes):

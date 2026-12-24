@@ -38,7 +38,7 @@ class Entrada:
         self.pendente = None
         try:
             nome = self.concluir(pedido, codigo)
-        except (OSError, KeyError, RuntimeError):
+        except (OSError, KeyError, ValueError, RuntimeError):
             return 502, "<h1>Não deu certo</h1><p>O X recusou. Confira os dois códigos e se o crédito já foi comprado. <a href='/'>Tentar de novo</a></p>"
         self.pronto = True
         return 200, f"<h1>Pronto</h1><p>Conectado como @{html.escape(nome)}. Pode fechar esta página.</p>"
