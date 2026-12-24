@@ -50,18 +50,26 @@ def perguntas_velhas():
     return itens
 
 
-def recusar_fechar(nome):
+def recusar_fechar(meta):
+    nome, onde = meta["name"], " na máquina %s" % meta["host"] if meta.get("host") else ""
     abertas = [d["id"] for d in perguntas_do_dono() if d["worker"] == nome]
     if abertas:
-        raise Fail("close", "%s tem pergunta ao dono sem resposta (%s): leve-a ao dono antes de fechar; se ela perdeu o sentido, registre por que com `crew.py answer %s \"...\"`" % (nome, ", ".join(abertas), abertas[0]))
+        raise Fail("close", "%s tem pergunta ao dono sem resposta (%s): leve-a ao dono antes de fechar; se ela perdeu o sentido, registre por que com `crew.py answer %s \"...\"`. Se o answer falhar porque o painel não recebe, feche o painel (`herdr pane close %s`%s), repita o answer e depois o close" % (
+            nome, ", ".join(abertas), abertas[0], meta.get("pane"), onde))
 
 
-def itens(avisados=()):
+def ja_avisados():
+    lido = crew.file_state(arquivo())
+    lista = lido.get("avisados") if isinstance(lido, dict) else None
+    return set(lista) if isinstance(lista, list) else set()
+
+
+def itens(avisados):
     return {**discos(avisados), **perguntas_velhas()}
 
 
 def rodada(chief):
-    avisados = set(crew.file_state(arquivo()).get("avisados", []))
+    avisados = ja_avisados()
     agora = itens(avisados)
     novos = {item: texto for item, texto in agora.items() if texto and item not in avisados}
     vigia = crew.module("crew_vigia")

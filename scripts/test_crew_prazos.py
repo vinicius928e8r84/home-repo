@@ -60,6 +60,30 @@ class DiscoAvisaAntesDeTravar(PrazosCase):
         self.rodada()
         self.assertEqual(self.ditos("disco do"), [])
 
+    def na_entrega(self):
+        return self.crew.module("crew_vigia").entregar(self.avisos())
+
+    def test_aviso_na_caixa_so_some_acima_de_30(self):
+        self.disco(24.9)
+        self.rodada()
+        for livre, minutos in ((25.1, 0), (30, 0), (7, 16), (31, 16)):
+            with self.subTest(livre=livre, minutos=minutos):
+                self.disco(livre, minutos=minutos)
+                self.assertIn("disco do VPS", self.na_entrega())
+        self.disco(maquina="vps", erro="fora")
+        self.assertIn("disco do VPS", self.na_entrega())
+        self.disco(30.1)
+        self.assertEqual(self.na_entrega(), "")
+
+    def test_estado_com_conteudo_estranho_nao_derruba_a_rodada(self):
+        for estranho in ("[]", '{"avisados": null}', '{"avisados": 3}', "{"):
+            with self.subTest(estranho):
+                antes = len(self.ditos("disco do VPS"))
+                self.crew.write_text(self.prazos.arquivo(), estranho)
+                self.disco(7)
+                self.rodada()
+                self.assertEqual(len(self.ditos("disco do VPS")), antes + 1)
+
     def test_leitura_perdida_nao_repete_o_aviso(self):
         self.disco(24)
         self.rodada()
@@ -122,6 +146,7 @@ class FecharComPerguntaAberta(PrazosCase):
         with self.assertRaises(self.crew.Fail) as caught:
             self.fechar()
         self.assertIn("pergunta ao dono sem resposta (D90)", caught.exception.error)
+        self.assertIn("herdr pane close w4:p1", caught.exception.error)
         meta = self.crew.read_meta("t-job")
         self.assertNotIn("closed", meta)
         self.assertNotIn("closing", meta)

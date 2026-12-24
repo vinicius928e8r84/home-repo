@@ -103,18 +103,18 @@ def pr_encerrada(evento):
     return bool(achada) and (achada[0]["state"] != "OPEN" or achada[0]["head"] != evento.get("head"))
 
 
-def lembretes_do_chief():
+def lembretes_do_chief(_item):
     acorda = crew.module("crew_acorda")
     return acorda.perguntas_no_relatorio() | acorda.esperando_o_chief()
 
 
-LEMBRETES = {"lembrete": lembretes_do_chief, "prazo": lambda: crew.module("crew_prazos").itens()}
+LEMBRETES = {"lembrete": lembretes_do_chief, "prazo": lambda item: crew.module("crew_prazos").itens({item})}
 
 
 def obsoleto(evento, ciclo):
     tipo, fechado = evento["kind"], ciclo.get(evento["worker"], {})
     if tipo in LEMBRETES:
-        return evento["item"] not in LEMBRETES[tipo]()
+        return evento["item"] not in LEMBRETES[tipo](evento["item"])
     if tipo in ("merged", "report_written", "handoff"):
         return fechado.get("kind") == "closed"
     if tipo in PRS_PRONTAS | {"pr_orfa"}:
