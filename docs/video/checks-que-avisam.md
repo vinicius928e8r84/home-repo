@@ -13,6 +13,10 @@ Regra do dono: um alarme falso nunca fica num check que bloqueia. Estes quatro s
 
 O grupo `piscada` já nasceu avisando: ele acusa a tela que muda e volta em até 10 quadros. A força da mudança não separa o defeito do movimento normal, por isso ele não trava.
 
+## Tropeços na legenda
+
+O `montar` procura na legenda uma lista curta de tropeços conhecidos (`scripts/video/montar/tropecos.py`) e avisa com o tempo e o trecho. A lista foi escrita a partir dos casos da v3, então não pega tropeço novo: quando o dono apontar um, ponha-o nela com um teste.
+
 ## Conferência curta do rascunho
 
 `montar tudo --rascunho` roda no fim `conferir` só com os grupos `som` e `piscada`, mostra o resultado e o guarda em `trabalho/<nome do rascunho>/conferir.json`, de onde o `revisar` o leva para a página. Ela só avisa: erro ou demora de mais de 10 minutos não muda o resultado do `montar`, e o rascunho continua sem aprovação. `--sem-depois-conferir` desliga.
