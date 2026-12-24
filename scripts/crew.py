@@ -660,9 +660,15 @@ def cmd_tell(a):
     if a.name == "chief":
         return module("crew_conversa").tell(a)
     meta = read_meta(a.name)
-    send("prompt", meta["pane"], "[chief] " + a.message)
-    emit("told", meta["name"], message=a.message)
-    return dict(ok=True, worker=meta["name"], state=worker_state(meta))
+    aviso = module("crew_uma_revisao").conferir_recado(a, meta)
+    try:
+        send("prompt", meta["pane"], "[chief] " + a.message)
+    except BaseException:
+        module("crew_uma_revisao").liberar(a, meta["name"])
+        raise
+    campos = dict(liberada=getattr(a, "outra_revisao_do_dono", None), revisa=getattr(a, "revisa", None))
+    emit("told", meta["name"], message=a.message, **{campo: valor for campo, valor in campos.items() if valor})
+    return dict(ok=True, worker=meta["name"], state=worker_state(meta), **aviso)
 
 
 def cmd_read(a):
@@ -918,6 +924,7 @@ def main():
     s.add_argument("--triagem", help="obrigatória em implement, fix e prototype: \"<rota>: <por quê>\", rota em fazer|trava|nota|prototipo|grill|wayfinder; \"nao: <por quê>\" só registra o motivo e não abre worker")
     s.add_argument("--etapa", choices=["fix"], help="marca o spawn como o conserto de uma PR já revisada (exige --pr); o conserto dá push na PR original")
     s.add_argument("--pr", help="a PR (N ou URL) que um fix ou um merge trata")
+    s.add_argument("--revisa", action="append", metavar="REPO#N", help="a PR que este worker revisa; repita para cada uma. Obrigatório em review: as PRs citadas no texto não contam")
     s.add_argument("--outra-revisao-do-dono", help="só o dono libera uma segunda revisão independente da mesma PR: as palavras dele, entre aspas; o chief nunca usa por conta própria")
     s.add_argument("--model", help="override: an on_request name (e.g. fable) or provider/id:thinking")
     s.add_argument("--request", help="what the worker must do, in the owner's own words")
@@ -973,6 +980,8 @@ def main():
     s = sub.add_parser("tell", help="send a message to a worker as a prompt, mid-run included; `tell chief` goes to the chief's inbox")
     s.add_argument("name")
     s.add_argument("message")
+    s.add_argument("--revisa", action="append", metavar="REPO#N", help="soma esta PR à revisão do worker; repita para cada uma. Sem isto, um texto que parece pedido de revisão só gera um aviso")
+    s.add_argument("--outra-revisao-do-dono", help="com --revisa: libera uma nova rodada de um revisor que já entregou o relatório: as palavras do dono, entre aspas")
     s.set_defaults(fn=cmd_tell)
     s = sub.add_parser("read", help="a worker's recent terminal output")
     s.add_argument("name")
