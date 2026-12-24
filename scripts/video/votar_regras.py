@@ -6,6 +6,8 @@ OPCAO = "data-voto-opcao"
 AVANCAR = "data-voto-avancar"
 CONCLUIR = "data-voto-concluir"
 RESUMO = "data-voto-resumo"
+CELULAR_PX = 390
+FOLGA_PX = 8
 DOC = "docs/pagina-de-voto.md"
 
 
@@ -92,6 +94,18 @@ def conferir_resumo(visivel, texto, votos):
             f"escreva na linha de cada item o valor do {OPCAO} votado; se o voto não avançou o item, o clique não valeu",
         )]
     return []
+
+
+def faltas_no_celular(sobra, culpado, erros):
+    faltas = []
+    if sobra > FOLGA_PX:
+        faltas.append(reprovar(
+            f"no celular ({CELULAR_PX} px) a página sobra {sobra} px para o lado{f' (o que vai mais à direita: {culpado})' if culpado else ''}",
+            "deixe a tabela ou o bloco largo rolar dentro dele (overflow-x: auto) ou quebrar a linha",
+        ))
+    if erros:
+        faltas.append(reprovar(f"no celular ({CELULAR_PX} px) o código da página deu erro ao abrir: {erros[0]}", "abra a página com o console aberto e corrija o erro"))
+    return faltas
 
 
 def resumo_antes_do_fim(alvo):

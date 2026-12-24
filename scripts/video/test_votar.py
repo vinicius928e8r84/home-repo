@@ -68,7 +68,7 @@ class PaginasDeTeste(unittest.TestCase):
     def test_fixtures_cobrem_todos_os_defeitos(self):
         self.assertEqual(set(votar_mutantes.FIXTURES), set(votar_mutantes.DEFEITOS))
         self.assertEqual(len(votar_mutantes.FIXTURES), 4)
-        self.assertEqual(sum(len(d) for d in votar_mutantes.DEFEITOS.values()), 8)
+        self.assertEqual(sum(len(d) for d in votar_mutantes.DEFEITOS.values()), 10)
 
 
 class Navegador(unittest.TestCase):
@@ -196,13 +196,13 @@ class Comando(unittest.TestCase):
             self.assertEqual(paginas[f"{nome}.html"], texto)
             for indice, trocas in enumerate(votar_mutantes.DEFEITOS[nome].values()):
                 self.assertEqual(paginas[f"{nome}-mutante{indice}.html"], votar_mutantes.mutante(texto, trocas))
-        self.assertEqual(saida.count("ok "), 12)
+        self.assertEqual(saida.count("ok "), 14)
         self.assertIn("autoteste: tudo certo", saida)
 
     def test_autoteste_reprova_se_o_defeito_passar(self):
         codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo, **_: resultado())
         self.assertEqual(codigo, 1)
-        self.assertEqual(saida.count("ERRO"), 8)
+        self.assertEqual(saida.count("ERRO"), 10)
 
     def test_autoteste_reprova_se_a_pagina_boa_reprovar(self):
         codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo, **_: resultado(["x"]))

@@ -12,10 +12,12 @@ DEFEITOS = {
         ),
     },
     "audio": {
+        "bloco mais largo que o celular": (('<main id="julgar">', '<main id="julgar"><div style="width:600px">tabela</div>'),),
         "resumo escondido": (("final.hidden = false;", "final.hidden = true;"),),
         "voto trocado no resumo": (("${id}: ${votos[id]}", "${id}: a"),),
     },
     "unico": {
+        "erro de código ao abrir": (("</script></html>", "</script><script>naoExiste();</script></html>"),),
         "resumo nunca escrito": (("document.getElementById('estado').textContent = ", "void "),),
     },
     "roteiro": {

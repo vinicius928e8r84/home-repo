@@ -189,5 +189,17 @@ class Percorrer(unittest.TestCase):
         self.assertIn("coberto", resultado["problemas"][0])
 
 
+class NoCelular(unittest.TestCase):
+    def test_mutante_sobra_lateral_reprova_e_diz_o_elemento(self):
+        self.assertIn("table.dados", regras.faltas_no_celular(185, "table.dados", [])[0])
+
+    def test_folga_pequena_passa(self):
+        self.assertEqual(regras.faltas_no_celular(regras.FOLGA_PX, "p", []), [])
+        self.assertEqual(len(regras.faltas_no_celular(regras.FOLGA_PX + 1, "p", [])), 1)
+
+    def test_mutante_erro_ao_abrir_reprova(self):
+        self.assertIn("x is not defined", regras.faltas_no_celular(0, "", ["x is not defined"])[0])
+
+
 if __name__ == "__main__":
     unittest.main()

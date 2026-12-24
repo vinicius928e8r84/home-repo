@@ -55,6 +55,8 @@ O selo é só o que a página diz: ele não vale por si. Por isso a página de r
 5. O resumo não está vazio e lista todos os itens (um item só conta se aparece inteiro: `c1` não é achado dentro de `c10`).
 6. Cada item recebeu o voto que a trava deu: a linha do item no resumo traz o valor da opção votada nele. Página que para de avançar no meio deixa itens sem o voto, e reprova dizendo quais.
 
+7. No celular: aberta de novo com 390 px de largura, a página não passa mais de 8 px para o lado nem dá erro de código ao abrir. A trava não vota nessa largura.
+
 Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato reprova com a lista do que pôr.
 
 ## O que a trava não prova

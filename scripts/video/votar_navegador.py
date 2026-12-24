@@ -6,7 +6,7 @@ import os
 import threading
 from urllib.parse import quote
 
-from scripts.video.votar_regras import ErroDeClique, ITENS, OPCAO, RESUMO
+from scripts.video.votar_regras import CELULAR_PX, ErroDeClique, ITENS, OPCAO, RESUMO, faltas_no_celular
 
 ESPERA_MS = 3000
 ESPERA_CURTA_MS = 1000
@@ -17,6 +17,12 @@ CHROMIUM = os.path.join("~", ".cache", "ms-playwright", "chromium-*", "chrome-li
 INSTALAR = "/home/factory/video-venv/bin/pip install playwright==1.63.0"
 PRONTAS = "els => els.map(e => e.checkVisibility({ visibilityProperty: true }) && !e.disabled)"
 LER_TEXTO = "e => (typeof e.value === 'string' && e.value) ? e.value : (e.innerText || e.textContent || '')"
+SOBRA = """() => {
+  const largura = document.documentElement.clientWidth, sobra = document.documentElement.scrollWidth - largura;
+  const fora = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > largura + 1);
+  const e = fora.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0];
+  return [sobra, e ? e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].map(c => '.' + c).join('') : ''];
+}"""
 SEM_ESCRITA = ("GET", "HEAD", "OPTIONS")
 
 
@@ -156,6 +162,19 @@ def escrita_permitida(origem):
     return origem.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]"))
 
 
+def no_celular(navegador, url):
+    erros = []
+    contexto = navegador.new_context(viewport={"width": CELULAR_PX, "height": 844})
+    contexto.route("**/*", lambda rota: sem_escrita(rota, []))
+    pagina = contexto.new_page()
+    pagina.on("dialog", lambda dialogo: dialogo.dismiss())
+    pagina.on("pageerror", lambda erro: erros.append(str(erro).splitlines()[0]))
+    pagina.goto(url, wait_until="load", timeout=ESPERA_MS * 5)
+    pagina.wait_for_timeout(ESPERA_CURTA_MS)
+    sobra, culpado = pagina.evaluate(SOBRA)
+    return faltas_no_celular(sobra, culpado, erros)
+
+
 def com_pagina(url, funcao, barrar_escrita=True):
     escritas = []
     executavel = achar_chromium()
@@ -170,6 +189,7 @@ def com_pagina(url, funcao, barrar_escrita=True):
             pagina.on("dialog", lambda dialogo: dialogo.dismiss())
             pagina.goto(url, wait_until="load", timeout=ESPERA_MS * 5)
             resultado = funcao(AlvoPlaywright(pagina))
+            resultado["problemas"] = resultado["problemas"] + no_celular(navegador, url)
         finally:
             navegador.close()
     resultado["escritas_barradas"] = escritas
