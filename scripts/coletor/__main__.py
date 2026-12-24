@@ -228,24 +228,27 @@ def _avisar_o_chief(falhas):
     subprocess.run([sys.executable, str(CREW), "tell", "chief", texto], check=False, timeout=60)
 
 
+def _audios(opcoes):
+    falhou = (opcoes.audios or opcoes.rotina) and not _transcrever_sem_derrubar(opcoes.pasta)
+    if opcoes.apagar_audio:
+        print(f"audios: {audio.apagar(opcoes.pasta)} já transcritos, apagados")
+    return ["audios"] if falhou else []
+
+
 def rodar(opcoes):
     pasta, hoje = opcoes.pasta, date.today()
     if opcoes.limpar:
         limpar(pasta)
     if opcoes.liberar_x:
         liberar_x(pasta)
-    falhas = coletar(pasta, opcoes.desde)
-    if (opcoes.audios or opcoes.rotina) and not _transcrever_sem_derrubar(pasta):
-        falhas.append("audios")
-    if opcoes.apagar_audio:
-        print(f"audios: {audio.apagar(pasta)} já transcritos, apagados")
+    falhas = coletar(pasta, opcoes.desde) + _audios(opcoes)
     lista_certa, passam, retidos = montar(pasta)
     if not lista_certa:
         falhas.append("conversas.txt")
     if opcoes.apagar_exportacao:
         print(f"whatsapp: {whatsapp_entrada.apagar_guardadas(pasta)} exportações já guardadas, apagadas")
     if opcoes.rotina:
-        novos, fora = saida.escrever(pasta, hoje, passam, retidos, falhas)
+        novos, fora = saida.escrever(pasta, hoje, (passam, retidos), falhas)
         print(f"saida: {novos} itens novos em {saida.arquivo(pasta, hoje)}, {fora} deixados de fora na dúvida")
         if falhas:
             _avisar_o_chief(falhas)

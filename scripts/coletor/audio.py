@@ -70,13 +70,17 @@ def transcrever(pasta, motor, lote=LOTE):
     return feitos, falhas, False
 
 
+def _copiar(origem, destino, fora):
+    with zipfile.ZipFile(origem) as velho, zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as pacote:
+        for item in velho.infolist():
+            if item.filename not in fora:
+                pacote.writestr(item, velho.read(item))
+
+
 def _sem_os_membros(pasta, caminho, membros):
     novo = pasta / ".pacote.novo"
-    with zipfile.ZipFile(caminho) as velho, open(novo, "wb", opener=lambda nome, modos: os.open(nome, modos, 0o600)) as arquivo:
-        with zipfile.ZipFile(arquivo, "w", zipfile.ZIP_DEFLATED) as pacote:
-            for item in velho.infolist():
-                if item.filename not in membros:
-                    pacote.writestr(item, velho.read(item))
+    with open(novo, "wb", opener=lambda nome, modos: os.open(nome, modos, 0o600)) as arquivo:
+        _copiar(caminho, arquivo, membros)
     os.replace(novo, caminho)
 
 

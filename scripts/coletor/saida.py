@@ -70,7 +70,8 @@ def revisar(pasta, passam):
             _gravar(caminho, {**conteudo, "itens": itens})
 
 
-def escrever(pasta, hoje, passam, retidos, falhas):
+def escrever(pasta, hoje, separados, falhas):
+    passam, retidos = separados
     entregues = {item["id"] for _, conteudo in _anteriores(pasta) for item in conteudo["itens"]}
     desde = f"{hoje - JANELA}"
     itens = [item for chave, item in passam.items() if chave not in entregues and item["dia"] >= desde]
