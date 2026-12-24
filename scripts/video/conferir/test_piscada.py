@@ -1,3 +1,5 @@
+import contextlib
+import itertools
 import json
 import os
 import shutil
@@ -13,7 +15,7 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     import numpy as np
 
-    from scripts.video.conferir import piscada
+    from scripts.video.conferir import medicao, piscada
     from scripts.video.conferir.base import ErroDeConferencia, Relatorio
     from scripts.video.conferir.test_uso import rodar
 
@@ -42,10 +44,35 @@ class Piscadas(unittest.TestCase):
         self.assertEqual(piscada.piscadas([]), [])
 
     def test_o_achado_e_aviso_com_o_tempo_e_nunca_reprova(self):
-        c = SimpleNamespace(video="v.mp4", rel=Relatorio())
-        with mock.patch.object(piscada, "ler_quadros", return_value=video_com([90])):
+        (item,) = self.conferir(video_com([90]), piscada.Limite(60, 60))
+        self.assertEqual((item["estado"], item["detalhes"]), ("aviso", ["00:00.67: a tela muda por 1 quadro e volta"]))
+
+    def conferir(self, quadros, limite, cpu=0.0):
+        c = SimpleNamespace(video="v.mp4", rel=Relatorio(), duracao=lambda: 100.0)
+        gasto = itertools.count(0, cpu)
+        with mock.patch.object(piscada, "abrir", return_value=contextlib.nullcontext(iter(quadros))), mock.patch.object(piscada, "limite_do", return_value=limite), \
+                mock.patch.object(piscada, "gasto_do", side_effect=lambda *_: next(gasto)):
             piscada.conferir_piscada(c)
-        self.assertEqual([(i["estado"], i["detalhes"]) for i in c.rel.itens], [("aviso", ["00:00.67: a tela muda por 1 quadro e volta"])])
+        return c.rel.itens
+
+    def test_mutante_parada_no_limite_diz_ate_onde_leu_e_guarda_o_que_achou(self):
+        (item,) = self.conferir(video_com([90], depois=600), piscada.Limite(4, 60), cpu=1.0)
+        self.assertEqual(item["estado"], "aviso")
+        self.assertRegex(item["texto"], r"leu só até 00:04\.00 de 01:40\.00")
+        self.assertEqual(item["detalhes"], ["00:00.67: a tela muda por 1 quadro e volta"])
+
+    def test_mutante_parada_sem_achado_nao_parece_limpa(self):
+        for limite in (piscada.Limite(4, 60), piscada.Limite(60, 0)):
+            (item,) = self.conferir(video_com([50] * 600), limite, cpu=1.0)
+            self.assertEqual(item["estado"], "sem medida")
+            self.assertIn("leu só até", item["texto"])
+
+    def test_mutante_limite_cresce_com_a_duracao_do_video(self):
+        curto, longo = piscada.limite_do(60), piscada.limite_do(1800)
+        self.assertEqual(curto.cpu_s, medicao.carregar()["checagens"]["piscada.conferir_piscada"]["cpu_s"])
+        self.assertGreater(piscada.limite_do(955).cpu_s, 253 * 1.2)
+        self.assertGreater(longo.cpu_s, 1.8 * piscada.limite_do(955).cpu_s)
+        self.assertGreater(longo.relogio_s, curto.relogio_s)
 
 
 @exige_numpy
@@ -79,7 +106,18 @@ class NoRascunho(unittest.TestCase):
         ruim = Path(self.video).with_name("ruim.mp4")
         ruim.write_bytes(b"x")
         with self.assertRaises(ErroDeConferencia):
-            list(piscada.ler_quadros(ruim))
+            with piscada.abrir(ruim) as quadros:
+                list(quadros)
+
+    def test_mutante_parar_no_meio_nao_vira_erro_nem_deixa_ffmpeg_vivo(self):
+        with piscada.abrir(self.video) as quadros:
+            next(quadros)
+        self.assertIsNotNone(quadros.processo.poll())
+        with mock.patch.object(piscada, "limite_do", return_value=piscada.Limite(0, 60)):
+            c = SimpleNamespace(video=self.video, rel=Relatorio(), duracao=lambda: 2.0)
+            piscada.conferir_piscada(c)
+        (item,) = c.rel.itens
+        self.assertIn("leu só até", item["texto"])
 
 
 if __name__ == "__main__":
