@@ -37,5 +37,5 @@ def verificar(ctx):
             continue
         for linha, nome, linhas in funcoes_longas(texto, config["linhas_maximas"]):
             detalhe = f"{nome}: {linhas} linhas, acima do teto de {config['linhas_maximas']}"
-            achados.append(Achado(ID, entrada.caminho, detalhe, linha))
+            achados.append(Achado(ID, entrada.caminho, detalhe, linha, linhas, f"{entrada.caminho}:{nome}"))
     return achados
