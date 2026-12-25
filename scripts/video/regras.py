@@ -12,7 +12,7 @@ PREFIXO = "test_mutante_"
 LETRAS_DO_MOTIVO = 40
 CAMPOS = ("id", "frase", "data", "fonte")
 ETAPAS = ("roteiro", "prosodia", "treino", "teleprompter", "mapa-tldraw", "processo", "edicao")
-LINHA_DE_TRAVA = re.compile(r"^\| `([a-z0-9-]+)` \(#\d+[^|]*\|(.*)\|\s*$", re.M)
+LINHA_DE_TRAVA = re.compile(r"^\| `([a-z0-9-]+)` \((?:#\d+|experimental\b)[^|]*\|(.*)\|\s*$", re.M)
 LETRAS_DA_LINHA = 20
 
 
