@@ -17,14 +17,10 @@ def decidir(evento, rotulo, rotulo_agente, permissao):
 
 def proibidos(bruto):
     campos = bruto.split("\0")
-    ruins = []
-    for cabecalho, caminho in zip(campos[::2], campos[1::2], strict=False):
-        antes, depois = cabecalho.lstrip(":").split(" ")[:2]
-        minusculo = caminho.lower()
-        if (MODOS_DE_LIGACAO[0] in (antes, depois) or MODOS_DE_LIGACAO[1] in (antes, depois) or ".." in caminho.split("/")
-                or minusculo.startswith(tuple(p.lower() for p in PROTEGIDOS)) or minusculo.rsplit("/", 1)[-1] in NOMES):
-            ruins.append(caminho)
-    return ruins
+    protegidos = tuple(p.lower() for p in PROTEGIDOS)
+    return [caminho for cabecalho, caminho in zip(campos[::2], campos[1::2], strict=False)
+            if set(cabecalho.lstrip(":").split(" ")[:2]) & set(MODOS_DE_LIGACAO) or ".." in caminho.split("/")
+            or caminho.lower().startswith(protegidos) or caminho.lower().rsplit("/", 1)[-1] in NOMES]
 
 
 def permissao_de(repo, usuario):
@@ -36,7 +32,6 @@ def permissao_de(repo, usuario):
 def liberar(ambiente):
     permissao = permissao_de(ambiente["REPO"], ambiente["SENDER"])
     tipo = decidir(ambiente["EVENTO"], ambiente["ROTULO"], ambiente["ROTULO_AGENTE"], permissao)
-    print(f"tipo={tipo!r} permissão={permissao!r}")
     with open(ambiente["GITHUB_OUTPUT"], "a", encoding="utf-8") as saida:
         saida.write(f"tipo={tipo}\n")
     return 0

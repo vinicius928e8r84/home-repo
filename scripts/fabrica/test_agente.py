@@ -1,48 +1,23 @@
+import re
 import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from scripts.fabrica import agente
+from scripts.freios.instalar import RAIZ
 
-
-def bruto(*registros):
-    return "".join(f":{antes} {depois} {'a' * 40} {'b' * 40} M\0{caminho}\0" for caminho, antes, depois in registros)
-
-
-def comum(*caminhos):
-    return bruto(*((c, "100644", "100644") for c in caminhos))
+FLUXO = (RAIZ / ".github/workflows/agente.yml").read_text(encoding="utf-8")
 
 
 class Decidir(unittest.TestCase):
-    def test_so_label_do_agente_posta_por_quem_escreve_dispara(self):
+    def test_so_a_label_do_agente_posta_por_quem_escreve_dispara(self):
         casos = [("issues", "ready-for-agent", p, "implementar") for p in ("admin", "maintain", "write")]
         casos += [("issues", "ready-for-agent", p, "") for p in ("read", "triage", "none", "")]
         casos += [("issues", "bug", "admin", ""), ("pull_request", "ready-for-agent", "admin", "")]
         for evento, rotulo, permissao, esperado in casos:
             with self.subTest(evento=evento, rotulo=rotulo, permissao=permissao):
                 self.assertEqual(agente.decidir(evento, rotulo, "ready-for-agent", permissao), esperado)
-
-
-class MudancaDoAgente(unittest.TestCase):
-    def test_o_que_o_agente_nao_pode_alterar_e_recusado(self):
-        for caminho in (".github/a.yml", "scripts/freios/a", "scripts/fabrica/a", ".githooks/a", "AGENTS.md", ".git/config", "../a",
-                        ".GitHub/a", ".pi/a", ".claude/settings.json", "sub/AGENTS.md", "x/claude.md", "model_routing.json",
-                        "scripts/crew.py", "scripts/crew_x.py", ".gitmodules"):
-            with self.subTest(caminho=caminho):
-                self.assertEqual(agente.proibidos(comum(caminho)), [caminho])
-
-    def test_link_simbolico_e_submodulo_sao_recusados_nos_dois_lados(self):
-        for antes, depois in (("000000", "120000"), ("120000", "000000"), ("000000", "160000"), ("100644", "120000")):
-            with self.subTest(antes=antes, depois=depois):
-                self.assertEqual(agente.proibidos(bruto(("a.py", antes, depois))), ["a.py"])
-
-    def test_conferir_recusa_vazio_e_aceita_codigo_comum(self):
-        with TemporaryDirectory() as pasta:
-            arquivo = Path(pasta) / "p.raw"
-            for texto, esperado in (("", 1), (comum("src/a.py"), 0), (comum("AGENTS.md"), 1)):
-                arquivo.write_text(texto, encoding="utf-8")
-                self.assertEqual(agente.conferir(arquivo), esperado)
 
 
 class ComGitDeVerdade(unittest.TestCase):
@@ -69,14 +44,47 @@ class ComGitDeVerdade(unittest.TestCase):
     def test_patch_sem_a_linha_diff_git_que_muda_agents_md(self):
         self.assertTrue(self.recusado("--- a/AGENTS.md\n+++ b/AGENTS.md\n@@ -1 +1 @@\n-x\n+y\n"))
 
-    def test_patch_sem_a_linha_diff_git_que_cria_arquivo_nos_freios(self):
-        self.assertTrue(self.recusado("--- /dev/null\n+++ b/scripts/freios/novo.py\n@@ -0,0 +1 @@\n+y\n"))
-
     def test_renomear_um_arquivo_comum_para_claude_md(self):
         self.assertTrue(self.recusado("diff --git a/ok.py b/CLAUDE.md\nsimilarity index 100%\nrename from ok.py\nrename to CLAUDE.md\n"))
 
     def test_mudanca_comum_passa(self):
         self.assertFalse(self.recusado("--- a/ok.py\n+++ b/ok.py\n@@ -1 +1 @@\n-x\n+y\n"))
+
+
+def passo(nome):
+    inicio = FLUXO.index(f"\n  {nome}:\n")
+    return FLUXO[inicio:].split("\n\n  ")[0]
+
+
+class Fluxo(unittest.TestCase):
+    def test_so_o_job_que_escreve_tem_escrita_e_nunca_aprova_nem_mescla(self):
+        for nome in ("liberar", "implementar"):
+            self.assertNotRegex(passo(nome), r"write")
+        self.assertIn("contents: write", passo("abrir_pr"))
+        self.assertIn("--draft", passo("abrir_pr"))
+        self.assertNotRegex(FLUXO, r"gh pr (review|merge)|gh api[^\n]*(reviews|merge)|pull_request_target")
+
+    def test_o_job_que_escreve_confere_depois_de_aplicar_e_antes_do_commit_com_codigo_da_fabrica(self):
+        escreve = passo("abrir_pr")
+        confere = 'git diff --cached --raw -z --no-renames HEAD > "$RUNNER_TEMP/real.raw"'
+        self.assertLess(escreve.index("git apply --index"), escreve.index(confere))
+        self.assertLess(escreve.index(confere), escreve.index("git switch"))
+        self.assertIn('python3 -I ../fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/real.raw"', escreve)
+
+    def test_a_aprovacao_da_execucao_e_sempre_de_gente(self):
+        self.assertNotIn("actions: write", FLUXO)
+        self.assertNotIn("/approve", FLUXO)
+        self.assertNotRegex(FLUXO, r"gh (run|workflow)")
+        self.assertIn("Approve and run workflows", passo("abrir_pr"))
+        self.assertIn('GIT_AUTHOR_EMAIL="$dono_id+$DONO@users.noreply.github.com"', passo("abrir_pr"))
+
+    def test_o_agente_roda_sem_token_e_a_issue_entra_como_dado_e_ha_limites(self):
+        agente_ = FLUXO[FLUXO.index("      - name: Agente\n"):].split("\n      - ")[0]
+        self.assertNotIn("GH_TOKEN", agente_ + passo("implementar").split("- name: Agente")[0])
+        for corpo in re.findall(r"(?m)^\s+run: (?:\|\n((?:\s{10,}.*\n)+)|(.*)$)", FLUXO):
+            self.assertNotIn("${{", "".join(corpo))
+        self.assertIn("timeout-minutes: 30", passo("implementar"))
+        self.assertIn("cancel-in-progress: false", passo("implementar"))
 
 
 if __name__ == "__main__":

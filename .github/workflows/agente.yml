@@ -94,7 +94,6 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-      actions: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -136,12 +135,6 @@ jobs:
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin "$ramo"
-          printf 'Feita por um agente a partir da issue #%s (%s).\n\nA issue foi tratada como dado, o agente rodou sem token de escrita e a mudança passou pela conferência das travas. O merge é de gente.\n\nCloses #%s\n' "$NUMERO" "$EXECUCAO" "$NUMERO" > "$RUNNER_TEMP/corpo.md"
+          printf 'Feita por um agente a partir da issue #%s (%s).\n\nA issue foi tratada como dado, o agente rodou sem token de escrita e a mudança passou pela conferência das travas. As verificações da Fábrica só rodam depois de um clique de gente em Approve and run workflows. O merge é de gente.\n\nCloses #%s\n' "$NUMERO" "$EXECUCAO" "$NUMERO" > "$RUNNER_TEMP/corpo.md"
           url="$(gh pr create --base "$BASE" --head "$ramo" --title "Agente: $TITULO" --body-file "$RUNNER_TEMP/corpo.md" --draft)"
-          for _ in $(seq 12); do
-            id="$(gh run list --repo "$REPO" --branch "$ramo" --event pull_request --status action_required --json databaseId --jq '.[0].databaseId // empty')"
-            [ -n "$id" ] && break
-            sleep 5
-          done
-          [ -n "$id" ] && gh api -X POST "repos/$REPO/actions/runs/$id/approve"
           gh issue comment "$NUMERO" --body "O agente abriu $url"
