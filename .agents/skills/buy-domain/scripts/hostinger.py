@@ -83,22 +83,27 @@ def no_portfolio(dominio):
     return any(d.get("domain") == dominio for d in ler("/api/domains/v1/portfolio"))
 
 
-def assinatura(dominio):
-    for d in ler("/api/billing/v1/subscriptions"):
-        if dominio in d.get("name", ""):
-            return d
-    return None
+def assinatura_de_nome_igual(dominio):
+    iguais = [d.get("id") for d in ler("/api/billing/v1/subscriptions") if str(d.get("name")).lower() == dominio]
+    return iguais[0] if len(iguais) == 1 else None
 
 
-def ajustar(dominio, assinatura_id):
+def renovacao(assinatura_id):
+    return next((d.get("is_auto_renewed") for d in ler("/api/billing/v1/subscriptions") if d.get("id") == assinatura_id), None)
+
+
+def ajustar(dominio, assinatura_id=None):
+    assinatura_id = assinatura_id or assinatura_guardada(dominio) or assinatura_de_nome_igual(dominio)
     if assinatura_id:
         chamar("DELETE", "/api/billing/v1/subscriptions/%s/auto-renewal/disable" % assinatura_id)
     chamar("PUT", "/api/domains/v1/portfolio/%s/privacy-protection" % dominio)
     ficha = ler("/api/domains/v1/portfolio/" + dominio)
-    sub = assinatura(dominio)
     print("privacy: %s" % ficha.get("is_privacy_protected"))
-    print("auto-renewal: %s" % (sub or {}).get("is_auto_renewed"))
-    if ficha.get("is_privacy_protected") is not True or (sub or {}).get("is_auto_renewed") is not False:
+    if not assinatura_id:
+        parar(7, "cannot tell which subscription belongs to %s, so no subscription was changed: turn its auto-renewal off in hPanel (the domain itself is bought)" % dominio)
+    renova = renovacao(assinatura_id)
+    print("auto-renewal: %s" % renova)
+    if ficha.get("is_privacy_protected") is not True or renova is not False:
         parar(7, "privacy must be on and auto-renewal off; fix it in hPanel (the domain itself is bought)")
 
 
@@ -145,6 +150,26 @@ def travar(dominio, preco):
         parar(7, "cannot record the purchase in %s (%s): nothing was sent" % (TRAVAS, type(erro).__name__))
 
 
+def guardar_assinatura(dominio, assinatura_id):
+    caminho = arquivo_da_trava(dominio)
+    try:
+        with open(caminho + ".novo", "w") as arquivo:
+            json.dump({"domain": dominio, "subscription_id": assinatura_id}, arquivo)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        os.replace(caminho + ".novo", caminho)
+    except OSError as erro:
+        print("warning: subscription %s not saved in %s (%s)" % (assinatura_id, caminho, type(erro).__name__))
+
+
+def assinatura_guardada(dominio):
+    try:
+        with open(arquivo_da_trava(dominio)) as arquivo:
+            return json.load(arquivo).get("subscription_id")
+    except (OSError, ValueError):
+        return None
+
+
 def nada_foi_comprado(dominio, motivo):
     with contextlib.suppress(OSError):
         os.unlink(arquivo_da_trava(dominio))
@@ -161,6 +186,8 @@ def enviar_compra(dominio, preco):
         parar(7, "purchase was sent and the answer was lost (%s): NEVER repeat; run: hostinger.py status %s" % (type(erro).__name__, dominio))
     if estado in RECUSAS_CERTAS:
         nada_foi_comprado(dominio, "Hostinger refused the purchase (HTTP %s)" % estado)
+    if isinstance(pedido, dict) and pedido.get("subscription_id"):
+        guardar_assinatura(dominio, pedido["subscription_id"])
     if estado != 200 or not isinstance(pedido, dict):
         parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
     if pedido.get("status") != "completed":
@@ -172,7 +199,7 @@ def enviar_compra(dominio, preco):
 def comprar(dominio, confirmado):
     if no_portfolio(dominio):
         print("already in the portfolio, no purchase")
-        return ajustar(dominio, (assinatura(dominio) or {}).get("id"))
+        return ajustar(dominio)
     if os.path.lexists(arquivo_da_trava(dominio)):
         recusar_repeticao(dominio)
     sufixo = dominio.split(".", 1)[1]
@@ -214,7 +241,7 @@ def main(a):
         apontar(dominio, a[2])
     elif a[0] == "status":
         print(json.dumps(next((d for d in ler("/api/domains/v1/portfolio") if d.get("domain") == dominio), None)))
-        ajustar(dominio, (assinatura(dominio) or {}).get("id"))
+        ajustar(dominio)
     else:
         sys.exit(USO)
 
