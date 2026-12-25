@@ -314,6 +314,37 @@ class RespostaCujoRetornoSePerde(Repasse):
         self.watch()
         self.assertEqual(len(self.eventos_na_vps("decision_answered")), 1)
 
+    def responder_com_o_pacote_no_meio(self, texto):
+        perder = self.entregar_e_perder_o_retorno
+        def com_o_pacote(comando, **kwargs):
+            try:
+                return perder(comando, **kwargs)
+            finally:
+                chegou = dict(kind="decision_answered", id=self.local, answer=texto)
+                self.crew.module("crew_resposta").fechar_respondidas("pc", [chegou], [])
+        with mock.patch.object(self, "entregar_e_perder_o_retorno", com_o_pacote):
+            return self.responder(texto)
+
+    def test_pacote_do_pc_durante_o_envio_fecha_mesmo_sem_retorno(self):
+        with self.assertRaises(self.crew.Fail):
+            self.responder_com_o_pacote_no_meio("postgres")
+        self.assertEqual(self.na_lista(), ("answered", "postgres"))
+        self.assertEqual(len(self.eventos_na_vps("decision_answered")), 1)
+
+    def test_pacote_do_pc_durante_o_envio_com_retorno_avisa_uma_vez(self):
+        self.retorno_chega = True
+        self.assertTrue(self.responder_com_o_pacote_no_meio("postgres")["ok"])
+        self.assertEqual(self.na_lista(), ("answered", "postgres"))
+        self.assertEqual(len(self.eventos_na_vps("decision_answered")), 1)
+
+    def test_retorno_perdido_duas_vezes_o_pacote_do_pc_fecha(self):
+        for _ in range(2):
+            with self.assertRaises(self.crew.Fail):
+                self.responder("postgres")
+        self.watch(rounds=2)
+        self.assertEqual(self.na_lista(), ("answered", "postgres"))
+        self.assertEqual(len(self.eventos_na_vps("decision_answered")), 1)
+
     def test_resposta_diferente_nao_apaga_a_que_o_pc_ja_recebeu(self):
         with self.assertRaises(self.crew.Fail):
             self.responder("postgres")

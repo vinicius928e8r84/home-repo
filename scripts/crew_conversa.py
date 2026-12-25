@@ -165,8 +165,9 @@ def responder_e_levar(ident, texto, levar):
     except (Fail, OSError, KeyError, ValueError):
         reabrir(feito)
         raise
-    crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="voltou" if nao_chegou(volta) else "feita")
-    crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
+    gravou = crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="voltou" if nao_chegou(volta) else "feita")
+    if gravou or crew.decisions()[ident].get("answer") != texto:
+        crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
     return entry, volta, False
 
 

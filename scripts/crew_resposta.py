@@ -2,10 +2,10 @@ Fail = None
 crew = None
 
 
-def fechar(id_na_vps, resposta, no_lugar_de=None):
+def fechar(id_na_vps, resposta):
     with crew.module("crew_fila").trancar(crew.DECISIONS, "answer", "a lista de perguntas está trancada"):
         entrada = crew.decisions().get(id_na_vps, {})
-        em_curso = entrada.get("entrega") == "indo" and entrada.get("answer") == no_lugar_de
+        em_curso = entrada.get("entrega") == "indo" and entrada.get("via") != "pagina"
         if entrada.get("status") != "open" and not em_curso:
             return
         decisoes = crew.module("crew_decisoes")
@@ -31,6 +31,6 @@ def levar(maquina, id_na_vps, local, texto):
             raise
         recebida = recebida.removesuffix(" (delivery did not finish: repeat the same answer)")
         if recebida != texto:
-            fechar(id_na_vps, recebida, texto)
+            fechar(id_na_vps, recebida)
             raise
         return dict(ok=True, maquina=maquina, note="o %s já tinha recebido esta resposta" % maquina)
