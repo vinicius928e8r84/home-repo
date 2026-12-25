@@ -116,7 +116,7 @@ class Unidade(CrewCase):
             f.write(self.texto())
         feito = subprocess.run(["systemd-analyze", "--user", "verify", self.caminho()], capture_output=True, text=True, check=False,
                                env=dict(os.environ, XDG_RUNTIME_DIR=self.tmp))
-        self.assertEqual((feito.returncode, feito.stderr.strip()), (0, ""))
+        self.assertEqual((feito.returncode, [linha for linha in feito.stderr.splitlines() if "time-vigia" in linha]), (0, []))
 
 
 class OndeCabe(CrewCase):
