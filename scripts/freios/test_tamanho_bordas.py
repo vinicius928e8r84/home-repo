@@ -30,6 +30,10 @@ class TesteDasBordasDoTamanho(unittest.TestCase):
         chaves = [a.grupo or a.arquivo for a in achados]
         self.assertEqual(chaves, ["a.py", "a.py#linhas", "b.py", "b.py#linhas"])
 
+    def test_binario_nao_esconde_os_arquivos_seguintes(self):
+        achados = self.verificar({"a.png": b"\x89PNG\0\xff", "b.py": MIL_E_UMA})
+        self.assertEqual([a.arquivo for a in achados], ["b.py"])
+
 
 if __name__ == "__main__":
     unittest.main()
