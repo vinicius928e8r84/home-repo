@@ -121,6 +121,13 @@ class ExtensaoDeAviso(unittest.TestCase):
         dados = self.entregar("crew-aviso.ts", ["comum", "[mesa] dono"], respondidas=-1)
         self.assertEqual([m["content"] for m, _ in dados["sent"]], ["[mesa] dono", "comum"])
 
+    def test_dono_entra_no_passo_seguinte_e_o_urgente_do_time_espera_a_volta(self):
+        dono = self.entregar("crew-aviso.ts", ["comum", "[mesa] dono"], respondidas=-1)["sent"][0]
+        self.assertEqual((dono[0]["content"], dono[1]), ("[mesa] dono", dict(deliverAs="steer", triggerTurn=True)))
+        urgente = '[time] aviso automático: [{"worker":"w","kind":"gone","texto":"fechou"}]'
+        time = self.entregar("crew-aviso.ts", ["comum", urgente], respondidas=-1)["sent"][0]
+        self.assertEqual((time[0]["content"], time[1]["deliverAs"]), ("[time] aviso automático: fechou", "followUp"))
+
     def test_queda_na_conferencia(self):
         linha = '[time] aviso automático: [{"worker":"w","kind":"handoff","texto":"antigo"}]'
         interrompido = self.entregar("crew-aviso.ts", [linha], volta="voltei", cenario="crash")
