@@ -48,6 +48,11 @@ class Rodada:
     def ligado(self, nome):
         return (self.pasta / f"LIGADO-{nome}").exists()
 
+    def desligado(self, nome):
+        if (self.pasta / "PARAR").exists():
+            return "botão de parar"
+        return "" if self.ligado(nome) else f"LIGADO-{nome} foi apagado"
+
     def gravar(self):
         fila.gravar(self.estado, self.pasta)
 
@@ -163,8 +168,9 @@ class Rodada:
     def mandar(self, post, caminho, anexo):
         post["estado"] = "enviando"
         for indice in range(len(post["enviados"]), len(post["partes"])):
-            if (self.pasta / "PARAR").exists():
-                return _parou(post, "parado", "botão de parar")
+            motivo = self.desligado(caminho.nome)
+            if motivo:
+                return _parou(post, "parado", motivo)
             parte, junto = post["partes"][indice], (self.midia or anexo) if indice == 0 else None
             anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
             if caminho.nome == "api":

@@ -83,6 +83,8 @@ class Site:
                 self._conferir(pagina, parte, anexo, resposta_a)
                 if (self.pasta / "PARAR").exists():
                     raise NaoPublicou("botão de parar")
+                if not (self.pasta / LIGADO).exists():
+                    raise NaoPublicou(f"{LIGADO} foi apagado")
                 clicou = True
                 pagina.click(ENVIAR, timeout=PRAZO_DO_CLIQUE_MS)
                 return self._confirmar(pagina, resposta_a)
