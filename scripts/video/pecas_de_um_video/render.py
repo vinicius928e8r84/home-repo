@@ -29,18 +29,19 @@ def _ffmpeg(argumentos, **extra):
     return r
 
 
-def gravar(video, janela, caixa, ass, kbps, destino):
-    inicio, fim = janela
+def gravar(video, destino, corte):
+    inicio, fim = corte["janela"]
+    caixa, kbps = corte["caixa"], corte["kbps"]
     duracao = fim - inicio
     with tempfile.TemporaryDirectory(prefix="pecas-") as pasta:
-        (Path(pasta) / "l.ass").write_text(ass, encoding="utf-8")
+        (Path(pasta) / "l.ass").write_text(corte["ass"], encoding="utf-8")
         (Path(pasta) / "fontes").symlink_to(FONTES, target_is_directory=True)
         imagem = (f"fps={QUADROS_POR_SEGUNDO},crop={caixa['w']}:{caixa['h']}:{caixa['x']}:{caixa['y']},"
                   f"scale={LARGURA}:{ALTURA}:flags=lanczos,setsar=1,ass=l.ass:fontsdir=fontes,format=yuv420p")
         som = f"loudnorm=I={VOLUME_LUFS}:TP=-1.5:LRA=11,afade=t=in:d=0.04,afade=t=out:st={duracao - 0.15:.3f}:d=0.15"
         _ffmpeg([
             "-threads", "4", "-ss", f"{inicio:.3f}", "-t", f"{duracao:.3f}", "-i", str(Path(video).resolve()), "-vf", imagem, "-af", som,
-            "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-threads", "4",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "21", "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-threads", "4",
             "-c:a", "aac", "-b:a", f"{SOM_KBPS}k", "-ar", "48000", "-ac", "2", "-map_metadata", "-1", "-movflags", "+faststart", str(Path(destino).resolve()),
         ], cwd=pasta)
 

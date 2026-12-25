@@ -90,9 +90,9 @@ def x(ficha, cortes, f):
 
 
 def linkedin(ficha, cortes, f):
-    lista = "\n".join(f"→ {c['titulo']}: {c['resumo']}" for c in cortes)
+    lista = "\n\n".join(f"→ {c['titulo']}\n{c['resumo']}" for c in cortes)
     return [{"corte": cortes[0]["nome"], "texto": _juntar(
-        ficha.get("gancho") or cortes[0]["titulo"], ficha["resumo"], f["trechos"] + ":\n\n" + lista.replace("\n", "\n\n"), ficha.get("pergunta"),
+        ficha.get("gancho") or cortes[0]["titulo"], ficha["resumo"], f["trechos"] + ":\n\n" + lista, ficha.get("pergunta"),
         f"{f['veja']}: {ficha['link']}", _credito(ficha, f), _etiquetas(ficha, None, 3))}]
 
 

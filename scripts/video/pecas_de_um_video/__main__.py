@@ -86,7 +86,8 @@ def cortar(args, dados, janelas):
         ass, _ = legenda.montar(palavras, inicio, fim, c.get("destaques", []))
         destino = args.saida / "cortes" / f"{c['nome']}.mp4"
         destino.parent.mkdir(parents=True, exist_ok=True)
-        render.gravar(args.video, (inicio, fim), quadro.recorte(sonda["largura"], sonda["altura"], lugar["centro"]), ass, kbps, destino)
+        caixa_do_corte = quadro.recorte(sonda["largura"], sonda["altura"], lugar["centro"])
+        render.gravar(args.video, destino, {"janela": (inicio, fim), "caixa": caixa_do_corte, "ass": ass, "kbps": kbps})
         medida, ruins = render.conferir(destino, escolher.REGRAS)
         caixa = render.lugar_da_legenda(ass, fim - inicio)
         ruins += render.fora_da_area(caixa)
