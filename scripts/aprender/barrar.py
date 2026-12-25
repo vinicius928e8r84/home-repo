@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from scripts.coletor import filtro, segredo
 from scripts.coletor.guarda import momento
+from scripts.coletor.temas import temas_intimos
 
 COLADO = "texto colado"
 AVISO = "aviso automático"
@@ -97,7 +98,7 @@ def _encaminhada(texto):
 
 
 def intimo(texto):
-    return bool(tema_intimo(texto) or filtro.temas_intimos(texto)) or _na_lista("sempre", filtro.dobrar(texto))
+    return bool(tema_intimo(texto) or temas_intimos(texto)) or _na_lista("sempre", filtro.dobrar(texto))
 
 
 def _colado(texto):
@@ -117,8 +118,8 @@ REGRAS = (
     (AVISO, DE_AVISO.match),
     (COLADO, _colado),
     (CODIGO, DE_CODIGO.search),
-    (SEGREDO, _segredo),
     (CONTATO, _contato),
+    (SEGREDO, _segredo),
     (LINK, lambda texto: SO_ANEXO.fullmatch(texto.strip())),
     (INTIMO, intimo),
 )
