@@ -1,3 +1,4 @@
+import importlib.util
 import re
 import unittest
 from pathlib import Path
@@ -55,6 +56,14 @@ class MudancaDoAgente(unittest.TestCase):
 
 
 class Fluxo(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("yaml"), "sem PyYAML")
+    def test_o_fluxo_e_yaml_valido_com_os_tres_jobs_esperados(self):
+        import yaml
+
+        for texto in (FLUXO, CHAMADA):
+            self.assertIn("jobs", yaml.safe_load(texto))
+        self.assertEqual(list(yaml.safe_load(FLUXO)["jobs"]), ["liberar", "implementar", "abrir_pr"])
+
     def test_so_os_passos_separados_escrevem(self):
         for nome in ("liberar", "implementar"):
             self.assertNotRegex(trecho(nome), r"(write|\bsecrets\.GITHUB_TOKEN)")
