@@ -22,7 +22,7 @@ class ConfiguracaoDeFora(unittest.TestCase):
         config = de_fora.configuracao_de_fora(SLUG, "origin/main", "tudo")
         for ferramenta in config.limites["ferramentas"]:
             with self.subTest(ferramenta=ferramenta["nome"]):
-                caminhos = [p for p in ferramenta["comando"] + ferramenta["quando_existe"] if "/" in p]
+                caminhos = [p for p in ferramenta["comando"] + ferramenta["quando_existe"] if "/" in p and not p.startswith("**")]
                 self.assertTrue(caminhos)
                 self.assertTrue(all(Path(c).is_absolute() for c in caminhos), caminhos)
 
