@@ -528,8 +528,8 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
     if head and head != meta.get("base_sha") and has_own_commit(meta):
         merged = subprocess.run(git_argv(meta) + ["merge-base", "--is-ancestor", head, meta["base"]], capture_output=True)
         snap["merged"] = merged.returncode == 0
-    if state == "working" and stall_minutes and seen.get("at"):
-        snap.update(module("crew_alarmes").avaliar(meta, seen, stall_minutes))
+    if state in ("working", "idle") and stall_minutes and seen.get("at"):
+        snap.update(module("crew_alarmes").avaliar(meta, seen, stall_minutes, snap))
     return snap
 
 
@@ -894,7 +894,7 @@ def watch_loop(a, beat, calar):
             if snap["merged"] and not old["merged"]:
                 new.append(emit("merged", name, branch=meta["branch"]))
             if snap["stalled"] and not old["stalled"]:
-                new.append(emit("stalled", name, minutes=a.stall))
+                new.append(emit("stalled", name, **module("crew_alarmes").dados_do_aviso(name, snap, a.stall)))
             if snap["not_pi"] and not old["not_pi"]:
                 new.append(emit("not_pi", name, agent=snap["agent"]))
             if snap["cause"] and snap["cause"] != old["cause"]:

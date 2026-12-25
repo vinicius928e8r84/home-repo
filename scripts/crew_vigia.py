@@ -40,7 +40,6 @@ TIPOS_SEM_PR = {"review", "research", "prova", "prototype"}
 TEXTOS = {
     "gone": "o painel fechou",
     "spawn_failed": "não conseguiu abrir",
-    "stalled": "não progride: a tela e os commits não mudam há tempo demais",
     "never_started": "o painel abriu mas o Pi nunca começou (0 turnos)",
     "merged": "a branch entrou na base",
     "report_written": "escreveu o relatório e não tem PR",
@@ -55,6 +54,9 @@ RESUMO = {
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
 TEXTOS_COM_DADOS = {
+    "stalled": lambda e: "%s: %s" % (e["worker"], "não progride: a tela e os commits não mudam há tempo demais" if not e.get("sem_relatorio") else
+                                     "encerrou a vez há mais de %d min sem relatório, sem PR e sem pergunta aberta; %s" % (
+                                         e["minutes"], "sua última ordem: «%s»" % e["ordem"] if e.get("ordem") else "nenhuma ordem sua depois da abertura")),
     "revisao_auto": lambda e: "%s: %s" % (e["worker"], e["resultado"]),
     "fila_espera": lambda e: "%s: espera na Fila há %d min (%s)" % (e["worker"], e.get("minutos", 0), e.get("motivo")),
     "stopped": lambda e: "%s: parou, causa: %s" % (e["worker"], e.get("cause")),
