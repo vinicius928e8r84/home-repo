@@ -193,6 +193,11 @@ class Ligar(unittest.TestCase):
         self.assertIn("/fabrica.yml@v0\n", ligar.texto_da_chamada("v0"))
         self.assertIn("/fabrica.yml@v1\n", ligar.texto_da_chamada("v1"))
 
+    def test_envio_novo_na_pr_cancela_a_execucao_velha_mas_a_main_nunca(self):
+        chamada = ligar.texto_da_chamada("v0")
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", chamada)
+        self.assertIn("group: fabrica-${{ github.event_name == 'pull_request' && github.ref || github.sha }}", chamada)
+
     def test_os_nomes_protegidos_sao_os_que_os_workflows_produzem(self):
         nome = re.compile(r"(?m)^    name: (.+)$")
         de_quem_chama = nome.findall(ligar.texto_da_chamada("v0"))
