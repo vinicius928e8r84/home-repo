@@ -20,13 +20,19 @@ def ler(pasta):
     return [json.loads(linha) for linha in _texto(pasta).split("\n") if linha.strip()]
 
 
-def repetido(pasta, agora, chaves, peca):
+def _recentes(pasta, agora):
     for linha in ler(pasta):
         aqui = (linha["rede"], linha["conta"]) == ("x", conta.ARROBA)
         if aqui and agora - fila.momento(linha["quando"]) < JANELA:
-            if linha["chave"] in chaves or (peca and linha["peca"] == peca):
-                return True
-    return False
+            yield linha
+
+
+def repetido(pasta, agora, chaves, peca):
+    return any(linha["chave"] in chaves or (peca and linha["peca"] == peca) for linha in _recentes(pasta, agora))
+
+
+def anotado(pasta, agora, selo):
+    return any(linha.get("selo") == selo for linha in _recentes(pasta, agora))
 
 
 def _linha(anotacao):
@@ -55,13 +61,21 @@ def _escrever(pasta, conteudo):
     guarda.trocar(pasta / ARQUIVO, conteudo)
 
 
-def anotar_na_mao(pasta, quando, chave, peca):
+def anotar_na_mao(pasta, quando, chave, peca, selo):
     antes = _texto(pasta)
     if antes and not antes.endswith("\n"):
         antes += "\n"
     campos = {"quando": quando, "rede": "x", "conta": conta.ARROBA, "peca": peca, "chave": chave}
-    campos |= {"id": None, "link": None, "por": "mao"}
+    campos |= {"id": None, "link": None, "por": "mao", "selo": selo}
     _escrever(pasta, antes + json.dumps(campos, ensure_ascii=False) + "\n")
+
+
+def _mais_perto(linha, achados, usados):
+    def distancia(achado):
+        return abs(fila.momento(achado[2]) - fila.momento(linha["quando"]))
+
+    servem = [a for a in achados if a[0] == linha["chave"] and a[1] not in usados and distancia(a) < UM_DIA]
+    return min(servem, key=distancia)[1] if servem else None
 
 
 def completar(pasta, achados):
@@ -71,13 +85,11 @@ def completar(pasta, achados):
     for linha in linhas:
         if linha["rede"] != "x" or linha["id"] is not None:
             continue
-        for chave, numero, quando in achados:
-            perto = abs(fila.momento(quando) - fila.momento(linha["quando"])) < UM_DIA
-            if chave == linha["chave"] and perto and numero not in usados:
-                linha["id"], linha["link"] = numero, link(numero)
-                usados.add(numero)
-                mudou += 1
-                break
+        numero = _mais_perto(linha, achados, usados)
+        if numero:
+            linha["id"], linha["link"] = numero, link(numero)
+            usados.add(numero)
+            mudou += 1
     if mudou:
         _escrever(pasta, "".join(json.dumps(linha, ensure_ascii=False) + "\n" for linha in linhas))
     return mudou

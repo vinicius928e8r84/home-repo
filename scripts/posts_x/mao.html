@@ -56,6 +56,7 @@ async function carregar() {
   $('abrir').disabled = $('guardar').disabled = false
   $('postei').disabled = post.postado
   if (post.postado) dizer('Este post já está anotado como publicado')
+  else if (post.parecido) dizer('Parecido com um post que saiu há menos de 28 dias. Confira antes de postar')
 }
 
 const compartilha = () => toque && navigator.canShare && navigator.canShare({files: [arquivo]})
