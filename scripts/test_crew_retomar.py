@@ -58,9 +58,12 @@ class Base(CrewCase):
         with open(self.arquivo(conversa), "a", encoding="utf-8") as f:
             f.write("".join(linha + "\n" for linha in linhas))
 
-    def linhas(self, conversa):
+    def bruto(self, conversa):
         with open(self.arquivo(conversa), encoding="utf-8") as f:
-            return f.read().splitlines()
+            return f.read()
+
+    def linhas(self, conversa):
+        return self.bruto(conversa).splitlines()
 
     def parado(self, desfecho=DISCO, **campos):
         self.meta = self.add_worker(state="idle", **campos)
@@ -154,6 +157,14 @@ class ConversaQuebrada(Base):
         self.assertEqual((resultado["conversa"], resultado["copia"]), ("t-job-2", "funcionou"))
         self.assertEqual(self.crew.read_meta("t-job")["conversa"], "t-job-2")
         self.assertIn("conversa quebrada no bridge", self.mensagens[0][1])
+
+    def test_the_copy_keeps_a_line_with_unicode_separators_whole(self):
+        self.escrever("t-job", [json.dumps(dict(type="message", message=dict(role="user", content="a\u2028b\u0085c")), ensure_ascii=False)])
+        self.responder = lambda conversa: resposta("stop")
+        self.retomar()
+        original, copia = (self.bruto(conversa).split("\n") for conversa in ("t-job", "t-job-2"))
+        self.assertEqual(copia[1:len(original) - 1], original[1:-1])
+        self.assertNotIn("", copia[:-1])
 
     def test_the_next_resume_follows_the_copy(self):
         self.responder = lambda conversa: resposta("stop")

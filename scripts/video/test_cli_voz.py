@@ -34,6 +34,27 @@ class TesteDoComandoVoz(unittest.TestCase):
             (roteiro / "prosodia.json").write_text(json.dumps([PROSODIA]), encoding="utf-8")
         return str(roteiro / "mapa_fala.json")
 
+    def test_mutante_o_mapa_mostra_a_escrita_com_as_regras_de_roteiro_nos_dois_caminhos(self):
+        longa = " ".join(["go"] * 40) + "."
+        for extra in ([], ["--aprovar"]):
+            with self.subTest(extra), tempfile.TemporaryDirectory() as pasta:
+                mapa = Path(self.mapa(pasta, True))
+                dados = json.loads(mapa.read_text(encoding="utf-8"))
+                dados[0]["pontos"][0]["modelo"] += ["The test was written by the agent.", longa]
+                mapa.write_text(json.dumps(dados), encoding="utf-8")
+                texto = rodar(["voz", str(mapa), *extra])[1]
+                self.assertIn("[ativa]", texto)
+                self.assertNotIn("[curta]", texto)
+
+    def test_cena_sem_titulo_nao_derruba_e_avisa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            mapa = Path(self.mapa(pasta, True))
+            self.assertNotIn("sem título", rodar(["voz", str(mapa)])[1])
+            mapa.write_text(json.dumps([{**MAPA[0], "titulo": None}]), encoding="utf-8")
+            codigo, texto = rodar(["voz", str(mapa)])
+        self.assertEqual(codigo, 0)
+        self.assertIn("cena 1: sem título", texto)
+
     def test_voz_pendurado_no_esqueleto_sai_com_zero_num_mapa_completo(self):
         with tempfile.TemporaryDirectory() as pasta:
             codigo, texto = rodar(["voz", self.mapa(pasta, True)])
