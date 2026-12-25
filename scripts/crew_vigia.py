@@ -110,6 +110,11 @@ def lembretes_do_chief(_item):
 
 LEMBRETES = {"lembrete": lembretes_do_chief, "prazo": lambda item: crew.module("crew_prazos").itens({item})}
 
+PASSOU = {
+    "main_verde": lambda _: bool(crew.file_state(arquivo("main_vermelha.json")).get("vermelha")),
+    "fila_espera": lambda e: e["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()},
+}
+
 
 def obsoleto(evento, ciclo):
     tipo, fechado = evento["kind"], ciclo.get(evento["worker"], {})
@@ -119,8 +124,8 @@ def obsoleto(evento, ciclo):
         return fechado.get("kind") == "closed"
     if tipo in PRS_PRONTAS | {"pr_orfa"}:
         return (tipo != "pr_orfa" and fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
-    if tipo == "fila_espera":
-        return evento["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()}
+    if tipo in PASSOU:
+        return PASSOU[tipo](evento)
     if tipo == "stopped":
         return not evento.get("maquina") and evento.get("cause") in crew.module("crew_retomada_auto").SEM_AVISO_NA_HORA
     if tipo == "atraso_no_lead":
@@ -242,7 +247,8 @@ def entregar(linhas):
                 itens[p]["worker"] == e["worker"] or "%s#%s" % p[:2] in e["texto"])]
             if len(pares) == 1:
                 itens[pares[0]]["texto"] += " | " + itens.pop(k)["texto"]
-    return "\n".join(formatar(e) if isinstance(e, dict) else e for e in itens.values())
+                itens[pares[0]]["com_pedido"] = True
+    return crew.module("crew_rotina").montar(list(itens.values()), formatar)
 
 
 def formatar(e):
