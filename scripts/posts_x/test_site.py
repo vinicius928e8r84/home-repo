@@ -56,6 +56,17 @@ class PeloSite(Base):
         self.assertEqual(self.rodar(), [])
         self.assertEqual([envio["respostaA"] for envio in self.falso.enviados], ["", "1", "2"])
 
+    def test_parte_do_fio_que_nao_abre_como_resposta_ao_post_certo_nao_sai(self):
+        for falha in ("resposta_solta", "resposta_a_outro"):
+            self.setUp()
+            numero = self.por("um", "dois")
+            self.falso.falhas = ["", falha]
+            avisos = self.rodar()
+            self.assertEqual([envio["texto"] for envio in self.falso.enviados], ["um"], falha)
+            self.assertEqual((self.post(numero)["estado"], len(avisos)), ("parado", 1), falha)
+            self.assertIn("resposta", avisos[0], falha)
+            self.assertFalse((self.pasta / site.LIGADO).exists(), falha)
+
     def test_tela_diferente_desliga_o_caminho_sem_enviar(self):
         for falha in ("botao", "imagem", "texto", "login", "captcha", "outra_conta"):
             self.setUp()

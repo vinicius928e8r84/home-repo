@@ -16,12 +16,16 @@ __CORPO__
 <button data-testid="__BOTAO__">Post</button>
 </div>
 <script>
-const falha = "__FALHA__", respostaA = "__RESPOSTA__"
+const falha = "__FALHA__", respostaA = {resposta_solta: "", resposta_a_outro: "999"}[falha] ?? "__RESPOSTA__"
 const campo = document.querySelector('#escrever [data-testid="tweetTextarea_0"]')
 let colado = false
 campo.addEventListener('beforeinput', evento => { colado ||= (evento.data || '').includes('\\n') })
 const botao = document.querySelector('#escrever button')
-document.querySelector('[data-testid="reply"]')?.addEventListener('click', () => document.querySelector('#escrever').hidden = false)
+document.querySelector('[data-testid="reply"]')?.addEventListener('click', () => {
+  const janela = document.querySelector('#escrever')
+  if (respostaA) janela.insertAdjacentHTML('afterbegin', '<article><a href="/__CONTA__/status/' + respostaA + '">post</a></article>')
+  janela.hidden = false
+})
 if (falha === 'texto') campo.addEventListener('input', () => campo.append(' .'), {once: true})
 document.querySelector('input[type=file]').addEventListener('change', () => {
   if (falha === 'imagem') { botao.disabled = true; return }
