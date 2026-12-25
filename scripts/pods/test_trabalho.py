@@ -113,6 +113,17 @@ class Trabalho(Caso):
                 self.assertEqual(trabalho.cota_fechada(), fechada)
         avisar.assert_called_once()
 
+    def test_cerca_prende_a_familia_inteira_em_metade_dos_nucleos(self):
+        familia = subprocess.Popen(["bash", "-c", "sleep 30 & echo $!; wait"], env=dict(os.environ, CREW_AGENT_NAME="caca-x"), stdout=subprocess.PIPE, text=True)
+        self.addCleanup(subprocess.run, ["pkill", "-P", str(familia.pid)])
+        neto = int(familia.stdout.readline())
+        feito = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(trabalho.__file__)), "cerca.py"), "caca-x"],
+                               capture_output=True, text=True, check=True)
+        self.assertGreaterEqual(int(feito.stdout), 2)
+        for pid in (familia.pid, neto):
+            self.assertLessEqual(len(os.sched_getaffinity(pid)), max(1, len(os.sched_getaffinity(1)) // 2))
+        self.assertEqual(os.sched_getaffinity(0), os.sched_getaffinity(1))
+
     def test_respiro_curto_so_nos_pods(self):
         crew = mock.Mock(workers=lambda: [dict(name="w", host="pod-1", started="x")], minutes_since=lambda _: 2)
         fila = mock.Mock(ABERTAS_NA_RODADA={}, recem_abertos=lambda lugar: ["o de sempre"])

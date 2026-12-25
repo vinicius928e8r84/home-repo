@@ -283,6 +283,7 @@ def cuidar(nome, pod, agora):
             trabalho.publicar_todos(nome, [m for m in metas if m["name"] in prontos])
             with base.mudar() as estado:
                 estado["pods"][nome]["coletado"] = agora
+    trabalho.cercar_as_pesadas(nome, metas)
     trabalho.alimentar(nome, metas, prontos)
 
 

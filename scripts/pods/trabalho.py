@@ -191,6 +191,13 @@ def acertar_as_abertas(nome, metas, prontos):
     return esperando, len(no_pod - prontos - caidos)
 
 
+def cercar_as_pesadas(nome, metas):
+    pesadas = [m["name"] for m in metas if not tarefa_do(m["name"]).get("leve")]
+    if pesadas:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cerca.py"), encoding="utf-8") as f:
+            base.no_pod(nome, "python3 - " + " ".join(shlex.quote(n) for n in pesadas), 40, f.read())
+
+
 def vagas_do_pod(nome, vivos, cabe):
     with base.mudar() as estado:
         pod, agora = estado["pods"][nome], time.time()
