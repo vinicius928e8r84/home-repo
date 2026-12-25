@@ -1,6 +1,6 @@
 import {
   $, S, icone, limpo, hoje, numero, semana, curto, nomeDia, dinheiro, situacao, posts, post, parado, decidir, titulo,
-  caminhoDe, quando, doDia, marcados, semanaToda, vazios, alvo, falhas, barrado, mini, xPost, botaoLeve,
+  caminhoDe, quando, doDia, marcados, semanaToda, vazios, alvo, falhas, barrado, ligadosHoje, mini, xPost, botaoLeve,
 } from './nucleo.mjs';
 import {
   acoesDe, botaoAgora, estadoDe, recado, travaDoDia,
@@ -59,8 +59,9 @@ function avisosDe(p, c) {
   return itens;
 }
 function botaoCaminho(p, c) {
-  const custo = c?.id === 'api' ? `, ${dinheiro(p.custo_usd)}` : '';
-  return `<button class="${c ? '' : 'pede'}" data-a="caminhos" data-id="${limpo(p.id)}">Por onde: <b>${c ? limpo(c.nome) : 'escolha'}</b>${custo}</button>`;
+  const botao = `data-a="caminhos" data-id="${limpo(p.id)}"`;
+  if (!c) return `<button class="pede" ${botao}><b>Escolha como ele vai para o X</b><small>Ligado hoje: ${limpo(ligadosHoje())}</small></button>`;
+  return `<button ${botao}>Vai para o X por: <b>${limpo(c.nome)}</b>${c.id === 'api' ? `, ${dinheiro(p.custo_usd)}` : ''}</button>`;
 }
 function checks(p) {
   if (!['decidir', 'marcado', 'falhou'].includes(situacao(p))) return '';
@@ -122,13 +123,16 @@ function desenhar() {
   S.ultimo = p.id;
   return `${faixas()}${tira}<section class="mesa"><div class="cabeca">${cabeca(p)}</div><div class="papel" data-rola="${limpo(p.id)}"><div class="${novo}">${recado(p)}${xPost(p)}</div></div>${checks(p)}${acoesDaMesa(p)}</section>`;
 }
+function voltarAoLugar({ id, y, aberto }) {
+  const papel = $('.papel');
+  if (papel?.dataset.rola !== id) return;
+  $('details.recado')?.toggleAttribute('open', aberto);
+  papel.scrollTop = y;
+}
 export function pintar() {
   if (!S.dados) return;
   const papel = $('.papel');
-  const [id, y] = [papel?.dataset.rola, papel?.scrollTop];
-  const aberto = $('details.recado')?.open;
+  const antes = papel && { id: papel.dataset.rola, y: papel.scrollTop, aberto: Boolean($('details.recado')?.open) };
   $('#app').innerHTML = desenhar();
-  if (!id || $('.papel')?.dataset.rola !== id) return;
-  $('details.recado')?.toggleAttribute('open', Boolean(aberto));
-  $('.papel').scrollTop = y;
+  if (antes) voltarAoLugar(antes);
 }

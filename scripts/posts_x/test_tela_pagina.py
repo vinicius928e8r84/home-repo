@@ -164,7 +164,7 @@ class NoCelular(Tela):
     def test_sem_caminho_pergunta_e_so_marca_depois_da_escolha(self):
         self.abrir()
         self.tocar("marcar")
-        self.ve("#folha", "Por onde ele sai?")
+        self.ve("#folha", "Como ele vai para o X?")
         self.assertIsNone(self.estado_na_fila())
         self.pagina.check("#sempre")
         self.tocar("escolherCaminho", '[data-caminho="api"]')
@@ -329,6 +329,16 @@ class NoCelular(Tela):
         self.assertGreater(self.pagina.evaluate(altura), 100)
         self.tocar("antes")
         self.ve("#folha", "A thread about my home agents.")
+
+    def test_texto_sem_revisao_fica_por_ultimo(self):
+        dados = revisar.ler(self.pasta)
+        dados["posts"][0]["versoes"][-1]["checado"] = False
+        revisar.gravar(self.pasta, dados)
+        self.abrir()
+        self.assertEqual(self.pagina.get_attribute(".papel", "data-rola"), "b")
+        self.ve(".checks .pede", "Ligado hoje: API")
+        self.tocar("andar", '[data-passo="-1"]')
+        self.ve(".checks", "Texto antigo, ainda sem revisão")
 
     def test_o_que_ele_ja_aprovou_nao_aparece_como_novidade(self):
         dados = revisar.ler(self.pasta)

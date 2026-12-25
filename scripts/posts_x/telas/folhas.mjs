@@ -1,5 +1,5 @@
 import {
-  $, S, alvo, barrado, botaoLeve, caminhoDe, dinheiro, doDia, falhas, hoje, icone, limpo, lembrado, mais,
+  $, S, alvo, barrado, botaoLeve, caminhoDe, dinheiro, doDia, falhas, hoje, icone, ligadosHoje, limpo, lembrado, mais,
   nomeDaImagem, nomeDia, numero, ocupada, parado, post, posts, quando, semana, situacao, titulo, xPost,
 } from './nucleo.mjs';
 
@@ -97,7 +97,7 @@ export function folhaCaminhos(id) {
   const p = post(id);
   const preso = c => (c.id === 'mao' && situacao(p) === 'marcado' ? 'tire da agenda primeiro' : c.motivo);
   const linha = c => `<button data-a="escolherCaminho" data-id="${limpo(id)}" data-caminho="${c.id}" aria-pressed="${p.caminho === c.id}" ${c.pronto && !preso(c) ? '' : 'disabled'}>${limpo(c.nome)}<small>${limpo(preso(c) ? `Desligado: ${preso(c)}` : [PRECO[c.id]?.(p), c.aviso].filter(Boolean).join('. '))}</small></button>`;
-  return `${topo('Por onde ele sai?')}<div class="miolo"><label class="lembrar"><input type="checkbox" id="sempre" ${F.sempre ? 'checked' : ''}>Usar também nos próximos</label>
+  return `${topo('Como ele vai para o X?')}<div class="miolo"><p class="explica">É quem leva o post até o X. Ligado hoje: <b>${limpo(ligadosHoje())}</b>. Escolher não posta nada.</p><label class="lembrar"><input type="checkbox" id="sempre" ${F.sempre ? 'checked' : ''}>Usar também nos próximos</label>
     <div class="caminhos">${S.dados.caminhos.map(linha).join('')}</div></div>`;
 }
 
