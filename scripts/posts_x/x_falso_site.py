@@ -11,6 +11,7 @@ __CORPO__
 <div data-testid="tweetTextarea_0" contenteditable="true">campo da página de trás</div>
 <div id="escrever" role="dialog" __ESCONDIDO__>
 <div data-testid="tweetTextarea_0" contenteditable="true" role="textbox" style="min-height:40px;border:1px solid;white-space:pre-wrap"></div>
+<div data-testid="tweetTextarea_0_label"></div>
 <input type="file" data-testid="fileInput">
 <div data-testid="attachments"></div>
 <button data-testid="__BOTAO__">Post</button>
@@ -19,6 +20,7 @@ __CORPO__
 const falha = "__FALHA__", respostaA = {resposta_solta: "", resposta_a_outro: "999"}[falha] ?? "__RESPOSTA__"
 const campo = document.querySelector('#escrever [data-testid="tweetTextarea_0"]')
 let colado = false
+if (falha === 'rascunho') campo.insertAdjacentHTML('afterend', '<div data-testid="tweetTextarea_1" contenteditable="true"><div>rascunho velho</div></div>')
 campo.addEventListener('beforeinput', evento => { colado ||= (evento.data || '').includes('\\n') })
 const botao = document.querySelector('#escrever button')
 document.querySelector('[data-testid="reply"]')?.addEventListener('click', () => {
@@ -33,7 +35,8 @@ document.querySelector('input[type=file]').addEventListener('change', () => {
 })
 botao.addEventListener('click', async () => {
   botao.disabled = true
-  const texto = [...campo.childNodes].map(no => no.textContent).join(colado ? ' ' : '\\n')
+  const campos = [...document.querySelectorAll('#escrever [contenteditable]')]
+  const texto = campos.flatMap(um => [...um.childNodes]).map(no => no.textContent).join(colado ? ' ' : '\\n')
   const anexos = document.querySelectorAll('[data-testid="attachments"] img').length
   const resposta = await (await fetch('/enviar', {method: 'POST', body: JSON.stringify({texto, anexos, respostaA})})).json()
   if (falha === 'sem_confirmacao') return

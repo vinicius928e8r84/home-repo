@@ -67,6 +67,14 @@ class PeloSite(Base):
             self.assertIn("resposta", avisos[0], falha)
             self.assertFalse((self.pasta / site.LIGADO).exists(), falha)
 
+    def test_segundo_campo_de_texto_na_janela_nao_sai_junto(self):
+        numero = self.por("um")
+        self.falso.falhas = ["rascunho"]
+        avisos = self.rodar()
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn("campo de texto", avisos[0])
+        self.assertFalse((self.pasta / site.LIGADO).exists())
+
     def test_tela_diferente_desliga_o_caminho_sem_enviar(self):
         for falha in ("botao", "imagem", "texto", "login", "captcha", "outra_conta"):
             self.setUp()
