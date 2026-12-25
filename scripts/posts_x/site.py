@@ -141,7 +141,7 @@ class Site:
 
     def _confirmar(self, pagina, resposta_a):
         endereco = pagina.wait_for_selector(ENVIADO).get_attribute("href")
-        numero = re.search(r"/status/(\d+)", endereco)[1]
-        if numero == resposta_a:
-            raise TelaDiferente("a confirmação aponta para o post anterior")
-        return numero
+        achado = re.fullmatch(rf"/{conta.ARROBA}/status/(\d+)", urlsplit(endereco).path, re.I)
+        if not achado or int(achado[1]) <= int(resposta_a or 0):
+            raise TelaDiferente("a confirmação não aponta para um post novo da conta")
+        return achado[1]
