@@ -53,12 +53,26 @@ def quando(momento, agora):
     return f"{dia} às {local:%H:%M}"
 
 
-def entraram(item, antes, agora, na_rodada=None):
-    chave, total = item
+def _total_anterior(chave, antes, agora):
     hoje = str(agora.astimezone(FORTALEZA).date())
     anteriores = sorted(dia for dia in antes if dia < hoje and chave in antes[dia])
-    if anteriores:
-        return f"{max(total - antes[anteriores[-1]][chave], 0)} hoje"
+    return antes[anteriores[-1]][chave] if anteriores else None
+
+
+def conferir_perda(sinais, item, antes, agora):
+    chave, total = item
+    anterior = _total_anterior(chave, antes, agora)
+    if anterior is not None and total < anterior:
+        sinais.vermelho(
+            f"Há menos registros guardados que no dia anterior: eram {anterior}, agora {total}."
+        )
+
+
+def entraram(item, antes, agora, na_rodada=None):
+    chave, total = item
+    anterior = _total_anterior(chave, antes, agora)
+    if anterior is not None:
+        return f"{max(total - anterior, 0)} hoje"
     if na_rodada is not None:
         return f"{na_rodada} na última rodada"
     return "começa a contar amanhã"

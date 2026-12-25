@@ -9,6 +9,7 @@ from scripts.coletor.saude_comum import (
     FORTALEZA,
     LIMITE_SEM_RODAR,
     Sinais,
+    conferir_perda,
     entraram,
     ler_texto,
     mudou_em,
@@ -20,6 +21,7 @@ NAO_ABERTA_DEMAIS = timedelta(hours=72)
 SILENCIO_MINIMO = 3
 JANELA_DO_NORMAL = timedelta(days=90)
 REDONDO = 1000
+NAO_LEU = "O coletor não conseguiu ler o que foi exportado."
 
 
 def _quando_entram(web, agora):
@@ -81,9 +83,6 @@ def _exportacao(sinais, rodada, arquivo):
         rodada.lugares.persona / f"entrada/whatsapp/{arquivo}.zip",
     )
     chegou = mudou_em(exportado)
-    if rodou is None or agora - rodou > LIMITE_SEM_RODAR:
-        sinais.vermelho("O WhatsApp não é exportado há mais de um dia.")
-        return
     resultado = _resultado(ler_texto(ultimo), arquivo)
     if resultado is None:
         _sem_exportacao(sinais, rodada, arquivo, rodou)
@@ -127,8 +126,12 @@ def _diaria(sinais, rodada, arquivo, nomeada):
     resultado = _resultado(ler_texto(ultimo), arquivo)
     if rodada.servico.proxima is None:
         sinais.vermelho("A exportação do WhatsApp está desligada.")
+    rodou = mudou_em(ultimo)
+    parada = rodou is None or rodada.agora - rodou > LIMITE_SEM_RODAR
     if not nomeada:
         sinais.vermelho("Sem exportar: falta o nome desta conversa no WhatsApp.")
+    elif parada:
+        sinais.vermelho("O WhatsApp não é exportado há mais de um dia.")
     elif not rodada.servico.rodando:
         _exportacao(sinais, rodada, arquivo)
     if resultado is None:
@@ -150,6 +153,33 @@ def _guardadas(persona):
     return datas
 
 
+def _geral(persona, lista, leitura_falhou, diarias):
+    sinais = Sinais()
+    if not (persona / "conversas.txt").exists():
+        sinais.vermelho(
+            "A lista conversas.txt não existe: o coletor não lê nenhuma conversa."
+        )
+    elif not lista.legivel:
+        sinais.vermelho(
+            "A lista conversas.txt não está em UTF-8: o coletor não lê nenhuma conversa."
+        )
+    elif leitura_falhou and not diarias:
+        sinais.vermelho(NAO_LEU)
+    if not sinais.problema:
+        return []
+    return [
+        sinais.item(
+            chave="whatsapp",
+            nome="WhatsApp",
+            total=0,
+            ultima_rodada="sem registro",
+            dado_mais_novo="sem registro",
+            entraram="sem registro",
+            proxima_rodada="sem registro",
+        )
+    ]
+
+
 def montar(rodada, antes, leitura_falhou):
     lugares, servico, agora = rodada
     lista, datas = Lista(lugares.persona / "conversas.txt"), _guardadas(lugares.persona)
@@ -158,15 +188,27 @@ def montar(rodada, antes, leitura_falhou):
         set(linhas(lugares.web / "diario.txt")),
         _quando_entram(lugares.web, agora),
     )
-    itens = []
-    for arquivo, conversa in sorted(lista.arquivos.items()):
-        desta = datas.get(whatsapp.codigo(conversa), [])
+    itens = _geral(lugares.persona, lista, leitura_falhou, diarias)
+    fora = {nome: None for nome in diarias if lista.conversa_do(nome) is None}
+    for arquivo, conversa in sorted({**lista.arquivos, **fora}.items()):
+        desta = datas.get(whatsapp.codigo(conversa), []) if conversa else []
         sinais, diaria = Sinais(), arquivo in diarias
+        if arquivo in fora:
+            sinais.vermelho(
+                "Esta conversa falta em conversas.txt: o coletor não a lê."
+            )
+        elif not lista.pode_ler(arquivo):
+            sinais.vermelho(
+                "Esta conversa está numa linha errada de conversas.txt: o coletor não a lê."
+            )
+        else:
+            chave = f"whatsapp:{arquivo}"
+            conferir_perda(sinais, (chave, len(desta)), antes, agora)
         ultima_rodada = "não roda"
         if diaria:
             ultima_rodada = _diaria(sinais, rodada, arquivo, nomes.get(arquivo))
             if leitura_falhou:
-                sinais.vermelho("O coletor não conseguiu ler o que foi exportado.")
+                sinais.vermelho(NAO_LEU)
             if _em_dia(rodada, arquivo):
                 _silencio(sinais, desta, agora)
         elif arquivo in fila:

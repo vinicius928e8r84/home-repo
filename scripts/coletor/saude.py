@@ -9,11 +9,13 @@ from scripts.coletor import github, guarda, saude_conversas
 from scripts.coletor.saude_comum import (
     LIMITE_SEM_RODAR,
     Sinais,
+    conferir_perda,
     entraram,
     ler_texto,
     mudou_em,
     quando,
 )
+from scripts.coletor.whatsapp_lista import Lista
 
 FORTALEZA = ZoneInfo("America/Fortaleza")
 NOMES = {
@@ -25,6 +27,7 @@ NOMES = {
 DIAS_SEM_NOVIDADE = {"ia": (2, 4), "github": (2, 4), "lavish": (4, 7), "x": (3, 5)}
 NOVOS = r"^{}: (\d+) novos"
 PROBLEMA = r"^{}: (falhou|ainda sem)"
+FALHOU = r"^\w+: falhou"
 
 
 class Lugares(NamedTuple):
@@ -44,6 +47,7 @@ class Leitura(NamedTuple):
     servico: Servico
     rodou: object
     agora: object
+    lista_certa: bool
 
 
 def _achar(padrao, fonte, texto):
@@ -64,6 +68,22 @@ def _linha_da_fonte(sinais, fonte, texto):
         sinais.vermelho("Esta fonte não rodou na última vez.")
 
 
+def _terminou_bem(leitura):
+    saida = re.search(r"^saida (\d+)$", leitura.texto, re.MULTILINE)
+    codigo, resultado = saida and saida[1], leitura.servico.resultado
+    if codigo == "1" and resultado in ("success", "exit-code"):
+        return not leitura.lista_certa or bool(
+            re.search(FALHOU, leitura.texto, re.MULTILINE)
+        )
+    return codigo == "0" and resultado == "success"
+
+
+def _whatsapp_nao_foi_lido(leitura):
+    if _achar(PROBLEMA, "whatsapp", leitura.texto):
+        return True
+    return not leitura.servico.rodando and not _achar(NOVOS, "whatsapp", leitura.texto)
+
+
 def _rodada(sinais, fonte, leitura):
     if leitura.servico.proxima is None:
         sinais.vermelho("A coleta está desligada: não vai rodar sozinha.")
@@ -75,10 +95,7 @@ def _rodada(sinais, fonte, leitura):
     if leitura.servico.rodando:
         return
     _linha_da_fonte(sinais, fonte, leitura.texto)
-    quebrou = leitura.servico.resultado != "success" or not re.search(
-        r"^saida \d", leitura.texto, re.MULTILINE
-    )
-    if quebrou and not re.search(PROBLEMA.format(r"\w+"), leitura.texto, re.MULTILINE):
+    if not _terminou_bem(leitura):
         sinais.vermelho("A última rodada não terminou bem.")
 
 
@@ -134,6 +151,7 @@ def _fonte(fonte, persona, leitura, antes):
     )
     sinais, agora = Sinais(), leitura.agora
     _rodada(sinais, fonte, leitura)
+    conferir_perda(sinais, (fonte, len(registros)), antes, agora)
     _novidade(sinais, fonte, mais_novo, agora)
     if fonte == "x":
         _leitura_do_x(sinais, persona, agora)
@@ -155,11 +173,13 @@ def _fonte(fonte, persona, leitura, antes):
 def montar(lugares, servicos, agora, antes=None):
     antes = antes or {}
     ultimo = lugares.rotina / "ultimo.txt"
-    leitura = Leitura(ler_texto(ultimo), servicos["coletor"], mudou_em(ultimo), agora)
+    lista_certa = Lista(lugares.persona / "conversas.txt").certa()
+    leitura = Leitura(
+        ler_texto(ultimo), servicos["coletor"], mudou_em(ultimo), agora, lista_certa
+    )
     fontes = [_fonte(fonte, lugares.persona, leitura, antes) for fonte in NOMES]
-    leitura_falhou = bool(_achar(PROBLEMA, "whatsapp", leitura.texto))
     zap = saude_conversas.Rodada(lugares, servicos["whatsapp"], agora)
-    conversas = saude_conversas.montar(zap, antes, leitura_falhou)
+    conversas = saude_conversas.montar(zap, antes, _whatsapp_nao_foi_lido(leitura))
     return {
         "atualizado": agora.astimezone(FORTALEZA).isoformat(timespec="seconds"),
         "fontes": fontes,

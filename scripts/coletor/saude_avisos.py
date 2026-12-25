@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -14,8 +15,14 @@ CHIEF = Path("~/home-repo/scripts/crew.py").expanduser()
 UNIDADES = {"coletor": "coletor-diario", "whatsapp": "whatsapp-web-diario"}
 
 
+def _tipo(item):
+    return re.sub(r"(hoje|ontem|amanhã|[\d/]+) às [\d:]+|\d+", "#", item["frase"])
+
+
 def _ja_avisado(item, marca, agora):
     if not marca or CORES.index(item["cor"]) > CORES.index(marca["cor"]):
+        return False
+    if marca.get("tipo", _tipo(item)) != _tipo(item):
         return False
     return (
         item["cor"] != "vermelho"
@@ -29,11 +36,12 @@ def avisar_novos(estado, marcas, agora, avisar):
         if not item["problema"]:
             continue
         chave, marca = item["chave"], marcas.get(item["chave"])
+        atual = {"cor": item["cor"], "tipo": _tipo(item)}
         if _ja_avisado(item, marca, agora):
-            seguem[chave] = {"cor": item["cor"], "em": marca["em"]}
+            seguem[chave] = {**atual, "em": marca["em"]}
             continue
         textos.append(f"{item['nome']} ({item['cor']}): {item['frase']}")
-        novas[chave] = {"cor": item["cor"], "em": agora.isoformat()}
+        novas[chave] = {**atual, "em": agora.isoformat()}
         if marca:
             seguem[chave] = marca
     if textos and avisar("[coletor painel] " + " | ".join(textos)):
