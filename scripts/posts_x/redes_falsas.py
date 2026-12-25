@@ -11,6 +11,7 @@ class Mundo:
     def __init__(self):
         self.reels, self.videos, self.posts, self.subidas = {}, {}, [], {}
         self.falhas, self.pedidos, self.mensagem, self.depois = {}, [], "", "sent"
+        self.quem_entrou = PAGINA
         self.canais = [
             {"id": f"c-{rede}", "name": "itsfromvinicius", "service": rede, "isDisconnected": False, "isLocked": False, "isQueuePaused": False}
             for rede in ("instagram", "tiktok", "linkedin")
@@ -90,6 +91,8 @@ class Atendente(BaseHTTPRequestHandler):
         if self.consulta["access_token"] != TOKEN:
             return 400, {"error": {"code": 190}}
         numero = caminho.split("/")[-1]
+        if numero == "me":
+            return 200, {"id": mundo.quem_entrou}
         if numero == PAGINA:
             return 200, {"id": PAGINA}
         reel = mundo.reels[numero]
