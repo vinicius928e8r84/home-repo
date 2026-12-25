@@ -12,6 +12,7 @@ class SistemaFalso:
     def __init__(self, unidades):
         self.unidades, self.antigo = unidades, "/antigo"
         self.chamadas, self.pega, self.ocupado, self.filho = [], True, 0, 0
+        self.ligado = "active"
 
     def onde(self, servico):
         ajuste = self.unidades / f"{servico}.d" / relogio.AJUSTE
@@ -27,6 +28,8 @@ class SistemaFalso:
                 saida = self.onde(comando[3])
             elif acao == "cat":
                 saida = "ExecStart=/python -m scripts.posts_x publicar"
+            elif comando[2:] == ["is-active", relogio.RELOGIO]:
+                saida = self.ligado
             elif acao == "is-active":
                 self.ocupado -= 1
                 saida = "activating" if self.ocupado >= 0 else "inactive"
@@ -65,6 +68,15 @@ class Relogio(unittest.TestCase):
         self.assertEqual(self.onde(), {"/antigo"})
         self.assertFalse((self.pasta / "PARAR").exists())
         self.assertEqual(self.sistema.chamadas.count(f"start {relogio.RELOGIO}"), 2)
+
+    def test_relogio_que_estava_parado_continua_parado(self):
+        self.sistema.ligado = "inactive"
+        self.troca.trocar()
+        self.troca.voltar()
+        self.sistema.pega = False
+        with self.assertRaises(relogio.NaoDeu):
+            self.troca.trocar()
+        self.assertNotIn(f"start {relogio.RELOGIO}", self.sistema.chamadas)
 
     def test_nao_pegou_desfaz_sozinho_e_religa_o_relogio(self):
         self.sistema.pega = False

@@ -99,6 +99,19 @@ class Tela(unittest.TestCase):
         self.pagina.wait_for_selector("text=Desfeito")
         self.assertEqual(set(self.estados()), {"rascunho"})
 
+    def test_desfazer_tudo_diz_qual_ja_saiu(self):
+        self.pagina.click("[data-a=tudo]")
+        self.pagina.wait_for_timeout(800)
+        self.pagina.click("[data-a=confirmar]")
+        self.pagina.wait_for_selector("[data-a=desfazerUltimos]")
+        estado = fila.ler(self.pasta)
+        next(p for p in estado["posts"] if fila.rede_de(p) == "tiktok")["estado"] = "publicado"
+        fila.gravar(estado, self.pasta)
+        self.pagina.click("[data-a=desfazerUltimos]")
+        self.pagina.wait_for_selector("text=Desfeito, menos: TikTok já saiu")
+        self.foto("desfeito-menos-um")
+        self.assertEqual((self.estados().count("publicado"), self.estados().count("aprovado")), (1, 0))
+
     def test_toque_dobrado_nao_aprova_o_item_seguinte(self):
         self.pagina.evaluate("""() => new Promise(fim => {
           const relogio = setInterval(() => document.querySelector('[data-a=aprovar]')?.click(), 20);
