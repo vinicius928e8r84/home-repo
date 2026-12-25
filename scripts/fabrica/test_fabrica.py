@@ -2,11 +2,15 @@ import contextlib
 import io
 import json
 import re
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from scripts.fabrica import __main__ as comando
 from scripts.fabrica import ensaio, etiqueta, ligar
+from scripts.freios.apoio_de_teste import RepositorioTemporario
 from scripts.freios.instalar import APP_DO_ACTIONS, RAIZ, Falha
 
 SHA = "a" * 40
@@ -44,6 +48,32 @@ class Ensaio(unittest.TestCase):
     def test_lista_vazia_nao_conta_como_ensaio(self):
         with mock.patch.object(ensaio, "preparar_fabrica"):
             self.assertFalse(ensaio.ensaiar(SHA, {}, "/nada", io.StringIO()))
+
+
+@unittest.skipUnless(shutil.which("ruff") and (RAIZ / "scripts/freios/node_modules").exists(), "sem ruff ou sem ESLint")
+class EnsaioComAsTravasDeVerdade(unittest.TestCase):
+    def setUp(self):
+        self.repo = RepositorioTemporario()
+        self.addCleanup(self.repo.limpar)
+
+    def ensaiar(self, texto, fabrica=RAIZ):
+        self.repo.adicionar("LEIA.md", texto)
+        self.repo.commitar("main do alvo")
+        self.repo.git("update-ref", "refs/remotes/origin/HEAD", "HEAD")
+        return ensaio.ensaiar_repo(fabrica, self.repo.raiz, "dono/alvo", True)
+
+    def test_reconhece_que_as_travas_barraram_o_erro_plantado(self):
+        self.assertEqual(self.ensaiar("alvo\n").problema, "")
+
+    def test_reconhece_qual_trava_barraria_a_main(self):
+        self.assertIn("seria barrada em links", self.ensaiar("[some](nao-existe.md)\n").problema)
+
+    def test_reconhece_a_ferramenta_pulada(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            fabrica = Path(pasta) / "fabrica"
+            shutil.copytree(RAIZ / "scripts/freios", fabrica / "scripts/freios", ignore=shutil.ignore_patterns("node_modules"))
+            shutil.copytree(RAIZ / "scripts/fabrica", fabrica / "scripts/fabrica")
+            self.assertIn("pulada", self.ensaiar("alvo\n", fabrica).problema)
 
 
 def checks(**conclusoes):
