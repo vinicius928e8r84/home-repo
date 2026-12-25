@@ -154,7 +154,6 @@ function marcado(p, item) {
   return item
 }
 function lista() {
-  sobre('os três posts como estão escritos agora. Comece pelo de hoje')
   const t = [el('h1', '', 'Revisar posts')]
   for (const p of posts) t.push(marcado(p, el('div', 'p', botao([el('span', '', p.titulo), el('span', 'selo ' + p.estado.split(' ')[0], p.estado)], () => { location.hash = p.id }, 'item'))))
   return t
@@ -175,7 +174,6 @@ function verPost(p) {
   const faixa = el('div', 'faixa', el('div', 'carta', [el('div', 'rotulo', 'Versão ' + v.n + ' (atual)'), atual, ...resto]))
   if (antes) faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), ...cartoes(p, antes)]))
   if (antes) faixa.lastChild.dataset.barraVersao = p.id + '@' + antes.n
-  sobre('a versão ' + v.n + ' como está. Nada é publicado sozinho: quem posta é você')
   mostrada = v.n
   const contagem = el('p', 'p fraco', recebi(p)); contagem.id = 'recebi'
   const t = [...topo(p), contagem, faixa]
@@ -208,7 +206,6 @@ function comentarioLivre(p, versao, tipo, dica, trecho) {
   })
   return el('div', 'p', [c, enviar])
 }
-function sobre(escolha) { $('vou').textContent = escolha }
 function medir(campoTexto, previa) {
   const n = [...campoTexto.value.trim()].length, longos = linhasLongas(previa)
   return {frase: n + ' de 280 caracteres' + (n > 280 ? ' (o X não aceita)' : '') + (longos ? ' · ' + longos + ' bloco(s) com mais de 2 linhas' : ''), ruim: n > 280 || longos}
@@ -244,7 +241,6 @@ function verTexto(p) {
   salvar.dataset.salvar = '1'
   mostrada = v.n
   ver()
-  sobre('o texto atual (versão ' + v.n + '). Só mude se quiser outro')
   const escrita = campos.flatMap((x, i) => [el('p', 'p', fio ? 'Post ' + (i + 1) + ' (escreva por cima):' : 'Quero assim (escreva por cima):'), el('div', 'p', x), contas[i], el('div', 'faixa', previas[i])])
   return [...topo(p, 'Texto'), faixa, ...escrita, el('div', 'p', salvar)]
 }
@@ -273,7 +269,6 @@ function verImagem(p) {
   const legenda = nome => (p.opcoes.legendas || {})[nome]
   const origem = nome => dele.includes(nome) ? 'Você escolheu · ' : dele.length && !legenda(nome) ? 'Ideia nova · ' : ''
   p.opcoes.imagens.forEach((nome, i) => faixa.append(carta(origem(nome) + 'Opção ' + (i + 1) + (legenda(nome) ? ': ' + legenda(nome) : ''), nome, nome !== v.imagem)))
-  sobre('a imagem atual (versão ' + v.n + '). Só troque se gostar mais de outra')
   if (v.imagem) faixa.append(carta('Sem imagem', '', true))
   faixa.append(carta('A atual (versão ' + v.n + ')', v.imagem, false))
   const escolher = el('input'); escolher.type = 'file'; escolher.accept = 'image/*'
