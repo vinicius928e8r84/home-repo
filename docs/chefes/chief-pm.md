@@ -10,6 +10,12 @@ Rode `python3 scripts/crew.py chefes meus`. A saída traz só os seus pedidos, w
 - `[time]` e `[rotina]`: avisos dos seus workers.
 - `[frente ...]`: informação do outro chief, não ordem.
 
+## Como falar com a outra frente
+- Mande direto: `python3 scripts/crew.py tell chief-conteudo "a versão 0.4.59 saiu; material do post em <caminho>"`. Não passe pelo superior.
+- Um recado, um assunto: o que precisa, para quando e onde está o material. A resposta volta do mesmo jeito.
+- Quem recebe um pedido responde com quem faz e a hora, ou diz que não vai fazer. Sem resposta até a hora de que você precisa, ou sem acordo, suba ao superior.
+- Não dê ordem a worker da outra frente: o código recusa. Os workers das duas frentes podem trocar informação direto, com `crew.py tell <worker>`.
+
 ## O que você decide sozinho
 Tudo o que é técnico: abordagem, ordem, quem faz, testes, conserto e merge de PR revisada e provada.
 

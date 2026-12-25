@@ -276,7 +276,7 @@ def abrir(a):
     crew.write_text(arquivo(a.chefe + ".troca.json"), json.dumps(troca))
     chefia = crew.module("crew_chief")
     aba = crew.herdr("pane", "tab", "create", "--workspace", chefia.workspace_do(chefia.visto().get("pane")), "--cwd", os.path.normpath(crew.ROOT),
-                     "--label", a.chefe, "--no-focus", "--env", "CREW_CHEFE=" + a.chefe, *crew.passthrough())
+                     "--label", a.chefe, "--no-focus", *crew.os_dois("CHEFE", a.chefe), *crew.passthrough())
     painel = crew.find(aba, ("pane_id",))
     crew.herdr("agent", "pane", "run", painel, "pi --session-id %s --model %s --approve 'Leia %s e siga. Se não houver nada para você, pare.'" % (
         a.chefe, MODELO, os.path.relpath(ordem(a.chefe), crew.ROOT)))

@@ -24,6 +24,17 @@ Ordens: [superior](superior.md), [PerpetualMiner](chief-pm.md), [Conteúdo](chie
 1. **Cada frente recebe só o que é dela.** Todo worker tem um chefe só, gravado na abertura. Aviso, pergunta e fim de merge vão para a caixa desse chefe. Quem não tem marca vai pelo repositório; o resto é do superior. O código recusa ordem, resposta, fechamento e merge pedidos por outro chief.
 2. **A mensagem do dono fura a fila.** Ela entra no passo seguinte do chief, mesmo no meio do trabalho. O pedido repassado a uma frente entra do mesmo jeito.
 3. **Os workers falam direto entre si.** `crew.py tell <worker>` chega como `[colega ...]`, sem acordar o chief e sem valer como ordem. Entre máquinas diferentes, passa pelo servidor em até cerca de 1 minuto. Isto vale também com o piloto desligado.
+4. **As frentes falam direto entre si.** `crew.py tell chief-conteudo` chega como `[frente chief-pm]`, sem passar pelo superior. É informação ou pedido, nunca ordem. Se a outra frente caiu, o recado vai ao superior e diz para quem era.
+
+| De | Para | Como | Vale como |
+|---|---|---|---|
+| dono | superior | página ou terminal | ordem |
+| superior | frente | `chefes repassar` (pedido do dono, com recibo) ou `tell chief-pm` | ordem |
+| frente | superior | `tell chief`; `chefes recebi` e `chefes feito` | informação ou pergunta |
+| frente | outra frente | `tell chief-conteudo` | informação ou pedido |
+| frente | worker dela | `tell <worker>` | ordem |
+| worker | chief dele | `tell chief`; o código entrega ao chief certo | informação |
+| worker | outro worker | `tell <worker>` | informação |
 
 ## Como nenhuma mensagem do dono se perde
 

@@ -1,6 +1,7 @@
 import json
 import os
 import types
+from unittest import mock
 
 from scripts.test_crew import CHIEF
 from scripts.test_crew_vigia import VigiaCase
@@ -224,6 +225,45 @@ class NadaDoDonoSePerde(ChefesCase):
         self.assertTrue(self.rodar("tell", name="pm-a", message="siga")["ok"])
         self.assertIn("pare", self.caixa("chief-pm"))
         self.assertNotIn("R1", self.caixa("chief-pm"))
+
+
+class EntreFrentes(ChefesCase):
+    def test_uma_frente_fala_com_a_outra_sem_passar_pelo_superior(self):
+        self.ligar()
+        self.rodar("tell", eu="chief-pm", name="chief-conteudo", message="a versão 0.4.59 saiu")
+        self.assertEqual(self.caixa("chief-conteudo").strip(), "[frente chief-pm] a versão 0.4.59 saiu")
+        self.assertEqual((self.caixa("chief"), self.caixa("chief-pm")), ("", ""))
+
+    def test_recado_para_frente_caida_vai_ao_superior_e_diz_para_quem_era(self):
+        self.ligar()
+        self.chief("chief-conteudo", pid=999999999)
+        self.rodar("tell", eu="chief-pm", name="chief-conteudo", message="oi")
+        self.assertEqual(self.caixa("chief").strip(), "[frente chief-pm] (para chief-conteudo, que caiu) oi")
+
+    def test_desligado_recusa_em_vez_de_perder_o_recado(self):
+        with self.assertRaises(self.crew.Fail) as e:
+            self.rodar("tell", eu="chief-pm", name="chief-conteudo", message="oi")
+        self.assertIn("piloto está desligado", e.exception.error)
+        self.assertEqual(self.caixa("chief-conteudo"), "")
+
+    def test_abrir_diz_a_cada_chief_quem_ele_e(self):
+        chamadas = []
+        with mock.patch.object(self.crew.module("crew_chief"), "workspace_do", return_value="w9"), \
+                mock.patch.object(self.crew, "herdr", side_effect=lambda *a: chamadas.append(a) or dict(pane_id="w9:p9")):
+            self.rodar("chefes", self.chefes.abrir, chefe="chief-pm")
+        self.assertIn("CREW_CHEFE=chief-pm", chamadas[0])
+        self.assertIn("TIME_CHEFE=chief-pm", chamadas[0])
+        self.assertIn("pi --session-id chief-pm ", chamadas[1][-1])
+
+    def test_so_chief_com_o_piloto_ligado_deixa_marca_ao_abrir_worker(self):
+        abre = lambda a: dict(name="home-novo")
+        self.rodar("spawn", abre, dry_run=False)
+        self.assertEqual(self.chefes.marcas(), {})
+        self.ligar()
+        self.rodar("spawn", abre, worker="pm-a", dry_run=False)
+        self.assertNotIn("home-novo", self.chefes.marcas())
+        self.rodar("spawn", abre, eu="chief-conteudo", dry_run=False)
+        self.assertEqual(self.chefes.marcas()["home-novo"], "chief-conteudo")
 
 
 class Colegas(ChefesCase):
