@@ -75,10 +75,10 @@ def conferir(frases, idioma=None, regras=None, todas=False):
     )
 
 
-def linhas(resultado):
+def linhas(resultado, titulo="escrita"):
     contagem = ", ".join(f"{regra} {n}" for regra, n in Counter(a.regra for a in resultado.avisos).most_common())
     saida = [
-        f"escrita: {len(resultado.avisos)} avisos em {resultado.n_frases} frases ({resultado.idioma})" + (f": {contagem}" if contagem else "")
+        f"{titulo}: {len(resultado.avisos)} avisos em {resultado.n_frases} frases ({resultado.idioma})" + (f": {contagem}" if contagem else "")
         + ("" if resultado.nivel is None else f"; leitura: {resultado.nivel:.1f} anos de escola") + "; só avisa, não barra",
     ]
     for aviso in resultado.avisos:

@@ -1,7 +1,7 @@
 from typing import Callable, NamedTuple
 
 from scripts.video import voz_regras as limites
-from scripts.video.escrita import diretrizes, do_dono, medidas, memoria, passiva, repetida, vocabulario
+from scripts.video.escrita import diretrizes, do_dono, medidas, memoria, passiva, pedido, repetida, vocabulario
 
 
 class Regra(NamedTuple):
@@ -111,6 +111,10 @@ REGRAS = (
     Regra("apresentacao", 31, "conversa, não apresentação", "a expressão é de palestra, e ninguém fala assim com um amigo", do_dono.apresentacao),
     Regra("termo-fixo", 32, "o termo que ele escolheu", "um sinônimo confunde quem já aprendeu o termo dele", do_dono.termo_fixo),
     Regra("um-video-so", 33, "o vídeo é um só", "quem assiste não sabe que o roteiro foi feito em partes", do_dono.um_video_so, desligada_no=("post", "pagina")),
+)
+DO_PEDIDO = (
+    Regra("pedido-formal", 34, "peça como a uma pessoa inteligente", "quem assiste copia o pedido, e ele fala normalmente com o agente", pedido.formal),
+    Regra("pedido-codigo", 35, "pedido sem detalhe do repo dele", "quem assiste não tem o mesmo código e não consegue usar o pedido", pedido.codigo),
 )
 DO_VOZ = frozenset({"nunca-diria", "contracao", "apresentacao", "termo-fixo", "um-video-so"})
 
