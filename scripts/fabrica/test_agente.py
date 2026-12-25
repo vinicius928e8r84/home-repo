@@ -116,6 +116,12 @@ class Fluxo(unittest.TestCase):
         self.assertLess(passo.index(confere), passo.index("git switch"))
         self.assertIn('python3 -I ../fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/real.raw"', passo)
 
+    def test_o_commit_tem_a_autoria_que_o_freio_autoria_exige(self):
+        passo = trecho("abrir_pr")
+        self.assertIn('GIT_AUTHOR_EMAIL="$dono_id+$DONO@users.noreply.github.com"', passo)
+        self.assertIn("GIT_COMMITTER_EMAIL=noreply@github.com", passo)
+        self.assertNotIn("Co-authored-by", passo)
+
     def test_a_pr_do_agente_nasce_com_a_fabrica_rodada_por_dispatch_no_ramo(self):
         self.assertIn("actions: write", trecho("abrir_pr"))
         self.assertIn('gh workflow run fabrica.yml --ref "$ramo"', trecho("abrir_pr"))
