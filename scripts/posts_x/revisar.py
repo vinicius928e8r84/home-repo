@@ -165,6 +165,16 @@ def _imagem_do_pedido(pasta, post, pedido):
     return pedido["imagem"]
 
 
+def _resposta(base, pedido):
+    antiga = base.get("resposta")
+    if not antiga:
+        return {}
+    frase = str(pedido.get("texto2", antiga["texto"])).replace("\r", "").strip()
+    if not frase or len(frase) > 1000:
+        raise Recusa("o texto da resposta está vazio ou grande demais")
+    return {"resposta": antiga | {"texto": frase}}
+
+
 def _salvar(pasta, post, pedido):
     repetido = _ja_recebido(post["versoes"], pedido.get("uid"))
     if repetido:
@@ -174,12 +184,15 @@ def _salvar(pasta, post, pedido):
     if not frase or len(frase) > 1000:
         raise Recusa("o texto está vazio ou grande demais")
     imagem = _imagem_do_pedido(pasta, post, pedido) if "imagem" in pedido or "imagem_nova" in pedido else base["imagem"]
-    trocas = [nome for nome, mudou in (("texto", frase != base["texto"]), ("imagem", imagem != base["imagem"])) if mudou]
+    resposta = _resposta(base, pedido)
+    mudancas = (("texto", frase != base["texto"]), ("imagem", imagem != base["imagem"]))
+    mudancas += (("resposta", resposta.get("resposta") != base.get("resposta")),)
+    trocas = [nome for nome, mudou in mudancas if mudou]
     if not trocas:
         raise Recusa("nada mudou")
     _segurar(pasta, post)
     n = nova_versao(post, frase, imagem, "você trocou: " + " e ".join(trocas))
-    post["versoes"][-1]["uid"] = pedido.get("uid")
+    post["versoes"][-1] |= resposta | {"uid": pedido.get("uid")}
     return {"n": n}, f"x-posts: o dono SALVOU {' e '.join(trocas)} na versão {n} de {post['id']} (página de revisar)"
 
 
@@ -195,15 +208,21 @@ def _ocupada(pasta, post):
     return not saiu.repetido(pasta, _agora(), [texto.igual(atual["texto"])], atual.get("peca"))
 
 
+def _para_postar(parte):
+    return {"texto": parte["texto"], "imagem": parte["imagem"] and "revisar/img/" + parte["imagem"]}
+
+
 def _aprovar(pasta, post, pedido):
     versao = _conferir_base(post, pedido)
-    if texto.tamanho(versao["texto"]) > texto.LIMITE:
-        raise Recusa(f"tem {texto.tamanho(versao['texto'])} caracteres e o X só aceita {texto.LIMITE}")
+    for parte in (versao, versao.get("resposta")):
+        if parte and texto.tamanho(parte["texto"]) > texto.LIMITE:
+            raise Recusa(f"tem {texto.tamanho(parte['texto'])} caracteres e o X só aceita {texto.LIMITE}")
     post["estado"] = "aprovado"
     na_fila = _ocupada(pasta, post)
     if not na_fila:
-        imagem = versao["imagem"] and "revisar/img/" + versao["imagem"]
-        novo = {"texto": versao["texto"], "imagem": imagem, "peca": post.get("peca")}
+        novo = _para_postar(versao) | {"peca": post.get("peca")}
+        if versao.get("resposta"):
+            novo["resposta"] = _para_postar(versao["resposta"])
         guarda.trocar(pasta / "na-mao.json", json.dumps(novo | {"revisao": post["id"]}, ensure_ascii=False))
     return {"na_fila": na_fila}, f"x-posts: o dono APROVOU a versão {versao['n']} de {post['id']} (nada publicado)"
 

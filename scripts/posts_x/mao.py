@@ -27,10 +27,16 @@ def avisar(mensagem):
         return False
 
 
+def _bytes(pasta, nome):
+    return (pasta / nome).read_bytes() if nome else b""
+
+
 def carregar(pasta):
     post = json.loads((pasta / ARQUIVO).read_text(encoding="utf-8"))
-    imagem = (pasta / post["imagem"]).read_bytes() if post["imagem"] else b""
-    versao = hashlib.sha256(post["texto"].encode() + imagem).hexdigest()[:12]
+    imagem = _bytes(pasta, post["imagem"])
+    resposta = post.get("resposta") or {}
+    segundo = resposta.get("texto", "").encode() + _bytes(pasta, resposta.get("imagem"))
+    versao = hashlib.sha256(post["texto"].encode() + imagem + segundo).hexdigest()[:12]
     return post | {"versao": versao}, imagem
 
 
@@ -42,7 +48,7 @@ def _versoes(pasta):
 def lembrar(pasta, post):
     with guarda.tranca(pasta):
         vistas = _versoes(pasta)
-        vistas[post["versao"]] = {"texto": post["texto"], "peca": post.get("peca")}
+        vistas[post["versao"]] = {chave: post.get(chave) for chave in ("texto", "peca", "resposta")}
         guarda.trocar(pasta / VERSOES, json.dumps(vistas, ensure_ascii=False))
 
 
@@ -59,7 +65,9 @@ def anotar(pasta, versao):
         if ja_saiu(pasta, post):
             return False, "já estava anotado"
         agora = datetime.now().astimezone().isoformat(timespec="seconds")
-        saiu.anotar_na_mao(pasta, agora, texto.igual(post["texto"]), post.get("peca"))
+        for parte in (post, post.get("resposta")):
+            if parte:
+                saiu.anotar_na_mao(pasta, agora, texto.igual(parte["texto"]), post.get("peca"))
     return True, post["texto"].split("\n")[0]
 
 
@@ -141,24 +149,32 @@ class Pedido(BaseHTTPRequestHandler):
         revisar.registrar(self.server.pasta, acao=acao, post=pedido.get("id"), motivo=motivo, aparelho=aparelho)
         return self._json(codigo, {"erro": motivo})
 
+    def _segunda(self, post):
+        return _bytes(self.server.pasta, (post.get("resposta") or {}).get("imagem"))
+
+    def _imagem(self, conteudo):
+        if not conteudo:
+            return self._json(404, {"erro": "sem imagem"})
+        return self._responder(200, "image/png", conteudo)
+
     def do_GET(self):
         caminho = self.path.split("?")[0]
         if caminho.startswith("/revisar"):
             return self._revisar(caminho)
         if caminho == "/":
             return self._pagina(PAGINA)
-        if caminho not in ("/post.json", "/imagem.png"):
+        if caminho not in ("/post.json", "/imagem.png", "/imagem2.png"):
             return self._json(404, {"erro": "não existe"})
         post, imagem = carregar(self.server.pasta)
         if post.get("segurado"):
             return self._json(200, {"segurado": True}) if caminho == "/post.json" else self._json(404, {})
-        if caminho == "/imagem.png" and imagem:
-            return self._responder(200, "image/png", imagem)
-        if caminho == "/imagem.png":
-            return self._json(404, {"erro": "sem imagem"})
+        if caminho != "/post.json":
+            return self._imagem(imagem if caminho == "/imagem.png" else self._segunda(post))
         lembrar(self.server.pasta, post)
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
         dados |= {"postado": ja_saiu(self.server.pasta, post), "sem_imagem": not imagem}
+        if post.get("resposta"):
+            dados["resposta"] = {"texto": post["resposta"]["texto"], "sem_imagem": not post["resposta"]["imagem"]}
         return self._json(200, dados)
 
     def do_POST(self):

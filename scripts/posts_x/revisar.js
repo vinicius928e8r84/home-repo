@@ -75,7 +75,7 @@ async function esvaziar() {
     if (r.recusa) mudarFila(f => f.map(i => i.corpo.uid === item.corpo.uid ? {...i, parado: r.recusa} : i))
     else {
       mudarFila(f => f.filter(i => i.corpo.uid !== item.corpo.uid))
-      if (item.acao === 'salvar') guardar(item.corpo.id + ':texto', '')
+      if (item.acao === 'salvar') { guardar(item.corpo.id + ':texto', ''); guardar(item.corpo.id + ':texto2', '') }
       confirmar(item.acao === 'comentar' ? 'Chegou: comentário guardado' : 'Chegou: versão ' + r.d.n)
       await carregar().catch(() => {})
     }
@@ -120,7 +120,7 @@ function recebi(p) {
   return c.length ? 'Recebi ' + c.length + ' comentário(s) seu(s), o último às ' + ultimo.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) : 'Nenhum comentário seu chegou neste post ainda'
 }
 function trocado(id, n) {
-  guardar(id + ':texto', '')
+  guardar(id + ':texto', ''); guardar(id + ':texto2', '')
   carregar().catch(() => {}).then(() => { location.hash = id; confirmar('Trocado: versão ' + n) })
 }
 function cartaoX(texto, imagem) {
@@ -140,6 +140,12 @@ function cartaoX(texto, imagem) {
   }
   return el('div', 'x', [el('div', 'foto', 'V'), corpo])
 }
+function cartoes(p, v) {
+  const t = [cartaoX(v.texto, v.imagem)]
+  if (v.resposta) t.push(el('div', 'rotulo fio', '↳ 2 de 2: sua resposta ao post de cima'), cartaoX(v.resposta.texto, v.resposta.imagem))
+  for (const e of t) e.dataset.barraVersao = p.id + '@' + v.n
+  return t
+}
 function linhasLongas(raiz) {
   return [...raiz.querySelectorAll('.txt p')].filter(p => p.offsetHeight > 45).length
 }
@@ -148,6 +154,7 @@ function marcado(p, item) {
   return item
 }
 function lista() {
+  sobre('os três posts como estão escritos agora. Comece pelo de hoje')
   const t = [el('h1', '', 'Revisar posts')]
   for (const p of posts) t.push(marcado(p, el('div', 'p', botao([el('span', '', p.titulo), el('span', 'selo ' + p.estado.split(' ')[0], p.estado)], () => { location.hash = p.id }, 'item'))))
   return t
@@ -157,7 +164,7 @@ function topo(p, titulo) {
 }
 function verPost(p) {
   const v = p.versoes.at(-1), antes = p.versoes.at(-2)
-  const atual = cartaoX(v.texto, v.imagem)
+  const [atual, ...resto] = cartoes(p, v)
   const figura = atual.querySelector('.img')
   if (figura) {
     p.comentarios.forEach((c, i) => {
@@ -165,10 +172,10 @@ function verPost(p) {
       const pino = el('span', 'pino', String(i + 1)); pino.style.left = c.x + '%'; pino.style.top = c.y + '%'; figura.append(pino)
     })
   }
-  atual.dataset.barraVersao = p.id + '@' + v.n
-  const faixa = el('div', 'faixa', el('div', 'carta', [el('div', 'rotulo', 'Versão ' + v.n + ' (atual)'), atual]))
-  if (antes) faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), cartaoX(antes.texto, antes.imagem)]))
+  const faixa = el('div', 'faixa', el('div', 'carta', [el('div', 'rotulo', 'Versão ' + v.n + ' (atual)'), atual, ...resto]))
+  if (antes) faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), ...cartoes(p, antes)]))
   if (antes) faixa.lastChild.dataset.barraVersao = p.id + '@' + antes.n
+  sobre('a versão ' + v.n + ' como está. Nada é publicado sozinho: quem posta é você')
   mostrada = v.n
   const contagem = el('p', 'p fraco', recebi(p)); contagem.id = 'recebi'
   const t = [...topo(p), contagem, faixa]
@@ -201,34 +208,45 @@ function comentarioLivre(p, versao, tipo, dica, trecho) {
   })
   return el('div', 'p', [c, enviar])
 }
+function sobre(escolha) { $('vou').textContent = escolha }
+function medir(campoTexto, previa) {
+  const n = [...campoTexto.value.trim()].length, longos = linhasLongas(previa)
+  return {frase: n + ' de 280 caracteres' + (n > 280 ? ' (o X não aceita)' : '') + (longos ? ' · ' + longos + ' bloco(s) com mais de 2 linhas' : ''), ruim: n > 280 || longos}
+}
 function verTexto(p) {
   const v = p.versoes.at(-1), chave = p.id + ':texto'
   const c = campo(chave, 'Escreva como você quer'); c.value = guardado(chave) || v.texto; c.rows = 9
-  const previa = el('div', 'carta'), conta = el('p', 'p fraco')
+  const fio = v.resposta, chave2 = p.id + ':texto2'
+  const c2 = campo(chave2, 'A sua resposta ao post'); c2.value = guardado(chave2) || (fio ? fio.texto : ''); c2.rows = 9
+  const campos = fio ? [c, c2] : [c]
+  const previas = campos.map(() => el('div', 'carta')), contas = campos.map(() => el('p', 'p fraco'))
   const ver = () => {
-    previa.replaceChildren(cartaoX(c.value.trim()))
-    requestAnimationFrame(() => {
-      const n = [...c.value.trim()].length, longos = linhasLongas(previa)
-      conta.textContent = n + ' de 280 caracteres' + (n > 280 ? ' (o X não aceita)' : '') + (longos ? ' · ' + longos + ' bloco(s) com mais de 2 linhas' : '')
-      conta.className = 'p ' + (n > 280 || longos ? 'alerta' : 'fraco')
-    })
+    campos.forEach((x, i) => previas[i].replaceChildren(cartaoX(x.value.trim())))
+    requestAnimationFrame(() => campos.forEach((x, i) => {
+      const m = medir(x, previas[i])
+      contas[i].textContent = (fio ? 'Post ' + (i + 1) + ': ' : '') + m.frase
+      contas[i].className = 'p ' + (m.ruim ? 'alerta' : 'fraco')
+    }))
   }
-  c.oninput = () => { guardar(chave, c.value); ver() }
+  for (const [k, x] of [[chave, c], [chave2, c2]]) x.oninput = () => { guardar(k, x.value); ver() }
   const faixa = el('div', 'faixa')
-  const carta = (rotulo, texto) => el('div', 'carta', [el('div', 'rotulo', rotulo), cartaoX(texto), botao('Quero assim', () => { c.value = texto; c.oninput(); c.scrollIntoView({behavior: 'smooth', block: 'center'}) })])
-  p.opcoes.textos.forEach((o, i) => faixa.append(carta('Opção ' + (i + 1) + ' · ' + o.sentido, o.text)))
-  faixa.append(carta('A atual (versão ' + v.n + ')', v.texto))
+  const carta = (rotulo, texto, texto2) => el('div', 'carta', [el('div', 'rotulo', rotulo), cartaoX(texto), ...(texto2 ? [el('div', 'rotulo fio', '↳ 2 de 2'), cartaoX(texto2)] : []),
+    botao('Quero assim', () => { c.value = texto; c.oninput(); if (texto2) { c2.value = texto2; c2.oninput() } c.scrollIntoView({behavior: 'smooth', block: 'center'}) })])
+  p.opcoes.textos.forEach((o, i) => faixa.append(carta('Opção ' + (i + 1) + ' · ' + o.sentido, o.text, fio && o.text2)))
+  faixa.append(carta('A atual (versão ' + v.n + ')', v.texto, fio && fio.texto))
   const salvar = botao('Salvar este texto', async () => {
-    if (c.value.trim() === v.texto) return confirmar('Esse texto já está salvo: versão ' + v.n)
+    if (c.value.trim() === v.texto && (!fio || c2.value.trim() === fio.texto)) return confirmar('Esse texto já está salvo: versão ' + v.n)
     salvar.disabled = true
-    const d = await pedir('salvar', {id: p.id, versao: v.n, texto: c.value}, salvar)
+    const d = await pedir('salvar', {id: p.id, versao: v.n, texto: c.value, ...(fio ? {texto2: c2.value} : {})}, salvar)
     salvar.disabled = false
     if (d && d !== 'fila') trocado(p.id, d.n)
   }, 'forte')
   salvar.dataset.salvar = '1'
   mostrada = v.n
   ver()
-  return [...topo(p, 'Texto'), faixa, el('p', 'p', 'Quero assim (escreva por cima):'), el('div', 'p', c), el('div', 'p', salvar), conta, el('div', 'faixa', previa)]
+  sobre('o texto atual (versão ' + v.n + '). Só mude se quiser outro')
+  const escrita = campos.flatMap((x, i) => [el('p', 'p', fio ? 'Post ' + (i + 1) + ' (escreva por cima):' : 'Quero assim (escreva por cima):'), el('div', 'p', x), contas[i], el('div', 'faixa', previas[i])])
+  return [...topo(p, 'Texto'), faixa, ...escrita, el('div', 'p', salvar)]
 }
 async function enviarImagem(p, v, arquivo, perto) {
   const bruta = await createImageBitmap(arquivo), k = Math.min(1, 1600 / Math.max(bruta.width, bruta.height))
@@ -252,7 +270,10 @@ function verImagem(p) {
     return d
   }
   const dele = p.opcoes.escolhidas || []
-  p.opcoes.imagens.forEach((nome, i) => faixa.append(carta((dele.includes(nome) ? 'Você escolheu · ' : dele.length ? 'Ideia nova · ' : '') + 'Opção ' + (i + 1), nome, nome !== v.imagem)))
+  const legenda = nome => (p.opcoes.legendas || {})[nome]
+  const origem = nome => dele.includes(nome) ? 'Você escolheu · ' : dele.length && !legenda(nome) ? 'Ideia nova · ' : ''
+  p.opcoes.imagens.forEach((nome, i) => faixa.append(carta(origem(nome) + 'Opção ' + (i + 1) + (legenda(nome) ? ': ' + legenda(nome) : ''), nome, nome !== v.imagem)))
+  sobre('a imagem atual (versão ' + v.n + '). Só troque se gostar mais de outra')
   if (v.imagem) faixa.append(carta('Sem imagem', '', true))
   faixa.append(carta('A atual (versão ' + v.n + ')', v.imagem, false))
   const escolher = el('input'); escolher.type = 'file'; escolher.accept = 'image/*'

@@ -2,7 +2,7 @@ import base64
 import json
 import time
 
-from scripts.posts_x import revisar
+from scripts.posts_x import revisar, saiu
 from scripts.posts_x.test_mao import NaMao
 
 
@@ -108,6 +108,23 @@ class Revisar(NaMao):
         self.assertEqual(self.hoje()["estado"], "postado")
         self.agir("salvar", id="depois", texto="Next day")
         self.assertEqual(self.agir("aprovar", id="depois", versao=2), (200, {"na_fila": False}))
+
+    def test_fio_vai_inteiro_para_postar_e_anota_os_dois(self):
+        dados = revisar.ler(self.pasta)
+        dados["posts"][0]["versoes"][0]["resposta"] = {"texto": "Old reply", "imagem": self.imagem}
+        revisar.gravar(self.pasta, dados)
+        self.assertEqual(self.agir("salvar", texto2="And the result"), (200, {"n": 2}))
+        self.assertEqual(self.agir("aprovar", versao=2), (200, {"na_fila": False}))
+        self.assertEqual(self.post()["resposta"], {"texto": "And the result", "sem_imagem": False})
+        self.assertEqual(self.pedir("/imagem2.png")[1], b"\x89PNG dois")
+        self.assertEqual(self.postei(self.post()["versao"]), 200)
+        self.assertEqual([linha["chave"] for linha in saiu.ler(self.pasta)], ["first line second line", "and the result"])
+
+    def test_resposta_grande_demais_nao_vai_para_postar(self):
+        dados = revisar.ler(self.pasta)
+        dados["posts"][0]["versoes"][0]["resposta"] = {"texto": "a " * 200, "imagem": ""}
+        revisar.gravar(self.pasta, dados)
+        self.assertEqual(self.agir("aprovar")[0], 409)
 
     def test_texto_grande_demais_nao_vai_para_postar(self):
         self.agir("salvar", texto="a " * 200)

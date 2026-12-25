@@ -30,6 +30,9 @@ button:disabled{opacity:.45}
 .img img{display:block;width:100%;border:1px solid #2f3336;border-radius:14px}
 .pino{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#fcc419;color:#000;font:700 13px/24px system-ui;text-align:center}
 textarea{width:100%;background:#000;color:#fff;border:1px solid #4a4e5a;border-radius:10px;padding:10px;font:16px/1.35 system-ui;min-height:76px}
+#sobre{margin:0 16px 14px;border:1px solid #4a4e5a;border-radius:12px;padding:10px 12px;font-size:14px}
+#sobre p+p{margin-top:6px}
+.rotulo.fio{margin-top:8px}
 .nota{font-size:14px;border-left:3px solid #fcc419;padding:4px 10px;margin-top:8px;white-space:pre-wrap}
 .nota small,.fraco{color:#9298a6;font-size:13px}
 .alerta{color:#ff8f8f;font-size:13px}
@@ -47,6 +50,11 @@ textarea{width:100%;background:#000;color:#fff;border:1px solid #4a4e5a;border-r
 </head>
 <body>
 <div id="avisos"></div>
+<section id="sobre">
+<p><b>O que é:</b> os seus próximos posts do X, escritos e com imagem, esperando você ler antes de postar</p>
+<p><b>O que você decide:</b> em cada post, se usa como está ou se muda o texto ou a imagem</p>
+<p><b>Pode deixar comigo:</b> vou com <span id="vou">os três posts como estão escritos agora</span></p>
+</section>
 <main id="tela"></main>
 <div id="estado" role="status"></div>
 <div id="ok" role="status"></div>

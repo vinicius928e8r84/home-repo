@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dono-decide" content="nao">
 <title>Postar no X</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -18,11 +19,21 @@ button,a.botao{font:inherit;font-weight:600;border-radius:12px;border:1px solid 
 .linha>*{flex:1 1 0}
 #postei{border-color:#0a7d4f;color:#0a7d4f}
 #estado{font-size:13px;text-align:center;min-height:17px;flex:0 0 auto}
+body.fio{height:auto;min-height:100dvh}
+body.fio #moldura{flex:0 0 auto}
+body.fio #moldura img{max-height:38vh}
+.passo{font-size:17px;font-weight:700}
+#resposta{display:flex;flex-direction:column;gap:7px;border-top:3px solid #111;padding-top:9px}
+#ver2{display:flex;justify-content:center}
+#texto2{border:1px solid #ddd;border-radius:10px;padding:8px 10px;font-size:15px;line-height:1.28;white-space:pre-wrap}
+#imagem2{max-width:100%;max-height:38vh;align-self:center;border:1px solid #ddd;border-radius:10px}
+.como{font-size:14px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div id="aviso" hidden></div>
+<div id="passo1" class="passo" hidden>Passo 1: poste este</div>
 <div id="texto"></div>
 <div id="moldura"><a href="imagem.png" target="_blank"><img id="imagem" alt="imagem do post"></a></div>
 <button id="abrir" disabled>Abrir no X</button>
@@ -30,13 +41,23 @@ button,a.botao{font:inherit;font-weight:600;border-radius:12px;border:1px solid 
 <button id="guardar" disabled>1 Salvar imagem</button>
 <a id="so_texto" class="botao" target="_blank" rel="noopener">2 Só o texto no X</a>
 </div>
+<div id="resposta" hidden>
+<div class="passo">Passo 2: agora responda ao seu próprio post</div>
+<div class="como">No X, abra o post que você acabou de publicar, toque no balão de responder, cole o texto e anexe a imagem</div>
+<div id="texto2"></div>
+<a href="imagem2.png" target="_blank" id="ver2"><img id="imagem2" alt="imagem da resposta"></a>
+<div class="linha">
+<button id="copiar2">Copiar a resposta</button>
+<button id="guardar2">Salvar imagem 2</button>
+</div>
+</div>
 <button id="postei" disabled>Já postei</button>
 <div id="estado"></div>
 <script>
 const $ = id => document.getElementById(id)
 const dizer = frase => { $('estado').textContent = frase }
 const toque = matchMedia('(pointer: coarse)').matches
-let post, imagem, arquivo
+let post, imagem, arquivo, imagem2, arquivo2
 
 async function carregar() {
   post = await (await fetch('post.json', {cache: 'no-store'})).json()
@@ -50,6 +71,7 @@ async function carregar() {
   $('texto').replaceChildren(...post.texto.trim().split('\n\n').map(bloco => {
     const p = document.createElement('p'); p.textContent = bloco; return p
   }))
+  await segundo()
   document.body.dataset.barraVersao = (post.revisao || 'post') + '@' + post.versao
   $('aviso').hidden = !post.aviso
   $('aviso').textContent = post.aviso || ''
@@ -59,6 +81,20 @@ async function carregar() {
   $('abrir').disabled = $('guardar').disabled = false
   $('postei').disabled = post.postado
   if (post.postado) dizer('Este post já está anotado como publicado')
+}
+
+async function segundo() {
+  const r = post.resposta
+  $('resposta').hidden = $('passo1').hidden = !r
+  document.body.classList.toggle('fio', Boolean(r))
+  if (!r) return
+  $('texto2').textContent = r.texto.trim()
+  $('ver2').hidden = $('guardar2').hidden = r.sem_imagem
+  if (r.sem_imagem) return
+  imagem2 = await (await fetch('imagem2.png?v=' + post.versao)).blob()
+  arquivo2 = new File([imagem2], 'resposta-x.png', {type: 'image/png'})
+  $('imagem2').src = 'imagem2.png?v=' + post.versao
+  if (!toque) $('guardar2').textContent = 'Copiar imagem 2'
 }
 
 function segurar() {
@@ -87,8 +123,17 @@ $('abrir').onclick = () => {
   dizer('Escolha o X. Se o texto não aparecer, cole: ele foi copiado')
 }
 
-$('guardar').onclick = () => {
-  if (compartilha()) return compartilhar({files: [arquivo]})
+$('copiar2').onclick = () => {
+  navigator.clipboard.writeText(post.resposta.texto.trim())
+    .then(() => dizer('Resposta copiada'))
+    .catch(() => dizer('Não copiou. Segure o dedo no texto e copie'))
+}
+
+$('guardar').onclick = () => salvarImagem(arquivo, imagem)
+$('guardar2').onclick = () => salvarImagem(arquivo2, imagem2)
+
+function salvarImagem(arquivo, imagem) {
+  if (toque && navigator.canShare && navigator.canShare({files: [arquivo]})) return compartilhar({files: [arquivo]})
   if (toque) return void dizer('Segure o dedo na imagem e toque em salvar')
   navigator.clipboard.write([new ClipboardItem({'image/png': imagem})])
     .then(() => dizer('Imagem copiada. Cole no post com Ctrl V'))
@@ -96,7 +141,8 @@ $('guardar').onclick = () => {
 }
 
 $('postei').onclick = async () => {
-  if (!confirm('Já aparece no X o post que começa com "' + post.texto.trim().split('\n')[0] + '"?')) return
+  const resposta = post.resposta ? ' E a sua resposta embaixo dele?' : ''
+  if (!confirm('Já aparece no X o post que começa com "' + post.texto.trim().split('\n')[0] + '"?' + resposta)) return
   $('postei').disabled = true
   dizer('Anotando…')
   try {
