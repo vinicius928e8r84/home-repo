@@ -5,14 +5,14 @@ from pathlib import Path
 from typing import Optional
 
 from scripts.video import aprovado, medir, regras
-from scripts.video.conferir import janelas, medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
+from scripts.video.conferir import janelas, medicao, memoria, cache, cinza, morfologia, aceleracao, altura, animacao_aprovada, bordas, compressao, corte_seco, cortes, cursor, etiqueta, fala, musica, fantasma, fim_de_take, fundo, imagem, legenda_no_take, mapa_e_motion, mapa_parado, material_presente, nada_some, ouvidos, ouvir, palavra_chave, passada_parte, pausa, piscada, recorte, sincronia, solta_parte, som, take_limpo, telas, ultima_palavra, uma_fonte, varredura, varredura_pedacos, visual_da_mencao
 from scripts.video.conferir.base import EXPERIMENTAL, FALHA, LIMITES, OK, ROTULOS, SEM, ErroDeConferencia, sondar
 from scripts.video.conferir import paralelo_plano
 from scripts.video.conferir.contexto import Conferencia
 from scripts.video.montar.frases import frases_do_roteiro
 
 SO_AVISO = (fim_de_take.TRAVA,)
-GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais")
+GRUPOS = ("compressao", "som", "regras", "sincronia", "estilo", "fala", "prosodia", "soltas", "fundo", "revelacao", "dono", "aprovado", "material", "animacoes", "visuais", "piscada")
 
 
 @dataclass
@@ -70,6 +70,8 @@ def etapa_do_arquivo(c):
         checar(c, compressao.conferir_compressao, c)
     if c.quer("som"):
         checar(c, som.conferir_volume, c)
+    if c.quer(piscada.GRUPO):
+        checar(c, piscada.conferir_piscada, c)
 
 
 def sem_lista_de_cortes(c):

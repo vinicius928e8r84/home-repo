@@ -120,21 +120,31 @@ def etapa(c, nome, fazer):
             raise ErroDeConferencia(f"sem memória em {nome}") from erro
         finally:
             marcar("")
-            medicoes.append({"check": nome, "segundos": round(time.monotonic() - inicio, 1), "cpu_s": round(cpu_s() - cpu, 1), "pico_mb": round(pico.delta())})
+            medicoes.append({"check": nome, "segundos": round(time.monotonic() - inicio, 1), "cpu_s": round(cpu_s() - cpu, 1), "pico_mb": round(pico.delta()), **do_video(c, nome)})
+
+
+def do_video(c, nome):
+    if "cpu_por_s" not in carregar()["checagens"].get(nome, {}):
+        return {}
+    try:
+        return {"video_s": round(c.duracao(), 1)}
+    except (AttributeError, KeyError, ValueError, ErroDeConferencia):
+        return {}
 
 
 def checar(c, fn, *args):
     return etapa(c, nome_de(fn), lambda: fn(*args))
 
 
-def limite_de(orcamentos, nome):
-    return {**orcamentos["padrao"], **orcamentos["checagens"].get(nome.split(" (")[0], {})}
+def limite_de(orcamentos, nome, video_s=0.0):
+    lim = {**orcamentos["padrao"], **orcamentos["checagens"].get(nome.split(" (")[0], {})}
+    return {**lim, "cpu_s": max(lim["cpu_s"], round(lim.get("cpu_por_s", 0) * video_s))}
 
 
 def estouros(medicoes, orcamentos):
     achados = []
     for m in medicoes:
-        lim = limite_de(orcamentos, m["check"])
+        lim = limite_de(orcamentos, m["check"], m.get("video_s", 0.0))
         if m["cpu_s"] > lim["cpu_s"]:
             achados.append(f"{m['check']}: {m['cpu_s']} s de CPU, orçamento de {lim['cpu_s']} s")
         if m["pico_mb"] > lim["pico_mb"]:
@@ -148,7 +158,7 @@ def estouros(medicoes, orcamentos):
 def tabela(medicoes, orcamentos):
     linhas = [f"{'checagem':46} {'relógio s':>9} {'CPU s':>7} {'pico MB':>8}  orçamento"]
     for m in sorted(medicoes, key=lambda m: -m["cpu_s"]):
-        lim = limite_de(orcamentos, m["check"])
+        lim = limite_de(orcamentos, m["check"], m.get("video_s", 0.0))
         linhas.append(f"{m['check']:46} {m['segundos']:9.1f} {m['cpu_s']:7.1f} {m['pico_mb']:8d}  {lim['cpu_s']} s / {lim['pico_mb']} MB")
     cpu, relogio = sum(m["cpu_s"] for m in medicoes), sum(m["segundos"] for m in medicoes)
     linhas.append(f"total: {relogio:.1f} s de relógio, {cpu:.1f} s de CPU, orçamento da conferência {orcamentos['total']['cpu_s']} s de CPU")

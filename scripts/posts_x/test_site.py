@@ -3,9 +3,18 @@ from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
-from scripts.posts_x import conta, fila, publicar, site
+from scripts.posts_x import api, conta, fila, publicar, site
 from scripts.posts_x.test_publicar import AGORA, DEPOIS, Base
 from scripts.posts_x.x_falso_site import SiteFalso
+
+
+COBRIR = """html => {
+  const capa = document.createElement('div')
+  capa.style = 'position:fixed;inset:0;z-index:9;background:white'
+  capa.innerHTML = html
+  document.body.append(capa)
+  setTimeout(() => capa.remove(), 4000)
+}"""
 
 
 def navegador_existe():
@@ -32,7 +41,7 @@ class PeloSite(Base):
     def test_texto_e_imagem_saem_iguais_ao_aprovado(self):
         numero = self.por("um  dois\n\ntres\n\nquatro", imagem=self.png())
         self.assertEqual(self.rodar(), [])
-        self.assertEqual(self.falso.enviados, [{"texto": "um  dois\n\ntres\n\nquatro", "anexos": 1, "respostaA": ""}])
+        self.assertEqual(self.falso.enviados, [{"texto": "um  dois\n\ntres\n\nquatro", "anexos": ["png aprovado"], "respostaA": ""}])
         self.assertEqual((self.post(numero)["estado"], self.post(numero)["links"]), ("publicado", ["https://x.com/i/web/status/1"]))
         self.assertEqual(self.perfil.stat().st_mode & 0o777, 0o700)
         self.assertEqual(sum(fila.ler(self.pasta)["gasto"].values()), 0)
@@ -47,13 +56,34 @@ class PeloSite(Base):
         self.assertEqual(self.rodar(), [])
         self.assertEqual([envio["respostaA"] for envio in self.falso.enviados], ["", "1", "2"])
 
+    def test_parte_do_fio_que_nao_abre_como_resposta_ao_post_certo_nao_sai(self):
+        for falha in ("resposta_solta", "resposta_a_outro"):
+            self.setUp()
+            numero = self.por("um", "dois")
+            self.falso.falhas = ["", falha]
+            avisos = self.rodar()
+            self.assertEqual([envio["texto"] for envio in self.falso.enviados], ["um"], falha)
+            self.assertEqual((self.post(numero)["estado"], len(avisos)), ("parado", 1), falha)
+            self.assertIn("resposta", avisos[0], falha)
+            self.assertFalse((self.pasta / site.LIGADO).exists(), falha)
+
+    def test_segundo_campo_de_texto_na_janela_nao_sai_junto(self):
+        numero = self.por("um")
+        self.falso.falhas = ["rascunho"]
+        avisos = self.rodar()
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn("campo de texto", avisos[0])
+        self.assertFalse((self.pasta / site.LIGADO).exists())
+
     def test_tela_diferente_desliga_o_caminho_sem_enviar(self):
-        for falha in ("botao", "imagem", "texto", "login", "captcha", "outra_conta"):
+        ao_abrir = ("login", "outro_endereco", "senha", "captcha")
+        for falha in ("botao", "imagem", "texto", "outra_conta", "anexo_sobrando", "captcha_tarde", *ao_abrir):
             self.setUp()
             numero = self.por("um", imagem=self.png() if falha == "imagem" else None)
             self.falso.falhas = [falha]
-            aviso = self.rodar()[0]
+            aviso = "".join(self.rodar())
             self.assertIn("desliguei o caminho do site", aviso, falha)
+            self.assertEqual("o X abriu outra tela" in aviso, falha in ao_abrir, falha)
             self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"), falha)
             self.assertFalse((self.pasta / site.LIGADO).exists(), falha)
         self.assertNotIn(conta.ARROBA + "@", aviso)
@@ -68,6 +98,19 @@ class PeloSite(Base):
         self.assertEqual((len(self.falso.enviados), self.post(numero)["estado"]), (1, "duvida"))
         self.retomar(numero)
         self.assertEqual((len(self.x.no_ar), self.post(numero)["estado"]), (1, "publicado"))
+
+    def test_aviso_que_nao_e_do_post_novo_da_conta_vira_duvida(self):
+        da_conta = f"/{conta.ARROBA}/status"
+        for parte, link in ((1, "/outra_pessoa/status/991"), (2, f"{da_conta}/1"), (3, f"{da_conta}/1"), (3, f"{da_conta}/2")):
+            self.setUp()
+            numero = self.por("um", "dois", "tres")
+            self.falso.falhas = [""] * (parte - 1) + [f"aviso:{link}"]
+            aviso = "".join(self.rodar())
+            post = self.post(numero)
+            self.assertEqual((post["estado"], post["enviados"]), ("duvida", ["1", "2"][: parte - 1]), (parte, link))
+            self.assertIn("confirmação", aviso)
+            self.assertEqual(len(self.falso.enviados), parte)
+            self.assertFalse((self.pasta / site.LIGADO).exists())
 
     def test_queda_no_meio_do_fio_continua_da_parte_certa(self):
         numero = self.por("um", "dois", "tres")
@@ -99,6 +142,40 @@ class PeloSite(Base):
             self.rodar()
         self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
         self.assertTrue((self.pasta / site.LIGADO).exists())
+
+    def test_botao_coberto_nao_envia_nem_espera_descobrir(self):
+        numero = self.por("um")
+        conferir = site.Site._conferir
+
+        def cobrir_e_conferir(caminho, pagina, *resto):
+            pagina.evaluate(COBRIR, "aviso que ninguém conhece")
+            conferir(caminho, pagina, *resto)
+
+        with mock.patch.object(site.Site, "_conferir", cobrir_e_conferir):
+            avisos = self.rodar()
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn("coberto", avisos[0])
+        self.assertFalse((self.pasta / site.LIGADO).exists())
+
+    def test_captcha_logo_depois_da_conferencia_vira_duvida_e_nao_envia(self):
+        numero = self.por("um")
+        conferir = site.Site._conferir
+
+        def conferir_e_cobrir(caminho, pagina, *resto):
+            conferir(caminho, pagina, *resto)
+            pagina.evaluate(COBRIR, '<iframe src="/captcha"></iframe>')
+
+        with mock.patch.object(site.Site, "_conferir", conferir_e_cobrir):
+            self.assertIn("Não sei se saiu", "".join(self.rodar()))
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "duvida"))
+        self.assertFalse((self.pasta / site.LIGADO).exists())
+
+    def test_o_site_esta_na_lista_real_de_caminhos(self):
+        numero = self.por("um")
+        self.x.agora = AGORA
+        with mock.patch.object(site, "Site", lambda pasta: self.site), mock.patch.object(api, "Api", lambda **_: self.api):
+            self.assertEqual(publicar.rodar(self.pasta, AGORA), [])
+        self.assertEqual((len(self.falso.enviados), self.post(numero)["estado"]), (1, "publicado"))
 
     def test_os_dois_caminhos_respeitam_os_mesmos_30_minutos(self):
         (self.pasta / "LIGADO-api").touch()

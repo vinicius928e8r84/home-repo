@@ -29,6 +29,13 @@ function carregar(estado) {
   R.avisar('notas', lista);
 }
 
+function trocarTodas(novas) {
+  lista = R.copia(novas);
+  mexida = true;
+  ordenar();
+  avisarMudanca();
+}
+
 function achar(id) {
   return lista.find((nota) => nota.id === id) || null;
 }
@@ -86,5 +93,6 @@ R.notas = {
   tirar,
   desfazer,
   carregar,
+  trocar: trocarTodas,
   mexida: () => mexida,
 };

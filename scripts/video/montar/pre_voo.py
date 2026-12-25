@@ -5,6 +5,7 @@ from datetime import datetime
 
 from scripts.video.conferir import uma_fonte
 from scripts.video.montar.base import ErroDeMontagem, dizer
+from scripts.video.tela import nome as nome_na_tela
 
 COMANDOS = ("video", "tudo")
 
@@ -60,6 +61,10 @@ def pre_final(P):
         avisos["aceleração"] = aceleracao.julgar_a_parte(P, aceleracao.velocidades(P))
     except Exception as erro:
         avisos["aceleração não medida"] = [str(erro)]
+    try:
+        avisos["nome na tela"] = nome_na_tela.achados_da_parte(P)
+    except Exception as erro:
+        avisos["nome na tela não procurado"] = [nome_na_tela.motivo(erro)]
     for nome, lista in avisos.items():
         for item in lista:
             dizer(f"aviso pré-final ({nome}): {item}")

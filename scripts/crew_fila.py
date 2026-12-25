@@ -225,7 +225,7 @@ def entrar(a, name, request, espera):
     if a.dry_run:
         return dict(resposta, dry_run=True)
     pedido = dict(repo=a.repo, task=a.task, type=a.type, model=a.model, request=request, done=a.done, context=a.context, host=a.host,
-                  frente=getattr(a, "frente", None), start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout)
+                  frente=getattr(a, "frente", None), revisa=getattr(a, "revisa", None), start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout)
     tipo = a.type or crew.load("model_routing.json").get("default")
     with trava():
         tarefas = ler()

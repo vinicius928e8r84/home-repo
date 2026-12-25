@@ -19,11 +19,13 @@ function teclaDoVideo(evento) {
     '.': () => R.player.andarQuadros(1),
     n: () => R.editor.abrir(null),
     N: () => R.editor.abrir(null),
-    f: () => R.player.telaCheia(),
-    F: () => R.player.telaCheia(),
+    f: () => R.telao.alternar(),
+    F: () => R.telao.alternar(),
+    '>': () => R.player.mudarVelocidade(1),
+    '<': () => R.player.mudarVelocidade(-1),
     o: () => R.player.trocar(),
     O: () => R.player.trocar(),
-    Escape: () => R.editor.fechar(),
+    Escape: () => (R.editor.aberto() ? R.editor.fechar() : R.telao.sair()),
   };
   return acoes[evento.key] || null;
 }
@@ -40,6 +42,10 @@ function ignorarTecla(evento) {
 
 function aoTeclar(evento) {
   if (ignorarTecla(evento)) return;
+  if (R.telao.fora()) {
+    if (['f', 'F', 'Escape'].includes(evento.key)) R.telao.trazer();
+    return;
+  }
   const acao = teclaDoVideo(evento);
   if (!acao) return;
   evento.preventDefault();
@@ -67,13 +73,18 @@ function carregarNotas() {
   const guardado = R.guarda.ler();
   R.guarda.lembrar(guardado);
   R.notas.carregar(guardado);
-  mostrarSalvo(guardado ? 'Your notes are back' : '');
-  if (guardado) return;
+  mostrarSalvo(guardado && guardado.notas.length ? 'Your notes are back' : '');
+  if (guardado) {
+    R.guarda.assentar(guardado);
+    return;
+  }
   R.guarda.esperarRestauro((estado) => {
-    if (R.notas.mexida()) return;
-    R.guarda.lembrar(estado);
-    R.notas.carregar(estado);
-    mostrarSalvo('Your notes are back');
+    if (estado && !R.notas.mexida()) {
+      R.guarda.lembrar(estado);
+      R.notas.carregar(estado);
+      mostrarSalvo(estado.notas.length ? 'Your notes are back' : '');
+    }
+    R.guarda.assentar(estado);
   });
 }
 
@@ -87,6 +98,7 @@ function comecar() {
   R.lista.ligar();
   R.levadas.ligar();
   R.envio.ligar();
+  R.telao.ligar();
   R.ouvir('salvo', mostrarSalvo);
   doc.addEventListener('keydown', aoTeclar);
   R.ouvir('enviado', R.guarda.marcarEnviado);

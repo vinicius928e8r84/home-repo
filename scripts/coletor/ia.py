@@ -1,6 +1,7 @@
 import json
 import re
 
+from scripts import pessoal
 from scripts.coletor.guarda import momento
 
 AVISO = re.compile(
@@ -8,7 +9,8 @@ AVISO = re.compile(
     r"|The conversation history before this point"
 )
 AGENTE = re.compile(r"Chief do (?:PC|Mac)\b|Leia o arquivo\b|Reply with exactly\b")
-REPASSE = re.compile(r"\ufeff?(?:Vinicius \(via \w+\)|(?:Ordem|Nota|Recado|Complemento|Pedido(?: urgente)?) do Vinicius\b)")
+DONO = "|".join(re.escape(nome) for nome in ("Dono", pessoal.dado("nome")) if nome)
+REPASSE = re.compile(rf"\ufeff?(?:(?:{DONO}) \(via \w+\)|(?:Ordem|Nota|Recado|Complemento|Pedido(?: urgente)?) do (?:{DONO})\b)")
 COLADO = re.compile(
     r"\*\*|Video review of |Set up \w+ for me: fetch |Part \d+ lines that are not"
     r"|[^\n]{0,120}\b(?:julgamento do dono|voto do dono)\b|#\d+ rodada \d"

@@ -8,9 +8,9 @@ from unittest import mock
 
 from scripts.video import regras, roteiro_cenas, roteiro_passos, roteiro_trava
 
-DEF_A = "The callers are the files that use it."
+DEF_A = "The bakers are the people who knead it."
 DEF_B = "The deletion test removes one piece to see what breaks."
-TERMOS = [{"termo": "callers", "definicao": DEF_A}, {"termo": "deletion test", "definicao": DEF_B}]
+TERMOS = [{"termo": "bakers", "definicao": DEF_A}, {"termo": "deletion test", "definicao": DEF_B}]
 
 
 def roteiro(*cenas):
@@ -35,15 +35,15 @@ class Mutantes(unittest.TestCase):
     def test_mutante_dois_termos_novos_no_mesmo_ponto_reprova(self):
         junto = achados_de(roteiro([f"{DEF_A} {DEF_B}"]))
         self.assertEqual([(a.regra, a.onde) for a in junto], [("passo-novo", "c1-p1")])
-        self.assertIn("callers", junto[0].detalhe)
+        self.assertIn("bakers", junto[0].detalhe)
         self.assertIn("deletion test", junto[0].detalhe)
         self.assertEqual(achados_de(roteiro([DEF_A, DEF_B])), [])
         self.assertEqual(achados_de(roteiro([DEF_A], [DEF_B])), [])
         self.assertEqual(achados_de(roteiro([f"{DEF_A} {DEF_A}"]), TERMOS[:1]), [])
-        self.assertEqual(achados_de(roteiro([DEF_A, f"{DEF_B} The callers wait."])), [])
+        self.assertEqual(achados_de(roteiro([DEF_A, f"{DEF_B} The bakers wait."])), [])
         ja = [{**TERMOS[0], "ja_explicado": True}, TERMOS[1]]
         self.assertEqual(achados_de(roteiro([f"{DEF_A} {DEF_B}"]), ja), [])
-        def_b_cita_a = "The deletion test shows what the callers lose."
+        def_b_cita_a = "The deletion test shows what the bakers lose."
         self.assertEqual(achados_de(roteiro([def_b_cita_a, DEF_A]), [TERMOS[0], {"termo": "deletion test", "definicao": def_b_cita_a}]), [])
         self.assertEqual(roteiro_passos.TERMOS_NOVOS_POR_PONTO, 1)
 

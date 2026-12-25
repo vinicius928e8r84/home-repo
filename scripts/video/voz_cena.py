@@ -1,5 +1,8 @@
+from itertools import groupby
+
 from scripts.video import voz_regras as regras
-from scripts.video.voz_texto import Achado
+from scripts.video.roteiro_cenas import frases_do_texto
+from scripts.video.voz_texto import Achado, palavras
 
 
 def sem_pergunta(onde, frases):
@@ -16,6 +19,17 @@ def sem_you(onde, frases):
 
 def conversa_da_cena(onde, frases):
     return sem_pergunta(onde, frases) + sem_you(onde, frases)
+
+
+def picada(onde, textos):
+    frases = [frase for texto in textos for frase in frases_do_texto(texto)]
+    grupos = [(curta, list(grupo)) for curta, grupo in groupby(frases, key=lambda f: len(palavras(f)) <= regras.PICADA_ATE)]
+    corridas = [grupo for curta, grupo in grupos if curta and len(grupo) >= regras.PICADA_SEGUIDAS]
+    parte = sum(map(len, corridas)) / len(frases) if frases else 0
+    if parte <= regras.PICADA_DA_CENA:
+        return []
+    maior = " ".join(max(corridas, key=len)[:4])
+    return [Achado(onde, "picada", f"{parte:.0%} das frases da cena são curtas e em sequência; ligue as ideias com so, because, and. A maior começa em: {maior}")]
 
 
 def _texto(valor):

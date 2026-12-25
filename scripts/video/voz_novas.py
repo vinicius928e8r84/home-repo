@@ -4,7 +4,7 @@ import textwrap
 from scripts.video import voz_regras as regras
 from scripts.video.voz_texto import Achado, palavras
 
-TRAVA_DA_REGRA = {"reducao": "fala-reduzida", "ligacao": "ligacoes-marcadas", "faixa": "faixa-legivel", "passo-novo": "passo-novo-por-ponto"}
+TRAVA_DA_REGRA = {"reducao": "fala-reduzida", "ligacao": "ligacoes-marcadas", "faixa": "faixa-legivel", "passo-novo": "passo-novo-por-ponto", "picada": "escrita-picada"}
 LITERAL = re.compile(r"`[^`]*`|\"[^\"]*\"|(?<!\w)/[\w-]+")
 PADROES = tuple((forma, curta, depois, re.compile(r"(?<![a-z'])" + r"\s+".join(map(re.escape, forma.split())) + r"(?![a-z'])")) for forma, curta, depois in regras.REDUCOES)
 
