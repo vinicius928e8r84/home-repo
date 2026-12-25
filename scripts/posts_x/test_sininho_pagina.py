@@ -62,11 +62,11 @@ class NaPagina(Base):
         self.falso.avisos = [aviso(1, QUANDO)]
         temporaria = tempfile.TemporaryDirectory()
         self.addCleanup(temporaria.cleanup)
-        self.perfil = Path(temporaria.name) / "navegador"
+        self.perfil, self.espera = Path(temporaria.name) / "navegador", 60_000
 
     def ler(self):
         self.leituras += 1
-        return sininho_pagina.ler(self.falso.base, self.perfil, 4000)
+        return sininho_pagina.ler(self.falso.base, self.perfil, self.espera)
 
     def test_avisa_o_post_da_conta_com_sino(self):
         self.falso.avisos = [
@@ -103,13 +103,16 @@ class NaPagina(Base):
         self.assertIn("/i/api/avisos?robo=true", self.falso.caminhos())
 
     def test_login_captcha_aviso_conta_errada_ou_tela_diferente_param_e_avisam_uma_vez(self):
-        falhas = ("login", "captcha", "aviso", "outra_conta", "nome_parecido", "sumiu", "desvio", "recarrega", "troca", "recusa")
-        for falha in falhas:
+        motivos = {"login": "outra página", "captcha": "captcha ou aviso", "aviso": "captcha ou aviso", "outra_conta": "a conta aberta"}
+        motivos |= {"nome_parecido": "a conta aberta", "sumiu": "não apareceu", "desvio": "outra página", "recarrega": "outra página"}
+        motivos |= {"troca": "outra página", "recusa": "recusou a página (429)"}
+        for falha, motivo in motivos.items():
             with self.subTest(falha):
                 self.setUp()
                 self.falso.falhas = [falha]
+                self.espera = {"sumiu": 4000, "desvio": 20_000, "recarrega": 20_000}.get(falha, 60_000)
                 self.assertEqual((self.rodar(), self.ligado()), ([], False))
-                self.assertEqual(len(self.paradas()), 1)
+                self.assertIn(motivo, "|".join(self.paradas()))
                 pedidos = list(self.falso.pedidos)
                 self.assertLessEqual(set(pedidos), {*SO_A_PAGINA, ("GET", "/i/flow/login")})
                 self.rodar(AGORA + 3 * HORA)

@@ -13,6 +13,7 @@ SINO = re.compile(r"\b(new (post|tweet) notifications? for|novas? notificaç(ão
 LINK = re.compile(r"https://x\.com/(?!i/)([A-Za-z0-9_]{1,15})/status/([0-9]{1,19})")
 MILHAR = re.compile(r"[.,](?=[0-9]{3}(?![0-9]))")
 MUITAS = 1_000_000
+OUTRA_PAGINA = "o X tentou abrir outra página (login ou verificação)"
 LER = """artigos => artigos.map(artigo => {
   const letras = document.createTreeWalker(artigo, NodeFilter.SHOW_TEXT), titulo = []
   while (letras.nextNode())
@@ -91,7 +92,7 @@ def _so_leitura(pagina, permitido, desvios):
 
 def _conferir(pagina, permitido, resposta, desvios):
     if any(desvios) or urlsplit(pagina.url)._replace(query="", fragment="").geturl() != permitido:
-        raise site.TelaDiferente("o X abriu outra página (login ou verificação)")
+        raise site.TelaDiferente(OUTRA_PAGINA)
     if not resposta.ok:
         raise site.TelaDiferente(f"o X recusou a página ({resposta.status})")
     if pagina.locator(ESTRANHOS).count():
@@ -116,7 +117,7 @@ def ler(base=site.BASE, perfil=site.PERFIL, espera=site.ESPERA_MS):
             linhas = pagina.locator(AVISOS).evaluate_all(LER)
             _conferir(pagina, permitido, resposta, desvios)
         except Demorou:
-            raise site.TelaDiferente("a lista de notificações não apareceu") from None
+            raise site.TelaDiferente(OUTRA_PAGINA if any(desvios) else "a lista de notificações não apareceu") from None
         finally:
             pagina.context.set_offline(True)
         return interpretar(linhas)
