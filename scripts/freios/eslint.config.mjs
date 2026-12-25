@@ -53,6 +53,10 @@ export default [
     rules: { ...correcao, ...saude },
   },
   {
+    files: ['scripts/posts_x/revisar.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node },
     linterOptions: opcoes,
