@@ -413,7 +413,7 @@ def avisar_as_que_sairam():
 
 def anotar_leituras():
     recibo, notas = crew.module("crew_recibo"), crew.module("crew_notas")
-    respostas = {codigo_de(d): d["id"] for d in do_dono() if d.get("status") == "answered" and d.get("entrega") == "feita" and not d.get("chief_leu_at")}
+    respostas = {codigo_de(d): d["id"] for d in do_dono() if d.get("via") == "pagina" and d.get("entrega") == "feita" and not d.get("chief_leu_at")}
     das_notas = notas.esperando()
     lidos = recibo.ler(set(respostas) | set(das_notas)) if respostas or das_notas else {}
     for cod, quando in lidos.items():
@@ -442,7 +442,7 @@ def resumo_da_rodada(desde):
 
 def pronta(d):
     esperou = d.get("da_pagina") or segundos_desde(d.get("answered_at") or crew.now()) >= GRACA_S
-    return d.get("status") == "answered" and d.get("entrega") in ("pendente", "indo", "agente") and esperou
+    return d.get("status") == "answered" and d.get("via") == "pagina" and d.get("entrega") in ("pendente", "indo", "agente") and esperou
 
 
 def rodada():

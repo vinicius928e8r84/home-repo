@@ -76,6 +76,69 @@ class ChiefEDono(DecisoesCase):
         self.d.rodada()
         self.assertEqual(self.levados, ["Sim"])
 
+    def cair_no_meio(self, ident, texto="Sim, siga"):
+        inteira = self.crew.module("crew_conversa").entregar
+        self.crew.module("crew_conversa").entregar = mock.Mock(side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            self.do_chief(ident, texto)
+        self.crew.module("crew_conversa").entregar = inteira
+
+    def test_answer_interrompido_no_meio_se_repete_e_chega_uma_vez(self):
+        ident = self.perguntar()
+        self.cair_no_meio(ident)
+        self.passar(ident)
+        self.assertFalse(any("o dono respondeu" in a for a in self.told_chief()))
+        with self.assertRaisesRegex(self.crew.Fail, "repeat the same answer"):
+            self.do_chief(ident, "Não")
+        self.assertTrue(self.do_chief(ident)["delivered"])
+        self.assertEqual((self.levados, self.crew.decisions()[ident]["entrega"]), ([(ident, "Sim, siga")], "feita"))
+        self.assertTrue(self.do_chief(ident)["repetida"])
+        self.assertEqual(len(self.levados), 1)
+
+    def test_answer_nao_se_repete_por_cima_do_toque_do_dono(self):
+        ident = self.perguntar()
+        self.responder(ident, opcao="Sim")
+        with self.assertRaisesRegex(self.crew.Fail, "already answered"):
+            self.do_chief(ident, "Sim")
+
+    def test_repeticao_que_falha_reabre(self):
+        ident = self.perguntar()
+        self.cair_no_meio(ident)
+        self.crew.module("crew_conversa").entregar = mock.Mock(side_effect=self.crew.Fail("send", "painel sumiu"))
+        with self.assertRaisesRegex(self.crew.Fail, "painel sumiu"):
+            self.do_chief(ident)
+        self.assertEqual((self.faltam(), self.crew.decisions()[ident]["entrega"]), ([ident], None))
+
+
+class OutraMaquina(DecisoesCase):
+    def setUp(self):
+        super().setUp()
+        self.frota, self.la, self.ouviu, self.caem = self.crew.module("crew_frota"), {}, [], []
+        self.frota.maquina_do_pedido = lambda _: ("pc", "D7")
+        self.frota.repassar = self.repassar
+
+    def repassar(self, _maquina, argv):
+        repetida = argv[0] == "answer" and self.la.get("D7") == argv[3]
+        if argv[0] == "answer" and "D7" in self.la and not repetida:
+            raise self.crew.Fail("answer", "pc: D7 was already answered: " + self.la["D7"])
+        if argv[0] == "answer":
+            self.la["D7"] = argv[3]
+        if not repetida:
+            self.ouviu.append(argv[3])
+        if self.caem:
+            raise self.caem.pop()
+        return dict(ok=True, repetida=repetida)
+
+    def test_answer_do_chief_interrompido_se_repete_la(self):
+        ident = self.perguntar()
+        pedido = types.SimpleNamespace(id=ident, answer="Sim", fn=mock.Mock(side_effect=AssertionError("foi por aqui")))
+        self.caem.append(KeyboardInterrupt())
+        with self.assertRaises(KeyboardInterrupt):
+            self.frota.responder(pedido)
+        self.assertEqual(self.frota.responder(pedido)["na_maquina"], "D7")
+        self.assertTrue(self.frota.responder(pedido)["repetida"])
+        self.assertEqual((self.ouviu, self.crew.decisions()[ident]["entrega"]), (["Sim"], "feita"))
+
 
 class SemSlide(DecisoesCase):
     def test_fazer_o_recomendado_pede_segundo_toque_e_diz_o_que_foi_aprovado(self):

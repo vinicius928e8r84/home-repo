@@ -119,6 +119,14 @@ def fechar_perguntas(nome):
             crew.log_decision(dict(id=d["id"], status="closed", closed_at=crew.now(), reason="Worker fechado com PR mesclada."))
 
 
+def a_caminho(entry):
+    return entry.get("entrega") == "indo" and entry.get("via") != "pagina"
+
+
+def mesma_do_chief(entry, texto):
+    return entry.get("answer") == texto and entry.get("via") != "pagina"
+
+
 def fechar_com(ident, texto):
     with crew.module("crew_decisoes").trancado():
         entry = crew.decisions().get(ident)
@@ -126,9 +134,11 @@ def fechar_com(ident, texto):
             raise Fail("answer", "no decision %r (see `mesa`)" % ident)
         if entry.get("status") == "closed":
             raise Fail("answer", "%s: %s" % (ident, entry["reason"]))
-        if entry.get("status") != "open":
-            raise Fail("answer", "%s was already answered: %s" % (ident, entry.get("answer")))
-        feito = dict(crew.module("crew_decisoes").LIMPA, id=ident, status="answered", answered_at=crew.module("crew_decisoes").agora().isoformat(), answer=texto)
+        if entry.get("status") != "open" and not mesma_do_chief(entry, texto):
+            raise Fail("answer", "%s was already answered: %s%s" % (ident, entry.get("answer"), " (delivery did not finish: repeat the same answer)" if a_caminho(entry) else ""))
+        if entry.get("status") != "open" and not a_caminho(entry):
+            return entry, None
+        feito = dict(crew.module("crew_decisoes").LIMPA, id=ident, entrega="indo", status="answered", answered_at=crew.module("crew_decisoes").agora().isoformat(), answer=texto)
         crew.module("crew_decisoes").gravar(feito)
     return entry, feito
 
@@ -136,23 +146,26 @@ def fechar_com(ident, texto):
 def reabrir(feito):
     with crew.module("crew_decisoes").trancado():
         if crew.decisions()[feito["id"]].get("answered_at") == feito["answered_at"]:
-            crew.module("crew_decisoes").gravar(dict(id=feito["id"], status="open", answered_at=None, answer=None))
+            crew.module("crew_decisoes").gravar(dict(id=feito["id"], status="open", answered_at=None, answer=None, entrega=None))
 
 
 def responder_e_levar(ident, texto, levar):
     entry, feito = fechar_com(ident, texto)
+    if feito is None:
+        return entry, None, True
     try:
         volta = levar(entry)
     except (Fail, OSError, KeyError, ValueError):
         reabrir(feito)
         raise
+    crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="feita")
     crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
-    return entry, volta
+    return entry, volta, False
 
 
 def answer(a):
-    entry, note = responder_e_levar(a.id.upper(), a.answer, lambda entry: entregar(entry, a.answer))
-    return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=note is None, note=note)
+    entry, note, repetida = responder_e_levar(a.id.upper(), a.answer, lambda entry: entregar(entry, a.answer))
+    return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=note is None, note=note, repetida=repetida)
 
 
 def questions_lines(open_entries, tudo):

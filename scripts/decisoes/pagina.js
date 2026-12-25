@@ -255,8 +255,8 @@ function notasDoFim() {
 
 function vizinha(passo) {
   const i = estado.faltam.findIndex((d) => d.id === estado.atual?.id);
-  if (i < 0 || estado.faltam.length < 2) return;
   anotador.fechar();
+  if (i < 0 || estado.faltam.length < 2) return;
   mostrar(estado.faltam.at((i + passo) % estado.faltam.length).id);
 }
 
@@ -370,7 +370,15 @@ function chaveDe(d) {
   return JSON.stringify([respostas(), estado.esperam, estado.depois.size, notasDoFim(), estado.volta]);
 }
 
+function escrevendoAqui() {
+  return anotador.aberta() || alvo("folha").open;
+}
+
 function mostrar(primeiro) {
+  if (escrevendoAqui()) {
+    pintarPinos();
+    return;
+  }
   const d = escolherAtual(primeiro);
   const mudou = d?.id !== estado.atual?.id;
   const chave = chaveDe(d);
@@ -385,14 +393,13 @@ function mostrar(primeiro) {
 
 function trocarTela(d, mudou) {
   desarmar();
-  if (mudou) anotador.fechar();
   if (d) pintarSlide(d);
   else pintarFim();
   if (!mudou) return;
   estado.aviso = "";
   estado.livreEm = performance.now() + TROCA_MS;
   zerarRelogio();
-  alvo("slide").focus({ preventScroll: true });
+  if (!doc.activeElement?.closest("textarea, input")) alvo("slide").focus({ preventScroll: true });
 }
 
 function recolherRecusadas() {
@@ -451,7 +458,7 @@ function naoEhParaMim(evento) {
   const comTecla = evento.ctrlKey || evento.metaKey || evento.altKey || evento.repeat;
   const escrevendo = evento.target.closest("textarea, input, select, [contenteditable], .cv-casa");
   const noBotao = evento.key === "Enter" && evento.target.closest("button, a, summary");
-  return comTecla || escrevendo || noBotao || alvo("folha").open;
+  return comTecla || escrevendo || noBotao;
 }
 
 function gestoDa(tecla) {
@@ -462,13 +469,14 @@ function gestoDa(tecla) {
 function teclar(evento) {
   const gesto = anotador.ligado() ? ANOTANDO[evento.key.toLowerCase()] : gestoDa(evento.key.length === 1 ? evento.key.toLowerCase() : evento.key);
   const fazer = naoEhParaMim(evento) ? null : gesto;
-  if (!fazer) return;
+  if (!fazer || escrevendoAqui() || cedoDemais()) return;
   evento.preventDefault();
   fazer();
 }
 
 alvo("trocar").addEventListener("click", () => trocar(estado.ultima));
 alvo("folha-fechar").addEventListener("click", () => alvo("folha").close());
+alvo("folha").addEventListener("close", () => { if (estado.chave && !estado.ocupado) mostrar(); });
 for (const tipo of ["click", "keydown"]) doc.addEventListener(tipo, anotarToque, true);
 doc.addEventListener("keydown", teclar);
 globalThis.addEventListener("pageshow", () => atualizar());
@@ -495,9 +503,4 @@ anotador.comecar({
 });
 envio.tentar();
 reler();
-function temRodada(desde) {
-  const depoisDe = (quando) => !desde || new Date(quando) > new Date(desde);
-  return respostas().some((r) => r.quando && depoisDe(r.quando)) || notasDoFim().some((n) => n.passos && depoisDe(n.passos[0].quando));
-}
-
-globalThis.Conversa?.montar({ assunto: () => estado.atual?.titulo || "Fim das decisões", temRodada });
+globalThis.Conversa?.montar({ assunto: () => estado.atual?.titulo || "Fim das decisões" });

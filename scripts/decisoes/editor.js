@@ -44,7 +44,7 @@
   }
 
   function abrir(nota, numero, lugar) {
-    fechar();
+    const anterior = largar();
     aberta = { nota, lugar, antes: nota.pendente?.recusada ? "" : nota.texto || "" };
     const campo = alvo("nota-texto");
     campo.value = nota.texto || "";
@@ -54,6 +54,7 @@
     alvo("nota").hidden = false;
     posicionar();
     campo.focus({ preventScroll: true });
+    guardar(anterior);
   }
 
   function guardarRascunho() {
@@ -67,14 +68,25 @@
     return { id, evento: nota.evento, elemento, opcao, trecho, x, y };
   }
 
-  function fechar() {
-    if (!aberta) return;
+  function largar() {
+    if (!aberta) return null;
     const { nota, antes } = aberta;
     const texto = alvo("nota-texto").value.trim();
     aberta = null;
     alvo("nota").hidden = true;
     alvo("nota-texto").blur();
-    if (texto && texto !== antes) salvar({ ...corpoDa(nota), texto }, nota.velho);
+    return texto && texto !== antes ? [{ ...corpoDa(nota), texto }, nota.velho] : null;
+  }
+
+  function guardar(anterior) {
+    if (anterior) salvar(...anterior);
+  }
+
+  function fechar() {
+    if (!aberta) return;
+    const anterior = largar();
+    guardar(anterior);
+    if (!anterior) gancho.mudou();
     envio.guardado(RASCUNHO, "");
   }
 
@@ -152,5 +164,5 @@
   alvo("nota-pronto").addEventListener("click", fechar);
   alvo("nota-apagar").addEventListener("click", apagar);
   for (const tipo of ["resize", "scroll"]) globalThis.visualViewport.addEventListener(tipo, posicionar);
-  globalThis.anotador = { comecar, ligar, pintar, abrir, fechar, ligado: () => ligado };
+  globalThis.anotador = { comecar, ligar, pintar, abrir, fechar, ligado: () => ligado, aberta: () => Boolean(aberta) };
 })();
