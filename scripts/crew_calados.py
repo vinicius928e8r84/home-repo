@@ -43,7 +43,7 @@ def avisos(novos, eventos, agrupar):
     try:
         anotar({regra.LOTE: lote, regra.CALADO: calados})
     except OSError as e:
-        print(json.dumps(dict(ok=False, step="calados", error=str(e))), flush=True)
+        crew.module("crew_vigia").avisar_erro("calados", str(e))
         return urgentes + lote + calados
     return urgentes + [dict(aviso, lote=True) for aviso in lote]
 
