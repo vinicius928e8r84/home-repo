@@ -68,4 +68,6 @@ O número de hashtags (até 5) e a área segura da legenda (x de 120 a 940, y de
 - Licença: domínio público
 - Endereço: https://commons.wikimedia.org/wiki/File:NASA_Astronaut_Don_Pettit_Talks_with_KOIN-TV,_Portland,_Oregon_-_April_16,_2025_(iss072m261061434).webm
 
-Baixe o vídeo nesse endereço e rode com `--ficha exemplo/ficha.json --transcricao exemplo/transcricao.json --escolha exemplo/escolha.json`. É uma demonstração: a NASA não deixa usar a imagem nem o nome de astronauta da ativa em propaganda (https://www.nasa.gov/nasa-brand-center/images-and-media/).
+A transcrição cobre só quatro trechos (de 8:23 a 9:07, 11:07 a 12:05, 13:07 a 14:02 e 14:23 a 15:07). Ela foi feita pelo Whisper pequeno e limpa à mão: repetições e gaguejos saíram, e a pontuação foi acertada. Ninguém conferiu palavra por palavra ouvindo o som.
+
+Baixe o vídeo nesse endereço e rode com estes arquivos em `--ficha`, `--transcricao` e `--escolha`. É uma demonstração: a NASA não deixa usar a imagem nem o nome de astronauta da ativa em propaganda (https://www.nasa.gov/nasa-brand-center/images-and-media/).
