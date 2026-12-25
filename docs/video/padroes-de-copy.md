@@ -6,6 +6,8 @@ O "code standards" do texto do dono: roteiro, post e página, em inglês ou port
 
 "Só leitura" quer dizer que nenhum comando confere: depende de quem revisa. Os comandos começam com `python -m scripts.video`.
 
+Pergunta e advérbio são livres em roteiro, post, página e bio (dono, 25/12): não acuse uma frase por isso. A dupla seca "The rest? None." continua fora (`escrita-pergunta-seca`).
+
 | Regra | Vale em | Em uma linha | Onde mora | Quem confere |
 |---|---|---|---|---|
 | `escrita-4us` | todos | Urgente, útil, única e ultraespecífica: o fato, o número ou o nome no lugar de "muito bom" | [`escrita.md`](escrita.md) | só leitura: o revisor responde uma pergunta para cada U |
@@ -14,8 +16,6 @@ O "code standards" do texto do dono: roteiro, post e página, em inglês ou port
 | `escrita-frase-curta` | post, página | Uma ideia por frase. Roteiro não tem teto de palavras | [`escrita.md`](escrita.md) | `escrita` |
 | `escrita-palavra-comum` | todos | A palavra do dia a dia: "use", não "utilize" | [`escrita.md`](escrita.md) | `escrita` |
 | `escrita-paragrafo` | post, página | Parágrafo de até duas linhas | [`escrita.md`](escrita.md#as-10-diretrizes) | `escrita` |
-| `escrita-pergunta` | post, página | Sem pergunta, fora a da conversa ("right?") e o enigma que a pessoa vai querer resolver | [`escrita.md`](escrita.md#as-10-diretrizes) | `escrita` |
-| `escrita-adverbio` | post, página | Sem advérbio: o verbo certo ou o número diz mais | [`escrita.md`](escrita.md#as-10-diretrizes) | `escrita` |
 | `escrita-imagine` | todos | Mostre a cena acontecendo, sem mandar "imagine" | [`escrita.md`](escrita.md#as-10-diretrizes) | `escrita` pega a palavra; a cena, só leitura |
 | `escrita-conversa` | todos | Quem lê aparece no texto: "you", "your" | [`escrita.md`](escrita.md#as-10-diretrizes) | `escrita` |
 | `escrita-sem-ponte` | post, página | Uma ideia puxa a outra: conectivo, "it", "that" ou a mesma palavra | [`escrita.md`](escrita.md#as-10-diretrizes) | `escrita` |
@@ -31,20 +31,27 @@ O "code standards" do texto do dono: roteiro, post e página, em inglês ou port
 | `escrita-pergunta-seca` | todos | Sem "The rest? None." | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-fragmentos` | todos | Sem pedaços sem verbo em sequência ("No plug. No socket.") | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-bloco` | post | Bloco de até duas linhas | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-nota-atendida` | todos | O trecho que ele criticou não volta igual | [`escrita.md`](escrita.md#as-regras-dos-lotes-3-e-4) | `escrita`, com as notas da pasta pessoal |
+| `escrita-expressao` | todos | A expressão que ele já trocou não volta | [`escrita.md`](escrita.md#as-regras-dos-lotes-3-e-4) | `escrita`, com a lista da pasta pessoal |
+| `escrita-lado-da-tela` | roteiro | Diga quem fez, não "on the right it…" nem "both sides" | [`escrita.md`](escrita.md#as-regras-dos-lotes-3-e-4) | `escrita` |
+| `escrita-ponto-final` | post | Linha de post sem ponto no fim | [`escrita.md`](escrita.md#as-regras-dos-lotes-3-e-4) | `escrita` |
+| `escrita-um-video-so` | roteiro | A fala não cita partes ("in this part"): o vídeo é um só | [`escrita.md`](escrita.md#as-regras-dos-lotes-3-e-4) | `escrita` |
+| `escrita-so-o-canal-dele` | todos | O texto passa na frase que só o canal dele pode dizer | [`identidade.md`](revisor/identidade.md) | só leitura: o revisor responde a pergunta do canal |
+| `escrita-sem-saber-tudo` | todos | Conta o que testou e viu, nunca como quem já sabe tudo | [`identidade.md`](revisor/identidade.md) | só leitura: o revisor responde a pergunta da certeza |
 | `escrita-gancho` | post, roteiro | A primeira frase traz algo curioso e útil que muita gente não sabe | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
 | `escrita-ligada` | todos | Duas frases da mesma ideia viram uma, ou a segunda retoma a primeira | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
 | `escrita-ponte` | roteiro | Cada etapa puxa a seguinte: do prompt não se pula para o resultado | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
 | `escrita-jargao` | todos | Termo técnico só quando o texto o ensina ou a pessoa já o usa | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
-| `escrita-metafora` | roteiro | A metáfora abre a explicação e sai: depois, fala-se da coisa em si | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
+| `escrita-metafora` | roteiro | A metáfora abre a explicação e sai: depois, fala-se da coisa em si | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita`, com as palavras e a última cena na spec; sem a spec, só leitura |
 | `escrita-clara` | todos | Quem não viu a tela entende de quem e do que a frase fala | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
 | `escrita-convite-com-motivo` | roteiro | Promessa, prova e então o convite, que diz o que a pessoa ganha | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
 | `sem-explicacao-repetida` | todos | O que já foi explicado não se explica de novo, nem com outras palavras | [abaixo](#o-que-já-foi-explicado) e [registro](regras-antes-da-edicao.json) | só leitura; `escrita --todas` ajuda; no roteiro, `voz` trava entre cenas |
 | `explica-antes-de-usar` | todos | O termo novo é explicado antes de ser usado | [registro](regras-antes-da-edicao.json) | `voz` no roteiro; no resto, só leitura |
 | `roteiro-com-a-minha-voz` | roteiro | Conversa com um amigo, não apresentação | [`fala.md`](fala.md) | `voz` |
 | `frase-com-conectivo` | roteiro | As ideias se ligam (so, and, but, because). Três frases picadas em sequência soam a IA | [registro](regras-antes-da-edicao.json) | `voz` |
-| `contracao-como-eu-falo` | roteiro | "Don't", "it's", "there's". A forma cheia soa a texto escrito | [registro](regras-antes-da-edicao.json) | `voz` |
-| `palavra-que-eu-nunca-diria` | roteiro | Só palavra que ele usa | [registro](regras-antes-da-edicao.json) | `voz` |
-| `meu-termo-fica` | todos | O termo que ele escolheu fica, sem sinônimo | [registro](regras-antes-da-edicao.json) | `voz` no roteiro; no resto, só leitura |
+| `contracao-como-eu-falo` | todos | "Don't", "it's", "there's". A forma cheia soa a texto escrito | [registro](regras-antes-da-edicao.json) | `escrita`; no roteiro, também o `voz` |
+| `palavra-que-eu-nunca-diria` | todos | Só palavra que ele usa | [registro](regras-antes-da-edicao.json) | `escrita`; no roteiro, também o `voz` |
+| `meu-termo-fica` | todos | O termo que ele escolheu fica, sem sinônimo | [registro](regras-antes-da-edicao.json) | `escrita`; no roteiro, também o `voz` |
 | `roteiro-quem-faz-e-onde-esta` | roteiro | Quem assiste roda e vê; quem edita, apaga e testa é o agente | [registro](regras/roteiro-c12.json) | `voz` |
 | `unslop` | todos | Sem marca de texto de IA: "not just X, but Y", "testament", elogio vazio | [`unslop`](../../.agents/skills/unslop/SKILL.md) e, na fala, [`roteiro-falado.md`](../../.agents/skills/unslop/roteiro-falado.md) | só leitura |
 

@@ -103,8 +103,8 @@
    ]
   },
   {
-   "id": "escrita-pergunta",
-   "frase": "Sem pergunta, fora a da conversa e o enigma.",
+   "id": "escrita-pergunta-e-adverbio-livres",
+   "frase": "Pergunta e advérbio são livres em roteiro, post, página e bio.",
    "data": "2026-12-25",
    "fonte": {
     "arquivo": "docs/video/escrita.md",
@@ -115,24 +115,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
-    }
-   ]
-  },
-  {
-   "id": "escrita-adverbio",
-   "frase": "Sem advérbio.",
-   "data": "2026-12-25",
-   "fonte": {
-    "arquivo": "docs/video/escrita.md",
-    "secao": "As 10 diretrizes"
-   },
-   "travas": [
-    {
-     "id": "escrita",
-     "estado": "construída",
-     "experimental": true,
-     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_pergunta_e_adverbio_ficam_livres_em_todo_tipo_de_texto"
     }
    ]
   },
@@ -392,6 +375,125 @@
    ]
   },
   {
+   "id": "escrita-nota-atendida",
+   "frase": "Trecho que ele criticou não volta igual na versão seguinte.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_o_trecho_criticado_que_volta_igual_avisa_sem_olhar_caixa_nem_ponto"
+    }
+   ]
+  },
+  {
+   "id": "escrita-expressao",
+   "frase": "A expressão que ele já trocou não volta.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_expressao_trocada_avisa_e_a_parecida_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-lado-da-tela",
+   "frase": "A fala diz quem fez, não o lado da tela.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_o_exemplo_ruim_avisa_e_o_bom_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-ponto-final",
+   "frase": "Linha de post não acaba em ponto.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_o_exemplo_ruim_avisa_e_o_bom_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-um-video-so",
+   "frase": "A fala não cita partes: para quem assiste, o vídeo é um só.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_o_exemplo_ruim_avisa_e_o_bom_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-so-o-canal-dele",
+   "frase": "O texto passa na frase que só o canal dele pode dizer.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/revisor/identidade.md",
+    "secao": "A frase que só o canal dele pode dizer"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_neon.py::PastaDoRevisor.test_mutante_as_duas_regras_da_identidade_tem_a_sua_pergunta"
+    }
+   ]
+  },
+  {
+   "id": "escrita-sem-saber-tudo",
+   "frase": "Nunca falar como quem já sabe tudo.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/revisor/identidade.md",
+    "secao": "O que ele nunca faria"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_neon.py::PastaDoRevisor.test_mutante_as_duas_regras_da_identidade_tem_a_sua_pergunta"
+    }
+   ]
+  },
+  {
    "id": "escrita-gancho",
    "frase": "A primeira frase traz algo curioso e útil que muita gente não sabe.",
    "data": "2026-12-25",
@@ -451,10 +553,14 @@
     "arquivo": "docs/video/escrita.md",
     "secao": "As regras tiradas das revisões"
    },
-   "so_ouvido": {
-    "motivo": "A mesma palavra (wall, socket) pode ser metáfora ou termo do assunto; só o sentido da frase separa os dois."
-   },
-   "travas": []
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_memoria.py::Metafora.test_a_palavra_depois_da_ultima_cena_avisa_e_antes_ou_dentro_de_outra_passa"
+    }
+   ]
   },
   {
    "id": "escrita-clara",

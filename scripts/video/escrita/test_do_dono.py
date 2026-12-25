@@ -8,11 +8,11 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.aprender import atualizada
-from scripts.video import cli, voz_regras
-from scripts.video.escrita import conferencia, leitura, tabela
+from scripts.video import cli, voz, voz_regras
+from scripts.video.escrita import conferencia, leitura, memoria, revisor, tabela
 
 CASOS = {
-    "uma-pessoa": ("roteiro", ("Do you guys test your code?", "Vocês testam o código?"), ("Do you test your code?", "Most people skip this step.", "O repositório pessoal fica fora.")),
+    "uma-pessoa": ("roteiro", ("Do you guys test your code?", "Vocês testam o código?", "Hey guys, today we bake.", "What's up everyone, today we bake.", "Most of you burn it."), ("Do you test your code?", "A lot of people burn their bread.", "The timer keeps the bad guys out.", "Most people skip this step.", "O repositório pessoal fica fora.")),
     "detalhe": ("roteiro", ("It breaks in `oven-queue.js`, line 40.", "It calls bake() there."), ("It breaks in the part that lines up the bread.", "It goes in AGENTS.md.")),
     "dois-pontos": ("roteiro", ("The oven has one job: baking.",), ("The oven has one job, and that's baking.", "The bell rings at 10:30.")),
     "nao-diria": ("post", ("The funny part is that I have a timer.", "And one more warning, watch the oven.", "Now the bread is done, it's that simple."), ("I even have a timer.", "And how do you trust the oven?")),
@@ -23,6 +23,13 @@ CASOS = {
     "quem-fez": ("post", ("My oven got broken 16 ways on purpose", "I had 16 loaves put in my oven on purpose"), ("I had my friends put 16 loaves in my oven on purpose", "I put 16 loaves in my oven", "The bread was burned.")),
     "pergunta-seca": ("post", ("The other 10 ovens in my kitchen? None took bread",), ("Can you trust the oven? No, and I learned it late.", "The other 10 ovens in my kitchen don't take bread")),
     "fragmentos": ("post", ("The lamp goes into the wall. No plug. No socket.",), ("The lamp goes into the wall, with no plug and no socket.", "That's bread. Sounds good, right?")),
+    "lado-da-tela": ("roteiro", ("On the left it burned, because the oven was hot.", "Both sides burned the same loaf.", "The right side tells you the time."), ("Look at the right side, the bread just came out.",)),
+    "ponto-final": ("post", ("I baked a loaf.",), ("I baked a loaf", "I use oven 6.3", "So I waited...", "Is it flat, or did I open it too soon?", "It came out flat. So I waited more")),
+    "nunca-diria": ("post", ("Hey guys, today we bake", "This oven is a game-changer"), ("They baked it", "Today you bake")),
+    "contracao": ("post", ("It does not work with my oven", "And you are late for the bread"), ("It doesn't work with my oven", "And here they are, 6 new loaves", "And here they are, [N] new loaves", "That's who they are")),
+    "apresentacao": ("post", ("In this video you bake bread",), ("Today you bake bread",)),
+    "termo-fixo": ("post", ("It bakes with my agent fleet",), ("It bakes with my software factory",)),
+    "um-video-so": ("roteiro", ("By the end of this part, you'll bake bread.", "In this part, your oven cleans itself.", "You saw the oven in the first part."), ("By the end, you'll bake bread.", "Now look at this part of the oven.", "You bake it in this part of the oven.", "So I only have to bake the first part.", "The salt is in the last part of the recipe.")),
     "bloco": ("post", ("I baked a loaf\nIt came out flat\nSo I waited more",), ("I baked a loaf\nIt came out flat\n\nSo I waited more", "0:00 Start\n1:10 Dough\n2:20 Oven")),
 }
 
@@ -55,7 +62,40 @@ class RegrasDasRevisoes(unittest.TestCase):
                 self.assertNotIn(regra, avisos(ruins[0], tipo))
 
     def test_toda_regra_numerada_das_revisoes_tem_exemplo(self):
-        self.assertEqual({r.id for r in tabela.REGRAS if r.numero >= 12}, set(CASOS))
+        self.assertEqual({r.id for r in tabela.REGRAS if r.numero >= 12} - set(memoria.DA_MEMORIA), set(CASOS))
+
+    def test_a_voz_dele_vale_em_todo_tipo_de_texto_e_so_em_ingles(self):
+        for regra in ("nunca-diria", "contracao", "apresentacao", "termo-fixo", "uma-pessoa"):
+            for tipo in conferencia.TIPOS:
+                with self.subTest(regra, tipo=tipo):
+                    self.assertIn(regra, avisos(CASOS[regra][1][0], tipo))
+        self.assertEqual([a.regra for a in conferencia.conferir([leitura.Frase("x", "O robust é um café")], "pt").avisos], [])
+
+    def test_mutante_pergunta_e_adverbio_ficam_livres_em_todo_tipo_de_texto(self):
+        ligadas = tuple(r._replace(desligada="") for r in tabela.REGRAS if r.id in ("pergunta", "adverbio"))
+        for regra, texto in (("pergunta", "Is my oven broken, or is the flour old?"), ("adverbio", "It's really good, and it heats quickly")):
+            for tipo in conferencia.TIPOS:
+                with self.subTest(regra, tipo=tipo):
+                    self.assertNotIn(regra, avisos(texto, tipo))
+                    self.assertIn(regra, [a.regra for a in conferencia.conferir(leitura.do_texto(texto, tipo=tipo), "en", ligadas).avisos])
+
+    def test_os_padroes_que_o_neon_le_nao_proibem_pergunta_nem_adverbio(self):
+        padroes = revisor.PADROES.read_text(encoding="utf-8")
+        self.assertIn("Pergunta e advérbio são livres", padroes)
+        self.assertEqual([r for r in ("`escrita-pergunta`", "`escrita-adverbio`") if r in padroes], [])
+
+    def test_mutante_a_descricao_pode_dizer_que_e_so_uma_parte(self):
+        texto = "This is only part 1, and in this part you bake the bread. The next part is about the oven"
+        ligada = tuple(r._replace(desligada_no=()) for r in tabela.REGRAS if r.id == "um-video-so")
+        for tipo in ("post", "pagina"):
+            self.assertNotIn("um-video-so", avisos(texto, tipo))
+            self.assertIn("um-video-so", [a.regra for a in conferencia.conferir(leitura.do_texto(texto, tipo=tipo), "en", ligada).avisos])
+        self.assertNotIn("um-video-so", [a.regra for a in conferencia.do_texto(texto, "pagina").avisos])
+
+    def test_o_voz_nao_repete_o_aviso_que_ele_ja_da(self):
+        dados = {"cenas": {"1": {"nome": "Hook", "falas": [{"texto": "It does not work with my agent fleet."}]}}}
+        self.assertEqual([linha for linha in voz.da_escrita(dados) if "[contracao]" in linha or "[termo-fixo]" in linha], [])
+        self.assertEqual({a.regra for a in conferencia.conferir(leitura.do_roteiro(dados), "en", tabela.do_tipo("roteiro")).avisos}, {"contracao", "termo-fixo"})
 
     def test_regra_so_da_fala_nao_vale_em_post_nem_em_pagina(self):
         for regra in ("detalhe", "dois-pontos", "ao-vivo", "email"):

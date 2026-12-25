@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from scripts import pessoal
-from scripts.video.escrita import neon
+from scripts.video.escrita import do_dono, memoria, neon
 from scripts.video.escrita.invencoes import invencoes
 
 PADROES = Path(__file__).resolve().parents[3] / "docs" / "video" / "padroes-de-copy.md"
@@ -25,6 +25,8 @@ RESPOSTAS = ("sim", "nao", "nao-se-aplica")
 PRAZO_S = 300
 DA_API_PAGA = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 DO_LADO = {"spec": (), "copy": (PADROES,), "funcao": (IDENTIDADE,)}
+SEM_TROCA = frozenset({"p-ferramenta"})
+FICA = "frase ditada ou aprovada por ele: fica"
 SEM_PERSONA = "persona: rodou sem persona"
 SEM_FALAS = "falas: rodou sem as falas reais dele"
 
@@ -61,6 +63,7 @@ class Revisao(NamedTuple):
     segundos: float
     respostas: tuple = ()
     sem_prova: tuple = ()
+    dele: tuple = ()
 
 
 def regras_dos_padroes():
@@ -153,9 +156,15 @@ def _itens(dados, chave, campos):
     return itens
 
 
-def _segura(melhor, limpo):
+def _segura(melhor, limpo, regra):
+    if regra in SEM_TROCA:
+        return ""
     inventou = invencoes(melhor, limpo)
     return f"sem troca segura: a do revisor inventou {', '.join(inventou)}" if inventou else melhor
+
+
+def _arquivo_da_pessoa(achado):
+    return achado.regra == "escrita-detalhe" and re.search(r"\.md\b", achado.frase) and not any(padrao.search(achado.frase) for padrao, _nome in do_dono.DETALHES)
 
 
 def _respostas(itens, limpo, conhecidas):
@@ -167,7 +176,7 @@ def _respostas(itens, limpo, conhecidas):
         elif r.resposta != "nao-se-aplica" and not _do_texto(r.frase, limpo):
             recusados.append(f"{r.pergunta}: “{r.resposta}” sem uma frase do texto que prove")
         else:
-            boas[r.pergunta] = r._replace(frase=_do_texto(r.frase, limpo), melhor=_segura(r.melhor, limpo))
+            boas[r.pergunta] = r._replace(frase=_do_texto(r.frase, limpo), melhor=_segura(r.melhor, limpo, r.pergunta))
     faltou = sorted(conhecidas - set(boas) - {r.split(":")[0] for r in recusados})
     return tuple(boas.values()), recusados + [f"{p}: ficou sem resposta" for p in faltou]
 
@@ -180,8 +189,10 @@ def _achados(itens, limpo, conhecidas):
             recusados.append("citou uma frase que não está no texto")
         elif achado.regra not in conhecidas:
             recusados.append("citou uma regra que não existe")
+        elif _arquivo_da_pessoa(achado):
+            recusados.append(f"escrita-detalhe em arquivo .md, que a pessoa também tem: {achado.frase}")
         else:
-            achados.append(achado._replace(frase=_do_texto(achado.frase, limpo), melhor=_segura(achado.melhor, limpo)))
+            achados.append(achado._replace(frase=_do_texto(achado.frase, limpo), melhor=_segura(achado.melhor, limpo, achado.regra)))
     return achados, recusados
 
 
@@ -203,12 +214,20 @@ def revisar(lado, texto, modelo, material):
     return ler_resposta(resposta, texto, lado)._replace(segundos=time.monotonic() - inicio)
 
 
+def separar_as_dele(revisao, frases, lembrada):
+    def dele(item):
+        return memoria.e_dele(lembrada, item.frase, frases)
+
+    respostas = tuple(r._replace(melhor=FICA) if r.resposta == "nao" and dele(r) else r for r in revisao.respostas)
+    return revisao._replace(respostas=respostas, achados=[a for a in revisao.achados if not dele(a)], dele=tuple(a for a in revisao.achados if dele(a)))
+
+
 def _onde(frase, frases):
     return next((f.onde for f in frases if frase in _junto(f.texto) or _junto(f.texto) in frase), "?")
 
 
 def _bloco(onde, titulo, item):
-    return [f"  {onde}: [{titulo}] {item.frase}", f"    por quê: {item.porque}", f"    melhor: {item.melhor or 'falta um dado que só o dono tem'}"]
+    return [f"  {onde}: [{titulo}] {item.frase}", f"    por quê: {item.porque}", f"    melhor: {item.melhor or 'falta um dado ou uma escolha que só o dono tem'}"]
 
 
 def linhas(lado, revisao, modelo, frases=()):
@@ -219,11 +238,17 @@ def linhas(lado, revisao, modelo, frases=()):
             saida += _bloco(_onde(r.frase, frases), f"{r.pergunta}: não", r)
     for a in revisao.achados:
         saida += _bloco(_onde(a.frase, frases), a.regra, a)
+    saida += [f"  {_onde(a.frase, frases)}: [{a.regra}] {FICA}: {a.frase}" for a in revisao.dele]
     return saida + [f"  recusado: {motivo}" for motivo in (*revisao.recusados, *revisao.sem_prova)]
 
 
-def rodar(frases, args):
+def rodar(frases, args, lembrada):
     (da_persona, linha_da_persona), (das_falas, linha_das_falas) = ler_persona(args.persona), ler_falas(args.falas)
+    if not da_persona.strip() or not das_falas.strip():
+        raise ErroDoRevisor(
+            f"sem a persona e as falas reais dele não há resultado de voz, e o revisor não rodou. {linha_da_persona}; {linha_das_falas}."
+            f" Preencha {CHAVE_DA_PERSONA} e {CHAVE_DAS_FALAS} no config.json da pasta pessoal, ou passe --persona e --falas"
+        )
     material = Material(args.tipo, da_persona, das_falas, ler_privado("", args.spec, "spec", "")[0] if args.spec else "")
     sys.stdout.write(f"{linha_da_persona}\n{linha_das_falas}\n" + ("" if args.spec else "lado spec: não rodou, falta --spec\n"))
     inteiro = True
@@ -231,7 +256,7 @@ def rodar(frases, args):
         sys.stdout.flush()
         try:
             revisao = revisar(lado, "\n".join(f.texto for f in frases), args.modelo, material)
-            sys.stdout.write("\n".join(linhas(lado, revisao, args.modelo, frases)) + "\n")
+            sys.stdout.write("\n".join(linhas(lado, separar_as_dele(revisao, frases, lembrada), args.modelo, frases)) + "\n")
         except ErroDoRevisor as erro:
             sys.stderr.write(f"escrita: lado {lado}: {erro}\n")
             inteiro = False

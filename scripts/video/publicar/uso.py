@@ -23,7 +23,7 @@ def avisos_de_escrita(lido):
     textos = [("título", lido.dados["titulo"])]
     if lido.arquivo("descricao").is_file():
         textos.append(("descrição", pacote.CAPITULO.sub("", lido.descricao())))
-    return [linha for nome, texto in textos for linha in conferencia.linhas(conferencia.do_texto(texto, "post", nome))]
+    return [linha for nome, texto in textos for linha in conferencia.linhas(conferencia.do_texto(texto, "post", nome, fora=("ponto-final",)))]
 
 
 def comando_checar(args):

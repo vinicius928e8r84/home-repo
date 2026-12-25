@@ -21,6 +21,7 @@ DO_BLOCO = frozenset("p div li ul ol h1 h2 h3 h4 h5 h6 section article header fo
 CORRIDO = frozenset({"p", "li", "dd", "td", "blockquote"})
 SECAO = re.compile(r"^(?:\*\*(?P<nome>[^*]+)\*\*\s*$|#{1,6}\s)")
 FALADAS = frozenset({"Fala", "Ponte"})
+TITULO = re.compile(r"^#{1,6}\s+(.+?)\s*$")
 TRADUCAO = re.compile(r"^\s+\*[^*].*\*\s*$")
 SEM_TEXTO = frozenset({"title", "script", "style", "svg", "code", "pre", "template"})
 
@@ -29,6 +30,7 @@ class Frase(NamedTuple):
     onde: str
     texto: str
     excecoes: tuple = ()
+    cena: str = ""
 
 
 class Excecao(NamedTuple):
@@ -52,6 +54,10 @@ def _pedacos(texto):
         yield inicio, fim.end()
         inicio = fim.end()
     yield inicio, len(texto)
+
+
+def separar(texto):
+    return [texto[inicio:fim].strip() for inicio, fim in _pedacos(texto) if texto[inicio:fim].strip()]
 
 
 def _frases_do_bloco(linha, texto, excecoes):
@@ -157,6 +163,15 @@ def so_a_fala(texto):
     return "\n".join(linhas) if any(linhas) else texto
 
 
+def _cena_da_linha(texto):
+    cenas, atual = [""], ""
+    for linha in _sem_cercas(texto).split("\n"):
+        titulo = TITULO.match(linha)
+        atual = titulo[1] if titulo else atual
+        cenas.append(atual)
+    return cenas
+
+
 def _sem_cercas(texto):
     linhas, cerca = [], False
     for linha in texto.split("\n"):
@@ -174,9 +189,11 @@ def _com_as_soltas(frases, excecoes):
 
 def do_texto(texto, formato="md", tipo="pagina"):
     excecoes = excecoes_por_linha(texto if formato == "html" else _sem_cercas(texto))
-    texto = so_a_fala(texto) if tipo == "roteiro" and formato == "md" else texto
+    cenas = _cena_da_linha(texto) if tipo == "roteiro" and formato == "md" else None
+    texto = so_a_fala(texto) if cenas else texto
     blocos = blocos_da_pagina(texto) if formato == "html" else blocos_do_markdown(texto, tipo != "post")
-    return _com_as_soltas([f for linha, bloco in blocos for f in _frases_do_bloco(linha, bloco, excecoes)], excecoes)
+    frases = [f for linha, bloco in blocos for f in _frases_do_bloco(linha, bloco, excecoes)]
+    return _com_as_soltas([f._replace(cena=cenas[int(f.onde.split()[1])]) for f in frases] if cenas else frases, excecoes)
 
 
 def _pontos_crus(dados):
@@ -203,7 +220,7 @@ def do_roteiro(dados):
     for cena in roteiro_cenas.das_cenas(dados):
         for ponto in cena.pontos:
             suas = tuple(_do_ponto(ponto.onde, d) for d in _declaradas(crus.get(ponto.onde, {})))
-            frases += [Frase(ponto.onde, _limpo(texto), suas) for texto in ponto.frases]
+            frases += [Frase(ponto.onde, _limpo(texto), suas, cena.nome) for texto in ponto.frases]
     return frases
 
 

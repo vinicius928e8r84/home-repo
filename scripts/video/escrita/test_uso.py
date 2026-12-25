@@ -1,11 +1,13 @@
 import contextlib
 import io
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from scripts import pessoal
 from scripts.video import cli
 from scripts.video.escrita import invencoes, revisor
 
@@ -15,9 +17,11 @@ TEXTO = "The test was written by the agent."
 class UmComandoSo(unittest.TestCase):
     def rodar(self, *opcoes, ci="", texto=TEXTO, **resposta):
         saida = io.StringIO()
-        with tempfile.TemporaryDirectory() as pasta, mock.patch("os.nice"), mock.patch.dict(os.environ, {"CI": ci}), mock.patch.object(revisor, "chamar", **resposta) as chamar:
+        with tempfile.TemporaryDirectory() as pasta, mock.patch("os.nice"), mock.patch.dict(os.environ, {"CI": ci, pessoal.VARIAVEL: pasta}), mock.patch.object(revisor, "chamar", **resposta) as chamar:
             arquivo = Path(pasta, "post.txt")
             arquivo.write_text(texto, encoding="utf-8")
+            Path(pasta, "dele.md").write_text("Okay, you bake it.", encoding="utf-8")
+            Path(pasta, "config.json").write_text(json.dumps({revisor.CHAVE_DA_PERSONA: "dele.md", revisor.CHAVE_DAS_FALAS: "dele.md"}), encoding="utf-8")
             with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
                 codigo = cli.main(["escrita", str(arquivo), "--tipo", "post", *opcoes])
         return codigo, saida.getvalue(), chamar.call_count

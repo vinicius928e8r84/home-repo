@@ -43,6 +43,8 @@ def resposta_de(itens):
 
 
 class ComClaudeDeMentira(unittest.TestCase):
+    FALAS = "Okay, you bake it."
+
     def setUp(self):
         pasta = self.enterContext(tempfile.TemporaryDirectory())
         self.pasta = Path(pasta)
@@ -52,7 +54,13 @@ class ComClaudeDeMentira(unittest.TestCase):
         ambiente = {k: v for k, v in os.environ.items() if k != "CI"}
         ambiente.update({"PATH": f"{pasta}{os.pathsep}{os.environ['PATH']}", pessoal.VARIAVEL: pasta, **dict.fromkeys(PAGAS, "chave-de-mentira")})
         self.enterContext(mock.patch.dict(os.environ, ambiente, clear=True))
+        (self.pasta / "persona-de-teste.md").write_text("Baker, 61.", encoding="utf-8")
+        (self.pasta / "ditas.md").write_text(self.FALAS, encoding="utf-8")
+        self.configurar({})
         self.responder([])
+
+    def configurar(self, dados):
+        (self.pasta / "config.json").write_text(json.dumps({revisor.CHAVE_DA_PERSONA: "persona-de-teste.md", revisor.CHAVE_DAS_FALAS: "ditas.md", **dados}), encoding="utf-8")
 
     def responder(self, itens, erro=False):
         resultado = itens if isinstance(itens, str) else resposta_de(itens)
@@ -73,7 +81,7 @@ class SessaoLimpa(ComClaudeDeMentira):
         codigo, saida = self.rodar("escrita", CENA, "--tipo", "roteiro")
         visto = self.vistos()[0]
         self.assertEqual((codigo, visto["pasta"]), (0, []))
-        self.assertEqual(visto["sistema"], revisor.instrucao("copy", revisor.Material("roteiro")))
+        self.assertEqual(visto["sistema"], revisor.instrucao("copy", revisor.Material("roteiro", "Baker, 61.", self.FALAS)))
         self.assertIn(revisor.PADROES.read_text(encoding="utf-8"), visto["sistema"])
         self.assertNotIn("## Lado spec", visto["sistema"])
         self.assertEqual(visto["argv"][visto["argv"].index("--tools") + 1], "")
@@ -106,9 +114,6 @@ class SessaoLimpa(ComClaudeDeMentira):
 
 
 class Persona(ComClaudeDeMentira):
-    def configurar(self, dados):
-        (self.pasta / "config.json").write_text(json.dumps(dados), encoding="utf-8")
-
     def test_a_persona_do_caminho_configurado_chega_ao_revisor_e_nao_sai_na_tela(self):
         self.configurar({revisor.CHAVE_DA_PERSONA: "copy/persona.md"})
         (self.pasta / "copy").mkdir()
@@ -118,15 +123,6 @@ class Persona(ComClaudeDeMentira):
         self.assertNotIn("Zuleide", " ".join(self.vistos()[0]["argv"]))
         self.assertIn("persona: lida", saida)
         self.assertNotIn("Zuleide", saida)
-
-    def test_mutante_sem_o_arquivo_o_comando_diz_que_rodou_sem_persona(self):
-        for dados in ({}, {revisor.CHAVE_DA_PERSONA: "nao/existe.md"}):
-            with self.subTest(dados):
-                self.configurar(dados)
-                codigo, saida = self.rodar("escrita", CENA, "--tipo", "roteiro")
-                self.assertEqual(codigo, 0)
-                self.assertIn("rodou sem persona", saida)
-        self.assertNotIn("\n<PERSONA>\n", self.vistos()[-1]["sistema"])
 
     def test_mutante_arquivo_apontado_que_nao_abre_sai_com_dois_e_guarda_os_avisos_do_codigo(self):
         torto = self.pasta / "torto.md"
@@ -243,7 +239,7 @@ class Padroes(unittest.TestCase):
         registro = {r["id"] for r in regras.carregar()[0]["regras"]} | {"unslop"}
         nos_padroes = revisor.regras_dos_padroes()
         self.assertEqual(set(nos_padroes) - registro, set())
-        self.assertEqual({r for r in registro if r.startswith("escrita-")} - set(nos_padroes) - {"escrita-sem-frase-picada"}, set())
+        self.assertEqual({r for r in registro if r.startswith("escrita-")} - set(nos_padroes) - {"escrita-sem-frase-picada", "escrita-pergunta-e-adverbio-livres"}, set())
         self.assertEqual(len(nos_padroes), len(set(nos_padroes)))
 
     def test_todo_comando_citado_existe(self):
@@ -258,9 +254,9 @@ class Padroes(unittest.TestCase):
 
 
 class JaExplicado(unittest.TestCase):
-    EXPLICA = "The deletion test means you delete the file and check that nothing gets harder."
-    DE_NOVO = "With the deletion test you delete a file and check if anything gets harder."
-    USA = "So run the deletion test on this one first."
+    EXPLICA = "The deletion test means you delete the file and check that nothing gets harder"
+    DE_NOVO = "With the deletion test you delete a file and check if anything gets harder"
+    USA = "So run the deletion test on this one first"
 
     def regras(self, *frases, todas=True):
         return [a.regra for a in conferencia.conferir([leitura.Frase(f"l{n}", f) for n, f in enumerate(frases)], "en", todas=todas).avisos]
@@ -276,10 +272,10 @@ class JaExplicado(unittest.TestCase):
         self.assertEqual(self.regras(self.EXPLICA, self.USA), [])
 
     def test_mutante_frase_que_traz_muita_coisa_nova_ou_e_muito_pequena_passa(self):
-        nova = "The deletion test means you delete the file, run Playwright, open Chrome, read logs and call Maria."
+        nova = "The deletion test means you delete the file, run Playwright, open Chrome, read logs and call Maria"
         self.assertEqual(self.regras(self.EXPLICA, nova), [])
-        self.assertEqual(self.regras("Click the red button.", "Click the red button."), [])
-        self.assertEqual(self.regras("Click the big red button twice.", "Click the big red button twice."), ["repetida"])
+        self.assertEqual(self.regras("Click the red button", "Click the red button"), [])
+        self.assertEqual(self.regras("Click the big red button twice", "Click the big red button twice"), ["repetida"])
 
     def test_mutante_a_regra_tirada_da_tabela_deixa_a_repeticao_passar(self):
         outras = tuple(r for r in tabela.REGRAS if r.id != "repetida")

@@ -52,11 +52,12 @@ A conversa ganha do corte. Se tirar a frase deixa a fala seca, telegráfica ou c
 | `p-gancho` | A primeira frase conta algo que a pessoa ainda não sabe e vai querer saber? |
 | `p-atencao` | Cada frase dá vontade de ouvir a próxima? No `nao`, copie onde a atenção cai |
 | `p-ja-dito` | O texto evita explicar de novo o que já explicou? |
-| `p-ferramenta` | Cada ferramenta citada faz falta ali, sem uma segunda no mesmo papel? |
+| `p-ferramenta` | Cada ferramenta citada faz falta ali, sem uma segunda no mesmo papel? No `nao`, cite as duas em `porque` e deixe `melhor` vazio: quem escolhe é o dono |
 | `p-convite` | Cada convite é discreto, um por vez, depois de a pessoa já ter ganhado algo, e diz o que fazer e o motivo real para agir agora? |
 | `p-seco` | O texto respira como conversa? No `nao`, copie onde ele ficou seco, telegráfico ou com cara de resumo |
 | `p-objecao` | As dúvidas de quem ouve ("é difícil?", "serve para mim?", "por que não do meu jeito?") têm resposta na conversa, sem tom de vendedor? Em `porque`, liste cada dúvida e onde ela é respondida |
-| `p-so-ele` | Os 4 U's, única: só ele diria isto, ou qualquer canal poderia dizer? |
+| `p-so-ele` | Os 4 U's, única: o texto passa na frase que só o canal dele pode dizer, que está na identidade? No `nao`, copie a frase que qualquer canal de agentes poderia dizer |
+| `p-certeza` | Ele fala como quem testou e conta o que viu, e nunca como quem já sabe tudo? É `nao` a certeza sobre o que o texto não mostra que ele testou, ou a frase que diminui quem não sabe. Afirmar o próprio resultado é `sim` |
 | `p-urgente` | Os 4 U's, urgente: o texto dá um motivo verdadeiro para ler ou agir agora, sem prazo nem pressa inventada? |
 | `p-util` | Os 4 U's, útil: a pessoa sabe o que ganha com isto? |
 | `p-especifica` | Os 4 U's, ultraespecífica: o ponto principal traz o detalhe exato, com número, nome, passo ou resultado? |

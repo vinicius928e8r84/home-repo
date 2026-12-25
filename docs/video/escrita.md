@@ -36,16 +36,15 @@ O dono mandou as 10 inteiras em 25/12. Cinco já estavam na tabela de cima. As o
 | 4. Frase curta | `curta`, em post e página | | |
 | 5. Palavra comum | `comum` | | |
 | 6. Parágrafo de até duas linhas | `paragrafo`, em post e página: mais de 160 letras com duas frases ou mais | duas ideias num bloco só | uma linha em branco entre elas |
-| 7. Sem pergunta | `pergunta`. Passam a da conversa ("right?") e a que começa com "why" | "Do you want better bread?" | "Why does cold dough make better bread?" |
-| 8. Sem advérbio | `adverbio`: palavra em "-ly", "very" e "quite"; em português, em "-mente" | "The oven heats quickly." | "The oven heats in 5 minutes." |
+| 7. Sem pergunta | ninguém: ele liberou em 25/12 | | "Is my oven broken, or is the flour old?" |
+| 8. Sem advérbio | ninguém: ele liberou em 25/12 | | "It's really good." |
 | 9. Mostre, não conte | `imagine` pega só o "imagine"; se há cena, julga quem lê | "Imagine you open the oven." | "You open the oven and the bread is still flat." |
 | 10. Converse com quem lê | `conversa`: texto de 3 frases ou mais sem nenhum "you", ou 12 frases seguidas sem ele. `sem-ponte`, em post e página: duas ideias seguidas que não retomam a anterior; no roteiro, o `voz` já confere | "I baked a loaf. It came out flat. So I waited." | "So you should wait more." |
 
 Onde uma bate com outra fala dele:
 
-- **Pergunta**: desligada no roteiro. O perfil de voz pede pelo menos 10% de perguntas (`perguntas-da-parte`), e o aviso caiu em 20 das 363 falas de um roteiro que ele já tinha revisado.
-- **Advérbio**: desligada no roteiro. "Really" e "actually" são do jeito dele e aparecem em falas aprovadas. `--todas` liga as duas.
-- **Frase curta**: a diretriz 4 aceita pedaço sem verbo. Ele cortou pedaços em série no roteiro e nos posts, então `fragmentos` vence.
+- **Pergunta e advérbio**: livres em roteiro, post, página e bio. As diretrizes 7 e 8 são de 25/12 às 03:31. Mais tarde no mesmo dia ele liberou as duas, também em post e página. A mais nova vence. As regras `pergunta` e `adverbio` ficam no código, desligadas, e só rodam com `--todas`. `pergunta-seca` continua.
+- **Frase curta**: em roteiro não há teto de palavras (voto de 17/12). Em post e página, a diretriz 4 aceita pedaço sem verbo. Ele cortou pedaços em série no roteiro e nos posts, então `fragmentos` vence.
 
 ## As regras tiradas das revisões
 
@@ -72,7 +71,34 @@ Em roteiro `.md` com seções, o comando lê só `**Fala**` e `**Ponte**`, sem a
 
 `bloco` conta a linha escrita no arquivo, não a linha quebrada na tela do celular.
 
-Sete ficam só com quem lê, porque o código não separa o certo do errado: `escrita-gancho`, `escrita-ligada`, `escrita-ponte`, `escrita-jargao`, `escrita-metafora`, `escrita-clara` e `escrita-convite-com-motivo`. O revisor as recebe em [`padroes-de-copy.md`](padroes-de-copy.md).
+Seis ficam só com quem lê, porque o código não separa o certo do errado: `escrita-gancho`, `escrita-ligada`, `escrita-ponte`, `escrita-jargao`, `escrita-clara` e `escrita-convite-com-motivo`. O revisor as recebe em [`padroes-de-copy.md`](padroes-de-copy.md).
+
+## As regras dos lotes 3 e 4
+
+Vieram em 25/12 de duas leituras: as notas do dono nas versões do roteiro e dos posts, e as diretrizes, votos e ditados dele. Só avisam.
+
+| Regra | Ruim | Bom | Vale em |
+|---|---|---|---|
+| `nota-atendida` | o trecho que ele criticou volta inteiro, sem olhar caixa nem ponto | só uma das frases dele continua | todos |
+| `expressao` | uma expressão que ele já trocou | outro jeito de dizer | todos |
+| `metafora` | "Every loaf hits the wall." depois da última cena da metáfora | "Every loaf passes the check." | roteiro, com `--spec` |
+| `lado-da-tela` | "On the left it burned." | "The oven was hot, so it burned." | roteiro |
+| `ponto-final` | "I baked a loaf." | "I baked a loaf" | post |
+| `nunca-diria` | "This oven is a game-changer" | "This oven bakes twice the bread" | todos, só em inglês |
+| `contracao` | "It does not work with my oven" | "It doesn't work with my oven" | todos, só em inglês |
+| `apresentacao` | "In this video you bake bread" | "Today you bake bread" | todos, só em inglês |
+| `termo-fixo` | "my agent fleet" | "my software factory" | todos, só em inglês |
+| `um-video-so` | "In this part, your oven cleans itself." | "Now your oven cleans itself." | roteiro |
+
+As quatro de voz são as mesmas listas do `voz`, que antes só liam o mapa de fala. Uma bio roda com `--tipo post`. Se "chief" ou "worker" é o assunto do texto, aceite na linha com `escrita-ok` e o motivo. `ponto-final` não vale na descrição do vídeo (`publicar checar`). `um-video-so` só vale na fala: em 24/12 o dono pediu que a descrição avise que o vídeo é só a parte 1.
+
+`nota-atendida`, `expressao` e a lista de frases dele são privadas: um `.json`, ou uma pasta deles, na chave `revisoes_da_copy` da pasta pessoal ou em `--revisoes`. Os campos: `pares` (`id`, `trecho`, `nota_do_dono`, `tema`, `data`, `depois`), `aprovados` (`texto`, `data`, `obs`) e `expressoes` (`expressao`). Sem eles o comando diz que rodou sem as notas.
+
+Quando o revisor acusa uma frase que o dono ditou ou aprovou, o aviso sai da conta e diz "fica". Vale sempre a fala mais nova: frase criticada depois de aprovada perde o "fica", e trecho aprovado depois da nota não avisa.
+
+Ligar frases com conectivo foi a nota que ele mais repetiu, e não virou check: o melhor código acertava 21% e o revisor achava 1 de 36. Fica com quem escreve.
+
+Quatro perguntas novas do revisor foram medidas em duas rodadas por texto, com a regra de decisão escrita antes, e ficaram fora: `p-prompt` achou o prompt ruim e acusou também o bom; `p-termo`, `p-comparacao` e `p-nicho` não acharam o alvo em nenhuma rodada.
 
 ## A voz está atualizada hoje?
 
@@ -84,7 +110,7 @@ Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `
 
 ## O revisor
 
-É a segunda metade do `escrita`. Opções: `--spec`, `--persona`, `--falas` e `--modelo`. O padrão é o Gemini 4 Neon, em três sessões novas que não se misturam:
+É a segunda metade do `escrita`. Opções: `--spec`, `--persona`, `--falas`, `--revisoes` e `--modelo`. O padrão é o Gemini 4 Neon, em três sessões novas que não se misturam:
 
 | Lado | O que julga | O que recebe além do texto |
 |---|---|---|
@@ -92,7 +118,9 @@ Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `
 | `copy` | parece ele falando, frente a frente, com uma pessoa? | os [padrões de copy](padroes-de-copy.md), a persona e falas reais dele |
 | `funcao` | cada frase tem um motivo para existir? | a [identidade](revisor/identidade.md), a persona e falas reais dele |
 
-As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a frase que prova. O revisor não vê a conversa de quem escreveu. Sem `--spec`, o lado `spec` não roda e o comando avisa. As falas reais ficam na pasta pessoal, na chave `falas_da_copy`, ou em `--falas`. Arquivo apontado que não existe ou não abre sai com 2.
+As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a frase que prova. O revisor não vê a conversa de quem escreveu. Sem `--spec`, o lado `spec` não roda e o comando avisa. A persona e as falas reais ficam na pasta pessoal, nas chaves `persona_da_copy` e `falas_da_copy`, ou em `--persona` e `--falas`. Sem uma das duas não há resultado de voz: o revisor não roda, o comando diz o que falta e sai com 2, com os avisos do código já mostrados. Arquivo apontado que não existe ou não abre também sai com 2.
+
+Duas réguas são do dono (sim dele em 25/12) e moram na [identidade](revisor/identidade.md): a frase que só o canal dele pode dizer, que `p-so-ele` cobra, e nunca falar como quem já sabe tudo, que `p-certeza` cobra.
 
 Cada achado sai com a linha e a regra. O código recusa o que cita frase ou regra que não existe, o "sim" sem prova e a pergunta pulada. Só avisa: sai com 0 mesmo com achados, e com 2 quando o modelo não roda ou está sem cota. Não troca de modelo sozinho. No CI ele não roda, e o comando diz isso.
 

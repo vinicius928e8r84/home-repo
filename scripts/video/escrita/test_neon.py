@@ -27,8 +27,8 @@ if texto.startswith("{{"):
     texto = json.dumps({{**dados, "response": json.dumps(corpo)}})
 sys.stdout.write(texto)
 """
-POST = "I baked a loaf and it came out flat.\n\nYou should wait ten minutes."
-FRASE = "You should wait ten minutes."
+POST = "I baked a loaf and it came out flat\n\nYou should wait ten minutes"
+FRASE = "You should wait ten minutes"
 
 
 def respostas(**trocas):
@@ -50,7 +50,13 @@ class RevisorNeon(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, ambiente, clear=True))
         self.post = self.casa / "post.md"
         self.post.write_text(POST, encoding="utf-8")
+        (self.casa / "persona.md").write_text("Baker, 61.", encoding="utf-8")
+        (self.casa / "ditas.md").write_text("Okay, you bake it.", encoding="utf-8")
+        self.configurar({revisor.CHAVE_DA_PERSONA: "persona.md", revisor.CHAVE_DAS_FALAS: "ditas.md"})
         self.responder(respostas(), [])
+
+    def configurar(self, dados):
+        (self.casa / "config.json").write_text(json.dumps(dados), encoding="utf-8")
 
     def responder(self, ditas, achados, status="SUCCESS"):
         corpo = json.dumps({"respostas": ditas, "achados": achados})
@@ -85,8 +91,21 @@ class RevisorNeon(unittest.TestCase):
         codigo, saida = self.rodar()
         self.assertEqual((codigo, len(self.vistos())), (0, 2))
         self.assertIn("lado spec: não rodou, falta --spec", saida)
-        self.assertIn("rodou sem as falas reais", saida)
         self.assertIn(f"{len(revisor.perguntas('copy'))} sim, 0 nao", saida)
+
+    def test_mutante_sem_persona_ou_sem_falas_nao_ha_resultado_de_voz(self):
+        inteira = {revisor.CHAVE_DA_PERSONA: "persona.md", revisor.CHAVE_DAS_FALAS: "ditas.md"}
+        (self.casa / "vazio.md").write_text(" \n", encoding="utf-8")
+        for chave in inteira:
+            for dados in ({k: v for k, v in inteira.items() if k != chave}, {**inteira, chave: "nao-existe.md"}, {**inteira, chave: "vazio.md"}):
+                with self.subTest(chave, dados=dados):
+                    self.configurar(dados)
+                    codigo, saida = self.rodar()
+                    self.assertEqual(codigo, 2)
+                    faltou = [parte for parte in ("não há resultado de voz", chave, "--falas", "só avisa, não barra") if parte not in saida]
+                    self.assertEqual((faltou, "lado copy" in saida), ([], False))
+        self.assertFalse((self.casa / "bin" / "visto.jsonl").exists())
+        self.assertEqual(self.rodar("--so-codigo")[0], 0)
 
     def test_o_nao_e_o_achado_saem_com_a_linha_e_a_regra(self):
         self.responder(respostas(p_voz={"resposta": "nao"}), [{"regra": "unslop", "frase": FRASE, "porque": "soa a manual", "melhor": ""}])
@@ -123,6 +142,13 @@ class RevisorNeon(unittest.TestCase):
 class PastaDoRevisor(unittest.TestCase):
     def test_mutante_cada_um_dos_quatro_us_tem_a_sua_pergunta(self):
         self.assertLessEqual({"p-urgente", "p-util", "p-so-ele", "p-especifica"}, set(revisor.perguntas("funcao")))
+
+    def test_mutante_as_duas_regras_da_identidade_tem_a_sua_pergunta(self):
+        recebe = revisor.instrucao("funcao", revisor.Material("roteiro"))
+        self.assertLessEqual({"p-so-ele", "p-certeza"}, set(revisor.perguntas("funcao")))
+        for regra in ("mostrando por dentro a própria software factory", "Falar como quem já sabe tudo (regra dele"):
+            with self.subTest(regra):
+                self.assertIn(regra, recebe)
 
     def test_as_perguntas_tem_nome_unico_e_a_pasta_aponta_para_os_padroes(self):
         nomes = [*revisor.perguntas("spec"), *revisor.perguntas("copy")]

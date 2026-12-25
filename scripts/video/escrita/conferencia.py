@@ -58,8 +58,8 @@ def _motivo(aviso, frases):
     return next((e.motivo for e in excecoes if e.regra == aviso.regra and e.motivo and not e.solta), None)
 
 
-def conferir(frases, idioma=None, regras=tabela.REGRAS, todas=False):
-    frases = list(frases)
+def conferir(frases, idioma=None, regras=None, todas=False):
+    frases, regras = list(frases), tabela.do_tipo("pagina") if regras is None else regras
     idioma = idioma or medidas.idioma_do_texto(" ".join(f.texto for f in frases))
     ligadas = _ligadas(regras, todas)
     achados = [a for f in frases for a in _da_frase(f, idioma, ligadas)] + list(_do_texto(frases, idioma, ligadas))
@@ -86,6 +86,6 @@ def linhas(resultado):
     return saida + [f"  {a.onde}: [{a.regra}] aceito pela exceção: {motivo}" for a, motivo in resultado.aceitos]
 
 
-def do_texto(texto, tipo, onde=None):
+def do_texto(texto, tipo, onde=None, fora=()):
     frases = leitura.do_texto(texto, tipo=tipo)
-    return conferir([f._replace(onde=f"{onde}, {f.onde}") for f in frases] if onde else frases, regras=tabela.do_tipo(tipo))
+    return conferir([f._replace(onde=f"{onde}, {f.onde}") for f in frases] if onde else frases, regras=[r._replace(desligada="não vale aqui") if r.id in fora else r for r in tabela.do_tipo(tipo)])

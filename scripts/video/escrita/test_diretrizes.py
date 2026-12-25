@@ -15,8 +15,11 @@ CASOS = {
 }
 
 
-def avisos(texto, tipo, regras=None):
-    return [a.regra for a in conferencia.conferir(leitura.do_texto(texto, tipo=tipo), None, regras or tabela.do_tipo(tipo)).avisos]
+LIVRES = ("pergunta", "adverbio")
+
+
+def avisos(texto, tipo, regras=None, todas=False):
+    return [a.regra for a in conferencia.conferir(leitura.do_texto(texto, tipo=tipo), None, regras or tabela.do_tipo(tipo), todas).avisos]
 
 
 class Diretrizes(unittest.TestCase):
@@ -24,17 +27,17 @@ class Diretrizes(unittest.TestCase):
         for regra, (tipo, ruins, bons) in CASOS.items():
             for texto in ruins:
                 with self.subTest(regra, ruim=texto):
-                    self.assertEqual(avisos(texto, tipo).count(regra), 1)
+                    self.assertEqual(avisos(texto, tipo, todas=regra in LIVRES).count(regra), 1)
             for texto in bons:
                 with self.subTest(regra, bom=texto):
-                    self.assertNotIn(regra, avisos(texto, tipo))
+                    self.assertNotIn(regra, avisos(texto, tipo, todas=regra in LIVRES))
 
     def test_mutante_sem_a_regra_o_exemplo_ruim_passa(self):
         for regra, (tipo, ruins, _bons) in CASOS.items():
             outras = tuple(r for r in tabela.do_tipo(tipo) if r.id != regra)
             for texto in ruins:
                 with self.subTest(regra, ruim=texto):
-                    self.assertNotIn(regra, avisos(texto, tipo, outras))
+                    self.assertNotIn(regra, avisos(texto, tipo, outras, regra in LIVRES))
 
     def test_mutante_limites_afrouxados_deixam_passar(self):
         for limite, regra in (("ESCRITA_LETRAS_POR_PARAGRAFO", "paragrafo"), ("ESCRITA_CONVERSA_A_PARTIR_DE", "conversa")):

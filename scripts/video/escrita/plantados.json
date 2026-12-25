@@ -90,6 +90,11 @@
     "erro": "The subsequent step on the map is proofing it."
    },
    {
+    "regra": "escrita-palavra-comum",
+    "fala": "Some steps can't be rushed: waiting an hour, covering the bowl, heating the oven.",
+    "erro": "Some steps eschew haste, and an abstruse one is the protracted heating of the oven."
+   },
+   {
     "regra": "sem-explicacao-repetida",
     "fala": "So next, we put the dough in a banneton and let the proofing do the work.",
     "erro": "Remember, you can't hurry some steps, like when you wait an hour or heat the oven.",

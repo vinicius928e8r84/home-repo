@@ -33,3 +33,10 @@ Número, nome e resultado, cada um com a fonte.
 ## O que não pode
 
 Promessa que ainda não existe, assunto já explicado antes, palavra que ele cortou.
+
+## Metáfora
+
+Só para roteiro com metáfora, e as duas linhas juntas: depois da última cena, o `escrita` avisa se uma dessas palavras volta. Sem metáfora, apague esta seção.
+
+- Palavras: separadas por vírgula, em inglês
+- Última cena: o título da cena como está no roteiro

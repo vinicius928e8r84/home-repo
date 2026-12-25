@@ -9,7 +9,13 @@ IRREGULARES = {
 FEITOS = {
     "feit": "fez fizeram", "escrit": "escreveu escreveram", "vist": "viu viram", "dit": "disse disseram", "abert": "abriu abriram",
     "pag": "pagou pagaram", "cobert": "cobriu cobriram", "post": "pôs puseram", "eleit": "elegeu elegeram",
+    "impost": "impôs impuseram", "propost": "propôs propuseram", "compost": "compôs compuseram", "opost": "",
 }
+POR_SEM_AGENTE = (
+    r"(?:dias?|m[eê]s|meses|anos?|horas?|semanas?|minutos?|segundos?|vez(?:es)?|isso|isto|aqui|ali|lá|causa|conta|meio|motivos?|razão|razões|falta|medo|amor|lei|ordem|segurança"
+    r"|e-mail|telefone|engano|acaso|sorte|azar|exemplo|padrão|volta|fora|dentro|cima|baixo|trás|perto|fim|último|enquanto|completo|inteiro|escrito|favor|tod[oa]s?|pouco|muito|tanto|mais|menos"
+    r"|\d\S*|(?!mulher)\w+[aei]r)"
+)
 OBJETO = {"i": "me", "he": "him", "she": "her", "we": "us", "they": "them"}
 SUJEITO = {"me": "I", "him": "he", "her": "she", "us": "we", "them": "they"}
 NAO_FEZ = {
@@ -28,7 +34,7 @@ VOZ = {
     ),
     "pt": re.compile(
         rf"\b(?P<ser>foi|foram|é|são|era|eram|será|serão|ser|sendo|sido)\s+(?:(?P<modo>\w+mente)\s+)?(?P<feito>(?:{'|'.join(FEITOS)}|\w{{2,}}[ai]d)[oa]s?)\s+"
-        rf"(?P<por>pel[oa]s?|por(?=\s+(?:um|uma|você|vocês|ele|ela|eles|elas|mim|nós|quem|(?-i:[A-ZÀ-Þ]))))\s+"
+        rf"(?P<por>pel[oa]s?|por(?=\s+(?!{POR_SEM_AGENTE}\b)\w))\s+"
         rf"(?!{NAO_FEZ['pt']}\b)(?P<agente>\w[\w-]*(?:\s+[\w-]+){{0,4}}?){FIM_DO_AGENTE['pt']}",
         re.IGNORECASE,
     ),
@@ -60,11 +66,11 @@ def _agente(achado, idioma):
 
 def _ativo_pt(achado):
     feito = re.sub(r"[oa]s?$", "", achado["feito"].lower())
-    plural = achado["por"].lower().endswith("s") or achado["agente"].lower() in ("vocês", "eles", "elas")
+    plural = achado["por"].lower().endswith("s") or achado["por"].lower() == "por" and achado["agente"].split()[0].lower().endswith("s")
     if achado["agente"].lower() in ("mim", "nós"):
         return None
     if feito in FEITOS:
-        return FEITOS[feito].split()[plural]
+        return FEITOS[feito].split()[plural] if FEITOS[feito] else None
     return feito[:-2] + ("aram" if plural else "ou") if feito.endswith("ad") else None
 
 

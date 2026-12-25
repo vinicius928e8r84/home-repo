@@ -1,10 +1,11 @@
 import re
 
+from scripts.video import roteiro_dados, voz_perfil, voz_texto
 from scripts.video import voz_regras as limites
 from scripts.video.escrita import medidas
 
 GRUPO = {
-    "en": re.compile(r"\b(?:you guys|you all|y'all|some of you|all of you|folks|(?:hey|hi|hello),? (?:everyone|everybody))\b", re.I),
+    "en": re.compile(r"\b(?:(?:you )?(?<!bad )(?<!good )guys|you all|y'all|(?:some|all|most|many) of you|folks|viewers|(?:hey|hi|hello|what's up),? (?:everyone|everybody))\b", re.I),
     "pt": re.compile(r"\b(?:vocês|galera|(?:oi|olá|fala|e aí),? (?:pessoal|gente))\b", re.I),
 }
 UMA_PESSOA = {"en": "fale com uma pessoa só: “you”, “your”", "pt": "fale com uma pessoa só: “você”, “seu”"}
@@ -33,6 +34,10 @@ COMENTARIO_VAGO = {
 PARTICIPIO = "broken|written|deleted|changed|fixed|tested|built|made|published|rewritten|removed|put|added"
 SOFRIDA = re.compile(rf"\bgot (?:{PARTICIPIO})\b|\bhad (?:\w+ ){{1,3}}(?:{PARTICIPIO})\b(?=[.,]|$| (?:in|into|on|to|by)\b)", re.I)
 PERGUNTA_SECA = re.compile(r"\?[\"'”’]?\s+(?:none|no|nope|zero|nothing|yes|yep|nenhum|nenhuma|não|nada|sim)\b", re.I)
+LADO_DA_TELA = re.compile(r"\bboth sides\b|\bon the (?:left|right)(?: side)?,? (?:it|they)\b|\b(?:left|right) side tells\b", re.I)
+SO_COM_IN_THE = {"first part", "second part", "last part", "in the last part"}
+DE_PARTES = "|".join(re.escape(p) for p in roteiro_dados.DADOS["partes"] if p not in SO_COM_IN_THE)
+PARTES = re.compile(rf"\b(?:{DE_PARTES}|end of this part|in (?:this|the (?:first|second|last)) part(?! of\b))\b", re.I)
 LINHA = re.compile(r"linha (\d+)$")
 CAPITULO = re.compile(r"\d+:\d\d\b")
 COM_VERBO = re.compile(r"\b(?:is|are|was|were|am|do|does|did|can|could|will|would|should|has|have|had|\w+'(?:s|re|ll|ve|d|t)|é|são|foi|foram|tem|têm|pode|vai|está|tá)\b", re.I)
@@ -87,6 +92,36 @@ def voz_sofrida(frase, idioma):
     achado = SOFRIDA.search(frase) if idioma == "en" else None
     if achado:
         yield f"esconde quem fez: “{achado.group()}”", "comece por quem fez: “I …” ou “My agent …”"
+
+
+def da_voz(conferir):
+    def acusar(frase, idioma):
+        for achado in conferir("", frase) if idioma == "en" else ():
+            yield achado.detalhe.removesuffix(f": {frase}"), "diga como ele fala; se a palavra é o assunto do texto, aceite na linha com escrita-ok e o motivo"
+
+    return acusar
+
+
+nunca_diria, contracao, apresentacao, termo_fixo = map(da_voz, (voz_texto.nunca_diria, voz_texto.contracao, voz_texto.apresentacao, voz_perfil.trocas))
+
+
+def um_video_so(frase, idioma):
+    achado = PARTES.search(frase) if idioma == "en" else None
+    if achado:
+        yield f"a fala cita uma parte: “{achado.group()}”", "o vídeo é um só: diga o que a pessoa vai conseguir fazer"
+
+
+def lado_da_tela(frase, idioma):
+    achado = LADO_DA_TELA.search(frase) if idioma == "en" else None
+    if achado:
+        yield f"o lado da tela faz a ação: “{achado.group()}”", "diga quem fez e o que aconteceu: “The oven refused it, so …”"
+
+
+def ponto_final(frases, _idioma):
+    for n, frase in enumerate(frases):
+        fecha_a_linha = n == len(frases) - 1 or frases[n + 1].onde != frase.onde
+        if fecha_a_linha and re.search(r"(?<!\.)\.[\"'”’)]*$", frase.texto):
+            yield n, "linha de post com ponto final", "tire o ponto"
 
 
 def pergunta_seca(frases, _idioma):

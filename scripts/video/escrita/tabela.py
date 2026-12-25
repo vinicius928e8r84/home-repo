@@ -1,7 +1,7 @@
 from typing import Callable, NamedTuple
 
 from scripts.video import voz_regras as limites
-from scripts.video.escrita import diretrizes, do_dono, medidas, passiva, repetida, vocabulario
+from scripts.video.escrita import diretrizes, do_dono, medidas, memoria, passiva, repetida, vocabulario
 
 
 class Regra(NamedTuple):
@@ -72,6 +72,7 @@ def explicada_de_novo(frases, idioma):
         yield nova, f"já foi dito antes: “{frases[velha]}”", "tire a frase, ou deixe nela só o que é novo"
 
 
+LIBERADA = "o dono liberou em roteiro, post e página em 25/12"
 REGRAS = (
     Regra("ativa", 2, "frase ativa", "quem faz vem primeiro, e o leitor vê a ação na hora", frase_ativa),
     Regra("simples", 3, "frase simples", "cada oração dentro de outra obriga o leitor a guardar a primeira na cabeça", frase_simples),
@@ -80,8 +81,8 @@ REGRAS = (
     Regra("longa", 5, "palavra longa", "palavra longa cansa", palavra_longa, desligada="acusa termo técnico e palavra comum sem ter troca melhor"),
     Regra("leitura", 3, "índice de leitura", "mede frase e palavra juntas: Flesch-Kincaid em inglês; em português, a fórmula refeita para o idioma (Moreno e outros, 2022, arXiv:2203.12135)", leitura, do_texto=True),
     Regra("paragrafo", 6, "parágrafo de até duas linhas", "um bloco grande de texto cansa antes de ser lido", diretrizes.paragrafo_curto, do_texto=True, desligada_no=("roteiro",), ve_a_linha=True),
-    Regra("pergunta", 7, "sem pergunta, fora duas exceções", "pergunta só serve para conversar (“right?”) ou para abrir um enigma", diretrizes.pergunta, desligada_no=("roteiro",)),
-    Regra("adverbio", 8, "sem advérbio", "o verbo certo ou o número diz mais", diretrizes.adverbio, desligada_no=("roteiro",)),
+    Regra("pergunta", 7, "sem pergunta, fora duas exceções", "pergunta só serve para conversar (“right?”) ou abrir um enigma", diretrizes.pergunta, desligada=LIBERADA),
+    Regra("adverbio", 8, "sem advérbio", "o verbo certo ou o número diz mais", diretrizes.adverbio, desligada=LIBERADA),
     Regra("imagine", 9, "mostre a cena, não mande imaginar", "“imagine” lembra o leitor de que não é real", diretrizes.manda_imaginar),
     Regra("conversa", 10, "converse com quem lê", "quem lê precisa se achar no texto", diretrizes.conversa, do_texto=True),
     Regra("sem-ponte", 10, "ponte entre as ideias", "numa conversa, uma ideia puxa a outra", diretrizes.sem_ponte, do_texto=True, desligada_no=("roteiro",)),
@@ -98,7 +99,20 @@ REGRAS = (
     Regra("pergunta-seca", 21, "sem pergunta e resposta secas", "a dupla “The rest? None.” tem cara de texto de IA", do_dono.pergunta_seca, do_texto=True),
     Regra("fragmentos", 22, "sem fragmentos em série", "pedaços sem verbo em sequência têm cara de texto de IA", do_dono.fragmentos, do_texto=True),
     Regra("bloco", 23, "bloco de até duas linhas", "um bloco maior vira uma parede de texto no celular", do_dono.bloco_curto, do_texto=True, desligada_no=("roteiro", "pagina"), ve_a_linha=True),
+    Regra("lado-da-tela", 24, "diga quem fez, não o lado da tela", "quem ouve não sabe o que é “o lado direito”", do_dono.lado_da_tela, desligada_no=("post", "pagina")),
+    Regra("ponto-final", 25, "post sem ponto no fim da linha", "o ponto no fim deixa o post com cara de texto formal", do_dono.ponto_final, do_texto=True, desligada_no=("roteiro", "pagina"), ve_a_linha=True),
+    *memoria.ligar((
+        Regra("nota-atendida", 26, "a nota dele foi atendida", "ele não pode precisar revisar a mesma coisa duas vezes", None, do_texto=True, ve_a_linha=True),
+        Regra("expressao", 27, "expressão que ele já trocou", "ele já disse que não fala assim", None, do_texto=True, ve_a_linha=True),
+        Regra("metafora", 28, "a metáfora abre a explicação e sai", "depois de entender, quem ouve quer a coisa em si", None, do_texto=True, desligada_no=("post", "pagina"), ve_a_linha=True),
+    ), memoria.Memoria()),
+    Regra("nunca-diria", 29, "palavra que ele nunca diria", "uma palavra fora do jeito dele entrega que não foi ele", do_dono.nunca_diria),
+    Regra("contracao", 30, "contração, como ele fala", "a forma cheia soa a texto escrito", do_dono.contracao),
+    Regra("apresentacao", 31, "conversa, não apresentação", "a expressão é de palestra, e ninguém fala assim com um amigo", do_dono.apresentacao),
+    Regra("termo-fixo", 32, "o termo que ele escolheu", "um sinônimo confunde quem já aprendeu o termo dele", do_dono.termo_fixo),
+    Regra("um-video-so", 33, "o vídeo é um só", "quem assiste não sabe que o roteiro foi feito em partes", do_dono.um_video_so, desligada_no=("post", "pagina")),
 )
+DO_VOZ = frozenset({"nunca-diria", "contracao", "apresentacao", "termo-fixo", "um-video-so"})
 
 
 def do_tipo(tipo):

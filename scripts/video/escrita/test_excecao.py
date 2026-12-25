@@ -2,12 +2,12 @@ import unittest
 
 from scripts.video.escrita import conferencia, leitura
 
-LONGA = "The agent opens the folder and reads each file from top to bottom, and the owner waits for the list with a cup of coffee in the kitchen."
+LONGA = "The agent opens the folder and reads each file from top to bottom, and the owner waits for the list with a cup of coffee in the kitchen"
 
 
 class ExcecaoNaLinha(unittest.TestCase):
     def conferir(self, marca):
-        return conferencia.do_texto(f"Fine.\n\n{LONGA} {marca}\n", "post")
+        return conferencia.do_texto(f"Fine\n\n{LONGA} {marca}\n", "post")
 
     def test_com_motivo_aceita_e_mostra_o_motivo(self):
         resultado = self.conferir("<!-- escrita-ok curta: é citação -->")
