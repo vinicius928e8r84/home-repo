@@ -10,6 +10,8 @@ Entre 09/12 e 15/12 o dono gravou as partes 1 e 2 da série Software Factory e n
 
 ## Decisões
 
+Mudou depois: em 19/12 o dono adotou uma tomada por frase ([`gravacao.md`](../video/gravacao.md)) no lugar da cena inteira da decisão 1, e a folga do corte passou a 0,10 s antes e 0,15 s depois.
+
 1. **Ensaiar e gravar são sessões separadas, e a gravação é a cena inteira.** O ensaio guarda o que funcionou no treino (a página que ouve, a voz modelo, as medidas). A gravação usa três âncoras por cena e no máximo 3 tomadas, cada uma com uma intenção: segura, conversacional, expressiva. A análise da parte 1 já pedia a cena inteira: 109 trechos com 20 emendas no meio da frase são a origem do som robótico. O jeito de gravar entra como teste A/B na próxima gravação, metade das cenas de cada jeito, com minutos gravando por minuto pronto, recomeços e clareza como juízes.
 2. **O processo novo começa no que falta da parte 2:** as cenas 9 a 12 e as regravações de "callers", "Pocock" e "AI slop".
 3. **A ferramenta é `scripts/video/`, neste repo, com testes.** O vídeo não pertence a outro repo. Os agentes julgam e a ferramenta faz o resto; por isso as três regras do dono para takes (a tela só troca quando o roteiro pede; toda frase gravada está no corte; 0,15 s de folga antes da primeira palavra e 0,30 s depois da última) e as regras de estilo são checagens que reprovam, e a regra de 3 tomadas é contada por `cena`. Regra que só existia em página não se segurou: 71 anúncios de "Take" onde a regra dava 39.

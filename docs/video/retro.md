@@ -2,19 +2,22 @@
 
 A última das nove etapas de [`processo.md`](processo.md). Entra o registro da parte, com os comentários do dono; saem um destino para cada comentário, a retro curta e uma mudança para a parte seguinte.
 
-## Todo comentário do dono vira regra escrita
+## Todo comentário do dono ganha um destino escrito
 
 O dono decidiu em 16/12: nenhum comentário dele pode se repetir, e documento não garante nada. O que garante é a checagem por código, provada por um mutante que reprova no CI.
 
-Cada comentário da revisão vira uma regra em [`regras/`](regras/), com a frase dele, a data e a fonte, e ganha um destino:
+O dono não quer repetir comentário. Cada comentário da revisão ganha, na mesma rodada, um destino escrito, e a resposta a ele diz qual foi. Só o que se repete vira check novo (decisão do chief em 25/12, que o dono pode desfazer):
 
-- **trava por código**, sempre que dá para medir: uma linha na tabela do grupo dela, em [`travas/`](travas.md) (o índice lista os arquivos), com o erro que impede, a medida, o limiar de partida e o teste de mutante. É o destino a buscar primeiro;
+- **trava por código**, quando o tipo de nota se repetiu e dá para medir: uma linha na tabela do grupo dela, em [`travas/`](travas.md) (o índice lista os arquivos), com o erro que impede, a medida, o limiar de partida e o teste de mutante;
 - **só o olho ou o ouvido dele**, quando não dá para medir: a regra fica no registro como `so_ouvido`, com o motivo escrito, e o gosto é descrito em [`estilo.md`](estilo.md);
-- **exercício do ensaio**, quando o erro vem da gravação.
+- **exercício do ensaio**, quando o erro vem da gravação;
+- **ainda não**, quando a nota apareceu uma vez só: fica na retro da parte, com a frase, a data e o motivo, e vira check se voltar.
+
+O que tem trava ou é `so_ouvido` entra em [`regras/`](regras/), com a frase dele, a data e a fonte.
 
 Quando ele elogia uma animação, pede uma imagem por nome ou diz que uma fala fica, a entrada vai também para `roteiro/aprovado.json` ([`aprovado.md`](aprovado.md)).
 
-**Na mesma rodada.** A regra é escrita antes de o comentário ser aplicado no vídeo. A trava `regra-com-trava` (#216) reprova no CI a regra sem trava e sem motivo (`scripts/video/test_regras.py`). A outra metade, a entrega com ponto do comentário sem regra no `conferir`, está a construir; enquanto ela não roda, o revisor confere ponto a ponto e reprova a entrega com ponto sem regra.
+**Na mesma rodada.** O destino é escrito antes de o comentário ser aplicado no vídeo. A trava `regra-com-trava` (#216) reprova no CI a regra sem trava e sem motivo (`scripts/video/test_regras.py`). A outra metade, a entrega com ponto do comentário sem regra no `conferir`, está a construir; enquanto ela não roda, o revisor confere ponto a ponto e reprova a entrega com ponto sem destino.
 
 O painel conta os comentários que se repetem de uma parte para outra, e a meta é zero.
 
@@ -24,7 +27,7 @@ Toda regra dele tem uma entrada em [`regras/`](regras/), no arquivo do grupo del
 
 O que o código não mede fica na regra como `so_ouvido`, com o motivo escrito. Hoje são três: se a mistura de mapa e motion ficou boa, quando o tempo de tela de uma animação passa a ser exagero, e se o motion novo das cinco etapas agrada.
 
-Um comentário novo do dono vira, na mesma rodada, uma regra no registro e a linha da trava na tabela do grupo dela em [`travas/`](travas.md). Quando o dono confirma um número, ele entra em [`limiares.md`](limiares.md), o único lugar onde os números ficam. A regra sem trava e sem motivo reprova no CI (`regra-com-trava`, #216).
+Uma nota que se repete vira, na mesma rodada, uma regra no registro e a linha da trava na tabela do grupo dela em [`travas/`](travas.md). Quando o dono confirma um número, ele entra em [`limiares.md`](limiares.md), o único lugar onde os números ficam. A regra sem trava e sem motivo reprova no CI (`regra-com-trava`, #216).
 
 ## A retro é curta
 

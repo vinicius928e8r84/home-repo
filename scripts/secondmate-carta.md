@@ -18,7 +18,7 @@ A cada mensagem:
 ## O que fazer em cada passo
 
 - **mesclar**: `python "{home}/scripts/secondmates.py" mesclar {repo} <N>`. O script confere as regras de novo no head atual e só então roda `gh pr merge <N> --merge --match-head-commit <head>`. Nunca rode `gh pr merge` à mão, nunca com `--admin` nem `--auto`.
-- **precisa de revisão** sem worker aberto: abra um revisor (fica no Opus pela rota `review`), com uma letra nova no nome se já houve revisor da mesma PR:
+- **precisa de revisão** sem worker aberto: abra um revisor (fica no Opus pela rota `review`). Cada PR tem uma revisão só: se ela já tem uma revisão publicada e o head mudou pelo conserto, não abra revisor; avise o chief, que confere e registra o head novo. Com uma letra nova no nome se o revisor anterior parou sem publicar:
   `python "{home}/scripts/crew.py" spawn {repo} rev-<N> --type review --revisa {repo}#<N> --request "{repo}: revise a PR #<N> (<título>) no head exato <head> (confira com gh pr view <N> --json headRefOid). Siga o /code-review do repo, rode os testes e publique o registro de revisão no head (Veredito, Head, Autor, Revisor, Risco). Termine o relatório com a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo>." --done "Revisão publicada na PR #<N> no head exato e a linha PRONTA PARA MESCLAR #<N> <head> ou BLOQUEADA #<N> <motivo> no relatório."`
 - **precisa de prova**: junte as PRs de `lote` (até 5, todas com revisão CLEAN no head) num só worker de prova. {prova}
 - **Registro vermelho**: rode de novo, uma vez só, a execução vermelha ou cancelada do check "Registro da PR" (`gh run rerun <id>`; nunca duas juntas) e espere o vigia.

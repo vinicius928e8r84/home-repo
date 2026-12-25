@@ -40,3 +40,11 @@ Um JSON com estes campos, todos obrigatórios. Os caminhos são relativos a ele.
 O acesso fica em `~/.config/youtube-canal/`, fechado aos outros usuários, e nunca vai para o repo. O Google não oferece permissão menor que sirva para legenda: `youtube.force-ssl` também permitiria apagar, e quem impede é a lista de `api.py`.
 
 Os testes usam um YouTube falso, local (`youtube_falso.py`). Nada foi provado ainda contra o YouTube de verdade.
+
+## Antes de enviar: título, descrição e capa
+
+Junto da última revisão do vídeo, o dono escolhe os dois numa página de voto ([`pagina-de-voto.md`](../pagina-de-voto.md)). Nenhum comando faz este passo nem confere a escolha: quem envia confere, e sem a escolha dele não envia.
+
+- **Título e descrição:** a IA propõe 3 pares; ele toca em um. O escolhido é o que vai no envio.
+- **Capa:** 3 opções lado a lado, no tamanho em que aparecem no celular. No máximo 2 rodadas.
+- **Registro da capa:** cada rodada acrescenta uma linha em `video-dados/<serie>/parte-<n>/capa.jsonl` com a data, as opções, a escolhida e o motivo de recusa das outras, quando ele disser. As imagens ficam na pasta, fora do git.

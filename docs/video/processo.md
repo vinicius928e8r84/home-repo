@@ -12,7 +12,7 @@ Nesta ordem: o dono **espontâneo** na câmera, com a personalidade dele; o **in
 
 ## As quatro regras-base
 
-1. **Ensaiar e gravar são sessões separadas.** O ensaio repete à vontade e é onde o inglês melhora. A gravação só captura: a cena inteira, com as palavras do dono, em no máximo 3 tomadas.
+1. **Ensaiar e gravar são sessões separadas.** O ensaio repete à vontade e é onde o inglês melhora. A gravação só captura, com as palavras do dono: uma tomada por frase; errou, refaz só a frase ([`gravacao.md`](gravacao.md)).
 2. **Uma ferramenta só.** Todo passo repetível é um comando de `scripts/video/`. O agente julga (qual tomada, que peça revelar) e registra o motivo; ele escreve código só dentro de `scripts/video/`, com teste. Comando novo nasce por ticket.
 3. **Trava em toda etapa.** Do roteiro à publicação, cada etapa tem checagens que reprovam sozinhas, param a etapa e dizem o conserto. A lista está em [`travas.md`](travas.md). Nada chega ao dono com erro que o código consegue achar.
 4. **Medir é trabalho de script.** As travas de fala e de imagem rodam por código, na máquina, sem modelo de IA e sem custo por tomada. A IA entra onde há julgamento: propor o mapa de prosódia uma vez por roteiro, escolher os takes, editar.
@@ -76,15 +76,13 @@ O shadowing, os cinco padrões de pronúncia e os exercícios estão em [`fala.m
 
 ## 4 Gravação
 
-Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP de 16 a 18), um arquivo por tomada, microfone em faixa própria. A página de ensaio fica fechada, salvo no teste descrito abaixo. O mapa em passos está aberto na primeira cena.
+Padrão do OBS: 1920×1080, 30 quadros, sem reescala, qualidade constante (CQP de 16 a 18), um arquivo por tomada, microfone em faixa própria. A página de ensaio fica fechada. O mapa em passos está aberto na primeira cena.
 
 **Antes da primeira tomada,** `cena` confere o ambiente (OBS, microfone, câmera, disco e nome do arquivo) e grava 10 s de teste, em que mede o ruído de fundo, o volume e o estouro do som.
 
-O dono grava a cena inteira e avança o mapa pela tecla enquanto fala.
+O dono grava frase a frase e avança o mapa pela tecla enquanto fala.
 
 Os passos da gravação, com os testes da parte 3, estão em [`gravacao.md`](gravacao.md).
-
-**O teste da próxima gravação.** O dono escolheu testar antes de adotar (decisão 1 do ADR). Nas cenas 9 a 12 da parte 2, metade das cenas é gravada do jeito novo, ensaiada antes e inteira, e a outra metade do jeito antigo, ponto a ponto, atrás da frase modelo. Só nessas cenas a página de ensaio fica aberta: a frase modelo toca antes de cada ponto, no fone, para o microfone seguir só com a voz do dono, e `cena` conta 3 tomadas por ponto. Cada tomada leva a `variante` no registro. A retro compara os dois lados, e o jeito que ganhar vira o padrão.
 
 Cada tomada tem uma **intenção**, anunciada por `cena` e gravada no registro:
 
@@ -112,7 +110,7 @@ As 3 regras do dono, que `checar` confere:
 
 1. a tela só troca (do mapa para o terminal ou outra janela) quando o roteiro pede;
 2. toda frase do roteiro que foi gravada está no corte;
-3. o corte respeita a frase inteira: 0,15 s de folga antes da primeira palavra e 0,30 s depois da última, medidos no som.
+3. o corte respeita a frase inteira: 0,10 s de folga antes da primeira palavra e 0,15 s depois da última, medidos no som.
 
 `checar` confere também, pelo som e pelos tempos das palavras: toda frase tem escolha e nenhum trecho cai sobre outro; e a duração do trecho combina com o número de palavras, porque trecho longo demais esconde tentativa repetida.
 
@@ -157,9 +155,11 @@ Antes de enviar, `publicar` confere o arquivo final (resolução, compressão e 
 
 O processo começa no degrau 1. O dono passa ao degrau 2 quando as publicações saírem sem erro e as checagens cobrirem o que ele confere à mão. Um erro achado depois de público volta ao degrau 1.
 
+Título, descrição e capa o dono escolhe antes do envio ([`publicar.md`](publicar.md)). Os cortes curtos saem do vídeo pronto pelos passos de [`cortes.md`](cortes.md).
+
 ## 9 Retro da parte e o ciclo
 
-Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte. Como a retro é feita está em [`retro.md`](retro.md): todo comentário do dono vira regra com trava por código na mesma rodada, a retro traz três números, e a parte seguinte muda uma coisa só.
+Cada parte é uma volta do ciclo: as nove etapas e, no fim, a retro curta, que muda a parte seguinte. Como a retro é feita está em [`retro.md`](retro.md): todo comentário do dono recebe um destino na mesma rodada, e o que se repete vira trava por código, a retro traz três números, e a parte seguinte muda uma coisa só.
 
 Comparar dois caminhos em paralelo vale só no começo, ou com um modelo novo. Os testes abertos estão em [`registro.md`](registro.md).
 
