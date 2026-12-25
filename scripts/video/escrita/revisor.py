@@ -64,10 +64,12 @@ def chamar(modelo, sistema, texto):
     if os.environ.get("CI"):
         raise ErroDoRevisor("o revisor de IA não roda no CI")
     ambiente = {k: v for k, v in os.environ.items() if k not in DA_API_PAGA}
-    comando = ["claude", "-p", "--model", modelo, "--safe-mode", "--tools", "", "--no-session-persistence", "--output-format", "json", "--system-prompt", sistema]
-    with tempfile.TemporaryDirectory() as vazia:
+    comando = ["claude", "-p", "--model", modelo, "--safe-mode", "--tools", "", "--no-session-persistence", "--output-format", "json", "--system-prompt-file"]
+    with tempfile.TemporaryDirectory() as vazia, tempfile.TemporaryDirectory() as privada:
+        instrucoes = Path(privada, "sistema.md")
         try:
-            feito = subprocess.run(comando, input=texto, capture_output=True, text=True, encoding="utf-8", timeout=PRAZO_S, cwd=vazia, env=ambiente, check=False)
+            instrucoes.write_text(sistema, encoding="utf-8")
+            feito = subprocess.run([*comando, str(instrucoes)], input=texto, capture_output=True, text=True, encoding="utf-8", timeout=PRAZO_S, cwd=vazia, env=ambiente, check=False)
         except (OSError, subprocess.SubprocessError) as erro:
             raise ErroDoRevisor(f"{modelo}: o claude não rodou ({type(erro).__name__})") from erro
     try:
@@ -96,9 +98,9 @@ def ler_resposta(resposta, texto):
     for item in itens:
         achado = Achado(*(_junto(item[campo]) for campo in Achado._fields))
         if not achado.frase or achado.frase not in limpo:
-            recusados.append(f"citou uma frase que não está no texto: “{achado.frase}”")
+            recusados.append("citou uma frase que não está no texto")
         elif achado.regra not in conhecidas:
-            recusados.append(f"citou uma regra que não existe: {achado.regra}")
+            recusados.append("citou uma regra que não existe")
         else:
             inventou = quatro_us.invencoes(achado.melhor, limpo)
             achados.append(achado._replace(melhor=f"sem troca segura: a do revisor inventou {', '.join(inventou)}") if inventou else achado)
