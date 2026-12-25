@@ -138,25 +138,39 @@ class OLivroComTrava(Base):
         self.ja_fez = False
         self.mod.chamar_gh = chamar
 
-    def registrar_e_sair(self, processo):
+    def em_outro_processo(self, fazer):
+        filho = os.fork()
+        if filho:
+            return filho
         saida = 1
         try:
-            for vez in range(15):
-                self.triagem.registrar("t-%d-%d" % (processo, vez), "fazer", "comum")
+            fazer()
             saida = 0
         finally:
             os._exit(saida)
 
     @unittest.skipUnless(hasattr(os, "fork"), "sem fork não há dois processos no mesmo livro")
     def test_processos_ao_mesmo_tempo_nao_apagam_o_registro_um_do_outro(self):
-        filhos = []
-        for processo in range(4):
-            filho = os.fork()
-            if not filho:
-                self.registrar_e_sair(processo)
-            filhos.append(filho)
+        def registrar(processo):
+            for vez in range(15):
+                self.triagem.registrar("t-%d-%d" % (processo, vez), "fazer", "comum")
+
+        filhos = [self.em_outro_processo(lambda processo=processo: registrar(processo)) for processo in range(4)]
         self.assertEqual([os.waitpid(filho, 0)[1] for filho in filhos], [0] * 4)
         self.assertEqual(len(self.livro()), 60)
+
+    @unittest.skipUnless(hasattr(os, "fork"), "sem fork não há dois processos no mesmo livro")
+    def test_dois_processos_gravando_sem_a_trava_nunca_deixam_o_livro_estragado(self):
+        def gravar(tamanho):
+            for _ in range(300):
+                self.mod.gravar_livro({"tarefa:t-%d" % n: {"triagem": {"rota": "fazer"}} for n in range(tamanho)})
+
+        self.mod.gravar_livro({})
+        filhos = [self.em_outro_processo(lambda tamanho=tamanho: gravar(tamanho)) for tamanho in (5, 400)]
+        for _ in range(300):
+            self.assertIn(len(self.mod.ler_livro()), (0, 5, 400))
+        self.assertEqual([os.waitpid(filho, 0)[1] for filho in filhos], [0, 0])
+        self.assertEqual([nome for nome in os.listdir(self.state) if nome.endswith(".tmp")], [])
 
     def test_o_que_outro_grava_durante_a_revisao_nao_se_perde(self):
         self.no_meio_do_gh(lambda: self.triagem.registrar("t-outra", "fazer", "comum"))
