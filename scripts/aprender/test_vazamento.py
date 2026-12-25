@@ -188,6 +188,18 @@ class Vazamento(unittest.TestCase):
         self.aceito(self.git("-c", "core.hooksPath=.githooks", "commit", "-q", "-m", "junta"))
         self.aceito(self.commitar("segue fora da area", INVENTADO, onde="scripts/outro.md"))
 
+    def test_contagem_de_um_digito_nao_e_frase_mas_numero_comprido_e(self):
+        self.escrever(self.persona / "bruto/ia.jsonl", [{"texto": "gavetas 1, 2, 3, 4"}, {"texto": "ramal 55 11 90000 1234"}])
+        self.aceito(self.commitar("c", "parte: [1, 2, 3, 4]"))
+        self.recusado(self.commitar("c", "gavetas 1, 2, 3"), "nota.md:1: frase de mensagem real")
+        self.recusado(self.commitar("c", "55 11 90000 1234"), "nota.md:1: frase de mensagem real")
+
+    def test_linha_ja_publicada_na_branch_que_chega_continua_recusada(self):
+        self.branch_antiga(REAL)
+        self.git("update-ref", "refs/remotes/origin/velha", "velha")
+        self.juntar(("-b", "nova", "origin/main"), "velha")
+        self.recusado(self.commitar("junta", INVENTADO), "scripts/outro.md:1: frase de mensagem real")
+
     def test_sem_os_dados_privados_passa_dizendo_que_nao_conferiu(self):
         shutil.rmtree(self.persona)
         self.aceito(self.commitar("nota", REAL), "não conferido: sem os dados privados")

@@ -37,8 +37,13 @@ def _gramas(palavras, n):
     return (" ".join(palavras[i:i + n]) for i in range(len(palavras) - n + 1))
 
 
+def _so_contagem(sequencia):
+    return all(len(palavra) == 1 and palavra.isdigit() for palavra in sequencia.split())
+
+
 def sequencias(linha):
-    yield from _gramas(_palavras(" ".join(t for t in linha.split() if "/" not in t)), SEQUENCIA)
+    inteira = _gramas(_palavras(" ".join(t for t in linha.split() if "/" not in t)), SEQUENCIA)
+    yield from (sequencia for sequencia in inteira if not _so_contagem(sequencia))
     corrido = [] if DE_CODIGO & set(linha) else [linha]
     for pedaco in [*corrido, *("".join(achado) for achado in ENTRE_ASPAS.findall(linha))]:
         palavras = _palavras(pedaco)
