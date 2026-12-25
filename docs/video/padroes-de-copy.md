@@ -13,6 +13,25 @@ O "code standards" do texto do dono: roteiro, post e página, em inglês ou port
 | `escrita-frase-simples` | todos | Sem oração dentro de oração. "Porque" é permitido | [`escrita.md`](escrita.md) | `escrita` |
 | `escrita-frase-curta` | post, página | Uma ideia por frase. Roteiro não tem teto de palavras | [`escrita.md`](escrita.md) | `escrita` |
 | `escrita-palavra-comum` | todos | A palavra do dia a dia: "use", não "utilize" | [`escrita.md`](escrita.md) | `escrita` |
+| `escrita-uma-pessoa` | todos | "You", "your", "você": fala com uma pessoa, nunca com um grupo | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-detalhe` | roteiro | Sem nome de arquivo, número de linha ou nome de função na fala | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-dois-pontos` | roteiro | Sem dois-pontos falados: ligue as partes como numa conversa | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-nao-diria` | todos | Vá direto ao fato, sem "the funny part", "one more warning" ou "it's that simple" | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-ao-vivo` | roteiro | Não promete criar a coisa ao vivo | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-relembrar` | todos | Relembre pelo nome ("Remember the map?"), sem listar as etapas outra vez | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-email` | roteiro | A fala diz só que o link está na descrição; a página é que pede o email | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-comentario` | todos | O convite diz o que comentar | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-quem-fez` | todos | "I put 16 bugs in it", não "it got broken" nem "I had 16 bugs put in" | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-pergunta-seca` | todos | Sem "The rest? None." | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-fragmentos` | todos | Sem pedaços sem verbo em sequência ("No plug. No socket.") | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-bloco` | post | Bloco de até duas linhas | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-gancho` | post, roteiro | A primeira frase traz algo curioso e útil que muita gente não sabe | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
+| `escrita-ligada` | todos | Duas frases da mesma ideia viram uma, ou a segunda retoma a primeira | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
+| `escrita-ponte` | roteiro | Cada etapa puxa a seguinte: do prompt não se pula para o resultado | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
+| `escrita-jargao` | todos | Termo técnico só quando o texto o ensina ou a pessoa já o usa | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
+| `escrita-metafora` | roteiro | A metáfora abre a explicação e sai: depois, fala-se da coisa em si | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
+| `escrita-clara` | todos | Quem não viu a tela entende de quem e do que a frase fala | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
+| `escrita-convite-com-motivo` | roteiro | Promessa, prova e então o convite, que diz o que a pessoa ganha | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | só leitura |
 | `sem-explicacao-repetida` | todos | O que já foi explicado não se explica de novo, nem com outras palavras | [abaixo](#o-que-já-foi-explicado) e [registro](regras-antes-da-edicao.json) | só leitura; `escrita --todas` ajuda; no roteiro, `voz` trava entre cenas |
 | `explica-antes-de-usar` | todos | O termo novo é explicado antes de ser usado | [registro](regras-antes-da-edicao.json) | `voz` no roteiro; no resto, só leitura |
 | `roteiro-com-a-minha-voz` | roteiro | Conversa com um amigo, não apresentação | [`fala.md`](fala.md) | `voz` |

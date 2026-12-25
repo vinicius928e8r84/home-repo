@@ -73,6 +73,9 @@ O dono ainda **não confirmou** estes números. Os de voz saem da fala dele, med
 | `escrita-encaixes`: orações encaixadas numa frase | até 2 | `escrita` (só avisa) |
 | `escrita-leitura`: anos de escola que o texto pede, a partir de 100 palavras | até 8 em inglês e 9 em português | `escrita` (só avisa) |
 | `escrita-repetida`: palavras de conteúdo que uma frase divide com uma anterior | menos de 4, ou menos de 75% das suas, ou menos de 50% das da anterior | `escrita` (só com `--todas`) |
+| `escrita-relembrar`: palavras da frase que começa com "remember" | até 6 | `escrita` (só avisa) |
+| `escrita-fragmento`: palavras de cada pedaço sem verbo, em dois seguidos | mais de 3 | `escrita` (só avisa) |
+| `escrita-bloco`: linhas seguidas num bloco de post | até 2 | `escrita` (só avisa) |
 | `repeticao-do-roteiro`: trios de palavras de conteúdo divididos entre pontos de cenas diferentes | até 50%, com 3 trios ou mais no ponto | `roteiro-sem-repeticao` (#234) |
 | `linhas-da-faixa`: linhas de 60 letras que um ponto ocupa na faixa embaixo da câmera (o dono pediu 3 a 6 por ponto; o ponto de uma frase só também sai como experimental, e a medida real das partes 1 e 2 está no relatório) | de 3 a 6 | `faixa-legivel` (#236, experimental) |
 | `portugues-no-mapa`: palavras de função do português num título, tela ou frase | menos de 5%, e nenhuma letra própria do português (ã, õ, ç, acentos) | `mapa-em-ingles` (#236) |

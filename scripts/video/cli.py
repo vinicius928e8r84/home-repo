@@ -27,6 +27,7 @@ from scripts.video import (
     voz_congelar,
 )
 from scripts.video.conferir import uso as conferir_uso
+from scripts.aprender import atualizada as voz_atualizada
 from scripts.video.escrita import comparar as comparar_revisores
 from scripts.video.escrita import revisor as revisor_de_copy
 from scripts.video.escrita import uso as escrita_uso
@@ -42,7 +43,7 @@ from scripts.video.revisar_roteiro import uso as revisar_roteiro_uso
 from scripts.video.tela import nome as nome_na_tela
 
 USO = "python -m scripts.video"
-DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "escrita": escrita_uso, "revisar-copy": revisor_de_copy, "comparar-revisores": comparar_revisores, "juntar": juntar, "neon": neon_uso, "nome-na-tela": nome_na_tela, "portao": portao, "publicar": publicar_uso, "rascunho": rascunho, "revisar": revisar_uso, "revisar-roteiro": revisar_roteiro_uso, "rodadas": rodadas}
+DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "escrita": escrita_uso, "revisar-copy": revisor_de_copy, "comparar-revisores": comparar_revisores, "juntar": juntar, "neon": neon_uso, "nome-na-tela": nome_na_tela, "portao": portao, "publicar": publicar_uso, "rascunho": rascunho, "revisar": revisar_uso, "revisar-roteiro": revisar_roteiro_uso, "rodadas": rodadas, "voz-hoje": voz_atualizada}
 AJUDA_DO_LACO = {
     "mudou": "janelas de vídeo e áudio que mudaram de A.mp4 para B.mp4, no tempo de B (mudou --help)",
     "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
@@ -50,6 +51,7 @@ AJUDA_DO_LACO = {
     "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
     "escrita": escrita_uso.AJUDA + " (escrita --help)",
     "revisar-copy": revisor_de_copy.AJUDA + " (revisar-copy --help)",
+    "voz-hoje": "a voz do dono foi atualizada hoje? Mostra a data da última vez e sai com 1 se não for de hoje",
     "comparar-revisores": comparar_revisores.AJUDA + " (comparar-revisores --help)",
     "publicar": publicar_uso.AJUDA + " (publicar --help)",
     "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",

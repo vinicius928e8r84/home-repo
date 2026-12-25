@@ -1,0 +1,108 @@
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from datetime import UTC, datetime
+from pathlib import Path
+from unittest import mock
+
+from scripts.aprender import atualizada
+from scripts.video import cli, voz_regras
+from scripts.video.escrita import conferencia, leitura, tabela
+
+CASOS = {
+    "uma-pessoa": ("roteiro", ("Do you guys test your code?", "Vocês testam o código?"), ("Do you test your code?", "Most people skip this step.", "O repositório pessoal fica fora.")),
+    "detalhe": ("roteiro", ("It breaks in `oven-queue.js`, line 40.", "It calls bake() there."), ("It breaks in the part that lines up the bread.", "It goes in AGENTS.md.")),
+    "dois-pontos": ("roteiro", ("The oven has one job: baking.",), ("The oven has one job, and that's baking.", "The bell rings at 10:30.")),
+    "nao-diria": ("post", ("The funny part is that I have a timer.", "And one more warning, watch the oven.", "Now the bread is done, it's that simple."), ("I even have a timer.", "And how do you trust the oven?")),
+    "ao-vivo": ("roteiro", ("Let's build an oven right now.", "Vamos criar um forno agora."), ("This oven bakes any bread.", "Let's build on that idea.")),
+    "relembrar": ("roteiro", ("Remember the recipe, where you mix, rest, shape, proof and bake?",), ("Remember the recipe?", "And remember, bread needs time, so a rushed loaf comes out flat.")),
+    "email": ("roteiro", ("Leave your email on the page to get the recipe.", "Deixa o seu email na página."), ("The link for the recipe is in the description.",)),
+    "comentario": ("post", ("So it's worth putting it in the comments right now.", "Comment below."), ("Tell me in the comments which bread you keep burning.",)),
+    "quem-fez": ("post", ("My oven got broken 16 ways on purpose", "I had 16 loaves put in my oven on purpose"), ("I had my friends put 16 loaves in my oven on purpose", "I put 16 loaves in my oven", "The bread was burned.")),
+    "pergunta-seca": ("post", ("The other 10 ovens in my kitchen? None took bread",), ("Can you trust the oven? No, and I learned it late.", "The other 10 ovens in my kitchen don't take bread")),
+    "fragmentos": ("post", ("The lamp goes into the wall. No plug. No socket.",), ("The lamp goes into the wall, with no plug and no socket.", "That's bread. Sounds good, right?")),
+    "bloco": ("post", ("I baked a loaf\nIt came out flat\nSo I waited more",), ("I baked a loaf\nIt came out flat\n\nSo I waited more", "0:00 Start\n1:10 Dough\n2:20 Oven")),
+}
+
+
+def avisos(texto, tipo, regras=None):
+    return [a.regra for a in conferencia.conferir(leitura.do_texto(texto, tipo=tipo), None, regras or tabela.do_tipo(tipo)).avisos]
+
+
+class RegrasDasRevisoes(unittest.TestCase):
+    def test_o_exemplo_ruim_avisa_e_o_bom_passa(self):
+        for regra, (tipo, ruins, bons) in CASOS.items():
+            for texto in ruins:
+                with self.subTest(regra, ruim=texto):
+                    self.assertEqual(avisos(texto, tipo).count(regra), 1)
+            for texto in bons:
+                with self.subTest(regra, bom=texto):
+                    self.assertNotIn(regra, avisos(texto, tipo))
+
+    def test_mutante_sem_a_regra_o_exemplo_ruim_passa(self):
+        for regra, (tipo, ruins, _bons) in CASOS.items():
+            outras = tuple(r for r in tabela.do_tipo(tipo) if r.id != regra)
+            for texto in ruins:
+                with self.subTest(regra, ruim=texto):
+                    self.assertNotIn(regra, avisos(texto, tipo, outras))
+
+    def test_mutante_limites_afrouxados_deixam_passar(self):
+        for limite, regra in (("ESCRITA_RELEMBRAR_ATE", "relembrar"), ("ESCRITA_LINHAS_POR_BLOCO", "bloco")):
+            tipo, ruins, _bons = CASOS[regra]
+            with self.subTest(regra), mock.patch.object(voz_regras, limite, 99):
+                self.assertNotIn(regra, avisos(ruins[0], tipo))
+
+    def test_toda_regra_numerada_das_revisoes_tem_exemplo(self):
+        self.assertEqual({r.id for r in tabela.REGRAS if r.numero >= 12}, set(CASOS))
+
+    def test_regra_so_da_fala_nao_vale_em_post_nem_em_pagina(self):
+        for regra in ("detalhe", "dois-pontos", "ao-vivo", "email"):
+            for tipo in ("post", "pagina"):
+                with self.subTest(regra, tipo=tipo):
+                    self.assertNotIn(regra, avisos(CASOS[regra][1][0], tipo))
+
+    def test_bloco_ignora_frase_que_nao_diz_a_linha(self):
+        frases = [leitura.Frase(f"c1-p{n}", "I baked a loaf") for n in range(4)]
+        self.assertEqual(conferencia.conferir(frases, "en", tabela.do_tipo("post")).avisos, [])
+
+
+class VozDeHoje(unittest.TestCase):
+    AGORA = datetime(2026, 12, 25, 15, 0, tzinfo=UTC)
+
+    def conferir(self, quando):
+        with tempfile.TemporaryDirectory() as pasta:
+            Path(pasta, "voz").mkdir()
+            Path(pasta, "fuso.txt").write_text("America/Fortaleza", encoding="utf-8")
+            if quando:
+                boa = {"boa": {"quando": quando, "fontes": {}, "regras_mudadas": 0}}
+                Path(pasta, "voz", "atualizada.json").write_text(json.dumps(boa), encoding="utf-8")
+            return atualizada.conferir(Path(pasta), self.AGORA)
+
+    def test_de_hoje_passa_de_ontem_e_nunca_avisam_com_a_data(self):
+        self.assertTrue(self.conferir("2026-12-25T06:00-03:00")[0])
+        certo, frase = self.conferir("2026-12-24T23:59-03:00")
+        self.assertFalse(certo)
+        self.assertIn("24/12 às 23:59", frase)
+        self.assertFalse(self.conferir(None)[0])
+
+    def rodar(self, argv, **resposta):
+        saida = io.StringIO()
+        with mock.patch("os.nice"), mock.patch.object(atualizada, "conferir", **resposta), contextlib.redirect_stdout(saida):
+            return cli.main(argv), saida.getvalue()
+
+    def test_o_escrita_mostra_a_data_e_nunca_barra(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta, "post.txt")
+            arquivo.write_text("I baked a loaf", encoding="utf-8")
+            argv = ["escrita", str(arquivo), "--tipo", "post"]
+            codigo, texto = self.rodar(argv, return_value=(False, "Voz desatualizada: teste."))
+            self.assertEqual((codigo, texto.splitlines()[-1]), (0, "Voz desatualizada: teste."))
+            codigo, texto = self.rodar(argv, side_effect=ValueError)
+            self.assertEqual(codigo, 0)
+            self.assertIn("não deu para ler a data", texto)
+
+    def test_voz_hoje_sai_com_um_quando_nao_e_de_hoje(self):
+        for certo, esperado in ((True, 0), (False, 1)):
+            self.assertEqual(self.rodar(["voz-hoje"], return_value=(certo, "x"))[0], esperado)

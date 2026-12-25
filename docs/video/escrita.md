@@ -23,6 +23,33 @@ O índice de leitura em inglês é o Flesch-Kincaid. Em português é `0,36 × p
 
 `curta` não vale em roteiro porque o dono votou em 17/12 que roteiro não tem teto de palavras; ali o `voz` mede o fôlego dele.
 
+## As regras tiradas das revisões
+
+Saíram em 25/12 das notas do dono em cinco versões de um roteiro e nos posts. Valem as mesmas saídas: avisa, nunca barra. O código mora em `scripts/video/escrita/do_dono.py`. Os exemplos são inventados, com o mesmo defeito do original.
+
+| Regra | Ruim | Bom | Vale em |
+|---|---|---|---|
+| `uma-pessoa` | "Do you guys test your code?" | "Do you test your code?" | todos |
+| `detalhe` | "It breaks in `oven-queue.js`, line 40." | "It breaks in the part that lines up the bread." | roteiro |
+| `dois-pontos` | "The oven has one job: baking." | "The oven has one job, and that's baking." | roteiro |
+| `nao-diria` | "The funny part is that I have a timer." | "I even have a timer." | todos |
+| `ao-vivo` | "Let's build an oven right now." | "This oven bakes any bread." | roteiro |
+| `relembrar` | "Remember the recipe, where you mix, rest, shape, proof and bake?" | "Remember the recipe?" | todos |
+| `email` | "Leave your email on the page to get the recipe." | "The link for the recipe is in the description." | roteiro |
+| `comentario` | "It's worth putting it in the comments right now." | "Tell me in the comments which bread you keep burning." | todos |
+| `quem-fez` | "My oven got broken 16 ways on purpose" | "I had my friends put 16 loaves in my oven on purpose" | todos, só em inglês |
+| `pergunta-seca` | "The other 10 ovens? None took bread" | "The other 10 ovens don't take bread" | todos |
+| `fragmentos` | "The lamp goes into the wall. No plug. No socket." | "The lamp goes into the wall, with no plug and no socket." | todos |
+| `bloco` | três linhas seguidas sem linha em branco | duas linhas, linha em branco, uma linha | post |
+
+`bloco` conta a linha escrita no arquivo, não a linha quebrada na tela do celular.
+
+Sete ficam só com quem lê, porque o código não separa o certo do errado: `escrita-gancho`, `escrita-ligada`, `escrita-ponte`, `escrita-jargao`, `escrita-metafora`, `escrita-clara` e `escrita-convite-com-motivo`. O `revisar-copy` as recebe em [`padroes-de-copy.md`](padroes-de-copy.md) e só roda quando alguém chama.
+
+## A voz está atualizada hoje?
+
+`python -m scripts.video voz-hoje` mostra a data da última atualização da voz do dono e sai com 1 quando não é de hoje, no fuso dele. O `escrita` mostra a mesma linha no fim, sem mudar a saída. O dado é da rotina de `scripts/aprender`, que grava só data, contagem e fontes. Enquanto ela não rodar, a resposta é "Voz nunca atualizada".
+
 ## Exceção
 
 Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `.json`, no ponto: `"escrita_ok": ["curta: ele fala assim"]`. Sem motivo ou com regra que não existe, a exceção não vale e vira aviso.

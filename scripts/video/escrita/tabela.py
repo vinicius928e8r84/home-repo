@@ -1,7 +1,7 @@
 from typing import Callable, NamedTuple
 
 from scripts.video import voz_regras as limites
-from scripts.video.escrita import medidas, passiva, repetida, vocabulario
+from scripts.video.escrita import do_dono, medidas, passiva, repetida, vocabulario
 
 
 class Regra(NamedTuple):
@@ -13,6 +13,7 @@ class Regra(NamedTuple):
     do_texto: bool = False
     desligada: str = ""
     desligada_no: tuple = ()
+    ve_a_linha: bool = False
 
 
 def _separar(frase, idioma):
@@ -80,6 +81,18 @@ REGRAS = (
     Regra("longa", 5, "palavra longa", "palavra longa cansa", palavra_longa, desligada="acusa termo técnico e palavra comum sem ter troca melhor"),
     Regra("leitura", 3, "índice de leitura", "mede frase e palavra juntas: Flesch-Kincaid em inglês; em português, a fórmula refeita para o idioma (Moreno e outros, 2022, arXiv:2203.12135)", leitura, do_texto=True),
     Regra("repetida", 11, "o que já foi explicado não se explica de novo", "quem já entendeu para de prestar atenção", explicada_de_novo, do_texto=True, desligada="metade dos avisos é falsa; quem julga é o revisor de copy"),
+    Regra("uma-pessoa", 12, "fale com uma pessoa só", "quem lê está sozinho; “vocês” fala com uma plateia", do_dono.uma_pessoa),
+    Regra("detalhe", 13, "sem detalhe de código na fala", "nome de arquivo, linha e função fazem quem não conhece o repo se perder", do_dono.detalhe_de_codigo, desligada_no=("post", "pagina")),
+    Regra("dois-pontos", 14, "sem dois-pontos falados", "ninguém fala dois-pontos: soa a texto lido", do_dono.dois_pontos, desligada_no=("post", "pagina")),
+    Regra("nao-diria", 15, "vá direto ao fato", "anunciar que vem algo engraçado ou importante enfraquece o que vem", do_dono.nao_diria),
+    Regra("ao-vivo", 16, "não prometa criar ao vivo", "a gravação pode não mostrar isso", do_dono.ao_vivo, desligada_no=("post", "pagina")),
+    Regra("relembrar", 17, "relembre pelo nome, sem explicar de novo", "quem já viu não precisa da lista outra vez", do_dono.relembrar),
+    Regra("email", 18, "não peça o email na fala", "o pedido afasta quem ia clicar; o link basta", do_dono.pede_email, desligada_no=("post", "pagina")),
+    Regra("comentario", 19, "diga o que comentar", "um convite vago soa forçado e ninguém sabe o que escrever", do_dono.comentario_vago),
+    Regra("quem-fez", 20, "diga quem fez", "“got broken” esconde quem quebrou, e a frase fica de trás para a frente", do_dono.voz_sofrida),
+    Regra("pergunta-seca", 21, "sem pergunta e resposta secas", "a dupla “The rest? None.” tem cara de texto de IA", do_dono.pergunta_seca, do_texto=True),
+    Regra("fragmentos", 22, "sem fragmentos em série", "pedaços sem verbo em sequência têm cara de texto de IA", do_dono.fragmentos, do_texto=True),
+    Regra("bloco", 23, "bloco de até duas linhas", "um bloco maior vira uma parede de texto no celular", do_dono.bloco_curto, do_texto=True, desligada_no=("roteiro", "pagina"), ve_a_linha=True),
 )
 
 

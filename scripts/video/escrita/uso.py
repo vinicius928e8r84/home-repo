@@ -3,6 +3,7 @@ import os
 import sys
 from pathlib import Path
 
+from scripts.aprender import atualizada
 from scripts.freios import saida_utf8
 from scripts.video.escrita import conferencia, leitura, quatro_us, tabela
 
@@ -14,6 +15,7 @@ As regras moram em scripts/video/escrita/tabela.py. A exceção fica na própria
   <!-- escrita-ok curta: é citação -->        no Markdown, no texto e no HTML
   "escrita_ok": ["curta: é citação"]          no ponto do roteiro em .json
 Os 4 U's são juízo de IA e ficam desligados. "--quatro-us COMANDO" liga: o comando recebe o pedido na entrada padrão e devolve JSON. No CI ele é recusado.
+A última linha diz se a voz do dono foi atualizada hoje; "voz-hoje" mostra só isso.
 Sai com 0 mesmo com avisos; com 2 quando não consegue ler o arquivo ou julgar os 4 U's."""
 
 
@@ -35,6 +37,13 @@ def juizo(args, frases):
     return quatro_us.perguntar(args.quatro_us, "\n".join(f.texto for f in frases), fonte)
 
 
+def voz_de_hoje():
+    try:
+        return atualizada.conferir()[1]
+    except (OSError, ValueError, KeyError, AttributeError) as erro:
+        return f"Voz: não deu para ler a data da última atualização ({type(erro).__name__})."
+
+
 def main(argv):
     saida_utf8.configurar()
     args = construir_parser().parse_args(argv)
@@ -45,5 +54,5 @@ def main(argv):
         sys.stderr.write(f"escrita: {args.arquivo}: {erro}\n")
         return 2
     resultado = conferencia.conferir(frases, args.idioma, tabela.do_tipo(args.tipo), todas=args.todas)
-    sys.stdout.write("\n".join(conferencia.linhas(resultado._replace(avisos=resultado.avisos + avisos))) + "\n")
+    sys.stdout.write("\n".join(conferencia.linhas(resultado._replace(avisos=resultado.avisos + avisos)) + [voz_de_hoje()]) + "\n")
     return 0

@@ -6,6 +6,7 @@
 |---|---|
 | `voz` | Confere o roteiro: tom de conversa, tamanho das frases, gramática, termos difíceis e o mapa de prosódia completo |
 | `escrita` | `python -m scripts.video escrita <arquivo> --tipo roteiro\|post\|pagina`: avisa onde o texto foge das regras de escrita do dono, com a frase, o porquê e uma versão melhor; nunca barra ([`escrita.md`](escrita.md)) |
+| `voz-hoje` | a voz do dono foi atualizada hoje? Mostra a data da última vez; sai com 1 se não for de hoje ([`escrita.md`](escrita.md#a-voz-está-atualizada-hoje)) |
 | `revisar-copy` | outro modelo, em sessão limpa, revisa a copy só com [`padroes-de-copy.md`](padroes-de-copy.md) e o texto ([`escrita.md`](escrita.md#o-revisor)) |
 | `comparar-revisores` | o mesmo texto com erros plantados para cada revisor: acertos, avisos falsos e tempo |
 | `revisar-roteiro` | A página em que o dono lê o roteiro, anota qualquer trecho e aprova cena a cena; `--guardar` entrega as notas ao escritor ([`revisar-roteiro.md`](revisar-roteiro.md)) |
