@@ -73,6 +73,12 @@ class Notas(Base):
         self.gravar("expressoes.json", {"expressoes": [{"expressao": "rise and rise"}, {"expressao": "flat as a stone"}]})
         self.assertEqual(self.avisos("My cake is flat as a stone.", self.lida()), [("linha 1", "expressao")])
 
+    def test_mutante_outra_forma_da_expressao_tambem_avisa(self):
+        self.gravar("expressoes.json", {"expressoes": [{"expressao": "lock the oven"}]})
+        for texto, esperado in (("She locks the oven.", 1), ("He locked the oven.", 1), ("I lock my oven.", 0), ("They unlock the oven.", 0)):
+            with self.subTest(texto):
+                self.assertEqual(len(self.avisos(texto, self.lida())), esperado)
+
     def test_mutante_expressao_trocada_avisa_e_a_parecida_passa(self):
         self.assertEqual(self.avisos("The bread? It’s going to rise and rise.", self.lida()), [("linha 1", "expressao")])
         self.assertEqual(self.avisos("It's going to rise.", self.lida()), [])
@@ -88,6 +94,12 @@ class Metafora(Base):
     def test_mutante_a_palavra_depois_da_ultima_cena_avisa_e_antes_ou_dentro_de_outra_passa(self):
         self.assertEqual(self.acusados("The dough sticks to the wall."), [("linha 11", "metafora")])
         self.assertEqual(self.acusados("The dough stays behind the firewall."), [])
+
+    def test_mutante_a_variacao_da_palavra_avisa_e_a_palavra_parecida_passa(self):
+        spec = SPEC.replace("wall, socket", "plug, battery, bake, ice")
+        for texto, avisa in (("It is plugged in.", True), ("Two plugs.", True), ("Old batteries.", True), ("It was baking.", True), ("The plugin runs.", False), ("The device is slow.", False), ("It iced over.", False)):
+            with self.subTest(texto):
+                self.assertEqual(bool(self.acusados(texto, spec)), avisa)
 
     def test_mutante_a_segunda_palavra_da_metafora_tambem_vale(self):
         self.assertEqual(self.acusados("You bake near the socket."), [("linha 11", "metafora")])
@@ -129,6 +141,15 @@ class FraseDele(Base):
         for texto in ("The bread is a testament.", "Keep the old oven.", "The yeast wakes up around noon."):
             with self.subTest(texto):
                 self.assertEqual(len(self.separadas(texto, self.lida()).achados), 1)
+
+    def test_mutante_pedaco_de_frase_aprovada_nao_ganha_o_fica(self):
+        self.gravar("notas.json", {"aprovados": [{"texto": ["You bake it at night and you eat it warm"]}]})
+        self.assertEqual(self.separadas("You bake it at night and you eat it warm.", self.lida()).achados, [])
+        self.assertEqual([a.frase for a in self.separadas("You bake it at night. You eat it warm.", self.lida()).achados], ["You bake it at night.", "You eat it warm."])
+
+    def test_mutante_o_revisor_que_cita_so_um_pedaco_da_frase_inteira_dele_ainda_fica(self):
+        frases = leitura.do_texto("Warm bread beats cold cake.", tipo="roteiro")
+        self.assertTrue(memoria.e_dele(self.lida(), "beats cold cake", frases))
 
     def test_mutante_uma_palavra_solta_nao_e_frase_dele(self):
         self.assertFalse(memoria.e_dele(self.lida(), "the", leitura.do_texto("You bake the bread.", tipo="roteiro")))
