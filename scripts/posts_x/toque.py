@@ -28,7 +28,10 @@ def pronto(caminho):
 
 def relogio_ligado():
     comando = ["systemctl", "--user", "is-active", "--quiet", "posts-x-publicar.timer"]
-    return subprocess.run(comando, check=False, timeout=10).returncode == 0
+    try:
+        return subprocess.run(comando, check=False, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def _parado(pasta, nome):
@@ -76,6 +79,8 @@ def _pode(pasta, numero, caminho, visto):
 def _resultado(pasta, numero):
     estado = fila.ler(pasta)
     ficha = marcar.agenda_de(estado, numero)
+    if not ficha:
+        return "Não saiu: o post saiu da agenda enquanto a imagem subia."
     if ficha["estado"] == "publicado":
         return "Saiu."
     if ficha["estado"] in ("duvida", "enviando"):
@@ -85,6 +90,8 @@ def _resultado(pasta, numero):
         return f"Saiu PELA METADE: {ficha['no_ar']} de {ficha['total']} no ar. {resto}. ({ficha['aviso']})"
     if ficha["estado"] != "marcado":
         return f"Não saiu: {ficha['aviso']} ({ficha['no_ar']} de {ficha['total']} no ar)."
+    if (pasta / "PARAR").exists():
+        return "Ainda não saiu: o botão de parar está ligado e nada sai até você voltar a ligar."
     if fila.com(estado, "duvida"):
         return "Ainda não saiu: há um post em dúvida e a fila inteira espera a gente conferir."
     regras = "30 minutos entre posts e no máximo 7 partes por dia. Se passar 2 h sem sair, vence"
@@ -92,9 +99,12 @@ def _resultado(pasta, numero):
 
 
 def _sem_relogio(pasta, numero):
-    if marcar.agenda_de(fila.ler(pasta), numero)["estado"] != "marcado" or relogio_ligado():
+    ficha = marcar.agenda_de(fila.ler(pasta), numero)
+    if not ficha or ficha["estado"] != "marcado" or relogio_ligado():
         return ""
     marcar.tirar(pasta, numero)
+    if (pasta / "PARAR").exists():
+        return "NÃO SAIU: o botão de parar está ligado. Volte a ligar e toque de novo."
     return "NÃO SAIU: há um intervalo de 30 minutos entre posts ou outro na frente. Toque de novo mais tarde."
 
 

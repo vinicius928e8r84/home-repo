@@ -79,7 +79,7 @@ def _mudar(acao, pasta, pedido):
     return resposta, aviso
 
 
-def agir(pasta, acao, pedido):
+def agir(pasta, acao, pedido, caminhos=None):
     if acao in ("comentar", "editar", "recusar"):
         return _mudar(acao, pasta, pedido)
     if acao in ("aprovar", "recuperar"):
@@ -89,7 +89,9 @@ def agir(pasta, acao, pedido):
         return {}, f"x-posts: o dono TIROU DA AGENDA {pedido.get('id')}"
     if acao == "terminei":
         return {}, "x-posts: o dono tocou em TERMINEI no app"
-    acoes = {"agendar": marcar.agendar, "agora": marcar.agora, "parar": marcar.parar, "soltar": marcar.soltar}
+    if acao == "agora":
+        return marcar.agora(pasta, pedido, caminhos)
+    acoes = {"agendar": marcar.agendar, "parar": marcar.parar, "soltar": marcar.soltar}
     if acao not in acoes:
         raise revisar.Recusa("não existe")
     return acoes[acao](pasta, pedido)
@@ -151,11 +153,15 @@ class Pedido(mao.Pedido):
         recado, self.server.recado = self.server.recado, ""
         return self._html(200, toque.pagina(self.server.pasta, nonce, recado, self.server.a_mao), self.server.pasta)
 
+    def _impedido(self, publica=True):
+        if self.server.real:
+            return "" if dono.e_o_dono(self) else "só o dono, num aparelho dele"
+        return "esta é uma cópia de teste: daqui nada sai" if publica and self.server.caminhos is None else ""
+
     def _toque(self):
-        if self.server.real and not dono.e_o_dono(self):
-            return self._json(403, {"erro": "só o dono, num aparelho dele"})
-        if not self.server.real and self.server.caminhos is None:
-            return self._json(403, {"erro": "esta é uma cópia de teste: daqui nada sai"})
+        impedido = self._impedido()
+        if impedido:
+            return self._json(403, {"erro": impedido})
         tamanho = int(self.headers.get("Content-Length", 0))
         if not 0 < tamanho <= x_entrada.TETO_DO_FORMULARIO:
             return self._json(400, {"erro": "pedido ilegível"})
@@ -222,8 +228,9 @@ class Pedido(mao.Pedido):
         acao = self.path.removeprefix("/app/")
         if acao == self.path or self.headers.get(mao.CABECALHO) != "1":
             return self._json(403, {"erro": "pedido recusado"})
-        if self.server.real and not dono.e_o_dono(self):
-            return self._json(403, {"erro": "só o dono, num aparelho dele"})
+        impedido = self._impedido(acao == "agora")
+        if impedido:
+            return self._json(403, {"erro": impedido})
         return self._app(acao)
 
     def _app(self, acao):
@@ -235,7 +242,7 @@ class Pedido(mao.Pedido):
             pedido = mao.json.loads(self.rfile.read(tamanho))
             if not isinstance(pedido, dict):
                 raise revisar.Recusa("pedido ilegível")
-            resposta, aviso = agir(self.server.pasta, acao, pedido)
+            resposta, aviso = agir(self.server.pasta, acao, pedido, self.server.caminhos)
         except revisar.Recusa as recusa:
             return self._recusar(409, str(recusa), acao, pedido)
         except ValueError:
