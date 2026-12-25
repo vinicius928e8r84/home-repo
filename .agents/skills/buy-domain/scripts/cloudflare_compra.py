@@ -19,7 +19,7 @@ Registro que bloqueia uma segunda compra: %s""" % (dominio, dominio, h.arquivo_d
 
 
 def comprado(dominio):
-    return "COMPRA: FEITA. %s está comprado na Cloudflare: não compre de novo." % dominio
+    return "COMPRA: FEITA. %s está comprado na Cloudflare: não compre de novo. Rodar o mesmo comando é seguro, continua de onde parou." % dominio
 
 
 @functools.lru_cache
@@ -107,6 +107,7 @@ def apontar_nome(base, nome, ip):
 
 
 def apontar(dominio, ip):
-    base = "/zones/%s/dns_records" % zona(dominio)
-    for nome in (dominio, "www." + dominio):
-        apontar_nome(base, nome, ip)
+    with h.momento(comprado, dominio):
+        base = "/zones/%s/dns_records" % zona(dominio)
+        for nome in (dominio, "www." + dominio):
+            apontar_nome(base, nome, ip)
