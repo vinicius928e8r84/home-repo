@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conta, conferir, fila, mao, publicar, sininho, site
+from scripts.posts_x import agenda, agente, api, conta, conferir, fila, mao, publicar, sininho, site
 
 CREW = mao.CREW
 
@@ -109,6 +109,16 @@ def _sininho(_):
     sininho.entregar_parada(avisar)
 
 
+def _agente(args):
+    passos = {"pegar": lambda: agente.pegar(fila.PASTA), "clicar": lambda: agente.clicar(fila.PASTA, args.ficha)}
+    passos["saiu"] = lambda: agente.saiu(fila.PASTA, args.ficha, args.dado or "")
+    passos["desisti"] = lambda: agente.desisti(fila.PASTA, args.ficha, args.dado or "")
+    resposta = passos[args.passo]()
+    for aviso in resposta.pop("avisos"):
+        mao.avisar(aviso)
+    print(json.dumps(resposta, ensure_ascii=False))
+
+
 def _entrar(args):
     sys.exit(conta.conectar(args.volta, args.porta, args.minutos))
 
@@ -139,6 +149,8 @@ def _argumentos():
     porta = ("--porta", {"type": int, "default": 4397})
     minutos = ("--minutos", {"type": int, "default": 60})
     comando("entrar-site", _entrar_no_site)
+    passo = ("passo", {"choices": ("pegar", "clicar", "saiu", "desisti")})
+    comando("agente", _agente, passo, ("ficha", {"nargs": "?"}), ("dado", {"nargs": "?"}))
     comando("entrar", _entrar, ("--volta", {"required": True, "help": "endereço https cadastrado no X"}), porta, minutos)
     return parser
 

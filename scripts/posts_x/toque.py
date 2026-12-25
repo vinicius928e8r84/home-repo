@@ -2,10 +2,10 @@ import html
 import subprocess
 from urllib.parse import quote
 
-from scripts.posts_x import checks, conectar, fila, gasto, mao, marcar, publicar, revisar, site, texto
+from scripts.posts_x import agente, checks, conectar, fila, gasto, mao, marcar, publicar, revisar, site, texto
 
-NOMES = {"api": "API", "site": "robô"}
-POR_ONDE = {"api": "pela API", "site": "pelo robô"}
+NOMES = {"api": "API", "site": "robô", "pc": "agente do PC"}
+POR_ONDE = {"api": "pela API", "site": "pelo robô", "pc": "pelo seu PC"}
 ROTULOS = {"api": "Postar pela API", "site": "Postar pelo robô"}
 FORA = ("publicado", "enviando", "duvida")
 TOPO = """<style>.t{{white-space:pre-wrap;border-left:3px solid #888;padding-left:12px}}img{{max-width:100%;border-radius:8px}}
@@ -25,7 +25,7 @@ RISCO = (
 
 def pronto(caminho):
     conectado = bool(conectar.conectado())
-    return conectado if caminho == "api" else conectado and site.com_sessao()
+    return conectado if caminho in ("api", "pc") else conectado and site.com_sessao()
 
 
 def relogio_ligado():
@@ -74,7 +74,8 @@ def _pode(pasta, pedido, estados=("aprovado",)):
     numero, caminho = pedido.get("id"), pedido.get("caminho")
     if fila.com(fila.ler(pasta), "duvida"):
         raise revisar.Recusa("há um post em dúvida: nada sai até a gente conferir")
-    if caminho not in NOMES or not pronto(caminho) or _parado(pasta, caminho):
+    sem_agente = caminho == "pc" and not agente.visto(pasta)
+    if caminho not in NOMES or sem_agente or not pronto(caminho) or _parado(pasta, caminho):
         raise revisar.Recusa("esse caminho não está pronto")
     post = next((p for p in revisar.mostrar(pasta)["posts"] if p["id"] == numero), None)
     cru = next((p["estado"] for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
@@ -155,16 +156,26 @@ def pelo_app(pasta, acao, pedido, caminhos=None):
     caminho = pedido.get("caminho") or "api"
     _pode(pasta, pedido | {"caminho": caminho}, ("aprovado", "para revisar"))
     checks.barrar(pasta, numero, pedido.get("ciente") is True or "caminho" not in pedido)
+    if caminho == "pc" and not agendar and agente.desligado(pasta):
+        raise revisar.Recusa(f"{agente.desligado(pasta)}: agende ou escolha outro caminho")
     quando = _quando(pasta, numero, pedido.get("hora"), pedido.get("dia")) if agendar else marcar.agora_no_fuso(pasta)
     marcar.marcar(pasta, pedido, quando, caminho)
     if agendar:
         return _agendado(pasta, numero, quando, caminho)
+    if caminho == "pc":
+        return _para_o_pc(numero)
     avisos = publicar.rodar(pasta, None, caminhos)
     recado = _sem_relogio(pasta, numero) or _resultado(pasta, numero)
     ficha = marcar.agenda_de(fila.ler(pasta), numero)
     saiu = bool(ficha) and ficha["estado"] == "publicado"
     resposta = {"publicado": saiu, "links": ficha["links"] if ficha else [], "aviso": "" if saiu else recado}
     return resposta, " | ".join(avisos) or f"x-posts: o dono mandou POSTAR AGORA {numero} {POR_ONDE[caminho]}. {recado}"
+
+
+def _para_o_pc(numero):
+    aviso = "Pedido guardado: o seu PC pega em até 1 minuto"
+    resposta = {"publicado": False, "links": [], "aviso": aviso}
+    return resposta, f"x-posts: o dono mandou POSTAR AGORA {numero} pelo seu PC"
 
 
 def _custo(partes):

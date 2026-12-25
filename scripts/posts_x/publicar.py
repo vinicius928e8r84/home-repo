@@ -29,6 +29,7 @@ def _no_ar(post, numero):
 def _parou(post, situacao, motivo):
     post["estado"], post["aviso"] = situacao, motivo
     post.pop("toque", None)
+    post.pop("pc", None)
     saidas, total = len(post.get("enviados", [])), len(post["partes"])
     depois = "Não sei se saiu: a fila inteira espera o retomar." if situacao == "duvida" else "Não repito sozinho."
     return f"post {post['id']} parado ({motivo}): {saidas} de {total} no ar. {depois}"
@@ -267,11 +268,24 @@ class Rodada:
         return self.enviar(post) if mesmo and post in self.prontos() else ""
 
     def quedas(self):
-        avisos = [_parou(p, "duvida", "o processo caiu no meio do envio") for p in fila.com(self.estado, "enviando")]
+        sozinhos = [p for p in fila.com(self.estado, "enviando") if "pc" not in p]
+        avisos = [_parou(p, "duvida", "o processo caiu no meio do envio") for p in sozinhos]
+        avisos += [self.pc_calado(p) for p in fila.com(self.estado, "enviando") if "pc" in p and self.passou_o_prazo(p)]
         for post in [p for p in self.estado["posts"] if p.pop("subindo", False)]:
             if post["estado"] == "aprovado":
                 avisos.append(_parou(post, "parado", "o processo caiu durante a subida do anexo"))
         return avisos
+
+    def passou_o_prazo(self, post):
+        return self.agora >= datetime.fromisoformat(post["pc"]["ate"])
+
+    def pc_calado(self, post):
+        ficha = post["pc"]["ficha"]
+        clicou = [r for r in self.estado["registro"] if r.get("ficha") == ficha and r["situacao"] == "tentando"]
+        if not clicou:
+            return _parou(post, "parado", "o seu PC pegou o post e sumiu antes de clicar")
+        clicou[-1]["situacao"] = "duvida"
+        return _parou(post, "duvida", "o seu PC ia clicar e não respondeu")
 
     def tirar_a_duvida(self, post, ja_saiu):
         abertas = [r for r in self.estado["registro"] if r["post"] == post["id"] and r["situacao"] in ("tentando", "duvida")]
