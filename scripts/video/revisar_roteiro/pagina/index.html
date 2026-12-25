@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR" data-lavish-annotate="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>__TITULO__</title>
+<style>
+__ESTILO__
+</style>
+</head>
+<body data-voto-itens="__ITEM__">
+<header class="topo">
+  <div class="linha">
+    <b id="progresso"></b>
+    <span id="salvo" role="status"></span>
+    <button type="button" id="portugues" aria-pressed="true">Português</button>
+  </div>
+  <nav id="trilha" aria-label="Cenas"></nav>
+</header>
+<main id="roteiro"></main>
+<aside id="painel" aria-label="Notas">
+  <div class="cabeca"><h2 id="conta"></h2><button type="button" id="fechar-painel">Fechar</button></div>
+  <ol id="notas"></ol>
+  <p id="teclas"><kbd>↑</kbd> <kbd>↓</kbd> frase · <kbd>Shift</kbd> mais de uma · <kbd>1</kbd> a <kbd>5</kbd> nota · <kbd>A</kbd> aprova · <kbd>P</kbd> português</p>
+</aside>
+<footer id="barra">
+  <button type="button" id="abrir-painel"></button>
+  <button type="button" id="enviar" class="principal" data-voto-opcao="enviado">Enviar</button>
+</footer>
+<div id="menu" role="dialog" aria-label="Nota no trecho" hidden>
+  <div class="tipos" id="tipos"></div>
+  <div class="escrever" id="escrever" hidden>
+    <textarea id="escrito" rows="2"></textarea>
+    <button type="button" id="salvar" class="principal">Salvar</button>
+  </div>
+</div>
+<div id="recado" role="status" hidden><span id="recado-texto"></span><button type="button" id="desfazer">Desfazer</button></div>
+<div id="saida" hidden>
+  <p>O envio não foi confirmado. Toque em Enviar de novo, ou copie o texto e cole para o agente.</p>
+  <textarea id="texto-saida" data-voto-resumo readonly></textarea>
+  <button type="button" id="copiar">Copiar</button>
+</div>
+<div id="guarda" data-lavish-question="roteiro-notas-guardadas" hidden></div>
+<script type="application/json" id="dados">__DADOS__</script>
+<script>
+__CODIGO__
+</script>
+</body>
+</html>

@@ -75,6 +75,14 @@ jobs:
       - name: Testes
         if: ${{ !cancelled() }}
         run: python -m unittest discover
+      - name: Testes do X no navegador, sem nenhum pulado
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check "$(grep '^playwright==' scripts/video/requirements.txt)"
+          python -m playwright install --with-deps chromium
+          python -m unittest discover -v -s scripts/posts_x -t . -p 'test_*.py' 2>&1 | tee "$RUNNER_TEMP/posts_x.txt"
+          ! grep -E "[.]{3} skipped|skipped=" "$RUNNER_TEMP/posts_x.txt"
 
   auditoria:
     name: Auditoria de dependências

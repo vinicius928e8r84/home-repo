@@ -210,7 +210,7 @@ class LegendaEmUmaLinha(unittest.TestCase):
         from scripts.video.montar.legenda import _texto, partir
         from scripts.video.montar.legenda_largura import largura
         pd = _pd()
-        ws = self._palavras("Every change goes through the same five steps: explore, approve, implement, review and merge. " * 3)
+        ws = self._palavras("Every order goes through the same five steps: measure, combine, knead, proof and bake. " * 3)
         blocos = partir(ws, lambda w: 1000, pd)
         self.assertEqual([w for b in blocos for w in b], ws)
         self.assertGreater(len(blocos), 3)
@@ -225,7 +225,7 @@ class LegendaEmUmaLinha(unittest.TestCase):
     def test_largura_do_texto_acompanha_o_libass(self):
         from scripts.video.montar.legenda_largura import largura
         lg = _pd().legenda
-        self.assertAlmostEqual(largura("Every change goes through the same five steps: explore, approve", lg), 910, delta=8)
+        self.assertAlmostEqual(largura("Every order goes through the same five steps: measure, combine", lg), 910, delta=8)
         self.assertAlmostEqual(largura("So what the hell are we doing here today, honestly?", lg), 735, delta=8)
 
     def test_largura_livre_vem_das_margens_de_cada_tela(self):

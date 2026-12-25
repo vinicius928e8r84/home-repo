@@ -7,6 +7,7 @@ import subprocess
 import sys
 import types
 import unittest
+from unittest import mock
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
@@ -25,7 +26,7 @@ Mede os workers.
 
 **Categoria:** Recurso
 
-Closes https://github.com/vinicius928e8r84/home-repo/issues/40
+Closes https://github.com/dono/home-repo/issues/40
 
 <!--
 1. Atenção: uma linha "Atenção: BAIXA", "Atenção: MÉDIA" ou "Atenção: ALTA".
@@ -259,8 +260,9 @@ class ChiefTest(Base):
         gravar(os.path.join(self.pi, "sessions", crew_sessao.pasta_da_sessao(os.environ["CREW_CHIEF_CWD"]), "a.jsonl"), linhas)
 
     def test_valor_de_uso_nao_numerico_conta_zero_e_nao_aparece_no_erro(self):
-        ruim = linha("message", 5, message=dict(role="assistant", usage=dict(input="SEGREDO", output=True, cacheRead=None, cacheWrite=7)))
-        self.sessao_do_chief([pedido(10), ruim, resposta(1, (1, 2, 3, 4))])
+        with mock.patch.object(sys.modules[__name__], "AGORA", datetime.datetime(2026, 12, 1, 12, tzinfo=datetime.timezone.utc)):
+            ruim = linha("message", 5, message=dict(role="assistant", usage=dict(input="SEGREDO", output=True, cacheRead=None, cacheWrite=7)))
+            self.sessao_do_chief([pedido(10), ruim, resposta(1, (1, 2, 3, 4))])
         _, texto = self.metricas_cmd(chief=True)
         self.assertEqual(texto.splitlines()[1].split()[1:6], ["1", "1", "2", "3", "11"])
         self.assertNotIn("SEGREDO", texto)

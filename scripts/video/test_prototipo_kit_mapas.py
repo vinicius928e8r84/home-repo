@@ -24,6 +24,10 @@ COMPLETO = "?tudo=1&foco=1"
 PECAS = {9: "Uma", 10: "Outra"}
 
 
+def setUpModule():
+    unittest.enterModuleContext(mock.patch.object(montar.pessoal, "dado", return_value="vps.tail000000.ts.net"))
+
+
 def da_cena(modelo, numero):
     texto = json.dumps(modelo).replace("c9-", f"c{numero}-")
     return {**json.loads(texto), "cena": numero}

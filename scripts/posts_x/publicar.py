@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import api, fila, gasto, saiu, texto
+from scripts.posts_x import api, fila, gasto, saiu, site, texto
 from scripts.posts_x.caminho import Duvida, NaoPublicou, link
 
 ESPACO = timedelta(minutes=30)
@@ -112,6 +112,8 @@ class Rodada:
 
     def custo_do_envio(self, post, anexo):
         falta = post["partes"][len(post["enviados"]) :]
+        if caminho_de(self.estado, post) != "api":
+            return 0
         junto = gasto.USD_POR_ANEXO if anexo is not None and not post["enviados"] and not self.midia else 0
         return junto + sum(gasto.de_uma_parte(parte, False) for parte in falta)
 
@@ -158,14 +160,22 @@ class Rodada:
             return f"post {post['id']} já estava na conta, não enviei: {link(numero)}"
         return _parou(post, "parado", "essa parte já estava na conta")
 
+    def interrompido(self, post):
+        if (self.pasta / "PARAR").exists():
+            return "botão de parar"
+        nome = caminho_de(self.estado, post)
+        return "" if self.ligado(nome) else f"o envio automático foi desligado: LIGADO-{nome} apagado"
+
     def mandar(self, post, caminho, anexo):
         post["estado"] = "enviando"
         for indice in range(len(post["enviados"]), len(post["partes"])):
-            if (self.pasta / "PARAR").exists():
-                return _parou(post, "parado", "botão de parar")
+            motivo = self.interrompido(post)
+            if motivo:
+                return _parou(post, "parado", motivo)
             parte, junto = post["partes"][indice], (self.midia or anexo) if indice == 0 else None
             anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
-            gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None and not self.midia))
+            if caminho.nome == "api":
+                gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None and not self.midia))
             self.gravar()
             try:
                 numero = caminho.publicar(parte, junto, post["enviados"][-1] if post["enviados"] else None)
@@ -272,7 +282,7 @@ def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
     def relogio():
         return (agora or datetime.now().astimezone()).astimezone(zona)
 
-    caminhos = caminhos or {"api": api.Api(parar=(pasta / "PARAR").exists)}
+    caminhos = caminhos or {"api": api.Api(parar=(pasta / "PARAR").exists), "site": site.Site(pasta)}
     if (pasta / "PARAR").exists() or not any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
         return []
     with guarda.tranca(pasta / "rodada"):

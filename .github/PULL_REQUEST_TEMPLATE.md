@@ -12,20 +12,20 @@
 
 **Categoria:**
 
-Closes https://github.com/vinicius928e8r84/home-repo/issues/N
+Closes https://github.com/OWNER/REPO/issues/N
 
 <!--
 O check "Registro da PR" (.github/workflows/registro-da-pr.yml, scripts/freios/registro_da_pr.py) confere, no head exato da PR.
 O que está em comentário de HTML, em bloco de código ou em citação (>) não conta.
 
 1. Atenção: uma linha "Atenção: BAIXA", "Atenção: MÉDIA" ou "Atenção: ALTA" (o valor sozinho na linha).
-   ALTA é obrigatória se a PR mexe em scripts/freios/, .github/, scripts/crew.py, .pi/, model_routing.json, repos.json,
+   ALTA é obrigatória se a PR mexe em scripts/freios/, scripts/fabrica/, .githooks/, .github/, scripts/crew.py, .pi/, model_routing.json, repos.json,
    AGENTS.md, CLAUDE.md ou .agents/skills/ (CAMINHOS_SENSIVEIS em scripts/freios/registro_da_pr.py), e exige a seção "Prova real" (item 5).
 
 2. Categoria: uma única linha "Categoria: <valor>", com um dos valores da lista em scripts/freios/categorias.json
    (sem diferença de caixa nem acento). Vale para as PRs abertas depois que essa lista chegou à base.
 
-3. Issue: uma linha "Closes <URL completa da issue>" por issue (https://github.com/vinicius928e8r84/home-repo/issues/<N>;
+3. Issue: uma linha "Closes <URL completa da issue>" por issue (https://github.com/<dono>/<repo>/issues/<N>;
    o número solto não fecha nada), ou "Sem issue" sozinho na linha. Troque a linha Closes de cima por uma dessas.
 
 4. Revisão independente: um comentário de revisão da PR, de quem pode escrever no repositório, com as linhas

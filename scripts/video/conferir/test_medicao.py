@@ -184,6 +184,13 @@ class Estouro(unittest.TestCase):
         self.assertEqual(medicao.estouros([medida("lenta.conferir_lenta", 60, 500)], ORCAMENTOS), [])
         self.assertEqual(len(medicao.estouros([medida("outra.coisa", 60)], ORCAMENTOS)), 1)
 
+    def test_mutante_orcamento_por_segundo_de_video_cresce_com_o_video(self):
+        orcamentos = {**ORCAMENTOS, "total": {"cpu_s": 9999}, "checagens": {"longa.x": {"cpu_s": 60, "cpu_por_s": 0.5, "motivo": "m"}}}
+        for video_s, cpu, quantos in ((None, 61, 1), (10, 60, 0), (10, 61, 1), (400, 200, 0), (400, 201, 1)):
+            with self.subTest(video_s=video_s, cpu=cpu):
+                m = medida("longa.x", cpu) if video_s is None else {**medida("longa.x", cpu), "video_s": video_s}
+                self.assertEqual(len(medicao.estouros([m], orcamentos)), quantos)
+
     def test_o_total_tambem_tem_orcamento(self):
         medidas = [medida(f"a.c{i}", 10) for i in range(11)]
         (achado,) = medicao.estouros(medidas, ORCAMENTOS)

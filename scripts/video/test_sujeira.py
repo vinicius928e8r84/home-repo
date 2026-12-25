@@ -3,7 +3,7 @@ from unittest import mock
 
 from scripts.video import sujeira
 
-TEXTO = "wrong things, build the right things. The question of the time is what to build."
+TEXTO = "stale loaves, bake the fresh loaves. The question of the morning is what to bake."
 
 
 def palavras(texto, passo=0.3, inicio=0.0):
@@ -19,14 +19,14 @@ class DeteccaoDeSujeira(unittest.TestCase):
         self.assertEqual(sujeira.achar(palavras(TEXTO), TEXTO), [])
 
     def test_caso_what_to_build_acusa_o_falso_comeco_com_a_minutagem(self):
-        ouvido = palavras("wrong things build the right things is that the the question of the time is what to build")
+        ouvido = palavras("stale loaves bake the fresh loaves is that the the question of the morning is what to bake")
         achados = sujeira.duros(sujeira.achar(ouvido, TEXTO))
         self.assertEqual([(a["tipo"], a["texto"]) for a in achados], [("falso começo", "is that the")])
         self.assertAlmostEqual(achados[0]["s"], 6 * 0.3)
         self.assertAlmostEqual(achados[0]["e"], 9 * 0.3)
 
     def test_palavra_repetida_dentro_do_trecho(self):
-        achados = sujeira.achar(palavras("the the question of the time"), "The question of the time")
+        achados = sujeira.achar(palavras("the the question of the morning"), "The question of the morning")
         self.assertEqual(tipos(achados), [("palavra repetida", "the")])
 
     def test_repeticao_que_o_texto_tem_nao_e_sujeira(self):
@@ -54,8 +54,8 @@ class DeteccaoDeSujeira(unittest.TestCase):
         self.assertEqual(sujeira.duros(achados), [])
 
     def test_mutante_desligar_a_deteccao_de_repeticao_deixa_o_take_sujo_passar(self):
-        ouvido = palavras("the the question of the time")
-        self.assertEqual(tipos(sujeira.achar(ouvido, "The question of the time")), [("palavra repetida", "the")])
+        ouvido = palavras("the the question of the morning")
+        self.assertEqual(tipos(sujeira.achar(ouvido, "The question of the morning")), [("palavra repetida", "the")])
         with mock.patch.object(sujeira, "repetidas", return_value=set()):
-            self.assertEqual(tipos(sujeira.achar(ouvido, "The question of the time")), [("fora do texto", "the")])
+            self.assertEqual(tipos(sujeira.achar(ouvido, "The question of the morning")), [("fora do texto", "the")])
         self.assertEqual(tipos(sujeira.achar(palavras("is that the the question"), "The question")), [("falso começo", "is that the")])

@@ -5,7 +5,7 @@ from unittest import mock
 
 from scripts.video.revisar import feedback, padrao
 
-REAIS = ("/home/factory/video-dados", "/home/factory/home-repo/state")
+REAIS = (os.path.expanduser("~/video-dados"), os.path.expanduser("~/home-repo/state"))
 
 
 class Isolamento:

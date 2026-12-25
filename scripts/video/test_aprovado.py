@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.video import aprovado, candidatas_entrada
 
@@ -70,6 +71,15 @@ class Leitor(unittest.TestCase):
         self.congelar()
         self.escrever("corte.mp4", "outro")
         self.assertTrue(any("mudou depois de aprovada" in p for p in self.ler(self.base()).problemas))
+
+    def test_mutante_caminho_com_til_como_no_exemplo_nao_desliga_a_trava(self):
+        self.congelar()
+        dados = self.base()
+        dados["edicao_aprovada"].update(arquivo="~/corte.mp4", fonte={"arquivo": "~/resposta.md"})
+        with mock.patch.dict(os.environ, HOME=self.pasta, USERPROFILE=self.pasta):
+            self.assertEqual(self.ler(dados).problemas, [])
+            self.escrever("corte.mp4", "outro")
+            self.assertTrue(any("mudou depois de aprovada" in p for p in self.ler(dados).problemas))
 
     def test_remocao_com_alvo_que_nao_existe_reprova(self):
         self.congelar()
