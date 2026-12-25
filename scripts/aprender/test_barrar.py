@@ -19,7 +19,10 @@ CONTATOS = ("manda para pessoa@example.com", "meu cpf é 123.456.789-09", "liga 
 INTIMO = "comi abacaxi com a girafa"
 SENHA_SEM_E = ("coloca a senha girassol azul", "as senhas ficam no caderno", "new password girassol azul")
 CODIGO_DITO = ("o código que chegou foi quatro oito dois um", "codigo: três, sete, nove")
-QUASE = ("o código ficou com um erro", "um dois três testando", "apertei o pin no mapa")
+EM_ALGARISMOS = ("código 4 8 2 1", "o código é 4, 8, 2, 1", "codigo 48-21")
+POR_EXTENSO = ("código quarenta e oito vinte e um", "código quatro oito e dois um")
+PIN = ("meu pin quatro oito dois um", "meu pin 4 8 2 1", "o PIN do cartão ficou 4821")
+QUASE = ("o código ficou com um erro", "um dois três testando", "apertei o pin no mapa", "o código da linha 12", "o código subiu quarenta e oito por cento", "código com um erro e dois avisos")
 DELE = ("o teste falha primeiro", "[imagem] olha esse botão torto", "bora, [pessoa] resolve amanhã", "versão 0.4.59 saiu")
 
 
@@ -41,6 +44,11 @@ class Barrar(Amostra):
             self.assertEqual(barrar.motivo(texto), barrar.SEGREDO, texto)
         for texto in QUASE:
             self.assertEqual(barrar.motivo(texto), "", texto)
+
+    def test_codigo_e_pin_ditados_de_outros_jeitos_sao_barrados(self):
+        for texto in (*EM_ALGARISMOS, *POR_EXTENSO, *PIN):
+            with self.subTest(texto=texto):
+                self.assertEqual(barrar.motivo(texto), barrar.SEGREDO)
 
     def test_cada_lista_privada_vale_no_seu_lugar(self):
         for texto in ("comi Abacaxi hoje", "vi uma girafa"):

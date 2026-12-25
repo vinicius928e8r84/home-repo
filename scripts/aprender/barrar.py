@@ -33,11 +33,16 @@ DE_CODIGO = re.compile(
     r"(?m)```|^\s*(?:\$ |(?:git|cd|npm|npx|pip|python3?|sudo|curl|docker|ssh|gh) [-A-Za-z./~])"
     r"|^\s*(?:def|class|function) \w+\s*[(:{]|^\s*(?:from [\w.]+ )?import [\w.]+(?:, \w+)*\s*$|^Traceback "
 )
-NUMERO_DITO = r"\b(?:zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|meia|sete|oito|nove)\b"
+NUMERO_DITO = (
+    r"\b(?:zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|meia|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze"
+    r"|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa"
+    r"|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos)\b"
+)
+ALGARISMOS = r"\d(?:[\s,.-]*\d){3,}"
+POR_EXTENSO = rf"{NUMERO_DITO}(?:[\s,.-]+(?:e[\s,.-]+)?{NUMERO_DITO}){{2,}}"
 SENHA_FALADA = re.compile(
     r"(?i)\[segredo\]|\b(?:senhas?|password|passwd)\b|\b(?:pwd|pin)\b[^\n]{0,40}?(?:\bé\b|:|=|\bis\b)\s*\S{4,}"
-    r"|\bc[oó]digo\b[^\n]{0,30}?\d{4,}"
-    rf"|\bc[oó]digo\b[^\n]{{0,40}}?{NUMERO_DITO}(?:[\s,.-]+{NUMERO_DITO}){{2,}}"
+    rf"|\b(?:c[oó]digo|pwd|pin)\b[^\n]{{0,40}}?(?:{ALGARISMOS}|{POR_EXTENSO})"
 )
 SENHA_SOLTA = re.compile(r"(?=\S*[A-Za-z])(?=\S*\d)\S{6,}")
 DOCUMENTO = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b")
