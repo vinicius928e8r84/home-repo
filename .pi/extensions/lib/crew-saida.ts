@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-export const LIMITE = 10000;
+const LIMITE = 10000;
 const COMECO = 5000;
 const FIM = 3000;
 const GUARDA_MS = 2 * 24 * 60 * 60 * 1000;
@@ -22,8 +22,7 @@ export function limparSaidas(agora = Date.now()): void {
 function guardar(texto: string): string {
   const pasta = pastaDasSaidas();
   fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
-  const dona = fs.lstatSync(pasta);
-  if (!dona.isDirectory() || (process.getuid && dona.uid !== process.getuid())) throw new Error("pasta de outro dono");
+  if (process.getuid && fs.lstatSync(pasta).uid !== process.getuid()) throw new Error("pasta de outro dono");
   const arquivo = path.join(pasta, `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.txt`);
   fs.writeFileSync(arquivo, texto, { mode: 0o600, flag: "wx" });
   return arquivo;
@@ -43,8 +42,7 @@ function fimDe(texto: string): string {
   return inteiro(quebra >= 0 && quebra < FIM / 2 ? pedaco.slice(quebra + 1) : pedaco);
 }
 
-export function encurtar(texto: string): string {
-  if (texto.length <= LIMITE) return texto;
+function encurtar(texto: string): string {
   const [comeco, fim] = [comecoDe(texto), fimDe(texto)];
   const faltam = texto.length - comeco.length - fim.length;
   const aviso = `[SAÍDA CORTADA: faltam aqui ${faltam} de ${texto.length} letras, do meio. Inteira em ${guardar(texto)} (2 dias): procure com grep ou abra só o trecho com read.]`;

@@ -81,7 +81,7 @@ class SaidaCurta(unittest.TestCase):
 
     def test_imagem_e_linha_unica(self):
         imagem = dict(type="image", data="AA", mimeType="image/png")
-        partes = self.rodar("", content=[imagem, dict(type="text", text="😀" * 9001)])["primeiro"]["content"]
+        partes = self.rodar("", content=[imagem, dict(type="text", text="a" + "😀" * 9000 + "a")])["primeiro"]["content"]
         self.assertEqual(partes[0], imagem)
         self.assertLess(len(partes[1]["text"]), 8500)
         partes[1]["text"].encode("utf-8")
@@ -93,6 +93,8 @@ class SaidaCurta(unittest.TestCase):
         self.rodar(LONGA)
         nova, = self.saidas()
         self.assertNotEqual(velha, nova)
+        self.rodar(LONGA)
+        self.assertEqual(len(self.saidas()), 2)
 
 
 if __name__ == "__main__":
