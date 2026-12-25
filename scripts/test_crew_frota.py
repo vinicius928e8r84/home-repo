@@ -26,7 +26,7 @@ class Repasse(MaquinaEmpurra):
         local = dict(fn=lambda a: dict(ok=True, local=True))
         padrao = dict(spawn=dict(host=None, request=None, request_file=None, type=None, model=None, done=None, frente=None, context=None,
                                  dry_run=False, start_timeout=90, prompt_timeout=20),
-                      read=dict(lines=80), close=dict(force=False), retomar=dict(start_timeout=90, prompt_timeout=20))
+                      read=dict(lines=80), close=dict(force=False, herdeira=None), retomar=dict(start_timeout=90, prompt_timeout=20))
         a = types.SimpleNamespace(cmd=cmd, **dict(dict(local, **padrao.get(cmd, {})), **campos))
         with self.na_vps(), mock.patch.object(self.frota.subprocess, "run", self.ssh):
             return self.frota.roteador(a)(a)
@@ -61,6 +61,12 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
         for _, argv in self.enviados:
             lido = self.analisar(argv)
             self.assertEqual(dict(revisa=lido.revisa, outra_revisao_do_dono=lido.outra_revisao_do_dono), campos)
+
+    def test_close_repassado_leva_a_herdeira(self):
+        self.worker_no_pc()
+        self.na_vps_rodar("close", name="pc-job", herdeira=9)
+        lido = self.analisar(self.enviados[-1][1])
+        self.assertEqual((lido.cmd, lido.name, lido.force, lido.herdeira), ("close", "pc-job", False, 9))
 
     def test_tell_read_close_e_retomar_de_worker_do_pc_vao_ao_pc(self):
         self.worker_no_pc()

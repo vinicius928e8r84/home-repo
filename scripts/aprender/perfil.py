@@ -65,6 +65,15 @@ def propor(pasta, caminho, guardadas, hoje):
     return mudanca
 
 
+def acrescentar(caminho, regra):
+    texto = caminho.read_text(encoding="utf-8")
+    if f"- {regra}" in texto.split("\n"):
+        return
+    if _no_perfil(texto) >= MAXIMO_NO_PERFIL:
+        raise ValueError(f"O perfil já tem {MAXIMO_NO_PERFIL} regras aprendidas.")
+    guarda.trocar(caminho, _com_linhas(texto, [f"- {regra}"]))
+
+
 def enviada(pasta):
     guarda.trocar(pasta / "proposta.json", json.dumps(_proposta(pasta) | {"enviada": True}, ensure_ascii=False, indent=1))
 

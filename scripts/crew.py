@@ -72,6 +72,7 @@ CURSOR = os.path.join(STATE, "events.cursor")
 HEARTBEAT = os.path.join(STATE, "watch.heartbeat")
 DECISIONS = os.path.join(STATE, "decisions.jsonl")
 NOTIFIED = os.path.join(STATE, "notify.cursor")
+MODELO_VETADO = re.compile(r"(?<!\d)(?<!\d[.-])5[.-]5(?!\d)")
 EXTENSION = os.path.join(ROOT, ".pi", "extensions", "crew-state.ts")
 UNSTARTED_MINUTES = 4
 SNAPSHOT_THREADS = 8  # ssh round trips overlap; sshd accepts 10 unauthenticated connections at once by default
@@ -341,6 +342,13 @@ def emit(kind, name, **extra):
 
 
 def route_for(task_type, model):
+    escolhido, nivel = rota_pedida(task_type, model)
+    if MODELO_VETADO.search(escolhido):
+        raise Fail("route", "%s é um modelo 5.5, e o dono proibiu abrir agente nele: use claude-bridge/claude-opus-5-6:medium (ou :low)" % escolhido)
+    return escolhido, nivel
+
+
+def rota_pedida(task_type, model):
     routing = load("model_routing.json")
     if model and module("crew_agy").eh_agy(model):
         return model, "agy"
@@ -707,7 +715,7 @@ def drop_folder(meta, notes):
 
 def cmd_close(a):
     meta = read_meta(a.name)
-    module("crew_prazos").recusar_fechar(meta)
+    module("crew_destino").recusar_fechar(meta, getattr(a, "herdeira", None))
     snap = snapshot(meta, True)
     if not snap["merged"] and not a.force:
         raise Fail("close", "branch %s is not merged into %s; merge it first or pass --force to drop the worktree anyway" % (meta["branch"], meta["base"]))
@@ -1004,10 +1012,7 @@ def main():
     s.add_argument("name")
     s.add_argument("--lines", type=int, default=80)
     s.set_defaults(fn=cmd_read)
-    s = sub.add_parser("close", help="close the pane and remove the worktree of a merged worker")
-    s.add_argument("name")
-    s.add_argument("--force", action="store_true", help="close an unmerged worker, or one whose worktree git cannot remove (the folder is deleted if it is inside ~/worktrees); its branch is kept")
-    s.set_defaults(fn=cmd_close)
+    module("crew_destino").argumentos(sub, cmd_close)
     s = sub.add_parser("watch", help="the hidden background watcher: logs what happens and wakes the chief only for errors, stalls, requests, PRs ready for review or merge and merged branches; the rest goes to state/crew/resumo.md. spawn starts it")
     s.add_argument("--chief", help="pane to notify; given, the watch loop runs in this process")
     s.add_argument("--every", type=int, default=20, help="seconds between checks")

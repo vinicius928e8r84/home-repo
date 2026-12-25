@@ -20,7 +20,7 @@ Teto de 250 mil tokens por dia: ao chegar nele a rodada para, avisa o chief ; so
 
 O serviço passa `--com-whatsapp` (o dono decidiu em 25/12): só as mensagens dele, depois dos filtros. Mensagem sensível sai com as próximas (janela de 10 minutos por conversa); nomes de `terceiros.txt` viram `[pessoa]`; na dúvida, fica fora. `--com-intimo` o serviço não passa: precisa de um sim próprio do dono.
 
-As listas do filtro não ficam no repositório: vão em `sensiveis.json` na pasta privada, com as chaves `temas`, `sempre`, `conversa` (só WhatsApp e chief), `terceiro`, `encaminhada`, `diagnostico` e `nao_e_nome` (partes de nome da lista de terceiros que são palavras comuns), cada uma com expressões regulares.
+As listas do filtro não ficam no repositório: vão em `sensiveis.json` na pasta privada, com as chaves `temas`, `sempre`, `conversa` (só WhatsApp e chief), `terceiro`, `encaminhada`, `diagnostico`, `reservado` (dinheiro e dado de outra pessoa; puxa as vizinhas, como o íntimo) e `nao_e_nome` (partes de nome da lista de terceiros que são palavras comuns), cada uma com expressões regulares.
 
 Sem `terceiros.txt` ou `sensiveis.json` na pasta privada (ou com alguma dessas listas vazia) a rodada para antes de chamar o modelo. `--pasta` e `--perfil` dentro do repositório são recusados.
 
@@ -33,7 +33,25 @@ Conversas com agentes:
 - sessão de worker que abriu dado do WhatsApp fica fora inteira, por regra, sem lista;
 - da sessão do chief entra apenas texto digitado pelo dono, filtrado igual ao WhatsApp.
 
-## Ligar (só depois da revisão e de uma rodada real lida)
+## Trava de commit
+
+O gancho `.githooks/commit-msg` recusa, em branch que altera `scripts/aprender`, linha ou mensagem que repita trecho das conversas, nome de `terceiros.txt` ou termo da chave `das_conversas` de `sensiveis.json`. Onde a pasta privada existe, arquivo que falte (`sensiveis.json` com `das_conversas`, `terceiros.txt`, `bruto/whatsapp.jsonl`, `bruto/ia.jsonl`, `bruto/lavish.jsonl`) recusa o commit. Sem a pasta privada ou sem Python 3.11, o commit passa e o gancho avisa que não conferiu.
+
+Para desligar só esta trava neste clone (religue com `--unset`):
+
+```
+git config aprender.travaVazamento false
+```
+
+## Desligar
+
+Para interromper a rotina, execute:
+
+```
+rm -f ~/.config/systemd/user/coletor-diario.service.d/voz.conf && systemctl --user daemon-reload && systemctl --user stop voz-diaria.service
+```
+
+## Ligar
 
 ```
 git -C ~/home-repo worktree add --detach ~/worktrees/home-repo-voz-rotina <commit revisado>
@@ -42,4 +60,8 @@ install -D scripts/aprender/depois-da-coleta.conf ~/.config/systemd/user/coletor
 systemctl --user daemon-reload
 ```
 
-Para desligar, apague o `voz.conf` e rode `systemctl --user daemon-reload`.
+## Página "Seu dia"
+
+`python3 -m scripts.aprender.seu_dia montar` escreve em `persona/seu-dia/AAAA-MM-DD.json` até 3 posts em inglês com tradução (`ideias`) e até 3 propostas de regra (`aprendi`), sem tocar nas outras chaves do arquivo. O modelo tem teto de tokens próprio, separado da leitura diária.
+
+A página responde com `guardar <id>` (entra como rascunho na fila de `scripts.posts_x`, sem aprovar nem agendar), `descartar <id>`, `sim <id>` e `nao <id>`. Só o `sim` numa regra de voz muda o `perfil.md`.

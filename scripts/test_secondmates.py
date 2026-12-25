@@ -150,7 +150,7 @@ class Ligar(SecondmatesCase):
         self.assertTrue(feito["ok"])
         self.assertEqual(sorted(feito["secondmates"]), sorted(PROJETOS))
         rota = self.crew.load("model_routing.json")["routes"]["secondmate"]["model"]
-        self.assertEqual(rota, "claude-bridge/claude-sonnet-5-6")
+        self.assertEqual(rota, "claude-bridge/claude-opus-5-6")
 
     def test_nao_abre_dois_para_o_mesmo_projeto(self):
         self.add_worker("no-secondmate", repo="Nova-AI", type="secondmate", state="idle")
