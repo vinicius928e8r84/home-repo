@@ -104,6 +104,7 @@ class Site(unittest.TestCase):
         codigo, saida = self.rodar("ex.localhost")
         self.assertEqual(codigo, 7, saida)
         self.assertIn("403", saida)
+        self.assertFalse((self.raiz / "sites/ex.localhost").exists())
 
     def test_outro_site_que_deixa_de_responder_desfaz(self):
         self.env["BUY_CHECK_URLS"] = "http://127.0.0.1:%d/ http://ex.localhost:%d/x" % (self.http, self.http)

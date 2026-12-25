@@ -2,6 +2,8 @@ import unittest
 
 from falso_vps import MOTIVO_DO_CERTBOT, ComFalsos
 
+ANTERIOR = "# buy-domain\nserver { listen 80; server_name ex.localhost; return 410; }\n"
+
 
 class SiteComFalsos(ComFalsos):
     def test_certificado_renovado_recarrega_o_nginx(self):
@@ -34,6 +36,22 @@ class SiteComFalsos(ComFalsos):
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         self.assertEqual(self.conferidos(), ["http", "https", "https"])
         self.assertEqual(len(self.chamadas("certbot")), 1)
+
+    def test_site_novo_sem_200_volta_a_nao_ter_config(self):
+        (self.raiz / "codigo").write_text("403")
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual(feito.returncode, 7, feito.stdout)
+        self.assertIn("403", feito.stdout)
+        self.assertFalse(self.site.exists())
+        self.assertFalse((self.raiz / "no-ar/ex.localhost").exists(), "o nginx não recarregou")
+
+    def test_site_que_ja_tinha_config_e_perde_o_200_volta_a_anterior(self):
+        self.site.write_text(ANTERIOR)
+        (self.raiz / "codigo").write_text("500")
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual(feito.returncode, 7, feito.stdout)
+        self.assertEqual(self.site.read_text(), ANTERIOR)
+        self.assertEqual((self.raiz / "no-ar/ex.localhost").read_text(), ANTERIOR)
 
 
 if __name__ == "__main__":
