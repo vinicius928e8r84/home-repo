@@ -11,7 +11,8 @@ from unittest import mock
 from scripts.fabrica import __main__ as comando
 from scripts.fabrica import ensaio, etiqueta, ligar
 from scripts.freios.apoio_de_teste import RepositorioTemporario
-from scripts.freios.instalar import APP_DO_ACTIONS, RAIZ, Falha
+from scripts.freios.instalar import APP_DO_ACTIONS, RAIZ, Falha, rodar
+from scripts.freios.skills import VALIDADOR
 
 SHA = "a" * 40
 VELHO = "b" * 40
@@ -55,6 +56,16 @@ class Ensaio(unittest.TestCase):
     def test_lista_vazia_nao_conta_como_ensaio(self):
         with mock.patch.object(ensaio, "preparar_fabrica"):
             self.assertFalse(ensaio.ensaiar(SHA, {}, "/nada", io.StringIO()))
+
+
+class FabricaDoEnsaio(unittest.TestCase):
+    def test_leva_o_validador_dos_skills(self):
+        def sem_npm(comando, **opcoes):
+            return "" if comando[0] == "npm" else rodar(comando, **opcoes)
+        with tempfile.TemporaryDirectory() as pasta:
+            fabrica = Path(pasta) / "fabrica"
+            ensaio.preparar_fabrica("HEAD", fabrica, sem_npm)
+            self.assertTrue((fabrica / VALIDADOR).is_file())
 
 
 @unittest.skipUnless(shutil.which("ruff") and (RAIZ / "scripts/freios/node_modules").exists(), "sem ruff ou sem ESLint")

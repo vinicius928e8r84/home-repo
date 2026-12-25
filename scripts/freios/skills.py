@@ -2,8 +2,9 @@ import posixpath
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-from scripts.freios.contexto import Achado
+from scripts.freios.contexto import RAIZ_PADRAO, Achado
 
 ID = "skills"
 TITULO = "Todo skill passa no validate.py e tem o seu link em .claude/skills (e o contrário)"
@@ -54,11 +55,21 @@ def _achados_do_link(caminho, alvo, nomes):
     return []
 
 
+def _validador(ctx):
+    if VALIDADOR in ctx.arquivos:
+        return VALIDADOR
+    da_fabrica = RAIZ_PADRAO / VALIDADOR
+    if RAIZ_PADRAO != Path(ctx.raiz).resolve() and da_fabrica.is_file():
+        return str(da_fabrica)
+    return None
+
+
 def _achados_do_validador(ctx, nomes):
-    if VALIDADOR not in ctx.arquivos:
-        return [Achado(ID, VALIDADOR, "o validate.py do writing-for-agents não está no repositório")]
+    validador = _validador(ctx)
+    if validador is None:
+        return [Achado(ID, VALIDADOR, "o validate.py do writing-for-agents não está no repositório nem na fábrica")]
     pastas = [f"{PASTA_DOS_SKILLS}/{nome}" for nome in sorted(nomes)]
-    comando = [sys.executable, "-X", "utf8", "-I", VALIDADOR, *pastas]
+    comando = [sys.executable, "-X", "utf8", "-I", validador, *pastas]
     resposta = subprocess.run(comando, cwd=ctx.raiz, capture_output=True, check=False)
     saida = resposta.stdout.decode("utf-8", errors="replace")
     achados = _erros_do_validador(saida)
