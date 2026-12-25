@@ -45,7 +45,7 @@ Option names change between releases, so read the docs for the version you insta
 
 Clone the repo into a temporary folder (`git clone -q . "$(mktemp -d)/copy"`) and write the rule there. The clone holds committed work only.
 
-A copy does not stop code from running, so before the yes run nothing from the repo: no dependency install, build, test or hook. Install only the boundary tool, in its own folder outside the clone and with install scripts off (`npm install --ignore-scripts`, or a separate virtual environment), and point it at the clone. If the tool needs the project built or installed, as ArchUnit and ArchUnitNET do, wait for the yes: search the imports by text and label the count an estimate.
+A copy does not stop code from running, so before the yes run nothing from the repo: no dependency install, build, test or hook. Install only the boundary tool, in its own folder outside the clone and with install scripts off (`npm install --ignore-scripts`, or a separate virtual environment), and point it at the clone. If the tool needs the project built or installed, as ArchUnit and ArchUnitNET do, wait for the yes: search the imports by text and label the count an estimate. A config file written in code, such as `eslint.config.js`, is repo code too: read it, and don't let the tool load it before the yes.
 
 The default rule is: **other modules import a module only through its front door.** Add a direction rule, such as "`billing` never imports `orders`", when the repo's docs state it or the user asks.
 

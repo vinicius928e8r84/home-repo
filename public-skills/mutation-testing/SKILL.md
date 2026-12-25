@@ -58,7 +58,7 @@ What the tools don't tell you:
 - **StrykerJS** only creates a mutant that fits entirely inside the range. If you changed one line of a multi-line expression, widen the range to the whole statement.
 - **mutmut** skips code outside functions. `mutmut results` lists what wasn't killed ("not checked" means you didn't ask for it), `mutmut show <name>` prints the diff. Its `@@` line numbers count from the top of the function, so match the `-` line to your ranges.
 - **Cosmic Ray** edits your source files in place while it runs. Don't touch them until it ends.
-- **cargo-mutants and Cosmic Ray** read `git diff`, so run `git add -N <file>` on new files first.
+- **cargo-mutants, Cosmic Ray and Infection** read `git diff`, so run `git add -N <file>` on new files first.
 - **Stryker.NET** accepts a branch, a tag or a full commit hash, but not `HEAD` or a short hash.
 - **PIT** writes `target/pit-reports/mutations.xml`: filter it by `lineNumber`. JUnit 5 needs `pitest-junit5-plugin`.
 - Some tools exit non-zero when mutants survive. That is a result, not a failed run.
