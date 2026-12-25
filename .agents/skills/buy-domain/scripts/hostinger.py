@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import contextlib, http.client, json, os, shlex, socket, sys, urllib.error, urllib.request
+import contextlib, http.client, json, os, re, shlex, socket, sys, urllib.error, urllib.request
 from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,9 +61,10 @@ def dinheiro(centavos):
 
 def preco_ao_vivo(dominio):
     sufixo = dominio.split(".", 1)[1]
+    este_sufixo = re.compile(r"(?<![a-z0-9.-])\.%s(?![a-z0-9.-])" % re.escape(sufixo))
     achados = []
     for item in ler("/api/billing/v1/catalog"):
-        if str(item.get("category", "")).upper() != "DOMAIN" or ("." + sufixo) not in item.get("name", "").lower() + " ":
+        if str(item.get("category", "")).upper() != "DOMAIN" or not este_sufixo.search(item.get("name", "").lower()):
             continue
         achados += [(p, item) for p in item.get("prices", []) if p.get("period") == 1 and str(p.get("period_unit", "")).lower().startswith("year")]
     if len(achados) != 1:
