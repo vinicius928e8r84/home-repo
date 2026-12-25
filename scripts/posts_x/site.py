@@ -104,6 +104,12 @@ class Site:
         self.perfil = perfil
         self.espera = espera
 
+    def _ainda_liberado(self):
+        if (self.pasta / "PARAR").exists() or (self.pasta / PARADO).exists():
+            raise NaoPublicou("botão de parar")
+        if not (self.pasta / LIGADO).exists():
+            raise NaoPublicou(f"o envio automático foi desligado: {LIGADO} apagado")
+
     def publicar(self, parte, anexo=None, resposta_a=None):
         clicou = False
         if (self.pasta / PARADO).exists():
@@ -116,10 +122,7 @@ class Site:
                 if anexo is not None:
                     self._anexar(pagina, anexo, Path(temporaria))
                 self._conferir(pagina, parte, anexo, resposta_a)
-                if (self.pasta / "PARAR").exists() or (self.pasta / PARADO).exists():
-                    raise NaoPublicou("botão de parar")
-                if not (self.pasta / LIGADO).exists():
-                    raise NaoPublicou(f"{LIGADO} foi apagado")
+                self._ainda_liberado()
                 clicou = True
                 pagina.click(ENVIAR, timeout=PRAZO_DO_CLIQUE_MS)
                 return self._confirmar(pagina, resposta_a)
