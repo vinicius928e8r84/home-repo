@@ -60,10 +60,16 @@ class NaMao(unittest.TestCase):
         self.assertEqual((linha["por"], linha["id"], linha["chave"]), ("mao", None, "i thought this was fake so i tested it"))
         self.assertEqual((len(self.avisos), self.post()["postado"]), (1, True))
 
-    def test_texto_ou_imagem_trocados_depois_de_abrir_nao_anotam(self):
+    def test_trocado_depois_de_aberto_anota_o_que_ele_viu(self):
         versao = self.post()["versao"]
-        (self.pasta / "i.png").write_bytes(b"\x89PNG outra")
-        self.assertEqual(self.postei(versao), 409)
+        self.mudar("Another text")
+        self.post()
+        self.assertEqual(self.postei(versao), 200)
+        self.assertEqual([linha["chave"] for linha in saiu.ler(self.pasta)], ["i thought this was fake so i tested it"])
+        self.assertFalse(self.post()["postado"])
+
+    def test_versao_que_a_pagina_nunca_mostrou_nao_anota(self):
+        self.assertEqual(self.postei("000000000000"), 409)
         self.assertEqual((saiu.ler(self.pasta), self.avisos), ([], []))
 
     def test_pedido_de_outro_site_sem_o_cabecalho_e_recusado(self):
@@ -77,7 +83,8 @@ class NaMao(unittest.TestCase):
         brutos.mkdir()
         itens = [{"tipo": "resposta", "id": "x:1", "texto": TEXTO, "data": quando}, {"tipo": "post", "id": "x:2", "texto": TEXTO, "data": "2000-01-01T00:00:00.000Z"}]
         itens.append({"tipo": "post", "id": "x:3", "texto": TEXTO + " https://t.co/abc", "data": quando})
-        (brutos / "x.jsonl").write_text("".join(json.dumps(i) + "\n" for i in itens), encoding="utf-8")
+        linhas = "".join(json.dumps(i | {"fonte": "x"}) + "\n" for i in itens)
+        (brutos / "x.jsonl").write_text(linhas + '{"cortada', encoding="utf-8")
         self.assertEqual((mao.completar_links(self.pasta), mao.completar_links(self.pasta)), (1, 0))
         [linha] = saiu.ler(self.pasta)
         self.assertEqual((linha["id"], linha["link"]), ("3", "https://x.com/i/web/status/3"))

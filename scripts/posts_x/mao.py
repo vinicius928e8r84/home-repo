@@ -12,6 +12,7 @@ from scripts.posts_x import fila, saiu, texto
 
 PAGINA = Path(__file__).with_name("mao.html")
 ARQUIVO = "na-mao.json"
+VERSOES = "na-mao-versoes.json"
 PORTA = 4489
 CREW = Path.home() / "home-repo/scripts/crew.py"
 CABECALHO = "X-Na-Mao"
@@ -33,6 +34,18 @@ def carregar(pasta):
     return post | {"versao": versao}, imagem
 
 
+def _versoes(pasta):
+    arquivo = pasta / VERSOES
+    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
+
+
+def lembrar(pasta, post):
+    with guarda.tranca(pasta):
+        vistas = _versoes(pasta)
+        vistas[post["versao"]] = {"texto": post["texto"], "peca": post.get("peca")}
+        guarda.trocar(pasta / VERSOES, json.dumps(vistas, ensure_ascii=False))
+
+
 def ja_saiu(pasta, post):
     agora = datetime.now().astimezone()
     return saiu.repetido(pasta, agora, [texto.igual(post["texto"])], post.get("peca"))
@@ -40,9 +53,9 @@ def ja_saiu(pasta, post):
 
 def anotar(pasta, versao):
     with guarda.tranca(pasta):
-        post = carregar(pasta)[0]
-        if versao != post["versao"]:
-            return False, "o texto ou a imagem mudou. Recarregue a página"
+        post = _versoes(pasta).get(str(versao))
+        if not post:
+            return False, "não conheço esta versão. Recarregue a página"
         if ja_saiu(pasta, post):
             return False, "já estava anotado"
         agora = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -55,9 +68,8 @@ def completar_links(pasta):
     if not brutos.exists() or not (pasta / saiu.ARQUIVO).exists():
         return 0
     achados = []
-    for linha in brutos.read_text(encoding="utf-8").split("\n"):
-        item = json.loads(linha) if linha.strip() else {}
-        if item.get("tipo") in ("post", "fio"):
+    for item in guarda.ler(brutos):
+        if item["tipo"] in ("post", "fio"):
             achados.append((texto.igual(item["texto"]), item["id"].removeprefix("x:"), item["data"].replace("Z", "+00:00")))
     with guarda.tranca(pasta):
         return saiu.completar(pasta, achados)
@@ -87,6 +99,7 @@ class Pedido(BaseHTTPRequestHandler):
         post, imagem = carregar(self.server.pasta)
         if caminho == "/imagem.png":
             return self._responder(200, "image/png", imagem)
+        lembrar(self.server.pasta, post)
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao")}
         return self._json(200, dados | {"postado": ja_saiu(self.server.pasta, post)})
 

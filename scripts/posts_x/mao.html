@@ -77,12 +77,18 @@ $('guardar').onclick = () => {
 }
 
 $('postei').onclick = async () => {
-  if (!confirm('O post já aparece no X?')) return
-  const r = await fetch('ja-postei', {method: 'POST', headers: {'X-Na-Mao': '1'}, body: JSON.stringify({versao: post.versao})})
-  const dados = await r.json()
-  if (!r.ok) return dizer(dados.erro)
+  if (!confirm('Já aparece no X o post que começa com "' + post.texto.trim().split('\n')[0] + '"?')) return
   $('postei').disabled = true
-  dizer(dados.avisado ? 'Anotado e avisado' : 'Anotado, mas o aviso ao chief falhou')
+  dizer('Anotando…')
+  try {
+    const r = await fetch('ja-postei', {method: 'POST', headers: {'X-Na-Mao': '1'}, body: JSON.stringify({versao: post.versao})})
+    const dados = await r.json()
+    if (r.ok) return dizer(dados.avisado ? 'Anotado e avisado' : 'Anotado, mas o aviso ao chief falhou')
+    dizer(dados.erro)
+  } catch {
+    dizer('Não anotou. Confira o Tailscale e toque de novo')
+  }
+  $('postei').disabled = false
 }
 
 carregar().catch(() => dizer('Não consegui carregar o post'))
