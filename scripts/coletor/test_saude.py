@@ -295,6 +295,12 @@ class ConversaDerrubada(Copia):
         self.conversa("bia", [AGORA - timedelta(days=dias) for dias in range(20, 40)])
         self.cai(self.CHAVE, "amarelo", "parada há 20 dias")
 
+    def test_conversa_parada_continua_marcada_enquanto_exporta(self):
+        self.conversa("bia", [AGORA - timedelta(days=dias) for dias in range(20, 40)])
+        self.servicos["whatsapp"] = saude.Servico(AGORA, "success", True)
+        self.gravar("web/diario-ultimo.txt", "data\n")
+        self.cai(self.CHAVE, "amarelo", "parada há 20 dias")
+
     def test_exportacao_com_numero_redondo(self):
         self.exportacao("bia-chat", 1000)
         self.cai(self.CHAVE, "amarelo", "redondo")
