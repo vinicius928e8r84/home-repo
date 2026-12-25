@@ -1,5 +1,4 @@
 import json
-import unittest
 
 from scripts.test_crew_retomar import Base, resposta
 
