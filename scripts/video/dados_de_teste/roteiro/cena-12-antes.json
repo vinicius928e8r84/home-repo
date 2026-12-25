@@ -1,104 +1,104 @@
 {
  "cena": 12,
- "tela": "Sample map, “Next: make it testable”.",
+ "tela": "Bakery board, “Next: proof it”.",
  "figura": "mapa",
- "onde": "Sample map on screen.",
- "antes": "Sample map with the title only.",
- "entre": "Reset the map.",
+ "onde": "Bakery board on screen.",
+ "antes": "Bakery board with the headline only.",
+ "entre": "Clear the board.",
  "cobrir": [
   {
    "id": "c12-k1",
    "ponto": "c12-p1",
-   "texto": "Recap: four ideas"
+   "texto": "Recap: four words"
   },
   {
    "id": "c12-k2",
    "ponto": "c12-p2",
-   "texto": "Fewer thin files"
+   "texto": "Lighter loaves"
   },
   {
    "id": "c12-k3",
    "ponto": "c12-p3",
-   "texto": "Here goes a seam"
+   "texto": "Here comes a banneton"
   }
  ],
  "pontos": [
   {
    "id": "c12-p1",
-   "titulo": "What we did",
-   "ideia": "A short recap of the sample session.",
+   "titulo": "What we baked",
+   "ideia": "A short recap of the sample morning.",
    "rosto": "canto",
    "ancoras": [
     "step two",
-    "run the skill"
+    "the starter"
    ],
    "faz": "Nothing to press.",
-   "mostra": "The first two boxes, checked.",
-   "aponta": "Mouse on the second box.",
+   "mostra": "Flour and dough, ticked.",
+   "aponta": "Mouse on the dough box.",
    "frases": [
     {
      "id": "c12-p1-f1",
      "linhas": [
       "That ~was step *two, / §1",
-      "~and *here is the short r^ecap. ↘ / §2"
+      "~and *here is a quick l^ook back. ↘ / §2"
      ]
     },
     {
      "id": "c12-p1-f2",
      "linhas": [
-      "We named four *ideas: /",
-      "*m^odule, ↗ *^interface, ↗ *d^epth, ↗",
-      "~and the del^etion *test. ↘ /"
+      "We went through four *words: /",
+      "*fl^our, ↗ *w^ater, ↗ *st^arter, ↗",
+      "~and the p^oke *test. ↘ /"
      ]
     },
     {
      "id": "c12-p1-f3",
      "linhas": [
       "Then ~you *watched me",
-      "*run the skill",
-      "on a sample *proj^ect",
-      "and *choose a single c^andidate. ↘ /"
+      "*feed the starter",
+      "in a glass *j^ar",
+      "and *pick a single lo^af. ↘ /"
      ]
     },
     {
      "id": "c12-p1-f4",
      "linhas": [
-      "And later you *rem^ove it",
-      "or you *w^iden it, /",
-      "and you *ch^eck it",
-      "at the *^interface. ↘ //"
+      "And tonight you *kn^ead it",
+      "or you *f^old it, /",
+      "and you *we^igh it",
+      "on the *sc^ale. ↘ //"
      ]
     }
    ]
   },
   {
    "id": "c12-p2",
-   "titulo": "How the project ends up",
-   "ideia": "Fewer thin files, one small interface each.",
+   "titulo": "What changes on the shelf",
+   "ideia": "Fewer flat loaves on the shelf.",
    "rosto": "canto",
    "ancoras": [
-    "agent",
-    "single folder"
+    "baker",
+    "one shelf"
    ],
    "faz": "Mouse still.",
-   "mostra": "The third box, in blue.",
+   "mostra": "The dough box, in brown.",
    "aponta": "Talk to the camera.",
    "frases": [
     {
      "id": "c12-p2-f1",
      "linhas": [
-      "So *now your pr^oject",
-      "has *f^ewer thin f^iles, /",
-      "and each one you *rebuilt",
-      "has a *small ^interface. ↘ //"
+      "So *now your shelf",
+      "has *f^ewer flat l^oaves, /",
+      "and each one you *reshaped",
+      "has a *tight cr^ust. ↘ //"
      ]
     },
     {
      "id": "c12-p2-f2",
      "linhas": [
-      "And the ^agent",
-      "^opens a *single f^older, /",
-      "not a *dozen p^apers. ↘ //"
+      "And the ^baker",
+      "reaches for *one sh^elf, /",
+      "not a *stack of tr^ays. ↘ //"
      ]
     },
     {
@@ -111,11 +111,11 @@
   },
   {
    "id": "c12-p3",
-   "titulo": "Next: make it testable",
-   "ideia": "Some code cannot be checked from outside.",
+   "titulo": "Next: proof it",
+   "ideia": "Dough needs time and a place to rest.",
    "rosto": "grande",
    "ancoras": [
-    "seam"
+    "banneton"
    ],
    "faz": "Say the last word slowly.",
    "mostra": "The arrow “next”.",
@@ -124,18 +124,18 @@
     {
      "id": "c12-p3-f1",
      "linhas": [
-      "But *some code",
-      "talks to the *d^isk, ↗",
-      "to the *pr^inter, ↗",
-      "to the *c^alendar, ↗ /",
+      "But *some dough",
+      "reacts to the *^oven, ↗",
+      "to the *fr^idge, ↗",
+      "to the *w^indow, ↗ /",
       "and you *cannot",
-      "check it from *outs^ide. ↘ //"
+      "judge it from *outs^ide. ↘ //"
      ]
     },
     {
      "id": "c12-p3-f2",
      "linhas": [
-      "So *here goes a *seam. ↘ // §4"
+      "So *here comes a *banneton. ↘ // §4"
      ]
     }
    ]

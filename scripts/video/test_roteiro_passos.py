@@ -10,6 +10,7 @@ from scripts.video import regras, roteiro_cenas, roteiro_passos, roteiro_trava
 
 DEF_A = "The bakers are the people who knead it."
 DEF_B = "The deletion test removes one piece to see what breaks."
+MAPA = ("--mapa", "scripts/video/dados_de_teste/roteiro/padaria-mapa.json")
 TERMOS = [{"termo": "bakers", "definicao": DEF_A}, {"termo": "deletion test", "definicao": DEF_B}]
 
 
@@ -53,13 +54,13 @@ class Mutantes(unittest.TestCase):
             caminho = gravar(pasta, roteiro([f"{DEF_A} {DEF_B}"]), TERMOS)
             saida = io.StringIO()
             with contextlib.redirect_stdout(saida):
-                codigo = roteiro_trava.main([caminho])
+                codigo = roteiro_trava.main([caminho, *MAPA])
             self.assertEqual(codigo, 0)
             self.assertIn("experimental: reprovaria: 1 acusações", saida.getvalue())
             self.assertIn("[passo-novo]", saida.getvalue())
             saida = io.StringIO()
             with mock.patch.object(roteiro_trava.regras, "experimental", return_value=False), contextlib.redirect_stdout(saida):
-                codigo = roteiro_trava.main([caminho])
+                codigo = roteiro_trava.main([caminho, *MAPA])
             self.assertEqual(codigo, 1)
             self.assertNotIn("experimental", saida.getvalue())
 

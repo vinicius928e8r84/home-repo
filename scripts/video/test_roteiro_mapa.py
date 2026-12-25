@@ -6,9 +6,10 @@ from scripts.video import roteiro_cenas, roteiro_mapa
 
 PASTA = "scripts/video/dados_de_teste/roteiro/"
 PASSOS = roteiro_mapa.ler_passos(PASTA + "codigo-mapa.json")
+DA_PADARIA = roteiro_mapa.ler_passos(PASTA + "padaria-mapa.json")
 FIM = "Step two is done. But there's one thing left."
 SO_METADE = "Step two is done, and we're only halfway there. The next step on the map is making it testable."
-FECHO = "So next, a seam goes in front of it, with an adapter behind."
+FECHO = "So next we add a seam here, then plug in one adapter."
 
 
 def recap(*falas, nome="Recap"):
@@ -32,7 +33,7 @@ class OsPassosDoMapa(unittest.TestCase):
         self.assertEqual(roteiro_mapa.passo_atual(recap("That was step two.")[0], PASSOS), 2)
         self.assertEqual(roteiro_mapa.passo_atual(recap("That was step 4.")[0], PASSOS), 4)
         pelo_kit = roteiro_cenas.ler(PASTA + "cena-12-final.json")[0]
-        self.assertEqual(roteiro_mapa.passo_atual(pelo_kit._replace(pontos=()), PASSOS), 2)
+        self.assertEqual(roteiro_mapa.passo_atual(pelo_kit._replace(pontos=()), DA_PADARIA), 2)
         self.assertIsNone(roteiro_mapa.passo_atual(recap("Hello.")[0], PASSOS))
         self.assertEqual(roteiro_mapa.passo_atual(recap("Hello.")[0], PASSOS, 5), 5)
 
@@ -155,13 +156,13 @@ class OutroTema(unittest.TestCase):
 
 class FechoQueNomeiaOProximo(unittest.TestCase):
     def test_mutante_fecho_so_com_seam_reprova_e_diz_adapter(self):
-        achados = roteiro_mapa.conferir(recap("Step two is done.", "So next, a seam goes in front of it."), PASSOS)
+        achados = roteiro_mapa.conferir(recap("Step two is done.", "So next we add a seam here."), PASSOS)
         self.assertEqual([(a.regra, a.onde) for a in achados], [("fecho-sem-o-proximo", "c1-p2")])
         self.assertIn("não diz adapter", achados[0].detalhe)
 
     def test_fecho_com_os_dois_termos_passa_no_singular_ou_no_plural(self):
         self.assertEqual(regras_de(recap("Step two is done.", FECHO)), [])
-        self.assertEqual(regras_de(recap("Step two is done.", "So next, seams in front, adapters behind.")), [])
+        self.assertEqual(regras_de(recap("Step two is done.", "So next, two seams and two adapters.")), [])
 
     def test_fecho_sem_nenhum_termo_diz_os_dois(self):
         achados = roteiro_mapa.conferir(recap("Step two is done.", "So next, we make it testable."), PASSOS)
@@ -175,13 +176,13 @@ class FechoQueNomeiaOProximo(unittest.TestCase):
         self.assertEqual([a.regra for a in roteiro_mapa.conferir(recap("Step two is done.", "So next, a seam."), sem)], [])
 
     def test_a_cena_12_antiga_reprova_nas_tres_frases_e_a_final_passa(self):
-        antiga = roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "cena-12-antes.json"), PASSOS)
+        antiga = roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "cena-12-antes.json"), DA_PADARIA)
         self.assertEqual([(a.regra, a.onde) for a in antiga], [("posicao-no-mapa", "c12-p2-f3"), ("fecho-sem-o-proximo", "c12-p3-f2")])
-        self.assertEqual(roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "cena-12-final.json"), PASSOS), [])
+        self.assertEqual(roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "cena-12-final.json"), DA_PADARIA), [])
 
     def test_mutante_sem_o_anuncio_do_fecho_a_cena_antiga_passa(self):
         with mock.patch.object(roteiro_mapa, "ANUNCIO", re.compile(r"zzz")):
-            antiga = roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "cena-12-antes.json"), PASSOS)
+            antiga = roteiro_mapa.conferir(roteiro_cenas.ler(PASTA + "cena-12-antes.json"), DA_PADARIA)
             self.assertEqual([a.regra for a in antiga], ["posicao-no-mapa"])
 
 
