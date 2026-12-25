@@ -198,7 +198,7 @@ def enviar_compra(dominio, preco):
         parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
     if pedido.get("status") != "completed":
         parar(7, "order status is %s, not completed: the domain is not bought yet; NEVER repeat; check the order in hPanel, then run: hostinger.py status %s" % (pedido.get("status"), dominio))
-    print("ordered %s (status completed)" % dominio)
+    print("ordered %s for %s %.2f without VAT (status completed)" % (dominio, preco["currency"], dinheiro(preco["first_period_price"])))
     return pedido
 
 
@@ -215,10 +215,11 @@ def comprar(dominio, confirmado):
     if estado != 200 or not achado.get("is_available") or achado.get("is_premium"):
         parar(2, "%s is not available as a regular registration (%s)" % (dominio, achado.get("restriction") or estado))
     preco = preco_ao_vivo(dominio)
-    primeiro, renovacao = dinheiro(preco["first_period_price"]), dinheiro(preco["price"])
-    print("available: %s %.2f first year, %s %.2f per year to renew (without VAT)" % (preco["currency"], primeiro, preco["currency"], renovacao))
+    primeiro, renovacao_anual = dinheiro(preco["first_period_price"]), dinheiro(preco["price"])
+    precos = "%s %.2f first year, %s %.2f per year to renew (without VAT)" % (preco["currency"], primeiro, preco["currency"], renovacao_anual)
+    print("available: " + precos)
     if confirmado is None or Decimal(confirmado) != primeiro:
-        parar(4, "tell the owner both prices and wait for his yes, then rerun with --confirm-price %.2f" % primeiro)
+        parar(4, "tell the owner both prices, %s, wait for the owner's yes, then rerun with --confirm-price %.2f" % (precos, primeiro))
     conferir_conta(dominio)
     ajustar(dominio, enviar_compra(dominio, preco).get("subscription_id"))
 
