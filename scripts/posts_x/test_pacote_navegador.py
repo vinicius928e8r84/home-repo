@@ -31,10 +31,10 @@ class Tela(unittest.TestCase):
     def setUp(self):
         temporaria = tempfile.TemporaryDirectory()
         self.addCleanup(temporaria.cleanup)
-        self.pasta = pacote_exemplo.montar(Path(temporaria.name))
         sem_problema = mock.patch.object(pacotes, "problemas", return_value=[])
         sem_problema.start()
         self.addCleanup(sem_problema.stop)
+        self.pasta = pacote_exemplo.montar(Path(temporaria.name))
         self.servidor = pacote_tela.servidor(self.pasta, 0)
         threading.Thread(target=self.servidor.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(self.servidor.server_close)

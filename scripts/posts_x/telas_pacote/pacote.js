@@ -1,3 +1,4 @@
+const { document, window } = globalThis;
 const $ = (seletor, raiz = document) => raiz.querySelector(seletor);
 const S = { itens: [], foco: null, lido: '', parado: false, semRede: false, ocupado: false, recebido: '', visto: '', desde: 0 };
 const ESPERA_PARA_LER = 700;
@@ -111,15 +112,25 @@ async function buscar() {
   }
 }
 
+function receber(texto) {
+  const recebido = texto.replace(/"lido": "[^"]*"/, '');
+  const mudou = S.semRede || recebido !== S.recebido;
+  Object.assign(S, JSON.parse(texto), { recebido, semRede: false });
+  return mudou;
+}
+
+function ficarSemRede() {
+  const mudou = !S.semRede;
+  S.semRede = true;
+  return mudou;
+}
+
 function mostrar(texto) {
-  const recebido = texto?.replace(/"lido": "[^"]*"/, '');
-  const mudou = texto === null ? !S.semRede : S.semRede || recebido !== S.recebido;
-  const antes = S.itens.find(p => p.id === S.foco);
-  S.semRede = texto === null;
-  if (texto !== null) Object.assign(S, JSON.parse(texto), { recebido });
-  const depois = S.itens.find(p => p.id === S.foco);
-  if (mudou) pintar();
-  if (antes?.visto && depois && depois.estado === 'falta' && depois.visto !== antes.visto) avisar('Este item mudou. Veja o de agora');
+  const emFoco = () => S.itens.find(p => p.id === S.foco);
+  const antes = emFoco();
+  if (texto === null ? ficarSemRede() : receber(texto)) pintar();
+  const depois = emFoco();
+  if (antes && depois?.estado === 'falta' && depois.visto !== antes.visto) avisar('Este item mudou. Veja o de agora');
 }
 
 async function mandar(acao, itens) {

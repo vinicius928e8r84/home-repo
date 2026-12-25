@@ -116,6 +116,9 @@ class Regras(ComPacote):
         self.assertEqual(self.na_tela(), {})
 
     def test_pacote_do_video_longo_mostra_o_de_agora(self):
+        sem_problema = mock.patch.object(pacotes, "problemas", return_value=[])
+        sem_problema.start()
+        self.addCleanup(sem_problema.stop)
         raiz = self.raiz / "exemplo"
         raiz.mkdir()
         pasta = pacote_exemplo.montar(raiz, AGORA)
@@ -123,12 +126,11 @@ class Regras(ComPacote):
         self.assertEqual((longo["titulo"], longo["partes"]), (pacote_exemplo.LONGO["titulo"], [pacote_exemplo.LONGO["descricao"]]))
         (raiz / "d.txt").write_text("New text")
         toque = [{campo: longo[campo] for campo in ("id", "visto", "situacao")}]
-        with mock.patch.object(pacotes, "problemas", return_value=[]):
-            with self.assertRaisesRegex(Recusa, "mudou"):
-                pacote.aprovar(pasta, toque, AGORA)
-            novo = [i for i in pacote.montar(pasta, AGORA)["itens"] if i["legenda"]][0]
-            self.assertEqual(novo["partes"], ["New text"])
-            self.assertEqual(pacote.aprovar(pasta, [{c: novo[c] for c in toque[0]}], AGORA), [novo["id"]])
+        with self.assertRaisesRegex(Recusa, "mudou"):
+            pacote.aprovar(pasta, toque, AGORA)
+        novo = [i for i in pacote.montar(pasta, AGORA)["itens"] if i["legenda"]][0]
+        self.assertEqual(novo["partes"], ["New text"])
+        self.assertEqual(pacote.aprovar(pasta, [{c: novo[c] for c in toque[0]}], AGORA), [novo["id"]])
 
 
 class Servidor(ComPacote):
