@@ -1,6 +1,6 @@
 # Avisos do lado `conteudo`: o que pega e o que erra
 
-Medido em 25/12 nas três versões de um roteiro de 26 cenas, como cada uma foi ao dono, com a spec daquela rodada e três sessões novas por versão. As perguntas foram ajustadas nas versões anteriores e congeladas num commit antes de abrir as três. As notas dele nunca foram ao modelo.
+Medido em 25/12 nas três versões de um roteiro de 26 cenas, como cada uma foi ao dono, com a spec daquela rodada e três sessões novas por versão. As perguntas foram ajustadas nas versões anteriores e congeladas num commit antes de rodar nas três. Quem as escreveu já tinha lido as notas dessas três, então a prova não é cega; ao modelo, as notas nunca foram.
 
 **Certo** é o mesmo problema na mesma cena em que ele anotou ou aceitou a troca. **Falso** é aviso em cena que ele leu e deixou sem nota.
 
