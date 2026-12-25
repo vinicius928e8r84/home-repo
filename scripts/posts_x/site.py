@@ -33,13 +33,13 @@ class TelaDiferente(RuntimeError):
 
 
 @contextmanager
-def janela(perfil, escondida=True):
+def janela(perfil, escondida=True, **opcoes):
     from playwright.sync_api import sync_playwright
 
     perfil.mkdir(mode=0o700, parents=True, exist_ok=True)
     perfil.chmod(0o700)
     with sync_playwright() as pw:
-        contexto = pw.chromium.launch_persistent_context(str(perfil), headless=escondida)
+        contexto = pw.chromium.launch_persistent_context(str(perfil), headless=escondida, **opcoes)
         try:
             yield contexto.new_page()
         finally:
