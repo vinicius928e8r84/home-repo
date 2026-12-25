@@ -23,9 +23,7 @@ def itens_locais():
 
 
 def gravar(entrada):
-    os.makedirs(crew.STATE, exist_ok=True)
-    with open(arquivo(), "a", encoding="utf-8") as f:
-        f.write(json.dumps(entrada, ensure_ascii=False) + "\n")
+    crew.module("crew_registro").acrescentar(arquivo(), [entrada])
 
 
 def adicionar(texto):

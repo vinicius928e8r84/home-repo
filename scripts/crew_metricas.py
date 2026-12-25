@@ -101,9 +101,7 @@ def linha_de(meta, mesclada=None):
 
 
 def gravar(linha):
-    os.makedirs(crew.STATE, exist_ok=True)
-    with open(arquivo(), "a", encoding="utf-8") as f:
-        f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    crew.module("crew_registro").acrescentar(arquivo(), [linha])
 
 
 def no_close(meta, mesclada):

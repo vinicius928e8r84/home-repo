@@ -48,10 +48,12 @@ def register(name, repo, ask, para):
         raise ValueError("para must be one of %s" % ", ".join(PARAS))
     question, recommend = ask["question"], ask.get("recommend")
     with crew.module("crew_fila").trancar(crew.DECISIONS, "ask", "a lista de perguntas está trancada"):
-        entry = dict(id=next_id(para), at=crew.now(), worker=name, repo=repo, question=question, recommend=recommend, status="open", para=para)
-        entry.update({k: v for k, v in ask.items() if v and k not in entry})
-        crew.log_decision(entry)
-    crew.emit("decision_needed" if para == "dono" else "question_for_chief", name, id=entry["id"], question=question)
+        repetida = crew.module("crew_visto").ja_pedida(ask)
+        entry = repetida or dict(id=next_id(para), at=crew.now(), worker=name, repo=repo, question=question, recommend=recommend, status="open", para=para)
+        entry.update({k: v for k, v in ask.items() if v and k not in entry and k != "so_aberta"})
+        if not repetida:
+            crew.log_decision(entry)
+    crew.module("crew_visto").avisar_do_pedido(entry, "decision_needed" if para == "dono" else "question_for_chief", bool(repetida))
     return entry
 
 
@@ -163,8 +165,9 @@ def responder_e_levar(ident, texto, levar):
     except (Fail, OSError, KeyError, ValueError):
         reabrir(feito)
         raise
-    crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="voltou" if nao_chegou(volta) else "feita")
-    crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
+    gravou = crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="voltou" if nao_chegou(volta) else "feita")
+    if gravou or crew.decisions()[ident].get("answer") != texto:
+        crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
     return entry, volta, False
 
 

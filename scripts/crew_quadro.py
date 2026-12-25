@@ -10,7 +10,7 @@ def frentes():
 
 def tarefas_abertas():
     abertas = [dict(nome=m["name"], repo=m["repo"], frente=m.get("frente"), fila=None) for m in crew.workers()]
-    for tarefa in crew.module("crew_fila").ler():
+    for tarefa in crew.module("crew_registro").fila_ou_vazia():
         pedido = tarefa.get("pedido") or {}
         abertas.append(dict(nome=tarefa["name"], repo=pedido.get("repo"), frente=pedido.get("frente"), fila=tarefa.get("espera") or "na Fila"))
     return abertas
