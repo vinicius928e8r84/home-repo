@@ -21,11 +21,11 @@ input{display:block;width:100%;box-sizing:border-box;font:inherit;padding:12px;b
 <main><h1>Ligar a Hostinger</h1>
 <section><h2>O que é</h2><p>Uma página temporária, só sua, para entregar ao nosso assistente a chave que ele precisa para comprar e configurar domínios na sua conta da Hostinger. Ela funciona uma vez, vale 24 horas e se desliga sozinha depois de ligar.</p></section>
 <section><h2>O que você faz</h2><ol>
-<li>Toque no botão roxo, entre na sua conta da Hostinger, crie uma chave de API e copie.</li>
-<li>Volte aqui, cole a chave no campo e toque em Ligar.</li>
-<li>A página mostra sozinha se já existe um cartão guardado na conta.</li></ol>
+<li>Toque no botão roxo e entre na sua conta da Hostinger.</li>
+<li>Na página que abrir (menu API), crie uma chave e copie.</li>
+<li>Volte aqui, cole a chave no campo e toque em Ligar.</li></ol>
 <a class="b" href="https://hpanel.hostinger.com/profile/api" target="_blank" rel="noopener noreferrer">Abrir a Hostinger (chave de API)</a>
-<p>Nada é comprado por aqui. Antes de qualquer compra você vê o preço e diz sim, em outro passo.</p></section>
+<p>O cartão fica guardado só na Hostinger: aqui nunca vemos nem guardamos os dados dele, só se existe um. Nada é comprado sem o seu sim no preço, que você vê antes, em outro passo.</p></section>
 <section id="s"><form id="f" autocomplete="off"><label for="c"><b>Cole a chave aqui</b> (ela não aparece)</label>
 <input id="c" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required><button id="b" type="submit">Ligar</button></form><div id="r" role="status"></div></section></main>
 <script>
