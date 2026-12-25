@@ -37,11 +37,11 @@ def gravar(video, destino, corte):
         (Path(pasta) / "l.ass").write_text(corte["ass"], encoding="utf-8")
         (Path(pasta) / "fontes").symlink_to(FONTES, target_is_directory=True)
         imagem = (f"fps={QUADROS_POR_SEGUNDO},crop={caixa['w']}:{caixa['h']}:{caixa['x']}:{caixa['y']},"
-                  f"scale={LARGURA}:{ALTURA}:flags=lanczos,setsar=1,ass=l.ass:fontsdir=fontes,format=yuv420p")
+                  f"scale={LARGURA}:{ALTURA}:flags=bicubic,setsar=1,ass=l.ass:fontsdir=fontes,format=yuv420p")
         som = f"loudnorm=I={VOLUME_LUFS}:TP=-1.5:LRA=11,afade=t=in:d=0.04,afade=t=out:st={duracao - 0.15:.3f}:d=0.15"
         _ffmpeg([
             "-threads", "4", "-ss", f"{inicio:.3f}", "-t", f"{duracao:.3f}", "-i", str(Path(video).resolve()), "-vf", imagem, "-af", som,
-            "-c:v", "libx264", "-preset", "fast", "-crf", "21", "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-threads", "4",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k", "-threads", "4",
             "-c:a", "aac", "-b:a", f"{SOM_KBPS}k", "-ar", "48000", "-ac", "2", "-map_metadata", "-1", "-movflags", "+faststart", str(Path(destino).resolve()),
         ], cwd=pasta)
 
@@ -50,7 +50,7 @@ def lugar_da_legenda(ass, duracao):
     with tempfile.TemporaryDirectory(prefix="pecas-") as pasta:
         (Path(pasta) / "l.ass").write_text(ass, encoding="utf-8")
         (Path(pasta) / "fontes").symlink_to(FONTES, target_is_directory=True)
-        r = rodar([*[x if x != "error" else "info" for x in FF], "-f", "lavfi", "-i", f"color=black:s={LARGURA}x{ALTURA}:r=4:d={duracao:.2f}",
+        r = rodar([*[x if x != "error" else "info" for x in FF], "-f", "lavfi", "-i", f"color=black:s={LARGURA}x{ALTURA}:r=2:d={duracao:.2f}",
                    "-vf", "ass=l.ass:fontsdir=fontes,bbox=min_val=40", "-f", "null", "-"], capture_output=True, text=True, cwd=pasta)
     caixas = [tuple(map(int, c)) for c in re.findall(r"x1:(\d+) x2:(\d+) y1:(\d+) y2:(\d+)", r.stderr)]
     if not caixas:

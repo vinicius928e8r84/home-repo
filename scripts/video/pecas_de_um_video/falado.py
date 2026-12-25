@@ -28,6 +28,17 @@ def _repartir(texto, inicio, fim):
     return saida
 
 
+def _sem_grito(palavras):
+    if any(c.islower() for p in palavras for c in p["palavra"]):
+        return palavras
+    abre = True
+    for p in palavras:
+        baixa = p["palavra"].lower()
+        p["palavra"] = baixa[:1].upper() + baixa[1:] if abre or re.match(r"i(\W|$)", baixa) else baixa
+        abre = bool(re.search(r"[.?!]\W*$", baixa))
+    return palavras
+
+
 def de_legenda(texto):
     palavras, anterior = [], []
     for bloco in re.split(r"\n\s*\n", texto.replace("\r\n", "\n")):
@@ -39,7 +50,7 @@ def de_legenda(texto):
         anterior = linhas
         if novas:
             palavras += _repartir(" ".join(novas), _segundos(*achado.groups()[:4]), _segundos(*achado.groups()[4:]))
-    return palavras
+    return _sem_grito(palavras)
 
 
 def de_json(dados):
@@ -73,6 +84,6 @@ def ouvir(video, idioma=None, modelo=MODELO_PEQUENO):
     with audio.pasta_de_trabalho() as pasta:
         wav = audio.extrair(str(video), os.path.join(pasta, "fala.wav"), faixa=0)
         segmentos, _ = motor.transcribe(
-            transcricao.ler_wav(wav), language=idioma, word_timestamps=True, condition_on_previous_text=False, vad_filter=True, vad_parameters=transcricao.VAD,
+            transcricao.ler_wav(wav), language=idioma, word_timestamps=True, beam_size=1, condition_on_previous_text=False, vad_filter=True, vad_parameters=transcricao.VAD,
         )
         return [transcricao.palavra_do_modelo(p, 0.0) for s in segmentos for p in (s.words or [])]

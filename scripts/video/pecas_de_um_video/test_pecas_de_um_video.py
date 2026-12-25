@@ -46,6 +46,10 @@ class TestTranscricao(unittest.TestCase):
         ps = falado.de_legenda("1\n00:00:01,000 --> 00:00:03,000\n>> Good morning. [ LAUGHTER ]\n")
         self.assertEqual([p["palavra"] for p in ps], ["Good", "morning."])
 
+    def test_legenda_toda_em_maiusculas_vira_frase(self):
+        ps = falado.de_legenda("1\n00:00:01,000 --> 00:00:03,000\nWOW, I THINK I'M HERE. IT IS.\n")
+        self.assertEqual(" ".join(p["palavra"] for p in ps), "Wow, I think I'm here. It is.")
+
     def test_json_do_whisper(self):
         ps = falado.de_json({"segments": [{"words": [{"word": " Hi", "start": 1, "end": 2}]}]})
         self.assertEqual(ps, [{"palavra": "Hi", "inicio": 1.0, "fim": 2.0}])
