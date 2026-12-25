@@ -209,7 +209,13 @@ class FechadoDurante(Defeitos):
         self.parado()
         self.uma_vez_ao(("pane", "close"), self.fechar)
         self.confere_fechado()
-        self.assertEqual(self.herdr.launched, {})
+        self.assertEqual(self.herdr.next_pane, 0)
+
+    def test_fechado_enquanto_o_pi_novo_nao_sobe_diz_que_foi_fechado(self):
+        self.parado()
+        self.herdr.handlers[("pane", "run")] = lambda step, *args: {}
+        self.uma_vez_ao(("pane", "run"), self.fechar)
+        self.confere_fechado()
 
     def test_fechado_enquanto_o_painel_novo_abre_continua_fechado(self):
         self.parado()
