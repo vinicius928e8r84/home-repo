@@ -105,7 +105,7 @@ def _argumentos():
         for campo, opcoes in campos:
             novo.add_argument(campo, **opcoes)
 
-    comando("incluir", _incluir, ("arquivo", {"help": "JSON: lista de {partes, origem, imagem, quando}"}))
+    comando("incluir", _incluir, ("arquivo", {"help": "JSON: lista de {partes, origem, anexo, peca, quando}"}))
     comando("votos", _votos, ("arquivo", {}))
     comando("liberar-link", _liberar_link, ("id", {}))
     comando("desfazer", _desfazer, ("id", {}))

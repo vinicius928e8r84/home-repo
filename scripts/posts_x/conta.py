@@ -4,6 +4,7 @@ from pathlib import Path
 
 from scripts.coletor import guarda, x_conta, x_entrada
 
+ARROBA = "fromvinicius"
 ARQUIVO = Path.home() / ".config/posts-x/conta.json"
 ESCOPOS = "tweet.read tweet.write users.read media offline.access"
 PROMESSA = "Este login publica os posts que você aprovar, um a um. Ele não responde, curte, segue nem manda mensagem."

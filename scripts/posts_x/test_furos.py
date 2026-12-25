@@ -141,8 +141,8 @@ class Votos(Base):
         for estragar in (lambda arquivo: arquivo.write_bytes(b"outra"), lambda arquivo: arquivo.unlink()):
             self.setUp()
             numero = self.por("um", imagem=self.png(), aprovado=False)
-            estragar(self.pasta / "imagens" / self.post(numero)["imagem"])
-            self.assertIn("imagem", self.votar(f"{numero}: Aprovar")[0])
+            estragar(self.pasta / "anexos" / self.post(numero)["anexo"])
+            self.assertIn("anexo", self.votar(f"{numero}: Aprovar")[0])
             self.assertEqual(self.post(numero)["estado"], "rascunho")
 
 

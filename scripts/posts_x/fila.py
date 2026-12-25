@@ -7,12 +7,14 @@ from zoneinfo import ZoneInfo
 
 from scripts.coletor import guarda
 from scripts.posts_x import texto
+from scripts.posts_x.caminho import eh_video
 
 PASTA = Path.home() / "video-dados/persona/posts"
 VALIDADE = timedelta(hours=24)
 CAMINHOS = ("api", "site")
-FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4")
 MAIOR_IMAGEM = 5 * 1024 * 1024
+MAIOR_VIDEO = 512 * 1024 * 1024
 VOTAVEIS = ("rascunho", "aprovado", "parado")
 SEPARADOR = "---"
 NUMERO = re.compile(r"(?<![0-9a-f])\d\d-\d\d-[0-9a-f]{8}(?![0-9a-f])", re.I)
@@ -60,10 +62,10 @@ def momento(data, zona=None):
     return lido.replace(tzinfo=zona) if zona else lido.astimezone()
 
 
-def imagem_de(post, pasta):
-    if not post.get("imagem"):
+def anexo_de(post, pasta):
+    if not post.get("anexo"):
         return None
-    arquivo = pasta / "imagens" / post["imagem"]
+    arquivo = pasta / "anexos" / post["anexo"]
     return arquivo.read_bytes() if arquivo.exists() else b""
 
 
@@ -71,12 +73,12 @@ def _digesto(dados):
     return None if dados is None else hashlib.sha256(dados).hexdigest()
 
 
-def selo(partes, imagem=None, origem=None):
-    return hashlib.sha256(json.dumps([partes, _digesto(imagem), origem], ensure_ascii=False).encode()).hexdigest()
+def selo(partes, anexo=None, origem=None):
+    return hashlib.sha256(json.dumps([partes, _digesto(anexo), origem], ensure_ascii=False).encode()).hexdigest()
 
 
 def selo_do_post(post, partes, pasta):
-    return selo(partes, imagem_de(post, pasta), post.get("origem"))
+    return selo(partes, anexo_de(post, pasta), post.get("origem"))
 
 
 def nome_do_pedido(post):
@@ -88,15 +90,17 @@ def _gastar_o_pedido(post):
     post["pedido"] = post.get("pedido", 1) + 1
 
 
-def _guardar_imagem(origem, pasta):
+def _guardar_anexo(origem, pasta):
     extensao = origem.suffix.lower()
     if extensao not in FORMATOS:
-        raise ValueError(f"imagem precisa ser {', '.join(FORMATOS)}")
+        raise ValueError(f"anexo precisa ser {', '.join(FORMATOS)}")
     dados = origem.read_bytes()
-    if len(dados) > MAIOR_IMAGEM:
-        raise ValueError("imagem passa de 5 MB")
+    if eh_video(dados) != (extensao == ".mp4"):
+        raise ValueError(f"{origem.name}: o conteúdo não bate com a extensão")
+    if len(dados) > (MAIOR_VIDEO if eh_video(dados) else MAIOR_IMAGEM):
+        raise ValueError("vídeo passa de 512 MB" if eh_video(dados) else "imagem passa de 5 MB")
     nome = hashlib.sha256(dados).hexdigest()[:16] + extensao
-    destino = guarda.pasta_privada(pasta / "imagens") / nome
+    destino = guarda.pasta_privada(pasta / "anexos") / nome
     destino.touch(mode=0o600)
     destino.write_bytes(dados)
     return nome, dados
@@ -111,9 +115,11 @@ def incluir(estado, pedido, pasta, agora):
     post = {"quando": quando, "partes": partes, "estado": "rascunho", "enviados": []}
     post |= {"origem": pedido["origem"], "criado_em": agora.isoformat()}
     dados = None
-    if pedido.get("imagem"):
-        post["imagem"], dados = _guardar_imagem(Path(pedido["imagem"]), pasta)
-        post["sha_da_imagem"] = _digesto(dados)
+    if pedido.get("anexo"):
+        post["anexo"], dados = _guardar_anexo(Path(pedido["anexo"]), pasta)
+        post["sha_do_anexo"] = _digesto(dados)
+    if pedido.get("peca"):
+        post["peca"] = pedido["peca"]
     post["id"] = f"{quando[8:10]}-{quando[5:7]}-{selo(partes, dados)[:8]}"
     if any(p["id"] == post["id"] for p in estado["posts"]):
         raise ValueError(f"{post['id']} já está na fila")
@@ -151,8 +157,8 @@ def aprovar(post, partes, pasta, agora):
     achados = _achados(post, partes)
     if post.get("origem") not in ORIGENS:
         achados.append("sem a origem do rascunho")
-    if post.get("imagem") and _digesto(imagem_de(post, pasta)) != post.get("sha_da_imagem"):
-        achados.append("a imagem não é a que está no rascunho")
+    if post.get("anexo") and _digesto(anexo_de(post, pasta)) != post.get("sha_do_anexo"):
+        achados.append("o anexo não é o que está no rascunho")
     if achados:
         _reprovar(post)
         return f"{post['id']}: não aprovado ({', '.join(achados)})"

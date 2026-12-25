@@ -2,27 +2,32 @@ import base64
 import html
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from datetime import UTC
 from urllib.parse import urlencode
 
 from scripts.posts_x import conta, texto
-from scripts.posts_x.caminho import Duvida, NaoPublicou
+from scripts.posts_x.caminho import Duvida, NaoPublicou, eh_video
 
 API = "https://api.x.com/2"
+PEDACO = 4 * 1024 * 1024
+CONSULTAS_DO_VIDEO = 30
+MAIOR_PAUSA = 20
 MENCOES_NO_COMECO = re.compile(r"^(?:@\w+\s+)+")
 
 
 class Api:
     nome = "api"
 
-    def __init__(self, entrar=conta.entrar, base=API):
+    def __init__(self, entrar=conta.entrar, base=API, parar=lambda: False):
         self.entrar = entrar
         self.base = base
+        self.parar = parar
 
     def _chamar(self, rota, cabecalhos, corpo=None):
-        dados = None if corpo is None else json.dumps(corpo).encode()
+        dados = corpo if corpo is None or isinstance(corpo, bytes) else json.dumps(corpo).encode()
         cabecalhos = {**cabecalhos, "Content-Type": "application/json", "User-Agent": "posts_x"}
         with urllib.request.urlopen(urllib.request.Request(self.base + rota, dados, cabecalhos), timeout=60) as resposta:
             return json.load(resposta)
@@ -31,14 +36,45 @@ class Api:
         corpo = {"media": base64.b64encode(imagem).decode(), "media_category": "tweet_image"}
         return str(self._chamar("/media/upload", cabecalhos, corpo)["data"]["id"])
 
-    def publicar(self, parte, imagem=None, resposta_a=None):
+    def _subir_video(self, video, cabecalhos):
+        corpo = {"media_type": "video/mp4", "total_bytes": len(video), "media_category": "tweet_video"}
+        numero = str(self._chamar("/media/upload/initialize", cabecalhos, corpo)["data"]["id"])
+        for indice, inicio in enumerate(range(0, len(video), PEDACO)):
+            pedaco = base64.b64encode(video[inicio : inicio + PEDACO]).decode()
+            corpo = {"media": pedaco, "segment_index": indice}
+            self._chamar(f"/media/upload/{numero}/append", cabecalhos, corpo)
+        self._esperar(numero, self._chamar(f"/media/upload/{numero}/finalize", cabecalhos, b""), cabecalhos)
+        return numero
+
+    def _esperar(self, numero, resposta, cabecalhos):
+        consulta = urlencode({"command": "STATUS", "media_id": numero})
+        for _ in range(CONSULTAS_DO_VIDEO):
+            andamento = resposta["data"].get("processing_info")
+            if not andamento or andamento["state"] == "succeeded":
+                return
+            if andamento["state"] == "failed":
+                raise NaoPublicou("o X não conseguiu processar o vídeo")
+            time.sleep(min(andamento.get("check_after_secs", 5), MAIOR_PAUSA))
+            resposta = self._chamar(f"/media/upload?{consulta}", cabecalhos)
+        raise NaoPublicou("o vídeo não ficou pronto no X a tempo")
+
+    def _anexar(self, anexo, cabecalhos):
+        subir = self._subir_video if eh_video(anexo) else self._subir
+        numero = subir(anexo, cabecalhos)
+        if self.parar():
+            raise NaoPublicou("botão de parar")
+        return numero
+
+    def publicar(self, parte, anexo=None, resposta_a=None):
         corpo = {"text": parte}
         if resposta_a:
             corpo["reply"] = {"in_reply_to_tweet_id": resposta_a}
         try:
             cabecalhos = self.entrar()[1]
-            if imagem is not None:
-                corpo["media"] = {"media_ids": [self._subir(imagem, cabecalhos)]}
+            if anexo is not None:
+                corpo["media"] = {"media_ids": [self._anexar(anexo, cabecalhos)]}
+        except NaoPublicou:
+            raise
         except Exception as erro:
             raise NaoPublicou(f"parou antes de publicar: {_resumo(erro)}") from None
         try:
