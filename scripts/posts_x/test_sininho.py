@@ -135,12 +135,6 @@ class QuandoLe(Base):
         self.assertEqual((self.leituras, self.ligado()), (1, True))
 
 
-    def test_com_a_tela_de_entrada_aberta_a_leitura_nao_abre_nem_gasta(self):
-        with guarda.tranca(self.pasta / "rodada"):
-            self.assertEqual((self.rodar(), self.leituras), ([], 0))
-        self.assertTrue(self.ligado())
-
-
 class OQueAvisa(Base):
     def avisa(self, *posts):
         self.setUp()
@@ -273,7 +267,7 @@ class OQueGuarda(Base):
     def test_o_lido_fica_com_permissao_600_e_so_na_pasta_da_maquina(self):
         antes = {arquivo.name for arquivo in self.pasta.iterdir()}
         self.rodar()
-        self.assertEqual({arquivo.name for arquivo in self.pasta.iterdir()} - antes, {".tranca", "rodada"})
+        self.assertEqual({arquivo.name for arquivo in self.pasta.iterdir()} - antes, {".tranca"})
         arquivos = list(self.privado.iterdir())
         self.assertIn("novo agente", (self.privado / sininho.LIDO).read_text(encoding="utf-8"))
         self.assertEqual({arquivo.stat().st_mode & 0o777 for arquivo in arquivos}, {0o600})

@@ -74,8 +74,8 @@ def _da_pagina_inteira(pedido):
         return True
 
 
-def so_leitura(pagina, permitido, desvios):
-    abertas, origem = [], urljoin(permitido, "/").rstrip("/")
+def _so_leitura(pagina, permitido, desvios):
+    abertas, origem = [], permitido.removesuffix(CAMINHO)
 
     def porteiro(rota, pedido):
         if pedido.is_navigation_request():
@@ -91,15 +91,12 @@ def so_leitura(pagina, permitido, desvios):
     pagina.context.new_cdp_session(pagina).send("Storage.clearDataForOrigin", {"origin": origem, "storageTypes": "service_workers"})
 
 
-def conferir_endereco(pagina, permitido, desvios):
+def _conferir(pagina, permitido, resposta, desvios):
     if any(desvios) or urlsplit(pagina.url)._replace(query="", fragment="").geturl() != permitido:
         raise site.TelaDiferente(OUTRA_PAGINA)
-
-
-def conferir_conta(pagina, resposta, estranhos):
     if not resposta.ok:
         raise site.TelaDiferente(f"o X recusou a página ({resposta.status})")
-    if pagina.locator(estranhos).count():
+    if pagina.locator(ESTRANHOS).count():
         raise site.TelaDiferente("o X mostrou login, captcha ou aviso")
     if site.pede_verificacao(pagina):
         raise site.TelaDiferente(site.PEDIU)
@@ -108,18 +105,13 @@ def conferir_conta(pagina, resposta, estranhos):
         raise site.TelaDiferente(f"a conta aberta não é @{conta.ARROBA}")
 
 
-def _conferir(pagina, permitido, resposta, desvios):
-    conferir_endereco(pagina, permitido, desvios)
-    conferir_conta(pagina, resposta, ESTRANHOS)
-
-
 def ler(base=site.BASE, perfil=site.PERFIL, espera=site.ESPERA_MS):
     from playwright.sync_api import TimeoutError as Demorou
 
     permitido, desvios = base + CAMINHO, []
     with site.janela(perfil, service_workers="block") as pagina:
         pagina.set_default_timeout(espera)
-        so_leitura(pagina, permitido, desvios)
+        _so_leitura(pagina, permitido, desvios)
         try:
             resposta = pagina.goto(permitido)
             pagina.wait_for_selector(f"{site.CONTA}, {ESTRANHOS}", state="attached")
