@@ -206,6 +206,12 @@ class ExtensaoDeAviso(unittest.TestCase):
                          ([1], ["system", "user", "assistant", "toolResult", "user"]))
         self.assertEqual(pedido_que_viu("[mesa] novo na página do dono: pedido sem estado")[0], [3])
 
+    def test_chief_de_frente_le_so_a_sua_caixa_e_o_pedido_do_superior_fura_a_fila(self):
+        frente = dict(conversa="chief-pm", caixa="chief-pm.inbox")
+        mensagem, opcoes = self.entregar("crew-aviso.ts", ["comum", "[superior] R1"], respondidas=-1, **frente)["sent"][0]
+        self.assertEqual((mensagem["content"], opcoes["deliverAs"]), ("[superior] R1", "steer"))
+        self.assertEqual(self.entregar("crew-aviso.ts", ["[mesa] do dono"], conversa="chief-pm")["sent"], [])
+
     def test_queda_na_conferencia(self):
         linha = '[time] aviso automático: [{"worker":"w","kind":"handoff","texto":"antigo"}]'
         interrompido = self.entregar("crew-aviso.ts", [linha], volta="voltei", cenario="crash")

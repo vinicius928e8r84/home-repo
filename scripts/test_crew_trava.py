@@ -124,6 +124,17 @@ class TravaDoChief(unittest.TestCase):
             with self.subTest(nome):
                 self.assertIsNone(saida["feito"])
 
+    def test_so_o_superior_responde_ao_dono(self):
+        responder = "python3 pagina/responder.py m-1 'feito'"
+        frente, = self.bash(responder, conversa="chief-pm")
+        self.assertIn("Só o superior fala com o dono", frente["feito"]["reason"])
+        superior, = self.bash(responder)
+        self.assertIsNone(superior["feito"])
+
+    def test_a_trava_vale_para_o_chief_de_frente(self):
+        espera, = self.bash(ESPERAS["sleep solto"], conversa="chief-conteudo")
+        self.assertTrue(espera["feito"]["block"])
+
     def test_recusa_juntar_pr_por_atalho(self):
         for nome, saida in zip(ATALHOS, self.bash(*ATALHOS.values()), strict=True):
             with self.subTest(nome):
