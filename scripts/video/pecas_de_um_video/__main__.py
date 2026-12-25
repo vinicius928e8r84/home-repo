@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from scripts.video.montar.base import ErroDeMontagem, dizer
-from scripts.video.pecas_de_um_video import escolher, falado, legenda, quadro, render, textos
+from scripts.video.pecas_de_um_video import escolher, falado, legenda, quadro, render, sincronia, textos
 from scripts.video.pecas_de_um_video.falado import ErroDePecas
 
 EXIGIDOS = ("titulo", "resumo", "autor", "licenca", "endereco")
@@ -90,10 +90,11 @@ def cortar(args, dados, janelas):
         render.gravar(args.video, destino, {"janela": (inicio, fim), "caixa": caixa_do_corte, "ass": ass, "kbps": kbps})
         medida, ruins = render.conferir(destino, escolher.REGRAS)
         caixa = render.lugar_da_legenda(ass, fim - inicio)
-        ruins += render.fora_da_area(caixa)
+        parte = sincronia.fala_no_silencio(palavras, sincronia.silencios(args.video, inicio, fim))
+        ruins += render.fora_da_area(caixa) + sincronia.problemas(parte)
         if lugar["fora"]:
             ruins.append(f"rosto cortado em {lugar['fora']} de {lugar['rostos']} segundos medidos")
-        relatorio.append({"corte": c["nome"], **medida, "legenda_px": caixa, "enquadramento": lugar, "problemas": ruins})
+        relatorio.append({"corte": c["nome"], **medida, "legenda_px": caixa, "legenda_no_silencio": parte, "enquadramento": lugar, "problemas": ruins})
         prontos.append((destino, medida["duracao_s"]))
         dizer(f"{c['nome']}: {medida['duracao_s']} s, {medida['mb']} MB, {medida['som_lufs']} LUFS, {lugar['modo']}" + "".join(f"\n  ATENÇÃO: {r}" for r in ruins), flush=True)
     render.folha(prontos, args.saida / "folha.jpg")

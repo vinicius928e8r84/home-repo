@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from scripts.video.montar.exige_numpy import exige_numpy
-from scripts.video.pecas_de_um_video import escolher, falado, quadro, textos
+from scripts.video.pecas_de_um_video import escolher, falado, quadro, sincronia, textos
 
 FICHA = {"titulo": "A long talk", "resumo": "What it is about.", "autor": "NASA", "licenca": "Public domain", "endereco": "https://example.org/a", "link": "https://example.org/a", "idioma": "en", "hashtags": ["space", "nasa"]}
 
@@ -30,6 +30,14 @@ CONVERSA = fala(("Welcome everyone here.", 0.8), *[parte for _ in range(4) for p
 
 def cortes(n=3, **mais):
     return [{"nome": f"corte-{k + 1}", "inicio": 20.0 + 60 * k, "fim": 50.0 + 60 * k, "titulo": f"Idea number {k + 1}", "resumo": "Short and clear.", "hashtags": [], **mais} for k in range(n)]
+
+
+class TestSincronia(unittest.TestCase):
+    def test_mede_a_fala_que_cai_no_silencio(self):
+        palavras = [{"palavra": "a", "inicio": 0.0, "fim": 1.0}, {"palavra": "b", "inicio": 1.0, "fim": 2.0}]
+        self.assertEqual(sincronia.fala_no_silencio(palavras, [(1.5, 4.0)]), 0.25)
+        self.assertEqual(sincronia.problemas(0.0), [])
+        self.assertIn("fora de sincronia", sincronia.problemas(0.25)[0])
 
 
 class TestTranscricao(unittest.TestCase):
