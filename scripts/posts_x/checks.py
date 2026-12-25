@@ -161,7 +161,7 @@ def barrar(pasta, numero, ciente):
 def _cabe(vista, numero, partes, quando):
     estado, agora = vista.estado, vista.agora
     marcados = [p for p in fila.com(estado, "aprovado") if p.get("revisao") != numero]
-    feitas = [fila.momento(r["quando"]) for r in estado["registro"] if r["situacao"] != "nao_saiu"]
+    feitas = [fila.momento(r["quando"]) for r in publicar.Rodada(estado, vista.pasta, agora, {}).saidas()]
     if any(abs(fila.momento(p["quando"]) - quando) < publicar.ESPACO for p in marcados):
         return False
     if quando == agora and any(fila.momento(p["quando"]) <= agora for p in marcados):
