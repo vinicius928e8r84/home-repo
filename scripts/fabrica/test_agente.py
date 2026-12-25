@@ -122,12 +122,14 @@ class Fluxo(unittest.TestCase):
         self.assertIn("GIT_COMMITTER_EMAIL=noreply@github.com", passo)
         self.assertNotIn("Co-authored-by", passo)
 
-    def test_a_pr_do_agente_nasce_com_a_fabrica_rodada_por_dispatch_no_ramo(self):
-        self.assertIn("actions: write", trecho("abrir_pr"))
-        self.assertIn('gh workflow run fabrica.yml --ref "$ramo"', trecho("abrir_pr"))
+    def test_a_pr_do_agente_nasce_com_a_fabrica_rodando_sem_clique(self):
+        passo = trecho("abrir_pr")
+        self.assertIn("actions: write", passo)
+        self.assertIn("--event pull_request --status action_required", passo)
+        self.assertIn('gh api -X POST "repos/$REPO/actions/runs/$id/approve"', passo)
+        self.assertLess(passo.index("gh pr create"), passo.index("/approve"))
         self.assertNotIn("actions: write", trecho("implementar"))
-        self.assertIn("workflow_dispatch:", (RAIZ / "scripts/fabrica/chamada.yml").read_text(encoding="utf-8"))
-        self.assertIn("github.event_name == 'workflow_dispatch' && github.event.repository.default_branch", (RAIZ / ".github/workflows/fabrica.yml").read_text(encoding="utf-8"))
+        self.assertNotIn("workflow run", passo)
 
     def test_o_agente_roda_sem_token_e_a_issue_entra_como_dado(self):
         bloco = FLUXO[FLUXO.index("      - name: Agente\n"):].split("\n      - ")[0]
