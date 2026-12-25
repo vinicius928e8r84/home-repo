@@ -84,7 +84,7 @@ class RegrasQueParamAMontagem(unittest.TestCase):
 class LegendaQueSeLe(unittest.TestCase):
     ANTIGA = {"legenda__piso": 0.8, "legenda__piso_maximo": 0.8, "legenda__tamanho_maximo": 99, "legenda__largura_maxima": 2000, "legenda__largura_max": 1100}
     LARGURA = ANTIGA
-    FRASE = "With automated checks, automated review, lint rules, CI, CD and human review before you press merge."
+    FRASE = "With kitchen timers, weighing scales, oven probes, proofing and glazing before you serve bread."
 
     def _blocos(self, palavras):
         from scripts.video.montar import legenda

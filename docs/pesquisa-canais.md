@@ -8,7 +8,7 @@ python -m scripts.pesquisa.canais --atualizar
 python -m scripts.pesquisa.canais --baixados PASTA [--saida PASTA]
 ```
 
-A pasta de saída padrão é `/home/factory/video-dados/canais-ia/` (fora do git). Cada canal tem a lista (`lista-DATA.json`), o `estudo.json`, as folhas de miniaturas (`folha-melhores.jpg`, `folha-piores.jpg`) e, por vídeo amostrado, `amostras/<id>/analise.json`. `canais.json` guarda os canais estudados; `--atualizar` os lê, baixa as listas de novo e escreve `semana-DATA.md` com os vídeos novos, os que mais ganharam visão, os canais bloqueados na lista e quantas legendas o YouTube bloqueou.
+A pasta de saída padrão é `~/video-dados/canais-ia/` (fora do git). Cada canal tem a lista (`lista-DATA.json`), o `estudo.json`, as folhas de miniaturas (`folha-melhores.jpg`, `folha-piores.jpg`) e, por vídeo amostrado, `amostras/<id>/analise.json`. `canais.json` guarda os canais estudados; `--atualizar` os lê, baixa as listas de novo e escreve `semana-DATA.md` com os vídeos novos, os que mais ganharam visão, os canais bloqueados na lista e quantas legendas o YouTube bloqueou.
 
 `--baixados PASTA` analisa vídeos que já foram baixados em outra máquina (o YouTube bloqueia a VPS), sem falar com o YouTube. A pasta tem uma subpasta por canal com `<id>.vtt` (legenda) e `<id>.mp4`; o resultado vai para `<saida>/<canal>/amostras/<id>/analise.json`. Se `<saida>/<canal>/lista-DATA.json` existir, os títulos vêm dela. Vídeo sem legenda ou sem `.mp4` fica com `erro` no campo correspondente e o comando avisa quais.
 
@@ -36,14 +36,14 @@ A pasta de saída padrão é `/home/factory/video-dados/canais-ia/` (fora do git
 
 ## Rotina semanal
 
-Não há agendamento deste projeto ainda. Rodar `--atualizar` uma vez por semana, à mão; o `semana-DATA.md` é o que o dono lê. Para agendar, `crontab -e` com `nice -n 19 /home/factory/video-venv/bin/python -m scripts.pesquisa.canais --atualizar` (o comando já se envolve em `systemd-run` com teto de 2 GB).
+Não há agendamento deste projeto ainda. Rodar `--atualizar` uma vez por semana, à mão; o `semana-DATA.md` é o que o dono lê. Para agendar, `crontab -e` com `nice -n 19 ~/video-venv/bin/python -m scripts.pesquisa.canais --atualizar` (o comando já se envolve em `systemd-run` com teto de 2 GB).
 
 Dependências da venv: `pip install -r scripts/pesquisa/requirements.txt` (o `ffmpeg` do sistema também).
 
 ## Testes
 
 ```
-/home/factory/video-venv/bin/python -m unittest discover -s scripts/pesquisa -t .
+~/video-venv/bin/python -m unittest discover -s scripts/pesquisa -t .
 ```
 
 Cobrem a estatística, a legenda, a página, os quadros (com um vídeo gerado pelo ffmpeg; pulam sem ffmpeg), as amostras, a linha de comando, os bloqueios do YouTube (respostas gravadas, sem acesso à rede) e a pasta baixada.

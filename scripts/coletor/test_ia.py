@@ -22,7 +22,7 @@ class Classificar(unittest.TestCase):
             "quero ver a prévia antes": "fala",
             "[crew] worker-a terminou": "aviso",
             "Chief do PC: pronto": "agente",
-            "Ordem do Vinicius: rode os testes": "repasse",
+            "Ordem do Dono: rode os testes": "repasse",
             "https://exemplo.com/a https://exemplo.com/b": "anexo",
             "**Modelos do mês**\n- um": "colado",
             '<skill name="x">passos</skill>': "skill",
@@ -36,7 +36,7 @@ class Classificar(unittest.TestCase):
         self.assertEqual(ia.classificar(registro(texto)), ("fala", "faz só a primeira"))
 
     def test_corta_o_recado_emendado_depois_da_fala(self):
-        texto = "o que espera por mim? Ordem do Vinicius: chegaram arquivos"
+        texto = "o que espera por mim? Ordem do Dono: chegaram arquivos"
         self.assertEqual(ia.classificar(registro(texto)), ("fala", "o que espera por mim?"))
 
     def test_primeira_mensagem_do_worker_e_de_agente(self):

@@ -14,7 +14,7 @@ from scripts.test_crew_vigia import VigiaCase
 
 SHA = "c48322ea675c5b02f3ab1cc59467dc8a67de1c9b"
 OUTRO = "b8fa4f887714434d1f0efece1d550bf4e9b0374f"
-PR = "vinicius928e8r84/perpetualminer#1205"
+PR = "dono/perpetualminer#1205"
 
 
 def check(nome, conclusao, execucao=1):
@@ -42,7 +42,7 @@ class Mesclar(unittest.TestCase):
         self.trocar(crew, "tell_chief", lambda _pane, texto: self.avisos.append(texto))
         self.trocar(crew.module("crew_conversa"), "chief_pane", lambda: "w1:p1")
         self.trocar(crew, "time", types.SimpleNamespace(time=lambda: self.agora))
-        self.trocar(crew, "load", lambda _nome: {"PerpetualMiner": {"remote": "https://github.com/vinicius928e8r84/PerpetualMiner.git"}})
+        self.trocar(crew, "load", lambda _nome: {"PerpetualMiner": {"remote": "https://github.com/dono/PerpetualMiner.git"}})
 
     def trocar(self, onde, nome, valor):
         troca = mock.patch.object(onde, nome, valor)
@@ -50,7 +50,7 @@ class Mesclar(unittest.TestCase):
         self.addCleanup(troca.stop)
 
     def gh(self, comando, **_):
-        self.assertEqual((comando[:2], comando[3:6]), (["gh", "pr"], ["1205", "-R", "vinicius928e8r84/perpetualminer"]))
+        self.assertEqual((comando[:2], comando[3:6]), (["gh", "pr"], ["1205", "-R", "dono/perpetualminer"]))
         if self.fora:
             raise subprocess.TimeoutExpired(comando, 60)
         acao = comando[2]

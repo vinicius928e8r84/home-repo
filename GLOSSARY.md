@@ -5,7 +5,7 @@ A língua comum entre o Dono, o Chief e os Workers no Home Repo. Só linguagem: 
 ## Pessoas e agentes
 
 **Dono**:
-A pessoa dona dos repos, o Vinicius. É quem responde as Decisões.
+A pessoa dona dos repos. É quem responde as Decisões.
 _Avoid_: usuário, captain, capitão
 O código ainda usa `usuário` (no `AGENTS.md`); renomear aos poucos.
 

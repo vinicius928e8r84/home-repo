@@ -16,7 +16,7 @@ if TEM_NUMPY or NO_CI:
     from scripts.video.conferir.base import ErroDeConferencia, Relatorio
 
 POTEIRO = {"fonte": "grav_1", "texto": "Potato, Lauren Tan, obviously.", "de": 1730.7, "ate": 1736.0}
-PERGUNTA = {"fonte": "grav_1", "texto": "What the hell is a software factory?", "de": 759.3, "ate": 761.2}
+PERGUNTA = {"fonte": "grav_1", "texto": "What on earth is a sourdough starter?", "de": 759.3, "ate": 761.2}
 
 
 def com_tempos(base, cena=2):
@@ -160,7 +160,7 @@ class MutantesDaFalaSolta(unittest.TestCase):
         self.assertEqual(["ok", "ok"], [i["estado"] for i in self.conferir(todas, self.trechos())])
         faltando = self.conferir(todas[:1], self.trechos())
         self.assertEqual("falha", faltando[0]["estado"])
-        self.assertIn("What the hell is a software factory?", faltando[0]["detalhes"][0])
+        self.assertIn("What on earth is a sourdough starter?", faltando[0]["detalhes"][0])
         self.assertEqual("falha", self.conferir([], self.trechos())[0]["estado"])
         sem_motivo = self.conferir([decisao(POTEIRO), decisao(PERGUNTA, motivo="")], self.trechos())
         self.assertEqual("falha", sem_motivo[0]["estado"])
@@ -183,10 +183,10 @@ class MutantesDaFalaSolta(unittest.TestCase):
     def caso_fica_fora_do_video_pronto(self):
         todas = [decisao(POTEIRO), decisao(PERGUNTA)]
         self.assertEqual([], self.no_video(todas[:1], "Potato Lauren Tan obviously and more"))
-        self.assertEqual([], self.no_video(todas[1:], "what the hell is a chrome factory"))
+        self.assertEqual([], self.no_video(todas[1:], "what on earth is a chrome starter"))
         sem_pergunta = self.no_video(todas[1:], "nothing else here to hear")
         self.assertEqual(1, len(sem_pergunta))
-        self.assertIn("What the hell", sem_pergunta[0])
+        self.assertIn("What on earth", sem_pergunta[0])
         self.assertEqual(1, len(self.no_video(todas[:1], "")))
         self.assertEqual(1, len(solta.fica_fora_do_video([(todas[0], [])], 0.3)))
         so_sai = [decisao(POTEIRO, decisao="sai", quem="dono", motivo="ele mandou tirar")]

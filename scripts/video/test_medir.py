@@ -35,7 +35,7 @@ def com_prosodia(palavras):
     return palavras
 
 
-TEXTO = "Take one. but first but first I want to show something real"
+TEXTO = "Take one. but first but first I want to taste something real"
 
 
 def rodar(arquivos, opcoes=None, falar=None, anexar=None):
@@ -116,7 +116,7 @@ class Enfase(unittest.TestCase):
         self.assertEqual(medidas["erro"]["enfase_pct"], medir.SEM_VIZINHAS)
 
 
-ROTEIRO = "Take one. but first but first I want to show the callers of this lib"
+ROTEIRO = "Take one. but first but first I want to taste the bakers of this tub"
 
 
 def dizer(texto):
@@ -138,12 +138,12 @@ class TermosETrocas(unittest.TestCase):
         self.assertNotIn("trocas", medidas["erro"])
 
     def test_com_roteiro_e_termos_mede_a_troca_e_o_termo(self):
-        falado = "Take one. but first but first I want to show the colors of this lip"
-        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers", "lib"))
+        falado = "Take one. but first but first I want to taste the bikers of this tup"
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("bakers", "tub"))
         medidas = rodar(["a.mp4"], opcoes, falar=dizer(falado))["medidas"]
-        self.assertEqual(medidas["termos"], {"callers": "colors", "lib": "lip"})
-        self.assertEqual(medidas["trocas"]["vogal"], [{"roteiro": "callers", "dito": "colors"}])
-        self.assertEqual(medidas["trocas"]["consoante_final"], [{"roteiro": "lib", "dito": "lip"}])
+        self.assertEqual(medidas["termos"], {"bakers": "bikers", "tub": "tup"})
+        self.assertEqual(medidas["trocas"]["vogal"], [{"roteiro": "bakers", "dito": "bikers"}])
+        self.assertEqual(medidas["trocas"]["consoante_final"], [{"roteiro": "tub", "dito": "tup"}])
         self.assertEqual(medidas["trocas"]["por_mil"], 153.8)
         self.assertFalse({"termos", "trocas"} & set(medidas["erro"]))
 
@@ -155,22 +155,22 @@ class TermosETrocas(unittest.TestCase):
         self.assertIsNotNone(medidas["trocas"])
 
     def test_cada_arquivo_traz_as_proprias_trocas(self):
-        textos = iter([ROTEIRO, "Take one. but first but first I want to show the colors of this lib"])
-        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers",))
+        textos = iter([ROTEIRO, "Take one. but first but first I want to taste the bikers of this tub"])
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("bakers",))
         resultado = rodar(["a.mp4", "b.mp4"], opcoes, falar=lambda m, w, d: falas(next(textos)))
         self.assertEqual([a["medidas"]["trocas"]["n"] for a in resultado["arquivos"]], [0, 1])
 
     def test_duas_tomadas_iguais_dao_as_mesmas_trocas_por_mil_de_uma(self):
-        falado = "Take one. but first but first I want to show the colors of this lip"
-        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers",))
+        falado = "Take one. but first but first I want to taste the bikers of this tup"
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("bakers",))
         uma = rodar(["a.mp4"], opcoes, falar=dizer(falado))["medidas"]
         duas = rodar(["a.mp4", "b.mp4"], opcoes, falar=dizer(falado))["medidas"]
         self.assertEqual(duas["trocas"]["por_mil"], uma["trocas"]["por_mil"])
         self.assertEqual((uma["trocas"]["n"], duas["trocas"]["n"]), (2, 4))
-        self.assertEqual(duas["termos"], {"callers": "colors"})
+        self.assertEqual(duas["termos"], {"bakers": "bikers"})
 
     def test_medidas_com_termos_e_trocas_passam_no_registro(self):
-        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("callers",))
+        opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("bakers",))
         medidas = rodar(["a.mp4"], opcoes)["medidas"]
         linha = {
             "quando": "2026-12-12T20:31:07-03:00", "serie": "sf", "parte": 2, "etapa": "takes", "tipo": "candidata",
@@ -181,7 +181,7 @@ class TermosETrocas(unittest.TestCase):
 
 MAPA = (
     {
-        "frase": "I want to show something real.", "forte": ["real"], "blocos": ["I want to show", "something real."],
+        "frase": "I want to taste something real.", "forte": ["real"], "blocos": ["I want to taste", "something real."],
         "entonacao": "desce", "intencao": "segura",
     },
 )
@@ -207,7 +207,7 @@ class Prosodia(unittest.TestCase):
         self.assertEqual(medidas["contorno_pct"], 100)
         self.assertEqual(sum(medidas["prosodia"].values()), 1)
         self.assertNotIn("enfase_pct", medidas["erro"])
-        self.assertEqual(resultado["arquivos"][0]["frases"][0]["frase"], "I want to show something real.")
+        self.assertEqual(resultado["arquivos"][0]["frases"][0]["frase"], "I want to taste something real.")
 
     def test_fortes_da_linha_de_comando_ganham_do_mapa(self):
         opcoes = medir.Opcoes(prosodia=MAPA, fortes=("never",))
@@ -215,7 +215,7 @@ class Prosodia(unittest.TestCase):
         self.assertEqual(medidas["erro"]["enfase_pct"], medir.SEM_VIZINHAS)
 
     def test_frase_do_mapa_que_nao_foi_dita_deixa_tudo_nulo_com_o_motivo(self):
-        outra = ({**MAPA[0], "frase": "Delete it and the callers call the next one."},)
+        outra = ({**MAPA[0], "frase": "Bake it and the bakers call the next one."},)
         medidas = rodar(["a.mp4"], medir.Opcoes(prosodia=outra), anexar=com_real_forte)["medidas"]
         self.assertIsNone(medidas["prosodia"])
         self.assertEqual(medidas["erro"]["prosodia"], prosodia.SEM_FRASE)
@@ -245,7 +245,7 @@ class Prosodia(unittest.TestCase):
 
 class EntradaSemFrases(unittest.TestCase):
     def test_medidas_de_aceita_a_entrada_so_com_palavras_como_a_das_folhas(self):
-        entrada = {"palavras": falas("Take one. I want to show it"), "erro_acustico": None}
+        entrada = {"palavras": falas("Take one. I want to taste it"), "erro_acustico": None}
         medidas = medir.medidas_de([entrada], medir.Opcoes(roteiro="Take one."))
         self.assertIsNotNone(medidas["ppm"])
         self.assertIsNone(medidas["prosodia"])
@@ -275,11 +275,11 @@ class Saida(unittest.TestCase):
 
     @unittest.skipIf(numpy is None, "falta o numpy (pip install -r scripts/video/requirements.txt)")
     def test_saida_da_prosodia_com_forte_do_numpy_grava(self):
-        palavras = com_prosodia(falas("See the callers in the file now"))
+        palavras = com_prosodia(falas("See the bakers in the file now"))
         for p in palavras:
             p.update({k: numpy.float64(v) for k, v in p.items() if isinstance(v, float)})
         palavras[2].update(tom_max_hz=numpy.float64(200.0), energia_max_db=numpy.float64(70.0), duracao_s=numpy.float64(0.9))
-        mapa = ({"frase": "See the callers in the file now", "forte": ["callers"], "blocos": ["See the callers", "in the file now"], "entonacao": "desce"},)
+        mapa = ({"frase": "See the bakers in the file now", "forte": ["bakers"], "blocos": ["See the bakers", "in the file now"], "entonacao": "desce"},)
         entrada = {"arquivo": "a.mp4", "palavras": palavras, "erro_acustico": None, "segundos": {e: 0.0 for e in medir.ETAPAS}}
         entrada["frases"] = medir.prosodia.avaliar(palavras, list(mapa))
         with tempfile.TemporaryDirectory() as tmp:
