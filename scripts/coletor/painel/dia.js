@@ -10,7 +10,7 @@
     const { ok, frase } = await fetch("/coletor/dia/acao", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ acao: botao.dataset.acao, id: botao.dataset.id }),
+      body: JSON.stringify({ acao: botao.dataset.acao, id: botao.dataset.id, texto: item.querySelector("textarea")?.value }),
     })
       .then(async (resposta) => ({ ok: resposta.ok, frase: (await resposta.json()).frase }))
       .catch(() => ({ ok: false, frase: "Não consegui guardar agora. Tente de novo." }));

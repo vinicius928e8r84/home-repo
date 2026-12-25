@@ -14,6 +14,7 @@ RESPOSTAS = Path("~/home-repo/state/crew/_mesa/respostas-do-dono.jsonl").expandu
 ESTADO = Path(
     "~/video-dados/mapa-conteudo/painel-coletor/estado/estado.json"
 ).expanduser()
+ZAP = Path("~/video-dados/mapa-conteudo/whatsapp-web").expanduser()
 FORTALEZA = ZoneInfo("America/Fortaleza")
 PARADO = timedelta(hours=1)
 SENSIVEL = re.compile(
@@ -25,6 +26,15 @@ CONTA = (
     "print(json.dumps([q['pergunta'] for q in dados.perguntas() "
     "if q['id'] not in feitas and not casar.caiu(q, fora_da_pagina)]))"
 )
+CONTA_ZAP = """
+import json, painel
+linhas = painel.linhas(painel.W / "diario-ultimo.txt")
+ultimo = {l.split()[1]: l.split(" RESULTADO ", 1)[1].split()[0] for l in linhas if " RESULTADO " in l and l[0].isdigit()}
+certas = [conversa for conversa, resultado in ultimo.items() if resultado == "ok"]
+pedaco = sum(bool(painel.so_parte(conversa)) for conversa in certas)
+curtas = sum(resultado in ("Curta", "Parcial", "Buraco") for resultado in ultimo.values())
+print(json.dumps({"inteiras": len(certas) - pedaco, "parte": pedaco + curtas, "tentadas": len(ultimo)}))
+"""
 PREFIXO = re.compile(r"^\w+(\([^)]*\))?!?:\s*")
 
 
@@ -97,25 +107,40 @@ def _fonte(item):
     return {"nome": item["nome"], "veio": int(veio), "de": 1, "nota": nota}
 
 
-def _whatsapp(conversas):
-    veio = sum(_entrou(item) for item in conversas)
-    falta = len(conversas) - veio
-    nota = (
-        f"{falta} ainda não entr{'ou' if falta == 1 else 'aram'} hoje"
-        if falta
-        else "todas entraram"
-    )
-    return {"nome": "WhatsApp", "veio": veio, "de": len(conversas), "nota": nota}
+def _whatsapp(zap, de):
+    if zap is None:
+        return {"nome": "WhatsApp", "veio": 0, "de": de, "nota": "não consegui contar"}
+    falta = de - zap["inteiras"] - zap["parte"]
+    nota = f"inteiras hoje; {zap['parte']} só em parte; {falta} não entraram ({de - zap['tentadas']} ainda sem tentativa)"
+    return {"nome": "WhatsApp", "veio": zap["inteiras"], "de": de, "nota": nota}
 
 
-def rodape(estado, agora):
+def rodape(estado, agora, zap):
     if not estado or agora - datetime.fromisoformat(estado["atualizado"]) > PARADO:
         return [
             {"nome": "Coletor", "veio": 0, "de": 1, "nota": "sem leitura do painel"}
         ]
     return [_fonte(item) for item in estado["fontes"]] + [
-        _whatsapp(estado["conversas"])
+        _whatsapp(zap, len(estado["conversas"]))
     ]
+
+
+def contar_whatsapp(dia):
+    log = ZAP / "diario-ultimo.txt"
+    try:
+        if datetime.fromtimestamp(log.stat().st_mtime, FORTALEZA).date() != dia:
+            return {"inteiras": 0, "parte": 0, "tentadas": 0}
+        saida = subprocess.run(
+            ["python3", "-B", "-c", CONTA_ZAP],
+            cwd=ZAP,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        )
+        return json.loads(saida.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def gravar(pasta, dia, chaves):
@@ -195,7 +220,7 @@ def montar(dia, agora):
         "atualizado": agora.astimezone(FORTALEZA).isoformat(timespec="seconds"),
         "resumo": _resumo(dia),
         "projetos": projetos(mescladas(dia), _ler(PASTA / "frases.json", {})),
-        "rodape": rodape(_ler(ESTADO, None), agora),
+        "rodape": rodape(_ler(ESTADO, None), agora, contar_whatsapp(dia)),
     }
 
 

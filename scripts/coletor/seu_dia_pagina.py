@@ -1,13 +1,18 @@
 import fcntl
 import json
+import os
 import re
 import subprocess
-from datetime import date
+from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 PASTA = Path("~/video-dados/persona/seu-dia").expanduser()
+PAGINA = Path("~/video-dados/links-do-dono/pagina").expanduser()
+AVISO = "import sys, conversa; conversa.por_na_caixa(sys.argv[1])"
+VELHA = timedelta(minutes=3)
+RESPOSTAS = {"vir": "Pode vir todo dia assim", "mudar": "Quero mudar algo"}
 VOZ = Path("~/worktrees/home-repo-voz-rotina").expanduser()
 FORTALEZA = ZoneInfo("America/Fortaleza")
 SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
@@ -107,7 +112,7 @@ def _ideia(ideia):
     )
     return (
         f'<p class="texto" lang="en">{escape(ideia["en"])}</p>'
-        f'<p class="texto">{escape(ideia["pt"])}</p>{origem}'
+        f'<p class="rotulo">Em português</p><p class="texto pt">{escape(ideia["pt"])}</p>{origem}'
         f"{_escolha(ideia, 'nova', (('guardar', 'Guardar para depois'), ('descartar', 'Descartar')))}"
     )
 
@@ -135,6 +140,19 @@ def _rodape(fontes):
     return f'<footer><h2>De onde veio</h2>{_lista(linhas)}<p><a href="/coletor">Ver o painel do coletor</a></p></footer>'
 
 
+def _decide(dia):
+    ident = dia.isoformat()
+    toques = "".join(
+        f'<button type="button" data-acao="{acao}" data-id="{ident}">{rotulo}</button>'
+        for acao, rotulo in RESPOSTAS.items()
+    )
+    return (
+        "<h2>O que você decide</h2><ul><li><p>É isto que você quer receber todo dia? Nada é ligado sem o seu toque.</p>"
+        '<label>O que mudar<textarea rows="3" maxlength="2000"></textarea></label>'
+        f'<div class="botoes">{toques}</div><p class="nota" role="status"></p></li></ul>'
+    )
+
+
 def _corpo(dados, hoje):
     if dados is None:
         return '<h1>Seu dia</h1><p class="alerta">A página ainda não foi montada.</p>'
@@ -147,17 +165,43 @@ def _corpo(dados, hoje):
     ate = f'<p class="nota">Atualizada às {escape(dados["atualizado"][11:16])} (Fortaleza).</p>'
     return (
         f"<h1>Seu dia: {SEMANA[dia.weekday()]}, {dia:%d/%m}</h1>{aviso}{ate}"
-        f"{_resumo(dados['resumo'])}{_projetos(dados['projetos'])}{_voz(dados)}{_rodape(dados['rodape'])}"
+        f"{_resumo(dados['resumo'])}{_projetos(dados['projetos'])}{_voz(dados)}{_rodape(dados['rodape'])}{_decide(dia)}"
     )
 
 
-def responder(pasta, agora):
+def _atualizar(pasta, agora, rodar):
+    dados = _ler(pasta)
+    if not dados or dados["dia"] != agora.astimezone(FORTALEZA).date().isoformat():
+        return dados, ""
+    if agora - datetime.fromisoformat(dados["atualizado"]) <= VELHA:
+        return dados, ""
+    try:
+        feito = rodar(
+            ["python3", "-B", "-m", "scripts.coletor.seu_dia"],
+            cwd=Path(__file__).parents[2],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        falhou = feito.returncode != 0
+    except (OSError, subprocess.TimeoutExpired):
+        falhou = True
+    aviso = (
+        '<p class="alerta">Não consegui atualizar agora. Veja a hora abaixo.</p>'
+        if falhou
+        else ""
+    )
+    return _ler(pasta), aviso
+
+
+def responder(pasta, agora, rodar=subprocess.run):
+    dados, aviso = _atualizar(pasta, agora, rodar)
     html = (
         '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<title>Seu dia</title><link rel="stylesheet" href="/coletor/dia.css">'
         '<script src="/coletor/dia.js" defer></script></head><body>'
-        f'<p><a href="/">Voltar</a></p>{_corpo(_ler(pasta), agora.astimezone(FORTALEZA).date())}</body></html>'
+        f'<p><a href="/">Voltar</a></p>{aviso}{_corpo(dados, agora.astimezone(FORTALEZA).date())}</body></html>'
     )
     return 200, "text/html; charset=utf-8", html.encode()
 
@@ -193,13 +237,59 @@ def _rodar_voz(rodar, acao, ident):
     return _frase(409, linhas[-1] if linhas else "Não consegui guardar agora.")
 
 
+def _veredito(rodar, pedido, pasta):
+    acao, dia = pedido["acao"], pedido["id"]
+    texto = " ".join(str(pedido.get("texto") or "").split())[:2000]
+    if acao == "mudar" and not texto:
+        return _frase(400, "Escreva o que mudar.")
+    linha = json.dumps(
+        {"dia": dia, "acao": acao, "texto": texto if acao == "mudar" else ""},
+        ensure_ascii=False,
+    )
+    arquivo = pasta / "veredito.jsonl"
+    if arquivo.exists() and linha in arquivo.read_text(encoding="utf-8").splitlines():
+        return _frase(200, "Já estava feito.")
+    detalhe = f": {texto}" if acao == "mudar" else ""
+    aviso = f"[mesa] o dono respondeu no «Seu dia» de {dia}: {RESPOSTAS[acao]}{detalhe}"
+    try:
+        falhou = (
+            rodar(
+                ["python3", "-B", "-c", AVISO, aviso],
+                cwd=PAGINA,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            ).returncode
+            != 0
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        falhou = True
+    if falhou:
+        return _frase(409, "Não consegui avisar. Toque de novo.")
+    with open(
+        arquivo, "a", encoding="utf-8", opener=lambda c, m: os.open(c, m, 0o600)
+    ) as saida:
+        saida.write(linha + "\n")
+    return _frase(200, "Recebido.")
+
+
+def _valido(acao, ident):
+    return (
+        (acao in FEITO or acao in RESPOSTAS)
+        and isinstance(ident, str)
+        and bool(IDENT.fullmatch(ident))
+    )
+
+
 def agir(pedido, rodar=subprocess.run, pasta=PASTA):
     acao, ident = pedido.get("acao"), pedido.get("id")
-    if acao not in FEITO or not isinstance(ident, str) or not IDENT.fullmatch(ident):
+    if not _valido(acao, ident):
         return _frase(400, "Pedido inválido.")
     pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
     with open(pasta / ".toque", "w", encoding="utf-8") as tranca:
         fcntl.flock(tranca, fcntl.LOCK_EX)
+        if acao in RESPOSTAS:
+            return _veredito(rodar, pedido, pasta)
         if _ja_feito(pasta, acao, ident):
             return _frase(200, "Já estava feito.")
         return _rodar_voz(rodar, acao, ident)

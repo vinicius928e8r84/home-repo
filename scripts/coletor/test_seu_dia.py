@@ -129,11 +129,12 @@ class Rodape(unittest.TestCase):
                 item("X", "vermelho", "ontem às 06:00"),
             ],
             "conversas": [
-                item("bia", "verde", "hoje às 06:00"),
                 item("caio", "amarelo", "ainda não rodou"),
-            ],
+            ]
+            * 32,
         }
-        rodape = seu_dia.rodape(estado, AGORA, {"inteiras": 1, "parte": 2})
+        zap = {"inteiras": 1, "parte": 3, "tentadas": 7}
+        rodape = seu_dia.rodape(estado, AGORA, zap)
         self.assertEqual(
             rodape,
             [
@@ -142,8 +143,8 @@ class Rodape(unittest.TestCase):
                 {
                     "nome": "WhatsApp",
                     "veio": 1,
-                    "de": 2,
-                    "nota": "1 ainda não entrou hoje",
+                    "de": 32,
+                    "nota": "inteiras hoje; 3 só em parte; 28 não entraram (25 ainda sem tentativa)",
                 },
             ],
         )
@@ -168,7 +169,7 @@ class Rodape(unittest.TestCase):
         }
         for estado in (None, velho):
             self.assertEqual(
-                seu_dia.rodape(estado, AGORA),
+                seu_dia.rodape(estado, AGORA, None),
                 [
                     {
                         "nome": "Coletor",
