@@ -7,6 +7,8 @@ from typing import NamedTuple
 from scripts.video.publicar.api import ErroDeEnvio
 
 NAO_LISTADO = "unlisted"
+PRIVADO = "private"
+DO_LONGO = ("miniatura", "legenda")
 TEXTOS = ("video", "titulo", "descricao", "miniatura", "legenda", "canal", "privacidade")
 CAMPOS = {*TEXTOS, "duracao_s", "para_criancas"}
 CAPITULO = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2}) (\S.*)$", re.M)
@@ -23,12 +25,18 @@ CAPITULO_MINIMO_S = 10
 class Pacote(NamedTuple):
     pasta: Path
     dados: dict
+    rascunho: bool = False
+    privado: bool = False
 
     def arquivo(self, campo):
         return self.pasta / self.dados[campo]
 
     def descricao(self):
         return self.arquivo("descricao").read_text(encoding="utf-8").strip()
+
+
+def privacidade(pacote):
+    return PRIVADO if getattr(pacote, "privado", False) else NAO_LISTADO
 
 
 def sha256(caminho):
@@ -45,15 +53,15 @@ def tipo_da_imagem(caminho):
     return next((tipo for marca, tipo in IMAGENS.items() if inicio.startswith(marca)), None)
 
 
-def ler(caminho):
+def ler(caminho, aceita_curto=False):
     caminho = Path(caminho).resolve()
     try:
         dados = json.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, ValueError) as erro:
         raise ErroDeEnvio(f"não consegui ler o pacote {caminho}") from erro
-    if not isinstance(dados, dict) or set(dados) != CAMPOS:
+    if not isinstance(dados, dict) or set(dados) not in ((CAMPOS, CAMPOS - set(DO_LONGO)) if aceita_curto else (CAMPOS,)):
         raise ErroDeEnvio(f"o pacote precisa ter exatamente: {', '.join(sorted(CAMPOS))}")
-    errados = [c for c in TEXTOS if not isinstance(dados[c], str) or not dados[c].strip()]
+    errados = [c for c in TEXTOS if c in dados and (not isinstance(dados[c], str) or not dados[c].strip())]
     if errados:
         raise ErroDeEnvio(f"texto obrigatório no pacote: {', '.join(errados)}")
     if isinstance(dados["duracao_s"], bool) or not isinstance(dados["duracao_s"], (int, float)) or dados["duracao_s"] <= 0:
@@ -61,10 +69,10 @@ def ler(caminho):
     return Pacote(caminho.parent, dados)
 
 
-def problemas_das_travas(dados):
+def problemas_das_travas(dados, pedida=NAO_LISTADO):
     achados = []
-    if dados["privacidade"] != NAO_LISTADO:
-        achados.append(f"privacidade {dados['privacidade']!r}: este comando só envia como {NAO_LISTADO!r}; tornar público é do dono")
+    if dados["privacidade"] != pedida:
+        achados.append(f"privacidade {dados['privacidade']!r}: este comando só envia como {pedida!r}; tornar público é do dono")
     if dados["para_criancas"] is not False:
         achados.append("para_criancas precisa estar declarado como false")
     return achados
@@ -131,27 +139,35 @@ def problemas_da_miniatura(caminho, sondar):
     return [] if largura >= 1280 and largura * 9 == altura * 16 else [f"miniatura {largura}x{altura}, pedido 16:9 com 1280 ou mais de largura"]
 
 
+def problemas_da_duracao(sonda, duracao):
+    medida = float(sonda["format"]["duration"])
+    return [] if abs(medida - duracao) <= FOLGA_DA_DURACAO_S else [f"o vídeo tem {medida:.1f} s, esperado {duracao:.1f} s"]
+
+
 def problemas_do_video(caminho, duracao, sondar):
     from scripts.video.conferir import compressao
     sonda = sondar(caminho)
-    medida = float(sonda["format"]["duration"])
-    achados = [] if abs(medida - duracao) <= FOLGA_DA_DURACAO_S else [f"o vídeo tem {medida:.1f} s, esperado {duracao:.1f} s"]
-    return achados + compressao.problemas_da_imagem(sonda) + compressao.problemas_do_x264(caminho) + compressao.problemas_do_som(sonda, caminho)
+    return problemas_da_duracao(sonda, duracao) + compressao.problemas_da_imagem(sonda) + compressao.problemas_do_x264(caminho) + compressao.problemas_do_som(sonda, caminho)
+
+
+def problemas_do_longo(pacote, duracao, sondar):
+    tempos = falas(pacote.arquivo("legenda").read_text(encoding="utf-8"))
+    achados = problemas_da_legenda(tempos, duracao) + problemas_dos_capitulos(capitulos(pacote.descricao()), tempos, duracao)
+    return achados + problemas_da_miniatura(pacote.arquivo("miniatura"), sondar)
 
 
 def problemas(pacote):
     from scripts.video.conferir.base import ErroDeConferencia, sondar
-    achados = problemas_das_travas(pacote.dados)
-    ausentes = [c for c in ("video", "descricao", "miniatura", "legenda") if not pacote.arquivo(c).is_file()]
+    achados = problemas_das_travas(pacote.dados, privacidade(pacote))
+    ausentes = [c for c in ("video", "descricao", *DO_LONGO) if c in pacote.dados and not pacote.arquivo(c).is_file()]
     if ausentes:
         return achados + [f"{c}: o arquivo {pacote.arquivo(c)} não existe" for c in ausentes]
     duracao = float(pacote.dados["duracao_s"])
     try:
-        tempos = falas(pacote.arquivo("legenda").read_text(encoding="utf-8"))
         achados += problemas_dos_textos(pacote)
-        achados += problemas_da_legenda(tempos, duracao) + problemas_dos_capitulos(capitulos(pacote.descricao()), tempos, duracao)
-        achados += problemas_da_miniatura(pacote.arquivo("miniatura"), sondar)
-        achados += problemas_do_video(pacote.arquivo("video"), duracao, sondar)
+        achados += problemas_do_longo(pacote, duracao, sondar) if "legenda" in pacote.dados else []
+        video = pacote.arquivo("video")
+        achados += problemas_da_duracao(sondar(video), duracao) if pacote.rascunho else problemas_do_video(video, duracao, sondar)
     except (ErroDeConferencia, UnicodeDecodeError) as erro:
         achados.append(str(erro))
     return achados
