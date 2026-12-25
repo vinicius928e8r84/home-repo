@@ -53,6 +53,12 @@ function dentroDeAspas(e: Estado, texto: string, i: number): number {
   return i;
 }
 
+function caractere(e: Estado, c: string) {
+  if (/[;&|\n`()]/.test(c)) encerra(e);
+  else if (/\s/.test(c)) fecha(e);
+  else { e.palavra += c; e.tem = true; }
+}
+
 function foraDeAspas(e: Estado, texto: string, i: number): number {
   const c = texto[i];
   if (c === "$" && texto[i + 1] === "(") {
@@ -61,9 +67,7 @@ function foraDeAspas(e: Estado, texto: string, i: number): number {
   }
   if (c === "'" || c === '"') { e.aspa = c; e.tem = true; return i; }
   if (c === "\\" && i + 1 < texto.length) { e.palavra += texto[i + 1]; e.tem = true; return i + 1; }
-  if (/[;&|\n`()]/.test(c)) encerra(e);
-  else if (/\s/.test(c)) fecha(e);
-  else { e.palavra += c; e.tem = true; }
+  caractere(e, c);
   return i;
 }
 
@@ -97,12 +101,18 @@ function semFlags(palavras: string[]): string[] {
   return sobra;
 }
 
+function metodoNaPalavra(palavras: string[], i: number): string | null {
+  const p = palavras[i];
+  const colado = p.match(/^-[A-Za-z]*X(.+)$/) ?? p.match(/^--(?:method|request)=(.+)$/);
+  if (colado) return colado[1].toUpperCase();
+  if (/^-[A-Za-z]*X$/.test(p) || p === "--method" || p === "--request") return (palavras[i + 1] ?? "").toUpperCase();
+  return null;
+}
+
 function metodoDe(palavras: string[], escrita: RegExp): string {
   for (let i = 0; i < palavras.length; i++) {
-    const p = palavras[i];
-    const colado = p.match(/^-[A-Za-z]*X(.+)$/) ?? p.match(/^--(?:method|request)=(.+)$/);
-    if (colado) return colado[1].toUpperCase();
-    if (/^-[A-Za-z]*X$/.test(p) || p === "--method" || p === "--request") return (palavras[i + 1] ?? "").toUpperCase();
+    const achado = metodoNaPalavra(palavras, i);
+    if (achado !== null) return achado;
   }
   return palavras.some((p) => escrita.test(p)) ? "POST" : "GET";
 }
@@ -120,16 +130,22 @@ function pelaApi(caminho: string, metodo: string): string | null {
   return null;
 }
 
+function julgaWorkflowRun(palavras: string[], nomeBruto: string): string | null {
+  const nome = limpo(nomeBruto);
+  if (!palavras.some((p) => p === "--help" || p === "-h") && (!nome || /fabrica|agente|^\d+$/.test(nome))) return "disparar o workflow da fábrica";
+  return null;
+}
+
+function julgaGraphql(palavras: string[]): string | null {
+  return /mutation\s*\{?\s*(?:\w+:\s*)?(?:approveDeployments|createEnvironment|deleteEnvironment|createDeployment|createDeploymentStatus)/i.test(palavras.join(" ")) ? "mudar ambiente ou aprovar deployment pelo GraphQL" : null;
+}
+
 function julgaGh(palavras: string[]): string | null {
   const alvos = semFlags(palavras.slice(1));
-  if (alvos[0] === "workflow" && alvos[1] === "run") {
-    const nome = limpo(alvos[2] ?? "");
-    if (!palavras.some((p) => p === "--help" || p === "-h") && (!nome || /fabrica|agente|^\d+$/.test(nome))) return "disparar o workflow da fábrica";
-    return null;
-  }
+  if (alvos[0] === "workflow" && alvos[1] === "run") return julgaWorkflowRun(palavras, alvos[2] ?? "");
   if (alvos[0] !== "api") return null;
   const caminho = caminhoDe(alvos[1] ?? "");
-  if (caminho === "graphql") return /mutation\s*\{?\s*(?:\w+:\s*)?(?:approveDeployments|createEnvironment|deleteEnvironment|createDeployment|createDeploymentStatus)/i.test(palavras.join(" ")) ? "mudar ambiente ou aprovar deployment pelo GraphQL" : null;
+  if (caminho === "graphql") return julgaGraphql(palavras);
   return pelaApi(caminho, metodoDe(palavras, ESCRITA_GH));
 }
 
@@ -142,19 +158,24 @@ function julgaCurl(palavras: string[]): string | null {
   return null;
 }
 
+function dentroDoEmbrulho(palavras: string[], nome: string | undefined): string | null {
+  if ((nome === "bash" || nome === "sh") && palavras.some((p) => /^-\w*c$/.test(p))) {
+    return motivoDaAprovacao(palavras[palavras.findIndex((p) => /^-\w*c$/.test(p)) + 1] ?? "");
+  }
+  if (nome === "eval") return motivoDaAprovacao(palavras.slice(1).join(" "));
+  return null;
+}
+
+function doPrograma(palavras: string[], nome: string | undefined): string | null {
+  if (nome === "gh") return julgaGh(palavras);
+  return nome === "curl" ? julgaCurl(palavras) : null;
+}
+
 export function motivoDaAprovacao(comando: string): string | null {
   for (const bruto of partir(comando)) {
     const palavras = programa(bruto);
     const nome = (palavras[0] ?? "").split("/").pop();
-    if ((nome === "bash" || nome === "sh") && palavras.some((p) => /^-\w*c$/.test(p))) {
-      const motivo = motivoDaAprovacao(palavras[palavras.findIndex((p) => /^-\w*c$/.test(p)) + 1] ?? "");
-      if (motivo) return motivo;
-    }
-    if (nome === "eval") {
-      const dentro = motivoDaAprovacao(palavras.slice(1).join(" "));
-      if (dentro) return dentro;
-    }
-    const motivo = nome === "gh" ? julgaGh(palavras) : nome === "curl" ? julgaCurl(palavras) : null;
+    const motivo = dentroDoEmbrulho(palavras, nome) ?? doPrograma(palavras, nome);
     if (motivo) return motivo;
   }
   return null;
