@@ -17,10 +17,10 @@ class ComRaiz(unittest.TestCase):
         self.fora.mkdir()
         (self.raiz / "partes").mkdir(parents=True)
 
-    def parte(self, saida="finais/p1.mp4"):
+    def parte(self, saida="finais/p1.mp4", **mais):
         arq = self.raiz / "partes" / "p1.json"
         trecho = {"arquivo": "/gravacoes/g.mp4", "inicio": 0, "fim": 1, "cena": 1}
-        arq.write_text(json.dumps({"saida": saida, "cenas": {"1": {}}, "trechos": [trecho]}), encoding="utf-8")
+        arq.write_text(json.dumps({"saida": saida, "cenas": {"1": {}}, "trechos": [trecho], **mais}), encoding="utf-8")
         return Parte(arq, self.raiz)
 
     def ligar(self, nome, alvo):
@@ -64,6 +64,13 @@ class LinkParaFora(ComRaiz):
         self.ligar(str(P.fontes["g"].pasta.relative_to(self.raiz)), self.fora)
         dentro_da_raiz.conferir(P, "tudo")
         self.recusa("trabalho/fontes/g", "preparar")
+
+    def test_a_gravacao_que_so_esta_no_campo_gravacoes_tambem_importa_para_o_preparar(self):
+        (self.fora / "h.mp4").touch()
+        self.ligar("trabalho/fontes/h", self.fora)
+        gravacoes = [str(self.fora / "*.mp4")]
+        dentro_da_raiz.conferir(self.parte(gravacoes=gravacoes), "tudo")
+        self.recusa("trabalho/fontes/h", "preparar", gravacoes=gravacoes)
 
     def test_o_comando_para_antes_de_gravar_qualquer_coisa(self):
         self.ligar("folhas", self.fora)
