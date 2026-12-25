@@ -112,7 +112,7 @@ function frase(n) {
   const cheia = n > 1 ? `${n} vazios` : '1 vazio';
   const historia = `<button class="historia-abre ${suspeitos ? 'ruim' : ''}" data-a="historia">Já saiu${suspeitos ? ` (${suspeitos}!)` : ''}</button>`;
   const parar = parado() ? '' : `<button class="para" data-a="parar" ${S.semRede ? 'disabled' : ''}>Parar</button>`;
-  return `<p class="frase">${fraseDeHoje()} <span>${n ? cheia : 'semana cheia'}</span>${historia}${parar}</p>`;
+  return `<div class="frase">${fraseDeHoje()} <span>${n ? cheia : 'semana cheia'}</span><div class="direita">${historia}${parar}</div></div>`;
 }
 function desenhar() {
   const p = atual();
