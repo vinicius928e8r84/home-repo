@@ -175,6 +175,17 @@ def devolver(tarefa, motivo):
     anotar_tarefa(tarefa["tarefa"], dict(novo, motivo=motivo))
 
 
+def falha_ao_abrir(worker, desde):
+    pasta = os.environ.get("CREW_STATE_DIR") or os.path.join(os.path.dirname(os.path.dirname(base.CREW)), "state", "crew")
+    try:
+        with open(os.path.join(pasta, "events.jsonl"), encoding="utf-8") as f:
+            eventos = [json.loads(linha) for linha in f if '"%s"' % worker in linha and '"spawn' in linha and linha.endswith("}\n")]
+    except (OSError, ValueError):
+        return None
+    eventos = [e for e in eventos if e.get("worker") == worker and datetime.datetime.fromisoformat(e["at"]).timestamp() >= int(desde) - 1]
+    return str(eventos[-1].get("error"))[:200] if eventos and eventos[-1]["kind"] == "spawn_failed" else None
+
+
 def acertar_as_abertas(nome, metas, prontos):
     no_pod, na_fila, caidos = {m["name"] for m in metas}, na_fila_do_crew(), mortos(nome, metas)
     esperando = 0
@@ -186,8 +197,10 @@ def acertar_as_abertas(nome, metas, prontos):
             anotar_tarefa(tarefa["tarefa"], dict(estado="pronta"))
         elif worker in caidos:
             devolver(tarefa, "o agente caiu sem relatório")
-        elif worker not in no_pod and time.time() - tarefa["desde"] > SUMIU_SEGUNDOS:
-            devolver(tarefa, "o agente não abriu e não há relatório")
+        elif worker not in no_pod:
+            motivo = falha_ao_abrir(worker, tarefa["desde"])
+            if motivo or time.time() - tarefa["desde"] > SUMIU_SEGUNDOS:
+                devolver(tarefa, "não abriu: %s" % (motivo or "sumiu sem relatório"))
     return esperando, len(no_pod - prontos - caidos)
 
 
@@ -218,8 +231,12 @@ def alimentar(nome, metas, prontos):
     na_hora = cabe and time.time() < estado["fim"] - ULTIMA_ANTES_DO_FIM and not cota_fechada()
     proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and (cabe_pesada or t.get("leve"))), None)
     if proxima and na_hora and vivos < vagas and not esperando:
-        anotar_tarefa(proxima["tarefa"], abrir(proxima, nome, estado["cota_liberada"]))
-        esperando = 1
+        novo = abrir(proxima, nome, estado["cota_liberada"])
+        if novo["estado"] == "falhou":
+            devolver(proxima, "não abriu: " + novo["motivo"])
+        else:
+            anotar_tarefa(proxima["tarefa"], novo)
+            esperando = 1
     if esperando and na_hora:
         andar_a_fila()
 

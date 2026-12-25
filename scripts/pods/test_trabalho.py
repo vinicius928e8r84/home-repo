@@ -1,4 +1,5 @@
 import contextlib
+import datetime
 import json
 import os
 import subprocess
@@ -162,6 +163,18 @@ class Trabalho(Caso):
         with mock.patch.object(trabalho, "branch_ja_existe", return_value=False), mock.patch.object(trabalho, "crew", return_value=dict(ok=True, queued=True, espera="respiro")) as crew:
             self.assertEqual(ABRIR(TAREFA, "pod-1", False)["estado"], "espera")
         self.assertEqual(crew.call_count, 1)
+
+    def test_quem_falhou_ao_abrir_volta_para_a_fila_com_o_motivo(self):
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.dict(os.environ, CREW_STATE_DIR=pasta), \
+                mock.patch.object(trabalho, "na_fila_do_crew", return_value=set()), mock.patch.object(trabalho, "mortos", return_value=set()):
+            for tipo, esperado in (("spawned", "aberta"), ("spawn_failed", "espera")):
+                with open(os.path.join(pasta, "events.jsonl"), "a", encoding="utf-8") as f:
+                    f.write(json.dumps(dict(at=datetime.datetime.now().astimezone().isoformat(), kind=tipo, worker="w1", error="sem painel")) + "\n")
+                with base.mudar() as estado:
+                    estado["tarefas"] = [dict(TAREFA, estado="aberta", pod="pod-1", worker="w1", desde=time.time())]
+                trabalho.acertar_as_abertas("pod-1", [], set())
+                self.assertEqual(base.ler()["tarefas"][0]["estado"], esperado)
+        self.assertIn("sem painel", base.ler()["tarefas"][0]["motivo"])
 
     def test_branch_que_ja_existe_e_recusada(self):
         achou = subprocess.CompletedProcess([], 0, "abc refs/heads/pi/conserto-x\n", "")
