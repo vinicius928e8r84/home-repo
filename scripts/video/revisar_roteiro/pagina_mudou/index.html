@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Roteiro novo: o que mudou</title>
+<link rel="stylesheet" href="/conversa.css">
+<link rel="stylesheet" href="/anexo.css">
+<link rel="stylesheet" href="/estilo.css">
+<script src="/anexo.js" defer></script>
+<script src="/conversa.js" defer></script>
+<script src="/pagina.js" type="module"></script>
+</head>
+<body>
+<header class="livre">
+<nav aria-label="Partes da página">
+<button type="button" id="ver-mudou">O que mudou</button>
+<button type="button" id="ver-tudo">Ler tudo</button>
+</nav>
+<div class="acoes">
+<button type="button" id="anotar" aria-pressed="false">Anotar</button>
+<button type="button" id="encerrar">Encerrar</button>
+</div>
+<p id="salvo" role="status"></p>
+</header>
+<main id="tela" tabindex="-1"></main>
+<section id="nota" class="livre" aria-label="Sua nota" hidden>
+<p id="nota-onde"></p>
+<textarea id="nota-texto" rows="3" maxlength="5000" aria-label="Escreva a nota"></textarea>
+<div id="nota-fotos"></div>
+<div class="acoes">
+<button type="button" id="nota-apagar">Apagar</button>
+<button type="button" id="nota-pronto">Pronto</button>
+</div>
+</section>
+</body>
+</html>
