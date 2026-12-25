@@ -51,6 +51,13 @@ class LinkParaFora(ComRaiz):
         self.ligar("trabalho/p1/som.wav", self.fora / "som.wav")
         self.recusa("trabalho/p1/som.wav")
 
+    def test_recusa_um_link_mais_fundo_que_o_primeiro_nivel(self):
+        for nome in ("trabalho/p1/depois/neon", "trabalho/p1/final-blocos-rascunho/junta.txt"):
+            with self.subTest(nome):
+                self.ligar(nome, self.fora / "original")
+                self.recusa(nome)
+                (self.raiz / nome).unlink()
+
     def test_recusa_a_pasta_da_saida(self):
         self.ligar("finais", self.fora)
         self.recusa("finais/p1.mp4")
@@ -92,6 +99,14 @@ class LinkQueVale(ComRaiz):
     def test_link_para_outra_versao_na_mesma_raiz(self):
         (self.raiz / "trabalho" / "p0" / "clipes").mkdir(parents=True)
         self.ligar("trabalho/p1/clipes", "../p0/clipes")
+        dentro_da_raiz.conferir(self.parte(), "tudo")
+
+    def test_a_sobra_de_um_render_da_camada_que_falhou(self):
+        self.ligar("trabalho/p1/camadas/cena-01-abc.tmp/render.py", self.fora / "render.py")
+        dentro_da_raiz.conferir(self.parte(), "tudo")
+
+    def test_link_em_laco_no_fundo_da_pasta_nao_derruba_a_conferencia(self):
+        self.ligar("trabalho/p1/depois/laco", "laco")
         dentro_da_raiz.conferir(self.parte(), "tudo")
 
     def test_a_raiz_dada_por_um_link(self):
