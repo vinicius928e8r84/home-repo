@@ -19,7 +19,7 @@ MARCA = "# buy-domain"
 USO = """Puts a domain live on this VPS with nginx and Let's Encrypt: vps_site.py <domain> [--site-dir DIR]
 
 Writes /var/www/<domain> (DIR copied, or a placeholder page), an HTTP-only vhost, nginx -t, reload, certbot (webroot), the HTTPS vhost, nginx -t, reload,
-then checks the new site and the sites already served. Any failure puts the previous nginx config back and reloads. Rerun is safe: with a certificate already there it goes straight to the HTTPS vhost.
+then checks the new site and the sites already served. An nginx failure, another site that changes its answer, or a new site without a 200 puts the previous nginx config back and reloads. Rerun is safe: with a certificate already there it goes straight to the HTTPS vhost.
 Exit codes: 0 live, 3 files and HTTP vhost ready but DNS does not point here yet (A for @ and www to this VPS): rerun once it does, 7 failed (the line before says which step; the nginx config is back as it was), 10 certbot failed (called once, its reason is printed; the HTTP site stays).
 """
 
