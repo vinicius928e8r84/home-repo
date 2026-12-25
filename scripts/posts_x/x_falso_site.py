@@ -63,12 +63,12 @@ class _Atendente(BaseHTTPRequestHandler):
         caminho = urlsplit(self.path).path
         if caminho == "/i/flow/login":
             return self._responder("text/html", '<input name="text">')
-        if caminho != "/compose/post" and "/status/" not in caminho:
+        if caminho not in ("/compose/post", "/home") and "/status/" not in caminho:
             return self._responder("text/plain", "", 404)
         falha = self.server.falhas.pop(0) if self.server.falhas else ""
-        if falha == "login":
+        if falha in ("login", "outro_endereco"):
             self.send_response(302)
-            self.send_header("Location", "/i/flow/login")
+            self.send_header("Location", "/i/flow/login" if falha == "login" else "/home")
             return self.end_headers()
         resposta_a = caminho.rsplit("/", 1)[1] if "/status/" in caminho else ""
         pagina = PAGINA.replace("__CORPO__", ARTIGO if resposta_a else "")
