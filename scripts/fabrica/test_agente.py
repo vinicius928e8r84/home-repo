@@ -130,6 +130,7 @@ class Fluxo(unittest.TestCase):
         self.assertLess(passo.index("gh pr create"), passo.index("/approve"))
         self.assertNotIn("actions: write", trecho("implementar"))
         self.assertNotIn("workflow run", passo)
+        self.assertNotRegex(FLUXO, r"gh pr (review|merge)|gh api[^\n]*(reviews|merge)")
 
     def test_o_agente_roda_sem_token_e_a_issue_entra_como_dado(self):
         bloco = FLUXO[FLUXO.index("      - name: Agente\n"):].split("\n      - ")[0]
