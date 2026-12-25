@@ -1,7 +1,7 @@
 from typing import Callable, NamedTuple
 
 from scripts.video import voz_regras as limites
-from scripts.video.escrita import medidas, passiva, vocabulario
+from scripts.video.escrita import medidas, passiva, repetida, vocabulario
 
 
 class Regra(NamedTuple):
@@ -63,7 +63,12 @@ def leitura(frases, idioma):
     total = sum(len(medidas.palavras(f)) for f in frases)
     if nivel > teto and total >= limites.ESCRITA_LEITURA_A_PARTIR_DE:
         pior = max(frases, key=lambda f: medidas.nivel([f], idioma) if len(medidas.palavras(f)) >= 2 * medidas.LADO_MINIMO else 0)
-        yield pior, f"o texto pede {nivel:.1f} anos de escola (aviso acima de {teto}); esta é a frase mais difícil", _separar(pior, idioma)
+        yield frases.index(pior), f"o texto pede {nivel:.1f} anos de escola (aviso acima de {teto}); esta é a frase mais difícil", _separar(pior, idioma)
+
+
+def explicada_de_novo(frases, idioma):
+    for nova, velha in repetida.pares(frases, idioma):
+        yield nova, f"já foi dito antes: “{frases[velha]}”", "tire a frase, ou deixe nela só o que é novo"
 
 
 REGRAS = (
@@ -74,6 +79,7 @@ REGRAS = (
     Regra("comum", 5, "palavra comum e curta", "a palavra do dia a dia se lê sem tradução (plainlanguage.gov)", palavra_comum),
     Regra("longa", 5, "palavra longa", "palavra longa cansa", palavra_longa, desligada="acusa termo técnico e palavra comum sem ter troca melhor"),
     Regra("leitura", 3, "índice de leitura", "mede frase e palavra juntas: Flesch-Kincaid em inglês; em português, a fórmula refeita para o idioma (Moreno e outros, 2022, arXiv:2203.12135)", leitura, do_texto=True),
+    Regra("repetida", 11, "o que já foi explicado não se explica de novo", "quem já entendeu para de prestar atenção", explicada_de_novo, do_texto=True, desligada="metade dos avisos é falsa; quem julga é o revisor de copy"),
 )
 
 

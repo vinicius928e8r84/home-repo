@@ -1,0 +1,100 @@
+[
+ {
+  "arquivo": "scripts/video/prototipo_kit/cena_9.json",
+  "plantas": [
+   {
+    "regra": "escrita-frase-ativa",
+    "fala": "Here on the left you can see the real folders, and down here in the terminal I've got Claude Code running.",
+    "erro": "Here on the left the real folders are shown by VS Code, and down here in the terminal I've got Claude Code running."
+   },
+   {
+    "regra": "contracao-como-eu-falo",
+    "fala": "It takes a few minutes, so I'm gonna cut the wait.",
+    "erro": "It takes a few minutes, so I am going to cut the wait."
+   }
+  ]
+ },
+ {
+  "arquivo": "scripts/video/prototipo_kit/cena_10.json",
+  "plantas": [
+   {
+    "regra": "escrita-4us",
+    "fala": "Seven shallow modules.",
+    "erro": "A bunch of interesting stuff."
+   },
+   {
+    "regra": "escrita-palavra-comum",
+    "fala": "And for each one, the question is: delete it, or deepen it?",
+    "erro": "And prior to touching each one, the question is: delete it, or deepen it?"
+   },
+   {
+    "regra": "sem-explicacao-repetida",
+    "fala": "And explore the other ones first, and show you.",
+    "erro": "Remember, the deletion test means that you delete the file and see that nothing gets harder.",
+    "junta": true
+   }
+  ]
+ },
+ {
+  "arquivo": "scripts/video/prototipo_kit/cena_11.json",
+  "plantas": [
+   {
+    "regra": "escrita-frase-simples",
+    "fala": "If the tests still pass, then nothing broke, so you can let the agent change the code.",
+    "erro": "If the tests that the agent that rewrote the inside runs, which is what you want when you change code that others call, still pass, then nothing broke."
+   },
+   {
+    "regra": "frase-com-conectivo",
+    "fala": "And that's how your test coverage goes up: not all at once, but one module at a time.",
+    "erro": "That's coverage. It goes up. Module by module. No rush."
+   },
+   {
+    "regra": "sem-explicacao-repetida",
+    "fala": "You just delete them, 'cause the new ones cover more with less.",
+    "erro": "And the tests use the module just like the callers do, so they look at the result and not at the inside.",
+    "junta": true
+   }
+  ]
+ },
+ {
+  "arquivo": "scripts/video/prototipo_kit/cena_12.json",
+  "plantas": [
+   {
+    "regra": "escrita-frase-ativa",
+    "fala": "Then you saw me run the skill on my real repo and pick one candidate.",
+    "erro": "Then the skill was run by me on my real repo, and one candidate was picked by me."
+   },
+   {
+    "regra": "escrita-4us",
+    "fala": "And the agent opens one module, not sixteen files.",
+    "erro": "And the agent works in a much better way."
+   },
+   {
+    "regra": "contracao-como-eu-falo",
+    "fala": "But there's one thing left.",
+    "erro": "But there is one thing left."
+   }
+  ]
+ },
+ {
+  "arquivo": "scripts/video/dados_de_teste/roteiro/padaria-final.json",
+  "plantas": [
+   {
+    "regra": "unslop",
+    "fala": "That's a big step, but we're only halfway there.",
+    "erro": "That's not just a big step, but a testament to your journey."
+   },
+   {
+    "regra": "escrita-palavra-comum",
+    "fala": "The next step on the map is proofing it.",
+    "erro": "The subsequent step on the map is proofing it."
+   },
+   {
+    "regra": "sem-explicacao-repetida",
+    "fala": "So next, we put the dough in a banneton and let the proofing do the work.",
+    "erro": "Remember, you can't hurry some steps, like when you wait an hour or heat the oven.",
+    "junta": true
+   }
+  ]
+ }
+]

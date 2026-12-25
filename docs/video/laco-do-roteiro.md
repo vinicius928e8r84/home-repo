@@ -19,3 +19,5 @@ Quem leva o rascunho de N acusações a 0 é o redator de IA: ele reescreve só 
 **O escritor oficial é o Neon** (decisão do dono em 24/12). Na final às cegas, o Neon levou 2 votos, o Fable 1, e o Opus e o Helium nenhum. No primeiro teste, sem o Neon, o Fable levou 3 de 3.
 
 O dono revisa o roteiro escrito na página [`revisar-roteiro`](revisar-roteiro.md): anota o trecho, aprova a cena, e as notas voltam ao escritor num arquivo.
+
+Quem escreve lê antes os [`padrões de copy`](padroes-de-copy.md). Quem revisa é outro modelo, com `revisar-copy`.

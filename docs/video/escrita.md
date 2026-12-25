@@ -17,6 +17,7 @@ A tabela é `scripts/video/escrita/tabela.py`. Regra nova do dono é uma linha a
 | `comum` (5) | Palavra pomposa que tem troca curta e certa (em inglês, da lista do plainlanguage.gov) | avisa |
 | `longa` (5) | Palavra com 4 sílabas ou mais em inglês, 5 em português | desligada; `--todas` liga |
 | `leitura` (3) | Anos de escola que o texto pede | avisa uma vez por texto |
+| `repetida` | "O que já foi explicado não se explica de novo": frase que divide 4 ou mais palavras de conteúdo com uma anterior, 75% das suas e 50% das dela | desligada; `--todas` liga. Quem julga é o revisor; no roteiro, o `voz` já trava entre cenas |
 
 O índice de leitura em inglês é o Flesch-Kincaid. Em português é `0,36 × palavras por frase + 10,4 × sílabas por palavra − 18`, a equação 13 de [Moreno e outros, 2022](https://arxiv.org/abs/2203.12135).
 
@@ -30,6 +31,18 @@ Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `
 
 `--quatro-us COMANDO` manda o pedido na entrada padrão do comando e espera JSON. `--fonte ARQUIVO` dá os fatos que a troca pode usar. O código recusa a resposta quando a prova não está no texto, e recusa a troca com número, urgência ou promessa que não está no texto nem na fonte: no lugar, sai o que perguntar ao dono. No CI a opção é recusada.
 
+## O revisor
+
+`python -m scripts.video revisar-copy <arquivo> --tipo roteiro|post|pagina [--modelo M] [--persona ARQUIVO]`
+
+Outro modelo revisa em sessão limpa: recebe só [`padroes-de-copy.md`](padroes-de-copy.md), a persona quando ela existe, e o texto. Roda pelo `claude`, na assinatura ligada, sem ferramenta, numa pasta vazia, e tira do ambiente a chave de API paga. O código recusa o achado que cita frase ou regra que não existe. No CI não roda.
+
+`python -m scripts.video comparar-revisores [--modelo M ...] [--vezes N] [--persona ARQUIVO] [--saida ARQUIVO]`
+
+Dá a cada revisor as mesmas 5 cenas deste repositório com 14 erros plantados (`scripts/video/escrita/plantados.json`) e mostra acertos, avisos falsos e tempo. A lista "falso?" é para ler: o texto original também pode ter defeito. O arquivo de `--saida` não leva a explicação do revisor, porque ela pode citar a persona. São 10 chamadas por vez.
+
+A comparação entre opus e fable ainda não tem resultado: no pod de 25/12 o `claude` estava sem login.
+
 ## Aviso falso por regra
 
 Medido em 25/12 por um leitor só, o agente que escreveu o check. Falso é o aviso que um editor não seguiria, ou a troca que estraga a frase. Fora `curta` e `simples`, contei todos os avisos dos textos que não serviram para ajustar.
@@ -42,6 +55,7 @@ Medido em 25/12 por um leitor só, o agente que escreveu o check. Falso é o avi
 | `curta` | 7 de 25 sorteados (28%); 2 dos 7 já têm conserto | ADRs e documentos dos dois repos | avisa |
 | `leitura` | não deu para medir: nenhuma peça de divulgação passou do teto | só documento técnico passa | avisa |
 | `longa` | quase todos: acusa "PerpetualMiner" e "privacidade" sem ter troca | páginas de venda | fora |
+| `repetida` | 15 de 28 (54%): passo repetido de propósito, frases paralelas e texto de licença | 137 documentos do PerpetualMiner, depois de apertar a regra uma vez | fora do código; vai para o revisor |
 
 Nas peças de divulgação e nos roteiros (19 textos, 460 frases) o código dá 5 avisos, todos `curta`; 1 é falso, uma lista.
 

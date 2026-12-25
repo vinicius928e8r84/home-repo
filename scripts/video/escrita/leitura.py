@@ -10,6 +10,7 @@ EXCECAO_DO_PONTO = re.compile(r"^(?P<regra>[\w-]+)\s*(?::\s*(?P<motivo>.*?))?\s*
 COMENTARIO = re.compile(r"<!--.*?-->", re.S)
 FIM_DE_FRASE = re.compile(r"[.!?…]+[\"'”’)]*(?=\s+[\"'“‘(¿]?[A-ZÀ-Þ0-9])")
 SINAL_DE_LISTA = re.compile(r"^\s*(?:>\s*)*(?:[-*+]\s+|\d+[.)]\s+|#{1,6}\s+)?(?:\[[ xX]\]\s+)?")
+CABECALHO = re.compile(r"\A---\n(?:[\w-]+:.*\n|[ \t]+.*\n)+---\n")
 CERCA = re.compile(r"^\s*(?:```|~~~)")
 COMECA_BLOCO = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\|)")
 DESCARTAVEL = re.compile(r"^\s*(?:\||\[[^\]]+\]:\s|!\[[^\]]*\]\([^)]*\)\s*$|-{3,}\s*$)")
@@ -74,13 +75,17 @@ def sem_marcacao(linha):
     return ETIQUETA.sub("", re.sub(r"\*\*|__|`", "", linha))
 
 
+def _sem_cabecalho(texto):
+    return CABECALHO.sub(lambda c: "\n" * c.group().count("\n"), texto, count=1)
+
+
 def _sem_comentarios(texto):
     return COMENTARIO.sub(lambda c: "\n" * c.group().count("\n"), texto)
 
 
 def blocos_do_markdown(texto, junta_linhas):
     atual, comeco, cerca = [], 0, False
-    for n, linha in enumerate(_sem_comentarios(texto).split("\n"), 1):
+    for n, linha in enumerate(_sem_comentarios(_sem_cabecalho(texto)).split("\n"), 1):
         abre = bool(CERCA.match(linha))
         fora = cerca or abre or not linha.strip() or DESCARTAVEL.match(linha)
         cerca = cerca != abre

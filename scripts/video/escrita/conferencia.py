@@ -39,8 +39,8 @@ def _do_texto(frases, idioma, regras):
     textos = [f.texto for f in frases]
     for regra in regras:
         if regra.do_texto and textos:
-            for pior, detalhe, melhor in regra.acusar(textos, idioma):
-                yield Aviso(frases[textos.index(pior)].onde, regra.id, detalhe, pior, regra.porque, melhor)
+            for n, detalhe, melhor in regra.acusar(textos, idioma):
+                yield Aviso(frases[n].onde, regra.id, detalhe, textos[n], regra.porque, melhor)
 
 
 def _excecao_errada(frase, conhecidas):
