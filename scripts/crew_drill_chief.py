@@ -241,9 +241,11 @@ class Prova:
         return "o Chief caiu (pid %s) e o Vigia o reabriu uma vez só (pid %s)" % (morto, self.pid())
 
     def avisos_de_quando_esteve_fora(self):
+        self.parar_vigia()
         morto = self.matar_o_pi()
         antes = len(ler(self.saidas_do_crew()).splitlines())
         self.base.crew_py("ask", PERGUNTA, "--worker", self.base.nome, "--para", "dono", "--recommend", "sim")
+        self.subir_vigia()
         self.esperar_o_chief(morto)
         self.base.esperar(lambda: self.chegou("Causa da queda") and self.chegou("aviso automático"), ESPERA_DA_VOLTA,
                           "a mensagem de volta, com a pergunta no resumo, e o aviso da caixa chegarem ao Chief")

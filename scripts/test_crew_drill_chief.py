@@ -139,6 +139,16 @@ class DrillDoChief(CrewCase):
             prova.conferir_a_entrega(1)
         self.assertIn("nenhuma conferência terminou", caught.exception.error)
 
+    def test_o_vigia_so_volta_depois_de_a_pergunta_estar_gravada(self):
+        prova, ordem = self.casa_pronta(), []
+        fazer = lambda nome: mock.Mock(side_effect=lambda *a, **k: ordem.append(nome))
+        prova.base = mock.Mock(crew_py=fazer("pergunta"), esperar=fazer("espera"), estado=self.state)
+        os.makedirs(os.path.join(self.state, "_chief"), exist_ok=True)
+        with mock.patch.multiple(prova, parar_vigia=fazer("para o Vigia"), matar_o_pi=fazer("mata o Chief"), subir_vigia=fazer("liga o Vigia"),
+                                 esperar_o_chief=fazer("Chief volta"), conferir_a_entrega=fazer("confere"), chegou=lambda marca: [marca]):
+            prova.avisos_de_quando_esteve_fora()
+        self.assertEqual(ordem, ["para o Vigia", "mata o Chief", "pergunta", "liga o Vigia", "Chief volta", "espera", "confere"])
+
     def test_nao_deixa_nada_para_tras(self):
         self.rodar()
         self.assertFalse(os.path.exists(self.linhas(".env")[0].split("|")[0]))
