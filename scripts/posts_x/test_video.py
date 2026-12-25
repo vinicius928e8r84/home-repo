@@ -80,13 +80,16 @@ class DuranteASubida(ComVideo):
         pasta.start()
         self.addCleanup(pasta.stop)
 
+    def comandar(self, *comando):
+        linha = threading.Thread(target=linha_de_comando.main, args=(comando,))
+        linha.start()
+        self.addCleanup(linha.join)
+        linha.join(2)
+
     def votar(self, votos):
         arquivo = self.raiz / "votos.txt"
         arquivo.write_text(votos, encoding="utf-8")
-        voto = threading.Thread(target=linha_de_comando.main, args=(["votos", str(arquivo)],))
-        voto.start()
-        self.addCleanup(voto.join)
-        voto.join(2)
+        self.comandar("votos", str(arquivo))
 
     def rodar_votando(self, votos):
         self.durante_a_subida(lambda: self.votar(votos))
@@ -112,6 +115,23 @@ class DuranteASubida(ComVideo):
         avisos = self.rodar_votando(f"{numero}: Não")
         self.assertEqual((self.x.postados(), self.post(numero)["estado"], avisos), ([], "recusado", []))
 
+    def test_o_nao_vale_mesmo_se_a_subida_falhar(self):
+        numero = self.por("um", imagem=self.mp4())
+        self.x.falhas["video_fim"] = ["cai"]
+        avisos = self.rodar_votando(f"{numero}: Não")
+        self.assertEqual((self.x.postados(), self.post(numero)["estado"], avisos), ([], "recusado", []))
+
+    def test_desligar_o_caminho_segura_o_post(self):
+        numero = self.por("um", imagem=self.mp4())
+        self.durante_a_subida((self.pasta / "LIGADO-api").unlink)
+        self.assertEqual(self.rodar(), [])
+        self.assertEqual((self.x.postados(), self.post(numero)["estado"]), ([], "aprovado"))
+
+    def test_o_anexo_ja_pago_nao_conta_de_novo_no_teto(self):
+        self.mexer(lambda e: e["gasto"].update({"2025-12-20": 1.878}))
+        self.por("um", imagem=self.mp4())
+        self.assertEqual((self.rodar(), len(self.x.postados())), ([], 1))
+
     def test_o_nao_sem_numero_para_tudo(self):
         numero = self.por("um", imagem=self.mp4())
         avisos = self.rodar_votando("o do vídeo: Não")
@@ -121,7 +141,7 @@ class DuranteASubida(ComVideo):
     def test_trocar_para_o_site_nao_leva_o_video_da_api(self):
         numero = self.por("um", imagem=self.mp4())
         (self.pasta / "LIGADO-site").touch()
-        self.durante_a_subida(lambda: linha_de_comando.main(["caminho", "site", numero]))
+        self.durante_a_subida(lambda: self.comandar("caminho", "site", numero))
         self.assertEqual((self.rodar(), self.x.postados(), self.site.enviados), ([], [], []))
         self.rodar()
         self.assertEqual((self.x.postados(), self.site.enviados), ([], ["um"]))
