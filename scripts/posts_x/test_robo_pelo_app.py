@@ -7,11 +7,12 @@ from unittest import mock
 
 from scripts.posts_x import app, fila, marcar, marcas_do_robo, publicar, revisar, robo_pc, saiu, site, sonda_pc
 from scripts.posts_x.test_caminhos_e_checks import DoApp
+from scripts.posts_x.veredito_do_robo import NADA_FEITO
 
 LANCAR, RUN = robo_pc.lancar, subprocess.run
 PARTES = [f"https://x.com/fromvinicius/status/{n}" for n in (111, 222)]
 SAIU = f"SAIU: 2 de 2 no ar. parte 1: {PARTES[0]}; parte 2: {PARTES[1]}"
-USANDO = f"ESPERA: ele mexeu no PC há 3 s\n{robo_pc.NADA_FEITO}"
+USANDO = f"ESPERA: ele mexeu no PC há 3 s\n{NADA_FEITO}"
 FALSO = """import sys
 from pathlib import Path
 aqui = Path(__file__).parent
@@ -403,8 +404,8 @@ class Respostas(unittest.TestCase):
         casos = {
             SAIU: "saiu",
             USANDO: "esperar",
-            f"PAREI: ele mexeu no PC\n{robo_pc.NADA_FEITO}": "nao_saiu",
-            f"CLIQUE\n{robo_pc.NADA_FEITO}": "duvida",
+            f"PAREI: ele mexeu no PC\n{NADA_FEITO}": "nao_saiu",
+            f"CLIQUE\n{NADA_FEITO}": "duvida",
             "o selo aprovado nao bate com o texto e as imagens de agora": "nao_saiu",
             "ha PARAR ou PARADO-site": "nao_saiu",
             "ja houve uma tentativa deste texto": "duvida",

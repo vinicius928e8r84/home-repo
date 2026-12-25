@@ -1,9 +1,6 @@
 import re
 
 NADA_FEITO = "nao cliquei; tirei a anotacao"
-CAIU_ANTES = "o robô caiu antes de chegar ao seu PC"
-LARGUE = "Largue o mouse: o robô começa depois de 1 min parado"
-FAZENDO = "Montando no seu PC, costuma levar uns 3 min"
 LINK = r"https://x\.com/fromvinicius/status/\d+"
 RECUSAS = (
     ("o selo aprovado nao bate", "nao_saiu", "o post mudou depois do seu toque"),

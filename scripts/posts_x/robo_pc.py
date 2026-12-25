@@ -12,7 +12,7 @@ from pathlib import Path
 
 from scripts.coletor import guarda
 from scripts.posts_x import checks, fila, mao, marcar, marcas_do_robo, revisar, sonda_pc
-from scripts.posts_x.veredito_do_robo import NADA_FEITO, VALE_ESPERAR, veredito
+from scripts.posts_x.veredito_do_robo import VALE_ESPERAR, veredito
 
 ROBO = Path.home() / "video-dados" / "robo-pc"
 SIMULADO = "robo-simulado"
@@ -29,6 +29,9 @@ NAO_DISPAROU = "o servidor não disparou o robô no horário"
 AVISAR_ANTES = timedelta(minutes=15)
 PASSO_DO_RELOGIO = 15.0
 MOSTRAR_A_CONTAGEM = 60
+CAIU_ANTES = "o robô caiu antes de chegar ao seu PC"
+LARGUE = "Largue o mouse: o robô começa depois de 1 min parado"
+FAZENDO = "Montando no seu PC, costuma levar uns 3 min"
 VEZ = threading.Lock()
 
 
