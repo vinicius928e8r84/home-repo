@@ -12,6 +12,7 @@ BASE = "https://x.com"
 LIGADO = "LIGADO-site"
 ESPERA_MS = 30_000
 ESPERA_DO_ANEXO_MS = 600_000
+PRAZO_DO_CLIQUE_MS = 1000
 JANELA = '[role="dialog"]'
 ESCREVER = f'{JANELA} [data-testid="tweetTextarea_0"]'
 ARQUIVO = f'{JANELA} input[data-testid="fileInput"]'
@@ -80,7 +81,7 @@ class Site:
                 if (self.pasta / "PARAR").exists():
                     raise NaoPublicou("botão de parar")
                 clicou = True
-                pagina.click(ENVIAR)
+                pagina.click(ENVIAR, timeout=PRAZO_DO_CLIQUE_MS)
                 return self._confirmar(pagina, resposta_a)
         except NaoPublicou:
             raise
@@ -116,6 +117,10 @@ class Site:
         pagina.wait_for_selector(PRONTO, timeout=max(self.espera, ESPERA_DO_ANEXO_MS if eh_video(anexo) else 0))
 
     def _conferir(self, pagina, parte, anexo):
+        try:
+            pagina.click(ENVIAR, trial=True, timeout=PRAZO_DO_CLIQUE_MS)
+        except Exception:
+            raise TelaDiferente("o botão de enviar está coberto ou não está pronto") from None
         if pagina.locator(ESCREVER).evaluate(LINHAS) != parte:
             raise TelaDiferente("o texto na tela não é o aprovado")
         if pagina.locator(ANEXADO).count() != (anexo is not None):
