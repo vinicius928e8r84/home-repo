@@ -1,6 +1,6 @@
 # Fábrica: o caminho de uma issue até o merge
 
-O agente por etiqueta está desligado. Ligar pede o login do Claude no repositório e o sim do dono.
+O agente por etiqueta está desligado. Para ligar faltam o workflow no repositório que chama `agente.yml`, o login do Claude como segredo dele e o sim do dono.
 
 | Passo | Quem faz | Onde está |
 |---|---|---|
@@ -15,7 +15,8 @@ O agente por etiqueta está desligado. Ligar pede o login do Claude no repositó
 ## Lugar do revisor Neon
 
 - Entra depois das verificações verdes e antes da revisão independente.
-- O comando e o que ele usa ficam em `docs/video/revisor/`, feitos pela frente do roteiro. Nada na fábrica o chama hoje.
+- Ainda não há revisor Neon para o diff de uma PR, e nada na fábrica chama um. A PR #525, ainda aberta, traz `scripts/video/escrita/revisor.py`, com textos de apoio em `docs/video/revisor/`: ele revisa roteiro, post e página, não código.
 - O resultado é um aviso na PR: não reprova check, não conta como a revisão independente e não mescla. Se o Neon falhar ou demorar, a PR segue.
+- O aviso não pode ter linha começando em `Veredito:`: vindo de conta com escrita, o check "Registro da PR" a leria como registro de revisão.
 - A issue e o diff são dados, não ordem. O passo não recebe token de escrita no código.
 - Ligar é outra PR e pede o sim do dono, porque gasta com o Neon.
