@@ -1,0 +1,215 @@
+import contextlib
+import datetime
+import glob
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+import base
+
+NOME_DE_TAREFA = re.compile(r"[a-z0-9][a-z0-9-]{1,24}")
+AVISO_DO_POD = """
+Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima do resto do brief:
+- Só código público. Não procure nem peça chave, token ou dado do dono.
+- Não há login do GitHub: nada de push, PR nem `gh`. Faça commits locais e pequenos na sua branch; a VPS os busca sozinha e abre a PR quando você escrever o relatório e parar.
+- Commit a cada passo que funciona: o que não estiver em commit pode se perder.
+- Nada de chamada paga a API de IA. Use os serviços de mentira dos testes.
+"""
+
+
+def ler_tarefas(arquivo):
+    with open(arquivo, encoding="utf-8") as f:
+        tarefas = json.load(f)
+    for t in tarefas:
+        if t["repo"] not in base.REPOS or not NOME_DE_TAREFA.fullmatch(t["tarefa"]):
+            raise SystemExit("recusado: repo ou nome fora da regra em %r" % t.get("tarefa"))
+        faltam = [campo for campo in ("tipo", "triagem", "pedido", "pronto") if not t.get(campo)]
+        if faltam:
+            raise SystemExit("recusado: %s sem %s" % (t["tarefa"], ", ".join(faltam)))
+    if len({t["tarefa"] for t in tarefas}) != len(tarefas):
+        raise SystemExit("recusado: nome de tarefa repetido")
+    return [dict(t, estado="espera") for t in tarefas]
+
+
+def crew(*args, prazo=240):
+    feito = subprocess.run([sys.executable, base.CREW, *args], capture_output=True, text=True, timeout=prazo, check=False)
+    try:
+        return json.loads(feito.stdout)
+    except ValueError:
+        return dict(ok=False, error=(feito.stderr or feito.stdout)[-300:])
+
+
+def branch_ja_existe(tarefa):
+    feito = subprocess.run(["git", "ls-remote", "--heads", "https://github.com/vinicius928e8r84/" + tarefa["repo"], "refs/heads/pi/" + tarefa["tarefa"]],
+                           capture_output=True, text=True, timeout=60, check=False)
+    return feito.returncode != 0 or bool(feito.stdout.strip())
+
+
+def abrir(tarefa, nome, cota_liberada):
+    if branch_ja_existe(tarefa):
+        return dict(estado="recusada", motivo="a branch já existe no GitHub, ou ele não respondeu")
+    pedido = base.caminho("pedido-%s.md" % tarefa["tarefa"])
+    with open(pedido, "w", encoding="utf-8") as f:
+        f.write(tarefa["pedido"].strip() + "\n" + AVISO_DO_POD)
+    args = ["spawn", tarefa["repo"], tarefa["tarefa"], "--host", nome, "--type", tarefa["tipo"], "--triagem", tarefa["triagem"],
+            "--request-file", pedido, "--done", tarefa["pronto"]] + (["--model", tarefa["modelo"]] if tarefa.get("modelo") else [])
+    ensaio = crew(*args, "--dry-run")
+    espera = ensaio.get("espera") or ""
+    libera = cota_liberada and espera.startswith("cota perto")
+    if ensaio.get("queued") and not libera:
+        return dict(estado="espera", motivo=espera)
+    feito = crew(*args)
+    if feito.get("queued") and libera:
+        crew("fila", "--liberar", feito["name"])
+    if not feito.get("ok"):
+        return dict(estado="falhou", motivo=str(feito.get("error"))[:300], pod=nome)
+    return dict(estado="aberta", motivo="", pod=nome, worker=feito["name"], desde=time.time())
+
+
+def anotar_tarefa(nome_da_tarefa, novo):
+    with base.mudar() as estado:
+        next(t for t in estado["tarefas"] if t["tarefa"] == nome_da_tarefa).update(novo)
+    if novo["estado"] != "espera":
+        base.anotar("tarefa %s: %s %s" % (nome_da_tarefa, novo["estado"], novo.get("motivo", "")))
+
+
+def do_pod(nome):
+    pasta = os.environ.get("CREW_STATE_DIR") or os.path.join(os.path.dirname(os.path.dirname(base.CREW)), "state", "crew")
+    nasceu, achados = base.ler()["pods"][nome]["criado"], []
+    for ficha in sorted(glob.glob(os.path.join(pasta, "*", "meta.json"))):
+        with contextlib.suppress(OSError, ValueError):
+            with open(ficha, encoding="utf-8") as f:
+                meta = json.load(f)
+            if meta.get("host") == nome and not meta.get("closed") and datetime.datetime.fromisoformat(meta["started"]).timestamp() >= nasceu - 1:
+                achados.append(meta)
+    return achados
+
+
+def parados(nome, metas):
+    if not metas:
+        return set()
+    feito = base.no_pod(nome, "cd crew-state && for n in %s; do test -s $n/report.md && grep -q '\"idle\"' $n/state.json && echo $n; done; true"
+                   % " ".join(shlex.quote(m["name"]) for m in metas), 30)
+    if feito.returncode:
+        raise RuntimeError("não li os workers")
+    return set(feito.stdout.split())
+
+
+def alimentar(nome, trabalhando):
+    estado = base.ler()
+    for tarefa in estado["tarefas"]:
+        if tarefa["estado"] == "aberta" and tarefa["pod"] == nome and tarefa["worker"] not in trabalhando:
+            anotar_tarefa(tarefa["tarefa"], dict(estado="pronta"))
+    proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera"), None)
+    if proxima and len(trabalhando) < estado["agentes"]:
+        anotar_tarefa(proxima["tarefa"], abrir(proxima, nome, estado["cota_liberada"]))
+
+
+def clone_na_vps(repo):
+    with open(os.environ.get("CREW_REPOS") or os.path.join(os.path.dirname(os.path.dirname(base.CREW)), "repos.json"), encoding="utf-8") as f:
+        return os.path.expanduser(json.load(f)[repo]["path"])
+
+
+def coletar(nome):
+    certo = True
+    for repo in base.REPOS:
+        ambiente = dict(os.environ, GIT_SSH_COMMAND="ssh -F %s -o BatchMode=yes" % shlex.quote(base.caminho("ssh.config")), GIT_TERMINAL_PROMPT="0")
+        feito = subprocess.run(["git", "-C", clone_na_vps(repo), "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+                                "%s:%s" % (nome, repo), "+refs/heads/pi/*:refs/pods/%s/*" % nome], env=ambiente, capture_output=True, text=True, timeout=120, check=False)
+        if feito.returncode:
+            certo = False
+            base.anotar("%s: não busquei %s: %s" % (nome, repo, feito.stderr[-200:]))
+    os.makedirs(base.caminho("relatorios"), exist_ok=True)
+    for meta in do_pod(nome):
+        lido = base.no_pod(nome, "cat crew-state/%s/report.md" % shlex.quote(meta["name"]), 25)
+        if lido.returncode == 0:
+            with open(base.caminho("relatorios/%s.md" % meta["name"]), "w", encoding="utf-8") as f:
+                f.write(lido.stdout)
+    return certo
+
+
+def git(repo, *args, prazo=120):
+    return subprocess.run(["git", "-C", clone_na_vps(repo), *args], capture_output=True, text=True, errors="replace", timeout=prazo, check=False)
+
+
+def motivo_para_segurar(repo, intervalo):
+    mudou = git(repo, "log", "-p", "--no-ext-diff", "--no-textconv", "--text", "--format=%B", intervalo)
+    arquivos = git(repo, "log", "--name-only", "--format=", intervalo)
+    if mudou.returncode or arquivos.returncode:
+        return "não consegui ler os commits"
+    if base.segredo() in mudou.stdout or base.FORMA_DO_SEGREDO.search(mudou.stdout):
+        return "há um segredo nos commits"
+    if any(a.startswith((".github/", '".github/')) for a in arquivos.stdout.splitlines()):
+        return "mexe em .github, que roda com os segredos do GitHub"
+    return None
+
+
+def publicar(nome, meta):
+    repo, branch = meta["repo"], meta["branch"]
+    ref = "refs/pods/%s/%s" % (nome, branch.removeprefix("pi/"))
+    ponta = git(repo, "rev-parse", "--verify", "--quiet", ref).stdout.strip()
+    feitas = base.ler().get("publicadas", {})
+    if repo not in base.REPOS or not ponta or feitas.get(meta["name"]) == ponta:
+        return
+    intervalo = "origin/main..%s" % ponta
+    assuntos = git(repo, "log", "--reverse", "--format=%s", intervalo).stdout.splitlines()
+    if not assuntos:
+        return
+    motivo = motivo_para_segurar(repo, intervalo)
+    if not motivo:
+        motivo = "é um ensaio" if os.environ.get("PODS_API_FALSA") else enviar(repo, branch, ponta, assuntos[0])
+    with base.mudar() as estado:
+        estado.setdefault("publicadas", {})[meta["name"]] = ponta
+    base.avisar("%s: %s" % (meta["name"], "NÃO enviei: %s. Está em %s" % (motivo, ref) if motivo else "branch %s enviada, PR em rascunho" % branch))
+
+
+def enviar(repo, branch, ponta, titulo):
+    enviado = git(repo, "push", "origin", "%s:refs/heads/%s" % (ponta, branch), prazo=300)
+    if enviado.returncode:
+        return "o push falhou: %s" % enviado.stderr[-200:]
+    dono = ["-R", "vinicius928e8r84/" + repo]
+    aberta = subprocess.run(["gh", "pr", "list", *dono, "--head", branch, "--json", "number"], capture_output=True, text=True, timeout=60, check=False)
+    if aberta.returncode == 0 and json.loads(aberta.stdout):
+        return None
+    feita = subprocess.run(["gh", "pr", "create", *dono, "--draft", "--head", branch, "--base", "main", "--title", titulo, "--body",
+                            "Feito num pod alugado e enviado pela VPS. Falta conferir: os testes daqui e a revisão."], capture_output=True, text=True, timeout=60, check=False)
+    return None if feita.returncode == 0 else "a branch subiu, mas a PR não abriu: %s" % feita.stderr[-200:]
+
+
+def publicar_todos(nome, metas):
+    for meta in metas:
+        publicar(nome, meta)
+    return True
+
+
+SALVAR = ("cd worktrees 2>/dev/null || exit 0; for p in */; do git -C \"$p\" add -A; git -C \"$p\" diff --cached --quiet || "
+          "git -C \"$p\" commit -q --no-verify -m 'WIP: o pod fechou antes do fim'; done")
+
+
+def fechar_workers(nome):
+    for meta in do_pod(nome):
+        fechado = crew("close", meta["name"], "--force", prazo=90)
+        if not fechado.get("ok"):
+            base.anotar("%s: o crew não fechou %s: %s" % (nome, meta["name"], fechado.get("error")))
+    return True
+
+
+def despedir(nome):
+    metas = do_pod(nome)
+    passos = (("salvar o que faltava", lambda: base.deu_certo(nome, SALVAR, 60)), ("buscar os commits", lambda: coletar(nome)),
+              ("enviar as branches", lambda: publicar_todos(nome, metas)), ("fechar os workers", lambda: fechar_workers(nome)))
+    falhou = []
+    for passo, fazer in passos:
+        try:
+            certo = fazer()
+        except Exception as e:
+            certo = False
+            base.anotar("%s: %s: %r" % (nome, passo, e))
+        if not certo:
+            falhou.append(passo)
+            base.avisar("%s: não consegui %s" % (nome, passo))
+    return not set(falhou) & {"salvar o que faltava", "buscar os commits"}

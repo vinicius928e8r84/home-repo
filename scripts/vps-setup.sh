@@ -231,6 +231,9 @@ else
 fi
 lavish-axi --version | tail -1
 
+step "pods: rented machines on demand (docs/pods.md)"
+ln -sfn "$HOME/home-repo/scripts/pods/pods.py" "$HOME/.local/bin/pods"
+
 step "compaction override in $PI_AGENT_DIR/settings.json for every model of model_routing.json (scripts/crew_compactacao.py from origin/main)"
 routing="$(mktemp)"
 git -C "$HOME/home-repo" show origin/main:model_routing.json > "$routing"
