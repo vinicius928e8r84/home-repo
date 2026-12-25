@@ -73,6 +73,8 @@ class Tela(unittest.TestCase):
             self.pagina.wait_for_function("[...document.querySelectorAll('[data-midia]')].every(e => e.videoWidth || e.naturalWidth)")
             largura = self.pagina.evaluate("[document.documentElement.scrollWidth, document.querySelector('.papel').scrollWidth <= document.querySelector('.papel').clientWidth]")
             self.assertEqual(largura, [390, True])
+            texto, botao = (self.pagina.locator(alvo).bounding_box() for alvo in ("[data-parte='0']", ".pes"))
+            self.assertLess(texto["y"] + 23, botao["y"])
             self.foto(f"celular-{numero}-{fila.rede_de(post)}")
 
     def test_aprovar_tudo_mostra_antes_o_que_sai_ja(self):
@@ -86,6 +88,7 @@ class Tela(unittest.TestCase):
         self.pagina.click("[data-a=confirmar]")
         self.pagina.wait_for_selector("[data-a=desfazerUltimos]")
         self.assertEqual(set(self.estados()), {"aprovado"})
+        self.assertIn("Se a rede for ligada até", self.pagina.text_content(".sim"))
         self.foto("celular-tudo-aprovado")
         self.pagina.click("[data-a=desfazerUltimos]")
         self.pagina.wait_for_selector("text=Desfeito")

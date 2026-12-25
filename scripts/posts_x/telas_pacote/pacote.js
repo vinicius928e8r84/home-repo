@@ -17,7 +17,8 @@ const quando = p => `${p.dia}, ${p.hora}`;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 function horario(p) {
-  if (p.estado === 'falta' && p.passou) return p.situacao === 'ja' ? 'Assim que você aprovar' : `Assim que a rede for ligada, em até ${p.prazo_h} h`;
+  if (p.estado === 'aprovado' && p.passou) return p.situacao === 'ja' ? 'Já, em até 5 min' : `Se a rede for ligada até ${p.limite}`;
+  if (p.passou) return p.situacao === 'ja' ? 'Assim que você aprovar' : `Assim que a rede for ligada, em até ${p.prazo_h} h`;
   return quando(p);
 }
 
@@ -58,7 +59,7 @@ function pes(p) {
   const n = prontos().length;
   const principal = p.estado === 'falta'
     ? botaoDeAprovar(p)
-    : `<div class="sim">${icone('feito')}<span>Aprovado<b>${horario(p)}</b></span></div><button class="leve" data-a="desfazer" data-id="${limpo(p.id)}" ${S.semRede || S.ocupado ? 'disabled' : ''}>Desfazer</button>`;
+    : `<div class="sim">${icone('feito')}<span>${p.situacao === 'desligada' ? 'Aprovado, com a rede desligada' : 'Aprovado'}<b>${horario(p)}</b></span></div><button class="leve" data-a="desfazer" data-id="${limpo(p.id)}" ${S.semRede || S.ocupado ? 'disabled' : ''}>Desfazer</button>`;
   const todos = n > 1 ? `<button class="leve" data-a="tudo" ${S.semRede || S.ocupado ? 'disabled' : ''}>Aprovar tudo (${n})</button>` : '';
   return `<div class="pes">${principal}${todos}</div>`;
 }
