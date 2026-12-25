@@ -127,7 +127,7 @@ function desenhar() {
     $('fim').textContent = post.impedido
     return mostrar(['fim'])
   }
-  if (post.aberto && post.aberto !== aparelho) {
+  if (post.aberto && (post.aberto !== aparelho || !passo.aqui)) {
     $('titulo').textContent = 'Você já abriu o X para este post'
     $('fim').textContent = 'Se ele já está no X, toque em Já postei. Se não está, volte ao Postar e toque em Não postei, liberar'
     return mostrar(['fim', 'postei'])
@@ -223,7 +223,11 @@ function travar() {
     pedido.open('POST', 'abri', false)
     pedido.setRequestHeader('X-Na-Mao', '1')
     pedido.send(JSON.stringify({versao: post.versao, post: new URLSearchParams(qual).get('post'), aparelho}))
-    if (pedido.status === 200) return true
+    if (pedido.status === 200) {
+      passo.aqui = true
+      localStorage.setItem(chave, JSON.stringify(passo))
+      return true
+    }
     dizer('O X não abriu, não poste: ' + JSON.parse(pedido.responseText).erro)
   } catch {
     dizer('O X não abriu porque não travei os outros caminhos. Confira o Tailscale e toque de novo')
