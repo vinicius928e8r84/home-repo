@@ -468,8 +468,7 @@ def abrir_worker(a):
     if not module("crew_empurrar").destino():
         herdr("herdr", "pane", "get", my_pane("herdr"))
     run("fetch", ["git", "-C", path, "fetch", "--quiet", "origin"])
-    run("worktree", ["git", "-C", path, "worktree", "add", "-b", branch, worktree, base])
-    meta["base_sha"] = run("worktree", ["git", "-C", worktree, "rev-parse", "HEAD"]).strip()
+    meta["base_sha"] = module("crew_worktree").criar(path, branch, worktree, base)
     os.makedirs(folder, exist_ok=True)
     with open(meta["brief"], "w", encoding="utf-8") as f:
         f.write(BRIEF.format(home=posix(ROOT), context_block=context_block, **meta))
