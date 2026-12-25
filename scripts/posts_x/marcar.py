@@ -81,15 +81,18 @@ def _entrada(estado, pasta, post, pedido):
     return novo
 
 
-def _marcar(pasta, numero, versao_vista, quando):
+def marcar(pasta, pedido, quando, toque=None):
+    numero = pedido.get("id")
     with guarda.tranca(pasta):
         dados = revisar.ler(pasta)
         post = revisar._achar(dados, numero)
-        versao = revisar._conferir_base(post, {"versao": versao_vista})
+        versao = revisar._conferir_base(post, pedido)
         _conferir(versao)
         estado = fila.ler(pasta)
-        pedido = _pedido(post, versao, quando)
-        novo = _entrada(estado, pasta, post, pedido)
+        novo = _entrada(estado, pasta, post, _pedido(post, versao, quando))
+        novo.pop("toque", None)
+        if toque:
+            novo |= {"caminho": toque, "toque": toque}
         novo |= {"revisao": numero, "versao": versao["n"], "barra": revisar.selo_da_barra(pasta, numero)}
         resposta = versao.get("resposta")
         novo["anexo_resposta"] = _imagem(pasta, resposta)
@@ -102,7 +105,7 @@ def _marcar(pasta, numero, versao_vista, quando):
     return novo
 
 
-def _conferir_vaga(pasta, numero, quando):
+def conferir_vaga(pasta, numero, quando):
     for outro in fila.com(fila.ler(pasta), "aprovado"):
         perto = abs(fila.momento(outro["quando"]) - quando) < publicar.ESPACO
         if perto and outro.get("revisao") != numero:
@@ -111,8 +114,8 @@ def _conferir_vaga(pasta, numero, quando):
 
 def agendar(pasta, pedido):
     quando = momento_escolhido(pasta, pedido.get("dia"), pedido.get("hora"))
-    _conferir_vaga(pasta, pedido.get("id"), quando)
-    _marcar(pasta, pedido.get("id"), pedido.get("versao"), quando)
+    conferir_vaga(pasta, pedido.get("id"), quando)
+    marcar(pasta, pedido, quando)
     aviso = f"x-posts: o dono AGENDOU {pedido.get('id')} para {pedido.get('dia')} {pedido.get('hora')}"
     return {"aviso": desligado_por_que(pasta)}, aviso
 
@@ -155,7 +158,7 @@ def agora(pasta, pedido, caminhos=None):
     if motivo:
         raise revisar.Recusa(motivo)
     numero = pedido.get("id")
-    _marcar(pasta, numero, pedido.get("versao"), agora_no_fuso(pasta))
+    marcar(pasta, pedido, agora_no_fuso(pasta))
     avisos = publicar.rodar(pasta, None, caminhos)
     estado = fila.ler(pasta)
     post = da_revisao(estado, numero)

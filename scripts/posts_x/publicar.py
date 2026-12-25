@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import api, fila, gasto, revisar, saiu, texto
+from scripts.posts_x import api, fila, gasto, revisar, saiu, site, texto
 from scripts.posts_x.caminho import Duvida, NaoPublicou, link
 
 ESPACO = timedelta(minutes=30)
@@ -25,6 +25,7 @@ def _no_ar(post, numero):
 
 def _parou(post, situacao, motivo):
     post["estado"], post["aviso"] = situacao, motivo
+    post.pop("toque", None)
     saidas, total = len(post.get("enviados", [])), len(post["partes"])
     depois = "Não sei se saiu: a fila inteira espera o retomar." if situacao == "duvida" else "Não repito sozinho."
     return f"post {post['id']} parado ({motivo}): {saidas} de {total} no ar. {depois}"
@@ -63,20 +64,23 @@ class Rodada:
             if self.agora - fila.momento(post["quando"]) > limite:
                 horas = int(limite.total_seconds() // 3600)
                 post["estado"] = "parado" if post["enviados"] else "rascunho"
+                post.pop("toque", None)
                 post["aviso"] = f"passou {horas} h do horário sem sair"
                 avisos.append(f"post {post['id']} passou {horas} h do horário sem sair: precisa de um novo sim ({fila.nome_do_pedido(post)})")
         return avisos
 
+    def liberado(self, post):
+        nome = caminho_de(self.estado, post)
+        return nome in self.caminhos and (post.get("toque") == nome or self.ligado(nome))
+
     def escolher(self):
         feitas = [datetime.fromisoformat(r["quando"]) for r in self.saidas()]
-        if feitas and self.agora - max(feitas) < ESPACO:
-            return None
+        cedo = bool(feitas) and self.agora - max(feitas) < ESPACO
         hoje = sum(quando.date() == self.agora.date() for quando in feitas)
         for post in fila.com(self.estado, "aprovado"):
-            nome = caminho_de(self.estado, post)
             cabe = not hoje or hoje + len(post["partes"]) - len(post["enviados"]) <= POSTS_POR_DIA
             chegou = fila.momento(post["quando"]) <= self.agora
-            if nome in self.caminhos and self.ligado(nome) and cabe and chegou:
+            if self.liberado(post) and cabe and chegou and (post["enviados"] or not cedo):
                 return post
         return None
 
@@ -121,6 +125,8 @@ class Rodada:
         return gasto.resta(self.estado, self.pasta.parent, self.agora)
 
     def custo_do_envio(self, post):
+        if caminho_de(self.estado, post) != "api":
+            return 0
         custo = 0
         for indice in range(len(post["enviados"]), len(post["partes"])):
             junto = fila.anexo_da_parte(post, self.pasta, indice) is not None
@@ -175,7 +181,8 @@ class Rodada:
                 return _parou(post, "parado", "botão de parar")
             parte, junto = post["partes"][indice], fila.anexo_da_parte(post, self.pasta, indice)
             anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
-            gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None))
+            if caminho.nome == "api":
+                gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None))
             self.gravar()
             try:
                 numero = caminho.publicar(parte, junto, post["enviados"][-1] if post["enviados"] else None)
@@ -234,10 +241,16 @@ class Rodada:
         return ""
 
 
+def ha_o_que_enviar(pasta):
+    if any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
+        return True
+    return any(post.get("toque") for post in fila.com(fila.ler(pasta), "aprovado", "enviando"))
+
+
 def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
     agora = (agora or datetime.now().astimezone()).astimezone(fila.fuso(pasta))
-    caminhos = caminhos or {"api": api.Api(parar=(pasta / "PARAR").exists)}
-    if (pasta / "PARAR").exists() or not any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
+    caminhos = caminhos or {"api": api.Api(parar=(pasta / "PARAR").exists), "site": site.Site(pasta)}
+    if (pasta / "PARAR").exists() or not ha_o_que_enviar(pasta):
         return []
     with guarda.tranca(pasta):
         rodada = Rodada(fila.ler(pasta), pasta, agora, caminhos)

@@ -1,11 +1,14 @@
 import argparse
 import re
+import secrets
+import threading
+from collections import deque
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from scripts.coletor import x_entrada
-from scripts.posts_x import conectar, fila, mao, marcar, revisar
+from scripts.posts_x import conectar, dono, fila, mao, marcar, revisar, toque
 
 PORTA = 4490
 NOME_DE_ARQUIVO = re.compile(r"[\w-]+(?:\.[\w-]+)+")
@@ -89,6 +92,15 @@ def agir(pasta, acao, pedido):
     return acoes[acao](pasta, pedido)
 
 
+def _politica(regras, script):
+    if not script:
+        return f"{regras}; img-src 'self'"
+    casa = "{0.scheme}://{0.netloc}".format(urlsplit(script))
+    fontes = "".join(f"; {tipo}-src {casa}" for tipo in ("script", "connect", "frame"))
+    regras = regras.replace("style-src", f"style-src {casa}")
+    return f"{regras}{fontes}; img-src 'self' {casa} data: blob:; media-src {casa} blob:"
+
+
 class Pedido(mao.Pedido):
     timeout = 30
 
@@ -98,13 +110,10 @@ class Pedido(mao.Pedido):
         if codigo == 303:
             cabecalhos["Location"] = corpo
             corpo = ""
-        pagina = x_entrada.MOLDE.format(corpo=corpo).encode()
-        script = pasta and revisar._barra(pasta).get("script")
-        if script:
-            casa = "{0.scheme}://{0.netloc}".format(urlsplit(script))
-            regras = cabecalhos["Content-Security-Policy"].replace("style-src", f"style-src {casa}")
-            fontes = "".join(f"; {tipo}-src {casa}" for tipo in ("script", "connect", "frame"))
-            cabecalhos["Content-Security-Policy"] = f"{regras}{fontes}; img-src {casa} data: blob:; media-src {casa} blob:"
+        pagina = x_entrada.MOLDE.format(corpo=corpo).replace("Conectar o X</title>", "X @fromvinicius</title>").encode()
+        if pasta:
+            regras = cabecalhos["Content-Security-Policy"]
+            cabecalhos["Content-Security-Policy"] = _politica(regras, revisar._barra(pasta).get("script"))
             pagina = revisar.com_barra(pasta, pagina)
         for nome, valor in cabecalhos.items():
             self.send_header(nome, valor)
@@ -126,9 +135,42 @@ class Pedido(mao.Pedido):
             return self._json(404, {"erro": "não existe"})
         return self._responder(200, "image/png", imagem.read_bytes())
 
+    def _tela_de_postar(self):
+        nonce = secrets.token_urlsafe(16)
+        self.server.toques.append(nonce)
+        recado, self.server.recado = self.server.recado, ""
+        return self._html(200, toque.pagina(self.server.pasta, nonce, recado), self.server.pasta)
+
+    def _toque(self):
+        if self.server.real and not dono.e_o_dono(self):
+            return self._json(403, {"erro": "só o dono, num aparelho dele"})
+        tamanho = int(self.headers.get("Content-Length", 0))
+        if not 0 < tamanho <= x_entrada.TETO_DO_FORMULARIO:
+            return self._json(400, {"erro": "pedido ilegível"})
+        campos = {nome: valores[0] for nome, valores in parse_qs(self.rfile.read(tamanho).decode()).items()}
+        with self.server.vez:
+            if campos.get("nonce") in self.server.toques:
+                self.server.toques.remove(campos["nonce"])
+                self.server.recado = self._tocar(campos)
+        return self._html(303, "/postar")
+
+    def _tocar(self, campos):
+        try:
+            recado, aviso = toque.tocar(self.server.pasta, campos, self.server.caminhos)
+        except revisar.Recusa as recusa:
+            return str(recusa)
+        except Exception as erro:
+            self.server.avisar(f"x-posts: ERRO no toque de {campos.get('id')}: {type(erro).__name__}")
+            return "deu erro no meio. Confira no X antes de tocar de novo"
+        revisar.registrar(self.server.pasta, acao=f"toque {campos.get('caminho')}", post=campos.get("id"), ok=True)
+        self.server.avisar(aviso)
+        return recado
+
     def do_GET(self):
         partes = urlsplit(self.path)
         caminho = partes.path
+        if caminho == "/postar":
+            return self._tela_de_postar()
         if caminho == "/conectar":
             return self._html(*self.server.conexao.pagina(), self.server.pasta)
         if caminho == "/conectar/volta":
@@ -148,6 +190,8 @@ class Pedido(mao.Pedido):
         return self._json(404, {"erro": "não existe"})
 
     def do_POST(self):
+        if self.path == "/postar":
+            return self._toque()
         if self.path == "/conectar":
             return self._html(*self.server.conexao.comecar())
         acao = self.path.removeprefix("/app/")
@@ -184,6 +228,8 @@ def servidor(pasta, porta, telas, conexao):
     novo = ThreadingHTTPServer(("127.0.0.1", porta), Pedido)
     novo.pasta, novo.telas, novo.conexao = pasta, telas, conexao
     real = pasta.resolve() == fila.PASTA.resolve()
+    novo.real, novo.toques, novo.recado, novo.vez = real, deque(maxlen=20), "", threading.Lock()
+    novo.caminhos = None
     novo.avisar = mao.avisar if real else lambda aviso: mao.avisar(f"(app em CÓPIA, nada real) {aviso}")
     return novo
 

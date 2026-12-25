@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conta, fila, mao, publicar
+from scripts.posts_x import agenda, api, conta, fila, mao, publicar, site
 
 CREW = mao.CREW
 
@@ -91,6 +91,11 @@ def _parar(_):
     print(f"tudo parado; para voltar, apague {fila.PASTA / 'PARAR'}")
 
 
+def _entrar_no_site(_):
+    site.entrar_a_mao()
+    print(f"perfil guardado em {site.PERFIL}; o caminho do site só liga com o arquivo {site.LIGADO}")
+
+
 def _entrar(args):
     sys.exit(conta.conectar(args.volta, args.porta, args.minutos))
 
@@ -117,6 +122,7 @@ def _argumentos():
     comando("agendar", lambda _: print(agenda.instalar()))
     porta = ("--porta", {"type": int, "default": 4397})
     minutos = ("--minutos", {"type": int, "default": 60})
+    comando("entrar-site", _entrar_no_site)
     comando("entrar", _entrar, ("--volta", {"required": True, "help": "endereço https cadastrado no X"}), porta, minutos)
     return parser
 
