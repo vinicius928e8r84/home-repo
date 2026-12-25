@@ -7,7 +7,7 @@ import zlib
 from itertools import product
 from pathlib import Path
 
-from scripts.posts_x import app, escolha, fila, marcar, revisar
+from scripts.posts_x import app, fila, marcar, revisar, toque
 from scripts.posts_x.test_caminhos_e_checks import DoApp
 
 try:
@@ -50,7 +50,7 @@ class Tela(DoApp):
 
     def setUp(self):
         super().setUp()
-        (self.pasta / escolha.PROVADO).unlink()
+        (self.pasta / toque.PROVADO).unlink()
         self.encher()
         self.servidor = None
         self.ligar()

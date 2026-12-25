@@ -8,19 +8,10 @@ NOMES = {
     "pc": "Agente",
     "mao": "À mão",
 }
-PROVADO = "PROVADO-site"
-PROVAS = {"texto", "imagem", "thread"}
 SEM_AGENTE = "ainda não ligado"
 SEM_PROVA = "ainda não ligado"
 SEM_CONTA = "falta você entrar no X em Conectar"
 SEM_SESSAO = "falta entrar na conta dentro do robô"
-
-
-def _provado(pasta):
-    try:
-        return set((pasta / PROVADO).read_text(encoding="utf-8").split()) >= PROVAS
-    except (OSError, UnicodeDecodeError):
-        return False
 
 
 def _motivo(pasta, caminho):
@@ -30,7 +21,7 @@ def _motivo(pasta, caminho):
         return SEM_AGENTE
     if toque._parado(pasta, caminho):
         return f"parado: {toque._parado(pasta, caminho)}"
-    if caminho == "site" and not _provado(pasta):
+    if not toque.provado(pasta, caminho):
         return SEM_PROVA
     if toque.pronto(caminho):
         return ""

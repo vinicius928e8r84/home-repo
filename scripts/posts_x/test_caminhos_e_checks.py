@@ -21,7 +21,7 @@ class DoApp(ComToque):
         remendo = mock.patch.object(conectar, "conectado", lambda *_: conta.ARROBA)
         remendo.start()
         self.addCleanup(remendo.stop)
-        (self.pasta / escolha.PROVADO).write_text("texto\nimagem\nthread\n", encoding="utf-8")
+        (self.pasta / toque.PROVADO).write_text("texto\nimagem\nthread\n", encoding="utf-8")
 
     def dados(self, numero="a"):
         return next(p for p in app.dados(self.pasta)["posts"] if p["id"] == numero)
@@ -77,7 +77,7 @@ class Caminhos(DoApp):
         self.assertEqual((app.dados(self.pasta)["caminho_padrao"], self.dados()["caminho"]), ("api", "mao"))
 
     def test_robo_com_sessao_mas_sem_prova_continua_desligado(self):
-        (self.pasta / escolha.PROVADO).unlink()
+        (self.pasta / toque.PROVADO).unlink()
         robo = next(c for c in escolha.lista(self.pasta) if c["id"] == "site")
         self.assertEqual((robo["pronto"], robo["motivo"]), (False, "ainda não ligado"))
         for acao in ("caminho", "agora", "agendar"):
@@ -87,7 +87,7 @@ class Caminhos(DoApp):
     def test_robo_so_acende_com_texto_imagem_e_thread_provados(self):
         casos = {"": False, "texto": False, "texto imagem": False, "texto thread": False, "thread imagem texto": True}
         for provas, pronto in casos.items():
-            (self.pasta / escolha.PROVADO).write_text(provas, encoding="utf-8")
+            (self.pasta / toque.PROVADO).write_text(provas, encoding="utf-8")
             robo = next(c for c in escolha.lista(self.pasta) if c["id"] == "site")
             self.assertEqual(robo["pronto"], pronto, provas)
 

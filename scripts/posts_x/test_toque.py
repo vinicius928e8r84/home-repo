@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import urlencode
 
-from scripts.posts_x import api, app, dono, mao, marcar, publicar, revisar, saiu, site, texto, toque
+from scripts.posts_x import api, app, dono, fila, mao, marcar, publicar, revisar, saiu, site, texto, toque
 from scripts.posts_x.test_app import Base, CaiNaSegunda, Morreu
 
 
@@ -319,9 +319,20 @@ class Tela(ComToque):
 
     def test_a_tela_mostra_as_duas_partes_as_imagens_e_o_custo(self):
         tela = self.abrir()
-        for trecho in ("first part", "second part", "@fromvinicius", "US$ 0,04", "Postar pelo robô", toque.SO_ESTE):
+        for trecho in ("first part", "second part", "@fromvinicius", "US$ 0,04", "Robô: ainda não", toque.SO_ESTE):
             self.assertIn(trecho, tela)
         self.assertEqual(tela.count('<img src="/app/img/'), 2)
+
+    def test_robo_sem_as_tres_provas_nao_aceita_o_toque_nem_a_hora(self):
+        for provas in ("", "texto imagem"):
+            (self.pasta / "PROVADO-site").write_text(provas, encoding="utf-8")
+            self.assertRegex(self.abrir(), 'value="site" disabled>Robô: ainda não')
+            for hora in ("", "23:59"):
+                tela = self.abrir(self.campos() | {"caminho": "site", "hora": hora})
+                self.assertIn("esse caminho não está pronto", tela)
+        self.assertEqual((fila.ler(self.pasta)["posts"], self.x.pedidos), ([], []))
+        (self.pasta / "PROVADO-site").write_text("texto imagem thread", encoding="utf-8")
+        self.assertIn('value="site">Postar pelo robô', self.abrir())
 
     def test_clique_duplo_manda_uma_vez(self):
         campos = self.campos()
