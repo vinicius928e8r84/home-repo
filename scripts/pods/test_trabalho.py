@@ -66,12 +66,12 @@ class Trabalho(Caso):
                 if esperado == "espera":
                     estado["tarefas"][0]["estado"] = "aberta"
 
-    def abre_com(self, falta_para_o_fim, recusou=False):
+    def abre_com(self, falta_para_o_fim, recusou=False, folga=(True, True), leve=False):
         self.com_tarefa_aberta(5)
         with base.mudar() as estado:
             estado["fim"] = time.time() + falta_para_o_fim
-            estado["tarefas"][0]["estado"] = "espera"
-        with mock.patch.object(trabalho, "medir", return_value=True), mock.patch.object(trabalho, "claude_recusou", return_value=recusou), \
+            estado["tarefas"][0].update(estado="espera", leve=leve)
+        with mock.patch.object(trabalho, "medir", return_value=folga), mock.patch.object(trabalho, "claude_recusou", return_value=recusou), \
                 mock.patch.object(trabalho, "acertar_as_abertas", return_value=(0, 0)), mock.patch.object(trabalho, "andar_a_fila") as andar:
             trabalho.alimentar("pod-1", [], set())
         return andar.called
@@ -80,6 +80,11 @@ class Trabalho(Caso):
         self.assertTrue(self.abre_com(3600))
         self.assertFalse(self.abre_com(2600))
         self.assertFalse(self.abre_com(3600, recusou=True))
+
+    def test_com_o_processador_cheio_so_entra_tarefa_leve(self):
+        self.assertFalse(self.abre_com(3600, folga=(True, False)))
+        self.assertTrue(self.abre_com(3600, folga=(True, False), leve=True))
+        self.assertFalse(self.abre_com(3600, folga=(False, True), leve=True))
 
     def test_respiro_curto_so_nos_pods(self):
         crew = mock.Mock(workers=lambda: [dict(name="w", host="pod-1", started="x")], minutes_since=lambda _: 2)

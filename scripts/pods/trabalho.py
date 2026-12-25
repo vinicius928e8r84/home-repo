@@ -120,7 +120,7 @@ def medir(nome):
         antes = pod.get("medida")
         nucleos = (cpu - antes["cpu"]) / 1e6 / max(1, agora - antes["quando"]) if antes else 0
         pod["medida"] = dict(quando=agora, cpu=cpu, memoria=memoria, nucleos=round(nucleos, 1))
-        return memoria < MEMORIA_CHEIA * pod.get("nucleos", 16) / 16 and nucleos < NUCLEOS_CHEIOS * pod.get("nucleos", 16)
+        return memoria < MEMORIA_CHEIA * pod.get("nucleos", 16) / 16, nucleos < NUCLEOS_CHEIOS * pod.get("nucleos", 16)
 
 
 def andar_a_fila():
@@ -179,14 +179,14 @@ def acertar_as_abertas(nome, metas, prontos):
 
 def alimentar(nome, metas, prontos):
     esperando, vivos = acertar_as_abertas(nome, metas, prontos)
-    tem_folga, estado = medir(nome), base.ler()
-    proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera"), None)
+    (ha_memoria, ha_nucleos), estado = medir(nome), base.ler()
+    proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and ha_memoria and (ha_nucleos or t.get("leve"))), None)
     vagas = max(1, estado["agentes"] * estado["pods"][nome].get("nucleos", 16) // 16)
     na_hora = time.time() < estado["fim"] - ULTIMA_ANTES_DO_FIM and not claude_recusou()
-    if proxima and tem_folga and na_hora and vivos < vagas and not esperando:
+    if proxima and na_hora and vivos < vagas and not esperando:
         anotar_tarefa(proxima["tarefa"], abrir(proxima, nome, estado["cota_liberada"]))
         esperando = 1
-    if esperando and tem_folga and na_hora:
+    if esperando and ha_memoria and na_hora:
         andar_a_fila()
 
 
