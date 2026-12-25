@@ -1,14 +1,20 @@
 import contextlib
 import io
+import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import types
+from unittest import mock
 
 from scripts.test_crew import CHIEF, CrewCase
 from scripts.test_crew_drill import HERDR_DE_MENTIRA, SEM_HERDR_DE_MENTIRA
+from scripts.test_crew_prazos import PrazosCase
+
+PI_QUE_CONTA = "#!/bin/sh\necho \"$DRILL_SEM_FERRAMENTAS|$*\"\n"
 
 
 @SEM_HERDR_DE_MENTIRA
@@ -56,9 +62,63 @@ class DrillDoChief(CrewCase):
         prova.conferir_a_entrega(0)
 
     def casa_pronta(self):
-        prova = self.crew.module("crew_drill_chief").Prova(types.SimpleNamespace(pasta=self.tmp, env={}, preparar=lambda: ""))
+        prova = self.prova()
         prova.preparar()
         return prova
+
+    def prova(self):
+        base = self.crew.module("crew_drill").Drill("x/y:low")
+        self.addCleanup(shutil.rmtree, base.pasta, True)
+        base.preparar = base.shell_dos_paineis
+        return self.crew.module("crew_drill_chief").Prova(base)
+
+    def no_painel(self, prova, pasta, comando):
+        feito = subprocess.run([prova.base.env["SHELL"], "-ic", comando], cwd=pasta, env=prova.base.env, capture_output=True, text=True,
+                               encoding="utf-8", stdin=subprocess.DEVNULL, start_new_session=True, check=False)
+        return feito.stdout.splitlines()
+
+    def test_o_chief_de_teste_abre_sem_ferramentas_e_o_worker_continua_com_elas(self):
+        with open(os.path.join(self.bin, "pi"), "w", encoding="utf-8") as f:
+            f.write(PI_QUE_CONTA)
+        prova = self.casa_pronta()
+        self.assertEqual(self.no_painel(prova, prova.casa, self.crew.module("crew_chief").COMANDO), ["1|--session-id chief --approve --no-tools --no-mcp"])
+        self.assertEqual(self.no_painel(prova, self.tmp, "pi --approve"), ["|--approve"])
+
+    def test_recusa_rodar_quando_o_painel_abriria_o_pi_de_verdade(self):
+        prova = self.prova()
+        prova.base.pi_dos_paineis = lambda pi: pi
+        with self.assertRaises(self.crew.Fail) as caught:
+            prova.preparar()
+        self.assertIn("recusei rodar: o Chief de teste abriria com ferramentas de verdade", caught.exception.error)
+
+    def test_mata_o_chief_que_abriu_com_ferramentas(self):
+        processo = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(processo.wait)
+        self.addCleanup(processo.kill)
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.prova().conferir_sem_ferramentas(processo.pid)
+        self.assertIn("abriu com ferramentas de verdade", caught.exception.error)
+        self.assertNotEqual(processo.wait(10), 0)
+
+    def conversou(self, *entradas):
+        prova = self.prova()
+        with open(prova.antigo(), "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(entrada) + "\n" for entrada in entradas)
+        return prova
+
+    def test_o_ultimo_passo_passa_com_os_avisos_do_ensaio(self):
+        prova = self.prova()
+        aviso = dict(type="custom_message", content="[time] aviso automático: parou: %s: parou, causa: Pi saiu" % prova.base.nome)
+        resposta = dict(type="message", message=dict(role="assistant", content=[dict(type="text", text="ok")]))
+        self.assertIn("não usou nenhuma ferramenta", self.conversou(aviso, resposta).nada_de_verdade())
+
+    def test_o_ultimo_passo_falha_com_ferramenta_usada_ou_aviso_da_maquina(self):
+        chamada = dict(type="message", message=dict(role="assistant", content=[dict(type="toolCall", name="bash", arguments=dict(command="du /"))]))
+        disco = dict(type="custom_message", content="[time] aviso automático: disco do VPS com 21,0 GB livres: apague o que sobra")
+        for entrada, trecho in ((chamada, "du /"), (disco, "disco do VPS")):
+            with self.assertRaises(self.crew.Fail) as caught:
+                self.conversou(entrada).nada_de_verdade()
+            self.assertIn(trecho, caught.exception.error)
 
     def entregar(self, prova, texto):
         return subprocess.run([sys.executable, "scripts/crew.py", "entregar-avisos"], cwd=prova.casa, input=texto, capture_output=True,
@@ -90,3 +150,37 @@ class DrillDoChief(CrewCase):
                 self.crew.module("crew_drill_chief").comando(types.SimpleNamespace(model="x/y:low"))
         self.assertEqual(caught.exception.step, "drill")
         self.assertIn("abrir o Worker de teste:", caught.exception.error)
+
+
+class VigiaDoEnsaio(PrazosCase):
+
+    def preparar_a_maquina(self):
+        self.disco(9, 9, 9)
+        self.add_events([dict(kind="stopped", worker="dr-drill", cause="Pi saiu")])
+        os.environ["CREW_VIGIA_DO_ENSAIO"] = "1"
+
+    def test_so_o_evento_do_ensaio_chega_ao_chief_de_teste(self):
+        self.preparar_a_maquina()
+        self.crew.module("crew_vigia").rodada(CHIEF)
+        self.assertEqual(self.ditos("disco do VPS"), [])
+        self.assertEqual(len(self.ditos("dr-drill")), 1)
+
+    def test_a_volta_do_ensaio_nao_chama_nada_que_mexa_na_maquina(self):
+        self.preparar_a_maquina()
+        chamados, original = set(), self.crew.module
+        vigia = original("crew_vigia")
+        self.crew.module = lambda nome: chamados.add(nome) or original(nome)
+        self.addCleanup(setattr, self.crew, "module", original)
+        proibidos = [mock.patch.object(original(nome), acao, side_effect=AssertionError(nome)) for nome, acao in (
+            ("crew_retomada_auto", "rodada"), ("crew_orfas", "rodada"), ("crew_prs", "refresh"))]
+        for proibido in proibidos:
+            proibido.start()
+            self.addCleanup(proibido.stop)
+        vigia.rodada(CHIEF)
+        self.assertLessEqual(chamados, {"secondmate_vigia", "crew_chief", "crew_orfas", "crew_prs", "crew_retomada_auto"})
+
+    def test_sem_a_pasta_de_estado_propria_o_vigia_de_verdade_nao_vira_ensaio(self):
+        os.environ["CREW_VIGIA_DO_ENSAIO"] = "1"
+        self.assertTrue(self.crew.module("crew_vigia").no_ensaio())
+        del os.environ["CREW_STATE_DIR"]
+        self.assertFalse(self.crew.module("crew_vigia").no_ensaio())
