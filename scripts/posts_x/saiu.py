@@ -20,15 +20,15 @@ def ler(pasta):
     return [json.loads(linha) for linha in _texto(pasta).split("\n") if linha.strip()]
 
 
-def _recentes(pasta, agora):
+def recentes(pasta, agora, rede=fila.DO_X):
     for linha in ler(pasta):
-        aqui = (linha["rede"], linha["conta"]) == ("x", conta.ARROBA)
+        aqui = linha["rede"] == rede and (rede != fila.DO_X or linha["conta"] == conta.ARROBA)
         if aqui and agora - fila.momento(linha["quando"]) < JANELA:
             yield linha
 
 
 def repetido(pasta, agora, chaves, peca):
-    return any(linha["chave"] in chaves or (peca and linha["peca"] == peca) for linha in _recentes(pasta, agora))
+    return any(linha["chave"] in chaves or (peca and linha["peca"] == peca) for linha in recentes(pasta, agora))
 
 
 def _selo(escrito):
@@ -37,10 +37,13 @@ def _selo(escrito):
 
 def anotado(pasta, agora, escrito):
     selo, chave = _selo(escrito), texto.igual(escrito)
-    return any(linha["selo"] == selo if linha.get("selo") else linha["chave"] == chave for linha in _recentes(pasta, agora))
+    return any(linha["selo"] == selo if linha.get("selo") else linha["chave"] == chave for linha in recentes(pasta, agora))
 
 
 def _linha(anotacao):
+    if fila.rede_de(anotacao) != fila.DO_X:
+        campos = {campo: anotacao[campo] for campo in ("quando", "rede", "conta", "peca", "chave", "id", "link")}
+        return json.dumps(campos | {"por": "robo-redes"}, ensure_ascii=False) + "\n"
     campos = {"quando": anotacao["quando"], "rede": "x", "conta": conta.ARROBA, "peca": anotacao.get("peca")}
     campos |= {"chave": anotacao["chave"], "id": anotacao["id"], "link": link(anotacao["id"])}
     campos["por"] = "mao" if anotacao["caminho"] == NA_MAO else "robo-x"
@@ -49,10 +52,10 @@ def _linha(anotacao):
 
 def registrar(estado, pasta):
     try:
-        escritos = {linha.get("id") for linha in ler(pasta) if linha.get("rede") == "x"}
+        escritos = {(linha.get("rede"), linha.get("id")) for linha in ler(pasta)}
     except ValueError:
         return f"não consegui ler o {ARQUIVO}: o que saiu ainda não foi anotado nele"
-    novas = [_linha(r) for r in estado["registro"] if r["situacao"] == "saiu" and r["id"] not in escritos]
+    novas = [_linha(r) for r in estado["registro"] if r["situacao"] == "saiu" and (fila.rede_de(r), r["id"]) not in escritos]
     if not novas:
         return ""
     antes = _texto(pasta)

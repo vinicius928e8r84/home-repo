@@ -12,6 +12,7 @@ from scripts.posts_x.caminho import eh_video
 PASTA = Path.home() / "video-dados/persona/posts"
 VALIDADE = timedelta(hours=24)
 CAMINHOS = ("api", "site")
+DO_X = "x"
 FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4")
 MAIOR_IMAGEM = 5 * 1024 * 1024
 MAIOR_VIDEO = 512 * 1024 * 1024
@@ -38,13 +39,17 @@ def gravar(estado, pasta=PASTA):
     guarda.trocar(pasta / "fila.json", json.dumps(estado, ensure_ascii=False, indent=1))
 
 
-def com(estado, *situacoes):
-    return sorted((p for p in estado["posts"] if p["estado"] in situacoes), key=lambda p: p["quando"])
+def rede_de(dados):
+    return dados.get("rede", DO_X)
+
+
+def com(estado, *situacoes, rede=DO_X):
+    return sorted((p for p in estado["posts"] if p["estado"] in situacoes and rede_de(p) == rede), key=lambda p: p["quando"])
 
 
 def achar(estado, numero):
     for post in estado["posts"]:
-        if post["id"] == numero:
+        if post["id"] == numero and rede_de(post) == DO_X:
             return post
     raise ValueError(f"não há post {numero} na fila")
 

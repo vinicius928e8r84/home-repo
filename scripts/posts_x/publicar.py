@@ -45,7 +45,7 @@ class Rodada:
     avisos: list = field(default_factory=list)
 
     def saidas(self):
-        return [r for r in self.estado["registro"] if r["situacao"] != "nao_saiu"]
+        return [r for r in self.estado["registro"] if r["situacao"] != "nao_saiu" and fila.rede_de(r) == fila.DO_X]
 
     def ligado(self, nome):
         return (self.pasta / f"LIGADO-{nome}").exists()
