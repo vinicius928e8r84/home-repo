@@ -11,7 +11,14 @@ PEDIDO = (
     "dizendo o que mudou. Use só o que está no título e no texto e não invente. "
     'Responda só com um JSON {"chave": "frase"}.\n\n'
 )
-ERROS = (OSError, ValueError, subprocess.SubprocessError)
+ERROS = (
+    OSError,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+    subprocess.SubprocessError,
+)
 
 
 def _perguntar(pasta, dia, pedido):

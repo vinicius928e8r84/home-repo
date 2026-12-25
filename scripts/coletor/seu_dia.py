@@ -17,9 +17,12 @@ ESTADO = Path(
 ZAP = Path("~/video-dados/mapa-conteudo/whatsapp-web").expanduser()
 FORTALEZA = ZoneInfo("America/Fortaleza")
 PARADO = timedelta(hours=1)
+PRECO = (
+    r"US\$|R\$|€|\beuros?\b|\d\s*reais\b|\bpor m[êe]s\b|\bd[óo]lar|saldo|fatura|boleto"
+)
+DINHEIRO = re.compile(PRECO, re.IGNORECASE)
 SENSIVEL = re.compile(
-    r"senha|token|US\$|R\$|€|\beuros?\b|\d\s*reais\b|\bpor m[êe]s\b|\bd[óo]lar|saldo|fatura|boleto|sa[úu]de|m[ée]dic|rem[ée]dio|terapia|namor",
-    re.IGNORECASE,
+    PRECO + r"|senha|token|sa[úu]de|m[ée]dic|rem[ée]dio|terapia|namor", re.IGNORECASE
 )
 CONTA = (
     "import json, casar, dados, fora; feitas, fora_da_pagina = dados.valendo(), fora.decisoes(); "
@@ -93,6 +96,8 @@ def projetos(prs, frases):
         nome = pr["repository"]["name"]
         titulo = PREFIXO.sub("", pr["title"])
         texto = frases.get(f"{nome}#{pr['number']}") or titulo[:1].upper() + titulo[1:]
+        if DINHEIRO.search(texto):
+            texto = "Mudança que fala de dinheiro, veja no GitHub."
         grupos.setdefault(nome, []).append({"texto": texto, "url": pr["url"]})
     return [{"nome": nome, "mudancas": mudancas} for nome, mudancas in grupos.items()]
 
