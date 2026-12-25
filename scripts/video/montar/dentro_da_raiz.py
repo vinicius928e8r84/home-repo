@@ -24,8 +24,14 @@ def onde_grava(P, comando):
 
 
 def _sai_por_link(raiz, caminho):
-    escrito = Path(os.path.abspath(caminho))
-    return escrito.is_relative_to(raiz) and not Path(os.path.realpath(escrito)).is_relative_to(raiz)
+    if not caminho.is_relative_to(raiz):
+        return False
+    onde, saiu = raiz, False
+    for parte in caminho.relative_to(raiz).parts:
+        dentro = onde.is_relative_to(raiz)
+        onde = Path(os.path.realpath(onde / parte))
+        saiu = saiu or (dentro and parte != ".." and not onde.is_relative_to(raiz))
+    return saiu and not onde.is_relative_to(raiz)
 
 
 def conferir(P, comando):
