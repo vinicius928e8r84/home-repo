@@ -1,0 +1,222 @@
+name: Agente
+
+on:
+  workflow_call:
+    inputs:
+      comando:
+        type: string
+        required: true
+      comando_revisao:
+        type: string
+        required: true
+      rotulo_agente:
+        type: string
+        default: ready-for-agent
+      rotulo_revisao:
+        type: string
+        default: ready-for-review
+      minutos:
+        type: number
+        default: 30
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  liberar:
+    name: Liberar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tipo: ${{ steps.decidir.outputs.tipo }}
+      numero: ${{ steps.decidir.outputs.numero }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: fabrica
+      - id: decidir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SENDER: ${{ github.event.sender.login }}
+          EVENTO: ${{ github.event_name }}
+          ROTULO: ${{ github.event.label.name }}
+          ROTULO_AGENTE: ${{ inputs.rotulo_agente }}
+          ROTULO_REVISAO: ${{ inputs.rotulo_revisao }}
+          NUMERO: ${{ github.event.issue.number || github.event.pull_request.number }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: python3 -I fabrica/scripts/fabrica/agente.py liberar
+
+  implementar:
+    name: Implementar
+    needs: liberar
+    if: ${{ needs.liberar.outputs.tipo == 'implementar' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.minutos }}
+    permissions:
+      contents: read
+    concurrency:
+      group: agente-${{ github.repository }}-${{ needs.liberar.outputs.numero }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          path: projeto
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: fabrica
+      - name: Texto da issue, que é dado e não ordem
+        env:
+          TITULO: ${{ github.event.issue.title }}
+          CORPO: ${{ github.event.issue.body }}
+        run: printf '%s\n\n%s\n' "$TITULO" "$CORPO" > "$RUNNER_TEMP/issue.md"
+      - name: Agente
+        working-directory: projeto
+        env:
+          COMANDO: ${{ inputs.comando }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          git rev-parse HEAD > "$RUNNER_TEMP/base"
+          ISSUE_FILE="$RUNNER_TEMP/issue.md" bash -c "$COMANDO"
+      - name: Mudança do agente
+        working-directory: projeto
+        run: |
+          git add -A
+          git diff --cached --binary "$(cat "$RUNNER_TEMP/base")" > "$RUNNER_TEMP/agente.patch"
+      - name: Conferir que as travas ficaram como estavam
+        run: python3 -I fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/agente.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: agente-patch
+          path: ${{ runner.temp }}/agente.patch
+          retention-days: 3
+
+  abrir_pr:
+    name: Abrir a PR
+    needs: [liberar, implementar]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      pr: ${{ steps.abrir.outputs.pr }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          path: projeto
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: fabrica
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: agente-patch
+          path: ${{ runner.temp }}/patch
+      - name: Conferir de novo, já fora da caixa do agente
+        run: python3 -I fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/patch/agente.patch"
+      - id: abrir
+        working-directory: projeto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+          NUMERO: ${{ needs.liberar.outputs.numero }}
+          TITULO: ${{ github.event.issue.title }}
+          ROTULO_REVISAO: ${{ inputs.rotulo_revisao }}
+          EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/patch/agente.patch"
+          ramo="agente/issue-$NUMERO-$GITHUB_RUN_ID"
+          git switch -q -c "$ramo"
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Issue #$NUMERO: feito pelo agente"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin "$ramo"
+          python3 -I ../fabrica/scripts/fabrica/agente.py corpo "$NUMERO" > "$RUNNER_TEMP/corpo.md"
+          gh label create "$ROTULO_REVISAO" --force > /dev/null
+          url="$(gh pr create --base "$BASE" --head "$ramo" --title "Agente: $TITULO" --body-file "$RUNNER_TEMP/corpo.md" --label "$ROTULO_REVISAO")"
+          echo "pr=${url##*/}" >> "$GITHUB_OUTPUT"
+          gh issue comment "$NUMERO" --body "O agente abriu $url"
+
+  revisar:
+    name: Revisar
+    needs: [liberar, abrir_pr]
+    if: ${{ !cancelled() && (needs.abrir_pr.result == 'success' || needs.liberar.outputs.tipo == 'revisar') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.minutos }}
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: agente-${{ github.repository }}-${{ needs.abrir_pr.outputs.pr || needs.liberar.outputs.numero }}-revisao
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          path: projeto
+      - name: Mudança a revisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.abrir_pr.outputs.pr || needs.liberar.outputs.numero }}
+        run: gh pr diff "$PR" --repo "$REPO" > "$RUNNER_TEMP/mudanca.diff"
+      - name: Agente revisor
+        working-directory: projeto
+        env:
+          COMANDO: ${{ inputs.comando_revisao }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: DIFF_FILE="$RUNNER_TEMP/mudanca.diff" REVISAO_FILE="$RUNNER_TEMP/revisao.md" bash -c "$COMANDO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: agente-revisao
+          path: ${{ runner.temp }}/revisao.md
+          retention-days: 3
+
+  comentar:
+    name: Comentar a revisão
+    needs: [liberar, abrir_pr, revisar]
+    if: ${{ !cancelled() && needs.revisar.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: agente-revisao
+          path: ${{ runner.temp }}/revisao
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.abrir_pr.outputs.pr || needs.liberar.outputs.numero }}
+        run: |
+          { echo "Revisão automática de um agente. Não é aprovação: o merge é de gente."; echo; cat "$RUNNER_TEMP/revisao/revisao.md"; } > "$RUNNER_TEMP/comentario.md"
+          gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/comentario.md"
