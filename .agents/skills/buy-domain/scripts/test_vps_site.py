@@ -36,7 +36,7 @@ class Site(unittest.TestCase):
         subprocess.run(self.nginx.split(), check=True)
         self.env = dict(os.environ, FALSO=str(self.raiz), BUY_SUDO="", BUY_NGINX=self.nginx, BUY_CERTBOT=str(self.raiz / "certbot"), BUY_NGINX_SITES=str(self.raiz / "sites"),
                         BUY_WWW=str(self.raiz / "www"), BUY_LE_LIVE=str(self.raiz / "live"), BUY_HTTP_PORT=str(self.http), BUY_HTTPS_PORT=str(self.https), BUY_IP="127.0.0.1",
-                        BUY_CHECK_URLS="http://127.0.0.1:%d/" % self.http, BUY_RESOLVE="%d:127.0.0.1" % self.https, BUY_URL="https://%s:" + str(self.https) + "/", BUY_RETRY="0", BUY_POLL="0.2")
+                        BUY_CHECK_URLS="http://127.0.0.1:%d/" % self.http, BUY_RESOLVE="%d:127.0.0.1" % self.https, BUY_URL="https://%s:" + str(self.https) + "/", BUY_POLL="0.2")
 
     def tearDown(self):
         subprocess.run((self.nginx + " -s stop").split())

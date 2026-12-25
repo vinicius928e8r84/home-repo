@@ -29,7 +29,7 @@ Resumable and idempotent: rerun after any stop. Steps, each printed as one line:
   7 verify HTTPS from outside
 A .shop name skips Cloudflare and aaPanel: hostinger.py buy (same --confirm-price rule), hostinger.py dns <this VPS ip>, then vps_site.py (nginx and certificate on this VPS, retried while DNS spreads).
 --site-only (any domain, bought by hand or in another account) skips the purchase and the DNS: it prints the IP that @ and www must point to and runs only vps_site.py.
-Exit codes: 0 live, 2 not registrable, 3 buy it on Hostinger (not on Cloudflare), 4 price shown, confirmation needed, 5 no VPS registered, 6 several VPS (pass --profile), 7 a step failed.
+Exit codes: 0 live, 2 not registrable, 3 buy it on Hostinger (not on Cloudflare), 4 price shown, confirmation needed, 5 no VPS registered, 6 several VPS (pass --profile), 7 a step failed or DNS never arrived, 10 certbot failed (called once, reason printed); a failed purchase keeps the code of hostinger.py.
 """
 
 
@@ -228,8 +228,10 @@ def site_here(domain, opt, ip):
         if code != 3:
             break
         time.sleep(float(os.environ.get("GO_WAIT", "30")))
+    if code == 3:
+        stop(7, "the site is not live yet (DNS may still be spreading); rerun")
     if code:
-        stop(7 if code == 3 else code, "the site is not live yet (DNS may still be spreading); rerun")
+        stop(code, "the site step failed, its message is above; it was not tried again")
     say("done", "live: https://%s/" % domain)
 
 

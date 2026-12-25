@@ -71,7 +71,7 @@ class ComFalsos(unittest.TestCase):
         self.site = self.raiz / "sites/ex.localhost"
         self.env = dict(os.environ, PATH="%s:%s" % (self.raiz, os.environ["PATH"]), HOME=str(self.raiz), BUY_SUDO=str(self.raiz / "sudo"), BUY_NGINX=str(self.raiz / "nginx"),
                         BUY_CERTBOT=str(self.raiz / "certbot"), BUY_NGINX_SITES=str(self.raiz / "sites"), BUY_WWW=str(self.raiz / "www"), BUY_LE_LIVE=str(self.raiz / "live"),
-                        BUY_IP="127.0.0.1", GO_IP="127.0.0.1", GO_HOSTINGER=str(self.raiz / "hostinger"), BUY_CHECK_URLS="", BUY_RETRY="0", BUY_POLL="0", GO_WAIT="0")
+                        BUY_IP="127.0.0.1", GO_IP="127.0.0.1", GO_HOSTINGER=str(self.raiz / "hostinger"), BUY_CHECK_URLS="", BUY_POLL="0", GO_WAIT="0")
 
     def rodar(self, script, *args):
         return subprocess.run([sys.executable, "-I", str(AQUI / script), *args], capture_output=True, text=True, env=self.env, timeout=120)

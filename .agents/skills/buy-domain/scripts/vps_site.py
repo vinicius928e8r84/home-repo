@@ -20,13 +20,13 @@ USO = """Puts a domain live on this VPS with nginx and Let's Encrypt: vps_site.p
 
 Writes /var/www/<domain> (DIR copied, or a placeholder page), an HTTP-only vhost, nginx -t, reload, certbot (webroot), the HTTPS vhost, nginx -t, reload,
 then checks the new site and the sites already served. Any failure puts the previous nginx config back and reloads. Rerun is safe.
-Exit codes: 0 live, 3 files and HTTP vhost ready but DNS does not point here yet (A for @ and www to this VPS): rerun once it does, 7 failed (the line before says which step; the nginx config is back as it was).
+Exit codes: 0 live, 3 files and HTTP vhost ready but DNS does not point here yet (A for @ and www to this VPS): rerun once it does, 7 failed (the line before says which step; the nginx config is back as it was), 10 certbot failed (called once, its reason is printed; the HTTP site stays).
 """
 
 
-def parar(texto):
-    print("STOP 7: " + texto)
-    sys.exit(7)
+def parar(texto, codigo=7):
+    print("STOP %d: %s" % (codigo, texto))
+    sys.exit(codigo)
 
 
 def rodar(comando, entrada=None):
@@ -108,15 +108,10 @@ def certificado(dominio, arquivo, antes):
         if not aponta_para_ca(dominio):
             print("[dns] %s and www.%s do not resolve to %s yet: the site is ready and waits; add an A record for @ and one for www, then rerun." % (dominio, dominio, ip_desta_vps()))
             sys.exit(3)
-        for tentativa in range(1, 7):
-            feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--deploy-hook", "systemctl reload nginx"])
-            if feito.returncode == 0:
-                break
-            print("[cert] try %d: %s" % (tentativa, (feito.stdout + feito.stderr).strip()[-140:]))
-            time.sleep(float(os.environ.get("BUY_RETRY", "20")))
-        else:
-            print("[cert] not issued; the HTTP site stays, rerun later")
-            sys.exit(3)
+        feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--deploy-hook", "systemctl reload nginx"])
+        if feito.returncode:
+            print("[cert] " + (feito.stdout + feito.stderr).strip())
+            parar("certbot failed (reason above) and is not tried again: fix the cause before the next run, Let's Encrypt limits failed tries. The HTTP site stays", 10)
 
 
 def conferir(dominio, antes_dos_outros, arquivo, antes):
