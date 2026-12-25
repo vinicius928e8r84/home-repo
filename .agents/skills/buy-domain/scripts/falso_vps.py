@@ -46,6 +46,10 @@ def curl():
     print((codigo.read_text() if codigo.exists() else "200") if no_ar else "000")
 
 
+def hostinger():
+    sys.exit(0)
+
+
 def sudo():
     os.execvp(args[0], args)
 
@@ -61,13 +65,13 @@ class ComFalsos(unittest.TestCase):
         self.raiz = Path(pasta.name)
         for nome in ("sites", "www", "live"):
             (self.raiz / nome).mkdir()
-        for nome in ("nginx", "certbot", "curl", "sudo"):
+        for nome in ("nginx", "certbot", "curl", "sudo", "hostinger"):
             (self.raiz / nome).write_text(FERRAMENTA)
             (self.raiz / nome).chmod(stat.S_IRWXU)
         self.site = self.raiz / "sites/ex.localhost"
         self.env = dict(os.environ, PATH="%s:%s" % (self.raiz, os.environ["PATH"]), HOME=str(self.raiz), BUY_SUDO=str(self.raiz / "sudo"), BUY_NGINX=str(self.raiz / "nginx"),
                         BUY_CERTBOT=str(self.raiz / "certbot"), BUY_NGINX_SITES=str(self.raiz / "sites"), BUY_WWW=str(self.raiz / "www"), BUY_LE_LIVE=str(self.raiz / "live"),
-                        BUY_IP="127.0.0.1", GO_IP="127.0.0.1", BUY_CHECK_URLS="", BUY_RETRY="0", BUY_POLL="0", GO_WAIT="0")
+                        BUY_IP="127.0.0.1", GO_IP="127.0.0.1", GO_HOSTINGER=str(self.raiz / "hostinger"), BUY_CHECK_URLS="", BUY_RETRY="0", BUY_POLL="0", GO_WAIT="0")
 
     def rodar(self, script, *args):
         return subprocess.run([sys.executable, "-I", str(AQUI / script), *args], capture_output=True, text=True, env=self.env, timeout=120)

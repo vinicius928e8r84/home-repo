@@ -70,6 +70,11 @@ class GoShop(unittest.TestCase):
         _, _, saida = self.rodar("ex.shop", COD_hostinger="0", COD_vps_site="7", ERRO_vps_site="o site quebrou assim")
         self.assertIn("o site quebrou assim", saida)
 
+    def test_site_only_nao_compra_nem_mexe_no_dns(self):
+        codigo, log, saida = self.rodar("ex.shop", "--site-only")
+        self.assertEqual((codigo, log), (0, ["vps_site.py ex.shop"]))
+        self.assertIn("must point to 203.0.113.7", saida)
+
 
 if __name__ == "__main__":
     unittest.main()
