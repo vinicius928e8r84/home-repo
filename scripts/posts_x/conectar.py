@@ -12,10 +12,10 @@ BOTAO = """<h1>Conectar o X para postar</h1>
 <p>{estado}</p>
 <p>Antes do botão, em console.x.com, no app que já lê o X, acrescente em Callback URLs este endereço exato e salve:</p>
 <p style="overflow-wrap:anywhere"><code>{volta}</code></p>
-<p>Entrar no X: você autoriza e volta com "Conectado como @fromvinicius", e o envio continua desligado. {promessa}</p>
+<p>Entrar no X: você autoriza e volta com "Conectado como @fromvinicius", e isso não liga nem desliga o envio automático. {promessa}</p>
 <form method="post" action="/conectar"><button>Entrar no X</button></form></body>"""
 ERRO = "<h1>Não deu certo</h1><p>{motivo}</p><p><a href='/conectar'>Tentar de novo</a></p>"
-PRONTO = "<h1>Conectado como @{nome}</h1><p>Nada foi postado. O envio automático continua desligado até o seu sim.</p>"
+PRONTO = "<h1>Conectado como @{nome}</h1><p>Nada foi postado. Conectar não liga nem desliga o envio automático.</p>"
 
 
 def conectado(arquivo=conta.ARQUIVO):
