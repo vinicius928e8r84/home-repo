@@ -156,6 +156,7 @@ def agir(pasta, acao, pedido, caminhos=None):
     if acao in ("tirar", "liberar", "terminei", "novos"):
         return _sem_publicar(pasta, acao, pedido)
     if acao in ("agora", "agendar") and pedido.get("selo"):
+        escolha.barrar(pasta, pedido)
         return toque.pelo_app(pasta, acao, pedido, caminhos)
     if acao == "agora":
         return marcar.agora(pasta, pedido, caminhos)
@@ -336,8 +337,7 @@ def servidor(pasta, porta, telas, conexao):
     novo.real, novo.toques, novo.recado, novo.vez = real, deque(maxlen=20), "", threading.Lock()
     novo.caminhos, novo.usados = None, deque(maxlen=20)
     novo.a_mao = f"https://{urlsplit(conexao.volta).hostname}:{MAO_NA_REDE}/" if conexao and real else ""
-    copia = "(app em CÓPIA, nada real) "
-    novo.avisar = mao.avisar if real else lambda aviso, para="chief": mao.avisar(copia + aviso, para)
+    novo.avisar = mao.avisar if real else lambda *_: True
     return novo
 
 

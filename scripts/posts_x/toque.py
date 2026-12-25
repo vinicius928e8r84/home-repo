@@ -7,6 +7,8 @@ from scripts.posts_x import checks, conectar, fila, gasto, mao, marcar, publicar
 NOMES = {"api": "API", "site": "robô"}
 POR_ONDE = {"api": "pela API", "site": "pelo robô"}
 ROTULOS = {"api": "Postar pela API", "site": "Postar pelo robô"}
+PROVADO = "PROVADO-site"
+PROVAS = {"texto", "imagem", "thread"}
 FORA = ("publicado", "enviando", "duvida")
 TOPO = """<style>.t{{white-space:pre-wrap;border-left:3px solid #888;padding-left:12px}}img{{max-width:100%;border-radius:8px}}
 section{{border-top:1px solid #888;margin-top:24px}}.a{{font-size:19px;font-weight:600}}</style>
@@ -26,6 +28,19 @@ RISCO = (
 def pronto(caminho):
     conectado = bool(conectar.conectado())
     return conectado if caminho == "api" else conectado and site.com_sessao()
+
+
+def provado(pasta, caminho):
+    if caminho != "site":
+        return True
+    try:
+        return set((pasta / PROVADO).read_text(encoding="utf-8").split()) >= PROVAS
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def _serve(pasta, caminho):
+    return pronto(caminho) and provado(pasta, caminho)
 
 
 def relogio_ligado():
@@ -74,7 +89,7 @@ def _pode(pasta, pedido, estados=("aprovado",)):
     numero, caminho = pedido.get("id"), pedido.get("caminho")
     if fila.com(fila.ler(pasta), "duvida"):
         raise revisar.Recusa("há um post em dúvida: nada sai até a gente conferir")
-    if caminho not in NOMES or not pronto(caminho) or _parado(pasta, caminho):
+    if caminho not in NOMES or not _serve(pasta, caminho) or _parado(pasta, caminho):
         raise revisar.Recusa("esse caminho não está pronto")
     post = next((p for p in revisar.mostrar(pasta)["posts"] if p["id"] == numero), None)
     cru = next((p["estado"] for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
@@ -194,7 +209,7 @@ def _botoes(pasta, post, tela, marcado):
     campos = "".join(f'<input type="hidden" name="{n}" value="{html.escape(str(v))}">' for n, v in ocultos.items())
     aberto = marcar.abertos_a_mao(pasta).get(post["id"])
     botoes = "".join(
-        f'<button name="caminho" value="{nome}"{"" if not aberto and pronto(nome) and not _parado(pasta, nome) else " disabled"}>{rotulo if nome == "api" or pronto(nome) else "Robô: ainda não"}</button>'
+        f'<button name="caminho" value="{nome}"{"" if not aberto and _serve(pasta, nome) and not _parado(pasta, nome) else " disabled"}>{rotulo if nome == "api" or _serve(pasta, nome) else "Robô: ainda não"}</button>'
         for nome, rotulo in ROTULOS.items()
     )
     tirar = '<button name="caminho" value="tirar">Tirar da agenda</button>' if marcado else ""
