@@ -62,6 +62,7 @@ class PelaMetadeEAvisos(Base):
         revisar.agir(self.pasta, "comentar", {"id": "a", "versao": 1, "comentario": "hm"})
         resposta, _aviso = revisar.agir(self.pasta, "aprovar", {"id": "a", "versao": 1})
         self.assertIn("na_fila", resposta)
+        self.assertFalse((self.pasta / "na-mao.json").exists())
 
     def test_aprovar_avisa_quando_tira_da_agenda(self):
         self.agendar()

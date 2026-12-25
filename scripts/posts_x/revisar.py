@@ -159,6 +159,7 @@ def conferir_que_nao_saiu(pasta, post):
     pela_metade = antigas and 0 < len(antigas[-1]["enviados"]) < len(antigas[-1]["partes"])
     if not pela_metade and _saiu(pasta, post):
         raise Recusa("este post já saiu")
+    return bool(pela_metade)
 
 
 def _conferir_vivo(post):
@@ -250,7 +251,7 @@ def _para_postar(parte):
 
 def _aprovar(pasta, post, pedido):
     _conferir_vivo(post)
-    conferir_que_nao_saiu(pasta, post)
+    pela_metade = conferir_que_nao_saiu(pasta, post)
     versao = _conferir_base(post, pedido)
     for parte in (versao, versao.get("resposta")):
         if parte and texto.tamanho(parte["texto"]) > texto.LIMITE:
@@ -258,7 +259,7 @@ def _aprovar(pasta, post, pedido):
     saiu_da_agenda = post["estado"] != "aprovado" and _largar_agenda(pasta, post["id"])
     post["estado"] = "aprovado"
     na_fila = _ocupada(pasta, post)
-    if not na_fila:
+    if not na_fila and not pela_metade:
         novo = _para_postar(versao) | {"peca": post.get("peca")}
         if versao.get("resposta"):
             novo["resposta"] = _para_postar(versao["resposta"])

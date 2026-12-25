@@ -89,6 +89,14 @@ class UmToque(Base):
             self.tocar("agora")
         self.assertEqual(len(self.enviados()), 1)
 
+    def test_com_um_post_em_duvida_nada_e_marcado(self):
+        estado = fila.ler(self.pasta)
+        estado["posts"].append({"id": "velho", "estado": "duvida", "partes": ["x"], "enviados": [], "quando": self.hora.isoformat()})
+        fila.gravar(estado, self.pasta)
+        self.assertFalse(app.dados(self.pasta)["automatico"]["um_toque"])
+        with self.assertRaises(revisar.Recusa):
+            self.tocar("agendar", **self.quando(self.hora))
+
     def test_sem_o_que_ele_viu_nada_e_solto(self):
         app.agir(self.pasta, "agendar", {"id": "a", "versao": 1} | self.quando(self.hora))
         self.rodar()

@@ -67,6 +67,8 @@ def _pode(pasta, pedido, estados=("aprovado",)):
     numero, caminho = pedido.get("id"), pedido.get("caminho")
     if (pasta / "PARAR").exists():
         raise revisar.Recusa("está tudo parado")
+    if fila.com(fila.ler(pasta), "duvida"):
+        raise revisar.Recusa("há um post em dúvida: nada sai até a gente conferir")
     if caminho not in NOMES or not pronto(caminho) or _parado(pasta, caminho):
         raise revisar.Recusa("esse caminho não está pronto")
     post = next((p for p in revisar.mostrar(pasta)["posts"] if p["id"] == numero), None)
