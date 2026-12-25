@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from scripts.video import decisao
+from scripts.video.mapa.desenho import mapas_da_serie
 from scripts.video.montar.base import ErroDeMontagem, dizer
 
 SEM_MATERIAL = ("preparar", "regras", "plano", "lista", "folha", "ritmo")
@@ -190,6 +191,8 @@ def montar(parte, comando, extras=(), opcoes=None):
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
         exigir_material(P)
+        if any(c.get("mapa") for c in P.cenas.values()):
+            mapas_da_serie()
     if opcoes.get("quantos"):
         _modulo("video").quantos(P)
         return 0

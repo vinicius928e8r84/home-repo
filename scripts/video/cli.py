@@ -3,6 +3,7 @@ import json
 import os
 import sys
 
+from scripts import pessoal
 from scripts.video import (
     candidatas,
     candidatas_entrada,
@@ -277,6 +278,14 @@ def main(argv):
 
 def executar(argv):
     os.nice(19)
+    try:
+        return despachar(argv)
+    except pessoal.Falta as erro:
+        escrever(str(erro), sys.stderr)
+        return 2
+
+
+def despachar(argv):
     if argv[:1] == ["voz"]:
         return voz.main(argv[1:])
     if argv[:1] and argv[0] in DO_LACO:
