@@ -5,7 +5,7 @@ from pathlib import Path
 PASTA = ".githooks"
 AVISO = (
     "os ganchos do git estão desligados neste clone, então commit e push passam sem os freios; "
-    "ligue com npm ci --prefix scripts/freios"
+    "ligue com git config core.hooksPath .githooks"
 )
 
 

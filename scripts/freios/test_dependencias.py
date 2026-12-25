@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from scripts.freios import dependencias
 from scripts.freios.apoio_de_teste import RepositorioTemporario
@@ -13,6 +14,7 @@ NPM_FALSO = (
     "import pathlib; p = pathlib.Path('node_modules/eslint'); p.mkdir(parents=True); (p / 'ok').write_text('x')",
 )
 NPM_PROIBIDO = (sys.executable, "-c", "raise SystemExit('instalou de novo')")
+NPM_PRESO = (sys.executable, "-c", "import time; time.sleep(60)")
 NPM_QUEBRADO = (sys.executable, "-c", "raise SystemExit('sem rede')")
 
 
@@ -65,6 +67,37 @@ class TesteDaInstalacaoUnica(unittest.TestCase):
         dependencias.ligar(a, NPM_FALSO)
         with self.assertRaises(PermissionError):
             (self.atalho(a) / "eslint/ok").unlink()
+
+    def test_a_instalacao_ja_chega_travada_ao_lugar_dela(self):
+        a, vistas, rename = self.nova("a"), [], Path.rename
+
+        def espiar(de, para):
+            vistas.extend(os.stat(p).st_mode & 0o222 for p, _, _ in os.walk(de / "node_modules"))
+            return rename(de, para)
+
+        with mock.patch.object(Path, "rename", espiar):
+            dependencias.ligar(a, NPM_FALSO)
+        self.assertGreaterEqual(len(vistas), 2)
+        self.assertEqual(set(vistas), {0})
+
+    def test_quem_perde_a_corrida_usa_a_do_outro_e_apaga_o_rascunho_travado(self):
+        a = self.nova("a")
+
+        def outro_chegou_antes(_de, para):
+            (para / "node_modules").mkdir(parents=True)
+            raise OSError("já existe")
+
+        with mock.patch.object(Path, "rename", outro_chegou_antes):
+            self.assertEqual(dependencias.ligar(a, NPM_FALSO), "ligada")
+        self.assertEqual(list((self.repo.raiz / ".git/freios-dependencias").iterdir()), [self.atalho(a).resolve().parent])
+
+    def test_npm_que_nao_acaba_e_parado_e_vira_aviso(self):
+        a = self.nova("a")
+        with mock.patch.object(dependencias, "PRAZO_SEGUNDOS", 0.5):
+            deu, texto = dependencias.ligar_ou_avisar(a, NPM_PRESO)
+        self.assertFalse(deu)
+        self.assertIn("passou de 0.5 s", texto)
+        self.assertEqual(list((self.repo.raiz / ".git/freios-dependencias").iterdir()), [])
 
     def test_lista_diferente_ganha_outra_instalacao(self):
         a, b = self.nova("a"), self.nova("b")
