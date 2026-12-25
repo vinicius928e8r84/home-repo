@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scripts.video import cli, voz_regras
+from scripts.video import cli, voz, voz_congelar, voz_regras
 from scripts.video.escrita import conferencia, leitura, medidas, passiva, tabela, vocabulario
 
 LONGA = "The agent opens the folder and reads each file from top to bottom, and the owner waits for the list with a cup of coffee in the kitchen."
@@ -248,6 +248,55 @@ class Comando(unittest.TestCase):
             sem_escrita, _texto = rodar(["voz", roteiro])
         self.assertIn("escrita: ", texto)
         self.assertEqual(codigo, sem_escrita)
+
+    def test_escrita_ok_malformado_vira_aviso_e_nao_erro(self):
+        for valor in (None, [1], 7, ["ele fala assim"]):
+            with self.subTest(valor):
+                avisos = conferencia.conferir(leitura.do_roteiro(self.mapa(valor)), "en").avisos
+                self.assertIn("excecao", [a.regra for a in avisos])
+
+    def test_escrita_ok_como_texto_solto_vale_como_uma_excecao(self):
+        excecoes = leitura.do_roteiro(self.mapa("ativa: ele fala assim"))[0].excecoes
+        self.assertEqual([(e.regra, e.motivo) for e in excecoes], [("ativa", "ele fala assim")])
+
+    def test_o_voz_le_a_escrita_antes_de_congelar(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta, "mapa_fala.json")
+            arquivo.write_text(json.dumps(self.mapa([])), encoding="utf-8")
+            with mock.patch.object(voz, "conferir"), mock.patch.object(voz_congelar, "aprovar") as aprovar, mock.patch.object(leitura, "do_roteiro", side_effect=TypeError), self.assertRaises(TypeError):
+                rodar(["voz", str(arquivo), "--aprovar"])
+        aprovar.assert_not_called()
+
+    @staticmethod
+    def mapa(escrita_ok):
+        roteiro = json.loads((Path(__file__).parents[1] / "dados_de_teste" / "roteiro" / "padaria-final.json").read_text(encoding="utf-8"))
+        ponto = next(iter(roteiro["cenas"].values()))["falas"][0]
+        ponto["escrita_ok"] = escrita_ok
+        return roteiro
+
+
+class TrocaSegura(unittest.TestCase):
+    def test_a_ativa_guarda_o_adverbio_ou_nao_reescreve(self):
+        casos = (
+            ("en", "The code was partially reviewed by the agent.", "The agent partially reviewed the code."),
+            ("en", "The menu was barely tested by the agent.", "The agent barely tested the menu."),
+            ("pt", "O código foi parcialmente revisado pelo agente.", "O agente revisou parcialmente o código."),
+            ("pt", "Depois o arquivo foi apagado pelo agente.", "comece por quem faz: “O agente …”"),
+            ("en", "No file was deleted by the agent.", "comece por quem faz: “The agent …”"),
+        )
+        for idioma, frase, esperada in casos:
+            with self.subTest(frase):
+                self.assertEqual(passiva.ativa(frase, idioma), esperada)
+
+    def test_a_troca_de_palavra_nao_quebra_a_frase(self):
+        casos = (
+            ("en", "In addition to the tests, we ship docs.", "Besides the tests, we ship docs."),
+            ("en", "It needs a sufficient amount of disk.", "It needs enough disk."),
+            ("pt", "Começa aproximadamente às 10h.", "Começa por volta das 10h."),
+        )
+        for idioma, frase, esperada in casos:
+            with self.subTest(frase):
+                self.assertEqual(vocabulario.trocar(frase, idioma)[0], esperada)
 
 
 if __name__ == "__main__":

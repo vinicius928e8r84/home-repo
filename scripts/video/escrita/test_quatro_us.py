@@ -95,5 +95,12 @@ class Chave(unittest.TestCase):
         self.assertEqual(self.rodar("--quatro-us", "comando-que-nao-existe-mesmo")[0], 2)
 
 
+class NumeroPorExtenso(unittest.TestCase):
+    def test_de_onze_a_noventa_e_numero_nos_dois_idiomas(self):
+        for troca, numero in (("Teste vinte modelos", "vinte"), ("We tested twenty models", "twenty"), ("Eleven people paid", "eleven"), ("Fifteen minutes left", "fifteen"), ("Economize trinta reais", "trinta")):
+            with self.subTest(troca):
+                self.assertIn(numero, quatro_us.invencoes(troca, "Sem dado."))
+
+
 if __name__ == "__main__":
     unittest.main()

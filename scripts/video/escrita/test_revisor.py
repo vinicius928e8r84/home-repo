@@ -19,9 +19,13 @@ CLAUDE_DE_MENTIRA = """#!{python}
 import json, os, sys
 from pathlib import Path
 aqui = Path(__file__).parent
-visto = {{"argv": sys.argv[1:], "texto": sys.stdin.read(), "pasta": os.listdir("."), "chave": os.environ.get("ANTHROPIC_API_KEY")}}
+sistema = Path(sys.argv[sys.argv.index("--system-prompt-file") + 1]).read_text(encoding="utf-8") if "--system-prompt-file" in sys.argv else ""
+visto = {{"argv": sys.argv[1:], "sistema": sistema, "texto": sys.stdin.read(), "pasta": os.listdir("."), "chave": os.environ.get("ANTHROPIC_API_KEY")}}
 with open(aqui / "visto.jsonl", "a", encoding="utf-8") as arquivo:
     arquivo.write(json.dumps(visto) + "\\n")
+feitas = len((aqui / "visto.jsonl").read_text(encoding="utf-8").splitlines())
+if os.environ.get("FALHA_NA") == str(feitas):
+    sys.exit(1)
 sys.stdout.write((aqui / "resposta.json").read_text(encoding="utf-8"))
 """
 
@@ -60,7 +64,7 @@ class SessaoLimpa(ComClaudeDeMentira):
         codigo, saida = self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
         visto = self.vistos()[0]
         self.assertEqual((codigo, visto["pasta"]), (0, []))
-        self.assertEqual(visto["argv"][visto["argv"].index("--system-prompt") + 1], revisor.PADROES.read_text(encoding="utf-8"))
+        self.assertEqual(visto["sistema"], revisor.PADROES.read_text(encoding="utf-8"))
         self.assertEqual(visto["argv"][visto["argv"].index("--tools") + 1], "")
         self.assertTrue({"--safe-mode", "--no-session-persistence"} <= set(visto["argv"]))
         texto = "\n".join(f.texto for f in leitura.ler(CENA, "roteiro"))
@@ -93,7 +97,8 @@ class Persona(ComClaudeDeMentira):
         (self.pasta / "copy").mkdir()
         (self.pasta / "copy" / "persona.md").write_text(PERSONA, encoding="utf-8")
         _codigo, saida = self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
-        self.assertIn(f"<PERSONA>\n{PERSONA}\n</PERSONA>", " ".join(self.vistos()[0]["argv"]))
+        self.assertIn(f"<PERSONA>\n{PERSONA}\n</PERSONA>", self.vistos()[0]["sistema"])
+        self.assertNotIn("Zuleide", " ".join(self.vistos()[0]["argv"]))
         self.assertIn("persona: lida", saida)
         self.assertNotIn("Zuleide", saida)
 
@@ -104,7 +109,16 @@ class Persona(ComClaudeDeMentira):
                 codigo, saida = self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
                 self.assertEqual(codigo, 0)
                 self.assertIn("rodou sem persona", saida)
-        self.assertNotIn("\n<PERSONA>\n", " ".join(self.vistos()[-1]["argv"]))
+        self.assertNotIn("\n<PERSONA>\n", self.vistos()[-1]["sistema"])
+
+    def test_a_persona_citada_pelo_modelo_nao_sai_na_tela_nem_no_arquivo(self):
+        persona, gravado = self.pasta / "persona.md", self.pasta / "rodadas.json"
+        persona.write_text(PERSONA, encoding="utf-8")
+        self.responder([item("unslop", PERSONA)])
+        _codigo, tela = self.rodar("revisar-copy", CENA, "--tipo", "roteiro", "--persona", str(persona))
+        self.assertIn("não está no texto", tela)
+        _codigo, tabela_na_tela = self.rodar("comparar-revisores", "--persona", str(persona), "--saida", str(gravado))
+        self.assertNotIn("Zuleide", tela + tabela_na_tela + gravado.read_text(encoding="utf-8"))
 
 
 class Resposta(unittest.TestCase):
@@ -155,6 +169,20 @@ class Comparacao(ComClaudeDeMentira):
         for modelo in comparar.MODELOS:
             self.assertIn(f"| {modelo} | 1 de 14 | 0 | 4 |", saida)
         self.assertNotIn("soa a manual", saida_json.read_text(encoding="utf-8"))
+
+    def test_a_rodada_que_falha_nao_leva_as_prontas(self):
+        gravado = self.pasta / "rodadas.json"
+        with mock.patch.dict(os.environ, {"FALHA_NA": "4"}):
+            codigo, saida = self.rodar("comparar-revisores", "--saida", str(gravado))
+        self.assertEqual((codigo, len(self.vistos())), (2, 4))
+        self.assertEqual(len(json.loads(gravado.read_text(encoding="utf-8"))), 3)
+        self.assertIn(f"| {comparar.MODELOS[0]} |", saida)
+
+    def test_a_pasta_que_nao_existe_para_antes_da_primeira_chamada(self):
+        codigo, saida = self.rodar("comparar-revisores", "--saida", str(self.pasta / "nao" / "rodadas.json"))
+        self.assertEqual(codigo, 2)
+        self.assertIn("a pasta", saida)
+        self.assertFalse((self.pasta / "visto.jsonl").exists())
 
 
 class Padroes(unittest.TestCase):
