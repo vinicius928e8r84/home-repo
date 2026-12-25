@@ -9,11 +9,11 @@ from scripts.crew_pasta import pasta_temporaria, sem_o_time
 
 EXTENSAO = Path(__file__).resolve().parent.parent / ".pi" / "extensions" / "crew-state.ts"
 HARNESS = """
-const [arquivo, chamadas] = process.argv.slice(1);
+const [arquivo, chamadas, mode] = process.argv.slice(1);
 const handlers = {};
 const { default: extensao } = await import("file:///" + arquivo.replace(/\\\\/g, "/"));
 extensao({ on: (nome, fn) => { handlers[nome] = fn; } });
-await handlers.session_start({}, { cwd: "/", sessionManager: { getSessionId: () => "x" } });
+await handlers.session_start({}, { mode, cwd: "/", sessionManager: { getSessionId: () => "x" } });
 const saida = [];
 for (const evento of JSON.parse(chamadas)) saida.push((await handlers.tool_call(evento, {})) ?? null);
 console.log(JSON.stringify(saida));
@@ -65,13 +65,13 @@ LIVRES = {
 
 @unittest.skipUnless(shutil.which("node"), "node não está instalado")
 class SemVarrerODisco(unittest.TestCase):
-    def rodar(self, *eventos, crew=True):
+    def rodar(self, *eventos, crew=True, modo="tui"):
         pasta = pasta_temporaria(self, "crew-varredura-")
         env = {k: v for k, v in sem_o_time(os.environ).items() if k not in ("CREW_STATE_FILE", "HERDR_ENV", "HERDR_PANE_ID")}
         env.update(TMPDIR=pasta, TEMP=pasta, TMP=pasta)
         if crew:
             env["CREW_STATE_FILE"] = os.path.join(pasta, "state.json")
-        feito = subprocess.run(["node", "--input-type=module", "-e", HARNESS, str(EXTENSAO), json.dumps(eventos)],
+        feito = subprocess.run(["node", "--input-type=module", "-e", HARNESS, str(EXTENSAO), json.dumps(eventos), modo],
                                capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
         self.assertEqual(feito.returncode, 0, feito.stderr)
         return json.loads(feito.stdout.strip().splitlines()[-1])
@@ -90,6 +90,9 @@ class SemVarrerODisco(unittest.TestCase):
         for nome, feito in zip(LIVRES, self.bash(LIVRES.values()), strict=True):
             with self.subTest(nome):
                 self.assertIsNone(feito)
+
+    def test_vale_tambem_no_subagente_que_roda_fora_da_tela(self):
+        self.assertTrue((self.bash(["find / -name x"], modo="json")[0] or {}).get("block"))
 
     def test_so_vale_para_comando_de_agente_do_crew(self):
         varre = "find / -name x"
