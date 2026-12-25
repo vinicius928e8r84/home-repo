@@ -25,7 +25,7 @@ class Interpretar(unittest.TestCase):
     def test_so_o_endereco_de_um_post_do_x_vira_link(self):
         self.assertEqual(self.posts()[0]["numero"], "1")
         self.assertEqual(self.posts(links=["https://x.com/amiga/status/22", "/amiga"])[0]["numero"], "22")
-        ruins = ["https://mau.com/amiga/status/1", "//mau.com/amiga/status/1", "https://x.com@mau.com/amiga/status/1", "javascript:alert(1)"]
+        ruins = ["https://mau.com/amiga/status/1", "//mau.com/amiga/status/1", "https://x.com@example.com/amiga/status/1", "javascript:alert(1)"]
         ruins += ["/amiga/status/1/photo/1", "/amiga/status/1?x=/../..", "/amiga/status/1\n<b>", "/ami ga/status/1", "/i/status/1"]
         ruins += ["/amiga/status/١", "http://x.com/amiga/status/1", "https://x.com.mau.com/amiga/status/1", f"/{'a' * 16}/status/1", "http://[x"]
         for ruim in ruins:
