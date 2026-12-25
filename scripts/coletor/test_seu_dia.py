@@ -60,23 +60,16 @@ class Resumo(unittest.TestCase):
             ([{"frente": "Robô", "texto": "O teste passou."}], 0),
         )
 
-    def test_aberto_traz_perguntas_sem_resposta_e_frentes_que_pedem_algo(self):
-        rapidas = [
-            {"pergunta": "Posso apagar?", "decisao": "D1"},
-            {"pergunta": "Posso ligar?", "decisao": "D2"},
+    def test_aberto_traz_perguntas_abertas_e_frentes_que_pedem_algo(self):
+        frentes = [
+            ["Robô", "x.", "", "Entrar na conta do caio"],
+            ["Parada", "x.", "", "Nada agora"],
         ]
-        respostas = [
-            {
-                **resposta("Posso apagar?", "Sim", "2026-03-10T09:00:00-03:00"),
-                "decisao": "D1",
-            }
-        ]
-        frentes = [["Robô", "x.", "", "Entrar na conta do caio"]]
         self.assertEqual(
-            seu_dia.aberto(rapidas, respostas, frentes),
+            seu_dia.aberto(["Posso ligar?", "Posso gastar US$ 3?"], frentes),
             (
                 [{"texto": "Posso ligar?"}, {"texto": "Robô: Entrar na conta do caio"}],
-                0,
+                1,
             ),
         )
 
