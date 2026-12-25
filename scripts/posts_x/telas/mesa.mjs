@@ -12,7 +12,7 @@ export function atual() {
   const visto = post(S.foco);
   if (visto && situacao(visto) !== 'saiu') return visto;
   if (S.so && decidir().length) return decidir()[0];
-  return posts().find(p => ['robo', 'duvida', 'falhou', 'mao'].includes(situacao(p))) ?? decidir()[0];
+  return posts().find(p => p.pendente || p.tirando || ['robo', 'duvida', 'falhou', 'mao'].includes(situacao(p))) ?? decidir()[0];
 }
 
 const ehDestino = (dia, p) => situacao(p) === 'decidir' && p.caminho !== 'mao' && alvo(p).dia === dia;

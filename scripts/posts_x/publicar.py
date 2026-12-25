@@ -83,9 +83,16 @@ class Rodada:
             return False
         return nome in self.caminhos and (post.get("toque") == nome or self.ligado(nome))
 
+    def saiu_ha_pouco(self):
+        try:
+            anotadas = [fila.momento(linha["quando"]) for linha in saiu.recentes(self.pasta, self.agora)]
+        except (ValueError, KeyError):
+            return False
+        return any(abs(self.agora - quando) < ESPACO for quando in anotadas)
+
     def prontos(self):
         feitas = [datetime.fromisoformat(r["quando"]) for r in self.saidas()]
-        cedo = bool(feitas) and self.agora - max(feitas) < ESPACO
+        cedo = (bool(feitas) and self.agora - max(feitas) < ESPACO) or self.saiu_ha_pouco()
         hoje = sum(quando.date() == self.agora.date() for quando in feitas)
         prontos = []
         for post in fila.com(self.estado, "aprovado"):
@@ -264,7 +271,7 @@ class Rodada:
         if post.get("toque") and subindo == "ligado" and not self.ligado(caminho.nome):
             return _parou(post, "parado", "o caminho foi desligado durante a subida")
         mesmo = caminho_de(self.estado, post) == caminho.nome and self.anexos(post) == anexos
-        return self.enviar(post) if mesmo and post in self.prontos() else ""
+        return self.enviar(post) if mesmo and (post in self.prontos() or self.barrado(post)) else ""
 
     def quedas(self):
         avisos = [_parou(p, "duvida", "o processo caiu no meio do envio") for p in fila.com(self.estado, "enviando")]

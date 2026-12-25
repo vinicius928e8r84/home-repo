@@ -29,6 +29,13 @@ const EFEITOS = {
   },
 };
 
+const PENDE_NO_ROBO = ['agendar', 'tirar'];
+const doRobo = (p, corpo) => [corpo.caminho, p.caminho].includes('site') || Boolean(p.robo);
+function aplicar(p, acao, corpo, dados) {
+  if (PENDE_NO_ROBO.includes(acao) && doRobo(p, corpo)) p.pendente = { acao, dia: corpo.dia, hora: corpo.hora };
+  else EFEITOS[acao](p, corpo, dados);
+}
+
 export function montar(copia) {
   const dados = structuredClone(copia);
   for (const p of dados.posts) {
@@ -36,7 +43,7 @@ export function montar(copia) {
   }
   for (const { acao, corpo } of fila()) {
     const p = dados.posts.find(o => o.id === corpo.id);
-    if (p) EFEITOS[acao](p, corpo, dados);
+    if (p) aplicar(p, acao, corpo, dados);
   }
   return dados;
 }
@@ -62,11 +69,9 @@ function guardar(acao, corpo, nuncaFoi) {
   return { guardado: true, n };
 }
 
-const podeGuardar = (acao, dados) => GUARDAVEIS.includes(acao) && !(acao === 'agendar' && dados.caminho === 'site');
-
 export async function pedir(acao, dados) {
   const corpo = acao === 'agendar' ? { ...dados, pedido: crypto.randomUUID() } : dados;
-  const guardavel = podeGuardar(acao, dados);
+  const guardavel = GUARDAVEIS.includes(acao);
   if (guardavel && (fila().length || !navigator.onLine)) return guardar(acao, corpo, true);
   const r = await mandar(acao, corpo);
   S.semRede = Boolean(r.caiu);

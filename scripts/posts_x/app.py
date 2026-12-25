@@ -139,7 +139,9 @@ def _mudar(acao, pasta, pedido):
 def _sem_publicar(pasta, acao, pedido):
     numero = pedido.get("id")
     if acao == "tirar":
-        robo_pc.cancelar(pasta, numero)
+        if robo_pc.prende(pasta, numero, ("saiu", "duvida")):
+            raise revisar.Recusa("o Robô já postou este, ou não sei se postou: não deu para cancelar. Confira no X")
+        robo_pc.cancelar(pasta, numero, pedido.get("anula"))
         marcar.tirar(pasta, numero, pedido.get("anula"))
         return {}, f"x-posts: o dono TIROU DA AGENDA {numero}"
     if acao == "liberar":

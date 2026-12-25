@@ -54,7 +54,7 @@ export const travaDoDia = p => (barrado(p) || (p.caminho && !caminhoDe(p).pronto
 export const botaoMarcar = (p, { dia, hora } = alvo(p), verbo = 'Marcar para') => `<button class="marcar" data-a="marcar" data-id="${limpo(p.id)}" data-dia="${dia}" data-hora="${hora}" ${travaDoDia(p)}>${icone('marcar')}<span>${parado() ? 'Só guardar o dia' : verbo}<b>${nomeDia(dia)}, ${hora}</b></span></button>`;
 
 const ACOES_DE = {
-  robo: p => (p.robo.cancelavel ? botaoLeve('tirar', 'Cancelar', p, semRede()) : ''),
+  robo: p => (p.robo.cancelavel ? botaoLeve('tirar', 'Cancelar', p) : ''),
   saiu: p => `${links(p).join('')}${p.robo || p.saida?.situacao === 'conferido' ? '' : conferirNoX(p)}`,
   mao: p => `${botaoLeve('passos', 'Abrir o X de novo', p)}${conferirNoX(p)}${botaoLeve('postei', 'Já postei', p, semRede())}${botaoLeve('liberar', 'Não postei', p, semRede())}`,
   duvida: p => `<a class="leve" href="${PERFIL}" target="_blank" rel="noopener">Abrir o X</a>${p.robo ? '' : conferirNoX(p)}`,
@@ -84,21 +84,34 @@ const RECADOS = {
   robo: p => nota(limpo(p.robo.frase)),
   falhou: p => nota(limpo((p.saida?.falhas ?? []).join(', ') || p.agenda.aviso), 'ruim'),
   mudando: p => nota(`<b>Você pediu:</b> ${limpo(p.comentarios.at(-1)?.comentario)}. Ele só sai depois do seu novo sim.`),
-  tirando: () => nota('<b>Fora da agenda aqui, mas o servidor ainda não confirmou.</b> Até confirmar, ele ainda pode sair no horário.', 'ruim'),
   decidir: p => (p.mudou ? `<details class="recado"><summary><b>Mudou:</b> ${limpo(oQueMudou(p))}</summary>${p.anterior ? `<button data-a="antes" data-id="${limpo(p.id)}">Ver como era</button>` : ''}</details>` : ''),
   marcado: p => (noRobo(p) && !parado() ? reserva(p) : semSaida(p)),
 };
 const comeca = m => (m > 0 ? `<b>Começa em ${m} min.</b> ` : '<b>Começa agora.</b> ');
 function reserva(p) {
-  const { em_min: min, aviso } = p.agenda;
+  const { em_min: min, aviso, segura } = p.agenda;
+  if (segura) return nota(`<b>Não vai sair: ${limpo(segura)}.</b> Se ainda quer, toque em Mudar hora para confirmar de novo.`, 'ruim');
   const falta = aviso ? ` <b>Agora falta: ${limpo(aviso)}.</b>` : '';
   return nota(`<b>Reservado: ${quando(p)}, pelo Robô, no seu PC.</b> ${min === null || min === undefined ? '' : comeca(min)}PC ligado e desbloqueado nessa hora, com o X aberto no Opera e sem ninguém mexendo.${falta}`, aviso ? 'ruim' : '');
 }
 const semSaida = p => (p.agenda.sai_sozinho || parado() ? '' : nota(`<b>Marcado, mas ainda não sai sozinho.</b> ${limpo(p.agenda.aviso || 'O envio está desligado ou a fila está travada.')}`, 'ruim'));
 const roboNaoSaiu = p => (p.robo?.estado === 'nao_saiu' && situacao(p) === 'decidir' ? nota(limpo(p.robo.frase), 'ruim') : '');
+const noRecado = (acao, nome, p) => `<button data-a="${acao}" data-id="${limpo(p.id)}">${nome}</button>`;
+const tentar = p => noRecado('tentar', 'Tentar de novo', p);
+const naoCancelou = p => nota(`<b>Ainda não cancelou. O post pode sair.</b> Sem resposta do servidor. ${tentar(p)}`, 'ruim');
+function naoMarcou(p) {
+  const { dia, hora } = p.pendente;
+  const feito = p.agenda ? `Continua confirmado só ${quando(p)}.` : noRecado('tirar', 'Cancelar', p);
+  return nota(`<b>Ainda não ${p.agenda ? 'mudou a hora' : 'reservou'}.</b> Sem resposta do servidor para ${nomeDia(dia)}, ${hora}. ${feito} ${tentar(p)}`, 'ruim');
+}
+function semResposta(p) {
+  if (p.tirando || p.pendente?.acao === 'tirar') return naoCancelou(p);
+  return p.pendente ? naoMarcou(p) : '';
+}
+
 export function recado(p) {
   if (S.trocou?.id === p.id) return nota('<b>O texto mudou enquanto você lia.</b> Leia a parte marcada antes de tocar.', 'aviso-troca');
-  return roboNaoSaiu(p) + (RECADOS[p.tirando ? 'tirando' : situacao(p)]?.(p) ?? '');
+  return semResposta(p) || roboNaoSaiu(p) + (RECADOS[situacao(p)]?.(p) ?? '');
 }
 
 const PRECO = {

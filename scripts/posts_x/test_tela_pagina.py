@@ -253,7 +253,7 @@ class NoCelular(Tela):
         self.assertIsNone(self.estado_na_fila())
         self.ligar(porta)
         self.pagina.reload()
-        self.aviso("Foi a mudança guardada")
+        self.aviso("Confirmado pelo servidor")
         self.assertEqual(self.estado_na_fila(), "marcado")
 
     def test_guardado_sem_internet_nao_vale_se_o_post_mudou(self):

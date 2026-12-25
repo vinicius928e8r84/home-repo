@@ -41,10 +41,11 @@ function receber(dados) {
   S.trocou = { id: lia.id, antes: textos(lia) };
 }
 const semHora = d => JSON.stringify({ ...d, agora: '' });
-const FOI = { tirar: 'Confirmado: fora da agenda, não sai' };
+const FOI = { agendar: 'Confirmado pelo servidor: hora guardada', tirar: 'Cancelado. Confirmado: fora da agenda, não sai' };
+const NAO_CANCELOU = 'Ainda não cancelou. O post pode sair.';
 function contarEnvio({ recusas, foram, erro }) {
   if (recusas.length) avisar(recusas.join(' '));
-  else if (foram.length) avisar(foram.length > 1 ? `Foram as ${foram.length} mudanças guardadas` : FOI[foram[0]] ?? 'Foi a mudança guardada');
+  else if (foram.length) avisar(FOI[foram.at(-1)] ?? (foram.length > 1 ? `Foram as ${foram.length} mudanças guardadas` : 'Foi a mudança guardada'));
   if (erro) avisar(erro);
 }
 function guardarParaDepois() {
@@ -126,6 +127,12 @@ function pronto(p, acao, dados) {
   return false;
 }
 
+function semReserva(p, r, antes) {
+  if (!r.guardado || p.caminho !== 'site') return false;
+  avisar(`Ainda não ${antes ? 'mudou a hora' : 'reservou'}: sem resposta do servidor`);
+  return true;
+}
+
 function pararConta() { clearInterval(conta); conta = null; }
 function contar(p, ciente) {
   pararConta();
@@ -166,6 +173,7 @@ const ACOES = {
     const antes = situacao(p) === 'marcado' && p.agenda;
     const voltar = antes ? () => fazer('agendar', { ...base(p), dia: antes.dia, hora: antes.hora, caminho: p.caminho, ciente: true }) : () => fazer('tirar', { id }, r => avisar(r.guardado ? NA_DUVIDA : 'Desfeito. Fora da agenda, não sai'));
     fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: Boolean(ciente) }, r => {
+      if (semReserva(p, r, antes)) return;
       const [feito, saida] = p.caminho === 'site' ? ['Reservado: ', `${nomeDia(dia)}, ${hora}, pelo Robô. ${r.dados?.aviso ?? ''}`] : ['Marcado: ', `sai ${nomeDia(dia)}, ${hora}`];
       const frase = parado() ? 'dia guardado, não sai enquanto estiver parado' : saida;
       avisar(`${como(r) || feito}${frase}`, voltarAtras(r, 'agendar', voltar));
@@ -175,16 +183,21 @@ const ACOES = {
   ciente({ id, acao, dia, hora }) { fecharFolha(); ACOES[acao]({ id, dia, hora, ciente: true }); },
   tirar({ id }) {
     const p = post(id);
-    if (!p.agenda) { fazer('tirar', { id }, () => avisar('Cancelado. Não sai')); return; }
+    if (!p.agenda) { fazer('tirar', { id }, r => avisar(r.guardado ? NAO_CANCELOU : 'Cancelado. Não sai')); return; }
     const { dia, hora } = p.agenda;
-    fazer('tirar', { id }, r => avisar(r.guardado ? 'Guardado aqui. Ainda pode sair até a internet voltar' : 'Fora da agenda. Não sai mais',
-      voltarAtras(r, 'tirar', () => fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: true }))));
+    const voltar = () => fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: true });
+    fazer('tirar', { id }, r => avisar(r.guardado ? NAO_CANCELOU : 'Fora da agenda. Não sai mais',
+      r.guardado && p.caminho === 'site' ? undefined : voltarAtras(r, 'tirar', voltar)));
   },
   recusar({ id }) {
     fazer('recusar', { id, versao: post(id).versao }, r => avisar(`${como(r)}Recusado`, voltarAtras(r, 'recusar', () => fazer('recuperar', { id }))));
   },
   trazer({ id }) { fazer('recuperar', { id }, () => avisar('De volta para decidir')); },
   desfazer() { $('#aviso').hidden = true; desfazer?.(); },
+  async tentar() {
+    await atualizar();
+    if (fila().length) avisar('Ainda sem resposta do servidor');
+  },
   caminhos({ id }) { depois = null; F.sempre = false; abrir(() => folhaCaminhos(id)); },
   async escolherCaminho({ id, caminho }) {
     const p = post(id);

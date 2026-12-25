@@ -1,9 +1,11 @@
+import json
 import subprocess
+import threading
 import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from scripts.posts_x import app, fila, marcar, marcas_do_robo, revisar, robo_pc, site, sonda_pc
+from scripts.posts_x import app, fila, marcar, marcas_do_robo, publicar, revisar, robo_pc, saiu, site, sonda_pc
 from scripts.posts_x.test_caminhos_e_checks import DoApp
 
 LANCAR, RUN = robo_pc.lancar, subprocess.run
@@ -56,6 +58,86 @@ class ComRobo(DoApp):
     def rodar(self, **mais):
         robo_pc.rodar(self.pasta, "a", intervalo=0, **mais)
         return self.dados()["robo"]
+
+
+def anotar_na_barra(pasta, frase):
+    notas = pasta / "notas.jsonl"
+    nota = {"tipo": "nota", "evento": frase, "texto": frase, "ponto": {"versao": "a@1"}}
+    notas.write_text(json.dumps(nota) + "\n", encoding="utf-8")
+    (pasta / "barra.json").write_text(json.dumps({"notas": str(notas)}), encoding="utf-8")
+
+
+class CancelarEMarcar(ComRobo):
+    def test_cancelar_no_meio_da_troca_de_hora_espera_e_nao_deixa_marcado(self):
+        self.marcar_robo()
+        dentro, solta = threading.Event(), threading.Event()
+        selo = robo_pc._selo_do_robo
+
+        def demorado(*args):
+            dentro.set()
+            solta.wait(10)
+            return selo(*args)
+
+        with mock.patch.object(robo_pc, "_selo_do_robo", demorado):
+            troca = threading.Thread(target=self.marcar_robo, args=("13:00",))
+            troca.start()
+            self.assertTrue(dentro.wait(10))
+            cancela = threading.Thread(target=self.pedir, args=("tirar",))
+            cancela.start()
+            cancela.join(0.5)
+            self.assertTrue(cancela.is_alive())
+            solta.set()
+            troca.join(10)
+            cancela.join(10)
+        self.assertEqual(marcas_do_robo.ler(self.pasta), {})
+
+    def test_pedido_cancelado_trocado_ou_anulado_nao_volta(self):
+        self.marcar_robo(pedido="p1")
+        self.pedir("tirar")
+        with self.assertRaisesRegex(revisar.Recusa, "pedido é antigo"):
+            self.marcar_robo(pedido="p1")
+        self.marcar_robo(pedido="p2")
+        self.marcar_robo("13:00", pedido="p3")
+        with self.assertRaisesRegex(revisar.Recusa, "pedido é antigo"):
+            self.marcar_robo(pedido="p2")
+        self.marcar_robo("13:00", pedido="p3")
+        self.assertEqual(marcas_do_robo.ler(self.pasta)["a"]["hora"], "13:00")
+        self.pedir("tirar", anula="p4")
+        with self.assertRaisesRegex(revisar.Recusa, "pedido é antigo"):
+            self.marcar_robo(pedido="p4")
+        self.assertEqual(marcas_do_robo.ler(self.pasta), {})
+
+    def test_cancelar_o_que_ja_saiu_e_recusado(self):
+        self.tocar()
+        self.rodar()
+        self.recusa("não deu para cancelar", "tirar")
+
+    def test_nota_depois_do_sim_aparece_na_tela_e_segura_na_hora(self):
+        self.marcar_robo()
+        self.assertEqual(self.dados()["agenda"]["segura"], "")
+        anotar_na_barra(self.pasta, "muda o fim")
+        self.assertIn("você anotou", self.dados()["agenda"]["segura"])
+        depois = datetime.fromisoformat(marcas_do_robo.ler(self.pasta)["a"]["quando"]) + timedelta(seconds=1)
+        with mock.patch.object(robo_pc, "_agora", lambda: depois):
+            robo_pc.vigiar(self.pasta)
+            robo = self.rodar()
+        self.assertEqual((robo["estado"], self.chamadas()), ("nao_saiu", []))
+        self.assertIn("você anotou", robo["frase"])
+
+    def test_nota_na_espera_do_postar_agora_tambem_segura(self):
+        self.tocar()
+        anotar_na_barra(self.pasta, "espera")
+        self.assertEqual((self.rodar()["estado"], self.chamadas()), ("nao_saiu", []))
+
+    def test_saida_anotada_do_robo_segura_a_api_por_30_minutos(self):
+        self.outro_post("um texto diferente")
+        amanha = marcar.agora_no_fuso(self.pasta) + timedelta(days=1)
+        self.pedir("agendar", id="b", caminho="api", dia=f"{amanha:%Y-%m-%d}", hora="12:00")
+        marcado = fila.momento(fila.ler(self.pasta)["posts"][0]["quando"])
+        saiu.anotar_na_mao(self.pasta, (marcado - timedelta(minutes=11)).isoformat(), "outro texto do robô", None)
+        def prontos(**depois):
+            return len(publicar.Rodada(fila.ler(self.pasta), self.pasta, marcado + timedelta(**depois), self.caminhos()).prontos())
+        self.assertEqual((prontos(minutes=1), prontos(minutes=20)), (0, 1))
 
 
 class RoboPeloApp(ComRobo):
@@ -238,6 +320,13 @@ class Relogio(ComRobo):
 
     def sonda(self, texto):
         (self.robo / "sonda.txt").write_text(texto, encoding="utf-8")
+
+    def test_saida_da_api_anotada_segura_o_robo_por_30_minutos(self):
+        saiu.anotar_na_mao(self.pasta, (self.quando - timedelta(minutes=10)).isoformat(), "outro texto da api", None)
+        with self.as_horas(seconds=1):
+            self.assertIn("30 minutos", robo_pc._ainda_nao(self.pasta))
+        with self.as_horas(minutes=21):
+            self.assertEqual(robo_pc._ainda_nao(self.pasta), "")
 
     def test_antes_da_hora_nada_sai_e_na_hora_sai_uma_vez(self):
         self.bater(minutes=-1)
