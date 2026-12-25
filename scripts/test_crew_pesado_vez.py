@@ -117,6 +117,21 @@ class VezTest(unittest.TestCase):
         self.assertTrue(crew_pesado.minha_vez(self.ficha("c", 12, limite=4), 4, 5))
         self.assertEqual([self.ultrapassada("a"), self.ultrapassada("b")], [1, 1])
 
+    def test_olha_e_entra_com_a_trava_na_mao(self):
+        ficha = self.ficha("a", 10, limite=1)
+        passos = []
+
+        def trancado(nome, original):
+            def passo(*args):
+                with open(os.path.join(crew_pesado.pasta(), "vez.json.lock"), "a+b") as outra:
+                    self.assertFalse(crew_fila.tentar_travar(outra), nome)
+                passos.append(nome)
+                return original(*args)
+            return mock.patch.object(crew_pesado, nome, passo)
+        with trancado("fichas", crew_pesado.fichas), trancado("gravar", crew_pesado.gravar):
+            self.assertTrue(crew_pesado.minha_vez(ficha, 1, 5))
+        self.assertEqual(passos, ["fichas", "gravar"])
+
 
 if __name__ == "__main__":
     unittest.main()
