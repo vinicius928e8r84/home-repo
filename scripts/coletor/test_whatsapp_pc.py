@@ -116,6 +116,9 @@ class Repeticao(unittest.TestCase):
             with self.subTest(texto=texto):
                 self.assertEqual(self.entram([guardado("n", 10) | {"texto": texto}], [guardada]), entra)
 
+    def test_fala_do_outro_igual_a_do_dono_e_outra_mensagem(self):
+        self.assertEqual(self.entram([guardado("n", 10, autor="abc")], [guardado("g", 10)]), ["n"])
+
     def test_cada_guardada_so_desconta_uma(self):
         self.assertEqual(self.entram([guardado("n", 10), guardado("m", 10)], [guardado("g", 10)]), ["m"])
 

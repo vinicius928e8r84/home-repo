@@ -59,6 +59,28 @@ class Junta(Base):
         self.rodar()
         self.assertIn("levo o bolo grande", self.lido("bruto"))
 
+    def test_quem_aparece_com_outro_nome_no_computador_nao_repete(self):
+        self.escrever("Bia", CONVERSA + "02/01/2026 16:00 - ~Caio: @todos\n02/01/2026 16:05 - ~Caio: levo o bolo\n")
+        self.do_computador(
+            "3:00:00 PM] Dona: gravei o vídeo",
+            "4:00:00 PM] +55 00 0000-0000: @все",
+            "4:04:59 PM] +55 00 0000-0000: levo o bolo",
+            "4:30:00 PM] +55 00 0000-0000: cheguei",
+        )
+        self.listar("Bia = bia", "Aba = bia")
+        self.assertIn("whatsapp: 6 novos", self.rodar()[1])
+        self.assertIn("whatsapp: 0 novos", self.rodar()[1])
+
+    def test_mesma_fala_de_quem_tem_o_mesmo_nome_nos_dois_e_outra_mensagem(self):
+        self.escrever("Bia", CONVERSA + "02/01/2026 16:05 - Bia Souza: fechado\n")
+        self.do_computador(
+            "10:01:00 AM] Bia Souza: gostei do roteiro",
+            "3:00:00 PM] Dona: gravei o vídeo",
+            "4:04:59 PM] Caio Lima: fechado",
+        )
+        self.listar("Bia = bia", "Aba = bia")
+        self.assertIn("whatsapp: 5 novos", self.rodar()[1])
+
     def test_apagar_deixa_o_pacote_que_tem_fala_igual_de_outra_pessoa(self):
         self.escrever("Bia", CONVERSA + "02/01/2026 16:00 - Bia Souza: fechado\n")
         self.do_computador("3:00:00 PM] Dona: gravei o vídeo", "4:00:00 PM] Caio Lima: fechado")

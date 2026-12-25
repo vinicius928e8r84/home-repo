@@ -22,6 +22,7 @@ COMECO_DO_MD = 4000
 RESUMO = "chat.md"
 MESMA_HORA = timedelta(seconds=1)
 PARECIDAS = 0.6
+MENCAO = re.compile(r"@\S+")
 ESTRAGADO = (RuntimeError, OSError, ValueError, EOFError, zipfile.BadZipFile, zlib.error)
 DO_IPHONE = re.compile(rf"^{MARCA}?\[{DATA}\] (?:- |([^:]+): ?)(.*)$", re.S)
 DO_WINDOWS = re.compile(rf"^{MARCA}?{DATA} - (?:([^:]+): )?(.*)$", re.S)
@@ -222,31 +223,38 @@ def registros(conversa, mensagens, eus, fuso):
         }
 
 
-def _lugar(registro):
-    return registro["autor"], registro["tipo"]
+def _texto(registro):
+    return MENCAO.sub("@", filtro.dobrar(registro["texto"]))
 
 
-def _mesma(registro, guardado):
-    if abs(momento(registro["data"]) - momento(guardado["data"])) > MESMA_HORA:
+def _mesma(registro, guardado, autores):
+    if registro["tipo"] != guardado["tipo"]:
         return False
-    textos = (filtro.dobrar(item["texto"]) for item in (registro, guardado))
-    return SequenceMatcher(None, *textos, autojunk=False).ratio() >= PARECIDAS
+    if registro["autor"] == guardado["autor"]:
+        return SequenceMatcher(None, _texto(registro), _texto(guardado), autojunk=False).ratio() >= PARECIDAS
+    pode_ser_a_mesma_pessoa = "eu" != registro["autor"] and guardado["autor"] not in autores | {"eu"}
+    return pode_ser_a_mesma_pessoa and _texto(registro) == _texto(guardado)
+
+
+def _perto(registro, faltam):
+    quando = momento(registro["data"])
+    return [guardado for passo in (0, -1, 1) for guardado in faltam[quando + passo * MESMA_HORA]]
 
 
 def sem_repetir(novos, guardados):
     novos = list(novos)
     conhecidos, ids = ({registro["id"] for registro in lado} for lado in (guardados, novos))
+    autores = {registro["autor"] for registro in novos}
     faltam = defaultdict(list)
     for guardado in guardados:
         if guardado["id"] not in ids:
-            faltam[_lugar(guardado)].append(guardado)
+            faltam[momento(guardado["data"])].append(guardado)
     for registro in novos:
         if registro["id"] in conhecidos:
             continue
-        candidatas = faltam[_lugar(registro)]
-        igual = next((guardado for guardado in candidatas if _mesma(registro, guardado)), None)
+        igual = next((guardado for guardado in _perto(registro, faltam) if _mesma(registro, guardado, autores)), None)
         if igual:
-            candidatas.remove(igual)
+            faltam[momento(igual["data"])].remove(igual)
         else:
             yield registro
 
