@@ -52,7 +52,7 @@ export default function (pi: any) {
   const notasAtuais = (resumo: string) => (fs.existsSync(arquivoDeNotas()) ? fs.readFileSync(arquivoDeNotas(), "utf8") : resumo);
 
   const retrato = () => new Promise<string>((resolve) => {
-    execFile("python3", [path.join(raiz, "scripts", "crew.py"), "troca", "retrato"], { cwd: raiz, timeout: 10000 }, (erro, saida) => resolve(erro ? "" : saida.trim()));
+    execFile("python3", [path.join(raiz, "scripts", "crew.py"), "troca", "retrato"], { cwd: raiz, timeout: 10000 }, (erro, saida) => resolve(erro ? "" : JSON.parse(saida).texto));
   });
 
   const escreverNotas = async (ctx: any, entries: any[], config: Ligada, sinal?: AbortSignal): Promise<Prontas> => {

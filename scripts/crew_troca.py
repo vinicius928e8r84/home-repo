@@ -67,7 +67,8 @@ def retrato(_a):
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
     vivas = [d for d in abertas if d.get("worker") in nomes or d.get("para") != "chief"]
     linhas = ["Agentes abertos (%d): %s" % (len(nomes), ", ".join(nomes) or "nenhum"), "Perguntas sem resposta (%d, mais novas por último):" % len(vivas)]
-    print("\n".join(linhas + ["- %s %s: %s" % (d["id"], d.get("worker"), crew.first_line(d["question"])) for d in vivas[-15:]]))
+    linhas += ["- %s %s: %s" % (d["id"], d.get("worker"), crew.first_line(d["question"])) for d in vivas[-15:]]
+    return dict(ok=True, texto="\n".join(linhas))
 
 
 def registrar(sub):
