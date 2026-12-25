@@ -1,4 +1,4 @@
-import importlib.util, json, os, stat, subprocess, sys, tempfile, threading, unittest
+import contextlib, importlib.util, json, os, stat, subprocess, sys, tempfile, threading, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -48,7 +48,8 @@ class Falso(BaseHTTPRequestHandler):
         self.server.estado.chamadas.append((metodo, self.path, corpo))
         rota = ROTAS.get((metodo, self.path))
         codigo, resposta = getattr(self, rota)(corpo) if rota else (404, {})
-        self.responder(codigo, resposta)
+        with contextlib.suppress(ConnectionError):
+            self.responder(codigo, resposta)
 
     def catalogo(self, corpo):
         opcoes = self.server.estado.opcoes

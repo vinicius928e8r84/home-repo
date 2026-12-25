@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, os, sys, urllib.error, urllib.request
+import contextlib, json, os, shlex, socket, sys, urllib.error, urllib.request
 from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -8,6 +8,9 @@ from domain_name import check_domain  # noqa: E402
 
 ENV = os.path.expanduser(os.environ.get("HOSTINGER_ENV", "~/.config/firstmate-secrets/hostinger.env"))
 BASE = os.environ.get("HOSTINGER_API_BASE", "https://developers.hostinger.com")
+TRAVAS = os.path.join(os.path.dirname(os.path.abspath(ENV)), "hostinger-purchases")
+RECUSAS_CERTAS = (401, 422)
+NUNCA_SAIU = (ConnectionRefusedError, socket.gaierror)
 ESPERA = float(os.environ.get("HOSTINGER_TIMEOUT", "40"))
 
 USO = """Hostinger domain helper for the buy-domain skill. Standard library only.
@@ -17,7 +20,8 @@ USO = """Hostinger domain helper for the buy-domain skill. Standard library only
   hostinger.py dns <domain> <ip>                     A records for @ and www; other records (mail) are kept
 
 Prices are the first year, without VAT. Token: HOSTINGER_API_TOKEN in ~/.config/firstmate-secrets/hostinger.env (hostinger_token.py saves it).
-Exit codes: 0 done, 2 not available or not a domain name, 4 price shown or differs, 7 failed (after a purchase was sent: never repeat, run status), 8 payment method or WHOIS profile missing.
+A purchase is sent at most once per domain: hostinger-purchases/<domain>.json, next to the token file, is written before sending and blocks every later run.
+Exit codes: 0 done, 2 not available or not a domain name, 4 price shown or differs, 7 failed (after a purchase was sent: never repeat, run status), 8 payment method or WHOIS profile missing, 9 a purchase was already sent and its result is unknown (nothing sent now).
 """
 
 
@@ -98,10 +102,77 @@ def ajustar(dominio, assinatura_id):
         parar(7, "privacy must be on and auto-renewal off; fix it in hPanel (the domain itself is bought)")
 
 
+def arquivo_da_trava(dominio):
+    return os.path.join(TRAVAS, dominio + ".json")
+
+
+def recusar_repeticao(dominio):
+    caminho = arquivo_da_trava(dominio)
+    parar(9, """a purchase of %s was already sent, its result is unknown and the domain is not in the portfolio. Nothing was sent now.
+Record: %s
+The account owner checks hPanel: the domain list, the orders and the card charges.
+- The order exists, is processing or was charged: do not buy again. Finish it in hPanel, then run: hostinger.py status %s
+- No order and no charge: the owner releases it by hand with: rm %s
+  and only then run buy again.""" % (dominio, caminho, dominio, shlex.quote(caminho)))
+
+
+def sincronizar_pasta(pasta):
+    descritor = os.open(pasta, os.O_RDONLY)
+    try:
+        os.fsync(descritor)
+    finally:
+        os.close(descritor)
+
+
+def gravar_trava(dominio, preco):
+    try:
+        descritor = os.open(arquivo_da_trava(dominio), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        recusar_repeticao(dominio)
+    with os.fdopen(descritor, "w") as arquivo:
+        json.dump({"domain": dominio, "item_id": preco["id"]}, arquivo)
+        arquivo.flush()
+        os.fsync(arquivo.fileno())
+
+
+def travar(dominio, preco):
+    try:
+        os.makedirs(TRAVAS, mode=0o700, exist_ok=True)
+        sincronizar_pasta(os.path.dirname(TRAVAS))
+        gravar_trava(dominio, preco)
+        sincronizar_pasta(TRAVAS)
+    except OSError as erro:
+        parar(7, "cannot record the purchase in %s (%s): nothing was sent" % (TRAVAS, type(erro).__name__))
+
+
+def nada_foi_comprado(dominio, motivo):
+    with contextlib.suppress(OSError):
+        os.unlink(arquivo_da_trava(dominio))
+    parar(7, "%s: nothing was bought; fix the cause and run buy again" % motivo)
+
+
+def enviar_compra(dominio, preco):
+    travar(dominio, preco)
+    try:
+        estado, pedido = chamar("POST", "/api/domains/v1/portfolio", {"domain": dominio, "item_id": preco["id"]})
+    except OSError as erro:
+        if isinstance(getattr(erro, "reason", None), NUNCA_SAIU):
+            nada_foi_comprado(dominio, "could not connect to Hostinger")
+        parar(7, "purchase was sent and the answer was lost (%s): NEVER repeat; run: hostinger.py status %s" % (type(erro).__name__, dominio))
+    if estado in RECUSAS_CERTAS:
+        nada_foi_comprado(dominio, "Hostinger refused the purchase (HTTP %s)" % estado)
+    if estado != 200 or not pedido:
+        parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
+    print("ordered %s (status %s)" % (dominio, pedido.get("status")))
+    return pedido
+
+
 def comprar(dominio, confirmado):
     if no_portfolio(dominio):
         print("already in the portfolio, no purchase")
         return ajustar(dominio, (assinatura(dominio) or {}).get("id"))
+    if os.path.lexists(arquivo_da_trava(dominio)):
+        recusar_repeticao(dominio)
     sufixo = dominio.split(".", 1)[1]
     nome = dominio.split(".", 1)[0]
     estado, achados = chamar("POST", "/api/domains/v1/availability", {"domain": nome, "tlds": [sufixo]})
@@ -114,14 +185,7 @@ def comprar(dominio, confirmado):
     if confirmado is None or Decimal(confirmado) != primeiro:
         parar(4, "tell the owner both prices and wait for his yes, then rerun with --confirm-price %.2f" % primeiro)
     conferir_conta(dominio)
-    try:
-        estado, pedido = chamar("POST", "/api/domains/v1/portfolio", {"domain": dominio, "item_id": preco["id"]})
-    except OSError as erro:
-        parar(7, "purchase was sent and the answer was lost (%s): NEVER repeat; run: hostinger.py status %s" % (type(erro).__name__, dominio))
-    if estado != 200 or not pedido:
-        parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
-    print("ordered %s (status %s)" % (dominio, pedido.get("status")))
-    ajustar(dominio, pedido.get("subscription_id"))
+    ajustar(dominio, enviar_compra(dominio, preco).get("subscription_id"))
 
 
 def apontar(dominio, ip):
