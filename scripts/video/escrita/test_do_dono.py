@@ -68,6 +68,45 @@ class RegrasDasRevisoes(unittest.TestCase):
         self.assertEqual(conferencia.conferir(frases, "en", tabela.do_tipo("post")).avisos, [])
 
 
+class SoAFala(unittest.TestCase):
+    ROTEIRO = """# Forno: o plano
+
+### Scene (Cena)
+
+**Tela**
+
+Desenho: um forno aberto.
+
+**Fala**
+
+- The oven has one job, and that's baking.  
+  *O forno tem um trabalho: assar.*
+- It bakes one thing: bread.  
+  *Ele assa uma coisa só.*
+
+**Fazer**
+
+Abra `oven-queue.js`.
+
+**Ponte**
+
+- Let's open it.  
+  *Vamos abrir.*
+"""
+
+    def test_so_a_fala_em_ingles_e_lida_na_linha_certa(self):
+        frases = leitura.do_texto(self.ROTEIRO, tipo="roteiro")
+        self.assertEqual([(f.onde, f.texto) for f in frases], [("linha 11", "The oven has one job, and that's baking."), ("linha 13", "It bakes one thing: bread."), ("linha 22", "Let's open it.")])
+        self.assertEqual(avisos(self.ROTEIRO, "roteiro"), ["dois-pontos"])
+
+    def test_mutante_sem_o_filtro_a_tela_e_a_traducao_acusam(self):
+        with mock.patch.object(leitura, "so_a_fala", lambda texto: texto):
+            self.assertGreater(len(avisos(self.ROTEIRO, "roteiro")), 1)
+
+    def test_roteiro_sem_secao_de_fala_e_lido_inteiro(self):
+        self.assertEqual([f.texto for f in leitura.do_texto("# Bread\n\nIt bakes.", tipo="roteiro")], ["Bread", "It bakes."])
+
+
 class VozDeHoje(unittest.TestCase):
     AGORA = datetime(2026, 12, 25, 15, 0, tzinfo=UTC)
 

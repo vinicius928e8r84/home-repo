@@ -42,6 +42,10 @@ Saíram em 25/12 das notas do dono em cinco versões de um roteiro e nos posts. 
 | `fragmentos` | "The lamp goes into the wall. No plug. No socket." | "The lamp goes into the wall, with no plug and no socket." | todos |
 | `bloco` | três linhas seguidas sem linha em branco | duas linhas, linha em branco, uma linha | post |
 
+`dois-pontos` é de 25/12 e vale sobre as partes 1 e 2, aprovadas antes: a fala mais nova do dono vence, e lá o comando avisa 33 vezes.
+
+Em roteiro `.md` com seções, o comando lê só `**Fala**` e `**Ponte**`, sem a tradução em itálico.
+
 `bloco` conta a linha escrita no arquivo, não a linha quebrada na tela do celular.
 
 Sete ficam só com quem lê, porque o código não separa o certo do errado: `escrita-gancho`, `escrita-ligada`, `escrita-ponte`, `escrita-jargao`, `escrita-metafora`, `escrita-clara` e `escrita-convite-com-motivo`. O `revisar-copy` as recebe em [`padroes-de-copy.md`](padroes-de-copy.md) e só roda quando alguém chama.

@@ -19,6 +19,9 @@ LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 ETIQUETA = re.compile(r"</?[a-zA-Z][^>]*>")
 DO_BLOCO = frozenset("p div li ul ol h1 h2 h3 h4 h5 h6 section article header footer main nav br td th tr button blockquote figcaption label summary dt dd a".split())
 CORRIDO = frozenset({"p", "li", "dd", "td", "blockquote"})
+SECAO = re.compile(r"^(?:\*\*(?P<nome>[^*]+)\*\*\s*$|#{1,6}\s)")
+FALADAS = frozenset({"Fala", "Ponte"})
+TRADUCAO = re.compile(r"^\s+\*[^*].*\*\s*$")
 SEM_TEXTO = frozenset({"head", "script", "style", "svg", "code", "pre", "template"})
 
 
@@ -141,7 +144,18 @@ def blocos_da_pagina(texto):
     return pagina.blocos
 
 
+def so_a_fala(texto):
+    linhas, falada = [], False
+    for linha in texto.split("\n"):
+        secao = SECAO.match(linha)
+        if secao:
+            falada = secao["nome"] in FALADAS
+        linhas.append(linha if falada and not secao and not TRADUCAO.match(linha) else "")
+    return "\n".join(linhas) if any(linhas) else texto
+
+
 def do_texto(texto, formato="md", tipo="pagina"):
+    texto = so_a_fala(texto) if tipo == "roteiro" and formato == "md" else texto
     excecoes = excecoes_por_linha(texto)
     blocos = blocos_da_pagina(texto) if formato == "html" else blocos_do_markdown(texto, tipo != "post")
     return [f for linha, bloco in blocos for f in _frases_do_bloco(linha, bloco, excecoes)]
