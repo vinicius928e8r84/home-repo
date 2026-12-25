@@ -10,7 +10,7 @@ The captain names a domain; one command does the rest and stops where a person i
 scripts/go.py <domain> [--site-dir DIR] [--profile P] [--ip IP] [--confirm-price USD]
 ```
 
-It is resumable: after a stop, fix the cause and rerun the same command, except once a purchase was sent and its result is unknown (exit 7 saying "NEVER repeat", or exit 9): then follow "Purchase sent, result unknown" below. It never repeats a purchase (a zone already on our Cloudflare account skips the buy).
+It is resumable: after a stop, fix the cause and rerun the same command, except once a purchase was sent and its result is unknown (the output says `PURCHASE: UNKNOWN`, whatever the exit code): then follow "Purchase sent, result unknown" below. It never repeats a purchase (a zone already on our Cloudflare account skips the buy).
 
 ## Price first, then the captain's yes
 
@@ -36,7 +36,8 @@ Done when the last line reads `[done] live: https://<domain>/`. Afterwards, chec
 - **5, no VPS registered**: run `~/.agents/skills/aapanel/scripts/open-register-vps.sh` and set the VPS up with the person (the `aapanel` skill owns that wizard), then rerun.
 - **6, several VPS**: ask which, rerun with `--profile`.
 - **9, purchase already sent**: see "Purchase sent, result unknown".
-- **7, a step failed**: the line before it names the step. If it says "NEVER repeat", see "Purchase sent, result unknown". A 525 on verify means the Cloudflare SSL mode must be Full; set it in the dashboard.
+- **11, Hostinger gave no usable answer** (too slow, cut or not JSON): the `PURCHASE:` line says where the money stands; see "Where the purchase stands".
+- **7, a step failed**: the line before it names the step. For a Hostinger step, read its `PURCHASE:` line first; see "Where the purchase stands". A 525 on verify means the Cloudflare SSL mode must be Full; set it in the dashboard.
 
 ## After it is live
 
@@ -48,7 +49,18 @@ Individual steps run alone through `scripts/cf_domain.py` (`search`, `check`, `b
 
 The owner pastes the token once, hidden, with `python3 -I scripts/hostinger_token.py`. Create it in hPanel > API (https://hpanel.hostinger.com/profile/api, from Hostinger's own API README). The script saves `~/.config/firstmate-secrets/hostinger.env` (mode 600) only after read-only calls accept it, never prints it, and reports how many payment methods and WHOIS profiles the account has. 
 
-`scripts/hostinger.py buy <domain> [--confirm-price X.XX]` buys through the Hostinger API: the first run prints the first-year price, the renewal and the currency (without VAT) and stops (exit 4); it buys only when X.XX equals the live price, after checking a usable payment method and a WHOIS profile for the TLD (exit 8 says which is missing). It then turns privacy on and auto-renewal off and reads both back. A purchase is sent once: a 202, an error or a timeout after sending stop with "never repeat, run `status`". `status <domain>` reads the portfolio, privacy and auto-renewal; `dns <domain> <ip>` sets A for `@` and `www` and keeps the other records (mail). nginx and certificate on this VPS come in the next change.
+`scripts/hostinger.py buy <domain> [--confirm-price X.XX]` buys through the Hostinger API: the first run prints the first-year price, the renewal and the currency (without VAT) and stops (exit 4); it buys only when X.XX equals the live price, after checking a usable payment method and a WHOIS profile for the TLD (exit 8 says which is missing). It then turns privacy on and auto-renewal off and reads both back. A purchase is sent at most once. `status <domain>` reads the portfolio, privacy and auto-renewal; `dns <domain> <ip>` sets A for `@` and `www` and keeps the other records (mail). nginx and certificate on this VPS come in the next change.
+
+### Where the purchase stands
+
+Every stop of `hostinger.py buy` ends with one of these lines. Tell the captain what it says; the exit code alone does not say whether money moved.
+
+- `PURCHASE: NOT SENT`: this run sent nothing. Fix the cause, or wait if Hostinger was slow, and run `buy` again.
+- `PURCHASE: NOT BOUGHT`: Hostinger refused it for certain, or was never reached. Fix the cause and run `buy` again.
+- `PURCHASE: UNKNOWN`: nobody knows yet whether it was bought. Never repeat; follow "Purchase sent, result unknown".
+- `PURCHASE: BOUGHT`: the domain is ours; only privacy and auto-renewal are left to confirm. Run `hostinger.py status <domain>`, which finishes them.
+
+Exit 11 can come with `NOT SENT`, `UNKNOWN` or `BOUGHT`, depending on which call went unanswered. In `dns` it ends with `DNS: NOT CONFIRMED`, which is safe to repeat.
 
 ### Purchase sent, result unknown
 
