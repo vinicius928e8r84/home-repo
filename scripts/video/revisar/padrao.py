@@ -8,7 +8,7 @@ USO = "python -m scripts.video revisar"
 
 
 def pasta_dos_dados():
-    return Path(os.environ.get("VIDEO_DADOS", "/home/factory/video-dados"))
+    return Path(os.environ.get("VIDEO_DADOS", os.path.expanduser("~/video-dados")))
 
 
 def pasta_das_notas():

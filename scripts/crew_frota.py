@@ -60,6 +60,12 @@ def maquina_do_pedido(id_na_vps):
     return next(((m, local) for m in frota() for local, vps in pedidos_de(m).items() if vps == id_na_vps), (None, None))
 
 
+def da_revisao(a):
+    palavras = getattr(a, "outra_revisao_do_dono", None)
+    liberada = [] if palavras is None else ["--outra-revisao-do-dono=%s" % palavras]
+    return ["--revisa=%s" % pr for pr in getattr(a, "revisa", None) or []] + liberada
+
+
 def argv_do_spawn(a):
     pedido = a.request
     if a.request_file:
@@ -68,7 +74,7 @@ def argv_do_spawn(a):
     argv = ["spawn", "--host=local", "--start-timeout=%s" % a.start_timeout, "--prompt-timeout=%s" % a.prompt_timeout]
     for opcao, valor in (("--type", a.type), ("--model", a.model), ("--request", pedido), ("--done", a.done), ("--frente", a.frente)):
         argv += ["%s=%s" % (opcao, valor)] if valor else []
-    argv += ["--context=%s" % item for item in a.context or []]
+    argv += ["--context=%s" % item for item in a.context or []] + da_revisao(a)
     return argv + (["--dry-run"] if a.dry_run else []) + ["--", a.repo, a.task]
 
 
@@ -76,7 +82,7 @@ def argv_de(a):
     if a.cmd == "spawn":
         return argv_do_spawn(a)
     if a.cmd == "tell":
-        return ["tell", "--", a.name, a.message]
+        return ["tell", *da_revisao(a), "--", a.name, a.message]
     if a.cmd == "read":
         return ["read", "--lines=%s" % a.lines, "--", a.name]
     if a.cmd == "close":
@@ -107,12 +113,10 @@ def repassar(maquina, argv, espera=ESPERA):
 def responder(a):
     entrada = crew.decisions().get(a.id.upper())
     maquina, local = maquina_do_pedido(a.id.upper())
-    if not entrada or entrada.get("status") != "open":
+    if not entrada:
         return a.fn(a)
-    resposta = repassar(maquina, ["answer", "--", local, a.answer])
-    crew.log_decision(dict(id=entrada["id"], status="answered", answered_at=crew.now(), answer=a.answer))
-    crew.emit("decision_answered", entrada["worker"], id=entrada["id"], answer=a.answer)
-    return dict(resposta, id=entrada["id"], na_maquina=local)
+    _, resposta, repetida = crew.module("crew_conversa").responder_e_levar(entrada["id"], a.answer, lambda _: repassar(maquina, ["answer", "--", local, a.answer]))
+    return dict(resposta or dict(ok=True), id=entrada["id"], na_maquina=local, repetida=repetida)
 
 
 def roteador(a):

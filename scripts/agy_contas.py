@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-CONTAS = ("/tmp/agy-home", "/home/factory/.local/share/crew/agy-2")
+CONTAS = (os.path.expanduser("~/agy-home"), os.path.expanduser("~/.local/share/crew/agy-2"))
 ESTADO = Path(__file__).resolve().parents[1] / "state" / "crew"
 
 

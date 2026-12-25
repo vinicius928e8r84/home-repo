@@ -29,6 +29,8 @@ VEREDITO_LIMPO = "CLEAN"
 SEM_ISSUE = "Sem issue"
 CAMINHOS_SENSIVEIS = (
     "scripts/freios/",
+    "scripts/fabrica/",
+    ".githooks/",
     ".github/",
     "scripts/crew.py",
     ".pi/",

@@ -9,6 +9,7 @@ from scripts.freios import saida_utf8
 from scripts.video import regras as registro
 from scripts.video import roteiro_cenas, voz_cena, voz_congelar, voz_marcas, voz_novas, voz_perfil, voz_texto
 from scripts.video import voz_regras as regras
+from scripts.video.escrita import conferencia, leitura, tabela
 from scripts.video.voz_texto import ANTIGAS, palavras
 
 USO = """Confere o mapa de fala de uma parte contra o perfil de voz do dono, frase por frase.
@@ -27,7 +28,8 @@ Palavra forte, blocos, entonação e intenção ficam desligados; se vierem, sã
 Os blocos juntos refazem a frase inteira; "tela" é opcional. A chave "prosodia" dentro do mapa_fala.json não é lida. O caminho padrão é prosodia.json na pasta do mapa_fala.json. A tela de uma frase é a da entrada, a do ponto ou a da cena; sem nenhuma, é trava.
 Cada termo difícil é um item de "en.say" e leva "respell" (a dica) e "saida_segura" (outra forma de dizer a mesma coisa).
 Tudo em inglês: título, tela e frases em português são trava (mapa-em-ingles). Experimentais (não mudam o código de saída): forma cheia que ele diria
-reduzida (wanna, gonna, gotta, lemme, kinda, sorta, gimme, dunno, outta, lotta), ponto que não cabe em 6 linhas da faixa, ligação sem marca.
+reduzida (wanna, gonna, gotta, lemme, kinda, sorta, gimme, dunno, outta, lotta), ponto que não cabe em 6 linhas da faixa, ligação sem marca, cena com muitas
+frases curtas em sequência (picada).
 Depois da aprovação do dono, "--aprovar" congela o mapa (grava o sha256 ao lado, em prosodia.sha256), e só se não
 houver nenhuma acusação, de regra antiga ou nova. Com o sha256 gravado, mapa mudado sem nova aprovação reprova.
 
@@ -94,7 +96,7 @@ def _regras_da_cena(cena, prosodia):
 
 def _regras_da_cena_com_frases(cena, prosodia):
     frases = [frase for ponto in cena["pontos"] for frase in frases_do_ponto(ponto)]
-    achados = voz_cena.conversa_da_cena(f"c{cena['cena']}", frases)
+    achados = voz_cena.conversa_da_cena(f"c{cena['cena']}", frases) + voz_cena.picada(f"c{cena['cena']}", frases)
     for numero, ponto in enumerate(cena["pontos"], 1):
         por_frase = {voz_marcas.chave(e["frase"]): e for e in prosodia if isinstance(e, dict) and isinstance(e.get("frase"), str)}
         for frase in frases_do_ponto(ponto):
@@ -186,7 +188,8 @@ def conferir_roteiro(dados, meta=None):
             achados += voz_texto.contracao(onde, frase) + voz_texto.apresentacao(onde, frase)
         achados += _regras_de_texto(onde, ponto["modelo"])
     for cena in mapa:
-        achados += voz_cena.conversa_da_cena(f"c{cena['cena']}", [f for p in cena["pontos"] for f in p["modelo"]])
+        frases = [f for p in cena["pontos"] for f in p["modelo"]]
+        achados += voz_cena.conversa_da_cena(f"c{cena['cena']}", frases) + voz_cena.picada(f"c{cena['cena']}", frases)
         achados += voz_novas.ingles(f"c{cena['cena']}", "o título da cena", cena["titulo"])
     return _resultado(mapa, achados, None, meta)
 
@@ -255,6 +258,11 @@ def relatorio(resultado):
     return linhas
 
 
+def da_escrita(dados):
+    sem_titulo = [f"cena {cena.numero}: sem título; só avisa, não barra" for cena in roteiro_cenas.das_cenas(dados) if not cena.nome]
+    return conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados), regras=[r for r in tabela.do_tipo("roteiro") if r.id not in tabela.DO_VOZ])) + sem_titulo
+
+
 def main(argv=None):
     saida_utf8.configurar()
     analisador = argparse.ArgumentParser(prog="voz", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -272,15 +280,16 @@ def main(argv=None):
     dados = _ler(argumentos.mapa)
     if roteiro_cenas.e_roteiro(dados):
         resultado = conferir_roteiro(dados, argumentos.meta)
-        print("\n".join(relatorio(resultado)))
+        print("\n".join([*relatorio(resultado), *da_escrita(dados)]))
         return 1 if resultado.achados else 0
     resultado = conferir(dados, conhecidas, prosodia, argumentos.meta, completa=argumentos.prosodia_completa)
+    escrita = da_escrita(dados)
     if argumentos.aprovar:
         aprovado, linhas = voz_congelar.aprovar(caminho, prosodia, resultado.achados)
-        print("\n".join([*relatorio(resultado), *linhas]))
+        print("\n".join([*relatorio(resultado), *linhas, *escrita]))
         return 0 if aprovado else 1
     resultado.achados.extend(voz_congelar.conferir(caminho, prosodia))
-    print("\n".join(relatorio(resultado)))
+    print("\n".join([*relatorio(resultado), *escrita]))
     return 1 if resultado.achados else 0
 
 

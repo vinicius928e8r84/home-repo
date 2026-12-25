@@ -38,6 +38,16 @@ class Curta(unittest.TestCase):
             self.assertIn(motivo, dito)
             self.assertFalse((self.pasta / "conferir.json").exists())
 
+    def test_mutante_o_teto_cresce_com_o_video_e_deixa_folga_para_a_piscada_parar_sozinha(self):
+        from scripts.video.conferir import piscada
+        for duracao, esperado in ((None, 600), (60, 600), (955, 955), (1800, 1800)):
+            with mock.patch.object(conferencia_curta, "duracao_s", return_value=duracao or 0.0):
+                self.assertEqual(conferencia_curta.teto_do(self.P), esperado)
+            self.assertLessEqual(piscada.limite_do(duracao or 0).relogio_s, esperado * 0.7)
+
+    def test_video_que_nao_abre_fica_com_o_teto_minimo(self):
+        self.assertEqual(conferencia_curta.teto_do(self.P), conferencia_curta.TETO_S)
+
     def test_so_o_rascunho_inteiro_e_conferido_e_o_codigo_do_montar_nao_muda(self):
         for nome, opcoes, saiu, chama in (("tudo", {"depois": True, "rascunho": True}, 0, True), ("tudo", {"depois": False, "rascunho": True}, 0, False),
                                           ("tudo", {"depois": True, "rascunho": True}, 1, False), ("final", {"depois": True, "rascunho": True}, 0, False)):

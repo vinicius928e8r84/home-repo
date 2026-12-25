@@ -73,7 +73,7 @@ class TesteDasRegrasDeConversa(unittest.TestCase):
 
     def test_it_is_ou_here_is_no_meio_da_oracao_nao_reprova(self):
         self.assertEqual(voz_texto.contracao("c1-p1", "This one right here is red."), [])
-        self.assertEqual(voz_texto.contracao("c1-p1", "The bad thing about it is this."), [])
+        self.assertEqual(voz_texto.contracao("c1-p1", "The odd thing about it is this."), [])
 
     def test_forma_afirmativa_no_fim_da_oracao_nao_pode_contrair(self):
         self.assertEqual(voz_texto.contracao("c1-p1", "Is it real? Yes, it is."), [])

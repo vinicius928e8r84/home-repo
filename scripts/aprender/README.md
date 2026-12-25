@@ -1,0 +1,45 @@
+# Voz diária
+
+Roda uma vez por dia, depois da coleta. Lê as revisões do dono (posts, roteiro, barra), as falas, os posts e a fala improvisada nos vídeos. Uma única chamada extrai regras e sugere ideias de post; o resultado é gravado na pasta privada `~/video-dados/persona`:
+
+| Arquivo | O que tem |
+| --- | --- |
+| `voz/regras.md` | perfil de voz em quatro partes (vocabulário, estrutura, jeito de falar, como defende uma opinião), com exemplo, data e contagem |
+| `voz/como-pensa.md` | decisões, princípios e aprendizados |
+| `voz/atualizada.json` | última atualização boa da voz: horário, fontes usadas e total de regras alteradas |
+| `voz/proposta-perfil.diff` | proposta semanal para o perfil |
+| `autoconhecimento/observado.md` | anotações pessoais dele, com padrões |
+| `ideias/banco.md`, `ideias/ranking.md` | banco de ideias (frase, palavras dele, data, fonte, formato; repetida conta como força) e a classificação dos posts por resultado |
+| `ideias/da-voz.jsonl` | as ideias desta leitura, separadas do `ideias.jsonl` do coletor |
+
+`python3 -m scripts.aprender.atualizada` diz se a voz está atualizada hoje (código de saída 0) ou não (1). Outro comando usa `certo, frase = atualizada.conferir()`. Uma rodada com trechos pendentes, falha ou `--sem` não conta como atualização.
+
+`perfil.md` só muda com `python3 -m scripts.aprender aprovar`; `recusar` descarta a proposta.
+
+Teto de 250 mil tokens por dia: ao chegar nele a rodada para, avisa o chief ; sobras entram na próxima rodada.
+
+O serviço passa `--com-whatsapp` (o dono decidiu em 25/12): só as mensagens dele, depois dos filtros. Mensagem sensível sai com as próximas (janela de 10 minutos por conversa); nomes de `terceiros.txt` viram `[pessoa]`; na dúvida, fica fora. `--com-intimo` o serviço não passa: precisa de um sim próprio do dono.
+
+As listas do filtro não ficam no repositório: vão em `sensiveis.json` na pasta privada, com as chaves `temas`, `sempre`, `conversa` (só WhatsApp e chief), `terceiro`, `encaminhada`, `diagnostico` e `nao_e_nome` (partes de nome da lista de terceiros que são palavras comuns), cada uma com expressões regulares.
+
+Sem `terceiros.txt` ou `sensiveis.json` na pasta privada (ou com alguma dessas listas vazia) a rodada para antes de chamar o modelo. `--pasta` e `--perfil` dentro do repositório são recusados.
+
+Tirar o `--com-whatsapp` mantém as entradas já gravadas: para isso, remova de `voz/regras.jsonl` e de `ideias/da-voz.jsonl` as entradas com prova de origem `zap`.
+
+`python3 -m scripts.aprender seca --com-whatsapp` mostra, sem chamar modelo, quantos trechos iriam, quantos foram barrados e por quê, e a estimativa de tokens.
+
+Conversas com agentes:
+
+- sessão de worker que abriu dado do WhatsApp fica fora inteira, por regra, sem lista;
+- da sessão do chief entra apenas texto digitado pelo dono, filtrado igual ao WhatsApp.
+
+## Ligar (só depois da revisão e de uma rodada real lida)
+
+```
+git -C ~/home-repo worktree add --detach ~/worktrees/home-repo-voz-rotina <commit revisado>
+cp scripts/aprender/voz-diaria.service ~/.config/systemd/user/
+install -D scripts/aprender/depois-da-coleta.conf ~/.config/systemd/user/coletor-diario.service.d/voz.conf
+systemctl --user daemon-reload
+```
+
+Para desligar, apague o `voz.conf` e rode `systemctl --user daemon-reload`.

@@ -7,7 +7,7 @@ from unittest import mock
 
 from scripts.video import palavras_dificeis as pd
 
-CALLERS = {"word": "callers", "respell": "KAW-lerz", "saida_segura": "the files that use it"}
+CALLERS = {"word": "bakers", "respell": "KAW-lerz", "saida_segura": "the people who knead it"}
 
 
 def tentativa(*estados):
@@ -56,7 +56,7 @@ class ListaDeDificeis(unittest.TestCase):
         self.assertEqual(lista_de(erradas + [tentativa(("always", "clara", ""))] * 20), [])
 
     def test_dica_repetida_em_dois_pontos_conta_uma_vez(self):
-        dica = {"word": "callers", "tip": "Heard as colors 14 of 14 times"}
+        dica = {"word": "bakers", "tip": "Heard as colors 14 of 14 times"}
         self.assertIn("14 vezes", lista_de(dicas=[[dica, dict(dica)]])[0]["motivos"][0])
 
     def test_frase_inteira_pulada_nao_conta_como_erro_de_palavra(self):
@@ -85,7 +85,7 @@ class ListaDeDificeis(unittest.TestCase):
         self.assertEqual(nomes(lista_de(tomadas)), {"seam"})
 
     def test_dados_reais_das_tentativas_do_treino_nao_dao_palavra_dificil(self):
-        pasta = "/home/factory/video-dados"
+        pasta = os.path.expanduser("~/video-dados")
         caminhos = [f"{pasta}/treino-v2/tentativas.jsonl", f"{pasta}/treino-v3/tentativas.jsonl"]
         if not all(os.path.isfile(c) for c in caminhos):
             self.skipTest("dados reais do treino só existem na VPS")
@@ -96,9 +96,9 @@ class ListaDeDificeis(unittest.TestCase):
         self.assertEqual(lista_de([tentativa(("to", "faltou", "")), tentativa(("to", "faltou", ""))]), [])
 
     def test_callers_ouvido_como_colors_14_de_14_entra(self):
-        dados = {"cenas": [{"pontos": [{"dicas": [{"word": "callers", "respell": "KAW-lerz", "tip": "the aw of law. Heard as colors 14 of 14 times on Dec 10"}]}]}]}
+        dados = {"cenas": [{"pontos": [{"dicas": [{"word": "bakers", "respell": "KAW-lerz", "tip": "the aw of law. Heard as colors 14 of 14 times on Dec 10"}]}]}]}
         dificeis = lista_de(dicas=[dados])
-        self.assertEqual(nomes(dificeis), {"callers"})
+        self.assertEqual(nomes(dificeis), {"bakers"})
         self.assertEqual(dificeis[0]["ditos"], ["colors"])
         self.assertIn("0% de acerto em 14 vezes", dificeis[0]["motivos"][0])
 
@@ -110,26 +110,26 @@ class ListaDeDificeis(unittest.TestCase):
         self.assertEqual(lista_de(dicas=[[{"word": "seam", "tip": "Heard as sin 2 of 2 times"}]]), [])
 
     def test_gravacao_alinha_o_esperado_com_o_dito(self):
-        esperado = "the callers are the files. the callers call it. the callers use it"
+        esperado = "the bakers are the files. the bakers call it. the bakers use it"
         ouvido = "the colors are the files. the colors call it. the colors use it"
         dificeis = lista_de(gravacoes=[(esperado, ouvido)])
-        self.assertEqual(nomes(dificeis), {"callers"})
+        self.assertEqual(nomes(dificeis), {"bakers"})
         self.assertEqual(dificeis[0]["ditos"], ["colors"])
 
     def test_gravacao_sem_erro_nao_gera_lista(self):
-        texto = "the callers are the files and the callers use the callers"
+        texto = "the bakers are the files and the bakers use the bakers"
         self.assertEqual(lista_de(gravacoes=[(texto, texto)]), [])
 
     def test_palavra_que_sumiu_conta_como_erro_sem_dito(self):
-        esperado = "so callers call it, and callers use it, and callers stay"
+        esperado = "so bakers call it, and bakers use it, and bakers stay"
         dificeis = lista_de(gravacoes=[(esperado, "so call it, and use it, and stay")])
-        self.assertEqual(nomes(dificeis), {"callers"})
+        self.assertEqual(nomes(dificeis), {"bakers"})
         self.assertEqual(dificeis[0]["ditos"], [])
 
 
 class MapaConferido(unittest.TestCase):
-    DIFICEIS = [{"palavra": "callers", "motivos": ["0% de acerto em 14 vezes na gravação"]}]
-    FRASE = "If I delete it, does the complexity come back to the callers?"
+    DIFICEIS = [{"palavra": "bakers", "motivos": ["0% de acerto em 14 vezes na gravação"]}]
+    FRASE = "If I freeze it, does the temperature come back to the bakers?"
 
     def achados(self, *say):
         return pd.conferir_mapa(mapa_de(ponto(self.FRASE, say)), self.DIFICEIS)
@@ -140,7 +140,7 @@ class MapaConferido(unittest.TestCase):
     def test_mutante_tirar_o_respell_de_callers_reprova(self):
         achados = self.achados({**CALLERS, "respell": ""})
         self.assertEqual([a.regra for a in achados], [pd.REGRA])
-        self.assertIn("callers", achados[0].detalhe)
+        self.assertIn("bakers", achados[0].detalhe)
         self.assertEqual(achados[0].onde, "c10-p1")
 
     def test_mutante_tirar_a_saida_segura_reprova(self):
@@ -167,7 +167,7 @@ class Ponta(unittest.TestCase):
             caminho = os.path.join(pasta, "tentativas.jsonl")
             with open(caminho, "w", encoding="utf-8") as arquivo:
                 for _ in range(2):
-                    arquivo.write(json.dumps(tentativa(("callers", "trocada", "colors"))) + "\n")
+                    arquivo.write(json.dumps(tentativa(("bakers", "trocada", "colors"))) + "\n")
             caminho_mapa = os.path.join(pasta, "mapa.json")
             with open(caminho_mapa, "w", encoding="utf-8") as arquivo:
                 json.dump(mapa, arquivo)
@@ -178,12 +178,12 @@ class Ponta(unittest.TestCase):
                 return codigo, json.load(arquivo), "".join(c.args[0] for c in tela.write.call_args_list)
 
     def test_mapa_sem_a_dica_sai_com_1_e_grava_a_lista(self):
-        codigo, lista, texto = self.rodar(mapa_de(ponto("The callers use it.")))
-        self.assertEqual((codigo, [i["palavra"] for i in lista["palavras"]]), (1, ["callers"]))
+        codigo, lista, texto = self.rodar(mapa_de(ponto("The bakers use it.")))
+        self.assertEqual((codigo, [i["palavra"] for i in lista["palavras"]]), (1, ["bakers"]))
         self.assertIn("[palavra-que-erro-tem-dica]", texto)
 
     def test_mapa_com_a_dica_sai_com_0(self):
-        self.assertEqual(self.rodar(mapa_de(ponto("The callers use it.", [CALLERS])))[0], 0)
+        self.assertEqual(self.rodar(mapa_de(ponto("The bakers use it.", [CALLERS])))[0], 0)
 
 
 class WhisperSoQuandoPrecisa(unittest.TestCase):

@@ -11,6 +11,7 @@ chief's pane inside Herdr.
   python scripts/crew.py fila            (the Tarefas waiting for Folga; spawn queues a Tarefa instead of failing)
   python scripts/crew.py pesado [--prioridade dono] -- <command>   (a heavy run: waits for room by itself, then runs capped in memory)
   python scripts/crew.py avise --nome "what" -- <command>   (the chief never waits: runs in the background and a notice arrives when it ends)
+  python scripts/crew.py mesclar PerpetualMiner#1205 <sha>   (the vigia merges it when every check is green, and tells the chief)
   python scripts/crew.py ask "question" --recommend "..." --para chief|dono   (a worker asks the chief or the owner)
   python scripts/crew.py answer D3 "the owner's answer"   (P3: the chief answers)
   python scripts/crew.py dono add "text" | done L1   (the owner's own list, on top of `mesa`; kept outside the repo)
@@ -42,7 +43,7 @@ import sys
 import time
 
 AMBIENTE = ("STATE_DIR", "STATE_FILE", "AGENT_NAME", "HOME", "REPOS", "CHIEF_AQUI", "CHIEF_EM", "CHIEF_CREW", "CHIEF_DIR", "HERDR_SESSION", "HERDR_BIN",
-            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB", "CHIEF_CWD")
+            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB", "CHIEF_CWD", "DECISOES_TETO", "LAVISH_STATE")
 
 
 def ler_o_time(ambiente):
@@ -139,9 +140,17 @@ def load(name):
     path = os.environ.get("CREW_REPOS") if name == "repos.json" and os.environ.get("CREW_REPOS") else os.path.join(ROOT, name)
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError) as e:
+            data = json.load(f)
+        return pessoal().completar_remotos(data) if name == "repos.json" else data
+    except Exception as e:
         raise Fail("config", "%s: %s" % (name, e))
+
+
+def pessoal():
+    spec = importlib.util.spec_from_file_location("pessoal", os.path.join(ROOT, "scripts", "pessoal.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def run(step, cmd, cwd=None):
@@ -608,7 +617,7 @@ def cmd_mesa(a):
 
 def ensure_watcher():
     sync_remote()
-    if (workers() or module("crew_avise").fichas()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
+    if (workers() or module("crew_avise").fichas() or module("crew_mesclar").pedidos()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
         try:
             start_watcher(my_pane("watch"))
         except Fail:
@@ -660,9 +669,15 @@ def cmd_tell(a):
     if a.name == "chief":
         return module("crew_conversa").tell(a)
     meta = read_meta(a.name)
-    send("prompt", meta["pane"], "[chief] " + a.message)
-    emit("told", meta["name"], message=a.message)
-    return dict(ok=True, worker=meta["name"], state=worker_state(meta))
+    aviso = module("crew_uma_revisao").conferir_recado(a, meta)
+    try:
+        send("prompt", meta["pane"], "[chief] " + a.message)
+    except BaseException:
+        module("crew_uma_revisao").liberar(a, meta["name"])
+        raise
+    campos = dict(liberada=getattr(a, "outra_revisao_do_dono", None), revisa=getattr(a, "revisa", None))
+    emit("told", meta["name"], message=a.message, **{campo: valor for campo, valor in campos.items() if valor})
+    return dict(ok=True, worker=meta["name"], state=worker_state(meta), **aviso)
 
 
 def cmd_read(a):
@@ -858,7 +873,7 @@ def watch_loop(a, beat, calar):
         sync_remote()
         beat(chief)
         open_workers = workers()
-        if open_workers or module("crew_avise").fichas() or module("crew_fila").pendentes() or module("crew_frota").abertos_nas_maquinas():
+        if open_workers or module("crew_avise").fichas() or module("crew_fila").pendentes() or module("crew_mesclar").pedidos() or module("crew_frota").abertos_nas_maquinas():
             quiet_since = time.time()
         elif time.time() - quiet_since > 600:
             calar()
@@ -918,6 +933,7 @@ def main():
     s.add_argument("--triagem", help="obrigatória em implement, fix e prototype: \"<rota>: <por quê>\", rota em fazer|trava|nota|prototipo|grill|wayfinder; \"nao: <por quê>\" só registra o motivo e não abre worker")
     s.add_argument("--etapa", choices=["fix"], help="marca o spawn como o conserto de uma PR já revisada (exige --pr); o conserto dá push na PR original")
     s.add_argument("--pr", help="a PR (N ou URL) que um fix ou um merge trata")
+    s.add_argument("--revisa", action="append", metavar="REPO#N", help="a PR que este worker revisa; repita para cada uma. Obrigatório em review: as PRs citadas no texto não contam")
     s.add_argument("--outra-revisao-do-dono", help="só o dono libera uma segunda revisão independente da mesma PR: as palavras dele, entre aspas; o chief nunca usa por conta própria")
     s.add_argument("--model", help="override: an on_request name (e.g. fable) or provider/id:thinking")
     s.add_argument("--request", help="what the worker must do, in the owner's own words")
@@ -937,6 +953,7 @@ def main():
     module("crew_fila").registrar(sub)
     module("crew_pesado").registrar(sub)
     module("crew_avise").registrar(sub)
+    module("crew_mesclar").registrar(sub)
     module("crew_maquinas").registrar(sub)
     module("crew_frota").registrar(sub)
     module("crew_doctor").registrar(sub)
@@ -950,11 +967,20 @@ def main():
     s.add_argument("--login-mudou", metavar="MOTIVO", help="with --para dono: the login the Time already has changed (expired, revoked, replaced), so the ask is not blocked by the \"já existe\" brake; the reason is recorded in the decision")
     s.add_argument("--worker", help="default: this pane's worker")
     s.add_argument("--repo", help="for a decision the chief itself needs, with no worker: the repo (or `geral`) it is about")
+    module("crew_decisoes").argumentos(s)
     s.set_defaults(fn=lambda a: module("crew_conversa").ask(a))
     s = sub.add_parser("answer", help="record the owner's answer to a decision and deliver it to the worker")
     s.add_argument("id")
     s.add_argument("answer")
     s.set_defaults(fn=cmd_answer)
+    s = sub.add_parser("decisoes", help="what the owner's decision page shows now, what waits for tomorrow and what left the list, with the reason")
+    s.add_argument("id", nargs="?", help="one decision, whole")
+    s.add_argument("--servir", action="store_true", help="serve the page on 127.0.0.1 and deliver each answer to its agent and to the chief")
+    s.add_argument("--porta", type=int, default=4390)
+    s.add_argument("--origem", action="append", help="the address the page opens at (https://machine:port); any other is refused")
+    s.add_argument("--conversa", metavar="PY", help="the module that serves the chat with the chief and checks that a send comes from the owner")
+    module("crew_decisoes").argumentos_do_comando(s)
+    s.set_defaults(fn=lambda a: module("crew_decisoes").comando(a))
     s = sub.add_parser("dono", help="the list of what only the owner can do, shown first on `mesa`: `dono add \"text\"` adds an item, `dono done <id>` marks it done")
     s.add_argument("acao", choices=("add", "done"))
     s.add_argument("valor", help="the text of the item (add) or its id (done)")
@@ -973,6 +999,8 @@ def main():
     s = sub.add_parser("tell", help="send a message to a worker as a prompt, mid-run included; `tell chief` goes to the chief's inbox")
     s.add_argument("name")
     s.add_argument("message")
+    s.add_argument("--revisa", action="append", metavar="REPO#N", help="soma esta PR à revisão do worker; repita para cada uma. Sem isto, um texto que parece pedido de revisão só gera um aviso")
+    s.add_argument("--outra-revisao-do-dono", help="com --revisa: libera uma nova rodada de um revisor que já entregou o relatório: as palavras do dono, entre aspas")
     s.set_defaults(fn=cmd_tell)
     s = sub.add_parser("read", help="a worker's recent terminal output")
     s.add_argument("name")

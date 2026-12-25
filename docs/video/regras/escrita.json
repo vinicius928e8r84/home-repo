@@ -1,0 +1,592 @@
+{
+ "regras": [
+  {
+   "id": "escrita-4us",
+   "frase": "Os 4 U's: urgente, útil, única e ultraespecífica.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_neon.py::PastaDoRevisor.test_mutante_cada_um_dos_quatro_us_tem_a_sua_pergunta"
+    }
+   ]
+  },
+  {
+   "id": "escrita-frase-ativa",
+   "frase": "Frase ativa; a passiva vale quando não se sabe quem fez.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_passiva_sem_a_excecao_do_dono_acusaria_quem_nao_se_sabe"
+    }
+   ]
+  },
+  {
+   "id": "escrita-frase-simples",
+   "frase": "Frase simples; \"porque\" é permitido.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_cada_regra_desligada_deixa_o_caso_ruim_passar"
+    }
+   ]
+  },
+  {
+   "id": "escrita-frase-curta",
+   "frase": "Frase curta.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_limite_afrouxado_deixa_passar"
+    }
+   ]
+  },
+  {
+   "id": "escrita-palavra-comum",
+   "frase": "Palavra comum e curta.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_cada_regra_desligada_deixa_o_caso_ruim_passar"
+    }
+   ]
+  },
+  {
+   "id": "escrita-paragrafo",
+   "frase": "Parágrafo de no máximo duas linhas.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-pergunta-e-adverbio-livres",
+   "frase": "Pergunta e advérbio são livres em roteiro, post, página e bio.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_pergunta_e_adverbio_ficam_livres_em_todo_tipo_de_texto"
+    }
+   ]
+  },
+  {
+   "id": "escrita-imagine",
+   "frase": "Mostre a cena, sem mandar imaginar.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-conversa",
+   "frase": "Converse com quem lê.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-sem-ponte",
+   "frase": "Uma ideia puxa a outra: conectivo, ponte ou a mesma palavra.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-uma-pessoa",
+   "frase": "Fale com uma pessoa só, nunca com um grupo.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-detalhe",
+   "frase": "Na fala, sem nome de arquivo, número de linha ou nome de função.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-dois-pontos",
+   "frase": "Na fala, sem dois-pontos: ligue as partes como numa conversa.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-nao-diria",
+   "frase": "Vá direto ao fato, sem anunciar que é engraçado, simples ou um aviso.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-ao-vivo",
+   "frase": "O roteiro não promete criar a coisa ao vivo.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-relembrar",
+   "frase": "Relembre pelo nome, sem listar as etapas de novo.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-email",
+   "frase": "A fala não pede o email: só diz que o link está na descrição.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-comentario",
+   "frase": "O convite diz o que comentar.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-quem-fez",
+   "frase": "Diga quem fez, em vez de \"got broken\" ou \"I had it broken\".",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-pergunta-seca",
+   "frase": "Sem pergunta sem verbo com resposta seca logo depois.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-fragmentos",
+   "frase": "Sem pedaços sem verbo em sequência.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-bloco",
+   "frase": "Em post, bloco de até duas linhas.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-nota-atendida",
+   "frase": "Trecho que ele criticou não volta igual na versão seguinte.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_mutante_o_trecho_criticado_que_volta_igual_avisa_sem_olhar_caixa_nem_ponto"
+    }
+   ]
+  },
+  {
+   "id": "escrita-expressao",
+   "frase": "A expressão que ele já trocou não volta.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_mutante_expressao_trocada_avisa_e_a_parecida_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-lado-da-tela",
+   "frase": "A fala diz quem fez, não o lado da tela.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-ponto-final",
+   "frase": "Linha de post não acaba em ponto.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-um-video-so",
+   "frase": "A fala não cita partes: para quem assiste, o vídeo é um só.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras dos lotes 3 e 4"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-so-o-canal-dele",
+   "frase": "O texto passa na frase que só o canal dele pode dizer.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/revisor/identidade.md",
+    "secao": "A frase que só o canal dele pode dizer"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_neon.py::PastaDoRevisor.test_mutante_as_duas_regras_da_identidade_tem_a_sua_pergunta"
+    }
+   ]
+  },
+  {
+   "id": "escrita-sem-saber-tudo",
+   "frase": "Nunca falar como quem já sabe tudo.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/revisor/identidade.md",
+    "secao": "O que ele nunca faria"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_neon.py::PastaDoRevisor.test_mutante_as_duas_regras_da_identidade_tem_a_sua_pergunta"
+    }
+   ]
+  },
+  {
+   "id": "escrita-gancho",
+   "frase": "A primeira frase traz algo curioso e útil que muita gente não sabe.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "so_ouvido": {
+    "motivo": "Se a primeira frase desperta curiosidade depende do assunto e de quem lê; nenhuma medida de texto separa."
+   },
+   "travas": []
+  },
+  {
+   "id": "escrita-ligada",
+   "frase": "Duas frases da mesma ideia viram uma, ou a segunda retoma a primeira.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "so_ouvido": {
+    "motivo": "Saber se duas frases são a mesma ideia pede entender o assunto; contar conectivo acusa frase boa demais."
+   },
+   "travas": []
+  },
+  {
+   "id": "escrita-ponte",
+   "frase": "Cada etapa puxa a seguinte: do prompt não se pula para o resultado.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "so_ouvido": {
+    "motivo": "Se falta uma ponte entre duas etapas depende do sentido das duas, e o código não sabe o que foi mostrado."
+   },
+   "travas": []
+  },
+  {
+   "id": "escrita-jargao",
+   "frase": "Termo técnico só quando o texto o ensina ou a pessoa já o usa.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "so_ouvido": {
+    "motivo": "Qual termo a pessoa já conhece depende da persona, que é privada e não mora neste repositório."
+   },
+   "travas": []
+  },
+  {
+   "id": "escrita-metafora",
+   "frase": "A metáfora abre a explicação e sai: depois, fala-se da coisa em si.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_memoria.py::Metafora.test_mutante_a_palavra_depois_da_ultima_cena_avisa_e_antes_ou_dentro_de_outra_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-clara",
+   "frase": "Quem não viu a tela entende de quem e do que a frase fala.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "so_ouvido": {
+    "motivo": "Se a frase se entende sem ver a tela só aparece lendo a cena inteira, e o código lê frase por frase."
+   },
+   "travas": []
+  },
+  {
+   "id": "escrita-convite-com-motivo",
+   "frase": "Promessa, prova e então o convite, que diz o que a pessoa ganha.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras tiradas das revisões"
+   },
+   "so_ouvido": {
+    "motivo": "Se a prova veio antes e se o ganho é real depende do que a cena mostrou, o que o código não alcança."
+   },
+   "travas": []
+  }
+ ]
+}

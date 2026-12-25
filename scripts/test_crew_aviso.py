@@ -201,6 +201,80 @@ class ExtensaoDeAviso(unittest.TestCase):
         self.assertEqual(saida["sent"], [])
         self.assertIn("[crew] erro: a", saida["left"])
 
+    def auto(self, **item):
+        return "[time] aviso automático: " + json.dumps([dict(dict(worker="w", texto="t"), **item)])
+
+    def passar(self, linhas, **opcoes):
+        saida = self.entregar("crew-aviso.ts", linhas, **opcoes)
+        self.assertFalse((saida["left"] or "").strip())
+        self.assertTrue(all(o["triggerTurn"] for _, o in saida["sent"]))
+        return [m["content"] for m, _ in saida["sent"]]
+
+    def esperando(self):
+        caixa = Path(self.inbox + ".espera")
+        return [json.loads(linha) for linha in caixa.read_text(encoding="utf-8").splitlines()] if caixa.exists() else []
+
+    def envelhecer(self):
+        velhas = [dict(item, at="2020-01-01T00:00:00Z") for item in self.esperando()]
+        Path(self.inbox + ".espera").write_text("".join(json.dumps(item) + "\n" for item in velhas), encoding="utf-8")
+
+    def test_rotina_espera_em_disco_e_sai_num_lote_so_depois_de_reiniciar(self):
+        self.assertEqual(self.passar([self.auto(kind="merged", texto="um")]), [])
+        self.assertEqual(self.passar([self.auto(kind="handoff", worker="v", texto="dois")]), [])
+        self.assertEqual(len(self.esperando()), 2)
+        self.envelhecer()
+        texto, = self.passar([])
+        auto = "[time] aviso automático: "
+        self.assertEqual(texto.split("\n"), ["[rotina] 2 avisos em lote, sem pedido nem falha:", auto + "um", auto + "dois"])
+        self.assertEqual((self.esperando(), self.passar([])), ([], []))
+        guardado = [json.loads(linha)["texto"] for linha in Path(self.inbox).with_name("rotina.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(guardado, [auto + "um", auto + "dois"])
+
+    def test_o_que_acorda_sai_na_hora_e_leva_a_rotina(self):
+        self.passar([self.auto(kind="merged", texto="entrou")])
+        texto, = self.passar(["[time] w avisa o chief: sem pressa: a suíte ficou vermelha"])
+        self.assertLess(texto.index("vermelha"), texto.index("[rotina] 1 aviso em lote"))
+        self.assertIn("entrou", texto)
+        self.assertEqual(self.esperando(), [])
+
+    def test_recados_do_chief_que_deram_certo_esperam(self):
+        log = Path(self.tmp, "a.log")
+        log.write_text('{"ok": true}', encoding="utf-8")
+        self.assertEqual(self.passar(["[time] recados 471: acabou, deu certo. Log: %s" % log]), [])
+        self.assertEqual(len(self.esperando()), 1)
+
+    def test_queda_depois_de_guardar_nao_repete_a_linha(self):
+        for _ in range(2):
+            self.passar([self.auto(kind="merged", texto="entrou")])
+        self.assertEqual(len(self.esperando()), 1)
+
+    def test_resposta_do_dono_nao_espera_a_rotina(self):
+        self.assertEqual(self.passar([self.auto(kind="merged"), "[mesa] dono"]), ["[mesa] dono"])
+        self.assertEqual(len(self.esperando()), 1)
+
+    def test_rotina_sem_conferencia_acorda(self):
+        texto, = self.passar([self.auto(kind="merged", texto="entrou")], sem_python="1")
+        self.assertIn("entrou", texto)
+
+    def test_lote_que_nao_foi_entregue_continua_no_disco(self):
+        self.passar([self.auto(kind="merged", texto="entrou")])
+        self.envelhecer()
+        self.assertEqual(self.entregar("crew-aviso.ts", [], falha=True)["sent"], [])
+        self.assertIn("entrou", self.passar([])[0])
+
+    def test_linha_estragada_na_espera_nao_prende_a_caixa(self):
+        self.passar([self.auto(kind="merged", texto="entrou")])
+        with open(self.inbox + ".espera", "a", encoding="utf-8") as caixa:
+            caixa.write('{"at": "20')
+        texto, = self.passar(["[time] w avisa o chief: oi"])
+        for parte in ("oi", "entrou", '{"at": "20'):
+            self.assertIn(parte, texto)
+
+    def test_linha_estragada_sozinha_acorda(self):
+        os.makedirs(os.path.dirname(self.inbox))
+        Path(self.inbox + ".espera").write_text('{"at": "20\n', encoding="utf-8")
+        self.assertEqual(self.passar([]), ['{"at": "20'])
+
     def test_o_guarda_do_fim_de_turno_nao_digita_mais_na_caixa(self):
         saida = self.entregar("crew-turnend-guard.ts", ["[crew] erro: a"])
         self.assertEqual(saida["users"], [])

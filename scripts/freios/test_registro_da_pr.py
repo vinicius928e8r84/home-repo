@@ -22,12 +22,14 @@ from scripts.freios.registro_texto import linhas_que_valem
 
 HEAD = "a" * 40
 OUTRO = "b" * 40
-REPO = "vinicius928e8r84/home-repo"
+REPO = "dono/home-repo"
 ISSUE = f"https://github.com/{REPO}/issues/12"
 FECHA = f"Closes {ISSUE}"
 CATEGORIA = "Categoria: recurso"
 CAMINHOS_DE_TESTE = (
     "scripts/freios/freios.py",
+    "scripts/fabrica/etiqueta.py",
+    ".githooks/pre-commit",
     ".github/workflows/freios.yml",
     "scripts/crew.py",
     ".pi/extensions/fm-calm.ts",

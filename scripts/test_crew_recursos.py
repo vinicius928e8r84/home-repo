@@ -6,10 +6,10 @@ import unittest
 from scripts.test_crew import CrewCase
 from scripts.test_crew_vigia import VigiaCase
 
-E2E_VPS = "1379046 WRITE  /home/factory/crew-state/e2e.lock\n1403209 WRITE* 1379046 /home/factory/crew-state/e2e.lock"
-E2E_PROCS = "1379046|/home/factory/worktrees/PerpetualMiner-rev-t3/e2e|57\n1403209|/tmp/rev920/pr|5"
-MAC_NA_VPS = "1500100 WRITE  /home/factory/crew-state/mac.lock"
-MAC_PROCS_NA_VPS = "1500100|/home/factory/worktrees/Nova-AI-prova|3725"
+E2E_VPS = "1379046 WRITE  /home/x/crew-state/e2e.lock\n1403209 WRITE* 1379046 /home/x/crew-state/e2e.lock"
+E2E_PROCS = "1379046|/home/x/worktrees/PerpetualMiner-rev-t3/e2e|57\n1403209|/tmp/rev920/pr|5"
+MAC_NA_VPS = "1500100 WRITE  /home/x/crew-state/mac.lock"
+MAC_PROCS_NA_VPS = "1500100|/home/x/worktrees/Nova-AI-prova|3725"
 LOCKF_NO_MAC = "93607|/Users/usuario/prova|1-02:03:04"
 
 
@@ -239,7 +239,7 @@ class RegraDaFolga(RecursosCase):
 class QuemTemAsTravas(RecursosCase):
     def setUp(self):
         super().setUp()
-        self.add_worker(name="pm-rev-t3", host="vps", worktree="/home/factory/worktrees/PerpetualMiner-rev-t3")
+        self.add_worker(name="pm-rev-t3", host="vps", worktree="/home/x/worktrees/PerpetualMiner-rev-t3")
 
     def test_o_arquivo_da_vps_diz_quem_tem_a_trava_do_e2e_e_quem_espera(self):
         self.leituras["vps"] = vps(travas=E2E_VPS, procs=E2E_PROCS)
@@ -268,7 +268,7 @@ class QuemTemAsTravas(RecursosCase):
         self.assertEqual(self.arquivo("pc")["travas"], [])
 
     def test_trava_de_outro_arquivo_na_vps_nao_conta(self):
-        self.leituras["vps"] = vps(travas="42 WRITE  /home/factory/crew-state/e2e.lock.velho", procs="42|/tmp|9")
+        self.leituras["vps"] = vps(travas="42 WRITE  /home/x/crew-state/e2e.lock.velho", procs="42|/tmp|9")
         self.rodar()
         self.assertIsNone(self.arquivo("vps")["travas"][0]["com"])
 

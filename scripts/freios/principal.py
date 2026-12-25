@@ -3,19 +3,20 @@ import sys
 from pathlib import Path
 
 from scripts.freios import (
-    autoria, binario, catraca, comentarios, dados_pessoais, depuracao, externos, funcoes, links, orcamento, segredo,
-    rapidos, sintaxe, skills, tamanho, testes,
+    autoria, binario, catraca, comentarios, dados_pessoais, depuracao, externos, funcoes, ganchos, links, orcamento, segredo,
+    pasta_pessoal, rapidos, sintaxe, skills, tamanho, testes,
 )
+from scripts.freios.de_fora import configuracao_de_fora
 from scripts.freios.git import montar_contexto, raiz_do_repositorio
 
-POR_ARQUIVO = [tamanho, funcoes, comentarios, sintaxe, segredo, binario, dados_pessoais, depuracao, externos]
-NO_COMMIT = [tamanho, comentarios]
+POR_ARQUIVO = [tamanho, funcoes, comentarios, sintaxe, segredo, binario, dados_pessoais, depuracao, externos, pasta_pessoal]
+NO_COMMIT = [tamanho, comentarios, pasta_pessoal]
 NO_PUSH = POR_ARQUIVO + [autoria, rapidos]
 DO_REPOSITORIO = [skills, links, orcamento, autoria, testes]
 USO = """Os freios do repositório: tetos de tamanho, sem comentário, sintaxe, segredo, dados pessoais, print() esquecido,
 skills, links, orçamento de contexto e autoria dos commits.
 
---commit confere o tamanho e os comentários dos arquivos que estão no commit (gancho pre-commit).
+--commit confere o tamanho e os comentários dos arquivos que estão no commit e recusa arquivo pessoal (gancho pre-commit).
 --push confere só os arquivos que mudaram contra --base e roda os testes rápidos de scripts/freios/rapidos.json (gancho pre-push, até 5 s).
 --tudo confere o índice inteiro, sem arquivo não rastreado, e os commits da branch contra --base (CI).
 Tamanho, comentários, dados pessoais e print() têm como teto a medida do arquivo na main (o ponto em que a branch saiu de --base): encolher passa, crescer reprova e arquivo novo nasce dentro dos limites.
@@ -36,6 +37,8 @@ def ler_argumentos(argv):
     analisador.add_argument("--completo", action="store_true", help="lista todos os achados, sem cortar")
     analisador.add_argument("--sem-testes", action="store_true", help="não roda python -m unittest discover")
     analisador.add_argument("--raiz", help="raiz do repositório (padrão: a do diretório atual)")
+    analisador.add_argument("--repo", metavar="DONO/NOME",
+                            help="confere outro repo com as travas daqui e as exceções dele em scripts/fabrica/lista.json")
     return analisador.parse_args(argv)
 
 
@@ -97,8 +100,11 @@ def main(argv=None):
         print(f"verificação desconhecida: {', '.join(desconhecidos)}", file=sys.stderr)
         return 2
     raiz = Path(args.raiz) if args.raiz else raiz_do_repositorio(Path.cwd())
-    ctx = montar_contexto(raiz, args.modo, args.base)
+    de_fora = configuracao_de_fora(args.repo, args.base, args.modo) if args.repo else None
+    ctx = montar_contexto(raiz, args.modo, args.base, de_fora)
     falhas = executar(ctx, verificacoes_do_modo(args), args.completo)
+    if not args.repo and ganchos.desligados(raiz):
+        ctx.avisos.append(ganchos.AVISO)
     for aviso in ctx.avisos:
         print(f"aviso: {aviso}")
     if falhas:

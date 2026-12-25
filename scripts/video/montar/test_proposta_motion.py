@@ -85,7 +85,7 @@ def _resolvido(P, segs, motion):
 NUMEROS = tuple((f"Frase numero {i} fala aqui.", 2.0 + 3.0 * i) for i in range(30))
 
 
-LARGAS = tuple((f, 2.0 + 3.0 * i) for i, f in enumerate(("And the implementation is everything else.", "Short one here.", "Wonderful extraordinarily implementation internationalization misconfiguration everything.", "Ok then it is done.")))
+LARGAS = tuple((f, 2.0 + 3.0 * i) for i, f in enumerate(("And the presentation is everything else.", "Short one here.", "Wonderful extraordinarily implementation internationalization misconfiguration everything.", "Ok then it is done.")))
 
 
 @exige_numpy

@@ -19,6 +19,9 @@ EMOJI = re.compile(r"[\U0001F300-\U0001FAFF]")
 FRASE_TELEGRAFICA_ATE = 4
 FOLEGO_MAXIMO = PERFIL["fala"]["sem_pausa"]["p90"]
 LISTA_FALADA_ATE = 3
+PICADA_ATE = 8
+PICADA_SEGUIDAS = 3
+PICADA_DA_CENA = 0.30
 
 NEGACOES = {
     "do not": "don't", "does not": "doesn't", "did not": "didn't", "is not": "isn't", "are not": "aren't",
@@ -68,3 +71,17 @@ REDUCOES = (
     ("kind of", "kinda", frozenset()), ("sort of", "sorta", frozenset()), ("out of", "outta", frozenset({"memory", "range", "scope", "bounds", "sync", "date", "order"})),
     ("lot of", "lotta", frozenset()), ("lots of", "lotta", frozenset()),
 )
+ESCRITA_PALAVRAS_POR_FRASE = 25
+ESCRITA_ORACOES_ENCAIXADAS = 3
+ESCRITA_NIVEL_DE_LEITURA = {"en": 8, "pt": 9}
+ESCRITA_SILABAS_DA_PALAVRA_LONGA = {"en": 4, "pt": 5}
+ESCRITA_LEITURA_A_PARTIR_DE = 100
+ESCRITA_REPETIDA_PALAVRAS = 4
+ESCRITA_REPETIDA_PARTE = 0.75
+ESCRITA_REPETIDA_PARTE_DA_ANTIGA = 0.5
+ESCRITA_RELEMBRAR_ATE = 6
+ESCRITA_FRAGMENTO_ATE = 3
+ESCRITA_LINHAS_POR_BLOCO = 2
+ESCRITA_LETRAS_POR_PARAGRAFO = 160
+ESCRITA_CONVERSA_A_PARTIR_DE = 3
+ESCRITA_SEGUIDAS_SEM_VOCE = 12

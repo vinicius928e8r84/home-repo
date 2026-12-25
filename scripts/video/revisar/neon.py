@@ -98,7 +98,7 @@ def rodar(r):
     (pasta / ".rc").unlink(missing_ok=True)
     fixa = os.environ.get("AGY_HOME")
     if not fixa and not Path(agy_contas.CONTAS[0], "bin", "agy").is_file():
-        fixa = next((h for h in agy_contas.CONTAS[1:] if Path(h, "bin", "agy").is_file()), "/home/factory/video-dados/agy-home")
+        fixa = next((h for h in agy_contas.CONTAS[1:] if Path(h, "bin", "agy").is_file()), os.path.expanduser("~/video-dados/agy-home"))
     agy(fixa or agy_contas.CONTAS[0])
     janelas, trechos = (), ()
     if r.mudou_json is not None:
