@@ -134,6 +134,8 @@ class Pedido(BaseHTTPRequestHandler):
 
     def _responder(self, codigo, tipo, corpo):
         self.send_response(codigo)
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Cache-Control", "no-store")

@@ -360,6 +360,14 @@ class Servidor(Base):
             self.assertEqual(self.mandar("agora"), 403)
         rodar.assert_not_called()
 
+    def test_nenhuma_pagina_do_app_entra_num_quadro(self):
+        (self.pasta / "index.html").write_text("<body></body>")
+        for caminho in ("/app/", "/app/dados.json", "/postar", "/conectar"):
+            with urllib.request.urlopen(self.base + caminho, timeout=5) as resposta:
+                cabecalhos = resposta.headers
+            self.assertEqual(cabecalhos["X-Frame-Options"], "DENY", caminho)
+            self.assertIn("frame-ancestors 'none'", cabecalhos["Content-Security-Policy"], caminho)
+
     def test_barra_so_na_pagina_de_conectar(self):
         (self.pasta / "barra.json").write_text(json.dumps({"script": "https://casa:1/barra.js"}))
         with urllib.request.urlopen(self.base + "/conectar", timeout=5) as resposta:

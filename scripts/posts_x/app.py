@@ -71,6 +71,7 @@ def dados(pasta, a_mao=""):
     automatico["conectado"] = conectar.conectado()
     travado = automatico["parado"] or (pasta / "PARADO-api").exists() or bool(fila.com(estado, "duvida"))
     automatico["um_toque"] = bool(automatico["conectado"]) and not travado
+    automatico["aviso_do_toque"] = toque.SO_ESTE if automatico["um_toque"] else ""
     automatico["relogio"] = toque.relogio_ligado()
     posts = [_post(pasta, estado, post) for post in revisar.mostrar(pasta)["posts"]]
     posts = [post | {"a_mao": _link_a_mao(pasta, estado, post, a_mao)} for post in posts]
@@ -152,7 +153,7 @@ class Pedido(mao.Pedido):
 
     def _html(self, codigo, corpo, pasta=None):
         self.send_response(codigo)
-        cabecalhos = dict(x_entrada.CABECALHOS)
+        cabecalhos = dict(x_entrada.CABECALHOS) | {"X-Frame-Options": "DENY"}
         if codigo == 303:
             cabecalhos["Location"] = corpo
             corpo = ""

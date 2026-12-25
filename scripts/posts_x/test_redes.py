@@ -236,6 +236,12 @@ class CadaRede(ComRedes):
         self.assertEqual(self.rodar(5), [])
         self.assertEqual(len(self.rodar(24 * 60)), 2)
 
+    def test_chave_do_buffer_avisa_dez_dias_antes_de_vencer(self):
+        for faltam, avisa in ((11, False), (10, True)):
+            vence = (AGORA + timedelta(days=faltam)).date().isoformat()
+            acesso.gravar(self.segredos / "chave.json", {"chave": redes_falsas.CHAVE, "vence_em": vence})
+            self.assertEqual(self.redes["tiktok"].acesso(AGORA), f"o acesso vence em {vence}" if avisa else "")
+
     def test_duvida_numa_rede_nao_segura_as_outras_nem_o_x(self):
         self.ligar("facebook", "tiktok")
         self.mundo.falhas["reel_finish"] = ["cai"]

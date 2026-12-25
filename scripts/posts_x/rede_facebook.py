@@ -1,9 +1,8 @@
 import json
-from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 
-from scripts.posts_x.caminho import Duvida, NaoPublicou
+from scripts.posts_x.caminho import Duvida, NaoPublicou, perto_de_vencer
 from scripts.video.publicar.acesso import ler_segredo
 from scripts.video.publicar.api import PASSAGEIROS, ErroDeEnvio, FalhaPassageira, Pedido, trocar
 
@@ -14,7 +13,6 @@ JSON = (("Content-Type", "application/json"),)
 CODIGOS_PASSAGEIROS = (1, 2, 4, 17, 32, 341)
 TENTATIVAS = 3
 VIDEO_PARADO = ("ready", "error", "expired")
-AVISAR_ANTES = timedelta(days=10)
 
 
 def _ler_resposta(resposta):
@@ -120,7 +118,4 @@ class Facebook:
     def acesso(self, agora):
         dados = self._dados()
         self._ler(dados["pagina"], "id")
-        vence = dados.get("vence_em")
-        if vence and date.fromisoformat(vence) - agora.date() <= AVISAR_ANTES:
-            return f"o acesso vence em {vence}"
-        return ""
+        return perto_de_vencer(dados, agora)

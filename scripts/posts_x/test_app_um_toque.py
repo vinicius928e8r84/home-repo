@@ -97,6 +97,11 @@ class UmToque(Base):
         with self.assertRaises(revisar.Recusa):
             self.tocar("agendar", **self.quando(self.hora))
 
+    def test_a_tela_diz_que_o_toque_envia_so_este_post(self):
+        self.assertEqual(app.dados(self.pasta)["automatico"]["aviso_do_toque"], toque.SO_ESTE)
+        (self.pasta / "PARAR").touch()
+        self.assertEqual(app.dados(self.pasta)["automatico"]["aviso_do_toque"], "")
+
     def ficha(self):
         return app.dados(self.pasta)["posts"][0]["agenda"]
 

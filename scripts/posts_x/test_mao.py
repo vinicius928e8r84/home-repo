@@ -56,6 +56,13 @@ class NaMao(Base):
         resposta = conexao.getresponse()
         return resposta.status, resposta.getheader("Location")
 
+    def test_nenhuma_pagina_de_postar_a_mao_entra_num_quadro(self):
+        for caminho in ("/", "/post.json", "/revisar/"):
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.servidor.server_port}{caminho}", timeout=5) as resposta:
+                cabecalhos = resposta.headers
+            self.assertEqual(cabecalhos["X-Frame-Options"], "DENY", caminho)
+            self.assertEqual(cabecalhos["Content-Security-Policy"], "frame-ancestors 'none'", caminho)
+
     def test_endereco_antigo_na_rede_leva_ao_app_e_o_passo_a_mao_fica(self):
         app = (303, "https://maquina.cauda.ts.net:8491/app/")
         self.assertEqual(self.onde_vai("/", "maquina.cauda.ts.net:8490"), app)
