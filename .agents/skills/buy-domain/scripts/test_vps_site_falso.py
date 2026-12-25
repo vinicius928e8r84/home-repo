@@ -122,6 +122,17 @@ class SiteComFalsos(ComFalsos):
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         self.assertIn("no Tailscale page found", feito.stdout)
 
+    def test_nginx_que_recusa_a_versao_https_volta_ao_que_havia(self):
+        (self.raiz / "nginx-recusa").write_text("https")
+        for antes in (None, ANTERIOR):
+            with self.subTest(antes=antes):
+                if antes:
+                    self.site.write_text(antes)
+                feito = self.rodar("vps_site.py", "ex.localhost")
+                self.assertEqual(feito.returncode, 7, feito.stdout)
+                self.assertIn("HTTPS vhost; config put back", feito.stdout)
+                self.assertEqual(self.site.read_text() if self.site.exists() else None, antes)
+
 
 if __name__ == "__main__":
     unittest.main()
