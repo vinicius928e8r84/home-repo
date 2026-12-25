@@ -7,11 +7,11 @@ import sys
 import threading
 from pathlib import Path
 
+from scripts import pessoal
 from scripts.video.mapa import cena as cenas
 from scripts.video.mapa import desenho, exportar
 
 TLDRAW = desenho.AQUI / "tldraw"
-LARGURAS = desenho.AQUI / "larguras.json"
 HTML = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="pagina.css"><div id="raiz"></div><script src="pagina.js"></script>'
 CARREGADORES = ("--loader:.woff2=dataurl", "--loader:.svg=dataurl", "--loader:.png=dataurl", "--loader:.json=file")
 ESPERA_MS = 350
@@ -54,12 +54,15 @@ def abrir_pagina(navegador, porta, quadro):
 
 
 def medir(pagina, caminhos):
-    guardado = json.loads(LARGURAS.read_text(encoding="utf-8"))
-    faltam = sorted({texto for caminho in caminhos for texto in cenas.ler(caminho).textos()} - set(guardado["larguras"]))
+    medidas = desenho.larguras_medidas()
+    faltam = sorted({texto for caminho in caminhos for texto in cenas.ler(caminho).textos()} - set(medidas["larguras"]))
     if faltam:
-        medidas = pagina.evaluate("([textos, px]) => window.medir(textos, px)", [faltam, guardado["letra_px"]])
-        guardado["larguras"] = dict(sorted({**guardado["larguras"], **{texto: round(w, 1) for texto, w in medidas}}.items()))
-        LARGURAS.write_text(json.dumps(guardado, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        alvo = pessoal.caminho(".", Path.is_dir) / desenho.LARGURAS_DA_SERIE
+        guardado = json.loads(alvo.read_text(encoding="utf-8")) if alvo.is_file() else {"letra_px": medidas["letra_px"], "larguras": {}}
+        novas = pagina.evaluate("([textos, px]) => window.medir(textos, px)", [faltam, medidas["letra_px"]])
+        guardado["larguras"] = dict(sorted({**guardado["larguras"], **{texto: round(w, 1) for texto, w in novas}}.items()))
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_text(json.dumps(guardado, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return len(faltam)
 
 

@@ -4,8 +4,8 @@ from unittest import mock
 
 from scripts.video import roteiro_cenas, roteiro_mapa
 
-PASSOS = roteiro_mapa.ler_passos()
 PASTA = "scripts/video/dados_de_teste/roteiro/"
+PASSOS = roteiro_mapa.ler_passos(PASTA + "codigo-mapa.json")
 FIM = "Step two is done. But there's one thing left."
 SO_METADE = "Step two is done, and we're only halfway there. The next step on the map is making it testable."
 FECHO = "So next, a seam goes in front of it, with an adapter behind."
@@ -24,8 +24,8 @@ def regras_de(cenas, passo=None):
 
 
 class OsPassosDoMapa(unittest.TestCase):
-    def test_o_mapa_da_serie_tem_seis_passos_e_o_terceiro_diz_seam_e_adapter(self):
-        self.assertEqual([p["titulo"] for p in PASSOS], ["What it is (and what it isn't)", "Improve the codebase", "Make it testable", "Keep it deep", "Feedback loops", "The factory"])
+    def test_o_mapa_de_teste_tem_seis_passos_e_o_terceiro_diz_seam_e_adapter(self):
+        self.assertEqual([p["titulo"] for p in PASSOS], ["Name the goal", "Clean the code", "Make it testable", "Small modules", "Fast checks", "Ship it"])
         self.assertEqual(PASSOS[2]["termos"], ["seam", "adapter"])
 
     def test_o_passo_vem_do_texto_do_passo_n_da_tela_ou_do_argumento(self):
@@ -70,11 +70,11 @@ class PosicaoNoMapa(unittest.TestCase):
 
 class OProximoPassoDito(unittest.TestCase):
     def test_mutante_o_proximo_passo_trocado_reprova_e_diz_o_certo(self):
-        errado = corpo("Step two is done. The next step on the map is locking the shape.")
+        errado = corpo("Step two is done. The next step on the map is naming the goal.")
         achados = roteiro_mapa.conferir(errado, PASSOS)
         self.assertEqual([(a.regra, a.onde) for a in achados], [("proximo-passo-errado", "c1-p1")])
         self.assertIn("'Make it testable'", achados[0].detalhe)
-        self.assertIn("locking the shape", achados[0].detalhe)
+        self.assertIn("naming the goal", achados[0].detalhe)
 
     def test_o_nome_certo_em_outra_forma_passa(self):
         for certo in ("making it testable", "to make it testable", "make it testable"):
@@ -85,7 +85,7 @@ class OProximoPassoDito(unittest.TestCase):
 
     def test_mutante_sem_comparar_o_passo_qualquer_nome_passa(self):
         with mock.patch.object(roteiro_mapa, "radicais", return_value=set()):
-            self.assertEqual(regras_de(corpo("Step two is done. The next step is locking the shape.")), [])
+            self.assertEqual(regras_de(corpo("Step two is done. The next step is naming the goal.")), [])
 
 
 def padaria(quantos):

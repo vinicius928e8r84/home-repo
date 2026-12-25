@@ -141,23 +141,23 @@ class MutantesDoQuadro(unittest.TestCase):
                 self.um(self.achados(trava, com_marca), "100 px do mapa", onde)
 
     def test_mutante_peca_apagada_antes_do_passo(self):
-        escondidas = [("'Brakes'", (250, 592, 218, 88)), ("'checks'", (270.4, 791.4, 87, 35))]
+        escondidas = [("'Guards'", (250, 592, 218, 88)), ("'taste'", (270.4, 791.4, 87, 35))]
 
         def achados(pixels):
             return travas_quadro.fantasma(pixels, escondidas, self.estilo)
 
         self.assertEqual(achados(quadro()), [])
-        self.um(achados(pintar(quadro(), (260, 600, 150, 40), (40, 40, 40))), "'Brakes': 6000 px aparecem antes do passo da peça")
-        self.um(achados(pintar(quadro(), (260, 600, 150, 40), BRANCO)), "'Brakes'")
-        self.um(achados(pintar(quadro(), (280, 800, 30, 10), (40, 40, 40))), "'checks': 300 px")
+        self.um(achados(pintar(quadro(), (260, 600, 150, 40), (40, 40, 40))), "'Guards': 6000 px aparecem antes do passo da peça")
+        self.um(achados(pintar(quadro(), (260, 600, 150, 40), BRANCO)), "'Guards'")
+        self.um(achados(pintar(quadro(), (280, 800, 30, 10), (40, 40, 40))), "'taste': 300 px")
         self.assertEqual(len(achados(pintar(quadro(), (260, 600, 150, 240), (40, 40, 40)))), 2)
-        self.um(achados(pintar(quadro(), (260, 600, 150, 40), (19, 19, 19))), "'Brakes'")
+        self.um(achados(pintar(quadro(), (260, 600, 150, 40), (19, 19, 19))), "'Guards'")
         self.assertEqual(achados(pintar(quadro(), (260, 600, 150, 40), (18, 18, 18))), [])
         self.assertEqual(achados(pintar(quadro(), (260, 600, 4, 3), (40, 40, 40))), [])
-        self.um(achados(pintar(quadro(), (260, 600, 13, 1), (40, 40, 40))), "'Brakes': 13 px")
+        self.um(achados(pintar(quadro(), (260, 600, 13, 1), (40, 40, 40))), "'Guards': 13 px")
         self.assertEqual(achados(pintar(quadro(), (260, 300, 150, 40), (40, 40, 40))), [])
         self.assertEqual(achados(pintar(quadro(), (470, 592, 150, 88), (40, 40, 40))), [])
-        self.um(travas_quadro.conferir(pintar(quadro(), (260, 600, 150, 40), (40, 40, 40)), self.estilo, escondidas), "mapa-sem-fantasma: 'Brakes'")
+        self.um(travas_quadro.conferir(pintar(quadro(), (260, 600, 150, 40), (40, 40, 40)), self.estilo, escondidas), "mapa-sem-fantasma: 'Guards'")
         no_canto = pintar(quadro(), (0, 0, 50, 50), (40, 40, 40))
         self.um(travas_quadro.fantasma(no_canto, [("'fora'", (-10, -10, 60, 60))], self.estilo), "'fora': 2500 px")
         pela_metade = quadro(blocos=((250, 90, 20, 20), (1230, 500, 20, 20)))

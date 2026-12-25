@@ -1,11 +1,11 @@
 import json
-import os
 import re
 
+from scripts import pessoal
 from scripts.video.roteiro_cenas import frases_de, frases_do_texto
 from scripts.video.roteiro_termos import Achado, contem
 
-MAPA_PADRAO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mapa", "cenas", "parte-1-cena-9.json")
+MAPA_PADRAO = "videos/serie/mapas/parte-1-cena-9.json"
 UNIDADES = {
     palavra: valor
     for valor, palavra in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)
@@ -31,8 +31,12 @@ def numero_dito(texto):
     return sum(DEZENAS.get(p) or UNIDADES[p] for p in re.split(r"[- ]", texto))
 
 
-def ler_passos(caminho=MAPA_PADRAO):
-    with open(caminho, encoding="utf-8") as arquivo:
+def mapa_padrao():
+    return str(pessoal.caminho(MAPA_PADRAO))
+
+
+def ler_passos(caminho=None):
+    with open(caminho or mapa_padrao(), encoding="utf-8") as arquivo:
         dados = json.load(arquivo)
     passos = []
     for passo in dados["passos"]:

@@ -1,14 +1,17 @@
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
+from scripts import pessoal
 from scripts.video.mapa import cena, desenho, exportar, fotos
 
 QUADRO = {"largura": 1920, "altura": 1080}
+PASSOS = desenho.AQUI / "exemplos" / "padaria-passos.json"
 
 
 class Pagina:
@@ -50,41 +53,49 @@ class Fotografar(unittest.TestCase):
         pagina = Pagina()
         with tempfile.TemporaryDirectory() as pasta, mock.patch.object(exportar, "sobre_o_fundo", lambda i: mock.Mock(save=gravar_sem_pil)), \
                 mock.patch.object(exportar, "decodificar", lambda u: None):
-            dados = fotos.fotografar(lambda: pagina, cena.CENAS / "parte-1-cena-2.json", Path(pasta))
-            guardado = json.loads((Path(pasta) / "fotos" / "parte-1-cena-2" / "fotos.json").read_text(encoding="utf-8"))
-            self.assertTrue((Path(pasta) / "fotos" / "parte-1-cena-2" / "parte-1-cena-2.tldr").exists())
+            dados = fotos.fotografar(lambda: pagina, PASSOS, Path(pasta))
+            guardado = json.loads((Path(pasta) / "fotos" / "padaria-passos" / "fotos.json").read_text(encoding="utf-8"))
+            self.assertTrue((Path(pasta) / "fotos" / "padaria-passos" / "padaria-passos.tldr").exists())
         self.assertEqual(pagina.fotos, [f"{n:02d}.png" for n in range(10)])
         self.assertEqual([a[0] for c, a in pagina.pedidos if "exportar" in c], list(range(10)))
         self.assertTrue(pagina.fechada)
         self.assertEqual(dados, guardado)
-        self.assertEqual((dados["chave"], dados["cenas"], dados["pecas"], len(dados["passos"])), ("parte-1-cena-2", [2], 9, 9))
+        self.assertEqual((dados["chave"], dados["cenas"], dados["pecas"], len(dados["passos"])), ("padaria-passos", [2], 9, 9))
         self.assertEqual(dados["passos"][0], {"na": "@fixo", "depois": 0.0, "vez": 1, "caixa": [86, 136, 1920, 434]})
 
     def test_abre_o_desenho_antes_de_mostrar_o_primeiro_passo(self):
         pagina = Pagina()
         with tempfile.TemporaryDirectory() as pasta, mock.patch.object(exportar, "sobre_o_fundo", lambda i: mock.Mock(save=gravar_sem_pil)), \
                 mock.patch.object(exportar, "decodificar", lambda u: None):
-            fotos.fotografar(lambda: pagina, cena.CENAS / "parte-1-cena-1.json", Path(pasta))
+            fotos.fotografar(lambda: pagina, PASSOS, Path(pasta))
         codigos = [c for c, _ in pagina.pedidos if c != "espera"]
         self.assertIn("abrir", codigos[0])
         self.assertIn("exportar", codigos[1])
 
 
 class Medir(unittest.TestCase):
-    def test_so_mede_o_texto_que_falta_e_guarda_em_ordem(self):
-        with tempfile.TemporaryDirectory() as pasta:
-            larguras = Path(pasta) / "larguras.json"
-            conhecidos = set(cena.ler(cena.CENAS / "parte-1-cena-1.json").textos())
+    def test_so_mede_o_texto_que_falta_e_guarda_em_ordem_na_pasta_pessoal(self):
+        do_core = (desenho.AQUI / "larguras.json").read_bytes()
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.dict(os.environ, {"HOME_PESSOAL": pasta}):
+            larguras = Path(pasta) / desenho.LARGURAS_DA_SERIE
+            larguras.parent.mkdir(parents=True)
+            conhecidos = set(cena.ler(PASSOS).textos())
             falta = sorted(conhecidos)[0]
-            larguras.write_text(json.dumps({"letra_px": 100, "larguras": {t: 50.0 for t in conhecidos - {falta}}}), encoding="utf-8")
+            larguras.write_text(json.dumps({"letra_px": 24, "larguras": {t: 50.0 for t in conhecidos - {falta}}}), encoding="utf-8")
             pagina = Pagina()
-            with mock.patch.object(fotos, "LARGURAS", larguras):
-                self.assertEqual(fotos.medir(pagina, [cena.CENAS / "parte-1-cena-1.json"]), 1)
-                self.assertEqual(fotos.medir(pagina, [cena.CENAS / "parte-1-cena-1.json"]), 0)
+            self.assertEqual(fotos.medir(pagina, [PASSOS]), 1)
+            self.assertEqual(fotos.medir(pagina, [PASSOS]), 0)
             guardado = json.loads(larguras.read_text(encoding="utf-8"))
-        self.assertEqual(pagina.pedidos[0][1], [[falta], 100])
+        self.assertEqual(pagina.pedidos[0][1], [[falta], 24])
         self.assertEqual(guardado["larguras"][falta], 123.4)
         self.assertEqual(list(guardado["larguras"]), sorted(guardado["larguras"]))
+        self.assertEqual((desenho.AQUI / "larguras.json").read_bytes(), do_core)
+
+    def test_sem_a_pasta_pessoal_a_medida_nova_falha_e_nao_vai_para_o_core(self):
+        do_core = (desenho.AQUI / "larguras.json").read_bytes()
+        with mock.patch.dict(os.environ, {"HOME_PESSOAL": "/nao/existe"}), self.assertRaisesRegex(pessoal.Falta, "falta o arquivo pessoal"):
+            fotos.medir(Pagina(), [PASSOS])
+        self.assertEqual((desenho.AQUI / "larguras.json").read_bytes(), do_core)
 
 
 class Pacote(unittest.TestCase):

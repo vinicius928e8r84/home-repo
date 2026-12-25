@@ -1,0 +1,49 @@
+{
+ "nome": "Cena 4 · padaria",
+ "partes": [
+  {
+   "chave": "agents",
+   "titulo": "Bakers",
+   "cor": "violet",
+   "sub": "Who bakes the day.",
+   "etiquetas": []
+  },
+  {
+   "chave": "triggers",
+   "titulo": "Requests",
+   "cor": "orange",
+   "sub": "Whatever may begin a bake before one wakes up to call: an order, a phone, a timer. Every request is more flour used.",
+   "etiquetas": [
+    "order",
+    "phone",
+    "timer",
+    "daily box",
+    "another baker"
+   ]
+  },
+  {
+   "chave": "brakes",
+   "titulo": "Guards",
+   "cor": "green",
+   "sub": "What holds the stale loaf out: taste, careful weigh, final weigh.",
+   "etiquetas": [
+    "taste",
+    "weigh",
+    "salt rules",
+    "OV",
+    "FR",
+    "final weigh"
+   ]
+  }
+ ],
+ "falas": [
+  "Every bakery has three parts.",
+  "The baker part, who bakes the day. That's part you already know.",
+  "Requests is whatever may begin a bake with, before one wakes up to call.",
+  "An order, a phone, a timer.",
+  "Even a daily box,",
+  "Even another baker calling another baker.",
+  "Guards holds the stale loaf out of your shelf.",
+  "With careful taste, careful weigh, salt rules, uh OV, FR, final weigh."
+ ]
+}

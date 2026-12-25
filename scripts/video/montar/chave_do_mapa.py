@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
 
+from scripts.video.mapa.desenho import mapas_da_serie
 from scripts.video.montar.base import caminho_de, norm
 
-CENAS_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "cenas"
 
 
-def _json_da_cena(cena):
-    for f in sorted(CENAS_DO_MAPA.glob("*.json")):
+def _json_da_cena(mapas, cena):
+    for f in sorted(mapas.glob("*.json")):
         if int(cena) in [int(c) for c in json.loads(f.read_text(encoding="utf-8")).get("cenas", [])]:
             return f
     return None
@@ -18,9 +18,10 @@ def rotulos(P, cena):
     if not mapa:
         return set()
     arquivo = mapa.get("arquivo")
-    fonte = CENAS_DO_MAPA / f"{Path(arquivo).stem}.json" if arquivo else None
+    mapas = mapas_da_serie()
+    fonte = mapas / f"{Path(arquivo).stem}.json" if arquivo else None
     if fonte is None or not fonte.exists():
-        fonte = _json_da_cena(cena)
+        fonte = _json_da_cena(mapas, cena)
     if fonte is None:
         return set()
     fracas = set(P.pd.legenda.fracas)

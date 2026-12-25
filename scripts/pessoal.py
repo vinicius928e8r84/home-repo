@@ -43,9 +43,9 @@ def completar_remotos(repos):
     return repos
 
 
-def caminho(nome):
+def caminho(nome, existe=Path.is_file):
     alvo = pasta() / nome
-    if not alvo.is_file():
+    if not existe(alvo):
         raise Falta(f"falta o arquivo pessoal {alvo}: ele mora fora do home-repo. Clone o repositório privado do dono em {pasta()} (`gh repo list --visibility private` mostra qual é) ou aponte {VARIAVEL} para onde ele está.")
     return alvo
 

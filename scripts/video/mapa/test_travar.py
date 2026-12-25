@@ -10,7 +10,7 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     from PIL import Image, ImageDraw
 
-CENA_4 = desenho.AQUI / "exemplos" / "parte-1-cena-4.json"
+CENA_4 = desenho.AQUI / "exemplos" / "padaria.json"
 
 
 def rodar(*argumentos):
@@ -40,10 +40,10 @@ class Comando(unittest.TestCase):
         self.gravar(self.documento)
         codigo, saida = rodar(self.mapa)
         self.assertEqual(codigo, 1)
-        self.assertEqual(saida.count("reprovado: paleta-do-mapa: 'Agents': título em 'black'"), 1)
+        self.assertEqual(saida.count("reprovado: paleta-do-mapa: 'Bakers': título em 'black'"), 1)
         self.assertEqual(saida.count("reprovado:"), 1)
         falas = self.pasta / "falas.json"
-        falas.write_text(json.dumps({"falas": ["Every factory has three parts."]}), encoding="utf-8")
+        falas.write_text(json.dumps({"falas": ["Every bakery has three parts."]}), encoding="utf-8")
         codigo, saida = rodar(self.mapa, "--falas", falas)
         self.assertEqual(codigo, 1)
         self.assertEqual(saida.count("reprovado: peca-do-mapa-tem-fala:"), 17)
@@ -96,7 +96,7 @@ class ComandoComQuadro(Comando):
         codigo, saida = rodar(self.mapa, "--quadro", self.quadro(), "--passo", 9)
         self.assertEqual(codigo, 0)
         self.assertEqual(saida.count("experimental: reprovaria: mapa-sem-fantasma:"), 14)
-        self.assertIn("mapa-sem-fantasma: 'Brakes'", saida)
+        self.assertIn("mapa-sem-fantasma: 'Guards'", saida)
         self.assertNotIn("reprovado:", saida)
         codigo, saida = rodar(self.mapa, "--quadro", self.quadro(ate=7))
         self.assertEqual((codigo, saida.count("experimental: reprovaria: mapa-ocupacao-minima:")), (0, 1))

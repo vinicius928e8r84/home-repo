@@ -1,0 +1,145 @@
+{
+ "chave": "padaria-passos",
+ "nome": "Padaria · o que é",
+ "cenas": [
+  2
+ ],
+ "passos": [
+  {
+   "na": "@fixo",
+   "pecas": [
+    {
+     "tipo": "titulo",
+     "xy": [
+      130,
+      80
+     ],
+     "id": "t",
+     "cor": "light-blue",
+     "texto": "Bakery"
+    }
+   ]
+  },
+  {
+   "na": "only a shop",
+   "pecas": [
+    {
+     "tipo": "sub",
+     "ref": "t",
+     "abaixo": 8,
+     "escala": 1.1,
+     "texto": "An oven that takes flour all the way to warm bread."
+    }
+   ]
+  },
+  {
+   "na": "baker",
+   "pecas": [
+    {
+     "tipo": "figura",
+     "xy": [
+      730,
+      330
+     ],
+     "wh": [
+      460,
+      210
+     ],
+     "id": "baker",
+     "cor": "violet",
+     "escala": 1.7,
+     "texto": "Baker"
+    }
+   ]
+  },
+  {
+   "na": "flour",
+   "pecas": [
+    {
+     "tipo": "figura",
+     "xy": [
+      130,
+      330
+     ],
+     "wh": [
+      460,
+      210
+     ],
+     "id": "flour",
+     "cor": "black",
+     "recheio": "none",
+     "escala": 1.7,
+     "texto": "Flour"
+    }
+   ]
+  },
+  {
+   "na": "flour",
+   "depois": 0.15,
+   "pecas": [
+    {
+     "tipo": "seta",
+     "ref": "flour",
+     "apos": 26,
+     "ate": "baker"
+    }
+   ]
+  },
+  {
+   "na": "warm bread",
+   "pecas": [
+    {
+     "tipo": "seta",
+     "ref": "baker",
+     "apos": 26,
+     "comprimento": 88
+    }
+   ]
+  },
+  {
+   "na": "warm bread",
+   "depois": 0.15,
+   "pecas": [
+    {
+     "tipo": "figura",
+     "xy": [
+      1330,
+      330
+     ],
+     "wh": [
+      460,
+      210
+     ],
+     "cor": "green",
+     "escala": 1.7,
+     "texto": "Warm bread"
+    }
+   ]
+  },
+  {
+   "na": "leaves",
+   "pecas": [
+    {
+     "tipo": "sub",
+     "xy": [
+      130,
+      650
+     ],
+     "escala": 1.3,
+     "texto": "Flour goes in, warm bread comes out."
+    }
+   ]
+  },
+  {
+   "na": "never cold",
+   "pecas": [
+    {
+     "tipo": "sub",
+     "abaixo": 14,
+     "escala": 1.3,
+     "texto": "The oven is never cold."
+    }
+   ]
+  }
+ ]
+}
