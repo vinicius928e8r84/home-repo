@@ -148,6 +148,14 @@ class FalhaDeAmbiente(VpsDeMentira):
         self.rodadas()
         self.assertEqual((self.abertos(), self.nomes_na_fila()), (["t-um"], ["t-dois", "t-tres"]))
 
+    def test_a_mesma_queda_e_tentada_uma_vez_por_rodada(self):
+        self.encher("um", "dois", "tres")
+        self.tirar_o_github()
+        with mock.patch.object(self.crew, "cmd_spawn", side_effect=self.crew.cmd_spawn) as abrir:
+            self.rodadas()
+        self.assertEqual(abrir.call_count, 1)
+        self.assertEqual(["fetch" in espera for espera in self.esperas().values()], [True] * 3)
+
     def test_painel_que_o_herdr_nao_acha_devolve_a_tarefa(self):
         self.encher("um")
         self.herdr.panes[os.environ["HERDR_PANE_ID"]]["alive"] = False
@@ -201,11 +209,13 @@ class AberturaPelaMetade(VpsDeMentira):
                 self.dar_por_fechada("t-" + tarefa)
         self.assertEqual((self.quantos("spawned"), self.quantos("spawn_failed")), (3, 0))
 
-    def test_worktree_com_trabalho_dentro_nao_e_apagado(self):
+    def test_worktree_com_arquivo_ate_ignorado_nao_e_apagado(self):
         self.encher("um", host="vps")
         self.cair_em = "rev-parse HEAD"
         self.rodadas()
         self.voltar()
+        with open(os.path.join(self.repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+            f.write("rascunho.txt\n")
         rascunho = os.path.join(self.pasta("um"), "rascunho.txt")
         with open(rascunho, "w", encoding="utf-8") as f:
             f.write("trabalho")
@@ -221,13 +231,14 @@ class AberturaPelaMetade(VpsDeMentira):
         self.commit(self.pasta("um"), "trabalho")
         feito = git(self.pasta("um"), "rev-parse", "HEAD")
         self.rodadas()
-        self.assertEqual(git(self.repo, "rev-parse", "pi/um"), feito)
+        self.assertEqual(git(self.pasta("um"), "rev-parse", "HEAD"), feito)
         self.assertEqual((self.abertos(), self.nomes_na_fila(), self.quantos("spawn_failed")), ([], [], 1))
 
     def test_ssh_que_cai_com_o_pi_ja_lancado_nao_lanca_outro(self):
         self.encher("um", host="vps")
         self.cair_em = "pane run"
         self.rodadas()
+        self.assertEqual((self.abertos(), self.nomes_na_fila()), (["t-um"], []))
         self.voltar()
         self.rodadas(2)
         self.assertEqual((self.abertos(), self.nomes_na_fila()), (["t-um"], []))
