@@ -11,6 +11,7 @@ BASE = os.environ.get("HOSTINGER_API_BASE", "https://developers.hostinger.com")
 TRAVAS = os.path.join(os.path.dirname(os.path.abspath(ENV)), "hostinger-purchases")
 RECUSAS_CERTAS = (401, 422)
 NUNCA_SAIU = (ConnectionRefusedError, socket.gaierror)
+SEM_RESPOSTA = 11
 ESPERA = float(os.environ.get("HOSTINGER_TIMEOUT", "40"))
 
 USO = """Hostinger domain helper for the buy-domain skill. Standard library only.
@@ -20,21 +21,71 @@ USO = """Hostinger domain helper for the buy-domain skill. Standard library only
   hostinger.py dns <domain> <ip>                     A records for @ and www; other records (mail) are kept
 
 Prices are the first year, without VAT. Token: HOSTINGER_API_TOKEN in ~/.config/firstmate-secrets/hostinger.env (hostinger_token.py saves it).
+Every stop of buy ends with a line saying where the purchase stands: PURCHASE: NOT SENT, NOT BOUGHT, UNKNOWN or BOUGHT, and what to do.
 A purchase is sent at most once per domain: hostinger-purchases/<domain>.json, next to the token file, is written before sending and blocks every later run.
-Exit codes: 0 done, 2 not available or not a domain name, 4 price shown or differs, 7 failed (after a purchase was sent: never repeat, run status), 8 payment method or WHOIS profile missing, 9 a purchase was already sent and its result is unknown (nothing sent now).
+Exit codes: 0 done, 2 not available or not a domain name, 4 price shown or differs, 7 failed (read the PURCHASE line), 8 payment method or WHOIS profile missing, 9 a purchase was already sent and its result is unknown (nothing sent now), 11 Hostinger gave no usable answer: too slow, cut or not JSON (read the PURCHASE line).
 """
 
 
-def parar(codigo, texto):
-    print("STOP %d: %s" % (codigo, texto))
-    sys.exit(codigo)
+class Parada(Exception):
+    def __init__(self, codigo, texto, situacao=None):
+        super().__init__(texto)
+        self.codigo, self.situacao = codigo, situacao
+
+
+class SemResposta(Parada):
+    def __init__(self, chamada, erro):
+        super().__init__(SEM_RESPOSTA, "no usable answer from Hostinger to %s (%s)" % (chamada, type(erro).__name__))
+        self.nunca_saiu = isinstance(getattr(erro, "reason", None), NUNCA_SAIU)
+
+
+def parar(codigo, texto, situacao=None):
+    raise Parada(codigo, texto, situacao)
+
+
+@contextlib.contextmanager
+def momento(situacao, *args):
+    try:
+        yield
+    except Parada as parada:
+        parada.situacao = parada.situacao or situacao(*args)
+        raise
+    except (Exception, KeyboardInterrupt) as erro:
+        raise Parada(SEM_RESPOSTA, "stopped by an unexpected answer or an interruption (%s)" % type(erro).__name__, situacao(*args)) from None
+
+
+def incerta(dominio):
+    return """PURCHASE: UNKNOWN. I do not know if %s was bought: check it. A purchase was sent: NEVER repeat it.
+The account owner checks hPanel (domain list, orders, card charges), then run: hostinger.py status %s
+Record of the purchase, which blocks a second one: %s""" % (dominio, dominio, arquivo_da_trava(dominio))
+
+
+def antes(dominio):
+    if os.path.lexists(arquivo_da_trava(dominio)):
+        return incerta(dominio)
+    return "PURCHASE: NOT SENT. This run sent no purchase, so nothing was charged. After fixing the cause above (or waiting, if Hostinger was slow) it is safe to run buy again."
+
+
+def comprado(dominio):
+    return "PURCHASE: BOUGHT. %s is bought: do not buy it again. Only privacy and auto-renewal are left to confirm; run: hostinger.py status %s" % (dominio, dominio)
+
+
+def consulta(dominio):
+    if os.path.lexists(arquivo_da_trava(dominio)):
+        return incerta(dominio)
+    return "PURCHASE: NOT SENT. This command never buys and there is no record of a purchase sent from here. To check again, run: hostinger.py status %s" % dominio
+
+
+def dns_incerto(dominio, ip):
+    return "DNS: NOT CONFIRMED. Nothing was bought. It is safe to repeat; run: hostinger.py dns %s %s" % (dominio, ip)
 
 
 def token():
-    for linha in open(ENV):
-        chave, _, valor = linha.strip().partition("=")
-        if chave == "HOSTINGER_API_TOKEN":
-            return valor
+    with contextlib.suppress(OSError), open(ENV) as arquivo:
+        for linha in arquivo:
+            chave, _, valor = linha.strip().partition("=")
+            if chave == "HOSTINGER_API_TOKEN":
+                return valor
     parar(7, "HOSTINGER_API_TOKEN missing in %s: run hostinger_token.py" % ENV)
 
 
@@ -51,6 +102,8 @@ def chamar(metodo, caminho, corpo=None):
             return resposta.status, json.loads(resposta.read() or "null")
     except urllib.error.HTTPError as erro:
         return erro.code, None
+    except (OSError, http.client.HTTPException, ValueError) as erro:
+        raise SemResposta("%s %s" % (metodo, caminho), erro) from None
 
 
 def ler(caminho):
@@ -122,11 +175,11 @@ def ajustar(dominio, assinatura_id=None):
     ficha = ler("/api/domains/v1/portfolio/" + dominio)
     print("privacy: %s" % ficha.get("is_privacy_protected"))
     if not assinatura_id:
-        parar(7, "cannot tell which subscription belongs to %s, so no subscription was changed: turn its auto-renewal off in hPanel (the domain itself is bought)" % dominio)
+        parar(7, "cannot tell which subscription belongs to %s, so no subscription was changed: turn its auto-renewal off in hPanel" % dominio)
     renova = renovacao(assinatura_id)
     print("auto-renewal: %s" % renova)
     if ficha.get("is_privacy_protected") is not True or renova is not False:
-        parar(7, "privacy must be on and auto-renewal off; fix it in hPanel (the domain itself is bought)")
+        parar(7, "privacy must be on and auto-renewal off; fix it in hPanel")
 
 
 def arquivo_da_trava(dominio):
@@ -134,13 +187,10 @@ def arquivo_da_trava(dominio):
 
 
 def recusar_repeticao(dominio):
-    caminho = arquivo_da_trava(dominio)
     parar(9, """a purchase of %s was already sent, its result is unknown and the domain is not in the portfolio. Nothing was sent now.
-Record: %s
-The account owner checks hPanel: the domain list, the orders and the card charges.
-- The order exists, is processing or was charged: do not buy again. Finish it in hPanel, then run: hostinger.py status %s
+- The order exists in hPanel, is processing or was charged: do not buy again. Finish it in hPanel.
 - No order and no charge: the owner releases it by hand with: rm %s
-  and only then run buy again.""" % (dominio, caminho, dominio, shlex.quote(caminho)))
+  and only then run buy again.""" % (dominio, shlex.quote(arquivo_da_trava(dominio))), incerta(dominio))
 
 
 def sincronizar_pasta(pasta):
@@ -156,10 +206,15 @@ def gravar_trava(dominio, preco):
         descritor = os.open(arquivo_da_trava(dominio), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
         recusar_repeticao(dominio)
-    with os.fdopen(descritor, "w") as arquivo:
-        json.dump({"domain": dominio, "item_id": preco["id"]}, arquivo)
-        arquivo.flush()
-        os.fsync(arquivo.fileno())
+    try:
+        with os.fdopen(descritor, "w") as arquivo:
+            json.dump({"domain": dominio, "item_id": preco["id"]}, arquivo)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        sincronizar_pasta(TRAVAS)
+    except OSError:
+        os.unlink(arquivo_da_trava(dominio))
+        raise
 
 
 def travar(dominio, preco):
@@ -167,7 +222,6 @@ def travar(dominio, preco):
         os.makedirs(TRAVAS, mode=0o700, exist_ok=True)
         sincronizar_pasta(os.path.dirname(TRAVAS))
         gravar_trava(dominio, preco)
-        sincronizar_pasta(TRAVAS)
     except OSError as erro:
         parar(7, "cannot record the purchase in %s (%s): nothing was sent" % (TRAVAS, type(erro).__name__))
 
@@ -195,49 +249,78 @@ def assinatura_guardada(dominio):
 def nada_foi_comprado(dominio, motivo):
     with contextlib.suppress(OSError):
         os.unlink(arquivo_da_trava(dominio))
-    parar(7, "%s: nothing was bought; fix the cause and run buy again" % motivo)
+    parar(7, motivo, "PURCHASE: NOT BOUGHT. This is certain: nothing was bought. Fix the cause above and run buy again.")
 
 
 def enviar_compra(dominio, preco):
-    travar(dominio, preco)
     try:
         estado, pedido = chamar("POST", "/api/domains/v1/portfolio", {"domain": dominio, "item_id": preco["id"]})
-    except (OSError, http.client.HTTPException, ValueError) as erro:
-        if isinstance(getattr(erro, "reason", None), NUNCA_SAIU):
+    except SemResposta as falta:
+        if falta.nunca_saiu:
             nada_foi_comprado(dominio, "could not connect to Hostinger")
-        parar(7, "purchase was sent and the answer was lost (%s): NEVER repeat; run: hostinger.py status %s" % (type(erro).__name__, dominio))
+        raise
     if estado in RECUSAS_CERTAS:
         nada_foi_comprado(dominio, "Hostinger refused the purchase (HTTP %s)" % estado)
     if isinstance(pedido, dict) and pedido.get("subscription_id"):
         guardar_assinatura(dominio, pedido["subscription_id"])
     if estado != 200 or not isinstance(pedido, dict):
-        parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
+        parar(7, "purchase answered %s (202 means payment still processing)" % estado)
     if pedido.get("status") != "completed":
-        parar(7, "order status is %s, not completed: the domain is not bought yet; NEVER repeat; check the order in hPanel, then run: hostinger.py status %s" % (pedido.get("status"), dominio))
+        parar(7, "order status is %s, not completed" % pedido.get("status"))
     print("ordered %s for %s %.2f without VAT (status completed)" % (dominio, preco["currency"], dinheiro(preco["first_period_price"])))
     return pedido
 
 
-def comprar(dominio, confirmado):
-    if no_portfolio(dominio):
-        print("already in the portfolio, no purchase")
-        return ajustar(dominio)
-    if os.path.lexists(arquivo_da_trava(dominio)):
-        recusar_repeticao(dominio)
-    sufixo = dominio.split(".", 1)[1]
-    nome = dominio.split(".", 1)[0]
+def conferir_disponivel(dominio):
+    nome, sufixo = dominio.split(".", 1)
     estado, achados = chamar("POST", "/api/domains/v1/availability", {"domain": nome, "tlds": [sufixo]})
+    if estado != 200:
+        parar(7, "Hostinger answered %s to the availability check" % estado)
     achado = next((a for a in achados or [] if a.get("domain") == dominio), {})
-    if estado != 200 or not achado.get("is_available") or achado.get("is_premium"):
-        parar(2, "%s is not available as a regular registration (%s)" % (dominio, achado.get("restriction") or estado))
+    if not achado.get("is_available") or achado.get("is_premium"):
+        parar(2, "%s is not available as a regular registration (%s)" % (dominio, achado.get("restriction") or "taken or premium"))
+
+
+def preco_confirmado(dominio, confirmado):
     preco = preco_ao_vivo(dominio)
     primeiro, renovacao_anual = dinheiro(preco["first_period_price"]), dinheiro(preco["price"])
     precos = "%s %.2f first year, %s %.2f per year to renew (without VAT)" % (preco["currency"], primeiro, preco["currency"], renovacao_anual)
     print("available: " + precos)
     if confirmado is None or numero(confirmado) != primeiro:
         parar(4, "tell the owner both prices, %s, wait for the owner's yes, then rerun with --confirm-price %.2f" % (precos, primeiro))
-    conferir_conta(dominio)
-    ajustar(dominio, enviar_compra(dominio, preco).get("subscription_id"))
+    return preco
+
+
+def comprar(dominio, confirmado):
+    with momento(antes, dominio):
+        comprado_antes = no_portfolio(dominio)
+        if not comprado_antes:
+            if os.path.lexists(arquivo_da_trava(dominio)):
+                recusar_repeticao(dominio)
+            conferir_disponivel(dominio)
+            preco = preco_confirmado(dominio, confirmado)
+            conferir_conta(dominio)
+            travar(dominio, preco)
+    if comprado_antes:
+        print("already in the portfolio, no purchase")
+        assinatura_id = None
+    else:
+        with momento(incerta, dominio):
+            assinatura_id = enviar_compra(dominio, preco).get("subscription_id")
+    with momento(comprado, dominio):
+        ajustar(dominio, assinatura_id)
+
+
+def mostrar(dominio):
+    with momento(consulta, dominio):
+        ficha = next((d for d in ler("/api/domains/v1/portfolio") if d.get("domain") == dominio), None)
+        if ficha is None and os.path.lexists(arquivo_da_trava(dominio)):
+            recusar_repeticao(dominio)
+        if ficha is None:
+            parar(7, "%s is not in the portfolio of this account" % dominio)
+    print(json.dumps(ficha))
+    with momento(comprado, dominio):
+        ajustar(dominio)
 
 
 def conflitos(zona):
@@ -258,22 +341,30 @@ def apontar(dominio, ip):
     print("dns: @ and www -> %s (other records untouched)" % ip)
 
 
-def main(a):
-    if len(a) < 2 or a[0] not in ("buy", "status", "dns"):
-        sys.exit(USO)
+def executar(a):
     try:
         dominio = check_domain(a[1])
     except ValueError as erro:
         parar(2, erro)
     if a[0] == "buy":
         comprar(dominio, a[3] if len(a) > 3 and a[2] == "--confirm-price" else None)
-    elif a[0] == "dns" and len(a) == 3:
-        apontar(dominio, a[2])
     elif a[0] == "status":
-        print(json.dumps(next((d for d in ler("/api/domains/v1/portfolio") if d.get("domain") == dominio), None)))
-        ajustar(dominio)
+        mostrar(dominio)
     else:
+        with momento(dns_incerto, dominio, a[2]):
+            apontar(dominio, a[2])
+
+
+def main(a):
+    if len(a) < 2 or a[0] not in ("buy", "status", "dns") or (a[0] == "dns" and len(a) != 3):
         sys.exit(USO)
+    try:
+        executar(a)
+    except Parada as parada:
+        print("STOP %d: %s" % (parada.codigo, parada))
+        if parada.situacao:
+            print(parada.situacao)
+        sys.exit(parada.codigo)
 
 
 if __name__ == "__main__":
