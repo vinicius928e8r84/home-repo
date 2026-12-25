@@ -73,28 +73,37 @@ class Fotografar(unittest.TestCase):
         self.assertIn("exportar", codigos[1])
 
 
+SEM_MEDIDA = "A label nobody has measured."
+
+
 class Medir(unittest.TestCase):
+    def setUp(self):
+        temporaria = tempfile.TemporaryDirectory()
+        self.addCleanup(temporaria.cleanup)
+        dados = json.loads(PASSOS.read_text(encoding="utf-8"))
+        dados["passos"][-1]["pecas"].append({"tipo": "texto", "xy": [10, 10], "texto": SEM_MEDIDA})
+        self.cena = Path(temporaria.name) / "cena.json"
+        self.cena.write_text(json.dumps(dados), encoding="utf-8")
+
     def test_so_mede_o_texto_que_falta_e_guarda_em_ordem_na_pasta_pessoal(self):
         do_core = (desenho.AQUI / "larguras.json").read_bytes()
         with tempfile.TemporaryDirectory() as pasta, mock.patch.dict(os.environ, {"HOME_PESSOAL": pasta}):
             larguras = Path(pasta) / desenho.LARGURAS_DA_SERIE
             larguras.parent.mkdir(parents=True)
-            conhecidos = set(cena.ler(PASSOS).textos())
-            falta = sorted(conhecidos)[0]
-            larguras.write_text(json.dumps({"letra_px": 24, "larguras": {t: 50.0 for t in conhecidos - {falta}}}), encoding="utf-8")
+            larguras.write_text(json.dumps({"letra_px": 24, "larguras": {"Zebra": 50.0}}), encoding="utf-8")
             pagina = Pagina()
-            self.assertEqual(fotos.medir(pagina, [PASSOS]), 1)
-            self.assertEqual(fotos.medir(pagina, [PASSOS]), 0)
+            self.assertEqual(fotos.medir(pagina, [self.cena]), 1)
+            self.assertEqual(fotos.medir(pagina, [self.cena]), 0)
             guardado = json.loads(larguras.read_text(encoding="utf-8"))
-        self.assertEqual(pagina.pedidos[0][1], [[falta], 24])
-        self.assertEqual(guardado["larguras"][falta], 123.4)
+        self.assertEqual(pagina.pedidos[0][1], [[SEM_MEDIDA], 24])
+        self.assertEqual(guardado["larguras"][SEM_MEDIDA], 123.4)
         self.assertEqual(list(guardado["larguras"]), sorted(guardado["larguras"]))
         self.assertEqual((desenho.AQUI / "larguras.json").read_bytes(), do_core)
 
     def test_sem_a_pasta_pessoal_a_medida_nova_falha_e_nao_vai_para_o_core(self):
         do_core = (desenho.AQUI / "larguras.json").read_bytes()
         with mock.patch.dict(os.environ, {"HOME_PESSOAL": "/nao/existe"}), self.assertRaisesRegex(pessoal.Falta, "falta o arquivo pessoal"):
-            fotos.medir(Pagina(), [PASSOS])
+            fotos.medir(Pagina(), [self.cena])
         self.assertEqual((desenho.AQUI / "larguras.json").read_bytes(), do_core)
 
 
