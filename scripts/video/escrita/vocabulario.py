@@ -16,18 +16,18 @@ CONJUGADAS = {
 }
 EXATAS = {
     "en": {
-        "utilization": "use", "purchased": "bought", "purchasing": "buying", "an additional": "another", "a sufficient": "enough", "in order to": "to", "prior to": "before", "additionally": "also", "numerous": "many",
+        "utilization": "use", "purchased": "bought", "purchasing": "buying", "an additional": "another", "a sufficient": "enough", "a sufficient amount of": "enough", "a sufficient number of": "enough", "in order to": "to", "prior to": "before", "additionally": "also", "numerous": "many",
         "subsequently": "later", "subsequent": "later", "sufficient": "enough", "approximately": "about", "regarding": "about",
         "furthermore": "also", "in the event of": "if there is", "due to the fact that": "because",
         "with the exception of": "except for",
-        "in addition": "also", "methodology": "method",
+        "in addition": "also", "in addition to": "besides", "methodology": "method",
     },
     "pt": {
         "realizar": "fazer", "realiza": "faz", "realizam": "fazem", "realizou": "fez", "realizado": "feito", "realizada": "feita",
         "efetuar": "fazer", "efetua": "faz", "efetuou": "fez", "possui": "tem", "possuem": "têm", "possuir": "ter",
         "visualizar": "ver", "visualiza": "vê", "visualizou": "viu", "solicitar": "pedir",
         "solicita": "pede", "solicitou": "pediu", "posteriormente": "depois", "anteriormente": "antes",
-        "aproximadamente": "cerca de", "entretanto": "mas", "contudo": "mas", "todavia": "mas", "somente": "só", "a fim de": "para",
+        "aproximadamente": "cerca de", "aproximadamente à": "por volta da", "aproximadamente às": "por volta das", "aproximadamente ao": "por volta do", "entretanto": "mas", "contudo": "mas", "todavia": "mas", "somente": "só", "a fim de": "para",
         "com o objetivo de": "para", "com o intuito de": "para", "através do": "pelo", "através da": "pela", "através de": "por",
         "no momento em que": "quando", "devido ao fato de que": "porque", "diversos": "vários", "diversas": "várias",
         "funcionalidade": "função", "funcionalidades": "funções", "adicionalmente": "além disso",

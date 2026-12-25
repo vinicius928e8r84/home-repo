@@ -22,12 +22,12 @@ FIM_DO_AGENTE = {
 }
 VOZ = {
     "en": re.compile(
-        rf"\b(?P<ser>is|are|was|were|been|being|be|gets?|got)\s+(?:\w+ly\s+)?(?P<feito>{'|'.join(IRREGULARES)}|(?!followed|accompanied)\w{{2,}}ed)\s+by\s+"
+        rf"\b(?P<ser>is|are|was|were|been|being|be|gets?|got)\s+(?:(?P<modo>\w+ly)\s+)?(?P<feito>{'|'.join(IRREGULARES)}|(?!followed|accompanied)\w{{2,}}ed)\s+by\s+"
         rf"(?!{NAO_FEZ['en']}\b)(?P<agente>\w[\w'’-]*(?:\s+[\w'’-]+){{0,4}}?){FIM_DO_AGENTE['en']}",
         re.IGNORECASE,
     ),
     "pt": re.compile(
-        rf"\b(?P<ser>foi|foram|é|são|era|eram|será|serão|ser|sendo|sido)\s+(?:\w+mente\s+)?(?P<feito>(?:{'|'.join(FEITOS)}|\w{{2,}}[ai]d)[oa]s?)\s+"
+        rf"\b(?P<ser>foi|foram|é|são|era|eram|será|serão|ser|sendo|sido)\s+(?:(?P<modo>\w+mente)\s+)?(?P<feito>(?:{'|'.join(FEITOS)}|\w{{2,}}[ai]d)[oa]s?)\s+"
         rf"(?P<por>pel[oa]s?|por(?=\s+(?:um|uma|você|vocês|ele|ela|eles|elas|mim|nós|quem|(?-i:[A-ZÀ-Þ]))))\s+"
         rf"(?!{NAO_FEZ['pt']}\b)(?P<agente>\w[\w-]*(?:\s+[\w-]+){{0,4}}?){FIM_DO_AGENTE['pt']}",
         re.IGNORECASE,
@@ -38,6 +38,11 @@ COMECO = {
     "pt": re.compile(r"^(?:.*[,;:]\s+)?(?:(?:e|mas|então|porque|quando)\s+)*", re.IGNORECASE),
 }
 PARTE_DE_FRASE = re.compile(r"\b(?:that|which|who|que|qual|onde|have|has|had|to|can|will|not|não)\b", re.IGNORECASE)
+NAO_E_OBJETO = re.compile(
+    r"^(?:no|none|nobody|nothing|neither|never|few|then|later|now|today|yesterday|once"
+    r"|nenhum|nenhuma|ninguém|nada|nem|nunca|jamais|depois|antes|agora|hoje|ontem|já|também|só|aqui|ali|lá)\b",
+    re.IGNORECASE,
+)
 SUJEITO_ATE = 6
 
 
@@ -89,7 +94,9 @@ def ativa(frase, idioma):
     agente, verbo = _agente(achado, idioma), _verbo(achado, idioma)
     comeco = COMECO[idioma].match(frase).end()
     sujeito = frase[comeco:achado.start()].strip()
-    if comeco > achado.start() or verbo is None or not sujeito or len(sujeito.split()) > SUJEITO_ATE or PARTE_DE_FRASE.search(sujeito):
+    if comeco > achado.start() or verbo is None or not sujeito or len(sujeito.split()) > SUJEITO_ATE or PARTE_DE_FRASE.search(sujeito) or NAO_E_OBJETO.match(sujeito):
         return f"comece por quem faz: “{_com_a_caixa(agente, True)} …”"
+    if achado["modo"]:
+        verbo = f"{achado['modo']} {verbo}" if idioma == "en" else f"{verbo} {achado['modo']}"
     nova = f"{_com_a_caixa(agente, comeco == 0)} {verbo} {_objeto(sujeito, idioma)}"
     return frase[:comeco] + nova + frase[achado.end():]
