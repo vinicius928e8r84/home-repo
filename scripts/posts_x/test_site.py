@@ -37,6 +37,11 @@ class PeloSite(Base):
         self.assertEqual(self.perfil.stat().st_mode & 0o777, 0o700)
         self.assertEqual(sum(fila.ler(self.pasta)["gasto"].values()), 0)
 
+    def test_o_envio_pelo_site_nao_reserva_dinheiro_de_post(self):
+        self.mexer(lambda e: e["gasto"].update({"2025-12-20": 1.895}))
+        self.por("um")
+        self.assertEqual((self.rodar(), len(self.falso.enviados)), ([], 1))
+
     def test_cada_parte_do_fio_responde_a_anterior(self):
         self.por("um", "dois", "tres")
         self.assertEqual(self.rodar(), [])
