@@ -94,6 +94,23 @@ class Periodos(unittest.TestCase):
         self.conferir_inteiro(list(github.coletar(date(2026, 1, 1), chamar)), 1000)
         self.assertEqual(sum("search/issues" in pedido for pedido in pedidos), 30)
 
+    def test_item_na_fronteira_vem_uma_vez_so(self):
+        meio = datetime(2026, 1, 2, tzinfo=UTC)
+        itens = espalhados(1201, meio - timedelta(minutes=600), timedelta(minutes=1))
+        self.assertEqual(itens[600]["created_at"], "2026-01-02T00:00:00Z")
+        agora = datetime(2026, 1, 3, tzinfo=UTC)
+        self.conferir_inteiro(list(github.coletar(date(2026, 1, 1), github_de_mentira(itens), agora)), 1201)
+
+    def test_desde_no_futuro_nao_inverte_o_periodo(self):
+        consultas = []
+
+        def chamar(*argumentos):
+            consultas.extend(argumento for argumento in argumentos if argumento.startswith("q="))
+            return github_de_mentira([])(*argumentos)
+
+        self.assertEqual(list(github.coletar(date(2026, 1, 2), chamar, datetime(2026, 1, 1, tzinfo=UTC))), [])
+        self.assertTrue(all(consulta.endswith(":2026-01-02T00:00:00Z..2026-01-02T00:00:00Z") for consulta in consultas))
+
 
 class Coletar(unittest.TestCase):
     def test_pagina_ate_o_fim_e_marca_o_privado(self):
