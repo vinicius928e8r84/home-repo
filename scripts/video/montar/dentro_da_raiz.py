@@ -11,7 +11,8 @@ def _com_o_que_tem(pasta):
 def onde_grava(P, comando):
     pastas = [P.trab, P.trab.parent / P.saida.stem, P.raiz / "folhas" / P.nome]
     if comando == "preparar":
-        pastas += [f.pasta for f in P.fontes.values()]
+        from scripts.video.montar.preparar import _todas_as_fontes
+        pastas += [f.pasta for f in _todas_as_fontes(P).values()]
     return [P.saida, *(c for pasta in pastas for c in _com_o_que_tem(pasta))]
 
 
