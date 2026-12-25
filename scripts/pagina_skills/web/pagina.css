@@ -1,0 +1,43 @@
+[data-tela=A] {
+  color-scheme: dark;
+  --fundo: #0c0c0c; --tinta: #f2f2f2; --apagado: #a9aec4; --borda: #6b7088; --campo: #17181d;
+  --botao: #fcc419; --no-botao: #0c0c0c; --botao-em-cima: #ffd75e; --codigo: #1c1e26;
+  --erro: #ff8787; --foco: #4dabf7; --raio: 10px;
+}
+.a { --titulo: min(clamp(42px, 5.2vw, 68px), calc((100vw - 40px) / 9.4)); max-width: 1400px; margin: 0 auto; padding: 40px 20px; display: grid; gap: 56px }
+.a h1, .a h2, .a .letra { font-family: Shantell, sans-serif; font-weight: 700 }
+.a h1 { font-size: var(--titulo); line-height: 1.1 }
+.a h1 mark { background: #fcc419; color: #0c0c0c; padding: 0 .16em }
+.a .resumo { display: grid; gap: 8px; margin: 20px 0 28px; font-size: 19px; max-width: 34em }
+.a p { text-wrap: pretty }
+.a .entrega h2 { font-size: 30px }
+.a .skills { display: grid; gap: 48px }
+.a article { display: grid; gap: 18px; align-content: start }
+.a article h2 { font-size: 26px; line-height: 1.2 }
+.a article p { margin-top: 8px; max-width: 37em }
+.a article svg { width: 100%; max-width: 420px; aspect-ratio: 2; display: block }
+.a .letra { fill: #f2f2f2; font-size: 26px }
+.a .menor { font-size: 21px }
+.a .verde { fill: #1bc487 }
+.a .vermelho { fill: #ff8787 }
+.a .preto { fill: #0c0c0c }
+
+.dono { display: flex; align-items: center; gap: 16px; margin-top: 32px; padding-top: 28px; border-top: 2px solid #2c2e38 }
+.dono img { flex: none; border-radius: 50%; border: 3px solid #fcc419; object-fit: cover }
+.dono p { max-width: 30em }
+.dono p + p, .promessa p + p, .situacao p + p { margin-top: 6px }
+
+@media (min-width: 1000px) {
+  .a { padding: 72px 40px }
+  .a article svg { max-width: 340px }
+  .a { grid-template-columns: calc(var(--titulo) * 9.3) minmax(0, 1fr); gap: 56px; align-items: start }
+  .a header { position: sticky; top: 72px }
+}
+
+.privacidade { max-width: 720px; display: block }
+.privacidade h2 { font-size: 22px; margin-top: 28px }
+.privacidade p { margin-top: 6px }
+.privacidade p:last-child { margin-top: 36px }
+.confirmado { max-width: 720px; display: block }
+.confirmado h1 { font-size: clamp(34px, 9.5vw, 52px) }
+.aviso { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%) }

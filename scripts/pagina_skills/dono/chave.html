@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dono-decide" content="nao">
+<title>Guardar a chave do Kit</title>
+<style>
+body { margin: 0 auto; max-width: 560px; padding: 16px; background: #1e1e2e; color: #f1f3f5; font: 18px/1.5 system-ui, sans-serif }
+label { display: block; font-weight: 600 }
+input, button { box-sizing: border-box; width: 100%; min-height: 52px; margin-top: 10px; padding: 0 14px; border-radius: 10px; font: inherit }
+input { border: 2px solid #9398b0; background: #2a2b3d; color: inherit }
+button { border: 0; background: #1bc487; color: #10231c; font-weight: 700 }
+.aviso { margin-top: 0; padding: 14px; border-radius: 10px; background: #2a3642 }
+</style>
+</head>
+<body>
+<p class="aviso" role="status">$aviso</p>
+<form method="post" action="/guardar">
+  <label for="chave">Cole a chave aqui</label>
+  <input id="chave" name="chave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+  <button>Guardar</button>
+</form>
+<p>A chave vai direto para o servidor. Esta página nunca mostra a chave de volta.</p>
+</body>
+</html>

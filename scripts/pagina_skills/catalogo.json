@@ -1,0 +1,8 @@
+{
+  "skills": {
+    "repositorio": "vinicius928e8r84/home-repo",
+    "ramo": "main",
+    "pasta": "public-skills",
+    "skills": ["module-boundaries", "mutation-testing"]
+  }
+}

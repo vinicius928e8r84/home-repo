@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en" data-tela="A">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add 2 brakes to your Claude Code</title>
+<meta name="description" content="The 2 skills from the video: module boundaries and mutation testing.">
+<meta property="og:title" content="Add 2 brakes to your Claude Code">
+<meta property="og:description" content="The 2 skills from the video: module boundaries and mutation testing.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="/skills/comum.css">
+<link rel="stylesheet" href="/skills/pagina.css">
+</head>
+<body>
+
+<main class="a">
+  <header>
+    <div class="texto">
+      <h1>Add 2 <mark>brakes</mark> to your Claude&nbsp;Code</h1>
+      <div class="resumo">
+        <p>These are the 2 skills from the video.</p>
+        <p>One makes a check fail when your agent takes a shortcut.</p>
+        <p>And the other one shows you what your tests miss.</p>
+      </div>
+      <div class="cadastro">
+        <form method="post" novalidate>
+          <label for="email">Your email</label>
+          <div class="linha">
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" aria-describedby="erro promessa">
+            <button type="submit">Get your 2 skills</button>
+          </div>
+          <div class="armadilha" aria-hidden="true">
+            <label for="contact_window">Leave this empty</label>
+            <input id="contact_window" name="contact_window" tabindex="-1" autocomplete="off">
+          </div>
+          <p id="erro" class="erro" role="alert"></p>
+          <div id="promessa" class="promessa">
+            <p>You get both right here, as soon as you send your email.</p>
+            <p>If you confirm it, I'll email you when I post a new video or a new skill.</p>
+            <p>And you can unsubscribe any time. <a href="/skills/privacy">Privacy</a></p>
+          </div>
+          <noscript><p class="erro">This form needs JavaScript. Turn it on and reload the page.</p></noscript>
+        </form>
+        <section class="entrega" hidden>
+          <h2 tabindex="-1">Here are your 2 skills</h2>
+          <p>Run this in your repo:</p>
+          <div class="comando"><code id="instalar"></code><button type="button" aria-label="Copy the install command">Copy</button></div>
+          <p>Then ask your agent to run the first one, like in the video:</p>
+          <div class="comando"><code>/module-boundaries Set up module boundaries in this repo. Show me the plan before you change anything.</code><button type="button" aria-label="Copy the prompt">Copy</button></div>
+          <p class="aviso" role="status"></p>
+          <p class="links">Or read them on GitHub first: <span></span></p>
+          <div class="situacao">
+            <p>Now confirm your email in your inbox, or I can't tell you when I post.</p>
+            <p>Not there yet? Then wait a bit and check your spam.</p>
+            <p>And if you already get my emails, you're done.</p>
+          </div>
+        </section>
+      </div>
+      <div class="dono">
+        <img src="/skills/foto/vinicius.jpg" width="72" height="72" alt="">
+        <div>
+          <p>I'm Vinicius, and I build my software factory in public.</p>
+          <p>Both skills are in my public repo, so read them first.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="skills">
+    <article>
+      <svg viewBox="0 0 420 210" role="img" aria-label="Orders goes through the front door of billing and passes. The shortcut to an inner file is blocked.">
+        <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="34" width="122" height="142" rx="12" stroke="#ae3ec9" fill="#342938"/>
+          <path d="M270 82V46a12 12 0 0 1 12-12h118a12 12 0 0 1 12 12v118a12 12 0 0 1-12 12H282a12 12 0 0 1-12-12v-32" stroke="#4dabf7" fill="#2a3642"/>
+          <path d="M258 82h24M258 132h24" stroke="#1bc487" stroke-width="6"/>
+          <path d="M142 102h166m-14-12 14 12-14 12" stroke="#1bc487"/>
+          <path d="M142 152h84" stroke="#ff6b6b" stroke-dasharray="2 12"/>
+          <path d="m236 142 20 20m0-20-20 20" stroke="#ff6b6b" stroke-width="6"/>
+          <rect x="318" y="134" width="80" height="30" rx="6" stroke="#9398b0" stroke-width="2.5"/>
+        </g>
+        <g class="letra">
+          <text x="69" y="112" text-anchor="middle">orders</text>
+          <text x="341" y="64" text-anchor="middle">billing</text>
+          <text x="358" y="155" text-anchor="middle" class="menor">tax.ts</text>
+          <text x="196" y="66" text-anchor="middle" class="menor verde">front door</text>
+          <text x="194" y="186" text-anchor="middle" class="menor vermelho">shortcut</text>
+        </g>
+      </svg>
+      <div>
+        <h2>module-boundaries</h2>
+        <p>A module has a front door. That's where your other modules come in.</p>
+        <p>When your agent imports another module's inner file, the check fails.</p>
+        <p>The skill finds your language, picks the tool and shows you the plan.</p>
+        <p>Then it waits for your yes.</p>
+        <p>At the end it breaks the rule once, so you see the check fail.</p>
+        <p>Then it takes that back, and you see the check pass.</p>
+      </div>
+    </article>
+    <article>
+      <svg viewBox="0 0 440 210" role="img" aria-label="The skill changes one line of code and the tests still pass, so they missed the change.">
+        <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="22" width="186" height="166" rx="12" stroke="#4dabf7" fill="#2a3642"/>
+          <path d="M30 54h92M30 80h132M30 138h112M30 164h66" stroke="#9398b0" stroke-width="6"/>
+          <rect x="22" y="94" width="158" height="30" rx="6" fill="#fcc419" stroke="none"/>
+          <path d="M206 109h54m-14-12 14 12-14 12" stroke="#fcc419"/>
+          <path d="m276 70 10 10 18-22M276 112l10 10 18-22" stroke="#1bc487" stroke-width="5"/>
+        </g>
+        <g class="letra">
+          <text x="101" y="115" text-anchor="middle" class="menor preto">&gt;= is now &gt;</text>
+          <text x="318" y="78" class="menor">pass</text>
+          <text x="318" y="120" class="menor">pass</text>
+          <text x="262" y="164" class="menor vermelho">nobody noticed</text>
+        </g>
+      </svg>
+      <div>
+        <h2>mutation-testing</h2>
+        <p>Your tests pass. But what do they miss?</p>
+        <p>A tool makes small changes in your code and runs your tests again.</p>
+        <p>If they still pass, they missed that change.</p>
+        <p>Your agent uses a tool like Stryker, or it makes the changes by hand.</p>
+        <p>The skill only shows you what your tests missed on the lines you changed.</p>
+        <p>And if a gap matters, it adds a test for it.</p>
+        <p>And it never blocks a commit.</p>
+      </div>
+    </article>
+  </div>
+</main>
+
+<script type="module" src="/skills/copiar.js"></script>
+<script type="module">
+const ERROS = {
+  vazio: 'Type your email first.',
+  email: "That doesn't look like an email. Check it and try again.",
+  limit: 'Too many tries from your connection. Wait an hour and try again.',
+  trap: "That didn't go through, so click the button one more time.",
+  save: "I couldn't save your email. Wait a minute and try again.",
+  rede: "I got no answer from the server. Check your connection and try again.",
+  outro: "That didn't work. Reload the page and try again.",
+};
+const url = new URL(location.href);
+const form = document.querySelector('form');
+const { email, contact_window: armadilha } = form.elements;
+const botao = form.querySelector('button');
+const erro = form.querySelector('.erro');
+const entrega = document.querySelector('.entrega');
+
+function mostrarErro(qual) {
+  erro.textContent = ERROS[qual] ?? ERROS.outro;
+  const doEmail = qual === 'email' || qual === 'vazio';
+  email.setAttribute('aria-invalid', doEmail);
+  (doEmail ? email : botao).focus();
+}
+
+async function enviar() {
+  let resposta;
+  try {
+    resposta = await fetch('/skills/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: email.value,
+        contact_window: armadilha.value,
+        page: location.pathname.replace(/^\/|\/$/g, ''),
+        from: url.searchParams.get('from') ?? '',
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    return { error: 'rede' };
+  }
+  return resposta.json().catch(() => ({ error: 'outro' }));
+}
+
+function entregar({ command, links }) {
+  entrega.querySelector('#instalar').replaceChildren(...command.split(/ (?=--)/).flatMap((parte, i) => {
+    const span = Object.assign(document.createElement('span'), { textContent: parte });
+    return i ? [' ', span] : [span];
+  }));
+  entrega.querySelector('.links span').replaceChildren(...links.flatMap(({ name, url: href }, i) => {
+    const a = Object.assign(document.createElement('a'), { href, textContent: name });
+    return i ? [' and ', a] : [a];
+  }), '.');
+  form.hidden = true;
+  entrega.hidden = false;
+  entrega.querySelector('h2').focus();
+}
+
+form.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  if (botao.disabled) return;
+  if (!email.value.trim()) return mostrarErro('vazio');
+  erro.textContent = '';
+  email.removeAttribute('aria-invalid');
+  botao.disabled = true;
+  const resposta = await enviar();
+  botao.disabled = false;
+  armadilha.value = '';
+  if (resposta.error) mostrarErro(resposta.error);
+  else entregar(resposta);
+});
+</script>
+</body>
+</html>
