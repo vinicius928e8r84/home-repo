@@ -97,6 +97,19 @@ class PeloSite(Base):
         self.retomar(numero)
         self.assertEqual((len(self.x.no_ar), self.post(numero)["estado"]), (1, "publicado"))
 
+    def test_aviso_que_nao_e_do_post_novo_da_conta_vira_duvida(self):
+        da_conta = f"/{conta.ARROBA}/status"
+        for parte, link in ((1, "/outra_pessoa/status/991"), (2, f"{da_conta}/1"), (3, f"{da_conta}/1"), (3, f"{da_conta}/2")):
+            self.setUp()
+            numero = self.por("um", "dois", "tres")
+            self.falso.falhas = [""] * (parte - 1) + [f"aviso:{link}"]
+            aviso = "".join(self.rodar())
+            post = self.post(numero)
+            self.assertEqual((post["estado"], post["enviados"]), ("duvida", ["1", "2"][: parte - 1]), (parte, link))
+            self.assertIn("confirmação", aviso)
+            self.assertEqual(len(self.falso.enviados), parte)
+            self.assertFalse((self.pasta / site.LIGADO).exists())
+
     def test_queda_no_meio_do_fio_continua_da_parte_certa(self):
         numero = self.por("um", "dois", "tres")
         confirmar = site.Site._confirmar

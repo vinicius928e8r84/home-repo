@@ -42,7 +42,7 @@ botao.addEventListener('click', async () => {
   if (falha === 'sem_confirmacao') return
   const aviso = document.createElement('div')
   aviso.dataset.testid = 'toast'
-  aviso.innerHTML = '<a href="/__CONTA__/status/' + resposta.id + '">ver</a>'
+  aviso.innerHTML = '<a href="' + (falha.split('aviso:')[1] ?? '/__CONTA__/status/' + resposta.id) + '">ver</a>'
   document.body.append(aviso)
 })
 </script>"""
