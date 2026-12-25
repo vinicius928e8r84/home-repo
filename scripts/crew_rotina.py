@@ -31,7 +31,7 @@ def pode_esperar(item):
     if isinstance(item, str):
         recados = RECADOS.fullmatch(item)
         return bool(recados) and sem_falha(recados.group(1))
-    return item["kind"] in TIPOS and not any(item.get(motivo) for motivo in ("lembrete", "com_pedido", "acorda"))
+    return (item["kind"] in TIPOS or bool(item.get("lote"))) and not any(item.get(motivo) for motivo in ("lembrete", "com_pedido", "acorda"))
 
 
 def montar(itens, formatar):
