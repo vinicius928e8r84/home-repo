@@ -24,7 +24,7 @@ button,a.botao{font:inherit;font-weight:600;border-radius:12px;border:1px solid 
 <body>
 <div id="aviso" hidden></div>
 <div id="texto"></div>
-<div id="moldura"><a href="imagem.png" target="_blank"><img id="imagem" alt="imagem do post"></a></div>
+<div id="moldura"><a id="ampliar" target="_blank"><img id="imagem" alt="imagem do post"></a></div>
 <button id="abrir" disabled>Abrir no X</button>
 <div class="linha">
 <button id="guardar" disabled>1 Salvar imagem</button>
@@ -40,9 +40,12 @@ let post, imagem, arquivo
 
 async function carregar() {
   post = await (await fetch('post.json')).json()
-  imagem = await (await fetch('imagem.png?v=' + post.versao)).blob()
+  const endereco = 'imagem.png?v=' + post.versao
+  const resposta = await fetch(endereco)
+  if (!resposta.ok) return dizer((await resposta.json()).erro)
+  imagem = await resposta.blob()
   arquivo = new File([imagem], 'post-x.png', {type: 'image/png'})
-  $('imagem').src = 'imagem.png?v=' + post.versao
+  $('imagem').src = $('ampliar').href = endereco
   $('texto').replaceChildren(...post.texto.trim().split('\n\n').map(bloco => {
     const p = document.createElement('p'); p.textContent = bloco; return p
   }))

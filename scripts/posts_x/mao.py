@@ -6,6 +6,7 @@ import threading
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from scripts.coletor import guarda
 from scripts.posts_x import fila, saiu, texto
@@ -91,13 +92,15 @@ class Pedido(BaseHTTPRequestHandler):
         self._responder(codigo, "application/json; charset=utf-8", json.dumps(dados, ensure_ascii=False).encode())
 
     def do_GET(self):
-        caminho = self.path.split("?")[0]
+        caminho, _, busca = self.path.partition("?")
         if caminho == "/":
             return self._responder(200, "text/html; charset=utf-8", PAGINA.read_bytes())
         if caminho not in ("/post.json", "/imagem.png"):
             return self._json(404, {"erro": "não existe"})
         post, imagem = carregar(self.server.pasta)
         if caminho == "/imagem.png":
+            if parse_qs(busca).get("v", [post["versao"]]) != [post["versao"]]:
+                return self._json(409, {"erro": "o post foi trocado. Recarregue a página"})
             return self._responder(200, "image/png", imagem)
         lembrar(self.server.pasta, post)
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao")}
