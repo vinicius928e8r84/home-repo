@@ -8,7 +8,10 @@ The captain names a domain; one command does the rest and stops where a person i
 
 ```
 scripts/go.py <domain> [--site-dir DIR] [--profile P] [--ip IP] [--confirm-price USD]
+scripts/go.py <domain> --site-only [--site-dir DIR] [--ip IP]
 ```
+
+A `.shop` never goes to Cloudflare or aaPanel: `go.py` buys it and sets its DNS through Hostinger, then publishes it on this VPS with nginx (sections below). `--site-only` is for any domain already bought, by hand or in another account: it skips the purchase and the DNS, prints the IP that `@` and `www` must point to, and only publishes on this VPS.
 
 It is resumable: after any stop, fix the cause and rerun the same command. It never repeats a purchase (a zone already on our Cloudflare account skips the buy).
 
@@ -16,7 +19,7 @@ It is resumable: after any stop, fix the cause and rerun the same command. It ne
 
 Every purchase waits for his explicit yes to the live price: the first run prints "available: US$X to register, US$Y to renew" and stops (exit 4); tell him both numbers and the renewal month, and only after his yes rerun with `--confirm-price X`. The run refuses when the live price differs from the confirmed one. A "yes" to another name or an older price does not count. Auto-renew stays off and WHOIS privacy on. A purchase is never retried while `in_progress`.
 
-## What it does
+## What it does (every domain except `.shop`)
 
 1. **zone**: skips the purchase when the domain is already ours.
 2. **buy**: live check, then registration through the Cloudflare Registrar API once `--confirm-price` matches.
@@ -31,11 +34,14 @@ Done when the last line reads `[done] live: https://<domain>/`. Afterwards, chec
 ## When it stops
 
 - **2, not registrable**: run `scripts/cf_domain.py search <words>` and offer three close alternatives with their live prices.
-- **3, buy on Hostinger** (`.shop` and TLDs Cloudflare cannot sell): the captain buys it there, since it is cheaper, adds the domain to Cloudflare as a free zone and sets the two Cloudflare nameservers at Hostinger. Walk him through it, then rerun `go.py`.
+- **3, buy on Hostinger** (TLDs Cloudflare cannot sell, never `.shop`): the captain buys it there, since it is cheaper, adds the domain to Cloudflare as a free zone and sets the two Cloudflare nameservers at Hostinger. Walk him through it, then rerun `go.py`.
 - **4, price to confirm**: see "Price first".
 - **5, no VPS registered**: run `~/.agents/skills/aapanel/scripts/open-register-vps.sh` and set the VPS up with the person (the `aapanel` skill owns that wizard), then rerun.
 - **6, several VPS**: ask which, rerun with `--profile`.
 - **7, a step failed**: the line before it names the step. A 525 on verify means the Cloudflare SSL mode must be Full; set it in the dashboard.
+- **10, certbot failed** (site on this VPS): it was called once and its reason is printed. Fix that cause before rerunning, since Let's Encrypt limits failed tries.
+
+A purchase step that ends with any other code stops everything, with its whole message, and is not tried again. A domain that is already the captain's in another account goes through `--site-only`.
 
 ## After it is live
 
@@ -51,4 +57,4 @@ The owner pastes the token once, hidden, with `python3 -I scripts/hostinger_toke
 
 ## This VPS with nginx (any domain, bought by hand or by the script)
 
-`scripts/vps_site.py <domain> [--site-dir DIR]` needs only the name. It writes `/var/www/<domain>` (DIR, or a placeholder page), an HTTP vhost in `/etc/nginx/sites-enabled/<domain>`, `nginx -t`, reload, then certbot (webroot) once `@` and `www` resolve to this VPS's public IP, the HTTPS vhost, `nginx -t`, reload, and checks the new site and `perpetualminer.com`. A config that did not come from this script is never touched. Any nginx failure puts the previous config back. If DNS does not point here yet it stops with exit 3 after the site is ready: add one A record for `@` and one for `www` to this VPS's public IP (the script prints it; or `hostinger.py dns <domain> <ip>`) and rerun. Needs `sudo`; overrides for tests are the `BUY_*` variables in the script.
+`scripts/vps_site.py <domain> [--site-dir DIR]` needs only the name. It writes `/var/www/<domain>` (DIR, or a placeholder page), an HTTP vhost in `/etc/nginx/sites-enabled/<domain>`, `nginx -t`, reload, then certbot (webroot) once `@` and `www` resolve to this VPS's public IP, the HTTPS vhost, `nginx -t`, reload, and checks the new site and `perpetualminer.com`. A config that did not come from this script is never touched. Any nginx failure, or a new site that does not answer 200, puts the previous config back. A rerun with the certificate already there goes straight to the HTTPS vhost. A name that is not a plain domain, or a `--site-dir` that is not a folder, is refused before anything is written. certbot runs once, with a deploy hook that reloads nginx at every renewal; if it fails the script stops with exit 10 and the reason, and the HTTP site stays. If DNS does not point here yet it stops with exit 3 after the site is ready: add one A record for `@` and one for `www` to this VPS's public IP (the script prints it; or `hostinger.py dns <domain> <ip>`) and rerun. Needs `sudo`; overrides for tests are the `BUY_*` variables in the script.
