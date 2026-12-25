@@ -208,6 +208,17 @@ class Furos(Base):
         self.rodar(60)
         self.assertEqual(len(self.enviados()), 2)
 
+    def test_reagendar_dias_depois_acha_o_que_foi_postado_a_mao(self):
+        self.agendar()
+        self.x.falhas["post"] = [(403, "no")]
+        self.rodar()
+        self.x.agora = self.hora + timedelta(minutes=10)
+        api.Api(lambda: ("42", {}), self.x.base).publicar("first part")
+        self.hora += timedelta(days=2)
+        self.agendar()
+        self.rodar()
+        self.assertEqual([p["text"] for p in self.enviados()].count("first part"), 2)
+
     def test_retomar_nao_publica_fora_da_janela(self):
         self.hora -= timedelta(hours=23)
         self.agendar()

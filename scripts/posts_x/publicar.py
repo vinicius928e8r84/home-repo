@@ -263,9 +263,10 @@ def _devolver_a_fila(rodada, post):
         rodada.publicado(post)
     elif retirado == "Não":
         _sem_o_sim(post, "recusado")
-    elif retirado or rodada.agora - datetime.fromisoformat(post["aprovado_em"]) > fila.VALIDADE:
-        _sem_o_sim(post, falta_sim)
+    elif retirado or "selo" not in post or rodada.agora - datetime.fromisoformat(post["aprovado_em"]) > fila.VALIDADE:
         motivo = "você pediu mudança" if retirado else "o sim tem mais de 24 h"
+        motivo = motivo if retirado or "selo" in post else "você tirou da agenda"
+        _sem_o_sim(post, falta_sim)
         return f", {motivo} e precisa de um novo sim ({fila.nome_do_pedido(post)})"
     else:
         post.update(estado="aprovado", quando=post["quando"] if post.get("revisao") else rodada.agora.isoformat())

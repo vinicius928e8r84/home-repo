@@ -77,7 +77,7 @@ def _entrada(estado, pasta, post, pedido):
     except ValueError as erro:
         raise revisar.Recusa(str(erro)) from None
     if antiga:
-        novo["pedido"] = antiga.get("pedido", 1)
+        novo |= {"pedido": antiga.get("pedido", 1), "criado_em": antiga["criado_em"]}
     return novo
 
 
