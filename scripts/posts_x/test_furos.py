@@ -90,6 +90,28 @@ class Votos(Base):
     def test_linha_de_voto_sem_numero_de_post_avisa(self):
         self.assertIn("sem número", self.votar("o do áudio: Não")[0])
 
+    def test_o_pedido_antigo_junto_do_novo_nao_atrapalha(self):
+        numero = self.por("um")
+        self.rodar(AGORA + timedelta(days=3))
+        ambos = f"{numero}: Aprovar\n{numero}#2: Aprovar"
+        self.assertEqual((self.votar(ambos), self.post(numero)["estado"]), ([], "aprovado"))
+        self.votar(ambos)
+        self.assertEqual(self.post(numero)["estado"], "aprovado")
+
+    def test_o_nao_de_qualquer_pedido_vale_junto_do_sim_novo(self):
+        numero = self.por("um")
+        self.rodar(AGORA + timedelta(days=3))
+        self.assertIn("dois votos", self.votar(f"{numero}: Não\n{numero}#2: Aprovar")[0])
+        self.assertEqual(self.post(numero)["estado"], "rascunho")
+
+    def test_nao_sem_numero_para_tudo(self):
+        for solta in ("o do áudio: não", "NÃO publica o do áudio", "o do áudio: Não"):
+            self.setUp()
+            numero = self.por("um")
+            self.assertIn("parei tudo", self.votar(solta.replace("o do áudio", numero[:-1]))[0], solta)
+            self.rodar()
+            self.assertEqual(self.x.pedidos, [], solta)
+
     def test_imagem_trocada_ou_apagada_antes_do_voto_nao_e_aprovada(self):
         for estragar in (lambda arquivo: arquivo.write_bytes(b"outra"), lambda arquivo: arquivo.unlink()):
             self.setUp()

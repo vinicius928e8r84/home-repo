@@ -16,7 +16,8 @@ MAIOR_IMAGEM = 5 * 1024 * 1024
 VOTAVEIS = ("rascunho", "aprovado", "parado")
 SEPARADOR = "---"
 NUMERO = re.compile(r"(?<![0-9a-f])\d\d-\d\d-[0-9a-f]{8}(?![0-9a-f])", re.I)
-PALAVRA_DE_VOTO = re.compile(r"\b(?:Aprovar|Mudar|Não)\b")
+PALAVRA_DE_VOTO = re.compile(r"\b(?:aprovar|mudar|não)\b", re.I)
+PALAVRA_NAO = re.compile(r"\bnão\b", re.I)
 PRIVADA = "conversa privada"
 ORIGENS = ("aberta", PRIVADA)
 MARCA = f"veio de {PRIVADA}"
@@ -189,9 +190,16 @@ def _entender(post, linhas):
     return partes or post["partes"]
 
 
+def _sem_os_vencidos(post, linhas):
+    lidos = {linha: VOTO.match(linha) for linha in linhas}
+    pedidos = {linha: int(a[1] or 1) for linha, a in lidos.items() if a and a[2] != "Não"}
+    corte = min(post.get("pedido", 1), max(pedidos.values(), default=1))
+    return {linha for linha in linhas if pedidos.get(linha, corte) >= corte}
+
+
 def _votar(post, linhas, pasta, agora):
     try:
-        partes = _entender(post, linhas)
+        partes = _entender(post, _sem_os_vencidos(post, linhas))
     except PedidoAntigo as antigo:
         if antigo.troca_o_texto:
             _reprovar(post)
@@ -225,8 +233,16 @@ def _destino(estado, numero):
     return post, ""
 
 
+def _parar_tudo(soltas, pasta):
+    if not any(PALAVRA_NAO.search(linha) for linha in soltas):
+        return []
+    (pasta / "PARAR").touch()
+    return [f"há um 'não' sem número de post, por segurança parei tudo; para voltar, apague {pasta / 'PARAR'}"]
+
+
 def aplicar_votos(estado, votos, pasta, agora):
-    avisos, dados = _separar(votos)
+    soltas, dados = _separar(votos)
+    avisos = _parar_tudo(soltas, pasta) + soltas
     for numero, linhas in dados.items():
         post, aviso = _destino(estado, numero)
         if post:
