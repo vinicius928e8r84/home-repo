@@ -195,6 +195,9 @@ class Agente(DoApp):
         ficha = self.pc.pegar()["ficha"]
         self.assertEqual(agente.desisti(self.pasta, ficha, "pediu verificação", self.caminhos())["estado"], "parado")
         self.assertFalse(self.pc.clicar(ficha)["pode"])
+        with self.assertRaises(revisar.Recusa):
+            self.mandar()
+        self.assertEqual(self.pc.pegar()["motivo"], "está parado")
 
     def test_conferir_no_meio_do_envio_nao_vira_duvida(self):
         self.pc.pegar()

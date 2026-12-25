@@ -149,6 +149,7 @@ def _desisti(rodada, ficha, porque):
     if abertas:
         abertas[-1]["situacao"] = "duvida"
     situacao = "duvida" if abertas else "parado"
+    guarda.trocar(rodada.pasta / "PARADO-pc", porque[:200])
     rodada.avisos.append(publicar._parou(post, situacao, f"o PC desistiu: {porque[:200]}"))
     return {"estado": situacao}
 
