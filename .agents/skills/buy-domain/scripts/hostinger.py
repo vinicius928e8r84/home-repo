@@ -240,7 +240,14 @@ def comprar(dominio, confirmado):
     ajustar(dominio, enviar_compra(dominio, preco).get("subscription_id"))
 
 
+def conflitos(zona):
+    return ["%s %s %s" % (z["name"], z["type"], r["content"]) for z in zona if z["name"] in ("@", "www") and z["type"] in ("AAAA", "ALIAS", "CNAME") for r in z["records"]]
+
+
 def apontar(dominio, ip):
+    outros = conflitos(ler("/api/dns/v1/zones/" + dominio))
+    if outros:
+        parar(7, "DNS not changed: these records conflict with the A records and send visitors elsewhere: %s. Remove them in hPanel (DNS zone) and rerun" % "; ".join(outros))
     registros = [{"name": nome, "type": "A", "ttl": 300, "records": [{"content": ip}]} for nome in ("@", "www")]
     estado, _ = chamar("PUT", "/api/dns/v1/zones/" + dominio, {"overwrite": True, "zone": registros})
     if estado != 200:
