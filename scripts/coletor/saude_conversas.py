@@ -239,6 +239,7 @@ def montar(rodada, antes, leitura_falhou):
                 dado_mais_novo=quando(max(desta, default=None), agora),
                 entraram=entraram((chave, len(desta)), antes, agora),
                 proxima_rodada=quando(servico.proxima, agora) if diaria else "não roda",
+                conferindo=diaria and servico.rodando,
             )
         )
     return itens

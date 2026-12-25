@@ -33,9 +33,11 @@ def _ja_avisado(item, marca, agora):
 def avisar_novos(estado, marcas, agora, avisar):
     novas, textos, seguem = {}, [], {}
     for item in estado["fontes"] + estado["conversas"]:
-        if not item["problema"]:
-            continue
         chave, marca = item["chave"], marcas.get(item["chave"])
+        if not item["problema"]:
+            if marca and item.get("conferindo"):
+                seguem[chave] = marca
+            continue
         atual = {"cor": item["cor"], "tipo": _tipo(item)}
         if _ja_avisado(item, marca, agora):
             seguem[chave] = {**atual, "em": marca["em"]}

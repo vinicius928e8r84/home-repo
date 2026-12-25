@@ -167,6 +167,7 @@ def _fonte(fonte, persona, leitura, antes):
             (fonte, len(registros)), antes, agora, novos and int(novos[1])
         ),
         proxima_rodada=quando(leitura.servico.proxima, agora),
+        conferindo=leitura.servico.rodando,
     )
 
 
