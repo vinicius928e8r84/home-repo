@@ -135,6 +135,8 @@ def main(a):
     except ValueError as erro:
         parar(str(erro))
     pasta = a[2] if len(a) > 2 and a[1] == "--site-dir" else None
+    if pasta is not None and not os.path.isdir(pasta):
+        parar("--site-dir %s is not a folder; nothing was changed" % pasta)
     arquivo = "%s/%s" % (SITES, dominio)
     existente = rodar([*SUDO, "cat", arquivo])
     if existente.returncode == 0 and MARCA not in existente.stdout:

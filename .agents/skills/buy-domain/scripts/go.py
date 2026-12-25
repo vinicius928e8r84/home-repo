@@ -244,6 +244,8 @@ def main(a):
         stop(7, str(error))
     rest = [x for x in a[1:] if x != "--site-only"]
     opt = dict(zip(rest[::2], rest[1::2]))
+    if "--site-dir" in opt and not os.path.isdir(opt["--site-dir"]):
+        stop(7, "--site-dir %s is not a folder; nothing was bought or changed" % opt["--site-dir"])
     if "--site-only" in a:
         return site_only(domain, opt)
     if domain.endswith(".shop"):
