@@ -2,6 +2,7 @@ import http.client
 import json
 import os
 import threading
+import types
 import unittest
 from unittest import mock
 
