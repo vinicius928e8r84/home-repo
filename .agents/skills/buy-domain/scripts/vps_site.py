@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, re, shlex, socket, subprocess, sys, time
+import collections, json, os, re, shlex, socket, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from domain_name import check_domain
@@ -14,13 +14,16 @@ HTTP, HTTPS = os.environ.get("BUY_HTTP_PORT", "80"), os.environ.get("BUY_HTTPS_P
 OUTROS = os.environ.get("BUY_CHECK_URLS", "https://perpetualminer.com/").split()
 RESOLVE = os.environ.get("BUY_RESOLVE", "")
 URL = os.environ.get("BUY_URL", "https://%s/")
+TAILSCALE = shlex.split(os.environ.get("BUY_TAILSCALE", "tailscale"))
 MARCA = "# buy-domain"
+Mudanca = collections.namedtuple("Mudanca", "dominio arquivo antes enderecos outros")
 
 USO = """Puts a domain live on this VPS with nginx and Let's Encrypt: vps_site.py <domain> [--site-dir DIR]
 
 Writes /var/www/<domain> (DIR copied, or a placeholder page), an HTTP-only vhost, nginx -t, reload, certbot (webroot), the HTTPS vhost, nginx -t, reload,
 then checks the new site and the sites already served. An nginx failure, another site that changes its answer, or a new site without a 200 puts the previous nginx config back and reloads. Rerun is safe: with a certificate already there it goes straight to the HTTPS vhost.
 It listens only on the addresses the current nginx config already uses for ports 80 and 443 (read with nginx -T), never on every address, and stops when there is none.
+After every reload it checks the sites already served and, with its certificate, the page Tailscale serves on this machine (name read from tailscale status).
 Exit codes: 0 live, 3 files and HTTP vhost ready but DNS does not point here yet (A for @ and www to this VPS): rerun once it does, 7 failed (the line before says which step; the nginx config is back as it was), 10 certbot failed (called once, its reason is printed; the HTTP site stays).
 """
 
@@ -59,7 +62,7 @@ def vhost(dominio, com_certificado, enderecos):
 
 
 def responde(url, nome=None):
-    comando = ["curl", "-sk", "-m", "20", "-o", "/dev/null", "-w", "%{http_code}"]
+    comando = ["curl", "-s" if url.endswith(".ts.net/") else "-sk", "-m", "20", "-o", "/dev/null", "-w", "%{http_code}"]
     if nome and RESOLVE:
         comando += ["--resolve", "%s:%s:%s" % (nome, RESOLVE.split(":")[0], RESOLVE.split(":")[1])]
     return rodar([*comando, url]).stdout.strip()
@@ -72,6 +75,16 @@ def espera_resposta(url, esperado, nome=None):
             break
         time.sleep(float(os.environ.get("BUY_POLL", "1")))
     return codigo
+
+
+def pagina_do_tailscale():
+    try:
+        nome = json.loads(rodar([*TAILSCALE, "status", "--json"]).stdout)["Self"]["DNSName"].rstrip(".")
+    except (OSError, ValueError, KeyError):
+        nome = ""
+    if not nome:
+        print("[verify] no Tailscale page found on this machine: none is checked")
+    return ["https://%s/" % nome] if nome else []
 
 
 def ip_desta_vps():
@@ -95,15 +108,19 @@ def aponta_para_ca(dominio):
 def recarregar():
     if rodar([*NGINX, "-t"]).returncode:
         return False
-    return rodar([*NGINX, "-s", "reload"]).returncode == 0
+    feito = rodar([*NGINX, "-s", "reload"]).returncode == 0
+    time.sleep(float(os.environ.get("BUY_SETTLE", "2")))
+    return feito
 
 
-def recolocar(arquivo, antes):
-    if antes is None:
-        rodar([*SUDO, "rm", "-f", arquivo])
+def recolocar(m):
+    if m.antes is None:
+        rodar([*SUDO, "rm", "-f", m.arquivo])
     else:
-        escrever(arquivo, antes)
+        escrever(m.arquivo, m.antes)
     recarregar()
+    for url, codigo in m.outros.items():
+        print("[verify] %s after the config was put back: %s -> %s" % (url, codigo, espera_resposta(url, codigo)))
 
 
 def publicar_arquivos(dominio, pasta):
@@ -129,26 +146,26 @@ def pedir_certificado(dominio):
         parar("certbot failed (reason above) and is not tried again: fix the cause before the next run, Let's Encrypt limits failed tries. The HTTP site stays", 10)
 
 
-def carregar(dominio, arquivo, antes, enderecos, com_certificado):
+def carregar(m, com_certificado):
     nome = "HTTPS" if com_certificado else "HTTP"
-    escrever(arquivo, vhost(dominio, com_certificado, enderecos))
+    escrever(m.arquivo, vhost(m.dominio, com_certificado, m.enderecos))
     if not recarregar():
-        recolocar(arquivo, antes)
+        recolocar(m)
         parar("nginx -t failed with the %s vhost; config put back" % nome)
     print("[nginx] %s vhost loaded" % nome)
-
-
-def conferir(dominio, antes_dos_outros, arquivo, antes):
-    for url, codigo in antes_dos_outros.items():
+    for url, codigo in m.outros.items():
         agora = espera_resposta(url, codigo)
         print("[verify] %s %s -> %s" % (url, codigo, agora))
         if agora != codigo:
-            recolocar(arquivo, antes)
+            recolocar(m)
             parar("%s changed its answer; config put back" % url)
-    codigo = espera_resposta(URL % dominio, "200", dominio)
-    print("[verify] %s -> %s" % (URL % dominio, codigo))
+
+
+def conferir(m):
+    codigo = espera_resposta(URL % m.dominio, "200", m.dominio)
+    print("[verify] %s -> %s" % (URL % m.dominio, codigo))
     if codigo != "200":
-        recolocar(arquivo, antes)
+        recolocar(m)
         parar("the new site does not answer 200; config put back, the files and the certificate stay, rerun to retry")
 
 
@@ -167,15 +184,14 @@ def main(a):
     if existente.returncode == 0 and MARCA not in existente.stdout:
         parar("%s already exists and was not written by buy-domain: not touching it" % arquivo)
     antes = existente.stdout if existente.returncode == 0 else None
-    enderecos = enderecos_do_nginx()
-    antes_dos_outros = {u: responde(u) for u in OUTROS}
+    m = Mudanca(dominio, arquivo, antes, enderecos_do_nginx(), {u: responde(u) for u in OUTROS + pagina_do_tailscale()})
     publicar_arquivos(dominio, pasta)
     print("[site] files in %s/%s" % (WWW, dominio))
     if not tem_certificado(dominio):
-        carregar(dominio, arquivo, antes, enderecos, False)
+        carregar(m, False)
         pedir_certificado(dominio)
-    carregar(dominio, arquivo, antes, enderecos, True)
-    conferir(dominio, antes_dos_outros, arquivo, antes)
+    carregar(m, True)
+    conferir(m)
     print("[done] live: " + URL % dominio)
 
 

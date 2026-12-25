@@ -106,6 +106,7 @@ class SiteComFalsos(ComFalsos):
                 feito = self.rodar("vps_site.py", "ex.localhost")
                 self.assertEqual((feito.returncode, len(self.chamadas("certbot"))), (7, pedidos), feito.stdout)
                 self.assertIn("https://painel.exemplo.ts.net/ changed its answer; config put back", feito.stdout)
+                self.assertIn("https://painel.exemplo.ts.net/ after the config was put back: 200 -> 200", feito.stdout)
                 self.assertFalse(self.site.exists())
 
     def test_pagina_que_so_cai_quando_a_recarga_termina_tambem_desfaz(self):
