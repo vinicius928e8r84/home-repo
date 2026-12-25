@@ -84,6 +84,13 @@ class Pagina(unittest.TestCase):
         self.assertIn('data-acao="guardar" data-id="i1"', html)
         self.assertIn('data-acao="sim" data-id="a1"', html)
 
+    def test_lista_longa_deixa_cinco_a_vista_e_recolhe_o_resto(self):
+        muitas = [{"pergunta": f"Pergunta {n}?", "resposta": "Sim"} for n in range(8)]
+        _, html = self.ver({**CHEIO, "resumo": {**CHEIO["resumo"], "decidiu": muitas}})
+        resto = html.index("<summary>Mais 3</summary>")
+        self.assertLess(html.index("Pergunta 4?"), resto)
+        self.assertGreater(html.index("Pergunta 5?"), resto)
+
     def test_ideia_sem_origem_nao_mostra_de_onde_veio(self):
         _, html = self.ver({**CHEIO, "ideias": [{**CHEIO["ideias"][0], "de": ""}]})
         self.assertNotIn("Veio de", html)
