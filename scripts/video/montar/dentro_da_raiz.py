@@ -3,6 +3,8 @@ from pathlib import Path
 
 from scripts.video.montar.base import ErroDeMontagem
 
+AO_LADO_DA_SAIDA = ("-lista-de-cortes.md", ".tmp.mp4", "-amostra.tmp.mp4")
+
 
 def _com_o_que_tem(pasta):
     return [pasta, *sorted(pasta.iterdir())] if pasta.is_dir() else [pasta]
@@ -13,7 +15,8 @@ def onde_grava(P, comando):
     if comando == "preparar":
         from scripts.video.montar.preparar import _todas_as_fontes
         pastas += [f.pasta for f in _todas_as_fontes(P).values()]
-    return [P.saida, *(c for pasta in pastas for c in _com_o_que_tem(pasta))]
+    ao_lado = [P.saida.with_name(P.saida.stem + fim) for fim in AO_LADO_DA_SAIDA]
+    return [P.saida, *ao_lado, *(c for pasta in pastas for c in _com_o_que_tem(pasta))]
 
 
 def _sai_por_link(raiz, caminho):
