@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from urllib.parse import urlencode
 
@@ -9,6 +9,8 @@ from scripts.coletor.x_conta import API, Recusou, http
 TETO_DA_RODADA = 1000
 TETO_DO_CICLO = 3000
 DIA_QUE_O_CICLO_VIRA = 20
+TETO_COM_O_PUBLICADOR = 5000
+LEITURAS_POR_USD = 1000
 POR_PAGINA = 100
 MENOR_PAGINA = 5
 PAGINAS_POR_TRECHO = 64
@@ -34,10 +36,12 @@ def ciclo_de(agora):
     return dia.replace(day=DIA_QUE_O_CICLO_VIRA).isoformat()
 
 
-def _por_ciclo(por_mes):
+def _por_ciclo(por_mes, nos_dois):
     for mes in [chave for chave in por_mes if len(chave) == len("2026-01")]:
-        ciclo = f"{mes}-{DIA_QUE_O_CICLO_VIRA}"
-        por_mes[ciclo] = por_mes.get(ciclo, 0) + por_mes.pop(mes)
+        valor, inicio = por_mes.pop(mes), f"{mes}-{DIA_QUE_O_CICLO_VIRA}"
+        antes = ciclo_de(datetime.fromisoformat(f"{mes}-01T00:00:00+00:00"))
+        for ciclo in (antes, inicio) if nos_dois else (inicio,):
+            por_mes[ciclo] = por_mes.get(ciclo, 0) + valor
 
 
 class Caderno:
@@ -46,8 +50,8 @@ class Caderno:
         self.dados = {"falta": {}, "gasto": {}, "liberado": {}}
         if self.caminho.exists():
             self.dados |= json.loads(self.caminho.read_text(encoding="utf-8"))
-        _por_ciclo(self.dados["gasto"])
-        _por_ciclo(self.dados["liberado"])
+        _por_ciclo(self.dados["gasto"], nos_dois=True)
+        _por_ciclo(self.dados["liberado"], nos_dois=False)
 
     def gravar(self):
         guarda.trocar(self.caminho, json.dumps(self.dados))
@@ -60,7 +64,13 @@ class Caderno:
         self.gravar()
 
     def restam(self, ciclo):
-        return max(TETO_DO_CICLO, self.dados["liberado"].get(ciclo, 0)) - self.gasto(ciclo)
+        cota = max(TETO_DO_CICLO, self.dados["liberado"].get(ciclo, 0))
+        return min(cota, TETO_COM_O_PUBLICADOR - self._do_publicador(ciclo)) - self.gasto(ciclo)
+
+    def _do_publicador(self, ciclo):
+        fila = self.caminho.parent.parent / "posts/fila.json"
+        gastos = json.loads(fila.read_text(encoding="utf-8")).get("gasto", {}) if fila.exists() else {}
+        return round(gastos.get(ciclo, 0) * LEITURAS_POR_USD)
 
     def parar(self):
         self.dados["parado"] = True

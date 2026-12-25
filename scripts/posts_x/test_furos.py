@@ -69,10 +69,26 @@ class Votos(Base):
         numero = self.por("um", aprovado=False)
         self.votar(f"{numero}: Aprovar")
         self.mexer(lambda e: fila.desfazer(e, numero))
-        self.assertIn("já foi usado", self.votar(f"{numero}: Aprovar\n\n")[0])
+        for arquivo in (f"{numero}: Aprovar", f"rodada 1:\n{numero}: Aprovar\nrodada 2:"):
+            self.assertIn(f"{numero}#3", self.votar(arquivo)[0])
         self.rodar()
         self.assertEqual((self.x.pedidos, self.post(numero)["estado"]), ([], "rascunho"))
-        self.assertEqual(self.votar(f"rodada 2:\n{numero}: Aprovar"), [])
+        self.assertEqual(self.votar(f"{numero}#3: Aprovar"), [])
+
+    def test_o_sim_de_um_pedido_novo_vale_na_mesma_pagina(self):
+        numero = self.por("um")
+        self.assertIn(f"{numero}#2", self.rodar(AGORA + timedelta(days=3))[0])
+        self.assertEqual(self.votar(f"{numero}#2: Aprovar"), [])
+        self.assertEqual(self.post(numero)["estado"], "aprovado")
+
+    def test_arquivo_repetido_nao_derruba_o_que_ja_esta_aprovado(self):
+        numero = self.por("um", aprovado=False)
+        self.votar(f"{numero}: Aprovar")
+        self.assertIn("pedido antigo", self.votar(f"{numero}: Aprovar")[0])
+        self.assertEqual(self.post(numero)["estado"], "aprovado")
+
+    def test_linha_de_voto_sem_numero_de_post_avisa(self):
+        self.assertIn("sem número", self.votar("o do áudio: Não")[0])
 
     def test_imagem_trocada_ou_apagada_antes_do_voto_nao_e_aprovada(self):
         for estragar in (lambda arquivo: arquivo.write_bytes(b"outra"), lambda arquivo: arquivo.unlink()):
@@ -85,12 +101,19 @@ class Votos(Base):
 
     def test_mudar_recusado_nao_deixa_o_original_aprovado(self):
         numero = self.por("original")
-        self.assertIn("não aprovado", self.votar(f'{numero}: Mudar: "texto novo!"')[0])
+        self.assertIn("não aprovado", self.votar(f'{numero}#2: Mudar: "texto novo!"')[0])
         self.rodar()
         self.assertEqual((self.x.pedidos, self.post(numero)["estado"]), ([], "rascunho"))
 
+    def test_mudar_de_pedido_antigo_nao_aprova_e_tira_o_sim(self):
+        numero = self.por("um")
+        self.assertIn(f"{numero}#2", self.votar(f'{numero}: Mudar: "outro"')[0])
+        self.rodar()
+        self.assertEqual((self.x.pedidos, self.post(numero)["partes"]), ([], ["um"]))
+        self.assertEqual(self.post(numero)["estado"], "rascunho")
+
     def test_nao_escrito_de_outro_jeito_tira_a_aprovacao(self):
-        for voto in ("- {}: Não", "{} : Não", "{} Não", "**{}**: Não", "Post {}: Não"):
+        for voto in ("- {}: Não", "{} : Não", "{} Não", "**{}**: Não", "Post {}: Não", '"{}": Não', "_{}_: Não", 'Não "{}"', "{}: não"):
             self.setUp()
             numero = self.por("um")
             self.assertIn("não entendi", self.votar(voto.format(numero))[0], voto)
@@ -107,7 +130,7 @@ class Votos(Base):
         um, dois = self.por("um", aprovado=False), self.por("dois", aprovado=False)
         self.votar(f"{um}: Aprovar")
         self.mexer(lambda e: fila.desfazer(e, um))
-        self.assertIn("já foi usado", self.votar(f"{um}: Aprovar\n{dois}: Aprovar")[0])
+        self.assertIn("pedido antigo", self.votar(f"{um}: Aprovar\n{dois}: Aprovar")[0])
         self.assertEqual((self.post(um)["estado"], self.post(dois)["estado"]), ("rascunho", "aprovado"))
 
     def test_retomar_com_sim_de_mais_de_24_h_pede_um_novo(self):
@@ -129,6 +152,17 @@ class Parado(Base):
         self.rodar(DEPOIS + timedelta(minutes=31))
         mandados = [corpo["text"] for corpo in self.x.postados()]
         self.assertEqual((mandados, self.post(numero)["enviados"][0]), (["um", "dois"], "999"))
+
+
+    def test_ja_saiu_repetido_nao_pula_parte(self):
+        numero = self.por("um", "dois")
+        self.x.falhas["post"] = [(403, "nao pode")]
+        self.rodar()
+        self.retomar(numero, ja_saiu="999")
+        self.x.falhas["post"] = [(403, "nao pode")]
+        self.rodar(DEPOIS + timedelta(minutes=31))
+        self.assertIn("já está anotado", self.retomar(numero, ja_saiu="999"))
+        self.assertEqual(self.post(numero)["enviados"], ["999"])
 
 
 class Avisos(Base):
@@ -228,6 +262,20 @@ class NaMaoETeto(Base):
         em_dezembro, em_janeiro = x_leitura.ciclo_de(AGORA.replace(day=5)), x_leitura.ciclo_de(AGORA)
         self.assertEqual((em_dezembro, em_janeiro), (CICLO, CICLO))
         self.assertEqual(caderno.restam(CICLO), x_leitura.TETO_DO_CICLO - 576)
+
+    def test_liberar_o_coletor_nao_passa_dos_5_somando_o_publicador(self):
+        persona = self.pasta.parent
+        (persona / "bruto").mkdir(exist_ok=True)
+        self.gastos(robo=1.8)
+        caderno = x_leitura.Caderno(persona)
+        caderno.gastar(CICLO, 2900)
+        caderno.liberar(CICLO)
+        self.assertEqual(caderno.restam(CICLO), 300)
+
+    def test_contagem_por_mes_de_janeiro_vale_no_ciclo_corrente(self):
+        (self.pasta.parent / "bruto").mkdir(exist_ok=True)
+        (self.pasta.parent / "bruto/x-estado.json").write_text(json.dumps({"gasto": {"2026-01": 40}, "liberado": {}}))
+        self.assertEqual(x_leitura.Caderno(self.pasta.parent).gasto(CICLO), 40)
 
     def test_a_leitura_da_conta_e_reservada_antes(self):
         self.gastos(robo=1.95)

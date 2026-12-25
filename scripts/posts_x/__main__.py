@@ -70,7 +70,7 @@ def _estado(_):
     for post in fila.com(estado, *{p["estado"] for p in estado["posts"]}):
         marca = f"({fila.MARCA})" if post.get("origem") == fila.PRIVADA else ""
         resto = f"{marca} {' '.join(post.get('links', []))}".strip()
-        print(f"{post['id']} {post['quando'][:16]} {post['estado']} {publicar.caminho_de(estado, post)} {resto}".rstrip())
+        print(f"{fila.nome_do_pedido(post)} {post['quando'][:16]} {post['estado']} {publicar.caminho_de(estado, post)} {resto}".rstrip())
 
 
 def _publicar(_):

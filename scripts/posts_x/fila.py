@@ -15,15 +15,16 @@ FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 MAIOR_IMAGEM = 5 * 1024 * 1024
 VOTAVEIS = ("rascunho", "aprovado", "parado")
 SEPARADOR = "---"
-NUMERO = re.compile(r"\b\d\d-\d\d-[0-9a-f]{8}\b")
+NUMERO = re.compile(r"(?<![0-9a-f])\d\d-\d\d-[0-9a-f]{8}(?![0-9a-f])", re.I)
+PALAVRA_DE_VOTO = re.compile(r"\b(?:Aprovar|Mudar|Não)\b")
 PRIVADA = "conversa privada"
 ORIGENS = ("aberta", PRIVADA)
 MARCA = f"veio de {PRIVADA}"
-VOTO = re.compile(rf"^[\w-]+: (Aprovar|Mudar|Não)( \({MARCA}\))?(?:: (\".*\"))?$")
+VOTO = re.compile(rf"^\d\d-\d\d-[0-9a-f]{{8}}(?:#(\d+))?: (Aprovar|Mudar|Não)( \({MARCA}\))?(?:: (\".*\"))?$")
 
 
 def ler(pasta=PASTA):
-    estado = {"posts": [], "votos": [], "registro": [], "gasto": {}}
+    estado = {"posts": [], "registro": [], "gasto": {}}
     caminho = pasta / "fila.json"
     if caminho.exists():
         estado |= json.loads(caminho.read_text(encoding="utf-8"))
@@ -75,6 +76,15 @@ def selo(partes, imagem=None, origem=None):
 
 def selo_do_post(post, partes, pasta):
     return selo(partes, imagem_de(post, pasta), post.get("origem"))
+
+
+def nome_do_pedido(post):
+    pedido = post.get("pedido", 1)
+    return post["id"] if pedido == 1 else f"{post['id']}#{pedido}"
+
+
+def _gastar_o_pedido(post):
+    post["pedido"] = post.get("pedido", 1) + 1
 
 
 def _guardar_imagem(origem, pasta):
@@ -146,9 +156,16 @@ def aprovar(post, partes, pasta, agora):
         _reprovar(post)
         return f"{post['id']}: não aprovado ({', '.join(achados)})"
     post.update(partes=partes, estado="aprovado", selo=selo_do_post(post, partes, pasta), aprovado_em=agora.isoformat())
+    _gastar_o_pedido(post)
     if agora - momento(post["quando"]) > VALIDADE:
         post["quando"] = agora.isoformat()
     return ""
+
+
+class PedidoAntigo(ValueError):
+    def __init__(self, troca_o_texto):
+        super().__init__("pedido antigo")
+        self.troca_o_texto = troca_o_texto
 
 
 def _entender(post, linhas):
@@ -157,7 +174,7 @@ def _entender(post, linhas):
         raise ValueError("dois votos diferentes")
     if not achado:
         raise ValueError("voto que não entendi")
-    voto, marca, escrito = achado.groups()
+    pedido, voto, marca, escrito = achado.groups()
     if voto == "Não":
         return None
     partes = em_partes(json.loads(escrito)) if escrito else []
@@ -165,6 +182,8 @@ def _entender(post, linhas):
         raise ValueError("Aprovar não leva texto, para trocar é Mudar")
     if voto == "Mudar" and not partes:
         raise ValueError("Mudar precisa do texto novo")
+    if int(pedido or 1) != post.get("pedido", 1):
+        raise PedidoAntigo(bool(partes) and partes != post["partes"])
     if bool(marca) != (post.get("origem") == PRIVADA):
         raise ValueError(f"a marca '{MARCA}' do voto não bate com a origem do rascunho")
     return partes or post["partes"]
@@ -173,6 +192,10 @@ def _entender(post, linhas):
 def _votar(post, linhas, pasta, agora):
     try:
         partes = _entender(post, linhas)
+    except PedidoAntigo as antigo:
+        if antigo.troca_o_texto:
+            _reprovar(post)
+        return f"{post['id']}: esse voto é de um pedido antigo, o de agora se chama {nome_do_pedido(post)}"
     except ValueError as erro:
         _reprovar(post)
         return f"{post['id']}: não aprovado ({erro})"
@@ -183,14 +206,14 @@ def _votar(post, linhas, pasta, agora):
 
 
 def _separar(votos):
-    cabecalho, dados = [], {}
+    soltas, dados = [], {}
     for linha in filter(None, map(str.strip, votos.splitlines())):
-        numeros = NUMERO.findall(linha.partition('"')[0])
-        if not numeros:
-            cabecalho.append(linha)
+        numeros = NUMERO.findall(re.split(r':\s*"', linha)[0])
+        if not numeros and PALAVRA_DE_VOTO.search(linha):
+            soltas.append(f"linha de voto sem número de post, não valeu: {linha[:60]}")
         for numero in numeros:
-            dados.setdefault(numero, set()).add(linha)
-    return cabecalho, dados
+            dados.setdefault(numero.lower(), set()).add(linha)
+    return soltas, dados
 
 
 def _destino(estado, numero):
@@ -203,17 +226,11 @@ def _destino(estado, numero):
 
 
 def aplicar_votos(estado, votos, pasta, agora):
-    cabecalho, dados = _separar(votos)
-    avisos = []
+    avisos, dados = _separar(votos)
     for numero, linhas in dados.items():
         post, aviso = _destino(estado, numero)
-        chave = _digesto("\n".join([*cabecalho, *sorted(linhas)]).encode())
-        if post and chave in estado["votos"]:
-            aviso = f"{numero}: esse sim já foi usado, um novo precisa vir de uma rodada nova"
-        elif post:
+        if post:
             aviso = _votar(post, linhas, pasta, agora)
-            if post["estado"] == "aprovado":
-                estado["votos"].append(chave)
         avisos.append(aviso)
     return [aviso for aviso in avisos if aviso]
 
@@ -231,6 +248,7 @@ def desfazer(estado, numero):
         raise ValueError(f"{numero} está {post['estado']}: não dá para desfazer por aqui")
     post["estado"] = "recusado" if post.get("enviados") else "rascunho"
     post.pop("selo", None)
+    _gastar_o_pedido(post)
     return post["estado"]
 
 

@@ -63,7 +63,7 @@ class Rodada:
         for post in fila.com(self.estado, "aprovado"):
             if self.agora - fila.momento(post["quando"]) > fila.VALIDADE:
                 post["estado"] = "rascunho"
-                avisos.append(f"post {post['id']} passou 24 h do horário sem sair: precisa de um novo sim")
+                avisos.append(f"post {post['id']} passou 24 h do horário sem sair: precisa de um novo sim ({fila.nome_do_pedido(post)})")
         return avisos
 
     def escolher(self):
@@ -226,7 +226,7 @@ def _devolver_a_fila(rodada, post):
     elif rodada.agora - datetime.fromisoformat(post["aprovado_em"]) > fila.VALIDADE:
         post["estado"] = "parado" if post["enviados"] else "rascunho"
         post.pop("selo", None)
-        return ", o sim tem mais de 24 h e precisa de um novo sim"
+        return f", o sim tem mais de 24 h e precisa de um novo sim ({fila.nome_do_pedido(post)})"
     else:
         post.update(estado="aprovado", quando=rodada.agora.isoformat())
     return ""
@@ -236,6 +236,8 @@ def retomar(rodada, numero, ja_saiu=None):
     post = fila.achar(rodada.estado, numero)
     if post["estado"] not in ("parado", "duvida"):
         return f"{numero} está {post['estado']}: não há o que retomar"
+    if ja_saiu in post["enviados"]:
+        return f"{numero}: o id {ja_saiu} já está anotado como no ar, passe o da parte seguinte"
     if post["estado"] == "duvida":
         espera = rodada.tirar_a_duvida(post, ja_saiu)
         if espera:
