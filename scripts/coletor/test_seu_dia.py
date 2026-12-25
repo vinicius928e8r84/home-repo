@@ -127,6 +127,30 @@ class Dinheiro(unittest.TestCase):
         self.assertIsNone(seu_dia.SENSIVEL.search("Conferido com dados reais."))
 
 
+class DinheiroNasMudancas(unittest.TestCase):
+    def test_titulo_com_preco_nao_aparece_e_assunto_tecnico_fica(self):
+        prs = [
+            {
+                "repository": {"name": "exemplo"},
+                "number": n,
+                "title": titulo,
+                "url": "u",
+            }
+            for n, titulo in enumerate((
+                "feat: plano de R$ 9",
+                "fix: token do painel de saúde",
+            ))
+        ]
+        textos = [m["texto"] for m in seu_dia.projetos(prs, {})[0]["mudancas"]]
+        self.assertEqual(
+            textos,
+            [
+                "Mudança que fala de dinheiro, veja no GitHub.",
+                "Token do painel de saúde",
+            ],
+        )
+
+
 class Rodape(unittest.TestCase):
     def test_conta_cada_fonte_e_o_que_falhou_sem_nome_de_conversa(self):
         estado = {

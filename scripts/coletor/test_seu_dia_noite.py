@@ -98,6 +98,13 @@ class Noite(Caso):
         self.assertIn("as ideias", self.avisos[1])
         self.assertIn("primeira noite", self.avisos[2])
 
+    def test_campo_faltando_num_arquivo_avisa_e_anota_a_noite(self):
+        for erro in (KeyError("hora"), IndexError(), TypeError()):
+            self.avisos = []
+            codigo, _ = self.rodar(AGORA, montar=mock.Mock(side_effect=erro))
+            self.assertEqual(codigo, 0)
+            self.assertIn("a página", self.avisos[0])
+
     def test_aviso_que_nao_chega_vira_erro(self):
         self.avisar = lambda texto: False
         quebrada = mock.Mock(side_effect=OSError("sem rede"))
