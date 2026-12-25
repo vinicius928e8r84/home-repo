@@ -10,6 +10,7 @@ const CRESCE = 15000;
 const PRAZO_DAS_NOTAS = 180000;
 const DEPOIS_DA_VOLTA = 300;
 const UM_DIA = 24 * 60 * 60 * 1000;
+const REFAZER_NA_PONTE = Symbol.for("claude-bridge:markRebuildHooks");
 
 type Ligada = { tokens: number; modelo: string; pagina?: string };
 type Prontas = { ate: string; notas: string };
@@ -76,20 +77,45 @@ export default function (pi: any) {
     return { ate: entries.at(-1).id, notas: `${notasAtuais(resumo)}\n\n### Trecho sem resumo (as notas falharam nesta troca)\n${ditas}` };
   };
 
-  const trocar = async (ctx: any, limite: number) => {
-    const uso = ctx.getContextUsage()?.tokens;
-    if (uso == null) return;
-    piso ??= uso;
-    if (uso < limite || (uso < piso + CRESCE && piso > CRESCE * 2)) return;
+  const passouDoLimite = (uso: number | null | undefined, limite: number) => {
+    if (uso == null) return false;
+    if (piso === undefined) {
+      piso = uso;
+      registrar({ tipo: "depois", tokens: uso });
+    }
+    return uso >= limite && (uso >= piso + CRESCE || piso <= CRESCE * 2);
+  };
+
+  const preparar = async (ctx: any, config: Ligada) => {
+    if (escrevendo || !passouDoLimite(ctx.getContextUsage()?.tokens, config.tokens)) return;
     const entries = ctx.sessionManager.getBranch();
     escrevendo = true;
     try {
-      prontas = await escreverNotas(ctx, entries, ligada()!).catch((erro) => {
+      prontas = await escreverNotas(ctx, entries, config).catch((erro) => {
         registrar({ tipo: "falha", erro: String(erro) });
         return semNotas(entries);
       });
     } finally { escrevendo = false; }
     if (ctx.isIdle()) ctx.compact();
+  };
+  const prepararSemEsperar = (ctx: any, config: Ligada) => void preparar(ctx, config).catch((erro) => registrar({ tipo: "falha", erro: String(erro) }));
+
+  const montar = async (entries: any[], usar: Prontas, config: Ligada) => {
+    const { novas, resumo } = desdeATroca(entries);
+    const falas = guardarFalas(path.join(pasta!, "chief.falas.jsonl"), falasDe(entries.slice(inicioDasFalas(entries, novas))));
+    const lidas = novas.findIndex((entry) => entry.id === usar.ate) + 1;
+    const mantidas = corteDe(novas.slice(0, lidas));
+    const summary = montarEstado({ falas, estadoDe: estadosDaPagina(config.pagina), respostas: novas.map(chiefDisse).filter(Boolean), notas: usar.notas, retrato: await retrato(), pasta: pasta! });
+    if (resumo && !fs.existsSync(arquivoDeNotas())) gravar(path.join(pasta!, "chief.resumo-antigo.md"), resumo);
+    gravar(arquivoDeNotas(), usar.notas);
+    gravar(path.join(pasta!, "chief.estado.md"), summary);
+    return { summary, firstKeptEntryId: novas[mantidas]?.id ?? novas[lidas]?.id ?? null };
+  };
+
+  const trocou = (motivo: string, antes: number, letras: number, daExtensao: boolean) => {
+    prontas = undefined;
+    piso = undefined;
+    if (ligada()) registrar({ tipo: "troca", motivo, antes, letras, daExtensao });
   };
 
   pi.on("session_start", async (_evento: any, ctx: any) => {
@@ -99,14 +125,23 @@ export default function (pi: any) {
     pasta = chiefDir(folder);
   });
 
+  pi.on("turn_end", async (evento: any, ctx: any) => {
+    const config = ligada();
+    if (!config || evento.outcome !== "completed") return;
+    if (!prontas) return prepararSemEsperar(ctx, config);
+    const refazer = (globalThis as any)[REFAZER_NA_PONTE] as Set<(sessao: string, motivo: string) => void> | undefined;
+    if (!refazer?.size) return;
+    const troca = await montar(ctx.sessionManager.getBranch(), prontas, config);
+    trocou("no meio da volta", ctx.getContextUsage()?.tokens, troca.summary.length, true);
+    for (const avisar of refazer) avisar(CHIEF_SESSION, "crew-troca");
+    return { entries: [...evento.entries, { type: "compaction", ...troca }] };
+  });
+
   pi.on("agent_settled", async (_evento: any, ctx: any) => {
     const config = ligada();
-    if (!config || escrevendo) return;
-    if (prontas) {
-      setTimeout(() => { if (ctx.isIdle()) ctx.compact(); }, DEPOIS_DA_VOLTA);
-      return;
-    }
-    void trocar(ctx, config.tokens).catch((erro) => registrar({ tipo: "falha", erro: String(erro) }));
+    if (!config) return;
+    if (prontas) setTimeout(() => { if (prontas && ctx.isIdle()) ctx.compact(); }, DEPOIS_DA_VOLTA);
+    else prepararSemEsperar(ctx, config);
   });
 
   pi.on("session_before_compact", async (evento: any, ctx: any) => {
@@ -115,20 +150,10 @@ export default function (pi: any) {
     const entries = evento.branchEntries;
     const usar = prontas ?? (await escreverNotas(ctx, entries, config, evento.signal).catch(() => semNotas(entries)));
     if (evento.signal?.aborted) return;
-    const { novas, resumo } = desdeATroca(entries);
-    const falas = guardarFalas(path.join(pasta!, "chief.falas.jsonl"), falasDe(entries.slice(inicioDasFalas(entries, novas))));
-    const lidas = novas.findIndex((entry) => entry.id === usar.ate) + 1;
-    const mantidas = corteDe(novas.slice(0, lidas));
-    const summary = montarEstado({ falas, estadoDe: estadosDaPagina(config.pagina), respostas: novas.map(chiefDisse).filter(Boolean), notas: usar.notas, retrato: await retrato(), pasta: pasta! });
-    if (resumo && !fs.existsSync(arquivoDeNotas())) gravar(path.join(pasta!, "chief.resumo-antigo.md"), resumo);
-    gravar(arquivoDeNotas(), usar.notas);
-    gravar(path.join(pasta!, "chief.estado.md"), summary);
-    return { compaction: { summary, firstKeptEntryId: novas[mantidas]?.id ?? novas[lidas]?.id ?? null, tokensBefore: evento.preparation.tokensBefore } };
+    return { compaction: { ...(await montar(entries, usar, config)), tokensBefore: evento.preparation.tokensBefore } };
   });
 
   pi.on("session_compact", async (evento: any) => {
-    prontas = undefined;
-    piso = undefined;
-    if (ligada()) registrar({ tipo: "troca", motivo: evento.reason, antes: evento.compactionEntry.tokensBefore, letras: evento.compactionEntry.summary.length, daExtensao: evento.fromExtension });
+    trocou(evento.reason, evento.compactionEntry.tokensBefore, evento.compactionEntry.summary.length, evento.fromExtension);
   });
 }

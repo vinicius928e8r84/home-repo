@@ -15,7 +15,7 @@ const { registerHooks } = await import("node:module");
 registerHooks({ resolve: (nome, ctx, segue) => nome === "@earendil-works/pi-coding-agent"
   ? { url: "data:text/javascript,export const convertToLlm = (m) => m; export const serializeConversation = (m) => JSON.stringify(m);", shortCircuit: true }
   : segue(nome, ctx) });
-const { entradas, falha, sessao, tokens, volta, ocupado } = JSON.parse(fs.readFileSync(cenario, "utf8"));
+const { entradas, falha, sessao, tokens, volta, ocupado, meio, ponte } = JSON.parse(fs.readFileSync(cenario, "utf8"));
 const handlers = {};
 const { default: extensao } = await import("file://" + raiz + "/.pi/extensions/crew-troca.ts");
 extensao({ on: (nome, fn) => { handlers[nome] = fn; } });
@@ -36,6 +36,16 @@ const ctx = {
 };
 await handlers.session_start({}, ctx);
 const saidas = [];
+const avisadas = [];
+if (ponte) globalThis[Symbol.for("claude-bridge:markRebuildHooks")] = new Set([(sessao) => avisadas.push(sessao)]);
+for (let i = 0; i < meio; i++) {
+  const feito = await handlers.turn_end({ outcome: "completed", entries: [] }, ctx);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  for (const entrada of feito?.entries ?? []) ramo.push({ id: "m" + i, timestamp: new Date().toISOString(), ...entrada });
+  recente = Boolean(feito);
+  saidas.push(feito?.entries[0] ?? null);
+  ramo.push({ type: "message", id: "a" + i, message: { role: "assistant", content: [{ type: "text", text: "passo" }] } });
+}
 for (let i = 0; i < volta; i++) {
   compactou = false;
   volta_atual = i;
@@ -50,7 +60,7 @@ for (let i = 0; i < volta; i++) {
   recente = true;
   saidas.push(feito?.compaction ?? null);
 }
-console.log(JSON.stringify({ saidas, pedidos }));
+console.log(JSON.stringify({ saidas, pedidos, avisadas, compactou: Boolean(compactou) }));
 """
 
 CAIXA = """
@@ -196,6 +206,20 @@ class TrocaDeConversa(unittest.TestCase):
         self.assertIsNone(dados["saidas"][0])
         self.confere(dados["saidas"][1]["summary"])
         self.assertEqual(len(dados["pedidos"]), 1)
+
+    def test_troca_no_meio_da_volta_sem_parar_o_chief(self):
+        self.ligar()
+        dados = self.rodar(self.conversa(), ocupado=True, volta=0, meio=3, ponte=True)
+        self.assertEqual([bool(saida) for saida in dados["saidas"]], [False, True, False])
+        self.assertEqual(dados["saidas"][1]["type"], "compaction")
+        self.confere(dados["saidas"][1]["summary"])
+        self.assertEqual((dados["avisadas"], dados["compactou"], len(dados["pedidos"])), (["chief"], False, 1))
+        medidas = [json.loads(linha) for linha in (self.pasta / "chief.trocas.jsonl").read_text().splitlines()]
+        self.assertEqual([m["tipo"] for m in medidas], ["notas", "troca", "depois"])
+
+    def test_sem_a_ponte_nao_mexe_na_conversa_no_meio_da_volta(self):
+        self.ligar()
+        self.assertEqual(self.rodar(self.conversa(), ocupado=True, volta=0, meio=3)["saidas"], [None] * 3)
 
     def test_desligar_volta_ao_de_antes(self):
         self.ligar()
