@@ -9,7 +9,8 @@ from scripts.coletor import saude_pagina
 AGORA = datetime(2026, 3, 10, 15, 0, tzinfo=UTC)
 
 
-def item(chave, nome, cor="verde", problema=False, frase="Tudo certo."):
+def item(chave, nome, cor="verde", frase="Tudo certo."):
+    problema = cor != "verde" and frase != "Espera a vez."
     campos = {
         "ultima_rodada": "hoje às 06:00",
         "dado_mais_novo": "hoje às 05:00",
@@ -65,18 +66,21 @@ class Pagina(unittest.TestCase):
     def test_vermelho_vai_para_o_topo_com_o_nome(self):
         self.guardar(
             item("ia", "Conversas com IA"),
-            item("x", "X", "vermelho", True, "Sem leitura."),
+            item("x", "X", "vermelho", "Sem leitura."),
         )
         self.assertEqual(
             self.faixa(), {"cor": "vermelho", "texto": "Coletor com problema: X."}
         )
 
     def test_so_amarelo_nao_pinta_o_topo_de_vermelho(self):
-        self.guardar(item("x", "X", "amarelo", True), item("ia", "IA"))
+        self.guardar(item("x", "X", "amarelo"), item("ia", "IA"))
         self.assertEqual(self.faixa(), {"cor": "amarelo", "texto": "Coletor: 1 aviso."})
 
     def test_tudo_certo_ignora_a_conversa_que_espera_a_vez(self):
-        self.guardar(item("x", "X"), conversas=[item("whatsapp:a", "Bia", "amarelo")])
+        self.guardar(
+            item("x", "X"),
+            conversas=[item("whatsapp:a", "Bia", "amarelo", "Espera a vez.")],
+        )
         self.assertEqual(
             self.faixa(), {"cor": "verde", "texto": "Coletor: tudo certo."}
         )
