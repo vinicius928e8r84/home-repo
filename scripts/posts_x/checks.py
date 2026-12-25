@@ -165,6 +165,21 @@ def barrar(pasta, numero, ciente):
             raise revisar.Recusa(f"Não enviei. {falha['frase']}. Confira e confirme")
 
 
+def barrar_reserva(pasta, numero, caminho):
+    vista = de_agora(pasta, fila.ler(pasta))
+    momento = vista.agora
+    if caminho != "site":
+        registro = publicar.Rodada(vista.estado, pasta, momento, {}).saidas()
+        feitas = [*vista.saidos, *(fila.momento(r["quando"]) for r in registro)]
+        momento = max([momento, *(feita + publicar.ESPACO for feita in feitas)])
+    for outro, ficha in marcas_do_robo.pendentes(pasta).items():
+        quando = fila.momento(ficha["quando"])
+        if outro != numero and abs(quando - momento) < publicar.ESPACO:
+            reserva = f"O Robô tem um post reservado para as {quando:%H:%M} e este envio derrubaria a reserva"
+            saida = f"Poste depois das {quando + publicar.ESPACO:%H:%M}, ou mude a hora da reserva"
+            raise revisar.Recusa(f"Não enviei. {reserva}. {saida}")
+
+
 def _marcadas(vista, numero):
     da_fila = [p for p in fila.com(vista.estado, "aprovado") if p.get("revisao") != numero]
     do_robo = [f for n, f in marcas_do_robo.marcadas(vista.pasta).items() if n != numero]

@@ -171,6 +171,8 @@ def _robo_com_o_post(pasta, acao, pedido):
 
 
 def _publicar(pasta, acao, pedido, caminhos):
+    if acao == "agora":
+        checks.barrar_reserva(pasta, pedido.get("id"), pedido.get("caminho"))
     if pedido.get("caminho") == "site":
         escolha.barrar(pasta, pedido)
         return robo_pc.pelo_app(pasta, acao, pedido)

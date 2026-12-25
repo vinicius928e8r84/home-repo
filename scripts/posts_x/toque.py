@@ -144,6 +144,8 @@ def tocar(pasta, pedido, caminhos=None):
     _solto(pasta)
     _pode(pasta, pedido)
     quando = _quando(pasta, numero, pedido.get("hora"))
+    if not pedido.get("hora"):
+        checks.barrar_reserva(pasta, numero, caminho)
     versao = pedido.get("versao", "")
     visto = {"id": numero, "versao": int(versao) if versao.isdigit() else None, "selo": pedido.get("selo")}
     marcar.marcar(pasta, visto, quando, caminho)
