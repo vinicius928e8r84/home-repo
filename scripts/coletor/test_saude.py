@@ -243,6 +243,7 @@ class ConversaDerrubada(Copia):
         self.cai(self.CHAVE, "vermelho", "desligada")
 
     def test_conversa_que_entrou_na_onda_desta_rodada_nao_e_falha(self):
+        self.conversa("caio", [AGORA - timedelta(days=1)])
         self.gravar(
             "web/diario.txt", "bia-chat\ncaio-chat\n", AGORA - timedelta(hours=6)
         )
