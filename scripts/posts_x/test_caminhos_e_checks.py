@@ -4,7 +4,7 @@ from datetime import timedelta
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-from scripts.posts_x import app, checks, conectar, conferir, conta, escolha, fila, marcar, publicar, revisar, saiu, toque
+from scripts.posts_x import api, app, checks, conectar, conferir, conta, escolha, fila, marcar, publicar, revisar, saiu, toque
 from scripts.posts_x.test_toque import ComToque
 
 LONGO = "my agents found sixteen bugs before lunch and nobody asked them to"
@@ -198,7 +198,20 @@ class NaMao(DoApp):
         self.pedir("mao")
         fila.gravar(guardado, self.pasta)
         self.relogio(marcar.agora_no_fuso(self.pasta) + timedelta(hours=1, minutes=1))
-        self.assertEqual(self.enviados(), [])
+        self.assertEqual(self.x.pedidos, [])
+        self.assertIn("à mão", self.agenda()["aviso"])
+
+    def test_aberto_a_mao_no_meio_da_thread_segura_a_segunda_parte(self):
+        pasta = self.pasta
+
+        class AbreNoMeio(api.Api):
+            def publicar(self, parte, anexo=None, resposta_a=None):
+                feito = super().publicar(parte, anexo, resposta_a)
+                (pasta / fila.ABERTOS).write_text('{"a": "celular"}', encoding="utf-8")
+                return feito
+
+        self.tocar(AbreNoMeio)
+        self.assertEqual(self.no_ar(), ["first part"])
         self.assertIn("à mão", self.agenda()["aviso"])
 
     def test_marcado_nao_abre_a_mao(self):
