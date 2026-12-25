@@ -26,3 +26,20 @@ class Conversas(Base):
     def test_evento_sem_mensagem_nao_conta_como_resposta(self):
         self.escrever("t-job", [json.dumps(dict(type="session", id="t-job")), resposta("stop")])
         self.assertEqual([m["role"] for m in self.modulo.respostas(self.arquivo("t-job"))], ["assistant"])
+
+    def test_compactacao_na_conversa_nao_derruba_a_contagem_de_respostas(self):
+        self.escrever("t-job", ['{"type":"compaction","summary":"resumo"}', resposta("stop")])
+        self.assertEqual([m.get("role") for m in self.modulo.respostas(self.arquivo("t-job"))], ["assistant"])
+
+    def test_painel_que_publica_o_pid_so_recomeca_quando_o_pid_muda(self):
+        antes = dict(state="idle", pid=1, at="2026-11-27T11:00:00+00:00")
+        self.assertFalse(self.modulo.recomecou(dict(antes, at="2026-11-27T11:05:00+00:00"), antes))
+        self.assertTrue(self.modulo.recomecou(dict(antes, pid=2), antes))
+
+    def test_pi_que_nao_sobe_mostra_a_tela_do_painel_novo(self):
+        lidos = []
+        self.herdr.handlers[("pane", "run")] = lambda step, *args: {}
+        self.herdr.handlers[("pane", "read")] = lambda step, *args: lidos.append(args[2]) or "tela presa"
+        with self.assertRaisesRegex(self.crew.Fail, "tela presa"):
+            self.retomar()
+        self.assertEqual(lidos, [self.crew.read_meta("t-job")["pane"]])

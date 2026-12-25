@@ -1,3 +1,7 @@
+import json
+import os
+
+from scripts.test_crew import utc_minutes_ago
 from scripts.test_crew_fila import SEM_DISCO, SEM_MEMORIA, FilaCase
 
 
@@ -25,3 +29,23 @@ class Fila(FilaCase):
         for repo in ("~/a", "~/b"):
             fila.sem_clone_na_vps(dict(path=repo))
         self.assertEqual(self.ssh_feitos, ["vps"])
+
+    def test_fila_que_nao_e_um_objeto_conta_como_vazia(self):
+        os.makedirs(self.state, exist_ok=True)
+        with open(os.path.join(self.state, "_fila.json"), "w", encoding="utf-8") as f:
+            f.write("[1]")
+        self.assertEqual(self.fila(), [])
+
+    def test_cota_recusada_sem_dizer_do_extra_segura_tudo(self):
+        os.makedirs(self.state, exist_ok=True)
+        with open(os.path.join(self.state, "_cota.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(at=utc_minutes_ago(0), status="rejected"), f)
+        self.spawn()
+        self.assertEqual(self.fila()[0]["espera"], "cota no limite: tudo espera o reset")
+
+    def test_quem_entrou_durante_a_rodada_guarda_o_proprio_motivo(self):
+        self.recursos(folga=False, motivo=SEM_MEMORIA)
+        self.spawn()
+        antes = self.fila()[0]["espera"]
+        self.crew.module("crew_fila").anotar_a_rodada([], set())
+        self.assertEqual(self.fila()[0]["espera"], antes)

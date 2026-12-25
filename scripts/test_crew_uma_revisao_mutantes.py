@@ -1,6 +1,8 @@
 import os
 import stat
+import types
 import unittest
+from unittest import mock
 
 from scripts import crew, crew_pasta
 
@@ -11,6 +13,28 @@ class Pedidos(unittest.TestCase):
         for texto in ("faça a revisão independente do head", "rode a rev2b", "faça a revisão B"):
             with self.subTest(texto):
                 self.assertTrue(modulo.pede_nova_revisao(texto))
+
+
+class Livro(unittest.TestCase):
+    def setUp(self):
+        crew_pasta.ambiente_isolado(self)
+        pasta = mock.patch.object(crew, "STATE", crew_pasta.pasta_temporaria(self, "crew-livro-"))
+        pasta.start()
+        self.addCleanup(pasta.stop)
+        self.modulo = crew.module("crew_uma_revisao")
+
+    def test_a_recusa_diz_o_head_e_a_hora_da_revisao_que_ja_houve(self):
+        alvo = self.modulo.Alvo("dono/test", 1, "dono/test#1")
+        entrada = dict(worker="t-rev", head="abc", at="2026-11-27T10:00:00")
+        with self.assertRaises(crew.Fail) as erro:
+            self.modulo.conferir_uma(alvo, entrada, self.modulo.Quem("outro", None, False))
+        self.assertIn("worker t-rev, head abc, em 2026-11-27T10:00:00", erro.exception.error)
+
+    def test_desistir_da_revisao_nova_devolve_o_registro_da_anterior(self):
+        anterior = dict(worker="velho", head="h1", at="t1")
+        self.modulo.gravar_livro({"dono/test#1": dict(worker="novo", head="h2", at="t2", antes=[anterior])})
+        self.modulo.liberar(types.SimpleNamespace(reserva_de_revisao=["dono/test#1"]), "novo")
+        self.assertEqual(self.modulo.ler_livro(), {"dono/test#1": anterior})
 
 
 @unittest.skipUnless(os.name == "posix", "o gh falso é um script de sh")
