@@ -383,9 +383,10 @@ class NaMaoETeto(Base):
     def test_publicador_que_quebra_avisa(self):
         avisos = []
         quebra = mock.patch("scripts.posts_x.publicar.rodar", side_effect=KeyError("x"))
-        with quebra, mock.patch.object(linha_de_comando, "avisar", avisos.append):
+        outras = mock.patch("scripts.posts_x.redes.rodar", return_value=["aviso das redes"])
+        with quebra, outras, mock.patch.object(linha_de_comando, "avisar", lambda aviso: avisos.append(aviso) or True):
             self.assertRaises(KeyError, linha_de_comando.main, ["publicar"])
-        self.assertEqual(avisos, ["o publicador do X quebrou (KeyError): nada foi repetido, veja o journal"])
+        self.assertEqual(avisos, ["o publicador do X quebrou (KeyError): nada foi repetido, veja o journal", "aviso das redes"])
 
 
 del Base

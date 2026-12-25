@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conta, conferir, fila, mao, publicar, sininho, site
+from scripts.posts_x import agenda, api, conferir, conta, fila, item, mao, publicar, redes, sininho, site
 
 CREW = mao.CREW
 
@@ -37,9 +37,26 @@ def _incluir(args):
         print(f"{post['id']}: rascunho, {post['quando'][:16]}")
 
 
+def _dizer_o_item(pedido):
+    posts = _na_fila(lambda estado, agora: item.incluir(estado, pedido, fila.PASTA, agora))
+    print(f"{posts[0]['item']}: rascunho para {', '.join(post['rede'] for post in posts)}, {posts[0]['quando'][:16]}")
+
+
+def _incluir_video(args):
+    _dizer_o_item(json.loads(Path(args.arquivo).read_text(encoding="utf-8")))
+
+
+def _incluir_corte(args):
+    try:
+        pedido = item.do_corte(args.pasta, args.corte, args.quando, args.redes.split(","))
+    except (ValueError, KeyError, OSError) as erro:
+        sys.exit(f"não incluí o corte: {erro}")
+    _dizer_o_item(pedido)
+
+
 def _votos(args):
     votos = Path(args.arquivo).read_text(encoding="utf-8")
-    for aviso in _na_fila(lambda estado, agora: fila.aplicar_votos(estado, votos, fila.PASTA, agora)):
+    for aviso in _na_fila(lambda estado, agora: item.aplicar_votos(estado, votos, fila.PASTA, agora)):
         print(aviso)
 
 
@@ -67,7 +84,11 @@ def _retomar(args):
 
 def _estado(_):
     estado = fila.ler(fila.PASTA)
-    for post in fila.com(estado, *{p["estado"] for p in estado["posts"]}):
+    situacoes = {p["estado"] for p in estado["posts"]}
+    for rede in item.REDES:
+        for post in fila.com(estado, *situacoes, rede=rede):
+            print(f"{post['id']} {post['quando'][:16]} {post['estado']} {' '.join(post.get('links', []))}".rstrip())
+    for post in fila.com(estado, *situacoes):
         marca = f"({fila.MARCA})" if post.get("origem") == fila.PRIVADA else ""
         resto = f"{marca} {' '.join(post.get('links', []))}".strip()
         print(f"{fila.nome_do_pedido(post)} {post['quando'][:16]} {post['estado']} {publicar.caminho_de(estado, post)} {resto}".rstrip())
@@ -81,16 +102,20 @@ def _conferir_o_que_saiu():
 
 
 def _publicar(_):
-    try:
-        avisos = publicar.rodar() + _conferir_o_que_saiu()
-    except Exception as erro:
-        avisar(f"o publicador do X quebrou ({type(erro).__name__}): nada foi repetido, veja o journal")
-        raise
+    avisos, quebras = [], []
+    for nome, rodar in (("do X", lambda: publicar.rodar() + _conferir_o_que_saiu()), ("das outras redes", redes.rodar)):
+        try:
+            avisos += rodar()
+        except Exception as erro:
+            avisar(f"o publicador {nome} quebrou ({type(erro).__name__}): nada foi repetido, veja o journal")
+            quebras.append(erro)
     arquivo = fila.PASTA / "avisos-pendentes.json"
     pendentes = json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else []
     falharam = [aviso for aviso in pendentes + avisos if not avisar(aviso)]
     if falharam or pendentes:
         guarda.trocar(arquivo, json.dumps(falharam, ensure_ascii=False))
+    if quebras:
+        raise quebras[0]
 
 
 def _parar(_):
@@ -124,6 +149,11 @@ def _argumentos():
             novo.add_argument(campo, **opcoes)
 
     comando("incluir", _incluir, ("arquivo", {"help": "JSON: lista de {partes, origem, anexo, peca, quando}"}))
+    comando("incluir-video", _incluir_video, ("arquivo", {"help": "JSON: {origem, quando, anexo ou pacote, redes: {rede: {titulo, texto}}}"}))
+    comando(
+        "incluir-corte", _incluir_corte, ("pasta", {"help": "a saída de scripts.video.pecas_de_um_video"}), ("corte", {}),
+        ("--quando", {"required": True}), ("--redes", {"default": ",".join(r for r in item.REDES if r != "linkedin")}),
+    )
     comando("votos", _votos, ("arquivo", {}))
     comando("liberar-link", _liberar_link, ("id", {}))
     comando("desfazer", _desfazer, ("id", {}))
