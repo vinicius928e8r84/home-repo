@@ -13,6 +13,15 @@ GUARDAR_DO_STATUS = ("embeddable", "license", "publicStatsViewable", "selfDeclar
 
 
 class ApiDaFila(Api):
+    antes_de_publicar = None
+
+    def com_token(self, pedido, renovar):
+        if (pedido.metodo, pedido.url) != ("PUT", self.endereco_do_status()):
+            return super().com_token(pedido, renovar)
+        self.credencial.token(renovar)
+        self.antes_de_publicar()
+        return super().com_token(pedido, False)
+
     def conferir_destino(self, metodo, url):
         if (metodo, url) != ("PUT", self.endereco_do_status()):
             super().conferir_destino(metodo, url)
@@ -84,8 +93,8 @@ class YouTube:
         return post["midia"] if self._status(post["midia"])["privacyStatus"] == PUBLICO else None
 
     @_com_nossos_erros
-    def publicar(self, post, _arquivo):
-        video = post["midia"]
+    def publicar(self, post, conferir):
+        video, self.api.antes_de_publicar = post["midia"], conferir
         status = {campo: valor for campo, valor in self._status(video).items() if campo in GUARDAR_DO_STATUS}
         corpo = json.dumps({"id": video, "status": status | {"privacyStatus": PUBLICO}}).encode()
         pedido = Pedido("PUT", self.api.endereco_do_status(), corpo, (("Content-Type", envio.JSON_UTF8),))

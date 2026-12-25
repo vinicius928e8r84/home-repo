@@ -37,9 +37,15 @@ def selo(post, pasta):
     return hashlib.sha256(json.dumps(conteudo, ensure_ascii=False).encode()).hexdigest()
 
 
+def _escrito_do_pacote(lido):
+    return {"titulo": texto.composto(lido.dados["titulo"]), "partes": [texto.composto(lido.descricao())]}
+
+
 def _problemas_do_pacote(post):
     try:
-        return pacotes.problemas(pacotes.ler(post["pacote"]))
+        lido = pacotes.ler(post["pacote"])
+        outro = any(post[campo] != valor for campo, valor in _escrito_do_pacote(lido).items())
+        return (["o texto do pacote não é o da fila"] if outro else []) + pacotes.problemas(lido)
     except (ErroDeEnvio, OSError) as erro:
         return [f"o pacote não abriu: {type(erro).__name__}"]
 
@@ -58,11 +64,28 @@ def problemas(post):
     return achados + (_problemas_do_pacote(post) if post.get("pacote") else [])
 
 
+def mostrar_de_novo(post, pasta):
+    post.pop("selo", None)
+    post.pop("midia", None)
+    if post.get("pacote"):
+        lido = pacotes.ler(post["pacote"])
+        soma = _soma_do_video(lido)
+        post["peca"] = soma if post["peca"] == post["soma"] else post["peca"]
+        post.update(_escrito_do_pacote(lido), soma=soma)
+    elif pacotes.sha256(arquivo(post, pasta))[:16] != post["soma"]:
+        raise ValueError("o vídeo guardado na fila mudou, inclua de novo")
+    post["mostrado"] = selo(post, pasta)
+
+
+def _soma_do_video(lido):
+    return pacotes.sha256(lido.arquivo("video"))[:16]
+
+
 def _do_pacote(pedido):
     caminho = Path(pedido["pacote"]).resolve()
     lido = pacotes.ler(caminho)
     escrito = {"titulo": lido.dados["titulo"], "texto": lido.descricao()}
-    return {"pacote": str(caminho)}, pacotes.sha256(lido.arquivo("video"))[:16], {"youtube": escrito}
+    return {"pacote": str(caminho)}, _soma_do_video(lido), {"youtube": escrito}
 
 
 def _conteudo(pedido, pasta):
@@ -98,7 +121,8 @@ def incluir(estado, pedido, pasta, agora):
     for rede, escrito in redes.items():
         post = {"id": f"{numero}-{rede}", "item": numero, "rede": rede, "quando": quando, "estado": "rascunho", "enviados": []}
         post |= {"titulo": texto.composto(escrito.get("titulo", "")), "partes": [texto.composto(escrito["texto"])], **onde}
-        post |= {"origem": pedido["origem"], "criado_em": agora.isoformat(), "peca": pedido.get("peca") or soma}
+        post |= {"origem": pedido["origem"], "criado_em": agora.isoformat(), "peca": pedido.get("peca") or soma, "soma": soma}
+        post["mostrado"] = selo(post, pasta)
         achados = problemas(post)
         if achados:
             raise ValueError(f"{rede}: {', '.join(achados)}")
@@ -147,14 +171,34 @@ def _reprovar(posts, motivo):
     return f"{posts[0]['item']}: não aprovado ({motivo})"
 
 
+def _o_que_mudou(posts, pasta):
+    achados = []
+    for post in posts:
+        try:
+            if selo(post, pasta) == post.get("mostrado"):
+                continue
+            mostrar_de_novo(post, pasta)
+            achados.append(f"{post['rede']}: o conteúdo mudou depois de ir para a fila, mostre o de agora")
+        except (ErroDeEnvio, OSError, ValueError, KeyError) as erro:
+            achados.append(f"{post['rede']}: {erro if type(erro) is ValueError else type(erro).__name__}")
+    return achados
+
+
 def _aprovar(posts, pasta, agora):
+    mudou = _o_que_mudou(posts, pasta)
+    if mudou:
+        for post in posts:
+            fila._gastar_o_pedido(post)
+        novo = fila.nome_do_pedido(posts[0] | {"id": posts[0]["item"]})
+        return _reprovar(posts, f"{', '.join(mudou)}; o novo sim é para {novo}")
     achados = [f"{post['rede']}: {achado}" for post in posts for achado in problemas(post)]
     if achados:
         return _reprovar(posts, ", ".join(achados))
     for post in posts:
         if fila.momento(post["quando"]) < agora:
             post["quando"] = agora.isoformat()
-        post.update(estado="aprovado", aprovado_em=agora.isoformat(), selo=selo(post, pasta))
+        post["mostrado"] = selo(post, pasta)
+        post.update(estado="aprovado", aprovado_em=agora.isoformat(), selo=post["mostrado"])
         post.pop("aviso", None)
         fila._gastar_o_pedido(post)
     return ""

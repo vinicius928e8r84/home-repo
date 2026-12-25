@@ -162,11 +162,12 @@ class Buffer:
                 return None
             depois = lidos["pageInfo"]["endCursor"]
 
-    def publicar(self, post, _arquivo):
+    def publicar(self, post, conferir):
         pedido = {"channelId": self._canal()[1]["id"], "text": post["partes"][0], "schedulingType": "automatic", "mode": "shareNow"}
         pedido |= {"assets": [{"video": {"id": post["midia"]}}]}
         if self.nome in METADADOS:
             pedido["metadata"] = METADADOS[self.nome]
+        conferir()
         feito = self._pedir(CRIAR, input=pedido).get("createPost") or {}
         if feito.get("post"):
             return feito["post"]["id"]

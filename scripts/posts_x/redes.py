@@ -10,11 +10,16 @@ from scripts.posts_x.rede_buffer import Buffer
 from scripts.posts_x.rede_facebook import Facebook
 from scripts.posts_x.rede_youtube import YouTube
 from scripts.video.publicar import uso
+from scripts.video.publicar.envio import LINK
 
 ANTECEDENCIA = timedelta(hours=1)
 DEMORA_NORMAL = timedelta(hours=2)
 NO_AR, FALHOU = "no_ar", "falhou"
 POR_CONFERIR = ("enviando", "duvida", "confirmando")
+
+
+class Fechou(Exception):
+    pass
 
 
 def as_redes():
@@ -33,6 +38,7 @@ class Vez:
     pasta: Path
     agora: datetime
     rede: object
+    relogio: object
     avisos: list = field(default_factory=list)
 
     def com(self, *situacoes):
@@ -54,8 +60,8 @@ class Vez:
 
     def vencer(self):
         for post in self.com("aprovado"):
-            if self.agora - fila.momento(post["quando"]) > ATRASO_MAXIMO_DO_MARCADO:
-                motivo = f"passou 2 h do horário sem sair; {post.get('aviso') or 'a rede está desligada, parada ou sem vaga'}"
+            if venceu(post, self.agora):
+                motivo = f"passou 2 h do horário sem sair; {post.get('aviso') or 'a rede está desligada, parada ou sem vaga, ou a subida demorou'}"
                 self.parar(post, motivo)
 
     def repetido(self, post):
@@ -70,10 +76,21 @@ class Vez:
     def barrado(self, post):
         try:
             if item.selo(post, self.pasta) != post.get("selo"):
-                return "o texto, o horário ou o vídeo não é o que foi aprovado"
+                return "o texto, o horário ou o vídeo não é o que foi aprovado" + self.descartar(post)
             return ", ".join(item.problemas(post)) or self.repetido(post)
         except Exception as erro:
             return f"não consegui conferir antes de publicar: {type(erro).__name__}"
+
+    def descartar(self, post):
+        antiga = post.get("midia")
+        try:
+            item.mostrar_de_novo(post, self.pasta)
+            resto = "; mostre o de agora"
+        except Exception as erro:
+            resto = f"; {erro if type(erro) is ValueError else type(erro).__name__}"
+        if antiga and self.rede.nome == "youtube":
+            resto += f"; antes do novo sim, apague no canal a subida antiga {LINK}{antiga}"
+        return resto
 
     def cabe(self):
         feitas = [datetime.fromisoformat(r["quando"]) for r in self.registro()]
@@ -110,6 +127,21 @@ class Vez:
             motivo = self.barrado(post)
             self.parar(post, motivo) if motivo else self.publicar(post)
 
+    def porta(self, post):
+        abriu = []
+
+        def conferir():
+            if (self.pasta / "PARAR").exists() or not ligada(self.pasta, self.rede.nome):
+                motivo = "a rede foi desligada ou parada logo antes de publicar"
+            elif venceu(post, self.relogio()):
+                motivo = "passou do limite de atraso logo antes de publicar"
+            else:
+                abriu.append(True)
+                return
+            raise Duvida(f"{motivo}, com uma tentativa já feita") if abriu else Fechou(motivo)
+
+        return conferir
+
     def publicar(self, post):
         try:
             numero = self.rede.achar(post)
@@ -122,7 +154,10 @@ class Vez:
         post.update(estado="enviando", tentado_em=self.agora.isoformat())
         self.gravar()
         try:
-            self.aceito(post, numero or self.rede.publicar(post, arquivo_de(post, self.pasta)))
+            self.aceito(post, numero or self.rede.publicar(post, self.porta(post)))
+        except Fechou as erro:
+            self.estado["registro"].remove(anotacao)
+            post.update(estado="aprovado", aviso=str(erro))
         except NaoPublicou as erro:
             self.nao_saiu(post, str(erro))
         except Exception as erro:
@@ -190,13 +225,17 @@ class Vez:
             self.avisos.append(f"{self.rede.nome}: o acesso precisa de atenção ({problema})")
 
 
+def venceu(post, agora):
+    return agora - fila.momento(post["quando"]) > ATRASO_MAXIMO_DO_MARCADO
+
+
 def arquivo_de(post, pasta):
     return Path(post["pacote"]) if post.get("pacote") else item.arquivo(post, pasta)
 
 
 def _na_vez(pasta, relogio, rede, *passos):
     with guarda.tranca(pasta):
-        vez = Vez(fila.ler(pasta), pasta, relogio(), rede)
+        vez = Vez(fila.ler(pasta), pasta, relogio(), rede, relogio)
         feito = None
         if not (pasta / "PARAR").exists():
             for passo in passos:
@@ -228,7 +267,7 @@ def _uma_rede(pasta, relogio, rede):
     if copia:
         midia, falha = _subir(rede, copia, pasta)
         avisos += _na_vez(pasta, relogio, rede, lambda vez: vez.depois_de_subir(copia, midia, falha))[1]
-    return avisos + _na_vez(pasta, relogio, rede, se_ligada(Vez.publicar_o_proximo))[1]
+    return avisos + _na_vez(pasta, relogio, rede, Vez.vencer, se_ligada(Vez.publicar_o_proximo))[1]
 
 
 def _ha_trabalho(pasta, nome):

@@ -13,6 +13,7 @@ SEGREDO = Path.home() / ".config" / "facebook-pagina" / "pagina.json"
 JSON = (("Content-Type", "application/json"),)
 CODIGOS_PASSAGEIROS = (1, 2, 4, 17, 32, 341)
 TENTATIVAS = 3
+VIDEO_PARADO = ("ready", "error", "expired")
 AVISAR_ANTES = timedelta(days=10)
 
 
@@ -93,10 +94,14 @@ class Facebook:
             raise NaoPublicou("o Facebook não confirmou a subida do vídeo")
 
     def achar(self, post):
-        fase = self._status(post["midia"]).get("publishing_phase") or {}
-        return None if fase.get("status", "not_started") == "not_started" else post["midia"]
+        status = self._status(post["midia"])
+        fase = (status.get("publishing_phase") or {}).get("status")
+        if post["estado"] == "duvida" and (not fase or fase == "not_started" and status.get("video_status") not in VIDEO_PARADO):
+            raise Duvida("o Facebook ainda não disse se publicou")
+        return None if fase in (None, "not_started") else post["midia"]
 
-    def publicar(self, post, _arquivo):
+    def publicar(self, post, conferir):
+        conferir()
         feito = self._reels(video_id=post["midia"], upload_phase="finish", video_state="PUBLISHED", description=post["partes"][0])
         if feito.get("success") is not True:
             raise Duvida("o Facebook não confirmou o pedido de publicar")
