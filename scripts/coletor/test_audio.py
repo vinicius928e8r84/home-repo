@@ -280,6 +280,14 @@ class Passageira(Base):
         self.assertEqual(len(self.guardados()), 2)
 
 
+    def test_conversor_quebrado_nao_marca_audio_nenhum(self):
+        with mock.patch.object(audio, "_amostras", side_effect=audio.AudioRuim):
+            with self.assertRaises(RuntimeError):
+                audio.main([str(self.pasta)])
+        self.assertEqual(self.rodar("--audios")[0], 0)
+        self.assertEqual(len(self.guardados()), 2)
+
+
 class NaoPerde(Base):
     def test_audio_que_herda_o_numero_de_outro_no_mesmo_minuto_e_ouvido(self):
         primeiro = f"02/01/2026 10:01 - Dona: {M}a.opus (arquivo anexado)\n"
@@ -337,6 +345,11 @@ class Conversao(unittest.TestCase):
         for nome, som in (("metade", inteiro[: len(inteiro) // 2]), ("lixo", b"isto nao e audio"), ("vazio", b"")):
             with self.subTest(nome), self.assertRaises(audio.AudioRuim):
                 audio._amostras(som)
+
+    def test_mensagem_de_erro_com_codigo_zero_tambem_e_audio_ruim(self):
+        feito = SimpleNamespace(returncode=0, stderr=b"pedaco perdido", stdout=bytes(2))
+        with mock.patch.object(audio.subprocess, "run", return_value=feito), self.assertRaises(audio.AudioRuim):
+            audio._amostras(b"som")
 
     def test_lista_de_arquivos_disfarcada_de_audio_nao_e_seguida(self):
         with self.assertRaises(audio.AudioRuim):
