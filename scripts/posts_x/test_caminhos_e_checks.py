@@ -4,7 +4,7 @@ from datetime import timedelta
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-from scripts.posts_x import api, app, checks, conectar, conferir, conta, escolha, fila, marcar, publicar, revisar, saiu, toque
+from scripts.posts_x import api, app, checks, conectar, conferir, conta, escolha, fila, marcar, publicar, revisar, robo_pc, saiu, toque
 from scripts.posts_x.test_toque import ComToque
 
 LONGO = "my agents found sixteen bugs before lunch and nobody asked them to"
@@ -22,6 +22,8 @@ class DoApp(ComToque):
         remendo.start()
         self.addCleanup(remendo.stop)
         (self.pasta / toque.PROVADO).write_text("texto\nimagem\nthread\n", encoding="utf-8")
+        (self.pasta / robo_pc.SIMULADO).mkdir()
+        (self.pasta / robo_pc.SIMULADO / "postar.py").write_text("", encoding="utf-8")
 
     def dados(self, numero="a"):
         return next(p for p in app.dados(self.pasta)["posts"] if p["id"] == numero)
@@ -76,20 +78,19 @@ class Caminhos(DoApp):
         self.pedir("caminho", id="b", caminho="api", lembrar=True)
         self.assertEqual((app.dados(self.pasta)["caminho_padrao"], self.dados()["caminho"]), ("api", "mao"))
 
-    def test_robo_com_sessao_mas_sem_prova_continua_desligado(self):
-        (self.pasta / toque.PROVADO).unlink()
+    def test_sem_o_robo_do_pc_instalado_fica_desligado(self):
+        (self.pasta / robo_pc.SIMULADO / "postar.py").unlink()
         robo = next(c for c in escolha.lista(self.pasta) if c["id"] == "site")
         self.assertEqual((robo["pronto"], robo["motivo"]), (False, "ainda não ligado"))
         for acao in ("caminho", "agora", "agendar"):
             self.recusa("ainda não ligado", acao, caminho="site", dia="2099-01-01", hora="12:00")
         self.assertIsNone(self.dados()["agenda"])
 
-    def test_robo_so_acende_com_texto_imagem_e_thread_provados(self):
-        casos = {"": False, "texto": False, "texto imagem": False, "texto thread": False, "thread imagem texto": True}
-        for provas, pronto in casos.items():
-            (self.pasta / toque.PROVADO).write_text(provas, encoding="utf-8")
+    def test_robo_do_pc_nao_pede_sessao_nem_prova_da_vps(self):
+        (self.pasta / toque.PROVADO).unlink()
+        with mock.patch.object(toque, "pronto", lambda caminho: False):
             robo = next(c for c in escolha.lista(self.pasta) if c["id"] == "site")
-            self.assertEqual(robo["pronto"], pronto, provas)
+        self.assertEqual((robo["pronto"], robo["agenda"]), (True, False))
 
     def test_padrao_do_dono_nao_muda_o_do_publicador(self):
         self.pedir("caminho", caminho="site", lembrar=True)
@@ -101,21 +102,14 @@ class Caminhos(DoApp):
         self.recusa("não está pronto", "caminho", caminho="pc")
         self.recusa("não está pronto", "agora", caminho="pc")
 
-    def test_robo_sem_sessao_fica_desligado_e_nao_vira_api(self):
-        with mock.patch.object(toque, "pronto", lambda caminho: caminho == "api"):
-            robo = next(c for c in escolha.lista(self.pasta) if c["id"] == "site")
-            self.assertEqual(robo["motivo"], escolha.SEM_SESSAO)
-            self.recusa("não está pronto", "agora", caminho="site")
-
     def test_caminho_parado_mostra_o_motivo(self):
         (self.pasta / "PARADO-site").write_text("captcha", encoding="utf-8")
         self.assertIn("captcha", next(c for c in escolha.lista(self.pasta) if c["id"] == "site")["motivo"])
 
-    def test_agendado_guarda_o_caminho_escolhido(self):
+    def test_hora_marcada_com_o_robo_ainda_nao(self):
         quando = marcar.agora_no_fuso(self.pasta) + timedelta(days=1)
-        resposta = self.pedir("agendar", dia=f"{quando:%Y-%m-%d}", hora="12:00", caminho="site")
-        self.assertIn("pelo robô", resposta["aviso"])
-        self.assertEqual((self.dados()["caminho"], fila.ler(self.pasta)["posts"][0]["toque"]), ("site", "site"))
+        self.recusa("ainda não", "agendar", dia=f"{quando:%Y-%m-%d}", hora="12:00", caminho="site")
+        self.assertEqual(fila.ler(self.pasta)["posts"], [])
 
 
 class ChecksAntes(DoApp):
