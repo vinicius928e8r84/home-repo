@@ -90,6 +90,11 @@ class Revisar(NaMao):
         self.assertEqual(self.pedir("/imagem.png")[1], b"\x89PNG dois")
         self.assertEqual(self.hoje()["estado"], "aprovado")
 
+    def test_mexer_depois_de_aprovar_trava_a_pagina_de_postar(self):
+        self.agir("aprovar", versao=1)
+        self.agir("comentar", versao=1, comentario="troca a primeira frase")
+        self.assertEqual(json.loads(self.pedir("/post.json")[1]), {"segurado": True})
+
     def test_sem_imagem_vai_para_postar_so_com_o_texto(self):
         self.assertEqual(self.agir("salvar", imagem=""), (200, {"n": 2}))
         self.assertEqual(self.agir("aprovar", versao=2), (200, {"na_fila": False}))

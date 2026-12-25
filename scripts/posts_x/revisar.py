@@ -126,12 +126,19 @@ def _ja_recebido(itens, uid):
     return next((item for item in itens if uid and item.get("uid") == uid), None)
 
 
+def _segurar(pasta, post):
+    atual = _na_pagina_de_postar(pasta)
+    if atual and atual.get("revisao") == post["id"]:
+        guarda.trocar(pasta / "na-mao.json", json.dumps(atual | {"segurado": True}, ensure_ascii=False))
+
+
 def _comentar(pasta, post, pedido):
     if _ja_recebido(post["comentarios"], pedido.get("uid")):
         return {}, None
     frase = str(pedido.get("comentario", "")).strip()[:2000]
     if not frase:
         raise Recusa("o comentário está vazio")
+    _segurar(pasta, post)
     nota = {chave: pedido.get(chave) for chave in ("versao", "alvo", "trecho", "x", "y", "uid")}
     post["comentarios"].append(nota | {"comentario": frase, "quando": _agora().isoformat(timespec="seconds")})
     avisar = post["estado"] != "mudando"
@@ -170,6 +177,7 @@ def _salvar(pasta, post, pedido):
     trocas = [nome for nome, mudou in (("texto", frase != base["texto"]), ("imagem", imagem != base["imagem"])) if mudou]
     if not trocas:
         raise Recusa("nada mudou")
+    _segurar(pasta, post)
     n = nova_versao(post, frase, imagem, "você trocou: " + " e ".join(trocas))
     post["versoes"][-1]["uid"] = pedido.get("uid")
     return {"n": n}, f"x-posts: o dono SALVOU {' e '.join(trocas)} na versão {n} de {post['id']} (página de revisar)"
