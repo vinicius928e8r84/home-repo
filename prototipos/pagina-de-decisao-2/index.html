@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR" data-proto="voto" data-rota="voto">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voto: página de decisão</title>
+<link rel="stylesheet" href="comum.css">
+<style>
+body { background: var(--fundo); }
+main { max-width: 640px; margin: 0 auto; padding: 22px 14px 40px; }
+h1 { font-size: 27px; line-height: 1.15; letter-spacing: -.02em; margin: 0 4px 6px; text-wrap: balance; }
+h1 + p { margin: 0 4px 16px; color: var(--cinza); }
+.opcao { display: flex; gap: 14px; background: #fff; border-radius: 18px; padding: 12px; margin-bottom: 10px; }
+.opcao > a { flex: none; width: 82px; height: 132px; border-radius: 10px; border: 1px solid var(--linha); overflow: hidden; }
+.opcao img { display: block; width: 100%; }
+.opcao div { flex: 1; display: flex; flex-direction: column; }
+.opcao h2 { font-size: 19px; letter-spacing: -.01em; }
+.opcao p { color: var(--cinza); font-size: 16px; line-height: 1.3; }
+.opcao nav { display: flex; gap: 8px; margin-top: auto; }
+.opcao nav > * { flex: 1; min-height: 48px; padding: 0 6px; font-size: 16px; display: grid; place-items: center; text-decoration: none; color: inherit; border-radius: 12px; }
+.opcao nav .forte { color: #fff; }
+.votada { box-shadow: 0 0 0 3px var(--certo); }
+#nenhum { width: 100%; background: none; }
+#depois { background: #e3f0e9; color: #0f5536; border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; }
+#depois.guardado { background: #fbeedd; color: #7a4100; }
+#depois[hidden] { display: none; }
+#depois > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#depois > div button { padding: 10px 0; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+#depois form { display: flex; gap: 8px; margin-top: 8px; }
+#depois textarea { flex: 1; min-width: 0; height: 50px; font: inherit; color: var(--tinta); padding: 12px; border: 1px solid #b7c9be; border-radius: 12px; background: #fff; resize: none; }
+</style>
+<main id="voto" data-voto-itens='["Voto registrado"]'>
+  <h1>Qual pede menos da sua atenção?</h1>
+  <p>Cinco decisões de exemplo. Nada é publicado.</p>
+  <section id="depois" role="status" hidden>
+    <div><b data-voto-resumo></b><button data-voto="desfazer">Desfazer</button></div>
+    <form><textarea placeholder="Quer dizer por quê?" aria-label="Recado"></textarea><button class="forte">Enviar</button></form>
+  </section>
+  <div id="opcoes"></div>
+  <button id="nenhum" class="fraco" data-voto-opcao="Nenhum">Nenhum destes</button>
+</main>
+<script>const ITENS = [{ id: 'voto' }];</script>
+<script src="comum.js"></script>
+<script>
+const OPCOES = [
+  ['A', 'Uma por vez', 'Você responde e a próxima aparece.'],
+  ['B', 'Tudo numa tela', 'Só três esperam você. O resto segue sozinho.'],
+  ['C', 'Conversa', 'O chief pergunta. Você toca ou dita.'],
+];
+$('#opcoes').innerHTML = OPCOES.map(([l, nome, ideia]) => `<article class="opcao" data-letra="${l}"><a href="${l.toLowerCase()}.html" aria-label="Abrir o ${l}"><img src="${l.toLowerCase()}.jpg" alt=""></a><div><h2>${l}. ${nome}</h2><p>${ideia}</p><nav><a class="fraco" href="${l.toLowerCase()}.html">Testar</a><button class="forte" data-voto-opcao="${l}">Votar no ${l}</button></nav></div></article>`).join('');
+let enviado = '';
+let trava = 0;
+function desenhar() {
+  const r = Fila.dados.respostas.voto;
+  $('#depois').hidden = !r;
+  $('[data-voto-resumo]').textContent = r ? `Voto registrado: ${r.valor}, ${enviado}${situacao(ITENS[0]).texto}` : '';
+  $('#depois').className = r ? situacao(ITENS[0]).fase : '';
+  document.querySelectorAll('.opcao').forEach((o) => o.classList.toggle('votada', r?.valor === o.dataset.letra));
+}
+document.addEventListener('click', (e) => {
+  const v = e.target.dataset.votoOpcao;
+  if (Date.now() < trava) return;
+  if (v || e.target.dataset.voto) trava = Date.now() + 600;
+  if (v) { enviado = ''; Fila.responder('voto', v, v); scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (e.target.dataset.voto === 'desfazer') Fila.desfazer('voto');
+});
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const campo = $('form textarea');
+  const texto = campo.value.trim();
+  if (!texto) return campo.focus();
+  enviado = 'com recado, ';
+  campo.value = '';
+  campo.placeholder = 'Mais alguma coisa?';
+  Fila.responder('voto', Fila.dados.respostas.voto.valor, '', texto);
+});
+Fila.ouvintes.push(desenhar);
+Fila.abrir();
+desenhar();
+</script>
+</html>
