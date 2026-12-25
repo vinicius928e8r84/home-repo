@@ -1,0 +1,134 @@
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts import agy_contas, pessoal
+from scripts.video import cli
+from scripts.video.escrita import neon, revisor
+
+AGY_DE_MENTIRA = """#!{python}
+import json, os, sys
+from pathlib import Path
+aqui = Path(__file__).parent
+with open(aqui / "visto.jsonl", "a", encoding="utf-8") as arquivo:
+    arquivo.write(json.dumps({{"argv": sys.argv[1:], "pasta": os.listdir("."), "casa": os.environ["HOME"]}}) + "\\n")
+pedido = sys.argv[sys.argv.index("-p") + 1]
+texto = (aqui / "resposta.json").read_text(encoding="utf-8")
+if texto.startswith("{{"):
+    dados = json.loads(texto)
+    corpo = json.loads(dados["response"])
+    corpo["respostas"] = [r for r in corpo["respostas"] if "| `" + r["pergunta"] + "` |" in pedido]
+    texto = json.dumps({{**dados, "response": json.dumps(corpo)}})
+sys.stdout.write(texto)
+"""
+POST = "I baked a loaf and it came out flat.\n\nYou should wait ten minutes."
+FRASE = "You should wait ten minutes."
+
+
+def respostas(**trocas):
+    base = {p: {"pergunta": p, "resposta": "sim", "frase": FRASE, "porque": "está lá", "melhor": ""} for lado in revisor.LADOS for p in revisor.perguntas(lado)}
+    for nome, muda in trocas.items():
+        base[nome.replace("_", "-")].update(muda)
+    return list(base.values())
+
+
+class RevisorNeon(unittest.TestCase):
+    def setUp(self):
+        self.casa = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.casa / "bin").mkdir()
+        programa = self.casa / "bin" / "agy"
+        programa.write_text(AGY_DE_MENTIRA.format(python=sys.executable), encoding="utf-8")
+        programa.chmod(0o755)
+        ambiente = {k: v for k, v in os.environ.items() if k != "CI"}
+        ambiente.update({"AGY_HOME": str(self.casa), pessoal.VARIAVEL: str(self.casa)})
+        self.enterContext(mock.patch.dict(os.environ, ambiente, clear=True))
+        self.post = self.casa / "post.md"
+        self.post.write_text(POST, encoding="utf-8")
+        self.responder(respostas(), [])
+
+    def responder(self, ditas, achados, status="SUCCESS"):
+        corpo = json.dumps({"respostas": ditas, "achados": achados})
+        (self.casa / "bin" / "resposta.json").write_text(json.dumps({"status": status, "response": corpo}), encoding="utf-8")
+
+    def rodar(self, *extras):
+        saida = io.StringIO()
+        with mock.patch("os.nice"), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
+            return cli.main(["revisar-copy", str(self.post), "--tipo", "post", *extras]), saida.getvalue()
+
+    def vistos(self):
+        return [json.loads(linha) for linha in (self.casa / "bin" / "visto.jsonl").read_text(encoding="utf-8").splitlines()]
+
+    def test_os_tres_lados_rodam_no_neon_em_sessoes_novas_e_cada_um_so_ve_o_seu(self):
+        for nome, corpo in (("spec", "Precisa ter: o tempo do forno."), ("falas", "So, you wait, right?")):
+            (self.casa / f"{nome}.md").write_text(corpo, encoding="utf-8")
+        self.rodar("--spec", str(self.casa / "spec.md"), "--falas", str(self.casa / "falas.md"))
+        da_spec, da_copy, da_funcao = (v["argv"][v["argv"].index("-p") + 1] for v in self.vistos())
+        for visto in self.vistos():
+            argv = visto["argv"]
+            self.assertEqual((visto["pasta"], argv[argv.index("--model") + 1]), ([], neon.MODELO))
+            self.assertFalse({"--continue", "-c", "--conversation", "--dangerously-skip-permissions"} & set(argv))
+        self.assertIn("<SPEC>\nPrecisa ter: o tempo do forno.\n</SPEC>", da_spec)
+        self.assertNotIn(revisor.PADROES.read_text(encoding="utf-8"), da_spec)
+        self.assertNotIn("o tempo do forno", da_copy + da_funcao)
+        self.assertIn(revisor.IDENTIDADE.read_text(encoding="utf-8"), da_funcao)
+        self.assertNotIn(revisor.PADROES.read_text(encoding="utf-8"), da_funcao)
+        for parte in (revisor.PADROES.read_text(encoding="utf-8"), "<FALAS_REAIS>\nSo, you wait, right?\n</FALAS_REAIS>", "frente a frente, com uma pessoa?", FRASE):
+            self.assertIn(parte, da_copy)
+
+    def test_sem_spec_o_lado_spec_nao_roda_e_a_falta_aparece(self):
+        codigo, saida = self.rodar()
+        self.assertEqual((codigo, len(self.vistos())), (0, 2))
+        self.assertIn("lado spec: não rodou, falta --spec", saida)
+        self.assertIn("rodou sem as falas reais", saida)
+        self.assertIn(f"{len(revisor.perguntas('copy'))} sim, 0 nao", saida)
+
+    def test_o_nao_e_o_achado_saem_com_a_linha_e_a_regra(self):
+        self.responder(respostas(p_voz={"resposta": "nao"}), [{"regra": "unslop", "frase": FRASE, "porque": "soa a manual", "melhor": ""}])
+        saida = self.rodar()[1]
+        self.assertIn(f"linha 3: [p-voz: não] {FRASE}", saida)
+        self.assertIn(f"linha 3: [unslop] {FRASE}", saida)
+
+    def test_mutante_sim_sem_prova_e_pergunta_pulada_aparecem_como_recusados(self):
+        ditas = [r for r in respostas(p_humano={"frase": "Never said."}) if r["pergunta"] != "p-voz"]
+        self.responder(ditas, [])
+        codigo, saida = self.rodar()
+        self.assertEqual(codigo, 0)
+        self.assertIn("p-humano: “sim” sem uma frase do texto que prove", saida)
+        self.assertIn("p-voz: ficou sem resposta", saida)
+
+    def test_neon_fora_do_ar_ou_sem_cota_sai_com_2_e_nao_troca_de_modelo(self):
+        self.responder([], [], status="ERROR")
+        self.assertEqual(self.rodar()[0], 2)
+        (self.casa / "bin" / "resposta.json").write_text("RESOURCE_EXHAUSTED Resets in 1h2m3s", encoding="utf-8")
+        with mock.patch.object(agy_contas, "registrar"):
+            codigo, saida = self.rodar()
+        self.assertEqual(codigo, 2)
+        self.assertIn("Gemini sem cota", saida)
+        self.assertNotIn("claude", saida)
+
+    def test_no_ci_nao_chama_e_pedido_grande_demais_diz_o_motivo(self):
+        with mock.patch.dict(os.environ, {"CI": "true"}):
+            self.assertIn("não roda no CI", self.rodar()[1])
+        with mock.patch.object(neon, "BYTES_DO_PEDIDO", 10):
+            self.assertIn("revise o texto em partes", self.rodar()[1])
+        self.assertFalse((self.casa / "bin" / "visto.jsonl").exists())
+
+
+class PastaDoRevisor(unittest.TestCase):
+    def test_as_perguntas_tem_nome_unico_e_a_pasta_aponta_para_os_padroes(self):
+        nomes = [*revisor.perguntas("spec"), *revisor.perguntas("copy")]
+        self.assertEqual(revisor.perguntas("copy")[0], "p-voz")
+        self.assertEqual((len(nomes), all(n.startswith("p-") for n in nomes)), (len(set(nomes)), True))
+        ponteiro = (revisor.PERGUNTAS.parent / "padroes-de-copy.md").read_text(encoding="utf-8")
+        self.assertIn("(../padroes-de-copy.md)", ponteiro)
+        self.assertEqual(revisor.LINHA_DA_REGRA.findall(ponteiro), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

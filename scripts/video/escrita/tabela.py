@@ -1,7 +1,7 @@
 from typing import Callable, NamedTuple
 
 from scripts.video import voz_regras as limites
-from scripts.video.escrita import do_dono, medidas, passiva, repetida, vocabulario
+from scripts.video.escrita import diretrizes, do_dono, medidas, passiva, repetida, vocabulario
 
 
 class Regra(NamedTuple):
@@ -80,6 +80,12 @@ REGRAS = (
     Regra("comum", 5, "palavra comum e curta", "a palavra do dia a dia se lê sem tradução (plainlanguage.gov)", palavra_comum),
     Regra("longa", 5, "palavra longa", "palavra longa cansa", palavra_longa, desligada="acusa termo técnico e palavra comum sem ter troca melhor"),
     Regra("leitura", 3, "índice de leitura", "mede frase e palavra juntas: Flesch-Kincaid em inglês; em português, a fórmula refeita para o idioma (Moreno e outros, 2022, arXiv:2203.12135)", leitura, do_texto=True),
+    Regra("paragrafo", 6, "parágrafo de até duas linhas", "um bloco grande de texto cansa antes de ser lido", diretrizes.paragrafo_curto, do_texto=True, desligada_no=("roteiro",), ve_a_linha=True),
+    Regra("pergunta", 7, "sem pergunta, fora duas exceções", "pergunta só serve para conversar (“right?”) ou para abrir um enigma", diretrizes.pergunta, desligada_no=("roteiro",)),
+    Regra("adverbio", 8, "sem advérbio", "o verbo certo ou o número diz mais", diretrizes.adverbio, desligada_no=("roteiro",)),
+    Regra("imagine", 9, "mostre a cena, não mande imaginar", "“imagine” lembra o leitor de que não é real", diretrizes.manda_imaginar),
+    Regra("conversa", 10, "converse com quem lê", "quem lê precisa se achar no texto", diretrizes.conversa, do_texto=True),
+    Regra("sem-ponte", 10, "ponte entre as ideias", "numa conversa, uma ideia puxa a outra", diretrizes.sem_ponte, do_texto=True, desligada_no=("roteiro",)),
     Regra("repetida", 11, "o que já foi explicado não se explica de novo", "quem já entendeu para de prestar atenção", explicada_de_novo, do_texto=True, desligada="metade dos avisos é falsa; quem julga é o revisor de copy"),
     Regra("uma-pessoa", 12, "fale com uma pessoa só", "quem lê está sozinho; “vocês” fala com uma plateia", do_dono.uma_pessoa),
     Regra("detalhe", 13, "sem detalhe de código na fala", "nome de arquivo, linha e função fazem quem não conhece o repo se perder", do_dono.detalhe_de_codigo, desligada_no=("post", "pagina")),

@@ -23,6 +23,29 @@ O índice de leitura em inglês é o Flesch-Kincaid. Em português é `0,36 × p
 
 `curta` não vale em roteiro porque o dono votou em 17/12 que roteiro não tem teto de palavras; ali o `voz` mede o fôlego dele.
 
+## As 10 diretrizes
+
+O dono mandou as 10 inteiras em 25/12. Cinco já estavam na tabela de cima. As outras moram em `scripts/video/escrita/diretrizes.py`. Todas só avisam.
+
+| Diretriz | Quem confere | Ruim | Bom |
+|---|---|---|---|
+| 1. Os 4 U's | `4us`, desligada; quem lê | | |
+| 2. Frase ativa | `ativa` | | |
+| 3. Frase simples | `simples`, `leitura` | | |
+| 4. Frase curta | `curta`, em post e página | | |
+| 5. Palavra comum | `comum` | | |
+| 6. Parágrafo de até duas linhas | `paragrafo`, em post e página: mais de 160 letras com duas frases ou mais | duas ideias num bloco só | uma linha em branco entre elas |
+| 7. Sem pergunta | `pergunta`. Passam a da conversa ("right?") e a que começa com "why" | "Do you want better bread?" | "Why does cold dough make better bread?" |
+| 8. Sem advérbio | `adverbio`: palavra em "-ly", "very" e "quite"; em português, em "-mente" | "The oven heats quickly." | "The oven heats in 5 minutes." |
+| 9. Mostre, não conte | `imagine` pega só o "imagine"; se há cena, julga quem lê | "Imagine you open the oven." | "You open the oven and the bread is still flat." |
+| 10. Converse com quem lê | `conversa`: texto de 3 frases ou mais sem nenhum "you", ou 12 frases seguidas sem ele. `sem-ponte`, em post e página: duas ideias seguidas que não retomam a anterior; no roteiro, o `voz` já confere | "I baked a loaf. It came out flat. So I waited." | "So you should wait more." |
+
+Onde uma bate com outra fala dele:
+
+- **Pergunta**: desligada no roteiro. O perfil de voz pede pelo menos 10% de perguntas (`perguntas-da-parte`), e o aviso caiu em 20 das 363 falas de um roteiro que ele já tinha revisado.
+- **Advérbio**: desligada no roteiro. "Really" e "actually" são do jeito dele e aparecem em falas aprovadas. `--todas` liga as duas.
+- **Frase curta**: a diretriz 4 aceita pedaço sem verbo. Ele cortou pedaços em série no roteiro e nos posts, então `fragmentos` vence.
+
 ## As regras tiradas das revisões
 
 Saíram em 25/12 das notas do dono em cinco versões de um roteiro e nos posts. Valem as mesmas saídas: avisa, nunca barra. O código mora em `scripts/video/escrita/do_dono.py`. Os exemplos são inventados, com o mesmo defeito do original.
@@ -64,15 +87,29 @@ Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `
 
 ## O revisor
 
-`python -m scripts.video revisar-copy <arquivo> --tipo roteiro|post|pagina [--modelo M] [--persona ARQUIVO]`
+`python -m scripts.video revisar-copy <arquivo> --tipo roteiro|post|pagina [--spec ARQUIVO] [--modelo M] [--persona ARQUIVO]`
 
-Outro modelo revisa em sessão limpa: recebe só [`padroes-de-copy.md`](padroes-de-copy.md), a persona quando ela existe, e o texto. Roda pelo `claude`, na assinatura ligada, sem ferramenta, numa pasta vazia, e tira do ambiente a chave de API paga. O código recusa o achado que cita frase ou regra que não existe. No CI não roda.
+O padrão é o Gemini 4 Neon, em três sessões novas que não se misturam:
 
-`python -m scripts.video comparar-revisores [--modelo M ...] [--vezes N] [--persona ARQUIVO] [--saida ARQUIVO]`
+| Lado | O que julga | O que recebe além do texto |
+|---|---|---|
+| `spec` | entregou o que ele pediu? | a spec, feita do [modelo](revisor/spec-modelo.md) e guardada na pasta privada do roteiro |
+| `copy` | parece ele falando, frente a frente, com uma pessoa? | os [padrões de copy](padroes-de-copy.md), a persona e falas reais dele |
+| `funcao` | cada frase tem um motivo para existir? | a [identidade](revisor/identidade.md), a persona e falas reais dele |
 
-Dá a cada revisor as mesmas 5 cenas deste repositório com 14 erros plantados (`scripts/video/escrita/plantados.json`) e mostra acertos, avisos falsos e tempo. A lista "falso?" é para ler: o texto original também pode ter defeito. O arquivo de `--saida` não leva a explicação do revisor, porque ela pode citar a persona. São 10 chamadas por vez.
+As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a frase que prova. O revisor não vê a conversa de quem escreveu. `--lado` roda um só; sem `--spec`, o lado `spec` não roda e o comando avisa. As falas reais ficam na pasta pessoal, na chave `falas_da_copy`, ou em `--falas`.
 
-A comparação entre opus e fable ainda não tem resultado: no pod de 25/12 o `claude` estava sem login.
+Cada achado sai com a linha e a regra. O código recusa o que cita frase ou regra que não existe, o "sim" sem prova e a pergunta pulada. Só avisa: sai com 0 mesmo com achados, e com 2 quando o modelo não roda ou está sem cota. Não troca de modelo sozinho. No CI não roda.
+
+Com `--modelo claude-...`, roda pelo `claude` na assinatura ligada, sem ferramenta e sem a chave de API paga.
+
+## O banco de textos
+
+`python -m scripts.video comparar-revisores [--modelo M ...] [--banco ARQUIVO] [--vezes N] [--persona ARQUIVO] [--falas ARQUIVO] [--saida ARQUIVO]`
+
+Roda os lados `copy` e `funcao` em textos bons e ruins e conta acertos, alarmes falsos e tempo. O banco público é `scripts/video/escrita/plantados.json`: cenas deste repositório com erros plantados e textos inventados, dois deles sem erro. `--banco` aponta outro, como o privado, com textos que o dono aprovou e recusou. Rode depois de mudar pergunta ou regra e compare com a rodada anterior: o padrão melhorou se os acertos sobem sem os falsos subirem.
+
+A lista "falso?" é para ler: o texto original também pode ter defeito. O arquivo de `--saida` não leva a explicação do revisor, porque ela pode citar a persona.
 
 ## Aviso falso por regra
 

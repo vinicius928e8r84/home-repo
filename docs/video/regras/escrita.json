@@ -86,6 +86,108 @@
    ]
   },
   {
+   "id": "escrita-paragrafo",
+   "frase": "Parágrafo de no máximo duas linhas.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-pergunta",
+   "frase": "Sem pergunta, fora a da conversa e o enigma.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-adverbio",
+   "frase": "Sem advérbio.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-imagine",
+   "frase": "Mostre a cena, sem mandar imaginar.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-conversa",
+   "frase": "Converse com quem lê.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
+   "id": "escrita-sem-ponte",
+   "frase": "Uma ideia puxa a outra: conectivo, ponte ou a mesma palavra.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As 10 diretrizes"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_diretrizes.py::Diretrizes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
+    }
+   ]
+  },
+  {
    "id": "escrita-uma-pessoa",
    "frase": "Fale com uma pessoa só, nunca com um grupo.",
    "data": "2026-12-25",

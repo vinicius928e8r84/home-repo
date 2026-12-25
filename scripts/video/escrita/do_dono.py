@@ -27,7 +27,7 @@ EMAIL = {
     "pt": re.compile(r"\b(?:deix\w+|coloc\w+|d[áê]|bot\w+)\b(?: \w+){0,2} e-?mail\b", re.I),
 }
 COMENTARIO_VAGO = {
-    "en": re.compile(r"\b(?:put(?:ting)?|leav(?:e|ing)|drop(?:ping)?|shar(?:e|ing)|writ(?:e|ing)) (?:it|them|that|this|one|yours)\b(?: \w+)? (?:in|on) the comments?\b|\bcomment (?:below|down below)\b(?=[.!]|$)", re.I),
+    "en": re.compile(r"\b(?:put(?:ting)?|leav(?:e|ing)|drop(?:ping)?|shar(?:e|ing)|writ(?:e|ing)) (?:(?:it|them|yours)(?: \w+)?|that|this|one) (?:in|on) the comments?\b|\bcomment (?:below|down below)\b(?=[.!]|$)", re.I),
     "pt": re.compile(r"\b(?:coloc\w+|deix\w+|bot\w+|escrev\w+)(?: (?:isso|ele|ela|aí|o seu|a sua))? nos comentários\b(?=[.!]|$| agora)|\bcoment[ae] (?:aqui )?embaixo\b(?=[.!]|$)", re.I),
 }
 PARTICIPIO = "broken|written|deleted|changed|fixed|tested|built|made|published|rewritten|removed|put|added"

@@ -125,7 +125,7 @@ class IndiceDeLeitura(unittest.TestCase):
         avisos = [a for a in conferencia.conferir(dificil, "en").avisos if a.regra == "leitura"]
         self.assertEqual(len(avisos), 1)
         self.assertNotIn("leitura", [a.regra for a in conferencia.conferir(dificil[:3], "en").avisos])
-        self.assertEqual(conferencia.conferir([leitura.Frase("x", "You go up and see the cat now.")] * 20, "en").avisos, [])
+        self.assertEqual(conferencia.conferir([leitura.Frase(f"linha {2 * n}", "You go up and see the cat now.") for n in range(20)], "en").avisos, [])
 
 
 class Mutantes(unittest.TestCase):

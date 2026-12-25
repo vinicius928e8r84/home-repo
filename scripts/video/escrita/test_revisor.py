@@ -34,6 +34,10 @@ def item(regra, frase, melhor=""):
     return {"regra": regra, "frase": frase, "porque": "soa a manual", "melhor": melhor}
 
 
+def resposta_de(itens):
+    return json.dumps({"respostas": [], "achados": itens})
+
+
 class ComClaudeDeMentira(unittest.TestCase):
     def setUp(self):
         pasta = self.enterContext(tempfile.TemporaryDirectory())
@@ -47,11 +51,12 @@ class ComClaudeDeMentira(unittest.TestCase):
         self.responder([])
 
     def responder(self, itens, erro=False):
-        resultado = itens if isinstance(itens, str) else json.dumps(itens)
+        resultado = itens if isinstance(itens, str) else resposta_de(itens)
         (self.pasta / "resposta.json").write_text(json.dumps({"is_error": erro, "result": resultado}), encoding="utf-8")
 
     def rodar(self, *argv):
         saida = io.StringIO()
+        argv = (*argv, "--modelo", "claude-opus-5-6") if argv[0] == "revisar-copy" else argv
         with mock.patch("os.nice"), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
             return cli.main(list(argv)), saida.getvalue()
 
@@ -60,11 +65,13 @@ class ComClaudeDeMentira(unittest.TestCase):
 
 
 class SessaoLimpa(ComClaudeDeMentira):
-    def test_recebe_so_os_padroes_e_o_texto_numa_pasta_vazia_e_sem_ferramenta(self):
+    def test_recebe_so_os_padroes_as_perguntas_e_o_texto_numa_pasta_vazia_e_sem_ferramenta(self):
         codigo, saida = self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
         visto = self.vistos()[0]
         self.assertEqual((codigo, visto["pasta"]), (0, []))
-        self.assertEqual(visto["sistema"], revisor.PADROES.read_text(encoding="utf-8"))
+        self.assertEqual(visto["sistema"], revisor.instrucao("copy", revisor.Material("roteiro")))
+        self.assertIn(revisor.PADROES.read_text(encoding="utf-8"), visto["sistema"])
+        self.assertNotIn("## Lado spec", visto["sistema"])
         self.assertEqual(visto["argv"][visto["argv"].index("--tools") + 1], "")
         self.assertTrue({"--safe-mode", "--no-session-persistence"} <= set(visto["argv"]))
         texto = "\n".join(f.texto for f in leitura.ler(CENA, "roteiro"))
@@ -76,7 +83,7 @@ class SessaoLimpa(ComClaudeDeMentira):
         self.assertIsNone(self.vistos()[0]["chave"])
         with mock.patch.object(revisor, "DA_API_PAGA", ()):
             self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
-        self.assertEqual(self.vistos()[1]["chave"], "chave-de-mentira")
+        self.assertEqual(self.vistos()[-1]["chave"], "chave-de-mentira")
 
     def test_no_ci_e_sem_login_sai_com_erro_e_diz_o_motivo(self):
         self.responder("Not logged in", erro=True)
@@ -117,7 +124,7 @@ class Persona(ComClaudeDeMentira):
         self.responder([item("unslop", PERSONA)])
         _codigo, tela = self.rodar("revisar-copy", CENA, "--tipo", "roteiro", "--persona", str(persona))
         self.assertIn("não está no texto", tela)
-        _codigo, tabela_na_tela = self.rodar("comparar-revisores", "--persona", str(persona), "--saida", str(gravado))
+        _codigo, tabela_na_tela = self.rodar("comparar-revisores", "--modelo", "claude-opus-5-6", "--persona", str(persona), "--saida", str(gravado))
         self.assertNotIn("Zuleide", tela + tabela_na_tela + gravado.read_text(encoding="utf-8"))
 
 
@@ -125,25 +132,27 @@ class Resposta(unittest.TestCase):
     TEXTO = "You can test it now.\nThe agent opens one file."
 
     def test_achado_com_frase_do_texto_e_regra_conhecida_vale(self):
-        achados, recusados = revisor.ler_resposta(json.dumps([item("escrita-4us", "The agent opens one file.", "The agent opens only app.py.")]), self.TEXTO)
+        achados, recusados, *_ = revisor.ler_resposta(resposta_de([item("escrita-4us", "The agent opens one file.", "The agent opens only app.py.")]), self.TEXTO)
         self.assertEqual(([a.regra for a in achados], recusados), (["escrita-4us"], []))
 
     def test_mutante_frase_ou_regra_inventada_e_recusada_e_a_troca_com_numero_novo_sai(self):
-        achados, recusados = revisor.ler_resposta(json.dumps([item("escrita-4us", "Never said."), item("inventada", "You can test it now."), item("unslop", "The agent opens one file.", "It opens 16 files.")]), self.TEXTO)
+        achados, recusados, *_ = revisor.ler_resposta(resposta_de([item("escrita-4us", "Never said."), item("inventada", "You can test it now."), item("unslop", "The agent opens one file.", "It opens 16 files.")]), self.TEXTO)
         self.assertEqual(len(recusados), 2)
         self.assertEqual([a.melhor for a in achados], ["sem troca segura: a do revisor inventou 16"])
 
     def test_resposta_fora_do_formato_e_erro(self):
-        for resposta in ("looks good!", '{"regra": "unslop"}', '[{"regra": "unslop"}]'):
+        for resposta in ("looks good!", '{"achados": []}', "[]", resposta_de([{"regra": "unslop"}])):
             with self.subTest(resposta), self.assertRaises(revisor.ErroDoRevisor):
                 revisor.ler_resposta(resposta, self.TEXTO)
 
 
 class Comparacao(ComClaudeDeMentira):
+    MODELOS = ("claude-opus-5-6", "claude-fable-5-2")
+    DOIS = ("--modelo", MODELOS[0], "--modelo", MODELOS[1])
     CASOS = json.loads(comparar.PLANTADOS.read_text(encoding="utf-8"))
 
     def test_todo_erro_plantado_entra_no_texto_e_cita_uma_regra_dos_padroes(self):
-        conhecidas = revisor.regras_dos_padroes()
+        conhecidas = [*revisor.regras_dos_padroes(), *revisor.perguntas("copy"), *revisor.perguntas("funcao")]
         for caso in self.CASOS:
             texto = comparar.plantar(caso)
             for planta in caso["plantas"]:
@@ -160,26 +169,34 @@ class Comparacao(ComClaudeDeMentira):
     def test_os_dois_revisores_leem_as_mesmas_falas_e_a_tabela_sai(self):
         saida_json = self.pasta / "rodadas.json"
         self.responder([item("escrita-4us", "And the agent works in a much better way.")])
-        codigo, saida = self.rodar("comparar-revisores", "--saida", str(saida_json))
+        codigo, saida = self.rodar("comparar-revisores", *self.DOIS, "--saida", str(saida_json))
         self.assertEqual(codigo, 0)
         vistos = self.vistos()
         metade = len(vistos) // 2
         self.assertEqual([v["texto"] for v in vistos[:metade]], [v["texto"] for v in vistos[metade:]])
-        self.assertEqual([v["argv"][2] for v in vistos[::metade]], list(comparar.MODELOS))
-        for modelo in comparar.MODELOS:
-            self.assertIn(f"| {modelo} | 1 de 14 | 0 | 4 |", saida)
+        self.assertEqual([v["argv"][2] for v in vistos[::metade]], list(self.MODELOS))
+        plantados = sum(len(caso["plantas"]) for caso in self.CASOS)
+        for modelo in self.MODELOS:
+            self.assertIn(f"| {modelo} | 1 de {plantados} | 0 | {2 * len(self.CASOS) - 1} |", saida)
         self.assertNotIn("soa a manual", saida_json.read_text(encoding="utf-8"))
+
+    def test_mutante_o_texto_bom_nao_tem_planta_e_todo_achado_nele_e_alarme_falso(self):
+        bons = [c for c in self.CASOS if not c["plantas"]]
+        self.assertGreaterEqual(len(bons), 2)
+        nao = revisor.Resposta("p-voz", "nao", "Any line.", "", "")
+        achado = revisor.Achado("unslop", "Any line.", "", "")
+        self.assertEqual(comparar.corrigir([], revisor.Revisao([achado], [], 1.0, (nao,))).falsos, ["[unslop] Any line."])
 
     def test_a_rodada_que_falha_nao_leva_as_prontas(self):
         gravado = self.pasta / "rodadas.json"
-        with mock.patch.dict(os.environ, {"FALHA_NA": "4"}):
-            codigo, saida = self.rodar("comparar-revisores", "--saida", str(gravado))
-        self.assertEqual((codigo, len(self.vistos())), (2, 4))
+        with mock.patch.dict(os.environ, {"FALHA_NA": "7"}):
+            codigo, saida = self.rodar("comparar-revisores", *self.DOIS, "--saida", str(gravado))
+        self.assertEqual((codigo, len(self.vistos())), (2, 7))
         self.assertEqual(len(json.loads(gravado.read_text(encoding="utf-8"))), 3)
-        self.assertIn(f"| {comparar.MODELOS[0]} |", saida)
+        self.assertIn(f"| {self.MODELOS[0]} |", saida)
 
     def test_a_pasta_que_nao_existe_para_antes_da_primeira_chamada(self):
-        codigo, saida = self.rodar("comparar-revisores", "--saida", str(self.pasta / "nao" / "rodadas.json"))
+        codigo, saida = self.rodar("comparar-revisores", *self.DOIS, "--saida", str(self.pasta / "nao" / "rodadas.json"))
         self.assertEqual(codigo, 2)
         self.assertIn("a pasta", saida)
         self.assertFalse((self.pasta / "visto.jsonl").exists())

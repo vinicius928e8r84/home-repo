@@ -164,6 +164,7 @@
  "scripts.video.conferir.test_uso": 1.91,
  "scripts.video.conferir.test_varredura_pedacos": 0.36,
  "scripts.video.conferir.test_visual_da_mencao": 0.91,
+ "scripts.video.escrita.test_diretrizes": 0.1,
  "scripts.video.escrita.test_do_dono": 0.2,
  "scripts.video.escrita.test_escrita": 0.3,
  "scripts.video.escrita.test_quatro_us": 0.17,

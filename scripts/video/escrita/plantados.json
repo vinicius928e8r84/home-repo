@@ -96,5 +96,59 @@
     "junta": true
    }
   ]
+ },
+ {
+  "nome": "pão, bom",
+  "tipo": "post",
+  "texto": "I burned 6 loaves before I found out my oven lies\n\nThe dial said 200, but a cheap thermometer said 240\n\nSo check yours before you blame the dough",
+  "plantas": []
+ },
+ {
+  "nome": "pão falado, bom",
+  "texto": "So your bread comes out flat, and you think it's the flour. But it's your oven, because the dial says 200 and it's really at 160. That's why you put a thermometer in there first, and then you touch the recipe.",
+  "plantas": []
+ },
+ {
+  "nome": "pão, ruim",
+  "tipo": "post",
+  "texto": "Do you guys want better bread?\n\nThe thermometer. The dough. The flour.\n\nImagine a perfect loaf every day",
+  "plantas": [
+   {
+    "regra": "p-uma-pessoa",
+    "erro": "Do you guys want better bread?"
+   },
+   {
+    "regra": "escrita-fragmentos",
+    "erro": "The thermometer. The dough. The flour."
+   },
+   {
+    "regra": "escrita-imagine",
+    "erro": "Imagine a perfect loaf every day"
+   }
+  ]
+ },
+ {
+  "nome": "convite, ruim",
+  "texto": "So now your oven is at the right heat, and your bread is going to rise. It's worth putting it in the comments right now while you remember it. And you can use a probe, or a dial, or a laser, which is the one I use here.",
+  "plantas": [
+   {
+    "regra": "p-convite",
+    "erro": "It's worth putting it in the comments right now while you remember it."
+   },
+   {
+    "regra": "p-ferramenta",
+    "erro": "And you can use a probe, or a dial, or a laser, which is the one I use here."
+   }
+  ]
+ },
+ {
+  "nome": "pão, seco demais",
+  "texto": "Flat bread means a cold oven. The dial says 200. The real heat is 160. Buy a thermometer. Fix the heat first. Then fix the recipe.",
+  "plantas": [
+   {
+    "regra": "p-seco",
+    "erro": "Flat bread means a cold oven. The dial says 200. The real heat is 160. Buy a thermometer. Fix the heat first. Then fix the recipe."
+   }
+  ]
  }
 ]

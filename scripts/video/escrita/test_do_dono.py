@@ -19,7 +19,7 @@ CASOS = {
     "ao-vivo": ("roteiro", ("Let's build an oven right now.", "Vamos criar um forno agora."), ("This oven bakes any bread.", "Let's build on that idea.")),
     "relembrar": ("roteiro", ("Remember the recipe, where you mix, rest, shape, proof and bake?",), ("Remember the recipe?", "And remember, bread needs time, so a rushed loaf comes out flat.")),
     "email": ("roteiro", ("Leave your email on the page to get the recipe.", "Deixa o seu email na página."), ("The link for the recipe is in the description.",)),
-    "comentario": ("post", ("So it's worth putting it in the comments right now.", "Comment below."), ("Tell me in the comments which bread you keep burning.",)),
+    "comentario": ("post", ("So it's worth putting it in the comments right now.", "Comment below."), ("Tell me in the comments which bread you keep burning.", "Write that mistake in the comments, in one line.")),
     "quem-fez": ("post", ("My oven got broken 16 ways on purpose", "I had 16 loaves put in my oven on purpose"), ("I had my friends put 16 loaves in my oven on purpose", "I put 16 loaves in my oven", "The bread was burned.")),
     "pergunta-seca": ("post", ("The other 10 ovens in my kitchen? None took bread",), ("Can you trust the oven? No, and I learned it late.", "The other 10 ovens in my kitchen don't take bread")),
     "fragmentos": ("post", ("The lamp goes into the wall. No plug. No socket.",), ("The lamp goes into the wall, with no plug and no socket.", "That's bread. Sounds good, right?")),
@@ -65,7 +65,7 @@ class RegrasDasRevisoes(unittest.TestCase):
 
     def test_bloco_ignora_frase_que_nao_diz_a_linha(self):
         frases = [leitura.Frase(f"c1-p{n}", "I baked a loaf") for n in range(4)]
-        self.assertEqual(conferencia.conferir(frases, "en", tabela.do_tipo("post")).avisos, [])
+        self.assertEqual([a for a in conferencia.conferir(frases, "en", tabela.do_tipo("post")).avisos if a.regra == "bloco"], [])
 
 
 class SoAFala(unittest.TestCase):
@@ -90,13 +90,13 @@ Abra `oven-queue.js`.
 
 **Ponte**
 
-- Let's open it.  
+- Let's open your oven.  
   *Vamos abrir.*
 """
 
     def test_so_a_fala_em_ingles_e_lida_na_linha_certa(self):
         frases = leitura.do_texto(self.ROTEIRO, tipo="roteiro")
-        self.assertEqual([(f.onde, f.texto) for f in frases], [("linha 11", "The oven has one job, and that's baking."), ("linha 13", "It bakes one thing: bread."), ("linha 22", "Let's open it.")])
+        self.assertEqual([(f.onde, f.texto) for f in frases], [("linha 11", "The oven has one job, and that's baking."), ("linha 13", "It bakes one thing: bread."), ("linha 22", "Let's open your oven.")])
         self.assertEqual(avisos(self.ROTEIRO, "roteiro"), ["dois-pontos"])
 
     def test_mutante_sem_o_filtro_a_tela_e_a_traducao_acusam(self):

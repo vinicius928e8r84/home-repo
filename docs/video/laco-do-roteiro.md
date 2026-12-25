@@ -20,4 +20,4 @@ Quem leva o rascunho de N acusações a 0 é o redator de IA: ele reescreve só 
 
 O dono revisa o roteiro escrito na página [`revisar-roteiro`](revisar-roteiro.md): anota o trecho, aprova a cena, e as notas voltam ao escritor num arquivo.
 
-Quem escreve lê antes os [`padrões de copy`](padroes-de-copy.md). Quem revisa é outro modelo, com `revisar-copy`.
+Quem escreve lê antes os [`padrões de copy`](padroes-de-copy.md). Quem revisa é o Neon em sessão nova, com `revisar-copy --spec`; ele não vê a conversa de quem escreveu.
