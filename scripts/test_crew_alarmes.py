@@ -119,6 +119,13 @@ class ParadoSemRelatorio(CrewCase):
                 self.watch()
         self.assertEqual(len([e for e in self.events() if e["kind"] == "stalled"]), 1)
 
+    def test_falha_ao_ler_as_prs_de_um_repo_nao_vale_para_outro(self):
+        prs = self.crew.module("crew_prs").arquivo()
+        os.makedirs(os.path.dirname(prs), exist_ok=True)
+        self.crew.write_text(prs, json.dumps(dict(prs={}, erros={"Outro": "sem rede"})))
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            self.assertEqual(len(self.avisos()[1]), 1)
+
     def test_quem_espera_resposta_ou_tem_pr_nao_avisa(self):
         meta = self.add_worker(state="idle", turns=3, at=utc_minutes_ago(31))
         with mock.patch.object(self.crew, "has_own_commit", return_value=False):
