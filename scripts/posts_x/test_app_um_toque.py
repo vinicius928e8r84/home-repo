@@ -97,6 +97,26 @@ class UmToque(Base):
         with self.assertRaises(revisar.Recusa):
             self.tocar("agendar", **self.quando(self.hora))
 
+    def ficha(self):
+        return app.dados(self.pasta)["posts"][0]["agenda"]
+
+    def test_tela_sabe_se_o_marcado_sai_sozinho(self):
+        app.agir(self.pasta, "agendar", {"id": "a", "versao": 1} | self.quando(self.hora))
+        self.assertFalse(self.ficha()["sai_sozinho"])
+        self.tocar("agendar", **self.quando(self.hora))
+        self.assertTrue(self.ficha()["sai_sozinho"])
+        (self.pasta / "PARAR").touch()
+        self.assertFalse(self.ficha()["sai_sozinho"])
+
+    def test_thread_pela_metade_manda_so_o_que_falta(self):
+        self.x.falhas["post"] = [None, (403, "no")]
+        resposta, _aviso = self.tocar("agora")
+        self.assertIn("PELA METADE", resposta["aviso"])
+        self.assertEqual((self.ficha()["no_ar"], self.ficha()["estado"]), (1, "parado"))
+        resposta, _aviso = self.tocar("agora")
+        self.assertTrue(resposta["publicado"])
+        self.assertEqual([p["text"] for p in self.enviados()], ["first part", "second part", "second part"])
+
     def test_sem_o_que_ele_viu_nada_e_solto(self):
         app.agir(self.pasta, "agendar", {"id": "a", "versao": 1} | self.quando(self.hora))
         self.rodar()

@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from scripts.coletor import x_entrada
-from scripts.posts_x import conectar, dono, fila, gasto, mao, marcar, revisar, toque
+from scripts.posts_x import conectar, dono, fila, gasto, mao, marcar, publicar, revisar, toque
 
 PORTA = 4490
 MAO_NA_REDE = 8490
@@ -32,6 +32,17 @@ def _anterior(post):
     return {"versao": versao["n"], "partes": _partes(versao)}
 
 
+def _agenda(pasta, estado, numero):
+    ficha = marcar.agenda_de(estado, numero)
+    if not ficha:
+        return ficha
+    item = marcar.da_revisao(estado, numero)
+    caminho = publicar.caminho_de(estado, item)
+    solto = item.get("toque") == caminho or (pasta / f"LIGADO-{caminho}").exists()
+    travado = (pasta / "PARAR").exists() or (pasta / f"PARADO-{caminho}").exists() or bool(fila.com(estado, "duvida"))
+    return ficha | {"sai_sozinho": ficha["estado"] == "marcado" and solto and not travado and toque.relogio_ligado()}
+
+
 def _post(pasta, estado, post):
     versao = post["versoes"][-1]
     opcoes = post.get("opcoes") or {}
@@ -44,7 +55,7 @@ def _post(pasta, estado, post):
     campos["selo"] = marcar.selo_da_tela(pasta, versao)
     campos["a_mao_aberto"] = post["id"] in marcar.abertos_a_mao(pasta)
     campos["custo_usd"] = round(sum(gasto.de_uma_parte(p["texto"], bool(p["imagem"])) for p in marcar.partes_de(versao)), 3)
-    return campos | {"opcoes": {"textos": textos, "imagens": imagens}, "agenda": marcar.agenda_de(estado, post["id"])}
+    return campos | {"opcoes": {"textos": textos, "imagens": imagens}, "agenda": _agenda(pasta, estado, post["id"])}
 
 
 def _link_a_mao(pasta, estado, post, a_mao):
