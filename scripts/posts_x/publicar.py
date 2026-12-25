@@ -3,10 +3,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import api, fila, gasto, saiu, texto
+from scripts.posts_x import api, fila, gasto, revisar, saiu, texto
 from scripts.posts_x.caminho import Duvida, NaoPublicou, link
 
 ESPACO = timedelta(minutes=30)
+ATRASO_MAXIMO_DO_MARCADO = timedelta(hours=2)
 POSTS_POR_DIA = 7
 ESPERA_PARA_CONFIAR_NA_AUSENCIA = timedelta(minutes=10)
 FOLGA_DO_RELOGIO = timedelta(minutes=5)
@@ -23,7 +24,7 @@ def _no_ar(post, numero):
 
 
 def _parou(post, situacao, motivo):
-    post["estado"] = situacao
+    post["estado"], post["aviso"] = situacao, motivo
     saidas, total = len(post.get("enviados", [])), len(post["partes"])
     depois = "Não sei se saiu: a fila inteira espera o retomar." if situacao == "duvida" else "Não repito sozinho."
     return f"post {post['id']} parado ({motivo}): {saidas} de {total} no ar. {depois}"
@@ -58,9 +59,11 @@ class Rodada:
     def vencer(self):
         avisos = []
         for post in fila.com(self.estado, "aprovado"):
-            if self.agora - fila.momento(post["quando"]) > fila.VALIDADE:
-                post["estado"] = "rascunho"
-                avisos.append(f"post {post['id']} passou 24 h do horário sem sair: precisa de um novo sim ({fila.nome_do_pedido(post)})")
+            limite = ATRASO_MAXIMO_DO_MARCADO if post.get("revisao") else fila.VALIDADE
+            if self.agora - fila.momento(post["quando"]) > limite:
+                horas = int(limite.total_seconds() // 3600)
+                post["estado"], post["aviso"] = "rascunho", f"passou {horas} h do horário sem sair"
+                avisos.append(f"post {post['id']} passou {horas} h do horário sem sair: precisa de um novo sim ({fila.nome_do_pedido(post)})")
         return avisos
 
     def escolher(self):
@@ -86,29 +89,33 @@ class Rodada:
             return f"não consegui ler o {saiu.ARQUIVO}: {type(erro).__name__}"
         return ""
 
-    def barrado(self, post, anexo):
+    def barrado(self, post):
         if post.get("origem") not in fila.ORIGENS:
             return "sem a origem do rascunho"
-        if fila.selo(post["partes"], anexo, post["origem"]) != post.get("selo"):
+        if fila.selo_do_post(post, post["partes"], self.pasta) != post.get("selo"):
             return "o texto ou o anexo não é o que foi aprovado"
+        if post.get("revisao") and not revisar.ainda_aprovado(self.pasta, post["revisao"], post["versao"]):
+            return "o post mudou ou ganhou comentário depois do seu sim"
         if any(texto.problemas(parte) for parte in post["partes"]):
             return "o texto não passa na conferência"
         if any(map(texto.tem_link, post["partes"])) and post.get("link_liberado") != post["selo"]:
             return "tem link e falta o seu sim para o link"
         falta = post["partes"][len(post["enviados"]) :]
         repetido = self.repetido(post, {texto.igual(parte) for parte in falta})
-        return repetido or self.sem_dinheiro(post, anexo)
+        return repetido or self.sem_dinheiro(post)
 
     def sobra(self):
         return gasto.resta(self.estado, self.pasta.parent, self.agora)
 
-    def custo_do_envio(self, post, anexo):
-        falta = post["partes"][len(post["enviados"]) :]
-        junto = gasto.USD_POR_ANEXO if anexo is not None and not post["enviados"] else 0
-        return junto + sum(gasto.de_uma_parte(parte, False) for parte in falta)
+    def custo_do_envio(self, post):
+        custo = 0
+        for indice in range(len(post["enviados"]), len(post["partes"])):
+            junto = fila.anexo_da_parte(post, self.pasta, indice) is not None
+            custo += gasto.de_uma_parte(post["partes"][indice], junto)
+        return custo
 
-    def sem_dinheiro(self, post, anexo):
-        custo = gasto.USD_DA_LEITURA + self.custo_do_envio(post, anexo)
+    def sem_dinheiro(self, post):
+        custo = gasto.USD_DA_LEITURA + self.custo_do_envio(post)
         try:
             sobra = self.sobra()
         except ValueError:
@@ -128,7 +135,7 @@ class Rodada:
             gasto.cobrar_leitura(self.estado, self.agora, lidos)
             if numero or not pagina:
                 return numero
-            if self.sobra() < gasto.USD_DA_LEITURA + self.custo_do_envio(post, post.get("anexo")):
+            if self.sobra() < gasto.USD_DA_LEITURA + self.custo_do_envio(post):
                 raise Duvida("sem teto para ler o resto da conta")
         raise Duvida("a conta tem páginas demais")
 
@@ -150,12 +157,12 @@ class Rodada:
             return f"post {post['id']} já estava na conta, não enviei: {link(numero)}"
         return _parou(post, "parado", "essa parte já estava na conta")
 
-    def mandar(self, post, caminho, anexo):
+    def mandar(self, post, caminho):
         post["estado"] = "enviando"
         for indice in range(len(post["enviados"]), len(post["partes"])):
             if (self.pasta / "PARAR").exists():
                 return _parou(post, "parado", "botão de parar")
-            parte, junto = post["partes"][indice], anexo if indice == 0 else None
+            parte, junto = post["partes"][indice], fila.anexo_da_parte(post, self.pasta, indice)
             anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
             gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None))
             self.gravar()
@@ -186,12 +193,11 @@ class Rodada:
         post = self.escolher()
         if not post:
             return ""
-        anexo = fila.anexo_de(post, self.pasta)
-        motivo = self.barrado(post, anexo)
+        motivo = self.barrado(post)
         if motivo:
-            mudou = "não é o que foi aprovado" in motivo and not post["enviados"]
+            mudou = ("não é o que foi aprovado" in motivo or "depois do seu sim" in motivo) and not post["enviados"]
             return _parou(post, "rascunho" if mudou else "parado", motivo)
-        return self.ja_na_conta(post) or self.mandar(post, self.caminhos[caminho_de(self.estado, post)], anexo)
+        return self.ja_na_conta(post) or self.mandar(post, self.caminhos[caminho_de(self.estado, post)])
 
     def tirar_a_duvida(self, post, ja_saiu):
         abertas = [r for r in self.estado["registro"] if r["post"] == post["id"] and r["situacao"] in ("tentando", "duvida")]

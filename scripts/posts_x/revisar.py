@@ -115,6 +115,11 @@ def _achar(dados, numero):
     raise Recusa("não achei este post")
 
 
+def ainda_aprovado(pasta, numero, versao):
+    post = next((p for p in ler(pasta)["posts"] if p["id"] == numero), None)
+    return bool(post) and post["estado"] == "aprovado" and post["versoes"][-1]["n"] == versao
+
+
 def nova_versao(post, frase, imagem, mudou):
     n = post["versoes"][-1]["n"] + 1 if post["versoes"] else 1
     post["versoes"].append({"n": n, "texto": frase, "imagem": imagem, "mudou": mudou})

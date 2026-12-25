@@ -1,0 +1,172 @@
+import argparse
+import re
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from scripts.coletor import x_entrada
+from scripts.posts_x import conectar, fila, mao, marcar, revisar
+
+PORTA = 4490
+NOME_DE_ARQUIVO = re.compile(r"[\w-]+(?:\.[\w-]+)+")
+TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+TIPOS |= {".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml"}
+
+
+def _url(nome):
+    return nome and f"img/{nome}"
+
+
+def _partes(versao):
+    return [{"texto": p["texto"], "imagem": _url(p["imagem"])} for p in (versao, versao.get("resposta")) if p]
+
+
+def _anterior(post):
+    if len(post["versoes"]) < 2:
+        return None
+    versao = post["versoes"][-2]
+    return {"versao": versao["n"], "partes": _partes(versao)}
+
+
+def _post(estado, post):
+    versao = post["versoes"][-1]
+    opcoes = post.get("opcoes") or {}
+    textos = [{"texto": o["text"], "texto2": o.get("text2"), "sentido": o["sentido"]} for o in opcoes.get("textos", [])]
+    legendas = opcoes.get("legendas", {})
+    imagens = [{"nome": n, "url": _url(n), "legenda": legendas.get(n, "")} for n in opcoes.get("imagens", [])]
+    campos = {chave: post.get(chave, "") for chave in ("id", "titulo", "estado", "marca", "recado")}
+    campos |= {"versao": versao["n"], "mudou": versao.get("mudou", ""), "partes": _partes(versao), "comentarios": post["comentarios"]}
+    campos["anterior"] = _anterior(post)
+    return campos | {"opcoes": {"textos": textos, "imagens": imagens}, "agenda": marcar.agenda_de(estado, post["id"])}
+
+
+def dados(pasta):
+    estado = fila.ler(pasta)
+    automatico = {"ligado": (pasta / "LIGADO-api").exists(), "parado": (pasta / "PARAR").exists()}
+    automatico["conectado"] = conectar.conectado()
+    posts = [_post(estado, post) for post in revisar.mostrar(pasta)["posts"]]
+    return {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts}
+
+
+def _mudar(acao, pasta, pedido):
+    if acao == "editar":
+        versao = pedido.get("versao")
+        base = revisar._achar(revisar.ler(pasta), pedido.get("id"))["versoes"][-1]
+        if versao != base["n"]:
+            raise revisar.Recusa("chegou uma versão nova. Recarregue a página")
+    try:
+        marcar.tirar(pasta, pedido.get("id"))
+    except revisar.Recusa:
+        if acao == "editar":
+            raise
+    return revisar.agir(pasta, {"editar": "salvar"}.get(acao, acao), pedido)
+
+
+def agir(pasta, acao, pedido):
+    if acao in ("comentar", "editar"):
+        return _mudar(acao, pasta, pedido)
+    if acao == "aprovar":
+        return revisar.agir(pasta, acao, pedido)
+    if acao == "tirar":
+        marcar.tirar(pasta, pedido.get("id"))
+        return {}, f"x-posts: o dono TIROU DA AGENDA {pedido.get('id')}"
+    if acao == "terminei":
+        return {}, "x-posts: o dono tocou em TERMINEI no app"
+    acoes = {"agendar": marcar.agendar, "agora": marcar.agora, "parar": marcar.parar, "soltar": marcar.soltar}
+    if acao not in acoes:
+        raise revisar.Recusa("não existe")
+    return acoes[acao](pasta, pedido)
+
+
+class Pedido(mao.Pedido):
+    def _html(self, codigo, corpo):
+        self.send_response(codigo)
+        for nome, valor in x_entrada.CABECALHOS.items():
+            self.send_header(nome, valor)
+        if codigo == 303:
+            self.send_header("Location", corpo)
+            corpo = ""
+        self.end_headers()
+        self.wfile.write(x_entrada.MOLDE.format(corpo=corpo).encode())
+
+    def _estatico(self, nome):
+        arquivo = self.server.telas / nome
+        if not NOME_DE_ARQUIVO.fullmatch(nome) or arquivo.suffix not in TIPOS or not arquivo.is_file():
+            return self._json(404, {"erro": "não existe"})
+        corpo = arquivo.read_bytes()
+        if arquivo.suffix == ".html":
+            corpo = revisar.com_barra(self.server.pasta, corpo)
+        return self._responder(200, TIPOS[arquivo.suffix], corpo)
+
+    def _imagem_do_app(self, nome):
+        imagem = self.server.pasta / "revisar/img" / nome
+        if not revisar.NOME.fullmatch(nome) or not imagem.is_file():
+            return self._json(404, {"erro": "não existe"})
+        return self._responder(200, "image/png", imagem.read_bytes())
+
+    def do_GET(self):
+        partes = urlsplit(self.path)
+        caminho = partes.path
+        if caminho == "/conectar":
+            return self._html(*self.server.conexao.pagina())
+        if caminho == "/conectar/volta":
+            campos = {nome: valores[0] for nome, valores in parse_qs(partes.query).items()}
+            return self._html(*self.server.conexao.voltar(campos))
+        if caminho in ("/", "/app"):
+            self.send_response(302)
+            self.send_header("Location", "app/")
+            self.end_headers()
+            return None
+        if caminho == "/app/dados.json":
+            return self._json(200, dados(self.server.pasta))
+        if caminho.startswith("/app/img/"):
+            return self._imagem_do_app(caminho.removeprefix("/app/img/"))
+        if caminho.startswith("/app/"):
+            return self._estatico(caminho.removeprefix("/app/") or "index.html")
+        return self._json(404, {"erro": "não existe"})
+
+    def do_POST(self):
+        if self.path == "/conectar":
+            return self._html(*self.server.conexao.comecar())
+        acao = self.path.removeprefix("/app/")
+        if acao == self.path or self.headers.get(mao.CABECALHO) != "1":
+            return self._json(403, {"erro": "pedido recusado"})
+        return self._app(acao)
+
+    def _app(self, acao):
+        pedido = {}
+        try:
+            tamanho = int(self.headers.get("Content-Length", 0))
+            if not 0 < tamanho <= revisar.MAIOR_PEDIDO:
+                raise revisar.Recusa("pedido grande demais")
+            pedido = mao.json.loads(self.rfile.read(tamanho))
+            if not isinstance(pedido, dict):
+                raise revisar.Recusa("pedido ilegível")
+            resposta, aviso = agir(self.server.pasta, acao, pedido)
+        except revisar.Recusa as recusa:
+            return self._recusar(409, str(recusa), acao, pedido)
+        except ValueError:
+            return self._recusar(400, "pedido ilegível", acao, {})
+        aparelho = self.headers.get("User-Agent", "")
+        revisar.registrar(self.server.pasta, acao=acao, post=pedido.get("id"), ok=True, aparelho=aparelho)
+        self._json(200, resposta)
+        if aviso:
+            self.server.avisar(aviso)
+        return None
+
+
+def servidor(pasta, porta, telas, conexao):
+    novo = ThreadingHTTPServer(("127.0.0.1", porta), Pedido)
+    novo.pasta, novo.telas, novo.conexao = pasta, telas, conexao
+    real = pasta.resolve() == fila.PASTA.resolve()
+    novo.avisar = mao.avisar if real else lambda aviso: mao.avisar(f"(app em CÓPIA, nada real) {aviso}")
+    return novo
+
+
+if __name__ == "__main__":
+    argumentos = argparse.ArgumentParser(prog="python -m scripts.posts_x.app")
+    argumentos.add_argument("--volta", required=True, help="endereço https cadastrado no X, terminando em /conectar/volta")
+    argumentos.add_argument("--telas", type=Path, default=Path(__file__).with_name("telas"))
+    argumentos.add_argument("--pasta", type=Path, default=fila.PASTA)
+    opcoes = argumentos.parse_args()
+    servidor(opcoes.pasta, PORTA, opcoes.telas, conectar.Conexao(opcoes.volta)).serve_forever()

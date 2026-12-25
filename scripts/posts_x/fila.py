@@ -73,12 +73,21 @@ def _digesto(dados):
     return None if dados is None else hashlib.sha256(dados).hexdigest()
 
 
-def selo(partes, anexo=None, origem=None):
-    return hashlib.sha256(json.dumps([partes, _digesto(anexo), origem], ensure_ascii=False).encode()).hexdigest()
+def anexo_da_parte(post, pasta, indice):
+    if indice == 0:
+        return anexo_de(post, pasta)
+    if indice == 1:
+        return anexo_de({"anexo": post.get("anexo_resposta")}, pasta)
+    return None
+
+
+def selo(partes, anexo=None, origem=None, segundo=None):
+    conteudo = [partes, _digesto(anexo), origem] + ([] if segundo is None else [_digesto(segundo)])
+    return hashlib.sha256(json.dumps(conteudo, ensure_ascii=False).encode()).hexdigest()
 
 
 def selo_do_post(post, partes, pasta):
-    return selo(partes, anexo_de(post, pasta), post.get("origem"))
+    return selo(partes, anexo_de(post, pasta), post.get("origem"), anexo_da_parte(post, pasta, 1))
 
 
 def nome_do_pedido(post):
