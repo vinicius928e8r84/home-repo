@@ -41,6 +41,9 @@ class SenhaDita(unittest.TestCase):
                 "the password is now " + "gaz" + "77!": "the password is now [segredo]!",
                 f"la contraseña nueva es {MISTA}": "la contraseña nueva es [segredo]",
                 "senha do wifi: framboesa": "senha do wifi: [segredo]",
+                f"user ana\npass {MISTA}": "user ana\npass [segredo]",
+                f"new pw {MISTA}": "new pw [segredo]",
+                f"curl -u ana:{MISTA} https://api.exemplo.test": "curl -u ana:[segredo] https://api.exemplo.test",
             }
         )
 
@@ -53,6 +56,9 @@ class SenhaDita(unittest.TestCase):
                 "abre o autenticador e me fala\n482 913": "abre o autenticador e me fala\n[segredo]",
                 f"your code is {SEIS}": "your code is [segredo]",
                 f"код из смс {SEIS}": "код из смс [segredo]",
+                f"{SEIS} é o seu código": "[segredo] é o seu código",
+                f"itoken {SEIS}": "itoken [segredo]",
+                "o token do banco deu 482 913": "o token do banco deu [segredo]",
             }
         )
 
@@ -63,6 +69,9 @@ class SenhaDita(unittest.TestCase):
                 "no prédio digita 4829 e entra": "no prédio digita [segredo] e entra",
                 "o alarme desliga com 4829 viu": "o alarme desliga com [segredo] viu",
                 "cofre: 4829": "cofre: [segredo]",
+                "código novo do portão 4829": "código novo do portão [segredo]",
+                "pra garagem o código agora é 4829": "pra garagem o código agora é [segredo]",
+                "код от подъезда " + "31К" + "4829": "код от подъезда [segredo]",
             }
         )
 
@@ -83,6 +92,8 @@ class SenhaDita(unittest.TestCase):
                 f"seed da carteira\n{DOZE.replace(' ', chr(10))}": "seed da carteira\n[segredo]",
                 f"recovery words: {DOZE.replace(' ', ', ')}": "recovery words: [segredo]",
                 f"frase de recuperação {numeradas}": "frase de recuperação [segredo]",
+                f"wallet: {DOZE}": "wallet: [segredo]",
+                f"as da ledger: {DOZE.replace(' ', ', ')}": "as da ledger: [segredo]",
             }
         )
 
@@ -100,6 +111,7 @@ class SenhaDita(unittest.TestCase):
             "a senha vence em 2027",
             "troquei a senha em 2024",
             f"a feira tinha {DOZE}",
+            f"abri uma carteira nova. {'depois eu fui ali ver isso. ' * 5}a feira tinha {DOZE}",
             "a senha é [segredo]abc99",
             "vazaram senhas de 3000 clientes",
             "o gerenciador de senha custa 120 por ano",
@@ -110,10 +122,18 @@ class SenhaDita(unittest.TestCase):
             "a senha mudou às 10:30",
             "o site não aceita minha senha desde as 1430",
             "salvei 340 pins de cozinha",
+            "abri o chamado da senha, chamado 4829",
+            "a senha te conto depois, chego 1840",
+            "olha meu pin de tricô, já tem 4829 salvos",
+            "a conta é 4829 dividido por 3",
+            "o token do modelo custa 482913",
+            "o pass 4 do jogo saiu",
+            "docker run -u ana:grupo imagem",
             "o código do produto é " + SEIS,
             "o código tem 4800 linhas",
             "esse token gasta mais no modelo novo",
             "o portão custou 4829",
+            "o código chegou no moto10 dela",
             "a conta deu 1500 reais",
             "a conta 1500 reais esse mês",
             "mora na rua faz 20 anos",
