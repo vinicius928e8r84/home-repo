@@ -189,7 +189,7 @@ def verify_live(domain):
 
 def run_step(name, script, args):
     r = subprocess.run([sys.executable, "-I", os.environ.get(name, os.path.join(HERE, script)), *args], capture_output=True, text=True)
-    for line in r.stdout.splitlines():
+    for line in r.stdout.splitlines() + r.stderr.splitlines():
         say(script.split(".")[0], line)
     return r.returncode
 
@@ -202,7 +202,7 @@ def shop(domain, opt):
     buy_args = ["buy", domain] + (["--confirm-price", opt["--confirm-price"]] if "--confirm-price" in opt else [])
     code = run_step("GO_HOSTINGER", "hostinger.py", buy_args)
     if code:
-        sys.exit(code)
+        stop(code, "the purchase step stopped, its message is above. Nothing ran after it and nothing was tried again.")
     if run_step("GO_HOSTINGER", "hostinger.py", ["dns", domain, ip]):
         stop(7, "DNS not set on Hostinger; rerun")
     site = ["--site-dir", opt["--site-dir"]] if "--site-dir" in opt else []
