@@ -39,6 +39,21 @@ class Comprar(ComFalsos):
         self.assertFalse(self.loja.renova)
         self.assertEqual({z["name"]: z["records"] for z in self.loja.zona}, {n: [{"content": "127.0.0.1"}] for n in ("@", "www")})
 
+    def test_estacionamento_sai_do_dominio_novo_e_o_email_fica(self):
+        self.ligar()
+        email, parado = {"name": "@", "type": "MX", "records": [{"content": "mx."}]}, {"name": "www", "type": "CNAME", "records": [{"content": "parking."}]}
+        self.loja.zona = [email, parado]
+        self.confere(0, [HOSTINGER])
+        self.assertIn(email, self.loja.zona)
+        self.assertNotIn(parado, self.loja.zona)
+
+    def test_dominio_que_ja_era_nosso_nao_perde_registro(self):
+        self.ligar()
+        self.loja.nossos.add("hostinger")
+        self.loja.zona = [{"name": "www", "type": "CNAME", "records": [{"content": "loja."}]}]
+        self.confere(7, [], "loja.")
+        self.assertEqual(len(self.loja.zona), 1)
+
     def test_cloudflare_mais_barata_vai_ate_o_site_no_ar(self):
         self.ligar(hostinger=5999)
         self.confere(0, [CLOUDFLARE], "pronto: https://%s/ no ar" % D)

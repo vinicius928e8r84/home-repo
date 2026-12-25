@@ -26,10 +26,12 @@ class Loja:
         if (metodo, caminho) == ("POST", "/api/domains/v1/portfolio"):
             self.nossos.add("hostinger")
             return self.opcoes.get("resposta_hostinger", (200, {"id": 1, "subscription_id": "s1", "status": "completed"}))
-        if metodo == "DELETE":
+        if metodo == "DELETE" and "/dns/" in caminho:
+            self.zona = [z for z in self.zona if {"name": z["name"], "type": z["type"]} not in corpo["filters"]]
+        elif metodo == "DELETE":
             self.renova = False
         if metodo == "PUT" and "/dns/" in caminho:
-            self.zona = corpo["zone"]
+            self.zona = [z for z in self.zona if z["type"] != "A"] + corpo["zone"]
         preco = {"id": "i1", "currency": "BRL", "price": 9999, "first_period_price": self.opcoes["hostinger"], "period": 1, "period_unit": "year"}
         fixas = {
             "/api/domains/v1/portfolio": [{"domain": D}] if "hostinger" in self.nossos and not self.opcoes.get("portfolio_atrasado") else [],
@@ -37,7 +39,7 @@ class Loja:
             "/api/billing/v1/catalog": [dict(CATALOGO, prices=[preco])],
             "/api/billing/v1/payment-methods": [{"id": 1}],
             "/api/domains/v1/whois": [{"tld": "localhost"}],
-            "/api/billing/v1/subscriptions": [{"id": "s1", "is_auto_renewed": self.renova}],
+            "/api/billing/v1/subscriptions": [{"id": "s1", "name": D, "is_auto_renewed": self.renova}],
             "/api/domains/v1/portfolio/" + D: {"is_privacy_protected": True},
             "/api/dns/v1/zones/" + D: self.zona,
         }

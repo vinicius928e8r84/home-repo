@@ -27,6 +27,13 @@ def dizer(passo, texto):
     print("[%5.1fs] %s: %s" % (time.monotonic() - INICIO, passo, texto), flush=True)
 
 
+def tirar_estacionamento(dominio):
+    caminho = "/api/dns/v1/zones/" + dominio
+    filtros = [{"name": z["name"], "type": z["type"]} for z in hostinger.ler(caminho) if z["name"] in ("@", "www") and z["type"] in ("AAAA", "ALIAS", "CNAME")]
+    if filtros:
+        hostinger.chamar("DELETE", caminho, {"filters": filtros})
+
+
 class Hostinger:
     ja_e_nosso = staticmethod(hostinger.no_portfolio)
 
@@ -41,8 +48,10 @@ class Hostinger:
         hostinger.comprar(dominio, str(valor))
 
     @staticmethod
-    def apontar(dominio, ip):
+    def apontar(dominio, ip, novo):
         with hostinger.momento(hostinger.dns_incerto, dominio, ip):
+            if novo:
+                tirar_estacionamento(dominio)
             hostinger.apontar(dominio, ip)
 
 
@@ -125,7 +134,7 @@ def tudo(opcoes):
     fornecedor = FORNECEDORES[nome]
     fornecedor.comprar(dominio, valor)
     dizer("compra", "%s é nosso na %s, renovação desligada" % (dominio, nome))
-    fornecedor.apontar(dominio, ip)
+    fornecedor.apontar(dominio, ip, valor is not None)
     dizer("dns", "%s e www apontam para %s" % (dominio, ip))
     esperar_dns(dominio, ip)
     publicar(dominio, ip, opcoes.pasta)

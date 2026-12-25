@@ -106,7 +106,7 @@ def apontar_nome(base, nome, ip):
         h.parar(7, "a Cloudflare não gravou o DNS de %s (%s): %s" % (nome, estado, json.dumps(dados.get("errors"))))
 
 
-def apontar(dominio, ip):
+def apontar(dominio, ip, _novo):
     with h.momento(comprado, dominio):
         base = "/zones/%s/dns_records" % zona(dominio)
         for nome in (dominio, "www." + dominio):
