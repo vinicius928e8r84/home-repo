@@ -105,7 +105,7 @@ def pausas(partes):
 class Musica:
     def __init__(self, arquivo, precisa):
         self.w = wave.open(str(arquivo))
-        self.tamanho = self.sem_silencio_no_fim(min(self.w.getnframes(), precisa))
+        self.tamanho = self.sem_silencio_no_fim(self.w.getnframes())
         if not self.tamanho:
             self.w.close()
             raise ValueError("a musica esta vazia")

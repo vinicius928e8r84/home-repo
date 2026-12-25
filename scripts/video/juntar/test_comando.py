@@ -236,6 +236,22 @@ class Juntar(unittest.TestCase):
         self.assertAlmostEqual(agudo[1] / agudo[0], 10 ** (6 / 20), delta=0.35)
         self.assertAlmostEqual(grave[1] / grave[0], 10 ** (-6 / 20), delta=0.1)
 
+    def test_mutante_musica_mais_longa_que_o_video_nao_volta_ao_comeco(self):
+        self.assertLess(self.pesos(self.som_pronto("--adianta-musica", "0.0333333333"), 1600 / 48000)[1], 0.0003)
+
+    def test_mutante_som_do_video_junto_passa_na_conferencia_de_compressao(self):
+        import numpy as np
+        from scripts.video.conferir.base import sondar
+        from scripts.video.conferir.compressao import problemas_do_som
+        from scripts.video.juntar.som import SR
+        from scripts.video.montar.audio import gravar_wav
+
+        self.parte("a")
+        som, video = self.raiz / "chiado.wav", self.raiz / "junto.mp4"
+        gravar_wav(som, np.random.default_rng(5).uniform(-0.3, 0.3, (6 * SR, 2)), SR)
+        comando.fazer_video([comando.sondar(self.raiz / "a.mp4") | {"video": self.raiz / "a.mp4"}] * 2, som, video, self.raiz)
+        self.assertEqual(problemas_do_som(sondar(video), video), [])
+
     def test_opcoes_vem_desligadas_na_linha_de_comando(self):
         args = comando.ler_args(["v", "a", "b"])
         self.assertEqual((args.adianta_musica, args.timbre), (0.0, {}))

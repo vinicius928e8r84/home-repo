@@ -27,6 +27,20 @@ class MusicaEmBlocos(unittest.TestCase):
                     esperado = repetir(base, total + adianta, som.SR, som.FUSAO_S)[adianta:]
                     self.assertLess(float(np.abs(np.concatenate(pedacos) - esperado).max()), 1e-6)
 
+    def test_mutante_silencio_no_meio_da_musica_nao_e_o_fim_dela(self):
+        import numpy as np
+        from scripts.video.juntar import som
+        from scripts.video.montar.audio import gravar_wav, ler_wav
+
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta) / "m.wav"
+            ruido = np.random.default_rng(3).uniform(-0.5, 0.5, (3 * som.SR, 2))
+            ruido[som.SR:2 * som.SR] = 0
+            gravar_wav(arquivo, ruido, som.SR)
+            precisa = som.SR * 3 // 2
+            with som.Musica(arquivo, precisa) as musica:
+                np.testing.assert_array_equal(musica.pega(0, precisa), ler_wav(arquivo)[:precisa])
+
     def test_musica_muda_e_recusada(self):
         import numpy as np
         from scripts.video.juntar import som

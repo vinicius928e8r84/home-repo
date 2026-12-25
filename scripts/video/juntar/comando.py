@@ -11,6 +11,7 @@ from pathlib import Path
 from scripts.video import log_etapas
 from scripts.video.juntar import textos
 from scripts.video.montar.base import FF, ErroDeMontagem, caminho_de, dizer, mmss
+from scripts.video.montar.padrao import carregar
 
 PAUSA_MINIMA_S = 0.5
 LIMITE_S = 900
@@ -85,7 +86,7 @@ def fazer_som(partes, args, destino):
 
     prontas = [som.medir(p["trab"], p["amostras"], args.timbre.get(p["nome"])) for p in partes]
     precisa, aberta = sum(p.n for p in prontas) + round(args.adianta_musica * som.SR), destino.with_name("musica-aberta.wav")
-    filho(FF + ["-threads", "2", "-t", f"{precisa / som.SR:.3f}", "-i", str(caminho_de(args.raiz, partes[0]["cfg"]["musica"])), "-vn", "-ac", "2", "-ar", str(som.SR), "-c:a", "pcm_s16le", str(aberta)], "abrir a musica")
+    filho(FF + ["-threads", "2", "-i", str(caminho_de(args.raiz, partes[0]["cfg"]["musica"])), "-vn", "-ac", "2", "-ar", str(som.SR), "-c:a", "pcm_s16le", str(aberta)], "abrir a musica")
     with som.Musica(aberta, precisa) as musica:
         pico = som.misturar(prontas, musica, args.adianta_musica, destino)
     aberta.unlink()
@@ -95,7 +96,7 @@ def fazer_som(partes, args, destino):
 def fazer_video(partes, som, tmp, trab):
     lista = trab / "lista.txt"
     lista.write_text("".join(f"file '{p['video'].resolve()}'\n" for p in partes), encoding="utf-8")
-    filho(FF + ["-y", "-f", "concat", "-safe", "0", "-i", str(lista), "-i", str(som), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+    filho(FF + ["-y", "-f", "concat", "-safe", "0", "-i", str(lista), "-i", str(som), "-map", "0:v", "-map", "1:a", "-c:v", "copy", *carregar().codificacao.final_audio,
                 "-movflags", "+faststart", str(tmp)], "juntar os videos")
     esperados, feitos = sum(p["quadros"] for p in partes), sondar(tmp)["quadros"]
     if feitos != esperados:
