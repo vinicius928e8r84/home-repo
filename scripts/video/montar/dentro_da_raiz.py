@@ -24,10 +24,8 @@ def onde_grava(P, comando):
 
 
 def _sai_por_link(raiz, caminho):
-    if not caminho.is_relative_to(raiz):
-        return False
-    onde, saiu = raiz, False
-    for parte in caminho.relative_to(raiz).parts:
+    onde, saiu = Path(caminho.anchor), False
+    for parte in caminho.parts[1:]:
         dentro = onde.is_relative_to(raiz)
         onde = Path(os.path.realpath(onde / parte))
         saiu = saiu or (dentro and parte != ".." and not onde.is_relative_to(raiz))
@@ -38,5 +36,5 @@ def conferir(P, comando):
     fora = [c for c in dict.fromkeys(onde_grava(P, comando)) if _sai_por_link(P.raiz, c)]
     if fora:
         raise ErroDeMontagem(f"parei antes de gravar: um link leva para fora da pasta de trabalho {P.raiz}, e o montar gravaria la:\n  "
-                             + "\n  ".join(f"{c.relative_to(P.raiz)} -> {os.path.realpath(c)}" for c in fora)
+                             + "\n  ".join(f"{c} -> {os.path.realpath(c)}" for c in fora)
                              + "\ntroque o link por uma pasta de verdade ou por uma copia")
