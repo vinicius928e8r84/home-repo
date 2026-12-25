@@ -55,6 +55,15 @@ class DoApp(ComToque):
         self.assertEqual(self.enviados(), [])
 
 
+class Traducao(DoApp):
+    def test_a_traducao_vai_para_a_tela_e_nunca_para_o_x(self):
+        self.assertEqual(self.dados()["pt"], "")
+        self.versao(pt="primeira parte")
+        self.assertEqual(self.dados()["pt"], "primeira parte")
+        self.pedir("agora", caminho="api")
+        self.assertNotIn("primeira", json.dumps(self.enviados()))
+
+
 class Caminhos(DoApp):
     def test_sem_escolha_nao_ha_padrao(self):
         self.assertEqual((app.dados(self.pasta)["caminho_padrao"], self.dados()["caminho"]), ("", ""))

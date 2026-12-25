@@ -66,6 +66,7 @@ def _post(pasta, estado, post):
     campos["anterior"] = _anterior(post)
     campos["selo"] = marcar.selo_da_tela(pasta, versao)
     campos["aviso_texto"] = revisar.aviso_texto(versao)
+    campos["pt"] = versao.get("pt", "")
     campos["a_mao_aberto"] = post["id"] in marcar.abertos_a_mao(pasta)
     campos["custo_usd"] = round(sum(gasto.de_uma_parte(p["texto"], bool(p["imagem"])) for p in marcar.partes_de(versao)), 3)
     return campos | {"opcoes": {"textos": textos, "imagens": imagens}, "agenda": _agenda(pasta, estado, post["id"])}

@@ -176,7 +176,7 @@ const conferencia = p => (p.saida ? nota(`<b>${limpo(p.saida.frase)}</b>${p.said
 
 export function folhaAntes(id) {
   const p = post(id);
-  return `${topo('Como era')}<div class="miolo">${xPost({ ...p, partes: p.anterior.partes })}</div>`;
+  return `${topo('Como era')}<div class="miolo">${xPost({ ...p, partes: p.anterior.partes, pt: '' })}</div>`;
 }
 export function folhaHistoria() {
   const saidos = posts().filter(p => situacao(p) === 'saiu').sort((a, b) => (b.saiu_em || '').localeCompare(a.saiu_em || ''));

@@ -65,6 +65,7 @@ class Tela(DoApp):
         dados = revisar.ler(self.pasta)
         imagem = revisar.guardar_imagem(self.pasta, desenho((255, 214, 10)))
         dados["posts"][0]["versoes"][-1] = {"n": 1, "texto": "A thread about my home agents.", "imagem": imagem, "mudou": "", "checado": True}
+        dados["posts"][0]["versoes"][-1]["pt"] = "Uma sequência sobre os meus agentes de casa."
         for numero, frase in TEXTOS.items():
             versao = {"n": 1, "texto": frase, "imagem": imagem if numero != "c" else "", "mudou": "", "checado": True}
             novo = {"id": numero, "titulo": numero, "estado": "para revisar", "versoes": [versao], "comentarios": []}
@@ -302,8 +303,9 @@ class NoCelular(Tela):
         self.assertEqual((self.estado_na_fila(), self.dados()["estado"]), (None, "mudando"))
 
     def test_texto_com_html_aparece_como_texto(self):
-        self.versao(texto=FURO)
+        self.versao(texto=FURO, pt=FURO)
         self.abrir()
+        self.assertEqual(self.pagina.text_content(".papel .traducao"), f"Em português: {FURO}")
         self.assertEqual(self.pagina.text_content(".papel .texto"), FURO)
         self.assertIsNone(self.pagina.evaluate("window.furo ?? null"))
 

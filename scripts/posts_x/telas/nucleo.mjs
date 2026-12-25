@@ -111,6 +111,6 @@ function corpo(p, texto) {
 export function xPost(p) {
   return `<div class="x">${p.partes.map((t, i) => `<article class="${i < p.partes.length - 1 ? 'segue' : ''}">
     <span class="foto" aria-hidden="true">V</span><div><p class="quem"><b>Vinicius</b> @fromvinicius</p>
-    <p class="texto">${corpo(p, t.texto)}</p>${t.imagem ? `<img src="${limpo(t.imagem)}" alt="Imagem da parte ${i + 1}">` : ''}</div></article>`).join('')}</div>`;
+    <p class="texto">${corpo(p, t.texto)}</p>${t.imagem ? `<img src="${limpo(t.imagem)}" alt="Imagem da parte ${i + 1}">` : ''}</div></article>`).join('')}</div>${p.pt ? `<p class="traducao" lang="pt-BR"><b>Em português:</b> ${limpo(p.pt)}</p>` : ''}`;
 }
 export const botaoLeve = (a, texto, p, outros = '') => `<button class="leve" data-a="${a}" data-id="${limpo(p?.id)}" ${outros}>${texto}</button>`;
