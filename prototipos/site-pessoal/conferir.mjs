@@ -23,7 +23,7 @@ async function abrir(contexto, endereco, onde) {
   const pagina = await contexto.newPage();
   pagina.on('console', m => exigir(m.type() !== 'error', `${onde}: erro no console: ${m.text()}`));
   pagina.on('pageerror', e => exigir(false, `${onde}: erro no script: ${e.message}`));
-  pagina.on('request', r => exigir(/^(file|data):/.test(r.url()), `${onde}: pediu rede: ${r.url()}`));
+  pagina.on('request', r => exigir(/^(file|data|about):/.test(r.url()), `${onde}: pediu rede: ${r.url()}`));
   await pagina.goto(endereco);
   return pagina;
 }
@@ -85,6 +85,20 @@ async function fluxoA(contexto, base, onde) {
   await pagina.close();
 }
 
+async function tocarSozinho(contexto, base, onde) {
+  const pagina = await abrir(contexto, 'about:blank', onde);
+  await pagina.clock.install();
+  await pagina.goto(`${base}#oi`);
+  const cena = () => pagina.evaluate(() => document.body.dataset.cena);
+  await pagina.getByRole('button', { name: 'Tocar' }).click();
+  await pagina.clock.runFor(7500);
+  exigir(await cena() === 'como', `${onde}: tocar não passa para a parte seguinte`);
+  await pagina.getByRole('button', { name: 'Pausar' }).click();
+  await pagina.clock.runFor(30000);
+  exigir(await cena() === 'como', `${onde}: pausar não segura a parte`);
+  await pagina.close();
+}
+
 async function fluxoB(contexto, base, onde) {
   const pagina = await abrir(contexto, `${base}?de=x`, onde);
   exigir((await pagina.locator('#chegada').innerText()).includes('post'), `${onde}: quem vem do X não vê o post`);
@@ -108,6 +122,7 @@ async function conferirPagina(contexto, pagina, largura) {
     await clicarEmCada(contexto, base + estado, onde);
   }
   if (pagina.nome === 'a') await fluxoA(contexto, base, `a-${largura}`);
+  if (pagina.nome === 'a') await tocarSozinho(contexto, base, `a-${largura}`);
   if (pagina.nome === 'b') await fluxoB(contexto, base, `b-${largura}`);
 }
 

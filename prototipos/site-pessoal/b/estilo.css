@@ -44,7 +44,7 @@ section { padding: 26px 20px 34px; border-bottom: 1px solid var(--risco); }
   width: 100%; aspect-ratio: 16 / 9; display: grid; align-items: end; justify-items: center; padding: 5%;
   background: linear-gradient(#0000 62%, #1d3557 62%), radial-gradient(circle at 72% 62%, #fff1c9 0 13%, #0000 13.4%), #e98f6b;
 }
-.quadro p { padding: 4px 10px; text-align: center; color: #fff; background: #0b1420; font: 600 1rem/1.35 "Avenir Next", "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+.quadro p { text-wrap: balance; padding: 4px 10px; text-align: center; color: #fff; background: #0b1420; font: 600 1rem/1.35 "Avenir Next", "Segoe UI", Roboto, "Noto Sans", sans-serif; }
 .titulo { font-size: 1.3rem; line-height: 1.3; font-weight: 700; }
 blockquote { font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.1rem); line-height: 1.3; text-wrap: pretty; }
 

@@ -89,7 +89,7 @@ function desenharCartao() {
   cartao.classList.remove('entra');
   void cartao.offsetWidth;
   cartao.classList.add('entra');
-  um('#dica').textContent = 'Na revisão, o Anki mostra a frente. Você lembra e vira.';
+  um('#dica').hidden = true;
 }
 
 function escolherPalavra(palavra) {
@@ -124,6 +124,8 @@ function avisar(destino) {
   const aviso = um('#aviso');
   aviso.textContent = `Protótipo: no site de verdade, este botão abre ${destino}.`;
   aviso.hidden = false;
+  clearTimeout(avisar.relogio);
+  avisar.relogio = setTimeout(() => { aviso.hidden = true; }, 5000);
 }
 
 function aoClicar(evento) {
