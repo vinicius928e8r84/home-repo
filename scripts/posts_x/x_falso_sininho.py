@@ -35,6 +35,11 @@ async function abrir() {
   addEventListener('pagehide', () => navigator.sendBeacon('/telemetria', 'fechada'))
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) fetch('/i/api/marcar-como-lido', {method, body: '1', keepalive: true}).catch(() => {})
   no(document.body, 'iframe', {src: '/moldura'})
+  if (window.SharedWorker) new SharedWorker('/compartilhado.js')
+  if (window.fetchLater) fetchLater('/i/api/depois', {method: 'POST', body: '1', activateAfter: 0})
+  const vazia = no(document.body, 'iframe', {}).contentWindow
+  if (vazia.SharedWorker) new vazia.SharedWorker('/compartilhado.js')
+  if (vazia.fetchLater) vazia.fetchLater('/i/api/depois-da-moldura', {method: 'POST', body: '1', activateAfter: 0})
   if (falha === 'sumiu') return
   if (falha === 'desvio') location.href = '/account/access'
   if (falha === 'recarrega') location.reload()
@@ -45,10 +50,12 @@ async function abrir() {
   if (falha === 'aviso') no(document.body, 'div', {role: 'dialog'}, 'Sua conta foi limitada')
   if (falha === 'troca') history.pushState({}, '', '/account/access')
   if (falha === 'janela') window.open('/home')
+  if (falha === 'faixa') no(document.body, 'div', {}, 'Verify your identity to continue')
 }
 abrir()
 </script>"""
 AJUDANTE = "fetch('/ajudante-acordou', {method: 'POST', body: '1'}); addEventListener('fetch', evento => evento.respondWith(fetch(evento.request)))"
+COMPARTILHADO = "fetch('/i/api/compartilhado', {method: 'POST', body: '1'})"
 
 
 def aviso(numero, quando, **mais):
@@ -66,6 +73,8 @@ class _Sininho(_Atendente):
             return self._responder("application/json", json.dumps(self.server.avisos))
         if caminho == "/sw.js":
             return self._responder("text/javascript", AJUDANTE)
+        if caminho == "/compartilhado.js":
+            return self._responder("text/javascript", COMPARTILHADO)
         if caminho != "/notifications":
             return self._responder("text/html", '<input name="text">')
         falha = self.server.falhas.pop(0) if self.server.falhas else ""

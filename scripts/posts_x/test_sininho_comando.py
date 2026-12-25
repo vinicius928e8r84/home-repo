@@ -34,11 +34,18 @@ class Comando(Base):
         return saida.getvalue()
 
     def test_o_comando_le_e_manda_o_aviso_uma_vez(self):
-        self.chega = False
         self.chamar("sininho")
         self.chamar("sininho")
         self.assertEqual((self.leituras, len(self.mandados)), (1, 1))
         self.assertIn("vale responder: @amiga", self.mandados[0])
+
+    def test_aviso_que_nao_chegou_vai_de_novo_ate_chegar(self):
+        self.chega = False
+        self.chamar("sininho")
+        self.chega = True
+        self.chamar("sininho")
+        self.chamar("sininho")
+        self.assertEqual((self.leituras, len(self.mandados), len(set(self.mandados))), (1, 2, 1))
 
     def test_a_parada_e_avisada_ate_chegar_e_so_uma_vez(self):
         self.erro, self.chega = TelaDiferente("captcha"), False

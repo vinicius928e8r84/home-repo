@@ -5,16 +5,17 @@ from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila, sininho_pagina
+from scripts.posts_x import fila, sininho_pagina, site
 from scripts.posts_x.site import TelaDiferente
 
 PRIVADO = Path.home() / ".local/state/posts-x/sininho"
-LIGADO = "LIGADO-sininho"
+LIGADO = site.LIGADO_DO_SININHO
 PALAVRAS = "sininho-palavras.txt"
 AJUSTES = "sininho.json"
 ESTADO = "estado.json"
 LIDO = "lido.json"
 PARADA = "parada.txt"
+PENDENTES = "pendentes.json"
 PADRAO = {
     "leituras_por_dia": 4,
     "horas_entre_leituras": 3,
@@ -152,7 +153,7 @@ def _limpar(privado, agora):
 
 
 def _ativo(pasta):
-    return (pasta / LIGADO).exists() and not (pasta / "PARAR").exists()
+    return (pasta / LIGADO).exists() and not any((pasta / nome).exists() for nome in ("PARAR", site.PARADO))
 
 
 def _rodada(pasta, privado, relogio, ler):
@@ -168,15 +169,23 @@ def _rodada(pasta, privado, relogio, ler):
     if not _ativo(pasta) or not _pode_avisar(estado, ajustes, agora, zona):
         return []
     avisos = _escolher(leitura["posts"], palavras, estado, agora)
+    if avisos:
+        _gravar(privado / PENDENTES, [*_json(privado / PENDENTES, []), *avisos])
     _gravar(privado / ESTADO, estado)
     return avisos
 
 
 def _parar(pasta, privado, erro):
     motivo = str(erro) if isinstance(erro, (Desligar, TelaDiferente)) else type(erro).__name__
+    do_x = not isinstance(erro, Desligar)
+    volta = f"crie {pasta / LIGADO}"
+    if do_x:
+        volta = f"o envio pelo site parou junto, apague {pasta / site.PARADO} e {volta}"
     try:
-        guarda.trocar(privado / PARADA, f"desliguei a leitura do sininho do X: {motivo}. Não tento de novo; para voltar, crie {pasta / LIGADO}")
+        guarda.trocar(privado / PARADA, f"desliguei a leitura do sininho do X: {motivo}. Não tento de novo; para voltar, {volta}")
     finally:
+        if do_x:
+            site.parar(pasta, motivo)
         (pasta / LIGADO).unlink(missing_ok=True)
 
 
@@ -206,6 +215,15 @@ def rodar(pasta=None, privado=None, relogio=None, ler=None):
             return []
 
 
+def entregar_avisos(avisar, privado=None):
+    privado = privado or PRIVADO
+    with guarda.tranca(privado):
+        pendentes = _json(privado / PENDENTES, [])
+        faltam = [aviso for aviso in pendentes if not avisar(aviso)]
+        if faltam != pendentes:
+            _gravar(privado / PENDENTES, faltam)
+
+
 def entregar_parada(avisar, privado=None):
     arquivo = (privado or PRIVADO) / PARADA
     if arquivo.exists() and avisar(arquivo.read_text(encoding="utf-8")):
@@ -215,7 +233,7 @@ def entregar_parada(avisar, privado=None):
 def resumo():
     estado, agora = ler_estado(PRIVADO), agora_mesmo()
     lidas = sum(agora - datetime.fromisoformat(marca) < DIA for marca in estado["leituras"])
-    situacao = "ligado" if _ativo(fila.PASTA) else f"desligado (liga com o arquivo {fila.PASTA / LIGADO}, sem o PARAR)"
+    situacao = "ligado" if _ativo(fila.PASTA) else f"desligado (liga com o arquivo {fila.PASTA / LIGADO}, sem o PARAR e o {site.PARADO})"
     linhas = [f"{situacao}; {lidas} de {ler_ajustes(fila.PASTA)['leituras'][0]} leituras nas últimas 24 h"]
     for ultima in _json(PRIVADO / LIDO, [])[-1:]:
         quantos = f"{len(ultima['posts'])} posts de conta com sino e {ultima['sem_link']} avisos sem link"

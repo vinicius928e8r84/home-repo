@@ -75,6 +75,33 @@ class PeloSite(Base):
         self.assertIn("campo de texto", avisos[0])
         self.assertFalse((self.pasta / site.LIGADO).exists())
 
+    def test_verificacao_so_em_texto_para_antes_de_enviar(self):
+        for falha in ("faixa", "faixa_tarde"):
+            self.setUp()
+            numero = self.por("um")
+            self.falso.falhas = [falha]
+            aviso = "".join(self.rodar())
+            self.assertIn("pediu verificação", aviso, falha)
+            self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"), falha)
+
+    def test_frase_de_verificacao_no_texto_do_post_nao_para(self):
+        self.por("verify your identity", "confirme sua identidade")
+        self.assertEqual((self.rodar(), len(self.falso.enviados)), ([], 2))
+
+    def test_parada_do_envio_para_tambem_o_sininho(self):
+        (self.pasta / "LIGADO-sininho").touch()
+        self.por("um")
+        self.falso.falhas = ["captcha"]
+        self.rodar()
+        self.assertFalse((self.pasta / "LIGADO-sininho").exists())
+        self.assertIn("outra tela", (self.pasta / "PARADO-site").read_text(encoding="utf-8"))
+
+    def test_com_o_robo_parado_o_site_nao_abre_nem_envia(self):
+        (self.pasta / "PARADO-site").write_text("captcha", encoding="utf-8")
+        numero = self.por("um")
+        self.assertIn("parado", "".join(self.rodar()))
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"], self.perfil.exists()), ([], "parado", False))
+
     def test_tela_diferente_desliga_o_caminho_sem_enviar(self):
         ao_abrir = ("login", "outro_endereco", "senha", "captcha", "desafio")
         for falha in ("botao", "imagem", "texto", "outra_conta", "anexo_sobrando", "captcha_tarde", *ao_abrir):

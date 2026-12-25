@@ -85,6 +85,7 @@ def _so_leitura(pagina, permitido, desvios):
             abertas.append(pedido.url)
         return rota.continue_() if pedido.method == "GET" else rota.abort()
 
+    pagina.context.add_init_script("delete window.SharedWorker; delete window.fetchLater; delete Window.prototype.fetchLater")
     pagina.context.route("**/*", porteiro)
     pagina.context.route_web_socket(re.compile(""), lambda _: None)
     pagina.context.new_cdp_session(pagina).send("Storage.clearDataForOrigin", {"origin": origem, "storageTypes": "service_workers"})
@@ -97,6 +98,8 @@ def _conferir(pagina, permitido, resposta, desvios):
         raise site.TelaDiferente(f"o X recusou a página ({resposta.status})")
     if pagina.locator(ESTRANHOS).count():
         raise site.TelaDiferente("o X mostrou login, captcha ou aviso")
+    if site.pede_verificacao(pagina):
+        raise site.TelaDiferente(site.PEDIU)
     arrobas = re.findall(r"@\w+", pagina.locator(site.CONTA).inner_text())
     if [arroba.lower() for arroba in arrobas] != [f"@{conta.ARROBA}".lower()]:
         raise site.TelaDiferente(f"a conta aberta não é @{conta.ARROBA}")

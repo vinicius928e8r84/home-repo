@@ -204,8 +204,29 @@ class QuandoPara(Base):
             self.rodar(AGORA + horas * HORA)
         self.assertEqual((self.leituras, len(recado), self.paradas()), (1, 1, []))
         self.ligar()
+        self.rodar(AGORA + 21 * HORA)
+        self.assertEqual(self.leituras, 1)
+        (self.pasta / "PARADO-site").unlink()
         self.rodar(AGORA + 24 * HORA)
         self.assertEqual(self.leituras, 2)
+
+    def test_parada_do_sininho_para_tambem_o_envio_pelo_site(self):
+        (self.pasta / "LIGADO-site").touch()
+        self.erro = TelaDiferente("captcha")
+        self.rodar()
+        self.assertFalse((self.pasta / "LIGADO-site").exists())
+        self.assertEqual((self.pasta / "PARADO-site").read_text(encoding="utf-8"), "captcha")
+        self.assertIn(str(self.pasta / "PARADO-site"), self.paradas()[0])
+
+    def test_com_o_robo_parado_nao_le_mesmo_religado(self):
+        (self.pasta / "PARADO-site").write_text("captcha", encoding="utf-8")
+        self.assertEqual((self.rodar(), self.leituras), ([], 0))
+
+    def test_lista_de_palavras_vazia_nao_para_o_envio(self):
+        (self.pasta / "LIGADO-site").touch()
+        (self.pasta / sininho.PALAVRAS).write_text("")
+        self.rodar()
+        self.assertEqual((self.ligado(), (self.pasta / "LIGADO-site").exists(), (self.pasta / "PARADO-site").exists()), (False, True, False))
 
     def test_erro_inesperado_para_sem_vazar_o_texto_do_erro(self):
         self.erro = KeyError("texto da página")

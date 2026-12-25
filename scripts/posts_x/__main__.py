@@ -97,8 +97,8 @@ def _entrar_no_site(_):
 
 
 def _sininho(_):
-    for aviso in sininho.rodar():
-        avisar(aviso)
+    sininho.rodar()
+    sininho.entregar_avisos(avisar)
     sininho.entregar_parada(avisar)
 
 

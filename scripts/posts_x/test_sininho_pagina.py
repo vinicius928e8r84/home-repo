@@ -118,6 +118,15 @@ class NaPagina(Base):
                 self.rodar(AGORA + 3 * HORA)
                 self.assertEqual((self.paradas(), self.falso.pedidos), ([], pedidos))
 
+    def test_verificacao_so_em_texto_para(self):
+        self.falso.falhas = ["faixa"]
+        self.assertEqual((self.rodar(), self.ligado()), ([], False))
+        self.assertIn("pediu verificação", self.paradas()[0])
+
+    def test_frase_de_verificacao_dentro_de_um_post_nao_para(self):
+        self.falso.avisos = [aviso(1, QUANDO, texto="o agente pede: verify your identity")]
+        self.assertEqual((len(self.rodar()), self.ligado()), (1, True))
+
     def test_tela_vazia_nao_e_tela_diferente(self):
         self.falso.avisos = []
         self.assertEqual((self.rodar(), self.ligado()), ([], True))
