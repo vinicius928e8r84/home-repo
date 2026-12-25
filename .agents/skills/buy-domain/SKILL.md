@@ -4,7 +4,23 @@ description: Buy a domain and put the site live on our VPS in one run. Say the d
 disable-model-invocation: true
 ---
 
-The captain names a domain; one command does the rest and stops where a person is needed, first of all at the price. The scripts hold every mechanical step; you hold judgment: alternatives when a name is taken, and the conversation when the run stops. Run with `python3 -I`.
+## One command: `scripts/comprar.py <domain> [--pasta DIR]`
+
+Use this one first. It needs no model in the middle and asks nothing: it quotes Hostinger and Cloudflare together, picks the cheaper first year, refuses anything above R$60, buys at most once, turns auto-renewal off, sets the DNS, and publishes with nginx and HTTPS on this VPS (`vps_site.py`). Running it is the captain's yes for any price up to R$60, so run it only when they asked to buy that exact name. `--so-preco` only shows the prices; `--fornecedor hostinger|cloudflare` forces one.
+
+Judgment is needed only when it prints `PAROU <code>`: tell the captain the text, which says what happened and whether money moved.
+
+- **0** live. **2** invalid or taken: suggest other names. **4** the price moved between the quote and the purchase: rerun. **12** above R$60, nothing bought.
+- **3** bought, DNS still spreading: rerun the same command later. **7** a step failed. **8** Hostinger lacks a card or owner details. **10** certbot failed: fix the cause before rerunning.
+- **9** a purchase was already sent and its result is unknown. **11** a provider gave no usable answer. In both, `COMPRA: INCERTA` or `PURCHASE: UNKNOWN` means never repeat: the captain checks both accounts and the card first.
+
+Rerunning is safe: a domain already ours is not bought again, and one lock file per domain blocks a second purchase at either provider. Prices are without tax. Dollars become reais at the live rate plus 10% for card tax and spread; with no rate, Cloudflare is left out. A provider with no key is left out too.
+
+Cloudflare needs, once, in `cloudflare.env`: `CF_API_TOKEN` with Registrar Domains Admin, Zone Read and DNS Write; and in the dashboard a default payment method, a default registrant contact and the accepted registration agreement. It sells through the API the extensions its live check accepts, never premium names. Its DNS records are created unproxied, because certbot and the check look for this VPS's own IP.
+
+## The older command: `go.py`
+
+It is the path for aaPanel servers and for `--site-only`. The captain names a domain; one command does the rest and stops where a person is needed, first of all at the price. The scripts hold every mechanical step; you hold judgment: alternatives when a name is taken, and the conversation when the run stops. Run with `python3 -I`.
 
 ```
 scripts/go.py <domain> [--site-dir DIR] [--profile P] [--ip IP] [--confirm-price USD]
