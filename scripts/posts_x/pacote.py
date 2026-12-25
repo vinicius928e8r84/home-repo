@@ -131,7 +131,7 @@ def _cartao(estado, post, pasta, agora):
         "id": post["id"], "rede": rede, "nome": NOMES[rede], "quem_ve": QUEM_VE[rede],
         "estado": APROVADO if post["estado"] == "aprovado" else FALTA,
         "situacao": situacao(estado, post, pasta, agora), "passou": quando <= agora, "prazo_h": prazo.total_seconds() // 3600,
-        "limite": f"{_dia(limite, agora)}, {limite:%H:%M}",
+        "limite": f"{_dia(limite, agora)} às {limite:%H:%M}",
         "dia": _dia(quando, agora), "numero": quando.day, "hora": f"{quando:%H:%M}",
         "titulo": post.get("titulo", "") if rede == "youtube" else "", "partes": post["partes"],
         "midias": _midias(post), "aviso": post.get("aviso", ""),

@@ -37,7 +37,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .fatos { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0 16px; padding: 10px 0; border-block: 2px solid var(--tinta); font-size: 16px; }
 .fatos dt { color: var(--apoio); }
 .fatos dd { font-weight: 700; }
-.papel video, .papel img { display: block; max-width: 100%; max-height: 26dvh; margin: 0 0 14px; background: var(--tinta); }
+.papel video, .papel img { display: block; max-width: 100%; max-height: 22dvh; margin: 0 0 14px; background: var(--tinta); }
 .papel img { background: #fff; border: 1px solid #CFD9DE; border-radius: 16px; }
 .texto { font-family: -apple-system, Franklin, sans-serif; font-weight: 400; font-size: 17px; line-height: 23px; white-space: pre-line; overflow-wrap: anywhere; margin-bottom: 14px; }
 .texto.titulo { font-weight: 700; }
