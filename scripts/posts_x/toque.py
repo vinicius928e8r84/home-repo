@@ -2,9 +2,10 @@ import html
 import subprocess
 from urllib.parse import quote
 
-from scripts.posts_x import conectar, fila, gasto, mao, marcar, publicar, revisar, site, texto
+from scripts.posts_x import checks, conectar, fila, gasto, mao, marcar, publicar, revisar, site, texto
 
 NOMES = {"api": "API", "site": "robô"}
+POR_ONDE = {"api": "pela API", "site": "pelo robô"}
 ROTULOS = {"api": "Postar pela API", "site": "Postar pelo robô"}
 FORA = ("publicado", "enviando", "duvida")
 TOPO = """<style>.t{{white-space:pre-wrap;border-left:3px solid #888;padding-left:12px}}img{{max-width:100%;border-radius:8px}}
@@ -137,19 +138,21 @@ def pelo_app(pasta, acao, pedido, caminhos=None):
     numero, agendar = pedido.get("id"), acao == "agendar"
     if agendar and not (pedido.get("dia") and pedido.get("hora")):
         raise revisar.Recusa("escolha o dia e a hora")
-    _pode(pasta, pedido | {"caminho": "api"}, ("aprovado", "para revisar"))
+    caminho = pedido.get("caminho") or "api"
+    _pode(pasta, pedido | {"caminho": caminho}, ("aprovado", "para revisar"))
+    checks.barrar(pasta, numero, pedido.get("ciente") is True or "caminho" not in pedido)
     quando = _quando(pasta, numero, pedido.get("hora"), pedido.get("dia")) if agendar else marcar.agora_no_fuso(pasta)
-    marcar.marcar(pasta, pedido, quando, "api")
+    marcar.marcar(pasta, pedido, quando, caminho)
     if agendar:
         hora = f"{quando:%d/%m} às {quando:%H:%M}"
-        aviso = f"sai sozinho pela API em {hora}. Para desistir, tire da agenda"
+        aviso = f"sai sozinho {POR_ONDE[caminho]} em {hora}. Para desistir, tire da agenda"
         return {"aviso": aviso}, f"x-posts: o dono AGENDOU com o toque dele {numero} para {hora}"
     avisos = publicar.rodar(pasta, None, caminhos)
     recado = _sem_relogio(pasta, numero) or _resultado(pasta, numero)
     ficha = marcar.agenda_de(fila.ler(pasta), numero)
     saiu = bool(ficha) and ficha["estado"] == "publicado"
     resposta = {"publicado": saiu, "links": ficha["links"] if ficha else [], "aviso": "" if saiu else recado}
-    return resposta, " | ".join(avisos) or f"x-posts: o dono mandou POSTAR AGORA {numero}. {recado}"
+    return resposta, " | ".join(avisos) or f"x-posts: o dono mandou POSTAR AGORA {numero} {POR_ONDE[caminho]}. {recado}"
 
 
 def _custo(partes):

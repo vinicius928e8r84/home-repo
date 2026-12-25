@@ -8,7 +8,8 @@ from scripts.posts_x import fila, publicar, revisar, texto
 SUGESTAO = "12:00"
 EM_ANDAMENTO = ("enviando", "duvida", "publicado")
 FOLGA_DO_TOQUE = timedelta(minutes=2)
-ABERTOS = "na-mao-abertos.json"
+ABERTOS = fila.ABERTOS
+abertos_a_mao = fila.abertos_a_mao
 
 
 def agora_no_fuso(pasta):
@@ -96,11 +97,6 @@ def _entrada(estado, pasta, post, pedido):
     if antiga:
         novo |= {"pedido": antiga.get("pedido", 1), "criado_em": antiga["criado_em"]}
     return novo
-
-
-def abertos_a_mao(pasta):
-    arquivo = pasta / ABERTOS
-    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
 
 
 def _conferir_situacao(pasta, post, toque):
@@ -266,8 +262,12 @@ def abrir_a_mao(pasta, numero, aparelho, conferir):
         guarda.trocar(pasta / ABERTOS, json.dumps(abertos | {numero: aparelho}))
 
 
+def esquecer_a_mao(pasta, numero):
+    abertos = abertos_a_mao(pasta)
+    abertos.pop(numero, None)
+    guarda.trocar(pasta / ABERTOS, json.dumps(abertos))
+
+
 def soltar_a_mao(pasta, numero):
     with guarda.tranca(pasta):
-        abertos = abertos_a_mao(pasta)
-        abertos.pop(numero, None)
-        guarda.trocar(pasta / ABERTOS, json.dumps(abertos))
+        esquecer_a_mao(pasta, numero)

@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conta, fila, mao, publicar, sininho, site
+from scripts.posts_x import agenda, api, conta, conferir, fila, mao, publicar, sininho, site
 
 CREW = mao.CREW
 
@@ -73,9 +73,16 @@ def _estado(_):
         print(f"{fila.nome_do_pedido(post)} {post['quando'][:16]} {post['estado']} {publicar.caminho_de(estado, post)} {resto}".rstrip())
 
 
+def _conferir_o_que_saiu():
+    try:
+        return conferir.pendentes(fila.PASTA)
+    except Exception as erro:
+        return [f"não consegui conferir o que saiu no X ({type(erro).__name__})"]
+
+
 def _publicar(_):
     try:
-        avisos = publicar.rodar()
+        avisos = publicar.rodar() + _conferir_o_que_saiu()
     except Exception as erro:
         avisar(f"o publicador do X quebrou ({type(erro).__name__}): nada foi repetido, veja o journal")
         raise

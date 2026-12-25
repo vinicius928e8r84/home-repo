@@ -8,13 +8,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from scripts.coletor import x_entrada
-from scripts.posts_x import conectar, dono, fila, gasto, mao, marcar, publicar, revisar, toque
+from scripts.posts_x import checks, conectar, conferir, dono, escolha, fila, gasto, mao, marcar, na_mao, publicar, revisar, toque
 
 PORTA = 4490
 MAO_NA_REDE = 8490
 NOME_DE_ARQUIVO = re.compile(r"[\w-]+(?:\.[\w-]+)+")
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 TIPOS |= {".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml"}
+TIPOS |= {".woff2": "font/woff2"}
+PUBLICA = ("agora", "conferir")
 
 
 def _url(nome):
@@ -41,6 +43,15 @@ def _agenda(pasta, estado, numero):
     solto = item.get("toque") == caminho or (pasta / f"LIGADO-{caminho}").exists()
     travado = (pasta / "PARAR").exists() or (pasta / f"PARADO-{caminho}").exists() or bool(fila.com(estado, "duvida"))
     return ficha | {"sai_sozinho": ficha["estado"] == "marcado" and solto and not travado and toque.relogio_ligado()}
+
+
+def _da_tela_nova(vista, post, campos):
+    numero, partes = post["id"], len(campos["partes"])
+    estado, vivo = vista.estado, post["estado"] not in ("postado", "recusado")
+    novos = {"rede": "x", "caminho": escolha.do_post(estado, numero), "postando": campos["a_mao_aberto"] and vivo}
+    novos["checks"] = checks.do_post(vista, post) if vivo else []
+    novos["saida"] = conferir.saida(estado, numero, campos["a_mao_aberto"])
+    return novos | {"vaga": checks.vaga(vista, numero, partes) if vivo else None}
 
 
 def _post(pasta, estado, post):
@@ -73,11 +84,15 @@ def dados(pasta, a_mao=""):
     automatico["um_toque"] = bool(automatico["conectado"]) and not travado
     automatico["aviso_do_toque"] = toque.SO_ESTE if automatico["um_toque"] else ""
     automatico["relogio"] = toque.relogio_ligado()
-    posts = [_post(pasta, estado, post) for post in revisar.mostrar(pasta)["posts"]]
+    vista = checks.de_agora(pasta, estado)
+    crus = [(post, _post(pasta, estado, post)) for post in revisar.mostrar(pasta)["posts"]]
+    posts = [campos | _da_tela_nova(vista, post, campos) for post, campos in crus]
     posts = [post | {"a_mao": _link_a_mao(pasta, estado, post, a_mao)} for post in posts]
     recusados = [{"id": p["id"], "titulo": p["titulo"]} for p in posts if p["estado"] == "recusado"]
     posts = [p for p in posts if p["estado"] != "recusado"]
-    return {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts, "recusados": recusados}
+    da_tela = {"caminhos": escolha.lista(pasta), "caminho_padrao": escolha.padrao(estado)}
+    da_tela |= {"agora": vista.agora.isoformat(), "fuso": str(fila.fuso(pasta) or "")}
+    return da_tela | {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts, "recusados": recusados}
 
 
 def _repetido(pasta, acao, pedido):
@@ -111,9 +126,21 @@ def _sem_publicar(pasta, acao, numero):
         marcar.tirar(pasta, numero)
         return {}, f"x-posts: o dono TIROU DA AGENDA {numero}"
     if acao == "liberar":
-        marcar.soltar_a_mao(pasta, numero)
+        na_mao.nao_postei(pasta, numero)
         return {}, f"x-posts: o dono disse que NÃO postou à mão {numero}"
+    if acao == "novos":
+        return {}, "x-posts: o dono PEDIU 3 POSTS NOVOS no app"
     return {}, "x-posts: o dono tocou em TERMINEI no app"
+
+
+def _da_tela_um_por_vez(pasta, acao, pedido, caminhos):
+    if acao == "caminho":
+        return escolha.guardar(pasta, pedido)
+    if acao == "mao":
+        return na_mao.abrir(pasta, pedido)
+    if acao == "postei":
+        return na_mao.postei(pasta, pedido.get("id"))
+    return conferir.conferir(pasta, pedido.get("id"), caminhos)
 
 
 def agir(pasta, acao, pedido, caminhos=None):
@@ -121,7 +148,9 @@ def agir(pasta, acao, pedido, caminhos=None):
         return _mudar(acao, pasta, pedido)
     if acao in ("aprovar", "recuperar"):
         return revisar.agir(pasta, acao, pedido)
-    if acao in ("tirar", "liberar", "terminei"):
+    if acao in ("caminho", "mao", "postei", "conferir"):
+        return _da_tela_um_por_vez(pasta, acao, pedido, caminhos)
+    if acao in ("tirar", "liberar", "terminei", "novos"):
         return _sem_publicar(pasta, acao, pedido.get("id"))
     if acao in ("agora", "agendar") and pedido.get("selo"):
         return toque.pelo_app(pasta, acao, pedido, caminhos)
@@ -265,7 +294,7 @@ class Pedido(mao.Pedido):
         acao = self.path.removeprefix("/app/")
         if acao == self.path or self.headers.get(mao.CABECALHO) != "1":
             return self._json(403, {"erro": "pedido recusado"})
-        impedido = self._impedido(acao == "agora")
+        impedido = self._impedido(acao in PUBLICA)
         if impedido:
             return self._json(403, {"erro": impedido})
         return self._app(acao)

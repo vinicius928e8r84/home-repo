@@ -38,7 +38,7 @@ class _Atendente(BaseHTTPRequestHandler):
         if isinstance(falha, tuple):
             return self._responder(falha[0], {"detail": falha[1]})
         if rota == "imagem":
-            self.server.imagens.append(sha256(base64.b64decode(corpo["media"])).hexdigest())
+            self.server.receber(base64.b64decode(corpo["media"]))
             return self._responder(200, {"data": {"id": f"m{len(self.server.imagens)}"}})
         if rota == "video_inicio":
             self.server.videos.append(b"")
@@ -71,7 +71,9 @@ class _Atendente(BaseHTTPRequestHandler):
             meta["next_token"] = str(inicio + cabem)
         if "replies" in consulta.get("exclude", [""])[0]:
             achados = [p for p in achados if not p.get("resposta")]
-        self._responder(200, {"data": achados, "meta": meta})
+        chaves = [chave for p in achados for chave in p.get("attachments", {}).get("media_keys", [])]
+        midias = [{"media_key": c, "type": "video" if c[0] == "v" else "photo"} | self.server.formas.get(c, {}) for c in chaves]
+        self._responder(200, {"data": achados, "meta": meta} | ({"includes": {"media": midias}} if midias else {}))
 
     def log_message(self, *_):
         pass
@@ -83,10 +85,16 @@ class XFalso(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), _Atendente)
         self.pedidos, self.no_ar, self.imagens, self.falhas = [], [], [], {}
-        self.agora, self.atraso = None, timedelta(0)
+        self.agora, self.atraso, self.formas = None, timedelta(0), {}
         self.videos, self.processamento = [], []
         self.base = f"http://127.0.0.1:{self.server_port}/2"
         threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
+
+    def receber(self, dados):
+        self.imagens.append(sha256(dados).hexdigest())
+        if dados[:8] == b"\x89PNG\r\n\x1a\n":
+            forma = {"width": int.from_bytes(dados[16:20]), "height": int.from_bytes(dados[20:24])}
+            self.formas[f"m{len(self.imagens)}"] = forma
 
     def publicar(self, corpo):
         numero = str(len(self.no_ar) + 1)
@@ -96,6 +104,10 @@ class XFalso(ThreadingHTTPServer):
             texto += f" https://t.co/{numero}m"
         quando = (self.agora or datetime.now(UTC)).astimezone(UTC)
         post = {"id": numero, "text": texto, "created_at": f"{quando:%Y-%m-%dT%H:%M:%SZ}"}
+        if "media" in corpo:
+            post["attachments"] = {"media_keys": list(corpo["media"]["media_ids"])}
+        if "reply" in corpo:
+            post["referenced_tweets"] = [{"type": "replied_to", "id": corpo["reply"]["in_reply_to_tweet_id"]}]
         self.no_ar.append(post | ({"resposta": True} if "reply" in corpo else {}))
         return numero
 
