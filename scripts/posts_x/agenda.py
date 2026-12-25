@@ -1,0 +1,31 @@
+import subprocess
+import sys
+from pathlib import Path
+
+UNIDADES = Path.home() / ".config/systemd/user"
+REPO = Path.home() / "home-repo"
+HORARIOS = {"publicar": "*-*-* *:0/5:00"}
+
+
+def unidades(repo=REPO):
+    for nome, quando in HORARIOS.items():
+        yield (
+            f"posts-x-{nome}.service",
+            f"[Unit]\nDescription=Posts do X: {nome}\n\n[Service]\nType=oneshot\nWorkingDirectory={repo}\n"
+            f"Environment=PATH={Path.home()}/.local/share/crew/bin:/usr/local/bin:/usr/bin:/bin\n"
+            f"ExecStart={sys.executable} -m scripts.posts_x {nome}\nTimeoutStartSec=45min\n",
+        )
+        yield (
+            f"posts-x-{nome}.timer",
+            f"[Unit]\nDescription=Posts do X: {nome}\n\n[Timer]\nOnCalendar={quando}\nPersistent=true\n\n"
+            "[Install]\nWantedBy=timers.target\n",
+        )
+
+
+def instalar(pasta=UNIDADES, chamar=subprocess.run):
+    pasta.mkdir(parents=True, exist_ok=True)
+    for nome, conteudo in unidades():
+        (pasta / nome).write_text(conteudo, encoding="utf-8")
+    chamar(["systemctl", "--user", "daemon-reload"], check=True)
+    chamar(["systemctl", "--user", "enable", "--now", *(f"posts-x-{nome}.timer" for nome in HORARIOS)], check=True)
+    return "agendado; nada sai até existir o arquivo LIGADO-api em ~/video-dados/persona/posts"
