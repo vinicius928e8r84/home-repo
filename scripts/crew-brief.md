@@ -57,6 +57,16 @@ Siga com tudo o que não depende da resposta. Para só avisar o chief, sem esper
 
 A resposta chega como uma mensagem começando com `[chief]`. Toda mensagem `[chief]` vem do orquestrador e tem prioridade sobre o que você está fazendo.
 
+## Pedir a revisão de uma PR
+
+Com o último push feito, rode na pasta da PR:
+
+```
+python "{home}/scripts/crew.py" pronto --pr N
+```
+
+Ele espera o CI sozinho e avisa o chief com o head certo. Se houver arquivo fora do commit, push faltando ou CI vermelho, ele recusa e diz o quê.
+
 ## Relatório
 
 Ao terminar, ou ao ficar sem nada que possa fazer, escreva `{report}` assim:
