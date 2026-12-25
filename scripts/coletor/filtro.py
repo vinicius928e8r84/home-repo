@@ -7,6 +7,8 @@ TELEFONE = re.compile(
     r"|(?:55)?[1-9]\d9\d{4}-?\d{4}|9\d{4}-\d{4})(?!\w)"
 )
 LINK_DE_CONVERSA = re.compile(r"(?i)(wa\.me/|\bphone=)\+?\d{8,15}")
+PERFIL = re.compile(r"(?<![\w@])@\w{1,15}\b")
+LINK_DE_PERFIL = re.compile(r"(?i)\b((?:x|twitter)\.com/)(?!i/)\w{1,15}(?:/status(?:es)?/\d+)?")
 INTIMO = {
     "saúde": r"medic[oa]s?|remedios?|doen[cç]as?|doente|ansiedade|ansios[oa]|depress\w+|deprimid[oa]|terapia|terapeuta"
     r"|psic[oó]log\w+|psiquiatr\w+|hospital|internad[oa]|cirurgia|exames? de|insonia|tdah|autis\w+|panico|burnout"
@@ -50,6 +52,10 @@ def trocador(nomes):
         return padrao.sub("[pessoa]", texto) if padrao else texto
 
     return trocar
+
+
+def sem_perfil(texto):
+    return LINK_DE_PERFIL.sub(r"\1[pessoa]", PERFIL.sub("[pessoa]", texto))
 
 
 def temas_intimos(texto):
