@@ -111,6 +111,11 @@ class TesteDaUrl(Base):
         self.acha(None, "http://proxy.net:8080@usuario:senha", f"http://proxy.example.com:8080@admin:{SENHA}")
         self.acha(None, "http://proxy.net:18080@usuario:senha", f"http://example.com:18080@admin:{SENHA}")
 
+    def test_url_comum_nao_e_lida_como_servidor_antes_do_usuario(self):
+        self.acha(None, "postgres://user:pass@localhost:5432")
+        self.acha(URL, "https://admin:4321" + SERVIDOR)
+        self.acha(None, "postgres://admin:123456@db.example.com:5432")
+
     def test_senha_com_dois_pontos_conta_pelo_fim(self):
         self.acha(URL, f"https://admin:senha:{SENHA}{SERVIDOR}")
         self.acha(None, f"https://admin:{SENHA}:senha{SERVIDOR}")
