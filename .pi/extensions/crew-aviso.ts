@@ -4,6 +4,8 @@ import { chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
 
 const POLL_MS = Number(process.env.TIME_AVISO_MS || process.env.CREW_AVISO_MS) || 2000;
 const RESUMO = "[resumo]";
+const CALM = "[sem pressa]";
+const CALM_NOTE = " avisa o chief: sem pressa:";
 
 const sessionIdOf = (ctx: any): string | undefined => ctx?.sessionManager?.getSessionId?.();
 
@@ -52,7 +54,7 @@ async function emergencies(inbox: string, send: (text: string) => Promise<void>)
 
 function check(folder: string, lines: string[]): Promise<string> {
   const input = lines.join("\n");
-  if (!lines.some(line => line.startsWith(prefix + "[{"))) return Promise.resolve(input);
+  if (!lines.some(line => line.startsWith(prefix + "[{") || line.toLowerCase().includes(CALM_NOTE))) return Promise.resolve(input);
   const fallback = () => lines.flatMap(line => batch(line).length ? batch(line).map(plain) : [line]).join("\n");
   return new Promise(resolve => {
     const child = execFile("python", ["scripts/crew.py", "entregar-avisos"], { cwd: folder, timeout: 35000 },
@@ -77,7 +79,7 @@ export default function (pi: any) {
     if (!notices.length) return;
     const content = await check(folder, notices);
     if (!idle()) fs.appendFileSync(inbox, notices.join("\n") + "\n");
-    else await send(content);
+    else await send(content, !content.startsWith(CALM));
   };
 
   pi.on("session_start", async (_event: any, ctx: any) => {

@@ -201,6 +201,52 @@ class ExtensaoDeAviso(unittest.TestCase):
         self.assertEqual(saida["sent"], [])
         self.assertIn("[crew] erro: a", saida["left"])
 
+    def auto(self, **item):
+        return "[time] aviso automático: " + json.dumps([dict(dict(worker="w", texto="t"), **item)])
+
+    def acordou(self, linhas, **opcoes):
+        saida = self.entregar("crew-aviso.ts", linhas, **opcoes)
+        self.assertIsNone(saida["left"])
+        return [(m["content"], o["triggerTurn"]) for m, o in saida["sent"]]
+
+    def test_avisos_sem_pressa_vao_juntos_e_contados_sem_acordar(self):
+        recado = "[time] w avisa o chief: sem pressa: metade dos quadros lida"
+        (texto, acorda), = self.acordou([self.auto(kind="main_verde", texto="main verde"), recado])
+        self.assertFalse(acorda)
+        self.assertEqual(texto.split("\n"), ["[sem pressa] 2 avisos, sem ação sua:", "[time] aviso automático: main verde", recado])
+
+    def test_um_aviso_que_acorda_leva_os_sem_pressa_junto(self):
+        recado = "[time] w avisa o chief: sem pressa: metade lida"
+        (texto, acorda), = self.acordou([recado, self.auto(kind="stalled", texto="parado")])
+        self.assertTrue(acorda)
+        self.assertIn("metade lida", texto)
+        self.assertIn("parado", texto)
+
+    def test_sem_pressa_nao_segura_dono_nem_retomada(self):
+        recado = "[time] w avisa o chief: sem pressa: metade lida"
+        self.assertEqual(self.acordou(["[mesa] dono", recado]), [("[mesa] dono", True), ("[sem pressa] 1 aviso, sem ação sua:\n" + recado, False)])
+        (texto, acorda), = self.acordou([recado], volta="[time] Retomada: voltou")
+        self.assertTrue(acorda)
+        self.assertIn("metade lida", texto)
+
+    def test_sem_a_conferencia_tudo_acorda(self):
+        (_, acorda), = self.acordou(["[time] w avisa o chief: sem pressa: metade lida"], sem_python="1")
+        self.assertTrue(acorda)
+
+    def test_sem_pressa_sobrevive_a_queda_do_chief(self):
+        antes, depois = ("[time] w avisa o chief: sem pressa: metade " + parte for parte in ("um", "dois"))
+        self.entregar("crew-aviso.ts", [antes], cenario="crash")
+        self.assertTrue(Path(self.inbox + ".taken").exists())
+        (texto, acorda), = self.acordou([depois])
+        self.assertFalse(acorda)
+        for parte in ("2 avisos", antes, depois):
+            self.assertIn(parte, texto)
+
+    def test_sem_pressa_volta_para_a_caixa_se_o_envio_falhar(self):
+        recado = "[time] w avisa o chief: sem pressa: metade lida"
+        saida = self.entregar("crew-aviso.ts", [recado], falha=True)
+        self.assertEqual((saida["sent"], saida["left"].strip()), ([], recado))
+
     def test_o_guarda_do_fim_de_turno_nao_digita_mais_na_caixa(self):
         saida = self.entregar("crew-turnend-guard.ts", ["[crew] erro: a"])
         self.assertEqual(saida["users"], [])

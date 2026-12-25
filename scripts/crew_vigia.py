@@ -242,7 +242,7 @@ def entregar(linhas):
                 itens[p]["worker"] == e["worker"] or "%s#%s" % p[:2] in e["texto"])]
             if len(pares) == 1:
                 itens[pares[0]]["texto"] += " | " + itens.pop(k)["texto"]
-    return "\n".join(formatar(e) if isinstance(e, dict) else e for e in itens.values())
+    return crew.module("crew_sem_pressa").montar(list(itens.values()), formatar)
 
 
 def formatar(e):
