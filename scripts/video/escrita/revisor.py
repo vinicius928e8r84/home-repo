@@ -222,16 +222,16 @@ def linhas(lado, revisao, modelo, frases=()):
     return saida + [f"  recusado: {motivo}" for motivo in (*revisao.recusados, *revisao.sem_prova)]
 
 
-def rodar(frases, tipo, modelo, spec=None, persona=None, falas=None):
-    (da_persona, linha_da_persona), (das_falas, linha_das_falas) = ler_persona(persona), ler_falas(falas)
-    material = Material(tipo, da_persona, das_falas, ler_privado("", spec, "spec", "")[0] if spec else "")
-    sys.stdout.write(f"{linha_da_persona}\n{linha_das_falas}\n" + ("" if spec else "lado spec: não rodou, falta --spec\n"))
+def rodar(frases, args):
+    (da_persona, linha_da_persona), (das_falas, linha_das_falas) = ler_persona(args.persona), ler_falas(args.falas)
+    material = Material(args.tipo, da_persona, das_falas, ler_privado("", args.spec, "spec", "")[0] if args.spec else "")
+    sys.stdout.write(f"{linha_da_persona}\n{linha_das_falas}\n" + ("" if args.spec else "lado spec: não rodou, falta --spec\n"))
     inteiro = True
-    for lado in LADOS if spec else LADOS[1:]:
+    for lado in LADOS if args.spec else LADOS[1:]:
         sys.stdout.flush()
         try:
-            revisao = revisar(lado, "\n".join(f.texto for f in frases), modelo, material)
-            sys.stdout.write("\n".join(linhas(lado, revisao, modelo, frases)) + "\n")
+            revisao = revisar(lado, "\n".join(f.texto for f in frases), args.modelo, material)
+            sys.stdout.write("\n".join(linhas(lado, revisao, args.modelo, frases)) + "\n")
         except ErroDoRevisor as erro:
             sys.stderr.write(f"escrita: lado {lado}: {erro}\n")
             inteiro = False

@@ -45,7 +45,7 @@ def revisao_do_neon(args, frases):
         sys.stdout.write(f"revisor: não rodou ({motivo})\n")
         return True
     try:
-        return revisor.rodar(frases, args.tipo, args.modelo, args.spec, args.persona, args.falas)
+        return revisor.rodar(frases, args)
     except revisor.ErroDoRevisor as erro:
         sys.stderr.write(f"escrita: {erro}\n")
         return False
