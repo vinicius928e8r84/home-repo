@@ -14,9 +14,9 @@ def pasta_privada(caminho):
 
 
 @contextmanager
-def tranca(pasta):
+def tranca(pasta, esperar=True):
     with open(pasta_privada(pasta) / ".tranca", "w", opener=_so_do_dono) as arquivo:
-        fcntl.flock(arquivo, fcntl.LOCK_EX)
+        fcntl.flock(arquivo, fcntl.LOCK_EX if esperar else fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
 
 
