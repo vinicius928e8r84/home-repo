@@ -164,6 +164,8 @@
  "scripts.video.conferir.test_uso": 1.91,
  "scripts.video.conferir.test_varredura_pedacos": 0.36,
  "scripts.video.conferir.test_visual_da_mencao": 0.91,
+ "scripts.video.escrita.test_escrita": 0.3,
+ "scripts.video.escrita.test_quatro_us": 0.17,
  "scripts.video.mapa.test_cena": 1.28,
  "scripts.video.mapa.test_clipes": 0.38,
  "scripts.video.mapa.test_desenho": 2.22,

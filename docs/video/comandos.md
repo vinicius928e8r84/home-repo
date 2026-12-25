@@ -5,6 +5,7 @@
 | Comando | O que faz |
 |---|---|
 | `voz` | Confere o roteiro: tom de conversa, tamanho das frases, gramática, termos difíceis e o mapa de prosódia completo |
+| `escrita` | `python -m scripts.video escrita <arquivo> --tipo roteiro\|post\|pagina`: avisa onde o texto foge das regras de escrita do dono, com a frase, o porquê e uma versão melhor; nunca barra ([`escrita.md`](escrita.md)) |
 | `revisar-roteiro` | A página em que o dono lê o roteiro, anota qualquer trecho e aprova cena a cena; `--guardar` entrega as notas ao escritor ([`revisar-roteiro.md`](revisar-roteiro.md)) |
 | `cena` | Confere o ambiente antes da sessão, anuncia a intenção da tomada, roda a checagem de 30 segundos no PC e conta as tomadas |
 | `gravar` | As checagens da gravação, na VPS: `checar-antes` fala com o OBS do PC pelo obs-websocket e confere o teste de 10 s; `checar-tomada` roda a checagem de 30 s sobre o arquivo da tomada e grava a linha no registro; `checar-bloco` fecha o bloco: lista as frases sem tomada completa, avisa a tela errada de cada cena e escreve o `regravar.md` |

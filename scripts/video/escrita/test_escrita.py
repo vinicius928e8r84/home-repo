@@ -42,7 +42,7 @@ class FraseAtiva(unittest.TestCase):
                 self.assertEqual(melhor(frase, idioma, "ativa"), ativa)
 
     def test_passiva_sem_quem_fez_passa(self):
-        for idioma, frase in (("en", "The file was deleted last night."), ("pt", "O arquivo foi apagado ontem à noite."), ("en", "It was done by hand."), ("en", "A photo is accepted by its type."), ("pt", "O link foi aberto pelo celular.")):
+        for idioma, frase in (("en", "The file was deleted last night."), ("pt", "O arquivo foi apagado ontem à noite."), ("en", "It was done by hand."), ("en", "A photo is accepted by its type."), ("en", "The menu is followed by the panel."), ("pt", "O link foi aberto pelo celular.")):
             with self.subTest(frase):
                 self.assertNotIn("ativa", regras_de(frase, idioma))
 
@@ -159,6 +159,24 @@ class TabelaDeRegras(unittest.TestCase):
         self.assertEqual(conferencia.conferir(frase, "en").avisos, [])
         self.assertEqual([a.regra for a in conferencia.conferir(frase, "en", todas=True).avisos], ["longa"])
         self.assertTrue(all(r.desligada for r in tabela.REGRAS if r.id == "longa"))
+
+
+class RoteiroSemTeto(unittest.TestCase):
+    def avisos(self, tipo, **opcoes):
+        return [a.regra for a in conferencia.conferir([leitura.Frase("x", LONGA)], "en", tabela.do_tipo(tipo), **opcoes).avisos]
+
+    def test_o_teto_de_palavras_vale_para_post_e_pagina_e_nao_para_roteiro(self):
+        self.assertEqual([self.avisos(t) for t in ("post", "pagina", "roteiro")], [["curta"], ["curta"], []])
+        self.assertEqual(self.avisos("roteiro", todas=True), ["curta"])
+
+    def test_mutante_roteiro_com_teto_contraria_o_voto_do_dono(self):
+        with mock.patch.object(tabela, "REGRAS", tuple(r._replace(desligada_no=()) for r in tabela.REGRAS)):
+            self.assertEqual(self.avisos("roteiro"), ["curta"])
+
+    def test_o_comando_nao_mostra_o_teto_no_roteiro(self):
+        arquivo = str(Path(__file__).parents[1] / "dados_de_teste" / "roteiro" / "cena-12-final.json")
+        self.assertNotIn("[curta]", rodar(["escrita", arquivo, "--tipo", "roteiro"])[1])
+        self.assertIn("[curta]", rodar(["escrita", arquivo, "--tipo", "roteiro", "--todas"])[1])
 
 
 class ExcecaoNaLinha(unittest.TestCase):

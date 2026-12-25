@@ -13,7 +13,7 @@ FEITOS = {
 OBJETO = {"i": "me", "he": "him", "she": "her", "we": "us", "they": "them"}
 SUJEITO = {"me": "I", "him": "he", "her": "she", "us": "we", "them": "they"}
 NAO_FEZ = {
-    "en": r"(?:\w+ing|hand|default|design|accident|mistake|now|then|itself|themselves|far|chance|email|mail|name|its|\d\S*|the (?:time|end|way|hour|day)|monday|friday|tomorrow|tonight)",
+    "en": r"(?:\w+ing|hand|default|design|accident|mistake|now|then|itself|themselves|far|chance|email|mail|name|its|keyboard|mouse|\d\S*|the (?:time|end|way|hour|day)|monday|friday|tomorrow|tonight)",
     "pt": r"(?:menos|mais|preço|valor|internet|celular|navegador|site|link|e-mail|telefone|nome|caminho|botão|teclado|fato|motivo|lado|metade|primeira|última)",
 }
 FIM_DO_AGENTE = {
@@ -22,7 +22,7 @@ FIM_DO_AGENTE = {
 }
 VOZ = {
     "en": re.compile(
-        rf"\b(?P<ser>is|are|was|were|been|being|be|gets?|got)\s+(?:\w+ly\s+)?(?P<feito>{'|'.join(IRREGULARES)}|\w{{2,}}ed)\s+by\s+"
+        rf"\b(?P<ser>is|are|was|were|been|being|be|gets?|got)\s+(?:\w+ly\s+)?(?P<feito>{'|'.join(IRREGULARES)}|(?!followed|accompanied)\w{{2,}}ed)\s+by\s+"
         rf"(?!{NAO_FEZ['en']}\b)(?P<agente>\w[\w'’-]*(?:\s+[\w'’-]+){{0,4}}?){FIM_DO_AGENTE['en']}",
         re.IGNORECASE,
     ),

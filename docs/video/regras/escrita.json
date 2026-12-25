@@ -1,0 +1,89 @@
+{
+ "regras": [
+  {
+   "id": "escrita-4us",
+   "frase": "Os 4 U's: urgente, útil, única e ultraespecífica.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_quatro_us.py::Juizo.test_mutante_troca_com_numero_urgencia_ou_promessa_inventada_e_recusada"
+    }
+   ]
+  },
+  {
+   "id": "escrita-frase-ativa",
+   "frase": "Frase ativa; a passiva vale quando não se sabe quem fez.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_passiva_sem_a_excecao_do_dono_acusaria_quem_nao_se_sabe"
+    }
+   ]
+  },
+  {
+   "id": "escrita-frase-simples",
+   "frase": "Frase simples; \"porque\" é permitido.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_cada_regra_desligada_deixa_o_caso_ruim_passar"
+    }
+   ]
+  },
+  {
+   "id": "escrita-frase-curta",
+   "frase": "Frase curta.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_limite_afrouxado_deixa_passar"
+    }
+   ]
+  },
+  {
+   "id": "escrita-palavra-comum",
+   "frase": "Palavra comum e curta.",
+   "data": "2026-12-25",
+   "fonte": {
+    "arquivo": "docs/video/escrita.md",
+    "secao": "As regras"
+   },
+   "travas": [
+    {
+     "id": "escrita",
+     "estado": "construída",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_escrita.py::Mutantes.test_mutante_cada_regra_desligada_deixa_o_caso_ruim_passar"
+    }
+   ]
+  }
+ ]
+}

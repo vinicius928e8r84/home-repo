@@ -12,6 +12,7 @@ class Regra(NamedTuple):
     acusar: Callable | None = None
     do_texto: bool = False
     desligada: str = ""
+    desligada_no: tuple = ()
 
 
 def _separar(frase, idioma):
@@ -69,8 +70,12 @@ REGRAS = (
     Regra("4us", 1, "4 U's: urgente, útil, única, ultraespecífica", "o leitor decide em segundos se fica; a frase precisa dizer por que agora, o que ele ganha, o que só você tem e o detalhe exato"),
     Regra("ativa", 2, "frase ativa", "quem faz vem primeiro, e o leitor vê a ação na hora", frase_ativa),
     Regra("simples", 3, "frase simples", "cada oração dentro de outra obriga o leitor a guardar a primeira na cabeça", frase_simples),
-    Regra("curta", 4, "frase curta", f"acima de {limites.ESCRITA_PALAVRAS_POR_FRASE} palavras o leitor começa a se perder (GOV.UK)", frase_curta),
+    Regra("curta", 4, "frase curta", f"acima de {limites.ESCRITA_PALAVRAS_POR_FRASE} palavras o leitor começa a se perder (GOV.UK)", frase_curta, desligada_no=("roteiro",)),
     Regra("comum", 5, "palavra comum e curta", "a palavra do dia a dia se lê sem tradução (plainlanguage.gov)", palavra_comum),
     Regra("longa", 5, "palavra longa", "palavra longa cansa", palavra_longa, desligada="acusa termo técnico e palavra comum sem ter troca melhor"),
     Regra("leitura", 3, "índice de leitura", "mede frase e palavra juntas: Flesch-Kincaid em inglês; em português, a fórmula refeita para o idioma (Moreno e outros, 2022, arXiv:2203.12135)", leitura, do_texto=True),
 )
+
+
+def do_tipo(tipo):
+    return tuple(r._replace(desligada=r.desligada or f"não vale para {tipo}") if tipo in r.desligada_no else r for r in REGRAS)

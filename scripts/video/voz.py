@@ -9,7 +9,7 @@ from scripts.freios import saida_utf8
 from scripts.video import regras as registro
 from scripts.video import roteiro_cenas, voz_cena, voz_congelar, voz_marcas, voz_novas, voz_perfil, voz_texto
 from scripts.video import voz_regras as regras
-from scripts.video.escrita import conferencia, leitura
+from scripts.video.escrita import conferencia, leitura, tabela
 from scripts.video.voz_texto import ANTIGAS, palavras
 
 USO = """Confere o mapa de fala de uma parte contra o perfil de voz do dono, frase por frase.
@@ -259,7 +259,7 @@ def relatorio(resultado):
 
 
 def dizer(linhas, dados):
-    print("\n".join([*linhas, *conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados)))]))
+    print("\n".join([*linhas, *conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados), regras=tabela.do_tipo("roteiro")))]))
 
 
 def main(argv=None):

@@ -84,10 +84,6 @@ def linhas(resultado):
     return saida + [f"  {a.onde}: [{a.regra}] aceito pela exceção: {motivo}" for a, motivo in resultado.aceitos]
 
 
-def do_arquivo(caminho, tipo, idioma=None, todas=False):
-    return conferir(leitura.ler(caminho, tipo), idioma, todas=todas)
-
-
 def do_texto(texto, tipo, onde=None):
     frases = leitura.do_texto(texto, tipo=tipo)
-    return conferir([f._replace(onde=f"{onde}, {f.onde}") for f in frases] if onde else frases)
+    return conferir([f._replace(onde=f"{onde}, {f.onde}") for f in frases] if onde else frases, regras=tabela.do_tipo(tipo))

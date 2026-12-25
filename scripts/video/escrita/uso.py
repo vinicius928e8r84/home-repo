@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from scripts.freios import saida_utf8
-from scripts.video.escrita import conferencia, leitura, quatro_us
+from scripts.video.escrita import conferencia, leitura, quatro_us, tabela
 
 AJUDA = "avisa, frase por frase, onde um roteiro, post ou página foge das regras de escrita do dono (não barra)"
 USO = AJUDA + """
@@ -44,6 +44,6 @@ def main(argv):
     except (OSError, ValueError, quatro_us.ErroDoJuizo) as erro:
         sys.stderr.write(f"escrita: {args.arquivo}: {erro}\n")
         return 2
-    resultado = conferencia.conferir(frases, args.idioma, todas=args.todas)
+    resultado = conferencia.conferir(frases, args.idioma, tabela.do_tipo(args.tipo), todas=args.todas)
     sys.stdout.write("\n".join(conferencia.linhas(resultado._replace(avisos=resultado.avisos + avisos))) + "\n")
     return 0
