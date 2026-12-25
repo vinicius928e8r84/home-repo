@@ -64,6 +64,11 @@ def matar(processo):
     processo.stdout.close()
 
 
+def unidade_de_pe():
+    estado = subprocess.run(["systemctl", "--user", "is-active", UNIDADE_DE_TESTE], capture_output=True, text=True, check=False)
+    return estado.stdout.strip() in ("active", "activating", "deactivating")
+
+
 def atende(porta):
     with socket.socket() as tentativa:
         return not tentativa.connect_ex(("127.0.0.1", porta))
@@ -85,7 +90,7 @@ class Pasta(unittest.TestCase):
 class Portoes(Pasta):
     def setUp(self):
         super().setUp()
-        for modulo, nome in ((site, "janela"), (entrada_site, "tela"), (entrada_site, "publicada")):
+        for modulo, nome in ((site, "janela"), (entrada_site, "tela"), (entrada_site, "publicada"), (entrada_site, "_acompanhar")):
             trava = mock.patch.object(modulo, nome, side_effect=AssertionError(f"abriu {nome}"))
             trava.start()
             self.addCleanup(trava.stop)
@@ -127,7 +132,7 @@ class Portoes(Pasta):
             raise KeyError("conferido")
 
         with mock.patch.object(entrada_site, "tela", abrir), self.assertRaises(KeyError):
-            entrada_site.entrar(self.pasta, print, perfil=self.perfil)
+            entrada_site._na_unidade(self.pasta, "http://127.0.0.1:9", self.perfil, 5)
 
     def test_os_comandos_saem_com_o_motivo_quando_desligados(self):
         with mock.patch.object(fila, "PASTA", self.pasta):
@@ -146,25 +151,44 @@ class Portoes(Pasta):
 
 class NaRedePrivada(unittest.TestCase):
     def setUp(self):
-        self.chamadas, self.em_uso = [], {}
+        self.chamadas, self.situacao = [], {}
+        self.servindo = mock.Mock()
+        self.servindo.poll.return_value = None
+        self.servindo.wait.side_effect = [subprocess.TimeoutExpired("tailscale", 2), 0]
 
     def rodar(self, comando, **_):
         self.chamadas.append(comando[1:])
-        dados = {"TCP": self.em_uso} if comando[1:3] == ["serve", "status"] else {"Self": {"DNSName": "vps.exemplo.ts.net."}}
+        dados = self.situacao if comando[1:3] == ["serve", "status"] else {"Self": {"DNSName": "vps.exemplo.ts.net."}}
         return subprocess.CompletedProcess(comando, 0, stdout=json.dumps(dados))
 
-    def test_publica_so_na_rede_privada_e_tira_mesmo_com_erro(self):
-        with self.assertRaises(KeyError), entrada_site.publicada(1234, self.rodar) as endereco:
+    def servir(self, comando, **_):
+        self.chamadas.append(comando[1:])
+        return self.servindo
+
+    def publicar(self):
+        return entrada_site.publicada(1234, self.rodar, self.servir)
+
+    def test_publica_so_na_rede_privada_enquanto_o_processo_vive(self):
+        with self.assertRaises(KeyError), self.publicar() as endereco:
             self.assertEqual(endereco, "https://vps.exemplo.ts.net:8497/vnc.html?autoconnect=1&resize=scale")
+            self.servindo.terminate.assert_not_called()
             raise KeyError
-        self.assertEqual(self.chamadas[-2:], [["serve", "--bg", "--https=8497", "http://127.0.0.1:1234"], ["serve", "--https=8497", "off"]])
-        self.assertNotIn("funnel", str(self.chamadas))
+        self.assertEqual(self.chamadas[-1], ["serve", "--https=8497", "http://127.0.0.1:1234"])
+        self.servindo.terminate.assert_called_once_with()
+        self.assertNotRegex(str(self.chamadas), "funnel|--bg")
 
     def test_nao_toma_a_porta_de_outro(self):
-        self.em_uso = {"8497": {"HTTPS": True}}
-        with self.assertRaises(entrada_site.Recusa), entrada_site.publicada(1234, self.rodar):
-            self.fail("publicou")
-        self.assertEqual(self.chamadas, [["serve", "status", "--json"]])
+        for situacao in ({"TCP": {"8497": {"HTTPS": True}}}, {"Foreground": {"abc": {"TCP": {"8497": {"HTTPS": True}}}}}):
+            self.chamadas, self.situacao = [], situacao
+            with self.assertRaises(entrada_site.Recusa), self.publicar():
+                self.fail("publicou")
+            self.assertEqual(self.chamadas, [["serve", "status", "--json"]], situacao)
+
+    def test_publicacao_que_cai_na_hora_nao_entrega_endereco(self):
+        self.servindo.poll.return_value = 1
+        self.servindo.wait.side_effect = None
+        with self.assertRaises(entrada_site.Recusa), self.publicar():
+            self.fail("entregou")
 
 
 @unittest.skipUnless(TEM_TELA, "sem Xvfb, x11vnc, websockify ou noVNC")
@@ -241,71 +265,75 @@ class ConferirNoSite(Pasta):
             self.assertEqual(self.falso.enviados, [], falha)
 
 
-@unittest.skipUnless(TEM_TELA and navegador_existe(), "sem tela remota ou sem Chromium")
-class EntrarPelaTela(Pasta):
+class ComTailscaleFalso(Pasta):
     def setUp(self):
         super().setUp()
         self.falso = SiteFalso(None)
         self.addCleanup(self.falso.fechar)
-        self.ligar()
-        self.dito, self.portas = [], []
-
-    @contextlib.contextmanager
-    def publicar(self, porta):
-        self.portas.append(porta)
-        yield "https://falso/vnc.html"
-
-    def entrar(self, prazo_s=30):
-        with mock.patch.object(entrada_site, "publicada", self.publicar), mock.patch.object(entrada_site, "PRAZO_S", prazo_s):
-            return entrada_site.entrar(self.pasta, self.dito.append, self.falso.base, self.perfil)
-
-    def test_fecha_a_tela_quando_ele_entra(self):
-        self.assertIn("entrou como @fromvinicius", self.entrar())
-        self.assertIn("https://falso/vnc.html", self.dito[0])
-        self.assertEqual(self.perfil.stat().st_mode & 0o777, 0o700)
-        self.assertFalse(atende(self.portas[0]))
-
-    def test_sem_entrar_na_conta_certa_fecha_no_prazo(self):
-        for falhas in (["fica"], ["", "outra_conta"]):
-            self.falso.falhas = list(falhas)
-            with self.assertRaises(entrada_site.Recusa) as pego:
-                self.entrar(prazo_s=4)
-            self.assertIn("não entrou", str(pego.exception), falhas)
-            self.assertFalse(atende(self.portas[-1]), falhas)
-
-
-@unittest.skipUnless(TEM_TELA and navegador_existe(), "sem tela remota ou sem Chromium")
-class MorreComATelaAberta(Pasta):
-    def setUp(self):
-        super().setUp()
-        self.falso = SiteFalso(None)
-        self.addCleanup(self.falso.fechar)
-        self.falso.falhas = ["fica"]
         self.ligar()
         self.tailscale = self.pasta.parent / "tailscale"
         self.tailscale.write_text(TAILSCALE_FALSO)
         self.tailscale.chmod(0o700)
+        self.ambiente = {**os.environ, "PATH": f"{self.tailscale.parent}{os.pathsep}{os.environ['PATH']}"}
 
     def chamadas(self):
         return self.tailscale.with_name("chamadas").read_text()
 
+    def porta(self):
+        return int(re.search(r"http://127[.]0[.]0[.]1:([0-9]+)", self.chamadas())[1])
+
+
+@unittest.skipUnless(TEM_TELA and navegador_existe(), "sem tela remota ou sem Chromium")
+class EntrarPelaTela(ComTailscaleFalso):
+    def entrar(self, prazo_s=30):
+        self.dito = []
+        with mock.patch.dict(os.environ, self.ambiente), mock.patch.multiple(entrada_site, PRAZO_S=prazo_s, UNIDADE=UNIDADE_DE_TESTE):
+            return entrada_site.entrar(self.pasta, self.dito.append, self.falso.base, self.perfil)
+
+    def test_fecha_a_tela_quando_ele_entra(self):
+        self.assertIn("entrou como @fromvinicius", self.entrar())
+        self.assertIn("https://vps.exemplo.ts.net:8497/vnc.html", self.dito[0])
+        self.assertEqual(self.perfil.stat().st_mode & 0o777, 0o700)
+        self.assertFalse(atende(self.porta()))
+        self.assertFalse(unidade_de_pe())
+        self.assertIn("serve --https=8497 off", self.chamadas())
+
+    def test_sem_entrar_na_conta_certa_fecha_no_prazo(self):
+        for falhas in (["fica"], ["", "outra_conta"]):
+            self.setUp()
+            self.falso.falhas = list(falhas)
+            with self.assertRaises(entrada_site.Recusa) as pego:
+                self.entrar(prazo_s=4)
+            self.assertIn("não entrou", str(pego.exception), falhas)
+            self.assertFalse(atende(self.porta()), falhas)
+            self.assertFalse(unidade_de_pe(), falhas)
+
+
+@unittest.skipUnless(TEM_TELA and navegador_existe(), "sem tela remota ou sem Chromium")
+class MorreComATelaAberta(ComTailscaleFalso):
+    def setUp(self):
+        super().setUp()
+        self.falso.falhas = ["fica"]
+
     def abrir(self, prazo_s):
-        ambiente = {**os.environ, "PATH": f"{self.tailscale.parent}{os.pathsep}{os.environ['PATH']}"}
         argumentos = [str(self.pasta), self.falso.base, str(self.perfil), str(prazo_s)]
-        processo = subprocess.Popen([sys.executable, "-c", ENTRA, *argumentos], cwd=RAIZ, env=ambiente, stdout=subprocess.PIPE, text=True, start_new_session=True)
+        processo = subprocess.Popen([sys.executable, "-c", ENTRA, *argumentos], cwd=RAIZ, env=self.ambiente, stdout=subprocess.PIPE, text=True, start_new_session=True)
         self.addCleanup(matar, processo)
         self.assertIn("use a senha", processo.stdout.readline())
-        porta = int(re.search(r"http://127[.]0[.]0[.]1:([0-9]+)", self.chamadas())[1])
+        porta = self.porta()
         self.assertTrue(atende(porta))
         return processo, porta
 
     def caiu(self, porta, prazo_s):
         fim = time.monotonic() + prazo_s
         while time.monotonic() < fim:
-            if not atende(porta) and "serve --https=8497 off" in self.chamadas():
+            if not atende(porta) and not unidade_de_pe() and "serve --https=8497 off" in self.chamadas():
                 return True
             time.sleep(0.2)
         return False
+
+    def sinal_na_tela(self, sinal):
+        subprocess.run(["systemctl", "--user", "kill", f"--signal={sinal}", "--kill-whom=main", UNIDADE_DE_TESTE], check=True)
 
     def test_morto_com_sinal_e_o_navegador_aberto(self):
         processo, porta = self.abrir(600)
@@ -317,6 +345,18 @@ class MorreComATelaAberta(Pasta):
         processo, porta = self.abrir(15)
         processo.kill()
         self.assertTrue(self.caiu(porta, 60))
+
+    def test_o_processo_da_tela_morto_sem_aviso_leva_tudo_junto(self):
+        processo, porta = self.abrir(600)
+        self.sinal_na_tela("SIGKILL")
+        processo.wait(40)
+        self.assertTrue(self.caiu(porta, 30))
+
+    def test_processo_travado_cai_no_limite_de_fora(self):
+        processo, porta = self.abrir(10)
+        self.sinal_na_tela("SIGSTOP")
+        processo.wait(90)
+        self.assertTrue(self.caiu(porta, 30))
 
 
 if __name__ == "__main__":
