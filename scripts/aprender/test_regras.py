@@ -1,6 +1,7 @@
 import unittest
 
-from scripts.aprender import regras
+from scripts.aprender import barrar, regras
+from scripts.aprender.amostra import LISTAS
 
 
 def unidade(n, texto, grupo=None, data=None):
@@ -19,6 +20,9 @@ def juntar(guardadas, propostas, unidades, lote="geral"):
 
 
 class Regras(unittest.TestCase):
+    def setUp(self):
+        barrar.definir(LISTAS)
+
     def test_uma_prova_e_hipotese_e_tres_independentes_viram_proposta(self):
         unidades = [unidade(n, f"turquesa fosca {n}") for n in (1, 2, 3)]
         uma = juntar([], [proposta((1, "turquesa fosca 1"))], unidades)
