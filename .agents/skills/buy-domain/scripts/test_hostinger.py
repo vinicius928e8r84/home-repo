@@ -319,6 +319,16 @@ class Hostinger(unittest.TestCase):
                 self.assertIn("NEVER repeat", saida)
                 self.assertEqual((self.executar(*COMPRAR)[0], len(self.compras())), (9, 1))
 
+    def test_pedido_que_nao_terminou_nao_e_compra_feita(self):
+        for situacao in ("failed", "cancelled", "awaiting_payment", "refunded", "fraud_refund", "pending", "processing", "payment_initiated", None):
+            with self.subTest(situacao):
+                self.trava.unlink(missing_ok=True)
+                codigo, saida = self.rodar(*COMPRAR, situacao=situacao, portfolio_atrasado=True)
+                self.assertEqual(codigo, 7, saida)
+                self.assertIn("order status is %s, not completed" % situacao, saida)
+                self.assertNotIn("ordered", saida)
+                self.assertEqual((self.executar(*COMPRAR)[0], len(self.compras())), (9, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
