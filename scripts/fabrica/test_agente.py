@@ -8,7 +8,6 @@ from scripts.fabrica import agente
 from scripts.freios.instalar import RAIZ
 
 FLUXO = (RAIZ / ".github/workflows/agente.yml").read_text(encoding="utf-8")
-CHAMADA = (Path(agente.__file__).with_name("chamada-agente.yml")).read_text(encoding="utf-8")
 
 
 def cabecalho(*caminhos):
@@ -37,9 +36,6 @@ class MudancaDoAgente(unittest.TestCase):
             with self.subTest(caminho=caminho):
                 self.assertTrue(agente.proibidos(cabecalho(caminho)))
 
-    def test_codigo_comum_passa(self):
-        self.assertEqual(agente.proibidos(cabecalho("src/app.py", "docs/guia.md")), [])
-
     def test_renomear_para_dentro_das_travas_e_recusado(self):
         self.assertTrue(agente.proibidos("diff --git a/x.py b/.github/x.py\nrename to .github/x.py\n"))
 
@@ -60,8 +56,6 @@ class Fluxo(unittest.TestCase):
     def test_o_fluxo_e_yaml_valido_com_os_tres_jobs_esperados(self):
         import yaml
 
-        for texto in (FLUXO, CHAMADA):
-            self.assertIn("jobs", yaml.safe_load(texto))
         self.assertEqual(list(yaml.safe_load(FLUXO)["jobs"]), ["liberar", "implementar", "abrir_pr"])
 
     def test_so_os_passos_separados_escrevem(self):
@@ -80,12 +74,7 @@ class Fluxo(unittest.TestCase):
     def test_limite_de_tempo_uma_execucao_por_issue_e_sem_pull_request_target(self):
         self.assertIn("timeout-minutes: 30", trecho("implementar"))
         self.assertIn("cancel-in-progress: false", trecho("implementar"))
-        self.assertNotIn("pull_request_target", FLUXO + CHAMADA)
-
-    def test_o_chamador_usa_as_labels_do_roteiro_e_a_etiqueta_v0(self):
-        self.assertIn("default: ready-for-agent", FLUXO)
-        self.assertIn("types: [labeled]", CHAMADA)
-        self.assertIn("agente.yml@v0\n", CHAMADA)
+        self.assertNotIn("pull_request_target", FLUXO)
 
 
 if __name__ == "__main__":

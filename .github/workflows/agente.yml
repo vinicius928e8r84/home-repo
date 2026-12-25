@@ -103,8 +103,6 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    outputs:
-      pr: ${{ steps.abrir.outputs.pr }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -125,7 +123,7 @@ jobs:
           path: ${{ runner.temp }}/patch
       - name: Conferir de novo, já fora da caixa do agente
         run: python3 -I fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/patch/agente.patch"
-      - id: abrir
+      - name: Abrir
         working-directory: projeto
         env:
           GH_TOKEN: ${{ github.token }}
@@ -145,5 +143,4 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin "$ramo"
           printf 'Feita por um agente a partir da issue #%s (%s).\n\nA issue foi tratada como dado, o agente rodou sem token de escrita e a mudança passou pela conferência das travas. O merge é de gente.\n\nCloses #%s\n' "$NUMERO" "$EXECUCAO" "$NUMERO" > "$RUNNER_TEMP/corpo.md"
           url="$(gh pr create --base "$BASE" --head "$ramo" --title "Agente: $TITULO" --body-file "$RUNNER_TEMP/corpo.md" --draft)"
-          echo "pr=${url##*/}" >> "$GITHUB_OUTPUT"
           gh issue comment "$NUMERO" --body "O agente abriu $url"
