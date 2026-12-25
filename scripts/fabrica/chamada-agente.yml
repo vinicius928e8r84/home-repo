@@ -3,8 +3,6 @@ name: Agente
 on:
   issues:
     types: [labeled]
-  pull_request:
-    types: [labeled]
 
 permissions:
   contents: write
@@ -17,6 +15,5 @@ jobs:
     uses: vinicius928e8r84/home-repo/.github/workflows/agente.yml@v0
     with:
       comando: npm install -g @anthropic-ai/claude-code && claude -p --permission-mode acceptEdits "$(cat "$ISSUE_FILE")"
-      comando_revisao: npm install -g @anthropic-ai/claude-code && claude -p "Revise esta mudança e diga o que está errado: $(cat "$DIFF_FILE")" > "$REVISAO_FILE"
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

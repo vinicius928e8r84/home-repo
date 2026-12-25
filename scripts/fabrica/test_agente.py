@@ -8,7 +8,6 @@ from scripts.freios.instalar import RAIZ
 
 FLUXO = (RAIZ / ".github/workflows/agente.yml").read_text(encoding="utf-8")
 CHAMADA = (Path(agente.__file__).with_name("chamada-agente.yml")).read_text(encoding="utf-8")
-ROTULOS = {"implementar": "ready-for-agent", "revisar": "ready-for-review"}
 
 
 def cabecalho(*caminhos):
@@ -22,30 +21,18 @@ def trecho(nome):
 
 
 class Decidir(unittest.TestCase):
-    def test_label_do_agente_posta_por_quem_escreve_implementa(self):
-        for permissao in ("admin", "maintain", "write"):
-            self.assertEqual(agente.decidir("issues", "ready-for-agent", ROTULOS, permissao), "implementar")
-
-    def test_label_de_revisao_numa_pr_revisa(self):
-        self.assertEqual(agente.decidir("pull_request", "ready-for-review", ROTULOS, "write"), "revisar")
-
-    def test_quem_so_le_ou_nao_e_colaborador_nao_dispara(self):
-        for permissao in ("read", "triage", "none", ""):
-            self.assertEqual(agente.decidir("issues", "ready-for-agent", ROTULOS, permissao), "")
-
-    def test_pr_de_fork_nao_dispara(self):
-        self.assertEqual(agente.decidir("pull_request", "ready-for-review", ROTULOS, "write", fork=True), "")
-
-    def test_outra_label_ou_outro_evento_nao_dispara(self):
-        self.assertEqual(agente.decidir("issues", "bug", ROTULOS, "admin"), "")
-        self.assertEqual(agente.decidir("issues", "ready-for-review", ROTULOS, "admin"), "")
-        self.assertEqual(agente.decidir("push", "ready-for-agent", ROTULOS, "admin"), "")
+    def test_so_label_do_agente_posta_por_quem_escreve_dispara(self):
+        casos = [("issues", "ready-for-agent", p, "implementar") for p in ("admin", "maintain", "write")]
+        casos += [("issues", "ready-for-agent", p, "") for p in ("read", "triage", "none", "")]
+        casos += [("issues", "bug", "admin", ""), ("pull_request", "ready-for-agent", "admin", "")]
+        for evento, rotulo, permissao, esperado in casos:
+            with self.subTest(evento=evento, rotulo=rotulo, permissao=permissao):
+                self.assertEqual(agente.decidir(evento, rotulo, "ready-for-agent", permissao), esperado)
 
 
 class MudancaDoAgente(unittest.TestCase):
     def test_o_que_o_agente_nao_pode_alterar_e_recusado(self):
-        for caminho in (".github/workflows/fabrica.yml", "scripts/freios/limites.json", "scripts/fabrica/lista.json", ".githooks/pre-commit",
-                        "AGENTS.md", ".git/config", "../fora", "/etc/x", ".GitHub/x"):
+        for caminho in (".github/a.yml", "scripts/freios/a", "scripts/fabrica/a", ".githooks/a", "AGENTS.md", ".git/config", "../a", "/a", ".GitHub/a"):
             with self.subTest(caminho=caminho):
                 self.assertTrue(agente.proibidos(cabecalho(caminho)))
 
@@ -53,8 +40,7 @@ class MudancaDoAgente(unittest.TestCase):
         self.assertEqual(agente.proibidos(cabecalho("src/app.py", "docs/guia.md")), [])
 
     def test_renomear_para_dentro_das_travas_e_recusado(self):
-        patch = "diff --git a/x.py b/.github/x.py\nsimilarity index 100%\nrename from x.py\nrename to .github/x.py\n"
-        self.assertTrue(agente.proibidos(patch))
+        self.assertTrue(agente.proibidos("diff --git a/x.py b/.github/x.py\nrename to .github/x.py\n"))
 
     def test_nome_entre_aspas_e_link_simbolico_sao_recusados(self):
         self.assertTrue(agente.proibidos('diff --git "a/x\\n.py" "b/x\\n.py"\n'))
@@ -63,29 +49,26 @@ class MudancaDoAgente(unittest.TestCase):
     def test_conferir_recusa_vazio_e_aceita_codigo_comum(self):
         with TemporaryDirectory() as pasta:
             arquivo = Path(pasta) / "p.patch"
-            arquivo.write_text("", encoding="utf-8")
-            self.assertEqual(agente.conferir(arquivo), 1)
-            arquivo.write_text(cabecalho("src/a.py"), encoding="utf-8")
-            self.assertEqual(agente.conferir(arquivo), 0)
+            for texto, esperado in (("", 1), (cabecalho("src/a.py"), 0)):
+                arquivo.write_text(texto, encoding="utf-8")
+                self.assertEqual(agente.conferir(arquivo), esperado)
 
 
 class Fluxo(unittest.TestCase):
     def test_so_os_passos_separados_escrevem(self):
-        for nome in ("liberar", "implementar", "revisar"):
+        for nome in ("liberar", "implementar"):
             self.assertNotRegex(trecho(nome), r"(write|\bsecrets\.GITHUB_TOKEN)")
         self.assertIn("contents: write", trecho("abrir_pr"))
-        self.assertIn("pull-requests: write", trecho("comentar"))
 
     def test_o_agente_roda_sem_token_e_a_issue_entra_como_dado(self):
-        for passo in ("      - name: Agente\n", "      - name: Agente revisor\n"):
-            bloco = FLUXO[FLUXO.index(passo):].split("\n      - ")[0]
-            self.assertNotIn("GH_TOKEN", bloco)
-            self.assertNotIn("github.token", bloco)
+        bloco = FLUXO[FLUXO.index("      - name: Agente\n"):].split("\n      - ")[0]
+        self.assertNotIn("GH_TOKEN", bloco)
+        self.assertNotIn("github.token", bloco)
         for corpo in re.findall(r"(?m)^\s+run: (?:\|\n((?:\s{10,}.*\n)+)|(.*)$)", FLUXO):
             self.assertNotIn("${{", "".join(corpo))
 
     def test_limite_de_tempo_uma_execucao_por_issue_e_sem_pull_request_target(self):
-        self.assertIn("timeout-minutes: ${{ inputs.minutos }}", trecho("implementar"))
+        self.assertIn("timeout-minutes: 30", trecho("implementar"))
         self.assertIn("cancel-in-progress: false", trecho("implementar"))
         self.assertNotIn("pull_request_target", FLUXO + CHAMADA)
 

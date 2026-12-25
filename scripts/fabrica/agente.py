@@ -10,14 +10,10 @@ PROTEGIDOS = (".github/", "scripts/freios/", "scripts/fabrica/", ".githooks/", "
 CABECALHO = re.compile(r"^diff --git (.+)$", re.M)
 CAMINHO = re.compile(r"^a/(.+) b/(.+)$")
 SIMBOLICO = re.compile(r"^(?:new file mode|old mode|new mode|deleted file mode) 120000$", re.M)
-EVENTO_E_TIPO = {"issues": "implementar", "pull_request": "revisar"}
 
 
-def decidir(evento, rotulo, rotulos, permissao, fork=False):
-    tipo = EVENTO_E_TIPO.get(evento, "")
-    if rotulo != rotulos.get(tipo) or permissao not in PERMISSOES or fork:
-        return ""
-    return tipo
+def decidir(evento, rotulo, rotulo_agente, permissao):
+    return "implementar" if (evento, rotulo) == ("issues", rotulo_agente) and permissao in PERMISSOES else ""
 
 
 def caminhos(patch):
@@ -33,13 +29,6 @@ def proibidos(patch):
     return ruins + (["(link simbólico)"] if SIMBOLICO.search(patch) else [])
 
 
-def corpo_da_pr(issue, execucao):
-    return (f"Feita por um agente a partir da issue #{issue}, na execução {execucao}.\n\n"
-            "O texto da issue foi tratado como dado. O agente rodou sem token de escrita; esta PR foi aberta por um passo separado, "
-            "depois de conferir que a mudança não toca as travas.\n\n"
-            "O merge é de gente: nenhum agente aprova nem mescla.\n\nCloses #" + str(issue) + "\n")
-
-
 def permissao_de(repo, usuario):
     feito = subprocess.run(["gh", "api", f"repos/{repo}/collaborators/{usuario}/permission", "--jq", ".permission"],
                            capture_output=True, text=True, check=False)
@@ -47,13 +36,11 @@ def permissao_de(repo, usuario):
 
 
 def liberar(ambiente):
-    rotulos = {"implementar": ambiente["ROTULO_AGENTE"], "revisar": ambiente["ROTULO_REVISAO"]}
-    fork = ambiente.get("FORK") == "true"
     permissao = permissao_de(ambiente["REPO"], ambiente["SENDER"])
-    tipo = decidir(ambiente["EVENTO"], ambiente["ROTULO"], rotulos, permissao, fork)
+    tipo = decidir(ambiente["EVENTO"], ambiente["ROTULO"], ambiente["ROTULO_AGENTE"], permissao)
     print(f"tipo={tipo!r} permissão={permissao!r}")
     with open(ambiente["GITHUB_OUTPUT"], "a", encoding="utf-8") as saida:
-        saida.write(f"tipo={tipo}\nnumero={ambiente['NUMERO']}\n")
+        saida.write(f"tipo={tipo}\n")
     return 0
 
 
@@ -73,13 +60,9 @@ def main(argv=None):
     comandos = analisador.add_subparsers(dest="comando", required=True)
     comandos.add_parser("liberar")
     comandos.add_parser("conferir").add_argument("patch")
-    comandos.add_parser("corpo").add_argument("issue")
     args = analisador.parse_args(argv)
     if args.comando == "liberar":
         return liberar(os.environ)
-    if args.comando == "corpo":
-        print(corpo_da_pr(args.issue, os.environ.get("EXECUCAO", "")))
-        return 0
     return conferir(args.patch)
 
 
