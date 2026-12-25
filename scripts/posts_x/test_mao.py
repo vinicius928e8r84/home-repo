@@ -70,6 +70,14 @@ class NaMao(Base):
         self.assertEqual([linha["chave"] for linha in saiu.ler(self.pasta)], ["i thought this was fake so i tested it"])
         self.assertFalse(self.post()["postado"])
 
+    def test_imagem_de_versao_que_nao_e_a_atual_e_recusada(self):
+        antiga = self.post()["versao"]
+        self.assertEqual(self.pedir(f"/imagem.png?v={antiga}"), (200, b"\x89PNG um"))
+        (self.pasta / "i.png").write_bytes(b"\x89PNG dois")
+        codigo, corpo = self.pedir(f"/imagem.png?v={antiga}")
+        self.assertEqual((codigo, json.loads(corpo)), (409, {"erro": "o post foi trocado. Recarregue a página"}))
+        self.assertEqual(self.pedir(f"/imagem.png?v={self.post()['versao']}"), (200, b"\x89PNG dois"))
+
     def test_versao_que_a_pagina_nunca_mostrou_nao_anota(self):
         self.assertEqual(self.postei("000000000000"), 409)
         self.assertEqual((saiu.ler(self.pasta), self.avisos), ([], []))

@@ -10,6 +10,7 @@ except ImportError:
     sync_playwright = None
 
 FURO = '<img src=x onerror="window.furo = 1"><b>oi</b> & "aspas"'
+TROCADO = "o post foi trocado. Recarregue a página"
 CELULAR = """
 window.enviados = []
 navigator.canShare = () => true
@@ -81,6 +82,28 @@ class Pagina(test_mao.Base):
         self.pagina.wait_for_function("window.enviados.length")
         imagem = (self.pasta / "i.png").read_bytes().decode(errors="replace")
         self.assertEqual(self.pagina.evaluate("window.enviados"), [[test_mao.TEXTO, imagem]])
+
+    def trocar_post(self):
+        (self.pasta / "i.png").write_bytes(b"\x89PNG do post novo")
+        self.mudar("Texto B")
+
+    def test_post_trocado_enquanto_a_pagina_carrega_manda_recarregar(self):
+        self.pagina.route("**/imagem.png*", lambda rota: (self.trocar_post(), rota.continue_()))
+        self.abrir()
+        self.pagina.evaluate("document.getElementById('abrir').click()")
+        self.pagina.wait_for_timeout(200)
+        self.assertEqual(self.pagina.evaluate("window.enviados"), [])
+        self.assertEqual((self.estado(), self.pagina.is_enabled("#abrir")), (TROCADO, False))
+
+    def test_tocar_na_imagem_depois_da_troca_nao_abre_a_do_post_novo(self):
+        self.abrir()
+        for trocar, esperado in ((lambda: None, 200), (self.trocar_post, 409)):
+            trocar()
+            with self.contexto.expect_page() as nova:
+                self.pagina.click("#imagem")
+            nova.value.wait_for_load_state()
+            _, _, caminho = nova.value.url.partition(str(self.servidor.server_port))
+            self.assertEqual(self.pedir(caminho)[0], esperado)
 
     def test_cancelar_a_pergunta_nao_anota(self):
         self.abrir()
