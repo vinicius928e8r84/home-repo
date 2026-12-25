@@ -5,7 +5,7 @@ crew = None
 
 MARCA = "[sem pressa] "
 CALMOS = {"merged", "main_verde"}
-RECADO = re.compile(r"^\[time\] \S+(?: \([^)]*\))? avisa o chief: sem pressa: (.*)$", re.I | re.S)
+RECADO = re.compile(r"\[time\] \S+(?: \([^)]*\))? avisa o chief: sem pressa: (.*)$", re.I | re.S)
 PEDE = re.compile(
     r"\?|US\$|R\$|https?://|falh|err[oa]|quebr|bloque|trav|perd|parad|parei|caiu|cort|venc|urg|\bn[ãa]o\b|\bsem (?!pressa)|"
     r"precis|aprov|autoriz|libera|permi|decid|decis|escolh|confirm|respon|pergunt|d[úu]vida|posso|pode|devo|quer|"
