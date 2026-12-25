@@ -7,10 +7,12 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 import time
 
 import base
 
+UM_POR_VEZ = threading.Lock()
 MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
 REPETICOES, ULTIMA_ANTES_DO_FIM = 2, 45 * 60
 PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_CHEIA = 50, 12, 2, 180, 70
@@ -223,21 +225,29 @@ def vagas_do_pod(nome, vivos, cabe):
         return min(vagas, teto)
 
 
-def alimentar(nome, metas, prontos):
-    esperando, vivos = acertar_as_abertas(nome, metas, prontos)
-    cabe, cabe_pesada = medir(nome)
-    vagas, estado = vagas_do_pod(nome, vivos, cabe), base.ler()
-    cabe_pesada = cabe_pesada and vivos < VAGAS_DE_INICIO
-    na_hora = cabe and time.time() < estado["fim"] - ULTIMA_ANTES_DO_FIM and not cota_fechada()
-    proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and (cabe_pesada or t.get("leve"))), None)
-    if proxima and na_hora and vivos < vagas and not esperando:
+def abrir_a_proxima(nome, cabe_pesada):
+    with UM_POR_VEZ:
+        estado = base.ler()
+        proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and (cabe_pesada or t.get("leve"))), None)
+        if not proxima:
+            return False
         novo = abrir(proxima, nome, estado["cota_liberada"])
         if novo["estado"] == "falhou":
             devolver(proxima, "não abriu: " + novo["motivo"])
-        else:
-            anotar_tarefa(proxima["tarefa"], novo)
-            esperando = 1
-    if esperando and na_hora:
+            return False
+        anotar_tarefa(proxima["tarefa"], novo)
+        return True
+
+
+def alimentar(nome, metas, prontos):
+    esperando, vivos = acertar_as_abertas(nome, metas, prontos)
+    cabe, cabe_pesada = medir(nome)
+    vagas = vagas_do_pod(nome, vivos, cabe)
+    if not cabe or time.time() >= base.ler()["fim"] - ULTIMA_ANTES_DO_FIM or cota_fechada():
+        return
+    if not esperando and vivos < vagas:
+        esperando = abrir_a_proxima(nome, cabe_pesada and vivos < VAGAS_DE_INICIO)
+    if esperando:
         andar_a_fila()
 
 

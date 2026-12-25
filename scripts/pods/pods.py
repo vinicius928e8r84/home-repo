@@ -259,12 +259,16 @@ def passo_do_relogio():
         apagar_tudo(com_calma=True)
         return
     folgados = sorted(base.vivos(estado).items(), key=lambda par: par[1].get("medida", {}).get("nucleos", 0))
-    for nome, pod in folgados:
-        try:
-            if pod.get("instalado"):
-                cuidar(nome, pod, agora)
-        except Exception as e:
-            base.anotar("%s: %r" % (nome, e))
+    with concurrent.futures.ThreadPoolExecutor(3) as juntos:
+        list(juntos.map(lambda par: cuidar_sem_cair(*par, agora), folgados))
+
+
+def cuidar_sem_cair(nome, pod, agora):
+    try:
+        if pod.get("instalado"):
+            cuidar(nome, pod, agora)
+    except Exception as e:
+        base.anotar("%s: %r" % (nome, e))
 
 
 def cuidar(nome, pod, agora):
