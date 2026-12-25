@@ -52,15 +52,15 @@ def _linhas(caminho):
     return lidas
 
 
-def _nomes(pasta):
+def nomes(pasta):
     arquivo = pasta / "terceiros.txt"
-    nomes = arquivo.read_text(encoding="utf-8").split("\n") if arquivo.exists() else []
-    partes = [parte for nome in nomes for parte in nome.split() if len(parte) >= MENOR_PARTE_DE_NOME]
-    return [*nomes, *(parte for parte in partes if not barrar.nao_e_nome(parte))]
+    inteiros = arquivo.read_text(encoding="utf-8").split("\n") if arquivo.exists() else []
+    partes = [parte for nome in inteiros for parte in nome.split() if len(parte) >= MENOR_PARTE_DE_NOME]
+    return [*inteiros, *(parte for parte in partes if not barrar.nao_e_nome(parte))]
 
 
 def limpador(pasta):
-    trocar = filtro.trocador(_nomes(pasta))
+    trocar = filtro.trocador(nomes(pasta))
     return lambda texto: trocar(segredo.sem_segredo(str(texto or ""))).strip()[:TETO]
 
 

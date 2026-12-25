@@ -67,14 +67,14 @@ class Pedido(unittest.TestCase):
 
     def test_mutante_o_revisor_le_o_pedido_num_lado_so_dele(self):
         codigo, saida, lidos = self.rodar(ROTEIRO.format(fala=FALA, pedido=BOM))
-        self.assertEqual((codigo, sorted(lidos)), (0, ["copy", "funcao", "pedido"]))
+        self.assertEqual((codigo, sorted(lidos)), (0, ["conteudo", "copy", "funcao", "pedido"]))
         self.assertEqual((lidos["copy"], lidos["pedido"].split("\n")[0]), (FALA, "The oven bakes the same bread twice."))
         self.assertIn("lado pedido", saida)
 
     def test_mutante_roteiro_so_com_o_pedido_nao_leva_as_regras_nem_os_lados_da_fala(self):
         texto = "### Forno\n\n**Pedido ao agente**\n\n> You utilize the oven at night.\n"
         codigo, saida, lidos = self.rodar(texto)
-        self.assertEqual((codigo, lidos), (0, {"pedido": "You utilize the oven at night."}))
+        self.assertEqual((codigo, sorted(lidos), lidos["pedido"]), (0, ["conteudo", "pedido"], "You utilize the oven at night."))
         self.assertNotIn("linha 5:", saida)
 
     def test_mutante_rascunho_sem_fala_ainda_e_lido_menos_o_pedido(self):
