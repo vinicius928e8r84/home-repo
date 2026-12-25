@@ -42,6 +42,7 @@ a.botao:not([href]){opacity:.35;cursor:default}
 <div id="antes" hidden></div>
 <a id="ir1" class="botao grande" target="_blank" rel="noopener" hidden></a>
 <a id="ir2" class="botao grande" target="_blank" rel="noopener" hidden></a>
+<button id="partilhar" hidden>Ou mandar pelo Compartilhar (texto e imagem juntos)</button>
 <button id="seguir" class="grande" hidden></button>
 <button id="postei" class="grande" hidden>Já postei</button>
 <div class="linha">
@@ -151,11 +152,15 @@ function desenhar() {
   if (n === 2 && !abriu) pedirLink(ids)
   if (!abriu && parte.imagem && !passo.semLink && !semCopia) avisarAntes(ids)
   if (!abriu) ids.push('ir' + n)
+  if (!abriu && n === 1 && daParaPartilhar(parte)) ids.push('partilhar')
   else depoisDeAbrir(ids, n, parte)
   if (n === 2 && passo.semLink) semLink(ids, parte, abriu)
   if (semCopia && parte.imagem) ids.push('salvar')
   mostrar(ids)
 }
+
+const arquivo = parte => new File([parte.imagem.blob], 'post-x.png', {type: 'image/png'})
+const daParaPartilhar = parte => toque && parte.imagem && !!navigator.canShare && navigator.canShare({files: [arquivo(parte)]})
 
 function avisarAntes(ids) {
   $('antes').textContent = toque ? 'No X, toque e segure no texto e escolha Colar para a imagem aparecer' : 'No X, aperte Ctrl+V para a imagem aparecer'
@@ -181,6 +186,10 @@ function depoisDeAbrir(ids, n, parte) {
   const enviar = n === 1 ? 'publique' : 'toque em Responder'
   const anexar = semCopia ? 'anexe a imagem salva' : colar
   $('agora').textContent = parte.imagem ? `No X: ${anexar} e ${enviar}` : `No X: ${enviar}`
+  if (passo.partilhou && n === 1) {
+    $('agora').textContent = 'No X: confira o texto e a imagem e publique. Se o texto não veio, ele está copiado, é só colar'
+    ids.splice(ids.indexOf('de_novo'), 1)
+  }
   $('seguir').textContent = n === partes.length ? (n === 1 ? 'Publiquei, terminar' : 'Respondi, terminar') : 'Publiquei, ir para a resposta'
   $('de_novo').dataset.n = n
   $('de_novo').href = endereco(n)
@@ -253,11 +262,17 @@ for (const id of ['ir1', 'ir2', 'de_novo']) {
 $('ir1').onclick = evento => abrir(evento, 1, true)
 $('ir2').onclick = evento => abrir(evento, 2, true)
 $('de_novo').onclick = evento => abrir(evento, Number(evento.currentTarget.dataset.n), false)
+$('partilhar').onclick = () => {
+  if (!travar()) return
+  navigator.clipboard.writeText(partes[0].texto).catch(() => {})
+  navigator.share({files: [arquivo(partes[0])], text: partes[0].texto})
+    .then(() => mudar({abriu1: true, partilhou: true}), () => dizer('Não compartilhou. Toque de novo ou use o botão de cima'))
+}
 $('seguir').onclick = () => mudar({n: passo.n + 1})
 $('voltar').onclick = () => {
   if (passo.n > partes.length) return mudar({n: partes.length})
   const n = passo.n
-  if (passo['abriu' + n] || (n === 2 && passo.semLink)) return mudar({['abriu' + n]: false, semLink: false})
+  if (passo['abriu' + n] || (n === 2 && passo.semLink)) return mudar({['abriu' + n]: false, semLink: false, partilhou: false})
   mudar({n: n - 1})
 }
 $('sem_link').onclick = () => mudar({semLink: true})
