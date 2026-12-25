@@ -29,6 +29,11 @@ class Recado(test_toque.ComToque):
     def test_maquina_sem_systemctl_nao_deixa_marcado(self):
         self.conferir_relogio_que_falha(FileNotFoundError("systemctl"))
 
+    def test_metade_no_ar_nao_comeca_com_nao_saiu(self):
+        self.x.falhas["post"] = [None, (403, "no")]
+        recado = self.tocar()
+        self.assertTrue(recado.startswith("Saiu pela metade: 1 de 2 no ar"), recado)
+
 
 if __name__ == "__main__":
     unittest.main()
