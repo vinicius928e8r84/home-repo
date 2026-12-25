@@ -1,0 +1,12 @@
+[Unit]
+Description=Voz diaria, disparada ao fim da coleta
+
+[Service]
+Type=oneshot
+Nice=10
+UMask=0077
+TimeoutStartSec=2h
+MemoryMax=3G
+Environment=PATH=%h/.local/share/crew/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/worktrees/home-repo-voz-rotina
+ExecStart=/usr/bin/python3 -m scripts.aprender --com-whatsapp
