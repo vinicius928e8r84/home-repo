@@ -1,18 +1,32 @@
+import json
+import threading
 import unittest
 from unittest import mock
 
+from scripts.posts_x import __main__ as linha_de_comando
 from scripts.posts_x import api, fila
 from scripts.posts_x.test_publicar import AGORA, Base
 
 VIDEO = b"\x00\x00\x00\x18ftypisom um corte curto"
 
 
-class Video(Base):
+class ComVideo(Base):
     def mp4(self, conteudo=VIDEO, nome="corte.mp4"):
         arquivo = self.raiz / nome
         arquivo.write_bytes(conteudo)
         return str(arquivo)
 
+    def durante_a_subida(self, acao):
+        original = type(self.api)._subir_video
+
+        def subir(*dados):
+            acao()
+            return original(self.api, *dados)
+
+        self.api._subir_video = subir
+
+
+class Video(ComVideo):
     def test_o_corte_aprovado_sobe_inteiro_em_pedacos_e_espera_ficar_pronto(self):
         numero = self.por("um", imagem=self.mp4())
         self.x.processamento = ["pending", "in_progress", "succeeded"]
@@ -56,6 +70,52 @@ class Video(Base):
         for anexo in (self.mp4(b"nada de video"), self.mp4(VIDEO, "corte.png")):
             pedido = {"partes": ["um"], "anexo": anexo}
             self.assertRaises(ValueError, fila.incluir, estado, pedido, self.pasta, AGORA)
+
+
+class DuranteASubida(ComVideo):
+    def setUp(self):
+        super().setUp()
+        pasta = mock.patch.object(fila, "PASTA", self.pasta)
+        pasta.start()
+        self.addCleanup(pasta.stop)
+
+    def votar(self, votos):
+        arquivo = self.raiz / "votos.txt"
+        arquivo.write_text(votos, encoding="utf-8")
+        voto = threading.Thread(target=linha_de_comando.main, args=(["votos", str(arquivo)],))
+        voto.start()
+        self.addCleanup(voto.join)
+        voto.join(2)
+
+    def rodar_votando(self, votos):
+        self.durante_a_subida(lambda: self.votar(votos))
+        return self.rodar()
+
+    def test_o_que_ele_postou_na_mao_nao_sai_de_novo(self):
+        numero = self.por("um", imagem=self.mp4())
+        self.durante_a_subida(lambda: self.x.publicar({"text": "um"}))
+        avisos = self.rodar()
+        self.assertEqual((self.x.postados(), self.post(numero)["estado"]), ([], "publicado"))
+        self.assertIn("já estava na conta", avisos[0])
+
+    def test_o_que_outro_caminho_anotou_no_registro_nao_sai_de_novo(self):
+        numero = self.por("um", imagem=self.mp4())
+        linha = {"quando": AGORA.isoformat(), "rede": "x", "conta": "fromvinicius", "peca": None, "chave": "um", "id": "9"}
+        self.durante_a_subida(lambda: (self.pasta / "saiu.jsonl").write_text(json.dumps(linha) + "\n"))
+        avisos = self.rodar()
+        self.assertEqual((self.x.postados(), self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn("28 dias", avisos[0])
+
+    def test_o_nao_dito_vale(self):
+        numero = self.por("um", imagem=self.mp4())
+        avisos = self.rodar_votando(f"{numero}: Não")
+        self.assertEqual((self.x.postados(), self.post(numero)["estado"], avisos), ([], "recusado", []))
+
+    def test_o_nao_sem_numero_para_tudo(self):
+        numero = self.por("um", imagem=self.mp4())
+        avisos = self.rodar_votando("o do vídeo: Não")
+        self.assertEqual((self.x.postados(), self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn("botão de parar", avisos[0])
 
 
 if __name__ == "__main__":
