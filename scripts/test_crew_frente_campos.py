@@ -38,7 +38,7 @@ class CamposNaMesa(CamposCase):
         self.frente_com("Próximo passo: medir\nHora: %s" % daqui_a(-2))
         dela = next(f for f in self.texto(json=True)["frentes"] if f["numero"] == 300)
         self.assertEqual((dela["proximo"], dela["campos"]["passo"]), ("medir", "medir"))
-        self.assertEqual(len(dela["avisos"]), 2)
+        self.assertEqual(len(dela["avisos"]), 3)
 
     def test_a_spec_que_sai_do_mapa_vale_sobre_o_mapa(self):
         for item in self.github.issues:

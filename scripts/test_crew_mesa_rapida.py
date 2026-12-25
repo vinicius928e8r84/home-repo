@@ -3,6 +3,7 @@ import io
 import json
 import os
 import sys
+import threading
 import time
 import types
 import unittest
@@ -118,7 +119,7 @@ class IdadeDoDado(MaquinasFalsas):
         self.assertLess(maquinas["pod-a"]["idade_s"], 60)
         self.assertIsNone(maquinas["pod-a"]["erro"])
         self.assertIsNone(maquinas["pod-c"]["idade_s"])
-        self.assertIn("pod-c", maquinas["pod-c"]["erro"])
+        self.assertIn("cannot reach pod-c: no answer in 1 s", maquinas["pod-c"]["erro"])
 
     def test_sem_maquina_alugada_nao_ha_linha(self):
         for host in VIVAS + MUDAS:
@@ -133,6 +134,18 @@ class VigiaBusca(MaquinasFalsas):
         self.crew.sync_remote()
         self.assertLess(time.monotonic() - inicio, 3)
         self.assertEqual({host for host, _ in self.chamadas()}, set(VIVAS + MUDAS))
+
+    def test_quem_responde_e_gravado_sem_esperar_o_prazo_das_mudas(self):
+        os.environ["CREW_REMOTE_SYNC_TIMEOUT"] = "3"
+        relatorio = os.path.join(self.state, "pod-a-1", "report.md")
+        busca = threading.Thread(target=self.crew.sync_remote)
+        busca.start()
+        self.addCleanup(busca.join)
+        limite = time.monotonic() + 2
+        while not os.path.exists(relatorio) and time.monotonic() < limite:
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(relatorio))
+        self.assertTrue(busca.is_alive())
 
     def test_maquina_muda_nao_impede_o_dado_das_outras(self):
         self.watch()

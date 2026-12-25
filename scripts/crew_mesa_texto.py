@@ -31,10 +31,8 @@ def grupo_de(meta, snap, abertas):
 
 def separar(everyone, abertas):
     grupos = dict(running=[], review=[], trouble=[])
-    for meta in everyone:
-        if meta.get("closed"):
-            continue
-        snap = crew.snapshot(meta, False, PARADO_HA)
+    abertos = [meta for meta in everyone if not meta.get("closed")]
+    for meta, snap in zip(abertos, crew.module("crew_busca").snapshots(abertos, PARADO_HA)):
         meta["_snap"], meta["_result"] = snap, crew.result_of(meta)
         grupos[grupo_de(meta, snap, abertas)].append(meta)
     return grupos
@@ -48,7 +46,7 @@ def enxuto(m):
 
 
 def vista_enxuta(v):
-    return dict({k: v[k] for k in ("repo", "numero", "titulo", "tipo", "aberta", "url", "estado", "proximo", "espera")},
+    return dict({k: v[k] for k in ("repo", "numero", "titulo", "tipo", "aberta", "url", "estado", "proximo", "espera", "campos", "avisos")},
                 tarefas=[t["nome"] for t in v["tarefas"]])
 
 
@@ -81,7 +79,7 @@ def linhas_do_arquivo(asks, paineis):
 def como_json(grupos, abertas, decisoes, frentes):
     vistas, avulsas = frentes
     return dict(ok=True, decisions=decisoes, questions=crew.module("crew_conversa").open_questions(abertas),
-                frentes=[vista_enxuta(v) for v in vistas], avulsas=[t["nome"] for t in avulsas],
+                maquinas=crew.module("crew_busca").maquinas(), frentes=[vista_enxuta(v) for v in vistas], avulsas=[t["nome"] for t in avulsas],
                 **{chave: [enxuto(m) for m in lista] for chave, lista in grupos.items()})
 
 
@@ -175,6 +173,7 @@ def texto(a, frentes):
         return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
     tudo = getattr(a, "tudo", False)
+    out += crew.module("crew_busca").linhas()
     out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""]
     perguntas = crew.module("crew_conversa").questions_lines(abertas, tudo)
     out += perguntas if tudo else resumir(perguntas)

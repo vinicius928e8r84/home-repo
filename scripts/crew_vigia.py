@@ -357,6 +357,7 @@ def rodada_da_maquina():
 
 
 def rodada(chief, minutos=RESUMO_MINUTOS):
+    crew.module("crew_busca").lavish()
     if crew.module("crew_empurrar").destino():
         rodada_da_maquina()
         return
