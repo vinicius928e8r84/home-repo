@@ -1,6 +1,8 @@
+import hashlib
 import html
+import json
 
-from scripts.posts_x import conectar, fila, gasto, marcar, publicar, revisar, site, texto
+from scripts.posts_x import agenda, conectar, fila, gasto, marcar, publicar, revisar, site, texto
 
 NOMES = {"api": "API", "site": "robô"}
 ROTULOS = {"api": "Postar pela API", "site": "Postar pelo robô"}
@@ -20,47 +22,79 @@ RISCO = (
 
 def pronto(caminho):
     conectado = bool(conectar.conectado())
-    return conectado if caminho == "api" else conectado and site.PERFIL.exists()
+    return conectado if caminho == "api" else conectado and site.com_sessao()
 
 
-def _contas():
+def relogio_ligado():
+    return (agenda.UNIDADES / "posts-x-publicar.timer").exists()
+
+
+def _partes(versao):
+    return [parte for parte in (versao, versao.get("resposta")) if parte]
+
+
+def selo(pasta, versao):
+    vistas = [versao["n"]]
+    for parte in _partes(versao):
+        arquivo = parte["imagem"] and pasta / "revisar/img" / parte["imagem"]
+        imagem = hashlib.sha256(arquivo.read_bytes()).hexdigest() if arquivo and arquivo.is_file() else parte["imagem"]
+        vistas.append([texto.composto(parte["texto"]), imagem])
+    return hashlib.sha256(json.dumps(vistas).encode()).hexdigest()
+
+
+def _parado(pasta, nome):
+    arquivo = pasta / f"PARADO-{nome}"
+    return arquivo.read_text(encoding="utf-8") if arquivo.exists() else ""
+
+
+def _contas(pasta):
+    if _parado(pasta, "site"):
+        return f"robô PARADO: {html.escape(_parado(pasta, 'site'))}. Fica parado até a gente olhar."
     api = "API conectada" if pronto("api") else "API: falta você <a href='/conectar'>entrar no X</a>"
     robo = "robô com sessão guardada" if pronto("site") else "robô: falta você entrar na conta dele"
     return f"{api} · {robo}"
 
 
-def _ja_foi(post, agenda):
-    pela_metade = bool(agenda) and agenda["estado"] == "parado" and 0 < agenda["no_ar"] < agenda["total"]
-    return bool(agenda and agenda["estado"] in FORA) or (post["estado"] == "postado" and not pela_metade)
+def _ja_foi(post, ficha):
+    pela_metade = bool(ficha) and ficha["estado"] in ("parado", "marcado") and 0 < ficha["no_ar"] < ficha["total"]
+    return bool(ficha and ficha["estado"] in FORA) or (post["estado"] == "postado" and not pela_metade)
 
 
 def _quando(pasta, numero, hora):
     agora = marcar.agora_no_fuso(pasta)
     if not hora:
         return agora
+    if not relogio_ligado():
+        raise revisar.Recusa("o relógio ainda não está ligado: deixe a hora vazia para postar agora")
     quando = marcar.momento_escolhido(pasta, f"{agora:%Y-%m-%d}", hora)
     marcar.conferir_vaga(pasta, numero, quando)
     return quando
 
 
-def _pode(pasta, numero, caminho):
+def _pode(pasta, numero, caminho, visto):
     if (pasta / "PARAR").exists():
         raise revisar.Recusa("está tudo parado")
-    if caminho not in NOMES or not pronto(caminho):
-        raise revisar.Recusa("esse caminho ainda não está pronto")
+    if caminho not in NOMES or not pronto(caminho) or _parado(pasta, caminho):
+        raise revisar.Recusa("esse caminho não está pronto")
     post = next((p for p in revisar.mostrar(pasta)["posts"] if p["id"] == numero), None)
     cru = next((p["estado"] for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
     if cru != "aprovado" or _ja_foi(post, marcar.agenda_de(fila.ler(pasta), numero)):
         raise revisar.Recusa("este post não está aprovado, ou já saiu")
+    if visto != selo(pasta, post["versoes"][-1]):
+        raise revisar.Recusa("o post mudou depois que a tela abriu. Nada foi enviado, confira de novo")
 
 
 def _resultado(pasta, numero):
-    agenda = marcar.agenda_de(fila.ler(pasta), numero)
-    if agenda["estado"] == "publicado":
+    estado = fila.ler(pasta)
+    ficha = marcar.agenda_de(estado, numero)
+    if ficha["estado"] == "publicado":
         return "Saiu."
-    if agenda["estado"] == "marcado":
-        return f"Marcado para as {agenda['hora']}. O relógio manda em até 5 minutos, com 30 minutos entre um post e outro."
-    return f"Não saiu: {agenda['aviso']} ({agenda['no_ar']} de {agenda['total']} no ar)."
+    if ficha["estado"] != "marcado":
+        return f"Não saiu: {ficha['aviso']} ({ficha['no_ar']} de {ficha['total']} no ar)."
+    if fila.com(estado, "duvida"):
+        return "Ainda não saiu: há um post em dúvida e a fila inteira espera a gente conferir."
+    regras = "30 minutos entre posts e no máximo 7 partes por dia. Se passar 2 h sem sair, vence"
+    return f"Marcado para as {ficha['hora']}. O relógio tenta a cada 5 minutos, com {regras}."
 
 
 def tocar(pasta, pedido, caminhos=None):
@@ -68,7 +102,7 @@ def tocar(pasta, pedido, caminhos=None):
     if caminho == "tirar":
         marcar.tirar(pasta, numero)
         return "Tirado da agenda.", f"x-posts: o dono TIROU DA AGENDA {numero}"
-    _pode(pasta, numero, caminho)
+    _pode(pasta, numero, caminho, pedido.get("selo"))
     quando = _quando(pasta, numero, pedido.get("hora"))
     versao = pedido.get("versao", "")
     visto = {"id": numero, "versao": int(versao) if versao.isdigit() else None}
@@ -91,11 +125,12 @@ def _parte(parte, indice, total):
     return f'{titulo}<p class="t">{html.escape(texto.composto(parte["texto"]))}</p>{imagem or ""}'
 
 
-def _botoes(post, nonce, marcado):
-    ocultos = {"id": post["id"], "versao": post["versoes"][-1]["n"], "nonce": nonce}
+def _botoes(pasta, post, nonce, marcado):
+    versao = post["versoes"][-1]
+    ocultos = {"id": post["id"], "versao": versao["n"], "selo": selo(pasta, versao), "nonce": nonce}
     campos = "".join(f'<input type="hidden" name="{n}" value="{html.escape(str(v))}">' for n, v in ocultos.items())
     botoes = "".join(
-        f'<button name="caminho" value="{nome}"{"" if pronto(nome) else " disabled"}>{rotulo}</button>'
+        f'<button name="caminho" value="{nome}"{"" if pronto(nome) and not _parado(pasta, nome) else " disabled"}>{rotulo}</button>'
         for nome, rotulo in ROTULOS.items()
     )
     tirar = '<button name="caminho" value="tirar">Tirar da agenda</button>' if marcado else ""
@@ -103,32 +138,39 @@ def _botoes(post, nonce, marcado):
     return f'<form method="post" action="/postar">{campos}{hora}{botoes}{tirar}</form><p><small>{RISCO}</small></p>'
 
 
-def _situacao(post, agenda):
-    if not agenda:
+def _sem_toque(pasta, estado, numero):
+    post = marcar.da_revisao(estado, numero)
+    return not post.get("toque") and not (pasta / f"LIGADO-{publicar.caminho_de(estado, post)}").exists()
+
+
+def _situacao(post, ficha, falta_o_toque):
+    if not ficha:
         return "Já saiu no X." if post["estado"] == "postado" else "Aprovado, ainda não marcado."
-    links = " ".join(f'<a href="{html.escape(link)}">ver</a>' for link in agenda["links"])
-    partes = f"{agenda['estado']} · {agenda['dia']} {agenda['hora']} · {agenda['no_ar']} de {agenda['total']} no ar"
-    return f"{partes} {links} {html.escape(agenda['aviso'])}"
+    links = " ".join(f'<a href="{html.escape(link)}">ver</a>' for link in ficha["links"])
+    partes = f"{ficha['estado']} · {ficha['dia']} {ficha['hora']} · {ficha['no_ar']} de {ficha['total']} no ar"
+    falta = "Não sai sozinho: falta o seu toque." if falta_o_toque else ""
+    return f"{partes} {links} {html.escape(ficha['aviso'])} {falta}"
 
 
-def _cartao(post, agenda, nonce):
+def _cartao(pasta, post, estado, nonce):
+    ficha = marcar.agenda_de(estado, post["id"])
     versao = post["versoes"][-1]
-    partes = [parte for parte in (versao, versao.get("resposta")) if parte]
+    partes = _partes(versao)
     corpo = "".join(_parte(parte, indice, len(partes)) for indice, parte in enumerate(partes, 1))
-    saiu = _ja_foi(post, agenda)
-    marcado = bool(agenda) and agenda["estado"] == "marcado"
-    acao = "" if saiu else f"<p>{_custo(partes)}</p>{_botoes(post, nonce, marcado)}"
+    marcado = bool(ficha) and ficha["estado"] == "marcado"
+    acao = "" if _ja_foi(post, ficha) else f"<p>{_custo(partes)}</p>{_botoes(pasta, post, nonce, marcado)}"
     titulo = f"<h2>{html.escape(post['titulo'])} · versão {versao['n']}</h2>"
-    return f"<section>{titulo}<p><b>{_situacao(post, agenda)}</b></p>{corpo}{acao}</section>"
+    situacao = _situacao(post, ficha, marcado and _sem_toque(pasta, estado, post["id"]))
+    return f"<section>{titulo}<p><b>{situacao}</b></p>{corpo}{acao}</section>"
 
 
 def pagina(pasta, nonce, recado=""):
     estado = fila.ler(pasta)
     cartoes = [
-        _cartao(post, marcar.agenda_de(estado, post["id"]), nonce)
+        _cartao(pasta, post, estado, nonce)
         for post in revisar.mostrar(pasta)["posts"]
         if post["estado"] in ("aprovado", "postado")
     ]
     nada = "" if cartoes else "<p>Nenhum post aprovado esperando.</p>"
     parado = "Está tudo parado. " if (pasta / "PARAR").exists() else ""
-    return TOPO.format(recado=html.escape(parado + recado), contas=_contas()) + "".join(cartoes) + nada + "</body>"
+    return TOPO.format(recado=html.escape(parado + recado), contas=_contas(pasta)) + "".join(cartoes) + nada + "</body>"

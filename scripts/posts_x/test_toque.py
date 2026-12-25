@@ -1,12 +1,16 @@
+import sqlite3
+import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import closing
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 from urllib.parse import urlencode
 
-from scripts.posts_x import api, app, dono, marcar, publicar, revisar, toque
+from scripts.posts_x import api, app, dono, marcar, publicar, revisar, site, toque
 from scripts.posts_x.test_app import Base, CaiNaSegunda, Morreu
 
 
@@ -15,9 +19,10 @@ class ComToque(Base):
         super().setUp()
         (self.pasta / "LIGADO-api").unlink()
         self.mexer("aprovado")
-        pronto = mock.patch.object(toque, "pronto", lambda _: True)
-        pronto.start()
-        self.addCleanup(pronto.stop)
+        for nome in ("pronto", "relogio_ligado"):
+            remendo = mock.patch.object(toque, nome, lambda *_: True)
+            remendo.start()
+            self.addCleanup(remendo.stop)
 
     def mexer(self, estado):
         dados = revisar.ler(self.pasta)
@@ -28,7 +33,8 @@ class ComToque(Base):
         return {"api": classe(lambda: ("42", {}), self.x.base, (self.pasta / "PARAR").exists)}
 
     def tocar(self, classe=api.Api, **mais):
-        pedido = {"id": "a", "versao": "1", "caminho": "api", "hora": ""} | mais
+        visto = toque.selo(self.pasta, revisar.ler(self.pasta)["posts"][0]["versoes"][-1])
+        pedido = {"id": "a", "versao": "1", "selo": visto, "caminho": "api", "hora": ""} | mais
         return toque.tocar(self.pasta, pedido, self.caminhos(classe))[0]
 
     def no_ar(self):
@@ -96,6 +102,37 @@ class Toque(ComToque):
         self.agendar()
         self.assertEqual((self.rodar(), self.x.pedidos), ([], []))
 
+    def test_imagem_trocada_depois_da_tela_nao_sai(self):
+        versao = revisar.ler(self.pasta)["posts"][0]["versoes"][-1]
+        visto = toque.selo(self.pasta, versao)
+        with (self.pasta / "revisar/img" / versao["imagem"]).open("ab") as imagem:
+            imagem.write(b"outra")
+        with self.assertRaises(revisar.Recusa):
+            self.tocar(selo=visto)
+        self.assertEqual(self.x.pedidos, [])
+
+    def test_caminho_parado_nao_sai(self):
+        (self.pasta / "PARADO-api").write_text("captcha", encoding="utf-8")
+        with self.assertRaises(revisar.Recusa):
+            self.tocar()
+        self.assertEqual(self.x.pedidos, [])
+
+    def test_hora_sem_relogio_ligado_recusa(self):
+        with mock.patch.object(toque, "relogio_ligado", lambda: False), self.assertRaises(revisar.Recusa):
+            self.tocar(hora="23:59")
+
+    def test_duvida_sem_toque_continua_lembrada(self):
+        self.x.falhas["post"] = ["cai_depois"]
+        self.tocar()
+        self.assertTrue(publicar.ha_o_que_enviar(self.pasta))
+
+    def test_tirar_da_agenda_apaga_o_toque(self):
+        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0)
+        with mock.patch.object(marcar, "agora_no_fuso", lambda _: meio_dia):
+            self.tocar(hora="13:00")
+            marcar.tirar(self.pasta, "a")
+        self.assertFalse(publicar.ha_o_que_enviar(self.pasta))
+
     def test_versao_velha_ou_parado_recusam(self):
         with self.assertRaises(revisar.Recusa):
             self.tocar(versao="0")
@@ -121,8 +158,9 @@ class Tela(ComToque):
             return resposta.read().decode()
 
     def campos(self):
-        nonce = self.abrir().split('name="nonce" value="')[1].split('"')[0]
-        return {"id": "a", "versao": "1", "caminho": "api", "hora": "", "nonce": nonce}
+        tela = self.abrir()
+        ocultos = {nome: tela.split(f'name="{nome}" value="')[1].split('"')[0] for nome in ("id", "versao", "selo", "nonce")}
+        return ocultos | {"caminho": "api", "hora": ""}
 
     def test_a_tela_mostra_as_duas_partes_as_imagens_e_o_custo(self):
         tela = self.abrir()
@@ -139,9 +177,17 @@ class Tela(ComToque):
             um.join()
         self.assertEqual(self.no_ar(), ["first part", "second part"])
 
-    def test_sem_o_numero_da_tela_nada_sai(self):
-        self.abrir(self.campos() | {"nonce": "inventado"})
+    def test_sem_o_numero_da_tela_nada_sai_e_ela_avisa(self):
+        tela = self.abrir(self.campos() | {"nonce": "inventado"})
+        self.assertIn("nada foi enviado", tela)
         self.assertEqual(self.x.pedidos, [])
+
+    def test_copia_sem_x_falso_nao_publica(self):
+        campos = self.campos()
+        self.servidor.caminhos = None
+        with self.assertRaises(urllib.error.HTTPError) as erro:
+            self.abrir(campos)
+        self.assertEqual(erro.exception.code, 403)
 
     def test_nos_dados_de_verdade_so_o_dono_toca(self):
         campos = self.campos()
@@ -160,6 +206,25 @@ class Tela(ComToque):
             self.assertFalse(dono.e_o_dono(pedido))
         with mock.patch.object(dono, "quem_abriu", lambda *_: 1000):
             self.assertFalse(dono.e_o_dono(pedido))
+
+    def test_socket_ja_fechado_nao_passa_por_root(self):
+        linha = "0: 0100007F:0001 0100007F:0002 06 00000000:00000000 00:00000000 00000000 0 0 0 1"
+        with mock.patch.object(dono.Path, "read_text", lambda *_, **__: linha):
+            self.assertIsNone(dono.quem_abriu(("127.0.0.1", 1), 2))
+
+
+class Sessao(unittest.TestCase):
+    def test_so_conta_como_sessao_com_o_cookie_de_login(self):
+        with tempfile.TemporaryDirectory() as raiz:
+            perfil = Path(raiz)
+            self.assertFalse(site.com_sessao(perfil))
+            (perfil / "Default").mkdir()
+            with closing(sqlite3.connect(perfil / "Default/Cookies")) as base, base:
+                base.execute("create table cookies (name text, host_key text)")
+            self.assertFalse(site.com_sessao(perfil))
+            with closing(sqlite3.connect(perfil / "Default/Cookies")) as base, base:
+                base.execute("insert into cookies values ('auth_token', '.x.com')")
+            self.assertTrue(site.com_sessao(perfil))
 
 
 del Base, ComToque

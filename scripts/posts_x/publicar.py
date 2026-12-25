@@ -71,6 +71,8 @@ class Rodada:
 
     def liberado(self, post):
         nome = caminho_de(self.estado, post)
+        if (self.pasta / f"PARADO-{nome}").exists():
+            return False
         return nome in self.caminhos and (post.get("toque") == nome or self.ligado(nome))
 
     def escolher(self):
@@ -244,7 +246,8 @@ class Rodada:
 def ha_o_que_enviar(pasta):
     if any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
         return True
-    return any(post.get("toque") for post in fila.com(fila.ler(pasta), "aprovado", "enviando"))
+    posts = fila.com(fila.ler(pasta), "aprovado", "enviando", "duvida")
+    return any(post.get("toque") or post["estado"] == "duvida" for post in posts)
 
 
 def rodar(pasta=fila.PASTA, agora=None, caminhos=None):

@@ -144,15 +144,24 @@ class Pedido(mao.Pedido):
     def _toque(self):
         if self.server.real and not dono.e_o_dono(self):
             return self._json(403, {"erro": "só o dono, num aparelho dele"})
+        if not self.server.real and self.server.caminhos is None:
+            return self._json(403, {"erro": "esta é uma cópia de teste: daqui nada sai"})
         tamanho = int(self.headers.get("Content-Length", 0))
         if not 0 < tamanho <= x_entrada.TETO_DO_FORMULARIO:
             return self._json(400, {"erro": "pedido ilegível"})
         campos = {nome: valores[0] for nome, valores in parse_qs(self.rfile.read(tamanho).decode()).items()}
         with self.server.vez:
-            if campos.get("nonce") in self.server.toques:
-                self.server.toques.remove(campos["nonce"])
-                self.server.recado = self._tocar(campos)
+            self._uma_vez(campos)
         return self._html(303, "/postar")
+
+    def _uma_vez(self, campos):
+        nonce = campos.get("nonce")
+        if nonce in self.server.toques:
+            self.server.toques.remove(nonce)
+            self.server.usados.append(nonce)
+            self.server.recado = self._tocar(campos)
+        elif nonce not in self.server.usados:
+            self.server.recado = "A tela venceu e nada foi enviado. Confira e toque de novo."
 
     def _tocar(self, campos):
         try:
@@ -229,7 +238,7 @@ def servidor(pasta, porta, telas, conexao):
     novo.pasta, novo.telas, novo.conexao = pasta, telas, conexao
     real = pasta.resolve() == fila.PASTA.resolve()
     novo.real, novo.toques, novo.recado, novo.vez = real, deque(maxlen=20), "", threading.Lock()
-    novo.caminhos = None
+    novo.caminhos, novo.usados = None, deque(maxlen=20)
     novo.avisar = mao.avisar if real else lambda aviso: mao.avisar(f"(app em CÓPIA, nada real) {aviso}")
     return novo
 

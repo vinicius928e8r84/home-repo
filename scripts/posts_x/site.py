@@ -1,6 +1,7 @@
 import re
+import sqlite3
 import tempfile
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -10,6 +11,7 @@ from scripts.posts_x.caminho import Duvida, NaoPublicou, eh_video
 PERFIL = Path.home() / ".config/posts-x/navegador"
 BASE = "https://x.com"
 LIGADO = "LIGADO-site"
+PARADO = "PARADO-site"
 ESPERA_MS = 30_000
 ESPERA_DO_ANEXO_MS = 600_000
 JANELA = '[role="dialog"]'
@@ -52,6 +54,19 @@ def entrar_a_mao(perfil=PERFIL):
         pagina.wait_for_event("close", timeout=0)
 
 
+def com_sessao(perfil=PERFIL):
+    consulta = "select 1 from cookies where name = 'auth_token' and host_key in ('.x.com', 'x.com')"
+    for banco in (perfil / "Default/Cookies", perfil / "Default/Network/Cookies"):
+        if not banco.exists():
+            continue
+        try:
+            with closing(sqlite3.connect(f"{banco.as_uri()}?mode=ro", uri=True)) as base:
+                return base.execute(consulta).fetchone() is not None
+        except sqlite3.Error:
+            return False
+    return False
+
+
 def _nome_do_anexo(dados):
     if eh_video(dados):
         return "anexo.mp4"
@@ -87,6 +102,7 @@ class Site:
         except Exception as erro:
             (self.pasta / LIGADO).unlink(missing_ok=True)
             motivo = str(erro) if isinstance(erro, TelaDiferente) else type(erro).__name__
+            (self.pasta / PARADO).write_text(motivo, encoding="utf-8")
             raise (Duvida if clicou else NaoPublicou)(f"desliguei o caminho do site: {motivo}") from None
 
     def _abrir(self, pagina, resposta_a):

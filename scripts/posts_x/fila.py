@@ -296,6 +296,7 @@ def desfazer(estado, numero):
         raise ValueError(f"{numero} está {post['estado']}: não dá para desfazer por aqui")
     post["estado"] = "recusado" if post.get("enviados") else "rascunho"
     post.pop("selo", None)
+    post.pop("toque", None)
     _gastar_o_pedido(post)
     return post["estado"]
 

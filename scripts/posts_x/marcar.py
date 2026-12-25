@@ -133,6 +133,7 @@ def tirar(pasta, numero):
         if post["enviados"]:
             post.update(estado="parado", aviso="você tirou da agenda com a thread pela metade")
             post.pop("selo", None)
+            post.pop("toque", None)
         else:
             fila.desfazer(estado, post["id"])
             post.pop("aviso", None)

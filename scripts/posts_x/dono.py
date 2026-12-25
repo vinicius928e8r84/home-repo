@@ -9,7 +9,7 @@ def quem_abriu(cliente, porta):
     alvo = [f"0100007F:{cliente[1]:04X}", f"0100007F:{porta:04X}"]
     for linha in Path("/proc/net/tcp").read_text(encoding="ascii").splitlines():
         campos = linha.split()
-        if campos[1:3] == alvo:
+        if campos[1:3] == alvo and campos[3] == "01" and campos[9] != "0":
             return int(campos[7])
     return None
 
