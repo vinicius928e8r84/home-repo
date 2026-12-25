@@ -303,7 +303,8 @@ def ver(_):
     for nome, pod in ligados.items():
         print("%s: %s" % (nome, "%d agente(s) trabalhando" % pod.get("agentes", 0) if pod.get("instalado") else "instalando"))
         if pod.get("medida"):
-            print("  usa %.1f núcleos e %.1f GB" % (pod["medida"]["nucleos"], pod["medida"]["memoria"] / 1e9))
+            print("  usa %.1f núcleos e %.1f GB; pressão de CPU %.0f%%; limite de %d agentes" % (
+                pod["medida"]["nucleos"], pod["medida"]["memoria"] / 1e9, pod["medida"].get("pressao", 0), pod.get("vagas", 0)))
     if ligados and not os.path.exists(base.SEGREDO):
         print("FALTA O LOGIN: rode `pods entrar`")
     for t in estado["tarefas"]:
@@ -316,8 +317,8 @@ def main(argv=None):
     for nome, funcao, ajuda in (("plano", plano, "só mostra o custo"), ("ligar", ligar, "cria, instala e entrega pronto")):
         s = sub.add_parser(nome, help=ajuda)
         s.add_argument("tarefas", nargs="?", help="JSON com a fila de tarefas (opcional)")
-        s.add_argument("--pods", type=int, choices=(1, 2), default=2)
-        s.add_argument("--agentes", type=int, choices=range(1, 13), default=8, metavar="1-12", help="agentes por pod")
+        s.add_argument("--pods", type=int, choices=(1, 2, 3), default=2)
+        s.add_argument("--agentes", type=int, choices=range(1, 21), default=8, metavar="1-20", help="agentes por pod")
         s.add_argument("--fim", help="hora em que tudo é apagado (padrão: 09:00, ou 8 h depois, o que vier antes)")
         s.add_argument("--cota-liberada", action="store_true", help="o chief libera tarefas com a cota perto do limite")
         s.add_argument("--sim-do-dono", action="store_true")

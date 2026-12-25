@@ -13,6 +13,7 @@ import base
 
 MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
 REPETICOES, ULTIMA_ANTES_DO_FIM = 2, 45 * 60
+PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_CHEIA = 50, 12, 2, 180, 70
 NOME_DE_TAREFA = re.compile(r"[a-z0-9][a-z0-9-]{1,24}")
 AVISO_DO_POD = """
 Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima do resto do brief:
@@ -20,8 +21,11 @@ Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima
 - Não há login do GitHub: nada de push, PR nem `gh`. Faça commits locais e pequenos na sua branch; a VPS os busca sozinha e abre a PR quando você escrever o relatório e parar.
 - Commit a cada passo que funciona: o que não estiver em commit pode se perder.
 - Nada de chamada paga a API de IA. Use os serviços de mentira dos testes.
-- A máquina tem 16 núcleos e 32 GB, divididos com até 11 outros agentes. `free` e `uptime` mostram o servidor inteiro, não o pod: leia `/sys/fs/cgroup/memory.stat` (linha `anon`) e `/sys/fs/cgroup/cpu.pressure`. Use no máximo 4 processos em paralelo.
+- A máquina tem 16 núcleos e 32 GB, divididos com até 19 outros agentes. `free` e `uptime` mostram o servidor inteiro, não o pod: leia `/sys/fs/cgroup/memory.stat` (linha `anon`) e `/sys/fs/cgroup/cpu.pressure`. Suíte inteira, e2e e mutação só com `python3 ~/home-repo/scripts/crew.py pesado -- <comando>`: juntas elas dividem 8 núcleos. Fora disso, rode só o teste do arquivo em que mexe, com no máximo 2 processos.
 - Escreva o relatório ao terminar, mesmo que não tenha achado nada: é ele que avisa a VPS.
+"""
+PARTIR_DE = """
+Antes de tudo, ponha a sua branch em cima da branch `{0}`: `git fetch origin {0} && git reset --hard FETCH_HEAD`. Não mexa nela. A sua PR será empilhada nela.
 """
 
 
@@ -59,7 +63,7 @@ def abrir(tarefa, nome, cota_liberada):
         return dict(estado="recusada", motivo="a branch já existe no GitHub, ou ele não respondeu")
     pedido = base.caminho("pedido-%s.md" % tarefa["tarefa"])
     with open(pedido, "w", encoding="utf-8") as f:
-        f.write(tarefa["pedido"].strip() + "\n" + AVISO_DO_POD)
+        f.write(tarefa["pedido"].strip() + "\n" + (PARTIR_DE.format(tarefa["base"]) if tarefa.get("base") else "") + AVISO_DO_POD)
     args = ["spawn", tarefa["repo"], nome_no_crew, "--host", nome, "--type", tarefa["tipo"], "--triagem", tarefa["triagem"],
             "--request-file", pedido, "--done", tarefa["pronto"]] + (["--model", tarefa["modelo"]] if tarefa.get("modelo") else [])
     ensaio = crew(*args, "--dry-run")
@@ -112,15 +116,17 @@ def na_fila_do_crew():
 
 
 def medir(nome):
-    feito = base.no_pod(nome, "awk '$1==\"anon\"{print $2}' /sys/fs/cgroup/memory.stat; awk '$1==\"usage_usec\"{print $2}' /sys/fs/cgroup/cpu.stat", 20)
-    memoria, cpu = (int(n) for n in feito.stdout.split())
+    feito = base.no_pod(nome, "awk '$1==\"anon\"{print $2}' /sys/fs/cgroup/memory.stat; awk '$1==\"usage_usec\"{print $2}' /sys/fs/cgroup/cpu.stat; "
+                        "awk '$1==\"some\"{sub(\"avg60=\",\"\",$3); print $3}' /sys/fs/cgroup/cpu.pressure", 20)
+    memoria, cpu, pressao = (float(n) for n in feito.stdout.split())
     agora = time.time()
     with base.mudar() as estado:
         pod = estado["pods"][nome]
         antes = pod.get("medida")
         nucleos = (cpu - antes["cpu"]) / 1e6 / max(1, agora - antes["quando"]) if antes else 0
-        pod["medida"] = dict(quando=agora, cpu=cpu, memoria=memoria, nucleos=round(nucleos, 1))
-        return memoria < MEMORIA_CHEIA * pod.get("nucleos", 16) / 16, nucleos < NUCLEOS_CHEIOS * pod.get("nucleos", 16)
+        pod["medida"] = dict(quando=agora, cpu=cpu, memoria=memoria, nucleos=round(nucleos, 1), pressao=pressao)
+        cabe = memoria < MEMORIA_CHEIA * pod.get("nucleos", 16) / 16 and pressao < PRESSAO_CHEIA
+        return cabe, cabe and nucleos < NUCLEOS_CHEIOS * pod.get("nucleos", 16)
 
 
 def andar_a_fila():
@@ -130,13 +136,21 @@ def andar_a_fila():
         base.anotar("a fila do crew não andou: %s" % (feito.stdout + feito.stderr)[-300:])
 
 
-def claude_recusou():
+def cota_fechada():
     pasta = os.environ.get("CREW_STATE_DIR") or os.path.join(os.path.dirname(os.path.dirname(base.CREW)), "state", "crew")
     try:
         with open(os.path.join(pasta, "_cota.json"), encoding="utf-8") as f:
-            return json.load(f).get("status") == "rejected"
-    except (OSError, ValueError):
+            cota = json.load(f)
+        usado = (cota["janelas"].get("7d") or {}).get("usado") or 0
+    except (OSError, ValueError, KeyError, AttributeError):
         return False
+    if cota.get("status") != "rejected" and usado < COTA_CHEIA:
+        return False
+    if not base.ler().get("cota_avisada"):
+        with base.mudar() as estado:
+            estado["cota_avisada"] = True
+        base.avisar("parei de abrir tarefas: a cota da semana está em %s%% (%s)" % (usado, cota.get("status")))
+    return True
 
 
 def mortos(nome, metas):
@@ -177,16 +191,29 @@ def acertar_as_abertas(nome, metas, prontos):
     return esperando, len(no_pod - prontos - caidos)
 
 
+def vagas_do_pod(nome, vivos, cabe):
+    with base.mudar() as estado:
+        pod, agora = estado["pods"][nome], time.time()
+        teto = max(1, estado["agentes"] * pod.get("nucleos", 16) // 16)
+        vagas = pod.setdefault("vagas", min(teto, VAGAS_DE_INICIO))
+        if cabe and vivos >= vagas and vagas < teto and agora - pod.get("subiu", 0) > SUBIDA_SEGUNDOS:
+            vagas = min(teto, vagas + MAIS_VAGAS)
+            pod.update(vagas=vagas, subiu=agora)
+            base.anotar("%s: limite sobe para %d agentes" % (nome, vagas))
+        return min(vagas, teto)
+
+
 def alimentar(nome, metas, prontos):
     esperando, vivos = acertar_as_abertas(nome, metas, prontos)
-    (ha_memoria, ha_nucleos), estado = medir(nome), base.ler()
-    proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and ha_memoria and (ha_nucleos or t.get("leve"))), None)
-    vagas = max(1, estado["agentes"] * estado["pods"][nome].get("nucleos", 16) // 16)
-    na_hora = time.time() < estado["fim"] - ULTIMA_ANTES_DO_FIM and not claude_recusou()
+    cabe, cabe_pesada = medir(nome)
+    vagas, estado = vagas_do_pod(nome, vivos, cabe), base.ler()
+    cabe_pesada = cabe_pesada and vivos < VAGAS_DE_INICIO
+    na_hora = cabe and time.time() < estado["fim"] - ULTIMA_ANTES_DO_FIM and not cota_fechada()
+    proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and (cabe_pesada or t.get("leve"))), None)
     if proxima and na_hora and vivos < vagas and not esperando:
         anotar_tarefa(proxima["tarefa"], abrir(proxima, nome, estado["cota_liberada"]))
         esperando = 1
-    if esperando and ha_memoria and na_hora:
+    if esperando and na_hora:
         andar_a_fila()
 
 
@@ -217,8 +244,12 @@ def git(repo, *args, prazo=120):
     return subprocess.run(["git", "-C", clone_na_vps(repo), *args], capture_output=True, text=True, errors="replace", timeout=prazo, check=False)
 
 
+def tarefa_do(worker):
+    return next((t for t in base.ler()["tarefas"] if t.get("worker") == worker), {})
+
+
 def fica_na_vps(worker):
-    return any(t.get("worker") == worker and t.get("publicar") is False for t in base.ler()["tarefas"])
+    return tarefa_do(worker).get("publicar") is False
 
 
 def motivo_para_segurar(repo, intervalo):
@@ -240,19 +271,22 @@ def publicar(nome, meta):
     feitas = base.ler().get("publicadas", {})
     if repo not in base.REPOS or not ponta or feitas.get(meta["name"]) == ponta:
         return
-    intervalo = "origin/main..%s" % ponta
+    de_onde = tarefa_do(meta["name"]).get("base", "main")
+    git(repo, "fetch", "--quiet", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (de_onde, de_onde))
+    intervalo = "origin/%s..%s" % (de_onde, ponta)
     assuntos = git(repo, "log", "--reverse", "--format=%s", intervalo).stdout.splitlines()
     if not assuntos:
         return
     motivo = "a tarefa pede para não publicar" if fica_na_vps(meta["name"]) else motivo_para_segurar(repo, intervalo)
     if not motivo:
-        motivo = "é um ensaio" if os.environ.get("PODS_API_FALSA") else enviar(repo, branch, ponta, assuntos[0])
+        motivo = "é um ensaio" if os.environ.get("PODS_API_FALSA") else enviar(repo, (branch, de_onde), ponta, assuntos[0])
     with base.mudar() as estado:
         estado.setdefault("publicadas", {})[meta["name"]] = ponta
     base.avisar("%s: %s" % (meta["name"], "NÃO enviei: %s. Está em %s" % (motivo, ref) if motivo else "branch %s enviada, PR em rascunho" % branch))
 
 
-def enviar(repo, branch, ponta, titulo):
+def enviar(repo, ramos, ponta, titulo):
+    branch, de_onde = ramos
     enviado = git(repo, "push", "origin", "%s:refs/heads/%s" % (ponta, branch), prazo=300)
     if enviado.returncode:
         return "o push falhou: %s" % enviado.stderr[-200:]
@@ -260,7 +294,7 @@ def enviar(repo, branch, ponta, titulo):
     aberta = subprocess.run(["gh", "pr", "list", *dono, "--head", branch, "--json", "number"], capture_output=True, text=True, timeout=60, check=False)
     if aberta.returncode == 0 and json.loads(aberta.stdout):
         return None
-    feita = subprocess.run(["gh", "pr", "create", *dono, "--draft", "--head", branch, "--base", "main", "--title", titulo, "--body",
+    feita = subprocess.run(["gh", "pr", "create", *dono, "--draft", "--head", branch, "--base", de_onde, "--title", titulo, "--body",
                             "Feito num pod alugado e enviado pela VPS. Falta conferir: os testes daqui e a revisão."], capture_output=True, text=True, timeout=60, check=False)
     return None if feita.returncode == 0 else "a branch subiu, mas a PR não abriu: %s" % feita.stderr[-200:]
 

@@ -29,7 +29,13 @@ secao "compaction override"
 secao "Chromium "
 
 step "o que o container não tem"
-printf '%s\n' '#!/usr/bin/env bash' 'while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done' 'shift' 'exec "$@"' | sudo tee /usr/local/bin/systemd-run >/dev/null
+sudo tee /usr/local/bin/systemd-run >/dev/null <<'EOF'
+#!/usr/bin/env bash
+while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done
+shift
+metade="$(python3 -c 'import os; c = sorted(os.sched_getaffinity(1)); print(",".join(map(str, c[:max(1, len(c) // 2)])))')"
+exec nice -n 10 taskset -c "$metade" "$@"
+EOF
 sudo chmod 755 /usr/local/bin/systemd-run
 printf 'unset CLAUDE_CODE_OAUTH_TOKEN\nexport CREW_PESADO_MAX=${CREW_PESADO_MAX:-3}\n' > "$HOME/.sem-segredo"
 sed -i "2i export BASH_ENV=\"$HOME/.sem-segredo\"" "$PI"

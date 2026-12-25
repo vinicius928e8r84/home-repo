@@ -1,4 +1,5 @@
 import contextlib
+import json
 import os
 import subprocess
 import sys
@@ -27,7 +28,7 @@ class Trabalho(Caso):
             return True
         trocas = dict(do_pod=lambda _: [dict(name=n) for n in metas], parados=lambda *_: set(prontos), mortos=lambda *_: set(caidos),
                       crew=lambda *_: dict(ok=True, fila=[dict(name=n) for n in fila]), coletar=coletar, publicar_todos=lambda *_: True,
-                      medir=lambda _: False)
+                      medir=lambda _: (False, False))
         with open(base.SEGREDO, "w", encoding="utf-8") as f:
             f.write("x")
         with contextlib.ExitStack() as pilha:
@@ -71,7 +72,7 @@ class Trabalho(Caso):
         with base.mudar() as estado:
             estado["fim"] = time.time() + falta_para_o_fim
             estado["tarefas"][0].update(estado="espera", leve=leve)
-        with mock.patch.object(trabalho, "medir", return_value=folga), mock.patch.object(trabalho, "claude_recusou", return_value=recusou), \
+        with mock.patch.object(trabalho, "medir", return_value=folga), mock.patch.object(trabalho, "cota_fechada", return_value=recusou), \
                 mock.patch.object(trabalho, "acertar_as_abertas", return_value=(0, 0)), mock.patch.object(trabalho, "andar_a_fila") as andar:
             trabalho.alimentar("pod-1", [], set())
         return andar.called
@@ -84,7 +85,33 @@ class Trabalho(Caso):
     def test_com_o_processador_cheio_so_entra_tarefa_leve(self):
         self.assertFalse(self.abre_com(3600, folga=(True, False)))
         self.assertTrue(self.abre_com(3600, folga=(True, False), leve=True))
-        self.assertFalse(self.abre_com(3600, folga=(False, True), leve=True))
+        self.assertFalse(self.abre_com(3600, folga=(False, False), leve=True))
+
+    def test_limite_sobe_de_dois_em_dois_so_com_folga(self):
+        self.com_tarefa_aberta(5)
+        with base.mudar() as estado:
+            estado["agentes"] = 20
+        self.assertEqual(trabalho.vagas_do_pod("pod-1", 11, True), 12)
+        self.assertEqual(trabalho.vagas_do_pod("pod-1", 12, False), 12)
+        self.assertEqual(trabalho.vagas_do_pod("pod-1", 12, True), 14)
+        self.assertEqual(trabalho.vagas_do_pod("pod-1", 14, True), 14)
+        with mock.patch("time.time", return_value=time.time() + 200):
+            self.assertEqual(trabalho.vagas_do_pod("pod-1", 14, True), 16)
+
+    def test_pressao_de_cpu_alta_fecha_a_porta(self):
+        self.com_tarefa_aberta(5)
+        for pressao, cabe in (("10.0", True), ("50.1", False)):
+            with mock.patch.object(base, "no_pod", return_value=mock.Mock(stdout="100\n200\n%s\n" % pressao)):
+                self.assertEqual(trabalho.medir("pod-1")[0], cabe)
+
+    def test_cota_em_70_para_e_avisa_uma_vez(self):
+        os.makedirs(self.pasta.name + "/crew")
+        with mock.patch.dict(os.environ, CREW_STATE_DIR=self.pasta.name + "/crew"), mock.patch.object(base, "avisar") as avisar:
+            for usado, fechada in ((69, False), (70, True), (71, True)):
+                with open(self.pasta.name + "/crew/_cota.json", "w", encoding="utf-8") as f:
+                    json.dump(dict(status="allowed_warning", janelas={"7d": dict(usado=usado), "5h": None}), f)
+                self.assertEqual(trabalho.cota_fechada(), fechada)
+        avisar.assert_called_once()
 
     def test_respiro_curto_so_nos_pods(self):
         crew = mock.Mock(workers=lambda: [dict(name="w", host="pod-1", started="x")], minutes_since=lambda _: 2)
