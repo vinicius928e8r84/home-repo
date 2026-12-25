@@ -256,7 +256,7 @@ class ConversaDerrubada(Copia):
 
     def test_conversa_ainda_nunca_exportada_nao_conta_como_parada(self):
         self.conversa("caio", [AGORA - timedelta(days=30)])
-        self.gravar("web/diario.txt", "bia-chat\ncaio-chat\n")
+        self.gravar("web/diario.txt", "bia-chat\ncaio-chat\n", AGORA - timedelta(hours=1))
         item = self.ver("whatsapp:caio-chat")
         self.assertEqual(
             (item["problema"], item["ultima_rodada"]),
