@@ -5,7 +5,7 @@ import threading
 from collections import deque
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from scripts.coletor import x_entrada
 from scripts.posts_x import conectar, dono, fila, gasto, mao, marcar, revisar, toque
@@ -47,13 +47,20 @@ def _post(pasta, estado, post):
     return campos | {"opcoes": {"textos": textos, "imagens": imagens}, "agenda": marcar.agenda_de(estado, post["id"])}
 
 
-def dados(pasta):
+def _link_a_mao(pasta, estado, post, a_mao):
+    if not a_mao or post["estado"] != "aprovado" or marcar.impedimento_a_mao(estado, post["id"]):
+        return ""
+    return f"{a_mao}?post={quote(post['id'])}"
+
+
+def dados(pasta, a_mao=""):
     estado = fila.ler(pasta)
     automatico = {"ligado": (pasta / "LIGADO-api").exists(), "parado": (pasta / "PARAR").exists()}
     automatico["conectado"] = conectar.conectado()
     automatico["um_toque"] = bool(automatico["conectado"]) and not automatico["parado"]
     automatico["relogio"] = toque.relogio_ligado()
     posts = [_post(pasta, estado, post) for post in revisar.mostrar(pasta)["posts"]]
+    posts = [post | {"a_mao": _link_a_mao(pasta, estado, post, a_mao)} for post in posts]
     recusados = [{"id": p["id"], "titulo": p["titulo"]} for p in posts if p["estado"] == "recusado"]
     posts = [p for p in posts if p["estado"] != "recusado"]
     return {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts, "recusados": recusados}
@@ -226,7 +233,7 @@ class Pedido(mao.Pedido):
             self.end_headers()
             return None
         if caminho == "/app/dados.json":
-            return self._json(200, dados(self.server.pasta))
+            return self._json(200, dados(self.server.pasta, self.server.a_mao))
         if caminho.startswith("/app/img/"):
             return self._imagem_do_app(caminho.removeprefix("/app/img/"))
         if caminho.startswith("/app/"):

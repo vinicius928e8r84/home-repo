@@ -94,6 +94,14 @@ class UmToque(Base):
         self.rodar()
         self.assertEqual(self.enviados(), [])
 
+    def test_link_de_postar_a_mao_so_no_aprovado_e_fora_da_agenda(self):
+        link = lambda: app.dados(self.pasta, "https://h/")["posts"][0]["a_mao"]
+        self.assertEqual(link(), "")
+        app.agir(self.pasta, "aprovar", {"id": "a", "versao": 1})
+        self.assertEqual(link(), "https://h/?post=a")
+        self.tocar("agendar", **self.quando(self.hora))
+        self.assertEqual(link(), "")
+
     def test_selo_velho_e_recusado(self):
         with self.assertRaises(revisar.Recusa):
             app.agir(self.pasta, "agora", {"id": "a", "versao": 1, "selo": "outro"})
