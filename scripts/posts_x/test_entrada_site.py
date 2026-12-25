@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest import mock
@@ -174,7 +175,7 @@ class NaRedePrivada(unittest.TestCase):
 
     def test_publica_so_na_rede_privada_enquanto_o_processo_vive(self):
         with self.assertRaises(KeyError), self.publicar() as endereco:
-            self.assertEqual(endereco, "https://vps.exemplo.ts.net:8497/vnc.html?autoconnect=1&resize=scale")
+            self.assertEqual(endereco, "https://vps.exemplo.ts.net:8497/entrada.html")
             self.servindo.terminate.assert_not_called()
             raise KeyError
         self.assertEqual(self.chamadas[-1], ["serve", "--https=8497", "http://127.0.0.1:1234"])
@@ -204,6 +205,12 @@ class TelaRemota(unittest.TestCase):
                 self.assertEqual((web, len(senha)), (portas[1], 8))
                 with urllib.request.urlopen(f"http://127.0.0.1:{web}/vnc.html", timeout=10) as pagina:
                     self.assertEqual(pagina.status, 200)
+                with urllib.request.urlopen(f"http://127.0.0.1:{web}/entrada.html", timeout=10) as pagina:
+                    antes = pagina.read().decode()
+                self.assertIn("use usuário e senha do X; Continuar com Google não funciona aqui", antes)
+                self.assertIn('href="vnc.html?autoconnect=1&amp;resize=scale"', antes)
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(f"http://127.0.0.1:{web}/..%2fsenha", timeout=10)
                 with socket.create_connection(("127.0.0.1", portas[0]), timeout=10) as vnc:
                     self.assertTrue(vnc.recv(12).startswith(b"RFB "))
                     vnc.sendall(b"RFB 003.008\n")
@@ -296,7 +303,7 @@ class EntrarPelaTela(ComTailscaleFalso):
 
     def test_fecha_a_tela_quando_ele_entra(self):
         self.assertIn("entrou como @fromvinicius", self.entrar())
-        self.assertIn("https://vps.exemplo.ts.net:8497/vnc.html", self.dito[0])
+        self.assertIn("https://vps.exemplo.ts.net:8497/entrada.html", self.dito[0])
         self.assertEqual(self.perfil.stat().st_mode & 0o777, 0o700)
         self.assertFalse(atende(self.porta()))
         self.assertFalse(unidade_de_pe())

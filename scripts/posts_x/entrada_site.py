@@ -32,6 +32,13 @@ DO_AMBIENTE = ("HOME", "PATH", "LD_LIBRARY_PATH", "PLAYWRIGHT_BROWSERS_PATH")
 COMPOR = "/compose/post"
 LETRAS = string.ascii_letters + string.digits
 CALADO = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+ENTRADA = "entrada.html"
+PAGINA_DE_ENTRADA = """<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar no X</title>
+<body style="font:20px/1.5 sans-serif;margin:24px">
+<p><strong>Antes do login:</strong> use usuário e senha do X; Continuar com Google não funciona aqui.</p>
+<p><a href="vnc.html?autoconnect=1&amp;resize=scale">Abrir a tela</a></p>
+"""
 
 
 class Recusa(RuntimeError):
@@ -112,6 +119,14 @@ def _derrubar(processo):
         processo.wait()
 
 
+def _paginas(destino):
+    destino.mkdir()
+    for arquivo in NOVNC.iterdir():
+        (destino / arquivo.name).symlink_to(arquivo)
+    (destino / ENTRADA).write_text(PAGINA_DE_ENTRADA, encoding="utf-8")
+    return destino
+
+
 @contextmanager
 def tela():
     processos = []
@@ -125,7 +140,8 @@ def tela():
             vnc, web = _porta_livre(), _porta_livre()
             comando = ["x11vnc", "-display", display, "-localhost", "-rfbport", str(vnc), "-passwdfile", f"rm:{arquivo}", "-forever", "-quiet"]
             _subir(processos, comando, vnc)
-            _subir(processos, ["websockify", "--web", str(NOVNC), f"127.0.0.1:{web}", f"127.0.0.1:{vnc}"], web)
+            paginas = _paginas(Path(temporaria) / "web")
+            _subir(processos, ["websockify", "--web", str(paginas), f"127.0.0.1:{web}", f"127.0.0.1:{vnc}"], web)
             yield display, web, senha
         finally:
             for processo in reversed(processos):
@@ -157,7 +173,7 @@ def publicada(porta_web, rodar=subprocess.run, abrir=subprocess.Popen):
             servindo.wait(2)
         if servindo.poll() is not None:
             raise Recusa("o tailscale serve não ficou de pé")
-        yield f"https://{nome}:{PORTA}/vnc.html?autoconnect=1&resize=scale"
+        yield f"https://{nome}:{PORTA}/{ENTRADA}"
     finally:
         _derrubar(servindo)
 
