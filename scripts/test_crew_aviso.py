@@ -237,6 +237,17 @@ class ExtensaoDeAviso(unittest.TestCase):
         self.assertIn("entrou", texto)
         self.assertEqual(self.esperando(), [])
 
+    def test_recados_do_chief_que_deram_certo_esperam(self):
+        log = Path(self.tmp, "a.log")
+        log.write_text('{"ok": true}', encoding="utf-8")
+        self.assertEqual(self.passar(["[time] recados 471: acabou, deu certo. Log: %s" % log]), [])
+        self.assertEqual(len(self.esperando()), 1)
+
+    def test_queda_depois_de_guardar_nao_repete_a_linha(self):
+        for _ in range(2):
+            self.passar([self.auto(kind="merged", texto="entrou")])
+        self.assertEqual(len(self.esperando()), 1)
+
     def test_resposta_do_dono_nao_espera_a_rotina(self):
         self.assertEqual(self.passar([self.auto(kind="merged"), "[mesa] dono"]), ["[mesa] dono"])
         self.assertEqual(len(self.esperando()), 1)
