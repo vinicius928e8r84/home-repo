@@ -19,7 +19,12 @@ sites = {f.name: f.read_text() for f in sorted((raiz / "sites").iterdir())}
 
 
 def nginx():
+    if "-T" in args:
+        print((raiz / "nginx.conf").read_text() + "".join(sites.values()))
+        return
     if "-t" in args:
+        with open(raiz / "versoes.log", "a") as log:
+            log.write(json.dumps(sites) + "\\n")
         recusa = raiz / "nginx-recusa"
         tipos = {"https" if " ssl;" in texto else "http" for texto in sites.values()}
         with open(raiz / "conferidos.log", "a") as log:
@@ -58,6 +63,10 @@ globals()[nome]()
 """ % sys.executable
 
 
+ENDERECOS = ("203.0.113.7", "127.0.0.1", "[2001:db8::1]")
+CONFIG_ATUAL = "server {\n%s  server_name outro.invalid;\n}\n" % "".join("  listen %s:80;\n  listen %s:443 ssl;\n" % (e, e) for e in ENDERECOS)
+
+
 class ComFalsos(unittest.TestCase):
     def setUp(self):
         pasta = tempfile.TemporaryDirectory()
@@ -68,6 +77,7 @@ class ComFalsos(unittest.TestCase):
         for nome in ("nginx", "certbot", "curl", "sudo", "hostinger"):
             (self.raiz / nome).write_text(FERRAMENTA)
             (self.raiz / nome).chmod(stat.S_IRWXU)
+        (self.raiz / "nginx.conf").write_text(CONFIG_ATUAL)
         self.site = self.raiz / "sites/ex.localhost"
         self.env = dict(os.environ, PATH="%s:%s" % (self.raiz, os.environ["PATH"]), HOME=str(self.raiz), BUY_SUDO=str(self.raiz / "sudo"), BUY_NGINX=str(self.raiz / "nginx"),
                         BUY_CERTBOT=str(self.raiz / "certbot"), BUY_NGINX_SITES=str(self.raiz / "sites"), BUY_WWW=str(self.raiz / "www"), BUY_LE_LIVE=str(self.raiz / "live"),
@@ -80,6 +90,10 @@ class ComFalsos(unittest.TestCase):
         log = self.raiz / "chamadas.log"
         todas = [json.loads(linha) for linha in log.read_text().splitlines()] if log.exists() else []
         return [c for c in todas if ferramenta in (None, c[0])]
+
+    def versoes(self):
+        log = self.raiz / "versoes.log"
+        return [json.loads(linha)["ex.localhost"] for linha in log.read_text().splitlines()] if log.exists() else []
 
     def conferidos(self):
         log = self.raiz / "conferidos.log"

@@ -1,6 +1,7 @@
+import re
 import unittest
 
-from falso_vps import MOTIVO_DO_CERTBOT, ComFalsos
+from falso_vps import ENDERECOS, MOTIVO_DO_CERTBOT, ComFalsos
 
 ANTERIOR = "# buy-domain\nserver { listen 80; server_name ex.localhost; return 410; }\n"
 
@@ -63,6 +64,35 @@ class SiteComFalsos(ComFalsos):
                 self.assertEqual((feito.returncode, self.chamadas("certbot")), (7, []), feito.stdout)
                 self.assertIn("HTTP vhost; config put back", feito.stdout)
                 self.assertEqual(self.site.read_text() if self.site.exists() else None, antes)
+
+    def escutas(self, versao):
+        return sorted(re.findall(r"listen ([^;]+);", versao))
+
+    def test_nunca_escuta_em_todos_os_enderecos_so_nos_da_configuracao_atual(self):
+        self.assertEqual(self.rodar("vps_site.py", "ex.localhost").returncode, 0)
+        http, https = self.versoes()
+        porta_80 = [e + ":80" for e in ENDERECOS]
+        self.assertEqual(self.escutas(http), sorted(porta_80))
+        self.assertEqual(self.escutas(https), sorted(porta_80 + [e + ":443 ssl" for e in ENDERECOS]))
+
+    def test_curinga_na_configuracao_atual_nao_e_copiado(self):
+        curingas = "server { listen 80; listen [::]:80; listen 443 ssl; listen [::]:443 ssl; listen *:443 ssl; listen 0.0.0.0:443 ssl; }\n# listen 198.51.100.1:443 ssl;\n"
+        with open(self.raiz / "nginx.conf", "a") as config:
+            config.write(curingas + "server { listen 198.51.100.2:8443 ssl; }\n")
+        self.assertEqual(self.rodar("vps_site.py", "ex.localhost").returncode, 0)
+        self.assertEqual({e.split()[0].rsplit(":", 1)[0] for v in self.versoes() for e in self.escutas(v)}, set(ENDERECOS))
+
+    def test_sem_endereco_na_configuracao_atual_para_antes_de_gravar(self):
+        (self.raiz / "nginx.conf").write_text("server { listen 80; listen 443 ssl; }\n")
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual((feito.returncode, self.versoes(), self.site.exists()), (7, [], False), feito.stdout)
+        self.assertIn("no listen with an address", feito.stdout)
+
+    def test_certbot_so_emite_e_nunca_escreve_configuracao_do_nginx(self):
+        self.rodar("vps_site.py", "ex.localhost")
+        chamada = self.chamadas("certbot")[0]
+        self.assertEqual(chamada[1:3], ["certonly", "--webroot"])
+        self.assertFalse({"--nginx", "-i", "--installer", "run", "install"} & set(chamada))
 
 
 if __name__ == "__main__":
