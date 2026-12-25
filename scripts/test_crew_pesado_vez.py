@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -93,6 +94,20 @@ class VezTest(unittest.TestCase):
         segunda = {**self.ficha("segunda", 11, limite=4), "prioridade": "dono"}
         crew_pesado.gravar({**primeira, "prioridade": "dono"})
         crew_pesado.gravar(segunda)
+        self.assertTrue(crew_pesado.minha_vez(segunda, 4, 5))
+
+    def ultrapassada(self, nome):
+        with open(os.path.join(crew_pesado.pasta(), nome + ".json"), encoding="utf-8") as f:
+            return json.load(f).get("ultrapassada", 0)
+
+    def test_sonda_em_vao_nao_gasta_passagem(self):
+        self.rodando(4)
+        self.ficha("primeira", 10, limite=3)
+        segunda = self.ficha("segunda", 11, limite=4)
+        for _ in range(3):
+            self.assertFalse(crew_pesado.minha_vez(segunda, 4, 5))
+        self.assertEqual(self.ultrapassada("primeira"), 0)
+        self.terminar("roda0")
         self.assertTrue(crew_pesado.minha_vez(segunda, 4, 5))
 
 
