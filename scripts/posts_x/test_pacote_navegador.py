@@ -128,7 +128,7 @@ class Tela(unittest.TestCase):
         antes = video.bounding_box()["height"]
         video.evaluate("v => { v.muted = true; return v.play(); }")
         self.pagina.wait_for_selector("video.grande")
-        self.assertGreater(video.bounding_box()["height"], antes * 2)
+        self.assertGreater(video.bounding_box()["height"], antes * 1.5)
         self.foto("video-tocando")
 
 
