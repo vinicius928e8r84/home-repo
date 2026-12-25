@@ -7,6 +7,7 @@ from scripts.posts_x.caminho import link
 
 ARQUIVO = "saiu.jsonl"
 JANELA = timedelta(days=28)
+UM_DIA = timedelta(days=1)
 NA_MAO = "fora do robô"
 
 
@@ -48,3 +49,35 @@ def registrar(estado, pasta):
         antes += "\n"
     guarda.trocar(pasta / ARQUIVO, antes + "".join(novas))
     return ""
+
+
+def _escrever(pasta, conteudo):
+    guarda.trocar(pasta / ARQUIVO, conteudo)
+
+
+def anotar_na_mao(pasta, quando, chave, peca):
+    antes = _texto(pasta)
+    if antes and not antes.endswith("\n"):
+        antes += "\n"
+    campos = {"quando": quando, "rede": "x", "conta": conta.ARROBA, "peca": peca, "chave": chave}
+    campos |= {"id": None, "link": None, "por": "mao"}
+    _escrever(pasta, antes + json.dumps(campos, ensure_ascii=False) + "\n")
+
+
+def completar(pasta, achados):
+    linhas = ler(pasta)
+    usados = {linha["id"] for linha in linhas if linha["rede"] == "x"}
+    mudou = 0
+    for linha in linhas:
+        if linha["rede"] != "x" or linha["id"] is not None:
+            continue
+        for chave, numero, quando in achados:
+            perto = abs(fila.momento(quando) - fila.momento(linha["quando"])) < UM_DIA
+            if chave == linha["chave"] and perto and numero not in usados:
+                linha["id"], linha["link"] = numero, link(numero)
+                usados.add(numero)
+                mudou += 1
+                break
+    if mudou:
+        _escrever(pasta, "".join(json.dumps(linha, ensure_ascii=False) + "\n" for linha in linhas))
+    return mudou

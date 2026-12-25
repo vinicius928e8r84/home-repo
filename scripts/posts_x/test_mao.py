@@ -1,0 +1,87 @@
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from scripts.posts_x import mao, saiu
+
+TEXTO = "I thought this was fake\n\nSo I tested it"
+
+
+class NaMao(unittest.TestCase):
+    def setUp(self):
+        temporaria = tempfile.TemporaryDirectory()
+        self.addCleanup(temporaria.cleanup)
+        self.pasta = Path(temporaria.name) / "persona/posts"
+        self.pasta.mkdir(parents=True, mode=0o700)
+        (self.pasta / "i.png").write_bytes(b"\x89PNG um")
+        self.mudar(TEXTO)
+        self.avisos = []
+        self.servidor = mao.servidor(self.pasta, 0, lambda m: not self.avisos.append(m))
+        threading.Thread(target=self.servidor.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(self.servidor.server_close)
+        self.addCleanup(self.servidor.shutdown)
+
+    def mudar(self, frase):
+        post = {"texto": frase, "imagem": "i.png", "aviso": "esperando sua escolha", "peca": None}
+        (self.pasta / mao.ARQUIVO).write_text(json.dumps(post), encoding="utf-8")
+
+    def pedir(self, caminho, corpo=None, cabecalho=True):
+        url = f"http://127.0.0.1:{self.servidor.server_port}{caminho}"
+        pedido = urllib.request.Request(url, data=corpo and json.dumps(corpo).encode())
+        if corpo and cabecalho:
+            pedido.add_header(mao.CABECALHO, "1")
+        try:
+            with urllib.request.urlopen(pedido, timeout=5) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as erro:
+            return erro.code, erro.read()
+
+    def post(self):
+        return json.loads(self.pedir("/post.json")[1])
+
+    def postei(self, versao, **k):
+        return self.pedir("/ja-postei", {"versao": versao}, **k)[0]
+
+    def test_mostra_o_texto_a_imagem_e_o_aviso_do_arquivo(self):
+        dados = self.post()
+        self.assertEqual((dados["texto"], dados["aviso"], dados["postado"]), (TEXTO, "esperando sua escolha", False))
+        self.assertEqual(self.pedir("/imagem.png")[1], b"\x89PNG um")
+        self.assertIn(b"Abrir no X", self.pedir("/")[1])
+        self.assertEqual(self.pedir("/../na-mao.json")[0], 404)
+
+    def test_ja_postei_anota_uma_vez_e_avisa(self):
+        versao = self.post()["versao"]
+        self.assertEqual((self.postei(versao), self.postei(versao)), (200, 409))
+        [linha] = saiu.ler(self.pasta)
+        self.assertEqual((linha["por"], linha["id"], linha["chave"]), ("mao", None, "i thought this was fake so i tested it"))
+        self.assertEqual((len(self.avisos), self.post()["postado"]), (1, True))
+
+    def test_texto_ou_imagem_trocados_depois_de_abrir_nao_anotam(self):
+        versao = self.post()["versao"]
+        (self.pasta / "i.png").write_bytes(b"\x89PNG outra")
+        self.assertEqual(self.postei(versao), 409)
+        self.assertEqual((saiu.ler(self.pasta), self.avisos), ([], []))
+
+    def test_pedido_de_outro_site_sem_o_cabecalho_e_recusado(self):
+        self.assertEqual(self.postei(self.post()["versao"], cabecalho=False), 403)
+        self.assertEqual(saiu.ler(self.pasta), [])
+
+    def test_o_link_vem_do_coletor_quando_ele_traz_o_post(self):
+        self.postei(self.post()["versao"])
+        quando = saiu.ler(self.pasta)[0]["quando"]
+        brutos = self.pasta.parent / "bruto"
+        brutos.mkdir()
+        itens = [{"tipo": "resposta", "id": "x:1", "texto": TEXTO, "data": quando}, {"tipo": "post", "id": "x:2", "texto": TEXTO, "data": "2000-01-01T00:00:00.000Z"}]
+        itens.append({"tipo": "post", "id": "x:3", "texto": TEXTO + " https://t.co/abc", "data": quando})
+        (brutos / "x.jsonl").write_text("".join(json.dumps(i) + "\n" for i in itens), encoding="utf-8")
+        self.assertEqual((mao.completar_links(self.pasta), mao.completar_links(self.pasta)), (1, 0))
+        [linha] = saiu.ler(self.pasta)
+        self.assertEqual((linha["id"], linha["link"]), ("3", "https://x.com/i/web/status/3"))
+
+
+if __name__ == "__main__":
+    unittest.main()
