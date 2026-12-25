@@ -26,6 +26,7 @@ RESPOSTAS = ("sim", "nao", "nao-se-aplica")
 PRAZO_S = 300
 DA_API_PAGA = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 DO_LADO = {"spec": (), "copy": (PADROES,), "funcao": (IDENTIDADE,), PEDIDO: ()}
+FORA_DO_TIPO = {"post": frozenset({"p-gancho"})}
 SEM_TROCA = frozenset({"p-ferramenta"})
 FICA = "frase ditada ou aprovada por ele: fica"
 SEM_PERSONA = "persona: rodou sem persona"
@@ -75,8 +76,14 @@ def _secao(titulo):
     return re.search(rf"^## {titulo}.*?(?=^## |\Z)", PERGUNTAS.read_text(encoding="utf-8"), re.M | re.S)[0]
 
 
-def perguntas(lado):
-    return LINHA_DA_REGRA.findall(_secao(f"Lado {lado}"))
+def _do_lado(lado, tipo):
+    fora = FORA_DO_TIPO.get(tipo, ())
+    linhas = _secao(f"Lado {lado}").splitlines(keepends=True)
+    return "".join(linha for linha in linhas if not set(LINHA_DA_REGRA.findall(linha)) & set(fora))
+
+
+def perguntas(lado, tipo=""):
+    return LINHA_DA_REGRA.findall(_do_lado(lado, tipo))
 
 
 def ler_privado(chave, apontado, nome, sem):
@@ -103,7 +110,7 @@ def ler_falas(apontadas=None):
 
 
 def instrucao(lado, material):
-    partes = [_secao("Como responder"), _secao(f"Lado {lado}")]
+    partes = [_secao("Como responder"), _do_lado(lado, material.tipo)]
     partes += [arquivo.read_text(encoding="utf-8") for arquivo in DO_LADO[lado]]
     anexos = (("SPEC", material.spec),) if lado == "spec" else (("PERSONA", material.persona), ("FALAS_REAIS", material.falas))
     partes += [f"<{nome}>\n{corpo.strip()}\n</{nome}>\n" for nome, corpo in anexos if corpo.strip()]
@@ -197,12 +204,12 @@ def _achados(itens, limpo, conhecidas):
     return achados, recusados
 
 
-def ler_resposta(resposta, texto, lado="copy"):
+def ler_resposta(resposta, texto, lado="copy", tipo=""):
     try:
         dados = json.loads(re.sub(r"^\s*```(?:json)?|```\s*$", "", resposta))
     except ValueError as erro:
         raise ErroDoRevisor("a resposta não é JSON") from erro
-    limpo, suas = _junto(texto), set(perguntas(lado))
+    limpo, suas = _junto(texto), set(perguntas(lado, tipo))
     regras = suas | set(regras_dos_padroes()) if lado == "copy" else suas
     achados, recusados = _achados(_itens(dados, "achados", CAMPOS), limpo, regras)
     respostas, sem_prova = _respostas(_itens(dados, "respostas", CAMPOS_DA_RESPOSTA), limpo, suas)
@@ -212,7 +219,7 @@ def ler_resposta(resposta, texto, lado="copy"):
 def revisar(lado, texto, modelo, material):
     inicio = time.monotonic()
     resposta = chamar(modelo, instrucao(lado, material), f"Tipo: {material.tipo}\n<TEXTO>\n{texto}\n</TEXTO>\n")
-    return ler_resposta(resposta, texto, lado)._replace(segundos=time.monotonic() - inicio)
+    return ler_resposta(resposta, texto, lado, material.tipo)._replace(segundos=time.monotonic() - inicio)
 
 
 def separar_as_dele(revisao, frases, lembrada):

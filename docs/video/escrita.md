@@ -130,6 +130,8 @@ Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `
 | `funcao` | cada frase tem um motivo para existir? | a [identidade](revisor/identidade.md), a persona e falas reais dele |
 | `pedido` | ele pede ao agente como pediria a uma pessoa inteligente? | a persona e falas reais dele; o texto são só os pedidos |
 
+Em post, `p-gancho` não vai ao revisor (25/12). Com os ganchos aprovados pelo dono como exemplo, ela ficou quieta nos 3 aprovados, mas só reclamou de 1 dos 3 que ele devolveu com gancho fraco. Quem julga o gancho de post é ele. Em roteiro e página ela continua.
+
 As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a frase que prova. O revisor não vê a conversa de quem escreveu. Sem `--spec`, o lado `spec` não roda e o comando avisa. A persona e as falas reais ficam na pasta pessoal, nas chaves `persona_da_copy` e `falas_da_copy`, ou em `--persona` e `--falas`. Sem uma das duas não há resultado de voz: o revisor não roda, o comando diz o que falta e sai com 2, com os avisos do código já mostrados. Arquivo apontado que não existe ou não abre também sai com 2.
 
 Duas réguas são do dono (sim dele em 25/12) e moram na [identidade](revisor/identidade.md): a frase que só o canal dele pode dizer, que `p-so-ele` cobra, e nunca falar como quem já sabe tudo, que `p-certeza` cobra.
