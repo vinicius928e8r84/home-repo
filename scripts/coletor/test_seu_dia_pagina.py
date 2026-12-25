@@ -109,6 +109,26 @@ class Pagina(unittest.TestCase):
         self.ver({**CHEIO, "atualizado": "2026-03-10T14:59:00-03:00"})
         self.assertEqual(self.rodadas, [])
 
+    def test_resumo_de_ontem_diz_de_que_dia_e(self):
+        self.assertIn("Resumo do dia", self.ver(CHEIO)[1])
+        html = self.ver({**CHEIO, "referente": "2026-03-09"})[1]
+        self.assertIn("Resumo de ontem, segunda 09/03", html)
+
+    def test_ideias_antes_da_montagem_nao_apagam_a_pagina(self):
+        self.ver(CHEIO)
+        (self.pasta / "2026-03-11.json").write_text(
+            '{"dia": "2026-03-11", "ideias": []}'
+        )
+        self.assertIn("Posso ligar?", self.ver()[1])
+
+    def test_depois_do_sim_nao_pergunta_de_novo(self):
+        (self.pasta / "veredito.jsonl").write_text(
+            '{"dia": "2026-03-09", "acao": "vir", "texto": ""}\n'
+        )
+        html = self.ver(CHEIO)[1]
+        self.assertNotIn("Pode vir todo dia assim", html)
+        self.assertIn("Quero mudar algo", html)
+
     def test_barra_vem_do_arquivo_privado(self):
         self.assertNotIn("barra.js", self.ver(CHEIO)[1])
         url = "https://casa.exemplo.invalid/barra.js"
