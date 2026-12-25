@@ -44,21 +44,23 @@ async function mandar(acao, corpo) {
     return {falha: e.name + ': ' + e.message}
   } finally { clearTimeout(prazo) }
 }
+const comUid = corpo => ({...corpo, uid: corpo.uid || Date.now().toString(36) + Math.random().toString(36).slice(2, 8)})
+async function conflito(pedido, perto) {
+  await carregar().catch(() => {})
+  falhou(document.querySelector('[data-salvar]') || perto, 'Chegou uma versão nova enquanto você editava. Seu rascunho está guardado', 'Enviar mesmo assim', async () => {
+    const d = await pedir('salvar', {...pedido, mesmo_assim: true}, document.querySelector('[data-salvar]') || $('tela').lastElementChild)
+    if (d && d !== 'fila') trocado(pedido.id, d.n)
+  })
+  return null
+}
 async function pedir(acao, corpo, perto, denovo = () => perto.click()) {
   document.querySelectorAll('.falha:not(.espera)').forEach(e => e.remove())
   confirmar(''); dizer('Enviando…')
-  const pedido = {...corpo, uid: corpo.uid || Date.now().toString(36) + Math.random().toString(36).slice(2, 8)}
+  const pedido = comUid(corpo)
   const r = await mandar(acao, pedido)
   dizer('')
   if (r.d) return r.d
-  if (r.recusa && r.recusa.includes('versão nova') && acao === 'salvar') {
-    await carregar().catch(() => {})
-    falhou(document.querySelector('[data-salvar]') || perto, 'Chegou uma versão nova enquanto você editava. Seu rascunho está guardado', 'Enviar mesmo assim', async () => {
-      const d = await pedir(acao, {...pedido, mesmo_assim: true}, document.querySelector('[data-salvar]') || $('tela').lastElementChild)
-      if (d && d !== 'fila') trocado(pedido.id, d.n)
-    })
-    return null
-  }
+  if (acao === 'salvar' && r.recusa?.includes('versão nova')) return conflito(pedido, perto)
   if (r.recusa) { falhou(perto, 'NÃO chegou: ' + r.recusa, 'Tentar de novo', denovo); return null }
   anotar(acao + ' ' + r.falha)
   if (acao === 'aprovar') { falhou(perto, 'NÃO chegou: confira o Tailscale', 'Tentar de novo', denovo); return null }
@@ -161,19 +163,26 @@ function lista() {
 function topo(p, titulo) {
   return [el('div', 'p', botao('← Voltar', () => { location.hash = titulo ? p.id : '' })), el('h1', 'p', titulo || p.titulo)]
 }
+function pinos(p, v, figura) {
+  if (!figura) return
+  p.comentarios.forEach((c, i) => {
+    if (c.alvo !== 'imagem' || c.versao !== v.n) return
+    const pino = el('span', 'pino', String(i + 1)); pino.style.left = c.x + '%'; pino.style.top = c.y + '%'; figura.append(pino)
+  })
+}
+function faixaDeVersoes(p, atual, resto) {
+  const v = p.versoes.at(-1), antes = p.versoes.at(-2)
+  const faixa = el('div', 'faixa', el('div', 'carta', [el('div', 'rotulo', 'Versão ' + v.n + ' (atual)'), atual, ...resto]))
+  if (!antes) return faixa
+  faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), ...cartoes(p, antes)]))
+  faixa.lastChild.dataset.barraVersao = p.id + '@' + antes.n
+  return faixa
+}
 function verPost(p) {
   const v = p.versoes.at(-1), antes = p.versoes.at(-2)
   const [atual, ...resto] = cartoes(p, v)
-  const figura = atual.querySelector('.img')
-  if (figura) {
-    p.comentarios.forEach((c, i) => {
-      if (c.alvo !== 'imagem' || c.versao !== v.n) return
-      const pino = el('span', 'pino', String(i + 1)); pino.style.left = c.x + '%'; pino.style.top = c.y + '%'; figura.append(pino)
-    })
-  }
-  const faixa = el('div', 'faixa', el('div', 'carta', [el('div', 'rotulo', 'Versão ' + v.n + ' (atual)'), atual, ...resto]))
-  if (antes) faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), ...cartoes(p, antes)]))
-  if (antes) faixa.lastChild.dataset.barraVersao = p.id + '@' + antes.n
+  pinos(p, v, atual.querySelector('.img'))
+  const faixa = faixaDeVersoes(p, atual, resto)
   mostrada = v.n
   const contagem = el('p', 'p fraco', recebi(p)); contagem.id = 'recebi'
   const t = [...topo(p), contagem, faixa]
@@ -188,13 +197,13 @@ function verPost(p) {
     await carregar().catch(() => {}); pronto(d.na_fila)
   }, 'forte')
   if (p.estado !== 'postado') t.push(el('div', 'p', usar))
-  for (const q of p.perguntas || []) t.push(el('p', 'p', q), comentarioLivre(p, v.n, 'pergunta', 'Opcional', q))
+  for (const q of p.perguntas || []) t.push(el('p', 'p', q), comentarioLivre(p, v.n, 'pergunta', q))
   if (p.resposta_pronta) t.push(el('p', 'p fraco', 'Resposta pronta, se disserem que o teste é pequeno:'), el('p', 'p nota', p.resposta_pronta))
   p.comentarios.forEach((c, i) => t.push(el('div', 'p', el('div', 'nota', [el('small', '', (i + 1) + ' · versão ' + c.versao + ' · ' + (c.trecho || {imagem: 'imagem'}[c.alvo] || 'post inteiro')), el('div', '', c.comentario)]))))
   return t
 }
-function comentarioLivre(p, versao, tipo, dica, trecho) {
-  const chave = p.id + ':' + tipo + (trecho || ''), c = campo(chave, dica)
+function comentarioLivre(p, versao, tipo, trecho) {
+  const chave = p.id + ':' + tipo + (trecho || ''), c = campo(chave, 'Opcional')
   const enviar = botao('Enviar', async () => {
     enviar.disabled = true
     const d = await pedir('comentar', {id: p.id, versao, alvo: tipo, trecho, comentario: c.value}, enviar)

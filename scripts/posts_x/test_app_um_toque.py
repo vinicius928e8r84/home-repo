@@ -117,6 +117,13 @@ class UmToque(Base):
         self.assertTrue(resposta["publicado"])
         self.assertEqual([p["text"] for p in self.enviados()], ["first part", "second part", "second part"])
 
+    def test_texto_sem_checagem_leva_aviso(self):
+        self.assertIn("sem revisão", app.dados(self.pasta)["posts"][0]["aviso_texto"])
+        estado = revisar.ler(self.pasta)
+        estado["posts"][0]["versoes"][-1]["checado"] = True
+        revisar.gravar(self.pasta, estado)
+        self.assertEqual(app.dados(self.pasta)["posts"][0]["aviso_texto"], "")
+
     def test_sem_o_que_ele_viu_nada_e_solto(self):
         app.agir(self.pasta, "agendar", {"id": "a", "versao": 1} | self.quando(self.hora))
         self.rodar()

@@ -128,6 +128,10 @@ def ainda_aprovado(pasta, numero, versao):
     return bool(post) and post["estado"] == "aprovado" and post["versoes"][-1]["n"] == versao
 
 
+def aviso_texto(versao):
+    return "" if versao.get("checado") else "texto antigo, ainda sem revisão"
+
+
 def nova_versao(post, frase, imagem, mudou):
     n = post["versoes"][-1]["n"] + 1 if post["versoes"] else 1
     post["versoes"].append({"n": n, "texto": frase, "imagem": imagem, "mudou": mudou})

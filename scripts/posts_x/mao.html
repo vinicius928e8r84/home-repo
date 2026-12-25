@@ -118,8 +118,8 @@ function mostrar(ids) {
 }
 
 function desenhar() {
-  $('aviso').hidden = !post.aviso || passo.n !== 1 || passo.abriu1
-  $('aviso').textContent = post.aviso || ''
+  $('aviso').textContent = [post.aviso_texto, passo.n === 1 && !passo.abriu1 && post.aviso].filter(Boolean).join(' · ')
+  $('aviso').hidden = !$('aviso').textContent
   if (post.postado) {
     $('titulo').textContent = 'Pronto, já está anotado como publicado'
     return mostrar(['fim'])

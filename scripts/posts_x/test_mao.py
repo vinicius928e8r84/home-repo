@@ -1,3 +1,4 @@
+import http.client
 import json
 import tempfile
 import threading
@@ -47,6 +48,21 @@ class Base(unittest.TestCase):
         return self.pedir("/ja-postei", {"versao": versao}, **k)[0]
 
 class NaMao(Base):
+
+    def onde_vai(self, caminho, host):
+        conexao = http.client.HTTPConnection("127.0.0.1", self.servidor.server_port, timeout=5)
+        self.addCleanup(conexao.close)
+        conexao.request("GET", caminho, headers={"Host": host})
+        resposta = conexao.getresponse()
+        return resposta.status, resposta.getheader("Location")
+
+    def test_endereco_antigo_na_rede_leva_ao_app_e_o_passo_a_mao_fica(self):
+        app = (303, "https://maquina.cauda.ts.net:8491/app/")
+        self.assertEqual(self.onde_vai("/", "maquina.cauda.ts.net:8490"), app)
+        self.assertEqual(self.onde_vai("/revisar/", "maquina.cauda.ts.net:8490"), app)
+        self.assertEqual(self.onde_vai("/?post=hoje", "maquina.cauda.ts.net:8490")[0], 200)
+        self.assertEqual(self.onde_vai("/", "127.0.0.1")[0], 200)
+        self.assertEqual(self.onde_vai("/", "mau.example:8490")[0], 200)
 
     def test_post_segurado_nao_mostra_texto_nem_aceita_ja_postei(self):
         versao = self.post()["versao"]

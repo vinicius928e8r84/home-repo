@@ -59,7 +59,7 @@ class Pagina(test_mao.Base):
         self.mudar(FURO, aviso=FURO)
         self.abrir()
         self.assertEqual(self.pagina.text_content("#texto"), FURO)
-        self.assertEqual(self.pagina.text_content("#aviso"), FURO)
+        self.assertEqual(self.pagina.text_content("#aviso"), "texto antigo, ainda sem revisão · " + FURO)
         self.pagina.wait_for_timeout(100)
         self.assertIsNone(self.pagina.evaluate("window.furo ?? null"))
 

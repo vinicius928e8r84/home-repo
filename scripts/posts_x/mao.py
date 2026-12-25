@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -19,6 +20,7 @@ PORTA = 4489
 CREW = Path.home() / "home-repo/scripts/crew.py"
 CABECALHO = "X-Na-Mao"
 PROCURAR_LINK = 1800
+NA_REDE = re.compile(r"([a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net):849[01]")
 
 
 def avisar(mensagem, para="chief"):
@@ -27,6 +29,23 @@ def avisar(mensagem, para="chief"):
         return subprocess.run(comando, capture_output=True, timeout=120, check=False).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def endereco_do_app(host):
+    nome = NA_REDE.fullmatch(host or "")
+    return f"https://{nome[1]}:8491/app/" if nome else ""
+
+
+def levar(pedido, endereco):
+    pedido.send_response(303)
+    pedido.send_header("Location", endereco)
+    pedido.send_header("Content-Length", "0")
+    pedido.end_headers()
+
+
+def _sem_checagem(pasta, numero):
+    achado = next((p for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
+    return revisar.aviso_texto(achado["versoes"][-1] if achado else {})
 
 
 def _bytes(pasta, nome):
@@ -196,6 +215,7 @@ class Pedido(BaseHTTPRequestHandler):
         lembrar(self.server.pasta, post)
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
         dados |= {"postado": ja_anotado(self.server.pasta, post), "sem_imagem": not imagem, "parecido": parecido(self.server.pasta, post)}
+        dados["aviso_texto"] = _sem_checagem(self.server.pasta, post.get("revisao"))
         dados["impedido"] = marcar.impedimento_a_mao(fila.ler(self.server.pasta), post.get("revisao"))
         dados["aberto"] = marcar.abertos_a_mao(self.server.pasta).get(post.get("revisao"), "")
         if post.get("resposta"):
@@ -212,8 +232,14 @@ class Pedido(BaseHTTPRequestHandler):
             return self._json(409, {"erro": str(recusa)})
         return self._json(200, {})
 
+    def _endereco_antigo(self, caminho):
+        antigo = caminho == "/revisar/" or (caminho == "/" and "post=" not in self.path)
+        return endereco_do_app(self.headers.get("Host")) if antigo else ""
+
     def do_GET(self):
         caminho = self.path.split("?")[0]
+        if self._endereco_antigo(caminho):
+            return levar(self, self._endereco_antigo(caminho))
         if caminho.startswith("/revisar"):
             return self._revisar(caminho)
         if caminho == "/":
