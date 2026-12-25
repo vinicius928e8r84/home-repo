@@ -54,6 +54,16 @@ function waitingIn(file: string) {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(waited) : [];
 }
 
+function waitingFor(inbox: string) {
+  const waiting = waitingIn(`${inbox}.espera`);
+  const due = waiting.length > 0 && Math.abs(Date.now() - Date.parse(waiting[0].at)) >= LOTE_MS;
+  return { held: waiting.map(item => item.line), due };
+}
+
+function giveBack(inbox: string, notices: string[]) {
+  if (notices.length) fs.appendFileSync(inbox, notices.join("\n") + "\n");
+}
+
 function hold(inbox: string, lines: string[]) {
   const at = new Date().toISOString();
   append(`${inbox}.espera`, lines.map(line => ({ at, line })));
@@ -96,21 +106,22 @@ export default function (pi: any) {
     if (content) await pi.sendMessage({ customType: "time", display: false, content }, { deliverAs: "followUp", triggerTurn });
   };
 
+  const deliverNotices = async (inbox: string, folder: string, notices: string[], idle: () => boolean) => {
+    const { held, due } = waitingFor(inbox);
+    if (!notices.length && !due) return;
+    const content = await check(folder, [...held, ...notices]);
+    if (!idle()) return giveBack(inbox, notices);
+    if (content.startsWith(ROTINA) && !due) return hold(inbox, notices.filter(line => !held.includes(line)));
+    takeLines(`${inbox}.espera`);
+    await send(content);
+  };
+
   const deliver = async (inbox: string, comeback: string | undefined, folder: string, idle: () => boolean) => {
     if (!idle()) return emergencies(inbox, send);
     const lines = [...(comeback ? takeLines(comeback) : []), ...takeLines(inbox)];
     await send(lines.filter(owner).join("\n"));
     await send(lines.filter(line => line.startsWith(RESUMO)).join("\n"), false);
-    const notices = lines.filter(line => !owner(line) && !line.startsWith(RESUMO));
-    const waiting = waitingIn(`${inbox}.espera`);
-    const due = waiting.length > 0 && Math.abs(Date.now() - Date.parse(waiting[0].at)) >= LOTE_MS;
-    if (!notices.length && !due) return;
-    const held = waiting.map(item => item.line);
-    const content = await check(folder, [...held, ...notices]);
-    if (!idle()) return notices.length ? fs.appendFileSync(inbox, notices.join("\n") + "\n") : undefined;
-    if (content.startsWith(ROTINA) && !due) return hold(inbox, notices.filter(line => !held.includes(line)));
-    takeLines(`${inbox}.espera`);
-    await send(content);
+    await deliverNotices(inbox, folder, lines.filter(line => !owner(line) && !line.startsWith(RESUMO)), idle);
   };
 
   pi.on("session_start", async (_event: any, ctx: any) => {
