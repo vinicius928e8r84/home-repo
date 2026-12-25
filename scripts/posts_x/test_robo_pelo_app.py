@@ -1,9 +1,9 @@
 import subprocess
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest import mock
 
-from scripts.posts_x import app, fila, revisar, robo_pc, site, sonda_pc
+from scripts.posts_x import app, fila, marcar, marcas_do_robo, revisar, robo_pc, site, sonda_pc
 from scripts.posts_x.test_caminhos_e_checks import DoApp
 
 LANCAR, RUN = robo_pc.lancar, subprocess.run
@@ -21,7 +21,7 @@ print(respostas[min(feitas, len(respostas)) - 1])
 """
 
 
-class RoboPeloApp(DoApp):
+class ComRobo(DoApp):
     def setUp(self):
         super().setUp()
         self.robo = self.pasta / robo_pc.SIMULADO
@@ -49,9 +49,74 @@ class RoboPeloApp(DoApp):
     def tocar(self, **mais):
         return self.pedir("agora", caminho="site", **mais)
 
+    def marcar_robo(self, hora="12:00", dias=1, **mais):
+        dia = marcar.agora_no_fuso(self.pasta) + timedelta(days=dias)
+        return self.pedir("agendar", caminho="site", dia=f"{dia:%Y-%m-%d}", hora=hora, **mais)
+
     def rodar(self, **mais):
         robo_pc.rodar(self.pasta, "a", intervalo=0, **mais)
         return self.dados()["robo"]
+
+
+class RoboPeloApp(ComRobo):
+    def test_marcar_guarda_o_sim_e_nada_dispara_nem_entra_na_fila(self):
+        self.assertEqual(self.marcar_robo()["aviso"], robo_pc.RESERVADO)
+        post = self.dados()
+        ficha = post["agenda"]
+        self.assertEqual((ficha["estado"], ficha["hora"], ficha["sai_sozinho"], post["caminho"]), ("marcado", "12:00", True, "site"))
+        self.assertEqual((self.lancados, self.chamadas(), self.enviados(), fila.ler(self.pasta)["posts"]), ([], [], [], []))
+
+    def test_tirar_da_agenda_apaga_o_horario(self):
+        self.marcar_robo()
+        self.pedir("tirar")
+        self.assertEqual((self.dados()["agenda"], marcas_do_robo.ler(self.pasta)), (None, {}))
+
+    def test_mexer_no_texto_derruba_o_sim(self):
+        self.marcar_robo()
+        self.versao(texto="outro texto")
+        post = self.dados()
+        self.assertEqual((post["agenda"], post["robo"]["estado"]), (None, "nao_saiu"))
+        self.assertIn("mudou", post["robo"]["frase"])
+
+    def test_tela_velha_nao_marca(self):
+        selo = self.dados()["selo"]
+        self.versao(texto="outro texto")
+        self.recusa("mudou", "agendar", caminho="site", dia="2099-01-01", hora="12:00", selo=selo)
+        self.assertEqual(marcas_do_robo.ler(self.pasta), {})
+
+    def test_horario_passado_nao_marca(self):
+        self.recusa("já passou", "agendar", caminho="site", dia="2020-01-01", hora="12:00")
+
+    def test_hora_que_chega_sem_disparo_aparece_como_nao_saiu(self):
+        self.marcar_robo()
+        depois = robo_pc._agora() + timedelta(days=3)
+        with mock.patch.object(robo_pc, "_agora", lambda: depois):
+            self.assertIn("não disparou", robo_pc.ver(self.pasta, "a")["motivo"])
+
+    def test_trinta_minutos_valem_entre_o_robo_e_a_api(self):
+        self.outro_post("um texto diferente")
+        self.marcar_robo()
+        dia = f"{marcar.agora_no_fuso(self.pasta) + timedelta(days=1):%Y-%m-%d}"
+        for caminho in ("api", "site"):
+            with self.assertRaisesRegex(revisar.Recusa, "30 minutos"):
+                self.pedir("agendar", id="b", caminho=caminho, dia=dia, hora="12:10")
+        self.pedir("agendar", id="b", caminho="api", dia=dia, hora="13:00")
+        self.recusa("30 minutos", "agendar", caminho="site", dia=dia, hora="13:10")
+
+    def test_marcar_por_outro_caminho_tira_o_do_robo(self):
+        self.marcar_robo()
+        dia = f"{marcar.agora_no_fuso(self.pasta) + timedelta(days=1):%Y-%m-%d}"
+        self.pedir("agendar", caminho="api", dia=dia, hora="15:00")
+        self.assertEqual((marcas_do_robo.ler(self.pasta), self.dados()["agenda"]["hora"]), ({}, "15:00"))
+
+    def test_marcado_para_o_robo_nao_abre_a_mao(self):
+        self.marcar_robo()
+        self.recusa("Tire da agenda", "mao")
+
+    def test_postar_agora_troca_o_horario_guardado(self):
+        self.marcar_robo()
+        self.tocar()
+        self.assertEqual((self.rodar()["estado"], len(self.chamadas())), ("saiu", 1))
 
     def test_post_ja_aprovado_vai_ao_pc_e_nada_entra_na_fila_nem_na_api(self):
         self.assertEqual(self.tocar()["aviso"], robo_pc.LARGUE)
@@ -148,6 +213,100 @@ class RoboPeloApp(DoApp):
         with self.assertRaisesRegex(revisar.Recusa, "parado: fechado"):
             self.tocar()
         self.assertEqual(self.chamadas(), [])
+
+
+class Relogio(ComRobo):
+    def setUp(self):
+        super().setUp()
+        self.marcar_robo()
+        self.quando = datetime.fromisoformat(self.ficha()["quando"])
+        self.avisos = []
+        remendo = mock.patch.object(robo_pc, "_avisar", lambda _, mensagem: self.avisos.append(mensagem))
+        remendo.start()
+        self.addCleanup(remendo.stop)
+
+    def ficha(self):
+        return marcas_do_robo.ler(self.pasta).get("a")
+
+    def as_horas(self, **depois):
+        agora = self.quando + timedelta(**depois)
+        return mock.patch.object(robo_pc, "_agora", lambda: agora)
+
+    def bater(self, **depois):
+        with self.as_horas(**depois):
+            robo_pc.vigiar(self.pasta)
+
+    def sonda(self, texto):
+        (self.robo / "sonda.txt").write_text(texto, encoding="utf-8")
+
+    def test_antes_da_hora_nada_sai_e_na_hora_sai_uma_vez(self):
+        self.bater(minutes=-1)
+        self.assertEqual((self.lancados, self.chamadas()), ([], []))
+        self.bater(seconds=1)
+        self.bater(seconds=16)
+        with self.as_horas(seconds=20):
+            robo = self.rodar()
+        self.assertEqual((self.lancados, len(self.chamadas()), robo["estado"], robo["links"]), (["a"], 1, "saiu", PARTES))
+        self.assertIn("Saiu", self.avisos[-1])
+
+    def test_relogio_reiniciado_dentro_da_tolerancia_dispara(self):
+        self.bater(minutes=19)
+        self.assertEqual(self.lancados, ["a"])
+
+    def test_relogio_reiniciado_tarde_demais_nao_dispara_e_avisa(self):
+        self.bater(minutes=21)
+        self.bater(minutes=22)
+        self.assertEqual((self.lancados, self.ficha()["fase"], len(self.avisos)), ([], "nao_saiu", 1))
+        self.assertIn("AVISE O DONO", self.avisos[0])
+
+    def test_cancelado_nao_dispara(self):
+        self.pedir("tirar")
+        self.bater(seconds=1)
+        self.assertEqual((self.lancados, self.chamadas()), ([], []))
+
+    def test_cancelar_enquanto_espera_o_pc_nao_sai(self):
+        self.bater(seconds=1)
+        self.sonda("o seu PC está bloqueado")
+
+        def cancela(_):
+            self.pedir("tirar")
+
+        with self.as_horas(seconds=20), mock.patch.object(robo_pc.time, "sleep", cancela):
+            robo_pc.rodar(self.pasta, "a")
+        self.assertEqual((self.ficha(), self.chamadas()), (None, []))
+
+    def test_texto_mudado_nao_sai_e_avisa(self):
+        self.versao(texto="outro texto")
+        self.bater(seconds=1)
+        with self.as_horas(seconds=20):
+            self.rodar()
+        self.assertEqual((self.ficha()["fase"], self.chamadas()), ("nao_saiu", []))
+        self.assertIn("mudou", self.avisos[-1])
+
+    def test_pc_ocupado_espera_e_sai_quando_libera(self):
+        self.responde(USANDO, SAIU)
+        self.bater(seconds=1)
+        with self.as_horas(seconds=20):
+            self.assertEqual(self.rodar()["estado"], "saiu")
+        self.assertEqual(len(self.chamadas()), 2)
+
+    def test_pc_que_nao_fica_pronto_em_20_minutos_desiste_e_avisa(self):
+        self.sonda("o seu PC está bloqueado")
+        self.bater(minutes=19, seconds=59)
+        with self.as_horas(minutes=20):
+            robo = self.rodar()
+        self.assertEqual((robo["estado"], self.chamadas()), ("nao_saiu", []))
+        self.assertIn("20 minutos (o seu PC está bloqueado)", robo["frase"])
+        self.assertIn("AVISE O DONO", self.avisos[-1])
+
+    def test_confere_o_pc_na_reserva_e_avisa_15_minutos_antes(self):
+        self.sonda("o seu PC não responde")
+        self.bater(hours=-3)
+        self.assertEqual((self.dados()["agenda"]["aviso"], self.avisos), ("o seu PC não responde", []))
+        self.bater(minutes=-14)
+        self.bater(minutes=-13)
+        self.assertEqual(len(self.avisos), 1)
+        self.assertIn("não está pronto", self.avisos[0])
 
 
 class Respostas(unittest.TestCase):

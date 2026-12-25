@@ -6,7 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import conectar, conta, fila, marcar, publicar, revisar, saiu, texto
+from scripts.posts_x import conectar, conta, fila, marcar, marcas_do_robo, publicar, revisar, saiu, texto
 
 PARECIDO = 0.8
 MENOR_COMPARACAO = 4
@@ -59,6 +59,13 @@ class Vista:
     @cached_property
     def outros(self):
         return outros(self.pasta, self.estado, self.agora)
+
+    @cached_property
+    def saidos(self):
+        try:
+            return [fila.momento(linha["quando"]) for linha in saiu.ler(self.pasta) if linha["rede"] == "x"]
+        except (ValueError, KeyError):
+            return []
 
 
 def de_agora(pasta, estado):
@@ -158,29 +165,42 @@ def barrar(pasta, numero, ciente):
             raise revisar.Recusa(f"Não enviei. {falha['frase']}. Confira e confirme")
 
 
-def _cabe(vista, numero, partes, quando):
+def _marcadas(vista, numero):
+    da_fila = [p for p in fila.com(vista.estado, "aprovado") if p.get("revisao") != numero]
+    do_robo = [f for n, f in marcas_do_robo.marcadas(vista.pasta).items() if n != numero]
+    horas = [(fila.momento(p["quando"]), len(p["partes"])) for p in da_fila]
+    return horas + [(fila.momento(f["quando"]), f["partes"]) for f in do_robo]
+
+
+def saiu_perto(vista, quando):
+    return any(abs(feita - quando) < publicar.ESPACO for feita in vista.saidos)
+
+
+def cabe(vista, numero, partes, quando):
     estado, agora = vista.estado, vista.agora
-    marcados = [p for p in fila.com(estado, "aprovado") if p.get("revisao") != numero]
-    feitas = [fila.momento(r["quando"]) for r in publicar.Rodada(estado, vista.pasta, agora, {}).saidas()]
-    if any(abs(fila.momento(p["quando"]) - quando) < publicar.ESPACO for p in marcados):
+    if saiu_perto(vista, quando):
         return False
-    if quando == agora and any(fila.momento(p["quando"]) <= agora for p in marcados):
+    marcados = _marcadas(vista, numero)
+    feitas = [fila.momento(r["quando"]) for r in publicar.Rodada(estado, vista.pasta, agora, {}).saidas()]
+    if any(abs(hora - quando) < publicar.ESPACO for hora, _ in marcados):
+        return False
+    if quando == agora and any(hora <= agora for hora, _ in marcados):
         return False
     if any(quando - feita < publicar.ESPACO for feita in feitas):
         return False
     dia = quando.date()
     ocupadas = sum(feita.astimezone(quando.tzinfo).date() == dia for feita in feitas)
-    ocupadas += sum(len(p["partes"]) for p in marcados if fila.momento(p["quando"]).astimezone(quando.tzinfo).date() == dia)
+    ocupadas += sum(n for hora, n in marcados if hora.astimezone(quando.tzinfo).date() == dia)
     return not ocupadas or ocupadas + partes <= publicar.POSTS_POR_DIA
 
 
 def vaga(vista, numero, partes):
     agora = vista.agora
-    if _cabe(vista, numero, partes, agora):
+    if cabe(vista, numero, partes, agora):
         return {"agora": True, "dia": f"{agora:%Y-%m-%d}", "hora": f"{agora:%H:%M}"}
     quando = agora.replace(minute=agora.minute // 30 * 30, second=0, microsecond=0)
     for _ in range(DIAS_DE_BUSCA * 48):
         quando += PASSO
-        if _cabe(vista, numero, partes, quando):
+        if cabe(vista, numero, partes, quando):
             return {"agora": False, "dia": f"{quando:%Y-%m-%d}", "hora": f"{quando:%H:%M}"}
     return {"agora": False, "dia": "", "hora": ""}

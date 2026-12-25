@@ -62,9 +62,11 @@ function guardar(acao, corpo, nuncaFoi) {
   return { guardado: true, n };
 }
 
+const podeGuardar = (acao, dados) => GUARDAVEIS.includes(acao) && !(acao === 'agendar' && dados.caminho === 'site');
+
 export async function pedir(acao, dados) {
   const corpo = acao === 'agendar' ? { ...dados, pedido: crypto.randomUUID() } : dados;
-  const guardavel = GUARDAVEIS.includes(acao);
+  const guardavel = podeGuardar(acao, dados);
   if (guardavel && (fila().length || !navigator.onLine)) return guardar(acao, corpo, true);
   const r = await mandar(acao, corpo);
   S.semRede = Boolean(r.caiu);

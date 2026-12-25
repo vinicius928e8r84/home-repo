@@ -166,14 +166,16 @@ const ACOES = {
     const antes = situacao(p) === 'marcado' && p.agenda;
     const voltar = antes ? () => fazer('agendar', { ...base(p), dia: antes.dia, hora: antes.hora, caminho: p.caminho, ciente: true }) : () => fazer('tirar', { id }, r => avisar(r.guardado ? NA_DUVIDA : 'Desfeito. Fora da agenda, não sai'));
     fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: Boolean(ciente) }, r => {
-      const frase = parado() ? 'dia guardado, não sai enquanto estiver parado' : `sai ${nomeDia(dia)}, ${hora}`;
-      avisar(`${como(r) || 'Marcado: '}${frase}`, voltarAtras(r, 'agendar', voltar));
+      const [feito, saida] = p.caminho === 'site' ? ['Reservado: ', `${nomeDia(dia)}, ${hora}, pelo Robô. ${r.dados?.aviso ?? ''}`] : ['Marcado: ', `sai ${nomeDia(dia)}, ${hora}`];
+      const frase = parado() ? 'dia guardado, não sai enquanto estiver parado' : saida;
+      avisar(`${como(r) || feito}${frase}`, voltarAtras(r, 'agendar', voltar));
     });
   },
   agora({ id, ciente }) { if (pronto(post(id), 'agora', { ciente })) contar(post(id), Boolean(ciente)); },
   ciente({ id, acao, dia, hora }) { fecharFolha(); ACOES[acao]({ id, dia, hora, ciente: true }); },
   tirar({ id }) {
     const p = post(id);
+    if (!p.agenda) { fazer('tirar', { id }, () => avisar('Cancelado. Não sai')); return; }
     const { dia, hora } = p.agenda;
     fazer('tirar', { id }, r => avisar(r.guardado ? 'Guardado aqui. Ainda pode sair até a internet voltar' : 'Fora da agenda. Não sai mais',
       voltarAtras(r, 'tirar', () => fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: true }))));

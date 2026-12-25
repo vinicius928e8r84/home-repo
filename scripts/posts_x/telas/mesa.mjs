@@ -3,7 +3,7 @@ import {
   caminhoDe, quando, doDia, marcados, semanaToda, vazios, alvo, falhas, barrado, ligadosHoje, mini, xPost, botaoLeve,
 } from './nucleo.mjs';
 import {
-  acoesDe, botaoAgora, estadoDe, recado, semHora, travaDoDia,
+  acoesDe, botaoAgora, estadoDe, noRobo, recado, travaDoDia,
 } from './folhas.mjs';
 import { fila } from './envio.mjs';
 import { ajustarImagens, proximos, rolarFila } from './pc.mjs';
@@ -80,18 +80,20 @@ function acoesNaMao(p) {
   return `<div class="pes"><div class="junto"><button class="marcar cheio" data-a="mao" data-id="${limpo(p.id)}" ${trava}><span>${S.semRede ? 'Precisa de internet' : 'Você toca em Postar lá'}<b>Abrir o X com o texto pronto</b></span></button></div>
     <div class="trio duo">${botaoLeve('mudar', 'Pedir mudança', p)}${botaoLeve('recusar', 'Recusar', p)}</div></div>`;
 }
+const marcadoComo = p => (noRobo(p) ? 'Reservado pelo Robô' : 'Já marcado, sai');
+const nomesDeMarcado = p => (noRobo(p) ? ['Mudar hora', 'Cancelar'] : ['Mudar o dia', 'Tirar da agenda']);
 function primeiroBotao(p, decide) {
   const { dia, hora } = alvo(p);
-  if (!decide) return `<div class="ja">${bloco(dia, hora, parado() ? 'Parado, era para' : 'Já marcado, sai')}</div>`;
+  if (!decide) return `<div class="ja">${bloco(dia, hora, parado() ? 'Parado, era para' : marcadoComo(p))}</div>`;
   return `<button class="marcar" data-a="marcar" data-id="${limpo(p.id)}" data-dia="${dia}" data-hora="${hora}" ${travaDoDia(p)}>${bloco(dia, hora, parado() ? 'Só guardar para' : 'Marcar para')}</button>`;
 }
 function acoesDaMesa(p) {
   const decide = situacao(p) === 'decidir';
   if (!decide && situacao(p) !== 'marcado') return acoesDe(p);
   if (decide && p.caminho === 'mao') return acoesNaMao(p);
-  const marcacao = semHora(p) ? '<div class="junto"><div class="ja"><span>Hora marcada<b>com o Robô: ainda não</b></span></div></div>' : `<div class="junto">${primeiroBotao(p, decide)}${botaoLeve('quando', decide ? 'Outro dia' : 'Mudar o dia', p)}</div>`;
-  return `<div class="pes">${marcacao}
-    <div class="trio">${botaoAgora(p)}${botaoLeve('mudar', 'Pedir mudança', p)}${decide ? botaoLeve('recusar', 'Recusar', p) : botaoLeve('tirar', 'Tirar da agenda', p)}</div></div>`;
+  const [mudar, tirar] = nomesDeMarcado(p);
+  return `<div class="pes"><div class="junto">${primeiroBotao(p, decide)}${botaoLeve('quando', decide ? 'Outro dia' : mudar, p)}</div>
+    <div class="trio">${botaoAgora(p)}${botaoLeve('mudar', 'Pedir mudança', p)}${decide ? botaoLeve('recusar', 'Recusar', p) : botaoLeve('tirar', tirar, p)}</div></div>`;
 }
 
 function cartaz() {

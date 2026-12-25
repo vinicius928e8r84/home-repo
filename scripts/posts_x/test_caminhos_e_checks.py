@@ -90,7 +90,7 @@ class Caminhos(DoApp):
         (self.pasta / toque.PROVADO).unlink()
         with mock.patch.object(toque, "pronto", lambda caminho: False):
             robo = next(c for c in escolha.lista(self.pasta) if c["id"] == "site")
-        self.assertEqual((robo["pronto"], robo["agenda"]), (True, False))
+        self.assertEqual((robo["pronto"], robo["agenda"]), (True, True))
 
     def test_padrao_do_dono_nao_muda_o_do_publicador(self):
         self.pedir("caminho", caminho="site", lembrar=True)
@@ -105,12 +105,6 @@ class Caminhos(DoApp):
     def test_caminho_parado_mostra_o_motivo(self):
         (self.pasta / "PARADO-site").write_text("captcha", encoding="utf-8")
         self.assertIn("captcha", next(c for c in escolha.lista(self.pasta) if c["id"] == "site")["motivo"])
-
-    def test_hora_marcada_com_o_robo_ainda_nao(self):
-        quando = marcar.agora_no_fuso(self.pasta) + timedelta(days=1)
-        self.recusa("ainda não", "agendar", dia=f"{quando:%Y-%m-%d}", hora="12:00", caminho="site")
-        self.assertEqual(fila.ler(self.pasta)["posts"], [])
-
 
 class ChecksAntes(DoApp):
     def test_tudo_certo(self):
