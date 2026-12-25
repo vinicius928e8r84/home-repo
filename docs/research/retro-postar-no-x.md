@@ -12,7 +12,7 @@ São seis branches para cinco PRs. O git prova a #473 (commit `f36b744`), a #498
 
 | PR | Branch | Começo | O que trouxe | O que repetiu ou desfez |
 |---|---|---|---|---|
-| #473 | `x-robo-api` | 01:06 | fila e envio pela API, desligado | 7 commits de conserto até 03:52 (+742 e -92 linhas em `scripts/posts_x`) |
+| #473 | `x-robo-api` | 01:06 | fila e envio pela API, desligado | 8 commits de conserto até 03:52 (+720 e -83 linhas em `scripts/posts_x`) |
 | #494 (dedução) | `x-robo-video` | 01:34 | vídeo curto e registro do que saiu | às 07:08 refez o envio do anexo e a hora da tentativa |
 | #498 | `x-robo-site` | 03:51 | robô que usa o site | segundo caminho automático, também desligado |
 | #500 | `x-mao` | 04:11 | página para o dono postar à mão | às 07:07 refez a imagem e o "já postei" |
