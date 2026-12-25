@@ -1,6 +1,6 @@
 # Cortes curtos em pé
 
-Os passos para tirar um corte 1080x1920 de um vídeo longo. Ainda são manuais: não há comando para eles em `scripts/video/`, e o `conferir` e o `publicar` do vídeo longo recusam o formato. A issue #232 deixava os curtos para depois; o dono pediu os cortes em 25/12.
+Os passos para tirar um corte 1080x1920 de um vídeo longo. Na `main` ainda são manuais: o `conferir` e o `publicar` do vídeo longo recusam o formato. A PR #539, em rascunho, traz um comando que faz os passos 1 e 2; quando ela entrar, esses dois passos passam a ser o comando. A issue #232 deixava os curtos para depois; o dono pediu os cortes em 25/12.
 
 **Meta:** 1 corte por dia garantido. O que sobrar fica em estoque para os dias seguintes.
 
