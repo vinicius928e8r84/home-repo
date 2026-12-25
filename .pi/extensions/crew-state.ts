@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { CHIEF_SESSION, chiefDir } from "./lib/crew-chief.ts";
 import { encurtarResultado, limparSaidas } from "./lib/crew-saida.ts";
+import { recusarVarredura } from "./lib/crew-varredura.ts";
 
 function isHomeRepo(cwd: string): boolean {
   return fs.existsSync(path.join(cwd, "scripts", "crew.py"));
@@ -136,6 +137,7 @@ export default function (pi: any) {
     stopBeat = startBeat(() => record.beat());
     withoutBreakingTheSession(limparSaidas);
   });
+  pi.on("tool_call", async (event: any) => (file ? recusarVarredura(event) : undefined));
   pi.on("tool_result", async (event: any) => (file ? encurtarResultado(event) : undefined));
   pi.on("turn_end", async (event: any) => {
     if (!inert) record.turnEnd(event?.message);
