@@ -1,0 +1,86 @@
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from scripts import crew_fila, crew_pesado
+
+
+class Crew:
+    def __init__(self, estado):
+        self.STATE = estado
+
+    def module(self, nome):
+        assert nome == "crew_fila"
+        return crew_fila
+
+
+class VezTest(unittest.TestCase):
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        for patch in (mock.patch.object(crew_pesado, "crew", Crew(pasta.name)), mock.patch.object(crew_pesado, "memoria_livre_gib", lambda: 99)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        os.makedirs(crew_pesado.pasta())
+
+    def ficha(self, nome, em, estado="espera", **extra):
+        nova = dict(id=nome, pid=os.getpid(), em=em, estado=estado, prioridade="normal", comando="x", worker="w", **extra)
+        crew_pesado.gravar(nova)
+        return nova
+
+    def rodando(self, quantas):
+        for n in range(quantas):
+            self.ficha("roda%d" % n, n, "roda", limite=4)
+
+    def terminar(self, nome):
+        os.remove(os.path.join(crew_pesado.pasta(), nome + ".json"))
+
+    def test_limite_menor_na_frente_nao_trava_quem_tem_vaga(self):
+        self.rodando(3)
+        primeira = self.ficha("primeira", 10, limite=3)
+        segunda = self.ficha("segunda", 11, limite=4)
+        self.assertFalse(crew_pesado.minha_vez(primeira, 3, 5))
+        self.assertTrue(crew_pesado.minha_vez(segunda, 4, 5))
+
+    def test_quem_cabe_no_proprio_limite_nao_e_ultrapassado(self):
+        self.rodando(2)
+        primeira = self.ficha("primeira", 10, limite=3)
+        segunda = self.ficha("segunda", 11, limite=4)
+        self.assertFalse(crew_pesado.minha_vez(segunda, 4, 5))
+        self.assertTrue(crew_pesado.minha_vez(primeira, 3, 5))
+
+    def test_limite_menor_nao_e_ultrapassado_para_sempre(self):
+        self.rodando(3)
+        primeira = self.ficha("primeira", 10, limite=3)
+        passaram = 0
+        for n in range(20):
+            nome = "outra%02d" % n
+            if not crew_pesado.minha_vez(self.ficha(nome, 11 + n, limite=4), 4, 5):
+                break
+            passaram += 1
+            self.terminar(nome)
+        self.assertEqual(passaram, 3)
+        self.assertFalse(crew_pesado.minha_vez(primeira, 3, 5))
+        self.terminar("roda0")
+        self.assertFalse(crew_pesado.minha_vez(self.ficha("ultima", 99, limite=4), 4, 5))
+        self.assertTrue(crew_pesado.minha_vez(primeira, 3, 5))
+
+    def test_ficha_antiga_sem_limite_guarda_o_lugar_e_entra(self):
+        self.ficha("roda-antiga", 0, "roda")
+        antiga = self.ficha("antiga", 10)
+        nova = self.ficha("nova", 11, limite=4)
+        self.assertFalse(crew_pesado.minha_vez(nova, 4, 5))
+        self.assertTrue(crew_pesado.minha_vez(antiga, 2, 5))
+        self.assertTrue(crew_pesado.minha_vez(nova, 4, 5))
+
+    def test_rodar_grava_o_limite_na_ficha(self):
+        gravadas = []
+        with mock.patch.object(crew_pesado, "gravar", lambda ficha: gravadas.append(dict(ficha))), \
+                mock.patch.object(crew_pesado, "minha_vez", side_effect=InterruptedError):
+            self.assertRaises(InterruptedError, crew_pesado.rodar, ["x"], "normal", 3, 5)
+        self.assertEqual(gravadas[0]["limite"], 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
