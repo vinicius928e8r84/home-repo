@@ -81,20 +81,22 @@ class Noite(Caso):
         _, montar = self.rodar(AGORA)
         montar.assert_called_once_with(self.pasta, DIA, date(2026, 3, 9), AGORA)
 
-    def test_duas_noites_seguidas_avisam_uma_vez(self):
+    def test_prova_as_duas_primeiras_noites_e_depois_fica_quieta(self):
         for dias in range(3):
             self.assertEqual(self.rodar(AGORA + timedelta(days=dias))[0], 0)
-        self.assertEqual(len(self.avisos), 1)
-        self.assertIn("duas noites", self.avisos[0])
+        self.assertEqual(len(self.avisos), 2)
+        self.assertIn("primeira noite sem falha, pronta às 06:45", self.avisos[0])
+        self.assertIn("duas noites", self.avisos[1])
 
     def test_noite_com_falha_avisa_e_recomeca_a_conta(self):
         self.rodar(AGORA)
         quebrada = mock.Mock(side_effect=OSError("sem rede"))
         self.rodar(AGORA + timedelta(days=1), ideias=False, montar=quebrada)
         self.rodar(AGORA + timedelta(days=2))
-        self.assertEqual(len(self.avisos), 1)
-        self.assertIn("a página", self.avisos[0])
-        self.assertIn("as ideias", self.avisos[0])
+        self.assertEqual(len(self.avisos), 3)
+        self.assertIn("a página", self.avisos[1])
+        self.assertIn("as ideias", self.avisos[1])
+        self.assertIn("primeira noite", self.avisos[2])
 
     def test_aviso_que_nao_chega_vira_erro(self):
         self.avisar = lambda texto: False
