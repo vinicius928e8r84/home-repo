@@ -45,10 +45,8 @@ class VpsDeMentira(FilaQueCai):
         self.crew.module("crew_compactacao").mensagem = lambda *argumentos: None
         self.remoto.workspace_tab = self.abrir_aba
         self.remoto.wait_idle = lambda *argumentos: None
-        self.comandos = []
-        self.herdr.handlers[("pane", "run")] = self.rodar_o_pi
-        self.herdr.handlers[("pane", "send-text")] = lambda step, *argumentos: {}
-        self.herdr.handlers[("pane", "send-keys")] = lambda step, *argumentos: {}
+        for verbo, na_vps in (("run", self.rodar_o_pi), ("send-text", self.ouvir), ("send-keys", self.ouvir)):
+            self.herdr.handlers[("pane", verbo)] = self.por_maquina(na_vps, self.herdr.handlers[("pane", verbo)])
 
     def passar_ou_cair(self, trecho):
         if self.vps_fora or (self.cair_em and self.cair_em in trecho):
@@ -57,7 +55,6 @@ class VpsDeMentira(FilaQueCai):
 
     def ssh(self, host, comando, step="remote", stdin=None):
         self.passar_ou_cair(comando)
-        self.comandos.append(comando)
         if "--cuidar" in comando:
             return "{}"
         feito = subprocess.run(["bash", "-c", comando], input=stdin or "", capture_output=True, text=True, check=False)
@@ -68,6 +65,12 @@ class VpsDeMentira(FilaQueCai):
     def abrir_aba(self, *argumentos):
         self.passar_ou_cair("tab create")
         return dict(pane_id="p1")
+
+    def por_maquina(self, na_vps, aqui):
+        return lambda step, *argumentos: (na_vps if argumentos[2].startswith("@vps:") else aqui)(step, *argumentos)
+
+    def ouvir(self, step, *argumentos):
+        return {}
 
     def rodar_o_pi(self, step, *argumentos):
         self.herdr.launched[argumentos[2]] = argumentos[3]
