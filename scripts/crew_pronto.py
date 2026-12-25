@@ -9,6 +9,7 @@ crew = None
 PASSO = "pronto"
 CAMPOS = "number,title,state,headRefOid,statusCheckRollup"
 REGISTRO = "Registro da PR"
+SEM_PROTECAO = ("HTTP 404", "Upgrade to GitHub Pro")
 SONDA_SEGUNDOS = 30
 LIMITE_SEGUNDOS = 3600
 AJUDA = ("a worker's request for review: checks that nothing is left uncommitted, that the PR head is this commit, and that the CI is green; "
@@ -34,7 +35,7 @@ def exigidos():
     try:
         contextos = json.loads(rodar("gh", "api", "repos/{owner}/{repo}/branches/%s/protection/required_status_checks" % regra))["contexts"]
     except Fail as e:
-        if "404" in e.error:
+        if any(sinal in e.error for sinal in SEM_PROTECAO):
             return set()
         raise
     return set(contextos) - {REGISTRO}

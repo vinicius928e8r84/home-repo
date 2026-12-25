@@ -20,7 +20,7 @@ class Pronto(unittest.TestCase):
         self.pr = dict(number=582, title="Robô do X", state="OPEN", headRefOid=HEAD, statusCheckRollup=[check("Freios"), check("Registro da PR", "FAILURE")])
         self.soltos, self.aqui, self.leituras, self.avisos, self.sonos = "", HEAD, [], [], []
         self.protecao = json.dumps(dict(contexts=["Freios", "Registro da PR"]))
-        self.agora = 0.0
+        self.agora, self.sem_protecao = 0.0, ""
         relogio = types.SimpleNamespace(monotonic=lambda: self.agora, sleep=self.dormir)
         for alvo, nome, valor in ((self.pronto, "rodar", self.rodar), (self.pronto, "time", relogio),
                                   (crew, "read_meta", lambda _nome: dict(repo="home-repo")),
@@ -46,8 +46,8 @@ class Pronto(unittest.TestCase):
         if comando[:3] == ("gh", "repo", "view"):
             return "main\n"
         if comando[:2] == ("gh", "api"):
-            if self.protecao is None:
-                raise crew.Fail("pronto", "gh api: HTTP 404")
+            if self.sem_protecao:
+                raise crew.Fail("pronto", "gh api: " + self.sem_protecao)
             return self.protecao
         self.assertEqual(comando[:4], ("gh", "pr", "view", "582"))
         return json.dumps(self.pr)
@@ -111,11 +111,17 @@ class Pronto(unittest.TestCase):
         self.recusa("não terminou em 60 min: Freios")
 
     def test_repo_sem_protecao_vale_o_que_rodou_mas_nunca_zero_checks(self):
-        self.protecao = None
-        self.assertTrue(self.pedir()["ok"])
+        for resposta in ("HTTP 404", "Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)"):
+            with self.subTest(resposta):
+                self.sem_protecao = resposta
+                self.assertTrue(self.pedir()["ok"])
         self.avisos.clear()
         self.pr["statusCheckRollup"] = []
         self.recusa("nenhum check começou")
+
+    def test_outro_403_ao_ler_a_protecao_recusa(self):
+        self.sem_protecao = "Resource not accessible by personal access token (HTTP 403)"
+        self.recusa("Resource not accessible")
 
     def test_so_o_worker_pede(self):
         with mock.patch.dict(os.environ, CREW_AGENT_NAME=""):
