@@ -23,42 +23,56 @@ function fechamento(texto: string, de: number): number {
   return texto.length;
 }
 
-function partir(comando: string): string[][] {
-  const comandos: string[][] = [];
-  let atual: string[] = [];
-  let palavra = "";
-  let tem = false;
-  let aspa = "";
-  const fecha = () => { if (tem) atual.push(palavra); palavra = ""; tem = false; };
-  const encerra = () => { fecha(); if (atual.length) comandos.push(atual); atual = []; };
-  const texto = comando.replace(/\\\r?\n/g, "");
-  for (let i = 0; i < texto.length; i++) {
-    const c = texto[i];
-    if (aspa) {
-      if (c === "$" && aspa === '"' && texto[i + 1] === "(") {
-        const fim = fechamento(texto, i + 2);
-        comandos.push(...partir(texto.slice(i + 2, fim)));
-        palavra += "X"; i = fim;
-      }
-      else if (c === aspa) aspa = "";
-      else if (c === "\\" && aspa === '"' && i + 1 < texto.length) palavra += texto[++i];
-      else palavra += c;
-      continue;
-    }
-    if (c === "$" && texto[i + 1] === "(") {
-      const fim = fechamento(texto, i + 2);
-      comandos.push(...partir(texto.slice(i + 2, fim)));
-      palavra += "X"; tem = true; i = fim;
-      continue;
-    }
-    if (c === "'" || c === '"') { aspa = c; tem = true; continue; }
-    if (c === "\\" && i + 1 < texto.length) { palavra += texto[++i]; tem = true; continue; }
-    if (/[;&|\n`()]/.test(c)) { encerra(); continue; }
-    if (/\s/.test(c)) { fecha(); continue; }
-    palavra += c; tem = true;
+type Estado = { comandos: string[][]; atual: string[]; palavra: string; tem: boolean; aspa: string };
+
+function fecha(e: Estado) {
+  if (e.tem) e.atual.push(e.palavra);
+  e.palavra = "";
+  e.tem = false;
+}
+
+function encerra(e: Estado) {
+  fecha(e);
+  if (e.atual.length) e.comandos.push(e.atual);
+  e.atual = [];
+}
+
+function substitui(e: Estado, texto: string, i: number): number {
+  const fim = fechamento(texto, i + 2);
+  e.comandos.push(...partir(texto.slice(i + 2, fim)));
+  e.palavra += "X";
+  return fim;
+}
+
+function dentroDeAspas(e: Estado, texto: string, i: number): number {
+  const c = texto[i];
+  if (c === "$" && e.aspa === '"' && texto[i + 1] === "(") return substitui(e, texto, i);
+  if (c === e.aspa) { e.aspa = ""; return i; }
+  if (c === "\\" && e.aspa === '"' && i + 1 < texto.length) { e.palavra += texto[i + 1]; return i + 1; }
+  e.palavra += c;
+  return i;
+}
+
+function foraDeAspas(e: Estado, texto: string, i: number): number {
+  const c = texto[i];
+  if (c === "$" && texto[i + 1] === "(") {
+    e.tem = true;
+    return substitui(e, texto, i);
   }
-  encerra();
-  return comandos;
+  if (c === "'" || c === '"') { e.aspa = c; e.tem = true; return i; }
+  if (c === "\\" && i + 1 < texto.length) { e.palavra += texto[i + 1]; e.tem = true; return i + 1; }
+  if (/[;&|\n`()]/.test(c)) encerra(e);
+  else if (/\s/.test(c)) fecha(e);
+  else { e.palavra += c; e.tem = true; }
+  return i;
+}
+
+function partir(comando: string): string[][] {
+  const e: Estado = { comandos: [], atual: [], palavra: "", tem: false, aspa: "" };
+  const texto = comando.replace(/\\\r?\n/g, "");
+  for (let i = 0; i < texto.length; i++) i = e.aspa ? dentroDeAspas(e, texto, i) : foraDeAspas(e, texto, i);
+  encerra(e);
+  return e.comandos;
 }
 
 function programa(palavras: string[]): string[] {
