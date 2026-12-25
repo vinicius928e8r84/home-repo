@@ -7,12 +7,12 @@ from scripts.coletor import saude_avisos
 AGORA = datetime(2026, 3, 10, 15, 0, tzinfo=UTC)
 
 
-def estado(cor="vermelho", problema=True):
+def estado(cor="vermelho", problema=True, frase="O X está sem leitura."):
     item = {
         "chave": "x",
         "nome": "X",
         "cor": cor,
-        "frase": "O X está sem leitura.",
+        "frase": frase,
         "problema": problema,
     }
     return {"fontes": [item], "conversas": []}
@@ -63,6 +63,25 @@ class Avisos(unittest.TestCase):
 
     def test_conversa_na_fila_nao_avisa(self):
         self.passo(estado("amarelo", False), {})
+        self.assertEqual(self.mandados, [])
+
+    def test_outro_problema_da_mesma_cor_avisa(self):
+        marcas = self.passo(estado("amarelo", frase="Conversa parada há 20 dias."), {})
+        self.passo(estado("amarelo", frase="Número redondo (1000)."), marcas, 1)
+        self.assertEqual(len(self.mandados), 2)
+
+    def test_mesmo_problema_com_outros_numeros_nao_repete(self):
+        for antes, depois in (
+            ("Parada há 9 dias.", "Parada há 10 dias."),
+            ("Sem leitura desde ontem às 05:00.", "Sem leitura desde 08/03 às 05:00."),
+        ):
+            self.mandados = []
+            marcas = self.passo(estado("amarelo", frase=antes), {})
+            self.passo(estado("amarelo", frase=depois), marcas, 1)
+            self.assertEqual(len(self.mandados), 1, depois)
+
+    def test_marca_antiga_sem_tipo_nao_repete(self):
+        self.passo(estado(), {"x": {"cor": "vermelho", "em": AGORA.isoformat()}}, 1)
         self.assertEqual(self.mandados, [])
 
 

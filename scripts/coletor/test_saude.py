@@ -312,5 +312,76 @@ class ConversaDerrubada(Copia):
         self.assertNotIn("m3", saida)
 
 
+class SilencioQueEscondiaFalha(Copia):
+    CHAVE = "whatsapp:bia-chat"
+
+    def linhas(self, **trocadas):
+        return {**{f: "0 novos, 3 no total" for f in FONTES}, **trocadas}
+
+    def test_exportacao_presa_ha_dias_fica_vermelha_mesmo_rodando(self):
+        self.servicos["whatsapp"] = saude.Servico(AGORA, "success", True)
+        self.zap("RESULTADO ok", AGORA - timedelta(days=5))
+        self.exportacao("bia-chat", 10, horas=120)
+        self.cai(self.CHAVE, "vermelho", "mais de um dia")
+
+    def test_diaria_que_falta_na_lista_do_coletor(self):
+        self.gravar("persona/conversas.txt", "caio-chat=caio\n")
+        self.cai(self.CHAVE, "vermelho", "falta em conversas.txt")
+
+    def test_lista_do_coletor_sumiu(self):
+        (self.lugares.persona / "conversas.txt").unlink()
+        self.cai("whatsapp", "vermelho", "não existe")
+        self.cai(self.CHAVE, "vermelho", "falta em conversas.txt")
+
+    def test_lista_do_coletor_ilegivel(self):
+        (self.lugares.persona / "conversas.txt").write_bytes(b"bia-chat=b\xeda\n")
+        self.cai("whatsapp", "vermelho", "UTF-8")
+
+    def test_marca_errada_para_a_conversa(self):
+        self.gravar("persona/conversas.txt", "bia-chat=bia | intma\n")
+        self.cai(self.CHAVE, "vermelho", "linha errada")
+
+    def test_lista_errada_explica_a_saida_um_nas_outras_fontes(self):
+        self.gravar("persona/conversas.txt", "bia-chat=bia | intma\n")
+        self.rodada(self.linhas(), saida=1)
+        self.assertEqual(self.ver("ia")["cor"], "verde")
+
+    def test_x_sem_login_nao_esconde_outra_queda(self):
+        linhas = self.linhas(x="ainda sem login")
+        del linhas["whatsapp"]
+        self.rodada(linhas)
+        self.servicos["coletor"] = saude.Servico(AGORA, "timeout", False)
+        self.cai("ia", "vermelho", "não terminou bem")
+        self.cai(self.CHAVE, "vermelho", "não conseguiu ler")
+
+    def test_whatsapp_falhou_marca_as_diarias(self):
+        self.rodada(self.linhas(whatsapp="falhou (OSError)"), saida=1)
+        self.cai(self.CHAVE, "vermelho", "não conseguiu ler")
+        self.assertEqual(self.ver("ia")["cor"], "verde")
+
+    def test_whatsapp_falhou_sem_nenhuma_diaria(self):
+        self.gravar("web/diario.txt", "")
+        self.rodada(self.linhas(whatsapp="falhou (OSError)"), saida=1)
+        self.cai("whatsapp", "vermelho", "não conseguiu ler")
+
+    def test_saida_diferente_de_zero_sem_explicacao(self):
+        self.rodada(self.linhas(), saida=1)
+        self.cai("ia", "vermelho", "não terminou bem")
+
+    def test_coleta_em_andamento_nao_e_julgada_pela_metade(self):
+        self.servicos["coletor"] = saude.Servico(AGORA, "success", True)
+        self.gravar("rotina/ultimo.txt", "data\n")
+        for chave in ("ia", self.CHAVE):
+            self.assertEqual(self.ver(chave)["cor"], "verde")
+
+    def test_total_menor_que_o_de_ontem_e_perda(self):
+        antes = {"2026-03-09": {"ia": 1000, self.CHAVE: 500}}
+        itens = saude.montar(self.lugares, self.servicos, AGORA, antes)
+        for item in itens["fontes"] + itens["conversas"]:
+            if item["chave"] in antes["2026-03-09"]:
+                self.assertEqual(item["cor"], "vermelho", item["chave"])
+                self.assertIn("menos registros", item["frase"])
+
+
 if __name__ == "__main__":
     unittest.main()
