@@ -177,6 +177,22 @@ class Compra(CasoHostinger):
         _, saida = self.executar(*COMPRAR)
         self.assertIn("ordered ex.shop for BRL 1.99", saida)
 
+    def test_preco_malformado_no_catalogo_recusa_sem_traceback(self):
+        ruins = [{campo: valor} for campo in ("first_period_price", "price") for valor in (None, "abc", "199", 1.99, -1, True, [])]
+        for preco in [*ruins, {"currency": None}, {"currency": ""}, {"id": None}]:
+            with self.subTest(preco):
+                codigo, saida = self.rodar(*COMPRAR, preco=preco)
+                self.assertNotIn("Traceback", self.erros)
+                self.assertEqual((codigo, self.compras()), (7, []), saida)
+                self.assertIn("malformed price", saida)
+
+    def test_preco_confirmado_que_nao_e_numero_recusa_sem_traceback(self):
+        for confirmado in ("abc", "1,99", "sNaN", "NaN", "", "USD 1.99"):
+            with self.subTest(confirmado):
+                codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", confirmado)
+                self.assertNotIn("Traceback", self.erros)
+                self.assertEqual((codigo, self.compras()), (4, []), saida)
+
 
 if __name__ == "__main__":
     unittest.main()
