@@ -1,9 +1,11 @@
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest import mock
 
 from scripts.coletor import saude_pagina, seu_dia_pagina
 
@@ -60,10 +62,16 @@ class Pagina(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.pasta = Path(tmp.name)
 
-    def ver(self, dados=None):
+    def ver(self, dados=None, saida=0):
+        self.rodadas = []
+
+        def rodar(comando, **resto):
+            self.rodadas.append(comando)
+            return subprocess.CompletedProcess(comando, saida, stdout="", stderr="")
+
         if dados:
             (self.pasta / f"{dados['dia']}.json").write_text(json.dumps(dados))
-        codigo, _, corpo = seu_dia_pagina.responder(self.pasta, AGORA)
+        codigo, _, corpo = seu_dia_pagina.responder(self.pasta, AGORA, rodar)
         return codigo, corpo.decode()
 
     def test_mostra_as_cinco_partes_escapadas(self):
@@ -90,6 +98,27 @@ class Pagina(unittest.TestCase):
         resto = html.index("<summary>Mais 3</summary>")
         self.assertLess(html.index("Pergunta 4?"), resto)
         self.assertGreater(html.index("Pergunta 5?"), resto)
+
+    def test_atualiza_ao_abrir_e_avisa_se_falhar(self):
+        _, html = self.ver(CHEIO)
+        self.assertEqual(
+            self.rodadas, [["python3", "-B", "-m", "scripts.coletor.seu_dia"]]
+        )
+        self.assertNotIn("Não consegui atualizar", html)
+        self.assertIn("Não consegui atualizar", self.ver(CHEIO, saida=1)[1])
+        self.ver({**CHEIO, "atualizado": "2026-03-10T14:59:00-03:00"})
+        self.assertEqual(self.rodadas, [])
+
+    def test_traducao_rotulada_e_pergunta_no_fim(self):
+        _, html = self.ver(CHEIO)
+        for trecho in (
+            "Em português",
+            "O que você decide",
+            "Pode vir todo dia assim",
+            "Quero mudar algo",
+            "<textarea",
+        ):
+            self.assertIn(trecho, html)
 
     def test_ideia_sem_origem_nao_mostra_de_onde_veio(self):
         _, html = self.ver({**CHEIO, "ideias": [{**CHEIO["ideias"][0], "de": ""}]})
@@ -161,10 +190,48 @@ class Acao(unittest.TestCase):
             self.assertEqual(self.chamadas, [])
 
 
+class Veredito(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.pasta = Path(tmp.name)
+        self.avisos = []
+
+    def agir(self, pedido, saida=0):
+        def rodar(comando, **resto):
+            self.avisos.append(comando[-1])
+            return subprocess.CompletedProcess(comando, saida, stdout="", stderr="")
+
+        codigo, _, corpo = seu_dia_pagina.agir(pedido, rodar, self.pasta)
+        return codigo, json.loads(corpo)["frase"]
+
+    def test_guarda_avisa_o_chief_uma_vez(self):
+        pedido = {"acao": "mudar", "id": "2026-03-10", "texto": "menos\nlinhas"}
+        self.assertEqual(self.agir(pedido)[0], 200)
+        self.assertEqual(self.agir(pedido), (200, "Já estava feito."))
+        self.assertEqual(len(self.avisos), 1)
+        self.assertIn("Quero mudar algo: menos linhas", self.avisos[0])
+        self.assertEqual((self.pasta / "veredito.jsonl").stat().st_mode & 0o777, 0o600)
+
+    def test_aviso_que_falha_nao_some(self):
+        pedido = {"acao": "vir", "id": "2026-03-10"}
+        self.assertEqual(self.agir(pedido, 1)[0], 409)
+        self.assertEqual(self.agir(pedido)[0], 200)
+        self.assertEqual(len(self.avisos), 2)
+
+    def test_mudar_sem_texto_e_recusado(self):
+        self.assertEqual(self.agir({"acao": "mudar", "id": "2026-03-10"})[0], 400)
+        self.assertEqual(self.avisos, [])
+
+
 class Rotas(unittest.TestCase):
     def test_o_painel_entrega_a_pagina_e_os_arquivos_dela(self):
-        for caminho in ("/coletor/dia", "/coletor/dia.js", "/coletor/dia.css"):
-            self.assertEqual(saude_pagina.responder(caminho)[0], 200, caminho)
+        with (
+            tempfile.TemporaryDirectory() as casa,
+            mock.patch.dict(os.environ, {"HOME": casa}),
+        ):
+            for caminho in ("/coletor/dia", "/coletor/dia.js", "/coletor/dia.css"):
+                self.assertEqual(saude_pagina.responder(caminho)[0], 200, caminho)
         self.assertEqual(saude_pagina.agir("/coletor/outra", {})[0], 404)
         self.assertEqual(saude_pagina.agir("/coletor/dia/acao", {})[0], 400)
 

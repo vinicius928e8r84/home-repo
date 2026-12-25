@@ -133,7 +133,7 @@ class Rodape(unittest.TestCase):
                 item("caio", "amarelo", "ainda não rodou"),
             ],
         }
-        rodape = seu_dia.rodape(estado, AGORA)
+        rodape = seu_dia.rodape(estado, AGORA, {"inteiras": 1, "parte": 2})
         self.assertEqual(
             rodape,
             [
@@ -148,6 +148,17 @@ class Rodape(unittest.TestCase):
             ],
         )
         self.assertNotIn("caio", json.dumps(rodape))
+
+    def test_sem_contagem_do_whatsapp_nao_inventa_numero(self):
+        estado = {
+            "atualizado": "2026-03-10T17:50:00+00:00",
+            "fontes": [],
+            "conversas": [item("bia", "verde", "hoje às 06:00")],
+        }
+        self.assertEqual(
+            seu_dia.rodape(estado, AGORA, None),
+            [{"nome": "WhatsApp", "veio": 0, "de": 1, "nota": "não consegui contar"}],
+        )
 
     def test_painel_parado_ou_ausente_vira_falha_visivel(self):
         velho = {
