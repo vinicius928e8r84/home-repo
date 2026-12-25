@@ -2,6 +2,10 @@
 import json, os, sys, urllib.error, urllib.request
 from decimal import Decimal
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from domain_name import check_domain  # noqa: E402
+
 ENV = os.path.expanduser(os.environ.get("HOSTINGER_ENV", "~/.config/firstmate-secrets/hostinger.env"))
 BASE = os.environ.get("HOSTINGER_API_BASE", "https://developers.hostinger.com")
 ESPERA = float(os.environ.get("HOSTINGER_TIMEOUT", "40"))
@@ -13,7 +17,7 @@ USO = """Hostinger domain helper for the buy-domain skill. Standard library only
   hostinger.py dns <domain> <ip>                     A records for @ and www; other records (mail) are kept
 
 Prices are the first year, without VAT. Token: HOSTINGER_API_TOKEN in ~/.config/firstmate-secrets/hostinger.env (hostinger_token.py saves it).
-Exit codes: 0 done, 2 not available, 4 price shown or differs, 7 failed (after a purchase was sent: never repeat, run status), 8 payment method or WHOIS profile missing.
+Exit codes: 0 done, 2 not available or not a domain name, 4 price shown or differs, 7 failed (after a purchase was sent: never repeat, run status), 8 payment method or WHOIS profile missing.
 """
 
 
@@ -134,7 +138,10 @@ def apontar(dominio, ip):
 def main(a):
     if len(a) < 2 or a[0] not in ("buy", "status", "dns"):
         sys.exit(USO)
-    dominio = a[1].lower()
+    try:
+        dominio = check_domain(a[1])
+    except ValueError as erro:
+        parar(2, erro)
     if a[0] == "buy":
         comprar(dominio, a[3] if len(a) > 3 and a[2] == "--confirm-price" else None)
     elif a[0] == "dns" and len(a) == 3:
