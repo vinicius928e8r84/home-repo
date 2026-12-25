@@ -24,7 +24,7 @@ class TermoExplicadoAntes(unittest.TestCase):
         cenas = [cena(1, "Look here.", DEF_CALLERS), cena(2, "Each caller keeps going.")]
         self.assertEqual(sem_curso(cenas, glossario()), [])
 
-    def test_mutante_mover_a_definicao_de_bakers_para_depois_reprova_com_termo_e_cena(self):
+    def test_mutante_mover_a_definicao_de_callers_para_depois_reprova_com_termo_e_cena(self):
         cenas = [cena(1, "Look here.", "The bakers wait.", "Okay."), cena(2, DEF_CALLERS)]
         self.assertEqual(sem_curso([cena(1, DEF_CALLERS)], glossario()), [])
         self.assertEqual(sem_curso([cena(1, "The bakers wait.")], glossario())[0].regra, "termo-sem-definicao")

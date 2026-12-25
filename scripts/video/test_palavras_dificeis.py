@@ -95,7 +95,7 @@ class ListaDeDificeis(unittest.TestCase):
     def test_palavra_curta_nao_entra(self):
         self.assertEqual(lista_de([tentativa(("to", "faltou", "")), tentativa(("to", "faltou", ""))]), [])
 
-    def test_bakers_ouvido_como_colors_14_de_14_entra(self):
+    def test_callers_ouvido_como_colors_14_de_14_entra(self):
         dados = {"cenas": [{"pontos": [{"dicas": [{"word": "bakers", "respell": "KAW-lerz", "tip": "the aw of law. Heard as colors 14 of 14 times on Dec 10"}]}]}]}
         dificeis = lista_de(dicas=[dados])
         self.assertEqual(nomes(dificeis), {"bakers"})
@@ -137,7 +137,7 @@ class MapaConferido(unittest.TestCase):
     def test_com_respell_e_saida_segura_passa(self):
         self.assertEqual(self.achados(CALLERS), [])
 
-    def test_mutante_tirar_o_respell_de_bakers_reprova(self):
+    def test_mutante_tirar_o_respell_de_callers_reprova(self):
         achados = self.achados({**CALLERS, "respell": ""})
         self.assertEqual([a.regra for a in achados], [pd.REGRA])
         self.assertIn("bakers", achados[0].detalhe)
