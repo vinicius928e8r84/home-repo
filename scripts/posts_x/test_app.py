@@ -356,7 +356,7 @@ class Servidor(Base):
             self.assertEqual((self.mandar("aprovar"), self.mandar("agora")), (200, 200))
 
     def test_so_o_app_de_verdade_avisa_o_chief(self):
-        with mock.patch.object(app.mao.subprocess, "run") as rodou:
+        with mock.patch.object(app.mao.subprocess, "run") as rodou, mock.patch.object(app.mao, "em_teste", lambda: False):
             copia = app.servidor(self.pasta, 0, self.pasta, None)
             self.addCleanup(copia.server_close)
             copia.avisar("x-posts: o dono AGENDOU")
