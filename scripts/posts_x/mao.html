@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Postar no X</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:7px;padding:10px;max-width:520px;margin:0 auto;font-family:-apple-system,system-ui,sans-serif;background:#fff;color:#111}
+#aviso{background:#fff3c4;border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600;text-align:center}
+#texto{border:1px solid #ddd;border-radius:10px;padding:8px 10px;font-size:15px;line-height:1.28;overflow:auto;flex:0 1 auto;min-height:0}
+#texto p+p{margin-top:6px}
+#moldura{flex:1 1 0;min-height:90px;display:flex;justify-content:center}
+#moldura img{max-width:100%;max-height:100%;object-fit:contain;border:1px solid #ddd;border-radius:10px}
+button,a.botao{font:inherit;font-weight:600;border-radius:12px;border:1px solid #111;background:#fff;color:#111;padding:0 8px;min-height:44px;font-size:15px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+#abrir{background:#111;color:#fff;font-size:20px;min-height:56px}
+.linha{display:flex;gap:7px;flex:0 0 auto}
+.linha>*{flex:1 1 0}
+#postei{border-color:#0a7d4f;color:#0a7d4f}
+#estado{font-size:13px;text-align:center;min-height:17px;flex:0 0 auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="aviso" hidden></div>
+<div id="texto"></div>
+<div id="moldura"><a id="ampliar" target="_blank"><img id="imagem" alt="imagem do post"></a></div>
+<button id="abrir" disabled>Abrir no X</button>
+<div class="linha">
+<button id="guardar" disabled>1 Salvar imagem</button>
+<a id="so_texto" class="botao" target="_blank" rel="noopener">2 Só o texto no X</a>
+</div>
+<button id="postei" disabled>Já postei</button>
+<div id="estado"></div>
+<script>
+const $ = id => document.getElementById(id)
+const dizer = frase => { $('estado').textContent = frase }
+const toque = matchMedia('(pointer: coarse)').matches
+let post, imagem, arquivo
+
+async function carregar() {
+  post = await (await fetch('post.json')).json()
+  const endereco = 'imagem.png?v=' + post.versao
+  const resposta = await fetch(endereco)
+  if (!resposta.ok) return dizer((await resposta.json()).erro)
+  imagem = await resposta.blob()
+  arquivo = new File([imagem], 'post-x.png', {type: 'image/png'})
+  $('imagem').src = $('ampliar').href = endereco
+  $('texto').replaceChildren(...post.texto.trim().split('\n\n').map(bloco => {
+    const p = document.createElement('p'); p.textContent = bloco; return p
+  }))
+  $('aviso').hidden = !post.aviso
+  $('aviso').textContent = post.aviso || ''
+  $('so_texto').href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(post.texto.trim())
+  if (!toque) { $('guardar').textContent = 'Copiar imagem'; $('so_texto').hidden = true }
+  $('abrir').disabled = $('guardar').disabled = false
+  $('postei').disabled = post.postado
+  if (post.postado) dizer('Este post já está anotado como publicado')
+  else if (post.parecido) dizer('Parecido com um post que saiu há menos de 28 dias. Confira antes de postar')
+}
+
+const compartilha = () => toque && navigator.canShare && navigator.canShare({files: [arquivo]})
+
+function compartilhar(dados) {
+  navigator.share(dados).catch(erro => { if (erro.name !== 'AbortError') dizer('Não abriu. Use os botões 1 e 2') })
+}
+
+$('abrir').onclick = () => {
+  if (!compartilha()) return void window.open($('so_texto').href, '_blank', 'noopener')
+  if (navigator.clipboard) navigator.clipboard.writeText(post.texto.trim()).catch(() => {})
+  compartilhar({files: [arquivo], text: post.texto.trim()})
+  dizer('Escolha o X. Se o texto não aparecer, cole: ele foi copiado')
+}
+
+$('guardar').onclick = () => {
+  if (compartilha()) return compartilhar({files: [arquivo]})
+  if (toque) return void dizer('Segure o dedo na imagem e toque em salvar')
+  navigator.clipboard.write([new ClipboardItem({'image/png': imagem})])
+    .then(() => dizer('Imagem copiada. Cole no post com Ctrl V'))
+    .catch(() => dizer('Não copiou. Clique na imagem e salve'))
+}
+
+$('postei').onclick = async () => {
+  if (!confirm('Já aparece no X o post que começa com "' + post.texto.trim().split('\n')[0] + '"?')) return
+  $('postei').disabled = true
+  dizer('Anotando…')
+  try {
+    const r = await fetch('ja-postei', {method: 'POST', headers: {'X-Na-Mao': '1'}, body: JSON.stringify({versao: post.versao})})
+    const dados = await r.json()
+    if (r.ok) return dizer(dados.avisado ? 'Anotado e avisado' : 'Anotado, mas o aviso ao chief falhou')
+    dizer(dados.erro)
+  } catch {
+    dizer('Não anotou. Confira o Tailscale e toque de novo')
+  }
+  $('postei').disabled = false
+}
+
+carregar().catch(() => dizer('Não consegui carregar o post'))
+</script>
+</body>
+</html>
