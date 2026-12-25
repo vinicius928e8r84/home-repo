@@ -239,6 +239,26 @@ class NuncaDuasVezes(Base):
         self.assertIn("botão de parar", self.rodar()[0])
         self.assertEqual((len(self.x.postados()), self.post(numero)["estado"]), (1, "parado"))
 
+    def test_chave_apagada_no_meio_do_fio_para_na_parte_seguinte(self):
+        (self.pasta / "LIGADO-api").unlink()
+        (self.pasta / "LIGADO-site").touch()
+        self.mexer(lambda e: e.update(caminho_padrao="site"))
+        numero = self.por("um", "dois", "três")
+        original = self.site.publicar
+
+        def publicar_e_desligar(*dados):
+            feito = original(*dados)
+            (self.pasta / "LIGADO-site").unlink()
+            return feito
+
+        self.site.publicar = publicar_e_desligar
+        avisos = self.rodar()
+        self.assertEqual((self.site.enviados, self.post(numero)["estado"], self.post(numero)["enviados"]), (["um"], "parado", ["s1"]))
+        self.assertIn("LIGADO-site", avisos[0])
+        self.assertIn("1 de 3 no ar", avisos[0])
+        (self.pasta / "LIGADO-site").touch()
+        self.assertEqual((self.rodar(DEPOIS), self.site.enviados), ([], ["um"]))
+
     def test_imagem_que_nao_sobe_e_recusa_clara(self):
         numero = self.por("um", imagem=self.png())
         self.x.falhas["imagem"] = ["cai"]
