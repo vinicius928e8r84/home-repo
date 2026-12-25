@@ -149,6 +149,11 @@ def reabrir(feito):
             crew.module("crew_decisoes").gravar(dict(id=feito["id"], status="open", answered_at=None, answer=None, entrega=None))
 
 
+def nao_chegou(volta):
+    nota = volta.get("note") if isinstance(volta, dict) else volta
+    return (nota or "").startswith("not delivered")
+
+
 def responder_e_levar(ident, texto, levar):
     entry, feito = fechar_com(ident, texto)
     if feito is None:
@@ -158,7 +163,8 @@ def responder_e_levar(ident, texto, levar):
     except (Fail, OSError, KeyError, ValueError):
         reabrir(feito)
         raise
-    crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="feita")
+    if not nao_chegou(volta):
+        crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="feita")
     crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
     return entry, volta, False
 

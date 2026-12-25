@@ -95,6 +95,24 @@ class ChiefEDono(DecisoesCase):
         self.assertTrue(self.do_chief(ident)["repetida"])
         self.assertEqual(len(self.levados), 1)
 
+    def test_answer_que_nao_chegou_se_repete_e_chega_quando_o_worker_volta(self):
+        ident = self.perguntar()
+        inteira = self.crew.module("crew_conversa").entregar
+        self.crew.module("crew_conversa").entregar = mock.Mock(return_value="not delivered: the worker is closed or its Pi is gone")
+        for _ in range(2):
+            volta = self.do_chief(ident)
+            self.assertEqual((volta["delivered"], volta["repetida"]), (False, False))
+        self.crew.module("crew_conversa").entregar = inteira
+        self.assertTrue(self.do_chief(ident)["delivered"])
+        self.assertTrue(self.do_chief(ident)["repetida"])
+        self.assertEqual((self.levados, self.crew.decisions()[ident]["entrega"]), ([(ident, "Sim, siga")], "feita"))
+
+    def test_decisao_do_proprio_chief_nao_fica_a_caminho(self):
+        ident = self.perguntar()
+        self.crew.module("crew_conversa").entregar = mock.Mock(return_value="a decision of the chief's own: act on it")
+        self.do_chief(ident)
+        self.assertEqual(self.crew.decisions()[ident]["entrega"], "feita")
+
     def test_answer_nao_se_repete_por_cima_do_toque_do_dono(self):
         ident = self.perguntar()
         self.responder(ident, opcao="Sim")
@@ -140,6 +158,16 @@ class OutraMaquina(DecisoesCase):
         if self.caem:
             raise self.caem.pop()
         return dict(ok=True, repetida=repetida)
+
+    def test_answer_que_nao_chegou_la_se_repete(self):
+        ident = self.perguntar()
+        pedido = types.SimpleNamespace(id=ident, answer="Sim", fn=None)
+        voltas = [dict(ok=True, delivered=False, note="not delivered: fechado"), dict(ok=True, delivered=True, note=None)]
+        self.frota.repassar = mock.Mock(side_effect=voltas)
+        self.assertFalse(self.frota.responder(pedido)["delivered"])
+        self.assertTrue(self.frota.responder(pedido)["delivered"])
+        self.assertTrue(self.frota.responder(pedido)["repetida"])
+        self.assertEqual((self.frota.repassar.call_count, self.crew.decisions()[ident]["entrega"]), (2, "feita"))
 
     def test_answer_do_chief_interrompido_se_repete_la(self):
         ident = self.perguntar()
