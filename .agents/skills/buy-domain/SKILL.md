@@ -46,3 +46,7 @@ Individual steps run alone through `scripts/cf_domain.py` (`search`, `check`, `b
 ## Hostinger token (for `.shop`)
 
 The owner pastes the token once, hidden, with `python3 -I scripts/hostinger_token.py`. Create it in hPanel > API (https://hpanel.hostinger.com/profile/api, from Hostinger's own API README). The script saves `~/.config/firstmate-secrets/hostinger.env` (mode 600) only after read-only calls accept it, never prints it, and reports how many payment methods and WHOIS profiles the account has. Purchase, DNS and nginx steps come in the next change.
+
+## Owner page (no terminal)
+
+`scripts/ligar_hostinger.py` serves one page on the tailnet (port 8492, secret path, 24 h) where the owner pastes the Hostinger token: it is tested with read-only calls, saved like `hostinger_token.py` (600), the page says whether a card is saved, and the server shuts down after one success (or 5 refusals). Same-origin POST only, no redirects followed, no access log. Nothing is bought.
