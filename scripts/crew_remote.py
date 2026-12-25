@@ -44,8 +44,12 @@ if not state_file:
 entry = dict(at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), question=args.question, recommend=args.recommend, para=args.para)
 if args.login_mudou:
     entry["login_mudou"] = args.login_mudou
-with open(os.path.join(os.path.dirname(state_file), "asks.jsonl"), "a", encoding="utf-8") as f:
-    f.write(json.dumps(entry, ensure_ascii=False) + "\\n")
+with open(os.path.join(os.path.dirname(state_file), "asks.jsonl"), "a+b") as f:
+    if f.seek(0, os.SEEK_END):
+        f.seek(-1, os.SEEK_END)
+        if f.read(1) != b"\\n":
+            f.write(b"\\n")
+    f.write((json.dumps(entry, ensure_ascii=False) + "\\n").encode("utf-8"))
 print(json.dumps(dict(ok=True, next="keep working on everything that does not depend on this; the answer arrives as a [chief] message")))
 '''
 
@@ -57,7 +61,7 @@ for folder, worktree, started in zip(*[iter(sys.argv[2:])] * 3):
     item = {}
     for key, name in (("state", "state.json"), ("report", "report.md"), ("asks", "asks.jsonl")):
         try:
-            with open(os.path.join(folder, name), encoding="utf-8") as f:
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
                 item[key] = f.read()
         except OSError:
             item[key] = None
@@ -178,7 +182,7 @@ def mirror(path, text):
     os.replace(temp, path)
 
 
-def register_ask(meta, line):
+def register_ask(meta, line, number):
     ask = json.loads(line)
     conversa = crew.module("crew_conversa")
     if ask.get("para") == "aviso":
@@ -190,7 +194,8 @@ def register_ask(meta, line):
     except Fail as e:
         crew.send("prompt", meta["pane"], "[chief] Pedido recusado (%s): %s" % (ask["question"], e.error))
         return
-    conversa.register(meta["name"], meta["repo"], dict(question=ask["question"], recommend=ask.get("recommend"), login_mudou=motivo), para)
+    origem = crew.module("crew_visto").origem(meta["name"], meta.get("started"), number, line)
+    conversa.register(meta["name"], meta["repo"], dict(question=ask["question"], recommend=ask.get("recommend"), login_mudou=motivo, origem=origem), para)
 
 
 def register_asks(meta, text):
@@ -200,7 +205,7 @@ def register_asks(meta, text):
     broken = []
     for number, line in enumerate(lines[seen:], seen + 1):
         try:
-            register_ask(meta, line)
+            register_ask(meta, line, number)
         except (ValueError, KeyError, TypeError, AttributeError):
             broken.append(line[:80])
         crew.write_text(seen_path, str(number))

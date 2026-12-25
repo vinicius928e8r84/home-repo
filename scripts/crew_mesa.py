@@ -118,9 +118,7 @@ def entradas():
 
 
 def gravar_entrada(item):
-    os.makedirs(pasta(), exist_ok=True)
-    with open(diario(), "a", encoding="utf-8") as f:
-        f.write(json.dumps(item, ensure_ascii=False) + "\n")
+    crew.module("crew_registro").acrescentar(diario(), [item])
 
 
 def guardar(prompts, origem):
