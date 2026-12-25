@@ -10,6 +10,7 @@ ESPACO = timedelta(minutes=30)
 POSTS_POR_DIA = 7
 ESPERA_PARA_CONFIAR_NA_AUSENCIA = timedelta(minutes=10)
 FOLGA_DO_RELOGIO = timedelta(minutes=5)
+PAGINAS_DA_CONTA = 32
 
 
 def caminho_de(estado, post):
@@ -97,11 +98,13 @@ class Rodada:
     def sobra(self):
         return gasto.resta(self.estado, self.pasta.parent, self.agora)
 
-    def sem_dinheiro(self, post, imagem):
+    def custo_do_envio(self, post, imagem):
         falta = post["partes"][len(post["enviados"]) :]
-        custo = gasto.USD_DA_LEITURA + sum(gasto.de_uma_parte(parte, False) for parte in falta)
-        if imagem is not None and not post["enviados"]:
-            custo += gasto.USD_POR_IMAGEM
+        junto = gasto.USD_POR_IMAGEM if imagem is not None and not post["enviados"] else 0
+        return junto + sum(gasto.de_uma_parte(parte, False) for parte in falta)
+
+    def sem_dinheiro(self, post, imagem):
+        custo = gasto.USD_DA_LEITURA + self.custo_do_envio(post, imagem)
         try:
             sobra = self.sobra()
         except ValueError:
@@ -111,13 +114,19 @@ class Rodada:
         return ""
 
     def ler_a_conta(self, post, indice, desde):
-        try:
-            numero, lidos = self.caminhos["api"].procurar(post["partes"][indice], desde, indice > 0)
-        except Duvida as erro:
-            gasto.cobrar_leitura(self.estado, self.agora, getattr(erro, "lidos", []))
-            raise
-        gasto.cobrar_leitura(self.estado, self.agora, lidos)
-        return numero
+        pagina = None
+        for _ in range(PAGINAS_DA_CONTA):
+            try:
+                numero, lidos, pagina = self.caminhos["api"].procurar(post["partes"][indice], desde, indice > 0, pagina)
+            except Duvida as erro:
+                gasto.cobrar_leitura(self.estado, self.agora, getattr(erro, "lidos", []))
+                raise
+            gasto.cobrar_leitura(self.estado, self.agora, lidos)
+            if numero or not pagina:
+                return numero
+            if self.sobra() < gasto.USD_DA_LEITURA + self.custo_do_envio(post, post.get("imagem")):
+                raise Duvida("sem teto para ler o resto da conta")
+        raise Duvida("a conta tem páginas demais")
 
     def ja_na_conta(self, post):
         indice = len(post["enviados"])

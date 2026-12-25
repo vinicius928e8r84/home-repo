@@ -50,21 +50,23 @@ class Api:
         except Exception as erro:
             raise Duvida(f"sem confirmação: {type(erro).__name__}") from None
 
-    def procurar(self, parte, desde, respostas):
+    def procurar(self, parte, desde, respostas, pagina=None):
         usuario, cabecalhos = self.entrar()
         consulta = {"start_time": f"{desde.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", "max_results": 100}
         consulta["exclude"] = "retweets" if respostas else "retweets,replies"
+        if pagina:
+            consulta["pagination_token"] = pagina
         resposta = self._chamar(f"/users/{usuario}/tweets?{urlencode(consulta)}", cabecalhos)
         lidos = [str(item["id"]) for item in resposta.get("data", [])]
         for item in resposta.get("data", []):
             dito = MENCOES_NO_COMECO.sub("", html.unescape(item["text"]))
             if texto.igual(dito) == texto.igual(parte):
-                return str(item["id"]), lidos
-        if resposta.get("meta", {}).get("next_token") or resposta.get("errors"):
+                return str(item["id"]), lidos, None
+        if resposta.get("errors"):
             incompleta = Duvida("a leitura da conta veio incompleta")
             incompleta.lidos = lidos
             raise incompleta
-        return None, lidos
+        return None, lidos, resposta.get("meta", {}).get("next_token")
 
 
 def _resumo(erro):

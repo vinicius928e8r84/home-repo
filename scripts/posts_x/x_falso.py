@@ -45,12 +45,14 @@ class _Atendente(BaseHTTPRequestHandler):
         if self.server.falhas.get("leitura"):
             return self._responder(self.server.falhas["leitura"].pop(0), {})
         achados = [p for p in reversed(self.server.no_ar) if p["created_at"] >= desde]
-        meta = {"result_count": len(achados[:cabem])}
-        if len(achados) > cabem:
-            meta["next_token"] = "mais"
+        inicio = int(consulta.get("pagination_token", ["0"])[0])
+        achados, resto = achados[inicio : inicio + cabem], achados[inicio + cabem :]
+        meta = {"result_count": len(achados)}
+        if resto:
+            meta["next_token"] = str(inicio + cabem)
         if "replies" in consulta.get("exclude", [""])[0]:
             achados = [p for p in achados if not p.get("resposta")]
-        self._responder(200, {"data": achados[:cabem], "meta": meta})
+        self._responder(200, {"data": achados, "meta": meta})
 
     def log_message(self, *_):
         pass

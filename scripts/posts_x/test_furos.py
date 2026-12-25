@@ -6,7 +6,7 @@ from unittest import mock
 
 from scripts.coletor import x_leitura
 from scripts.posts_x import __main__ as linha_de_comando
-from scripts.posts_x import fila, texto
+from scripts.posts_x import fila, publicar, texto
 from scripts.posts_x.test_publicar import AGORA, DEPOIS, Base
 
 CICLO = "2025-12-20"
@@ -330,13 +330,40 @@ class NaMaoETeto(Base):
         self.assertIn("teto", self.rodar()[0])
         self.assertEqual(self.x.pedidos, [])
 
-    def test_leitura_incompleta_tambem_e_cobrada(self):
+    def encher_a_conta(self, quantos):
         self.x.agora = AGORA - timedelta(hours=2)
-        for n in range(101):
+        for n in range(quantos):
             self.x.publicar({"text": f"antigo {n}"})
+
+    def test_conta_com_mais_de_uma_pagina_ainda_publica(self):
+        self.encher_a_conta(201)
+        self.por("um")
+        self.assertEqual(self.rodar(), [])
+        self.assertEqual((len(self.x.postados()), [rota for rota, _ in self.x.pedidos].count("leitura")), (1, 3))
+        self.assertAlmostEqual(fila.ler(self.pasta)["gasto"][CICLO], 0.201 + 0.015)
+
+    def test_texto_igual_na_segunda_pagina_nao_sai_de_novo(self):
+        self.x.agora = AGORA - timedelta(hours=3)
+        self.x.publicar({"text": "um"})
+        self.encher_a_conta(100)
+        numero = self.por("um")
+        self.assertIn("já estava na conta", self.rodar()[0])
+        self.assertEqual((self.x.postados(), self.post(numero)["estado"]), ([], "publicado"))
+
+    def test_conta_que_nao_acaba_para_em_vez_de_girar(self):
+        with mock.patch.object(publicar, "PAGINAS_DA_CONTA", 2):
+            self.encher_a_conta(201)
+            self.por("um")
+            self.assertIn("não consegui ler", self.rodar()[0])
+        self.assertEqual(self.x.postados(), [])
+
+    def test_leitura_incompleta_tambem_e_cobrada(self):
+        self.gastos(robo=1.795)
+        self.encher_a_conta(101)
         self.por("um")
         self.assertIn("não consegui ler", self.rodar()[0])
-        self.assertAlmostEqual(fila.ler(self.pasta)["gasto"][CICLO], 0.1)
+        self.assertEqual(self.x.postados(), [])
+        self.assertAlmostEqual(fila.ler(self.pasta)["gasto"][CICLO], 1.795 + 0.1)
 
     def test_o_mesmo_post_lido_no_mesmo_dia_e_cobrado_uma_vez(self):
         self.x.agora = AGORA - timedelta(hours=2)
