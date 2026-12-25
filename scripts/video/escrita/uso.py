@@ -26,6 +26,7 @@ def construir_parser():
     parser.add_argument("--todas", action="store_true", help="liga também as regras desligadas, por aviso falso ou porque o dono liberou")
     parser.add_argument("--so-codigo", action="store_true", help="só o código, sem chamar o Neon")
     parser.add_argument("--spec", help="o que o texto promete, precisa ter e não pode; modelo em docs/video/revisor/spec-modelo.md")
+    parser.add_argument("--antes", help="o roteiro .md que ele já leu; o lado conteudo só avisa nas cenas que mudaram desde ele")
     parser.add_argument("--persona", help=f"arquivo da persona; padrão: a chave {revisor.CHAVE_DA_PERSONA} da pasta pessoal")
     parser.add_argument("--falas", help=f"arquivo com falas reais dele; padrão: a chave {revisor.CHAVE_DAS_FALAS} da pasta pessoal")
     parser.add_argument("--revisoes", help=f"arquivo ou pasta .json com as notas e as frases aprovadas dele; padrão: a chave {memoria.CHAVE} da pasta pessoal")

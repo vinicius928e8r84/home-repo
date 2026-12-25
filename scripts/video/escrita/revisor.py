@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from scripts import pessoal
-from scripts.video.escrita import do_dono, memoria, neon
+from scripts.video.escrita import conteudo, do_dono, memoria, neon
 from scripts.video.escrita.invencoes import invencoes
 
 PADROES = Path(__file__).resolve().parents[3] / "docs" / "video" / "padroes-de-copy.md"
@@ -24,7 +24,7 @@ CAMPOS_DA_RESPOSTA = {"pergunta", "resposta", "frase", "porque", "melhor"}
 RESPOSTAS = ("sim", "nao", "nao-se-aplica")
 PRAZO_S = 300
 DA_API_PAGA = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
-DO_LADO = {"spec": (), "copy": (PADROES,), "funcao": (IDENTIDADE,)}
+DO_LADO = {"spec": (), "copy": (PADROES,), "funcao": (IDENTIDADE,), conteudo.LADO: ()}
 SEM_TROCA = frozenset({"p-ferramenta"})
 FICA = "frase ditada ou aprovada por ele: fica"
 SEM_PERSONA = "persona: rodou sem persona"
@@ -104,7 +104,7 @@ def ler_falas(apontadas=None):
 def instrucao(lado, material):
     partes = [_secao("Como responder"), _secao(f"Lado {lado}")]
     partes += [arquivo.read_text(encoding="utf-8") for arquivo in DO_LADO[lado]]
-    anexos = (("SPEC", material.spec),) if lado == "spec" else (("PERSONA", material.persona), ("FALAS_REAIS", material.falas))
+    anexos = (("SPEC", material.spec),) if lado in ("spec", conteudo.LADO) else (("PERSONA", material.persona), ("FALAS_REAIS", material.falas))
     partes += [f"<{nome}>\n{corpo.strip()}\n</{nome}>\n" for nome, corpo in anexos if corpo.strip()]
     return "\n".join(partes)
 
@@ -251,15 +251,30 @@ def rodar(frases, args, lembrada):
         )
     material = Material(args.tipo, da_persona, das_falas, ler_privado("", args.spec, "spec", "")[0] if args.spec else "")
     sys.stdout.write(f"{linha_da_persona}\n{linha_das_falas}\n" + ("" if args.spec else "lado spec: não rodou, falta --spec\n"))
-    inteiro = True
-    for lado in LADOS if args.spec else LADOS[1:]:
-        sys.stdout.flush()
-        try:
-            revisao = revisar(lado, "\n".join(f.texto for f in frases), args.modelo, material)
-            sys.stdout.write("\n".join(linhas(lado, separar_as_dele(revisao, frases, lembrada), args.modelo, frases)) + "\n")
-            if not revisao.respostas:
-                raise ErroDoRevisor(f"{args.modelo}: nenhuma pergunta teve resposta válida")
-        except ErroDoRevisor as erro:
-            sys.stderr.write(f"escrita: lado {lado}: {erro}\n")
-            inteiro = False
-    return inteiro
+    feitos = [_um_lado(lado, "\n".join(f.texto for f in frases), args.modelo, material, lambda r: (separar_as_dele(r, frases, lembrada), frases)) for lado in (LADOS if args.spec else LADOS[1:])]
+    return all([*feitos, _conteudo(args, material)])
+
+
+def _um_lado(lado, texto, modelo, material, separar):
+    sys.stdout.flush()
+    try:
+        revisao = revisar(lado, texto, modelo, material)
+        limpa, frases = separar(revisao)
+        sys.stdout.write("\n".join(linhas(lado, limpa, modelo, frases)) + "\n")
+        if not revisao.respostas:
+            raise ErroDoRevisor(f"{modelo}: nenhuma pergunta teve resposta válida")
+    except ErroDoRevisor as erro:
+        sys.stderr.write(f"escrita: lado {lado}: {erro}\n")
+        return False
+    return True
+
+
+def _conteudo(args, material):
+    if not conteudo.vale(args.arquivo, args.tipo):
+        return True
+    texto = Path(args.arquivo).read_text(encoding="utf-8")
+    novas = conteudo.mudaram(texto, ler_privado("", args.antes, "antes", "")[0] if args.antes else "")
+    if not novas:
+        sys.stdout.write("lado conteudo: não rodou, nenhuma cena mudou\n")
+        return True
+    return _um_lado(conteudo.LADO, conteudo.sem_traducao(texto), args.modelo, material, lambda r: (conteudo.so_das_que_mudaram(r, texto, novas), conteudo.frases(texto)))
