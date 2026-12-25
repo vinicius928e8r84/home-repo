@@ -17,13 +17,16 @@ import api  # noqa: E402
 import base  # noqa: E402
 import escada  # noqa: E402
 import relogio  # noqa: E402
+import rodar  # noqa: E402
 import trabalho  # noqa: E402
+import vigia  # noqa: E402
 
 SSH_DO_DONO = os.path.expanduser(os.environ.get("PODS_SSH_CONFIG", "~/.ssh/config"))
 SABOR, NUCLEOS = "cpu3c", 16
-ANTES_DO_FIM = 600
+ANTES_DO_FIM = 180
 COLETA_SEGUNDOS = 240
 OCIOSO_SEGUNDOS = 2400
+RODADAS_VAZIO = 2
 LOGIN_DO_CLAUDE = re.compile(r"sk-ant-oat\d\d-[A-Za-z0-9_-]{20,}")
 CLAUDE = os.path.expanduser("~/.local/bin/claude")
 LINHA_INCLUDE = "Include %s/ssh.config\n" % base.PASTA
@@ -134,9 +137,16 @@ def achar_endereco(nome, prazo=600):
     raise SystemExit("%s não abriu o ssh em %d s" % (nome, prazo))
 
 
+def levar_a_cerca(nome):
+    for arquivo in ("so_meu.py", "ambiente.sh", "cercado.sh"):
+        with open(os.path.join(base.AQUI, arquivo), encoding="utf-8") as f:
+            base.no_pod(nome, "cat > %s" % arquivo, 60, f.read())
+
+
 def instalar(nome):
     achar_endereco(nome)
     comeco = time.time()
+    levar_a_cerca(nome)
     with open(os.path.join(base.AQUI, "instalar.sh"), encoding="utf-8") as f:
         feito = base.no_pod(nome, "cat > instalar.sh && bash instalar.sh > instalar.log 2>&1; tail -5 instalar.log; test -e .pod-pronto", 1500, f.read())
     with open(os.path.join(base.AQUI, "servidor.sh"), encoding="utf-8") as f:
@@ -260,7 +270,7 @@ def passo_do_relogio():
         return
     folgados = sorted(base.vivos(estado).items(), key=lambda par: par[1].get("medida", {}).get("nucleos", 0))
     trabalho.soltar_as_reservas()
-    with concurrent.futures.ThreadPoolExecutor(3) as juntos:
+    with concurrent.futures.ThreadPoolExecutor(4) as juntos:
         list(juntos.map(lambda par: cuidar_sem_cair(*par, agora), folgados))
 
 
@@ -290,6 +300,21 @@ def cuidar(nome, pod, agora):
                 estado["pods"][nome]["coletado"] = agora
     trabalho.cercar_as_pesadas(nome, metas)
     trabalho.alimentar(nome, metas, prontos)
+    esvaziar(nome, trabalhando, agora)
+
+
+def esvaziar(nome, trabalhando, agora):
+    if not agora >= base.ler().get("esvaziar", float("inf")):
+        return
+    with base.mudar() as estado:
+        pod = estado["pods"][nome]
+        pod["vazio"] = 0 if trabalhando else pod.get("vazio", 0) + 1
+        vazio = pod["vazio"]
+    if vazio < RODADAS_VAZIO:
+        return
+    if trabalho.despedir(nome):
+        apagar(nome)
+        base.avisar("%s: o último agente acabou; salvei e apaguei a máquina" % nome)
 
 
 def desligar(a):
@@ -323,18 +348,19 @@ def main(argv=None):
     for nome, funcao, ajuda in (("plano", plano, "só mostra o custo"), ("ligar", ligar, "cria, instala e entrega pronto")):
         s = sub.add_parser(nome, help=ajuda)
         s.add_argument("tarefas", nargs="?", help="JSON com a fila de tarefas (opcional)")
-        s.add_argument("--pods", type=int, choices=(1, 2, 3), default=2)
+        s.add_argument("--pods", type=int, choices=range(1, 9), default=2, metavar="1-8")
         s.add_argument("--agentes", type=int, choices=range(1, 21), default=8, metavar="1-20", help="agentes por pod")
         s.add_argument("--fim", help="hora em que tudo é apagado (padrão: 09:00, ou 8 h depois, o que vier antes)")
         s.add_argument("--cota-liberada", action="store_true", help="o chief libera tarefas com a cota perto do limite")
         s.add_argument("--sim-do-dono", action="store_true")
         s.set_defaults(fn=funcao)
     for nome, funcao, ajuda in (("matar", matar, "apaga tudo se a hora ou o teto passou, sem esperar nada"), ("entrar", entrar, "login do Claude, uma vez por ano"), ("ver", ver, "custo, hora de morrer, agentes"),
-                                ("andar", andar, "a rodada do relógio")):
+                                ("andar", andar, "a rodada do relógio"), ("vigiar", vigia.vigiar, "a olhada rápida: quem terminou, travou, caiu ou sumiu")):
         sub.add_parser(nome, help=ajuda).set_defaults(fn=funcao)
     s = sub.add_parser("desligar", help="puxa tudo, apaga e confere na Runpod")
     s.add_argument("--sem-puxar", action="store_true", help="apaga mesmo que não consiga buscar os commits")
     s.set_defaults(fn=desligar)
+    rodar.registrar(sub)
     a = parser.parse_args(argv)
     logging.basicConfig(stream=sys.stdout, format="%(message)s", level=logging.INFO)
     a.fn(a)

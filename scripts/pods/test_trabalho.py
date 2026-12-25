@@ -76,11 +76,13 @@ class Trabalho(Caso):
         with mock.patch.object(trabalho, "medir", return_value=folga), mock.patch.object(trabalho, "cota_fechada", return_value=recusou), \
                 mock.patch.object(trabalho, "acertar_as_abertas", return_value=(0, 0)), mock.patch.object(trabalho, "andar_a_fila") as andar:
             trabalho.alimentar("pod-1", [], set())
+        with base.mudar() as estado:
+            estado["fim"] = time.time() + 6 * 3600
         return andar.called
 
-    def test_nada_novo_nos_ultimos_45_minutos_nem_com_o_claude_no_limite(self):
-        self.assertTrue(self.abre_com(3600))
-        self.assertFalse(self.abre_com(2600))
+    def test_nada_novo_nos_ultimos_15_minutos_nem_com_o_claude_no_limite(self):
+        self.assertTrue(self.abre_com(1000))
+        self.assertFalse(self.abre_com(800))
         self.assertFalse(self.abre_com(3600, recusou=True))
 
     def test_com_o_processador_cheio_so_entra_tarefa_leve(self):
@@ -101,18 +103,29 @@ class Trabalho(Caso):
 
     def test_pressao_de_cpu_alta_fecha_a_porta(self):
         self.com_tarefa_aberta(5)
-        for pressao, cabe in (("10.0", True), ("50.1", False)):
+        for pressao, cabe in (("10.0", True), ("90.1", False)):
             with mock.patch.object(base, "no_pod", return_value=mock.Mock(stdout="100\n200\n%s\n" % pressao)):
                 self.assertEqual(trabalho.medir("pod-1")[0], cabe)
 
-    def test_cota_em_70_para_e_avisa_uma_vez(self):
+    def test_cota_avisa_nos_85_e_so_para_quando_o_claude_recusa(self):
         os.makedirs(self.pasta.name + "/crew")
         with mock.patch.dict(os.environ, CREW_STATE_DIR=self.pasta.name + "/crew"), mock.patch.object(base, "avisar") as avisar:
-            for usado, fechada in ((69, False), (70, True), (71, True)):
+            for usado, status, fechada, avisos in ((84, "allowed_warning", False, 0), (85, "allowed_warning", False, 1), (90, "allowed_warning", False, 1), (99, "rejected", True, 2)):
                 with open(self.pasta.name + "/crew/_cota.json", "w", encoding="utf-8") as f:
-                    json.dump(dict(status="allowed_warning", janelas={"7d": dict(usado=usado), "5h": None}), f)
+                    json.dump(dict(status=status, janelas={"7d": dict(usado=usado), "5h": None}), f)
                 self.assertEqual(trabalho.cota_fechada(), fechada)
-        avisar.assert_called_once()
+                self.assertEqual(avisar.call_count, avisos)
+
+    def test_tarefa_so_avanca_branch_pi(self):
+        arquivo = self.pasta.name + "/t.json"
+        tarefa = dict(repo="home-repo", tarefa="achados-1", tipo="implement", triagem="x", pedido="x", pronto="x")
+        for avanca, vale in (("pi/x", True), ("main", False)):
+            with open(arquivo, "w", encoding="utf-8") as f:
+                json.dump([dict(tarefa, avanca=avanca)], f)
+            if vale:
+                self.assertEqual(len(trabalho.ler_tarefas(arquivo)), 1)
+            else:
+                self.assertRaises(SystemExit, trabalho.ler_tarefas, arquivo)
 
     def test_cerca_prende_a_familia_inteira_em_metade_dos_nucleos(self):
         familia = subprocess.Popen(["bash", "-c", "sleep 30 & echo $!; wait"], env=dict(os.environ, CREW_AGENT_NAME="caca-x"), stdout=subprocess.PIPE, text=True)
@@ -151,10 +164,10 @@ class Trabalho(Caso):
         self.assertEqual(um.ler_livro(), {"velha": {"w": 3}, "a": {"w": 2}})
 
     def test_abre_varias_por_rodada_e_nenhuma_no_pod_fechado(self):
-        for fechado, esperado in ((False, 5), (True, 0)):
+        for fechado, esperado in ((False, 10), (True, 0)):
             with base.mudar() as estado:
-                estado.update(pods={"pod-1": dict(criado=0, preco=0, vagas=8, sem_novas=fechado)}, agentes=8, cota_liberada=True, fim=time.time() + 9999)
-                estado["tarefas"] = [dict(TAREFA, tarefa="t%d" % n, estado="espera", leve=True) for n in range(9)]
+                estado.update(pods={"pod-1": dict(criado=0, preco=0, vagas=12, sem_novas=fechado)}, agentes=12, cota_liberada=True, fim=time.time() + 9999)
+                estado["tarefas"] = [dict(TAREFA, tarefa="t%d" % n, estado="espera", leve=True) for n in range(14)]
             with mock.patch.object(trabalho, "medir", return_value=(True, True)), mock.patch.object(trabalho, "cota_fechada", return_value=False), \
                     mock.patch.object(trabalho, "acertar_as_abertas", return_value=(0, 0)), mock.patch.object(trabalho, "andar_a_fila"), \
                     mock.patch.object(trabalho, "abrir", return_value=dict(estado="aberta")):

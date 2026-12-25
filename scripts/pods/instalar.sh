@@ -37,7 +37,7 @@ metade="$(python3 -c 'import os; c = sorted(os.sched_getaffinity(1)); print(",".
 exec nice -n 10 taskset -c "$metade" "$@"
 EOF
 sudo chmod 755 /usr/local/bin/systemd-run
-printf 'unset CLAUDE_CODE_OAUTH_TOKEN\nexport CREW_PESADO_MAX=4\n' > "$HOME/.sem-segredo"
+bash "$(dirname "$0")/cercado.sh"
 sed -i "2i export BASH_ENV=\"$HOME/.sem-segredo\"" "$PI"
 sudo ln -sf "$HOME/.local/bin/claude" /usr/local/bin/claude
 git config --global user.name "vinicius928e8r84"

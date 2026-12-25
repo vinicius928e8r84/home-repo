@@ -14,8 +14,8 @@ import base
 
 LANCADOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fila_dos_pods.py")
 MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
-REPETICOES, POR_RODADA, ULTIMA_ANTES_DO_FIM = 2, 5, 45 * 60
-PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_CHEIA = 50, 12, 2, 180, 70
+REPETICOES, POR_RODADA, ULTIMA_ANTES_DO_FIM = 2, 10, 15 * 60
+PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_NO_FIM = 90, 12, 2, 180, 85
 NOME_DE_TAREFA = re.compile(r"[a-z0-9][a-z0-9-]{1,24}")
 AVISO_DO_POD = """
 Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima do resto do brief:
@@ -24,6 +24,8 @@ Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima
 - Commit a cada passo que funciona: o que não estiver em commit pode se perder.
 - Nada de chamada paga a API de IA. Use os serviços de mentira dos testes.
 - A máquina tem 16 núcleos e 32 GB, divididos com até 19 outros agentes. `free` e `uptime` mostram o servidor inteiro, não o pod: leia `/sys/fs/cgroup/memory.stat` (linha `anon`) e `/sys/fs/cgroup/cpu.pressure`. Suíte inteira, e2e e mutação só com `python3 ~/home-repo/scripts/crew.py pesado -- <comando>`: juntas elas dividem 8 núcleos. Fora disso, rode só o teste do arquivo em que mexe, com no máximo 2 processos.
+- Outros agentes dividem este /tmp. Todo script, cópia e saída seus ficam em `$TMPDIR`, que é só seu; nunca `/tmp/mut.py` e parecidos. Processo só se para pelo PID que você abriu: nada de pkill, killall ou apagar o que você não criou.
+- Esperando um comando de segundo plano, acompanhe a saída dele em vez de dormir às cegas.
 - Escreva o relatório ao terminar, mesmo que não tenha achado nada: é ele que avisa a VPS.
 """
 PARTIR_DE = """
@@ -37,6 +39,8 @@ def ler_tarefas(arquivo):
     for t in tarefas:
         if t["repo"] not in base.REPOS or not NOME_DE_TAREFA.fullmatch(t["tarefa"]):
             raise SystemExit("recusado: repo ou nome fora da regra em %r" % t.get("tarefa"))
+        if not t.get("avanca", "pi/").startswith("pi/"):
+            raise SystemExit("recusado: %s só pode avançar uma branch pi/" % t["tarefa"])
         faltam = [campo for campo in ("tipo", "triagem", "pedido", "pronto") if not t.get(campo)]
         if faltam:
             raise SystemExit("recusado: %s sem %s" % (t["tarefa"], ", ".join(faltam)))
@@ -95,7 +99,8 @@ def do_pod(nome):
     for ficha in sorted(glob.glob(os.path.join(pasta, "*", "meta.json"))):
         with contextlib.suppress(OSError, ValueError):
             with open(ficha, encoding="utf-8") as f:
-                meta = json.load(f)
+                texto = f.read()
+            meta = json.loads(texto) if '"%s"' % nome in texto else {}
             if meta.get("host") == nome and not meta.get("closed") and datetime.datetime.fromisoformat(meta["started"]).timestamp() >= nasceu - 1:
                 achados.append(meta)
     return achados
@@ -146,13 +151,13 @@ def cota_fechada():
         usado = (cota["janelas"].get("7d") or {}).get("usado") or 0
     except (OSError, ValueError, KeyError, AttributeError):
         return False
-    if cota.get("status") != "rejected" and usado < COTA_CHEIA:
-        return False
-    if not base.ler().get("cota_avisada"):
+    acabou = cota.get("status") == "rejected"
+    aviso = "acabou" if acabou else "85" if usado >= COTA_NO_FIM else None
+    if aviso and base.ler().get("cota_avisada") != aviso:
         with base.mudar() as estado:
-            estado["cota_avisada"] = True
-        base.avisar("parei de abrir tarefas: a cota da semana está em %s%% (%s)" % (usado, cota.get("status")))
-    return True
+            estado["cota_avisada"] = aviso
+        base.avisar("%s: %s%% da cota da semana usados" % ("parei de abrir tarefas, o Claude recusou" if acabou else "restam 15% ou menos", usado))
+    return acabou
 
 
 def mortos(nome, metas):
@@ -171,6 +176,8 @@ def relatorio_na_vps(worker):
 
 
 def devolver(tarefa, motivo):
+    if next(t for t in base.ler()["tarefas"] if t["tarefa"] == tarefa["tarefa"])["estado"] != tarefa["estado"] and tarefa["estado"] == "aberta":
+        return
     vezes = tarefa.get("repetida", 0)
     base.anotar("tarefa %s: falhou: %s" % (tarefa["tarefa"], motivo))
     novo = dict(estado="espera", repetida=vezes + 1) if vezes < REPETICOES else dict(estado="falhou")
@@ -283,7 +290,10 @@ def coletar(nome):
             certo = False
             base.anotar("%s: não busquei %s: %s" % (nome, repo, feito.stderr[-200:]))
     os.makedirs(base.caminho("relatorios"), exist_ok=True)
+    guardadas = {t.get("worker") for t in base.ler()["tarefas"] if t["estado"] == "pronta"}
     for meta in do_pod(nome):
+        if meta["name"] in guardadas and relatorio_na_vps(meta["name"]):
+            continue
         lido = base.no_pod(nome, "cat crew-state/%s/report.md" % shlex.quote(meta["name"]), 25)
         if lido.returncode == 0:
             with open(base.caminho("relatorios/%s.md" % meta["name"]), "w", encoding="utf-8") as f:
@@ -332,7 +342,7 @@ def publicar(nome, meta):
         return
     motivo = "a tarefa pede para não publicar" if fica_na_vps(meta["name"]) else motivo_para_segurar(repo, intervalo)
     if not motivo:
-        motivo = "é um ensaio" if os.environ.get("PODS_API_FALSA") else enviar(repo, (branch, de_onde), ponta, assuntos[0])
+        motivo = "é um ensaio" if os.environ.get("PODS_API_FALSA") else enviar(repo, (tarefa_do(meta["name"]).get("avanca") or branch, de_onde), ponta, assuntos[0])
     with base.mudar() as estado:
         estado.setdefault("publicadas", {})[meta["name"]] = ponta
     base.avisar("%s: %s" % (meta["name"], "NÃO enviei: %s. Está em %s" % (motivo, ref) if motivo else "branch %s enviada, PR em rascunho" % branch))

@@ -7,7 +7,7 @@ import urllib.request
 BASE = "https://api.runpod.io/"
 PREFIXO = "crew-noite-"
 PERMITIDAS = (("GET", r"v2/pods"), ("GET", r"v2/pods/[\w-]+"), ("GET", r"v2/billing/balance"), ("GET", r"v2/catalog/cpus"),
-              ("POST", r"v2/pods"), ("DELETE", r"v2/pods/[\w-]+"))
+              ("POST", r"v2/pods"), ("DELETE", r"v2/pods/[\w-]+"), ("PATCH", r"v2/pods/[\w-]+"))
 
 
 class Recusado(Exception):
@@ -69,6 +69,11 @@ def apagar(pod):
         if e.status != 404:
             raise
     return ler(pod) is None
+
+
+def adiar(pod, texto):
+    pedir("PATCH", "v2/pods/" + pod, dict(stopAt=texto))
+    return (ler(pod) or {}).get("stopAt")
 
 
 def saldo():

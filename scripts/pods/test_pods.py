@@ -63,12 +63,43 @@ class Pods(Caso):
     def test_sem_conseguir_puxar_espera_ate_a_hora(self):
         fim = self.ligar("--sim-do-dono")
         with mock.patch.object(trabalho, "coletar", side_effect=OSError("mudo")):
-            with mock.patch("time.time", return_value=fim - 500):
+            with mock.patch("time.time", return_value=fim - 150):
                 pods.andar()
             self.assertEqual(len(self.api.pods), 2)
             with mock.patch("time.time", return_value=fim):
                 pods.andar()
         self.assertEqual(self.api.pods, {})
+
+    def esvaziando(self, trabalhando, rodadas, desde=-1):
+        self.ligar("--sim-do-dono")
+        with base.mudar() as estado:
+            estado["esvaziar"] = time.time() + desde
+        with mock.patch.object(trabalho, "despedir", return_value=True) as despedir:
+            for _ in range(rodadas):
+                for nome in list(base.vivos(base.ler())):
+                    pods.esvaziar(nome, trabalhando.get(nome, set()), time.time())
+        return despedir
+
+    def test_esvaziar_apaga_so_a_maquina_sem_agente(self):
+        self.esvaziando({"pod-1": {"pm-x"}}, 3)
+        self.assertEqual(list(base.vivos(base.ler())), ["pod-1"])
+
+    def test_esvaziar_espera_duas_rodadas_e_a_hora(self):
+        self.esvaziando({}, 1)
+        self.assertEqual(len(self.api.pods), 2)
+
+    def test_antes_da_hora_nao_esvazia(self):
+        self.esvaziando({}, 5, desde=600)
+        self.assertEqual(len(self.api.pods), 2)
+
+    def test_sem_salvar_nao_apaga(self):
+        self.ligar("--sim-do-dono")
+        with base.mudar() as estado:
+            estado["esvaziar"] = 1
+        with mock.patch.object(trabalho, "despedir", return_value=False):
+            for _ in range(4):
+                pods.esvaziar("pod-1", set(), time.time())
+        self.assertEqual(len(self.api.pods), 2)
 
     def test_desligar_so_apaga_o_que_puxou(self):
         self.ligar("--sim-do-dono")
