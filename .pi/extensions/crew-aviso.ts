@@ -6,7 +6,7 @@ import { chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
 const POLL_MS = Number(process.env.TIME_AVISO_MS || process.env.CREW_AVISO_MS) || 2000;
 const RESUMO = "[resumo]";
 const ROTINA = "[rotina]";
-const LOTE_MS = Number(process.env.CREW_LOTE_MS) || 15 * 60 * 1000;
+const LOTE_MS = 15 * 60 * 1000;
 
 const sessionIdOf = (ctx: any): string | undefined => ctx?.sessionManager?.getSessionId?.();
 
