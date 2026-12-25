@@ -12,10 +12,10 @@ class GanchosNaMesa(DonoCase):
         conferir.assert_called_once_with(self.crew.ROOT)
         return texto.splitlines(), ganchos.AVISO
 
-    def test_com_os_ganchos_desligados_a_mesa_avisa_logo_depois_do_titulo(self):
+    def test_com_os_ganchos_desligados_a_mesa_avisa_logo_depois_dos_logins(self):
         linhas, aviso = self.mesa_com(True)
-        self.assertTrue(linhas[0].startswith("# Mesa:"))
-        self.assertEqual(linhas[2], f"FREIOS DESLIGADOS: {aviso}")
+        dos_logins = next(i for i, linha in enumerate(linhas) if linha.startswith("Logins"))
+        self.assertEqual(linhas[dos_logins + 2], f"FREIOS DESLIGADOS: {aviso}")
 
     def test_com_os_ganchos_ligados_a_mesa_nao_fala_deles(self):
         linhas, _ = self.mesa_com(False)

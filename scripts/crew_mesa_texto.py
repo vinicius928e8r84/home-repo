@@ -179,9 +179,8 @@ def texto(a, frentes):
     if getattr(a, "arquivo", False):
         return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
-    out += linhas_dos_ganchos()
     tudo = getattr(a, "tudo", False)
-    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""]
+    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""] + linhas_dos_ganchos()
     perguntas = crew.module("crew_conversa").questions_lines(abertas, tudo)
     out += perguntas if tudo else resumir(perguntas)
     out += linhas_das_decisoes(decisoes)
