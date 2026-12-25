@@ -82,6 +82,20 @@ function ownerLines(lines: string[]): string {
 
 type Send = (text: string, triggerTurn?: boolean, deliverAs?: "steer" | "followUp") => Promise<void>;
 
+const needsNow = (line: string) => fromOwnerPage(line) || batch(line).some(e => urgent.has(e.kind));
+
+function splitUrgent(lines: string[]) {
+  const keep: string[] = [], now: string[] = [];
+  for (const line of lines) {
+    const items = batch(line);
+    if (!items.length) (fromOwnerPage(line) ? now : keep).push(line);
+    const rest = items.filter(e => !urgent.has(e.kind));
+    now.push(...items.filter(e => urgent.has(e.kind)).map(plain));
+    if (rest.length) keep.push(prefix + JSON.stringify(rest));
+  }
+  return { keep, now };
+}
+
 async function emergencies(inbox: string, send: Send) {
   if (!fs.existsSync(inbox)) return;
   const pending = fs.readFileSync(inbox, "utf8").split(/\r?\n/);
@@ -90,15 +104,8 @@ async function emergencies(inbox: string, send: Send) {
     await send(ownerLines(lines), true, "steer");
     return giveBack(inbox, lines.filter(line => !saidByOwner(line)));
   }
-  if (!pending.some(line => fromOwnerPage(line) || batch(line).some(e => urgent.has(e.kind)))) return;
-  const keep = [], now = [];
-  for (const line of takeLines(inbox)) {
-    const items = batch(line);
-    if (!items.length) (fromOwnerPage(line) ? now : keep).push(line);
-    const rest = items.filter(e => !urgent.has(e.kind));
-    now.push(...items.filter(e => urgent.has(e.kind)).map(plain));
-    if (rest.length) keep.push(prefix + JSON.stringify(rest));
-  }
+  if (!pending.some(needsNow)) return;
+  const { keep, now } = splitUrgent(takeLines(inbox));
   await send(now.join("\n"));
   if (keep.length) fs.appendFileSync(inbox, keep.join("\n") + "\n");
 }
