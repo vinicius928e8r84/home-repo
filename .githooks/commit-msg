@@ -1,4 +1,11 @@
 #!/bin/sh
 set -e
 [ -f scripts/aprender/vazamento.py ] || exit 0
+passar() {
+    echo "vazamento: commit não conferido: $1" >&2
+    exit 0
+}
+[ "$(git config --bool aprender.travaVazamento || true)" != false ] || passar "trava desligada em aprender.travaVazamento"
+[ -d "$HOME/video-dados/persona" ] || passar "sem os dados privados nesta máquina"
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1 || passar "sem Python 3.11 ou mais novo"
 exec python3 -m scripts.aprender.vazamento "$1"

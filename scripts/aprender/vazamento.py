@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import sys
@@ -19,6 +20,8 @@ MENOR_TRECHO = 8
 DE_CODIGO = frozenset("=()[]{}")
 MENOR_NOME = 4
 MENSAGEM = "mensagem do commit"
+CORTE = "# ------------------------ >8"
+DESLIGAR = "falso positivo? só este commit sem a trava: git -c aprender.travaVazamento=false commit"
 
 
 def _git(*args):
@@ -48,14 +51,20 @@ def _textos(arquivo):
     if not arquivo.exists():
         return
     for linha in arquivo.read_text(encoding="utf-8", errors="ignore").split("\n"):
-        if linha:
+        try:
             registro = json.loads(linha)
-            yield str(registro.get("texto") or registro.get("resposta") or "")
+        except ValueError:
+            continue
+        if isinstance(registro, dict) and (texto := registro.get("texto") or registro.get("resposta")):
+            yield str(texto)
 
 
 def mensagens(persona, mesa):
     for nome in BRUTOS:
-        yield from _textos(persona / "bruto" / f"{nome}.jsonl")
+        textos = list(_textos(persona / "bruto" / f"{nome}.jsonl"))
+        if not textos:
+            raise barrar.SemListas(f"falta bruto/{nome}.jsonl, ou não há mensagem nele")
+        yield from textos
     for arquivo in sorted(mesa.glob("*-do-dono.jsonl")):
         yield from _textos(arquivo)
 
@@ -74,10 +83,11 @@ def acrescidas(base):
 
 
 def _da_mensagem(arquivo):
-    for numero, linha in enumerate(arquivo.read_text(encoding="utf-8").split("\n"), 1):
-        if linha.startswith("# ------------------------ >8"):
+    com_editor = os.environ.get("GIT_EDITOR") != ":"
+    for numero, linha in enumerate(arquivo.read_text(encoding="utf-8", errors="replace").split("\n"), 1):
+        if com_editor and linha.startswith(CORTE):
             return
-        if not linha.startswith("#"):
+        if not (com_editor and linha.startswith("#")):
             yield MENSAGEM, numero, linha
 
 
@@ -87,6 +97,8 @@ def _proibidos(persona):
     if not proprios:
         raise barrar.SemListas(f"{barrar.LISTAS} sem das_conversas")
     nomes = {" ".join(_palavras(nome)) for nome in fontes.nomes(persona)}
+    if not any(nomes):
+        raise barrar.SemListas("falta terceiros.txt, ou não há nome nele")
     return {
         "vocabulário das conversas": [re.compile(termo) for termo in proprios],
         "nome de terceiro": [re.compile(rf"\b{re.escape(nome)}\b") for nome in nomes if len(nome) >= MENOR_NOME],
@@ -106,19 +118,21 @@ def _nas_mensagens(linhas, persona, mesa):
         for sequencia in sequencias(texto):
             procuradas.setdefault(sequencia, []).append((arquivo, numero))
     tamanhos = {sequencia.count(" ") + 1 for sequencia in procuradas}
-    reais, lidas = set(), 0
+    reais = set()
     for texto in mensagens(persona, mesa):
-        palavras, lidas = _palavras(texto), lidas + 1
+        palavras = _palavras(texto)
         for tamanho in tamanhos:
             reais.update(grama for grama in _gramas(palavras, tamanho) if grama in procuradas)
-    if not lidas:
-        raise barrar.SemListas("nenhuma mensagem real para comparar")
     for sequencia in reais:
         yield from ((*onde, "frase de mensagem real") for onde in procuradas[sequencia])
 
 
 def _da_area():
-    base = _git("merge-base", "HEAD", "origin/main").strip()
+    try:
+        base = _git("merge-base", "HEAD", "origin/main").strip()
+    except subprocess.CalledProcessError:
+        print("vazamento: sem origin/main aqui, conferindo por garantia (git fetch origin main)", file=sys.stderr)
+        return True
     return bool(_git("diff", "--cached", "--name-only", base, "--", AREA).strip())
 
 
@@ -127,20 +141,28 @@ def _base():
     return "MERGE_HEAD" if juntando else "HEAD"
 
 
-def main(argumentos=None, persona=PERSONA, mesa=MESA):
-    mensagem = Path((argumentos or sys.argv[1:])[0])
-    if not persona.exists():
-        print("vazamento: sem a pasta privada nesta máquina; nada foi comparado", file=sys.stderr)
-        return 0
+def _conferir(mensagem, persona, mesa):
     if not _da_area():
-        return 0
+        return []
     linhas = [*acrescidas(_base()), *_da_mensagem(mensagem)]
-    achados = sorted({*_nas_mensagens(linhas, persona, mesa), *_nas_listas(linhas, persona)})
+    return sorted({*_nas_listas(linhas, persona), *_nas_mensagens(linhas, persona, mesa)})
+
+
+def _recusar(motivo):
+    print(f"commit recusado: {motivo}\n{DESLIGAR}", file=sys.stderr)
+    return 1
+
+
+def main(argumentos=None, persona=PERSONA, mesa=MESA):
+    try:
+        achados = _conferir(Path((argumentos or sys.argv[1:])[0]), persona, mesa)
+    except barrar.SemListas as falta:
+        return _recusar(f"não dá para conferir: {falta}")
+    except Exception as erro:
+        return _recusar(f"a conferência quebrou ({type(erro).__name__})")
     for arquivo, numero, tipo in achados:
         print(f"vazamento: {arquivo}:{numero}: {tipo}", file=sys.stderr)
-    if achados:
-        print("commit recusado: reescreva as linhas apontadas; o repositório é público", file=sys.stderr)
-    return 1 if achados else 0
+    return _recusar("reescreva as linhas apontadas; o repositório é público") if achados else 0
 
 
 if __name__ == "__main__":

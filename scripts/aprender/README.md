@@ -35,7 +35,13 @@ Conversas com agentes:
 
 ## Trava de commit
 
-O gancho `.githooks/commit-msg` recusa, em branch que altera `scripts/aprender`, linha ou mensagem que repita trecho das conversas, nome de `terceiros.txt` ou termo da chave `das_conversas` de `sensiveis.json`. Roda só onde existe a pasta privada; no CI não há com que comparar.
+O gancho `.githooks/commit-msg` recusa, em branch que altera `scripts/aprender`, linha ou mensagem que repita trecho das conversas, nome de `terceiros.txt` ou termo da chave `das_conversas` de `sensiveis.json`. Onde a pasta privada existe, arquivo que falte (`sensiveis.json` com `das_conversas`, `terceiros.txt`, `bruto/whatsapp.jsonl`, `bruto/ia.jsonl`, `bruto/lavish.jsonl`) recusa o commit. Sem a pasta privada ou sem Python 3.11, o commit passa e o gancho avisa que não conferiu.
+
+Para desligar só esta trava neste clone (religue com `--unset`):
+
+```
+git config aprender.travaVazamento false
+```
 
 ## Desligar
 
