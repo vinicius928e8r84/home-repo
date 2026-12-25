@@ -140,9 +140,17 @@ def load(name):
     path = os.environ.get("CREW_REPOS") if name == "repos.json" and os.environ.get("CREW_REPOS") else os.path.join(ROOT, name)
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError) as e:
+            data = json.load(f)
+        return pessoal().completar_remotos(data) if name == "repos.json" else data
+    except Exception as e:
         raise Fail("config", "%s: %s" % (name, e))
+
+
+def pessoal():
+    spec = importlib.util.spec_from_file_location("pessoal", os.path.join(ROOT, "scripts", "pessoal.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def run(step, cmd, cwd=None):

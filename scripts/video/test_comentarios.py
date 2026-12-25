@@ -98,9 +98,9 @@ class Mutantes(unittest.TestCase):
         base = candidatas_de(SESSAO)[0]
         for ruim in ({"estado": "talvez"}, {"etapa": "cozinha"}, {"texto": " "}, {"texto": None}, {"id": "sem-numero"}):
             self.assertEqual(len(comentarios.erros_da_candidata({**base, **ruim}, set())), 1, ruim)
-        promovida = {**base, "estado": "promovida", "regra": "voz-do-vinicius"}
+        promovida = {**base, "estado": "promovida", "regra": "voz-do-dono"}
         self.assertTrue(comentarios.erros_da_candidata(promovida, set()))
-        self.assertEqual(comentarios.erros_da_candidata(promovida, {"voz-do-vinicius"}), [])
+        self.assertEqual(comentarios.erros_da_candidata(promovida, {"voz-do-dono"}), [])
         self.assertEqual(comentarios.erros_da_candidata({**base, "estado": "decisao-de-conteudo"}, set()), [])
         self.assertEqual(comentarios.erros_do_registro([base, base], set()), [f"{base['id']}: id repetido"])
 

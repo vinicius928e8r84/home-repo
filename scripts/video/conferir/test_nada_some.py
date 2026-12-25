@@ -13,14 +13,14 @@ if TEM_NUMPY or NO_CI:
     from scripts.video.conferir.base import Relatorio
 
 FALAS = [
-    {"n": 1, "texto": "Everybody talks about software factories.", "de": 1.0, "ate": 3.0},
-    {"n": 2, "texto": "The prompt is not the factory, the repo is.", "de": 4.0, "ate": 7.0},
+    {"n": 1, "texto": "Everybody talks about sourdough starters.", "de": 1.0, "ate": 3.0},
+    {"n": 2, "texto": "The flour is not the starter, the jar is.", "de": 4.0, "ate": 7.0},
     {"n": 3, "texto": "Thank you.", "de": 8.0, "ate": 9.0},
 ]
-SOLTAS = [{"id": "what-the-hell", "cena": 2, "texto": "So what the hell is a Software Factory?", "original": {"de": 759.3, "ate": 761.2}, "no_corte_3": "00:08.00"}]
-OUVIDA = {"what-the-hell": {"texto": "sew what the hell his a software factory", "de": 8.0, "ate": 10.0}}
+SOLTAS = [{"id": "what-on-earth", "cena": 2, "texto": "So what on earth is a Sourdough Starter?", "original": {"de": 759.3, "ate": 761.2}, "no_corte_3": "00:08.00"}]
+OUVIDA = {"what-on-earth": {"texto": "sew what on hearth his a sourdough starter", "de": 8.0, "ate": 10.0}}
 
-VIDEO = "everybody talks about software factories. the prompt is not the factory the repo is. so what the hell is a software factory. thank you"
+VIDEO = "everybody talks about sourdough starters. the flour is not the starter the jar is. so what on earth is a sourdough starter. thank you"
 
 
 def palavras(texto, passo=0.4):
@@ -48,7 +48,7 @@ class Trava(unittest.TestCase):
         self.assertEqual(estados(conferir(VIDEO)), ["ok", "ok", "ok"])
 
     def test_fala_com_metade_dos_trios_ainda_passa(self):
-        itens = conferir("everybody talks about software tools. the prompt is not the factory the repo is. so what the hell is a software factory. thank you")
+        itens = conferir("everybody talks about sourdough tools. the flour is not the starter the jar is. so what on earth is a sourdough starter. thank you")
         self.assertEqual(estados(itens), ["ok", "ok", "ok"])
 
     def test_fala_de_duas_palavras_pede_a_sequencia_inteira(self):
@@ -56,8 +56,8 @@ class Trava(unittest.TestCase):
 
     def test_trios_espalhados_longe_um_do_outro_nao_contam(self):
         meio = " ".join(["blah"] * 60)
-        espalhada = f"the prompt is not {meio} the factory the repo is."
-        texto = VIDEO.replace("the prompt is not the factory the repo is.", espalhada)
+        espalhada = f"the flour is not {meio} the starter the jar is."
+        texto = VIDEO.replace("the flour is not the starter the jar is.", espalhada)
         self.assertEqual(estados(conferir(texto)), ["ok", "falha", "ok"])
 
     def test_sem_falas_congeladas_a_trava_da_edicao_nao_mede(self):
@@ -67,7 +67,7 @@ class Trava(unittest.TestCase):
 
     def test_problema_do_leitor_reprova(self):
         ap = lido()
-        ap.problemas.append("soltas/what-the-hell: sem fonte")
+        ap.problemas.append("soltas/what-on-earth: sem fonte")
         c = SimpleNamespace(rel=Relatorio())
         nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
         self.assertEqual(estados(c.rel.itens)[0], "falha")
@@ -98,9 +98,9 @@ def registro_de_teste(raiz, travas, outro):
 
 @exige_numpy
 class Mutantes(unittest.TestCase):
-    sem_a_fala = VIDEO.replace("the prompt is not the factory the repo is.", "")
-    sem_a_solta = VIDEO.replace("so what the hell is a software factory.", "")
-    ouvido_no_video = VIDEO.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
+    sem_a_fala = VIDEO.replace("the flour is not the starter the jar is.", "")
+    sem_a_solta = VIDEO.replace("so what on earth is a sourdough starter.", "")
+    ouvido_no_video = VIDEO.replace("so what on earth is a sourdough starter.", OUVIDA["what-on-earth"]["texto"])
 
     def test_mutante_nada_some_os_defeitos_da_fala_e_do_segundo_alvo_reprovam_e_a_remocao_passa(self):
         with self.subTest("trecho tirado do vídeo"):
@@ -108,7 +108,7 @@ class Mutantes(unittest.TestCase):
             self.assertEqual(estados(itens), ["ok", "falha", "ok"])
             self.assertEqual(len(itens[1]["detalhes"]), 1)
             self.assertIn("fala 2 (00:04.00 no corte aprovado)", itens[1]["detalhes"][0])
-            self.assertIn("The prompt is not the factory, the repo is.", itens[1]["detalhes"][0])
+            self.assertIn("The flour is not the starter, the jar is.", itens[1]["detalhes"][0])
         self.fala_e_remocao()
         self.solta_fora_de_ordem_e_trios_espalhados()
         self.segundo_alvo()
@@ -118,7 +118,7 @@ class Mutantes(unittest.TestCase):
         self.experimental_e_o_codigo_de_saida()
         with self.subTest("entrada sem fonte"):
             ap = lido()
-            ap.problemas.append("soltas/what-the-hell: sem fonte: diga o arquivo com a resposta do dono e a data")
+            ap.problemas.append("soltas/what-on-earth: sem fonte: diga o arquivo com a resposta do dono e a data")
             c = SimpleNamespace(rel=Relatorio())
             with mock.patch.object(nada_some, "experimental", return_value=True):
                 nada_some.conferir_nada_some(c, {"palavras": palavras(VIDEO)}, ap)
@@ -130,16 +130,16 @@ class Mutantes(unittest.TestCase):
             self.assertEqual(estados(conferir(self.sem_a_fala, remocoes=["falas/2"])), ["ok", "ok", "ok"])
             self.assertEqual(estados(conferir(self.sem_a_fala, remocoes=["falas/3"]))[1], "falha")
             self.assertEqual(estados(conferir(self.sem_a_solta))[2], "falha")
-            self.assertEqual(estados(conferir(self.sem_a_solta, remocoes=["soltas/what-the-hell"]))[2], "ok")
+            self.assertEqual(estados(conferir(self.sem_a_solta, remocoes=["soltas/what-on-earth"]))[2], "ok")
 
     def solta_fora_de_ordem_e_trios_espalhados(self):
         with self.subTest("solta em outra ordem"):
-            itens = conferir(VIDEO.replace("so what the hell is a software factory", "factory software a is hell the what so"))
+            itens = conferir(VIDEO.replace("so what on earth is a sourdough starter", "starter sourdough a is earth on what so"))
             self.assertEqual(estados(itens), ["ok", "ok", "falha"])
-            self.assertIn("solta what-the-hell (cena 2, 12:39.30 no original)", itens[2]["detalhes"][0])
+            self.assertIn("solta what-on-earth (cena 2, 12:39.30 no original)", itens[2]["detalhes"][0])
         with self.subTest("trios espalhados pelo vídeo"):
-            espalhada = "the prompt is not " + " ".join(["blah"] * 60) + " the factory the repo is."
-            itens = conferir(VIDEO.replace("the prompt is not the factory the repo is.", espalhada))
+            espalhada = "the flour is not " + " ".join(["blah"] * 60) + " the starter the jar is."
+            itens = conferir(VIDEO.replace("the flour is not the starter the jar is.", espalhada))
             self.assertEqual(estados(itens), ["ok", "falha", "ok"])
 
     def segundo_alvo(self):
@@ -149,13 +149,13 @@ class Mutantes(unittest.TestCase):
         with self.subTest("segundo alvo: o texto do dono continua valendo"):
             self.assertEqual(estados(conferir(VIDEO, ouvidas=OUVIDA)), ["ok", "ok", "ok"])
         with self.subTest("segundo alvo vazio, de outra solta ou sem tempo não resgata solta que sumiu"):
-            for ouvidas in ({"what-the-hell": {"texto": ""}}, {"outra-solta": OUVIDA["what-the-hell"]}, {"what-the-hell": {"de": 8.0}}):
+            for ouvidas in ({"what-on-earth": {"texto": ""}}, {"outra-solta": OUVIDA["what-on-earth"]}, {"what-on-earth": {"de": 8.0}}):
                 self.assertEqual(estados(conferir(self.sem_a_solta, ouvidas=ouvidas))[2], "falha")
             self.assertEqual(estados(conferir(self.sem_a_solta, ouvidas=OUVIDA))[2], "falha")
-            self.assertEqual(estados(conferir(self.ouvido_no_video, ouvidas={"outra-solta": OUVIDA["what-the-hell"]}))[2], "falha")
+            self.assertEqual(estados(conferir(self.ouvido_no_video, ouvidas={"outra-solta": OUVIDA["what-on-earth"]}))[2], "falha")
         with self.subTest("o segundo alvo só vale para solta, nunca para fala"):
-            falas = [dict(f, id="what-the-hell") for f in FALAS]
-            so_ouvida = self.sem_a_fala.replace("so what the hell is a software factory.", OUVIDA["what-the-hell"]["texto"])
+            falas = [dict(f, id="what-on-earth") for f in FALAS]
+            so_ouvida = self.sem_a_fala.replace("so what on earth is a sourdough starter.", OUVIDA["what-on-earth"]["texto"])
             self.assertEqual(estados(conferir(so_ouvida, falas=falas, ouvidas=OUVIDA)), ["ok", "falha", "ok"])
 
     def congelamento(self):
@@ -183,7 +183,7 @@ class Mutantes(unittest.TestCase):
         with self.subTest("experimental: reprovaria, sem mudar o código de saída"):
             itens = conferir(self.sem_a_fala, experimental=True)
             self.assertEqual(estados(itens), ["ok", "experimental", "ok"])
-            self.assertIn("The prompt is not the factory, the repo is.", itens[1]["detalhes"][0])
+            self.assertIn("The flour is not the starter, the jar is.", itens[1]["detalhes"][0])
             self.assertEqual(estados(conferir(self.sem_a_solta, experimental=True))[2], "experimental")
             self.assertEqual(estados(conferir(VIDEO, experimental=True)), ["ok", "ok", "ok"])
             rel = Relatorio()

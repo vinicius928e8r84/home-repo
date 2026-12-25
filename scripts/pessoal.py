@@ -2,6 +2,7 @@ import datetime
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +21,26 @@ class Falta(Exception):
 def pasta():
     apontada = os.environ.get(VARIAVEL) or json.loads((RAIZ / "pessoal.json").read_text(encoding="utf-8"))["pasta"]
     return Path(apontada).expanduser()
+
+
+def dado(chave, padrao=None):
+    try:
+        return json.loads((pasta() / "config.json").read_text(encoding="utf-8")).get(chave) or padrao
+    except (OSError, ValueError):
+        return padrao
+
+
+def completar_remotos(repos):
+    curtos = [repo for repo in repos.values() if "{dono}" in repo.get("remote", "")]
+    if not curtos:
+        return repos
+    origem = git(RAIZ, "remote", "get-url", "origin").stdout.strip()
+    achado = re.search(r"github\.com[:/]([^/]+)/", origem)
+    if not achado:
+        raise Falta(f"repos.json pede o dono e o origin de {RAIZ} não diz quem é no GitHub: {origem or 'sem origin'}")
+    for repo in curtos:
+        repo["remote"] = repo["remote"].replace("{dono}", achado[1])
+    return repos
 
 
 def caminho(nome):

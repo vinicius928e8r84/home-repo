@@ -90,14 +90,14 @@ Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato repr
 
 ## Onde roda
 
-O Chromium e o Playwright de Python só existem na VPS (`/home/factory/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py`, `test_votar_cego.py` e `test_votar.py`, que cobrem as regras (com os mutantes `test_mutante_*`), o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
+O Chromium e o Playwright de Python só existem na VPS (`~/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py`, `test_votar_cego.py` e `test_votar.py`, que cobrem as regras (com os mutantes `test_mutante_*`), o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
 
 ```
-/home/factory/video-venv/bin/python -m scripts.video.votar --autoteste
+~/video-venv/bin/python -m scripts.video.votar --autoteste
 ```
 
 Cada página de teste vota até o fim e deve passar, e cada defeito plantado nela deve reprovar: o painel do fim escondido (na `quadro`, exatamente o de 16/12), a página que trava no meio com o resumo sempre visível, o voto trocado no resumo, o resumo nunca escrito, na `cego`, o concorrente combinado que ficou de fora e os nomes escondidos e, na `roteiro`, o selo do `voz` ausente, com acusações ou com o sha256 quebrado. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
 
 A trava roda com `nice 19`, em até 2 núcleos, e leva de 1 a 2 s por item.
 
-Instalar o Playwright na venv, uma vez: `/home/factory/video-venv/bin/pip install playwright==1.63.0`.
+Instalar o Playwright na venv, uma vez: `~/video-venv/bin/pip install playwright==1.63.0`.

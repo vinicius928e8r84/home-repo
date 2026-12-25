@@ -6,7 +6,7 @@
    "frase": "Coisas ficaram piores que na primeira edição. Transformar esses erros em impossíveis de acontecer de novo, com checks automáticos e coisas que forcem o mesmo nível de qualidade.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "secao": "Geral"
    },
    "travas": [
@@ -34,7 +34,7 @@
    "frase": "As perguntas e falas soltas trazem a personalidade dele e a naturalidade; cortar isso tira o que o vídeo tem de dele.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      2,
      3,
@@ -57,7 +57,7 @@
    "frase": "\"turn one on\": o \"on\" foi cortado nesta versão.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      7
     ]
@@ -75,7 +75,7 @@
    "frase": "Take bom com sujeira (falso começo, gaguejo, palavra repetida) não se descarta: recorte interno, e fica uma ocorrência limpa.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "Decisões do dono depois do veredito da revisão da PR #218"
    },
    "travas": [
@@ -103,7 +103,7 @@
    "frase": "Fala fora do roteiro não sai sem decisão registrada: o garimpo julga também as falas soltas.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "Decisões do dono depois do veredito da revisão da PR #218"
    },
    "travas": [
@@ -120,7 +120,7 @@
    "frase": "Quando termino um take, eu olho pro lado: dá pra ver que eu só desisti do take.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
     "secao": "6"
    },
    "travas": [
@@ -136,7 +136,7 @@
    "frase": "Às vezes dá pra ver um corte seco no meu áudio.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
     "secao": "6"
    },
    "travas": [
@@ -152,7 +152,7 @@
    "frase": "Até 1,30 é válido, dependendo da situação, e outros trechos vão ser menos. Não é para serem todos 1,30: a base só levemente mais rápida.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/retro-gravacao-respostas.md",
+    "arquivo": "~/video-dados/retro-respostas/retro-gravacao-respostas.md",
     "secao": "7"
    },
    "travas": [
@@ -168,7 +168,7 @@
    "frase": "Trocar o bloco entre passadas pode, mas não pode ficar robótico, estranho ou emendado: tem de não perceber o corte.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/retro-gravacao-respostas.md",
+    "arquivo": "~/video-dados/retro-respostas/retro-gravacao-respostas.md",
     "secao": "8"
    },
    "travas": [
@@ -185,7 +185,7 @@
    "frase": "Nada dito duas vezes seguidas no som final, nem palavra que recomeça mais longa (“the, the”, “with, without”); vale também para a entrega ruim do 2:07, que era esse reinício.",
    "data": "2026-12-19",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "pontos": [
      3,
      5
@@ -204,7 +204,7 @@
    "frase": "Cada trecho fala em palavras por minuto ouvidas perto da mediana; o fora da faixa reprova e diz que aceleração o levaria à mediana.",
    "data": "2026-12-19",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "pontos": [
      5
     ]
@@ -222,7 +222,7 @@
    "frase": "Sem silêncio de mais de um segundo no meio da frase (5:34 da v5) nem de mais de 0,8 s na troca de cena ou de rosto (6:02 da v5).",
    "data": "2026-12-19",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "pontos": [
      9,
      10
@@ -241,7 +241,7 @@
    "frase": "Depois da última palavra o vídeo só segue pela espera do fim, sem boca parada.",
    "data": "2026-12-19",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "pontos": [
      12
     ]
@@ -261,7 +261,7 @@
    "frase": "Frases curtas em sequência (\"No plug. No socket.\") têm cara de IA; a fala liga as ideias com so, because e and.",
    "data": "2026-12-24",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/roteiro-resto-2412/votos-escrita.md",
+    "arquivo": "~/video-dados/roteiro-resto-2412/votos-escrita.md",
     "secao": "Frases que ele marcou como IA"
    },
    "travas": [

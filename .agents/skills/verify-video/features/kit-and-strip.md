@@ -30,5 +30,5 @@ Preconditions: `subir` built the kit (`montar-kit.txt` shows `kit em …`).
 ## Gotchas
 
 - The real strip needs `documentPictureInPicture`; headless Chromium over http has none, so the plain small window (`#pequena`) stands in. The floating behaviour is not proven here (see `limites.md`).
-- The stills come from `render.py --quadros` of the Astra copy (`prototipo_kit.montar --quadros`, default `/home/factory/video-dados/mapas-estilo-astra/p2/quadros`). Without that folder the kit has no stills and the stills check fails.
+- The stills come from `render.py --quadros` of the Astra copy (`prototipo_kit.montar --quadros`, default `~/video-dados/mapas-estilo-astra/p2/quadros`). Without that folder the kit has no stills and the stills check fails.
 - The kit is static; `montar` reads the treino v2 `dados.json` and the maps in `/tmp/protos-web/mapas-todas/record`. If they are missing the build fails and `subir` stops with the log path.

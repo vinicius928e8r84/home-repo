@@ -25,7 +25,7 @@ Mede os workers.
 
 **Categoria:** Recurso
 
-Closes https://github.com/vinicius928e8r84/home-repo/issues/40
+Closes https://github.com/dono/home-repo/issues/40
 
 <!--
 1. Atenção: uma linha "Atenção: BAIXA", "Atenção: MÉDIA" ou "Atenção: ALTA".

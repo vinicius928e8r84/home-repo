@@ -18,7 +18,7 @@ O modelo é parâmetro: hoje o oficial é o Neon, com o Astra de segunda opiniã
 ## Entradas
 
 - O kit da cena, `home-repo/scripts/video/prototipo_kit/cena_N.json`: as frases (`pontos[].frases[]`, cada uma com `id`), os itens `cobrir`, a `tela`, o `antes` e o `entre` (o que acontece na tela entre as passadas).
-- A tabela de peças: na raiz do home-repo, `/home/factory/video-venv/bin/python -m scripts.video.pecas --cena N --sessoes <nomes> --transcricoes <pasta> --saida <out>/pecas.json`. Ela lista, por frase, todas as tentativas de todas as sessões, sem descartar nenhuma, mais o grupo `fora-do-roteiro` (fala que não casou com frase nenhuma). Se o pedido já der o arquivo, use-o.
+- A tabela de peças: na raiz do home-repo, `~/video-venv/bin/python -m scripts.video.pecas --cena N --sessoes <nomes> --transcricoes <pasta> --saida <out>/pecas.json`. Ela lista, por frase, todas as tentativas de todas as sessões, sem descartar nenhuma, mais o grupo `fora-do-roteiro` (fala que não casou com frase nenhuma). Se o pedido já der o arquivo, use-o.
 - As transcrições de cada sessão (`<sessão>.json`, palavras com `s`, `e`, `w`): servem para achar limites, nunca para julgar.
 - Os vídeos das sessões: o arquivo `sf-v3 …mp4` (tela com você no canto) e `ISO-camera …mkv`.
 
@@ -80,7 +80,7 @@ Grave `<out>/garimpo-B.json`, igual ao A com as trocas. Pronto quando todo peda�
 
 ## 4. Portão
 
-Rode `/home/factory/video-venv/bin/python -m scripts.video checar --cena N --garimpo <out>/garimpo-B.json --regravar <out>/regravar.md` (a lista do que regravar, uma linha `- <id da frase>: <motivo>` por frase). Ele reprova, com o nome da frase, quando uma frase do kit não tem `melhor` nem `regravar`, ou quando um item `cobrir` não tem pedaço nem `regravar`. O garimpo só fecha com ele em código 0; não confira essa parte de cabeça. Além disso, só fecha quando, em `garimpo-B.json`:
+Rode `~/video-venv/bin/python -m scripts.video checar --cena N --garimpo <out>/garimpo-B.json --regravar <out>/regravar.md` (a lista do que regravar, uma linha `- <id da frase>: <motivo>` por frase). Ele reprova, com o nome da frase, quando uma frase do kit não tem `melhor` nem `regravar`, ou quando um item `cobrir` não tem pedaço nem `regravar`. O garimpo só fecha com ele em código 0; não confira essa parte de cabeça. Além disso, só fecha quando, em `garimpo-B.json`:
 
 - toda frase do kit tem `melhor`, ou `regravar` com o motivo;
 - toda `juncao_com_a_proxima` tem `ok: true`;
@@ -122,7 +122,7 @@ Escreva `<out>/report.md`: a tabela por frase (frase, melhor, reserva, motivo cu
 
 O worker da etapa de takes não garimpa: ele chama o modelo, guarda o pedido e a resposta, e commita o `registro`. O pedido ao modelo é curto e aponta para esta skill: "Leia e siga `<caminho>/.agents/skills/garimpo/SKILL.md`", com cena, parte, sessões, `<out>` e `registro`.
 
-- Neon, pela assinatura do dono: confira a cota com `HOME=/tmp/agy-home /tmp/agy-home/bin/agy usage | grep Gemini`, depois `HOME=/tmp/agy-home /tmp/agy-home/bin/agy -p "<pedido>" --model gemini-4-neon-medium --dangerously-skip-permissions --add-dir /home/factory/video-dados --add-dir <checkout> --output-format stream-json > <out>/rodada.jsonl`. O evento `result` traz `duration_seconds` e `usage`. O token da assinatura fica onde está.
+- Neon, pela assinatura do dono: confira a cota com `HOME=/tmp/agy-home /tmp/agy-home/bin/agy usage | grep Gemini`, depois `HOME=/tmp/agy-home /tmp/agy-home/bin/agy -p "<pedido>" --model gemini-4-neon-medium --dangerously-skip-permissions --add-dir ~/video-dados --add-dir <checkout> --output-format stream-json > <out>/rodada.jsonl`. O evento `result` traz `duration_seconds` e `usage`. O token da assinatura fica onde está.
 - Astra, de segunda opinião: o mesmo pedido pelo `codex exec` (`-m gpt-6.3-astra`).
 - Outro modelo: o mesmo pedido, pela ferramenta dele.
 

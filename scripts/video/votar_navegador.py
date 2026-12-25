@@ -14,7 +14,7 @@ ASSENTAMENTO_MS = 150
 NUCLEOS = 2
 ARGUMENTOS = ["--disable-gpu", "--disable-dev-shm-usage", "--renderer-process-limit=2"]
 CHROMIUM = os.path.join("~", ".cache", "ms-playwright", "chromium-*", "chrome-linux64", "chrome")
-INSTALAR = "/home/factory/video-venv/bin/pip install playwright==1.63.0"
+INSTALAR = os.path.expanduser("~/video-venv/bin/pip install playwright==1.63.0")
 PRONTAS = "els => els.map(e => e.checkVisibility({ visibilityProperty: true }) && !e.disabled)"
 LER_TEXTO = "e => (typeof e.value === 'string' && e.value) ? e.value : (e.innerText || e.textContent || '')"
 SEM_ESCRITA = ("GET", "HEAD", "OPTIONS")

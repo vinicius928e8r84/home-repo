@@ -6,7 +6,7 @@ import resource
 import time
 
 ETAPAS = ("montar", "conferir", "revisar", "entregar")
-ARQUIVO = os.environ.get("VIDEO_LOG_ETAPAS") or "/home/factory/video-dados/log/etapas.jsonl"
+ARQUIVO = os.environ.get("VIDEO_LOG_ETAPAS") or os.path.expanduser("~/video-dados/log/etapas.jsonl")
 extras = {}
 
 

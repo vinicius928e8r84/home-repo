@@ -8,7 +8,7 @@ O banco guarda o caminho absoluto de cada resultado de análise (`/codescene/ana
 
 ## O que chega até ele
 
-O webhook do GitHub App `codescene-perpetualminer-vinicius` (id 5839918) aponta para `https://contabo-vps.tailcc6c46.ts.net:10000/hooks/github-app/5839918`, servido por `tailscale funnel --bg --https=10000 http://127.0.0.1:3003` sob a tag `contabo-vps`. O App está instalado em dois repos, e só neles: PerpetualMiner e Nova-AI. O servidor resolve o projeto pelo remoto guardado no banco (`project-id=1` é o PerpetualMiner, `2` é o Nova-AI). Os checks que voltam para o GitHub são publicados pelo próprio App, com permissões `checks: write` e `pull_requests: write`. O `details_url` do check sai como `http://localhost:3003/...`; o painel de verdade é o endereço do Funnel.
+O webhook do GitHub App `codescene-perpetualminer-<dono>` (id 5839918) aponta para `https://<vps>.<tailnet>.ts.net:10000/hooks/github-app/5839918`, servido por `tailscale funnel --bg --https=10000 http://127.0.0.1:3003` sob a tag `contabo-vps`. O App está instalado em dois repos, e só neles: PerpetualMiner e Nova-AI. O servidor resolve o projeto pelo remoto guardado no banco (`project-id=1` é o PerpetualMiner, `2` é o Nova-AI). Os checks que voltam para o GitHub são publicados pelo próprio App, com permissões `checks: write` e `pull_requests: write`. O `details_url` do check sai como `http://localhost:3003/...`; o painel de verdade é o endereço do Funnel.
 
 ## A licença: por que a análise e o login quebravam
 
