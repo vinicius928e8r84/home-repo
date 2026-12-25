@@ -53,6 +53,17 @@ class SiteComFalsos(ComFalsos):
         self.assertEqual(self.site.read_text(), ANTERIOR)
         self.assertEqual((self.raiz / "no-ar/ex.localhost").read_text(), ANTERIOR)
 
+    def test_nginx_que_recusa_a_versao_http_volta_ao_que_havia(self):
+        (self.raiz / "nginx-recusa").write_text("http")
+        for antes in (None, ANTERIOR.replace("80;", "80 ssl;")):
+            with self.subTest(antes=antes):
+                if antes:
+                    self.site.write_text(antes)
+                feito = self.rodar("vps_site.py", "ex.localhost")
+                self.assertEqual((feito.returncode, self.chamadas("certbot")), (7, []), feito.stdout)
+                self.assertIn("HTTP vhost; config put back", feito.stdout)
+                self.assertEqual(self.site.read_text() if self.site.exists() else None, antes)
+
 
 if __name__ == "__main__":
     unittest.main()
