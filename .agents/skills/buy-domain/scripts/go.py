@@ -3,8 +3,14 @@ import glob, ipaddress, json, os, socket, subprocess, sys, tempfile, time, urlli
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import cf_domain as cf  # noqa: E402
-import aa_site as aa  # noqa: E402
+cf = aa = None
+
+
+def load_cloudflare():
+    global cf, aa
+    import cf_domain
+    import aa_site
+    cf, aa = cf_domain, aa_site
 
 PLACEHOLDER = "<!doctype html><meta charset=utf-8><title>%s</title><p>%s</p>"
 
@@ -18,6 +24,7 @@ Resumable and idempotent: rerun after any stop. Steps, each printed as one line:
   5 dns    proxied A records for @ and www
   6 cert   Let's Encrypt, retried while DNS spreads
   7 verify HTTPS from outside
+A .shop name skips Cloudflare and aaPanel: hostinger.py buy (same --confirm-price rule), hostinger.py dns <this VPS ip>, then vps_site.py (nginx and certificate on this VPS, retried while DNS spreads).
 Exit codes: 0 live, 2 not registrable, 3 buy it on Hostinger (not on Cloudflare), 4 price shown, confirmation needed, 5 no VPS registered, 6 several VPS (pass --profile), 7 a step failed.
 """
 
@@ -178,11 +185,43 @@ def verify_live(domain):
         stop(7, "verify not green (a 525 means set the Cloudflare SSL mode to Full); rerun to retry")
 
 
+def run_step(name, script, args):
+    r = subprocess.run([sys.executable, "-I", os.environ.get(name, os.path.join(HERE, script)), *args], capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        say(script.split(".")[0], line)
+    return r.returncode
+
+
+def shop(domain, opt):
+    ip = opt.get("--ip") or os.environ.get("GO_IP", "")
+    if not ip:
+        out = subprocess.run(["ip", "-4", "route", "get", "192.0.2.1"], capture_output=True, text=True).stdout.split()
+        ip = out[out.index("src") + 1] if "src" in out else stop(7, "cannot tell this VPS public IP: pass --ip")
+    buy_args = ["buy", domain] + (["--confirm-price", opt["--confirm-price"]] if "--confirm-price" in opt else [])
+    code = run_step("GO_HOSTINGER", "hostinger.py", buy_args)
+    if code:
+        sys.exit(code)
+    if run_step("GO_HOSTINGER", "hostinger.py", ["dns", domain, ip]):
+        stop(7, "DNS not set on Hostinger; rerun")
+    site = ["--site-dir", opt["--site-dir"]] if "--site-dir" in opt else []
+    for _ in range(int(os.environ.get("GO_TRIES", "10"))):
+        code = run_step("GO_VPS_SITE", "vps_site.py", [domain, *site])
+        if code != 3:
+            break
+        time.sleep(float(os.environ.get("GO_WAIT", "30")))
+    if code:
+        stop(7 if code == 3 else code, "the site is not live yet (DNS may still be spreading); rerun")
+    say("done", "live: https://%s/" % domain)
+
+
 def main(a):
     if not a or a[0].startswith("-"):
         sys.exit(USO)
     domain = a[0].lower()
     opt = dict(zip(a[1::2], a[2::2]))
+    if domain.endswith(".shop"):
+        return shop(domain, opt)
+    load_cloudflare()
 
     ensure_zone(domain, opt.get("--confirm-price"))
     profile, ip = find_vps(opt)
