@@ -1,5 +1,6 @@
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import timedelta
@@ -216,6 +217,12 @@ class Servidor(ComPacote):
         self.addCleanup(self.servidor.shutdown)
         self.base = f"http://127.0.0.1:{self.servidor.server_port}/pacote/"
 
+    def esperar_avisos(self, quantos):
+        prazo = time.monotonic() + 10
+        while len(self.avisos) < quantos and time.monotonic() < prazo:
+            time.sleep(0.01)
+        self.assertEqual(len(self.avisos), quantos)
+
     def pedir(self, caminho, corpo=None, **cabecalhos):
         dados = None if corpo is None else json.dumps(corpo).encode()
         pedido = urllib.request.Request(self.base + caminho, dados, {n.replace("_", "-"): v for n, v in cabecalhos.items()})
@@ -236,8 +243,10 @@ class Servidor(ComPacote):
         self.assertEqual((self.estados(), self.avisos), ({"tiktok": "rascunho"}, []))
         with mock.patch.object(dono, "e_o_dono", return_value=True):
             self.assertEqual(self.pedir("aprovar", toques, X_Na_Mao="1")[0], 200)
-            self.assertEqual(self.pedir("aprovar", toques, X_Na_Mao="1")[0], 200)
-        self.assertEqual((self.estados(), len(self.avisos)), ({"tiktok": "aprovado"}, 1))
+            self.esperar_avisos(1)
+            self.assertEqual(self.pedir("aprovar", toques, X_Na_Mao="1"), (200, b'{"mexidos": [], "ficaram": []}'))
+        self.esperar_avisos(1)
+        self.assertEqual(self.estados(), {"tiktok": "aprovado"})
 
     def test_desfazer_diz_o_que_ficou(self):
         self.por("tiktok", "facebook", quando=AGORA + timedelta(days=9000), sim=False)
@@ -246,6 +255,7 @@ class Servidor(ComPacote):
         self.mudar_estado("tiktok", "publicado")
         codigo, corpo = self.pedir("desfazer", {"itens": [t["id"] for t in toques]}, X_Na_Mao="1")
         self.assertEqual((codigo, json.loads(corpo)), (200, {"mexidos": [toques[1]["id"]], "ficaram": ["TikTok já saiu"]}))
+        self.esperar_avisos(2)
         self.assertIn("não deu para desfazer: TikTok já saiu", self.avisos[-1])
 
     def test_pedido_estranho_e_recusado(self):
