@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -69,6 +70,12 @@ def tabela(rodadas):
     return saida
 
 
+def gravar(caminho, rodadas):
+    parcial = caminho.with_name(f"{caminho.name}.{os.getpid()}.parcial")
+    parcial.write_text(json.dumps(rodadas, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(parcial, caminho)
+
+
 def main(argv):
     saida_utf8.configurar()
     parser = argparse.ArgumentParser(prog="python -m scripts.video comparar-revisores", description=AJUDA + ". Usa só a assinatura ligada no claude; nenhuma API paga.")
@@ -77,15 +84,22 @@ def main(argv):
     parser.add_argument("--vezes", type=int, default=1, help="rodadas por revisor (padrão: 1)")
     parser.add_argument("--saida", help="grava cada rodada neste .json")
     args = parser.parse_args(argv)
+    destino = Path(args.saida) if args.saida else None
+    if destino and not destino.parent.is_dir():
+        sys.stderr.write(f"comparar-revisores: a pasta de --saida não existe: {destino.parent}\n")
+        return 2
+    rodadas, codigo = [], 0
     persona, aviso = revisor.ler_persona(args.persona)
     sys.stdout.write(aviso + "\n")
     try:
         casos = json.loads(PLANTADOS.read_text(encoding="utf-8"))
-        rodadas = list(comparar(casos, args.modelo or MODELOS, persona, args.vezes))
+        for rodada in comparar(casos, args.modelo or MODELOS, persona, args.vezes):
+            rodadas.append(rodada)
+            if destino:
+                gravar(destino, rodadas)
     except (OSError, ValueError, revisor.ErroDoRevisor) as erro:
         sys.stderr.write(f"comparar-revisores: {erro}\n")
-        return 2
-    if args.saida:
-        Path(args.saida).write_text(json.dumps(rodadas, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    sys.stdout.write("\n".join(tabela(rodadas)) + "\n")
-    return 0
+        codigo = 2
+    if rodadas:
+        sys.stdout.write("\n".join(tabela(rodadas)) + "\n")
+    return codigo
