@@ -8,7 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
-from scripts.posts_x import api, app, conectar, fila, marcar, publicar, revisar
+from scripts.posts_x import api, app, conectar, dono, fila, marcar, publicar, revisar
 from scripts.posts_x.x_falso import XFalso
 
 PNG = b"\x89PNG um"
@@ -289,7 +289,7 @@ class Servidor(Base):
         threading.Thread(target=novo.serve_forever, args=(0.05,), daemon=True).start()
         self.addCleanup(novo.server_close)
         self.addCleanup(novo.shutdown)
-        self.base = f"http://127.0.0.1:{novo.server_port}"
+        self.servidor, self.base = novo, f"http://127.0.0.1:{novo.server_port}"
 
     def pedir(self, caminho, corpo=None, cabecalhos=None):
         pedido = urllib.request.Request(self.base + caminho, corpo, cabecalhos or {})
@@ -309,6 +309,25 @@ class Servidor(Base):
         self.assertTrue((self.pasta / "PARAR").exists())
         self.assertEqual(self.pedir("/app/../posts/barra.json")[0], 404)
         self.assertEqual(self.pedir("/app/LIGADO-api")[0], 404)
+
+    def mandar(self, acao):
+        corpo = json.dumps({"id": "a", "versao": 1}).encode()
+        return self.pedir(f"/app/{acao}", corpo, {"X-Na-Mao": "1"})[0]
+
+    def test_nos_dados_de_verdade_so_o_dono_aprova_ou_posta(self):
+        self.servidor.real = True
+        self.servidor.caminhos = {"api": api.Api(lambda: ("42", {}), self.x.base)}
+        for acao in ("aprovar", "agora"):
+            with self.subTest(acao):
+                self.assertEqual(self.mandar(acao), 403)
+        self.assertEqual((revisar.ler(self.pasta)["posts"][0]["estado"], self.agenda()), ("para revisar", None))
+        with mock.patch.object(dono, "e_o_dono", lambda _: True):
+            self.assertEqual((self.mandar("aprovar"), self.mandar("agora")), (200, 200))
+
+    def test_copia_sem_x_falso_nao_posta_agora(self):
+        with mock.patch.object(publicar, "rodar", return_value=[]) as rodar:
+            self.assertEqual(self.mandar("agora"), 403)
+        rodar.assert_not_called()
 
     def test_barra_so_na_pagina_de_conectar(self):
         (self.pasta / "barra.json").write_text(json.dumps({"script": "https://casa:1/barra.js"}))
