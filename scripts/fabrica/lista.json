@@ -1,5 +1,11 @@
 {
   "para_todos": {
+    "eslint": [
+      {
+        "glob": "**/*.min.js",
+        "motivo": "código empacotado de terceiros; ninguém o edita à mão"
+      }
+    ],
     "tamanho": [
       {
         "glob": "package-lock.json",
