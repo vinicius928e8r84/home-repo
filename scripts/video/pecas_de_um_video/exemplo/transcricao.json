@@ -1,5 +1,5 @@
 [
-{"inicio": 503.0, "fim": 503.52, "palavra": "Wow,", "certeza": 0.339},
+{"inicio": 503.0, "fim": 503.52, "palavra": "Wow.", "certeza": 0.339},
 {"inicio": 505.23, "fim": 505.79, "palavra": "There's", "certeza": 0.89},
 {"inicio": 505.79, "fim": 506.53, "palavra": "several", "certeza": 0.995},
 {"inicio": 506.53, "fim": 507.05, "palavra": "facets", "certeza": 0.994},
