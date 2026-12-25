@@ -50,7 +50,30 @@ class WorkflowFreios(unittest.TestCase):
 
     def test_roda_o_comando_unico_dos_freios_e_os_testes(self):
         self.assertIn("python scripts/freios/freios.py --tudo --sem-testes 2>&1 | tee", self.texto)
-        self.assertIn("run: python -m unittest discover\n", self.texto)
+        self.assertIn("PARTE: ${{ matrix.parte }}/4\n        run: python -m unittest scripts.freios.partes\n", self.texto)
+        self.assertIn("parte: [1, 2, 3, 4]\n", self.texto)
+        self.assertIn("fail-fast: false", self.texto)
+
+    def test_o_check_exigido_so_passa_com_as_regras_todas_as_partes_e_o_navegador(self):
+        exigido = self.texto[self.texto.index("  freios:\n") : self.texto.index("\n  regras:\n")]
+        self.assertIn("    name: Freios\n    if: always()\n    needs: [regras, testes, navegador]\n", exigido)
+        self.assertIn('test "$REGRAS" = success && test "$TESTES" = success && test "$NAVEGADOR" = success', exigido)
+        self.assertIn("REGRAS: ${{ needs.regras.result }}", exigido)
+        self.assertIn("TESTES: ${{ needs.testes.result }}", exigido)
+        self.assertIn("NAVEGADOR: ${{ needs.navegador.result }}", exigido)
+
+    def test_todo_job_e_exigido_pelo_check_menos_a_auditoria_que_e_check_proprio(self):
+        jobs = set(re.findall(r"(?m)^  ([\w-]+):\n    name:", self.texto))
+        exigidos = set(re.search(r"needs: \[([^\]]+)\]", self.texto)[1].split(", "))
+        self.assertEqual(jobs - exigidos, {"freios", "auditoria"})
+
+    def test_o_navegador_roda_os_testes_do_x_e_reprova_se_algum_for_pulado(self):
+        job = self.texto[self.texto.index("  navegador:\n") : self.texto.index("\n  auditoria:\n")]
+        self.assertIn("python -m playwright install --with-deps chromium webkit", job)
+        self.assertIn("python -m unittest discover -v -s scripts/posts_x -t . -p 'test_*.py'", job)
+        self.assertIn("        shell: bash\n", job)
+        self.assertIn('! grep -E "[.]{3} skipped|skipped=" "$RUNNER_TEMP/posts_x.txt"', job)
+        self.assertNotIn("continue-on-error", self.texto)
 
     def test_instala_ruff_e_as_dependencias_do_eslint_antes_dos_freios(self):
         antes = self.texto[: self.texto.index("- name: Freios\n")]

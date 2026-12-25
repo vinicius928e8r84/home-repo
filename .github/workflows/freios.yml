@@ -16,8 +16,24 @@ concurrency:
 jobs:
   freios:
     name: Freios
+    if: always()
+    needs: [regras, testes, navegador]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 5
+    steps:
+      - name: As regras, as 4 partes dos testes e o navegador passaram
+        env:
+          REGRAS: ${{ needs.regras.result }}
+          TESTES: ${{ needs.testes.result }}
+          NAVEGADOR: ${{ needs.navegador.result }}
+        run: |
+          echo "regras: $REGRAS; testes: $TESTES; navegador: $NAVEGADOR"
+          test "$REGRAS" = success && test "$TESTES" = success && test "$NAVEGADOR" = success
+
+  regras:
+    name: Regras dos freios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -69,14 +85,57 @@ jobs:
       - name: Nenhuma ferramenta pulada
         if: ${{ !cancelled() }}
         run: python -m scripts.freios.sem_pulo "$RUNNER_TEMP"/freios*.txt
-      - name: Instalar o ambiente do montar
-        if: ${{ !cancelled() }}
-        run: python -m pip install --disable-pip-version-check -r scripts/video/requirements-montar.txt
+
+  testes:
+    name: Testes (${{ matrix.parte }} de 4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+      - name: Instalar o ambiente dos testes
+        run: |
+          python -m pip install --disable-pip-version-check -r scripts/freios/requirements.txt -r scripts/video/requirements-montar.txt
+          npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/freios
       - name: Testes
-        if: ${{ !cancelled() }}
-        run: python -m unittest discover
+        env:
+          PARTE: ${{ matrix.parte }}/4
+        run: python -m unittest scripts.freios.partes
+
+  navegador:
+    name: Testes do X no navegador
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+      - name: Instalar o ambiente dos testes
+        run: |
+          python -m pip install --disable-pip-version-check -r scripts/freios/requirements.txt -r scripts/video/requirements-montar.txt
+          npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/freios
       - name: Testes do X no navegador, sem nenhum pulado
-        if: ${{ !cancelled() }}
         shell: bash
         env:
           FOTOS_DA_TELA: ${{ runner.temp }}/fotos-da-tela
