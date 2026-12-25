@@ -107,6 +107,18 @@ class ParadoSemRelatorio(CrewCase):
     def test_prototipo_com_commit_avisa_porque_o_codigo_sem_pr_nao_olha_para_ele(self):
         self.assertEqual(len(self.avisos(type="prototype")[1]), 1)
 
+    def test_falha_ao_ler_as_prs_nao_repete_nem_inventa_o_aviso(self):
+        quebrado, inteiro = json.dumps(dict(prs={}, erros={"Test": "sem rede"})), json.dumps(dict(prs={}, erros={}))
+        prs = self.crew.module("crew_prs").arquivo()
+        os.makedirs(os.path.dirname(prs), exist_ok=True)
+        self.crew.write_text(prs, quebrado)
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            self.assertEqual(self.avisos()[1], [])
+            for leitura in (inteiro, quebrado, inteiro, quebrado, inteiro):
+                self.crew.write_text(prs, leitura)
+                self.watch()
+        self.assertEqual(len([e for e in self.events() if e["kind"] == "stalled"]), 1)
+
     def test_quem_espera_resposta_ou_tem_pr_nao_avisa(self):
         meta = self.add_worker(state="idle", turns=3, at=utc_minutes_ago(31))
         with mock.patch.object(self.crew, "has_own_commit", return_value=False):

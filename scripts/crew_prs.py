@@ -197,6 +197,10 @@ def refresh():
     crew.write_text(arquivo(), json.dumps(dados, ensure_ascii=False))
 
 
+def leitura_falhou(repo):
+    return repo in crew.file_state(arquivo()).get("erros", {})
+
+
 def com_pr():
     dados = crew.file_state(arquivo())
     prs, erros = dados.get("prs", {}), dados.get("erros", {})

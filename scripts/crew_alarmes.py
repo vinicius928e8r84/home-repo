@@ -72,7 +72,10 @@ def sem_relatorio(meta, seen, snap):
         return False
     if crew.has_own_commit(meta) and not crew.module("crew_vigia").pediu_sem_pr(meta):
         return False
-    return meta["name"] not in crew.module("crew_prs").com_pr()
+    prs = crew.module("crew_prs")
+    if prs.leitura_falhou(meta["repo"]):
+        return bool(crew.file_state(os.path.join(crew.STATE, meta["name"], "watch.json")).get("stalled"))
+    return meta["name"] not in prs.com_pr()
 
 
 def ultima_ordem(nome):
