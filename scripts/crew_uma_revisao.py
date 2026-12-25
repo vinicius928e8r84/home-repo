@@ -268,18 +268,22 @@ def conferir_recado(a, meta):
     return {}
 
 
+def soltar(livro, chave, nome):
+    entrada = livro.get(chave, {})
+    crew.module("crew_etapas").desfazer(entrada, nome)
+    if entrada.get("worker") == nome:
+        antes = entrada.get("antes") or [{}]
+        entrada.update(antes.pop() or {"worker": None, "head": None, "at": None})
+        if not entrada.get("antes"):
+            entrada.pop("antes", None)
+    if not (entrada.get("worker") or entrada.get("autorizadas") or entrada.get("etapa")):
+        livro.pop(chave, None)
+
+
 def liberar(a, nome):
     chaves = getattr(a, "reserva_de_revisao", None)
     if not chaves:
         return
     with mudar_livro() as livro:
         for chave in chaves:
-            entrada = livro.get(chave, {})
-            crew.module("crew_etapas").desfazer(entrada, nome)
-            if entrada.get("worker") == nome:
-                antes = entrada.get("antes") or [{}]
-                entrada.update(antes.pop() or {"worker": None, "head": None, "at": None})
-                if not entrada.get("antes"):
-                    entrada.pop("antes", None)
-            if not (entrada.get("worker") or entrada.get("autorizadas") or entrada.get("etapa")):
-                livro.pop(chave, None)
+            soltar(livro, chave, nome)

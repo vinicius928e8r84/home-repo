@@ -57,12 +57,12 @@ def desfazer(entrada, nome):
             entrada.pop("etapa", None)
 
 
-def dar_passo(alvo, vista, pedida, final, nome, achou=None):
+def dar_passo(alvo, vista, passo, autor):
     with uma().mudar_livro() as livro:
         entrada = livro.setdefault(alvo.chave, {})
         if entrada.get("etapa") != vista:
-            final = conferir_passo(alvo, entrada, pedida)
-        avancar(entrada, final, nome, achou)
+            passo = conferir_passo(alvo, entrada, passo)
+        avancar(entrada, passo, *autor)
     return entrada
 
 
@@ -150,7 +150,7 @@ def conferir(a, nome, pedido):
     if getattr(a, "dry_run", False):
         return pedido
     ramo = uma().chamar_gh(["repos/%s/pulls/%d" % (alvo.slug, alvo.numero), "--jq", ".head.ref"]).strip() if etapa == "fix" else None
-    dar_passo(alvo, entrada.get("etapa"), etapa, final, nome)
+    dar_passo(alvo, entrada.get("etapa"), final, (nome,))
     a.reserva_de_revisao = sorted({*getattr(a, "reserva_de_revisao", []), alvo.chave})
     return pedido + instrucao_do_fix(alvo, ramo, final) if ramo else pedido
 
@@ -169,7 +169,7 @@ def marcar(a, alvo, entrada):
     if a.marcar == "prova" and not (achou or a.limpa):
         raise Fail("etapa", "marcar a prova pede o resultado dela: --achou \"o que a prova achou\" ou --limpa")
     conferir_passo(alvo, entrada, a.marcar)
-    return dar_passo(alvo, entrada.get("etapa"), a.marcar, a.marcar, "chief", achou)
+    return dar_passo(alvo, entrada.get("etapa"), a.marcar, ("chief", achou))
 
 
 def registrar(sub):
