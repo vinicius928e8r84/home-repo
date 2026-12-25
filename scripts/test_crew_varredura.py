@@ -42,7 +42,7 @@ VARREM = {
     "dentro de aspas": "echo \"achei: $(find / -name x)\"",
     "num laço": "for n in a b; do find / -name $n; done",
     "no heredoc do bash": "bash <<'E'\nfind / -name x\nE",
-    "pasta do Mac": "find /Users/ana -name x",
+    "pasta do Mac": "find /Users/$USER -name x",
 }
 LIVRES = {
     "numa pasta": "find /home/factory/projeto -name x",
