@@ -1,0 +1,93 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts.video.montar import comando, dentro_da_raiz
+from scripts.video.montar.base import ErroDeMontagem
+from scripts.video.montar.parte import Parte
+
+
+class ComRaiz(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.raiz, self.fora = Path(tmp.name).resolve() / "raiz", Path(tmp.name).resolve() / "fora"
+        self.fora.mkdir()
+        (self.raiz / "partes").mkdir(parents=True)
+
+    def parte(self, saida="finais/p1.mp4"):
+        arq = self.raiz / "partes" / "p1.json"
+        trecho = {"arquivo": "/gravacoes/g.mp4", "inicio": 0, "fim": 1, "cena": 1}
+        arq.write_text(json.dumps({"saida": saida, "cenas": {"1": {}}, "trechos": [trecho]}), encoding="utf-8")
+        return Parte(arq, self.raiz)
+
+    def ligar(self, nome, alvo):
+        link = self.raiz / nome
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(alvo)
+
+    def recusa(self, nome, comando="tudo", **parte):
+        with self.assertRaises(ErroDeMontagem) as erro:
+            dentro_da_raiz.conferir(self.parte(**parte), comando)
+        self.assertIn(nome, str(erro.exception))
+
+
+class LinkParaFora(ComRaiz):
+    def test_recusa_a_pasta_das_folhas(self):
+        self.ligar("folhas", self.fora)
+        self.recusa("folhas/p1")
+
+    def test_recusa_a_pasta_da_parte(self):
+        self.ligar("trabalho/p1", self.fora)
+        self.recusa("trabalho/p1")
+
+    def test_recusa_uma_pasta_de_dentro_da_parte(self):
+        self.ligar("trabalho/p1/clipes", self.fora)
+        self.recusa("trabalho/p1/clipes")
+
+    def test_recusa_um_arquivo_que_ainda_nao_existe_do_outro_lado(self):
+        self.ligar("trabalho/p1/som.wav", self.fora / "som.wav")
+        self.recusa("trabalho/p1/som.wav")
+
+    def test_recusa_a_pasta_da_saida(self):
+        self.ligar("finais", self.fora)
+        self.recusa("finais/p1.mp4")
+
+    def test_recusa_a_pasta_da_conferencia_do_rascunho(self):
+        self.ligar("trabalho/p1-rascunho", self.fora)
+        self.recusa("trabalho/p1-rascunho", saida="finais/p1-rascunho.mp4")
+
+    def test_a_pasta_da_gravacao_so_importa_para_o_preparar_que_grava_nela(self):
+        P = self.parte()
+        self.ligar(str(P.fontes["g"].pasta.relative_to(self.raiz)), self.fora)
+        dentro_da_raiz.conferir(P, "tudo")
+        self.recusa("trabalho/fontes/g", "preparar")
+
+    def test_o_comando_para_antes_de_gravar_qualquer_coisa(self):
+        self.ligar("folhas", self.fora)
+        self.parte()
+        antes = sorted(self.raiz.rglob("*"))
+        with mock.patch.object(comando, "exigir_material"), self.assertRaisesRegex(ErroDeMontagem, "folhas/p1"):
+            comando.montar(self.raiz / "partes" / "p1.json", "tudo", opcoes={"raiz": str(self.raiz), "rascunho": True})
+        self.assertEqual((sorted(self.raiz.rglob("*")), list(self.fora.iterdir())), (antes, []))
+
+
+class LinkQueVale(ComRaiz):
+    def test_link_para_outra_versao_na_mesma_raiz(self):
+        (self.raiz / "trabalho" / "p0" / "clipes").mkdir(parents=True)
+        self.ligar("trabalho/p1/clipes", "../p0/clipes")
+        dentro_da_raiz.conferir(self.parte(), "tudo")
+
+    def test_a_raiz_dada_por_um_link(self):
+        P = self.parte()
+        self.fora.joinpath("atalho").symlink_to(self.raiz)
+        dentro_da_raiz.conferir(Parte(P.arq, self.fora / "atalho"), "tudo")
+
+    def test_saida_escrita_por_extenso_fora_da_raiz_e_escolha_de_quem_montou(self):
+        dentro_da_raiz.conferir(self.parte(saida=str(self.fora / "p1.mp4")), "tudo")
+
+
+if __name__ == "__main__":
+    unittest.main()
