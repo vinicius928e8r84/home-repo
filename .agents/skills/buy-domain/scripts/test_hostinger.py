@@ -150,6 +150,12 @@ class Compra(CasoHostinger):
                 self.assertNotIn("ordered", saida)
                 self.assertEqual((self.executar(*COMPRAR)[0], len(self.compras())), (9, 1))
 
+    def test_shop_nao_casa_com_shopping_nem_com_sufixo_composto(self):
+        outros = [{"id": n, "name": n + " domain", "category": "DOMAIN", "prices": [dict(PRECO, id=n, first_period_price=999)]} for n in (".shopping", ".shop.br", ".com.shop")]
+        codigo, saida = self.rodar(*COMPRAR, outros_itens=outros)
+        self.assertEqual(codigo, 0, saida)
+        self.assertEqual([c[2]["item_id"] for c in self.compras()], [PRECO["id"]])
+
 
 if __name__ == "__main__":
     unittest.main()
