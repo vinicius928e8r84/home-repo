@@ -18,7 +18,7 @@ ZAP = Path("~/video-dados/mapa-conteudo/whatsapp-web").expanduser()
 FORTALEZA = ZoneInfo("America/Fortaleza")
 PARADO = timedelta(hours=1)
 SENSIVEL = re.compile(
-    r"senha|token|US\$|R\$|\bd[óo]lar|saldo|fatura|boleto|sa[úu]de|m[ée]dic|rem[ée]dio|terapia|namor",
+    r"senha|token|US\$|R\$|€|\beuros?\b|\d\s*reais\b|\bpor m[êe]s\b|\bd[óo]lar|saldo|fatura|boleto|sa[úu]de|m[ée]dic|rem[ée]dio|terapia|namor",
     re.IGNORECASE,
 )
 CONTA = (
