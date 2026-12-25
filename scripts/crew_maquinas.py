@@ -59,11 +59,8 @@ def aceitar(cursor, pacote):
 
 
 def acrescentar(maquina, eventos, primeira):
-    os.makedirs(crew.STATE, exist_ok=True)
-    with open(crew.EVENTS, "a", encoding="utf-8") as f:
-        for posicao, evento in enumerate(eventos, primeira):
-            if evento["kind"] not in SO_NA_MAQUINA:
-                f.write(json.dumps(dict(evento, maquina=maquina, posicao=posicao), ensure_ascii=False) + "\n")
+    novos = [dict(e, maquina=maquina, posicao=posicao) for posicao, e in enumerate(eventos, primeira) if e["kind"] not in SO_NA_MAQUINA]
+    crew.module("crew_registro").acrescentar(crew.EVENTS, novos)
 
 
 def limpar(workers):

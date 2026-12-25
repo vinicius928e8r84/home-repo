@@ -334,10 +334,8 @@ def ilegiveis():
 
 
 def emit(kind, name, **extra):
-    os.makedirs(STATE, exist_ok=True)
     event = dict(at=now(), kind=kind, worker=name, **extra)
-    with open(EVENTS, "a", encoding="utf-8") as f:
-        f.write(json.dumps(event, ensure_ascii=False) + "\n")
+    module("crew_registro").acrescentar(EVENTS, [event])
     return event
 
 
@@ -571,9 +569,7 @@ def decisions():
 
 
 def log_decision(entry):
-    os.makedirs(STATE, exist_ok=True)
-    with open(DECISIONS, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    module("crew_registro").acrescentar(DECISIONS, [entry])
 
 
 def cmd_answer(a):
