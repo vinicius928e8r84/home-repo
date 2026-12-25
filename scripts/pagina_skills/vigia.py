@@ -6,8 +6,11 @@ import time
 import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
+from .ajustes import ler_ajustes
 from .guarda import Guarda, preparar_pasta
+from .porta_web import PortaWeb
 
 CREW = Path(__file__).resolve().parents[1] / "crew.py"
 PARADO = timedelta(minutes=15)
@@ -17,14 +20,21 @@ ARQUIVO = "avisos.json"
 
 
 def responde(url: str) -> bool:
+    pedido = urllib.request.Request(url, headers={"User-Agent": "pagina-skills"})
     try:
-        with urllib.request.urlopen(url, timeout=10) as resposta:
+        with urllib.request.urlopen(pedido, timeout=10) as resposta:
             return resposta.status == 200
     except OSError:
         return False
 
 
-def problemas(guarda: Guarda, url: str, agora: datetime) -> dict[str, str]:
+def pagina_publica(pasta: Path) -> str | None:
+    endereco = ler_ajustes(pasta).get("PAGINA_ENDERECO", "")
+    dominio = urlsplit(endereco).hostname
+    return f"{endereco}/skills" if dominio and PortaWeb(dominio, 0).ligada else None
+
+
+def problemas(guarda: Guarda, url: str, agora: datetime, publica: str | None = None) -> dict[str, str]:
     achados = {}
     parados = guarda.parados_desde(agora - PARADO)
     if parados:
@@ -34,6 +44,8 @@ def problemas(guarda: Guarda, url: str, agora: datetime) -> dict[str, str]:
         achados["muitos"] = f"{novos} emails entraram na última hora; pode ser abuso"
     if not responde(url):
         achados["fora"] = "a página não responde no servidor"
+    elif publica and not responde(publica):
+        achados["fora"] = f"a página responde no servidor, mas não abre em {publica}"
     return achados
 
 
@@ -49,12 +61,15 @@ def avisar(texto: str) -> bool:
 def rodada(pasta: Path, url: str, mandar=avisar) -> dict[str, str]:
     arquivo, hora = pasta / ARQUIVO, time.time()
     antes = json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
-    achados = problemas(Guarda(pasta), url, datetime.now(UTC))
+    achados = problemas(Guarda(pasta), url, datetime.now(UTC), pagina_publica(pasta))
     novos = a_avisar(achados, antes, hora)
     avisados = {nome: quando for nome, quando in antes.items() if nome in achados}
-    if novos and mandar("Página das skills: " + "; ".join(novos.values()) + "."):
+    entregue = not novos or mandar("Página das skills: " + "; ".join(novos.values()) + ".")
+    if entregue:
         avisados |= dict.fromkeys(novos, hora)
     arquivo.write_text(json.dumps(avisados), encoding="utf-8")
+    if not entregue:
+        raise SystemExit("O aviso não chegou ao chief")
     return novos
 
 

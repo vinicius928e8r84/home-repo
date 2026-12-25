@@ -41,7 +41,7 @@ class ComNginx(unittest.TestCase):
             Path(partes[-1]).unlink(missing_ok=True)
         elif nome == "certbot":
             self.por_certificado()
-        elif nome == "test":
+        elif nome == "openssl":
             return Path(partes[-1]).exists()
         return True
 
@@ -94,7 +94,45 @@ class PublicandoNoNginx(ComNginx):
             self.assertEqual(self.arquivos(), antes)
 
 
+    def test_nginx_recusando_so_depois_do_certificado_nao_deixa_meio_site(self):
+        antes, porta = self.arquivos(), self.porta("novo.test")
+        certificar = self.por_certificado
+        self.por_certificado = lambda: (certificar(), self.recusa.add("nginx"))
+        with self.assertRaises(NginxRecusouError):
+            porta.ligar()
+        self.assertEqual(self.arquivos(), antes)
+        self.recusa = set()
+        porta.ligar()
+        self.recusa = {"nginx"}
+        with self.assertRaises(NginxRecusouError):
+            porta.ligar()
+        self.assertTrue(porta.ligada)
+
+    def test_site_so_com_http_nao_conta_como_ligado(self):
+        porta = self.porta("novo.test")
+        porta.proprio.write_text(porta.montar_site(tls=False))
+        self.assertFalse(porta.ligada)
+
+
 class AntesDeLigar(ComKit):
+    def test_so_instala_do_clone_principal(self):
+        with self.assertRaises(SystemExit):
+            publicar.conferir_raiz(self.pasta)
+        (self.pasta / "state" / "crew").mkdir(parents=True)
+        (self.pasta / ".git").write_text("gitdir: x")
+        with self.assertRaises(SystemExit):
+            publicar.conferir_raiz(self.pasta)
+        (self.pasta / ".git").unlink()
+        (self.pasta / ".git").mkdir()
+        publicar.conferir_raiz(self.pasta)
+
+    def test_liga_no_nginx_mas_diz_se_nao_abre_por_fora(self):
+        porta = mock.Mock(dominio="a.test", porta=1)
+        with (mock.patch.multiple(publicar, pendencias=lambda *_: [], preparar=mock.Mock(), esperar=lambda _: False),
+              self.assertRaisesRegex(SystemExit, "não abre por fora")):
+            publicar.ligar(porta, self.pasta, self.pasta)
+        porta.ligar.assert_called_once()
+
     def test_diz_tudo_o_que_falta_e_acha_o_formulario_criado_depois_da_chave(self):
         ambiente = {"KIT_API_URL": self.kit.url}
         guardar_ajustes(self.pasta, dict.fromkeys(AJUSTES, ""))
@@ -130,6 +168,14 @@ class Vigiando(ComKit):
         self.assertNotIn("ana", self.avisos[0])
         guarda.marcar_enviada(Inscricao("ana@example.com", "skills", "x"))
         self.assertEqual(self.rodada(), {})
+
+    def test_avisa_se_so_o_publico_nao_abre_e_falha_se_o_aviso_nao_chega(self):
+        with mock.patch.object(vigia, "responde", lambda url: "local" in url):
+            achados = vigia.problemas(Guarda(self.pasta), "http://local", datetime.now(UTC), "https://a.test/skills")
+            self.assertIn("não abre em https://a.test/skills", achados["fora"])
+        with mock.patch.object(vigia, "responde", return_value=False), self.assertRaises(SystemExit):
+            vigia.rodada(self.pasta, "http://x.test", lambda _: False)
+        self.assertEqual((self.pasta / vigia.ARQUIVO).read_text(), "{}")
 
     def test_email_novo_nao_vira_aviso_e_pagina_fora_vira(self):
         Guarda(self.pasta).registrar(Inscricao("bia@example.com", "skills", "x"))

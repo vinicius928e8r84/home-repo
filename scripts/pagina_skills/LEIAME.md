@@ -46,7 +46,11 @@ python -m scripts.pagina_skills.publicar preparar --dados <pasta> --foto <arquiv
 
 Se o domínio já tem um site neste nginx, `ligar` só acrescenta uma linha `include` nele. Se não tem, cria o site e pede o certificado. Se o nginx recusar, os arquivos voltam ao que eram. O domínio precisa apontar para o servidor pela Cloudflare: é dela que vem o IP do visitante para o limite.
 
-A cada 5 minutos, `vigia.py` avisa o chief se um email espera há mais de 15 minutos, se entraram mais de 300 emails em uma hora ou se a página não responde. O aviso não traz email nenhum.
+Rode sempre do clone principal, onde o chief trabalha. O comando recusa um worktree, que some na limpeza, e outro clone, de onde o vigia não acha o chief.
+
+Aponte o DNS para o servidor só na hora de `ligar`, e tire o registro depois de `desligar`: sem a página, o nginx responde por esse domínio com o primeiro site dele. O `www` não é atendido; se criar, redirecione na Cloudflare.
+
+A cada 5 minutos, `vigia.py` avisa o chief se um email espera há mais de 15 minutos, se entraram mais de 300 emails em uma hora ou se a página não responde, no servidor ou no endereço público. O aviso não traz email nenhum.
 
 ## Depois do clique no email
 

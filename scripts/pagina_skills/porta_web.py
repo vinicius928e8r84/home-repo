@@ -64,10 +64,10 @@ class PortaWeb:
     def ligada(self) -> bool:
         if self.emprestado:
             return self.linha in self.emprestado.read_text(encoding="utf-8")
-        return self.proprio.exists()
+        return self.proprio.exists() and self.linha in self.proprio.read_text(encoding="utf-8")
 
     def tem_certificado(self) -> bool:
-        return self.rodar("test", "-e", str(self.certificado / "fullchain.pem"))
+        return self.rodar("openssl", "x509", "-checkend", "86400", "-noout", "-in", str(self.certificado / "fullchain.pem"))
 
     def ligar(self) -> None:
         rota = montar_rota(self.porta, self.buscar_redes())
@@ -77,7 +77,11 @@ class PortaWeb:
         if not self.tem_certificado():
             self._trocar({self.proprio: self.montar_site(tls=False)})
             self._pedir_certificado()
-        self._trocar({self.trecho: rota, self.proprio: self.montar_site(tls=True)})
+        try:
+            self._trocar({self.trecho: rota, self.proprio: self.montar_site(tls=True)})
+        except NginxRecusouError:
+            self._tirar_site_pela_metade()
+            raise
 
     def desligar(self) -> None:
         if self.emprestado:
@@ -111,6 +115,11 @@ class PortaWeb:
         for marca, valor in trocas.items():
             molde = molde.replace(marca, valor)
         return molde
+
+    def _tirar_site_pela_metade(self) -> None:
+        if not self.ligada:
+            self._gravar(self.proprio, None)
+            self.rodar("systemctl", "reload", "nginx")
 
     def _pedir_certificado(self) -> None:
         self.rodar("mkdir", "-p", str(self.raiz))

@@ -16,7 +16,7 @@ from .kit import API
 from .kit_conta import ChaveRecusadaError, KitForaError
 from .ligacao import AJUSTES, procurar_formulario
 from .porta_web import NginxRecusouError, PortaWeb
-from .vigia import responde
+from .vigia import pagina_publica, responde
 
 RAIZ = Path(__file__).resolve().parents[2]
 UNIDADES = Path.home() / ".config" / "systemd" / "user"
@@ -75,15 +75,25 @@ def pendencias(pasta: Path, foto: Path, ambiente: Mapping[str, str]) -> list[str
     return faltas
 
 
+def conferir_raiz(raiz: Path) -> None:
+    if not (raiz / ".git").is_dir() or not (raiz / "state" / "crew").is_dir():
+        raise SystemExit("Rode do clone principal: worktree some na limpeza, e de outro clone o vigia não acha o chief")
+
+
 def ligar_servico(porta: int, dados: Path, foto: Path) -> bool:
+    conferir_raiz(RAIZ)
     UNIDADES.mkdir(parents=True, exist_ok=True)
     for nome, texto in montar_unidades(porta, dados, foto).items():
         (UNIDADES / nome).write_text(texto, encoding="utf-8")
     systemctl("daemon-reload")
     systemctl("enable", SERVICO, RELOGIO)
     systemctl("restart", SERVICO, RELOGIO)
+    return esperar(f"http://127.0.0.1:{porta}/skills")
+
+
+def esperar(url: str) -> bool:
     for _ in range(ESPERA_DO_SERVICO):
-        if responde(f"http://127.0.0.1:{porta}/skills"):
+        if responde(url):
             return True
         time.sleep(0.5)
     return False
@@ -109,6 +119,15 @@ def ligar(porta_web: PortaWeb, dados: Path, foto: Path) -> None:
         porta_web.ligar()
     except NginxRecusouError as erro:
         raise SystemExit(f"Não liguei: {erro}") from None
+    if not esperar(f"https://{porta_web.dominio}/skills"):
+        raise SystemExit("Liguei, mas a página não abre por fora. Confira o DNS e o modo SSL na Cloudflare, ou desligue.")
+
+
+def situacao(dados: Path) -> str:
+    publica = pagina_publica(dados)
+    if not publica:
+        return "fora do ar"
+    return "no ar" if responde(publica) else "ligada, mas não abre por fora:"
 
 
 def abrir_porta(dados: Path, porta: int, endereco: str | None) -> PortaWeb:
@@ -143,7 +162,7 @@ def main():
         if porta_web.ligada:
             raise SystemExit("A página está no ar. Desligue antes de parar o servidor.")
         parar()
-    print("no ar" if porta_web.ligada else "fora do ar", ler_ajustes(dados)["PAGINA_ENDERECO"])
+    print(situacao(dados), ler_ajustes(dados)["PAGINA_ENDERECO"])
     print("para mandar ao Kit:", len(Guarda(dados).na_espera()))
     print("\n".join(pendencias(dados, foto, os.environ)) or "nada falta para ligar")
 
