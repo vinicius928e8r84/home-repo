@@ -7,100 +7,172 @@
 <title>Postar no X</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:7px;padding:10px;max-width:520px;margin:0 auto;font-family:-apple-system,system-ui,sans-serif;background:#fff;color:#111}
-#aviso{background:#fff3c4;border-radius:8px;padding:6px 10px;font-size:14px;font-weight:600;text-align:center}
-#texto{border:1px solid #ddd;border-radius:10px;padding:8px 10px;font-size:15px;line-height:1.28;overflow:auto;flex:0 1 auto;min-height:0}
-#texto p+p{margin-top:6px}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:7px;padding:10px;max-width:560px;margin:0 auto;font-family:-apple-system,system-ui,sans-serif;background:#fff;color:#111}
+h1{font-size:19px;line-height:1.2;flex:0 0 auto}
+#aviso{background:#fff3c4;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600;text-align:center;flex:0 0 auto}
+#texto{border:1px solid #ddd;border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.28;overflow:auto;flex:0 1 auto;min-height:44px;white-space:pre-wrap}
 #moldura{flex:1 1 0;min-height:90px;display:flex;justify-content:center}
 #moldura img{max-width:100%;max-height:100%;object-fit:contain;border:1px solid #ddd;border-radius:10px}
-button,a.botao{font:inherit;font-weight:600;border-radius:12px;border:1px solid #111;background:#fff;color:#111;padding:0 8px;min-height:44px;font-size:15px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
-#abrir{background:#111;color:#fff;font-size:20px;min-height:56px}
+#agora{background:#e8f2ff;border:2px solid #1d6fdc;border-radius:10px;padding:8px 10px;font-size:16px;font-weight:700;text-align:center;flex:0 0 auto}
+#link{font:inherit;font-size:16px;width:100%;min-height:44px;border:2px solid #111;border-radius:12px;padding:0 10px;flex:0 0 auto}
+.como{font-size:13px;line-height:1.3;flex:0 0 auto}
+button,a.botao{font:inherit;font-weight:600;border-radius:12px;border:1px solid #111;background:#fff;color:#111;padding:4px 8px;min-height:44px;font-size:15px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer}
+.grande{background:#111!important;color:#fff!important;font-size:19px!important;min-height:58px!important}
+a.botao:not([href]){opacity:.35;cursor:default}
 .linha{display:flex;gap:7px;flex:0 0 auto}
 .linha>*{flex:1 1 0}
-#postei{border-color:#0a7d4f;color:#0a7d4f}
-#estado{font-size:13px;text-align:center;min-height:17px;flex:0 0 auto}
-body.fio{height:auto;min-height:100dvh}
-body.fio #moldura{flex:0 0 auto}
-body.fio #moldura img{max-height:38vh}
-.passo{font-size:17px;font-weight:700}
-#resposta{display:flex;flex-direction:column;gap:7px;border-top:3px solid #111;padding-top:9px}
-#ver2{display:flex;justify-content:center}
-#texto2{border:1px solid #ddd;border-radius:10px;padding:8px 10px;font-size:15px;line-height:1.28;white-space:pre-wrap}
-#imagem2{max-width:100%;max-height:38vh;align-self:center;border:1px solid #ddd;border-radius:10px}
-.como{font-size:14px}
+.leve{border-color:#ccc;font-weight:500;font-size:14px}
+#estado{font-size:13px;text-align:center;flex:0 0 auto}
+#fim{flex:1 1 0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div id="aviso" hidden></div>
-<div id="passo1" class="passo" hidden>Passo 1: poste este</div>
+<h1 id="titulo">Carregando…</h1>
 <div id="texto"></div>
-<div id="moldura"><a href="imagem.png" target="_blank"><img id="imagem" alt="imagem do post"></a></div>
-<button id="abrir" disabled>Abrir no X</button>
+<div id="moldura" hidden><a id="ampliar" target="_blank"><img id="imagem" alt="imagem do post"></a></div>
+<div id="fim" hidden>Confira no X: o seu post com a imagem e, embaixo dele, a sua resposta</div>
+<div id="como" class="como" hidden></div>
+<input id="link" type="url" autocomplete="off" placeholder="Cole aqui o link do post 1 (Ctrl V)" hidden>
+<div id="agora" hidden></div>
+<a id="ir1" class="botao grande" target="_blank" rel="noopener" hidden></a>
+<a id="ir2" class="botao grande" target="_blank" rel="noopener" hidden></a>
+<button id="seguir" class="grande" hidden></button>
+<button id="postei" class="grande" hidden>Já postei</button>
 <div class="linha">
-<button id="guardar" disabled>1 Salvar imagem</button>
-<a id="so_texto" class="botao" target="_blank" rel="noopener">2 Só o texto no X</a>
+<button id="voltar" class="leve" hidden>Voltar</button>
+<a id="de_novo" class="botao leve" target="_blank" rel="noopener" hidden>Abrir de novo</a>
+<button id="sem_link" class="leve" hidden>Não tenho o link</button>
+<a id="salvar" class="botao leve" hidden>Salvar imagem</a>
+<button id="copiar_texto" class="leve" hidden>Copiar o texto</button>
+<button id="copiar_imagem" class="leve" hidden>Copiar a imagem</button>
 </div>
-<div id="resposta" hidden>
-<div class="passo">Passo 2: agora responda ao seu próprio post</div>
-<div class="como">No X, abra o post que você acabou de publicar, toque no balão de responder, cole o texto e anexe a imagem</div>
-<div id="texto2"></div>
-<a href="imagem2.png" target="_blank" id="ver2"><img id="imagem2" alt="imagem da resposta"></a>
-<div class="linha">
-<button id="copiar2">Copiar a resposta</button>
-<button id="guardar2">Salvar imagem 2</button>
-</div>
-</div>
-<button id="postei" disabled>Já postei</button>
-<div id="estado"></div>
+<div id="estado" role="status"></div>
 <script>
 const $ = id => document.getElementById(id)
 const dizer = frase => { $('estado').textContent = frase }
 const toque = matchMedia('(pointer: coarse)').matches
-let post, imagem, arquivo, imagem2, arquivo2
+const colar = toque ? 'segure o dedo na caixa de texto, toque em Colar' : 'aperte Ctrl V para colar a imagem'
+const intencao = 'https://x.com/intent/tweet?'
+let post, passo, chave, semCopia = false, partes = []
 
-async function carregar() {
-  post = await (await fetch('post.json', {cache: 'no-store'})).json()
-  if (post.segurado) return segurar()
-  $('moldura').hidden = $('guardar').hidden = post.sem_imagem
-  if (!post.sem_imagem) {
-    imagem = await (await fetch('imagem.png?v=' + post.versao)).blob()
-    arquivo = new File([imagem], 'post-x.png', {type: 'image/png'})
-    $('imagem').src = 'imagem.png?v=' + post.versao
-  }
-  $('texto').replaceChildren(...post.texto.trim().split('\n\n').map(bloco => {
-    const p = document.createElement('p'); p.textContent = bloco; return p
-  }))
-  await segundo()
-  document.body.dataset.barraVersao = (post.revisao || 'post') + '@' + post.versao
-  $('aviso').hidden = !post.aviso
-  $('aviso').textContent = post.aviso || ''
-  $('so_texto').href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(post.texto.trim())
-  if (!toque) { $('guardar').textContent = 'Copiar imagem'; $('so_texto').hidden = true }
-  if (post.sem_imagem) $('so_texto').textContent = 'Só o texto no X'
-  $('abrir').disabled = $('guardar').disabled = false
-  $('postei').disabled = post.postado
-  if (post.postado) dizer('Este post já está anotado como publicado')
+async function baixar(nome) {
+  const resposta = await fetch(nome + '?v=' + post.versao)
+  if (!resposta.ok) throw new Error(nome)
+  return {nome: nome + '?v=' + post.versao, blob: await resposta.blob()}
 }
 
-async function segundo() {
-  const r = post.resposta
-  $('resposta').hidden = $('passo1').hidden = !r
-  document.body.classList.toggle('fio', Boolean(r))
-  if (!r) return
-  $('texto2').textContent = r.texto.trim()
-  $('ver2').hidden = $('guardar2').hidden = r.sem_imagem
-  if (r.sem_imagem) return
-  imagem2 = await (await fetch('imagem2.png?v=' + post.versao)).blob()
-  arquivo2 = new File([imagem2], 'resposta-x.png', {type: 'image/png'})
-  $('imagem2').src = 'imagem2.png?v=' + post.versao
-  if (!toque) $('guardar2').textContent = 'Copiar imagem 2'
+async function carregar() {
+  const novo = await (await fetch('post.json', {cache: 'no-store'})).json()
+  if (novo.segurado) return segurar()
+  if (document.querySelector('#segurado')) return location.reload()
+  post = novo
+  const dois = post.resposta
+  partes = [{texto: post.texto.trim(), imagem: post.sem_imagem ? null : await baixar('imagem.png')}]
+  if (dois) partes.push({texto: dois.texto.trim(), imagem: dois.sem_imagem ? null : await baixar('imagem2.png')})
+  chave = 'passo:' + post.versao
+  passo = lido()
+  document.body.dataset.barraVersao = (post.revisao || 'post') + '@' + post.versao
+  desenhar()
+}
+
+function lido() {
+  try {
+    return {n: 1, link: '', ...JSON.parse(localStorage.getItem(chave))}
+  } catch {
+    return {n: 1, link: ''}
+  }
+}
+
+function mudar(novidade) {
+  Object.assign(passo, novidade)
+  localStorage.setItem(chave, JSON.stringify(passo))
+  dizer('')
+  desenhar()
+}
+
+const idDoLink = () => (/^\s*https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/fromvinicius\/status\/(\d{5,25})/i.exec(passo.link) || [])[1]
+
+function endereco(n) {
+  const parametros = {text: partes[n - 1].texto}
+  if (n === 2 && idDoLink()) parametros.in_reply_to = idDoLink()
+  return intencao + new URLSearchParams(parametros).toString().replace(/\+/g, '%20')
+}
+
+function mostrar(ids) {
+  const sempre = ['titulo', 'estado']
+  for (const e of document.body.querySelectorAll('h1,#texto,#moldura,#fim,#como,#link,#agora,.botao,button')) {
+    if (!e.closest('#barra-do-dono')) e.hidden = !sempre.includes(e.id) && !ids.includes(e.id)
+  }
+}
+
+function desenhar() {
+  $('aviso').hidden = !post.aviso || passo.n !== 1 || passo.abriu1
+  $('aviso').textContent = post.aviso || ''
+  if (post.postado) {
+    $('titulo').textContent = 'Pronto, já está anotado como publicado'
+    return mostrar(['fim'])
+  }
+  if (passo.n > partes.length) return pronto()
+  const n = passo.n, parte = partes[n - 1], abriu = passo['abriu' + n], ids = ['texto']
+  $('titulo').textContent = partes.length < 2 ? 'O seu post' : n === 1 ? 'Passo 1 de 2: o post' : 'Passo 2 de 2: a resposta'
+  $('texto').textContent = parte.texto
+  if (parte.imagem) {
+    ids.push('moldura')
+    $('imagem').src = $('ampliar').href = parte.imagem.nome
+    $('salvar').href = parte.imagem.nome
+    $('salvar').download = n === 1 ? 'post-x.png' : 'resposta-x.png'
+  }
+  const ir = $('ir' + n)
+  ir.textContent = parte.imagem ? (n === 1 ? 'Copiar imagem e abrir o X' : 'Copiar imagem e abrir a resposta') : (n === 1 ? 'Abrir o X' : 'Abrir a resposta')
+  ir.classList.toggle('grande', !abriu)
+  if (n === 2 && !idDoLink() && !passo.semLink) ir.removeAttribute('href')
+  else ir.href = endereco(n)
+  if (n === 2) ids.push('voltar')
+  if (n === 2 && !abriu) pedirLink(ids)
+  if (!abriu) ids.push('ir' + n)
+  else depoisDeAbrir(ids, n, parte)
+  if (n === 2 && passo.semLink) semLink(ids, parte, abriu)
+  if (semCopia && parte.imagem) ids.push('salvar')
+  mostrar(ids)
+}
+
+function pedirLink(ids) {
+  if (passo.semLink) return
+  ids.push('como', 'link', 'sem_link')
+  $('como').textContent = 'No X, no post que você acabou de publicar: botão de compartilhar, depois Copiar link'
+  if ($('link').value !== passo.link) $('link').value = passo.link
+}
+
+function semLink(ids, parte, abriu) {
+  ids.splice(0, ids.length, 'texto', 'voltar', 'como', 'copiar_texto', ...(parte.imagem ? ['moldura', 'copiar_imagem'] : []), 'seguir')
+  $('como').textContent = 'No X, toque no balão embaixo do seu post. Copie o texto e cole, depois copie a imagem e cole'
+  $('seguir').textContent = 'Respondi, terminar'
+  if (abriu) ids.push('como')
+}
+
+function depoisDeAbrir(ids, n, parte) {
+  ids.push('agora', 'seguir', 'voltar', 'de_novo')
+  const enviar = n === 1 ? 'publique' : 'toque em Responder'
+  const anexar = semCopia ? 'anexe a imagem salva' : colar
+  $('agora').textContent = parte.imagem ? `No X: ${anexar} e ${enviar}` : `No X: ${enviar}`
+  $('seguir').textContent = n === partes.length ? (n === 1 ? 'Publiquei, terminar' : 'Respondi, terminar') : 'Publiquei, ir para a resposta'
+  $('de_novo').dataset.n = n
+  $('de_novo').href = endereco(n)
+}
+
+function pronto() {
+  $('titulo').textContent = 'Pronto'
+  $('fim').textContent = partes.length < 2 ? 'Confira no X: o seu post está lá' : 'Confira no X: o seu post com a imagem e, embaixo dele, a sua resposta'
+  mostrar(['fim', 'postei', 'voltar'])
 }
 
 function segurar() {
-  if (document.querySelector('h1')) return
+  if ($('segurado')) return
   const titulo = document.createElement('h1'), ir = document.createElement('a')
   titulo.textContent = 'Ainda em revisão'
+  titulo.id = 'segurado'
   ir.href = 'revisar/#hoje'
   ir.className = 'botao'
   ir.textContent = 'Abrir a revisão'
@@ -108,41 +180,55 @@ function segurar() {
   document.body.prepend(titulo, ir)
 }
 
-addEventListener('visibilitychange', () => { if (!document.hidden) carregar().then(() => { if (!post.segurado && document.querySelector('h1')) location.reload() }).catch(() => {}) })
-
-const compartilha = () => toque && arquivo && navigator.canShare && navigator.canShare({files: [arquivo]})
-
-function compartilhar(dados) {
-  navigator.share(dados).catch(erro => { if (erro.name !== 'AbortError') dizer('Não abriu. Use os botões 1 e 2') })
+function copiarImagem(blob) {
+  if (!navigator.clipboard || !window.ClipboardItem) return Promise.reject(new Error('sem área de transferência'))
+  return navigator.clipboard.write([new ClipboardItem({'image/png': blob})])
 }
 
-$('abrir').onclick = () => {
-  if (!compartilha()) return void window.open($('so_texto').href, '_blank', 'noopener')
-  if (navigator.clipboard) navigator.clipboard.writeText(post.texto.trim()).catch(() => {})
-  compartilhar({files: [arquivo], text: post.texto.trim()})
-  dizer('Escolha o X. Se o texto não aparecer, cole: ele foi copiado')
+function naoCopiou() {
+  semCopia = true
+  desenhar()
+  dizer('Não copiou a imagem. Salve a imagem, depois abra o X e anexe lá')
+  if (!passo['abriu' + passo.n]) $('ir' + passo.n).textContent = 'Abrir o X sem copiar'
 }
 
-$('copiar2').onclick = () => {
-  navigator.clipboard.writeText(post.resposta.texto.trim())
-    .then(() => dizer('Resposta copiada'))
-    .catch(() => dizer('Não copiou. Segure o dedo no texto e copie'))
+function abrir(evento, n, depois) {
+  const parte = partes[n - 1], destino = evento.currentTarget.getAttribute('href')
+  if (!destino) return
+  if (semCopia) return void (depois && setTimeout(() => mudar({['abriu' + n]: true}), 400))
+  const copia = parte.imagem ? copiarImagem(parte.imagem.blob) : Promise.resolve()
+  const feito = () => depois && mudar({['abriu' + n]: true})
+  if (toque) return void copia.then(() => setTimeout(feito, 400), () => { feito(); naoCopiou() })
+  evento.preventDefault()
+  copia.then(() => { window.open(destino, '_blank', 'noopener'); feito() }, naoCopiou)
 }
 
-$('guardar').onclick = () => salvarImagem(arquivo, imagem)
-$('guardar2').onclick = () => salvarImagem(arquivo2, imagem2)
-
-function salvarImagem(arquivo, imagem) {
-  if (toque && navigator.canShare && navigator.canShare({files: [arquivo]})) return compartilhar({files: [arquivo]})
-  if (toque) return void dizer('Segure o dedo na imagem e toque em salvar')
-  navigator.clipboard.write([new ClipboardItem({'image/png': imagem})])
-    .then(() => dizer('Imagem copiada. Cole no post com Ctrl V'))
-    .catch(() => dizer('Não copiou. Clique na imagem e salve'))
+$('ir1').onclick = evento => abrir(evento, 1, true)
+$('ir2').onclick = evento => abrir(evento, 2, true)
+$('de_novo').onclick = evento => abrir(evento, Number(evento.currentTarget.dataset.n), false)
+$('seguir').onclick = () => mudar({n: passo.n + 1})
+$('voltar').onclick = () => {
+  if (passo.n > partes.length) return mudar({n: partes.length})
+  const n = passo.n
+  if (passo['abriu' + n] || (n === 2 && passo.semLink)) return mudar({['abriu' + n]: false, semLink: false})
+  mudar({n: n - 1})
 }
+$('sem_link').onclick = () => mudar({semLink: true})
+$('link').oninput = () => {
+  mudar({link: $('link').value})
+  if (passo.link.trim() && !idDoLink()) dizer('Esse não é o link de um post seu')
+}
+
+$('copiar_texto').onclick = () => {
+  navigator.clipboard.writeText(partes[1].texto)
+    .then(() => dizer('Texto copiado'))
+    .catch(() => dizer('Não copiou. Selecione o texto e copie'))
+}
+$('copiar_imagem').onclick = () => copiarImagem(partes[1].imagem.blob).then(() => dizer('Imagem copiada'), naoCopiou)
 
 $('postei').onclick = async () => {
   const resposta = post.resposta ? ' E a sua resposta embaixo dele?' : ''
-  if (!confirm('Já aparece no X o post que começa com "' + post.texto.trim().split('\n')[0] + '"?' + resposta)) return
+  if (!confirm('Já aparece no X o post que começa com "' + partes[0].texto.split('\n')[0] + '"?' + resposta)) return
   $('postei').disabled = true
   dizer('Anotando…')
   try {
@@ -156,7 +242,9 @@ $('postei').onclick = async () => {
   $('postei').disabled = false
 }
 
-carregar().catch(() => dizer('Não consegui carregar o post'))
+const falhou = () => dizer('Não consegui carregar o post. Recarregue a página')
+addEventListener('visibilitychange', () => { if (!document.hidden) carregar().catch(falhou) })
+carregar().catch(falhou)
 </script>
 </body>
 </html>

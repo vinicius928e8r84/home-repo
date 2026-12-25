@@ -58,7 +58,7 @@ class NaMao(unittest.TestCase):
         dados = self.post()
         self.assertEqual((dados["texto"], dados["aviso"], dados["postado"]), (TEXTO, "esperando sua escolha", False))
         self.assertEqual(self.pedir("/imagem.png")[1], b"\x89PNG um")
-        self.assertIn(b"Abrir no X", self.pedir("/")[1])
+        self.assertIn(b"Copiar imagem e abrir o X", self.pedir("/")[1])
         self.assertEqual(self.pedir("/../na-mao.json")[0], 404)
 
     def test_ja_postei_anota_uma_vez_e_avisa(self):
