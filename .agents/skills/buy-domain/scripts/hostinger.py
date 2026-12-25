@@ -163,7 +163,9 @@ def enviar_compra(dominio, preco):
         nada_foi_comprado(dominio, "Hostinger refused the purchase (HTTP %s)" % estado)
     if estado != 200 or not isinstance(pedido, dict):
         parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
-    print("ordered %s (status %s)" % (dominio, pedido.get("status")))
+    if pedido.get("status") != "completed":
+        parar(7, "order status is %s, not completed: the domain is not bought yet; NEVER repeat; check the order in hPanel, then run: hostinger.py status %s" % (pedido.get("status"), dominio))
+    print("ordered %s (status completed)" % dominio)
     return pedido
 
 
