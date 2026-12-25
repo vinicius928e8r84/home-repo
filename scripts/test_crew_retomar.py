@@ -185,5 +185,77 @@ class ConversaQuebrada(Base):
         self.assertEqual(resultado["copia"], "sem confirmação")
 
 
+class ModeloVetado(Base):
+    AGORA = "claude-bridge/claude-opus-5-6"
+
+    def antigo(self, **campos):
+        dados = dict(type="implement", model="claude-bridge/claude-sonnet-5-5", thinking="high")
+        return self.parado(**dict(dados, **campos))
+
+    def comando(self, resultado):
+        return self.herdr.launched[resultado["pane"]]
+
+    def test_volta_no_modelo_da_rota_e_diz_a_troca(self):
+        self.antigo()
+        resultado = self.retomar()
+        self.assertIn("--session-id t-job ", self.comando(resultado))
+        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
+        self.assertEqual(resultado["troca"], dict(antes="claude-bridge/claude-sonnet-5-5:high", agora=self.AGORA + ":medium"))
+        meta = self.crew.read_meta("t-job")
+        self.assertEqual((meta["model"], meta["thinking"]), (self.AGORA, "medium"))
+        self.assertIn("claude-sonnet-5-5:high", self.mensagens[0][1])
+        self.assertIn("claude-opus-5-6:medium", self.mensagens[0][1])
+
+    def test_o_chief_fica_sabendo_uma_vez(self):
+        self.antigo()
+        self.retomar()
+        self.retomar()
+        avisos = [e for e in self.events() if e["kind"] == "modelo_trocado"]
+        self.assertEqual(len(avisos), 1)
+        vigia = self.crew.module("crew_vigia")
+        self.assertEqual(vigia.motivo(avisos[0], set(), {}), "modelo trocado")
+        self.assertIn("claude-opus-5-6:medium", vigia.texto(avisos[0]))
+
+    def test_a_retomada_seguinte_nao_volta_ao_modelo_antigo(self):
+        self.antigo()
+        self.retomar()
+        self.gravar_estado(DISCO)
+        resultado = self.retomar()
+        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
+        self.assertNotIn("troca", resultado)
+
+    def test_o_aviso_nao_se_perde_quando_a_reabertura_falha(self):
+        self.antigo()
+        self.herdr.handlers[("pane", "run")] = lambda step, *args: {}
+        with self.assertRaises(self.crew.Fail):
+            self.retomar()
+        self.assertEqual([e["agora"] for e in self.events() if e["kind"] == "modelo_trocado"], [self.AGORA + ":medium"])
+
+    def test_usa_a_rota_do_tipo_e_a_padrao_quando_o_tipo_nao_tem_rota(self):
+        for tipo, nivel in (("research", "low"), ("fix", "medium"), (None, "medium")):
+            with self.subTest(tipo=tipo):
+                self.antigo(type=tipo)
+                self.assertIn("--model %s:%s" % (self.AGORA, nivel), self.comando(self.retomar()))
+
+    def test_a_copia_da_conversa_quebrada_tambem_troca(self):
+        self.antigo(desfecho=BRIDGE)
+        self.conversa_do_worker()
+        self.responder = lambda conversa: resposta("stop")
+        resultado = self.retomar()
+        self.assertIn("--session-id t-job-2 ", self.comando(resultado))
+        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
+
+    def test_sem_rota_que_sirva_nao_fecha_o_painel(self):
+        self.antigo()
+        real = self.crew.load
+        velha = dict(model="claude-bridge/claude-sonnet-5-5", thinking="high")
+        self.crew.load = lambda nome: dict(default="implement", routes=dict(implement=velha)) if nome == "model_routing.json" else real(nome)
+        self.addCleanup(setattr, self.crew, "load", real)
+        with self.assertRaises(self.crew.Fail):
+            self.retomar()
+        self.assertTrue(self.herdr.panes["w4:p1"]["alive"])
+        self.assertNotIn("closing", self.crew.read_meta("t-job"))
+
+
 if __name__ == "__main__":
     unittest.main()

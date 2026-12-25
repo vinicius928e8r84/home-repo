@@ -143,8 +143,27 @@ def fechar_painel(meta):
         return
 
 
-def aviso_de_volta(causa):
-    return "[chief] Retomada: você foi reaberto na mesma conversa. Causa da parada: %s. Continue de onde parou; o brief já está na conversa." % (causa or SEM_CAUSA)
+def modelo_de(meta):
+    return "%s:%s" % (meta["model"], meta["thinking"])
+
+
+def modelo_da_volta(meta):
+    return modelo_de(meta) if meta.get("trocou_de") else None
+
+
+def trocar_vetado(meta):
+    if not crew.MODELO_VETADO.search(meta.get("model") or ""):
+        return {}
+    antes = modelo_de(meta)
+    rotas = crew.load("model_routing.json").get("routes", {})
+    meta["model"], meta["thinking"] = crew.route_for(meta.get("type") if meta.get("type") in rotas else None, None)
+    meta["trocou_de"] = antes
+    return dict(troca=dict(antes=antes, agora=modelo_de(meta)))
+
+
+def aviso_de_volta(causa, troca=None):
+    trocou = " Modelo trocado de %(antes)s para %(agora)s, por ordem do dono." % troca if troca else ""
+    return "[chief] Retomada: você foi reaberto na mesma conversa. Causa da parada: %s.%s Continue de onde parou; o brief já está na conversa." % (causa or SEM_CAUSA, trocou)
 
 
 def aviso_de_recomeco(meta):
@@ -158,18 +177,18 @@ def entregar(meta, texto, a):
 
 def recomecar(meta, a):
     meta["conversa"] = proxima_conversa(meta)
-    subir(meta, comando_do_pi(meta["conversa"], "%s:%s" % (meta["model"], meta["thinking"])), a.start_timeout)
+    subir(meta, comando_do_pi(meta["conversa"], modelo_de(meta)), a.start_timeout)
     entregar(meta, aviso_de_recomeco(meta), a)
     return dict(conversa=meta["conversa"], copia="caiu no recomeço")
 
 
-def pela_copia(meta, causa, a):
+def pela_copia(meta, causa, a, troca):
     copia = copiar_conversa(meta)
     if copia:
         meta["conversa"], caminho = copia
         ja = len(respostas(caminho))
-        subir(meta, comando_do_pi(meta["conversa"]), a.start_timeout)
-        entregar(meta, aviso_de_volta(causa), a)
+        subir(meta, comando_do_pi(meta["conversa"], modelo_da_volta(meta)), a.start_timeout)
+        entregar(meta, aviso_de_volta(causa, troca), a)
         veredito = veredito_da_copia(caminho, ja)
         if veredito != "quebrou":
             return dict(conversa=meta["conversa"], copia=veredito)
@@ -177,12 +196,12 @@ def pela_copia(meta, causa, a):
     return recomecar(meta, a)
 
 
-def refazer(meta, causa, a):
+def refazer(meta, causa, a, troca):
     fechar_painel(meta)
     if causa == CAUSA_DO_BRIDGE:
-        return pela_copia(meta, causa, a)
-    subir(meta, comando_do_pi(conversa_de(meta)), a.start_timeout)
-    entregar(meta, aviso_de_volta(causa), a)
+        return pela_copia(meta, causa, a, troca)
+    subir(meta, comando_do_pi(conversa_de(meta), modelo_da_volta(meta)), a.start_timeout)
+    entregar(meta, aviso_de_volta(causa, troca), a)
     return dict(conversa=conversa_de(meta), copia=None)
 
 
@@ -197,15 +216,18 @@ def retomar(a):
     meta = crew.read_meta(a.name)
     recusar(meta)
     causa = crew.module("crew_causa").da_parada(crew.file_state(meta["state_file"]))
+    trocado = trocar_vetado(meta)
     meta["closing"] = crew.now()
     crew.write_meta(meta)
+    if trocado:
+        crew.emit("modelo_trocado", meta["name"], **trocado["troca"])
     try:
-        feito = refazer(meta, causa, a)
+        feito = refazer(meta, causa, a, trocado.get("troca"))
     finally:
         meta.pop("closing", None)
         crew.write_meta(meta)
     crew.emit("resumed", meta["name"], causa=causa, **feito)
-    return dict(ok=True, worker=meta["name"], pane=meta["pane"], causa=causa, **feito)
+    return dict(ok=True, worker=meta["name"], pane=meta["pane"], causa=causa, **feito, **trocado)
 
 
 def registrar(sub):

@@ -69,11 +69,16 @@ class Prova:
             destino = os.path.join(self.casa, ".pi", "extensions", extensao)
             os.makedirs(os.path.dirname(destino), exist_ok=True)
             shutil.copy(os.path.join(crew.ROOT, ".pi", "extensions", extensao), destino)
-        os.makedirs(os.path.join(self.casa, "scripts"), exist_ok=True)
-        open(os.path.join(self.casa, "scripts", "crew.py"), "w").close()
+        self.por_o_crew()
         crew.write_text(os.path.join(self.casa, ".pi", "settings.json"), json.dumps(CONFIGURACAO))
         self.base.env["CREW_CHIEF_DIR"] = self.casa
         return detalhe
+
+    def por_o_crew(self):
+        scripts = os.path.join(crew.ROOT, "scripts")
+        os.makedirs(os.path.join(self.casa, "scripts"), exist_ok=True)
+        crew.write_text(os.path.join(self.casa, "scripts", "crew.py"), "import runpy\nimport sys\n\nsys.path.insert(0, %r)\nrunpy.run_path(%r, run_name=\"__main__\")\n" % (
+            scripts, os.path.join(scripts, "crew.py")))
 
     def antigo(self):
         return os.path.join(self.base.pasta, "antigo.jsonl")
