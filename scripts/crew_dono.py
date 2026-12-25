@@ -82,11 +82,14 @@ def ler_de(host):
 
 def arquivos_esperando(decisoes):
     achadas, avisos = [], []
-    for onde, ler in [("o PC", ler_do_pc)] + [(h, lambda h=h: ler_de(h)) for h in hosts()]:
+    salvo = crew.module("crew_busca").lavish_salvo
+    for onde, (texto, aviso) in [("o PC", (ler_do_pc(), None))] + [(h, salvo(h)) for h in hosts()]:
         try:
-            achadas += [p for p in paginas_abertas(ler(), decisoes) if p not in achadas]
-        except (Fail, ValueError, KeyError) as e:
-            avisos.append("não consegui ler as páginas lavish de %s: %s" % (onde, getattr(e, "error", e)))
+            achadas += [p for p in paginas_abertas(texto, decisoes) if p not in achadas]
+        except (ValueError, KeyError) as e:
+            aviso = e
+        if aviso:
+            avisos.append("não consegui ler as páginas lavish de %s: %s" % (onde, aviso))
     return achadas, avisos
 
 
@@ -96,6 +99,7 @@ def paginas(decisoes):
 
 
 def paginas_esperando(decisoes):
+    crew.module("crew_busca").lavish(agora=True)
     achadas, avisos = arquivos_esperando(decisoes)
     return None if avisos else [arquivo.casefold() for arquivo, _ in achadas]
 
