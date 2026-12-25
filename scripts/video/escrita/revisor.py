@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -251,14 +252,15 @@ def rodar(frases, args, lembrada):
         )
     material = Material(args.tipo, da_persona, das_falas, ler_privado("", args.spec, "spec", "")[0] if args.spec else "")
     sys.stdout.write(f"{linha_da_persona}\n{linha_das_falas}\n" + ("" if args.spec else "lado spec: não rodou, falta --spec\n"))
-    feitos = [_um_lado(lado, "\n".join(f.texto for f in frases), args.modelo, material, lambda r: (separar_as_dele(r, frases, lembrada), frases)) for lado in (LADOS if args.spec else LADOS[1:])]
+    texto = "\n".join(f.texto for f in frases)
+    feitos = [_um_lado(lado, args.modelo, partial(revisar, lado, texto, args.modelo, material), lambda r: (separar_as_dele(r, frases, lembrada), frases)) for lado in (LADOS if args.spec else LADOS[1:])]
     return all([*feitos, _conteudo(args, material)])
 
 
-def _um_lado(lado, texto, modelo, material, separar):
+def _um_lado(lado, modelo, pedir, separar):
     sys.stdout.flush()
     try:
-        revisao = revisar(lado, texto, modelo, material)
+        revisao = pedir()
         limpa, frases = separar(revisao)
         sys.stdout.write("\n".join(linhas(lado, limpa, modelo, frases)) + "\n")
         if not revisao.respostas:
@@ -277,4 +279,4 @@ def _conteudo(args, material):
     if not novas:
         sys.stdout.write("lado conteudo: não rodou, nenhuma cena mudou\n")
         return True
-    return _um_lado(conteudo.LADO, conteudo.sem_traducao(texto), args.modelo, material, lambda r: (conteudo.so_das_que_mudaram(r, texto, novas), conteudo.frases(texto)))
+    return _um_lado(conteudo.LADO, args.modelo, partial(revisar, conteudo.LADO, conteudo.sem_traducao(texto), args.modelo, material), lambda r: (conteudo.so_das_que_mudaram(r, texto, novas), conteudo.frases(texto)))
