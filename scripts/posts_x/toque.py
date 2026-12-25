@@ -76,6 +76,8 @@ def _pode(pasta, numero, caminho, visto):
 def _resultado(pasta, numero):
     estado = fila.ler(pasta)
     ficha = marcar.agenda_de(estado, numero)
+    if not ficha:
+        return "Não saiu: o post saiu da agenda enquanto a imagem subia."
     if ficha["estado"] == "publicado":
         return "Saiu."
     if ficha["estado"] in ("duvida", "enviando"):
@@ -89,7 +91,8 @@ def _resultado(pasta, numero):
 
 
 def _sem_relogio(pasta, numero):
-    if marcar.agenda_de(fila.ler(pasta), numero)["estado"] != "marcado" or relogio_ligado():
+    ficha = marcar.agenda_de(fila.ler(pasta), numero)
+    if not ficha or ficha["estado"] != "marcado" or relogio_ligado():
         return ""
     marcar.tirar(pasta, numero)
     return "NÃO SAIU: há um intervalo de 30 minutos entre posts ou outro na frente. Toque de novo mais tarde."

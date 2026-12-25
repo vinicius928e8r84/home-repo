@@ -231,18 +231,21 @@ class Rodada:
             return _parou(post, "rascunho" if mudou else "parado", motivo)
         if anexos and not self.midia and hasattr(caminho, "subir"):
             gasto.cobrar(self.estado, self.agora, len(anexos) * gasto.USD_POR_ANEXO)
-            post["subindo"] = True
+            post["subindo"] = "ligado" if self.ligado(caminho.nome) else "toque"
             self.a_subir = post["id"], caminho, anexos
             return ""
         return self.ja_na_conta(post) or self.mandar(post, caminho, anexos)
 
     def depois_de_subir(self, numero, caminho, anexos, falha):
         post = next((p for p in self.estado["posts"] if p["id"] == numero), {})
-        if not post.pop("subindo", False) or post["estado"] != "aprovado":
+        subindo = post.pop("subindo", "")
+        if not subindo or post["estado"] != "aprovado":
             return ""
         if falha:
             self.anotar(post, "nao_saiu", caminho=caminho.nome)
             return _parou(post, "parado", falha)
+        if post.get("toque") and subindo == "ligado" and not self.ligado(caminho.nome):
+            return _parou(post, "parado", "o caminho foi desligado durante a subida")
         mesmo = caminho_de(self.estado, post) == caminho.nome and self.anexos(post) == anexos
         return self.enviar(post) if mesmo and post in self.prontos() else ""
 
