@@ -36,10 +36,10 @@ def _texto_da_falha(ferramenta, resposta):
     return [Achado(ID, "", f"{ferramenta['nome']} falhou:\n{detalhe}")]
 
 
-def _so_o_que_piorou(ctx, ferramenta, executavel, alvos, resposta):
+def _so_o_que_piorou(ctx, ferramenta, rodada, resposta):
     try:
         atuais = lint_piora.contar(ferramenta, resposta.stdout, ctx.raiz)
-        achados, antigos = lint_piora.novos(ctx, ferramenta, executavel, alvos, atuais)
+        achados, antigos = lint_piora.novos(ctx, ferramenta, rodada, atuais)
     except lint_piora.NaoMedi as erro:
         ctx.avisos.append(f"{ferramenta['nome']}: não medi a main ({erro}); sem isso nenhum aviso antigo pode ser perdoado")
         return _texto_da_falha(ferramenta, resposta)
@@ -50,11 +50,12 @@ def _so_o_que_piorou(ctx, ferramenta, executavel, alvos, resposta):
 
 def _rodar(ctx, ferramenta, executavel, alvos):
     formato = ferramenta.get("formato_json", [])
-    resposta = subprocess.run([executavel, *ferramenta["comando"][1:], *formato, *alvos], cwd=ctx.raiz, capture_output=True, check=False)
+    comando = [executavel, *ferramenta["comando"][1:], *formato]
+    resposta = subprocess.run([*comando, *alvos], cwd=ctx.raiz, capture_output=True, check=False)
     if resposta.returncode == 0:
         return []
     if formato and resposta.returncode == 1:
-        return _so_o_que_piorou(ctx, ferramenta, executavel, alvos, resposta)
+        return _so_o_que_piorou(ctx, ferramenta, (comando, alvos), resposta)
     return _texto_da_falha(ferramenta, resposta)
 
 

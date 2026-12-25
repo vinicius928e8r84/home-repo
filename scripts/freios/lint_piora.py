@@ -2,7 +2,6 @@ import json
 import os
 import subprocess
 import tempfile
-from collections import Counter
 from pathlib import Path
 
 from scripts.freios.git import git, ponto_de_comparacao
@@ -59,7 +58,8 @@ def _extrair(raiz, ponto, destino):
         raise NaoMedi(f"não consegui extrair {ponto[:7]}")
 
 
-def medir_a_base(ctx, ferramenta, executavel, alvos):
+def medir_a_base(ctx, ferramenta, rodada):
+    comando_base, alvos = rodada
     ponto = ponto_de_comparacao(ctx.raiz, ctx.base)
     if ponto is None:
         raise NaoMedi(f"{ctx.base} não existe aqui")
@@ -72,16 +72,15 @@ def medir_a_base(ctx, ferramenta, executavel, alvos):
         if modulos and not os.path.isabs(modulos) and (Path(ctx.raiz) / modulos).exists():
             (Path(pasta) / modulos).parent.mkdir(parents=True, exist_ok=True)
             (Path(pasta) / modulos).symlink_to((Path(ctx.raiz) / modulos).resolve())
-        comando = [executavel, *ferramenta["comando"][1:], *ferramenta["formato_json"], *alvos_da_base]
-        resposta = subprocess.run(comando, cwd=pasta, capture_output=True, check=False)
+        resposta = subprocess.run([*comando_base, *alvos_da_base], cwd=pasta, capture_output=True, check=False)
         if resposta.returncode not in CODIGOS_DE_AVISO:
             raise NaoMedi(f"{ferramenta['nome']} não rodou na main ({ponto[:7]}), código {resposta.returncode}")
         return contar(ferramenta, resposta.stdout, pasta) if resposta.stdout.strip() else {}
 
 
-def novos(ctx, ferramenta, executavel, alvos, atuais):
+def novos(ctx, ferramenta, rodada, atuais):
     ponto = ponto_de_comparacao(ctx.raiz, ctx.base)
-    base = medir_a_base(ctx, ferramenta, executavel, alvos)
+    base = medir_a_base(ctx, ferramenta, rodada)
     renomes = _renomes(ctx.raiz, ponto)
     achados = []
     sobra = 0
