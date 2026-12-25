@@ -28,7 +28,7 @@ class Mundo:
     def montar(self, sessao, situacao):
         dados = sessao["recurso"]
         return {
-            "id": f"video{len(self.videos) + 1}", "snippet": {**dados["snippet"], "channelId": CANAL, "publishedAt": sessao["aberta"]},
+            "id": sessao["id"], "snippet": {**dados["snippet"], "channelId": CANAL, "publishedAt": sessao["aberta"]},
             "status": {"privacyStatus": "public", **dados["status"], "uploadStatus": situacao},
             "contentDetails": {"hasCustomThumbnail": False},
         }
@@ -97,7 +97,7 @@ class Atendente(BaseHTTPRequestHandler):
 
     def rota_videos_post(self, mundo):
         nome = f"s{len(mundo.sessoes) + 1}"
-        mundo.sessoes[nome] = {"recurso": json.loads(self.corpo), "bytes": bytearray(), "video": None, "aberta": datetime.now(UTC).isoformat()}
+        mundo.sessoes[nome] = {"recurso": json.loads(self.corpo), "bytes": bytearray(), "video": None, "id": f"video{len(mundo.sessoes) + 1}", "aberta": datetime.now(UTC).isoformat()}
         self.responder(200, Location=f"http://{self.headers['Host']}/upload/youtube/v3/videos?upload_id={nome}")
 
     def mudar_video(self, mundo):

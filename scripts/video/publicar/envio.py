@@ -104,10 +104,12 @@ def e_este_envio(api, pacote, diario, video):
 
 def recusar_outro(api, pacote, diario, canal):
     achados = com_o_titulo(api, canal, pacote.dados["titulo"])
-    nossos = [video for video in achados if e_este_envio(api, pacote, diario, video)]
+    fixado = diario.dados.get("chegando") or achados
+    nossos = [video for video in achados if video in fixado and e_este_envio(api, pacote, diario, video)]
     for video in [video for video in achados if video not in nossos] + nossos[1:]:
         recusar(video)
-    diario.anotar(chegando=nossos)
+    if nossos:
+        diario.anotar(chegando=nossos)
 
 
 def recurso_do_video(pacote):

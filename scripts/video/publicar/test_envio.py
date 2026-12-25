@@ -188,6 +188,23 @@ class Envio(ComServidor):
                     self.recusa("não envio outro")
                 self.assertEqual(self.mundo.videos, {})
 
+    def test_o_id_visto_nesta_sessao_fica_fixo_e_outro_igual_barra(self):
+        with mock.patch.object(envio, "mandar_pedaco", side_effect=self.cair_no_ultimo(envio.mandar_pedaco)), self.assertRaises(KeyboardInterrupt):
+            self.enviar()
+        montar = self.mundo.montar
+        with mock.patch.object(self.mundo, "montar", lambda *a: {**montar(*a), "id": "gemeo"}):
+            self.recusa("youtu.be/gemeo")
+        self.assertEqual(self.mundo.videos, {})
+        self.assertEqual(self.enviar()[0], "https://youtu.be/video1")
+
+    def cair_no_ultimo(self, original):
+        def mandar(api, diario, arquivo, faixa):
+            if faixa[0] == 2000:
+                raise KeyboardInterrupt
+            return original(api, diario, arquivo, faixa)
+
+        return mandar
+
     def test_terminou_com_outro_id_avisa_que_pode_haver_dois(self):
         self.mundo.criar_video = lambda sessao: sessao.update(video="outro") or "outro"
         self.recusa("podem existir dois")
