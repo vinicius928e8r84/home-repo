@@ -369,7 +369,7 @@ class Sessao(unittest.TestCase):
             self.assertTrue(site.com_sessao(perfil))
 
 
-del Base, ComToque
+del Base
 
 if __name__ == "__main__":
     unittest.main()
