@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import saiu, texto
+from scripts.posts_x import fila, saiu, texto
 
 PAGINA = Path(__file__).with_name("revisar.html")
 MAIOR_IMAGEM = 5 * 1024 * 1024
@@ -145,9 +145,23 @@ def _segurar(pasta, post):
         guarda.trocar(pasta / "na-mao.json", json.dumps(atual | {"segurado": True}, ensure_ascii=False))
 
 
+def _largar_agenda(pasta, numero):
+    estado = fila.ler(pasta)
+    for item in estado["posts"]:
+        if item.get("revisao") == numero and item["estado"] == "aprovado":
+            fila.largar(estado, item)
+            fila.gravar(estado, pasta)
+
+
+def _conferir_vivo(post):
+    if post["estado"] == "recusado":
+        raise Recusa("este post está recusado: toque em Recuperar antes")
+
+
 def _comentar(pasta, post, pedido):
     if _ja_recebido(post["comentarios"], pedido.get("uid")):
         return {}, None
+    _conferir_vivo(post)
     frase = str(pedido.get("comentario", "")).strip()[:2000]
     if not frase:
         raise Recusa("o comentário está vazio")
@@ -192,6 +206,7 @@ def _salvar(pasta, post, pedido):
     repetido = _ja_recebido(post["versoes"], pedido.get("uid"))
     if repetido:
         return {"n": repetido["n"]}, None
+    _conferir_vivo(post)
     base = post["versoes"][-1] if pedido.get("mesmo_assim") is True else _conferir_base(post, pedido)
     frase = str(pedido.get("texto", base["texto"])).replace("\r", "").strip()
     if not frase or len(frase) > 1000:
@@ -226,10 +241,15 @@ def _para_postar(parte):
 
 
 def _aprovar(pasta, post, pedido):
+    _conferir_vivo(post)
+    if _saiu(pasta, post):
+        raise Recusa("este post já saiu")
     versao = _conferir_base(post, pedido)
     for parte in (versao, versao.get("resposta")):
         if parte and texto.tamanho(parte["texto"]) > texto.LIMITE:
             raise Recusa(f"tem {texto.tamanho(parte['texto'])} caracteres e o X só aceita {texto.LIMITE}")
+    if post["estado"] != "aprovado":
+        _largar_agenda(pasta, post["id"])
     post["estado"] = "aprovado"
     na_fila = _ocupada(pasta, post)
     if not na_fila:

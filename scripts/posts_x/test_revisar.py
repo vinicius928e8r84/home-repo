@@ -102,6 +102,9 @@ class Revisar(NaMao):
         self.assertEqual(self.pedir("/imagem.png")[0], 404)
 
     def test_outro_post_nao_toma_o_lugar_do_que_ainda_nao_saiu(self):
+        dados = revisar.ler(self.pasta)
+        dados["posts"][1]["versoes"][0]["texto"] = "Another day"
+        revisar.gravar(self.pasta, dados)
         self.agir("aprovar")
         self.assertEqual(self.agir("aprovar", id="depois"), (200, {"na_fila": True}))
         self.postei(self.post()["versao"])

@@ -73,7 +73,8 @@ def _mudar(acao, pasta, pedido):
         raise revisar.Recusa("este post já saiu ou está saindo")
     repetido = _repetido(pasta, acao, pedido)
     resposta, aviso = revisar.agir(pasta, {"editar": "salvar"}.get(acao, acao), pedido)
-    if not repetido and _desmarcar(pasta, numero):
+    mexeu = not repetido or revisar._achar(revisar.ler(pasta), numero)["estado"] != "aprovado"
+    if mexeu and _desmarcar(pasta, numero):
         aviso = aviso or f"x-posts: o dono mexeu em {numero} e ele SAIU DA AGENDA"
         resposta = resposta | {"tirado_da_agenda": True}
     return resposta, aviso
