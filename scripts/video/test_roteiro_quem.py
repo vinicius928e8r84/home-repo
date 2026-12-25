@@ -10,7 +10,7 @@ LIMPAS = (
     "Then you saw me try the recipe in my real kitchen.",
     "You've probably tried it in your own kitchen by now.",
     "Your agent deletes it, and then it deepens the module.",
-    "So once the agent deletes or deepens them, your codebase gets smaller.",
+    "After your agent removes or widens them, your pantry gets smaller.",
     "You tell your agent to delete it.",
     "Ask your agent to refactor the module and test it.",
     "Even through a good window, you can't taste that from outside.",

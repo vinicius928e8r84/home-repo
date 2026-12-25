@@ -17,7 +17,7 @@ Um exemplo inventado, para a direção e não para copiar:
 
 | Como estava | Na voz dele |
 |---|---|
-| "And the surprising part here is that just one single loaf needs sixteen steps." | "You see this long list? That's one loaf. Sixteen steps for one freaking loaf." |
+| "And what surprised me most was how one plain loaf needs sixteen steps." | "You see this long list? That's one loaf. Sixteen steps for one freaking loaf." |
 
 `voz` roda em todo roteiro contra o perfil de voz (`~/pessoal/voz/perfil.md`, fora do Git) e reprova forma sem contração, termo que o dono trocou por sinônimo, fala sem pausa acima do p90 dele e parte longe do perfil de voz (`scripts/video/voz-perfil.json`, medido das falas dele, sem teto rígido de palavras), construção de texto escrito e erro de gramática. As travas do roteiro estão em [`travas/roteiro.md`](travas/roteiro.md).
 

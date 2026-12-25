@@ -2,7 +2,7 @@
  "cena": 12,
  "tela": "Sample map, “Next: make it testable”.",
  "figura": "mapa",
- "onde": "The map fills the screen.",
+ "onde": "Sample map on screen.",
  "antes": "Sample map with the title only.",
  "entre": "Reset the map.",
  "cobrir": [
@@ -19,7 +19,7 @@
   {
    "id": "c12-k3",
    "ponto": "c12-p3",
-   "texto": "For that you need a seam"
+   "texto": "Here goes a seam"
   }
  ],
  "pontos": [
@@ -135,7 +135,7 @@
     {
      "id": "c12-p3-f2",
      "linhas": [
-      "For *that, you need a *seam. ↘ // §4"
+      "So *here goes a *seam. ↘ // §4"
      ]
     }
    ]
