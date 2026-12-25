@@ -30,11 +30,13 @@ class Fila(FilaCase):
             fila.sem_clone_na_vps(dict(path=repo))
         self.assertEqual(self.ssh_feitos, ["vps"])
 
-    def test_fila_que_nao_e_um_objeto_conta_como_vazia(self):
+    def test_fila_que_nao_e_um_objeto_para_em_vez_de_virar_vazia(self):
         os.makedirs(self.state, exist_ok=True)
         with open(os.path.join(self.state, "_fila.json"), "w", encoding="utf-8") as f:
             f.write("[1]")
-        self.assertEqual(self.fila(), [])
+        with self.assertRaises(self.crew.Fail) as erro:
+            self.fila()
+        self.assertIn("_fila.json ilegível", erro.exception.error)
 
     def test_cota_recusada_sem_dizer_do_extra_segura_tudo(self):
         os.makedirs(self.state, exist_ok=True)
