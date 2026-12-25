@@ -97,6 +97,7 @@ class Caderno:
         for n in sorted(vivas(estado), key=lambda n: n["em"]):
             partes += ["- `%s` «%s»" % (n.get("alvo", ""), n.get("trecho", "")), "  " + " ".join((n.get("texto") or "(só imagem)").split())]
             partes += ["  imagem: %s" % self.imagem(i) for i in n.get("imagens", [])]
+            partes += ["  imagem: falta uma, ainda não chegou"] * bool(n.get("faltaImagem"))
         return "\n".join(partes) + "\n"
 
 

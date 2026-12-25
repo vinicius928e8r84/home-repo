@@ -32,7 +32,7 @@ MUDOU = """# O que mudou
 - Uma linha.
   - Outra dentro.
 """
-PERGUNTA = {"id": "bule", "pergunta": "Trocar o bule?", "motivo": "Vaza.", "opcoes": [{"nome": "Sim", "recomendada": True}, {"nome": "Não"}]}
+PERGUNTA = {"id": "bule", "pergunta": "Trocar o bule?", "motivo": "Vaza.", "mostra": [], "opcoes": [{"nome": "Sim", "recomendada": True}, {"nome": "Não"}]}
 ONDE = {"1": {"itens": ["the-kettle/3"]}, "3": {"itens": ["the-timer/1"], "resposta": "Porque sim."}}
 
 
@@ -78,7 +78,7 @@ class Montar(unittest.TestCase):
 
     def test_recusa_pergunta_esquecida_ou_sem_uma_recomendacao(self):
         sem = {**PERGUNTA, "opcoes": [{"nome": "Sim"}, {"nome": "Não"}]}
-        for perguntas in ([], [sem], [{**PERGUNTA, "opcoes": [{"nome": "A", "recomendada": True}] * 2}], [{k: v for k, v in PERGUNTA.items() if k != "motivo"}]):
+        for perguntas in ([], [sem], [{**PERGUNTA, "opcoes": [{"nome": "A", "recomendada": True}] * 2}], *([{k: v for k, v in PERGUNTA.items() if k != falta}] for falta in ("id", "motivo", "mostra"))):
             with self.subTest(perguntas=perguntas), self.assertRaises(ErroDeRoteiro):
                 self.montar(perguntas=perguntas)
 
@@ -116,6 +116,15 @@ class Guardar(unittest.TestCase):
         junto = self.caderno.guardar({"notas": {"a": nota(4, "velha"), "c": nota(2)}})
         self.assertEqual({k: n["texto"] for k, n in junto["notas"].items()}, {"a": "nova", "b": "só aqui", "c": "oi"})
         self.assertEqual(servidor.Caderno(self.caderno.pasta).ler(), junto)
+
+    def test_no_empate_de_hora_fica_a_que_ja_estava(self):
+        self.caderno.guardar({"notas": {"a": nota(5, "primeira")}})
+        self.assertEqual(self.caderno.guardar({"notas": {"a": nota(5, "segunda")}})["notas"]["a"]["texto"], "primeira")
+
+    def test_o_arquivo_legivel_diz_que_falta_imagem(self):
+        for falta in (True, False):
+            self.caderno.guardar({"notas": {"a": nota(1 + (not falta), "", faltaImagem=falta)}})
+            self.assertEqual("ainda não chegou" in (self.caderno.pasta / "notas-do-dono-v3.md").read_text(encoding="utf-8"), falta)
 
     def test_o_arquivo_legivel_traz_resposta_e_nota_viva(self):
         self.caderno.guardar({"notas": {"a": nota(1, "gostei\npouco", imagens=["f1"]), "b": nota(1, "some", apagada=True)}, "respostas": {"q": {"em": 1, "pergunta": "Trocar?", "opcao": "Sim", "texto": "logo"}}})

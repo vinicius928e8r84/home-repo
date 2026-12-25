@@ -1,3 +1,4 @@
+import { comFotos, faltaAqui, motivo, mudouNota, olhar, vazia } from "./fotos.mjs";
 import { estado, mexer, vivas } from "./guardar.mjs";
 
 const LIGADO = "roteiro-v3-anotando";
@@ -9,6 +10,17 @@ let gancho = {};
 const ligado = () => raiz.classList.contains("anotando");
 const chaveDasFotos = (id) => "roteiro-v3-" + id;
 const novoId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const AQUI = esteAparelho();
+const vigias = new Map();
+
+function esteAparelho() {
+  const nome = "roteiro-v3-aparelho";
+  try {
+    const meu = localStorage.getItem(nome) || novoId();
+    localStorage.setItem(nome, meu);
+    return meu;
+  } catch { return novoId(); }
+}
 
 export function pintarBotao() {
   const n = vivas().length;
@@ -40,28 +52,48 @@ export function marcar() {
   pintarBotao();
 }
 
-function guardarTexto() {
-  const { id, nota } = aberta;
-  aberta.nota = { ...nota, texto: alvo("nota-texto").value };
-  mexer("notas", id, aberta.nota);
+function guardarAberta(texto) {
+  const nota = { ...comFotos(aberta, AQUI), texto };
+  nota.apagada = vazia(nota);
+  aberta.nota = nota;
+  alvo("nota-apagar").textContent = nota.apagada ? "Cancelar" : "Apagar";
+  const antes = estado.notas[aberta.id];
+  if (antes ? mudouNota(nota, antes) : !nota.apagada) mexer("notas", aberta.id, nota);
 }
 
-function vigiarFotos(id) {
-  globalThis.Anexo.enviar(chaveDasFotos(id)).then((ids) => {
-    const nota = estado.notas[id];
-    if (nota && !nota.apagada && aberta?.id !== id) mexer("notas", id, { ...nota, imagens: ids, faltaImagem: false });
-  }, () => setTimeout(() => { if (estado.notas[id]?.faltaImagem) vigiarFotos(id); }, 5000));
+const guardarTexto = () => guardarAberta(alvo("nota-texto").value);
+
+function subirDepois(id) {
+  if (vigias.has(id) || !globalThis.Anexo) return;
+  const casa = globalThis.document.createElement("div");
+  const esta = { casa, fotos: null, pronta: true, vistas: new Set(), viu: false };
+  const conferir = () => {
+    if (!esta.fotos || vigias.get(id) !== esta) return;
+    olhar(esta);
+    esta.nota = estado.notas[id];
+    if (esta.nota.apagada) { pararDeSubir(id); return; }
+    const nova = comFotos(esta, AQUI);
+    if (mudouNota(nova, esta.nota)) mexer("notas", id, nova);
+    if (!faltaAqui(nova, AQUI)) pararDeSubir(id);
+  };
+  vigias.set(id, esta);
+  esta.fotos = globalThis.Anexo.montar({ campo: globalThis.document.createElement("textarea"), onde: casa, solta: casa, chave: chaveDasFotos(id), mudou: conferir });
+  conferir();
 }
 
-function comFotos({ nota, fotos, pronta }) {
-  if (!fotos || !pronta) return nota;
-  return { ...nota, imagens: fotos.ids(), faltaImagem: fotos.pendentes() > 0 };
+function pararDeSubir(id) {
+  vigias.get(id)?.fotos.soltar();
+  vigias.delete(id);
 }
 
-const mudouNota = (a, b) => ["texto", "faltaImagem", "apagada"].some((c) => (a[c] || "") !== (b[c] || "")) || String(a.imagens || "") !== String(b.imagens || "");
-
-const vazia = (nota) => !nota.texto && !nota.imagens?.length && !nota.faltaImagem;
-const valeGuardar = (nota, antes) => (antes ? mudouNota(nota, antes) : !nota.apagada);
+export function semImagem() {
+  return vivas().flatMap(([id, nota], i) => {
+    if (!nota.faltaImagem) return [];
+    const casa = vigias.get(id)?.casa;
+    const recusa = casa?.querySelector(".ax-recusada figcaption")?.textContent;
+    return [{ id, n: i + 1, motivo: motivo(nota, AQUI, { recusa, temAlgo: Boolean(casa?.querySelector(".ax-mini")) }) }];
+  });
+}
 
 function esconder() {
   aberta.fotos?.soltar();
@@ -72,25 +104,30 @@ function esconder() {
 
 export function fechar() {
   if (!aberta) return;
-  const id = aberta.id;
-  const nota = { ...comFotos(aberta), texto: alvo("nota-texto").value.trim() };
-  if (vazia(nota)) nota.apagada = true;
+  guardarAberta(alvo("nota-texto").value.trim());
+  const { id, nota } = aberta;
   esconder();
-  if (valeGuardar(nota, estado.notas[id])) mexer("notas", id, nota);
-  if (nota.faltaImagem) vigiarFotos(id);
+  if (!nota.apagada && faltaAqui(nota, AQUI)) subirDepois(id);
   marcar();
 }
 
 async function montarFotos(esta) {
   if (!globalThis.Anexo) return;
-  esta.fotos = globalThis.Anexo.montar({ campo: alvo("nota-texto"), onde: alvo("nota-fotos"), solta: alvo("nota"), chave: chaveDasFotos(esta.id) });
-  if (!esta.nota.faltaImagem) await esta.fotos.carregar(esta.nota.imagens || []);
+  const conferir = () => {
+    if (!esta.fotos || !esta.pronta || aberta !== esta) return;
+    olhar(esta);
+    guardarTexto();
+  };
+  esta.fotos = globalThis.Anexo.montar({ campo: alvo("nota-texto"), onde: alvo("nota-fotos"), solta: alvo("nota"), chave: chaveDasFotos(esta.id), mudou: conferir });
+  if (!faltaAqui(esta.nota, AQUI)) await esta.fotos.carregar(esta.nota.imagens || []);
   esta.pronta = true;
+  conferir();
 }
 
-function abrir(id, nota) {
+export function abrir(id, nota) {
   fechar();
-  aberta = { id, nota, fotos: null, pronta: false };
+  pararDeSubir(id);
+  aberta = { id, nota, fotos: null, pronta: false, vistas: new Set(), viu: false };
   alvo("nota-onde").textContent = "Nota em: " + (nota.trecho || "esta tela");
   alvo("nota-texto").value = nota.texto || "";
   alvo("nota-apagar").textContent = nota.em ? "Apagar" : "Cancelar";
@@ -103,7 +140,7 @@ function abrir(id, nota) {
 function apagar() {
   const { id, nota } = aberta;
   esconder();
-  if (estado.notas[id]) mexer("notas", id, { ...nota, texto: alvo("nota-texto").value, faltaImagem: false, apagada: true });
+  if (estado.notas[id]) mexer("notas", id, { ...nota, texto: alvo("nota-texto").value, faltaImagem: false, faltaEm: [], apagada: true });
   marcar();
 }
 
@@ -158,5 +195,5 @@ export function montar(opcoes) {
   let antes = "";
   try { antes = localStorage.getItem(LIGADO); } catch { antes = ""; }
   mudarModo(Boolean(antes));
-  for (const [id, n] of vivas()) if (n.faltaImagem && globalThis.Anexo) vigiarFotos(id);
+  for (const [id, n] of vivas()) if (faltaAqui(n, AQUI)) subirDepois(id);
 }

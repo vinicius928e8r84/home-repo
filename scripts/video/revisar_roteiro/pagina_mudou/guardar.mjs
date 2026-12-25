@@ -45,7 +45,7 @@ function pacote() {
 
 async function pedir(caminho, corpo) {
   const r = await fetch(caminho, { method: corpo ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(15000), ...(corpo && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }) });
-  const veio = await r.json();
+  const veio = await r.json().catch(() => ({}));
   if (!r.ok || !veio.ok) throw new Error(veio.erro || "o servidor não guardou");
   return veio;
 }

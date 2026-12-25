@@ -14,7 +14,7 @@ ALEM = "## O que foi além das notas"
 PERGUNTA = re.compile(r"^\d+\. \*\*(.+?)\*\*\s*(.*)$")
 NUMEROS = re.compile(r"\s*\((\d[\d, ea]*)\)$")
 FAIXA = re.compile(r"(\d+)(?: a (\d+))?")
-CAMPOS_DA_PERGUNTA = {"pergunta", "motivo", "opcoes"}
+CAMPOS_DA_PERGUNTA = {"id", "pergunta", "motivo", "mostra", "opcoes"}
 
 
 def secao(texto, titulo):
@@ -73,7 +73,7 @@ def conferir_perguntas(texto, perguntas):
     for pergunta in perguntas:
         recomendadas = [o for o in pergunta.get("opcoes", []) if o.get("recomendada")]
         if not pergunta.keys() >= CAMPOS_DA_PERGUNTA or len(recomendadas) != 1:
-            raise ErroDeRoteiro(f"a pergunta {pergunta.get('pergunta')!r} precisa de motivo e de uma opção recomendada")
+            raise ErroDeRoteiro(f"a pergunta {pergunta.get('pergunta')!r} precisa de id, motivo, mostra e de uma opção recomendada")
     return perguntas
 
 

@@ -1,4 +1,4 @@
-import { fechar, marcar, montar } from "./anotar.mjs";
+import { abrir, fechar, marcar, montar, semImagem } from "./anotar.mjs";
 import { aoMudar, comecar, enviar, estado, mexer, situacao, vivas } from "./guardar.mjs";
 import { soltar, vigiar } from "./teclado.mjs";
 import { anota, botao, cartao, el, partes, rico } from "./pecas.mjs";
@@ -14,6 +14,7 @@ const continuar = faltam.map((c) => ({ tipo: "falta", id: c.id, c }));
 let mudou = [];
 let onde = "";
 let mandando = false;
+let erro = null;
 
 function separar() {
   const perguntas = dados.perguntas.filter((p) => !respondida(p));
@@ -154,24 +155,40 @@ function resumo() {
   return [...linhas, el("div", "quadro", el("span", "", "Notas novas"), el("b", "", n ? String(n) : "Nenhuma"))];
 }
 
-async function encerrar() {
+async function encerrar(semEsperar) {
   if (mandando) return;
+  fechar();
+  erro = null;
+  const fotos = semEsperar ? [] : semImagem();
+  if (fotos.length) { naoFoi({ texto: "NÃO encerrou: falta imagem em nota sua.", fotos }); return; }
   mandando = true;
   desenhar();
-  const falta = () => vivas().some(([, n]) => n.faltaImagem);
-  const foi = !falta() && await enviar("/api/encerrar") && !situacao().quantas;
+  const foi = await enviar("/api/encerrar") && !situacao().quantas;
   mandando = false;
-  if (foi) ir("chegou");
-  else desenhar(falta() ? "Uma imagem ainda está subindo. Toque de novo daqui a pouco." : "NÃO enviada: " + (situacao().motivo || "ainda falta uma nota") + ". Está guardada aqui. Toque de novo.");
+  if (foi) { pintarSalvo(situacao()); ir("chegou"); }
+  else naoFoi({ texto: "NÃO encerrou: " + (situacao().motivo || "ainda falta uma nota") + ". Está guardada aqui. Toque de novo.", fotos: [] });
 }
 
-function telaFim(erro) {
-  const b = botao(mandando ? "Enviando" : "Encerrar e enviar", "opcao forte", encerrar);
-  b.disabled = mandando;
-  const aviso = el("p", "ruim", erro || "");
-  aviso.hidden = !erro;
+function naoFoi(motivo) {
+  erro = motivo;
+  pintarSalvo(situacao());
+  if (onde === "fim") desenhar();
+}
+
+function avisoDoFim() {
+  if (!erro) return [];
+  const aviso = el("p", "ruim", erro.texto);
   aviso.setAttribute("role", "alert");
-  return [el("h1", "", "Encerrar a revisão?"), ...resumo(), aviso, el("div", "opcoes livre", b, botao("Voltar para as cenas", "", () => ir(inicio())))];
+  const linhas = erro.fotos.map((f) => el("div", "quadro livre", el("p", "", "Nota " + f.n + ": a imagem " + f.motivo + "."),
+    botao("Abrir a nota " + f.n, "", () => abrir(f.id, estado.notas[f.id]))));
+  return [aviso, ...linhas];
+}
+
+function telaFim() {
+  const b = botao(mandando ? "Enviando" : "Encerrar e enviar", "opcao forte", () => encerrar(false));
+  b.disabled = mandando;
+  const sem = erro?.fotos.length ? [botao("Encerrar sem a imagem", "", () => encerrar(true))] : [];
+  return [el("h1", "", "Encerrar a revisão?"), ...avisoDoFim(), el("div", "opcoes livre", b, ...sem, botao("Voltar para as cenas", "", () => ir(inicio()))), ...resumo()];
 }
 
 function telaChegou() {
@@ -179,20 +196,20 @@ function telaChegou() {
     botao("Quero mudar algo", "", () => ir(inicio())))];
 }
 
-function conteudo(nome, erro) {
+function conteudo(nome) {
   if (nome.startsWith("tudo")) return telaTudo();
-  if (nome === "fim") return telaFim(erro);
+  if (nome === "fim") return telaFim();
   if (nome === "chegou") return telaChegou();
   const passos = listaDe(nome);
   const i = passos.findIndex((p) => p.id === nome);
   return { falta: telaFalta, pergunta: telaPergunta, cena: telaCena, alem: telaAlem }[passos[i].tipo](passos[i], passos, i);
 }
 
-function desenhar(erro = "") {
+function desenhar() {
   const nome = pedida();
   onde = /^(tudo.*|fim|chegou)$/.test(nome) || listaDe(nome).length ? nome : inicio();
   soltar();
-  alvo("tela").replaceChildren(...conteudo(onde, erro));
+  alvo("tela").replaceChildren(...conteudo(onde));
   const lista = listaDe(onde);
   const atual = { "ver-falta": lista === continuar, "ver-mudou": lista === mudou, "ver-tudo": onde.startsWith("tudo") };
   for (const [id, sim] of Object.entries(atual)) alvo(id).setAttribute("aria-current", String(sim));
@@ -210,8 +227,9 @@ const primeira = () => (continuar.some((p) => p.id === lembrado()) ? lembrado() 
 
 function pintarSalvo({ quantas, falhou }) {
   const temAlgo = vivas().length || Object.keys(estado.respostas).length;
-  alvo("salvo").classList.toggle("ruim", Boolean(falhou));
-  alvo("salvo").textContent = falhou ? "NÃO enviada: " + falhou + ". Está guardada aqui e tento de novo." : quantas ? "Enviando" : temAlgo ? "Tudo salvo" : "";
+  const ruim = falhou || erro;
+  alvo("salvo").classList.toggle("ruim", Boolean(ruim));
+  alvo("salvo").textContent = !falhou && erro ? "NÃO encerrou" : falhou ? "NÃO enviada: " + falhou + ". Está guardada aqui e tento de novo." : quantas ? "Enviando" : temAlgo ? "Tudo salvo" : "";
 }
 
 const comTecla = (e) => e.ctrlKey || e.altKey || e.metaKey;
