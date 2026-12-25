@@ -60,6 +60,13 @@ class Regras(ComPacote):
         for rede in item.REDES:
             self.assertEqual(self.no_ar(rede), tela[rede]["partes"])
 
+    def test_item_do_formato_antigo_nao_impede_a_tela_de_abrir(self):
+        self.por("tiktok", sim=False)
+        velho = {"id": "25-12-aaaaaaaa", "quando": AGORA.isoformat(), "partes": ["old"], "estado": "rascunho", "itens": []}
+        self.mexer(lambda e: e["posts"].append(velho))
+        self.assertEqual(list(self.na_tela()), ["tiktok"])
+        self.assertEqual(len(pacote.aprovar(self.pasta, self.toque("tiktok"), AGORA)), 1)
+
     def test_um_botao_aprova_so_aquela_rede(self):
         self.por("facebook", "tiktok", sim=False)
         pacote.aprovar(self.pasta, self.toque("tiktok"), AGORA)

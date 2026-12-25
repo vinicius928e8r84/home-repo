@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Primeiro envio ao YouTube</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: Franklin; src: url(franklin.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Bricolage; src: url(bricolage.woff2) format('woff2'); font-weight: 200 800; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { color: #111; background: #fff; font: 500 17px/1.4 Bricolage, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 18px 14px 40px; display: grid; gap: 18px; }
+h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
+.fatos { border-block: 2px solid #111; padding: 10px 0; display: grid; gap: 6px; }
+video { display: block; width: 100%; max-width: 330px; aspect-ratio: 9 / 16; background: #111; }
+h2 { font-size: 14px; font-weight: 500; color: #4A4A4A; }
+.escrito { font-family: Franklin, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+#titulo { font-weight: 700; font-size: 20px; }
+.lado { display: grid; gap: 14px; align-content: start; }
+button { font: inherit; font-weight: 700; color: #111; width: 100%; min-height: 56px; border: 2px solid #111; background: #fff; cursor: pointer; }
+.sim { background: #FFD60A; font-size: 20px; min-height: 72px; }
+button:disabled { opacity: .5; }
+label { display: grid; gap: 6px; }
+textarea { font: inherit; width: 100%; min-height: 84px; border: 2px solid #111; padding: 10px; }
+#estado { background: #111; color: #fff; padding: 12px; }
+#estado a { color: #FFD60A; }
+:focus-visible { outline: 3px solid #1D6FE0; outline-offset: 2px; }
+@media (min-width: 760px) { .par { display: grid; grid-template-columns: 330px 1fr; gap: 28px; } }
+@media (max-width: 759px) { .par { display: grid; gap: 18px; } }
+</style>
+</head>
+<body>
+<main id="tela" data-voto-itens='["Resposta guardada"]'>
+<h1>Este vídeo pode subir ao YouTube como não listado?</h1>
+<div class="fatos">
+<p>É o primeiro teste de verdade do envio ao seu canal.</p>
+<p><b>Quem vê:</b> só quem tiver o link. Não aparece no canal nem na busca.</p>
+<p><b>Depois:</b> para ficar público, eu peço outro sim.</p>
+</div>
+<div class="par">
+<video controls playsinline preload="metadata" src="video.mp4"></video>
+<div class="lado">
+<div><h2>Título</h2><p class="escrito" id="titulo"></p></div>
+<div><h2>Descrição</h2><p class="escrito" id="descricao"></p></div>
+<p id="estado" role="status" data-voto-resumo hidden></p>
+<button class="sim" data-acao="aprovar" data-voto-opcao="Aprovar" disabled>Aprovar, só com o link</button>
+<label>Quer mudar algo? Escreva aqui<textarea id="recado"></textarea></label>
+<button data-acao="nao" data-voto-opcao="Não subir" disabled>Não subir assim</button>
+</div>
+</div>
+</main>
+<script type="module">
+const { document } = globalThis;
+const $ = s => document.querySelector(s);
+const botoes = [...document.querySelectorAll('[data-acao]')];
+let visto = '';
+function dizer(texto, link) {
+  $('#estado').hidden = false;
+  $('#estado').textContent = texto;
+  if (link) {
+    const a = document.createElement('a');
+    a.href = link;
+    a.textContent = link;
+    $('#estado').append(' ', a);
+  }
+}
+async function abrir() {
+  const p = await (await fetch('dados.json', { cache: 'no-store' })).json();
+  visto = p.visto;
+  $('#titulo').textContent = p.titulo;
+  $('#descricao').textContent = p.descricao;
+  botoes.forEach(b => { b.disabled = Boolean(p.link); });
+  $('.sim').hidden = p.aprovado || Boolean(p.link);
+  if (p.link) dizer('Já subiu, não listado:', p.link);
+  else if (p.aprovado) dizer('Resposta guardada: Aprovar. Para desistir antes de subir, toque em Não subir assim.');
+}
+async function responder(botao) {
+  botoes.forEach(b => { b.disabled = true; });
+  let erro = 'Sem resposta. Recarregue a página para ver se ficou guardado.';
+  try {
+    const corpo = JSON.stringify({ acao: botao.dataset.acao, visto, recado: $('#recado').value });
+    const resposta = await fetch('responder', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Na-Mao': '1' }, body: corpo });
+    erro = resposta.ok ? '' : (await resposta.json()).erro;
+    await abrir();
+  } catch {}
+  if (erro) dizer(erro);
+  else if (botao.dataset.acao === 'nao') dizer('Resposta guardada: Não subir. Este vídeo não sobe.');
+}
+botoes.forEach(b => b.addEventListener('click', () => responder(b)));
+abrir().catch(() => dizer('Não abriu. Recarregue a página.'));
+</script>
+</body>
+</html>

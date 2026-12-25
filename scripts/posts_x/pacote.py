@@ -39,7 +39,7 @@ def _do_x(post):
 
 def _na_tela(post):
     if _do_x(post):
-        return not post.get("revisao") and not post["enviados"] and post["estado"] in ("rascunho", "aprovado")
+        return not post.get("revisao") and post.get("enviados") == [] and post["estado"] in ("rascunho", "aprovado")
     return post["estado"] in fila.VOTAVEIS
 
 
