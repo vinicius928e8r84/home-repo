@@ -365,8 +365,9 @@ class SilencioQueEscondiaFalha(Copia):
         self.cai("whatsapp", "vermelho", "não conseguiu ler")
 
     def test_saida_diferente_de_zero_sem_explicacao(self):
-        self.rodada(self.linhas(), saida=1)
-        self.cai("ia", "vermelho", "não terminou bem")
+        for saida in (1, 2):
+            self.rodada(self.linhas(), saida=saida)
+            self.cai("ia", "vermelho", "não terminou bem")
 
     def test_coleta_em_andamento_nao_e_julgada_pela_metade(self):
         self.servicos["coletor"] = saude.Servico(AGORA, "success", True)
