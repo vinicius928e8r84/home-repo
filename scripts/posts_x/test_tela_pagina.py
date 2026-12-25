@@ -4,6 +4,7 @@ import struct
 import threading
 import unittest
 import zlib
+from itertools import product
 from pathlib import Path
 
 from scripts.posts_x import app, escolha, fila, marcar, revisar
@@ -317,6 +318,21 @@ class NoCelular(Tela):
         self.assertNotIn("tradução", self.pagina.text_content(".papel"))
         self.assertEqual(self.pagina.text_content(".papel .texto"), FURO)
         self.assertIsNone(self.pagina.evaluate("window.furo ?? null"))
+
+    def test_o_topo_cabe_no_celular_estreito(self):
+        self.abrir()
+        trocar = """([hoje, vazios, saiu]) => ['b', 'span', '.historia-abre'].forEach((s, i) => { document.querySelector(`.frase ${s}`).textContent = [hoje, vazios, saiu][i]; })"""
+        textos = product((390, 360, 320), ("Hoje: nada", "Hoje, 12:00", "Hoje não saiu"), ("7 vazios", "semana cheia"), ("Já saiu", "Já saiu (1!)"))
+        for largura, *frase in textos:
+            self.pagina.set_viewport_size({"width": largura, "height": 844})
+            self.pagina.evaluate(trocar, frase)
+            medida = self.medir()
+            with self.subTest(largura=largura, frase=frase):
+                self.assertEqual((medida["largura"], medida["passa"], medida["fora"], medida["tapados"]), (0, [], [], []))
+        for largura in (390, 360):
+            self.pagina.set_viewport_size({"width": largura, "height": 844})
+            self.pagina.evaluate(trocar, ["Hoje, 12:00", "7 vazios", "Já saiu"])
+            self.assertLessEqual(self.pagina.evaluate("document.querySelector('.frase').getBoundingClientRect().height"), 52)
 
     def test_versao_nova_diz_o_que_mudou_e_mostra_como_era(self):
         dados = revisar.ler(self.pasta)
