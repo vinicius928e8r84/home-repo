@@ -25,9 +25,15 @@ def _ler(caminho, agora):
     try:
         estado = json.loads(caminho.read_text(encoding="utf-8"))
         feito = datetime.fromisoformat(estado["atualizado"])
+        idade = agora - feito
+        completo = all(
+            isinstance(estado[parte], list) for parte in ("fontes", "conversas")
+        )
     except (OSError, ValueError, KeyError, TypeError):
+        completo = False
+    if not completo:
         return None, "O painel do coletor está sem leitura."
-    if agora - feito > PARADO:
+    if idade > PARADO:
         local = feito.astimezone(FORTALEZA)
         return (
             estado,

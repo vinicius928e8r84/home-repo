@@ -24,8 +24,19 @@ REDONDO = 1000
 NAO_LEU = "O coletor não conseguiu ler o que foi exportado."
 
 
+def _nomes(web):
+    try:
+        nomes = json.loads(ler_texto(web / "nomes.json"))
+    except ValueError:
+        return {}
+    return nomes if isinstance(nomes, dict) else {}
+
+
 def _quando_entram(web, agora):
-    bons = int((linhas(web / "bons") or ["0"])[0])
+    try:
+        bons = int(ler_texto(web / "bons").split()[0])
+    except (ValueError, IndexError):
+        bons = 0
     hoje = agora.astimezone(FORTALEZA).date()
     return {
         conversa: hoje + timedelta(days=3 - bons + 2 * onda)
@@ -183,7 +194,7 @@ def _geral(persona, lista, leitura_falhou, diarias):
 def montar(rodada, antes, leitura_falhou):
     lugares, servico, agora = rodada
     lista, datas = Lista(lugares.persona / "conversas.txt"), _guardadas(lugares.persona)
-    nomes = json.loads(ler_texto(lugares.web / "nomes.json") or "{}")
+    nomes = _nomes(lugares.web)
     diarias, fila = (
         set(linhas(lugares.web / "diario.txt")),
         _quando_entram(lugares.web, agora),

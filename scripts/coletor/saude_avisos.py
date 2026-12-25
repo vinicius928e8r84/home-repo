@@ -7,7 +7,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from scripts.coletor import saude
+from scripts.coletor import guarda, saude
 from scripts.coletor.saude_comum import CORES, ler_texto
 
 LEMBRAR_VERMELHO = timedelta(hours=24)
@@ -107,16 +107,17 @@ def _gravar(caminho, valor):
 
 def rodar(lugares, saida, avisar, agora):
     saida.mkdir(mode=0o700, parents=True, exist_ok=True)
-    servicos = {chave: ler_servico(nome, agora) for chave, nome in UNIDADES.items()}
-    antes = _ler_json(saida / "dias.json")
-    estado = saude.montar(lugares, servicos, agora, antes)
-    _gravar(saida / "estado.json", estado)
-    _gravar(saida / "dias.json", saude.passo_de_dias(antes, estado, agora))
-    if avisar:
-        _gravar(
-            saida / "avisados.json",
-            avisar_novos(estado, _ler_json(saida / "avisados.json"), agora, avisar),
-        )
+    with guarda.tranca(saida):
+        servicos = {chave: ler_servico(nome, agora) for chave, nome in UNIDADES.items()}
+        antes = _ler_json(saida / "dias.json")
+        estado = saude.montar(lugares, servicos, agora, antes)
+        _gravar(saida / "estado.json", estado)
+        _gravar(saida / "dias.json", saude.passo_de_dias(antes, estado, agora))
+        if avisar:
+            _gravar(
+                saida / "avisados.json",
+                avisar_novos(estado, _ler_json(saida / "avisados.json"), agora, avisar),
+            )
     return estado
 
 
