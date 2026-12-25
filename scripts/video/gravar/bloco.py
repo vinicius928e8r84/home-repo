@@ -1,10 +1,13 @@
 import dataclasses
+import hashlib
 import json
 import os
 import subprocess
 
 import numpy
 
+from scripts.video.audio import ErroDeAudio
+from scripts.video.transcricao import ErroDeTranscricao
 from scripts.video import audio, candidatas, candidatas_entrada, cobertura, fala, transcricao, transcricao_pc
 from scripts.video.gravar import quadros
 from scripts.video.gravar.base import OK, ErroDaGravacao, aviso, certo, errado
@@ -33,9 +36,15 @@ def transcrever(arquivo, faixa, motor):
         return fala.sem_anuncio_de_tomada(transcricao.transcrever(motor, wav))
 
 
+def caminho_do_cache(arquivo, saida, faixa):
+    estado = os.stat(arquivo)
+    selo = hashlib.sha256(f"{os.path.abspath(arquivo)}|{estado.st_size}|{estado.st_mtime_ns}|{faixa}".encode()).hexdigest()[:10]
+    return os.path.join(saida, CACHE, f"{os.path.splitext(os.path.basename(arquivo))[0].replace(' ', '_')}-faixa{faixa}-{selo}.json")
+
+
 def palavras_do_arquivo(arquivo, saida, faixa, abrir_motor):
-    cache = os.path.join(saida, CACHE, os.path.splitext(os.path.basename(arquivo))[0].replace(" ", "_") + ".json")
-    if os.path.isfile(cache) and os.path.getmtime(cache) >= os.path.getmtime(arquivo):
+    cache = caminho_do_cache(arquivo, saida, faixa)
+    if os.path.isfile(cache):
         return candidatas_entrada.ler_palavras(cache)
     palavras = transcrever(arquivo, faixa, abrir_motor())
     os.makedirs(os.path.dirname(cache), exist_ok=True)
@@ -48,13 +57,17 @@ def palavras_do_arquivo(arquivo, saida, faixa, abrir_motor):
 def frases_do_bloco(roteiro, cenas, pasta_kit):
     do_roteiro = candidatas_entrada.ler_roteiro(roteiro)
     frases = []
+    sem_frase = []
     for cena in cenas:
-        if os.path.isfile(os.path.join(pasta_kit, f"cena_{cena}.json")):
-            frases += [{"id": f["id"], "cena": cena, "frase": f["frase"]} for f in cobertura.kit_da_cena(cena, pasta_kit)[0]]
+        if pasta_kit and os.path.isfile(os.path.join(pasta_kit, f"cena_{cena}.json")):
+            achadas = [{"id": f["id"], "cena": cena, "frase": f["frase"]} for f in cobertura.kit_da_cena(cena, pasta_kit)[0]]
         else:
-            frases += [f for f in do_roteiro if f["cena"] == cena]
-    if not frases:
-        raise ErroDaGravacao(f"o roteiro {roteiro} não tem as cenas {cenas}")
+            achadas = [f for f in do_roteiro if f["cena"] == cena]
+        frases += achadas
+        if not achadas:
+            sem_frase.append(cena)
+    if sem_frase:
+        raise ErroDaGravacao(f"o roteiro {roteiro} não tem frases para a(s) cena(s) {', '.join(map(str, sem_frase))}")
     return frases
 
 
@@ -84,7 +97,7 @@ def texto_do_regravar(frases, prontas, cenas):
 
 def amostras_da_janela(arquivo, inicio, fim):
     filtro = f"fps=1/{quadros.PASSO_DA_AMOSTRA_S},scale={quadros.LARGURA_DA_AMOSTRA}:{quadros.ALTURA_DA_AMOSTRA},format=gray"
-    comando = ["nice", "-n", "19", "ffmpeg", "-nostdin", "-loglevel", "error", "-ss", str(inicio), "-to", str(fim), "-i", arquivo, "-vf", filtro, "-f", "rawvideo", "-pix_fmt", "gray", "-"]
+    comando = ["nice", "-n", "19", "ffmpeg", "-nostdin", "-loglevel", "error", "-ss", str(inicio), "-to", str(max(fim, inicio + quadros.PASSO_DA_AMOSTRA_S)), "-i", arquivo, "-vf", filtro, "-f", "rawvideo", "-pix_fmt", "gray", "-"]
     bruto = numpy.frombuffer(subprocess.run(comando, capture_output=True, check=False).stdout, dtype=numpy.uint8)
     tamanho = quadros.LARGURA_DA_AMOSTRA * quadros.ALTURA_DA_AMOSTRA
     return bruto[: len(bruto) // tamanho * tamanho].reshape(-1, quadros.ALTURA_DA_AMOSTRA, quadros.LARGURA_DA_AMOSTRA)
@@ -126,7 +139,9 @@ def telas_esperadas(roteiro):
 
 def checar(pedido, abrir_motor):
     frases = frases_do_bloco(pedido["roteiro"], pedido["cenas"], pedido["kit"])
-    palavras = {a: palavras_do_arquivo(a, pedido["saida"], pedido["faixa"], abrir_motor) for a in pedido["arquivos"]}
+    motor = []
+    abrir_uma_vez = lambda: motor[0] if motor else motor.append(abrir_motor()) or motor[0]
+    palavras = {a: palavras_do_arquivo(a, pedido["saida"], pedido["faixa"], abrir_uma_vez) for a in pedido["arquivos"]}
     prontas = prontas_por_frase(frases, palavras)
     with open(os.path.join(pedido["saida"], REGRAVAR), "w", encoding="utf-8") as destino:
         destino.write(texto_do_regravar(frases, prontas, pedido["cenas"]))

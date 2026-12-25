@@ -22,10 +22,9 @@ def _todas_as_fontes(P):
 
 def _copiar_palavras(nome, pal, de):
     for cand in (nome, nome.removeprefix("sf-v3_")):
-        for achado in (Path(de) / cand / "palavras.json", Path(de) / f"{cand}.json"):
-            if achado.exists():
-                shutil.copy(achado, pal)
-                return
+        if (Path(de) / cand / "palavras.json").exists():
+            shutil.copy(Path(de) / cand / "palavras.json", pal)
+            return
 
 
 def _tirar_microfone(P, f):
@@ -60,8 +59,10 @@ def _preparar_uma(P, f, de):
 
 
 def _audio_16k(caminho):
-    bruto = rodar(FF + ["-i", str(caminho), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], stdout=subprocess.PIPE).stdout
-    return np.frombuffer(bruto, dtype=np.int16).astype(np.float32) / 32768
+    feito = rodar(FF + ["-i", str(caminho), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], stdout=subprocess.PIPE)
+    if feito.returncode != 0 or not feito.stdout:
+        raise RuntimeError(f"o ffmpeg não leu o áudio de {caminho}")
+    return np.frombuffer(feito.stdout, dtype=np.int16).astype(np.float32) / 32768
 
 
 def _transcrever(P, falta):

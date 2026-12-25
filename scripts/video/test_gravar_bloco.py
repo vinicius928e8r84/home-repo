@@ -43,9 +43,24 @@ class Bloco(unittest.TestCase):
         prontas = self.bloco.prontas_por_frase(frases, {"a.mp4": dito})
         self.assertIn("Nenhuma frase faltando", self.bloco.texto_do_regravar(frases, prontas, [1]))
 
-    def test_cena_que_o_roteiro_nao_tem_recusa(self):
-        with self.assertRaises(ErroDaGravacao):
-            self.bloco.frases_do_bloco(self.roteiro, [7], self.pasta)
+    def test_cena_que_o_roteiro_nao_tem_recusa_mesmo_com_outra_que_tem(self):
+        with self.assertRaisesRegex(ErroDaGravacao, "cena.*7"):
+            self.bloco.frases_do_bloco(self.roteiro, [1, 7], None)
+
+    def test_kit_so_vale_quando_a_pasta_e_passada(self):
+        with open(os.path.join(self.pasta, "cena_1.json"), "w") as kit:
+            kit.write("{}")
+        with mock.patch.object(self.bloco.cobertura, "kit_da_cena", return_value=([{"id": "k1", "frase": "do kit"}], None)):
+            self.assertEqual(self.bloco.frases_do_bloco(self.roteiro, [1], self.pasta)[0]["id"], "k1")
+        self.assertEqual(len(self.bloco.frases_do_bloco(self.roteiro, [1], None)), 2)
+
+    def test_faixa_diferente_nao_reaproveita_a_transcricao(self):
+        video = os.path.join(self.pasta, "a.mp4")
+        open(video, "wb").close()
+        with mock.patch.object(self.bloco, "transcrever", return_value=palavras("hello")) as t:
+            self.bloco.palavras_do_arquivo(video, self.pasta, 1, lambda: None)
+            self.bloco.palavras_do_arquivo(video, self.pasta, 2, lambda: None)
+        self.assertEqual(t.call_count, 2)
 
     def test_transcricao_vai_para_o_cache_com_nome_sem_espaco_e_nao_roda_duas_vezes(self):
         video = os.path.join(self.pasta, "sf-v3 2026-12-25 10-00-00.mp4")
@@ -55,7 +70,7 @@ class Bloco(unittest.TestCase):
             lidas = self.bloco.palavras_do_arquivo(video, self.pasta, 1, lambda: None)
         self.assertEqual(t.call_count, 1)
         self.assertEqual([p["palavra"] for p in lidas], ["hello", "world"])
-        self.assertTrue(os.path.isfile(os.path.join(self.pasta, self.bloco.CACHE, "sf-v3_2026-12-25_10-00-00.json")))
+        self.assertTrue(os.listdir(os.path.join(self.pasta, self.bloco.CACHE))[0].startswith("sf-v3_2026-12-25_10-00-00-faixa1-"))
 
 
 if __name__ == "__main__":

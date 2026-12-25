@@ -5,7 +5,7 @@ import shutil
 import sys
 import time
 
-from scripts.video import candidatas_entrada, cobertura, registro, voz, voz_congelar
+from scripts.video import candidatas_entrada, registro, voz, voz_congelar
 from scripts.video.gravar import ambiente, base, obs
 from scripts.video.gravar.base import LIMITES, ErroDaGravacao, errado, certo
 
@@ -53,7 +53,7 @@ def construir_parser():
     bloco.add_argument("--cenas", required=True, help="as cenas do bloco, separadas por vírgula (9,10,11,12)")
     bloco.add_argument("--saida", required=True, help="pasta que recebe o regravar.md e a transcrição de cada sessão (o garimpo lê de lá)")
     bloco.add_argument("--telas", help="JSON {\"9\": \"tela.png\"} com o PNG da tela esperada de cada cena (checar-antes --guardar-tela)")
-    bloco.add_argument("--kit", default=cobertura.KIT, help="a pasta com os cena_N.json do kit")
+    bloco.add_argument("--kit", help="a pasta com os cena_N.json do kit; sem ela, só vale o roteiro")
     bloco.add_argument("--faixa-da-voz", type=int, default=1, help="faixa de áudio do microfone (padrão 1)")
     bloco.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
     return parser
@@ -211,7 +211,7 @@ def comando_bloco(args):
     try:
         pedido = pedido_do_bloco(args)
         achados = bloco.checar(pedido, lambda: bloco.escolher_motor(max(1, min(args.threads, 2))))
-    except (ErroDaGravacao, ValueError) as erro:
+    except (ErroDaGravacao, ValueError, bloco.ErroDeAudio, bloco.ErroDeTranscricao) as erro:
         escrever(f"gravar: {erro}", sys.stderr)
         return 2
     for linha in base.linhas(achados):
