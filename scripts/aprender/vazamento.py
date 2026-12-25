@@ -127,29 +127,34 @@ def _nas_mensagens(linhas, persona, mesa):
         yield from ((*onde, "frase de mensagem real") for onde in procuradas[sequencia])
 
 
-def _da_area():
+def _lados():
+    juntando = Path(_git("rev-parse", "--git-path", "MERGE_HEAD").strip()).exists()
+    return ["HEAD", "MERGE_HEAD"] if juntando else ["HEAD"]
+
+
+def _base_na_main(lados):
     try:
-        base = _git("merge-base", "HEAD", "origin/main").strip()
+        return _git("merge-base", "origin/main", *lados).strip()
     except subprocess.CalledProcessError:
         print("vazamento: sem origin/main aqui, conferindo por garantia (git fetch origin main)", file=sys.stderr)
-        return True
-    return bool(_git("diff", "--cached", "--name-only", base, "--", AREA).strip())
+        return None
 
 
-def _novas():
-    if not Path(_git("rev-parse", "--git-path", "MERGE_HEAD").strip()).exists():
-        return acrescidas("HEAD")
-    do_outro_lado = set(acrescidas("MERGE_HEAD"))
-    try:
-        return do_outro_lado & set(acrescidas("origin/main"))
-    except subprocess.CalledProcessError:
-        return do_outro_lado
+def _da_area(base):
+    return base is None or bool(_git("diff", "--cached", "--name-only", base, "--", AREA).strip())
+
+
+def _novas(lados, base):
+    contra = [base] if base and len(lados) > 1 else lados
+    return {linha for lado in contra for linha in acrescidas(lado)}
 
 
 def _conferir(mensagem, persona, mesa):
-    if not _da_area():
+    lados = _lados()
+    base = _base_na_main(lados)
+    if not _da_area(base):
         return []
-    linhas = [*_novas(), *_da_mensagem(mensagem)]
+    linhas = [*_novas(lados, base), *_da_mensagem(mensagem)]
     return sorted({*_nas_listas(linhas, persona), *_nas_mensagens(linhas, persona, mesa)})
 
 
