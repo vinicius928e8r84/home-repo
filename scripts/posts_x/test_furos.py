@@ -123,6 +123,12 @@ class Votos(Base):
         self.assertIn(f"{numero}#2", self.votar(f"{numero}: Aprovar")[0])
         self.assertEqual((self.votar(f"{numero}#2: Aprovar"), self.post(numero)["estado"]), ([], "aprovado"))
 
+    def test_sim_sem_numero_avisa_mas_nao_para(self):
+        self.por("um")
+        self.assertNotIn("parei tudo", " ".join(self.votar("o do áudio: Aprovar")))
+        self.rodar()
+        self.assertEqual(len(self.x.postados()), 1)
+
     def test_nao_sem_numero_para_tudo(self):
         for solta in ("o do áudio: não", "NÃO publica o do áudio", "o do áudio: Não", "o do áudio: nao", "Nao publica o do áudio"):
             self.setUp()

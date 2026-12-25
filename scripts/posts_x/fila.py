@@ -218,7 +218,7 @@ def _separar(votos):
     for linha in filter(None, map(str.strip, votos.splitlines())):
         numeros = NUMERO.findall(_sem_o_texto(linha))
         if not numeros and PALAVRA_DE_VOTO.search(linha):
-            soltas.append(f"linha de voto sem número de post, não valeu: {linha[:60]}")
+            soltas.append(linha)
         for numero in numeros:
             dados.setdefault(numero.lower(), set()).add(linha)
     return soltas, dados
@@ -258,7 +258,7 @@ def _parar_tudo(soltas, pasta):
 
 def aplicar_votos(estado, votos, pasta, agora):
     soltas, dados = _separar(votos)
-    avisos = _parar_tudo(soltas, pasta) + soltas
+    avisos = _parar_tudo(soltas, pasta) + [f"linha de voto sem número de post, não valeu: {linha[:60]}" for linha in soltas]
     for numero, linhas in dados.items():
         post, aviso = _destino(estado, numero, linhas)
         if post:
