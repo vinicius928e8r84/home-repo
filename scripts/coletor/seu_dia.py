@@ -44,7 +44,8 @@ def decidiu(respostas, dia):
         if r.get("tipo") == "resposta" and _do_dia(r["hora"], dia)
     }
     itens, fora = _sem_sensivel([
-        {"pergunta": r["pergunta"], "resposta": r["resposta"]} for r in ultimas.values()
+        {"pergunta": r["pergunta"], "resposta": r["resposta"]}
+        for r in sorted(ultimas.values(), key=lambda r: r["hora"], reverse=True)
     ])
     return [
         {chave: _curto(valor) for chave, valor in item.items()} for item in itens

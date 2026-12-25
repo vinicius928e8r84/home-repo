@@ -45,6 +45,13 @@ def _lista(itens, vazio="Nada."):
     )
 
 
+def _recolhida(itens, a_vista=5):
+    resto = itens[a_vista:]
+    if not resto:
+        return _lista(itens)
+    return f"{_lista(itens[:a_vista])}<details><summary>Mais {len(resto)}</summary>{_lista(resto)}</details>"
+
+
 def _resumo(resumo):
     decidiu = [
         f"{escape(i['pergunta'])} <b>{escape(i['resposta'])}</b>"
@@ -61,8 +68,8 @@ def _resumo(resumo):
     )
     return (
         "<h2>Resumo do dia</h2>"
-        f"<h3>O que você decidiu</h3>{_lista(decidiu)}"
-        f"<h3>O que andou</h3>{_lista(andou)}"
+        f"<h3>O que você decidiu</h3>{_recolhida(decidiu)}"
+        f"<h3>O que andou</h3>{_recolhida(andou)}"
         f"<h3>O que ficou aberto para você</h3>{_lista(aberto)}{fora}"
     )
 
