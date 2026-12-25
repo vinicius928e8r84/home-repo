@@ -38,6 +38,7 @@ if (falha === 'faixa') faixa('Confirme sua identidade para continuar')
 if (falha === 'faixa_tarde') campo.addEventListener('input', () => faixa('Verify your identity to continue'), {once: true})
 document.querySelector('input[type=file]').addEventListener('change', () => {
   if (falha === 'imagem') { botao.disabled = true; return }
+  if (falha === 'processando') { botao.disabled = true; setTimeout(() => { botao.disabled = false }, 4500) }
   anexar()
 })
 botao.addEventListener('click', async () => {
