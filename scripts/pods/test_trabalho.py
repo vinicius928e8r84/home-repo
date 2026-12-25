@@ -144,6 +144,11 @@ class Trabalho(Caso):
         enviar.assert_not_called()
         self.assertIn("não publicar", avisar.call_args[0][0])
 
+    def test_tentativa_antiga_e_worker_desconhecido_tambem_ficam_na_vps(self):
+        with base.mudar() as estado:
+            estado["tarefas"] = [dict(tarefa="t1", publicar=False, worker="pm-t1-r1", estado="aberta"), dict(tarefa="t2", worker="pm-t2-r1", estado="aberta")]
+        self.assertEqual([trabalho.fica_na_vps(w) for w in ("pm-t1", "pm-t1-r1", "pm-outro", "pm-t2", "pm-t2-r1")], [True, True, True, False, False])
+
     def test_na_espera_do_crew_a_tarefa_nao_entra_na_fila_dele(self):
         with mock.patch.object(trabalho, "branch_ja_existe", return_value=False), mock.patch.object(trabalho, "crew", return_value=dict(ok=True, queued=True, espera="respiro")) as crew:
             self.assertEqual(ABRIR(TAREFA, "pod-1", False)["estado"], "espera")

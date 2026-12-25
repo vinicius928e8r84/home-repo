@@ -256,7 +256,9 @@ def tarefa_do(worker):
 
 
 def fica_na_vps(worker):
-    return tarefa_do(worker).get("publicar") is False
+    tarefa = re.sub(r"^(pm|home)-|-r\d+$", "", worker)
+    achadas = [t for t in base.ler()["tarefas"] if worker == t.get("worker") or tarefa == t["tarefa"]]
+    return not achadas or any(t.get("publicar") is False for t in achadas)
 
 
 def motivo_para_segurar(repo, intervalo):
