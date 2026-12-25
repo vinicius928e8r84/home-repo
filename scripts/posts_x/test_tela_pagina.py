@@ -114,7 +114,8 @@ class Tela(DoApp):
 
     def medir(self):
         return self.pagina.evaluate(
-            """() => {
+            """async () => {
+              await Promise.all(document.getAnimations().filter(a => a.animationName === 'entra').map(a => a.finished.catch(() => null)));
               const L = innerWidth, A = innerHeight;
               const noDedo = b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button, a') === b; };
               const visiveis = [...document.querySelectorAll('.mesa button, .mesa a, .frase button')].filter(b => b.offsetParent && !b.closest('.papel'));
