@@ -5,8 +5,15 @@ from scripts.coletor import guarda, x_conta, x_entrada
 from scripts.posts_x import conta
 
 APP_DO_LEITOR = x_conta.ARQUIVO
-BOTAO = """<h1>Conectar o X para postar</h1><p>{estado}</p><p>{promessa}</p>
-<form method="post" action="/conectar"><button>Entrar no X</button></form>"""
+BOTAO = """<h1>Conectar o X para postar</h1>
+<p><b>O que é:</b> a página que dá ao robô o direito de publicar como @fromvinicius.</p>
+<p><b>O que você decide:</b> se entra no X agora para dar essa permissão, e conectar não posta nada.</p>
+<p><b>Pode deixar comigo:</b> aqui eu espero o seu sim.</p>
+<p>{estado}</p>
+<p>Antes do botão, em console.x.com, no app que já lê o X, acrescente em Callback URLs este endereço exato e salve:</p>
+<p style="overflow-wrap:anywhere"><code>{volta}</code></p>
+<p>Entrar no X: você autoriza e volta com "Conectado como @fromvinicius", e o envio continua desligado. {promessa}</p>
+<form method="post" action="/conectar"><button>Entrar no X</button></form></body>"""
 ERRO = "<h1>Não deu certo</h1><p>{motivo}</p><p><a href='/conectar'>Tentar de novo</a></p>"
 PRONTO = "<h1>Conectado como @{nome}</h1><p>Nada foi postado. O envio automático continua desligado até o seu sim.</p>"
 
@@ -22,7 +29,7 @@ class Conexao:
 
     def pagina(self):
         estado = f"Conectado como @{conta.ARROBA}." if conectado(self.arquivo) else "Ainda não está conectado."
-        return 200, BOTAO.format(estado=estado, promessa=conta.PROMESSA)
+        return 200, BOTAO.format(estado=estado, promessa=conta.PROMESSA, volta=html.escape(self.volta))
 
     def comecar(self):
         try:

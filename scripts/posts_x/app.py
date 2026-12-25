@@ -92,15 +92,23 @@ def agir(pasta, acao, pedido):
 class Pedido(mao.Pedido):
     timeout = 30
 
-    def _html(self, codigo, corpo):
+    def _html(self, codigo, corpo, pasta=None):
         self.send_response(codigo)
-        for nome, valor in x_entrada.CABECALHOS.items():
-            self.send_header(nome, valor)
+        cabecalhos = dict(x_entrada.CABECALHOS)
         if codigo == 303:
-            self.send_header("Location", corpo)
+            cabecalhos["Location"] = corpo
             corpo = ""
+        pagina = x_entrada.MOLDE.format(corpo=corpo).encode()
+        script = pasta and revisar._barra(pasta).get("script")
+        if script:
+            casa = "{0.scheme}://{0.netloc}".format(urlsplit(script))
+            fontes = "".join(f"; {tipo}-src {casa}" for tipo in ("script", "connect", "frame"))
+            cabecalhos["Content-Security-Policy"] += f"{fontes}; img-src {casa} data: blob:"
+            pagina = revisar.com_barra(pasta, pagina)
+        for nome, valor in cabecalhos.items():
+            self.send_header(nome, valor)
         self.end_headers()
-        self.wfile.write(x_entrada.MOLDE.format(corpo=corpo).encode())
+        self.wfile.write(pagina)
 
     def _estatico(self, nome):
         arquivo = self.server.telas / nome
@@ -121,7 +129,7 @@ class Pedido(mao.Pedido):
         partes = urlsplit(self.path)
         caminho = partes.path
         if caminho == "/conectar":
-            return self._html(*self.server.conexao.pagina())
+            return self._html(*self.server.conexao.pagina(), self.server.pasta)
         if caminho == "/conectar/volta":
             campos = {nome: valores[0] for nome, valores in parse_qs(partes.query).items()}
             return self._html(*self.server.conexao.voltar(campos))

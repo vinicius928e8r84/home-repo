@@ -310,6 +310,16 @@ class Servidor(Base):
         self.assertEqual(self.pedir("/app/../posts/barra.json")[0], 404)
         self.assertEqual(self.pedir("/app/LIGADO-api")[0], 404)
 
+    def test_barra_so_na_pagina_de_conectar(self):
+        (self.pasta / "barra.json").write_text(json.dumps({"script": "https://casa:1/barra.js"}))
+        with urllib.request.urlopen(self.base + "/conectar", timeout=5) as resposta:
+            regras, pagina = resposta.headers["Content-Security-Policy"], resposta.read()
+        self.assertIn(b'src="https://casa:1/barra.js"', pagina)
+        self.assertIn(b"https://h/conectar/volta", pagina)
+        self.assertIn("script-src https://casa:1", regras)
+        volta = self.pedir("/conectar/volta?state=x&code=y")[1]
+        self.assertNotIn(b"barra.js", volta)
+
 
 if __name__ == "__main__":
     unittest.main()
