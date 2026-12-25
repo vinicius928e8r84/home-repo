@@ -115,12 +115,12 @@ class RevisorNeon(unittest.TestCase):
                 self.assertNotIn(parte, " ".join(visto["argv"]))
 
     def test_mutante_lado_sem_nenhuma_resposta_valida_e_revisao_incompleta(self):
-        for ditas in ([], [{**r, "frase": "Never said."} for r in respostas()], [r for r in respostas() if r["pergunta"] in revisor.perguntas("copy")]):
-            with self.subTest(ditas=len(ditas)):
+        so_copy = [r for r in respostas() if r["pergunta"] in revisor.perguntas("copy")]
+        for ditas, vazios in (([], 2), ([{**r, "frase": "Never said."} for r in respostas()], 2), (so_copy, 1)):
+            with self.subTest(ditas=len(ditas), vazios=vazios):
                 self.responder(ditas, [{"regra": "unslop", "frase": FRASE, "porque": "soa a manual", "melhor": ""}])
                 codigo, saida = self.rodar()
-                self.assertEqual(codigo, 2)
-                self.assertIn("lado funcao: gemini-4-neon-medium: nenhuma pergunta teve resposta válida", saida)
+                self.assertEqual((codigo, saida.count("nenhuma pergunta teve resposta válida")), (2, vazios))
                 self.assertIn("revisão incompleta", saida)
                 self.assertIn(f"[unslop] {FRASE}", saida)
 
