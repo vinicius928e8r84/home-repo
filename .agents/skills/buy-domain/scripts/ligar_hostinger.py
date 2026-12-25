@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, os, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.request
+import http.client, json, os, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -59,16 +59,25 @@ def ler(token, caminho):
         return erro.code, None
 
 
+def cartoes(corpo):
+    lista = corpo.get("data", []) if isinstance(corpo, dict) else corpo
+    if not isinstance(lista, list):
+        return []
+    return [c for c in lista if isinstance(c, dict) and not c.get("is_expired") and not c.get("is_suspended")]
+
+
 def testar(token):
     try:
         estado, pagamentos = ler(token, "/api/billing/v1/payment-methods")
         _, perfis = ler(token, "/api/domains/v1/whois")
-    except (OSError, ValueError):
-        return {"ok": False, "erro": "A Hostinger não respondeu. Tente de novo em um minuto."}
+    except (OSError, ValueError, http.client.HTTPException):
+        return {"ok": False, "erro": "A Hostinger não respondeu. Tente de novo em um minuto; a chave pode estar certa."}
+    if estado in (401, 403):
+        return {"ok": False, "recusada": True, "erro": "A Hostinger não aceitou essa chave. Crie outra e cole de novo."}
     if estado != 200:
-        return {"ok": False, "erro": "A Hostinger não aceitou essa chave. Crie outra e cole de novo."}
+        return {"ok": False, "erro": "A Hostinger respondeu com erro (%d). Tente de novo em um minuto; a chave pode estar certa." % estado}
     ht.gravar(token)
-    return {"ok": True, "pagamento": ht.quantos(pagamentos) > 0, "perfis": ht.quantos(perfis)}
+    return {"ok": True, "pagamento": bool(cartoes(pagamentos)), "perfis": ht.quantos(perfis)}
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -101,7 +110,7 @@ class Pedido(BaseHTTPRequestHandler):
         if not self.mesma_origem():
             return self.responder(403, {"ok": False, "erro": "Origem não permitida."})
         try:
-            chave = str(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 2000))).get("chave", "")).strip()
+            chave = str(json.loads(self.rfile.read(max(0, min(int(self.headers.get("Content-Length") or 0), 2000)))).get("chave", "")).strip()
         except (ValueError, AttributeError):
             chave = ""
         if not FORMATO.fullmatch(chave):
@@ -119,11 +128,16 @@ class Servidor(ThreadingHTTPServer):
 
     def ligar(self, pedido, chave):
         with self.trava:
-            resultado = testar(chave)
-            self.erros += not resultado["ok"]
-            pedido.responder(200, resultado)
-            if resultado["ok"] or self.erros >= 5:
-                threading.Thread(target=self.shutdown, daemon=True).start()
+            resultado = {"ok": False}
+            try:
+                resultado = testar(chave)
+                self.erros += bool(resultado.get("recusada"))
+                if not resultado["ok"] and self.erros >= 5:
+                    resultado["erro"] += " Esta página fechou; peça outro link."
+                pedido.responder(200, resultado)
+            finally:
+                if resultado["ok"] or self.erros >= 5:
+                    threading.Thread(target=self.shutdown, daemon=True).start()
 
 
 def opcao(args, nome, padrao):

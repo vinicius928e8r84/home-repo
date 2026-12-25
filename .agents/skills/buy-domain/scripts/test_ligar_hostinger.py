@@ -1,4 +1,4 @@
-import json, os, subprocess, sys, tempfile, threading, unittest, urllib.error, urllib.request
+import json, os, socket, struct, subprocess, sys, tempfile, threading, unittest, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -15,9 +15,12 @@ def falso(modo, vistos, destino=None):
                 self.send_header("Location", destino + self.path)
                 self.end_headers()
                 return
-            ok = self.headers.get("Authorization") == "Bearer " + CHAVE and modo != "recusa"
-            corpo = json.dumps([{"id": 1}] if "payment" in self.path and modo != "sem_cartao" else []).encode()
-            self.send_response(200 if ok else 401)
+            ok = self.headers.get("Authorization") == "Bearer " + CHAVE and modo not in ("recusa", "limite")
+            if modo == "demora":
+                threading.Event().wait(1.5)
+            cartao = {"id": 1, "is_expired": modo == "vencido"}
+            corpo = json.dumps([cartao] if "payment" in self.path and modo != "sem_cartao" else []).encode()
+            self.send_response(200 if ok else 429 if modo == "limite" else 401)
             self.end_headers()
             self.wfile.write(corpo)
 
@@ -117,6 +120,34 @@ class Pagina(unittest.TestCase):
         self.subir("redireciona")
         self.assertFalse(json.loads(self.ligar()[1])["ok"])
         self.assertEqual((self.outros, self.env.exists()), ([], False))
+
+    def test_cliente_que_derruba_a_conexao_nao_deixa_o_servidor_ligado(self):
+        self.subir("demora")
+        host, porta = self.origem[len("http://"):].split(":")
+        corpo = json.dumps({"chave": CHAVE}).encode()
+        with socket.create_connection((host, int(porta))) as c:
+            c.sendall(("POST %s/ligar HTTP/1.1\r\nHost: %s:%s\r\nOrigin: %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n" % (self.url[len(self.origem):], host, porta, self.origem, len(corpo))).encode() + corpo)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        self.assertEqual(self.proc.wait(timeout=15), 0)
+        self.assertTrue(self.env.exists())
+
+    def test_erro_da_hostinger_nao_manda_criar_outra_chave_nem_conta_como_recusa(self):
+        self.subir("limite")
+        for _ in range(6):
+            corpo = json.loads(self.ligar()[1])
+            self.assertNotIn("Crie outra", corpo["erro"])
+        self.assertIsNone(self.proc.poll())
+
+    def test_cartao_vencido_nao_conta_como_salvo(self):
+        self.subir("vencido")
+        self.assertFalse(json.loads(self.ligar()[1])["pagamento"])
+
+    def test_content_length_negativo_nao_le_alem_do_limite(self):
+        self.subir()
+        host, porta = self.origem[len("http://"):].split(":")
+        with socket.create_connection((host, int(porta))) as c:
+            c.sendall(("POST %s/ligar HTTP/1.1\r\nHost: %s:%s\r\nOrigin: %s\r\nContent-Length: -1\r\n\r\n" % (self.url[len(self.origem):], host, porta, self.origem)).encode())
+            self.assertIn(b"200", c.recv(200))
 
     def test_prazo_vencido_fecha(self):
         self.subir(horas="0.0003")
