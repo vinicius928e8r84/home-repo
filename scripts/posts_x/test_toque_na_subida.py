@@ -1,8 +1,9 @@
 import threading
 import unittest
 from datetime import timedelta
+from hashlib import sha256
 
-from scripts.posts_x import api, app, fila, marcar, saiu, test_toque, texto
+from scripts.posts_x import api, app, fila, marcar, revisar, saiu, test_toque, texto
 
 
 class DuranteASubida(test_toque.ComToque):
@@ -65,6 +66,28 @@ class DuranteASubida(test_toque.ComToque):
         self.relogio(marcar.agora_no_fuso(self.pasta) + timedelta(minutes=45))
         self.assertEqual(self.no_ar(), ["first part", "second part"])
         self.assertEqual(len(fila.ler(self.pasta)["posts"]), 1)
+
+    def mudar_a_resposta(self, **campos):
+        dados = revisar.ler(self.pasta)
+        versao = dados["posts"][0]["versoes"][-1]
+        versao["resposta"] = versao["resposta"] | campos
+        revisar.gravar(self.pasta, dados)
+        marcar.marcar(self.pasta, {"id": "a", "versao": 1}, marcar.agora_no_fuso(self.pasta), "api")
+
+    def test_imagem_trocada_com_a_thread_pela_metade_nao_leva_a_antiga(self):
+        self.x.falhas["post"] = [None, (403, "no")]
+        self.tocar()
+        nova = revisar.guardar_imagem(self.pasta, b"\x89PNG nova")
+        self.tocar_e(lambda: self.mudar_a_resposta(imagem=nova))
+        self.assertEqual(self.no_ar(), ["first part"])
+        self.relogio(marcar.agora_no_fuso(self.pasta) + timedelta(minutes=1))
+        self.assertEqual((self.no_ar(), self.x.imagens[-1]), (["first part", "second part"], sha256(b"\x89PNG nova").hexdigest()))
+
+    def test_texto_trocado_e_marcado_de_novo_so_sai_o_novo(self):
+        self.tocar_e(lambda: self.mudar_a_resposta(texto="new second"))
+        self.assertEqual(self.no_ar(), [])
+        self.relogio(marcar.agora_no_fuso(self.pasta) + timedelta(minutes=1))
+        self.assertEqual(self.no_ar(), ["first part", "new second"])
 
 
 if __name__ == "__main__":
