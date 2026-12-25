@@ -52,7 +52,7 @@ def _linhas(caminho):
     return lidas
 
 
-def _nomes(pasta):
+def nomes(pasta):
     arquivo = pasta / "terceiros.txt"
     nomes = arquivo.read_text(encoding="utf-8").split("\n") if arquivo.exists() else []
     partes = [parte for nome in nomes for parte in nome.split() if len(parte) >= MENOR_PARTE_DE_NOME]
@@ -60,7 +60,7 @@ def _nomes(pasta):
 
 
 def limpador(pasta):
-    trocar = filtro.trocador(_nomes(pasta))
+    trocar = filtro.trocador(nomes(pasta))
     return lambda texto: trocar(segredo.sem_segredo(str(texto or ""))).strip()[:TETO]
 
 
@@ -310,7 +310,7 @@ def intimas(leitura):
             yield unidade("intimo", f"dia:{dia}", dia, ditos)
 
 
-def _preparar(brutas, limpar):
+def preparar(brutas, limpar):
     vistos = set()
     for bruta in brutas:
         limpa = bruta | {campo: limpar(bruta[campo]) for campo in ("proposto", "final")}
@@ -323,7 +323,7 @@ def _preparar(brutas, limpar):
         yield limpa | {"id": hashlib.sha256(marca.encode()).hexdigest()[:16]}
 
 
-def _aberta(unidade_):
+def aberta(unidade_):
     return not barrar.tema_intimo("\n".join([*unidade_["dele"], unidade_["proposto"], unidade_["final"]]))
 
 
@@ -349,8 +349,8 @@ def triagem(leitura):
     brutas = [*revisoes, *faladas, *postados(leitura)]
     peneiradas = [_peneirar(b, barradas) for b in brutas if b["grupo"] not in leitura.sem]
     abertas = []
-    for limpa in _preparar(peneiradas, limpador(leitura.pasta)):
-        if _aberta(limpa):
+    for limpa in preparar(peneiradas, limpador(leitura.pasta)):
+        if aberta(limpa):
             abertas.append(limpa)
         else:
             barradas[(limpa["origem"], barrar.INTIMO)] += 1
@@ -366,4 +366,4 @@ def pessoais(leitura):
         return []
     serve = ("", barrar.INTIMO)
     brutas = [b | {"dele": [t for t in b["dele"] if barrar.motivo(t) in serve]} for b in intimas(leitura)]
-    return list(_preparar(brutas, limpador(leitura.pasta)))
+    return list(preparar(brutas, limpador(leitura.pasta)))

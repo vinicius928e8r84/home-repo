@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
-from scripts.aprender import atualizada, banco, barrar, fontes, modelo, perfil, regras
+from scripts.aprender import atualizada, banco, barrar, ditado, fontes, modelo, perfil, regras
 from scripts.coletor import guarda, ideias
 
 CASA = Path.home()
@@ -84,16 +84,39 @@ def _posts(escolhidas, escritos, serve):
     return prontos[:QUANTAS]
 
 
+def _mostradas(pasta):
+    return {item["id"] for arquivo in _arquivos(pasta) for item in _ler(arquivo).get("aprendi", [])}
+
+
+def _prova(regra, ditos):
+    ditadas = [p for p in regra["provas"] if p["origem"] == ditado.ORIGEM]
+    if not ditadas:
+        return max(regra["provas"], key=lambda p: p["data"])
+    vivas = [p for p in ditadas if any(p["trecho"] in dito for dito in ditos)]
+    return min(vivas, key=lambda p: len(p["trecho"]), default=None)
+
+
+def _ditos(pasta):
+    try:
+        return [" ".join(" ".join(u["dele"]).split()) for u in ditado.unidades(pasta, fontes.limpador(pasta))]
+    except barrar.SemListas:
+        return []
+
+
 def _aprendizados(pasta, serve):
-    fora = _decididos(pasta)
+    fora, mostradas = _decididos(pasta), _mostradas(pasta)
+    ditos = _ditos(pasta)
     livres = [
-        r for r in regras.ler(pasta / "voz/regras.jsonl")
+        (r, prova) for r in regras.ler(pasta / "voz/regras.jsonl")
         if r["id"] not in fora and not r.get("perfil") and r["classe"] in ("voz", "pensa") and regras.estado(r) != "conflito"
+        and (prova := _prova(r, ditos))
     ]
-    livres.sort(key=lambda r: (max(p["data"] for p in r["provas"]), len(r["grupos"]), r["vezes"]), reverse=True)
+    livres.sort(
+        key=lambda par: (par[0]["id"] not in mostradas, par[1]["origem"] == ditado.ORIGEM, par[1]["data"], par[0]["vezes"]),
+        reverse=True,
+    )
     itens = []
-    for regra in livres:
-        prova = max(regra["provas"], key=lambda p: p["data"])
+    for regra, prova in livres:
         if serve(regra["texto"]) and serve(prova["trecho"]):
             tipo = "voz" if regra["classe"] == "voz" else "trabalho"
             itens.append({"id": regra["id"], "tipo": tipo, "regra": regra["texto"], "frase": prova["trecho"], "data": prova["data"], "estado": "proposta"})
@@ -111,10 +134,14 @@ def _guardar_no_dia(pasta, dia, chave, itens):
     return dados[chave]
 
 
-def montar(pasta, caminho_do_perfil, dia, perguntar):
+def propor(pasta, dia):
     barrar.carregar(pasta)
     serve = partial(banco.serve, limpar=fontes.limpador(pasta))
-    aprendi = _guardar_no_dia(pasta, dia, "aprendi", _aprendizados(pasta, serve))
+    return _guardar_no_dia(pasta, dia, "aprendi", _aprendizados(pasta, serve)), serve
+
+
+def montar(pasta, caminho_do_perfil, dia, perguntar):
+    aprendi, serve = propor(pasta, dia)
     posts = _ler(pasta / DIAS / f"{dia}.json").get("ideias")
     if not posts and (escolhidas := _candidatas(pasta, serve)[:PEDIDAS]):
         escritos = _redigir(escolhidas, _voz(pasta, caminho_do_perfil), perguntar)

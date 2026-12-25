@@ -13,6 +13,7 @@ FONTES = {
     "video": "gravação",
     "roteiro": "nota em roteiro",
     "ditado": "ditado",
+    "wispr": "ditado do Wispr",
     "barra": "nota em página",
     "postou": "publicação",
     "resposta": "revisão de resposta",

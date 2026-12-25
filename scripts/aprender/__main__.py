@@ -5,9 +5,10 @@ import sys
 from collections import namedtuple
 from datetime import UTC, datetime
 from functools import partial
+from itertools import islice
 from pathlib import Path
 
-from scripts.aprender import atualizada, banco, barrar, fontes, modelo, perfil, ranking, regras, seca
+from scripts.aprender import atualizada, banco, barrar, ditado, fontes, modelo, perfil, ranking, regras, seca, seu_dia
 from scripts.coletor import guarda
 
 CASA = Path.home()
@@ -118,6 +119,20 @@ def _leitura(opcoes, agora):
     )
 
 
+def _ditados(opcoes, perguntar, limpar):
+    if not opcoes.com_wispr:
+        return [], []
+    try:
+        unidades = ditado.unidades(opcoes.pasta, limpar)
+    except barrar.SemListas as erro:
+        return [], [f"ditado: {erro}; nenhum ditado foi ao modelo"]
+    voz = opcoes.pasta / "voz"
+    feitas = set(_feitos(voz)["feitas"])
+    faltam = [unidade for unidade in unidades if unidade["id"] not in feitas]
+    de_hoje = [unidade for lote in islice(regras.lotes_de(faltam), ditado.LOTES_POR_DIA) for unidade in lote]
+    return aprender(Pilha(voz, voz / "regras.jsonl", "ditado"), de_hoje, perguntar, limpar)
+
+
 def _sem_as_listas(pasta):
     if not (pasta / "terceiros.txt").exists():
         return "falta terceiros.txt"
@@ -143,14 +158,18 @@ def rodar(opcoes, agora, perguntar_modelo=modelo.perguntar):
         pilha = Pilha(voz, pasta / "autoconhecimento/observado.jsonl", "pessoal")
         intimas, piores = aprender(pilha, fontes.pessoais(leitura), perguntar, limpar)
         antes = regras.ler(voz / "regras.jsonl")
+        ditados, falhos = _ditados(opcoes, perguntar, limpar)
         geral = Pilha(voz, voz / "regras.jsonl", "geral", None if opcoes.sem_ideias else pasta)
         novas, ruins = aprender(geral, fontes.gerais(leitura), perguntar, limpar)
-        if not ruins and not opcoes.sem:
-            atualizada.terminar(pasta, quando, novas, atualizada.mudancas(antes, regras.ler(voz / "regras.jsonl")))
-        avisos = ruins + piores
-        if not novas and not intimas:
+        if not ruins + falhos and not opcoes.sem:
+            atualizada.terminar(pasta, quando, ditados + novas, atualizada.mudancas(antes, regras.ler(voz / "regras.jsonl")))
+        avisos = falhos + ruins + piores
+        if not novas and not intimas and not ditados:
             avisos.append("nada novo para ler; a coleta trouxe algo?")
-        mudanca = perfil.propor(voz, opcoes.perfil, _paginas(pasta), hoje)
+        paginas = _paginas(pasta)
+        if opcoes.com_wispr:
+            seu_dia.propor(pasta, str(hoje))
+        mudanca = perfil.propor(voz, opcoes.perfil, paginas, hoje)
     return avisos, mudanca
 
 
@@ -167,6 +186,7 @@ def argumentos(lista=None):
     analisador.add_argument("--dias", type=int, default=fontes.DIAS, help="quantos dias de falas e posts olhar para trás")
     analisador.add_argument("--sem", action="append", default=[], help="grupo que fica de fora, como post:ID (para prova)")
     analisador.add_argument("--sem-ideias", action="store_true")
+    analisador.add_argument("--com-wispr", action="store_true", help="manda ao modelo os ditados já filtrados; só com o sim do dono")
     analisador.add_argument("--com-whatsapp", action="store_true", help="manda ao modelo as mensagens dele; só com o sim do dono")
     analisador.add_argument("--com-intimo", action="store_true", help="manda ao modelo o íntimo dele; só com um sim do dono para isso")
     analisador.add_argument("--sem-avisar", action="store_true", help="não manda nada ao chief nem ao dono")

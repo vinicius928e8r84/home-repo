@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 
-from scripts.aprender import seu_dia
+from scripts.aprender import regras, seu_dia
 from scripts.aprender.amostra import DIA, Amostra
 from scripts.coletor import ideias
 
@@ -113,6 +113,13 @@ class SeuDia(Amostra):
         self.rodar("montar")
         self.assertEqual(self.rodar("sim", "voz-1"), (0, "Regra aceita."))
         self.assertIn("- Começa pelo problema", self.perfil.read_text(encoding="utf-8"))
+
+    def test_regra_recusada_nao_sai_no_corte(self):
+        recusada = regra("r", "pensa", "Turquesa lilás", "x") | {"perfil": "recusada"}
+        novas = [regra(str(n), "pensa", f"Regra {n}", "x") | {"grupos": ["a", "b"]} for n in range(regras.TETOS["pensa"] + 1)]
+        ficam = regras.cortar([recusada, *novas])
+        self.assertIn(recusada, ficam)
+        self.assertEqual(len(ficam), regras.TETOS["pensa"] + 1)
 
     def test_id_que_nao_existe(self):
         self.rodar("montar")
