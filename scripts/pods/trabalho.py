@@ -11,6 +11,8 @@ import time
 
 import base
 
+MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 22e9, 0.8, 600
+REPETICOES = 2
 NOME_DE_TAREFA = re.compile(r"[a-z0-9][a-z0-9-]{1,24}")
 AVISO_DO_POD = """
 Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima do resto do brief:
@@ -18,6 +20,8 @@ Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima
 - Não há login do GitHub: nada de push, PR nem `gh`. Faça commits locais e pequenos na sua branch; a VPS os busca sozinha e abre a PR quando você escrever o relatório e parar.
 - Commit a cada passo que funciona: o que não estiver em commit pode se perder.
 - Nada de chamada paga a API de IA. Use os serviços de mentira dos testes.
+- A máquina tem 16 núcleos e 32 GB, divididos com até 11 outros agentes. `free` e `uptime` mostram o servidor inteiro, não o pod: leia `/sys/fs/cgroup/memory.stat` (linha `anon`) e `/sys/fs/cgroup/cpu.pressure`. Use no máximo 4 processos em paralelo.
+- Escreva o relatório ao terminar, mesmo que não tenha achado nada: é ele que avisa a VPS.
 """
 
 
@@ -50,12 +54,13 @@ def branch_ja_existe(tarefa):
 
 
 def abrir(tarefa, nome, cota_liberada):
-    if branch_ja_existe(tarefa):
+    nome_no_crew = tarefa["tarefa"] + ("-r%d" % tarefa["repetida"] if tarefa.get("repetida") else "")
+    if branch_ja_existe(dict(tarefa, tarefa=nome_no_crew)):
         return dict(estado="recusada", motivo="a branch já existe no GitHub, ou ele não respondeu")
     pedido = base.caminho("pedido-%s.md" % tarefa["tarefa"])
     with open(pedido, "w", encoding="utf-8") as f:
         f.write(tarefa["pedido"].strip() + "\n" + AVISO_DO_POD)
-    args = ["spawn", tarefa["repo"], tarefa["tarefa"], "--host", nome, "--type", tarefa["tipo"], "--triagem", tarefa["triagem"],
+    args = ["spawn", tarefa["repo"], nome_no_crew, "--host", nome, "--type", tarefa["tipo"], "--triagem", tarefa["triagem"],
             "--request-file", pedido, "--done", tarefa["pronto"]] + (["--model", tarefa["modelo"]] if tarefa.get("modelo") else [])
     ensaio = crew(*args, "--dry-run")
     espera = ensaio.get("espera") or ""
@@ -99,13 +104,69 @@ def parados(nome, metas):
     return set(feito.stdout.split())
 
 
-def alimentar(nome, trabalhando):
-    estado = base.ler()
-    for tarefa in estado["tarefas"]:
-        if tarefa["estado"] == "aberta" and tarefa["pod"] == nome and tarefa["worker"] not in trabalhando:
+def na_fila_do_crew():
+    resposta = crew("fila")
+    if "fila" not in resposta:
+        raise RuntimeError("não li a fila do crew")
+    return {t["name"] for t in resposta["fila"]}
+
+
+def medir(nome):
+    feito = base.no_pod(nome, "awk '$1==\"anon\"{print $2}' /sys/fs/cgroup/memory.stat; awk '$1==\"usage_usec\"{print $2}' /sys/fs/cgroup/cpu.stat", 20)
+    memoria, cpu = (int(n) for n in feito.stdout.split())
+    agora = time.time()
+    with base.mudar() as estado:
+        pod = estado["pods"][nome]
+        antes = pod.get("medida")
+        nucleos = (cpu - antes["cpu"]) / 1e6 / max(1, agora - antes["quando"]) if antes else 0
+        pod["medida"] = dict(quando=agora, cpu=cpu, memoria=memoria, nucleos=round(nucleos, 1))
+        return memoria < MEMORIA_CHEIA * pod.get("nucleos", 16) / 16 and nucleos < NUCLEOS_CHEIOS * pod.get("nucleos", 16)
+
+
+def mortos(nome, metas):
+    if not metas:
+        return set()
+    feito = base.no_pod(nome, "cd crew-state && for n in %s; do p=$(sed -n 's/.*\"pid\":\\([0-9]*\\).*/\\1/p' $n/state.json 2>/dev/null); "
+                        "[ -n \"$p\" ] && ! kill -0 $p 2>/dev/null && echo $n; done; true" % " ".join(shlex.quote(m["name"]) for m in metas), 30)
+    if feito.returncode:
+        raise RuntimeError("não li os processos")
+    return set(feito.stdout.split())
+
+
+def relatorio_na_vps(worker):
+    arquivo = base.caminho("relatorios/%s.md" % worker)
+    return os.path.exists(arquivo) and os.path.getsize(arquivo) > 0
+
+
+def devolver(tarefa, motivo):
+    vezes = tarefa.get("repetida", 0)
+    base.anotar("tarefa %s: falhou: %s" % (tarefa["tarefa"], motivo))
+    novo = dict(estado="espera", repetida=vezes + 1) if vezes < REPETICOES else dict(estado="falhou")
+    anotar_tarefa(tarefa["tarefa"], dict(novo, motivo=motivo))
+
+
+def acertar_as_abertas(nome, metas, prontos):
+    no_pod, na_fila, caidos = {m["name"] for m in metas}, na_fila_do_crew(), mortos(nome, metas)
+    esperando = 0
+    for tarefa in [t for t in base.ler()["tarefas"] if t["estado"] == "aberta" and t["pod"] == nome]:
+        worker = tarefa["worker"]
+        if worker in na_fila:
+            esperando += 1
+        elif relatorio_na_vps(worker) and (worker in prontos or worker in caidos or worker not in no_pod):
             anotar_tarefa(tarefa["tarefa"], dict(estado="pronta"))
+        elif worker in caidos:
+            devolver(tarefa, "o agente caiu sem relatório")
+        elif worker not in no_pod and time.time() - tarefa["desde"] > SUMIU_SEGUNDOS:
+            devolver(tarefa, "o agente não abriu e não há relatório")
+    return esperando, len(no_pod - prontos - caidos)
+
+
+def alimentar(nome, metas, prontos):
+    esperando, vivos = acertar_as_abertas(nome, metas, prontos)
+    tem_folga, estado = medir(nome), base.ler()
     proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera"), None)
-    if proxima and len(trabalhando) < max(1, estado["agentes"] * estado["pods"][nome].get("nucleos", 16) // 16):
+    vagas = max(1, estado["agentes"] * estado["pods"][nome].get("nucleos", 16) // 16)
+    if proxima and tem_folga and vivos < vagas and not esperando:
         anotar_tarefa(proxima["tarefa"], abrir(proxima, nome, estado["cota_liberada"]))
 
 
@@ -136,6 +197,10 @@ def git(repo, *args, prazo=120):
     return subprocess.run(["git", "-C", clone_na_vps(repo), *args], capture_output=True, text=True, errors="replace", timeout=prazo, check=False)
 
 
+def fica_na_vps(worker):
+    return any(t.get("worker") == worker and t.get("publicar") is False for t in base.ler()["tarefas"])
+
+
 def motivo_para_segurar(repo, intervalo):
     mudou = git(repo, "log", "-p", "--no-ext-diff", "--no-textconv", "--text", "--format=%B", intervalo)
     arquivos = git(repo, "log", "--name-only", "--format=", intervalo)
@@ -159,7 +224,7 @@ def publicar(nome, meta):
     assuntos = git(repo, "log", "--reverse", "--format=%s", intervalo).stdout.splitlines()
     if not assuntos:
         return
-    motivo = motivo_para_segurar(repo, intervalo)
+    motivo = "a tarefa pede para não publicar" if fica_na_vps(meta["name"]) else motivo_para_segurar(repo, intervalo)
     if not motivo:
         motivo = "é um ensaio" if os.environ.get("PODS_API_FALSA") else enviar(repo, branch, ponta, assuntos[0])
     with base.mudar() as estado:

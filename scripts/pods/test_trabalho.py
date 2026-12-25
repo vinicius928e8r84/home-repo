@@ -1,0 +1,110 @@
+import contextlib
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import base  # noqa: E402
+import pods  # noqa: E402
+import trabalho  # noqa: E402
+from apoio_de_teste import ABRIR, TAREFA, TOKEN, Caso  # noqa: E402
+
+
+class Trabalho(Caso):
+    def rodada(self, relatorio=None, **vistos):
+        fila, metas, prontos, caidos = (vistos.get(campo, ()) for campo in ("fila", "metas", "prontos", "caidos"))
+
+        def coletar(_):
+            os.makedirs(base.caminho("relatorios"), exist_ok=True)
+            if relatorio is not None:
+                with open(base.caminho("relatorios/w1.md"), "w", encoding="utf-8") as f:
+                    f.write(relatorio)
+            return True
+        trocas = dict(do_pod=lambda _: [dict(name=n) for n in metas], parados=lambda *_: set(prontos), mortos=lambda *_: set(caidos),
+                      crew=lambda *_: dict(ok=True, fila=[dict(name=n) for n in fila]), coletar=coletar, publicar_todos=lambda *_: True,
+                      medir=lambda _: False)
+        with open(base.SEGREDO, "w", encoding="utf-8") as f:
+            f.write("x")
+        with contextlib.ExitStack() as pilha:
+            for nome, falso in trocas.items():
+                pilha.enter_context(mock.patch.object(trabalho, nome, falso, create=True))
+            pilha.enter_context(mock.patch.object(pods, "acordar"))
+            pods.cuidar("pod-1", base.ler()["pods"]["pod-1"], time.time())
+        return base.ler()["tarefas"][0]
+
+    def com_tarefa_aberta(self, ha_segundos):
+        self.ligar("--sim-do-dono", "--pods", "1")
+        with base.mudar() as estado:
+            estado["tarefas"] = [dict(tarefa="t1", repo="home-repo", estado="aberta", pod="pod-1", worker="w1", desde=time.time() - ha_segundos)]
+
+    def test_tarefa_na_fila_do_crew_nao_e_pronta(self):
+        self.com_tarefa_aberta(5000)
+        self.assertEqual(self.rodada(fila=["w1"])["estado"], "aberta")
+
+    def test_tarefa_que_acabou_de_abrir_nao_e_pronta(self):
+        self.com_tarefa_aberta(5)
+        self.assertEqual(self.rodada()["estado"], "aberta")
+
+    def test_pronta_so_com_relatorio_nao_vazio_na_vps(self):
+        self.com_tarefa_aberta(5000)
+        self.assertEqual(self.rodada(metas=["w1"], prontos=["w1"])["estado"], "aberta")
+        self.assertEqual(self.rodada(metas=["w1"], prontos=["w1"], relatorio="")["estado"], "aberta")
+        self.assertEqual(self.rodada(metas=["w1"], prontos=["w1"], relatorio="feito")["estado"], "pronta")
+
+    def test_sem_agente_e_sem_relatorio_volta_duas_vezes_e_falha(self):
+        self.com_tarefa_aberta(5000)
+        for vez, esperado in ((1, "espera"), (2, "espera"), (2, "falhou")):
+            tarefa = self.rodada(metas=["w1"], caidos=["w1"])
+            self.assertEqual((tarefa["estado"], tarefa["repetida"]), (esperado, vez))
+            self.assertIn("sem relatório", tarefa["motivo"])
+            with base.mudar() as estado:
+                if esperado == "espera":
+                    estado["tarefas"][0]["estado"] = "aberta"
+
+    def test_tarefa_que_nao_publica_fica_na_vps(self):
+        self.com_tarefa_aberta(5)
+        with base.mudar() as estado:
+            estado["tarefas"][0]["publicar"] = False
+        meta = dict(name="w1", repo="home-repo", branch="pi/t1")
+        with mock.patch.object(trabalho, "git", return_value=mock.Mock(stdout="abc")), mock.patch.object(trabalho, "enviar") as enviar, \
+                mock.patch.object(trabalho, "motivo_para_segurar", return_value=None), mock.patch.object(base, "avisar") as avisar:
+            trabalho.publicar("pod-1", meta)
+        enviar.assert_not_called()
+        self.assertIn("não publicar", avisar.call_args[0][0])
+
+    def test_na_espera_do_crew_a_tarefa_nao_entra_na_fila_dele(self):
+        with mock.patch.object(trabalho, "branch_ja_existe", return_value=False), mock.patch.object(trabalho, "crew", return_value=dict(ok=True, queued=True, espera="respiro")) as crew:
+            self.assertEqual(ABRIR(TAREFA, "pod-1", False)["estado"], "espera")
+        self.assertEqual(crew.call_count, 1)
+
+    def test_branch_que_ja_existe_e_recusada(self):
+        achou = subprocess.CompletedProcess([], 0, "abc refs/heads/pi/conserto-x\n", "")
+        with mock.patch.object(subprocess, "run", return_value=achou), mock.patch.object(trabalho, "crew") as crew:
+            self.assertEqual(ABRIR(TAREFA, "pod-1", False)["estado"], "recusada")
+        crew.assert_not_called()
+
+    def test_segura_commit_com_segredo_ou_workflow(self):
+        with tempfile.TemporaryDirectory() as repo, mock.patch.object(trabalho, "clone_na_vps", return_value=repo):
+            def comitar(arquivo, texto):
+                os.makedirs(os.path.dirname(os.path.join(repo, arquivo)), exist_ok=True)
+                with open(os.path.join(repo, arquivo), "w", encoding="utf-8") as f:
+                    f.write(texto)
+                subprocess.run(["git", "-C", repo, "add", "-A"], check=True)
+                subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "m"], check=True)
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            comitar("a.txt", "a")
+            comitar("a.txt", "b")
+            self.assertIsNone(trabalho.motivo_para_segurar("x", "HEAD~1..HEAD"))
+            comitar("a.txt", TOKEN)
+            comitar("a.txt", "limpo")
+            self.assertIn("segredo", trabalho.motivo_para_segurar("x", "HEAD~2..HEAD"))
+            comitar(".github/workflows/x.yml", "a")
+            self.assertIn(".github", trabalho.motivo_para_segurar("x", "HEAD~1..HEAD"))
+
+
+if __name__ == "__main__":
+    unittest.main()

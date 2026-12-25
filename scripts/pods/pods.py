@@ -282,7 +282,7 @@ def cuidar(nome, pod, agora):
             trabalho.publicar_todos(nome, [m for m in metas if m["name"] in prontos])
             with base.mudar() as estado:
                 estado["pods"][nome]["coletado"] = agora
-    trabalho.alimentar(nome, trabalhando)
+    trabalho.alimentar(nome, metas, prontos)
 
 
 def desligar(a):
@@ -301,6 +301,8 @@ def ver(_):
         print("Tudo morre às %s, ou após %d min sem agente trabalhando" % (hora_de(estado["fim"]), OCIOSO_SEGUNDOS / 60))
     for nome, pod in ligados.items():
         print("%s: %s" % (nome, "%d agente(s) trabalhando" % pod.get("agentes", 0) if pod.get("instalado") else "instalando"))
+        if pod.get("medida"):
+            print("  usa %.1f núcleos e %.1f GB" % (pod["medida"]["nucleos"], pod["medida"]["memoria"] / 1e9))
     if ligados and not os.path.exists(base.SEGREDO):
         print("FALTA O LOGIN: rode `pods entrar`")
     for t in estado["tarefas"]:
