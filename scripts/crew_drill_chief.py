@@ -33,6 +33,14 @@ finally:
     with open(%r, "a", encoding="utf-8") as registro:
         registro.write("%%s %%s\\n" %% (sys.argv[1], codigo))
 """
+SEM_FERRAMENTAS = "DRILL_SEM_FERRAMENTAS=1"
+PI_DA_CASA = """#!/bin/sh
+if [ "$(pwd -P)" = %s ]; then
+  exec env %s %s "$@" --no-tools --no-mcp
+fi
+exec %s "$@"
+"""
+AVISO_AUTOMATICO = re.compile(r"\[(?:crew|time)\] aviso automático: ")
 CONFIGURACAO = dict(defaultProvider="claude-bridge", defaultModel="claude-opus-5-6", defaultThinkingLevel="low")
 
 
@@ -50,6 +58,44 @@ class Prova:
         self.base = base
         self.casa = os.path.join(base.pasta, "casa")
         self.vigia = None
+        base.pi_dos_paineis = self.pi_dos_paineis
+
+    def pi_dos_paineis(self, pi):
+        atalho = os.path.join(self.base.pasta, "bin", "pi")
+        os.makedirs(os.path.dirname(atalho), exist_ok=True)
+        crew.write_text(atalho, PI_DA_CASA % (shlex.quote(os.path.realpath(self.casa)), SEM_FERRAMENTAS, shlex.quote(pi), shlex.quote(pi)))
+        os.chmod(atalho, 0o755)
+        return atalho
+
+    def recusar_chief_com_ferramentas(self):
+        atalho = os.path.join(self.base.pasta, "bin", "pi")
+        achado = subprocess.run([self.base.env["SHELL"], "-ic", "command -v pi"], cwd=self.casa, env=self.base.env, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, start_new_session=True, timeout=30, check=False)
+        if (achado.stdout.splitlines() or [""])[-1] != atalho:
+            raise Fail("drill", "recusei rodar: o Chief de teste abriria com ferramentas de verdade nesta máquina (o `pi` do painel é %s, e devia ser %s)" % (
+                achado.stdout.strip() or "nenhum", atalho))
+
+    def conferir_sem_ferramentas(self, pid):
+        if SEM_FERRAMENTAS not in ler("/proc/%s/environ" % pid).split("\0"):
+            os.kill(pid, signal.SIGKILL)
+            raise Fail("drill", "o Chief de teste (pid %s) abriu com ferramentas de verdade; matei o Pi dele e parei" % pid)
+
+    def entradas(self):
+        return [json.loads(linha) for texto in (ler(self.antigo()), self.conversa()) for linha in texto.splitlines() if linha.strip()]
+
+    def ferramentas_usadas(self):
+        blocos = [bloco for entrada in self.entradas() for bloco in (entrada.get("message") or {}).get("content") or [] if isinstance(bloco, dict)]
+        return [json.dumps(bloco.get("arguments"), ensure_ascii=False)[:200] for bloco in blocos if bloco.get("type") == "toolCall"]
+
+    def avisos_de_fora(self):
+        textos = [str(entrada.get("content", "")) for entrada in self.entradas() if entrada.get("type") == "custom_message"]
+        return [linha for texto in textos for linha in texto.splitlines() if AVISO_AUTOMATICO.match(linha) and self.base.nome not in linha]
+
+    def nada_de_verdade(self):
+        usadas, de_fora = self.ferramentas_usadas(), self.avisos_de_fora()
+        if usadas or de_fora:
+            raise Fail("drill", "o Chief de teste saiu do ensaio: ferramentas usadas %s; avisos de fora %s" % (usadas, de_fora))
+        return "o Chief de teste não usou nenhuma ferramenta e só recebeu avisos do próprio ensaio"
 
     def estado(self):
         return crew.file_state(os.path.join(self.base.estado, "_chief", "chief.json"))
@@ -86,7 +132,8 @@ class Prova:
             shutil.copy(os.path.join(crew.ROOT, ".pi", "extensions", extensao), destino)
         self.por_o_crew()
         crew.write_text(os.path.join(self.casa, ".pi", "settings.json"), json.dumps(CONFIGURACAO))
-        self.base.env["CREW_CHIEF_DIR"] = self.casa
+        self.base.env.update({"CREW_CHIEF_DIR": self.casa, crew.module("crew_vigia").ENSAIO: "1"})
+        self.recusar_chief_com_ferramentas()
         return detalhe
 
     def por_o_crew(self):
@@ -117,6 +164,8 @@ class Prova:
         painel = self.base.env["HERDR_PANE_ID"]
         self.base.herdr("pane", "run", painel, "cd %s && %s=%s pi --approve --session %s" % (shlex.quote(self.casa), MARCA, shlex.quote(self.antigo()), shlex.quote(self.antigo())))
         self.base.esperar(self.pids_do_antigo, ESPERA_DA_VOLTA, "o Chief antigo abrir")
+        for pid in self.pids_do_antigo():
+            self.conferir_sem_ferramentas(pid)
         time.sleep(5)
         self.base.crew_py("tell", "chief", PERGUNTA_ANTIGA)
         self.base.esperar(lambda: PERGUNTA_ANTIGA in ler(self.antigo()), ESPERA_DA_VOLTA, "o aviso chegar ao Chief antigo")
@@ -142,6 +191,7 @@ class Prova:
         vivo = crew.module("crew_causa").vivo
         self.base.esperar(lambda: self.pid() not in (None, antigo) and vivo(self.pid()) and self.estado().get("state") == "idle", ESPERA_DA_VOLTA,
                           "o Chief de teste ficar de pé")
+        self.conferir_sem_ferramentas(self.pid())
 
     def subir_vigia(self):
         self.base.parar_batida.set()
@@ -246,6 +296,7 @@ SEQUENCIA = (
     ("matar o Pi do Chief: o Vigia o reabre uma vez só", "reabre_uma_vez_so"),
     ("os avisos de enquanto o Chief esteve fora chegam a ele", "avisos_de_quando_esteve_fora"),
     ("duas reaberturas ao mesmo tempo: só uma passa", "duas_reaberturas_ao_mesmo_tempo"),
+    ("o Chief de teste não usou ferramenta nem recebeu aviso da máquina", "nada_de_verdade"),
 )
 
 
