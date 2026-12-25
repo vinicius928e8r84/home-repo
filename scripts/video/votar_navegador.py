@@ -6,7 +6,7 @@ import os
 import threading
 from urllib.parse import quote
 
-from scripts.video.votar_regras import ErroDeClique, ITENS, OPCAO, RESUMO
+from scripts.video.votar_regras import CELULAR_PX, FOLGA_PX, ErroDeClique, ITENS, OPCAO, RESUMO, faltas_no_celular
 
 ESPERA_MS = 3000
 ESPERA_CURTA_MS = 1000
@@ -17,6 +17,39 @@ CHROMIUM = os.path.join("~", ".cache", "ms-playwright", "chromium-*", "chrome-li
 INSTALAR = os.path.expanduser("~/video-venv/bin/pip install playwright==1.63.0")
 PRONTAS = "els => els.map(e => e.checkVisibility({ visibilityProperty: true }) && !e.disabled)"
 LER_TEXTO = "e => (typeof e.value === 'string' && e.value) ? e.value : (e.innerText || e.textContent || '')"
+MEDIR_A_TELA = """folga => {
+  const largura = document.documentElement.clientWidth;
+  const nome = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].map(c => '.' + c).join('');
+  const direita = e => e.getBoundingClientRect().right;
+  const fora = [...document.querySelectorAll('body *')].filter(e => direita(e) > largura + 1).sort((a, b) => direita(b) - direita(a))[0];
+  const html = document.documentElement, daTela = a => a === html || (a === document.body && getComputedStyle(html).overflowX === 'visible');
+  const fimDoConteudo = (e, lado) => {
+    if (e.matches(lado === 'right' ? 'button, input, select, textarea, img, video, canvas' : 'button, input, select, textarea')) return e.getBoundingClientRect()[lado];
+    const textos = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim());
+    return Math.max(0, ...textos.map(n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect()[lado]; }));
+  };
+  const deProposito = estilo => estilo.position === 'fixed' || estilo.transform !== 'none' || estilo.textOverflow === 'ellipsis' || estilo.clipPath !== 'none';
+  const recolhido = (a, estilo) => estilo.webkitLineClamp !== 'none' || (!daTela(a) && estilo.display !== 'inline' && a.clientHeight <= folga);
+  const cortadoNo = (e, lado, eixo, tela) => {
+    let fim = fimDoConteudo(e, lado), solto = false;
+    if (!fim) return false;
+    for (let a = e; a; a = a.parentElement) {
+      const estilo = getComputedStyle(a), borda = daTela(a) ? tela : a.getBoundingClientRect()[lado], corte = estilo[eixo];
+      if (deProposito(estilo)) return false;
+      if (solto && estilo.position === 'static' && !daTela(a)) continue;
+      solto = estilo.position === 'absolute';
+      if (['auto', 'scroll'].includes(corte)) fim = daTela(a) ? 0 : Math.min(fim, borda);
+      else if (['hidden', 'clip'].includes(corte)) {
+        if (eixo === 'overflowY' && recolhido(a, estilo)) return false;
+        if (fim > borda + folga) return true;
+      }
+    }
+    return false;
+  };
+  const cortado = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && (cortadoNo(e, 'right', 'overflowX', largura) || cortadoNo(e, 'bottom', 'overflowY', html.clientHeight));
+  const culpado = [...document.querySelectorAll('body *')].find(cortado);
+  return { largura, sobra: document.documentElement.scrollWidth - largura, culpado: fora ? nome(fora) : '', cortado: culpado ? nome(culpado) : '' };
+}"""
 SEM_ESCRITA = ("GET", "HEAD", "OPTIONS")
 
 
@@ -169,6 +202,23 @@ def escrita_permitida(origem):
     return origem.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]"))
 
 
+def opcoes_ao_abrir(pagina):
+    pagina.wait_for_timeout(ESPERA_CURTA_MS)
+    return len(AlvoPlaywright(pagina).prontas())
+
+
+def no_celular(navegador, url, opcoes_no_computador):
+    erros, escritas = [], []
+    contexto = navegador.new_context(viewport={"width": CELULAR_PX, "height": 844}, is_mobile=True, has_touch=True)
+    contexto.route("**/*", lambda rota: sem_escrita(rota, escritas))
+    pagina = contexto.new_page()
+    pagina.on("dialog", lambda dialogo: dialogo.dismiss())
+    pagina.on("pageerror", lambda erro: None if escritas else erros.append(str(erro).splitlines()[0]))
+    pagina.goto(url, wait_until="load", timeout=ESPERA_MS * 5)
+    escondidas = opcoes_no_computador - opcoes_ao_abrir(pagina)
+    return faltas_no_celular({**pagina.evaluate(MEDIR_A_TELA, FOLGA_PX), "escondidas": escondidas}, erros)
+
+
 def com_pagina(url, funcao, barrar_escrita=True):
     escritas = []
     executavel = achar_chromium()
@@ -182,7 +232,10 @@ def com_pagina(url, funcao, barrar_escrita=True):
             pagina = contexto.new_page()
             pagina.on("dialog", lambda dialogo: dialogo.dismiss())
             pagina.goto(url, wait_until="load", timeout=ESPERA_MS * 5)
+            opcoes = opcoes_ao_abrir(pagina)
+            do_celular = no_celular(navegador, url, opcoes)
             resultado = funcao(AlvoPlaywright(pagina))
+            resultado["problemas"] = resultado["problemas"] + do_celular
         finally:
             navegador.close()
     resultado["escritas_barradas"] = escritas
