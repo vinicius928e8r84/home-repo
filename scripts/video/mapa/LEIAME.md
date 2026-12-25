@@ -34,7 +34,7 @@ A tabela das travas, com o limiar e o teste de mutante de cada uma, está em `do
 
 Cada cena de mapa tem uma fonte em `videos/serie/mapas/<chave>.json`, na pasta pessoal (`scripts/pessoal.py`); sem a pasta, a montagem de uma cena com mapa para e diz o que falta. O exemplo é `exemplos/padaria-passos.json`. A fonte tem a lista `cenas` (os números das cenas que usam o mapa) e os `passos`, cada um com a deixa `na` (a fala que o revela, `@inicio` para o começo da cena ou `@fixo` para o que já está na tela), `depois`, `vez` e as `pecas` (`titulo`, `sub`, `texto`, `etiqueta`, `figura`, `seta`, `linha`). Dentro de um passo, cada peça com texto além da primeira abre um passo novo com a mesma deixa, 0,15 s depois: é o que a trava `um-passo-por-revelacao` pede.
 
-Um mapa que já está no vídeo e foi desenhado fora desta ferramenta leva uma fonte só para o destaque da legenda, em `videos/serie/mapas/so-texto/` (não é desenhada nem passa pelas travas de mapa): `cenas` e, em `passos`, uma peça `texto` para cada texto que aparece na tela (título não entra), sem nada que a tela não mostre.
+Um mapa que já está no vídeo e foi desenhado fora desta ferramenta leva uma fonte só para o destaque da legenda, em `videos/serie/mapas/so-texto/` (não é desenhada nem passa pelas travas de mapa): `cenas` e, em `passos`, uma peça `texto` para cada texto que aparece na tela (título não entra), sem nada que a tela não mostre. A busca é por parte e cena: o nome do arquivo é `parte-N-cena-M.json`, com a parte tirada do `roteiro` do spec. `sem_destaque`, com o motivo por escrito, desliga o destaque daquela cena sem contar como fonte que falta.
 
 ```
 python -m scripts.video.mapa.cena CENA.json SAIDA.tldr
