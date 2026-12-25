@@ -65,7 +65,7 @@ def abrir(tarefa, nome, cota_liberada):
     with open(pedido, "w", encoding="utf-8") as f:
         f.write(tarefa["pedido"].strip() + "\n" + (PARTIR_DE.format(tarefa["base"]) if tarefa.get("base") else "") + AVISO_DO_POD)
     args = ["spawn", tarefa["repo"], nome_no_crew, "--host", nome, "--type", tarefa["tipo"], "--triagem", tarefa["triagem"],
-            "--request-file", pedido, "--done", tarefa["pronto"]] + (["--model", tarefa["modelo"]] if tarefa.get("modelo") else [])
+            "--request-file", pedido, "--done", tarefa["pronto"]] + (["--model", tarefa["modelo"]] if tarefa.get("modelo") else []) + (["--revisa", tarefa["revisa"]] if tarefa.get("revisa") else [])
     ensaio = crew(*args, "--dry-run")
     espera = ensaio.get("espera") or ""
     libera = cota_liberada and espera.startswith("cota perto")
