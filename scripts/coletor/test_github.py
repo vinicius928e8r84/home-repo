@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from scripts.coletor import github
 
@@ -37,6 +37,62 @@ def com_segunda_pagina(numeros):
         return resposta
 
     return chamar
+
+
+def datado(numero, momento):
+    data = f"{momento:%Y-%m-%dT%H:%M:%SZ}"
+    return {**item(numero), "created_at": data, "closed_at": data}
+
+
+def espalhados(total, inicio, passo):
+    return [datado(numero, inicio + numero * passo) for numero in range(total)]
+
+
+def _no_periodo(itens, consulta):
+    periodo = consulta.split()[-1].split(":", 1)[1]
+    inicio, _, fim = periodo.removeprefix(">=").partition("..")
+    return [um for um in itens if inicio <= um["created_at"] and (not fim or um["created_at"] <= fim)]
+
+
+def github_de_mentira(itens, incompleta=lambda total: False):
+    base = falso(0)
+
+    def chamar(*argumentos):
+        if "search/issues" not in argumentos:
+            return base(*argumentos)
+        consulta = next(argumento for argumento in argumentos if argumento.startswith("q="))
+        achados = _no_periodo(itens, consulta)
+        fim = int(argumentos[-1].removeprefix("page=")) * github.POR_PAGINA
+        if fim > 1000:
+            raise AssertionError("o GitHub recusa página depois do resultado 1.000")
+        pagina = achados[fim - github.POR_PAGINA : fim]
+        return {"total_count": len(achados), "incomplete_results": incompleta(len(achados)), "items": pagina}
+
+    return chamar
+
+
+class Periodos(unittest.TestCase):
+    def conferir_inteiro(self, achados, total):
+        esperados = {item(numero)["html_url"] for numero in range(total)}
+        for tipo, _, _ in github.BUSCAS:
+            links = [achado["link"] for achado in achados if achado["tipo"] == tipo]
+            self.assertEqual(len(links), total)
+            self.assertEqual(set(links), esperados)
+
+    def test_2500_itens_vem_todos_sem_repetir(self):
+        itens = espalhados(2500, datetime(2026, 1, 1, tzinfo=UTC), timedelta(minutes=7))
+        self.conferir_inteiro(list(github.coletar(date(2026, 1, 1), github_de_mentira(itens))), 2500)
+
+    def test_1000_exatos_cabem_numa_busca_so(self):
+        itens = espalhados(1000, datetime(2026, 1, 1, tzinfo=UTC), timedelta(minutes=7))
+        pedidos = []
+
+        def chamar(*argumentos):
+            pedidos.append(argumentos)
+            return github_de_mentira(itens)(*argumentos)
+
+        self.conferir_inteiro(list(github.coletar(date(2026, 1, 1), chamar)), 1000)
+        self.assertEqual(sum("search/issues" in pedido for pedido in pedidos), 30)
 
 
 class Coletar(unittest.TestCase):
