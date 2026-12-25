@@ -1,8 +1,9 @@
+import os
+import re
 import sys
 import unittest
 from collections import defaultdict
 
-from scripts.freios import saida_utf8
 from scripts.freios.contexto import carregar_json
 from scripts.freios.rapidos import segundos
 
@@ -42,23 +43,21 @@ def da_parte(testes, medidas, qual, quantas):
     return [teste for teste in testes if donos[modulo(teste)] == qual - 1]
 
 
-def main(argv):
-    if len(argv) != 2 or not all(a.isdigit() for a in argv) or not 1 <= int(argv[0]) <= int(argv[1]):
-        print("uso: python -m scripts.freios.partes <qual> <quantas>")
-        return 2
-    qual, quantas = map(int, argv)
+def pedida(texto):
+    achado = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", texto)
+    if not achado or int(achado[1]) > int(achado[2]):
+        raise ValueError(f"PARTE={texto!r}: use qual/quantas, por exemplo PARTE=2/4 python -m unittest scripts.freios.partes")
+    return int(achado[1]), int(achado[2])
+
+
+def load_tests(_carregador, _testes, _padrao):
+    qual, quantas = pedida(os.environ.get("PARTE", ""))
     carregador = unittest.TestLoader()
     testes = list(achatar(carregador.discover(".")))
     if carregador.errors:
-        print("\n".join(carregador.errors))
-        print(f"✗ {len(carregador.errors)} módulo(s) de teste não carregaram: a divisão não vale, então nenhuma parte passa")
-        return 1
+        raise ImportError(f"{len(carregador.errors)} módulo(s) de teste não carregaram, então a divisão não vale:\n" + "\n".join(carregador.errors))
     meus = da_parte(testes, carregar_json("rapidos.json"), qual, quantas)
-    print(f"parte {qual} de {quantas}: {len(meus)} dos {len(testes)} testes", flush=True)
-    resultado = unittest.TextTestRunner().run(unittest.TestSuite(meus))
-    return 0 if meus and resultado.wasSuccessful() else 1
-
-
-if __name__ == "__main__":
-    saida_utf8.configurar()
-    sys.exit(main(sys.argv[1:]))
+    if not meus:
+        raise ValueError(f"a parte {qual} de {quantas} ficou sem nenhum teste")
+    sys.stderr.write(f"parte {qual} de {quantas}: {len(meus)} dos {len(testes)} testes\n")
+    return unittest.TestSuite(meus)

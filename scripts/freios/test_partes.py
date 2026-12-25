@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -53,12 +54,13 @@ class OComando(unittest.TestCase):
     def modulo(self, nome, corpo):
         (self.pasta / f"test_{nome}.py").write_text(f"import unittest\nclass T(unittest.TestCase):\n    def test_{nome}(self):\n        {corpo}\n", encoding="utf-8")
 
-    def rodar(self, *args):
-        programa = f"import sys; sys.path.insert(0, {str(RAIZ)!r}); from scripts.freios import partes; sys.exit(partes.main(sys.argv[1:]))"
-        return subprocess.run([sys.executable, "-c", programa, *args], cwd=self.pasta, capture_output=True, text=True, encoding="utf-8", check=False)
+    def rodar(self, parte):
+        ambiente = {**os.environ, "PARTE": parte, "PYTHONPATH": str(RAIZ)}
+        return subprocess.run([sys.executable, "-m", "unittest", "scripts.freios.partes"], cwd=self.pasta, env=ambiente,
+                              capture_output=True, text=True, encoding="utf-8", check=False)
 
     def codigos(self):
-        return [self.rodar(str(n), "2").returncode for n in (1, 2)]
+        return [int(self.rodar(f"{n}/2").returncode != 0) for n in (1, 2)]
 
     def test_passa_quando_tudo_passa(self):
         self.modulo("a", "pass")
@@ -80,10 +82,17 @@ class OComando(unittest.TestCase):
         self.modulo("a", "pass")
         self.assertEqual(self.codigos(), [0, 1])
 
-    def test_uso_errado_devolve_2(self):
-        for args in ((), ("0", "4"), ("5", "4"), ("x", "4")):
-            with self.subTest(args=args):
-                self.assertEqual(self.rodar(*args).returncode, 2)
+    def test_parte_mal_escrita_nao_passa(self):
+        self.modulo("a", "pass")
+        for parte in ("", "0/4", "5/4", "x/4", "4"):
+            with self.subTest(parte=parte):
+                resposta = self.rodar(parte)
+                self.assertNotEqual(resposta.returncode, 0)
+                self.assertIn("use qual/quantas", resposta.stderr)
+
+    def test_quem_roda_e_o_unittest_como_no_discover(self):
+        self.modulo("a", "import sys; self.assertEqual(sys.modules['__main__'].__package__, 'unittest')")
+        self.assertEqual(self.rodar("1/1").returncode, 0)
 
 
 if __name__ == "__main__":

@@ -110,7 +110,9 @@ jobs:
           python -m pip install --disable-pip-version-check -r scripts/freios/requirements.txt -r scripts/video/requirements-montar.txt
           npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/freios
       - name: Testes
-        run: python -m scripts.freios.partes ${{ matrix.parte }} 4
+        env:
+          PARTE: ${{ matrix.parte }}/4
+        run: python -m unittest scripts.freios.partes
 
   auditoria:
     name: Auditoria de dependências

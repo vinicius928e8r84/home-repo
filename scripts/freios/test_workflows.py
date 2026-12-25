@@ -50,7 +50,7 @@ class WorkflowFreios(unittest.TestCase):
 
     def test_roda_o_comando_unico_dos_freios_e_os_testes(self):
         self.assertIn("python scripts/freios/freios.py --tudo --sem-testes 2>&1 | tee", self.texto)
-        self.assertIn("run: python -m scripts.freios.partes ${{ matrix.parte }} 4\n", self.texto)
+        self.assertIn("PARTE: ${{ matrix.parte }}/4\n        run: python -m unittest scripts.freios.partes\n", self.texto)
         self.assertIn("parte: [1, 2, 3, 4]\n", self.texto)
         self.assertIn("fail-fast: false", self.texto)
 
