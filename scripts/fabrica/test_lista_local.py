@@ -68,8 +68,30 @@ class ListaLocal(unittest.TestCase):
         self.assertIn(publico, self.ligar_simulando(publico))
 
     def test_a_lista_local_fica_fora_do_git(self):
-        feito = subprocess.run(["git", "check-ignore", "-q", str(lista_local.CAMINHO.relative_to(RAIZ))], cwd=RAIZ, check=False)
+        feito = subprocess.run(["git", "check-ignore", "-q", "state/fabrica/lista-local.json"], cwd=RAIZ, check=False)
         self.assertEqual(feito.returncode, 0)
+
+    def test_repo_fora_das_listas_e_recusado_sem_o_nome_e_apontando_a_lista_local(self):
+        with self.assertRaises(Falha) as erro:
+            self.ligar_simulando(PRIVADO)
+        self.assertNotIn("projeto-secreto", str(erro.exception))
+        self.assertIn(str(self.arquivo), str(erro.exception))
+        self.assertNotIn("lista.json", str(erro.exception))
+
+    def test_nome_com_outras_maiusculas_acha_o_repo_da_lista_local(self):
+        self.guardar()
+        self.assertIn("faria: uma PR em", self.ligar_simulando("Dono/Projeto-Secreto"))
+
+    def test_de_um_worktree_a_lista_local_e_a_do_checkout_principal(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            principal = Path(pasta) / "principal"
+            worktree = Path(pasta) / "wt"
+            for comando in (["init", "-q", str(principal)], ["-C", str(principal), "-c", "user.name=t", "-c", "user.email=t@t",
+                            "commit", "-q", "--allow-empty", "-m", "x"], ["-C", str(principal), "worktree", "add", "-q", str(worktree)]):
+                subprocess.run(["git", *comando], check=True)
+            with mock.patch.dict(os.environ, {}, clear=False) as ambiente, mock.patch.object(lista_local, "RAIZ_PADRAO", worktree):
+                ambiente.pop(lista_local.VARIAVEL, None)
+                self.assertEqual(lista_local.caminho(), principal.resolve() / "state/fabrica/lista-local.json")
 
 
 if __name__ == "__main__":
