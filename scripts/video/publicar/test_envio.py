@@ -158,6 +158,40 @@ class Envio(ComServidor):
                 self.recusa("youtu.be/manual")
                 self.assertEqual(list(self.mundo.videos), ["manual"])
 
+    def test_o_canal_ja_lista_o_proprio_envio_pela_metade_e_ele_termina(self):
+        listados = []
+        original = envio.com_o_titulo
+
+        def ver(*args):
+            listados.append(original(*args))
+            return listados[-1]
+
+        with mock.patch.object(envio, "com_o_titulo", ver):
+            self.assertEqual(self.enviar(), ("https://youtu.be/video1", [], []))
+        self.assertEqual(listados, [[], ["video1"]])
+        self.assertEqual(len(self.mundo.videos), 1)
+
+    def trocar_no_canal(self, campo, valor):
+        montar = self.mundo.montar
+
+        def outro(sessao, situacao):
+            item = montar(sessao, situacao)
+            item["snippet"][campo] = valor
+            return item
+
+        return mock.patch.object(self.mundo, "montar", outro)
+
+    def test_video_parecido_que_nao_e_deste_envio_barra(self):
+        for campo, valor in (("publishedAt", "2020-01-01T00:00:00Z"), ("description", "Outra"), ("channelId", "UCoutro")):
+            with self.subTest(campo=campo):
+                with self.trocar_no_canal(campo, valor):
+                    self.recusa("não envio outro")
+                self.assertEqual(self.mundo.videos, {})
+
+    def test_terminou_com_outro_id_avisa_que_pode_haver_dois(self):
+        self.mundo.criar_video = lambda sessao: sessao.update(video="outro") or "outro"
+        self.recusa("podem existir dois")
+
     def test_video_posto_a_mao_durante_o_envio_barra_o_ultimo_pedaco(self):
         original = envio.mandar_pedaco
 

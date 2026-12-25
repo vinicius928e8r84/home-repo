@@ -4,6 +4,7 @@ import functools
 import hashlib
 import json
 import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from scripts.video.publicar import acesso, pacote as pacotes
@@ -16,6 +17,7 @@ CATEGORIA_TECNOLOGIA = "28"
 VOLTAS_DE_LEITURA = 30
 ESPERA_DA_LEITURA_S = 20
 LINK = "https://youtu.be/"
+FOLGA_DO_RELOGIO = timedelta(minutes=2)
 
 
 class Diario:
@@ -77,12 +79,35 @@ def conferir_canal(api, pacote):
     return canal
 
 
-def recusar_repetido(api, canal, titulo):
+def com_o_titulo(api, canal, titulo):
     lista = canal["contentDetails"]["relatedPlaylists"]["uploads"]
-    for item in api.ler("playlistItems", part="snippet", playlistId=lista, maxResults=50):
-        if item["snippet"]["title"] == titulo:
-            video = item["snippet"]["resourceId"]["videoId"]
-            raise ErroDeEnvio(f"o canal já tem um vídeo com este título ({LINK}{video}); não envio outro")
+    itens = api.ler("playlistItems", part="snippet", playlistId=lista, maxResults=50)
+    return [item["snippet"]["resourceId"]["videoId"] for item in itens if item["snippet"]["title"] == titulo]
+
+
+def recusar(video):
+    raise ErroDeEnvio(f"o canal já tem um vídeo com este título ({LINK}{video}); não envio outro")
+
+
+def recusar_repetido(api, canal, titulo):
+    for video in com_o_titulo(api, canal, titulo):
+        recusar(video)
+
+
+def e_este_envio(api, pacote, diario, video):
+    itens = api.ler("videos", part="snippet,status", id=video)
+    if not itens or not diario.dados.get("aberta_em") or itens[0].get("status", {}).get("uploadStatus") != "uploaded":
+        return False
+    criado = datetime.fromisoformat(itens[0]["snippet"]["publishedAt"])
+    return criado >= datetime.fromisoformat(diario.dados["aberta_em"]) - FOLGA_DO_RELOGIO and not diferencas(itens[0], pacote)
+
+
+def recusar_outro(api, pacote, diario, canal):
+    achados = com_o_titulo(api, canal, pacote.dados["titulo"])
+    nossos = [video for video in achados if e_este_envio(api, pacote, diario, video)]
+    for video in [video for video in achados if video not in nossos] + nossos[1:]:
+        recusar(video)
+    diario.anotar(chegando=nossos)
 
 
 def recurso_do_video(pacote):
@@ -105,7 +130,7 @@ def abrir_sessao(api, pacote, diario):
     if resposta.codigo != 200 or not sessao:
         raise ErroDeEnvio(f"o YouTube não abriu o envio: {resposta.motivo()}")
     api.conferir_destino("PUT", sessao)
-    diario.anotar(sessao=sessao, ultimo_pedaco=False)
+    diario.anotar(sessao=sessao, ultimo_pedaco=False, chegando=[], aberta_em=datetime.now(UTC).isoformat())
 
 
 def mandar(api, sessao, faixa, corpo=b""):
@@ -162,9 +187,9 @@ def subir_na_sessao(api, diario, arquivo, conferir):
 
 def subir_video(api, pacote, diario, canal):
     caminho = pacote.arquivo("video")
-    conferir = functools.partial(recusar_repetido, api, canal, pacote.dados["titulo"])
+    conferir = functools.partial(recusar_outro, api, pacote, diario, canal)
     if not diario.dados.get("sessao"):
-        conferir()
+        recusar_repetido(api, canal, pacote.dados["titulo"])
         abrir_sessao(api, pacote, diario)
     with open(caminho, "rb") as arquivo:
         video = subir_na_sessao(api, diario, arquivo, conferir)
@@ -175,6 +200,8 @@ def subir_video(api, pacote, diario, canal):
         diario.anotar(sessao=None)
         raise ErroDeEnvio("a sessão de envio venceu antes do fim; rode de novo para recomeçar, nada ficou no canal")
     diario.anotar(video=video)
+    if diario.dados.get("chegando") not in (None, [], [video]):
+        raise ErroDeEnvio(f"podem existir dois vídeos no canal: {LINK}{video} e {LINK}{diario.dados['chegando'][0]}; confira no Studio")
 
 
 def por_miniatura(api, pacote, diario):
