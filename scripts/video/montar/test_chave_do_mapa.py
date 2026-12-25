@@ -120,6 +120,12 @@ class CenaSemFonte(unittest.TestCase):
         self.assertEqual(chave_do_mapa.rotulos(self.P, 1), set())
         self.assertIn("cena(s) 1, 4 de parte-2,", chave_do_mapa.falta_de_fonte(self.P))
 
+    def test_spec_com_roteiro_nulo_diz_que_a_parte_e_desconhecida(self):
+        self.P.cenas = {3: {"mapa": {"arquivo": "x/cena-03.mp4"}}}
+        self.P.cfg = {"roteiro": None}
+        self.assertEqual(chave_do_mapa.rotulos(self.P, 3), set())
+        self.assertIn("parte desconhecida", chave_do_mapa.falta_de_fonte(self.P))
+
     def test_cena_com_destaque_desligado_por_escrito_nao_marca_e_nao_e_falta(self):
         self._fonte_de_textos("parte-1", 11, "Bad bread", sem_destaque="o video aprovado saiu sem destaque")
         self.P.cenas = {11: {"mapa": {"arquivo": "x/cena-11.mp4"}}}

@@ -7,7 +7,7 @@ from scripts.video.montar.base import caminho_de, norm
 
 
 def _parte(P):
-    return Path(P.cfg.get("roteiro", "")).stem
+    return Path(P.cfg.get("roteiro") or "").stem
 
 
 def _json_da_cena(mapas, parte, cena):
