@@ -3,6 +3,7 @@ import io
 import json
 import multiprocessing
 import os
+import threading
 import types
 import unittest
 from unittest import mock
@@ -67,6 +68,8 @@ class ProcessoMorto(Defeitos):
         self.herdr.panes["w4:p1"]["alive"] = False
         self.watch()
         self.assertIn("gone", self.tipos())
+        resultado = self.retomar()
+        self.assertEqual(self.paineis_do_worker(), [resultado["pane"]])
 
     def test_a_marca_que_uma_versao_antiga_deixou_nao_esconde_o_worker(self):
         self.parado(closing="2026-11-27T10:00:00-03:00")
@@ -177,6 +180,19 @@ class PainelVelho(Defeitos):
         self.herdr.handlers[("pane", "close")] = self.nao_fechar
         resultado = self.retomar()
         self.assertEqual(self.paineis_do_worker(), [resultado["pane"]])
+
+
+class SondagemDaTrava(Defeitos):
+
+    def test_uma_sondagem_de_outro_processo_nao_passa_por_close_em_andamento(self):
+        self.parado()
+        troca = self.crew.module("crew_troca")
+        with open(troca.arquivo("t-job", "close"), "a+b") as outra:
+            self.assertTrue(self.crew.module("crew_fila").tentar_travar(outra))
+            solta = threading.Timer(0.03, outra.close)
+            solta.start()
+            self.assertFalse(troca.fechado("t-job"))
+            solta.join()
 
 
 class FechadoDurante(Defeitos):

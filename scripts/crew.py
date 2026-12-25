@@ -715,16 +715,7 @@ def cmd_close(a):
     snap = snapshot(meta, True)
     if not snap["merged"] and not a.force:
         raise Fail("close", "branch %s is not merged into %s; merge it first or pass --force to drop the worktree anyway" % (meta["branch"], meta["base"]))
-    meta["closing"] = now()
-    write_meta(meta)
-    try:
-        notes = take_down(meta, a.force)
-    except BaseException:
-        meta.pop("closing", None)
-        write_meta(meta)
-        raise
-    meta["closed"] = now()
-    write_meta(meta)
+    meta, notes = module("crew_troca").derrubar(a.name, a.force)
     if snap["merged"]:
         module("crew_conversa").fechar_perguntas(meta["name"])
     notes += module("crew_metricas").no_close(meta, snap["merged"])
@@ -886,7 +877,7 @@ def watch_loop(a, beat, calar):
             new = []
             if snap["turns"] > old["turns"]:
                 new.append(emit("turn_ended", name, turns=snap["turns"]))
-            if read_meta(name).get("closing"):
+            if module("crew_troca").em_troca(name):
                 snap = dict(snap, state=old["state"], cause=old["cause"])
             if snap["state"] == "gone" and old["state"] != "gone":
                 new.append(emit("gone", name))
