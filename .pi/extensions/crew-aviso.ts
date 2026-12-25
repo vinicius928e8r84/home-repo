@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
+import { chiefDir, chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
 
 const POLL_MS = Number(process.env.TIME_AVISO_MS || process.env.CREW_AVISO_MS) || 2000;
 const RESUMO = "[resumo]";
 const ROTINA = "[rotina]";
 const LOTE_MS = 15 * 60 * 1000;
+const TROCA_MS = 5 * 60 * 1000;
 
 const sessionIdOf = (ctx: any): string | undefined => ctx?.sessionManager?.getSessionId?.();
 
@@ -101,6 +102,8 @@ function check(folder: string, lines: string[]): Promise<string> {
 
 export default function (pi: any) {
   let timer: ReturnType<typeof setInterval> | undefined;
+  let swapping = 0;
+  let swapOn = "";
 
   const send = async (content: string, triggerTurn = true) => {
     if (content) await pi.sendMessage({ customType: "time", display: false, content }, { deliverAs: "followUp", triggerTurn });
@@ -131,10 +134,11 @@ export default function (pi: any) {
     if (!folder) return;
     const inbox = inboxOf(folder, sessionIdOf(ctx));
     const comeback = returnOf(folder, sessionIdOf(ctx));
+    swapOn = path.join(chiefDir(folder), "chief.troca.json");
     const files = [...(comeback ? [comeback] : []), `${inbox}.espera`, inbox];
     let running = false;
     timer = setInterval(async () => {
-      if (running) return;
+      if (running || Date.now() - swapping < TROCA_MS) return;
       running = true;
       try {
         finish(files, false);
@@ -149,6 +153,9 @@ export default function (pi: any) {
     }, POLL_MS);
     timer.unref?.();
   });
+
+  pi.on("session_before_compact", async () => { if (fs.existsSync(swapOn)) swapping = Date.now(); });
+  for (const end of ["session_compact", "session_compact_failed", "agent_start"]) pi.on(end, async () => { swapping = 0; });
 
   pi.on("session_shutdown", async () => {
     if (timer) clearInterval(timer);
