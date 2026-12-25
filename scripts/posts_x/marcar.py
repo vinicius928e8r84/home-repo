@@ -7,8 +7,10 @@ from scripts.posts_x import fila, publicar, revisar, texto
 
 SUGESTAO = "12:00"
 EM_ANDAMENTO = ("enviando", "duvida", "publicado")
+PEDIDOS_LEMBRADOS = 200
 FOLGA_DO_TOQUE = timedelta(minutes=2)
-ABERTOS = "na-mao-abertos.json"
+ABERTOS = fila.ABERTOS
+abertos_a_mao = fila.abertos_a_mao
 
 
 def agora_no_fuso(pasta):
@@ -98,17 +100,24 @@ def _entrada(estado, pasta, post, pedido):
     return novo
 
 
-def abertos_a_mao(pasta):
-    arquivo = pasta / ABERTOS
-    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
-
-
 def _conferir_situacao(pasta, post, toque):
     if post["estado"] == "recusado":
         raise revisar.Recusa("você recusou este post: toque em Recuperar antes")
     if toque and post["estado"] not in ("aprovado", "para revisar"):
         raise revisar.Recusa("o post mudou depois que a tela abriu. Nada foi enviado, confira de novo")
     revisar.conferir_que_nao_saiu(pasta, post)
+
+
+def _lembrar_pedido(estado, uid):
+    if uid:
+        estado["toques_vistos"] = [u for u in estado.get("toques_vistos", []) if u != uid][-PEDIDOS_LEMBRADOS:] + [uid]
+
+
+def _conferir_pedido(estado, numero, uid):
+    atual = da_revisao(estado, numero) or {}
+    vale = atual.get("estado") == "aprovado" and atual.get("uid_do_toque") == uid
+    if uid and uid in estado.get("toques_vistos", []) and not vale:
+        raise revisar.Recusa("você já desfez este pedido. Ele ficou fora da agenda")
 
 
 def marcar(pasta, pedido, quando, toque=None):
@@ -123,6 +132,7 @@ def marcar(pasta, pedido, quando, toque=None):
         _conferir_tela(pasta, versao, pedido.get("selo") if toque else None)
         estado = fila.ler(pasta)
         _conferir_situacao(pasta, post, toque)
+        _conferir_pedido(estado, numero, pedido.get("pedido"))
         novo = _entrada(estado, pasta, post, _pedido(post, versao, quando))
         novo |= {"revisao": numero, "versao": versao["n"], "barra": revisar.selo_da_barra(pasta, numero)}
         resposta = versao.get("resposta")
@@ -132,6 +142,8 @@ def marcar(pasta, pedido, quando, toque=None):
             raise revisar.Recusa(achado)
         if toque:
             novo |= {"caminho": toque, "toque": toque}
+        novo["uid_do_toque"] = pedido.get("pedido")
+        _lembrar_pedido(estado, novo["uid_do_toque"])
         post["estado"] = "aprovado"
         fila.gravar(estado, pasta)
         revisar.gravar(pasta, dados)
@@ -153,9 +165,16 @@ def agendar(pasta, pedido):
     return {"aviso": desligado_por_que(pasta)}, aviso
 
 
-def tirar(pasta, numero):
+def _esquecer_atrasado(pasta, estado, uid):
+    if uid:
+        _lembrar_pedido(estado, uid)
+        fila.gravar(estado, pasta)
+
+
+def tirar(pasta, numero, anula=None):
     with guarda.tranca(pasta):
         estado = fila.ler(pasta)
+        _esquecer_atrasado(pasta, estado, anula)
         post = da_revisao(estado, numero)
         if not post or post["estado"] == "rascunho":
             return False
@@ -266,8 +285,12 @@ def abrir_a_mao(pasta, numero, aparelho, conferir):
         guarda.trocar(pasta / ABERTOS, json.dumps(abertos | {numero: aparelho}))
 
 
+def esquecer_a_mao(pasta, numero):
+    abertos = abertos_a_mao(pasta)
+    abertos.pop(numero, None)
+    guarda.trocar(pasta / ABERTOS, json.dumps(abertos))
+
+
 def soltar_a_mao(pasta, numero):
     with guarda.tranca(pasta):
-        abertos = abertos_a_mao(pasta)
-        abertos.pop(numero, None)
-        guarda.trocar(pasta / ABERTOS, json.dumps(abertos))
+        esquecer_a_mao(pasta, numero)

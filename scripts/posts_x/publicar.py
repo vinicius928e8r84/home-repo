@@ -14,6 +14,7 @@ POSTS_POR_DIA = 7
 ESPERA_PARA_CONFIAR_NA_AUSENCIA = timedelta(minutes=10)
 FOLGA_DO_RELOGIO = timedelta(minutes=5)
 PAGINAS_DA_CONTA = 32
+NA_MAO_ABERTO = "você abriu o X para postar este à mão"
 
 
 def caminho_de(estado, post):
@@ -118,6 +119,8 @@ class Rodada:
     def barrado(self, post):
         if post.get("origem") not in fila.ORIGENS:
             return "sem a origem do rascunho"
+        if post.get("revisao") in fila.abertos_a_mao(self.pasta):
+            return NA_MAO_ABERTO
         if fila.selo_do_post(post, post["partes"], self.pasta) != post.get("selo"):
             return "o texto ou o anexo não é o que foi aprovado"
         mudanca = self.mudou_depois_do_sim(post)
@@ -189,6 +192,8 @@ class Rodada:
     def interrompido(self, post):
         if (self.pasta / "PARAR").exists():
             return "botão de parar"
+        if post.get("revisao") in fila.abertos_a_mao(self.pasta):
+            return NA_MAO_ABERTO
         if self.liberado(post):
             return ""
         nome = caminho_de(self.estado, post)

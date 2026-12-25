@@ -106,6 +106,22 @@ class Api:
             raise incompleta
         return None, lidos, resposta.get("meta", {}).get("next_token")
 
+    def ler_desde(self, desde, pagina=None):
+        usuario, cabecalhos = self.entrar()
+        consulta = {"start_time": f"{desde.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", "max_results": 100, "exclude": "retweets"}
+        consulta |= {"tweet.fields": "created_at,referenced_tweets,attachments", "expansions": "attachments.media_keys"}
+        consulta["media.fields"] = "type,width,height"
+        if pagina:
+            consulta["pagination_token"] = pagina
+        resposta = self._chamar(f"/users/{usuario}/tweets?{urlencode(consulta)}", cabecalhos)
+        itens = resposta.get("data", [])
+        if resposta.get("errors"):
+            incompleta = Duvida("a leitura da conta veio incompleta")
+            incompleta.lidos = [str(item["id"]) for item in itens]
+            raise incompleta
+        midias = {midia["media_key"]: midia for midia in resposta.get("includes", {}).get("media", [])}
+        return itens, midias, resposta.get("meta", {}).get("next_token")
+
 
 def _antes_de_publicar(erro):
     return NaoPublicou(f"parou antes de publicar: {_resumo(erro)}")

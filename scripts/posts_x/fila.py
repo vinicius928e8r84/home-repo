@@ -12,6 +12,7 @@ from scripts.posts_x.caminho import eh_video
 PASTA = Path.home() / "video-dados/persona/posts"
 VALIDADE = timedelta(hours=24)
 CAMINHOS = ("api", "site")
+ABERTOS = "na-mao-abertos.json"
 FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4")
 MAIOR_IMAGEM = 5 * 1024 * 1024
 MAIOR_VIDEO = 512 * 1024 * 1024
@@ -36,6 +37,11 @@ def ler(pasta=PASTA):
 
 def gravar(estado, pasta=PASTA):
     guarda.trocar(pasta / "fila.json", json.dumps(estado, ensure_ascii=False, indent=1))
+
+
+def abertos_a_mao(pasta):
+    arquivo = pasta / ABERTOS
+    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
 
 
 def com(estado, *situacoes):
