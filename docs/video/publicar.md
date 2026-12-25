@@ -32,7 +32,7 @@ Um JSON com estes campos, todos obrigatórios. Os caminhos são relativos a ele.
 - **Sempre não listado.** Outro valor em `privacidade` reprova o pacote. Tornar público é do dono, no Studio: o comando não tem esse caminho.
 - **Não é para crianças**, declarado no pacote e no envio.
 - **Só envia vídeo, miniatura e legenda.** Os pedidos permitidos estão numa lista em `api.py`; apagar e editar vídeo não estão nela.
-- **Não duplica.** O endereço do envio é gravado antes do primeiro byte, por sha256 do vídeo. Se cair, continua do ponto que o YouTube confirma. Título que já está entre os 50 vídeos mais recentes do canal é recusado. Se a sessão vencer depois do último pedaço, para e pede para olhar o canal.
+- **Não duplica.** O endereço do envio é gravado antes do primeiro byte, por sha256 do vídeo. Se cair, continua do ponto que o YouTube confirma. Título que já está entre os 50 vídeos mais recentes do canal é recusado, antes de abrir o envio e de novo antes do último pedaço: é ele que cria o vídeo. Um envio por canal de cada vez. Se a sessão vencer depois do último pedaço, para e pede para olhar o canal.
 - **Canal certo.** O id do canal da conta tem de ser o do pacote, e o canal tem de aceitar vídeo com mais de 15 minutos.
 - **Lê tudo de volta**: canal, título, descrição, privacidade, crianças, processamento, miniatura e legenda. Da miniatura e da legenda, confirma que estão no ar, não o conteúdo.
 - **O pacote passa na conferência**: compressão, duração, tamanho dos textos, capítulos que começam junto com uma fala, legenda dentro do vídeo, miniatura 16:9.

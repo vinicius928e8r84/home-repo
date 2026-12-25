@@ -1,7 +1,9 @@
 import contextlib
 import fcntl
+import functools
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from scripts.video.publicar import acesso, pacote as pacotes
@@ -32,15 +34,25 @@ def assinatura(pacote):
 
 
 @contextlib.contextmanager
+def trancar(caminho, motivo):
+    with open(caminho, "w", encoding="utf-8") as trava:
+        try:
+            fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as erro:
+            raise ErroDeEnvio(motivo) from erro
+        yield
+
+
+@contextlib.contextmanager
 def abrir_diario(pasta, pacote):
     pasta = Path(pasta) / "envios"
     pasta.mkdir(parents=True, exist_ok=True, mode=0o700)
     caminho = pasta / f"{pacotes.sha256(pacote.arquivo('video'))}.json"
-    with open(caminho.with_suffix(".trava"), "w", encoding="utf-8") as trava:
-        try:
-            fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as erro:
-            raise ErroDeEnvio("este vídeo já está sendo enviado por outro processo") from erro
+    do_canal = pasta / f"canal-{hashlib.sha256(pacote.dados['canal'].encode()).hexdigest()}.trava"
+    with (
+        trancar(caminho.with_suffix(".trava"), "este vídeo já está sendo enviado por outro processo"),
+        trancar(do_canal, "outro vídeo está sendo enviado para este canal; espere terminar"),
+    ):
         marca = assinatura(pacote)
         dados = acesso.ler_segredo(caminho, "") if caminho.exists() else {"pacote": marca}
         if dados.get("pacote") != marca:
@@ -123,10 +135,13 @@ def mandar_pedaco(api, diario, arquivo, faixa):
     return mandar(api, diario.dados["sessao"], f"{posicao}-{fim - 1}/{total}", corpo)
 
 
-def subir_na_sessao(api, diario, arquivo, total):
+def subir_na_sessao(api, diario, arquivo, conferir):
+    total = os.fstat(arquivo.fileno()).st_size
     posicao, falhas, perguntar = 0, 0, True
     while True:
         try:
+            if not perguntar and posicao + PEDACO >= total:
+                conferir()
             if perguntar:
                 nova, video = mandar(api, diario.dados["sessao"], f"*/{total}")
             else:
@@ -147,14 +162,14 @@ def subir_na_sessao(api, diario, arquivo, total):
 
 def subir_video(api, pacote, diario, canal):
     caminho = pacote.arquivo("video")
-    total = caminho.stat().st_size
+    conferir = functools.partial(recusar_repetido, api, canal, pacote.dados["titulo"])
     if not diario.dados.get("sessao"):
-        recusar_repetido(api, canal, pacote.dados["titulo"])
+        conferir()
         abrir_sessao(api, pacote, diario)
     with open(caminho, "rb") as arquivo:
-        video = subir_na_sessao(api, diario, arquivo, total)
+        video = subir_na_sessao(api, diario, arquivo, conferir)
     if video is None and diario.dados["ultimo_pedaco"]:
-        recusar_repetido(api, canal, pacote.dados["titulo"])
+        conferir()
         raise ErroDeEnvio("a sessão venceu depois do último pedaço: o vídeo pode já estar no canal; confira no Studio, não envio outro")
     if video is None:
         diario.anotar(sessao=None)

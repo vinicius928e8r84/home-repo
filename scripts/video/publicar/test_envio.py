@@ -76,16 +76,19 @@ class Envio(ComServidor):
         self.assertEqual({m for m, c in self.mundo.pedidos[antes:] if c != "/token"}, {"GET"})
         self.assertEqual(len(self.mundo.videos), 1)
 
-    def test_continua_o_mesmo_envio_depois_de_cair(self):
+    def cair_em(self, posicao):
         original = envio.mandar_pedaco
 
-        def cair_no_terceiro(api, diario, arquivo, faixa):
-            if faixa[0] == 2000:
+        def cair(api, diario, arquivo, faixa):
+            if faixa[0] == posicao:
                 raise KeyboardInterrupt
             return original(api, diario, arquivo, faixa)
 
-        with mock.patch.object(envio, "mandar_pedaco", cair_no_terceiro), self.assertRaises(KeyboardInterrupt):
+        with mock.patch.object(envio, "mandar_pedaco", cair), self.assertRaises(KeyboardInterrupt):
             self.enviar()
+
+    def test_continua_o_mesmo_envio_depois_de_cair(self):
+        self.cair_em(2000)
         antes = len(self.mundo.pedidos)
         self.enviar()
         subidas = [p for p in self.mundo.pedidos[antes:] if p == ("PUT", VIDEOS)]
@@ -145,6 +148,44 @@ class Envio(ComServidor):
         self.mundo.token_recusado = "acesso-1"
         self.enviar()
         self.assertEqual(self.mundo.tokens, 2)
+
+    def test_retomada_nao_termina_se_o_video_ja_foi_posto_a_mao(self):
+        for posicao in (1000, 2000):
+            with self.subTest(posicao=posicao):
+                self.mundo.videos.clear()
+                self.cair_em(posicao)
+                self.mundo.videos["manual"] = {"snippet": {"title": "I fix my codebase"}}
+                self.recusa("youtu.be/manual")
+                self.assertEqual(list(self.mundo.videos), ["manual"])
+
+    def test_video_posto_a_mao_durante_o_envio_barra_o_ultimo_pedaco(self):
+        original = envio.mandar_pedaco
+
+        def por_a_mao(api, diario, arquivo, faixa):
+            self.mundo.videos["manual"] = {"snippet": {"title": "I fix my codebase"}}
+            return original(api, diario, arquivo, faixa)
+
+        with mock.patch.object(envio, "mandar_pedaco", por_a_mao):
+            self.recusa("youtu.be/manual")
+        self.assertEqual(list(self.mundo.videos), ["manual"])
+
+    def test_duas_versoes_do_video_nao_sobem_juntas(self):
+        primeira, original = self.pacote, envio.recusar_repetido
+        self.conteudo += b"x"
+        (self.pasta / "outra.mp4").write_bytes(self.conteudo)
+        segunda = primeira._replace(dados={**primeira.dados, "video": "outra.mp4"})
+
+        def com_outra_no_meio(*args):
+            self.pacote = segunda
+            self.recusa("outro vídeo está sendo enviado")
+            self.pacote = primeira
+            return original(*args)
+
+        with mock.patch.object(envio, "recusar_repetido", com_outra_no_meio):
+            self.enviar()
+        self.pacote = segunda
+        self.recusa("já tem um vídeo com este título")
+        self.assertEqual(len(self.mundo.videos), 1)
 
     def test_dois_processos_nao_enviam_o_mesmo_video(self):
         with envio.abrir_diario(self.pasta, self.pacote):
