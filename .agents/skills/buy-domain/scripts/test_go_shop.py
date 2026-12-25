@@ -1,4 +1,4 @@
-import os, stat, subprocess, sys, tempfile, unittest
+import os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 GO = Path(__file__).with_name("go.py")
