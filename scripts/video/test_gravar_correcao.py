@@ -11,7 +11,7 @@ from scripts.video.gravar import base, modelo, tomada, uso
 from scripts.video.montar.exige_numpy import exige_numpy
 from scripts.video.test_gravar_arquivo import COM_FFMPEG
 
-GRAVACOES = "/home/x/gravacoes"
+GRAVACOES = os.path.expanduser("~/gravacoes")
 COM_FALA = os.path.join(GRAVACOES, "2026-12-13-14", "2026-12-13_19-57", "sf-v3 2026-12-13 19-57-49.mp4")
 CALADA = os.path.join(GRAVACOES, "2026-12-13-14", "2026-12-13_21-23", "sf-v3 2026-12-13 21-23-22.mp4")
 LONGA = os.path.join(GRAVACOES, "parte-1-originais", "sf-v3 2026-12-09 15-34-58.mp4")
