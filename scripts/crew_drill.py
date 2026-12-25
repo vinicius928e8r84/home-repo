@@ -24,6 +24,9 @@ PERGUNTA = "Qual palavra pedi para você guardar? Responda só com a palavra."
 ESPERA_DO_TURNO = 300
 ESPERA_DO_SERVIDOR = 30
 BATIDA_SEGUNDOS = 10
+TEXTO_FIXO = """const systemPrompt = "Você é o Worker de teste do drill da Retomada. Siga as mensagens do chief e responda curto.";
+export default (pi: any) => pi.on("before_agent_start", async () => ({ systemPrompt }));
+"""
 
 
 def ler(caminho):
@@ -267,14 +270,28 @@ class Drill:
         crew.write_text(conversa, "\n".join(linhas[:perguntas[-1]]) + "\n")
         open(max(achados, key=lambda par: os.path.getmtime(par[1]))[1], "w", encoding="utf-8").close()
 
+    def fixar_o_texto_de_sistema(self):
+        extensao = os.path.join(self.meta()["worktree"], ".pi", "extensions", "drill-texto-fixo.ts")
+        os.makedirs(os.path.dirname(extensao), exist_ok=True)
+        crew.write_text(extensao, TEXTO_FIXO)
+        self.retomar_e_conferir()
+
+    def erro_do_bridge(self, antes):
+        self.esperar(lambda: len(self.respostas()) > antes and self.estado_do_worker().get("state") == "idle", ESPERA_DO_TURNO, "a primeira resposta depois de quebrar o bridge")
+        primeira = self.respostas()[antes]
+        if not crew.module("crew_retomada").quebrou_de_novo(primeira):
+            raise Fail("drill", "o bridge não quebrou: o Worker respondeu %r (%s)" % (texto_da(primeira)[:120], primeira.get("errorMessage") or "sem erro"))
+        return str(primeira["errorMessage"])[:160]
+
     def quebrar_bridge(self):
+        self.fixar_o_texto_de_sistema()
         pid = self.estado_do_worker().get("pid")
         self.herdr("pane", "close", self.meta()["pane"])
         self.esperar(lambda: not crew.module("crew_causa").vivo(pid), ESPERA_DO_SERVIDOR, "o Pi sair com o painel fechado")
         self.perder_a_ponta()
+        antes = len(self.respostas())
         self.crew_py("retomar", self.nome)
-        self.esperar(lambda: self.estado_do_worker().get("outcome"), ESPERA_DO_TURNO, "o bridge falhar")
-        erro = str(self.estado_do_worker()["outcome"].get("message"))[:160]
+        erro = self.erro_do_bridge(antes)
         feito = self.crew_py("retomar", self.nome)
         if feito["causa"] != "conversa quebrada no bridge":
             raise Fail("drill", "o bridge falhou por %r, não por conversa quebrada" % feito["causa"])
