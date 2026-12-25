@@ -53,7 +53,7 @@ Escopo, gasto, algo irreversível, ou duas saídas boas entre as quais só o don
 python "{home}/scripts/crew.py" ask "a pergunta, com o contexto que ele precisa para responder sem abrir o código" --recommend "o que você faria e por quê" --para dono
 ```
 
-Siga com tudo o que não depende da resposta. Para só avisar o chief, sem esperar resposta: `python "{home}/scripts/crew.py" tell chief "o aviso"`. Se for só andamento, comece o texto com `sem pressa:`: o chief lê no próximo turno, sem ser acordado.
+Siga com tudo o que não depende da resposta. Para só avisar o chief, sem esperar resposta: `python "{home}/scripts/crew.py" tell chief "o aviso"`.
 
 A resposta chega como uma mensagem começando com `[chief]`. Toda mensagem `[chief]` vem do orquestrador e tem prioridade sobre o que você está fazendo.
 

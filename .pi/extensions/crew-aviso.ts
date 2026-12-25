@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
+import * as path from "node:path";
 import { chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
 
 const POLL_MS = Number(process.env.TIME_AVISO_MS || process.env.CREW_AVISO_MS) || 2000;
 const RESUMO = "[resumo]";
-const CALM = "[sem pressa]";
-const CALM_NOTE = " avisa o chief: sem pressa:";
+const ROTINA = "[rotina]";
+const LOTE_MS = Number(process.env.CREW_LOTE_MS) || 15 * 60 * 1000;
 
 const sessionIdOf = (ctx: any): string | undefined => ctx?.sessionManager?.getSessionId?.();
 
@@ -34,6 +35,31 @@ function batch(line: string): any[] {
 }
 const plain = (e: any) => prefix + (e.motivo ? e.motivo + ": " : "") + e.texto;
 
+const readable = (line: string): string[] => batch(line).length ? batch(line).map(plain) : [line];
+
+function append(file: string, items: object[]) {
+  const open = fs.openSync(file, "a");
+  try {
+    fs.writeSync(open, items.map(item => JSON.stringify(item) + "\n").join(""));
+    fs.fsyncSync(open);
+  } finally { fs.closeSync(open); }
+}
+
+function waited(text: string): { at: string; line: string } {
+  try { return JSON.parse(text); }
+  catch { return { at: new Date(0).toISOString(), line: text }; }
+}
+
+function waitingIn(file: string) {
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(waited) : [];
+}
+
+function hold(inbox: string, lines: string[]) {
+  const at = new Date().toISOString();
+  append(`${inbox}.espera`, lines.map(line => ({ at, line })));
+  append(path.join(path.dirname(inbox), "rotina.jsonl"), lines.flatMap(readable).map(texto => ({ at, texto })));
+}
+
 const owner = (line: string) => line.startsWith("[mesa]");
 
 async function emergencies(inbox: string, send: (text: string) => Promise<void>) {
@@ -54,8 +80,8 @@ async function emergencies(inbox: string, send: (text: string) => Promise<void>)
 
 function check(folder: string, lines: string[]): Promise<string> {
   const input = lines.join("\n");
-  if (!lines.some(line => line.startsWith(prefix + "[{") || line.toLowerCase().includes(CALM_NOTE))) return Promise.resolve(input);
-  const fallback = () => lines.flatMap(line => batch(line).length ? batch(line).map(plain) : [line]).join("\n");
+  if (!lines.some(line => line.startsWith(prefix + "[{") || line.startsWith("[time] recados"))) return Promise.resolve(input);
+  const fallback = () => lines.flatMap(readable).join("\n");
   return new Promise(resolve => {
     const child = execFile("python", ["scripts/crew.py", "entregar-avisos"], { cwd: folder, timeout: 35000 },
       (error, stdout) => resolve(error ? fallback() : stdout.trimEnd()));
@@ -76,10 +102,15 @@ export default function (pi: any) {
     await send(lines.filter(owner).join("\n"));
     await send(lines.filter(line => line.startsWith(RESUMO)).join("\n"), false);
     const notices = lines.filter(line => !owner(line) && !line.startsWith(RESUMO));
-    if (!notices.length) return;
-    const content = await check(folder, notices);
-    if (!idle()) fs.appendFileSync(inbox, notices.join("\n") + "\n");
-    else await send(content, !content.startsWith(CALM));
+    const waiting = waitingIn(`${inbox}.espera`);
+    const due = waiting.length > 0 && Math.abs(Date.now() - Date.parse(waiting[0].at)) >= LOTE_MS;
+    if (!notices.length && !due) return;
+    const held = waiting.map(item => item.line);
+    const content = await check(folder, [...held, ...notices]);
+    if (!idle()) return notices.length ? fs.appendFileSync(inbox, notices.join("\n") + "\n") : undefined;
+    if (content.startsWith(ROTINA) && !due) return hold(inbox, notices.filter(line => !held.includes(line)));
+    takeLines(`${inbox}.espera`);
+    await send(content);
   };
 
   pi.on("session_start", async (_event: any, ctx: any) => {
@@ -89,7 +120,7 @@ export default function (pi: any) {
     if (!folder) return;
     const inbox = inboxOf(folder, sessionIdOf(ctx));
     const comeback = returnOf(folder, sessionIdOf(ctx));
-    const files = comeback ? [comeback, inbox] : [inbox];
+    const files = [...(comeback ? [comeback] : []), `${inbox}.espera`, inbox];
     let running = false;
     timer = setInterval(async () => {
       if (running) return;

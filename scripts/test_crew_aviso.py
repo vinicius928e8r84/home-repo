@@ -204,48 +204,65 @@ class ExtensaoDeAviso(unittest.TestCase):
     def auto(self, **item):
         return "[time] aviso automático: " + json.dumps([dict(dict(worker="w", texto="t"), **item)])
 
-    def acordou(self, linhas, **opcoes):
+    def passar(self, linhas, **opcoes):
         saida = self.entregar("crew-aviso.ts", linhas, **opcoes)
-        self.assertIsNone(saida["left"])
-        return [(m["content"], o["triggerTurn"]) for m, o in saida["sent"]]
+        self.assertFalse((saida["left"] or "").strip())
+        self.assertTrue(all(o["triggerTurn"] for _, o in saida["sent"]))
+        return [m["content"] for m, _ in saida["sent"]]
 
-    def test_avisos_sem_pressa_vao_juntos_e_contados_sem_acordar(self):
-        recado = "[time] w avisa o chief: sem pressa: metade dos quadros lida"
-        (texto, acorda), = self.acordou([self.auto(kind="main_verde", texto="main verde"), recado])
-        self.assertFalse(acorda)
-        self.assertEqual(texto.split("\n"), ["[sem pressa] 2 avisos, sem ação sua:", "[time] aviso automático: main verde", recado])
+    def esperando(self):
+        caixa = Path(self.inbox + ".espera")
+        return [json.loads(linha) for linha in caixa.read_text(encoding="utf-8").splitlines()] if caixa.exists() else []
 
-    def test_um_aviso_que_acorda_leva_os_sem_pressa_junto(self):
-        recado = "[time] w avisa o chief: sem pressa: metade lida"
-        (texto, acorda), = self.acordou([recado, self.auto(kind="stalled", texto="parado")])
-        self.assertTrue(acorda)
-        self.assertIn("metade lida", texto)
-        self.assertIn("parado", texto)
+    def envelhecer(self):
+        velhas = [dict(item, at="2020-01-01T00:00:00Z") for item in self.esperando()]
+        Path(self.inbox + ".espera").write_text("".join(json.dumps(item) + "\n" for item in velhas), encoding="utf-8")
 
-    def test_sem_pressa_nao_segura_dono_nem_retomada(self):
-        recado = "[time] w avisa o chief: sem pressa: metade lida"
-        self.assertEqual(self.acordou(["[mesa] dono", recado]), [("[mesa] dono", True), ("[sem pressa] 1 aviso, sem ação sua:\n" + recado, False)])
-        (texto, acorda), = self.acordou([recado], volta="[time] Retomada: voltou")
-        self.assertTrue(acorda)
-        self.assertIn("metade lida", texto)
+    def test_rotina_espera_em_disco_e_sai_num_lote_so_depois_de_reiniciar(self):
+        self.assertEqual(self.passar([self.auto(kind="merged", texto="um")]), [])
+        self.assertEqual(self.passar([self.auto(kind="handoff", worker="v", texto="dois")]), [])
+        self.assertEqual(len(self.esperando()), 2)
+        self.envelhecer()
+        texto, = self.passar([])
+        auto = "[time] aviso automático: "
+        self.assertEqual(texto.split("\n"), ["[rotina] 2 avisos em lote, sem pedido nem falha:", auto + "um", auto + "dois"])
+        self.assertEqual((self.esperando(), self.passar([])), ([], []))
+        guardado = [json.loads(linha)["texto"] for linha in Path(self.inbox).with_name("rotina.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(guardado, [auto + "um", auto + "dois"])
 
-    def test_sem_a_conferencia_tudo_acorda(self):
-        (_, acorda), = self.acordou(["[time] w avisa o chief: sem pressa: metade lida"], sem_python="1")
-        self.assertTrue(acorda)
+    def test_o_que_acorda_sai_na_hora_e_leva_a_rotina(self):
+        self.passar([self.auto(kind="merged", texto="entrou")])
+        texto, = self.passar(["[time] w avisa o chief: sem pressa: a suíte ficou vermelha"])
+        self.assertLess(texto.index("vermelha"), texto.index("[rotina] 1 aviso em lote"))
+        self.assertIn("entrou", texto)
+        self.assertEqual(self.esperando(), [])
 
-    def test_sem_pressa_sobrevive_a_queda_do_chief(self):
-        antes, depois = ("[time] w avisa o chief: sem pressa: metade " + parte for parte in ("um", "dois"))
-        self.entregar("crew-aviso.ts", [antes], cenario="crash")
-        self.assertTrue(Path(self.inbox + ".taken").exists())
-        (texto, acorda), = self.acordou([depois])
-        self.assertFalse(acorda)
-        for parte in ("2 avisos", antes, depois):
+    def test_resposta_do_dono_nao_espera_a_rotina(self):
+        self.assertEqual(self.passar([self.auto(kind="merged"), "[mesa] dono"]), ["[mesa] dono"])
+        self.assertEqual(len(self.esperando()), 1)
+
+    def test_rotina_sem_conferencia_acorda(self):
+        texto, = self.passar([self.auto(kind="merged", texto="entrou")], sem_python="1")
+        self.assertIn("entrou", texto)
+
+    def test_lote_que_nao_foi_entregue_continua_no_disco(self):
+        self.passar([self.auto(kind="merged", texto="entrou")])
+        self.envelhecer()
+        self.assertEqual(self.entregar("crew-aviso.ts", [], falha=True)["sent"], [])
+        self.assertIn("entrou", self.passar([])[0])
+
+    def test_linha_estragada_na_espera_nao_prende_a_caixa(self):
+        self.passar([self.auto(kind="merged", texto="entrou")])
+        with open(self.inbox + ".espera", "a", encoding="utf-8") as caixa:
+            caixa.write('{"at": "20')
+        texto, = self.passar(["[time] w avisa o chief: oi"])
+        for parte in ("oi", "entrou", '{"at": "20'):
             self.assertIn(parte, texto)
 
-    def test_sem_pressa_volta_para_a_caixa_se_o_envio_falhar(self):
-        recado = "[time] w avisa o chief: sem pressa: metade lida"
-        saida = self.entregar("crew-aviso.ts", [recado], falha=True)
-        self.assertEqual((saida["sent"], saida["left"].strip()), ([], recado))
+    def test_linha_estragada_sozinha_acorda(self):
+        os.makedirs(os.path.dirname(self.inbox))
+        Path(self.inbox + ".espera").write_text('{"at": "20\n', encoding="utf-8")
+        self.assertEqual(self.passar([]), ['{"at": "20'])
 
     def test_o_guarda_do_fim_de_turno_nao_digita_mais_na_caixa(self):
         saida = self.entregar("crew-turnend-guard.ts", ["[crew] erro: a"])
