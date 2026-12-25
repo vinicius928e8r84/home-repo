@@ -68,6 +68,35 @@ class RegistroColadoNaLinhaCortada(CrewCase):
         self.assertEqual(([e["recommend"] for e in lidas], ruins), (["não", "não"], 1))
 
 
+class LinhaCortadaNoMeioDeUmaLetra(CrewCase):
+    def cortar_no_acento(self, caminho):
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        with open(caminho, "ab") as f:
+            f.write('{"question": "nã'.encode("utf-8")[:-1])
+
+    def test_o_vigia_le_os_eventos(self):
+        self.cortar_no_acento(self.crew.EVENTS)
+        self.crew.emit("stopped", "t-job", cause="disco")
+        self.assertEqual([e["kind"] for e in self.crew.read_events() if e], ["stopped"])
+
+    def test_as_decisoes_sao_lidas(self):
+        self.cortar_no_acento(self.crew.DECISIONS)
+        self.crew.log_decision(dict(id="A1", status="open"))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(list(self.crew.decisions()), ["A1"])
+
+    def test_a_busca_na_outra_maquina_traz_as_perguntas(self):
+        pasta = os.path.join(self.tmp, "remoto")
+        self.cortar_no_acento(os.path.join(pasta, "asks.jsonl"))
+        with open(os.path.join(pasta, "asks.jsonl"), "ab") as f:
+            f.write(b'\n{"question": "qual?"}\n')
+        script = self.crew.module("crew_remote").PULL_SCRIPT
+        saida = subprocess.run([sys.executable, "-c", script, os.path.join(self.tmp, "pi-agent"), pasta, self.tmp, minutes_ago(1)],
+                               capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(saida.returncode, 0, saida.stderr)
+        self.assertIn('{"question": "qual?"}', json.loads(saida.stdout)[pasta]["asks"])
+
+
 class EventoDaMaquinaColado(Receptor):
     def test_o_evento_da_maquina_depois_de_uma_linha_cortada_e_lido(self):
         os.makedirs(self.state, exist_ok=True)
@@ -188,6 +217,20 @@ class QuedaAntesDeMarcarComoVisto(Receptor):
                 json.dump(dict(state=estado, turns=1), f)
             self.watch()
         self.assertEqual(self.tipos("gone"), ["gone", "gone"])
+
+    def test_parada_repetida_depois_da_retomada_e_gravada_de_novo(self):
+        meta = self.add_worker()
+
+        def parou_com(turnos):
+            with open(meta["state_file"], "w", encoding="utf-8") as f:
+                json.dump(dict(state="gone", turns=turnos), f)
+        parou_com(9)
+        with self.cair_ao_gravar("watch.json"), self.assertRaises(Queda):
+            self.watch()
+        self.crew.emit("resumed", "t-job", causa="disco")
+        parou_com(2)
+        self.watch()
+        self.assertEqual(self.tipos("turn_ended", "gone"), ["turn_ended", "gone", "turn_ended", "gone"])
 
     def test_worker_novo_com_o_nome_de_um_antigo_grava_os_seus(self):
         self.crew.emit("turn_ended", "t-job", turns=1)

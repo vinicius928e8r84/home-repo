@@ -38,7 +38,7 @@ def do_worker(nome, caminho):
     for evento in eventos_depois_de(posicao) if isinstance(posicao, int) else []:
         if evento.get("worker") != nome or evento.get("maquina"):
             continue
-        if evento.get("kind") in ("spawned", "closed"):
+        if evento.get("kind") in ("spawned", "closed", "resumed"):
             gravado = {}
         elif evento.get("kind") in FATO:
             gravado.update(FATO[evento["kind"]](evento))

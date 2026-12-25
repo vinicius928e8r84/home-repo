@@ -61,7 +61,7 @@ for folder, worktree, started in zip(*[iter(sys.argv[2:])] * 3):
     item = {}
     for key, name in (("state", "state.json"), ("report", "report.md"), ("asks", "asks.jsonl")):
         try:
-            with open(os.path.join(folder, name), encoding="utf-8") as f:
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
                 item[key] = f.read()
         except OSError:
             item[key] = None

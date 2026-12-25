@@ -555,7 +555,7 @@ def jsonl_entries(path, lines):
 
 def jsonl_lines(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             return f.readlines()
     except FileNotFoundError:
         return []
@@ -772,7 +772,7 @@ def write_text(path, text):
 def read_events():
     out = []
     if os.path.exists(EVENTS):
-        with open(EVENTS, encoding="utf-8") as f:
+        with open(EVENTS, encoding="utf-8", errors="replace") as f:
             for line in f:
                 try:
                     out.append(json.loads(line))
