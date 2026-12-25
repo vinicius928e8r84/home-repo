@@ -144,6 +144,6 @@ jobs:
           echo "::add-mask::$auth"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin "$ramo"
           printf 'Feita por um agente a partir da issue #%s (%s).\n\nA issue foi tratada como dado, o agente rodou sem token de escrita e a mudança passou pela conferência das travas. O merge é de gente.\n\nCloses #%s\n' "$NUMERO" "$EXECUCAO" "$NUMERO" > "$RUNNER_TEMP/corpo.md"
-          url="$(gh pr create --base "$BASE" --head "$ramo" --title "Agente: $TITULO" --body-file "$RUNNER_TEMP/corpo.md")"
+          url="$(gh pr create --base "$BASE" --head "$ramo" --title "Agente: $TITULO" --body-file "$RUNNER_TEMP/corpo.md" --draft)"
           echo "pr=${url##*/}" >> "$GITHUB_OUTPUT"
           gh issue comment "$NUMERO" --body "O agente abriu $url"

@@ -68,6 +68,7 @@ class Fluxo(unittest.TestCase):
         for nome in ("liberar", "implementar"):
             self.assertNotRegex(trecho(nome), r"(write|\bsecrets\.GITHUB_TOKEN)")
         self.assertIn("contents: write", trecho("abrir_pr"))
+        self.assertIn("--draft", trecho("abrir_pr"))
 
     def test_o_agente_roda_sem_token_e_a_issue_entra_como_dado(self):
         bloco = FLUXO[FLUXO.index("      - name: Agente\n"):].split("\n      - ")[0]
