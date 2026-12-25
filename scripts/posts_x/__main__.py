@@ -64,12 +64,18 @@ def _retomar(args):
 def _estado(_):
     estado = fila.ler(fila.PASTA)
     for post in fila.com(estado, *{p["estado"] for p in estado["posts"]}):
-        links = " ".join(post.get("links", []))
-        print(f"{post['id']} {post['quando'][:16]} {post['estado']} {publicar.caminho_de(estado, post)} {links}".rstrip())
+        marca = f"({fila.MARCA})" if post.get("origem") == fila.PRIVADA else ""
+        resto = f"{marca} {' '.join(post.get('links', []))}".strip()
+        print(f"{post['id']} {post['quando'][:16]} {post['estado']} {publicar.caminho_de(estado, post)} {resto}".rstrip())
 
 
 def _publicar(_):
-    for aviso in publicar.rodar():
+    try:
+        avisos = publicar.rodar()
+    except Exception as erro:
+        avisar(f"o publicador do X quebrou ({type(erro).__name__}): nada foi repetido, veja o journal")
+        raise
+    for aviso in avisos:
         avisar(aviso)
 
 
@@ -92,7 +98,7 @@ def _argumentos():
         for campo, opcoes in campos:
             novo.add_argument(campo, **opcoes)
 
-    comando("incluir", _incluir, ("arquivo", {"help": "JSON: lista de {partes, imagem, quando, caminho}"}))
+    comando("incluir", _incluir, ("arquivo", {"help": "JSON: lista de {partes, origem, imagem, quando}"}))
     comando("votos", _votos, ("arquivo", {}))
     comando("liberar-link", _liberar_link, ("id", {}))
     comando("desfazer", _desfazer, ("id", {}))

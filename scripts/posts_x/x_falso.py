@@ -1,11 +1,15 @@
 import base64
 import html
 import json
+import re
 import threading
+import unicodedata
 from datetime import UTC, datetime
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+
+LINK = re.compile(r"(?:https?://\S+?|\b(?:[\w-]+\.)+(?:com|br|ai|xyz)\b(?:/\S*?)?)(?=[.,;:!?)]*(?:\s|$))")
 
 
 class _Atendente(BaseHTTPRequestHandler):
@@ -35,12 +39,18 @@ class _Atendente(BaseHTTPRequestHandler):
         self._responder(201, {"data": {"id": numero}})
 
     def do_GET(self):
-        desde = parse_qs(urlsplit(self.path).query)["start_time"][0]
+        consulta = parse_qs(urlsplit(self.path).query)
+        desde, cabem = consulta["start_time"][0], int(consulta["max_results"][0])
         self.server.pedidos.append(("leitura", desde))
         if self.server.falhas.get("leitura"):
             return self._responder(self.server.falhas["leitura"].pop(0), {})
         achados = [p for p in reversed(self.server.no_ar) if p["created_at"] >= desde]
-        self._responder(200, {"data": achados, "meta": {"result_count": len(achados)}})
+        meta = {"result_count": len(achados[:cabem])}
+        if len(achados) > cabem:
+            meta["next_token"] = "mais"
+        if "replies" in consulta.get("exclude", [""])[0]:
+            achados = [p for p in achados if not p.get("resposta")]
+        self._responder(200, {"data": achados[:cabem], "meta": meta})
 
     def log_message(self, *_):
         pass
@@ -58,11 +68,13 @@ class XFalso(ThreadingHTTPServer):
 
     def publicar(self, corpo):
         numero = str(len(self.no_ar) + 1)
-        texto = html.escape(corpo["text"], quote=False)
+        texto = LINK.sub(f"https://t.co/{numero}x", unicodedata.normalize("NFC", corpo["text"]))
+        texto = html.escape(texto, quote=False)
         if "media" in corpo:
-            texto += " https://t.co/imagem"
+            texto += f" https://t.co/{numero}m"
         quando = (self.agora or datetime.now(UTC)).astimezone(UTC)
-        self.no_ar.append({"id": numero, "text": texto, "created_at": f"{quando:%Y-%m-%dT%H:%M:%SZ}"})
+        post = {"id": numero, "text": texto, "created_at": f"{quando:%Y-%m-%dT%H:%M:%SZ}"}
+        self.no_ar.append(post | ({"resposta": True} if "reply" in corpo else {}))
         return numero
 
     def postados(self):

@@ -15,11 +15,14 @@ FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 MAIOR_IMAGEM = 5 * 1024 * 1024
 VOTAVEIS = ("rascunho", "aprovado", "parado")
 SEPARADOR = "---"
-VOTO = re.compile(r"^([\w-]+): (Aprovar|Mudar|Não)(?:: (\".*\"))?$")
+PRIVADA = "conversa privada"
+ORIGENS = ("aberta", PRIVADA)
+MARCA = f"veio de {PRIVADA}"
+VOTO = re.compile(rf"^[\w-]+: (Aprovar|Mudar|Não)( \({MARCA}\))?(?:: (\".*\"))?$")
 
 
 def ler(pasta=PASTA):
-    estado = {"posts": [], "usados": [], "registro": [], "gasto": {}}
+    estado = {"posts": [], "votos": [], "registro": [], "gasto": {}}
     caminho = pasta / "fila.json"
     if caminho.exists():
         estado |= json.loads(caminho.read_text(encoding="utf-8"))
@@ -61,9 +64,16 @@ def imagem_de(post, pasta):
     return arquivo.read_bytes() if arquivo.exists() else b""
 
 
-def selo(partes, imagem=None):
-    digesto = None if imagem is None else hashlib.sha256(imagem).hexdigest()
-    return hashlib.sha256(json.dumps([partes, digesto], ensure_ascii=False).encode()).hexdigest()
+def _digesto(dados):
+    return None if dados is None else hashlib.sha256(dados).hexdigest()
+
+
+def selo(partes, imagem=None, origem=None):
+    return hashlib.sha256(json.dumps([partes, _digesto(imagem), origem], ensure_ascii=False).encode()).hexdigest()
+
+
+def selo_do_post(post, partes, pasta):
+    return selo(partes, imagem_de(post, pasta), post.get("origem"))
 
 
 def _guardar_imagem(origem, pasta):
@@ -81,13 +91,17 @@ def _guardar_imagem(origem, pasta):
 
 
 def incluir(estado, pedido, pasta, agora):
-    partes = pedido["partes"]
+    if pedido.get("origem") not in ORIGENS:
+        raise ValueError(f"falta a origem do rascunho: {' ou '.join(ORIGENS)}")
+    partes = [texto.composto(parte) for parte in pedido["partes"]]
     zona = fuso(pasta)
     quando = momento(pedido.get("quando") or agora.isoformat(), zona).astimezone(zona).isoformat()
     post = {"quando": quando, "partes": partes, "estado": "rascunho", "enviados": []}
+    post |= {"origem": pedido["origem"], "criado_em": agora.isoformat()}
     dados = None
     if pedido.get("imagem"):
         post["imagem"], dados = _guardar_imagem(Path(pedido["imagem"]), pasta)
+        post["sha_da_imagem"] = _digesto(dados)
     post["id"] = f"{quando[8:10]}-{quando[5:7]}-{selo(partes, dados)[:8]}"
     if any(p["id"] == post["id"] for p in estado["posts"]):
         raise ValueError(f"{post['id']} já está na fila")
@@ -103,7 +117,7 @@ def em_partes(escrito):
             atual = []
         else:
             atual.append(linha)
-    return [parte for parte in partes if parte]
+    return [texto.composto(parte) for parte in partes if parte]
 
 
 def _achados(post, partes):
@@ -118,27 +132,63 @@ def _achados(post, partes):
 
 def aprovar(post, partes, pasta, agora):
     achados = _achados(post, partes)
+    if post.get("origem") not in ORIGENS:
+        achados.append("sem a origem do rascunho")
+    if post.get("imagem") and _digesto(imagem_de(post, pasta)) != post.get("sha_da_imagem"):
+        achados.append("a imagem não é a que está no rascunho")
     if achados:
         return f"{post['id']}: não aprovado ({', '.join(achados)})"
-    post.update(partes=partes, estado="aprovado", selo=selo(partes, imagem_de(post, pasta)), aprovado_em=agora.isoformat())
+    post.update(partes=partes, estado="aprovado", selo=selo_do_post(post, partes, pasta), aprovado_em=agora.isoformat())
     if agora - momento(post["quando"]) > VALIDADE:
         post["quando"] = agora.isoformat()
     return ""
 
 
+def _entender(post, linhas):
+    achado = VOTO.match(next(iter(linhas)))
+    if len(linhas) > 1:
+        raise ValueError("dois votos diferentes")
+    if not achado:
+        raise ValueError("voto que não entendi")
+    voto, marca, escrito = achado.groups()
+    if voto == "Não":
+        return None
+    partes = em_partes(json.loads(escrito)) if escrito else []
+    if voto == "Aprovar" and escrito:
+        raise ValueError("Aprovar não leva texto, para trocar é Mudar")
+    if voto == "Mudar" and not partes:
+        raise ValueError("Mudar precisa do texto novo")
+    if post.get("origem") == PRIVADA and not marca:
+        raise ValueError(f"o sim veio sem a marca '{MARCA}'")
+    return partes or post["partes"]
+
+
+def _votar(post, linhas, pasta, agora):
+    try:
+        partes = _entender(post, linhas)
+    except ValueError as erro:
+        post["estado"] = "parado" if post.get("enviados") else "rascunho"
+        post.pop("selo", None)
+        return f"{post['id']}: não aprovado ({erro})"
+    if partes is None:
+        post["estado"] = "recusado"
+        return ""
+    return aprovar(post, partes, pasta, agora)
+
+
 def aplicar_votos(estado, votos, pasta, agora):
+    linhas = [linha.strip() for linha in votos.splitlines() if linha.strip()]
+    rodada = _digesto("\n".join(linhas).encode())
+    if rodada in estado["votos"]:
+        return ["esses votos já foram usados: um novo sim precisa vir de uma rodada nova"]
+    estado["votos"].append(rodada)
     por_id = {p["id"]: p for p in com(estado, *VOTAVEIS)}
-    avisos = []
-    for linha in votos.splitlines():
-        achado = VOTO.match(linha.strip())
-        post = por_id.get(achado[1]) if achado else None
-        if not post:
-            continue
-        if achado[2] == "Não":
-            post["estado"] = "recusado"
-        else:
-            partes = em_partes(json.loads(achado[3])) if achado[3] else post["partes"]
-            avisos.append(aprovar(post, partes, pasta, agora))
+    dados = {}
+    for linha in linhas:
+        numero = linha.partition(":")[0]
+        if numero in por_id:
+            dados.setdefault(numero, set()).add(linha)
+    avisos = [_votar(por_id[numero], suas, pasta, agora) for numero, suas in dados.items()]
     return [aviso for aviso in avisos if aviso]
 
 
@@ -146,7 +196,7 @@ def liberar_link(estado, numero, pasta):
     post = achar(estado, numero)
     if not any(map(texto.tem_link, post["partes"])):
         raise ValueError(f"{numero} não tem link")
-    post["link_liberado"] = selo(post["partes"], imagem_de(post, pasta))
+    post["link_liberado"] = selo_do_post(post, post["partes"], pasta)
 
 
 def desfazer(estado, numero):

@@ -36,9 +36,9 @@ class Base(unittest.TestCase):
         self.api = api.Api(lambda: ("42", {}), self.x.base)
         self.site = OutroCaminho()
 
-    def por(self, *partes, imagem=None, aprovado=True):
+    def por(self, *partes, imagem=None, aprovado=True, origem="aberta"):
         estado = fila.ler(self.pasta)
-        pedido = {"partes": list(partes), "quando": "2026-01-11T12:00:00", "imagem": imagem}
+        pedido = {"partes": list(partes), "quando": "2026-01-11T12:00:00", "imagem": imagem, "origem": origem}
         post = fila.incluir(estado, pedido, self.pasta, AGORA)
         if aprovado:
             self.assertEqual(fila.aprovar(post, post["partes"], self.pasta, AGORA - timedelta(hours=1)), "")
@@ -87,7 +87,7 @@ class OQueSai(Base):
         self.assertEqual(self.x.imagens, [sha256(b"png aprovado").hexdigest()])
         self.assertEqual(self.x.postados(), [{"text": "Um & dois", "media": {"media_ids": ["m1"]}}])
         self.assertEqual(self.post(numero)["links"], ["https://x.com/i/web/status/1"])
-        self.assertAlmostEqual(fila.ler(self.pasta)["gasto"]["2026-01"], 0.02)
+        self.assertAlmostEqual(fila.ler(self.pasta)["gasto"]["2025-12-20"], 0.02)
 
     def test_uma_letra_mudada_volta_para_aprovacao(self):
         numero = self.por("um")
@@ -107,7 +107,7 @@ class OQueSai(Base):
         self.mexer(lambda e: fila.liberar_link(e, numero, self.pasta))
         self.retomar(numero)
         self.assertEqual(self.rodar(DEPOIS), [])
-        self.assertAlmostEqual(fila.ler(self.pasta)["gasto"]["2026-01"], 0.2)
+        self.assertAlmostEqual(fila.ler(self.pasta)["gasto"]["2025-12-20"], 0.2)
 
     def test_resposta_a_outra_pessoa_nao_e_aprovada(self):
         numero = self.por("@fulano concordo", aprovado=False)

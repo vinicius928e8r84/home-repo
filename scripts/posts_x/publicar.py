@@ -4,7 +4,7 @@ from pathlib import Path
 
 from scripts.coletor import guarda
 from scripts.posts_x import api, fila, gasto, texto
-from scripts.posts_x.caminho import NaoPublicou
+from scripts.posts_x.caminho import Duvida, NaoPublicou
 
 ESPACO = timedelta(minutes=30)
 POSTS_POR_DIA = 7
@@ -80,32 +80,52 @@ class Rodada:
         return None
 
     def barrado(self, post, imagem):
-        if fila.selo(post["partes"], imagem) != post.get("selo"):
+        if post.get("origem") not in fila.ORIGENS:
+            return "sem a origem do rascunho"
+        if fila.selo(post["partes"], imagem, post["origem"]) != post.get("selo"):
             return "o texto ou a imagem não é o que foi aprovado"
         if any(texto.problemas(parte) for parte in post["partes"]):
             return "o texto não passa na conferência"
         if any(map(texto.tem_link, post["partes"])) and post.get("link_liberado") != post["selo"]:
             return "tem link e falta o seu sim para o link"
         falta = post["partes"][len(post["enviados"]) :]
-        conhecidos = {r["chave"] for r in self.saidas()}
+        conhecidos = {texto.igual(r["chave"]) for r in self.saidas()}
         if any(texto.igual(parte) in conhecidos for parte in falta):
             return "esse texto já saiu ou pode ter saído"
-        custo = sum(gasto.de_uma_parte(parte, False) for parte in falta)
+        return self.sem_dinheiro(post, imagem)
+
+    def sobra(self):
+        return gasto.resta(self.estado, self.pasta.parent, self.agora)
+
+    def sem_dinheiro(self, post, imagem):
+        falta = post["partes"][len(post["enviados"]) :]
+        custo = gasto.USD_DA_LEITURA + sum(gasto.de_uma_parte(parte, False) for parte in falta)
         if imagem is not None and not post["enviados"]:
             custo += gasto.USD_POR_IMAGEM
-        if custo > gasto.resta(self.estado, self.pasta.parent, self.agora):
-            return f"passaria do teto de US$ {gasto.TETO_DO_CICLO_USD:.2f} no mês, somando o coletor"
+        try:
+            sobra = self.sobra()
+        except ValueError:
+            return "não consegui ler bruto/x-estado.json, sem o gasto do coletor não envio"
+        if custo > sobra:
+            return f"passaria do teto de US$ {gasto.TETO_DO_CICLO_USD:.2f} no ciclo, somando o coletor"
         return ""
 
-    def ler_a_conta(self, parte, desde):
-        numero, custo = self.caminhos["api"].procurar(parte, desde)
-        gasto.cobrar(self.estado, self.agora, custo)
+    def ler_a_conta(self, post, indice, desde):
+        try:
+            numero, lidos = self.caminhos["api"].procurar(post["partes"][indice], desde, indice > 0)
+        except Duvida as erro:
+            gasto.cobrar_leitura(self.estado, self.agora, getattr(erro, "lidos", []))
+            raise
+        gasto.cobrar_leitura(self.estado, self.agora, lidos)
         return numero
 
     def ja_na_conta(self, post):
-        desde = max(fila.momento(post["aprovado_em"]), self.agora - fila.VALIDADE) - FOLGA_DO_RELOGIO
+        indice = len(post["enviados"])
+        desde = self.agora - fila.VALIDADE
+        if not indice:
+            desde = min(desde, fila.momento(post["criado_em"]))
         try:
-            numero = self.ler_a_conta(post["partes"][len(post["enviados"])], desde)
+            numero = self.ler_a_conta(post, indice, desde - FOLGA_DO_RELOGIO)
         except Exception as erro:
             return _parou(post, "parado", f"não consegui ler a conta antes de enviar: {type(erro).__name__}")
         if not numero:
@@ -162,7 +182,9 @@ class Rodada:
             if self.agora - tentado < ESPERA_PARA_CONFIAR_NA_AUSENCIA:
                 return "espere 10 minutos da tentativa antes de confiar que não saiu"
             try:
-                numero = self.ler_a_conta(post["partes"][anotacao["parte"]], tentado - FOLGA_DO_RELOGIO)
+                if self.sobra() < gasto.USD_DA_LEITURA:
+                    return "sem teto para ler a conta: continua em dúvida"
+                numero = self.ler_a_conta(post, anotacao["parte"], tentado - FOLGA_DO_RELOGIO)
             except Exception as erro:
                 return f"não consegui ler a conta ({type(erro).__name__}): continua em dúvida"
         if numero:

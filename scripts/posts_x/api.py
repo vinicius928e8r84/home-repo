@@ -11,7 +11,6 @@ from scripts.posts_x import conta, texto
 from scripts.posts_x.caminho import Duvida, NaoPublicou
 
 API = "https://api.x.com/2"
-USD_POR_POST_LIDO = 0.001
 MENCOES_NO_COMECO = re.compile(r"^(?:@\w+\s+)+")
 
 
@@ -51,19 +50,21 @@ class Api:
         except Exception as erro:
             raise Duvida(f"sem confirmação: {type(erro).__name__}") from None
 
-    def procurar(self, parte, desde):
+    def procurar(self, parte, desde, respostas):
         usuario, cabecalhos = self.entrar()
-        consulta = urlencode({"start_time": f"{desde.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", "max_results": 100})
-        resposta = self._chamar(f"/users/{usuario}/tweets?{consulta}", cabecalhos)
-        lidos = resposta.get("data", [])
-        custo = len(lidos) * USD_POR_POST_LIDO
-        for item in lidos:
+        consulta = {"start_time": f"{desde.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}", "max_results": 100}
+        consulta["exclude"] = "retweets" if respostas else "retweets,replies"
+        resposta = self._chamar(f"/users/{usuario}/tweets?{urlencode(consulta)}", cabecalhos)
+        lidos = [str(item["id"]) for item in resposta.get("data", [])]
+        for item in resposta.get("data", []):
             dito = MENCOES_NO_COMECO.sub("", html.unescape(item["text"]))
             if texto.igual(dito) == texto.igual(parte):
-                return str(item["id"]), custo
+                return str(item["id"]), lidos
         if resposta.get("meta", {}).get("next_token") or resposta.get("errors"):
-            raise Duvida("a leitura da conta veio incompleta")
-        return None, custo
+            incompleta = Duvida("a leitura da conta veio incompleta")
+            incompleta.lidos = lidos
+            raise incompleta
+        return None, lidos
 
 
 def _resumo(erro):

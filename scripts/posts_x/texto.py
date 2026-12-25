@@ -1,13 +1,19 @@
 import hashlib
 import re
 import textwrap
+import unicodedata
 
 from scripts.coletor import segredo
 
 LIMITE = 280
 PESO_DO_LINK = 23
 LETRAS_POR_LINHA_NO_CELULAR = 38
-LINK = re.compile(r"https?://\S+|\b[\w-]+\.(?:com|ai|io|dev|br|org|net|app)\b(?:/\S*)?", re.I)
+_ANTES_DO_FIM = r"(?=[.,;:!?)\]}\"'”’]*(?:\s|$))"
+LINK = re.compile(
+    r"https?://\S+?" + _ANTES_DO_FIM
+    + r"|(?<![\w@-])(?:[\w-]+\.)+[a-z]{2,24}(?![\w-])(?:/\S*?" + _ANTES_DO_FIM + r")?",
+    re.I,
+)
 PROIBIDOS = (
     ("travessão", re.compile(r"[\u2012-\u2015]| - |--")),
     ("ponto e vírgula", re.compile(";")),
@@ -54,5 +60,9 @@ def selo(texto):
     return hashlib.sha256(texto.encode()).hexdigest()
 
 
+def composto(texto):
+    return unicodedata.normalize("NFC", texto)
+
+
 def igual(texto):
-    return " ".join(LINK.sub("", texto).lower().split())
+    return " ".join(LINK.sub("", composto(texto)).lower().split())
