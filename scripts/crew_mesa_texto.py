@@ -15,7 +15,7 @@ def por_que(m):
                (snap["state"] == "gone", lambda: "o painel fechou"),
                (snap["not_pi"], lambda: "o agente do painel é %s, não Pi" % snap["agent"]),
                (snap["unstarted"], lambda: "o painel abriu mas o Pi nunca começou (0 turnos)"),
-               (snap["stalled"], lambda: "sem progresso há mais de %d min (a tela e os commits não mudaram)" % PARADO_HA))
+               (snap["stalled"] and snap["state"] != "idle", lambda: "sem progresso há mais de %d min (a tela e os commits não mudaram)" % PARADO_HA))
     return next((texto() for vale, texto in motivos if vale), "parou sem relatório e sem pedir decisão")
 
 
