@@ -136,7 +136,8 @@ def conferir(dominio, antes_dos_outros, arquivo, antes):
     codigo = espera_resposta(URL % dominio, "200", dominio)
     print("[verify] %s -> %s" % (URL % dominio, codigo))
     if codigo != "200":
-        parar("the new site does not answer 200 yet (DNS, or the cert); the files and vhost stay, rerun to retry")
+        recolocar(arquivo, antes)
+        parar("the new site does not answer 200; config put back, the files and the certificate stay, rerun to retry")
 
 
 def main(a):
