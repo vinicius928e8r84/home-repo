@@ -25,11 +25,11 @@ def conversa_aberta():
     return bool(estado) and estado.get("state") != "gone"
 
 
-def avisar(painel, linha):
+def avisar(painel, linha, chefe=CONVERSA):
     pasta = os.path.join(crew.STATE, "_chief")
     os.makedirs(pasta, exist_ok=True)
-    caixas = ["chief.inbox"]
-    if painel and not conversa_aberta():
+    caixas = [chefe + ".inbox"]
+    if chefe == CONVERSA and painel and not conversa_aberta():
         caixas.append(re.sub(r"[^A-Za-z0-9_-]", "_", painel) + ".inbox")
     for caixa in caixas:
         with open(os.path.join(pasta, caixa), "a", encoding="utf-8") as f:
@@ -165,3 +165,4 @@ def registrar(sub):
     s.set_defaults(fn=reabrir)
     crew.module("crew_drill_chief").registrar(sub)
     crew.module("crew_troca").registrar(sub)
+    crew.module("crew_chefes").registrar(sub)

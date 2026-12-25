@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { chiefDir, chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
+import { chiefFolder, inboxOf, returnOf } from "./lib/crew-chief.ts";
 
 const POLL_MS = Number(process.env.TIME_AVISO_MS || process.env.CREW_AVISO_MS) || 2000;
 const RESUMO = "[resumo]";
@@ -71,8 +71,8 @@ function hold(inbox: string, lines: string[]) {
   append(path.join(path.dirname(inbox), "rotina.jsonl"), lines.flatMap(readable).map(texto => ({ at, texto })));
 }
 
-const fromOwnerPage = (line: string) => line.startsWith("[mesa]");
-const saidByOwner = (line: string) => /^\[mesa\] (\([^)]*\) )?(o dono|resposta do dono) /.test(line);
+const fromOwnerPage = (line: string) => /^\[(?:mesa|superior)\]/.test(line);
+const saidByOwner = (line: string) => /^\[superior\]|^\[mesa\] (\([^)]*\) )?(o dono|resposta do dono) /.test(line);
 const reportsError = (line: string) => /^\[mesa\] (\([^)]*\) o dono relatou ERRO|o dono escreveu na página dele \([^)]*\), com ERRO)/.test(line);
 
 function ownerLines(lines: string[]): string {
@@ -149,7 +149,7 @@ export default function (pi: any) {
     if (!folder) return;
     const inbox = inboxOf(folder, sessionIdOf(ctx));
     const comeback = returnOf(folder, sessionIdOf(ctx));
-    swapOn = path.join(chiefDir(folder), "chief.troca.json");
+    swapOn = inbox.replace(/inbox$/, "troca.json");
     const files = [...(comeback ? [comeback] : []), `${inbox}.espera`, inbox];
     let running = false;
     timer = setInterval(async () => {

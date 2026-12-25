@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-agent";
 import { corteDe, montarEstado, pedidoDeNotas } from "./lib/chief-estado.ts";
 import { chiefDisse, estadosDaPagina, falasDe, guardarFalas, lerFalas } from "./lib/chief-falas.ts";
-import { CHIEF_SESSION, chiefDir, chiefFolder } from "./lib/crew-chief.ts";
+import { CHIEF_SESSION, chiefDir, chiefFolder, chiefName } from "./lib/crew-chief.ts";
 
 const CRESCE = 15000;
 const PRAZO_DAS_NOTAS = 180000;
@@ -37,17 +37,19 @@ function aindaNaoGuardadas(entries: any[], arquivo: string): any[] {
 export default function (pi: any) {
   let pasta: string | undefined;
   let raiz = "";
+  let nome = CHIEF_SESSION;
   let piso: number | undefined = 0;
   let prontas: Prontas | undefined;
   let escrevendo = false;
   let trocas = 0;
 
+  const arquivo = (sufixo: string) => path.join(pasta!, `${nome}.${sufixo}`);
   const ligada = (): Ligada | undefined => {
-    try { return pasta ? JSON.parse(fs.readFileSync(path.join(pasta, "chief.troca.json"), "utf8")) : undefined; }
+    try { return pasta ? JSON.parse(fs.readFileSync(arquivo("troca.json"), "utf8")) : undefined; }
     catch { return undefined; }
   };
-  const registrar = (dados: object) => fs.appendFileSync(path.join(pasta!, "chief.trocas.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...dados })}\n`);
-  const arquivoDeNotas = () => path.join(pasta!, "chief.notas.md");
+  const registrar = (dados: object) => fs.appendFileSync(arquivo("trocas.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...dados })}\n`);
+  const arquivoDeNotas = () => arquivo("notas.md");
 
   const notasAtuais = (resumo: string) => (fs.existsSync(arquivoDeNotas()) ? fs.readFileSync(arquivoDeNotas(), "utf8") : resumo);
 
@@ -106,14 +108,14 @@ export default function (pi: any) {
 
   const montar = async (entries: any[], usar: Prontas, config: Ligada) => {
     const { novas, resumo } = desdeATroca(entries);
-    const arquivo = path.join(pasta!, "chief.falas.jsonl");
-    const falas = guardarFalas(arquivo, falasDe(aindaNaoGuardadas(entries, arquivo)));
+    const guardadas = arquivo("falas.jsonl");
+    const falas = guardarFalas(guardadas, falasDe(aindaNaoGuardadas(entries, guardadas)));
     const lidas = novas.findIndex((entry) => entry.id === usar.ate) + 1;
     const mantidas = corteDe(novas.slice(0, lidas));
     const summary = montarEstado({ falas, estadoDe: estadosDaPagina(config.pagina, falas), respostas: novas.map(chiefDisse).filter(Boolean), notas: usar.notas, retrato: await retrato(), pasta: pasta! });
-    if (resumo && !fs.existsSync(arquivoDeNotas())) gravar(path.join(pasta!, "chief.resumo-antigo.md"), resumo);
+    if (resumo && !fs.existsSync(arquivoDeNotas())) gravar(arquivo("resumo-antigo.md"), resumo);
     gravar(arquivoDeNotas(), usar.notas);
-    gravar(path.join(pasta!, "chief.estado.md"), summary);
+    gravar(arquivo("estado.md"), summary);
     return { summary, firstKeptEntryId: novas[mantidas]?.id ?? novas[lidas]?.id ?? null };
   };
 
@@ -126,7 +128,9 @@ export default function (pi: any) {
 
   pi.on("session_start", async (_evento: any, ctx: any) => {
     const folder = chiefFolder(ctx?.cwd ?? process.cwd());
-    if (!folder || ctx.sessionManager.getSessionId() !== CHIEF_SESSION) return;
+    const sessao = chiefName(ctx.sessionManager.getSessionId());
+    if (!folder || !sessao) return;
+    nome = sessao;
     raiz = folder;
     pasta = chiefDir(folder);
   });
@@ -139,7 +143,7 @@ export default function (pi: any) {
     if (!refazer?.size) return;
     const troca = await montar(ctx.sessionManager.getBranch(), prontas, config);
     trocou("no meio da volta", ctx.getContextUsage()?.tokens, troca.summary.length, true);
-    for (const avisar of refazer) avisar(CHIEF_SESSION, "crew-troca");
+    for (const avisar of refazer) avisar(nome, "crew-troca");
     return { entries: [...evento.entries, { type: "compaction", ...troca }] };
   });
 

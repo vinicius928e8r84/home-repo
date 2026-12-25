@@ -182,8 +182,8 @@ def herdr(step, *args):
         return text
 
 
-def tell_chief(pane, text):
-    module("crew_chief").avisar(pane, " ".join(text.split()))
+def tell_chief(pane, text, chefe="chief"):
+    module("crew_chief").avisar(pane, " ".join(text.split()), chefe)
 
 
 def passthrough():
@@ -1014,7 +1014,7 @@ def main():
     s.set_defaults(fn=cmd_guard)
     a = p.parse_args()
     try:
-        result = module("crew_frota").roteador(a)(a)
+        result = module("crew_chefes").rodar(a, module("crew_frota").roteador(a))
         if result is not None:
             print(json.dumps(result, indent=2, ensure_ascii=False))
     except Fail as e:

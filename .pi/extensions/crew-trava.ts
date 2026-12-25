@@ -1,12 +1,14 @@
-import { CHIEF_SESSION, chiefFolder } from "./lib/crew-chief.ts";
+import { CHIEF_SESSION, chiefFolder, chiefName } from "./lib/crew-chief.ts";
 import { atalhoDeMerge, espera, SAIDA, SAIDA_DO_MERGE, TETO_SEGUNDOS } from "./lib/chief-trava.ts";
 
 export default function (pi: any) {
-  const ehOChief = (ctx: any) => ctx?.sessionManager?.getSessionId?.() === CHIEF_SESSION && Boolean(chiefFolder(ctx?.cwd ?? process.cwd()));
+  const nomeDe = (ctx: any) => chiefName(ctx?.sessionManager?.getSessionId?.());
+  const ehOChief = (ctx: any) => Boolean(nomeDe(ctx)) && Boolean(chiefFolder(ctx?.cwd ?? process.cwd()));
 
   pi.on("tool_call", async (event: any, ctx: any) => {
     if (event.toolName !== "bash" || !ehOChief(ctx)) return;
     const comando = String(event.input?.command ?? "");
+    if (nomeDe(ctx) !== CHIEF_SESSION && /\bresponder\.py\b/.test(comando)) return { block: true, reason: "Só o superior fala com o dono. Mande o texto a ele: `python3 scripts/crew.py tell chief \"...\"`." };
     const atalho = atalhoDeMerge(comando);
     if (atalho) return { block: true, reason: `O chief não junta PR por atalho: ${atalho} passa por cima da proteção da main. ${SAIDA_DO_MERGE}` };
     const motivo = espera(comando);

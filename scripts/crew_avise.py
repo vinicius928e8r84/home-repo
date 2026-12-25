@@ -61,7 +61,7 @@ def vivo(visto):
 
 def contar(ficha, texto):
     pane = crew.module("crew_conversa").chief_pane()
-    crew.tell_chief(pane, "[time] %s: %s. Log: %s" % (ficha["nome"], texto, caminho(ficha["id"], "log")))
+    crew.tell_chief(pane, "[time] %s: %s. Log: %s" % (ficha["nome"], texto, caminho(ficha["id"], "log")), crew.module("crew_chefes").caixa_viva(crew.module("crew_chefes").quem_sou()))
 
 
 def encerrar(ficha, desfecho):

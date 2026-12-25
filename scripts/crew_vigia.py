@@ -212,8 +212,9 @@ def agrupar(eventos, sem_pr, ciclo, caixa=False):
 
 def avisar(chief, linhas):
     try:
-        corpo = json.dumps(linhas, ensure_ascii=False) if isinstance(linhas[0], dict) else " | ".join(linhas)
-        crew.tell_chief(chief, PREFIXO + corpo)
+        for caixa, itens in crew.module("crew_chefes").separar(linhas).items():
+            corpo = json.dumps(itens, ensure_ascii=False) if isinstance(itens[0], dict) else " | ".join(itens)
+            crew.tell_chief(chief, PREFIXO + corpo, caixa)
     except OSError as e:
         print(json.dumps(dict(ok=False, step="notify", error=str(e))), flush=True)
         return False
@@ -392,6 +393,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
         return
     crew.write_text(crew.NOTIFIED, str(len(eventos)))
     resumir(chief, eventos, minutos, sem_pr)
+    crew.module("crew_chefes").rodada()
     avisar_erro("avise", crew.module("crew_avise").rodada())
     avisar_erro("mesclar", crew.module("crew_mesclar").rodada())
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))

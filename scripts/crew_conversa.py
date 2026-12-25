@@ -32,12 +32,12 @@ def chief_pane():
         return None
 
 
-def wake(text):
+def wake(text, chefe="chief"):
     pane = chief_pane()
     if not pane:
         return False
     try:
-        crew.tell_chief(pane, text)
+        crew.tell_chief(pane, text, chefe)
     except OSError:
         return False
     return True
@@ -83,7 +83,7 @@ def notice(who, message):
         return
     if not chief_pane():
         raise Fail("tell", UNKNOWN_CHIEF)
-    if not wake("[time] %s avisa o chief: %s" % (who, message)):
+    if not wake("[time] %s avisa o chief: %s" % (who, message), crew.module("crew_chefes").caixa_de(who)):
         raise Fail("tell", "could not write to the chief's inbox")
     crew.emit("told_chief", who, message=message)
 
@@ -101,7 +101,7 @@ def entregar(entry, answer):
 
 
 def tell(a):
-    notice(os.environ.get("CREW_AGENT_NAME") or "chief", a.message)
+    notice(os.environ.get("CREW_AGENT_NAME") or crew.module("crew_chefes").quem_sou(), a.message)
     return dict(ok=True, para="chief", delivered=True, note="a notice only; to get an answer use `ask --para chief`")
 
 
