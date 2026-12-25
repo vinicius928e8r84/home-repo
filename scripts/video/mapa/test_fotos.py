@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts import pessoal
-from scripts.video.mapa import cena, desenho, exportar, fotos
+from scripts.video.mapa import desenho, exportar, fotos
 
 QUADRO = {"largura": 1920, "altura": 1080}
 PASSOS = desenho.AQUI / "exemplos" / "padaria-passos.json"
