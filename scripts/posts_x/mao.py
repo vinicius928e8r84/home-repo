@@ -65,7 +65,11 @@ def lembrar(pasta, post):
         guarda.trocar(pasta / VERSOES, json.dumps(vistas, ensure_ascii=False))
 
 
-def ja_saiu(pasta, post):
+def ja_anotado(pasta, post):
+    return saiu.anotado(pasta, datetime.now().astimezone(), post["texto"])
+
+
+def parecido(pasta, post):
     agora = datetime.now().astimezone()
     return saiu.repetido(pasta, agora, [texto.igual(post["texto"])], post.get("peca"))
 
@@ -75,12 +79,12 @@ def anotar(pasta, versao):
         post = _versoes(pasta).get(str(versao))
         if not post:
             return False, "não conheço esta versão. Recarregue a página"
-        if ja_saiu(pasta, post):
+        if ja_anotado(pasta, post):
             return False, "já estava anotado"
         agora = datetime.now().astimezone().isoformat(timespec="seconds")
         for parte in (post, post.get("resposta")):
             if parte:
-                saiu.anotar_na_mao(pasta, agora, texto.igual(parte["texto"]), post.get("peca"))
+                saiu.anotar_na_mao(pasta, agora, parte["texto"], post.get("peca"))
     return True, post["texto"].split("\n")[0]
 
 
@@ -102,7 +106,7 @@ def porque_nao_abrir(pasta, numero, versao):
         return "este post voltou para a revisão. Recarregue a página"
     if post["versao"] != versao:
         return "o post mudou. Recarregue a página"
-    return "você já postou este" if ja_saiu(pasta, post) else ""
+    return "você já postou este" if ja_anotado(pasta, post) else ""
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -185,10 +189,13 @@ class Pedido(BaseHTTPRequestHandler):
             segurado = {"segurado": True} | ({"revisao": numero} if numero else {})
             return self._json(200, segurado) if caminho == "/post.json" else self._json(404, {})
         if caminho != "/post.json":
+            pedida = parse_qs(urlsplit(self.path).query).get("v", [post["versao"]])
+            if pedida != [post["versao"]]:
+                return self._json(409, {"erro": "o post foi trocado. Recarregue a página"})
             return self._imagem(imagem if caminho == "/imagem.png" else self._segunda(post))
         lembrar(self.server.pasta, post)
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
-        dados |= {"postado": ja_saiu(self.server.pasta, post), "sem_imagem": not imagem}
+        dados |= {"postado": ja_anotado(self.server.pasta, post), "sem_imagem": not imagem, "parecido": parecido(self.server.pasta, post)}
         dados["impedido"] = marcar.impedimento_a_mao(fila.ler(self.server.pasta), post.get("revisao"))
         dados["aberto"] = marcar.abertos_a_mao(self.server.pasta).get(post.get("revisao"), "")
         if post.get("resposta"):

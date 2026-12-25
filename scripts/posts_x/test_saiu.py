@@ -63,6 +63,16 @@ class RegistroUnico(Base):
         self.retomar(numero, DEPOIS + timedelta(hours=1))
         self.assertEqual([(l["chave"], l["por"]) for l in saiu.ler(self.pasta)], [("um", "mao"), ("dois", "robo-x")])
 
+    def test_dois_parecidos_na_mao_recebem_cada_um_o_link_mais_perto(self):
+        horas = [(AGORA + timedelta(hours=h)).isoformat() for h in (0, 5, 6)]
+        for quando in horas:
+            linha = {"quando": quando, "rede": "x", "conta": "fromvinicius", "peca": None, "chave": "i tested", "id": None, "link": None, "por": "mao"}
+            with open(self.pasta / "saiu.jsonl", "a", encoding="utf-8") as arquivo:
+                arquivo.write(json.dumps(linha) + "\n")
+        achados = [("outro", "30", horas[0]), ("i tested", "20", horas[1]), ("i tested", "10", (AGORA - timedelta(minutes=1)).isoformat())]
+        self.assertEqual(saiu.completar(self.pasta, achados), 2)
+        self.assertEqual([l["id"] for l in saiu.ler(self.pasta)], ["10", "20", None])
+
 
 if __name__ == "__main__":
     unittest.main()

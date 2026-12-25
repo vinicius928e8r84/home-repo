@@ -11,7 +11,7 @@ from scripts.posts_x import mao, saiu
 TEXTO = "I thought this was fake\n\nSo I tested it"
 
 
-class NaMao(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         temporaria = tempfile.TemporaryDirectory()
         self.addCleanup(temporaria.cleanup)
@@ -25,8 +25,8 @@ class NaMao(unittest.TestCase):
         self.addCleanup(self.servidor.server_close)
         self.addCleanup(self.servidor.shutdown)
 
-    def mudar(self, frase):
-        post = {"texto": frase, "imagem": "i.png", "aviso": "esperando sua escolha", "peca": None}
+    def mudar(self, frase, **campos):
+        post = {"texto": frase, "imagem": "i.png", "aviso": "esperando sua escolha", "peca": None} | campos
         (self.pasta / mao.ARQUIVO).write_text(json.dumps(post), encoding="utf-8")
 
     def pedir(self, caminho, corpo=None, cabecalho=True):
@@ -45,6 +45,8 @@ class NaMao(unittest.TestCase):
 
     def postei(self, versao, **k):
         return self.pedir("/ja-postei", {"versao": versao}, **k)[0]
+
+class NaMao(Base):
 
     def test_post_segurado_nao_mostra_texto_nem_aceita_ja_postei(self):
         versao = self.post()["versao"]
@@ -75,6 +77,36 @@ class NaMao(unittest.TestCase):
         self.assertEqual(self.postei(versao), 200)
         self.assertEqual([linha["chave"] for linha in saiu.ler(self.pasta)], ["i thought this was fake so i tested it"])
         self.assertFalse(self.post()["postado"])
+
+    def test_imagem_de_versao_que_nao_e_a_atual_e_recusada(self):
+        antiga = self.post()["versao"]
+        self.assertEqual(self.pedir(f"/imagem.png?v={antiga}"), (200, b"\x89PNG um"))
+        (self.pasta / "i.png").write_bytes(b"\x89PNG dois")
+        codigo, corpo = self.pedir(f"/imagem.png?v={antiga}")
+        self.assertEqual((codigo, json.loads(corpo)), (409, {"erro": "o post foi trocado. Recarregue a página"}))
+        self.assertEqual(self.pedir(f"/imagem.png?v={self.post()['versao']}"), (200, b"\x89PNG dois"))
+
+    def test_parecido_com_um_que_saiu_so_avisa_e_deixa_anotar(self):
+        pares = [("New video is up https://youtu.be/a", "New video is up https://youtu.be/b", None)]
+        pares += [("I tested claude.ai", "I tested cursor.com", None), ("Clip one", "Same clip, other words", "corte-2")]
+        for antes, depois, peca in pares:
+            with self.subTest(depois=depois):
+                self.mudar(antes, peca=peca)
+                self.assertEqual(self.postei(self.post()["versao"]), 200)
+                self.mudar(depois, peca=peca)
+                dados = self.post()
+                self.assertEqual((dados["postado"], dados["parecido"]), (False, True))
+                self.assertEqual((self.postei(dados["versao"]), self.postei(dados["versao"])), (200, 409))
+                self.assertTrue(self.post()["postado"])
+        self.assertEqual(len(saiu.ler(self.pasta)), 6)
+
+    def test_o_mesmo_texto_com_outra_imagem_continua_anotado(self):
+        self.assertFalse(self.post()["parecido"])
+        self.postei(self.post()["versao"])
+        (self.pasta / "i.png").write_bytes(b"\x89PNG dois")
+        self.mudar(TEXTO + "\n")
+        dados = self.post()
+        self.assertEqual((dados["postado"], self.postei(dados["versao"])), (True, 409))
 
     def test_versao_que_a_pagina_nunca_mostrou_nao_anota(self):
         self.assertEqual(self.postei("000000000000"), 409)

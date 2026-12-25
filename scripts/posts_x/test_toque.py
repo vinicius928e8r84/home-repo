@@ -55,9 +55,9 @@ class Toque(ComToque):
 
     def test_o_que_saiu_pelo_toque_aparece_como_postado_na_pagina_de_mao(self):
         post = {"texto": "first part", "peca": None}
-        self.assertFalse(mao.ja_saiu(self.pasta, post))
+        self.assertFalse(mao.ja_anotado(self.pasta, post))
         self.tocar()
-        self.assertTrue(mao.ja_saiu(self.pasta, post))
+        self.assertTrue(mao.ja_anotado(self.pasta, post))
 
     def test_postado_a_mao_nao_sai_pelo_toque(self):
         saiu.anotar_na_mao(self.pasta, marcar.agora_no_fuso(self.pasta).isoformat(), texto.igual("first part"), None)

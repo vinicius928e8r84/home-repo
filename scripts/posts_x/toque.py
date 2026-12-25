@@ -184,7 +184,7 @@ def _cartao(pasta, post, estado, tela):
     partes = marcar.partes_de(versao)
     corpo = "".join(_parte(parte, indice, len(partes)) for indice, parte in enumerate(partes, 1))
     marcado = bool(ficha) and ficha["estado"] == "marcado"
-    a_mao = not (ficha and ficha["no_ar"]) and mao.ja_saiu(pasta, {"texto": versao["texto"], "peca": post.get("peca")})
+    a_mao = not (ficha and ficha["no_ar"]) and mao.ja_anotado(pasta, {"texto": versao["texto"], "peca": post.get("peca")})
     if marcar.impedimento_a_mao(estado, post["id"]):
         tela = tela | {"a_mao": ""}
     acao = "" if a_mao or _ja_foi(post, ficha) else f"<p>{_custo(partes)}</p>{_botoes(pasta, post, tela, marcado)}"

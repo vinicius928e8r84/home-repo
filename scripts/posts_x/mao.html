@@ -84,6 +84,7 @@ async function carregar() {
   passo = lido()
   document.body.dataset.barraVersao = (post.revisao || 'post') + '@' + post.versao
   desenhar()
+  if (post.parecido && !post.postado) dizer('Parecido com um post que saiu há menos de 28 dias. Confira antes de postar')
 }
 
 function lido() {
