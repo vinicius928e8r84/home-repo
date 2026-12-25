@@ -146,6 +146,16 @@ class Vazamento(unittest.TestCase):
         self.assertEqual(self.git("merge", "-q", "--no-commit", "--no-ff", "principal").returncode, 0)
         self.aceito(self.git("-c", "core.hooksPath=.githooks", "commit", "-q", "-m", "junta"))
 
+    def test_juntar_branch_mais_velha_so_confere_o_que_a_main_nao_tem(self):
+        self.commitar("de fora", REAL, onde="scripts/outro.md", config=SEM_GANCHO)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "velha", "HEAD~1")
+        self.commitar("nota", INVENTADO, config=SEM_GANCHO)
+        self.git("checkout", "-q", "-b", "nova", "origin/main")
+        self.assertEqual(self.git("merge", "-q", "--no-commit", "--no-ff", "velha").returncode, 0)
+        self.recusado(self.commitar("junta", f"{INVENTADO}\n{REAL}"), "scripts/aprender/nota.md:2: frase de mensagem real")
+        self.aceito(self.commitar("junta", INVENTADO))
+
     def test_sem_os_dados_privados_passa_dizendo_que_nao_conferiu(self):
         shutil.rmtree(self.persona)
         self.aceito(self.commitar("nota", REAL), "não conferido: sem os dados privados")
