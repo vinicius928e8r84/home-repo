@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { CHIEF_SESSION, chiefDir } from "./lib/crew-chief.ts";
+import { encurtarResultado, limparSaidas } from "./lib/crew-saida.ts";
 
 function isHomeRepo(cwd: string): boolean {
   return fs.existsSync(path.join(cwd, "scripts", "crew.py"));
@@ -131,8 +132,11 @@ export default function (pi: any) {
     ({ file, name } = locate(ctx?.cwd ?? process.cwd(), pane, ctx?.sessionManager?.getSessionId?.()));
     record.open(file);
     write("idle");
-    if (file) stopBeat = startBeat(() => record.beat());
+    if (!file) return;
+    stopBeat = startBeat(() => record.beat());
+    withoutBreakingTheSession(limparSaidas);
   });
+  pi.on("tool_result", async (event: any) => (file ? encurtarResultado(event) : undefined));
   pi.on("turn_end", async (event: any) => {
     if (!inert) record.turnEnd(event?.message);
   });
