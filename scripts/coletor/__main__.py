@@ -32,9 +32,6 @@ REPO_DA_CONVERSA = "-home-repo--"
 REPO = Path(__file__).resolve().parents[2]
 CREW = CASA / "home-repo/scripts/crew.py"
 PYTHON_DA_VOZ = CASA / "video-venv/bin/python"
-LIGADA = "rotina-ligada"
-COMO_LIGAR = f"""a rotina diária vem desligada. Para ligar: crie o arquivo {LIGADA} na pasta privada e agende, uma vez por dia:
-XDG_RUNTIME_DIR=/run/user/$(id -u) {PYTHON_DA_VOZ} -m scripts.coletor --rotina   (a partir de {CASA}/home-repo)"""
 ESTADOS_DO_LAVISH = (
     CASA / ".lavish-axi/state.json",
     CASA / "home-repo/state/crew/_mesa/lavish/state.json",
@@ -225,11 +222,6 @@ def _transcrever_sem_derrubar(pasta):
     return inteira
 
 
-def _avisar_o_chief(falhas):
-    texto = f"coletor: a rotina diária falhou em {', '.join(falhas)}; o resto foi coletado. Detalhe na saída dela."
-    subprocess.run([sys.executable, str(CREW), "tell", "chief", texto], check=False, timeout=60)
-
-
 def _audios(opcoes):
     falhou = opcoes.audios and not _transcrever_sem_derrubar(opcoes.pasta)
     if opcoes.apagar_audio:
@@ -253,11 +245,9 @@ def rodar(opcoes):
         falhas.append("conversas.txt")
     if opcoes.apagar_exportacao:
         print(f"whatsapp: {whatsapp_entrada.apagar_guardadas(pasta)} exportações já guardadas, apagadas")
-    if opcoes.rotina:
+    if opcoes.saida:
         novos, fora = saida.escrever(pasta, hoje, (passam, retidos), falhas)
         print(f"saida: {novos} itens novos em {saida.arquivo(pasta, hoje)}, {fora} deixados de fora na dúvida")
-        if falhas:
-            _avisar_o_chief(falhas)
     return 1 if falhas else 0
 
 
@@ -272,7 +262,7 @@ def main(argumentos=None):
     )
     analisador.add_argument("--audios", action="store_true", help="transcreve os áudios novos das conversas da lista")
     analisador.add_argument("--apagar-audio", action="store_true", help="tira do pacote o áudio já transcrito")
-    analisador.add_argument("--rotina", action="store_true", help="a rodada do dia; só roda se estiver ligada")
+    analisador.add_argument("--saida", action="store_true", help="grava os itens novos do dono em saida/AAAA-MM-DD.json")
     analisador.add_argument(
         "--remover-post", type=x_leitura.post_do_x, metavar="LINK_OU_ID", help="só apaga um post do X daqui, sem coletar"
     )
@@ -280,12 +270,6 @@ def main(argumentos=None):
     with guarda.tranca(opcoes.pasta):
         if opcoes.remover_post:
             remover_post(opcoes.pasta, opcoes.remover_post)
-            return 0
-        if opcoes.rotina and not (opcoes.pasta / LIGADA).exists():
-            print(COMO_LIGAR)
-            return 0
-        if opcoes.rotina and saida.ja_rodou(opcoes.pasta, date.today()):
-            print("a rotina de hoje já rodou")
             return 0
         return rodar(opcoes)
 

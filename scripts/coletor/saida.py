@@ -72,11 +72,6 @@ def revisar(pasta, passam):
             _gravar(caminho, {**conteudo, "itens": itens})
 
 
-def ja_rodou(pasta, hoje):
-    caminho = arquivo(pasta, hoje)
-    return caminho.exists() and not json.loads(caminho.read_text(encoding="utf-8"))["falhas"]
-
-
 def escrever(pasta, hoje, separados, falhas):
     passam, retidos = separados
     anteriores = _anteriores(pasta)

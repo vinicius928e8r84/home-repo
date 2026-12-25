@@ -80,14 +80,11 @@ class Base(unittest.TestCase):
         motor = motor or Motor()
 
         def pelo_pesado(comando, **_):
-            if "tell" in comando:
-                self.avisos.append(comando[-1])
-                return SimpleNamespace(returncode=0)
             self.comandos.append(comando)
             with mock.patch.object(audio.modelo, "carregar", lambda _: motor):
                 return SimpleNamespace(returncode=audio.main(comando[-1:]))
 
-        self.comandos, self.avisos = [], []
+        self.comandos = []
         with mock.patch.object(principal.subprocess, "run", pelo_pesado):
             with contextlib.redirect_stdout(io.StringIO()) as saida:
                 codigo = principal.main(["--pasta", str(self.pasta), *opcoes])
@@ -126,8 +123,7 @@ class Transcricao(Base):
                 self.assertEqual((motor.ouvidos, self.comandos), ([], []))
 
     def test_sem_a_opcao_nao_transcreve(self):
-        (self.pasta / "rotina-ligada").touch()
-        for opcoes in ((), ("--rotina",)):
+        for opcoes in ((), ("--saida",)):
             with self.subTest(opcoes):
                 self.rodar(*opcoes)
                 self.assertEqual((self.guardados(), self.comandos), ([], []))
@@ -175,7 +171,6 @@ class Apagar(Base):
 class NaSaida(Base):
     def setUp(self):
         super().setUp()
-        (self.pasta / "rotina-ligada").touch()
         ontem = f"{date.today() - timedelta(days=1):%d/%m/%Y}"
         conversa = f"{ontem} 10:00 - Dona: bom dia\n{ontem} 10:01 - Dona: {M}um.opus (arquivo anexado)\n"
         self.empacotar("Bia", conversa, um=b"um")
@@ -186,21 +181,21 @@ class NaSaida(Base):
     def itens(self, caminho=None):
         return json.loads((caminho or self.arquivo()).read_text(encoding="utf-8"))["itens"]
 
-    def da_rotina(self):
-        self.assertEqual(self.rodar("--rotina", "--audios", motor=Motor({b"um": "gravei o roteiro"}))[0], 0)
+    def da_saida(self):
+        self.assertEqual(self.rodar("--saida", "--audios", motor=Motor({b"um": "gravei o roteiro"}))[0], 0)
         return sorted(item["texto"] for item in self.itens())
 
     def test_mensagem_fica_fora_da_saida_por_padrao(self):
-        self.assertNotIn("bom dia", self.da_rotina())
+        self.assertNotIn("bom dia", self.da_saida())
         self.assertIn("bom dia", self.lido("dia"))
 
     def test_audio_fica_fora_da_saida_por_padrao(self):
-        self.assertNotIn("gravei o roteiro", self.da_rotina())
+        self.assertNotIn("gravei o roteiro", self.da_saida())
         self.assertIn("gravei o roteiro", self.lido("dia"))
 
     def test_so_entra_com_o_arquivo_e_sai_dos_dias_passados_sem_ele(self):
         (self.pasta / "whatsapp-na-saida").touch()
-        self.assertEqual(self.da_rotina(), ["bom dia", "gravei o roteiro"])
+        self.assertEqual(self.da_saida(), ["bom dia", "gravei o roteiro"])
         self.assertEqual({item["publico"] for item in self.itens()}, {False})
         antigo = self.arquivo().rename(self.pasta / "saida/2026-01-01.json")
         (self.pasta / "whatsapp-na-saida").unlink()
@@ -209,57 +204,52 @@ class NaSaida(Base):
 
     def test_erro_na_lista_nao_faz_o_entregue_sair_de_novo(self):
         (self.pasta / "whatsapp-na-saida").touch()
-        self.da_rotina()
+        self.da_saida()
         self.arquivo().rename(self.pasta / "saida/2026-01-01.json")
         lista = self.pasta / "conversas.txt"
         lista.write_text("Bia = bia | intma", encoding="utf-8")
         self.rodar()
         lista.write_text("Bia = bia", encoding="utf-8")
-        self.assertEqual(self.da_rotina(), [])
+        self.assertEqual(self.da_saida(), [])
 
-    def test_rotina_que_falhou_pode_ser_repetida_no_dia_sem_perder_o_entregue(self):
+    def test_rodada_que_falhou_pode_ser_repetida_no_dia_sem_perder_o_entregue(self):
         (self.pasta / "whatsapp-na-saida").touch()
         with mock.patch.object(audio, "_amostras", side_effect=FileNotFoundError("ffmpeg")):
-            self.assertEqual(self.rodar("--rotina", "--audios")[0], 1)
+            self.assertEqual(self.rodar("--saida", "--audios")[0], 1)
         self.assertIn("bom dia", [item["texto"] for item in self.itens()])
-        texto = self.da_rotina()
+        texto = self.da_saida()
         self.assertIn("bom dia", texto)
         self.assertIn("gravei o roteiro", texto)
         self.assertEqual(json.loads(self.arquivo().read_text(encoding="utf-8"))["falhas"], [])
 
 
 class QueNaoAbre(Base):
-    def setUp(self):
-        super().setUp()
-        (self.pasta / "rotina-ligada").touch()
-
-    def rotina(self, falas):
-        (self.pasta / f"saida/{date.today()}.json").unlink(missing_ok=True)
+    def rodada(self, falas):
         motor = Motor(falas)
-        codigo, _ = self.rodar("--rotina", "--audios", motor=motor)
-        return codigo, len(self.avisos), motor.ouvidos
+        codigo, _ = self.rodar("--audios", motor=motor)
+        return codigo, motor.ouvidos
 
-    def test_avisa_uma_vez_so(self):
+    def test_falha_uma_vez_so(self):
         falas = {b"dois": "segue"}
-        self.assertEqual(self.rotina(falas)[:2], (1, 1))
-        self.assertEqual(self.rotina(falas), (0, 0, []))
+        self.assertEqual(self.rodada(falas)[0], 1)
+        self.assertEqual(self.rodada(falas), (0, []))
         self.assertEqual(self.guardados(), ["segue"])
 
-    def test_com_audio_novo_tenta_de_novo_e_so_avisa_do_novo(self):
-        self.rotina({b"dois": "segue"})
+    def test_com_audio_novo_tenta_de_novo_e_so_falha_pelo_novo(self):
+        self.rodada({b"dois": "segue"})
         self.empacotar("Bia", CONVERSA + f"03/01/2026 10:00 - Dona: {M}tres.opus (arquivo anexado)\n",
                        um=b"um", dois=b"dois", tres=b"tres")
-        self.assertEqual(self.rotina({b"tres": "novo"}), (0, 0, [b"um", b"tres"]))
+        self.assertEqual(self.rodada({b"tres": "novo"}), (0, [b"um", b"tres"]))
         self.empacotar("Bia", CONVERSA + f"03/01/2026 11:00 - Dona: {M}ruim.opus (arquivo anexado)\n",
                        um=b"um", ruim=b"ruim")
-        self.assertEqual(self.rotina({b"um": "abriu"}), (1, 1, [b"um", b"ruim"]))
+        self.assertEqual(self.rodada({b"um": "abriu"}), (1, [b"um", b"ruim"]))
         self.assertIn("abriu", self.guardados())
 
     def test_falha_num_lote_cheio_nao_se_perde(self):
         linhas = "".join(f"03/01/2026 10:0{numero} - Dona: {M}a{numero}.opus (arquivo anexado)\n" for numero in range(3))
         self.empacotar("Bia", linhas, a0=b"0", a1=b"1", a2=b"2")
         with mock.patch.object(audio.transcrever, "__defaults__", (1,)):
-            self.assertEqual(self.rotina({b"1": "um", b"2": "dois"})[:2], (1, 1))
+            self.assertEqual(self.rodada({b"1": "um", b"2": "dois"})[0], 1)
 
 
 class Passageira(Base):
@@ -323,27 +313,25 @@ class NaoPerde(Base):
         self.rodar("--audios", "--apagar-audio", motor=SoAPrimeira())
         self.assertEqual((len(self.guardados()), self.membros()), (1, ["conversa.txt", "um.opus"]))
 
-    def test_pacote_com_um_audio_estragado_nao_derruba_a_rotina(self):
-        (self.pasta / "rotina-ligada").touch()
+    def test_pacote_com_um_audio_estragado_nao_derruba_a_rodada(self):
         self.empacotar("Bia", um=b"um", dois=b"dois-som-inteiro")
         estragado = bytearray(self.pacote.read_bytes())
         estragado[estragado.index(b"dois-som-inteiro")] ^= 1
         self.pacote.write_bytes(estragado)
-        codigo, _ = self.rodar("--rotina", "--audios", "--apagar-audio")
-        self.assertEqual((codigo, len(self.avisos)), (1, 1))
+        self.assertEqual(self.rodar("--saida", "--audios", "--apagar-audio")[0], 1)
         self.assertTrue((self.pasta / f"saida/{date.today()}.json").exists())
         self.assertEqual(list(self.pasta.glob(".pacote.novo")), [])
         self.assertEqual(self.pacote.read_bytes(), bytes(estragado))
 
     def test_pacote_estragado_avisa_mesmo_sem_transcrever(self):
-        (self.pasta / "rotina-ligada").touch()
         self.empacotar("Bia", um=b"um", dois=b"dois-som-inteiro")
         self.rodar("--audios", motor=Motor({b"um": "fala"}))
         estragado = bytearray(self.pacote.read_bytes())
         estragado[estragado.index(b"dois-som-inteiro")] ^= 1
         self.pacote.write_bytes(estragado)
-        self.assertEqual(self.rodar("--rotina", "--apagar-audio")[0], 1)
-        self.assertIn("falhou em audios;", self.avisos[0])
+        self.assertEqual(self.rodar("--saida", "--apagar-audio")[0], 1)
+        saida = json.loads((self.pasta / f"saida/{date.today()}.json").read_text(encoding="utf-8"))
+        self.assertEqual(saida["falhas"], ["audios"])
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and importlib.util.find_spec("numpy"), "precisa do ffmpeg e do numpy")
