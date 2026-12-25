@@ -209,7 +209,7 @@ def rodar(pasta=None, privado=None, relogio=None, ler=None):
         if not _ativo(pasta):
             return []
         try:
-            with guarda.tranca(pasta, esperar=False):
+            with guarda.tranca(pasta / "rodada", esperar=False), guarda.tranca(pasta, esperar=False):
                 return _rodada_ou_parada(pasta, privado, relogio, ler)
         except BlockingIOError:
             return []

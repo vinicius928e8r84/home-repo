@@ -84,12 +84,6 @@ def janela(perfil, escondida=True, **opcoes):
             contexto.close()
 
 
-def entrar_a_mao(perfil=PERFIL):
-    with janela(perfil, escondida=False) as pagina:
-        pagina.goto(f"{BASE}/login")
-        pagina.wait_for_event("close", timeout=0)
-
-
 def com_sessao(perfil=PERFIL):
     consulta = "select 1 from cookies where name = 'auth_token' and host_key in ('.x.com', 'x.com')"
     for banco in (perfil / "Default/Cookies", perfil / "Default/Network/Cookies"):
