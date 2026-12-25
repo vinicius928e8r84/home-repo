@@ -37,8 +37,8 @@ class Compra(CasoHostinger):
         self.assertEqual(len(self.compras()), 1)
 
     def test_tempo_esgotado_depois_do_envio_para(self):
-        codigo, saida = self.rodar(*COMPRAR, demora=True)
-        self.assertEqual(codigo, 7)
+        codigo, saida = self.rodar(*COMPRAR, estraga=(("POST", COMPRA), "presa"))
+        self.assertEqual((codigo, len(self.compras())), (11, 1))
         self.assertIn("NEVER repeat", saida)
 
     def test_sem_cartao_ou_sem_whois_diz_qual_falta_e_nao_compra(self):
@@ -63,7 +63,7 @@ class Compra(CasoHostinger):
 
     def test_rodar_de_novo_sem_resposta_certa_nao_compra_outra_vez(self):
         pendente = (202, {"id": 1, "subscription_id": "sub1", "status": "payment_initiated"})
-        casos = {"202": {"compra": pendente}, "tempo esgotado": {"demora": True, "portfolio_atrasado": True}, "500": {"compra": (500, {})}, "403": {"compra": (403, {})},
+        casos = {"202": {"compra": pendente}, "500": {"compra": (500, {})}, "403": {"compra": (403, {})},
                  "200 e portfolio atrasado": {"portfolio_atrasado": True}}
         for nome, opcoes in casos.items():
             with self.subTest(nome):
@@ -135,14 +135,14 @@ class Compra(CasoHostinger):
 
     def test_resposta_cortada_ou_que_nao_e_json_trava_sem_traceback(self):
         inteira = json.dumps({"id": 1, "subscription_id": "sub1", "status": "completed"}).encode()
-        casos = {"cortada": {"compra": (200, inteira[:20]), "falta": 40}, "html": {"compra": (200, b"<html>ok</html>")}, "fora do utf-8": {"compra": (200, b"\xff\xfe\x00")},
-                 "vazia": {"compra": (200, b"")}, "lista": {"compra": (200, [1])}, "texto": {"compra": (200, "ok")}}
-        for nome, opcoes in casos.items():
+        casos = {"cortada": (11, {"compra": (200, inteira[:20]), "falta": 40}), "html": (11, {"compra": (200, b"<html>ok</html>")}), "fora do utf-8": (11, {"compra": (200, b"\xff\xfe\x00")}),
+                 "vazia": (7, {"compra": (200, b"")}), "lista": (7, {"compra": (200, [1])}), "texto": (7, {"compra": (200, "ok")})}
+        for nome, (esperado, opcoes) in casos.items():
             with self.subTest(nome):
                 self.trava.unlink(missing_ok=True)
                 codigo, saida = self.rodar(*COMPRAR, **opcoes)
                 self.assertNotIn("Traceback", self.erros)
-                self.assertEqual(codigo, 7, saida)
+                self.assertEqual(codigo, esperado, saida)
                 self.assertIn("NEVER repeat", saida)
                 self.assertEqual((self.executar(*COMPRAR)[0], len(self.compras())), (9, 1))
 
@@ -175,11 +175,13 @@ class Compra(CasoHostinger):
                 self.assertIn("answered 302", saida)
 
     def test_confirmacao_mostra_a_moeda(self):
-        _, saida = self.rodar("buy", "ex.shop", preco={"currency": "BRL"})
-        parada = saida[saida.index("STOP 4"):]
+        codigo, saida = self.rodar("buy", "ex.shop", preco={"currency": "BRL"})
+        self.assertEqual(codigo, 4)
+        parada = saida.partition("STOP 4")[2]
         self.assertIn("BRL 1.99", parada)
         self.assertIn("BRL 24.99", parada)
-        _, saida = self.executar(*COMPRAR)
+        codigo, saida = self.executar(*COMPRAR)
+        self.assertEqual(codigo, 0)
         self.assertIn("ordered ex.shop for BRL 1.99", saida)
 
     def test_preco_malformado_no_catalogo_recusa_sem_traceback(self):
