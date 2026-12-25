@@ -43,8 +43,8 @@ Os testes usam um YouTube falso, local (`youtube_falso.py`). Nada foi provado ai
 
 ## Antes de enviar: título, descrição e capa
 
-Junto da última revisão do vídeo, o dono escolhe os dois numa página de voto ([`pagina-de-voto.md`](../pagina-de-voto.md)). Nenhum comando faz este passo nem confere a escolha: quem envia confere, e sem a escolha dele não envia.
+Junto da última revisão do vídeo, sem pedido separado, o dono escolhe os dois numa página de voto ([`pagina-de-voto.md`](../pagina-de-voto.md)). Nenhum comando faz este passo nem confere a escolha: quem envia confere, e sem a escolha dele não envia.
 
 - **Título e descrição:** a IA propõe 3 pares; ele toca em um. O escolhido é o que vai no envio.
-- **Capa:** 3 opções lado a lado, no tamanho em que aparecem no celular. No máximo 2 rodadas.
+- **Capa:** 3 opções lado a lado, no tamanho em que aparecem no celular. A 2ª rodada só existe se ele recusar as 3, e é a última.
 - **Registro da capa:** cada rodada acrescenta uma linha em `video-dados/<serie>/parte-<n>/capa.jsonl` com a data, as opções, a escolhida e o motivo de recusa das outras, quando ele disser. As imagens ficam na pasta, fora do git.

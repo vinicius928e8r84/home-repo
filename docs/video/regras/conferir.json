@@ -35,6 +35,7 @@
   {
    "id": "folga-antes-e-depois-da-fala",
    "frase": "Folga de 0,15 s antes da primeira palavra e de 0,30 s depois da última, medidas no som.",
+   "mudou_depois": "Em 19/12 a folga passou a 0,10 s antes e 0,15 s depois (`montar/padrao.json`).",
    "data": "2026-12-16",
    "fonte": {
     "arquivo": "docs/video/padrao-de-edicao.md",

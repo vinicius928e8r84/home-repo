@@ -26,7 +26,7 @@ O alvo é o tempo do dono numa parte de 6 a 7 minutos: 2h45 no total.
 | 1 Ideia | O dono fala; a IA resume | Um áudio do dono de 5 a 10 min | `ideia.md`: a promessa em 1 frase, para quem é, de 5 a 8 cenas com 1 linha cada, a prova real que aparece | O dono aprova a promessa e a ordem | 15 min |
 | 2 Roteiro e mapa | Um worker escreve; `voz` confere; o dono comenta | `ideia.md`, a transcrição do áudio, o perfil de voz, a lista de termos difíceis | O mapa de fala, o mapa de prosódia e o mapa em passos no tldraw | `voz` dá zero problemas; toda frase escrita tem o mapa de prosódia completo; cada termo difícil tem dica e saída segura; cada cena do mapa abre em tela cheia; o dono aprova o roteiro e o mapa de prosódia em até 2 rodadas | 45 min |
 | 3 Ensaio | O dono; a página de ensaio ouve e registra | O mapa de fala e o mapa de prosódia aprovado, com o áudio fatiado | O registro do ensaio e os termos que ainda não saem | Cada cena saiu inteira uma vez, sem recomeçar; cada termo difícil foi entendido em 2 de 3 tentativas | 25 min |
-| 4 Gravação | O dono; `cena` confere o ambiente e cada tomada; `inventario` carimba a sessão | O mapa de fala, o mapa de prosódia, o mapa em passos e o OBS no padrão | Um arquivo por tomada, o registro, o carimbo da sessão | Toda cena tem uma tomada verde ou está em `regravar.md`; nenhuma passou de 3 tomadas; o carimbo não acusa cena faltando | 45 min |
+| 4 Gravação | O dono; `cena` confere o ambiente e cada tomada; `inventario` carimba a sessão | O mapa de fala, o mapa de prosódia, o mapa em passos e o OBS no padrão | Um arquivo por tomada, o registro, o carimbo da sessão | Toda cena tem uma tomada verde ou está em `regravar.md`; o carimbo não acusa cena faltando | 45 min |
 | 5 Takes | `candidatas`, `medir` e `folhas` preparam; o Gemini 4 Neon escolhe, por `assistir`, pela assinatura do dono; `checar` aprova | Os arquivos e o registro da gravação | `escolhas.json` e `regravar.md` | As 3 regras do dono passam e toda cena ou frase tem uma escolha com motivo | 0 min |
 | 6 Edição | `montar`, com o padrão de edição; o editor escreve só a lista de revelação | `escolhas.json`, o padrão, o mapa | Vídeo 1080p, legenda, capítulos, rascunho de newsletter e artigo | `montar` terminou sem violação das 3 regras | 0 min |
 | 7 Revisão | `conferir`; o revisor por IA (Neon); depois o dono | O vídeo montado | Os comentários de cada nível, o relatório de prosódia e a versão final | `conferir` verde; o dono aprova em até 2 rodadas | 20 min |
@@ -84,7 +84,7 @@ O dono grava frase a frase e avança o mapa pela tecla enquanto fala.
 
 Os passos da gravação, com os testes da parte 3, estão em [`gravacao.md`](gravacao.md).
 
-Cada tomada tem uma **intenção**, anunciada por `cena` e gravada no registro:
+Cada passada ([`gravacao.md`](gravacao.md), passo 3) tem uma **intenção**, gravada no registro:
 
 1. **segura**: as âncoras como estão no mapa de fala;
 2. **conversacional**: como ele contaria a um amigo;
@@ -96,7 +96,7 @@ Depois de cada tomada, `cena` roda no PC e responde em até 30 s. É script, do 
 
 Ela confere quatro coisas, detalhadas em [`travas.md`](travas.md): a **cobertura** (cada frase escrita tem uma tentativa completa); a **prosódia**, frase por frase, contra o mapa congelado, e cada frase sai verde, amarela ou vermelha; a **articulação** (termos difíceis, consoantes finais, vogais, terminações); e a **imagem e o som**.
 
-A tomada é verde quando a cobertura, os termos difíceis, a imagem e o som passam. A prosódia não reprova a tomada: ela aponta as frases vermelhas para o dono regravar ainda no clima, e desempata a escolha na etapa de takes. Na 3ª tomada, `cena` manda seguir, e a cena vai para `regravar.md` se nenhuma ficou verde. As etapas 5 e 6 seguem com as cenas verdes; a parte só vai à revisão do dono com `regravar.md` sem cena faltando, ou com a cena cortada por ele.
+A tomada é verde quando a cobertura, os termos difíceis, a imagem e o som passam. A prosódia não reprova a tomada: ela aponta as frases vermelhas para o dono regravar ainda no clima, e desempata a escolha na etapa de takes. A frase sem tomada completa vai para `regravar.md`. As etapas 5 e 6 seguem com as cenas verdes; a parte só vai à revisão do dono com `regravar.md` sem cena faltando, ou com a cena cortada por ele.
 
 Os limites de verde, amarelo e vermelho são valores de partida, acertados com o ouvido do dono na primeira gravação.
 
