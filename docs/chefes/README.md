@@ -41,7 +41,9 @@ Ordens: [superior](superior.md), [PerpetualMiner](chief-pm.md), [Conteúdo](chie
 
 - A mensagem do dono vai sempre para o superior. O repasse copia o texto original do registro, com número (`R1`), destino e condição de pronto.
 - A frente confirma com `chefes recebi`. Sem confirmação em 5 minutos, o superior é avisado com o texto inteiro.
-- Se um chief de frente cai, a caixa dele volta para o superior sozinha.
+- Se um chief de frente cai, a caixa dele volta para o superior sozinha, e o aviso da queda traz cada pedido aberto, mesmo os já confirmados.
+- A mesma mensagem não vai inteira duas vezes: o segundo repasse exige `--texto` com a parte daquela frente.
+- Com o piloto ligado, o vigia não para, mesmo sem worker aberto.
 - `chefes desligar` devolve de uma vez os avisos ainda na caixa e lista os repasses abertos.
 
 ## Medidas do dia

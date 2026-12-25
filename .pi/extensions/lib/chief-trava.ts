@@ -69,12 +69,24 @@ function comArgumentos(comando: string): string {
   });
 }
 
-export function atalhoDeMerge(comando: string): string | undefined {
+const GH_MERGE = /\bgh\s+pr\s+(?:(?:-R|--repo)[\s=]*\S+\s+)?merge\b/;
+const pelaApi = (parte: string) => /\bgh\s+api\b/.test(parte) && /\/pulls\/\S+\/merge\b/.test(parte) && /(?:-X|--method)[\s=]*PUT\b/i.test(parte);
+
+function partesDe(comando: string): string[] {
   const corpo = semHeredoc(comando, (linha, antes) => ABRE_SHELL.test(antes) || ESCREVE_SCRIPT.test(linha));
-  const partes = comArgumentos(semRedirecionar(corpo)).split(/[;\n&|]/).map((parte) => parte.replace(/(^|\s)#.*/, ""));
-  if (partes.some((parte) => /\bgh\s+pr\s+(?:(?:-R|--repo)[\s=]*\S+\s+)?merge\b.*\s--admin\b/.test(parte))) return "`gh pr merge --admin`";
-  const pelaApi = (parte: string) => /\bgh\s+api\b/.test(parte) && /\/pulls\/\S+\/merge\b/.test(parte) && /(?:-X|--method)[\s=]*PUT\b/i.test(parte);
+  return comArgumentos(semRedirecionar(corpo)).split(/[;\n&|]/).map((parte) => parte.replace(/(^|\s)#.*/, ""));
+}
+
+export function atalhoDeMerge(comando: string): string | undefined {
+  const partes = partesDe(comando);
+  if (partes.some((parte) => GH_MERGE.test(parte) && /merge\b.*\s--admin\b/.test(parte))) return "`gh pr merge --admin`";
   return partes.some(pelaApi) ? "`gh api …/merge`" : undefined;
+}
+
+export function recusaDaFrente(comando: string): string | undefined {
+  if (/\bresponder\.py\b/.test(comando)) return "Só o superior fala com o dono. Mande o texto a ele: `python3 scripts/crew.py tell chief \"...\"`.";
+  const junta = partesDe(comando).some((parte) => GH_MERGE.test(parte) || pelaApi(parte));
+  return junta ? "Só o superior junta PR, depois do sim do dono. Mande a ele a PR pronta e o SHA conferido: `python3 scripts/crew.py tell chief \"...\"`." : undefined;
 }
 
 function sleeps(comando: string): number[] {

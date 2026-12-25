@@ -61,6 +61,10 @@ def freio(para, pergunta, login_mudou):
         crew.module("logins").barrar(pergunta, login_mudou)
 
 
+def destino(a):
+    return a.para or ("chief" if a.worker or os.environ.get("CREW_AGENT_NAME") else "dono")
+
+
 def ask(a):
     name = a.worker or os.environ.get("CREW_AGENT_NAME")
     if name:
@@ -69,7 +73,7 @@ def ask(a):
         name, repo = "chief", a.repo
     else:
         raise Fail("ask", "run this from a worker's pane, or pass --worker, or --repo for a decision of the chief's own")
-    para = a.para or ("dono" if name == "chief" else "chief")
+    para = destino(a)
     if name == "chief" and para == "chief":
         raise Fail("ask", "the chief has no one above it but the owner: use --para dono")
     freio(para, a.question, getattr(a, "login_mudou", None))

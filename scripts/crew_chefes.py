@@ -95,45 +95,6 @@ def escrever(chefe, texto):
     crew.tell_chief(crew.module("crew_conversa").chief_pane(), texto, chefe)
 
 
-def recusar_ordem(worker, repo=None):
-    dono, eu = dono_de(worker, repo), quem_sou()
-    if dono != eu:
-        raise Fail("chefe", "%s responde a %s, e você é %s: não mandei. Fale com o chefe dele: `crew.py tell %s \"...\"`. Só o superior troca o responsável: `crew.py chefes passar %s <worker>`" % (worker, dono, eu, dono, eu))
-
-
-def recusar_resposta(a):
-    pedido = crew.decisions().get(a.id.upper())
-    if not pedido:
-        return
-    if crew.module("crew_conversa").para_of(pedido) == "dono":
-        if quem_sou() != SUPERIOR:
-            raise Fail("chefe", "%s é uma decisão do dono: só o superior fala com ele" % pedido["id"])
-        return
-    recusar_ordem(pedido["worker"], pedido.get("repo"))
-
-
-def recusar_merge(a):
-    alvo = crew.module("crew_mesclar").alvo_de(a.alvo)
-    slug_de = crew.module("crew_uma_revisao").repositorio
-    repo = next((nome for nome, dados in crew.load("repos.json").items() if (slug_de(dados.get("remote")) or "").lower() == alvo.slug), None)
-    prs = crew.file_state(crew.module("crew_prs").arquivo()).get("prs", {}).get(repo, [])
-    branch = next((pr["branch"] for pr in prs if pr["number"] == alvo.numero), None)
-    autor = crew.module("crew_prs").autores().get((repo, branch))
-    recusar_ordem(autor or alvo.chave, repo)
-
-
-def conferir(a):
-    if a.cmd in ("tell", "close"):
-        if a.name != SUPERIOR:
-            recusar_ordem(a.name)
-    elif a.cmd == "answer":
-        recusar_resposta(a)
-    elif a.cmd == "mesclar":
-        recusar_merge(a)
-    elif a.cmd == "ask" and a.para == "dono" and quem_sou() != SUPERIOR:
-        raise Fail("chefe", "só o superior fala com o dono: mande a pergunta com a sua recomendação por `crew.py tell chief \"...\"`")
-
-
 def entregar_ao_colega(quem, para, texto):
     meta = crew.read_meta(para)
     if meta.get("closed"):
@@ -169,18 +130,27 @@ def para_a_frente(a):
     return dict(ok=True, para=caixa, delivered=True)
 
 
+def do_worker(a, fn, worker):
+    if a.cmd != "tell" or a.name == SUPERIOR:
+        return fn(a)
+    if a.name not in FRENTES:
+        return colega(a, worker)
+    a.name, a.message = SUPERIOR, "(para %s) %s" % (a.name, a.message)
+    return fn(a)
+
+
 def rodar(a, fn):
-    worker = os.environ.get("CREW_AGENT_NAME")
+    worker, eu = os.environ.get("CREW_AGENT_NAME"), quem_sou()
+    if worker:
+        return do_worker(a, fn, worker)
     if a.cmd == "tell" and a.name in FRENTES:
         return para_a_frente(a)
-    if a.cmd == "tell" and worker and a.name != SUPERIOR:
-        return colega(a, worker)
-    if worker or not ligado():
+    if eu == SUPERIOR and not ligado():
         return fn(a)
-    conferir(a)
+    crew.module("crew_chefes_portao").conferir(a, eu)
     feito = fn(a)
     if a.cmd == "spawn" and feito.get("name") and not a.dry_run:
-        anotar("chefes.jsonl", dict(at=crew.now(), worker=feito["name"], chefe=quem_sou()))
+        anotar("chefes.jsonl", dict(at=crew.now(), worker=feito["name"], chefe=eu))
     return feito
 
 
@@ -204,10 +174,17 @@ def repasses():
     return juntos
 
 
+def recusar_repetido(a):
+    r = next((r for r in repasses().values() if a.de and r.get("de") == a.de and r["estado"] != "feito"), None)
+    if r and not a.texto:
+        raise Fail("repassar", "%s já foi com o %s para %s; se a mensagem tem outro assunto, copie em --texto só a parte de %s" % (a.de, r["id"], r["para"], a.chefe))
+
+
 def repassar(a):
     so_o_superior()
     if not ligado():
         raise Fail("repassar", "o piloto está desligado")
+    recusar_repetido(a)
     texto = a.texto or (fala_do_dono(a.de) if a.de else None)
     if not texto:
         raise Fail("repassar", "diga de qual mensagem do dono (--de m-...) ou copie as palavras dele em --texto")
@@ -215,7 +192,7 @@ def repassar(a):
         ident = "R%d" % (len(repasses()) + 1)
         anotar("repasses.jsonl", dict(id=ident, at=crew.now(), para=a.chefe, de=a.de, texto=texto, pronto=a.pronto, estado="enviado"))
     entregar_repasse(repasses()[ident], caixa_viva(a.chefe))
-    return dict(ok=True, id=ident, para=a.chefe)
+    return dict(ok=True, id=ident, para=a.chefe, **crew.module("crew_avise").vigiar())
 
 
 def entregar_repasse(r, caixa):
@@ -296,7 +273,7 @@ def ligar(_a):
     escrever(SUPERIOR, "[time] piloto ligado: a sua ordem agora é %s" % crew.posix(ordem("superior")))
     for chefe in FRENTES:
         escrever(chefe, "[superior] piloto ligado: rode `crew.py chefes meus` e assuma a sua frente")
-    return situacao(None)
+    return dict(situacao(None), **crew.module("crew_avise").vigiar())
 
 
 def recolher(chefe, viva):
@@ -340,6 +317,10 @@ def situacao(_a):
                         for chefe in FRENTES})
 
 
+def pedidos_abertos(chefe):
+    return "; ".join("%s (%s%s): %s" % (r["id"], r["estado"], ": " + r["nota"] if r.get("nota") else "", r["texto"]) for r in abertos_de(chefe))
+
+
 def rodada():
     if not ligado():
         return
@@ -348,7 +329,7 @@ def rodada():
     for chefe in caidos:
         recolher(chefe, False)
         if chefe not in estado.get("caidos", []):
-            escrever(SUPERIOR, "[time] %s caiu: os avisos dele vêm para você até ele voltar (`crew.py chefes abrir %s`)" % (chefe, chefe))
+            escrever(SUPERIOR, "[time] %s caiu: os avisos dele vêm para você até ele voltar (`crew.py chefes abrir %s`). Pedidos do dono abertos com ele: %s" % (chefe, chefe, pedidos_abertos(chefe) or "nenhum"))
     if caidos != estado.get("caidos", []):
         crew.write_text(arquivo("chefes.json"), json.dumps(dict(estado, caidos=caidos)))
     for r in repasses().values():
