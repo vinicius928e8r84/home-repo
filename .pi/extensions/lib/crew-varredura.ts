@@ -4,6 +4,7 @@ const SEGUNDOS_LIVRES = 20;
 const PEDACO = /\\\n|(?<![^\s;&|(])#[^\n]*|\$?\(|[\n;&|()`]|(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[^\n]|\$(?!\()|[^\s;&|()`'"\\$])+/g;
 const ABRE_SHELL = /(?:^|[;&|]|\s)(?:bash|sh|ssh)\b[^;&|]*$/;
 const SEPARADOR = /^(?:\$?\(|[\n;&|()`])$/;
+const SAIDA_DE_OUTRO = /^(?:\$\(|`)$/;
 const ANTES_DO_COMANDO = /^(?:\w+=.*|-.*|\d+[smh]?|sudo|nice|ionice|time|timeout|nohup|setsid|env|command|do|then|else|if|while|until|!|\{)$/s;
 const TUDO = /^(?:\/|(?:~|\$HOME|\$\{HOME\}|\/home|\/home\/[^/]+|\/Users|\/Users\/[^/]+|\/root)\/?|(?:~|\$HOME|\$\{HOME\}|\/home|\/home\/[^/]+|\/Users|\/Users\/[^/]+)?\/\*)$/;
 
@@ -26,8 +27,11 @@ function separar(texto: string): { partes: string[][]; internos: string[] } {
   const partes: string[][] = [[]];
   const internos: string[] = [];
   for (const [pedaco] of texto.matchAll(PEDACO)) {
-    if (SEPARADOR.test(pedaco)) partes.push([]);
-    else if (pedaco !== "\\\n" && !pedaco.startsWith("#")) {
+    if (SEPARADOR.test(pedaco)) {
+      if (SAIDA_DE_OUTRO.test(pedaco)) partes.at(-1)!.push(pedaco);
+      partes.push([]);
+    }
+    if (!SEPARADOR.test(pedaco) && pedaco !== "\\\n" && !pedaco.startsWith("#")) {
       partes.at(-1)!.push(semAspas(pedaco));
       internos.push(...dentroDasAspas(pedaco));
     }

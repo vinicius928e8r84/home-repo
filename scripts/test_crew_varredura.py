@@ -51,6 +51,7 @@ LIVRES = {
     "limite de tempo curto": "timeout 20 find / -name x",
     "pela fila do que é pesado": "python3 scripts/crew.py pesado -- find / -name x",
     "volta do cd": "cd ~ && cd projeto && find . -name x",
+    "pasta que outro comando diz": "cd $(git rev-parse --show-toplevel); grep -rn x .; find $(pasta) -name x; cd `pasta`; du -sh .",
     "grep de uma barra": "grep -rn / scripts; grep -n x /etc/hosts",
     "grep sem descer": "grep x ~/.bashrc; ls ~; ls /",
     "rg no que chega pelo cano": "cd ~; ls | rg x",
