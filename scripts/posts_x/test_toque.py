@@ -65,6 +65,18 @@ class Toque(ComToque):
             self.tocar()
         self.assertEqual(self.x.no_ar, [])
 
+    def test_comentario_no_instante_do_toque_segura_o_envio(self):
+        conferir = toque._pode
+        comentario = {"id": "a", "versao": 1, "comentario": "muda isso", "alvo": "texto", "uid": "1"}
+
+        def conferir_e_comentar(*dados):
+            conferir(*dados)
+            revisar.agir(self.pasta, "comentar", comentario)
+
+        with mock.patch.object(toque, "_pode", conferir_e_comentar), self.assertRaises(revisar.Recusa):
+            self.tocar()
+        self.assertEqual((self.x.no_ar, revisar.ler(self.pasta)["posts"][0]["estado"]), ([], "mudando"))
+
     def test_segundo_toque_nao_repete(self):
         self.tocar()
         with self.assertRaises(revisar.Recusa):
@@ -105,7 +117,7 @@ class Toque(ComToque):
         self.assertEqual(self.enviados()[-1]["reply"], {"in_reply_to_tweet_id": "1"})
 
     def test_com_hora_so_sai_no_relogio_depois_dela(self):
-        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0)
+        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0) + timedelta(days=1)
         with mock.patch.object(marcar, "agora_no_fuso", lambda _: meio_dia):
             self.assertIn("Marcado", self.tocar(hora="13:00"))
         self.assertEqual((self.relogio(meio_dia + timedelta(minutes=59)), self.no_ar()), ([], []))
@@ -141,7 +153,7 @@ class Toque(ComToque):
         self.assertTrue(publicar.ha_o_que_enviar(self.pasta))
 
     def test_tirar_da_agenda_apaga_o_toque(self):
-        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0)
+        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0) + timedelta(days=1)
         with mock.patch.object(marcar, "agora_no_fuso", lambda _: meio_dia):
             self.tocar(hora="13:00")
             marcar.tirar(self.pasta, "a")
@@ -260,7 +272,7 @@ class AMao(ComToque):
             return toque.pagina(self.pasta, "n", a_mao="https://exemplo.invalid/")
 
         self.assertIn("Postar à mão", tela())
-        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0)
+        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0) + timedelta(days=1)
         with mock.patch.object(marcar, "agora_no_fuso", lambda _: meio_dia):
             self.tocar(hora="13:00")
         self.assertNotIn("Postar à mão", tela())

@@ -153,7 +153,7 @@ class Pedido(mao.Pedido):
 
     def _html(self, codigo, corpo, pasta=None):
         self.send_response(codigo)
-        cabecalhos = dict(x_entrada.CABECALHOS)
+        cabecalhos = dict(x_entrada.CABECALHOS) | {"X-Frame-Options": "DENY"}
         if codigo == 303:
             cabecalhos["Location"] = corpo
             corpo = ""

@@ -103,9 +103,11 @@ def abertos_a_mao(pasta):
     return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
 
 
-def _conferir_situacao(pasta, post):
+def _conferir_situacao(pasta, post, toque):
     if post["estado"] == "recusado":
         raise revisar.Recusa("você recusou este post: toque em Recuperar antes")
+    if toque and post["estado"] not in ("aprovado", "para revisar"):
+        raise revisar.Recusa("o post mudou depois que a tela abriu. Nada foi enviado, confira de novo")
     revisar.conferir_que_nao_saiu(pasta, post)
 
 
@@ -120,17 +122,16 @@ def marcar(pasta, pedido, quando, toque=None):
         _conferir(versao)
         _conferir_tela(pasta, versao, pedido.get("selo") if toque else None)
         estado = fila.ler(pasta)
-        _conferir_situacao(pasta, post)
+        _conferir_situacao(pasta, post, toque)
         novo = _entrada(estado, pasta, post, _pedido(post, versao, quando))
-        novo.pop("toque", None)
-        if toque:
-            novo |= {"caminho": toque, "toque": toque}
         novo |= {"revisao": numero, "versao": versao["n"], "barra": revisar.selo_da_barra(pasta, numero)}
         resposta = versao.get("resposta")
         novo["anexo_resposta"] = _imagem(pasta, resposta)
         achado = fila.aprovar(novo, novo["partes"], pasta, agora_no_fuso(pasta))
         if achado:
             raise revisar.Recusa(achado)
+        if toque:
+            novo |= {"caminho": toque, "toque": toque}
         post["estado"] = "aprovado"
         fila.gravar(estado, pasta)
         revisar.gravar(pasta, dados)

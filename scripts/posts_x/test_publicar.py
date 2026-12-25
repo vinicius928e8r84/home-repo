@@ -288,6 +288,32 @@ class NuncaDuasVezes(Base):
         self.assertEqual((self.site.enviados, self.post(numero)["estado"]), (["um"], "parado"))
         self.assertIn("PARADO-site", aviso)
 
+    def tocado_e_votado(self, *votos):
+        (self.pasta / "LIGADO-api").unlink()
+        numero = self.por("um")
+        self.mexer(lambda e: fila.achar(e, numero).update(toque="api"))
+        for voto in votos:
+
+            def votar(estado, voto=voto):
+                linha = f"{fila.nome_do_pedido(fila.achar(estado, numero))}: {voto}"
+                fila.aplicar_votos(estado, linha, self.pasta, AGORA)
+
+            self.mexer(votar)
+        self.rodar()
+        return self.post(numero)
+
+    def test_texto_trocado_por_voto_perde_o_toque(self):
+        post = self.tocado_e_votado('Mudar: "outro que a tela nunca mostrou"')
+        self.assertEqual((post["estado"], post.get("toque"), self.x.no_ar), ("aprovado", None, []))
+
+    def test_voto_reprovado_e_depois_aprovado_perde_o_toque(self):
+        post = self.tocado_e_votado(f'Mudar: "{"a" * 281}"', "Aprovar")
+        self.assertEqual((post["estado"], post.get("toque"), self.x.no_ar), ("aprovado", None, []))
+
+    def test_voto_nao_derruba_o_toque(self):
+        post = self.tocado_e_votado("Não")
+        self.assertEqual((post["estado"], post.get("toque"), self.x.no_ar), ("recusado", None, []))
+
     def test_imagem_que_nao_sobe_e_recusa_clara(self):
         numero = self.por("um", imagem=self.png())
         self.x.falhas["imagem"] = ["cai"]

@@ -160,6 +160,7 @@ def _achados(post, partes):
 def _reprovar(post):
     post["estado"] = "parado" if post.get("enviados") else "rascunho"
     post.pop("selo", None)
+    post.pop("toque", None)
 
 
 def aprovar(post, partes, pasta, agora):
@@ -173,6 +174,7 @@ def aprovar(post, partes, pasta, agora):
         return f"{post['id']}: não aprovado ({', '.join(achados)})"
     post.update(partes=partes, estado="aprovado", selo=selo_do_post(post, partes, pasta), aprovado_em=agora.isoformat())
     _gastar_o_pedido(post)
+    post.pop("toque", None)
     if agora - momento(post["quando"]) > VALIDADE:
         post["quando"] = agora.isoformat()
     return ""
@@ -224,6 +226,7 @@ def _votar(post, linhas, pasta, agora):
         return f"{post['id']}: não aprovado ({erro})"
     if partes is None:
         post["estado"] = "recusado"
+        post.pop("toque", None)
         return ""
     return aprovar(post, partes, pasta, agora)
 
