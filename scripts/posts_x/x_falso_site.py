@@ -71,6 +71,8 @@ class _Atendente(BaseHTTPRequestHandler):
         pagina = PAGINA.replace("__CORPO__", ARTIGO if resposta_a else "")
         if falha == "captcha":
             pagina += '<iframe src="/captcha"></iframe>'
+        if falha == "senha":
+            pagina += '<input name="password" type="password">'
         trocas = {"__CONTA__": f"{conta.ARROBA}_2" if falha == "outra_conta" else conta.ARROBA, "__FALHA__": falha, "__RESPOSTA__": resposta_a}
         trocas |= {"__BOTAO__": "botaoNovo" if falha == "botao" else "tweetButton", "__ESCONDIDO__": "hidden" if resposta_a else ""}
         for marca, valor in trocas.items():
