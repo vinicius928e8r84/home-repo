@@ -115,7 +115,6 @@ def verificar(ctx):
             continue
         if any(casa(glob, caminho) for glob in proibidos):
             achados.append(Achado(ID, caminho, "arquivo de segredo, chave ou sessão não entra no repositório"))
-            continue
         dados = ctx.ler(entrada)
         if dados is None:
             continue

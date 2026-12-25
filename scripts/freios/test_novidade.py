@@ -59,11 +59,10 @@ class SoErroNovo(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn("sem comparar com a main", saida)
 
-    def test_segredo_antigo_passa_mesmo_mudando_de_linha_e_de_arquivo(self):
+    def test_segredo_antigo_passa_mesmo_mudando_de_linha_no_mesmo_arquivo(self):
         self.na_main({"a.js": f"x('{CHAVE_VELHA}')\n", "b.js": "y()\n"})
         self.assertIn("✓ segredo (1 no teto da main)", self.passa("segredo"))
-        self.repo.adicionar("a.js", "y()\n")
-        self.repo.adicionar("b.js", f"y()\n\nx('{CHAVE_VELHA}')\n")
+        self.repo.adicionar("a.js", f"y()\n\nx('{CHAVE_VELHA}')\n")
         self.passa("segredo")
 
     def test_trocar_a_chave_falsa_por_outra_no_mesmo_arquivo_reprova(self):
@@ -81,6 +80,51 @@ class SoErroNovo(unittest.TestCase):
         self.repo.adicionar("a.js", f"x('{CHAVE_VELHA}')\nx('{CHAVE_NOVA}')\n")
         saida = self.reprova("segredo", "a.js:2:")
         self.assertNotIn("a.js:1:", saida)
+
+    def test_chave_posta_num_env_que_a_main_ja_tinha_reprova_e_mostra_a_linha(self):
+        self.na_main({"engine/.env.example": "OPENAI_API_KEY=\n"})
+        self.passa("segredo")
+        self.repo.adicionar("engine/.env.example", f"OPENAI_API_KEY={CHAVE_NOVA}\n")
+        self.reprova("segredo", "engine/.env.example:1: parece chave de API")
+
+    def test_env_antigo_que_muda_sem_chave_reprova_e_o_que_so_troca_de_pasta_passa(self):
+        self.na_main({"engine/.env.example": "OPENAI_API_KEY=\n"})
+        self.repo.git("mv", "engine/.env.example", ".env.example")
+        self.passa("segredo")
+        self.repo.adicionar(".env.example", "OPENAI_API_KEY=\nOUTRA=\n")
+        self.reprova("segredo", ".env.example: arquivo de segredo")
+
+    def test_chave_em_arquivo_novo_reprova_mesmo_a_que_saiu_de_outro_arquivo(self):
+        self.na_main({"a.md": f"um\nchave {CHAVE_VELHA}\ndois\n"})
+        self.repo.adicionar("a.md", "um\ndois\n")
+        self.passa("segredo")
+        self.repo.adicionar("novo.txt", f"chave {CHAVE_VELHA}\n")
+        self.reprova("segredo", "novo.txt:1: parece chave de API")
+
+    def test_arquivo_renomeado_passa_igual_e_reprova_com_chave_nova(self):
+        texto = "".join(f"linha {n}\n" for n in range(30)) + f"chave {CHAVE_VELHA}\n"
+        self.na_main({"a.md": texto})
+        self.repo.git("mv", "a.md", "b.md")
+        self.passa("segredo")
+        self.repo.adicionar("b.md", texto + f"chave {CHAVE_NOVA}\n")
+        self.reprova("segredo", "b.md:32: parece chave de API")
+
+    def test_repetir_no_mesmo_arquivo_a_linha_de_chave_antiga_reprova(self):
+        self.na_main({"a.md": f"chave {CHAVE_VELHA}\n"})
+        self.repo.adicionar("a.md", f"chave {CHAVE_VELHA}\noi\nchave {CHAVE_VELHA}\n")
+        self.reprova("segredo", "a.md:3: parece chave de API")
+
+    def test_trocar_a_chave_dentro_de_um_binario_antigo_reprova(self):
+        self.na_main({"a.bin": f"\0\0{CHAVE_VELHA}\0"})
+        self.passa("segredo")
+        self.repo.adicionar("a.bin", f"\0\0{CHAVE_NOVA}\0")
+        self.reprova("segredo", "a.bin: binário com texto que parece chave de API")
+
+    def test_funcao_longa_nao_cresce_no_lugar_de_outra_de_mesmo_nome_que_saiu(self):
+        self.na_main({"a.py": funcao("f", 70) + funcao("f", 95)})
+        self.passa("funcoes")
+        self.repo.adicionar("a.py", funcao("f", 165))
+        self.reprova("funcoes", "piorou: 165 contra 95")
 
     def test_funcao_longa_antiga_pode_encolher_mas_nao_crescer(self):
         self.na_main({"a.py": funcao("f", 90)})
