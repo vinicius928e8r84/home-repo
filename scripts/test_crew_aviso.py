@@ -153,9 +153,10 @@ class ExtensaoDeAviso(unittest.TestCase):
         self.assertIsNone(saida["left"])
         return [m["content"] for m, _ in saida["sent"]]
 
-    def test_mesa_fura_a_fila(self):
-        dados = self.entregar("crew-aviso.ts", ["comum", "[mesa] dono"], respondidas=-1)
-        self.assertEqual([m["content"] for m, _ in dados["sent"]], ["[mesa] dono", "comum"])
+    def test_parado_entrega_a_fala_do_dono_e_a_cobranca(self):
+        fala, cobranca = "[mesa] o dono escreveu na Mesa: oi", "[mesa] novo na página do dono: x"
+        sent = self.entregar("crew-aviso.ts", [cobranca, fala])["sent"]
+        self.assertEqual([(m["content"], *o.values()) for m, o in sent], [(fala, "steer", True), (cobranca, "followUp", True)])
 
     def ocupado(self, linhas, **opcoes):
         saida = self.entregar("crew-aviso.ts", linhas, respondidas=-1, **opcoes)
