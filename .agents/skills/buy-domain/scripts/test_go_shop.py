@@ -6,6 +6,8 @@ STUB = """import os, sys
 n = os.path.basename(__file__)
 open(os.environ["LOG"], "a").write(n + " " + " ".join(sys.argv[1:]) + "\\n")
 cod = os.environ.get("COD_" + n.split(".")[0], "0").split(",")
+print(os.environ.get("DIZ_" + n.split(".")[0], ""))
+print(os.environ.get("ERRO_" + n.split(".")[0], ""), file=sys.stderr)
 cont = os.environ["LOG"] + "." + n
 v = int(open(cont).read()) if os.path.exists(cont) else 0
 open(cont, "w").write(str(v + 1))
@@ -52,6 +54,21 @@ class GoShop(unittest.TestCase):
         codigo, log, _ = self.rodar("ex.shop", COD_hostinger="0,5")
         self.assertEqual(codigo, 7)
         self.assertFalse(any(l.startswith("vps_site") for l in log))
+
+    def test_compra_com_qualquer_codigo_para_tudo_numa_tentativa_e_mostra_a_mensagem_inteira(self):
+        for cod in ("1", "2", "3", "4", "7", "8", "9"):
+            with self.subTest(cod=cod):
+                self.log.unlink(missing_ok=True)
+                codigo, log, saida = self.rodar("ex.shop", "--confirm-price", "1.99", COD_hostinger=cod, DIZ_hostinger="linha um\nlinha dois", ERRO_hostinger="Traceback\nmotivo " + "x" * 400 + " fim")
+                self.assertEqual((codigo, log), (int(cod), ["hostinger.py buy ex.shop --confirm-price 1.99"]))
+                for trecho in ("linha um", "linha dois", "Traceback", "x" * 400 + " fim", "STOP %s" % cod):
+                    self.assertIn(trecho, saida)
+
+    def test_erro_do_dns_e_do_site_tambem_aparece(self):
+        _, _, saida = self.rodar("ex.shop", COD_hostinger="0,5", ERRO_hostinger="o DNS quebrou assim")
+        self.assertIn("o DNS quebrou assim", saida)
+        _, _, saida = self.rodar("ex.shop", COD_hostinger="0", COD_vps_site="7", ERRO_vps_site="o site quebrou assim")
+        self.assertIn("o site quebrou assim", saida)
 
 
 if __name__ == "__main__":
