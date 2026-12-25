@@ -19,7 +19,7 @@ MARCA = "# buy-domain"
 USO = """Puts a domain live on this VPS with nginx and Let's Encrypt: vps_site.py <domain> [--site-dir DIR]
 
 Writes /var/www/<domain> (DIR copied, or a placeholder page), an HTTP-only vhost, nginx -t, reload, certbot (webroot), the HTTPS vhost, nginx -t, reload,
-then checks the new site and the sites already served. Any failure puts the previous nginx config back and reloads. Rerun is safe.
+then checks the new site and the sites already served. Any failure puts the previous nginx config back and reloads. Rerun is safe: with a certificate already there it goes straight to the HTTPS vhost.
 Exit codes: 0 live, 3 files and HTTP vhost ready but DNS does not point here yet (A for @ and www to this VPS): rerun once it does, 7 failed (the line before says which step; the nginx config is back as it was), 10 certbot failed (called once, its reason is printed; the HTTP site stays).
 """
 
@@ -103,15 +103,27 @@ def publicar_arquivos(dominio, pasta):
         escrever(raiz + "/index.html", "<!doctype html><meta charset=utf-8><title>%s</title><p>%s</p>\n" % (dominio, dominio))
 
 
-def certificado(dominio, arquivo, antes):
-    if rodar([*SUDO, "test", "-f", "%s/%s/fullchain.pem" % (LIVE, dominio)]).returncode:
-        if not aponta_para_ca(dominio):
-            print("[dns] %s and www.%s do not resolve to %s yet: the site is ready and waits; add an A record for @ and one for www, then rerun." % (dominio, dominio, ip_desta_vps()))
-            sys.exit(3)
-        feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--deploy-hook", "systemctl reload nginx"])
-        if feito.returncode:
-            print("[cert] " + (feito.stdout + feito.stderr).strip())
-            parar("certbot failed (reason above) and is not tried again: fix the cause before the next run, Let's Encrypt limits failed tries. The HTTP site stays", 10)
+def tem_certificado(dominio):
+    return rodar([*SUDO, "test", "-f", "%s/%s/fullchain.pem" % (LIVE, dominio)]).returncode == 0
+
+
+def pedir_certificado(dominio):
+    if not aponta_para_ca(dominio):
+        print("[dns] %s and www.%s do not resolve to %s yet: the site is ready and waits; add an A record for @ and one for www, then rerun." % (dominio, dominio, ip_desta_vps()))
+        sys.exit(3)
+    feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--deploy-hook", "systemctl reload nginx"])
+    if feito.returncode:
+        print("[cert] " + (feito.stdout + feito.stderr).strip())
+        parar("certbot failed (reason above) and is not tried again: fix the cause before the next run, Let's Encrypt limits failed tries. The HTTP site stays", 10)
+
+
+def carregar(dominio, arquivo, antes, com_certificado):
+    nome = "HTTPS" if com_certificado else "HTTP"
+    escrever(arquivo, vhost(dominio, com_certificado))
+    if not recarregar():
+        recolocar(arquivo, antes)
+        parar("nginx -t failed with the %s vhost; config put back" % nome)
+    print("[nginx] %s vhost loaded" % nome)
 
 
 def conferir(dominio, antes_dos_outros, arquivo, antes):
@@ -145,17 +157,10 @@ def main(a):
     antes_dos_outros = {u: responde(u) for u in OUTROS}
     publicar_arquivos(dominio, pasta)
     print("[site] files in %s/%s" % (WWW, dominio))
-    escrever(arquivo, vhost(dominio, False))
-    if not recarregar():
-        recolocar(arquivo, antes)
-        parar("nginx -t failed with the HTTP vhost; config put back")
-    print("[nginx] HTTP vhost loaded")
-    certificado(dominio, arquivo, antes)
-    escrever(arquivo, vhost(dominio, True))
-    if not recarregar():
-        recolocar(arquivo, antes)
-        parar("nginx -t failed with the HTTPS vhost; config put back")
-    print("[nginx] HTTPS vhost loaded")
+    if not tem_certificado(dominio):
+        carregar(dominio, arquivo, antes, False)
+        pedir_certificado(dominio)
+    carregar(dominio, arquivo, antes, True)
     conferir(dominio, antes_dos_outros, arquivo, antes)
     print("[done] live: " + URL % dominio)
 
