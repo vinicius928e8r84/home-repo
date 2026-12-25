@@ -1,5 +1,5 @@
 {
- "nota": "Largura de cada rótulo, em px, na fonte draw com letra de 24 px. Aqui só vão os rótulos dos exemplos; os da série ficam na pasta pessoal (videos/serie/larguras.json) e desenho.larguras_medidas() junta os dois. O desenho multiplica pelo tamanho da letra. Rótulo sem medida é estimado (largura_estimada, em estilo.json) e o desenho avisa. Em linhas vai a linha mais larga de cada texto que quebra na largura da coluna; sem ela, a caixa do texto vale a largura inteira da coluna.",
+ "nota": "Largura de cada rótulo, em px, na fonte draw com letra de 24 px. Aqui só vão os rótulos dos exemplos; os da série ficam na pasta pessoal (videos/serie/larguras.json) e desenho.larguras_medidas() junta os dois. Aqui só as quatro de padaria-passos foram medidas; as outras foram herdadas do rótulo que ocupava o mesmo lugar. O desenho multiplica pelo tamanho da letra. Rótulo sem medida é estimado (largura_estimada, em estilo.json) e o desenho avisa. Em linhas vai a linha mais larga de cada texto que quebra na largura da coluna; sem ela, a caixa do texto vale a largura inteira da coluna.",
  "letra_px": 24,
  "larguras": {
   "An oven that takes flour all the way to warm bread.": 663,

@@ -106,6 +106,13 @@ class Medir(unittest.TestCase):
             fotos.medir(Pagina(), [self.cena])
         self.assertEqual((desenho.AQUI / "larguras.json").read_bytes(), do_core)
 
+    def test_sem_a_pasta_o_comando_para_em_uma_linha_antes_de_empacotar(self):
+        dito = io.StringIO()
+        with mock.patch.dict(os.environ, {"HOME_PESSOAL": "/nao/existe"}), mock.patch.object(fotos, "rodar") as rodar, redirect_stderr(dito):
+            self.assertEqual(fotos.main(["trabalho", str(self.cena)]), 2)
+        rodar.assert_not_called()
+        self.assertEqual(len(dito.getvalue().splitlines()), 1)
+
 
 class Pacote(unittest.TestCase):
     def test_a_pagina_do_tldraw_mantem_a_marca_dagua(self):

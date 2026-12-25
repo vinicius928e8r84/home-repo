@@ -53,9 +53,13 @@ def abrir_pagina(navegador, porta, quadro):
     return pagina
 
 
+def sem_medida(medidas, caminhos):
+    return sorted({texto for caminho in caminhos for texto in cenas.ler(caminho).textos()} - set(medidas["larguras"]))
+
+
 def medir(pagina, caminhos):
     medidas = desenho.larguras_medidas()
-    faltam = sorted({texto for caminho in caminhos for texto in cenas.ler(caminho).textos()} - set(medidas["larguras"]))
+    faltam = sem_medida(medidas, caminhos)
     if faltam:
         alvo = pessoal.caminho(".", Path.is_dir) / desenho.LARGURAS_DA_SERIE
         guardado = json.loads(alvo.read_text(encoding="utf-8")) if alvo.is_file() else {"letra_px": medidas["letra_px"], "larguras": {}}
@@ -113,7 +117,13 @@ def main(argv=None):
     if len(args) < 2:
         sys.stderr.write(f"uso: {USO}\n")
         return 2
-    medidos, feitas = rodar(Path(args[0]).resolve(), args[1:])
+    try:
+        if sem_medida(desenho.larguras_medidas(), args[1:]):
+            pessoal.caminho(".", Path.is_dir)
+        medidos, feitas = rodar(Path(args[0]).resolve(), args[1:])
+    except pessoal.Falta as erro:
+        sys.stderr.write(f"{erro}\n")
+        return 2
     sys.stdout.write(f"{medidos} texto(s) medidos no tldraw\n")
     for d in feitas:
         sys.stdout.write(f"{d['chave']}: {len(d['passos'])} passos, {d['pecas']} peças\n")

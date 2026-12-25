@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
+from scripts import pessoal
 from scripts.video.mapa.desenho import mapas_da_serie
 from scripts.video.montar.base import caminho_de, norm
-
 
 
 def _json_da_cena(mapas, cena):
@@ -13,15 +13,27 @@ def _json_da_cena(mapas, cena):
     return None
 
 
+def _fonte(mapas, arquivo, cena):
+    fonte = mapas / f"{Path(arquivo).stem}.json" if arquivo else None
+    return fonte if fonte is not None and fonte.exists() else _json_da_cena(mapas, cena)
+
+
+def falta_de_fonte(P):
+    com_mapa = [c for c in P.cenas if P.cenas[c].get("mapa")]
+    if not com_mapa:
+        return ""
+    mapas = mapas_da_serie()
+    sem = sorted((c for c in com_mapa if _fonte(mapas, P.cenas[c]["mapa"].get("arquivo"), c) is None and not any(mapas.glob(f"exemplos/*-cena-{c}.json"))), key=int)
+    if not sem:
+        return ""
+    return f"mapa sem fonte na pasta pessoal: cena(s) {', '.join(map(str, sem))}, sem palavra-chave na legenda; atualize o clone com `git -C {pessoal.pasta()} pull`"
+
+
 def rotulos(P, cena):
     mapa = P.cenas[cena].get("mapa")
     if not mapa:
         return set()
-    arquivo = mapa.get("arquivo")
-    mapas = mapas_da_serie()
-    fonte = mapas / f"{Path(arquivo).stem}.json" if arquivo else None
-    if fonte is None or not fonte.exists():
-        fonte = _json_da_cena(mapas, cena)
+    fonte = _fonte(mapas_da_serie(), mapa.get("arquivo"), cena)
     if fonte is None:
         return set()
     fracas = set(P.pd.legenda.fracas)

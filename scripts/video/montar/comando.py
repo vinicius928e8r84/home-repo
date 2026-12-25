@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from scripts.video import decisao
-from scripts.video.mapa.desenho import mapas_da_serie
+from scripts.video.montar import chave_do_mapa
 from scripts.video.montar.base import ErroDeMontagem, dizer
 
 SEM_MATERIAL = ("preparar", "regras", "plano", "lista", "folha", "ritmo")
@@ -149,8 +149,9 @@ def exigir_material(P):
 
 
 def exigir_mapas(P):
-    if any(c.get("mapa") for c in P.cenas.values()):
-        mapas_da_serie()
+    falta = chave_do_mapa.falta_de_fonte(P)
+    if falta:
+        dizer(falta)
 
 
 def _opcoes_validas(comando, opcoes):
