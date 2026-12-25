@@ -26,7 +26,7 @@ def parte(motions=(), coberturas=(), pintar=None, mapa=ASTRA):
 
 
 TELAS = {"camera": {"zoom": "quadro"}, "mapa": {"zoom": "dono"}, "mapa cheio": {"zoom": "nenhum", "conta_como": "mapa"}, "demo": {"zoom": "quadro", "conta_como": "mapa"}, "terminal": {"zoom": "quadro"}}
-EDICAO = Path("/home/x/edicao-padrao")
+EDICAO = Path("~/edicao-padrao").expanduser()
 DADOS = Path(__file__).parent / "dados"
 CONGELADAS = {"parte-1-v7.1c-render-3.json"}
 
