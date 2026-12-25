@@ -165,4 +165,4 @@ def vigiar(_=None):
                 vistos = juntos.map(lambda par: (par[0], sem_cair(*par, antes["pods"].get(par[0], {}))), ligados.items())
                 gravar_visto(dict(quando=time.time(), pods=dict(vistos)))
     except BlockingIOError:
-        print("outra olhada está em curso")
+        return

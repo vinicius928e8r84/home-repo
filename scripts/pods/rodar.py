@@ -93,3 +93,10 @@ def registrar(sub):
     s.add_argument("--prazo", type=int, default=PRAZO_SEGUNDOS, help="segundos até parar (padrão: 1 h)")
     s.add_argument("comando", nargs=argparse.REMAINDER, help="depois de `--`: o comando")
     s.set_defaults(fn=rodar)
+
+
+if __name__ == "__main__":
+    analisador = argparse.ArgumentParser(description=AJUDA)
+    registrar(analisador.add_subparsers(required=True))
+    pedido = analisador.parse_args()
+    pedido.fn(pedido)
