@@ -4,7 +4,7 @@ Uma decisão por tela, no celular e no computador. O agente preenche um JSON; o 
 
 ## O que chega a ele
 
-Medido até 24/12/2026: de 94 perguntas para o dono, o chief respondeu 36 sozinho. Em 158 falas dele sobre decisões, 39 eram "já respondi", 13 "o que falta de mim?", 12 "cadê o link?" e 8 "não entendi".
+Medido até 24/12/2026: de 94 perguntas para o dono, o chief respondeu 36 sozinho. Em 158 falas dele sobre decisões, 39 avisavam que a resposta já tinha sido dada, 13 queriam saber o que ainda dependia dele, 12 cobravam o endereço da página e 8 diziam que o texto não estava claro.
 
 1. **Só o que é dele**: gosto, dinheiro, publicar, o que não volta atrás e mudança de rumo. O resto o chief decide e conta depois.
 2. **Uma pergunta, uma resposta.** Link, aviso e lista de perguntas não são decisão.
