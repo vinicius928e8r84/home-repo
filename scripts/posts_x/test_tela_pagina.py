@@ -135,6 +135,15 @@ class Tela(DoApp):
 
 
 class NoCelular(Tela):
+    def test_mudar_o_tamanho_da_tela_nao_faz_a_leitura_pular(self):
+        self.abrir()
+        self.pagina.set_viewport_size({"width": 390, "height": 560})
+        rolar = "() => { const p = document.querySelector('.papel'); p.scrollTop = 1e6; return p.scrollTop; }"
+        antes = self.pagina.evaluate(rolar)
+        self.assertGreater(antes, 60)
+        self.pagina.evaluate("dispatchEvent(new Event('resize'))")
+        self.assertEqual(self.pagina.evaluate("document.querySelector('.papel').scrollTop"), antes)
+
     def test_tudo_cabe_em_cada_estado(self):
         self.abrir()
         self.cabe("1-decidir-sem-caminho")

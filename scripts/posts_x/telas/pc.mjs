@@ -13,10 +13,14 @@ export function ajustarImagens() {
   const papel = $('.papel');
   const imagens = [...document.querySelectorAll('.papel .x img')];
   if (!papel || !imagens.length) return;
+  if (!largo.matches) {
+    for (const img of imagens) img.style.maxHeight = '';
+    return;
+  }
   for (const img of imagens) img.style.maxHeight = '0px';
   const sobra = papel.clientHeight - papel.firstElementChild.offsetHeight - 24;
   const altura = Math.max(MENOR_IMAGEM, Math.floor(sobra / imagens.length) - 2);
-  for (const img of imagens) img.style.maxHeight = largo.matches ? `${altura}px` : '';
+  for (const img of imagens) img.style.maxHeight = `${altura}px`;
 }
 
 export function rolarFila() {
