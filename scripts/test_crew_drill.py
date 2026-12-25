@@ -103,7 +103,7 @@ class QuebraDoBridge(CrewCase):
     ERRO = dict(role="assistant", stopReason="error", content=[], errorMessage="Session boundary 35adfb56 is absent from the transcript")
     RESPOSTA = dict(role="assistant", stopReason="stop", content=[dict(type="text", text="sigo aqui")])
 
-    def quebrar(self, depois_da_quebra):
+    def quebrar(self, depois_da_quebra, copia="funcionou"):
         modulo = self.crew.module("crew_drill")
         prova = object.__new__(modulo.Drill)
         prova.nome, prova.copia, self.feito, self.conversa = "dr-x", None, [], [self.RESPOSTA]
@@ -119,7 +119,7 @@ class QuebraDoBridge(CrewCase):
             self.feito.append("retomar com texto fixo" if os.path.exists(self.extensao()) else "retomar")
             if "estragou" in self.feito:
                 self.conversa = self.conversa + [depois_da_quebra]
-            return dict(causa="conversa quebrada no bridge" if self.ERRO in self.conversa else None, conversa="dr-x-2", copia="funcionou")
+            return dict(causa="conversa quebrada no bridge" if self.ERRO in self.conversa else None, conversa="dr-x-2", copia=copia)
 
         prova.crew_py = crew_py
         return prova.quebrar_bridge()
@@ -135,6 +135,12 @@ class QuebraDoBridge(CrewCase):
         with self.assertRaises(self.crew.Fail) as caught:
             self.quebrar(self.RESPOSTA)
         self.assertIn("o bridge não quebrou: o Worker respondeu 'sigo aqui'", caught.exception.error)
+
+    def test_falha_quando_a_conversa_se_perde_ou_ninguem_confirma_a_copia(self):
+        for copia in ("caiu no recomeço", "sem confirmação"):
+            with self.subTest(copia=copia), self.assertRaises(self.crew.Fail) as caught:
+                self.quebrar(self.ERRO, copia)
+            self.assertIn("a cópia da conversa dr-x-2 não serviu: " + copia, caught.exception.error)
 
     def test_falha_quando_o_erro_nao_e_do_bridge(self):
         with self.assertRaises(self.crew.Fail) as caught:

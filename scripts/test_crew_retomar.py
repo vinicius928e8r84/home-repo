@@ -216,13 +216,53 @@ class ModeloVetado(Base):
         self.assertEqual(vigia.motivo(avisos[0], set(), {}), "modelo trocado")
         self.assertIn("claude-opus-5-6:medium", vigia.texto(avisos[0]))
 
+    def em_uso(self, modelo, nivel="high"):
+        provedor, _, nome = modelo.partition("/")
+        self.escrever("t-job", [json.dumps(evento, separators=(",", ":")) for evento in (
+            dict(type="thinking_level_change", thinkingLevel=nivel), dict(type="message", message=dict(role="assistant", provider=provedor, model=nome, stopReason="stop", content=[])))])
+
+    def modelo_guardado(self):
+        meta = self.crew.read_meta("t-job")
+        return "%s:%s" % (meta["model"], meta["thinking"])
+
     def test_a_retomada_seguinte_nao_volta_ao_modelo_antigo(self):
         self.antigo()
+        self.em_uso("claude-bridge/claude-sonnet-5-5")
         self.retomar()
-        self.gravar_estado(DISCO)
+        self.em_uso(self.AGORA, "medium")
+        resultado = self.retomar()
+        self.assertNotIn("--model", self.comando(resultado))
+        self.assertNotIn("troca", resultado)
+        self.assertEqual(self.modelo_guardado(), self.AGORA + ":medium")
+
+    def test_o_modelo_trocado_a_mao_na_conversa_continua(self):
+        self.antigo()
+        self.em_uso("claude-bridge/claude-sonnet-5-5")
+        self.escrever("t-job", [json.dumps(dict(type="model_change", provider="claude-bridge", modelId="claude-fable-5-2"))])
+        resultado = self.retomar()
+        self.assertNotIn("--model", self.comando(resultado))
+        self.assertNotIn("troca", resultado)
+        self.assertEqual(self.modelo_guardado(), "claude-bridge/claude-fable-5-2:high")
+
+    def test_quem_passou_para_5_5_a_mao_tambem_troca(self):
+        self.antigo(model=self.AGORA, thinking="medium")
+        self.em_uso("claude-bridge/claude-opus-5-5", "low")
         resultado = self.retomar()
         self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
-        self.assertNotIn("troca", resultado)
+        self.assertEqual(resultado["troca"]["antes"], "claude-bridge/claude-opus-5-5:low")
+
+    def test_a_segunda_tentativa_ainda_diz_a_troca_ao_worker(self):
+        self.antigo()
+        self.em_uso("claude-bridge/claude-sonnet-5-5")
+        abrir = self.herdr.handlers[("pane", "run")]
+        self.herdr.handlers[("pane", "run")] = lambda step, *args: {}
+        with self.assertRaises(self.crew.Fail):
+            self.retomar()
+        self.herdr.handlers[("pane", "run")] = abrir
+        resultado = self.retomar()
+        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
+        self.assertIn("Modelo trocado de claude-bridge/claude-sonnet-5-5:high para %s:medium" % self.AGORA, self.mensagens[-1][1])
+        self.assertEqual(len([e for e in self.events() if e["kind"] == "modelo_trocado"]), 1)
 
     def test_o_aviso_nao_se_perde_quando_a_reabertura_falha(self):
         self.antigo()

@@ -18,6 +18,21 @@ PERGUNTA = "Pergunta do drill do Chief: a caixa guarda isto?"
 MARCA = "DRILL_CHIEF_ANTIGO"
 PERGUNTA_ANTIGA = "Pergunta do drill ao Chief aberto à moda antiga: chegou?"
 EXTENSOES = ("crew-state.ts", "crew-aviso.ts", os.path.join("lib", "crew-chief.ts"), os.path.join("lib", "crew-saida.ts"))
+CREW_DA_CASA = """import runpy
+import sys
+
+sys.path.insert(0, %r)
+codigo = 1
+try:
+    runpy.run_path(%r, run_name="__main__")
+    codigo = 0
+except SystemExit as saida:
+    codigo = saida.code or 0
+    raise
+finally:
+    with open(%r, "a", encoding="utf-8") as registro:
+        registro.write("%%s %%s\\n" %% (sys.argv[1], codigo))
+"""
 CONFIGURACAO = dict(defaultProvider="claude-bridge", defaultModel="claude-opus-5-6", defaultThinkingLevel="low")
 
 
@@ -77,8 +92,15 @@ class Prova:
     def por_o_crew(self):
         scripts = os.path.join(crew.ROOT, "scripts")
         os.makedirs(os.path.join(self.casa, "scripts"), exist_ok=True)
-        crew.write_text(os.path.join(self.casa, "scripts", "crew.py"), "import runpy\nimport sys\n\nsys.path.insert(0, %r)\nrunpy.run_path(%r, run_name=\"__main__\")\n" % (
-            scripts, os.path.join(scripts, "crew.py")))
+        crew.write_text(os.path.join(self.casa, "scripts", "crew.py"), CREW_DA_CASA % (scripts, os.path.join(scripts, "crew.py"), self.saidas_do_crew()))
+
+    def saidas_do_crew(self):
+        return os.path.join(self.casa, "crew-saidas.txt")
+
+    def conferir_a_entrega(self, antes):
+        saidas = [linha for linha in ler(self.saidas_do_crew()).splitlines()[antes:] if linha.startswith("entregar-avisos ")]
+        if not saidas or set(saidas) != {"entregar-avisos 0"}:
+            raise Fail("drill", "o aviso chegou, mas sem o crew.py conferir: %s" % (", ".join(saidas) or "nenhuma conferência terminou"))
 
     def antigo(self):
         return os.path.join(self.base.pasta, "antigo.jsonl")
@@ -169,10 +191,12 @@ class Prova:
 
     def avisos_de_quando_esteve_fora(self):
         morto = self.matar_o_pi()
+        antes = len(ler(self.saidas_do_crew()).splitlines())
         self.base.crew_py("ask", PERGUNTA, "--worker", self.base.nome, "--para", "dono", "--recommend", "sim")
         self.esperar_o_chief(morto)
         self.base.esperar(lambda: self.chegou("Causa da queda") and self.chegou("aviso automático"), ESPERA_DA_VOLTA,
                           "a mensagem de volta, com a pergunta no resumo, e o aviso da caixa chegarem ao Chief")
+        self.conferir_a_entrega(antes)
         antigas = [nome for nome in os.listdir(os.path.join(self.base.estado, "_chief")) if nome.endswith(".inbox") and nome != "chief.inbox"]
         if antigas:
             raise Fail("drill", "com a conversa chief aberta o aviso ainda foi para a caixa do painel: %s" % antigas)

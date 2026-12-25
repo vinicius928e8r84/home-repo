@@ -297,8 +297,9 @@ class Drill:
             raise Fail("drill", "o bridge falhou por %r, não por conversa quebrada" % feito["causa"])
         self.esperar(lambda: self.estado_do_worker().get("state") == "idle", ESPERA_DO_TURNO, "o Worker terminar o turno da volta")
         self.copia = feito["copia"]
-        if feito["copia"] == "funcionou":
-            self.lembra_da_palavra()
+        if feito["copia"] != "funcionou":
+            raise Fail("drill", "o bridge quebrou, mas a cópia da conversa %s não serviu: %s" % (feito["conversa"], feito["copia"]))
+        self.lembra_da_palavra()
         return "o bridge quebrou (%s); a cópia da conversa %s: %s" % (erro, feito["conversa"], feito["copia"])
 
     def apagar_conversas(self):
