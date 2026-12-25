@@ -229,6 +229,13 @@ def chave(e):
     return e["worker"], e.get("item", e["kind"])
 
 
+def juntar(antes, e):
+    if not antes:
+        return e
+    acorda = not all(map(crew.module("crew_rotina").pode_esperar, (antes, e)))
+    return dict(antes if e.get("lembrete") else e, acorda=acorda)
+
+
 def entregar(linhas):
     ciclo = ciclo_de_vida(crew.read_events())
     itens = {}
@@ -238,8 +245,8 @@ def entregar(linhas):
             continue
         for e in json.loads(linha[len(PREFIXO):]):
             k = chave(e)
-            if not obsoleto(e, ciclo) and (k not in itens or not e.get("lembrete")):
-                itens[k] = e
+            if not obsoleto(e, ciclo):
+                itens[k] = juntar(itens.get(k), e)
     prs = [k for k in itens if isinstance(k, tuple) and len(k) == 3]
     for k, e in list(itens.items()):
         if isinstance(k, str):
