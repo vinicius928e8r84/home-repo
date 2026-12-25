@@ -34,6 +34,8 @@ def _partes(versao):
 
 def _conferir(versao):
     for parte in _partes(versao):
+        if texto.tem_link(parte["texto"]):
+            raise revisar.Recusa("tem link: o app ainda não manda post com link")
         achados = texto.problemas(parte["texto"])
         if achados:
             raise revisar.Recusa(f"o texto não passa na conferência: {', '.join(achados)}")
@@ -52,10 +54,21 @@ def _pedido(post, versao, quando):
     return {"partes": partes, "quando": quando.isoformat(), "origem": origem, "peca": post.get("peca"), "anexo": anexo}
 
 
+def _continuar(antiga, pedido):
+    ja = len(antiga["enviados"])
+    if pedido["partes"][:ja] != antiga["partes"][:ja]:
+        raise revisar.Recusa("a parte que já está no ar não pode mudar")
+    antiga.update(partes=pedido["partes"], quando=pedido["quando"])
+    antiga.pop("aviso", None)
+    return antiga
+
+
 def _entrada(estado, pasta, post, pedido):
     antiga = da_revisao(estado, post["id"])
-    if antiga and (antiga["estado"] in EM_ANDAMENTO or antiga.get("enviados")):
-        raise revisar.Recusa("este post já começou a sair, não dá para marcar de novo")
+    if antiga and antiga["estado"] in EM_ANDAMENTO:
+        raise revisar.Recusa("este post já saiu ou está saindo, não dá para marcar de novo")
+    if antiga and antiga.get("enviados"):
+        return _continuar(antiga, pedido)
     if antiga:
         estado["posts"].remove(antiga)
     anexo = pedido["anexo"] and str(pasta / "revisar/img" / pedido["anexo"])
@@ -77,7 +90,7 @@ def _marcar(pasta, numero, versao_vista, quando):
         estado = fila.ler(pasta)
         pedido = _pedido(post, versao, quando)
         novo = _entrada(estado, pasta, post, pedido)
-        novo |= {"revisao": numero, "versao": versao["n"]}
+        novo |= {"revisao": numero, "versao": versao["n"], "barra": revisar.selo_da_barra(pasta, numero)}
         resposta = versao.get("resposta")
         novo["anexo_resposta"] = _imagem(pasta, resposta)
         achado = fila.aprovar(novo, novo["partes"], pasta, agora_no_fuso(pasta))
@@ -89,10 +102,19 @@ def _marcar(pasta, numero, versao_vista, quando):
     return novo
 
 
+def _conferir_vaga(pasta, numero, quando):
+    for outro in fila.com(fila.ler(pasta), "aprovado"):
+        perto = abs(fila.momento(outro["quando"]) - quando) < publicar.ESPACO
+        if perto and outro.get("revisao") != numero:
+            raise revisar.Recusa("já há um post marcado a menos de 30 minutos desse horário")
+
+
 def agendar(pasta, pedido):
     quando = momento_escolhido(pasta, pedido.get("dia"), pedido.get("hora"))
+    _conferir_vaga(pasta, pedido.get("id"), quando)
     _marcar(pasta, pedido.get("id"), pedido.get("versao"), quando)
-    return {}, f"x-posts: o dono AGENDOU {pedido.get('id')} para {pedido.get('dia')} {pedido.get('hora')}"
+    aviso = f"x-posts: o dono AGENDOU {pedido.get('id')} para {pedido.get('dia')} {pedido.get('hora')}"
+    return {"aviso": desligado_por_que(pasta)}, aviso
 
 
 def tirar(pasta, numero):
@@ -103,10 +125,21 @@ def tirar(pasta, numero):
             return False
         if post["estado"] in EM_ANDAMENTO:
             raise revisar.Recusa("este post já saiu ou está saindo")
-        fila.desfazer(estado, post["id"])
-        post.pop("aviso", None)
+        if post["enviados"] and post["estado"] != "aprovado":
+            return False
+        if post["enviados"]:
+            post.update(estado="parado", aviso="você tirou da agenda com a thread pela metade")
+            post.pop("selo", None)
+        else:
+            fila.desfazer(estado, post["id"])
+            post.pop("aviso", None)
         fila.gravar(estado, pasta)
     return True
+
+
+def comecou_a_sair(pasta, numero):
+    post = da_revisao(fila.ler(pasta), numero)
+    return bool(post) and post["estado"] in EM_ANDAMENTO
 
 
 def desligado_por_que(pasta):
@@ -157,12 +190,22 @@ def soltar(pasta, _=None):
     return {}, "x-posts: o dono voltou a LIGAR a fila depois do Parar tudo"
 
 
+def _situacao(post):
+    atrasado = datetime.now().astimezone() - fila.momento(post["quando"]) > publicar.ATRASO_MAXIMO_DO_MARCADO
+    if post["estado"] == "aprovado" and atrasado:
+        return "parado", "passou do horário sem sair, marque de novo"
+    nomes = {"aprovado": "marcado", "rascunho": "parado", "recusado": "parado"}
+    aviso = "" if post["estado"] == "aprovado" else post.get("aviso", "")
+    return nomes.get(post["estado"], post["estado"]), aviso
+
+
 def agenda_de(estado, numero):
     post = da_revisao(estado, numero)
-    if not post or (post["estado"] in ("rascunho", "recusado") and not post.get("aviso")):
+    calado = post and not post["enviados"] and not post.get("aviso")
+    if not post or (post["estado"] in ("rascunho", "recusado") and calado):
         return None
-    nomes = {"aprovado": "marcado", "rascunho": "parado", "recusado": "parado"}
+    situacao, aviso = _situacao(post)
     quando = fila.momento(post["quando"])
-    campos = {"estado": nomes.get(post["estado"], post["estado"]), "dia": f"{quando:%Y-%m-%d}", "hora": f"{quando:%H:%M}"}
+    campos = {"estado": situacao, "dia": f"{quando:%Y-%m-%d}", "hora": f"{quando:%H:%M}"}
     campos |= {"no_ar": len(post["enviados"]), "total": len(post["partes"]), "links": post.get("links", [])}
-    return campos | {"aviso": post.get("aviso", "") if post["estado"] != "aprovado" else ""}
+    return campos | {"aviso": aviso}

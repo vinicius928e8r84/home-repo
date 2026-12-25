@@ -48,18 +48,29 @@ def dados(pasta):
     return {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts}
 
 
-def _mudar(acao, pasta, pedido):
-    if acao == "editar":
-        versao = pedido.get("versao")
-        base = revisar._achar(revisar.ler(pasta), pedido.get("id"))["versoes"][-1]
-        if versao != base["n"]:
-            raise revisar.Recusa("chegou uma versão nova. Recarregue a página")
+def _repetido(pasta, acao, pedido):
+    post = revisar._achar(revisar.ler(pasta), pedido.get("id"))
+    itens = post["comentarios"] if acao == "comentar" else post["versoes"]
+    return revisar._ja_recebido(itens, pedido.get("uid"))
+
+
+def _desmarcar(pasta, numero):
     try:
-        marcar.tirar(pasta, pedido.get("id"))
+        return marcar.tirar(pasta, numero)
     except revisar.Recusa:
-        if acao == "editar":
-            raise
-    return revisar.agir(pasta, {"editar": "salvar"}.get(acao, acao), pedido)
+        return False
+
+
+def _mudar(acao, pasta, pedido):
+    numero = pedido.get("id")
+    if acao == "editar" and marcar.comecou_a_sair(pasta, numero):
+        raise revisar.Recusa("este post já saiu ou está saindo")
+    repetido = _repetido(pasta, acao, pedido)
+    resposta, aviso = revisar.agir(pasta, {"editar": "salvar"}.get(acao, acao), pedido)
+    if not repetido and _desmarcar(pasta, numero):
+        aviso = aviso or f"x-posts: o dono mexeu em {numero} e ele SAIU DA AGENDA"
+        resposta = resposta | {"tirado_da_agenda": True}
+    return resposta, aviso
 
 
 def agir(pasta, acao, pedido):
@@ -79,6 +90,8 @@ def agir(pasta, acao, pedido):
 
 
 class Pedido(mao.Pedido):
+    timeout = 30
+
     def _html(self, codigo, corpo):
         self.send_response(codigo)
         for nome, valor in x_entrada.CABECALHOS.items():
@@ -147,6 +160,8 @@ class Pedido(mao.Pedido):
             return self._recusar(409, str(recusa), acao, pedido)
         except ValueError:
             return self._recusar(400, "pedido ilegível", acao, {})
+        except OSError:
+            return self._recusar(500, "não consegui ler um arquivo deste post, nada mudou", acao, pedido)
         aparelho = self.headers.get("User-Agent", "")
         revisar.registrar(self.server.pasta, acao=acao, post=pedido.get("id"), ok=True, aparelho=aparelho)
         self._json(200, resposta)

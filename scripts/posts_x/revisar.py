@@ -90,6 +90,14 @@ def _notas_da_barra(pasta):
     return [nota for nota in ultimas.values() if nota.get("tipo") == "nota"]
 
 
+def selo_da_barra(pasta, numero):
+    minhas = []
+    for nota in _notas_da_barra(pasta):
+        if str((nota.get("ponto") or {}).get("versao", "")).partition("@")[0] == numero:
+            minhas.append(json.dumps([nota.get("evento"), nota.get("texto")], ensure_ascii=False))
+    return hashlib.sha256("\n".join(sorted(minhas)).encode()).hexdigest()
+
+
 def _somar_notas(post, notas):
     for nota in notas:
         ponto = nota.get("ponto") or {}

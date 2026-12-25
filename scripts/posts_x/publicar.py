@@ -62,7 +62,8 @@ class Rodada:
             limite = ATRASO_MAXIMO_DO_MARCADO if post.get("revisao") else fila.VALIDADE
             if self.agora - fila.momento(post["quando"]) > limite:
                 horas = int(limite.total_seconds() // 3600)
-                post["estado"], post["aviso"] = "rascunho", f"passou {horas} h do horário sem sair"
+                post["estado"] = "parado" if post["enviados"] else "rascunho"
+                post["aviso"] = f"passou {horas} h do horário sem sair"
                 avisos.append(f"post {post['id']} passou {horas} h do horário sem sair: precisa de um novo sim ({fila.nome_do_pedido(post)})")
         return avisos
 
@@ -89,13 +90,25 @@ class Rodada:
             return f"não consegui ler o {saiu.ARQUIVO}: {type(erro).__name__}"
         return ""
 
+    def mudou_depois_do_sim(self, post):
+        if not post.get("revisao"):
+            return ""
+        try:
+            barra = revisar.selo_da_barra(self.pasta, post["revisao"])
+        except (OSError, ValueError):
+            return "não consegui ler as suas anotações da barra"
+        if barra != post.get("barra") or not revisar.ainda_aprovado(self.pasta, post["revisao"], post["versao"]):
+            return "o post mudou ou ganhou comentário depois do seu sim"
+        return ""
+
     def barrado(self, post):
         if post.get("origem") not in fila.ORIGENS:
             return "sem a origem do rascunho"
         if fila.selo_do_post(post, post["partes"], self.pasta) != post.get("selo"):
             return "o texto ou o anexo não é o que foi aprovado"
-        if post.get("revisao") and not revisar.ainda_aprovado(self.pasta, post["revisao"], post["versao"]):
-            return "o post mudou ou ganhou comentário depois do seu sim"
+        mudanca = self.mudou_depois_do_sim(post)
+        if mudanca:
+            return mudanca
         if any(texto.problemas(parte) for parte in post["partes"]):
             return "o texto não passa na conferência"
         if any(map(texto.tem_link, post["partes"])) and post.get("link_liberado") != post["selo"]:
@@ -257,7 +270,7 @@ def _devolver_a_fila(rodada, post):
         motivo = "você pediu mudança" if retirado else "o sim tem mais de 24 h"
         return f", {motivo} e precisa de um novo sim ({fila.nome_do_pedido(post)})"
     else:
-        post.update(estado="aprovado", quando=rodada.agora.isoformat())
+        post.update(estado="aprovado", quando=post["quando"] if post.get("revisao") else rodada.agora.isoformat())
     return ""
 
 

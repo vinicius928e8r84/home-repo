@@ -150,6 +150,82 @@ class MeioDaThread(Base):
         self.conferir_que_nao_repete(1, "duvida")
 
 
+class Furos(Base):
+    def anotar(self, frase):
+        notas = self.pasta / "notas.jsonl"
+        nota = {"evento": "e1", "tipo": "nota", "texto": frase, "ponto": {"versao": "a@1"}}
+        notas.write_text(json.dumps(nota) + "\n")
+        (self.pasta / "barra.json").write_text(json.dumps({"notas": str(notas)}))
+
+    def test_nota_na_barra_depois_do_sim_segura(self):
+        self.agendar()
+        self.anotar("nao posta")
+        self.rodar()
+        self.assertEqual(self.enviados(), [])
+
+    def test_nota_anterior_ao_sim_nao_segura(self):
+        self.anotar("gostei")
+        self.agendar()
+        self.rodar()
+        self.assertEqual(len(self.enviados()), 2)
+
+    def test_pedido_recusado_nao_mexe_na_agenda(self):
+        self.agendar()
+        for acao, extra in (("editar", {}), ("comentar", {"comentario": ""})):
+            with self.assertRaises(revisar.Recusa):
+                app.agir(self.pasta, acao, {"id": "a", "versao": 1, **extra})
+        self.assertEqual(self.agenda()["estado"], "marcado")
+
+    def test_comentario_reenviado_nao_desfaz_o_agendamento_novo(self):
+        pedido = {"id": "a", "versao": 1, "comentario": "muda", "uid": "u1"}
+        app.agir(self.pasta, "comentar", pedido)
+        self.agendar()
+        app.agir(self.pasta, "comentar", pedido)
+        self.assertEqual(self.agenda()["estado"], "marcado")
+
+    def test_thread_pela_metade_continua_visivel_e_pode_continuar(self):
+        self.agendar()
+        self.x.falhas["post"] = [None, (403, "no")]
+        self.rodar()
+        app.agir(self.pasta, "comentar", {"id": "a", "versao": 1, "comentario": "um"})
+        app.agir(self.pasta, "comentar", {"id": "a", "versao": 1, "comentario": "dois"})
+        self.assertEqual((self.agenda()["estado"], self.agenda()["no_ar"]), ("parado", 1))
+        self.hora += timedelta(hours=1)
+        self.agendar()
+        self.rodar()
+        self.assertEqual((self.agenda()["estado"], self.agenda()["no_ar"]), ("publicado", 2))
+        self.assertEqual([p["text"] for p in self.enviados()].count("first part"), 1)
+
+    def test_retomar_nao_publica_fora_da_janela(self):
+        self.agendar()
+        self.x.falhas["post"] = [(403, "no")]
+        self.rodar()
+        estado = fila.ler(self.pasta)
+        rodada = publicar.Rodada(estado, self.pasta, self.hora + timedelta(hours=15), {})
+        publicar.retomar(rodada, estado["posts"][0]["id"])
+        fila.gravar(estado, self.pasta)
+        self.rodar(15 * 60)
+        self.assertEqual(len(self.enviados()), 1)
+
+    def test_link_e_horario_ocupado_sao_recusados_ao_marcar(self):
+        dados = revisar.ler(self.pasta)
+        dados["posts"].append(json.loads(json.dumps(dados["posts"][0])) | {"id": "b"})
+        dados["posts"][1]["versoes"][0]["texto"] = "see example.com now"
+        revisar.gravar(self.pasta, dados)
+        pedido = {"id": "b", "versao": 1, "dia": f"{self.hora:%Y-%m-%d}", "hora": f"{self.hora:%H:%M}"}
+        with self.assertRaisesRegex(revisar.Recusa, "link"):
+            marcar.agendar(self.pasta, pedido)
+        self.agendar()
+        with self.assertRaisesRegex(revisar.Recusa, "30 minutos"):
+            marcar.agendar(self.pasta, pedido)
+
+    def test_horario_perdido_aparece_parado_mesmo_desligado(self):
+        self.agendar()
+        estado = fila.ler(self.pasta)
+        estado["posts"][0]["quando"] = (self.hora - timedelta(days=3)).isoformat()
+        self.assertEqual(marcar.agenda_de(estado, "a")["estado"], "parado")
+
+
 class Conectar(Base):
     def conexao(self, nome):
         def chamar(url, dados=None, cabecalhos=None):
