@@ -317,6 +317,7 @@ class Servidor(Base):
         self.assertIn(b'src="https://casa:1/barra.js"', pagina)
         self.assertIn(b"https://h/conectar/volta", pagina)
         self.assertIn("script-src https://casa:1", regras)
+        self.assertIn("style-src https://casa:1", regras)
         volta = self.pedir("/conectar/volta?state=x&code=y")[1]
         self.assertNotIn(b"barra.js", volta)
 
