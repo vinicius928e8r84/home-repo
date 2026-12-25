@@ -17,6 +17,9 @@ CODIGO = ("```\nx = 1\n```", "$ rm arquivo.txt", "git push origin main", "def so
 SEGREDOS = (f"o token é {FALSA}", "a senha do wifi é batata-frita", "Xk9mQ2pl7", "usa [segredo] para entrar")
 CONTATOS = ("manda para pessoa@example.com", "meu cpf é 123.456.789-09", "liga no +55 11 98888-7777")
 INTIMO = "comi abacaxi com a girafa"
+SENHA_SEM_E = ("coloca a senha girassol azul", "as senhas ficam no caderno", "new password girassol azul")
+CODIGO_DITO = ("o código que chegou foi quatro oito dois um", "codigo: três, sete, nove")
+QUASE = ("o código ficou com um erro", "um dois três testando", "apertei o pin no mapa")
 DELE = ("o teste falha primeiro", "[imagem] olha esse botão torto", "bora, [pessoa] resolve amanhã", "versão 0.4.59 saiu")
 
 
@@ -33,6 +36,12 @@ class Barrar(Amostra):
             for texto in textos:
                 self.assertEqual(barrar.motivo(texto), motivo, texto[:40])
 
+    def test_senha_sem_e_e_codigo_ditado_por_extenso_sao_barrados(self):
+        for texto in (*SENHA_SEM_E, *CODIGO_DITO):
+            self.assertEqual(barrar.motivo(texto), barrar.SEGREDO, texto)
+        for texto in QUASE:
+            self.assertEqual(barrar.motivo(texto), "", texto)
+
     def test_cada_lista_privada_vale_no_seu_lugar(self):
         for texto in ("comi Abacaxi hoje", "vi uma girafa"):
             self.assertEqual(barrar.motivo(texto), barrar.INTIMO, texto)
@@ -40,6 +49,8 @@ class Barrar(Amostra):
         self.assertEqual(barrar.motivo("vamos de xadrez", de_conversa=True), barrar.INTIMO)
         self.assertEqual(barrar.motivo("[repassado] olha isso"), barrar.ENCAMINHADA)
         self.assertEqual(barrar.motivo("abacaxizeiro"), "")
+        self.assertEqual(barrar.motivo("duas Berinjélas"), "")
+        self.assertEqual(barrar.motivo("uma Berinjéla"), barrar.RESERVADO)
 
     def test_sem_alguma_das_listas_o_filtro_para(self):
         self.addCleanup(barrar.definir, LISTAS)
@@ -154,6 +165,10 @@ class Conversa(Amostra):
         perto = {"texto": "turquesa e lilás", "data": f"{DIA}T10:05:00Z"}
         longe = {"texto": "o teste passou", "data": f"{DIA}T15:00:00Z"}
         self.assertEqual(self.conversa({"texto": "vamos de xadrez"}, perto, longe), ["o teste passou"])
+
+    def test_reservado_tambem_tira_as_vizinhas(self):
+        perto = {"texto": "turquesa e lilás", "data": f"{DIA}T10:05:00Z"}
+        self.assertEqual(self.conversa({"texto": "a berinjela chegou"}, perto), [])
 
     def test_intima_que_so_existe_no_bruto_tira_as_vizinhas(self):
         brutas = [{"id": "b1", "texto": "abacaxi de novo"}]

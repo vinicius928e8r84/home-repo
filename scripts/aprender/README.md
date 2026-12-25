@@ -20,7 +20,7 @@ Teto de 250 mil tokens por dia: ao chegar nele a rodada para, avisa o chief ; so
 
 O serviço passa `--com-whatsapp` (o dono decidiu em 25/12): só as mensagens dele, depois dos filtros. Mensagem sensível sai com as próximas (janela de 10 minutos por conversa); nomes de `terceiros.txt` viram `[pessoa]`; na dúvida, fica fora. `--com-intimo` o serviço não passa: precisa de um sim próprio do dono.
 
-As listas do filtro não ficam no repositório: vão em `sensiveis.json` na pasta privada, com as chaves `temas`, `sempre`, `conversa` (só WhatsApp e chief), `terceiro`, `encaminhada`, `diagnostico` e `nao_e_nome` (partes de nome da lista de terceiros que são palavras comuns), cada uma com expressões regulares.
+As listas do filtro não ficam no repositório: vão em `sensiveis.json` na pasta privada, com as chaves `temas`, `sempre`, `conversa` (só WhatsApp e chief), `terceiro`, `encaminhada`, `diagnostico`, `reservado` (dinheiro e dado de outra pessoa; puxa as vizinhas, como o íntimo) e `nao_e_nome` (partes de nome da lista de terceiros que são palavras comuns), cada uma com expressões regulares.
 
 Sem `terceiros.txt` ou `sensiveis.json` na pasta privada (ou com alguma dessas listas vazia) a rodada para antes de chamar o modelo. `--pasta` e `--perfil` dentro do repositório são recusados.
 
