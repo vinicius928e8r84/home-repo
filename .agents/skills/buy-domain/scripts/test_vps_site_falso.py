@@ -94,6 +94,33 @@ class SiteComFalsos(ComFalsos):
         self.assertEqual(chamada[1:3], ["certonly", "--webroot"])
         self.assertFalse({"--nginx", "-i", "--installer", "run", "install"} & set(chamada))
 
+    def test_pagina_do_tailscale_e_conferida_depois_de_cada_mudanca(self):
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
+        self.assertEqual(feito.stdout.count("[verify] https://painel.exemplo.ts.net/ 200 -> 200"), 2, feito.stdout)
+
+    def test_pagina_do_tailscale_que_cai_em_qualquer_mudanca_desfaz(self):
+        for fase, pedidos in (("http", 0), ("https", 1)):
+            with self.subTest(fase=fase):
+                (self.raiz / "derruba-painel").write_text(fase)
+                feito = self.rodar("vps_site.py", "ex.localhost")
+                self.assertEqual((feito.returncode, len(self.chamadas("certbot"))), (7, pedidos), feito.stdout)
+                self.assertIn("https://painel.exemplo.ts.net/ changed its answer; config put back", feito.stdout)
+                self.assertFalse(self.site.exists())
+
+    def test_pagina_que_so_cai_quando_a_recarga_termina_tambem_desfaz(self):
+        (self.raiz / "derruba-painel").write_text("http")
+        (self.raiz / "recarga-lenta").write_text("")
+        self.env["BUY_SETTLE"] = "1"
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual((feito.returncode, self.chamadas("certbot")), (7, []), feito.stdout)
+
+    def test_maquina_sem_tailscale_publica_e_avisa_que_nao_conferiu(self):
+        self.env["BUY_TAILSCALE"] = str(self.raiz / "nao-existe")
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
+        self.assertIn("no Tailscale page found", feito.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
