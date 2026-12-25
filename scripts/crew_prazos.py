@@ -115,7 +115,7 @@ def rodada(chief):
     agora = itens(avisados, erros)
     novos = {item: texto for item, texto in agora.items() if texto and item not in avisados}
     vigia = crew.module("crew_vigia")
-    linhas = [vigia.aviso(dict(kind="prazo", worker="chief", item=item), texto) for item, texto in novos.items()]
+    linhas = [vigia.aviso(dict(kind="prazo", worker=item.removeprefix(PARADO) if item.startswith(PARADO) else "chief", item=item), texto) for item, texto in novos.items()]
     if linhas and not vigia.avisar(chief, linhas):
         agora = {item: texto for item, texto in agora.items() if item not in novos}
     guardados = {*agora, *(item for item in avisados if item.startswith(FINAL))}

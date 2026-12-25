@@ -4,7 +4,8 @@ import { classifyFirstmateCurrentOperationalText } from "./fm-operational-input.
 
 export type Fala = { chave: string; tipo: "dono" | "pergunta"; at: string; texto: string; id?: string; antes?: string; fechada?: string };
 
-const AVISO = /^\[(?:mesa|time|resumo|rotina)\]/;
+const AVISO = /^\[(?:mesa|superior|frente [\w-]+|time|resumo|rotina)\]/;
+const DO_DONO = /^\[(?:mesa|superior)\] /;
 const DA_PAGINA = /^\[mesa\] (?:novo na página do dono|na lista do dono sem jeito)/;
 const INSTRUCAO = / \|\| (?:Para ele ler a resposta|Ao repassar)[^\n]*/g;
 const CODIGO = /^(?:o dono escreveu na página dele )?\(([mr]-\w+)\)/;
@@ -25,8 +26,8 @@ function doAviso(texto: string): string[] {
   let aberta = false;
   for (const linha of texto.split("\n")) {
     if (AVISO.test(linha)) {
-      aberta = linha.startsWith("[mesa]") && !DA_PAGINA.test(linha);
-      if (aberta) falas.push(linha.slice("[mesa] ".length));
+      aberta = DO_DONO.test(linha) && !DA_PAGINA.test(linha);
+      if (aberta) falas.push(linha.replace(DO_DONO, ""));
     } else if (aberta) falas[falas.length - 1] += `\n${linha}`;
   }
   return falas.map((fala) => fala.replace(INSTRUCAO, "").trim());

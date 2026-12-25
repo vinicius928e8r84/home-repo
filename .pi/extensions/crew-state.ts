@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { CHIEF_SESSION, chiefDir } from "./lib/crew-chief.ts";
+import { chiefDir, chiefName } from "./lib/crew-chief.ts";
 import { encurtarResultado, limparSaidas } from "./lib/crew-saida.ts";
 
 function isHomeRepo(cwd: string): boolean {
@@ -51,8 +51,9 @@ function replaceFile(target: string, text: string): void {
 function locate(cwd: string, pane: string | undefined, sessionId: string | undefined): { file?: string; name?: string } {
   const file = process.env.TIME_STATE_FILE || process.env.CREW_STATE_FILE;
   if (file) return { file, name: process.env.TIME_AGENT_NAME || process.env.CREW_AGENT_NAME };
-  if (!pane || !isHomeRepo(cwd) || sessionId !== CHIEF_SESSION) return {};
-  return { file: path.join(chiefDir(cwd), "chief.json"), name: "chief" };
+  const name = chiefName(sessionId);
+  if (!pane || !isHomeRepo(cwd) || !name) return {};
+  return { file: path.join(chiefDir(cwd), `${name}.json`), name };
 }
 
 function createRecord(pane: string | undefined) {

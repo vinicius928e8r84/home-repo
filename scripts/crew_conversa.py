@@ -32,12 +32,12 @@ def chief_pane():
         return None
 
 
-def wake(text):
+def wake(text, chefe="chief"):
     pane = chief_pane()
     if not pane:
         return False
     try:
-        crew.tell_chief(pane, text)
+        crew.tell_chief(pane, text, chefe)
     except OSError:
         return False
     return True
@@ -61,6 +61,10 @@ def freio(para, pergunta, login_mudou):
         crew.module("logins").barrar(pergunta, login_mudou)
 
 
+def destino(a):
+    return a.para or ("chief" if a.worker or os.environ.get("CREW_AGENT_NAME") else "dono")
+
+
 def ask(a):
     name = a.worker or os.environ.get("CREW_AGENT_NAME")
     if name:
@@ -69,7 +73,7 @@ def ask(a):
         name, repo = "chief", a.repo
     else:
         raise Fail("ask", "run this from a worker's pane, or pass --worker, or --repo for a decision of the chief's own")
-    para = a.para or ("dono" if name == "chief" else "chief")
+    para = destino(a)
     if name == "chief" and para == "chief":
         raise Fail("ask", "the chief has no one above it but the owner: use --para dono")
     freio(para, a.question, getattr(a, "login_mudou", None))
@@ -83,7 +87,7 @@ def notice(who, message):
         return
     if not chief_pane():
         raise Fail("tell", UNKNOWN_CHIEF)
-    if not wake("[time] %s avisa o chief: %s" % (who, message)):
+    if not wake("[time] %s avisa o chief: %s" % (who, message), crew.module("crew_chefes").caixa_de(who)):
         raise Fail("tell", "could not write to the chief's inbox")
     crew.emit("told_chief", who, message=message)
 
@@ -101,7 +105,7 @@ def entregar(entry, answer):
 
 
 def tell(a):
-    notice(os.environ.get("CREW_AGENT_NAME") or "chief", a.message)
+    notice(os.environ.get("CREW_AGENT_NAME") or crew.module("crew_chefes").quem_sou(), a.message)
     return dict(ok=True, para="chief", delivered=True, note="a notice only; to get an answer use `ask --para chief`")
 
 

@@ -39,7 +39,7 @@ class Mesclar(unittest.TestCase):
         self.ligado = []
         self.trocar(crew.module("crew_fila"), "ligar_o_vigia", lambda: self.ligado.append(1))
         self.trocar(self.mesclar.subprocess, "run", self.gh)
-        self.trocar(crew, "tell_chief", lambda _pane, texto: self.avisos.append(texto))
+        self.trocar(crew, "tell_chief", lambda _pane, texto, _chefe="chief": self.avisos.append(texto))
         self.trocar(crew.module("crew_conversa"), "chief_pane", lambda: "w1:p1")
         self.trocar(crew, "time", types.SimpleNamespace(time=lambda: self.agora))
         self.trocar(crew, "load", lambda _nome: {"PerpetualMiner": {"remote": "https://github.com/dono/PerpetualMiner.git"}})

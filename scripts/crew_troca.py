@@ -11,7 +11,7 @@ PAGINA = "/home/factory/video-dados/links-do-dono"
 
 
 def arquivo(sufixo):
-    return os.path.join(crew.STATE, "_chief", "chief." + sufixo)
+    return os.path.join(crew.STATE, "_chief", "%s.%s" % (crew.module("crew_chefes").quem_sou(), sufixo))
 
 
 def falas():
@@ -63,7 +63,8 @@ def listar(_a):
 
 
 def retrato(_a):
-    nomes = sorted(m["name"] for m in crew.workers())
+    chefes = crew.module("crew_chefes")
+    nomes = sorted(m["name"] for m in chefes.meus_workers(chefes.quem_sou()))
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
     vivas = [d for d in abertas if d.get("worker") in nomes or d.get("para") != "chief"]
     linhas = ["Agentes abertos (%d): %s" % (len(nomes), ", ".join(nomes) or "nenhum"), "Perguntas sem resposta (%d, mais novas por último):" % len(vivas)]

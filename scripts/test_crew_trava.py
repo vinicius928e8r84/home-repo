@@ -124,6 +124,25 @@ class TravaDoChief(unittest.TestCase):
             with self.subTest(nome):
                 self.assertIsNone(saida["feito"])
 
+    def test_so_o_superior_responde_ao_dono(self):
+        responder = "python3 pagina/responder.py m-1 'feito'"
+        frente, = self.bash(responder, conversa="chief-pm")
+        self.assertIn("Só o superior fala com o dono", frente["feito"]["reason"])
+        superior, = self.bash(responder)
+        self.assertIsNone(superior["feito"])
+
+    def test_frente_nao_junta_pr_pelo_gh(self):
+        juntam = ("gh pr merge 7 --squash", "gh pr --repo dono/loja merge 7", "gh api -X PUT repos/dono/loja/pulls/7/merge")
+        for comando, saida in zip(juntam, self.bash(*juntam, conversa="chief-pm"), strict=True):
+            with self.subTest(comando):
+                self.assertIn("Só o superior junta PR", (saida["feito"] or {}).get("reason", ""))
+        fala, le = self.bash("python3 scripts/crew.py tell chief 'pronta: gh pr merge 7'", "gh pr view 7", conversa="chief-pm")
+        self.assertEqual((fala["feito"], le["feito"], self.bash(juntam[0])[0]["feito"]), (None, None, None))
+
+    def test_a_trava_vale_para_o_chief_de_frente(self):
+        espera, = self.bash(ESPERAS["sleep solto"], conversa="chief-conteudo")
+        self.assertTrue(espera["feito"]["block"])
+
     def test_recusa_juntar_pr_por_atalho(self):
         for nome, saida in zip(ATALHOS, self.bash(*ATALHOS.values()), strict=True):
             with self.subTest(nome):

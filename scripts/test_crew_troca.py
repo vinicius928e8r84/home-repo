@@ -163,6 +163,16 @@ class TrocaDeConversa(unittest.TestCase):
         self.assertEqual((self.pasta / "chief.estado.md").read_text(), troca["summary"])
         self.assertNotIn(troca["firstKeptEntryId"], ("a1", "u1", "u2", "m1"))
 
+    def test_pedido_do_superior_sobrevive_na_conversa_e_nos_arquivos_da_frente(self):
+        self.ligar()
+        os.replace(self.pasta / "chief.troca.json", self.pasta / "chief-pm.troca.json")
+        self.env["CREW_CHEFE"] = "chief-pm"
+        pedido = "[superior] R1, pedido do dono (m-1): Troca o botão || Pronto quando: no ar"
+        troca, = self.rodar([aviso("s1", pedido), *self.conversa()], sessao="chief-pm")["saidas"]
+        self.assertIn("R1, pedido do dono (m-1): Troca o botão", troca["summary"])
+        self.assertEqual((self.pasta / "chief-pm.estado.md").read_text(), troca["summary"])
+        self.assertEqual(sorted(p.name for p in self.pasta.glob("chief.*")), [])
+
     def test_continuam_depois_de_muitas_trocas(self):
         self.ligar()
         saidas = self.rodar(self.conversa(), volta=9)["saidas"]

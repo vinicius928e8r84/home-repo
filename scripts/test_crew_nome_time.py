@@ -205,14 +205,14 @@ class MensagensDoTime(unittest.TestCase):
 
     def test_o_aviso_automatico_do_vigia_vem_com_o_prefixo_time(self):
         ditos = []
-        self.crew.tell_chief = lambda painel, texto: ditos.append(texto)
+        self.crew.tell_chief = lambda painel, texto, chefe="chief": ditos.append(texto)
         self.crew.module("crew_vigia").avisar("w3:p3", ["erro: a"])
         self.assertTrue(ditos[0].startswith("[time] aviso automático"), ditos)
 
     def test_o_aviso_do_worker_ao_chief_vem_com_o_prefixo_time(self):
         conversa, ditos = self.crew.module("crew_conversa"), []
         conversa.chief_pane = lambda: "w3:p3"
-        conversa.wake = lambda texto: ditos.append(texto) or True
+        conversa.wake = lambda texto, chefe="chief": ditos.append(texto) or True
         conversa.notice("home-x", "terminei")
         self.assertEqual(ditos, ["[time] home-x avisa o chief: terminei"])
 

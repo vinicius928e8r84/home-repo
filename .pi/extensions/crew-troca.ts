@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-agent";
 import { corteDe, montarEstado, pedidoDeNotas } from "./lib/chief-estado.ts";
 import { chiefDisse, estadosDaPagina, falasDe, guardarFalas, lerFalas } from "./lib/chief-falas.ts";
-import { CHIEF_SESSION, chiefDir, chiefFolder } from "./lib/crew-chief.ts";
+import { CHIEF_SESSION, chiefDir, chiefFolder, chiefName } from "./lib/crew-chief.ts";
 
 const CRESCE = 15000;
 const PRAZO_DAS_NOTAS = 180000;
@@ -37,8 +37,9 @@ function aindaNaoGuardadas(entries: any[], arquivo: string): any[] {
 function abrirCasa() {
   let pasta: string | undefined;
   let raiz = "";
+  let nome = CHIEF_SESSION;
 
-  const arquivo = (sufixo: string) => path.join(pasta!, `${CHIEF_SESSION}.${sufixo}`);
+  const arquivo = (sufixo: string) => path.join(pasta!, `${nome}.${sufixo}`);
   const ligada = (): Ligada | undefined => {
     try { return pasta ? JSON.parse(fs.readFileSync(arquivo("troca.json"), "utf8")) : undefined; }
     catch { return undefined; }
@@ -52,12 +53,13 @@ function abrirCasa() {
     });
   });
 
-  const abrir = (folder: string) => {
+  const abrir = (folder: string, sessao: string) => {
+    nome = sessao;
     raiz = folder;
     pasta = chiefDir(folder);
   };
 
-  return { abrir, arquivo, ligada, registrar, notasAtuais, retrato, pasta: () => pasta! };
+  return { abrir, arquivo, ligada, registrar, notasAtuais, retrato, pasta: () => pasta!, nome: () => nome };
 }
 
 type Casa = ReturnType<typeof abrirCasa>;
@@ -149,8 +151,9 @@ export default function (pi: any) {
 
   pi.on("session_start", async (_evento: any, ctx: any) => {
     const folder = chiefFolder(ctx?.cwd ?? process.cwd());
-    if (!folder || ctx.sessionManager.getSessionId() !== CHIEF_SESSION) return;
-    casa.abrir(folder);
+    const sessao = chiefName(ctx.sessionManager.getSessionId());
+    if (!folder || !sessao) return;
+    casa.abrir(folder, sessao);
   });
 
   pi.on("turn_end", async (evento: any, ctx: any) => {
@@ -162,7 +165,7 @@ export default function (pi: any) {
     if (!refazer?.size) return;
     const troca = await notas.montar(ctx.sessionManager.getBranch(), prontas, config);
     ciclo.trocou("no meio da volta", ctx.getContextUsage()?.tokens, troca.summary.length, true);
-    for (const avisar of refazer) avisar(CHIEF_SESSION, "crew-troca");
+    for (const avisar of refazer) avisar(casa.nome(), "crew-troca");
     return { entries: [...evento.entries, { type: "compaction", ...troca }] };
   });
 

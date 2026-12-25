@@ -133,7 +133,7 @@ def andar(arquivo):
         if not fim:
             gravar(arquivo, ficha)
             return
-        crew.tell_chief(crew.module("crew_conversa").chief_pane(), "[time] PR %s: %s." % (ficha["pr"], fim))
+        crew.tell_chief(crew.module("crew_conversa").chief_pane(), "[time] PR %s: %s." % (ficha["pr"], fim), crew.module("crew_chefes").caixa_viva(ficha.get("chefe")))
         os.remove(arquivo)
 
 
@@ -180,7 +180,7 @@ def comando(a):
                 raise Fail(PASSO, "não há pedido de merge para %s" % alvo.chave)
             os.remove(arquivo)
         return dict(ok=True, pr=alvo.chave, cancelado=True)
-    ficha = dict(pr=alvo.chave, slug=alvo.slug, numero=alvo.numero, head=a.sha, pedida=crew.time.time())
+    ficha = dict(pr=alvo.chave, slug=alvo.slug, numero=alvo.numero, head=a.sha, pedida=crew.time.time(), chefe=crew.module("crew_chefes").quem_sou())
     conferir_pedido(ficha, a.sha)
     os.makedirs(pasta(), exist_ok=True)
     with trancado():

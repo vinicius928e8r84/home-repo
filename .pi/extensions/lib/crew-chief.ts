@@ -2,6 +2,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 export const CHIEF_SESSION = "chief";
+const CHIEFS = new Set([CHIEF_SESSION, "chief-pm", "chief-conteudo"]);
+
+export function chiefName(sessionId: string | undefined): string | undefined {
+  return sessionId && CHIEFS.has(sessionId) ? sessionId : undefined;
+}
 
 export function chiefFolder(here: string): string | undefined {
   const chief = process.env.HERDR_ENV === "1" && process.env.HERDR_PANE_ID && !process.env.TIME_STATE_FILE && !process.env.CREW_STATE_FILE;
@@ -18,7 +23,7 @@ export function chiefDir(folder: string): string {
 }
 
 export function inboxOf(folder: string, sessionId: string | undefined): string {
-  const name = sessionId === CHIEF_SESSION ? CHIEF_SESSION : process.env.HERDR_PANE_ID!.replace(/[^A-Za-z0-9_-]/g, "_");
+  const name = chiefName(sessionId) ?? process.env.HERDR_PANE_ID!.replace(/[^A-Za-z0-9_-]/g, "_");
   return path.join(chiefDir(folder), `${name}.inbox`);
 }
 
