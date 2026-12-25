@@ -85,6 +85,8 @@ def _resultado(pasta, numero):
         return "Saiu."
     if ficha["estado"] in ("duvida", "enviando"):
         return f"NÃO SEI se saiu. Confira no X e não poste de novo à mão. ({ficha['aviso']})"
+    if ficha["estado"] != "marcado" and ficha["no_ar"]:
+        return f"Saiu pela metade: {ficha['no_ar']} de {ficha['total']} no ar. O resto não saiu: {ficha['aviso']}."
     if ficha["estado"] != "marcado":
         return f"Não saiu: {ficha['aviso']} ({ficha['no_ar']} de {ficha['total']} no ar)."
     if fila.com(estado, "duvida"):
