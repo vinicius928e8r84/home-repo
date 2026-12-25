@@ -88,16 +88,16 @@ def ligar(slug, etiqueta, simular=False, saida=sys.stdout):
     lista = ler_lista()
     privado = lista_local.ler()["repos"].get(slug) if slug not in lista["repos"] else None
     if privado is None:
-        return _ligar(slug, etiqueta, lista, simular, saida)
-    lista = {**lista, "repos": {**lista["repos"], slug: privado}}
+        exigir_ligado(slug, lista)
+        return _ligar(slug, etiqueta, simular, saida)
     try:
-        return _ligar(slug, etiqueta, lista, simular, lista_local.Mascarada(saida, slug))
+        exigir_ligado(slug, {"repos": {slug: privado}})
+        return _ligar(slug, etiqueta, simular, lista_local.Mascarada(saida, slug))
     except Falha as erro:
         raise Falha(lista_local.esconder(str(erro), slug)) from None
 
 
-def _ligar(slug, etiqueta, lista, simular, saida):
-    exigir_ligado(slug, lista)
+def _ligar(slug, etiqueta, simular, saida):
     with tempfile.TemporaryDirectory() as temporaria:
         pasta = Path(temporaria) / "repo"
         ramo = preparar_pasta(slug, pasta, False)
