@@ -5,7 +5,7 @@ from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila
+from scripts.posts_x import fila, sininho_pagina
 from scripts.posts_x.site import TelaDiferente
 
 PRIVADO = Path.home() / ".local/state/posts-x/sininho"
@@ -192,7 +192,9 @@ def agora_mesmo():
     return datetime.now(timezone.utc)
 
 
-def rodar(pasta=fila.PASTA, privado=PRIVADO, relogio=agora_mesmo, ler=None):
+def rodar(pasta=None, privado=None, relogio=None, ler=None):
+    pasta, privado = pasta or fila.PASTA, privado or PRIVADO
+    relogio, ler = relogio or agora_mesmo, ler or sininho_pagina.ler
     with guarda.tranca(privado):
         _limpar(privado, relogio())
         if not _ativo(pasta):
@@ -204,7 +206,18 @@ def rodar(pasta=fila.PASTA, privado=PRIVADO, relogio=agora_mesmo, ler=None):
             return []
 
 
-def entregar_parada(avisar, privado=PRIVADO):
-    arquivo = privado / PARADA
+def entregar_parada(avisar, privado=None):
+    arquivo = (privado or PRIVADO) / PARADA
     if arquivo.exists() and avisar(arquivo.read_text(encoding="utf-8")):
         arquivo.unlink()
+
+
+def resumo():
+    estado, agora = ler_estado(PRIVADO), agora_mesmo()
+    lidas = sum(agora - datetime.fromisoformat(marca) < DIA for marca in estado["leituras"])
+    situacao = "ligado" if _ativo(fila.PASTA) else f"desligado (liga com o arquivo {fila.PASTA / LIGADO}, sem o PARAR)"
+    linhas = [f"{situacao}; {lidas} de {ler_ajustes(fila.PASTA)['leituras'][0]} leituras nas últimas 24 h"]
+    for ultima in _json(PRIVADO / LIDO, [])[-1:]:
+        quantos = f"{len(ultima['posts'])} posts de conta com sino e {ultima['sem_link']} avisos sem link"
+        linhas.append(f"última leitura, {ultima['lido_em'][:16]}: {quantos}")
+    return "\n".join(linhas)
