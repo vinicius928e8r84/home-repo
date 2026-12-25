@@ -22,7 +22,7 @@ ANEXADO = f'{JANELA} [data-testid="attachments"] img, {JANELA} [data-testid="att
 ENVIADO = '[data-testid="toast"] a[href*="/status/"]'
 CONTA = '[data-testid="SideNav_AccountSwitcher_Button"]'
 LOGIN = "input[name=text], input[name=password]"
-ESTRANHOS = f'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"], {LOGIN}'
+ESTRANHOS = f'iframe[src*="captcha"], iframe[src*="arkose"], iframe[src*="challenges.cloudflare.com"], [data-testid="confirmationSheetDialog"], {LOGIN}'
 ASSINATURAS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
 RESPONDIDOS = f'{JANELA} a[href*="/status/"]'
 CAMPOS = f'{JANELA} [data-testid^="tweetTextarea_"]'
