@@ -1,6 +1,7 @@
-import json, os, subprocess, sys, tempfile, threading, unittest
+import importlib.util, json, os, stat, subprocess, sys, tempfile, threading, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).with_name("hostinger.py")
 PRECO = {"id": "hostingercom-domain-shop-usd-1y", "currency": "USD", "price": 2499, "first_period_price": 199, "period": 1, "period_unit": "year"}
@@ -75,6 +76,7 @@ class Falso(BaseHTTPRequestHandler):
 
     def compra(self, corpo):
         estado = self.server.estado
+        estado.opcoes.get("ao_comprar", lambda: None)()
         pedido = {"id": 1, "subscription_id": "sub1", "status": estado.opcoes.get("situacao", "completed")}
         if estado.opcoes.get("demora"):
             threading.Event().wait(2)
@@ -93,7 +95,8 @@ class Falso(BaseHTTPRequestHandler):
         return 200, {}
 
     def ficha(self, corpo):
-        return 200, {"domain": "ex.shop", "is_privacy_protected": self.server.estado.privacidade}
+        estado = self.server.estado
+        return (200, {"domain": "ex.shop", "is_privacy_protected": estado.privacidade}) if {"domain": "ex.shop"} in estado.portfolio else (404, {})
 
     def assinaturas(self, corpo):
         estado = self.server.estado
@@ -131,6 +134,7 @@ class Hostinger(unittest.TestCase):
         self.pasta = tempfile.TemporaryDirectory()
         self.env = Path(self.pasta.name) / "h.env"
         self.env.write_text("HOSTINGER_API_TOKEN=tok-teste\n")
+        self.trava = Path(self.pasta.name) / "hostinger-purchases" / "ex.shop.json"
 
     def tearDown(self):
         self.pasta.cleanup()
@@ -228,6 +232,78 @@ class Hostinger(unittest.TestCase):
                     codigo, saida = self.rodar(*comando, nome, *["203.0.113.7"] * (comando == ["dns"]))
                     self.assertEqual((codigo, self.estado.chamadas), (2, []), saida + self.erros)
                     self.assertIn("not a valid domain name", saida)
+
+    def test_rodar_de_novo_sem_resposta_certa_nao_compra_outra_vez(self):
+        pendente = (202, {"id": 1, "subscription_id": "sub1", "status": "payment_initiated"})
+        casos = {"202": {"compra": pendente}, "tempo esgotado": {"demora": True, "portfolio_atrasado": True}, "500": {"compra": (500, {})}, "403": {"compra": (403, {})},
+                 "200 e portfolio atrasado": {"portfolio_atrasado": True}}
+        for nome, opcoes in casos.items():
+            with self.subTest(nome):
+                self.trava.unlink(missing_ok=True)
+                self.assertEqual(self.rodar(*COMPRAR, **opcoes)[0], 7, self.erros)
+                codigo, saida = self.executar(*COMPRAR)
+                self.assertEqual(len(self.compras()), 1, saida)
+                self.assertEqual(codigo, 9, saida + self.erros)
+                for trecho in ("hPanel", "hostinger.py status ex.shop", str(self.trava)):
+                    self.assertIn(trecho, saida)
+
+    def test_duas_execucoes_juntas_enviam_uma_compra(self):
+        self.ligar(Estado(juntas=threading.Barrier(2)))
+        comando = [sys.executable, "-I", str(SCRIPT), *COMPRAR]
+        juntas = [subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.ambiente()) for _ in range(2)]
+        saidas = [p.communicate(timeout=60)[0].decode() for p in juntas]
+        self.assertEqual(len(self.compras()), 1, saidas)
+        self.assertEqual(sorted(p.returncode for p in juntas), [0, 9], saidas)
+
+    def test_compra_feita_continua_travada_se_sumir_do_portfolio(self):
+        self.assertEqual(self.rodar(*COMPRAR)[0], 0)
+        self.estado.portfolio.clear()
+        self.assertEqual(self.executar(*COMPRAR)[0], 9)
+        self.assertEqual(len(self.compras()), 1)
+
+    def test_apagar_a_intencao_a_mao_libera(self):
+        self.rodar(*COMPRAR, compra=(500, {}))
+        self.trava.unlink()
+        del self.estado.opcoes["compra"]
+        codigo, saida = self.executar(*COMPRAR)
+        self.assertEqual((codigo, len(self.compras())), (0, 2), saida)
+
+    def test_recusa_certa_apaga_a_intencao(self):
+        for recusa in (401, 422):
+            with self.subTest(recusa):
+                codigo, saida = self.rodar(*COMPRAR, compra=(recusa, {}))
+                self.assertEqual((codigo, self.trava.exists()), (7, False), saida)
+                self.assertIn("nothing was bought", saida)
+                self.assertEqual(len(self.compras()), 1)
+
+    def test_conexao_recusada_apaga_a_intencao(self):
+        codigo, saida = self.rodar(*COMPRAR, some_antes_da_compra=True)
+        self.assertEqual((codigo, self.compras(), self.trava.exists()), (7, [], False), saida + self.erros)
+        self.assertIn("nothing was bought", saida)
+
+    def test_intencao_esta_no_disco_antes_do_envio(self):
+        vistas = []
+        codigo, saida = self.rodar(*COMPRAR, ao_comprar=lambda: vistas.append(json.loads(self.trava.read_text())))
+        self.assertEqual(codigo, 0, saida + self.erros)
+        self.assertEqual([(v["domain"], v["item_id"]) for v in vistas], [("ex.shop", PRECO["id"])])
+
+    def test_sem_conseguir_gravar_a_intencao_nao_compra(self):
+        self.trava.parent.write_text("")
+        codigo, saida = self.rodar(*COMPRAR)
+        self.assertEqual((codigo, self.compras()), (7, []), saida + self.erros)
+        self.assertIn("nothing was sent", saida)
+
+    def test_intencao_sincroniza_o_arquivo_e_a_pasta(self):
+        with mock.patch.dict(os.environ, HOSTINGER_ENV=str(self.env)):
+            spec = importlib.util.spec_from_file_location("hostinger_em_teste", SCRIPT)
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+        gravados = []
+        with mock.patch.object(modulo.os, "fsync", lambda fd: gravados.append((stat.S_ISDIR(os.fstat(fd).st_mode), os.fstat(fd).st_ino, os.fstat(fd).st_size > 0))):
+            modulo.travar("ex.shop", PRECO)
+        self.assertIn((False, self.trava.stat().st_ino, True), gravados)
+        self.assertIn(self.trava.parent.stat().st_ino, [ino for pasta, ino, _ in gravados if pasta])
+        self.assertEqual(stat.S_IMODE(self.trava.stat().st_mode), 0o600)
 
 
 if __name__ == "__main__":
