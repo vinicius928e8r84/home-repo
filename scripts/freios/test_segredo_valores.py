@@ -6,6 +6,7 @@ from scripts.freios.apoio_de_teste import contexto_de_memoria
 VALOR = "Zx9fQ3pLm7" + "Rt2Vb8Nc4Hw6"
 SENHA = "Xk29v" + "Lq81"
 CHAVE_AWS = "AK" + "IA" + "ABCDEFGHIJKLMNOP"
+TOKEN_COMPRIDO = "github" + "_pat_" + "Ab3" * 27 + "x"
 CAMPO = "valor literal em campo de segredo"
 URL = "URL com usuário e senha"
 SERVIDOR = "@" + "servidor.net"
@@ -125,6 +126,10 @@ class TesteDasJanelas(Base):
     def test_segredo_no_corte_da_janela_e_achado(self):
         for inicio in range(1780, 2021, 20):
             self.acha("chave de acesso da AWS", "-" * inicio + CHAVE_AWS + "-" * 3000)
+
+    def test_segredo_comprido_no_corte_da_janela_e_achado(self):
+        for inicio in range(1700, 2101):
+            self.acha("token do GitHub", "-" * inicio + TOKEN_COMPRIDO + "-" * 1000)
 
     def test_segredo_na_ultima_janela_e_achado(self):
         for tamanho in (1979, 1980, 1981, 3600, 5400, 9000):
