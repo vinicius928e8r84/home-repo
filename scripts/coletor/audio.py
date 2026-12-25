@@ -13,12 +13,26 @@ from scripts.video.transcricao import THREADS
 BRUTO = "whatsapp-audio"
 LOTE = 50
 SOBRAM = 3
+SOBRAM_COM_FALHA = 4
 SO_PELO_PIPE = ("-protocol_whitelist", "cache,pipe", "-i", "cache:pipe:0")
 CONVERTER_SEM_O_AV = ("ffmpeg", "-v", "error", *SO_PELO_PIPE, "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1")
 
 
 def _guardados(pasta):
     return pasta / "bruto" / f"{BRUTO}.jsonl"
+
+
+def _quais_falharam(pasta):
+    return pasta / "bruto" / f"{BRUTO}-falhou.jsonl"
+
+
+def falharam(pasta):
+    return {registro["id"] for registro in guarda.ler(_quais_falharam(pasta))}
+
+
+def _marcar_falha(pasta, registro):
+    marca = {**{campo: registro[campo] for campo in guarda.CAMPOS}, "texto": ""}
+    return guarda.acrescentar(_quais_falharam(pasta), [marca])
 
 
 def _nos_pacotes(pasta):
@@ -62,7 +76,7 @@ def transcrever(pasta, motor, lote=LOTE):
             with zipfile.ZipFile(caminho) as pacote:
                 texto = _ouvir(motor, pacote.read(membro))
         except Exception as erro:
-            falhas += 1
+            falhas += _marcar_falha(pasta, registro)
             print(f"audios: um áudio não foi lido ({type(erro).__name__})")
             continue
         guarda.acrescentar(_guardados(pasta), [{**registro, "texto": pessoa.sem_dado_de_pessoa(texto)}])
@@ -105,7 +119,7 @@ def main(argumentos=None):
     feitos, falhas, sobram = transcrever(pasta, modelo.carregar(THREADS))
     print(f"audios: {feitos} transcritos")
     if sobram:
-        return SOBRAM
+        return SOBRAM_COM_FALHA if falhas else SOBRAM
     return 1 if falhas else 0
 
 

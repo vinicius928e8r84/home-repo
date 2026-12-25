@@ -185,7 +185,7 @@ def montar(pasta):
     dias = dia.por_dia(whatsapp_lista.com_os_vizinhos(dia.filtrar(brutos, trocar, fuso)))
     abertos = [registro for registros in dias.values() for registro in dia.separar(registros)[0]]
     proibidos = saida.usuarios_do_pc(brutos) | set(_linhas(pasta / saida.PROIBIDOS))
-    passam, retidos = saida.do_dono(abertos, proibidos)
+    passam, retidos = saida.do_dono(abertos, proibidos, (pasta / saida.COM_WHATSAPP).exists())
     saida.revisar(pasta, passam)
     for data, registros in dias.items():
         abertos, intimos = dia.separar(registros)
@@ -203,13 +203,15 @@ def montar(pasta):
 
 
 def transcrever(pasta):
-    if next(audio.pendentes(pasta), None) is None:
+    ja_falharam = audio.falharam(pasta)
+    if all(registro["id"] in ja_falharam for _, _, registro in audio.pendentes(pasta)):
         return True
     comando = [sys.executable, str(CREW), "pesado", "--"]
     comando += [str(PYTHON_DA_VOZ), "-m", "scripts.coletor.audio", str(pasta.resolve())]
-    while (codigo := subprocess.run(comando, cwd=REPO, check=False).returncode) == audio.SOBRAM:
-        pass
-    return codigo == 0
+    falhou = False
+    while (codigo := subprocess.run(comando, cwd=REPO, check=False).returncode) in (audio.SOBRAM, audio.SOBRAM_COM_FALHA):
+        falhou = falhou or codigo == audio.SOBRAM_COM_FALHA
+    return codigo == 0 and not falhou
 
 
 def _transcrever_sem_derrubar(pasta):

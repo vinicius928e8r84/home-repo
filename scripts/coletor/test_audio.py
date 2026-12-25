@@ -1,12 +1,14 @@
 import contextlib
 import importlib.util
 import io
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -78,11 +80,14 @@ class Base(unittest.TestCase):
         motor = motor or Motor()
 
         def pelo_pesado(comando, **_):
+            if "tell" in comando:
+                self.avisos.append(comando[-1])
+                return SimpleNamespace(returncode=0)
             self.comandos.append(comando)
             with mock.patch.object(audio.modelo, "carregar", lambda _: motor):
                 return SimpleNamespace(returncode=audio.main(comando[-1:]))
 
-        self.comandos = []
+        self.comandos, self.avisos = [], []
         with mock.patch.object(principal.subprocess, "run", pelo_pesado):
             with contextlib.redirect_stdout(io.StringIO()) as saida:
                 codigo = principal.main(["--pasta", str(self.pasta), *opcoes])
@@ -162,6 +167,76 @@ class Apagar(Base):
     def test_o_que_falhou_ou_veio_mudo_fica(self):
         self.rodar("--audios", "--apagar-audio", motor=Motor({b"dois": ""}))
         self.assertEqual(self.membros(), ["conversa.txt", "dois.opus", "um.opus"])
+
+
+class NaSaida(Base):
+    def setUp(self):
+        super().setUp()
+        (self.pasta / "rotina-ligada").touch()
+        ontem = f"{date.today() - timedelta(days=1):%d/%m/%Y}"
+        conversa = f"{ontem} 10:00 - Dona: bom dia\n{ontem} 10:01 - Dona: {M}um.opus (arquivo anexado)\n"
+        self.empacotar("Bia", conversa, um=b"um")
+
+    def arquivo(self):
+        return self.pasta / f"saida/{date.today()}.json"
+
+    def itens(self, caminho=None):
+        return json.loads((caminho or self.arquivo()).read_text(encoding="utf-8"))["itens"]
+
+    def da_rotina(self):
+        self.assertEqual(self.rodar("--rotina", motor=Motor({b"um": "gravei o roteiro"}))[0], 0)
+        return sorted(item["texto"] for item in self.itens())
+
+    def test_mensagem_fica_fora_da_saida_por_padrao(self):
+        self.assertNotIn("bom dia", self.da_rotina())
+        self.assertIn("bom dia", self.lido("dia"))
+
+    def test_audio_fica_fora_da_saida_por_padrao(self):
+        self.assertNotIn("gravei o roteiro", self.da_rotina())
+        self.assertIn("gravei o roteiro", self.lido("dia"))
+
+    def test_so_entra_com_o_arquivo_e_sai_dos_dias_passados_sem_ele(self):
+        (self.pasta / "whatsapp-na-saida").touch()
+        self.assertEqual(self.da_rotina(), ["bom dia", "gravei o roteiro"])
+        self.assertEqual({item["publico"] for item in self.itens()}, {False})
+        antigo = self.arquivo().rename(self.pasta / "saida/2026-01-01.json")
+        (self.pasta / "whatsapp-na-saida").unlink()
+        self.rodar()
+        self.assertEqual(self.itens(antigo), [])
+
+
+class QueNaoAbre(Base):
+    def setUp(self):
+        super().setUp()
+        (self.pasta / "rotina-ligada").touch()
+
+    def rotina(self, falas):
+        (self.pasta / f"saida/{date.today()}.json").unlink(missing_ok=True)
+        motor = Motor(falas)
+        codigo, _ = self.rodar("--rotina", motor=motor)
+        return codigo, len(self.avisos), motor.ouvidos
+
+    def test_avisa_uma_vez_so(self):
+        falas = {b"dois": "segue"}
+        self.assertEqual(self.rotina(falas)[:2], (1, 1))
+        self.assertEqual(self.rotina(falas), (0, 0, []))
+        self.assertEqual(self.guardados(), ["segue"])
+
+    def test_com_audio_novo_tenta_de_novo_e_so_avisa_do_novo(self):
+        self.rotina({b"dois": "segue"})
+        self.empacotar("Bia", CONVERSA + f"03/01/2026 10:00 - Dona: {M}tres.opus (arquivo anexado)\n",
+                       um=b"um", dois=b"dois", tres=b"tres")
+        self.assertEqual(self.rotina({b"tres": "novo"}), (0, 0, [b"um", b"tres"]))
+        self.empacotar("Bia", CONVERSA + f"03/01/2026 11:00 - Dona: {M}ruim.opus (arquivo anexado)\n",
+                       um=b"um", ruim=b"ruim")
+        self.assertEqual(self.rotina({b"um": "abriu"}), (1, 1, [b"um", b"ruim"]))
+        self.assertIn("abriu", self.guardados())
+
+    def test_falha_num_lote_cheio_nao_se_perde(self):
+        linhas = "".join(f"03/01/2026 10:0{numero} - Dona: {M}a{numero}.opus (arquivo anexado)\n" for numero in range(3))
+        self.empacotar("Bia", linhas, a0=b"0", a1=b"1", a2=b"2")
+        with mock.patch.object(audio.transcrever, "__defaults__", (1,)):
+            self.assertEqual(self.rotina({b"1": "um", b"2": "dois"})[:2], (1, 1))
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and importlib.util.find_spec("numpy"), "precisa do ffmpeg e do numpy")

@@ -9,6 +9,7 @@ from scripts.coletor.temas import temas_intimos
 JANELA = timedelta(days=7)
 CAMPOS = ("id", "fonte", "tipo", "dia", "hora", "texto", "repo", "comentarios")
 PROIBIDOS = "fora-da-saida.txt"
+COM_WHATSAPP = "whatsapp-na-saida"
 USUARIO_DO_PC = re.compile(r"(?i)[\\/]+users[\\/]+([^\\/\s\"'<>:;,)\]]{3,})")
 PASTAS_DE_TODOS = {"public", "shared", "default"}
 NA_DUVIDA_FORA = re.compile(
@@ -41,11 +42,11 @@ def _passa(item, proibidos):
     return not any(re.search(rf"(?<![^\W_]){re.escape(nome)}(?![^\W_])", simples) for nome in proibidos)
 
 
-def do_dono(abertos, proibidos):
+def do_dono(abertos, proibidos, com_whatsapp=False):
     proibidos = {dobrar(nome.strip()) for nome in proibidos if nome.strip()}
     passam, retidos = {}, {}
     for registro in abertos:
-        if registro["tipo"] not in dia.DE_OUTROS:
+        if registro["tipo"] not in dia.DE_OUTROS and (com_whatsapp or registro["fonte"] != "whatsapp"):
             item = _item(registro)
             (passam if _passa(item, proibidos) else retidos)[item["id"]] = item
     return passam, retidos
