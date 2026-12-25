@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from scripts.video.publicar.api import ErroDeEnvio, Pedido, trocar
+from scripts.video.publicar.api import PASSAGEIROS, ErroDeEnvio, FalhaPassageira, Pedido, trocar
 
 PASTA = Path.home() / ".config" / "youtube-canal"
 AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -53,6 +53,8 @@ def cliente(pasta):
 def pedir_token(campos, endereco):
     cabecalhos = (("Content-Type", "application/x-www-form-urlencoded"),)
     resposta = trocar(Pedido("POST", endereco, urlencode(campos).encode(), cabecalhos))
+    if resposta.codigo in PASSAGEIROS:
+        raise FalhaPassageira(f"o Google respondeu {resposta.codigo} ao renovar o acesso")
     if resposta.codigo != 200:
         try:
             motivo = json.loads(resposta.corpo).get("error")

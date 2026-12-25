@@ -63,12 +63,17 @@ def conferir_sim(feita):
     ultima = ultima_resposta(id_da_pergunta(feita))
     if (ultima.get("tipo"), ultima.get("resposta"), ultima.get("aprovou")) != ("resposta", SIM, feita["efeito"]):
         raise ErroDeEnvio("falta o sim do dono para este vídeo com esta capa, esta legenda e estes textos")
+
+
+def conferir_freios():
     puxados = [nome for nome in FREIOS if (POSTS / nome).exists()]
     if puxados:
         raise ErroDeEnvio(f"a postagem está parada: {', '.join(puxados)}")
 
 
 class ApiComSim(Api):
+    liberados = ()
+
     def vigiar(self, conferir):
         self.conferir = conferir
         return self
@@ -78,8 +83,14 @@ class ApiComSim(Api):
             self.conferir()
         return super().pedir(pedido)
 
+    def ler(self, recurso, **consulta):
+        itens = super().ler(recurso, **consulta)
+        if recurso != "playlistItems":
+            return itens
+        return [item for item in itens if item["snippet"]["resourceId"]["videoId"] not in self.liberados]
 
-def congelar(caminho):
+
+def congelar(caminho, rascunho=False):
     original = pacotes.ler(caminho)
     PASTA.mkdir(parents=True, exist_ok=True, mode=0o700)
     provisoria = Path(tempfile.mkdtemp(prefix=".novo-", dir=PASTA))
@@ -89,7 +100,7 @@ def congelar(caminho):
             (provisoria / nome).chmod(0o400)
         acesso.gravar(provisoria / "pacote.json", {**original.dados, **ARQUIVOS})
         copia = pacotes.ler(provisoria / "pacote.json")
-        achados = pacotes.problemas(copia)
+        achados = pacotes.problemas(copia._replace(rascunho=rascunho))
         if achados:
             raise ErroDeEnvio("o pacote foi reprovado:\n  " + "\n  ".join(achados))
         codigo = marca(copia)
@@ -100,7 +111,7 @@ def congelar(caminho):
         shutil.rmtree(provisoria, ignore_errors=True)
 
 
-def abrir(codigo):
+def abrir(codigo, sim=None):
     if not re.fullmatch(r"[0-9a-f]{64}", codigo):
         raise ErroDeEnvio("o código tem 64 letras e números; ele sai do preparar")
     pacote = pacotes.ler(PASTA / codigo / "pacote.json")
@@ -112,7 +123,8 @@ def abrir(codigo):
     def conferir():
         if retrato(pacote) != foto:
             raise ErroDeEnvio("um arquivo guardado mudou durante o envio; parei")
-        conferir_sim(feita)
+        sim() if sim else conferir_sim(feita)
+        conferir_freios()
 
     return pacote, conferir
 

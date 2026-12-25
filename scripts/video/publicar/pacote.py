@@ -23,6 +23,7 @@ CAPITULO_MINIMO_S = 10
 class Pacote(NamedTuple):
     pasta: Path
     dados: dict
+    rascunho: bool = False
 
     def arquivo(self, campo):
         return self.pasta / self.dados[campo]
@@ -131,12 +132,15 @@ def problemas_da_miniatura(caminho, sondar):
     return [] if largura >= 1280 and largura * 9 == altura * 16 else [f"miniatura {largura}x{altura}, pedido 16:9 com 1280 ou mais de largura"]
 
 
+def problemas_da_duracao(sonda, duracao):
+    medida = float(sonda["format"]["duration"])
+    return [] if abs(medida - duracao) <= FOLGA_DA_DURACAO_S else [f"o vídeo tem {medida:.1f} s, esperado {duracao:.1f} s"]
+
+
 def problemas_do_video(caminho, duracao, sondar):
     from scripts.video.conferir import compressao
     sonda = sondar(caminho)
-    medida = float(sonda["format"]["duration"])
-    achados = [] if abs(medida - duracao) <= FOLGA_DA_DURACAO_S else [f"o vídeo tem {medida:.1f} s, esperado {duracao:.1f} s"]
-    return achados + compressao.problemas_da_imagem(sonda) + compressao.problemas_do_x264(caminho) + compressao.problemas_do_som(sonda, caminho)
+    return problemas_da_duracao(sonda, duracao) + compressao.problemas_da_imagem(sonda) + compressao.problemas_do_x264(caminho) + compressao.problemas_do_som(sonda, caminho)
 
 
 def problemas(pacote):
@@ -151,7 +155,8 @@ def problemas(pacote):
         achados += problemas_dos_textos(pacote)
         achados += problemas_da_legenda(tempos, duracao) + problemas_dos_capitulos(capitulos(pacote.descricao()), tempos, duracao)
         achados += problemas_da_miniatura(pacote.arquivo("miniatura"), sondar)
-        achados += problemas_do_video(pacote.arquivo("video"), duracao, sondar)
+        video = pacote.arquivo("video")
+        achados += problemas_da_duracao(sondar(video), duracao) if pacote.rascunho else problemas_do_video(video, duracao, sondar)
     except (ErroDeConferencia, UnicodeDecodeError) as erro:
         achados.append(str(erro))
     return achados

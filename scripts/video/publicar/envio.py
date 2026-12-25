@@ -126,7 +126,7 @@ def abrir_sessao(api, pacote, diario):
     corpo = json.dumps(recurso_do_video(pacote), ensure_ascii=False).encode()
     tamanho = pacote.arquivo("video").stat().st_size
     cabecalhos = (("Content-Type", JSON_UTF8), ("X-Upload-Content-Length", str(tamanho)), ("X-Upload-Content-Type", "video/mp4"))
-    pedido = Pedido("POST", api.endereco(SUBIDA + "videos", uploadType="resumable", part="snippet,status"), corpo, cabecalhos)
+    pedido = Pedido("POST", api.endereco(SUBIDA + "videos", uploadType="resumable", part="snippet,status", notifySubscribers="false"), corpo, cabecalhos)
     resposta = api.insistir(lambda: api.pedir(pedido))
     sessao = resposta.cabecalhos.get("location")
     if resposta.codigo != 200 or not sessao:
@@ -183,7 +183,7 @@ def subir_na_sessao(api, diario, arquivo, conferir):
             return video
         falhas = 0 if posicao < nova < total else falhas + (not perguntar or nova == total)
         if falhas >= TENTATIVAS:
-            raise ErroDeEnvio("o YouTube parou de receber o arquivo; rode de novo para continuar do mesmo ponto")
+            raise FalhaPassageira("o YouTube parou de receber o arquivo; rode de novo para continuar do mesmo ponto")
         posicao, perguntar = nova, nova == total
 
 
@@ -201,7 +201,7 @@ def subir_video(api, pacote, diario, canal):
     if video is None:
         diario.anotar(sessao=None)
         raise ErroDeEnvio("a sessão de envio venceu antes do fim; rode de novo para recomeçar, nada ficou no canal")
-    diario.anotar(video=video)
+    diario.anotar(video=video, subiu_em=datetime.now(UTC).isoformat())
     if diario.dados.get("chegando") not in (None, [], [video]):
         raise ErroDeEnvio(f"podem existir dois vídeos no canal: {LINK}{video} e {LINK}{diario.dados['chegando'][0]}; confira no Studio")
 
@@ -278,17 +278,17 @@ def ler_de_volta(api, pacote, video):
     return erros, pendencias(itens[0], legendas)
 
 
-def esperar_leitura(api, pacote, video):
-    for volta in range(VOLTAS_DE_LEITURA):
+def esperar_leitura(api, pacote, video, voltas):
+    for volta in range(voltas):
         erros, espera = ler_de_volta(api, pacote, video)
         if erros or not espera:
             break
-        if volta < VOLTAS_DE_LEITURA - 1:
+        if volta < voltas - 1:
             api.dormir(ESPERA_DA_LEITURA_S)
     return erros, espera
 
 
-def enviar(api, pacote, pasta=acesso.PASTA):
+def enviar(api, pacote, pasta=acesso.PASTA, voltas=VOLTAS_DE_LEITURA):
     achados = pacotes.problemas(pacote)
     if achados:
         raise ErroDeEnvio("o pacote foi reprovado:\n  " + "\n  ".join(achados))
@@ -300,5 +300,5 @@ def enviar(api, pacote, pasta=acesso.PASTA):
             por_miniatura(api, pacote, diario)
         if not diario.dados.get("legenda"):
             por_legenda(api, pacote, diario)
-        erros, espera = esperar_leitura(api, pacote, diario.dados["video"])
+        erros, espera = esperar_leitura(api, pacote, diario.dados["video"], voltas)
         return LINK + diario.dados["video"], erros, espera
