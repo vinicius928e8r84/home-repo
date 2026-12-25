@@ -138,6 +138,18 @@ class Transcricao(Base):
             self.rodar("--audios", motor=Motor(falas))
         self.assertEqual((len(self.comandos), len(self.guardados())), (3, 5))
 
+    def test_a_mesma_conversa_reexportada_com_segundos_nao_e_ouvida_de_novo(self):
+        self.rodar("--audios")
+        com_segundos = "".join(
+            f"[02/01/2026, {hora}] {autor}: {M}<anexado: {nome}.opus>\n"
+            for hora, autor, nome in (("10:00:59", "Dona", "um"), ("12:59:59", "Bia Souza", "dois"))
+        )
+        self.empacotar("Bia", com_segundos)
+        motor = Motor()
+        self.rodar("--audios", motor=motor)
+        self.assertEqual(motor.ouvidos, [])
+        self.assertEqual(len(self.guardados()), 2)
+
 
 class Apagar(Base):
     def test_so_com_a_opcao(self):

@@ -6,7 +6,7 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-from scripts.coletor import guarda, pessoa, whatsapp_entrada
+from scripts.coletor import guarda, pessoa, whatsapp, whatsapp_entrada
 from scripts.video.gravar import modelo
 from scripts.video.transcricao import THREADS
 
@@ -27,7 +27,7 @@ def _nos_pacotes(pasta):
             with zipfile.ZipFile(caminho) as pacote:
                 membros = {Path(nome).name: nome for nome in pacote.namelist()}
             audios = whatsapp_entrada.audios(pasta, caminho, conversa)
-        except (RuntimeError, OSError, ValueError, zipfile.BadZipFile):
+        except whatsapp.ESTRAGADO:
             continue
         yield caminho, [(membros[anexo], registro) for anexo, registro in audios if anexo in membros]
 

@@ -22,6 +22,9 @@ class Documentos(unittest.TestCase):
     def test_dado_de_pessoa_em_frase_comum_sai(self):
         casos = {
             "a senha do cartão é " + "4829" + "13": "a senha do cartão é [segredo]",
+            "a senha que eu uso no banco é " + "4829" + "13": "a senha que eu uso no banco é [segredo]",
+            "a senha do cartão de crédito da loja é " + "4829" + "13": "a senha do cartão de crédito da loja é [segredo]",
+            "4829" + "13 é a senha": "[segredo] é a senha",
             "cvv " + "123": "cvv [segredo]",
             "o código de segurança é " + "987": "o código de segurança é [segredo]",
             "meu RG é " + "12.345.678" + "-9": "meu RG é [documento]",
@@ -43,6 +46,8 @@ class Documentos(unittest.TestCase):
             "https://x.com/i/status/" + "1" * 19,
             "ganhou 5 mil views em 2026",
             "a senha mudou às 10:30",
+            "a senha chegou. O prazo é 2026",
+            "2026 é a data",
             "a rua estava cheia",
             "a conta fechou em 30%",
             "versão 1.2.3 de 02/01/2026",

@@ -37,7 +37,11 @@ def _ler(linha):
 class Lista:
     def __init__(self, caminho):
         self.arquivos, self.estados, self.linhas_ruins = {}, {}, []
-        for numero, linha in _numeradas(caminho):
+        try:
+            numeradas, self.legivel = _numeradas(caminho), True
+        except UnicodeDecodeError:
+            numeradas, self.legivel = [], False
+        for numero, linha in numeradas:
             arquivo, conversa, estado = _ler(linha)
             if self.arquivos.get(arquivo, conversa) != conversa:
                 self._marcar(self.arquivos[arquivo], PARADA)
@@ -46,6 +50,9 @@ class Lista:
             self._marcar(conversa, estado)
             if estado == PARADA:
                 self.linhas_ruins.append(numero)
+
+    def certa(self):
+        return self.legivel and not self.linhas_ruins
 
     def _marcar(self, conversa, estado):
         codigo = whatsapp.codigo(conversa)
@@ -59,6 +66,9 @@ class Lista:
         return conversa is not None and self.estados[whatsapp.codigo(conversa)] != PARADA
 
     def avisos(self, registros):
+        if not self.legivel:
+            yield "conversas.txt não está em UTF-8: nenhuma conversa entra no dia até salvar de novo em UTF-8"
+            return
         if self.linhas_ruins:
             quais = ", ".join(map(str, self.linhas_ruins))
             yield f"conversa parada, fora do dia até corrigir conversas.txt (linha {quais}): use “arquivo = conversa” ou “arquivo = conversa | intima”"

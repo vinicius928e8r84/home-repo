@@ -134,6 +134,19 @@ class ListaAtual(Base):
             self.assertNotIn("intima", json.loads(linha))
         self.assertNotIn("intima", self.lido("bruto"))
 
+    def test_lista_fora_de_utf8_fecha_tudo_e_avisa(self):
+        self.listar("Bia = bia")
+        self.rodar()
+        self.assertIn("roteiro", self.aberto())
+        (self.pasta / "conversas.txt").write_bytes("Bia = bia | íntima".encode("cp1252"))
+        codigo, saida = self.rodar("--apagar-exportacao")
+        self.assertEqual(codigo, 1)
+        self.assertIn("conversas.txt não está em UTF-8", saida)
+        self.assertNotIn("não estão mais em conversas.txt", saida)
+        self.assertNotIn("roteiro", self.aberto() + self.lido("autoconhecimento"))
+        self.assertIn("roteiro", self.lido("bruto"))
+        self.assertTrue((self.entrada / "Bia.txt").exists())
+
 
 class Vizinhos(Base):
     def test_resposta_perto_de_assunto_intimo_fecha_junto_e_a_distante_nao(self):
@@ -214,6 +227,21 @@ class Arquivos(Base):
         self.rodar("--limpar")
         self.assertNotIn("cvv 123", self.lido("bruto"))
         self.assertIn("cvv [segredo]", self.lido("bruto"))
+
+    def test_apagar_passa_pelo_pacote_corrompido_sem_mostrar_o_nome(self):
+        for nome, metodo in (("Aaa", zipfile.ZIP_STORED), ("Abb", zipfile.ZIP_DEFLATED)):
+            caminho = self.entrada / f"{nome}.zip"
+            with zipfile.ZipFile(caminho, "w", metodo) as pacote:
+                pacote.writestr("Conversa com Bia Souza.txt", OUTRA)
+            dados = bytearray(caminho.read_bytes())
+            dados[60:70] = b"\xff" * 10
+            caminho.write_bytes(dados)
+        self.listar("Aaa = aaa", "Abb = abb", "Bia = bia")
+        codigo, saida = self.rodar("--apagar-exportacao")
+        self.assertEqual(codigo, 1)
+        self.assertNotIn("Souza", saida)
+        self.assertIn("1 exportações já guardadas, apagadas", saida)
+        self.assertEqual(sorted(arquivo.name for arquivo in self.entrada.iterdir()), ["Aaa.zip", "Abb.zip"])
 
     def test_apagar_deixa_o_arquivo_que_nao_entrou_inteiro(self):
         self.listar("Bia = bia")

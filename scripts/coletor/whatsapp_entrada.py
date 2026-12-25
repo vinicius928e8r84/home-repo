@@ -1,4 +1,5 @@
 import re
+from collections import defaultdict
 from zoneinfo import ZoneInfo
 
 from scripts.coletor import guarda, whatsapp
@@ -6,6 +7,8 @@ from scripts.coletor.filtro import dobrar
 from scripts.coletor.whatsapp_lista import Lista, linhas
 
 NOME_MINIMO = 3
+VOCE = frozenset(("voce", "you", "вы", "tu"))
+BRUTO = "bruto/whatsapp.jsonl"
 COPIA = re.compile(r"\s*\(\d+\)$")
 COMUNS = frozenset(
     "minha minhas meu meus nossa nosso seu sua vida amor mor bem casa familia mae pai tio tia avo irmao irma primo prima filho filha"
@@ -17,7 +20,7 @@ COMUNS = frozenset(
 
 
 def _arquivos(pasta):
-    return sorted((pasta / "entrada/whatsapp").iterdir())
+    return sorted((pasta / "entrada/whatsapp").iterdir(), key=lambda caminho: (whatsapp.do_computador(caminho), caminho))
 
 
 def fora_da_lista(pasta):
@@ -39,12 +42,24 @@ def _nomes(mensagens, eus):
     return {nome for autor in autores for nome in _que_identificam(autor) if len(nome) >= NOME_MINIMO}
 
 
-def _ler(pasta, caminho):
+def _guardados(pasta):
+    por_conversa = defaultdict(list)
+    for registro in guarda.ler(pasta / BRUTO):
+        por_conversa[registro["conversa"]].append(registro)
+    return por_conversa
+
+
+def _ler(pasta, caminho, guardados):
     eus = set(linhas(pasta / "eu.txt"))
-    mensagens = whatsapp.ler_exportacao(whatsapp.abrir(caminho))
-    if not eus & {mensagem["autor"] for mensagem in mensagens}:
-        raise RuntimeError("uma conversa não tem nenhuma mensagem do dono: confira eu.txt")
-    return mensagens, eus
+    mensagens, do_computador = whatsapp.ler_arquivo(caminho), whatsapp.do_computador(caminho)
+    autores = {mensagem["autor"] for mensagem in mensagens}
+    if do_computador:
+        eus |= {autor for autor in autores if dobrar(autor) in VOCE}
+    if eus & autores:
+        return mensagens, eus
+    if do_computador and any(registro["autor"] == "eu" for registro in guardados):
+        return mensagens, eus
+    raise RuntimeError("uma conversa não tem nenhuma mensagem do dono: confira eu.txt")
 
 
 def _fuso(pasta):
@@ -60,43 +75,48 @@ def pacotes(pasta):
 
 
 def audios(pasta, caminho, conversa):
-    mensagens, eus = _ler(pasta, caminho)
+    guardados = _guardados(pasta)[whatsapp.codigo(conversa)]
+    mensagens, eus = _ler(pasta, caminho, guardados)
     faladas = [mensagem for mensagem in mensagens if mensagem["tipo"] != "sistema"]
-    registros = whatsapp.registros(conversa, faladas, eus, _fuso(pasta))
-    return [(mensagem["anexo"], registro) for mensagem, registro in zip(faladas, registros) if mensagem["anexo"]]
+    pares = whatsapp.casar(whatsapp.registros(conversa, faladas, eus, _fuso(pasta)), guardados)
+    return [(mensagem["anexo"], ja_guardado or registro) for mensagem, (registro, ja_guardado) in zip(faladas, pares) if mensagem["anexo"]]
 
 
-def _da_conversa(pasta, caminho, conversa):
+def _da_conversa(pasta, caminho, conversa, guardados):
     fuso = _fuso(pasta)
-    mensagens, eus = _ler(pasta, caminho)
+    mensagens, eus = _ler(pasta, caminho, guardados)
     conhecidos = set(linhas(pasta / "terceiros.txt"))
     nomes = _nomes(mensagens, eus)
     if nomes - conhecidos:
         guarda.trocar(pasta / "terceiros.txt", "\n".join(sorted(conhecidos | nomes)) + "\n")
-    yield from whatsapp.registros(conversa, mensagens, eus, fuso)
+    return whatsapp.registros(conversa, mensagens, eus, fuso)
+
+
+def _novas(pasta, caminho, conversa, guardados):
+    novas = list(whatsapp.sem_repetir(_da_conversa(pasta, caminho, conversa, guardados), guardados))
+    yield from novas
+    guardados += novas
 
 
 def partes(pasta):
-    lista = Lista(pasta / "conversas.txt")
-    return [
-        _da_conversa(pasta, caminho, lista.conversa_do(caminho.stem))
-        for caminho in _arquivos(pasta)
-        if lista.pode_ler(caminho.stem)
-    ]
+    lista, guardados = Lista(pasta / "conversas.txt"), _guardados(pasta)
+    listadas = [(caminho, lista.conversa_do(caminho.stem)) for caminho in _arquivos(pasta) if lista.pode_ler(caminho.stem)]
+    return [_novas(pasta, caminho, conversa, guardados[whatsapp.codigo(conversa)]) for caminho, conversa in listadas]
 
 
 def apagar_guardadas(pasta):
-    lista = Lista(pasta / "conversas.txt")
-    guardados = {registro["id"] for registro in guarda.ler(pasta / "bruto/whatsapp.jsonl")}
+    lista, guardados = Lista(pasta / "conversas.txt"), _guardados(pasta)
     apagadas = 0
     for caminho in _arquivos(pasta) if (pasta / "entrada/whatsapp").exists() else []:
         if not lista.pode_ler(caminho.stem):
             continue
+        conversa = lista.conversa_do(caminho.stem)
+        desta = guardados[whatsapp.codigo(conversa)]
         try:
-            lidos = {registro["id"] for registro in _da_conversa(pasta, caminho, lista.conversa_do(caminho.stem))}
-        except (RuntimeError, OSError, ValueError):
+            lidos = {(registro["id"], registro["autor"]) for registro in _da_conversa(pasta, caminho, conversa, desta)}
+        except whatsapp.ESTRAGADO:
             continue
-        if lidos <= guardados and whatsapp.so_tem_texto(caminho):
+        if lidos <= {(registro["id"], registro["autor"]) for registro in desta} and whatsapp.so_tem_texto(caminho):
             caminho.unlink()
             apagadas += 1
     return apagadas
