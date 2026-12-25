@@ -267,6 +267,21 @@ class Comando(unittest.TestCase):
                 rodar(["voz", str(arquivo), "--aprovar"])
         aprovar.assert_not_called()
 
+    def test_mutante_roteiro_limpo_com_aviso_de_escrita_sai_com_zero(self):
+        real = voz.conferir_roteiro
+
+        def limpo(*argumentos):
+            resultado = real(*argumentos)
+            resultado.achados.clear()
+            return resultado
+
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(voz, "conferir_roteiro", limpo):
+            arquivo = Path(pasta, "roteiro.json")
+            arquivo.write_text(json.dumps(self.mapa(None)), encoding="utf-8")
+            codigo, texto = rodar(["voz", str(arquivo)])
+        self.assertIn("[excecao]", texto)
+        self.assertEqual(codigo, 0)
+
     @staticmethod
     def mapa(escrita_ok):
         roteiro = json.loads((Path(__file__).parents[1] / "dados_de_teste" / "roteiro" / "padaria-final.json").read_text(encoding="utf-8"))
