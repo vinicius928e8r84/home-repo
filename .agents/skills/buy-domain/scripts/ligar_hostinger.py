@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hostinger_token as ht  # noqa: E402
 
-USO = """One-use page on the tailnet where the owner pastes the Hostinger API token: ligar_hostinger.py [--host IP] [--porta N] [--horas H]
+USO = """One-use page on the tailnet where the owner pastes the Hostinger API token: ligar_hostinger.py [--host IP] [--porta N] [--horas H] [--https]
 
 Prints one line with the link (host defaults to this machine's tailnet IP, port 8492, 24 h by default, the page states the real time). The page accepts one successful POST of the same origin, tests the token
 with read-only calls, saves it with hostinger_token.gravar (mode 600), shows whether a payment method exists, and then shuts the server down. Nothing is bought.
@@ -97,7 +97,8 @@ class Pedido(BaseHTTPRequestHandler):
         return self.path == "/%s%s" % (self.server.caminho, rota) and time.time() < self.server.prazo
 
     def mesma_origem(self):
-        return self.headers.get("Origin") == "http://" + (self.headers.get("Host") or "?") and self.headers.get("Sec-Fetch-Site", "same-origin") == "same-origin"
+        esquemas = ("http", "https") if self.server.https else ("http",)
+        return self.headers.get("Origin") in [e + "://" + (self.headers.get("Host") or "?") for e in esquemas] and self.headers.get("Sec-Fetch-Site", "same-origin") == "same-origin"
 
     def do_GET(self):
         if not self.valido(""):
@@ -119,10 +120,10 @@ class Pedido(BaseHTTPRequestHandler):
 
 
 class Servidor(ThreadingHTTPServer):
-    def __init__(self, endereco, prazo):
+    def __init__(self, endereco, prazo, https=False):
         super().__init__(endereco, Pedido)
         self.caminho, self.prazo, self.erros, self.trava = secrets.token_urlsafe(16), time.time() + prazo, 0, threading.Lock()
-        self.vale = por_extenso(prazo)
+        self.vale, self.https = por_extenso(prazo), https
 
     def handle_error(self, *args):
         pass
@@ -156,7 +157,7 @@ def main(args):
     if "-h" in args or "--help" in args:
         return print(USO)
     host = opcao(args, "--host", None) or subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True).stdout.split()[0]
-    servidor = Servidor((host, int(opcao(args, "--porta", "8492"))), float(opcao(args, "--horas", "24")) * 3600)
+    servidor = Servidor((host, int(opcao(args, "--porta", "8492"))), float(opcao(args, "--horas", "24")) * 3600, "--https" in args)
     threading.Timer(servidor.prazo - time.time(), servidor.shutdown).start()
     print("http://%s:%d/%s" % (host, servidor.server_port, servidor.caminho), flush=True)
     servidor.serve_forever()

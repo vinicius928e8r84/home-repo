@@ -45,7 +45,7 @@ class Pagina(unittest.TestCase):
             s.shutdown()
         self.pasta.cleanup()
 
-    def subir(self, modo="ok", horas="1"):
+    def subir(self, modo="ok", horas="1", extra=()):
         destino = None
         if modo == "redireciona":
             alheio = falso("ok", self.outros)
@@ -54,7 +54,7 @@ class Pagina(unittest.TestCase):
         api = falso(modo, self.vistos, destino)
         self.abertos.append(api)
         ambiente = dict(os.environ, HOSTINGER_ENV=str(self.env), HOSTINGER_API_BASE="http://127.0.0.1:%d" % api.server_port)
-        self.proc = subprocess.Popen([sys.executable, "-I", str(SCRIPT), "--host", "127.0.0.1", "--porta", "0", "--horas", horas], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ambiente)
+        self.proc = subprocess.Popen([sys.executable, "-I", str(SCRIPT), "--host", "127.0.0.1", "--porta", "0", "--horas", horas, *extra], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ambiente)
         self.url = self.proc.stdout.readline().strip()
         self.origem = self.url.rsplit("/", 1)[0]
         return self.url
@@ -90,6 +90,24 @@ class Pagina(unittest.TestCase):
             self.proc.kill()
             self.proc.wait()
             self.proc.stdout.close()
+
+    def ligar_com_origem_https(self):
+        host, porta = self.origem[len("http://"):].split(":")
+        corpo = json.dumps({"chave": CHAVE}).encode()
+        with socket.create_connection((host, int(porta))) as c:
+            c.sendall(("POST %s/ligar HTTP/1.1\r\nHost: %s:%s\r\nOrigin: https://%s:%s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % (self.url[len(self.origem):], host, porta, host, porta, len(corpo))).encode() + corpo)
+            return c.recv(20).split()[1]
+
+    def test_origem_https_so_vale_quando_publicada_por_funnel(self):
+        self.subir()
+        self.assertEqual(self.ligar_com_origem_https(), b"403")
+        self.assertEqual(self.vistos, [])
+        self.proc.kill()
+        self.proc.wait()
+        self.proc.stdout.close()
+        self.subir(extra=("--https",))
+        self.assertEqual(self.ligar_com_origem_https(), b"200")
+        self.assertTrue(self.env.exists())
 
     def test_liga_grava_600_diz_que_tem_cartao_e_desliga(self):
         self.subir()
