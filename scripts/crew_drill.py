@@ -174,7 +174,8 @@ class Drill:
 
     def abrir_pela_fila(self):
         self.folga(False, "memória: forçada pelo drill")
-        pedido = self.crew_py("spawn", "Drill", self.tarefa, "--host", "local", "--model", self.modelo, "--request", PEDIDO, "--done", PRONTO)
+        pedido = self.crew_py("spawn", "Drill", self.tarefa, "--host", "local", "--model", self.modelo, "--request", PEDIDO, "--done", PRONTO,
+                              "--triagem", "fazer: Worker de teste do drill")
         if not pedido.get("queued") or os.path.exists(os.path.join(self.estado, self.nome, "meta.json")):
             raise Fail("drill", "sem Folga o spawn devia pôr a Tarefa na Fila e abriu: %s" % pedido)
         self.crew_py("fila", "--andar")
