@@ -34,6 +34,24 @@ class Recado(test_toque.ComToque):
         recado = self.tocar()
         self.assertTrue(recado.startswith("Saiu pela metade: 1 de 2 no ar"), recado)
 
+    def tocar_e_parar_no_meio(self, relogio):
+        def marcar_e_parar(*dados):
+            (self.pasta / "PARAR").touch()
+            return original(*dados)
+
+        original = marcar.marcar
+        with mock.patch.object(marcar, "marcar", marcar_e_parar), mock.patch.object(toque, "relogio_ligado", lambda: relogio):
+            return self.tocar()
+
+    def test_botao_de_parar_e_a_causa_que_a_tela_mostra(self):
+        for relogio in (True, False):
+            with self.subTest(relogio=relogio):
+                recado = self.tocar_e_parar_no_meio(relogio)
+                self.assertIn("botão de parar", recado)
+                self.assertNotIn("30 minutos", recado)
+                (self.pasta / "PARAR").unlink()
+        self.assertEqual(self.x.pedidos, [])
+
 
 if __name__ == "__main__":
     unittest.main()
