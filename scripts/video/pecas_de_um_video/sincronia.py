@@ -3,7 +3,7 @@ import re
 from scripts.video.montar.base import FF, rodar
 
 SILENCIO_DB = -35
-SILENCIO_MINIMO_S = 0.6
+SILENCIO_MINIMO_S = 0.35
 FALA_NO_SILENCIO_MAXIMA = 0.12
 
 
