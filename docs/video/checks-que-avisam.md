@@ -21,6 +21,10 @@ O `montar` procura na legenda uma lista curta de tropeços conhecidos (`scripts/
 
 `montar tudo --rascunho` roda no fim `conferir` só com os grupos `som` e `piscada`, mostra o resultado e o guarda em `trabalho/<nome do rascunho>/conferir.json`, de onde o `revisar` o leva para a página. Ela só avisa: erro ou demora de mais de 10 minutos não muda o resultado do `montar`, e o rascunho continua sem aprovação. `--sem-depois-conferir` desliga.
 
+## Pausa na emenda das partes
+
+O `juntar` mede a pausa na fala em cada emenda e avisa abaixo de 0,5 s. Só existe uma emenda medida até hoje, então a taxa de alarme falso não é conhecida.
+
 ## Nome na tela
 
 O `preparar` lê o texto da tela de cada gravação que acabou de transcrever, uma vez, e guarda em `trabalho/fontes/<gravação>/texto-na-tela.json`, com permissão 600, porque ali fica todo o texto da tela. Gravação trocada, cortada ou estragada não vale como lida. Antes do render final, o `montar` avisa quando um trecho usado, com 1 segundo de sobra de cada lado, mostra um nome da lista sem cobertura, e diz quais gravações ainda não foram lidas.

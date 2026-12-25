@@ -4,10 +4,11 @@ import os
 import re
 import sys
 
+from scripts import pessoal
 from scripts.video import comentarios_lavish, regras
 
 USO = "python -m scripts.video.comentarios"
-CANDIDATAS = os.path.join(regras.RAIZ, "docs", "video", "candidatas")
+CANDIDATAS = "videos/comentarios"
 POR_ARQUIVO = 8
 ESTADOS = ("candidata", "promovida", "decisao-de-conteudo")
 FONTE = ("sessao", "uid", "hora")
@@ -112,11 +113,17 @@ def ids_das_regras():
     return {r["id"] for r in registro["regras"]}
 
 
+def pasta_das_candidatas():
+    if not pessoal.pasta().is_dir():
+        raise pessoal.Falta(f"falta a pasta pessoal {pessoal.pasta()}: os comentários do dono moram lá, fora deste repo")
+    return str(pessoal.pasta() / CANDIDATAS)
+
+
 def construir_parser():
     parser = argparse.ArgumentParser(prog=USO, description="Comentário do dono numa página de roteiro vira regra candidata (docs/video/travas/antes-tldraw-e-laco.md)")
     parser.add_argument("sessao", nargs="?", help="log da sessão do Lavish (~/.lavish-axi/ponte-<página>.log)")
     parser.add_argument("--etapa", default="roteiro", help="etapa da candidata (padrão: roteiro)")
-    parser.add_argument("--saida", default=CANDIDATAS, help=f"pasta das candidatas, um arquivo por sessão e por {POR_ARQUIVO} comentários (padrão: docs/video/candidatas)")
+    parser.add_argument("--saida", help=f"pasta das candidatas, um arquivo por sessão e por {POR_ARQUIVO} comentários (padrão: {CANDIDATAS} na pasta pessoal)")
     parser.add_argument("--conferir", action="store_true", help="não grava: reprova se algum comentário da sessão está sem candidata com fonte")
     parser.add_argument("--validar", action="store_true", help="confere o registro inteiro (fonte, etapa, estado, regra promovida)")
     return parser
@@ -152,6 +159,11 @@ def comando_sessao(args):
 
 def main(argv):
     args = construir_parser().parse_args(argv)
+    try:
+        args.saida = args.saida or pasta_das_candidatas()
+    except pessoal.Falta as erro:
+        sys.stderr.write(f"comentarios: {erro}\n")
+        return 2
     if args.validar:
         return comando_validar(args.saida)
     if not args.sessao or not os.path.isfile(args.sessao):

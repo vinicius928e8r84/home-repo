@@ -101,6 +101,9 @@ class PesadoTest(unittest.TestCase):
         crew_pesado.rodar(["true", "--token=TESTE"], "normal", 2, 5)
         self.assertNotIn("TESTE", json.dumps(self.log()))
 
+    def test_o_comando_recebe_o_pedido_e_a_espera(self):
+        self.assertEqual(crew_pesado.rodar(["sh", "-c", 'test -n "$CREW_PESADO_ID" && test "$CREW_PESADO_ESPERA_S" -ge 0'], "normal", 2, 5), 0)
+
     def test_a_vaga_segue_o_comando_e_nao_o_pesado(self):
         os.makedirs(os.path.join(self.pasta.name, "_pesado"))
         filho = subprocess.Popen(self.dormir(5))

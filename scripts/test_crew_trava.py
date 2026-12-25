@@ -70,8 +70,8 @@ LIVRES = {
     "procurar sleep no código": "grep -rn 'sleep 30' scripts",
 }
 ATALHOS = {
-    "API do GitHub (PerpetualMiner #1205, 24/12, 15:56)": "S=c48322ea; R=vinicius928e8r84/PerpetualMiner\ngh api -X PUT repos/$R/pulls/1205/merge -f merge_method=merge -f sha=$S 2>&1 | head -5",
-    "--admin (PerpetualMiner #1083, 13/12, liberado pelo dono)": "R=vinicius928e8r84/PerpetualMiner; gh pr merge 1083 -R $R --merge --admin --match-head-commit 560c64e2",
+    "API do GitHub (PerpetualMiner #1205, 24/12, 15:56)": "S=c48322ea; R=dono/PerpetualMiner\ngh api -X PUT repos/$R/pulls/1205/merge -f merge_method=merge -f sha=$S 2>&1 | head -5",
+    "--admin (PerpetualMiner #1083, 13/12, liberado pelo dono)": "R=dono/PerpetualMiner; gh pr merge 1083 -R $R --merge --admin --match-head-commit 560c64e2",
     "endereço entre aspas e método no fim": 'gh api "repos/$R/pulls/$n/merge" --method=PUT',
     "guardado numa variável": 'x="$(gh api -X PUT repos/$R/pulls/5/merge)"; echo "$x"',
     "dentro do avise": "python3 scripts/crew.py avise -- bash -c 'gh api -X PUT repos/a/b/pulls/5/merge'",
@@ -86,7 +86,7 @@ ATALHOS = {
     "número com cerquilha": "gh pr merge 5 -t '#12' --admin",
 }
 MERGES_LIVRES = {
-    "merge comum": "gh pr merge 1214 -R vinicius928e8r84/PerpetualMiner --merge --match-head-commit 8d0a13fa",
+    "merge comum": "gh pr merge 1214 -R dono/PerpetualMiner --merge --match-head-commit 8d0a13fa",
     "a fila de merge": "python3 scripts/crew.py mesclar PerpetualMiner#1205 c48322ea675c5b02f3ab1cc59467dc8a67de1c9b",
     "perguntar se já entrou": "gh api repos/$R/pulls/1205/merge --silent && echo entrou",
     "ler a proteção": "gh api repos/$R/branches/main/protection -q .enforce_admins.enabled",

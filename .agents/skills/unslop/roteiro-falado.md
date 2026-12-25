@@ -2,7 +2,7 @@
 
 Limites do `unslop` quando o texto é o que o dono vai dizer na câmera. Em conflito, vale nesta ordem: o que ele escolheu ou aprovou, a voz e as notas dele, este arquivo, as regras do `SKILL.md`.
 
-A voz dele está em `conteudo/voz-vinicius.md` (local, fora de commit, PR e página) e em `docs/video/fala.md`. As notas, os trechos escolhidos (`escolhidos.json`) e a transcrição do que ele já gravou (`falado-*.txt`) ficam na pasta da parte, em `video-dados`. Leia a transcrição antes de cortar uma imagem ou um jeito de falar.
+A voz dele está em `~/pessoal/voz/perfil.md` (`python scripts/pessoal.py voz/perfil.md`; fora de commit, PR e página) e em `docs/video/fala.md`. As notas, os trechos escolhidos (`escolhidos.json`) e a transcrição do que ele já gravou (`falado-*.txt`) ficam na pasta da parte, em `video-dados`. Leia a transcrição antes de cortar uma imagem ou um jeito de falar.
 
 ## Pode
 

@@ -15,7 +15,7 @@ Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, per
 ```json
 {
   "edicao_aprovada": {
-    "arquivo": "/home/factory/gravacoes/parte-1-ref/corte-3.mp4",
+    "arquivo": "~/gravacoes/parte-1-ref/corte-3.mp4",
     "sha256": "cf22a163a323cdb4f69663c17fb6ce5e5fdf0262679cd28e18c8a29f69373f67",
     "falas": "falas-aprovadas.json",
     "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "quando": "2026-12-16"}
@@ -85,6 +85,6 @@ O item que está em `remocoes` não reprova. A `animacao-aprovada` é **experime
 
 ## A parte 1
 
-A semente da parte 1, tirada do corte 3, da v2 e do comentário de 16/12, está em `/home/factory/video-dados/retro-respostas/aprovado-parte-1.json`: 9 falas soltas, 8 animações (5 do corte 3, 3 da v2) e 3 visuais. Ela vai para `roteiro/aprovado.json` quando a pasta da parte existir em `video-dados`.
+A semente da parte 1, tirada do corte 3, da v2 e do comentário de 16/12, está em `~/video-dados/retro-respostas/aprovado-parte-1.json`: 9 falas soltas, 8 animações (5 do corte 3, 3 da v2) e 3 visuais. Ela vai para `roteiro/aprovado.json` quando a pasta da parte existir em `video-dados`.
 
 O dono disse que as animações do corte 3 são "quase todas muito boas" e citou cinco por nome. As outras 12 estão na semente em `a_decidir_pelo_dono`, fora das listas: entram em `animacoes` as que ele marcar.

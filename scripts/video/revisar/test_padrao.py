@@ -114,7 +114,7 @@ class VersaoAnterior(Base):
         self.assertNotIn("revisar", amostra.getvalue())
 
 
-OUTRA_MAQUINA = "/home/factory/worktrees/home-repo-rev285/.lavish/revisar-parte-1-v4/index.html"
+OUTRA_MAQUINA = "/home/x/worktrees/home-repo-rev285/.lavish/revisar-parte-1-v4/index.html"
 DE_TESTE = TEXTO.replace("nice cut", "R285B nota 1")
 CORPO = """# Owner feedback on parte-1 v4 (18/12), file parte-1-v4.mp4
 Owner's notes sent through the review page (python -m scripts.video revisar), saved as sent.
