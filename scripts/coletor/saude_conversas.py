@@ -132,8 +132,13 @@ def _diaria(sinais, rodada, arquivo, nomeada):
     elif not rodada.servico.rodando:
         _exportacao(sinais, rodada, arquivo)
     if resultado is None:
-        return False, "ainda não rodou"
-    return resultado.startswith("ok"), quando(mudou_em(ultimo), rodada.agora)
+        return "ainda não rodou"
+    return quando(mudou_em(ultimo), rodada.agora)
+
+
+def _em_dia(rodada, arquivo):
+    chegou = mudou_em(rodada.lugares.persona / f"entrada/whatsapp/{arquivo}.zip")
+    return chegou is not None and rodada.agora - chegou <= LIMITE_SEM_RODAR
 
 
 def _guardadas(persona):
@@ -159,12 +164,10 @@ def montar(rodada, antes, leitura_falhou):
         sinais, diaria = Sinais(), arquivo in diarias
         ultima_rodada = "não roda"
         if diaria:
-            exportada, ultima_rodada = _diaria(
-                sinais, rodada, arquivo, nomes.get(arquivo)
-            )
+            ultima_rodada = _diaria(sinais, rodada, arquivo, nomes.get(arquivo))
             if leitura_falhou:
                 sinais.vermelho("O coletor não conseguiu ler o que foi exportado.")
-            if exportada:
+            if _em_dia(rodada, arquivo):
                 _silencio(sinais, desta, agora)
         elif arquivo in fila:
             sinais.amarelo(
