@@ -86,8 +86,9 @@ jobs:
         run: |
           git add -A
           git diff --cached --binary "$(cat "$RUNNER_TEMP/base")" > "$RUNNER_TEMP/agente.patch"
+          git diff --cached --raw -z --no-renames "$(cat "$RUNNER_TEMP/base")" > "$RUNNER_TEMP/agente.raw"
       - name: Conferir que as travas ficaram como estavam
-        run: python3 -I fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/agente.patch"
+        run: python3 -I fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/agente.raw"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: agente-patch
@@ -122,8 +123,6 @@ jobs:
         with:
           name: agente-patch
           path: ${{ runner.temp }}/patch
-      - name: Conferir de novo, já fora da caixa do agente
-        run: python3 -I fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/patch/agente.patch"
       - name: Abrir
         working-directory: projeto
         env:
@@ -136,6 +135,8 @@ jobs:
         run: |
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/patch/agente.patch"
+          git diff --cached --raw -z --no-renames HEAD > "$RUNNER_TEMP/real.raw"
+          python3 -I ../fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/real.raw"
           ramo="agente/issue-$NUMERO-$GITHUB_RUN_ID"
           git switch -q -c "$ramo"
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Issue #$NUMERO: feito pelo agente"

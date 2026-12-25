@@ -1,32 +1,30 @@
 import argparse
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
 
 PERMISSOES = {"admin", "maintain", "write"}
-PROTEGIDOS = (".github/", "scripts/freios/", "scripts/fabrica/", ".githooks/", ".agents/skills/", ".git/", "AGENTS.md", "CLAUDE.md", "repos.json")
-CABECALHO = re.compile(r"^diff --git (.+)$", re.M)
-CAMINHO = re.compile(r"^a/(.+) b/(.+)$")
-SIMBOLICO = re.compile(r"^(?:new file mode|old mode|new mode|deleted file mode) 120000$", re.M)
+PROTEGIDOS = (".github/", "scripts/freios/", "scripts/fabrica/", "scripts/crew", ".githooks/", ".agents/skills/", ".git/", ".pi/",
+              ".claude/", ".gitmodules", ".gitattributes", "model_routing.json", "repos.json")
+NOMES = ("agents.md", "claude.md")
+MODOS_DE_LIGACAO = ("120000", "160000")
 
 
 def decidir(evento, rotulo, rotulo_agente, permissao):
     return "implementar" if (evento, rotulo) == ("issues", rotulo_agente) and permissao in PERMISSOES else ""
 
 
-def caminhos(patch):
-    achados = []
-    for texto in CABECALHO.findall(patch):
-        par = CAMINHO.match(texto)
-        achados += par.groups() if par else [texto]
-    return achados
-
-
-def proibidos(patch):
-    ruins = [c for c in caminhos(patch) if c.startswith(('"', "/")) or ".." in c.split("/") or c.lower().startswith(tuple(p.lower() for p in PROTEGIDOS))]
-    return ruins + (["(link simbólico)"] if SIMBOLICO.search(patch) else [])
+def proibidos(bruto):
+    campos = bruto.split("\0")
+    ruins = []
+    for cabecalho, caminho in zip(campos[::2], campos[1::2], strict=False):
+        antes, depois = cabecalho.lstrip(":").split(" ")[:2]
+        minusculo = caminho.lower()
+        if (MODOS_DE_LIGACAO[0] in (antes, depois) or MODOS_DE_LIGACAO[1] in (antes, depois) or ".." in caminho.split("/")
+                or minusculo.startswith(tuple(p.lower() for p in PROTEGIDOS)) or minusculo.rsplit("/", 1)[-1] in NOMES):
+            ruins.append(caminho)
+    return ruins
 
 
 def permissao_de(repo, usuario):
@@ -45,11 +43,11 @@ def liberar(ambiente):
 
 
 def conferir(caminho):
-    patch = Path(caminho).read_text(encoding="utf-8", errors="replace")
-    if not patch.strip():
+    bruto = Path(caminho).read_bytes().decode("utf-8", errors="replace")
+    if not bruto.strip("\0"):
         print("✗ o agente não mudou nada")
         return 1
-    ruins = proibidos(patch)
+    ruins = proibidos(bruto)
     if ruins:
         print("✗ a mudança do agente toca o que ele não pode alterar: " + ", ".join(ruins))
     return 1 if ruins else 0
@@ -59,11 +57,11 @@ def main(argv=None):
     analisador = argparse.ArgumentParser(prog="python -m scripts.fabrica.agente")
     comandos = analisador.add_subparsers(dest="comando", required=True)
     comandos.add_parser("liberar")
-    comandos.add_parser("conferir").add_argument("patch")
+    comandos.add_parser("conferir").add_argument("bruto")
     args = analisador.parse_args(argv)
     if args.comando == "liberar":
         return liberar(os.environ)
-    return conferir(args.patch)
+    return conferir(args.bruto)
 
 
 if __name__ == "__main__":
