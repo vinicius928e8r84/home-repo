@@ -359,6 +359,13 @@ class SilencioQueEscondiaFalha(Copia):
         self.cai(self.CHAVE, "vermelho", "não conseguiu ler")
         self.assertEqual(self.ver("ia")["cor"], "verde")
 
+    def test_whatsapp_que_falhou_em_parte_tambem_marca_as_diarias(self):
+        self.rodada(self.linhas(), saida=1)
+        ultimo = self.lugares.rotina / "ultimo.txt"
+        texto = ultimo.read_text(encoding="utf-8")
+        self.gravar("rotina/ultimo.txt", "whatsapp: falhou (OSError)\n" + texto)
+        self.cai(self.CHAVE, "vermelho", "não conseguiu ler")
+
     def test_whatsapp_falhou_sem_nenhuma_diaria(self):
         self.gravar("web/diario.txt", "")
         self.rodada(self.linhas(whatsapp="falhou (OSError)"), saida=1)
