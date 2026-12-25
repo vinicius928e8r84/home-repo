@@ -77,8 +77,8 @@ jobs:
         run: python -m unittest discover
       - name: Testes do X no navegador, sem nenhum pulado
         if: ${{ !cancelled() }}
+        shell: bash
         run: |
-          set -o pipefail
           python -m pip install --disable-pip-version-check "$(grep '^playwright==' scripts/video/requirements.txt)"
           python -m playwright install --with-deps chromium
           python -m unittest discover -v -s scripts/posts_x -t . -p 'test_*.py' 2>&1 | tee "$RUNNER_TEMP/posts_x.txt"
