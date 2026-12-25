@@ -7,7 +7,7 @@ from scripts.video.montar.base import caminho_de, norm
 
 
 def _json_da_cena(mapas, cena):
-    for f in sorted(mapas.glob("*.json")):
+    for f in [*sorted(mapas.glob("*.json")), *sorted(mapas.glob("so-texto/*.json"))]:
         if int(cena) in [int(c) for c in json.loads(f.read_text(encoding="utf-8")).get("cenas", [])]:
             return f
     return None

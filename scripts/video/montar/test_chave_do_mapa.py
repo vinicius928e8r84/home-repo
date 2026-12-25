@@ -96,7 +96,9 @@ class CenaSemFonte(unittest.TestCase):
 
     def test_mapa_desenhado_fora_da_ferramenta_vale_com_uma_fonte_so_de_textos(self):
         fonte = {"cenas": [11], "passos": [{"pecas": [{"tipo": "texto", "texto": "Bad bread"}]}]}
-        (chave_do_mapa.mapas_da_serie() / "parte-2-cena-11.json").write_text(json.dumps(fonte), encoding="utf-8")
+        so_texto = chave_do_mapa.mapas_da_serie() / "so-texto"
+        so_texto.mkdir()
+        (so_texto / "parte-2-cena-11.json").write_text(json.dumps(fonte), encoding="utf-8")
         self.P.cenas = {11: {"mapa": {"arquivo": "x/cena-11.mp4"}}}
         self.assertEqual(chave_do_mapa.falta_de_fonte(self.P), "")
         self.assertEqual(chave_do_mapa.rotulos(self.P, 11), {"bad", "bread"})
