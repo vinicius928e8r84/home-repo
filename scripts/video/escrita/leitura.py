@@ -155,13 +155,22 @@ def _pontos_crus(dados):
     return {f"c{cena['cena']}-p{n}": p for cena in dados for n, p in enumerate(cena["pontos"], 1)}
 
 
+def _declaradas(ponto):
+    campo = ponto.get("escrita_ok", [])
+    return campo if isinstance(campo, list) else [campo]
+
+
+def _do_ponto(onde, declarada):
+    achado = EXCECAO_DO_PONTO.match(declarada) if isinstance(declarada, str) else None
+    return _excecao(onde, achado) if achado else Excecao(onde, json.dumps(declarada, ensure_ascii=False), "")
+
+
 def do_roteiro(dados):
     crus = _pontos_crus(dados)
     frases = []
     for cena in roteiro_cenas.das_cenas(dados):
         for ponto in cena.pontos:
-            declaradas = (EXCECAO_DO_PONTO.match(e) for e in crus.get(ponto.onde, {}).get("escrita_ok", ()))
-            suas = tuple(_excecao(ponto.onde, d) for d in declaradas if d)
+            suas = tuple(_do_ponto(ponto.onde, d) for d in _declaradas(crus.get(ponto.onde, {})))
             frases += [Frase(ponto.onde, _limpo(texto), suas) for texto in ponto.frases]
     return frases
 

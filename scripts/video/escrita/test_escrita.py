@@ -262,7 +262,7 @@ class Comando(unittest.TestCase):
     def test_o_voz_le_a_escrita_antes_de_congelar(self):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = Path(pasta, "mapa_fala.json")
-            arquivo.write_text(json.dumps(self.mapa([])), encoding="utf-8")
+            arquivo.write_text("[]", encoding="utf-8")
             with mock.patch.object(voz, "conferir"), mock.patch.object(voz_congelar, "aprovar") as aprovar, mock.patch.object(leitura, "do_roteiro", side_effect=TypeError), self.assertRaises(TypeError):
                 rodar(["voz", str(arquivo), "--aprovar"])
         aprovar.assert_not_called()

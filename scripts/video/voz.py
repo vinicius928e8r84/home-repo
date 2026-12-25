@@ -258,8 +258,8 @@ def relatorio(resultado):
     return linhas
 
 
-def dizer(linhas, dados):
-    print("\n".join([*linhas, *conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados), regras=tabela.do_tipo("roteiro")))]))
+def da_escrita(dados):
+    return conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados), regras=tabela.do_tipo("roteiro")))
 
 
 def main(argv=None):
@@ -279,15 +279,16 @@ def main(argv=None):
     dados = _ler(argumentos.mapa)
     if roteiro_cenas.e_roteiro(dados):
         resultado = conferir_roteiro(dados, argumentos.meta)
-        dizer(relatorio(resultado), dados)
+        print("\n".join([*relatorio(resultado), *da_escrita(dados)]))
         return 1 if resultado.achados else 0
     resultado = conferir(dados, conhecidas, prosodia, argumentos.meta, completa=argumentos.prosodia_completa)
+    escrita = da_escrita(dados)
     if argumentos.aprovar:
         aprovado, linhas = voz_congelar.aprovar(caminho, prosodia, resultado.achados)
-        dizer([*relatorio(resultado), *linhas], dados)
+        print("\n".join([*relatorio(resultado), *linhas, *escrita]))
         return 0 if aprovado else 1
     resultado.achados.extend(voz_congelar.conferir(caminho, prosodia))
-    dizer(relatorio(resultado), dados)
+    print("\n".join([*relatorio(resultado), *escrita]))
     return 1 if resultado.achados else 0
 
 
