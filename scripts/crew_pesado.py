@@ -6,6 +6,12 @@ import sys
 import time
 import uuid
 
+try:
+    from scripts import crew_pesado_vez as vez
+except ImportError:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import crew_pesado_vez as vez
+
 Fail = None
 crew = None
 
@@ -71,11 +77,12 @@ def gravar(ficha):
 def minha_vez(ficha, maximo, minimo_gib):
     with crew.module("crew_fila").trancar(os.path.join(pasta(), "vez.json"), PASSO, "a vez das rodadas pesadas"):
         todas = fichas()
-        rodando = [x for x in todas if x["estado"] == "roda"]
+        rodando = len([x for x in todas if x["estado"] == "roda"])
         esperando = sorted((x for x in todas if x["estado"] == "espera"), key=ordem)
-        na_frente = bool(esperando) and esperando[0]["id"] != ficha["id"]
-        if na_frente or len(rodando) >= maximo or memoria_livre_gib() < minimo_gib:
+        frente = vez.na_frente(ficha, esperando)
+        if any(vez.segura(x, ficha, rodando, maximo) for x in frente) or rodando >= maximo or memoria_livre_gib() < minimo_gib:
             return False
+        vez.ultrapassar(frente, gravar)
         ficha["estado"] = "roda"
         gravar(ficha)
         return True
@@ -96,7 +103,7 @@ def registrar_rodada(ficha, espera, duracao, rc):
 
 def rodar(comando, prioridade, maximo, minimo_gib):
     dono = prioridade == "dono"
-    ficha = dict(id=uuid.uuid4().hex, pid=os.getpid(), em=time.time(), estado="espera", prioridade=prioridade, comando=os.path.basename(comando[0]), worker=os.environ.get("CREW_AGENT_NAME") or "chief")
+    ficha = dict(id=uuid.uuid4().hex, pid=os.getpid(), em=time.time(), estado="espera", prioridade=prioridade, limite=maximo, comando=os.path.basename(comando[0]), worker=os.environ.get("CREW_AGENT_NAME") or "chief")
     os.makedirs(pasta(), exist_ok=True)
     gravar(ficha)
     try:
