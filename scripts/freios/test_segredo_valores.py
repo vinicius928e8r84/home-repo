@@ -128,6 +128,9 @@ class TesteDasJanelas(Base):
     def test_linha_comprida_sem_segredo_passa(self):
         self.acha(None, "-" * 5000, "texto comum " * 900)
 
+    def test_segredo_no_comeco_da_linha_comprida_e_achado(self):
+        self.acha("chave de acesso da AWS", CHAVE_AWS + "-" * 3000)
+
     def test_segredo_no_corte_da_janela_e_achado(self):
         for inicio in range(1780, 2021, 20):
             self.acha("chave de acesso da AWS", "-" * inicio + CHAVE_AWS + "-" * 3000)
