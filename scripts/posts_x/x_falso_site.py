@@ -28,16 +28,19 @@ document.querySelector('[data-testid="reply"]')?.addEventListener('click', () =>
   if (respostaA) janela.insertAdjacentHTML('afterbegin', '<article><a href="/__CONTA__/status/' + respostaA + '">post</a></article>')
   janela.hidden = false
 })
+const anexar = () => document.querySelector('[data-testid="attachments"]').append(document.createElement('img'))
+if (falha === 'anexo_sobrando') anexar()
+if (falha === 'captcha_tarde') campo.addEventListener('input', () => document.body.insertAdjacentHTML('beforeend', '<iframe src="/captcha"></iframe>'), {once: true})
 if (falha === 'texto') campo.addEventListener('input', () => campo.append(' .'), {once: true})
 document.querySelector('input[type=file]').addEventListener('change', () => {
   if (falha === 'imagem') { botao.disabled = true; return }
-  document.querySelector('[data-testid="attachments"]').append(document.createElement('img'))
+  anexar()
 })
 botao.addEventListener('click', async () => {
   botao.disabled = true
   const campos = [...document.querySelectorAll('#escrever [contenteditable]')]
   const texto = campos.flatMap(um => [...um.childNodes]).map(no => no.textContent).join(colado ? ' ' : '\\n')
-  const anexos = document.querySelectorAll('[data-testid="attachments"] img').length
+  const anexos = await Promise.all([...document.querySelector('input[type=file]').files].map(arquivo => arquivo.text()))
   const resposta = await (await fetch('/enviar', {method: 'POST', body: JSON.stringify({texto, anexos, respostaA})})).json()
   if (falha === 'sem_confirmacao') return
   const aviso = document.createElement('div')
