@@ -74,6 +74,13 @@ class Renovacao(unittest.TestCase):
         self.falhar()
         self.assertEqual(len(self.avisos), 2)
 
+    def test_aviso_quebrado_nao_esconde_o_erro_do_login(self):
+        def quebrar(_):
+            raise OSError("sem crew")
+
+        with self.assertRaises(x_conta.PrecisaEntrar):
+            conta.entrar(self.arquivo, self.recusar, quebrar)
+
     def test_sem_conta_conectada_nao_avisa(self):
         self.arquivo.unlink()
         with self.assertRaises(FileNotFoundError):

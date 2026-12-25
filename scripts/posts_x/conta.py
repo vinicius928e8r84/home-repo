@@ -1,3 +1,4 @@
+import contextlib
 import fcntl
 from functools import partial
 from pathlib import Path
@@ -34,7 +35,8 @@ def entrar(arquivo=ARQUIVO, chamar=x_conta.http, avisar=None):
         except FileNotFoundError:
             raise
         except Exception as erro:
-            _avisar_falha(arquivo, erro, avisar)
+            with contextlib.suppress(Exception):
+                _avisar_falha(arquivo, erro, avisar)
             raise
         arquivo.with_name(arquivo.name + ".falhou").unlink(missing_ok=True)
         return aberta
