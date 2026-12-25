@@ -122,9 +122,16 @@ class Propostas(unittest.TestCase):
     def test_assunto_igual_nao_repete(self):
         self.propor([proposta(), proposta(assunto=" Teste antes do CODIGO")])
         self.assertEqual(len(ideias.ler(self.pasta)), 1)
-        ideias.mudar_estado(self.pasta, f"{DIA}-geral-1", "descartada")
+        guardada = ideias.mudar_estado(self.pasta, f"{DIA}-geral-1", "descartada")
+        guarda.trocar(self.pasta / "ideias.jsonl", json.dumps(guardada | {"id": "2026-01-01-geral-1"}) + "\n")
         self.assertEqual(dict(self.propor([proposta(assunto="TESTE antes do código")])[1]), {"repetida": 1})
         self.assertIn('"ja_proposto": ["teste antes do código"]', self.pedidos[1])
+
+    def test_dia_que_ja_deu_ideias_nao_chama_o_modelo_de_novo(self):
+        self.propor([proposta()])
+        antes = ideias.ler(self.pasta)
+        self.assertEqual(self.propor([proposta(assunto="outra ideia")]), (0, {"já guardadas deste dia": 1}))
+        self.assertEqual((len(self.pedidos), ideias.ler(self.pasta)), (1, antes))
 
     def test_assunto_antigo_pode_voltar(self):
         velha = (datetime.now(UTC) - timedelta(days=31)).isoformat()
@@ -152,10 +159,10 @@ class Propostas(unittest.TestCase):
         self.assertEqual(self.pedidos, [])
 
     def test_resposta_torta_tem_uma_segunda_chance(self):
-        self.assertEqual(self.propor("não sei", [proposta()])[0], 1)
         for torta in ("não sei", '{"ideias": 3}', "[]", '{"ideias": ['):
             with self.subTest(torta=torta), self.assertRaisesRegex(ValueError, "formato pedido"):
                 self.propor(torta, torta)
+        self.assertEqual(self.propor("não sei", [proposta()])[0], 1)
 
     def test_resposta_com_texto_em_volta_serve(self):
         self.assertEqual(self.propor("```json\n" + json.dumps({"ideias": [proposta()]}) + "\n```")[0], 1)

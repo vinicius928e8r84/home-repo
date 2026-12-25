@@ -155,8 +155,12 @@ def propor(pasta, dia, perguntar=ao_modelo):
     lido = material(pasta, dia)
     if not lido["trechos"]:
         return 0, Counter()
+    guardadas = ideias.ler(pasta)
+    deste_dia = sum(ideia["id"].startswith(f"{dia}-geral-") for ideia in guardadas)
+    if deste_dia:
+        return 0, Counter({"já guardadas deste dia": deste_dia})
     agora = datetime.now(UTC)
-    recentes = [i["assunto"] for i in ideias.ler(pasta) if guarda.momento(i["criada_em"]) >= agora - MEMORIA]
+    recentes = [i["assunto"] for i in guardadas if guarda.momento(i["criada_em"]) >= agora - MEMORIA]
     arquivo = pasta / "terceiros.txt"
     trocar = filtro.trocador(arquivo.read_text(encoding="utf-8").split("\n") if arquivo.exists() else [])
     propostas = _responder(pedido(lido, recentes), perguntar)
