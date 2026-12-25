@@ -1,5 +1,6 @@
 import html
 import subprocess
+from urllib.parse import quote
 
 from scripts.posts_x import conectar, fila, gasto, marcar, publicar, revisar, site, texto
 
@@ -99,6 +100,9 @@ def tocar(pasta, pedido, caminhos=None):
     if caminho == "tirar":
         marcar.tirar(pasta, numero)
         return "Tirado da agenda.", f"x-posts: o dono TIROU DA AGENDA {numero}"
+    if caminho == "liberar":
+        marcar.soltar_a_mao(pasta, numero)
+        return "Liberado para a API e o robô.", f"x-posts: o dono disse que NÃO postou à mão {numero}"
     _pode(pasta, numero, caminho, pedido.get("selo"))
     quando = _quando(pasta, numero, pedido.get("hora"))
     versao = pedido.get("versao", "")
@@ -122,17 +126,28 @@ def _parte(parte, indice, total):
     return f'{titulo}<p class="t">{html.escape(texto.composto(parte["texto"]))}</p>{imagem or ""}'
 
 
-def _botoes(pasta, post, nonce, marcado):
+def _a_mao(numero, aberto, endereco):
+    if not endereco:
+        return ""
+    destino = html.escape(f"{endereco}?post={quote(numero)}")
+    if not aberto:
+        return f'<p><a href="{destino}">Postar à mão (você toca no X)</a></p>'
+    soltar = '<button name="caminho" value="liberar">Não postei, liberar</button>'
+    return f'<p>Você abriu o X para postar este à mão. <a href="{destino}">Já postei</a></p>{soltar}'
+
+
+def _botoes(pasta, post, tela, marcado):
     versao = post["versoes"][-1]
-    ocultos = {"id": post["id"], "versao": versao["n"], "selo": marcar.selo_da_tela(pasta, versao), "nonce": nonce}
+    ocultos = {"id": post["id"], "versao": versao["n"], "selo": marcar.selo_da_tela(pasta, versao), "nonce": tela["nonce"]}
     campos = "".join(f'<input type="hidden" name="{n}" value="{html.escape(str(v))}">' for n, v in ocultos.items())
+    aberto = marcar.abertos_a_mao(pasta).get(post["id"])
     botoes = "".join(
-        f'<button name="caminho" value="{nome}"{"" if pronto(nome) and not _parado(pasta, nome) else " disabled"}>{rotulo}</button>'
+        f'<button name="caminho" value="{nome}"{"" if not aberto and pronto(nome) and not _parado(pasta, nome) else " disabled"}>{rotulo}</button>'
         for nome, rotulo in ROTULOS.items()
     )
     tirar = '<button name="caminho" value="tirar">Tirar da agenda</button>' if marcado else ""
     hora = '<label>Hora de hoje (vazio = agora)<input type="time" name="hora"></label>'
-    return f'<form method="post" action="/postar">{campos}{hora}{botoes}{tirar}</form><p><small>{RISCO}</small></p>'
+    return f'<form method="post" action="/postar">{campos}{hora}{botoes}{tirar}{_a_mao(post["id"], aberto, tela["a_mao"])}</form><p><small>{RISCO}</small></p>'
 
 
 def _sem_toque(pasta, estado, numero):
@@ -151,22 +166,23 @@ def _situacao(post, ficha, falta_o_toque):
     return f"{partes} {links} {html.escape(ficha['aviso'])} {falta}"
 
 
-def _cartao(pasta, post, estado, nonce):
+def _cartao(pasta, post, estado, tela):
     ficha = marcar.agenda_de(estado, post["id"])
     versao = post["versoes"][-1]
     partes = marcar.partes_de(versao)
     corpo = "".join(_parte(parte, indice, len(partes)) for indice, parte in enumerate(partes, 1))
     marcado = bool(ficha) and ficha["estado"] == "marcado"
-    acao = "" if _ja_foi(post, ficha) else f"<p>{_custo(partes)}</p>{_botoes(pasta, post, nonce, marcado)}"
+    acao = "" if _ja_foi(post, ficha) else f"<p>{_custo(partes)}</p>{_botoes(pasta, post, tela, marcado)}"
     titulo = f"<h2>{html.escape(post['titulo'])} · versão {versao['n']}</h2>"
     situacao = _situacao(post, ficha, marcado and _sem_toque(pasta, estado, post["id"]))
     return f"<section id=\"post-{html.escape(post['id'])}\">{titulo}<p><b>{situacao}</b></p>{corpo}{acao}</section>"
 
 
-def pagina(pasta, nonce, recado=""):
+def pagina(pasta, nonce, recado="", a_mao=""):
     estado = fila.ler(pasta)
+    tela = {"nonce": nonce, "a_mao": a_mao}
     cartoes = [
-        _cartao(pasta, post, estado, nonce)
+        _cartao(pasta, post, estado, tela)
         for post in revisar.mostrar(pasta)["posts"]
         if post["estado"] in ("aprovado", "postado")
     ]

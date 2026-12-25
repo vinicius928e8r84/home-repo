@@ -58,17 +58,20 @@ const dizer = frase => { $('estado').textContent = frase }
 const toque = matchMedia('(pointer: coarse)').matches
 const colar = toque ? 'segure o dedo na caixa de texto, toque em Colar' : 'aperte Ctrl V para colar a imagem'
 const intencao = 'https://x.com/intent/tweet?'
+const qual = location.search
+let semTrava = false
 let post, passo, chave, semCopia = false, partes = []
 
 async function baixar(nome) {
-  const resposta = await fetch(nome + '?v=' + post.versao)
+  const endereco = nome + (qual ? qual + '&' : '?') + 'v=' + post.versao
+  const resposta = await fetch(endereco)
   if (!resposta.ok) throw new Error(nome)
-  return {nome: nome + '?v=' + post.versao, blob: await resposta.blob()}
+  return {nome: endereco, blob: await resposta.blob()}
 }
 
 async function carregar() {
-  const novo = await (await fetch('post.json', {cache: 'no-store'})).json()
-  if (novo.segurado) return segurar()
+  const novo = await (await fetch('post.json' + qual, {cache: 'no-store'})).json()
+  if (novo.segurado) return segurar(novo.revisao || 'hoje')
   if (document.querySelector('#segurado')) return location.reload()
   post = novo
   const dois = post.resposta
@@ -117,6 +120,11 @@ function desenhar() {
     $('titulo').textContent = 'Pronto, já está anotado como publicado'
     return mostrar(['fim'])
   }
+  if (post.impedido) {
+    $('titulo').textContent = 'Não poste este à mão agora'
+    $('fim').textContent = post.impedido
+    return mostrar(['fim'])
+  }
   if (passo.n > partes.length) return pronto()
   const n = passo.n, parte = partes[n - 1], abriu = passo['abriu' + n], ids = ['texto']
   $('titulo').textContent = partes.length < 2 ? 'O seu post' : n === 1 ? 'Passo 1 de 2: o post' : 'Passo 2 de 2: a resposta'
@@ -140,6 +148,10 @@ function desenhar() {
   if (n === 2 && passo.semLink) semLink(ids, parte, abriu)
   if (semCopia && parte.imagem) ids.push('salvar')
   mostrar(ids)
+  if (semTrava) {
+    $('aviso').textContent = semTrava
+    $('aviso').hidden = false
+  }
 }
 
 function avisarAntes(ids) {
@@ -177,12 +189,12 @@ function pronto() {
   mostrar(['fim', 'postei', 'voltar'])
 }
 
-function segurar() {
+function segurar(numero) {
   if ($('segurado')) return
   const titulo = document.createElement('h1'), ir = document.createElement('a')
   titulo.textContent = 'Ainda em revisão'
   titulo.id = 'segurado'
-  ir.href = 'revisar/#hoje'
+  ir.href = 'revisar/#' + numero
   ir.className = 'botao'
   ir.textContent = 'Abrir a revisão'
   for (const e of document.body.querySelectorAll(':scope > :not(script):not(#barra-do-dono)')) e.hidden = true
@@ -201,9 +213,18 @@ function naoCopiou() {
   if (!passo['abriu' + passo.n]) $('ir' + passo.n).textContent = 'Abrir o X sem copiar'
 }
 
+function travar() {
+  if (!post.revisao) return
+  const falta = motivo => { semTrava = motivo; desenhar() }
+  fetch('abri', {method: 'POST', keepalive: true, headers: {'X-Na-Mao': '1'}, body: JSON.stringify({post: post.revisao})})
+    .then(async r => falta(r.ok ? false : 'Não poste: ' + (await r.json()).erro))
+    .catch(() => falta('Não travei os outros caminhos: não toque em Postar pela API nem pelo robô neste post'))
+}
+
 function abrir(evento, n, depois) {
   const parte = partes[n - 1], destino = evento.currentTarget.getAttribute('href')
   if (!destino) return
+  travar()
   if (semCopia) return void (depois && setTimeout(() => mudar({['abriu' + n]: true}), 400))
   const copia = parte.imagem ? copiarImagem(parte.imagem.blob) : Promise.resolve()
   const feito = () => depois && mudar({['abriu' + n]: true})
@@ -241,7 +262,7 @@ $('postei').onclick = async () => {
   $('postei').disabled = true
   dizer('Anotando…')
   try {
-    const r = await fetch('ja-postei', {method: 'POST', headers: {'X-Na-Mao': '1'}, body: JSON.stringify({versao: post.versao})})
+    const r = await fetch('ja-postei', {method: 'POST', headers: {'X-Na-Mao': '1'}, body: JSON.stringify({versao: post.versao, post: new URLSearchParams(qual).get('post')})})
     const dados = await r.json()
     if (r.ok) return dizer(dados.avisado ? 'Anotado e avisado' : 'Anotado, mas o aviso ao chief falhou')
     dizer(dados.erro)

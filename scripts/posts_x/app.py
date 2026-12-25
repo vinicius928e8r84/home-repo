@@ -11,6 +11,7 @@ from scripts.coletor import x_entrada
 from scripts.posts_x import conectar, dono, fila, mao, marcar, revisar, toque
 
 PORTA = 4490
+MAO_NA_REDE = 8490
 NOME_DE_ARQUIVO = re.compile(r"[\w-]+(?:\.[\w-]+)+")
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 TIPOS |= {".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml"}
@@ -139,7 +140,7 @@ class Pedido(mao.Pedido):
         nonce = secrets.token_urlsafe(16)
         self.server.toques.append(nonce)
         recado, self.server.recado = self.server.recado, ""
-        return self._html(200, toque.pagina(self.server.pasta, nonce, recado), self.server.pasta)
+        return self._html(200, toque.pagina(self.server.pasta, nonce, recado, self.server.a_mao), self.server.pasta)
 
     def _toque(self):
         if self.server.real and not dono.e_o_dono(self):
@@ -239,6 +240,7 @@ def servidor(pasta, porta, telas, conexao):
     real = pasta.resolve() == fila.PASTA.resolve()
     novo.real, novo.toques, novo.recado, novo.vez = real, deque(maxlen=20), "", threading.Lock()
     novo.caminhos, novo.usados = None, deque(maxlen=20)
+    novo.a_mao = f"https://{urlsplit(conexao.volta).hostname}:{MAO_NA_REDE}/" if conexao else ""
     novo.avisar = mao.avisar if real else lambda aviso: mao.avisar(f"(app em CÓPIA, nada real) {aviso}")
     return novo
 

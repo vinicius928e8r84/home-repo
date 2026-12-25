@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import tempfile
 import threading
@@ -172,6 +173,61 @@ class Toque(ComToque):
         with self.assertRaises(revisar.Recusa):
             self.tocar()
         self.assertEqual(self.x.pedidos, [])
+
+
+class AMao(ComToque):
+    def setUp(self):
+        super().setUp()
+        self.avisos = []
+        self.servidor = mao.servidor(self.pasta, 0, lambda m: not self.avisos.append(m))
+        threading.Thread(target=self.servidor.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(self.servidor.server_close)
+        self.addCleanup(self.servidor.shutdown)
+
+    def pedir(self, caminho, corpo=None):
+        url = f"http://127.0.0.1:{self.servidor.server_port}{caminho}"
+        pedido = urllib.request.Request(url, data=corpo and json.dumps(corpo).encode(), headers={mao.CABECALHO: "1"})
+        try:
+            with urllib.request.urlopen(pedido, timeout=5) as resposta:
+                return resposta.status, json.loads(resposta.read())
+        except urllib.error.HTTPError as erro:
+            return erro.code, json.loads(erro.read())
+
+    def test_o_post_tem_endereco_proprio_e_nao_troca_o_que_esta_na_pagina(self):
+        dados = self.pedir("/post.json?post=a")[1]
+        self.assertEqual((dados["revisao"], dados["postado"], dados["impedido"]), ("a", False, ""))
+        self.assertFalse((self.pasta / mao.ARQUIVO).exists())
+
+    def test_abrir_o_x_a_mao_trava_a_api_e_o_robo_ate_ele_liberar(self):
+        self.assertEqual(self.pedir("/abri", {"post": "a"})[0], 200)
+        with self.assertRaises(revisar.Recusa):
+            self.tocar()
+        self.assertEqual(self.no_ar(), [])
+        self.tocar(caminho="liberar")
+        self.assertEqual(self.tocar(), "Saiu.")
+
+    def test_ja_postei_a_mao_impede_a_api(self):
+        dados = self.pedir("/post.json?post=a")[1]
+        self.assertEqual(self.pedir("/ja-postei", {"versao": dados["versao"], "post": "a"})[0], 200)
+        with self.assertRaises(revisar.Recusa):
+            self.tocar()
+        self.assertEqual(self.no_ar(), [])
+
+    def test_o_que_saiu_pela_api_nao_e_oferecido_a_mao(self):
+        self.tocar()
+        dados = self.pedir("/post.json?post=a")[1]
+        self.assertTrue(dados["postado"])
+        self.assertEqual(self.pedir("/abri", {"post": "a"})[0], 409)
+
+    def test_em_duvida_nao_e_oferecido_a_mao(self):
+        self.x.falhas["post"] = ["cai_depois"]
+        self.tocar()
+        self.assertIn("Não sei", self.pedir("/post.json?post=a")[1]["impedido"])
+        self.assertEqual(self.pedir("/abri", {"post": "a"})[0], 409)
+
+    def test_post_nao_aprovado_nao_aparece_a_mao(self):
+        self.mexer("mudando")
+        self.assertEqual(self.pedir("/post.json?post=a")[1], {"segurado": True, "revisao": "a"})
 
 
 class Tela(ComToque):

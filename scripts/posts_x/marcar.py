@@ -8,6 +8,7 @@ from scripts.posts_x import fila, publicar, revisar, texto
 SUGESTAO = "12:00"
 EM_ANDAMENTO = ("enviando", "duvida", "publicado")
 FOLGA_DO_TOQUE = timedelta(minutes=2)
+ABERTOS = "na-mao-abertos.json"
 
 
 def agora_no_fuso(pasta):
@@ -97,9 +98,16 @@ def _entrada(estado, pasta, post, pedido):
     return novo
 
 
+def abertos_a_mao(pasta):
+    arquivo = pasta / ABERTOS
+    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
+
+
 def marcar(pasta, pedido, quando, toque=None):
     numero = pedido.get("id")
     with guarda.tranca(pasta):
+        if numero in abertos_a_mao(pasta):
+            raise revisar.Recusa("você abriu o X para postar este à mão: diga no /postar se postou ou libere")
         dados = revisar.ler(pasta)
         post = revisar._achar(dados, numero)
         versao = revisar._conferir_base(post, pedido)
@@ -230,3 +238,32 @@ def agenda_de(estado, numero):
     campos = {"estado": situacao, "dia": f"{quando:%Y-%m-%d}", "hora": f"{quando:%H:%M}"}
     campos |= {"no_ar": len(post["enviados"]), "total": len(post["partes"]), "links": post.get("links", [])}
     return campos | {"aviso": aviso}
+
+
+def impedimento_a_mao(estado, numero):
+    ficha = agenda_de(estado, numero)
+    if not ficha:
+        return ""
+    if ficha["estado"] == "marcado":
+        return f"Está marcado para sair sozinho em {ficha['dia']} às {ficha['hora']}. Tire da agenda primeiro."
+    if ficha["estado"] in ("enviando", "duvida"):
+        return "Não sei se este post já saiu. Confira no X e não poste de novo."
+    if ficha["estado"] == "publicado":
+        return "Este post já saiu."
+    return "Este post saiu pela metade. Confira no X antes de fazer qualquer coisa." if ficha["no_ar"] else ""
+
+
+def abrir_a_mao(pasta, numero):
+    with guarda.tranca(pasta):
+        motivo = impedimento_a_mao(fila.ler(pasta), numero)
+        if motivo:
+            raise revisar.Recusa(motivo)
+        quando = agora_no_fuso(pasta).isoformat(timespec="seconds")
+        guarda.trocar(pasta / ABERTOS, json.dumps(abertos_a_mao(pasta) | {numero: quando}))
+
+
+def soltar_a_mao(pasta, numero):
+    with guarda.tranca(pasta):
+        abertos = abertos_a_mao(pasta)
+        abertos.pop(numero, None)
+        guarda.trocar(pasta / ABERTOS, json.dumps(abertos))
