@@ -1,9 +1,9 @@
 import contextlib
 import io
-import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.video import comentarios, comentarios_lavish
 from scripts.video.laco_dados import HORA, SESSAO, SESSAO_EM_TABELA, gravar_texto
@@ -169,16 +169,12 @@ class Mutantes(unittest.TestCase):
         self.assertEqual(comentarios.POR_ARQUIVO, 8)
 
 
-class Registro(unittest.TestCase):
-    def test_o_registro_do_repositorio_esta_valido_e_cada_arquivo_cabe_no_teto(self):
-        itens = comentarios.ler_registro(comentarios.CANDIDATAS)
-        self.assertTrue(itens)
-        self.assertEqual(comentarios.erros_do_registro(itens, comentarios.ids_das_regras()), [])
-        for nome in os.listdir(comentarios.CANDIDATAS):
-            self.assertLess(os.path.getsize(os.path.join(comentarios.CANDIDATAS, nome)), 20000, nome)
-            with open(os.path.join(comentarios.CANDIDATAS, nome), encoding="utf-8") as arquivo:
-                for item in json.load(arquivo)["candidatas"]:
-                    self.assertEqual(comentarios.arquivo_da_candidata(item), nome)
+class SemAPastaPessoal(unittest.TestCase):
+    def test_sem_saida_o_padrao_fica_fora_do_repo_e_erra_claro_se_faltar(self):
+        with tempfile.TemporaryDirectory() as raiz, mock.patch.dict(os.environ, {"HOME_PESSOAL": os.path.join(raiz, "nao-ha")}):
+            codigo, _, erro = rodar(["--validar"])
+            self.assertEqual(codigo, 2)
+            self.assertIn("nao-ha", erro)
 
 
 if __name__ == "__main__":
