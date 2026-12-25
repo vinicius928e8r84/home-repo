@@ -13,7 +13,7 @@ COPIAR = (
 )
 SELO_DE_COPIAR = "'sha256-" + base64.b64encode(sha256(COPIAR.encode()).digest()).decode() + "'"
 BOTAO = """<h1>Conectar o X para postar</h1>
-<p><b>O que é:</b> a página que dá ao robô o direito de publicar como @fromvinicius.</p>
+<p><b>O que é:</b> a página que dá ao app o direito de publicar como @fromvinicius.</p>
 <p><b>O que você decide:</b> se entra no X agora para dar essa permissão, e conectar não posta nada.</p>
 <p><b>Pode deixar comigo:</b> aqui eu espero o seu sim.</p>
 <p>{estado}</p>

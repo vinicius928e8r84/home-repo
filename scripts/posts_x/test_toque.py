@@ -24,6 +24,9 @@ class ComToque(Base):
             remendo = mock.patch.object(toque, nome, lambda *_: True)
             remendo.start()
             self.addCleanup(remendo.stop)
+        self.com_o_robo = mock.patch.object(toque, "NA_TELA", ("api", "site"))
+        self.com_o_robo.start()
+        self.addCleanup(mock.patch.stopall)
 
     def mexer(self, estado):
         dados = revisar.ler(self.pasta)
@@ -300,6 +303,15 @@ class Tela(ComToque):
         tela = self.abrir()
         ocultos = {nome: tela.split(f'name="{nome}" value="')[1].split('"')[0] for nome in ("id", "versao", "selo", "nonce")}
         return ocultos | {"caminho": "api", "hora": ""}
+
+    def test_sem_o_robo_a_tela_nao_o_mostra_nem_aceita_o_toque(self):
+        self.com_o_robo.stop()
+        tela = self.abrir()
+        self.assertNotIn("rob", tela.lower().split("</style>")[1])
+        self.assertIn("Postar pela API", tela)
+        with self.assertRaises(revisar.Recusa):
+            self.tocar(caminho="site")
+        self.assertEqual(self.no_ar(), [])
 
     def test_cada_post_tem_ancora_para_abrir_direto(self):
         ident = self.campos()["id"]

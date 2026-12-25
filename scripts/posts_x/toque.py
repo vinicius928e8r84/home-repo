@@ -6,6 +6,7 @@ from scripts.posts_x import conectar, fila, gasto, mao, marcar, publicar, revisa
 
 NOMES = {"api": "API", "site": "robô"}
 ROTULOS = {"api": "Postar pela API", "site": "Postar pelo robô"}
+NA_TELA = ("api",)
 FORA = ("publicado", "enviando", "duvida")
 TOPO = """<style>.t{{white-space:pre-wrap;border-left:3px solid #888;padding-left:12px}}img{{max-width:100%;border-radius:8px}}
 section{{border-top:1px solid #888;margin-top:24px}}.a{{font-size:19px;font-weight:600}}</style>
@@ -38,6 +39,8 @@ def _parado(pasta, nome):
 
 def _contas(pasta):
     api = "API conectada" if pronto("api") else "API: falta você <a href='/conectar'>entrar no X</a>"
+    if "site" not in NA_TELA:
+        return api
     robo = "robô com sessão guardada" if pronto("site") else "robô: falta você entrar na conta dele"
     if _parado(pasta, "site"):
         robo = f"robô PARADO: {html.escape(_parado(pasta, 'site'))}. Fica parado até a gente olhar"
@@ -63,7 +66,7 @@ def _quando(pasta, numero, hora):
 def _pode(pasta, numero, caminho, visto):
     if (pasta / "PARAR").exists():
         raise revisar.Recusa("está tudo parado")
-    if caminho not in NOMES or not pronto(caminho) or _parado(pasta, caminho):
+    if caminho not in NA_TELA or not pronto(caminho) or _parado(pasta, caminho):
         raise revisar.Recusa("esse caminho não está pronto")
     post = next((p for p in revisar.mostrar(pasta)["posts"] if p["id"] == numero), None)
     cru = next((p["estado"] for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
@@ -105,7 +108,7 @@ def tocar(pasta, pedido, caminhos=None):
         return "Tirado da agenda.", f"x-posts: o dono TIROU DA AGENDA {numero}"
     if caminho == "liberar":
         marcar.soltar_a_mao(pasta, numero)
-        return "Liberado para a API e o robô.", f"x-posts: o dono disse que NÃO postou à mão {numero}"
+        return "Liberado para a API.", f"x-posts: o dono disse que NÃO postou à mão {numero}"
     _pode(pasta, numero, caminho, pedido.get("selo"))
     quando = _quando(pasta, numero, pedido.get("hora"))
     versao = pedido.get("versao", "")
@@ -120,7 +123,8 @@ def tocar(pasta, pedido, caminhos=None):
 def _custo(partes):
     envio = sum(gasto.de_uma_parte(parte["texto"], bool(parte["imagem"])) for parte in partes)
     valor = f"US$ {envio:.2f}".replace(".", ",")
-    return f"Custo pela API: {valor} mais centavos da leitura que confere se já saiu. Pelo robô: só a leitura."
+    robo = " Pelo robô: só a leitura." if "site" in NA_TELA else ""
+    return f"Custo pela API: {valor} mais centavos da leitura que confere se já saiu.{robo}"
 
 
 def _parte(parte, indice, total):
@@ -145,11 +149,12 @@ def _botoes(pasta, post, tela, marcado):
     aberto = marcar.abertos_a_mao(pasta).get(post["id"])
     botoes = "".join(
         f'<button name="caminho" value="{nome}"{"" if not aberto and pronto(nome) and not _parado(pasta, nome) else " disabled"}>{rotulo if nome == "api" or pronto(nome) else "Robô: ainda não"}</button>'
-        for nome, rotulo in ROTULOS.items()
+        for nome, rotulo in ((nome, ROTULOS[nome]) for nome in NA_TELA)
     )
     tirar = '<button name="caminho" value="tirar">Tirar da agenda</button>' if marcado else ""
+    risco = f"<p><small>{RISCO}</small></p>" if "site" in NA_TELA else ""
     hora = '<label>Hora de hoje (vazio = agora)<input type="time" name="hora"></label>'
-    return f'<form method="post" action="/postar">{campos}{hora}{botoes}{tirar}{_a_mao(post["id"], aberto, tela["a_mao"])}</form><p><small>{RISCO}</small></p>'
+    return f'<form method="post" action="/postar">{campos}{hora}{botoes}{tirar}{_a_mao(post["id"], aberto, tela["a_mao"])}</form>{risco}'
 
 
 def _sem_toque(pasta, estado, numero):
