@@ -19,7 +19,7 @@ Um exemplo que o dono deu, para a direção e não para copiar:
 |---|---|
 | "And the crazy part here is that just one single feature needs sixteen files." | "You see these orange files? That's a report button. Sixteen files for a freaking report button." |
 
-`voz` roda em todo roteiro contra o perfil de voz (`conteudo/voz-vinicius.md`, que é local e fica fora de commit) e reprova forma sem contração, termo que o dono trocou por sinônimo, fala sem pausa acima do p90 dele e parte longe do perfil de voz (`scripts/video/voz-perfil.json`, medido das falas dele, sem teto rígido de palavras), construção de texto escrito e erro de gramática. As travas do roteiro estão em [`travas/roteiro.md`](travas/roteiro.md).
+`voz` roda em todo roteiro contra o perfil de voz (`~/pessoal/voz/perfil.md`, fora do Git) e reprova forma sem contração, termo que o dono trocou por sinônimo, fala sem pausa acima do p90 dele e parte longe do perfil de voz (`scripts/video/voz-perfil.json`, medido das falas dele, sem teto rígido de palavras), construção de texto escrito e erro de gramática. As travas do roteiro estão em [`travas/roteiro.md`](travas/roteiro.md).
 
 ## O mapa de prosódia
 
@@ -88,4 +88,4 @@ Cada tentativa do ensaio treina e registra um destes padrões:
 
 Toda tentativa vira uma linha do registro, com a fatia, o padrão treinado e a prosódia medida.
 
-O roteiro de cada parte tem um `parte-N-termos.json` (ou `termos.json`) com o glossário, e `python -m scripts.video roteiro` confere que cada termo é explicado antes de usado, que nenhuma explicação se repete e que a fala não cita partes: o vídeo é um só. O `spawn` do `crew.py` recusa o pedido de roteiro, mapa de fala ou treino que não cita `conteudo/voz-vinicius.md`.
+O roteiro de cada parte tem um `parte-N-termos.json` (ou `termos.json`) com o glossário, e `python -m scripts.video roteiro` confere que cada termo é explicado antes de usado, que nenhuma explicação se repete e que a fala não cita partes: o vídeo é um só. O `spawn` do `crew.py` recusa o pedido de roteiro, mapa de fala ou treino que não cita `voz/perfil.md`.

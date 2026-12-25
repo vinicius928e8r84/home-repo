@@ -4,7 +4,7 @@ Fonte única de como um vídeo do dono é feito. Quem trabalha numa etapa lê a 
 
 A ferramenta `scripts/video/` é o contrato descrito aqui: um comando passa a existir quando o ticket dele fecha, e até lá a etapa é feita à mão seguindo a mesma entrada, saída e critério de pronto.
 
-O dono aprovou este processo em 15/12/2026. As respostas dele, sem cortes, estão em `/home/factory/video-dados/retro-respostas/respostas-1512.txt`. Em 16/12 ele pediu travas em todas as etapas, com a prosódia como eixo, e o Gemini pela assinatura, sem API paga (`/home/factory/video-dados/retro-respostas/checagens-video-1612.md`).
+O dono aprovou este processo em 15/12/2026. As respostas dele, sem cortes, estão em `~/video-dados/retro-respostas/respostas-1512.txt`. Em 16/12 ele pediu travas em todas as etapas, com a prosódia como eixo, e o Gemini pela assinatura, sem API paga (`~/video-dados/retro-respostas/checagens-video-1612.md`).
 
 ## O que o processo persegue
 
@@ -53,7 +53,7 @@ O resto da cena o dono diz na hora. As perguntas e as falas soltas que ele diz f
 
 ### A voz e a prosódia
 
-Ler `conteudo/voz-vinicius.md` vem antes (`spawn` recusa sem). O texto soa como o dono contando a um amigo. `voz` roda em todo roteiro e reprova o que soa a apresentação: fala sem pausa acima do p90 dele, forma sem contração, construção de texto escrito, erro de gramática.
+Ler `~/pessoal/voz/perfil.md` vem antes (`spawn` recusa sem). O texto soa como o dono contando a um amigo. `voz` roda em todo roteiro e reprova o que soa a apresentação: fala sem pausa acima do p90 dele, forma sem contração, construção de texto escrito, erro de gramática.
 
 Cada frase escrita tem um **mapa de prosódia**: a palavra forte, os blocos, a entonação, a emoção, as ligações e os termos difíceis, cada um com saída segura. Uma IA propõe o mapa, uma vez por roteiro, pela assinatura; `voz` confere por código que ele está completo; o dono aprova, e o mapa fica **congelado** em `roteiro/prosodia.json`. Daí em diante, toda trava de prosódia compara a fala gravada com esse arquivo, por script. O tom de conversa e o mapa de prosódia estão descritos em [`fala.md`](fala.md).
 
@@ -118,11 +118,11 @@ As 3 regras do dono, que `checar` confere:
 
 `candidatas` acha todas as tentativas de cada cena (ou de cada frase, quando a cena foi gravada em pedaços) e de cada fala de `soltas`, `medir` mede cada uma e `folhas` monta uma folha por cena ou frase, com os quadros e as medidas lado a lado.
 
-**Quem garimpa.** O garimpo segue [`.agents/skills/garimpo/SKILL.md`](../../.agents/skills/garimpo/SKILL.md): o modelo ouve todas as tentativas e escolhe, para cada frase do kit, o melhor pedaço e uma reserva, de qualquer tentativa, com as junções que a skill pede; depois audita os checks no registro [`garimpo-checks.md`](garimpo-checks.md). O modelo é parâmetro: hoje o Gemini 4 Neon, pela assinatura do dono, com o Astra de segunda opinião. O dono escolheu o Neon na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7, e a do Astra pelas folhas, sem som, em 2 (`/home/factory/video-dados/gemini-teste/votos-dono-1512.md`).
+**Quem garimpa.** O garimpo segue [`.agents/skills/garimpo/SKILL.md`](../../.agents/skills/garimpo/SKILL.md): o modelo ouve todas as tentativas e escolhe, para cada frase do kit, o melhor pedaço e uma reserva, de qualquer tentativa, com as junções que a skill pede; depois audita os checks no registro [`garimpo-checks.md`](garimpo-checks.md). O modelo é parâmetro: hoje o Gemini 4 Neon, pela assinatura do dono, com o Astra de segunda opinião. O dono escolheu o Neon na votação às cegas de 15/12: em 10 frases, a escolha do Neon foi a dele em 7, e a do Astra pelas folhas, sem som, em 2 (`~/video-dados/gemini-teste/votos-dono-1512.md`).
 
-**Pela assinatura, sem API.** O teste de 15/12 rodou pela API paga. Em 16/12 o dono decidiu zero API: o Gemini é usado pela assinatura dele (Google AI Ultra). A pesquisa (`/home/factory/video-dados/gemini-assinatura/relatorio.md`) achou o caminho: o Antigravity CLI, chamado inteiro e sem janela (`agy -p`), sem copiar o token, o que os termos proíbem. O Gemini CLI deixou de usar a assinatura. Faltam o login do dono e um piloto que prove que o som do vídeo chega ao modelo. Se não chegar, o plano B é mandar pelo `agy` os quadros e a transcrição feita na máquina; julgar sem som foi o que perdeu a votação, e por isso o plano B só entra com o ok do dono. A API paga só com decisão dele, e só enquanto durar o saldo que já existe no OpenRouter.
+**Pela assinatura, sem API.** O teste de 15/12 rodou pela API paga. Em 16/12 o dono decidiu zero API: o Gemini é usado pela assinatura dele (Google AI Ultra). A pesquisa (`~/video-dados/gemini-assinatura/relatorio.md`) achou o caminho: o Antigravity CLI, chamado inteiro e sem janela (`agy -p`), sem copiar o token, o que os termos proíbem. O Gemini CLI deixou de usar a assinatura. Faltam o login do dono e um piloto que prove que o som do vídeo chega ao modelo. Se não chegar, o plano B é mandar pelo `agy` os quadros e a transcrição feita na máquina; julgar sem som foi o que perdeu a votação, e por isso o plano B só entra com o ok do dono. A API paga só com decisão dele, e só enquanto durar o saldo que já existe no OpenRouter.
 
-**Antes de `assistir` existir,** o worker chama o modelo à mão, por esse mesmo caminho e com o pedido da skill, e grava o pedido e a resposta no registro. O `pede.py` de `/home/factory/video-dados/gemini-teste/` é referência do pedido, não o caminho: chama a API paga. Sem caminho pela assinatura, a etapa para e a decisão vai ao dono. O worker nunca escolhe no lugar do garimpeiro.
+**Antes de `assistir` existir,** o worker chama o modelo à mão, por esse mesmo caminho e com o pedido da skill, e grava o pedido e a resposta no registro. O `pede.py` de `~/video-dados/gemini-teste/` é referência do pedido, não o caminho: chama a API paga. Sem caminho pela assinatura, a etapa para e a decisão vai ao dono. O worker nunca escolhe no lugar do garimpeiro.
 
 **Desempate por prosódia.** As medidas de prosódia de cada tentativa vão no pedido. Entre pedaços que soam igual vale o de melhor prosódia, e o motivo cita a medida. A frase difícil, com muitas tentativas, é pedida duas vezes; se as duas respostas diferem, `checar` acusa a frase.
 

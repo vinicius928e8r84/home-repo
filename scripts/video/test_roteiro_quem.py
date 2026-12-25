@@ -7,13 +7,13 @@ from scripts.video import roteiro_cenas, roteiro_quem, roteiro_sintaxe
 PASTA = "scripts/video/dados_de_teste/roteiro/"
 
 LIMPAS = (
-    "Then you saw me run the skill on my real repo.",
-    "You've probably run it on your own codebase by now.",
+    "Then you saw me try the recipe in my real kitchen.",
+    "You've probably tried it in your own kitchen by now.",
     "Your agent deletes it, and then it deepens the module.",
     "So once the agent deletes or deepens them, your codebase gets smaller.",
     "You tell your agent to delete it.",
     "Ask your agent to refactor the module and test it.",
-    "Even through a good interface, you can't test that from outside.",
+    "Even through a good window, you can't taste that from outside.",
     "Do you delete it or do you deepen it?",
     "Seen your own opportunities: what to delete, and what to deepen.",
     "You watch it fix the codebase.",

@@ -189,5 +189,33 @@ class Percorrer(unittest.TestCase):
         self.assertIn("coberto", resultado["problemas"][0])
 
 
+class NoCelular(unittest.TestCase):
+    def faltas(self, erros=(), **tela):
+        return regras.faltas_no_celular({"largura": 390, "sobra": 0, "culpado": "", "cortado": "", "escondidas": 0, **tela}, list(erros))
+
+    def test_pagina_boa_passa(self):
+        self.assertEqual(self.faltas(), [])
+
+    def test_mutante_sobra_para_o_lado_reprova_e_diz_quem(self):
+        self.assertIn("table.dados", self.faltas(sobra=185, culpado="table.dados")[0])
+
+    def test_folga_pequena_passa(self):
+        self.assertEqual(self.faltas(sobra=regras.FOLGA_PX), [])
+        self.assertEqual(len(self.faltas(sobra=regras.FOLGA_PX + 1)), 1)
+
+    def test_mutante_sem_viewport_reprova(self):
+        self.assertIn("viewport", self.faltas(largura=980)[0])
+
+    def test_mutante_bloco_cortado_reprova(self):
+        self.assertIn("div.largo", self.faltas(cortado="div.largo")[0])
+
+    def test_mutante_opcao_escondida_no_celular_reprova(self):
+        self.assertIn("no computador: 1", self.faltas(escondidas=1)[0])
+        self.assertEqual(self.faltas(escondidas=-1), [])
+
+    def test_mutante_erro_ao_abrir_reprova(self):
+        self.assertIn("x is not defined", self.faltas(["x is not defined"])[0])
+
+
 if __name__ == "__main__":
     unittest.main()

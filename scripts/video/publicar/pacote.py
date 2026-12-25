@@ -1,0 +1,157 @@
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import NamedTuple
+
+from scripts.video.publicar.api import ErroDeEnvio
+
+NAO_LISTADO = "unlisted"
+TEXTOS = ("video", "titulo", "descricao", "miniatura", "legenda", "canal", "privacidade")
+CAMPOS = {*TEXTOS, "duracao_s", "para_criancas"}
+CAPITULO = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2}) (\S.*)$", re.M)
+TEMPO = r"(\d{2}):(\d{2}):(\d{2}),(\d{3})"
+FALA = re.compile(rf"^{TEMPO} --> {TEMPO}$", re.M)
+POR_PREENCHER = re.compile(r"\[[A-Z][A-Z ]+\]")
+IMAGENS = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg"}
+MIB = 1024 * 1024
+FOLGA_DA_DURACAO_S = 0.5
+FOLGA_DO_CAPITULO_S = 2.0
+CAPITULO_MINIMO_S = 10
+
+
+class Pacote(NamedTuple):
+    pasta: Path
+    dados: dict
+
+    def arquivo(self, campo):
+        return self.pasta / self.dados[campo]
+
+    def descricao(self):
+        return self.arquivo("descricao").read_text(encoding="utf-8").strip()
+
+
+def sha256(caminho):
+    soma = hashlib.sha256()
+    with open(caminho, "rb") as arquivo:
+        for bloco in iter(lambda: arquivo.read(4 * MIB), b""):
+            soma.update(bloco)
+    return soma.hexdigest()
+
+
+def tipo_da_imagem(caminho):
+    with open(caminho, "rb") as arquivo:
+        inicio = arquivo.read(4)
+    return next((tipo for marca, tipo in IMAGENS.items() if inicio.startswith(marca)), None)
+
+
+def ler(caminho):
+    caminho = Path(caminho).resolve()
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as erro:
+        raise ErroDeEnvio(f"não consegui ler o pacote {caminho}") from erro
+    if not isinstance(dados, dict) or set(dados) != CAMPOS:
+        raise ErroDeEnvio(f"o pacote precisa ter exatamente: {', '.join(sorted(CAMPOS))}")
+    errados = [c for c in TEXTOS if not isinstance(dados[c], str) or not dados[c].strip()]
+    if errados:
+        raise ErroDeEnvio(f"texto obrigatório no pacote: {', '.join(errados)}")
+    if isinstance(dados["duracao_s"], bool) or not isinstance(dados["duracao_s"], (int, float)) or dados["duracao_s"] <= 0:
+        raise ErroDeEnvio("duracao_s: a duração esperada, em segundos")
+    return Pacote(caminho.parent, dados)
+
+
+def problemas_das_travas(dados):
+    achados = []
+    if dados["privacidade"] != NAO_LISTADO:
+        achados.append(f"privacidade {dados['privacidade']!r}: este comando só envia como {NAO_LISTADO!r}; tornar público é do dono")
+    if dados["para_criancas"] is not False:
+        achados.append("para_criancas precisa estar declarado como false")
+    return achados
+
+
+def problemas_dos_textos(pacote):
+    titulo, descricao = pacote.dados["titulo"], pacote.descricao()
+    achados = [] if titulo == titulo.strip() else ["o título tem espaço sobrando"]
+    if len(titulo) > 100:
+        achados.append(f"título com {len(titulo)} caracteres, máximo 100")
+    if not descricao or len(descricao.encode("utf-8")) > 5000:
+        achados.append("a descrição precisa ter de 1 a 5000 bytes")
+    if re.search(r"[<>]", titulo + descricao):
+        achados.append("título e descrição não podem ter < nem >")
+    achados += [f"falta preencher {m}" for m in POR_PREENCHER.findall(titulo + "\n" + descricao)]
+    return achados
+
+
+def segundos(h, m, s, ms=0):
+    return int(h or 0) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000
+
+
+def falas(texto):
+    return [(segundos(*g[:4]), segundos(*g[4:])) for g in FALA.findall(texto.replace("\r\n", "\n"))]
+
+
+def capitulos(descricao):
+    return [(segundos(h, m, s), nome) for h, m, s, nome in CAPITULO.findall(descricao)]
+
+
+def problemas_da_legenda(tempos, duracao):
+    if not tempos:
+        return ["a legenda .srt não tem nenhuma fala"]
+    achados = []
+    if any(fim <= inicio for inicio, fim in tempos) or tempos != sorted(tempos):
+        achados.append("a legenda tem tempo fora de ordem")
+    if tempos[-1][1] > duracao + FOLGA_DA_DURACAO_S:
+        achados.append(f"a legenda acaba em {tempos[-1][1]:.1f} s, depois do vídeo ({duracao:.1f} s)")
+    return achados
+
+
+def problemas_dos_capitulos(lista, tempos, duracao):
+    if len(lista) < 3 or lista[0][0] != 0:
+        return ["a descrição precisa de 3 capítulos ou mais, o primeiro em 00:00"]
+    marcos = [inicio for inicio, _ in lista] + [duracao]
+    achados = [
+        f"capítulo {nome!r} com menos de {CAPITULO_MINIMO_S} s ou fora de ordem"
+        for (inicio, nome), fim in zip(lista, marcos[1:]) if fim - inicio < CAPITULO_MINIMO_S
+    ]
+    achados += [
+        f"capítulo {nome!r}: nenhuma fala começa perto de {inicio:.0f} s"
+        for inicio, nome in lista[1:] if all(abs(fala - inicio) > FOLGA_DO_CAPITULO_S for fala, _ in tempos)
+    ]
+    return achados
+
+
+def problemas_da_miniatura(caminho, sondar):
+    if tipo_da_imagem(caminho) is None:
+        return ["a miniatura precisa ser PNG ou JPEG"]
+    if caminho.stat().st_size > 50 * MIB:
+        return ["a miniatura passa de 50 MiB"]
+    imagem = sondar(caminho)["streams"][0]
+    largura, altura = imagem["width"], imagem["height"]
+    return [] if largura >= 1280 and largura * 9 == altura * 16 else [f"miniatura {largura}x{altura}, pedido 16:9 com 1280 ou mais de largura"]
+
+
+def problemas_do_video(caminho, duracao, sondar):
+    from scripts.video.conferir import compressao
+    sonda = sondar(caminho)
+    medida = float(sonda["format"]["duration"])
+    achados = [] if abs(medida - duracao) <= FOLGA_DA_DURACAO_S else [f"o vídeo tem {medida:.1f} s, esperado {duracao:.1f} s"]
+    return achados + compressao.problemas_da_imagem(sonda) + compressao.problemas_do_x264(caminho) + compressao.problemas_do_som(sonda, caminho)
+
+
+def problemas(pacote):
+    from scripts.video.conferir.base import ErroDeConferencia, sondar
+    achados = problemas_das_travas(pacote.dados)
+    ausentes = [c for c in ("video", "descricao", "miniatura", "legenda") if not pacote.arquivo(c).is_file()]
+    if ausentes:
+        return achados + [f"{c}: o arquivo {pacote.arquivo(c)} não existe" for c in ausentes]
+    duracao = float(pacote.dados["duracao_s"])
+    try:
+        tempos = falas(pacote.arquivo("legenda").read_text(encoding="utf-8"))
+        achados += problemas_dos_textos(pacote)
+        achados += problemas_da_legenda(tempos, duracao) + problemas_dos_capitulos(capitulos(pacote.descricao()), tempos, duracao)
+        achados += problemas_da_miniatura(pacote.arquivo("miniatura"), sondar)
+        achados += problemas_do_video(pacote.arquivo("video"), duracao, sondar)
+    except (ErroDeConferencia, UnicodeDecodeError) as erro:
+        achados.append(str(erro))
+    return achados

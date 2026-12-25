@@ -12,7 +12,7 @@ from scripts.video.candidatas_entrada import ler_roteiro
 
 PC = "windows-pc"
 PASTA_NO_PC = "Videos/software-factory-v3"
-RAIZ_DOS_DADOS = "/home/factory/video-dados"
+RAIZ_DOS_DADOS = os.path.expanduser("~/video-dados")
 SESSAO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})_\d{2}-\d{2}(_\d+)?$")
 LACUNA = re.compile(r"\([^)]*\)")
 JANELA_S = 90

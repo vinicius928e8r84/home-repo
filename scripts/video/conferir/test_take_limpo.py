@@ -8,9 +8,9 @@ if TEM_NUMPY or NO_CI:
     from scripts.video.conferir import take_limpo
     from scripts.video.conferir.base import Relatorio
 
-TEXTO = "wrong things, build the right things. The question of the time is what to build."
-LIMPO = "wrong things build the right things the question of the time is what to build"
-SUJO = "wrong things build the right things is that the the question of the time is what to build"
+TEXTO = "stale loaves, bake the fresh loaves. The question of the morning is what to bake."
+LIMPO = "stale loaves bake the fresh loaves the question of the morning is what to bake"
+SUJO = "stale loaves bake the fresh loaves is that the the question of the morning is what to bake"
 
 
 def ouvido(texto, passo=0.3):
@@ -50,7 +50,7 @@ class TakeLimpo(unittest.TestCase):
         self.assertEqual([i["estado"] for i in c.rel.itens], ["sem medida"])
 
     def test_mutante_desligar_a_deteccao_de_repeticao_deixa_o_what_to_build_passar(self):
-        quem = "trecho 3 ('wrong things, build the right things. Th'): "
+        quem = "trecho 3 ('stale loaves, bake the fresh loaves. Th'): "
         casos = [
             (SUJO, TEXTO, "falso começo “is that the” em 00:11.80 a 00:12.70 do vídeo"),
             (LIMPO.replace("the question", "the the question"), TEXTO, "palavra repetida “the” em 00:11.80 a 00:12.10 do vídeo"),
@@ -59,7 +59,7 @@ class TakeLimpo(unittest.TestCase):
         ]
         for ouvido_do_caso, texto, detalhe in casos:
             item = conferir(ouvido_do_caso, texto=texto)[0]
-            self.assertEqual((item["estado"], item["detalhes"]), ("falha", [quem.replace("wrong things, build the right things. Th", texto[:40]) + detalhe]), ouvido_do_caso)
+            self.assertEqual((item["estado"], item["detalhes"]), ("falha", [quem.replace("stale loaves, bake the fresh loaves. Th", texto[:40]) + detalhe]), ouvido_do_caso)
         self.assertEqual(conferir("so we should go", texto="so we should go")[0]["estado"], "ok")
         dono = {"trecho": 3, "texto": "is that the", "aprovada_por": "dono", "em": "2026-12-17"}
         self.assertEqual(conferir(SUJO, {"excecoes_do_take": [dono]})[0]["estado"], "ok")

@@ -170,9 +170,9 @@ A bancada só mede: nenhuma resposta dela chega a um Worker.
 
 | Atrito | Onde cai |
 |---|---|
-| Registro da PR vermelho até o rerun | Código: falta o gatilho ([#47](https://github.com/vinicius928e8r84/home-repo/issues/47)). |
+| Registro da PR vermelho até o rerun | Código: falta o gatilho (#47 (#47)). |
 | IDs de Decisão repetidos | Código: `next_id` em `scripts/crew_conversa.py` soma 1 à quantidade de ids distintos; um número pulado faz a conta cair num id já usado, que sai de novo a cada pedido (D87 saiu 4 vezes). |
-| Teto de agentes | Código: fila e leitura de recursos ([#49](https://github.com/vinicius928e8r84/home-repo/issues/49)). |
+| Teto de agentes | Código: fila e leitura de recursos (#49 (#49)). |
 | Avisos do Vigia atrasados ou repetidos | Código na entrega; o "parado" repetido é a oportunidade 4. |
 | Quem decide: Dono, Chief ou Worker | Oportunidade 1; a 3 mede se um modelo faz melhor. |
 | Prova real por PR em vez de em lote | Oportunidade 2. |

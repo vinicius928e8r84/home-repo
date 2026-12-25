@@ -20,20 +20,20 @@ class TesteDaConversa(unittest.TestCase):
 
 
 class TesteDaEscritaPicada(unittest.TestCase):
-    MARCADO = "See this lamp? The wire goes straight into the wall. No plug. No socket."
-    LIGADA = "Now I think the lamp is broken, so I can't take it to my desk because the wire is in the wall."
+    MARCADO = "See this kettle? The cord goes straight into the wall. No plug. No socket."
+    LIGADA = "Now I think the kettle is broken, so I can't take it to my desk because the cord is in the wall."
 
     def test_mutante_trecho_que_o_dono_marcou_avisa_mesmo_vindo_num_texto_so(self):
         achados = voz_cena.picada("c1", [self.MARCADO, self.LIGADA])
         self.assertEqual([(a.onde, a.regra) for a in achados], [("c1", "picada")])
         self.assertIn("80%", achados[0].detalhe)
-        self.assertIn("See this lamp?", achados[0].detalhe)
+        self.assertIn("See this kettle?", achados[0].detalhe)
 
     def test_frase_ligada_quebra_a_sequencia_e_duas_curtas_nao_contam(self):
         self.assertEqual(voz_cena.picada("c1", ["No plug. No socket.", self.LIGADA, "No plug. No socket."]), [])
 
     def test_ate_o_teto_da_cena_passa(self):
-        tres = ["No plug. No socket. No wire."]
+        tres = ["No plug. No socket. No cord."]
         self.assertEqual(voz_cena.picada("c1", tres + [self.LIGADA] * 7), [])
         self.assertEqual(len(voz_cena.picada("c1", tres + [self.LIGADA] * 6)), 1)
 
@@ -45,8 +45,8 @@ class TesteDaEscritaPicada(unittest.TestCase):
         self.assertEqual(voz_cena.picada("c1", []), [])
 
     def test_o_voz_mostra_o_aviso_no_roteiro_e_no_mapa_sem_reprovar(self):
-        roteiro = {"cenas": {"1": {"nome": "The lamp", "falas": [{"texto": self.MARCADO}]}}}
-        mapa = [{"cena": 1, "titulo": "The lamp", "tela": "map", "pontos": [{"modelo": [self.MARCADO], "ponte": None}]}]
+        roteiro = {"cenas": {"1": {"nome": "The kettle", "falas": [{"texto": self.MARCADO}]}}}
+        mapa = [{"cena": 1, "titulo": "The kettle", "tela": "map", "pontos": [{"modelo": [self.MARCADO], "ponte": None}]}]
         for resultado in (voz.conferir_roteiro(roteiro), voz.conferir(mapa)):
             self.assertIn("picada", [a.regra for a in resultado.experimentais])
             self.assertNotIn("picada", [a.regra for a in resultado.achados])

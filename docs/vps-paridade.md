@@ -7,7 +7,7 @@ Fora de escopo por decisão do dono: o firstmate e o Time dele (desligados) e o 
 A VPS nova refaz-se do zero com:
 
 ```bash
-tr -d '\r' < scripts/vps-setup.sh | ssh vps bash -s
+tr -d '\r' < scripts/vps-setup.sh | ssh vps GH_OWNER="$(gh api user --jq .login)" bash -s
 ```
 
 O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que já existe. A parte de pacotes, Node, uv, gh, Tailscale e Claude Code também foi rodada duas vezes num Ubuntu 24.04 limpo (container), que é o caminho do zero. A única coisa que ainda baixa e executa um instalador é o `setup_24.x` do NodeSource; uv, gh, Tailscale e Claude Code vêm de repositório apt assinado, de tarball com hash ou de versão fixa no npm.

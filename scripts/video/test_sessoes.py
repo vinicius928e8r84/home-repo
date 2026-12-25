@@ -11,10 +11,10 @@ from unittest import mock
 from scripts.video import cli, sessoes, sessoes_uso
 
 ROTEIRO = {"cenas": {
-    "9": {"nome": "Run", "falas": [{"texto": "Back in VS Code on my real repo. On the left the real folders."}]},
-    "10": {"nome": "Answer", "falas": [{"texto": "The agent found (the number you see) candidates today."}]},
+    "9": {"nome": "Run", "falas": [{"texto": "Back in the pantry on my real shelf. On the left the real jars."}]},
+    "10": {"nome": "Answer", "falas": [{"texto": "The baker found (the number you see) loaves today."}]},
 }}
-FALA_DA_9 = "Okay so back in VS Code on my real repo, on the left the real folders"
+FALA_DA_9 = "Okay so back in the pantry on my real shelf, on the left the real jars"
 A, B = "2026-12-17_10-00", "2026-12-18_10-00"
 
 
@@ -44,7 +44,7 @@ class Base(unittest.TestCase):
 
 class Classificacao(unittest.TestCase):
     def test_cena_so_conta_com_a_maior_parte_de_uma_frase_do_kit(self):
-        assinadas = sessoes.assinaturas([{"cena": 9, "frase": "Back in VS Code on my real repo."}, {"cena": 8, "frase": "Okay so."}])
+        assinadas = sessoes.assinaturas([{"cena": 9, "frase": "Back in the pantry on my real shelf."}, {"cena": 8, "frase": "Okay so."}])
         self.assertEqual(sessoes.cenas_dos_trechos([FALA_DA_9], assinadas), [9])
         self.assertEqual(sessoes.cenas_dos_trechos(["just testing the audio"], assinadas), [])
         self.assertEqual(assinadas[8], [])
@@ -53,14 +53,14 @@ class Classificacao(unittest.TestCase):
         self.assertEqual(list(sessoes.assinaturas([{"cena": 1, "frase": "alpha bravo charlie"}, {"cena": 2, "frase": "delta echo foxtrot"}], {2})), [2])
 
     def test_lacuna_entre_parenteses_do_kit_nao_conta(self):
-        assinadas = sessoes.assinaturas([{"cena": 10, "frase": "The agent found (the number you see) candidates today."}])
-        self.assertEqual(assinadas[10], [{"agent", "found", "candidates", "today"}])
-        self.assertEqual(sessoes.cenas_dos_trechos(["the agent found candidates today"], assinadas), [10])
+        assinadas = sessoes.assinaturas([{"cena": 10, "frase": "The baker found (the number you see) loaves today."}])
+        self.assertEqual(assinadas[10], [{"baker", "found", "loaves", "today"}])
+        self.assertEqual(sessoes.cenas_dos_trechos(["the baker found loaves today"], assinadas), [10])
 
 
 class Inventario(Base):
     def test_sessao_que_so_o_pc_tem_e_copiada_e_a_cena_aparece(self):
-        self.textos = {A: FALA_DA_9, B: "the agent found candidates today"}
+        self.textos = {A: FALA_DA_9, B: "the baker found loaves today"}
 
         def copiar(nome, destino):
             os.makedirs(os.path.join(destino, nome))
@@ -72,7 +72,7 @@ class Inventario(Base):
         self.assertTrue(os.path.isdir(os.path.join(self.dados, "gravacao-pc-1712", A)))
 
     def test_pasta_que_nao_copia_vira_erro_com_a_cena_e_o_nome(self):
-        self.textos = {B: "the agent found candidates today"}
+        self.textos = {B: "the baker found loaves today"}
         inv = self.rodar([A, B])
         self.assertEqual(inv["cenas_sem_gravacao"], [9])
         self.assertIn(f"erro: cena 9: nenhuma gravação encontrada; pastas do PC fora da VPS: {A}", sessoes.resumo(inv))

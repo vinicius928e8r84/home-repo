@@ -5,9 +5,9 @@ from scripts.video.test_voz_mutantes import LIMPA, PERGUNTA, entrada, ponto
 
 HORA = "2026-12-10T19:10:10+01:00"
 SESSAO = f"""{HORA} rc=0
-[lavish-axi] Long-polling for user feedback on /home/factory/home-repo/.lavish/roteiro-teste.html.
+[lavish-axi] Long-polling for user feedback on ~/home-repo/.lavish/roteiro-teste.html.
 session:
-  file: /home/factory/home-repo/.lavish/roteiro-teste.html
+  file: ~/home-repo/.lavish/roteiro-teste.html
   status: feedback
 prompts[3]:
   - uid: "1"
@@ -32,7 +32,7 @@ next_step: "Apply the requested changes"
 """
 SESSAO_EM_TABELA = f"""{HORA} rc=0
 session:
-  file: /home/factory/home-repo/.lavish/roteiro-teste.html
+  file: ~/home-repo/.lavish/roteiro-teste.html
 prompts[2]{{uid,prompt,selector,tag,text}}:
   "1","Aqui eu mostro um exemplo, certo?","main > li",li,"It comes back, scattered."
   "3","ok; vou gravar assim\\n\\nContext data:\\n{{}}","main > form",choice,"ROTEIRO: ok"

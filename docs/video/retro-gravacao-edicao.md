@@ -12,7 +12,7 @@ Continuação de [`retro-gravacao.md`](retro-gravacao.md). O dono acrescentou em
 
 ## O que foi medido
 
-Tudo local e sem custo: as mesmas transcrições e gravações do documento principal, mais o ffmpeg (`atempo`, `rubberband`), o Praat e o DeepFilterNet 0.5.6 (binário aberto, rodando na VPS). Scripts e saídas em `/home/factory/video-dados/retro-gravacao/` (`edicao_texto.py`, `edicao_som.py`, `emendas.py`).
+Tudo local e sem custo: as mesmas transcrições e gravações do documento principal, mais o ffmpeg (`atempo`, `rubberband`), o Praat e o DeepFilterNet 0.5.6 (binário aberto, rodando na VPS). Scripts e saídas em `~/video-dados/retro-gravacao/` (`edicao_texto.py`, `edicao_som.py`, `emendas.py`).
 
 **Ritmo por trecho do corte** (trechos de 6 palavras ou mais, antes de acelerar):
 
@@ -62,7 +62,7 @@ Tudo local e sem custo: as mesmas transcrições e gravações do documento prin
 
 Nenhuma versão se separa do cru além do ruído da medida: nem a aceleração piora, nem o realce melhora.
 
-**Palavra forte** (9 áudios dele no treino novo, 8 com palavra forte; 26 palavras fortes e 71 comuns, sem as 3 trocadas): a forte sai 4,3 dB mais alta, 1,8 semitom mais aguda e 31% mais longa que as outras. Diferença das médias de todas as palavras juntas; script `forte.py` e saída `forte.json` em `/home/factory/video-dados/retro-gravacao/`. Uma primeira medida avulsa deu 3,4 dB para a intensidade e 30% para a duração, sem script salvo; não reproduzida, trocada por esta.
+**Palavra forte** (9 áudios dele no treino novo, 8 com palavra forte; 26 palavras fortes e 71 comuns, sem as 3 trocadas): a forte sai 4,3 dB mais alta, 1,8 semitom mais aguda e 31% mais longa que as outras. Diferença das médias de todas as palavras juntas; script `forte.py` e saída `forte.json` em `~/video-dados/retro-gravacao/`. Uma primeira medida avulsa deu 3,4 dB para a intensidade e 30% para a duração, sem script salvo; não reproduzida, trocada por esta.
 
 **É limite da medida:**
 

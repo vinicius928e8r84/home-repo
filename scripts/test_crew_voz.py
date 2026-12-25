@@ -1,11 +1,23 @@
+import os
 import types
+import unittest.mock
+from pathlib import Path
 
 from scripts.test_crew import CrewCase
 
-VOZ = "conteudo/voz-vinicius.md"
+VOZ = "pessoal/voz/perfil.md"
 
 
 class PedidoDeRoteiroCitaAVoz(CrewCase):
+    def setUp(self):
+        super().setUp()
+        self.pessoal = Path(self.tmp, "pessoal")
+        (self.pessoal / "voz").mkdir(parents=True)
+        (self.pessoal / "voz/perfil.md").write_text("voz", encoding="utf-8")
+        ambiente = unittest.mock.patch.dict(os.environ, HOME_PESSOAL=str(self.pessoal))
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+
     def spawn(self, task, request="do it", context=None, tipo=None):
         args = types.SimpleNamespace(repo="Test", task=task, type=tipo, model=None, request=request, request_file=None, done="done",
             context=context, host="local", start_timeout=5, prompt_timeout=10, dry_run=False)
@@ -33,6 +45,14 @@ class PedidoDeRoteiroCitaAVoz(CrewCase):
         with self.assertRaises(self.crew.Fail):
             voz.recusar_sem_a_voz("roteiro", "implement", "cite conteudo/outra-voz.md", ["x"])
 
+    def test_sem_o_arquivo_na_pasta_pessoal_o_spawn_para_e_diz_o_caminho(self):
+        (self.pessoal / "voz/perfil.md").unlink()
+        with self.assertRaises(self.crew.Fail) as caught:
+            self.spawn("roteiro", request="Read %s" % VOZ)
+        self.assertEqual(caught.exception.step, "voz")
+        self.assertIn(str(self.pessoal / "voz/perfil.md"), str(caught.exception))
+        self.assertTrue(self.spawn("job")["ok"])
+
     def test_o_tipo_do_worker_tambem_conta(self):
         voz = self.crew.module("crew_voz")
         with self.assertRaises(self.crew.Fail):
@@ -42,6 +62,12 @@ class PedidoDeRoteiroCitaAVoz(CrewCase):
     def test_citando_o_arquivo_no_brief_ou_no_contexto_o_spawn_passa(self):
         self.assertTrue(self.spawn("roteiro", request="Write it. Read %s first." % VOZ)["ok"])
         self.assertTrue(self.spawn("treino", context=[VOZ])["ok"])
+
+    def test_pasta_com_outro_nome_passa_citando_o_caminho_que_a_recusa_pede(self):
+        outra = Path(self.tmp, "particular")
+        self.pessoal.rename(outra)
+        with unittest.mock.patch.dict(os.environ, HOME_PESSOAL=str(outra)):
+            self.assertTrue(self.spawn("roteiro", request="Read %s first." % (outra / "voz/perfil.md").as_posix())["ok"])
 
     def test_tarefa_de_codigo_que_so_cita_a_palavra_ou_cola_digito_passa(self):
         self.assertTrue(self.spawn("roteiro233-234")["ok"])

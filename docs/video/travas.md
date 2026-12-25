@@ -1,6 +1,6 @@
 # As travas de cada etapa
 
-Uma trava é uma checagem que roda por código, reprova sozinha, para a etapa e diz o conserto. O dono pediu em 16/12 travas em todas as etapas, com a prosódia como eixo (`/home/factory/video-dados/retro-respostas/checagens-video-1612.md`). O processo está em [`processo.md`](processo.md); aqui fica a lista do que cada comando confere.
+Uma trava é uma checagem que roda por código, reprova sozinha, para a etapa e diz o conserto. O dono pediu em 16/12 travas em todas as etapas, com a prosódia como eixo (`~/video-dados/retro-respostas/checagens-video-1612.md`). O processo está em [`processo.md`](processo.md); aqui fica a lista do que cada comando confere.
 
 A lista está dividida em um arquivo por grupo, em `docs/video/travas/`, para nenhum passar do teto de 20.000 bytes dos freios. Cada arquivo tem o mesmo valor: as travas dele valem como as dos outros. As regras do dono que as travas garantem ficam em `docs/video/regras/`, um arquivo por grupo, mais [`regras-antes-da-edicao.json`](regras-antes-da-edicao.json).
 
