@@ -66,6 +66,16 @@ class Avisos(unittest.TestCase):
         self.passo(estado(), marcas, 2)
         self.assertEqual(len(self.mandados), 2)
 
+    def test_whatsapp_so_mostra_a_cor_e_as_outras_fontes_avisam(self):
+        atual = estado()
+        atual["conversas"] = [{**atual["fontes"][0], "chave": "whatsapp:bia"}]
+        atual["conversas"][0]["nome"] = "Bia"
+        marcas = self.passo(atual, {})
+        self.assertEqual(
+            (list(marcas), self.mandados),
+            (["x"], ["[coletor painel] X (vermelho): O X está sem leitura."]),
+        )
+
     def test_conversa_na_fila_nao_avisa(self):
         self.passo(estado("amarelo", False), {})
         self.assertEqual(self.mandados, [])
