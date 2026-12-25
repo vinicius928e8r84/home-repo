@@ -1,12 +1,15 @@
 import { CHIEF_SESSION, chiefFolder } from "./lib/crew-chief.ts";
-import { espera, SAIDA, TETO_SEGUNDOS } from "./lib/chief-trava.ts";
+import { atalhoDeMerge, espera, SAIDA, SAIDA_DO_MERGE, TETO_SEGUNDOS } from "./lib/chief-trava.ts";
 
 export default function (pi: any) {
   const ehOChief = (ctx: any) => ctx?.sessionManager?.getSessionId?.() === CHIEF_SESSION && Boolean(chiefFolder(ctx?.cwd ?? process.cwd()));
 
   pi.on("tool_call", async (event: any, ctx: any) => {
     if (event.toolName !== "bash" || !ehOChief(ctx)) return;
-    const motivo = espera(String(event.input?.command ?? ""));
+    const comando = String(event.input?.command ?? "");
+    const atalho = atalhoDeMerge(comando);
+    if (atalho) return { block: true, reason: `O chief não junta PR por atalho: ${atalho} passa por cima da proteção da main. ${SAIDA_DO_MERGE}` };
+    const motivo = espera(comando);
     if (motivo) return { block: true, reason: `O chief não espera parado: ${motivo} prende a conversa com o dono. ${SAIDA}` };
     const pedido = Number(event.input.timeout);
     event.input.timeout = pedido > 0 ? Math.min(pedido, TETO_SEGUNDOS) : TETO_SEGUNDOS;

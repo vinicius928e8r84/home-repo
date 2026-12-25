@@ -23,10 +23,10 @@ This skill proves what the owner touches. What no user touches (a trava's maths,
 
 ## Launch
 
-Python is the video venv (`/home/factory/video-venv/bin/python`, `VERIFY_VIDEO_PYTHON` overrides). Run from the repo root. The whole proof in one command (start, doctor, drive, cleanup, evidence kept):
+Python is the video venv (`~/video-venv/bin/python`, `VERIFY_VIDEO_PYTHON` overrides). Run from the repo root. The whole proof in one command (start, doctor, drive, cleanup, evidence kept):
 
 ```bash
-/home/factory/video-venv/bin/python .agents/skills/verify-video/scripts/verificar.py provar <run-id> [journeys…]
+~/video-venv/bin/python .agents/skills/verify-video/scripts/verificar.py provar <run-id> [journeys…]
 ```
 
 The `cli` journey transcribes a real 29 s take and takes about 2 minutes; a tool timeout of 120 s kills it. Start long runs in the background (`setsid nohup … > run.out 2>&1 &`) and read the file.
@@ -93,4 +93,4 @@ To discard the evidence too: `rm -rf /tmp/verify-video/<run-id>`.
 
 - **What is not proven, and why**: [`limites.md`](limites.md).
 - **Changing `scripts/`**: run `python -I -m unittest discover -s .agents/skills/verify-video/scripts` (the helper's own tests: port choice, refusal of the owner's ports, cleanup keeps evidence), then one `provar`.
-- **Keeping the map honest after the app changes**: `/home/factory/skills-do-mac/maintain-verification-skill/SKILL.md`. The generator that made this skill is `/home/factory/skills-do-mac/create-verification-skill/SKILL.md`.
+- **Keeping the map honest after the app changes**: `~/skills-do-mac/maintain-verification-skill/SKILL.md`. The generator that made this skill is `~/skills-do-mac/create-verification-skill/SKILL.md`.

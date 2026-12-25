@@ -47,6 +47,15 @@ def construir_parser():
     tomada.add_argument("--faixa-da-voz", type=int, default=1, help="faixa de áudio do microfone (padrão 1)")
     tomada.add_argument("--faixa-do-computador", type=int, help="faixa do som do computador (padrão: a que menos se parece com o microfone; no sf-v3 é a 2)")
     tomada.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
+    bloco = comandos.add_parser("checar-bloco", help="no fim do bloco gravado: transcreve as sessões, lista as frases sem tomada completa e a tela errada de cada cena, e escreve o regravar.md")
+    bloco.add_argument("arquivos", nargs="+", help="os mp4 das sessões do bloco, já puxados do PC")
+    bloco.add_argument("--roteiro", required=True, help="o roteiro com cenas (o texto e a tela de cada cena); as cenas com cena_N.json no kit usam as frases do kit")
+    bloco.add_argument("--cenas", required=True, help="as cenas do bloco, separadas por vírgula (9,10,11,12)")
+    bloco.add_argument("--saida", required=True, help="pasta que recebe o regravar.md e a transcrição de cada sessão (o garimpo lê de lá)")
+    bloco.add_argument("--telas", help="JSON {\"9\": \"tela.png\"} com o PNG da tela esperada de cada cena (checar-antes --guardar-tela)")
+    bloco.add_argument("--kit", help="a pasta com os cena_N.json do kit; sem ela, só vale o roteiro")
+    bloco.add_argument("--faixa-da-voz", type=int, default=1, help="faixa de áudio do microfone (padrão 1)")
+    bloco.add_argument("--threads", type=int, default=2, help="threads do faster-whisper (no máximo 2)")
     return parser
 
 
@@ -183,8 +192,40 @@ def comando_tomada(args):
     return 0 if base.passou(achados) else 1
 
 
+def pedido_do_bloco(args):
+    ausentes = [a for a in (*args.arquivos, args.roteiro, args.telas) if a and not os.path.isfile(a)]
+    if ausentes:
+        raise ErroDaGravacao(f"o arquivo {ausentes[0]} não existe")
+    telas = candidatas_entrada.ler_json(args.telas) if args.telas else {}
+    base_das_telas = os.path.dirname(os.path.abspath(args.telas or ""))
+    os.makedirs(args.saida, exist_ok=True)
+    return {
+        "arquivos": args.arquivos, "roteiro": args.roteiro, "cenas": [int(c) for c in args.cenas.split(",")], "saida": args.saida,
+        "telas": {c: os.path.join(base_das_telas, png) for c, png in telas.items()}, "kit": args.kit, "faixa": args.faixa_da_voz,
+    }
+
+
+def comando_bloco(args):
+    from scripts.video import audio, transcricao
+    from scripts.video.gravar import bloco
+
+    try:
+        pedido = pedido_do_bloco(args)
+        achados = bloco.checar(pedido, lambda: bloco.escolher_motor(max(1, min(args.threads, 2))))
+    except (ErroDaGravacao, ValueError, audio.ErroDeAudio, transcricao.ErroDeTranscricao) as erro:
+        escrever(f"gravar: {erro}", sys.stderr)
+        return 2
+    for linha in base.linhas(achados):
+        escrever(linha)
+    escrever(base.veredito(achados))
+    return 0 if base.passou(achados) else 1
+
+
 def main(argv):
     args = construir_parser().parse_args(argv)
+    if args.comando == "checar-bloco":
+        na_caixa(argv)
+        return comando_bloco(args)
     if args.comando == "checar-tomada":
         na_caixa(argv)
         return comando_tomada(args)

@@ -104,7 +104,7 @@ def rodar(comando, prioridade, maximo, minimo_gib):
             time.sleep(SONDA_SEGUNDOS)
         comeco = time.time()
         espera = round(comeco - ficha["em"])
-        filho = subprocess.Popen(envolver(comando, dono))
+        filho = subprocess.Popen(envolver(comando, dono), env={**os.environ, "CREW_PESADO_ID": ficha["id"], "CREW_PESADO_ESPERA_S": str(espera)})
         ficha["filho"] = filho.pid
         gravar(ficha)
         rc = filho.wait()

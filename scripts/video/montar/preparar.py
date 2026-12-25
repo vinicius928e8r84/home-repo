@@ -1,6 +1,7 @@
 import glob
 import json
 import shutil
+import subprocess
 import wave
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import numpy as np
 
 from scripts.video.montar.base import FF, ErroDeMontagem, dizer, rodar
 from scripts.video.montar.fonte import Fonte
+from scripts.video.tela import nome as nome_na_tela
 
 
 def _todas_as_fontes(P):
@@ -56,11 +58,18 @@ def _preparar_uma(P, f, de):
     return not pal.exists()
 
 
+def _audio_16k(caminho):
+    feito = rodar(FF + ["-i", str(caminho), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], stdout=subprocess.PIPE)
+    if feito.returncode != 0 or not feito.stdout:
+        raise RuntimeError(f"o ffmpeg não leu o áudio de {caminho}")
+    return np.frombuffer(feito.stdout, dtype=np.int16).astype(np.float32) / 32768
+
+
 def _transcrever(P, falta):
     from faster_whisper import WhisperModel
     modelo = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=P.pd.codificacao.fios)
     for f in falta:
-        segs, _ = modelo.transcribe(str(f.mic), language="en", word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
+        segs, _ = modelo.transcribe(_audio_16k(f.mic), language="en", word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
         ws = [{"s": round(w.start, 2), "e": round(w.end, 2), "w": w.word.strip(), "p": round(w.probability, 3)} for s in segs for w in s.words]
         (f.pasta / "palavras.json").write_text(json.dumps(ws, ensure_ascii=False), encoding="utf-8")
         dizer(f"{f.nome} {len(ws)} palavras", flush=True)
@@ -72,4 +81,5 @@ def preparar(P):
     falta = [f for f in todas.values() if _preparar_uma(P, f, de)]
     if falta:
         _transcrever(P, falta)
+    nome_na_tela.ler_as_que_chegaram(falta, dizer)
     dizer(f"{len(P.fontes)} originais da lista e {len(todas) - len(P.fontes)} outras gravacoes prontos em {P.raiz / 'trabalho' / 'fontes'} ({len(falta)} transcritos agora)")

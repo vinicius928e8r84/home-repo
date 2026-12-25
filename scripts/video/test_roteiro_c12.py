@@ -46,7 +46,7 @@ class ExemploConcreto(unittest.TestCase):
     def test_acao_com_efeito_real_passa_em_qualquer_tema(self):
         for frase in (
             "Some code can't run in a test, like sending an email or charging a card.",
-            "Things like a database migration, an email going out, a credit card charge.",
+            "Things like a file deletion, a letter going out, a bank card charge.",
             "Some steps can't be rushed, like waiting an hour or covering the bowl.",
             "It's like a factory.",
             "I like cake.",
@@ -78,7 +78,7 @@ class ExemploConcreto(unittest.TestCase):
     def test_a_frase_antiga_c12_p3_f1_reprova_e_a_final_passa(self):
         antiga = roteiro_exemplo.exemplos(roteiro_cenas.ler(ANTES))
         self.assertEqual([(a.onde, a.regra) for a in antiga], [("c12-p3-f1", "exemplo-concreto")])
-        self.assertIn("the database, the network, the clock", antiga[0].detalhe)
+        self.assertIn("the disk, the printer, the calendar", antiga[0].detalhe)
         self.assertEqual(roteiro_exemplo.exemplos(roteiro_cenas.ler(FINAL)), [])
 
     def test_o_roteiro_de_outro_tema_padaria_reprova_e_a_final_passa(self):

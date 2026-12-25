@@ -69,6 +69,33 @@ LIVRES = {
     "ler o mescla.sh": "cat /tmp/chief-scr/mescla.sh",
     "procurar sleep no código": "grep -rn 'sleep 30' scripts",
 }
+ATALHOS = {
+    "API do GitHub (PerpetualMiner #1205, 24/12, 15:56)": "S=c48322ea; R=dono/PerpetualMiner\ngh api -X PUT repos/$R/pulls/1205/merge -f merge_method=merge -f sha=$S 2>&1 | head -5",
+    "--admin (PerpetualMiner #1083, 13/12, liberado pelo dono)": "R=dono/PerpetualMiner; gh pr merge 1083 -R $R --merge --admin --match-head-commit 560c64e2",
+    "endereço entre aspas e método no fim": 'gh api "repos/$R/pulls/$n/merge" --method=PUT',
+    "guardado numa variável": 'x="$(gh api -X PUT repos/$R/pulls/5/merge)"; echo "$x"',
+    "dentro do avise": "python3 scripts/crew.py avise -- bash -c 'gh api -X PUT repos/a/b/pulls/5/merge'",
+    "em segundo plano": "(setsid nohup gh pr merge 5 --admin --merge > /tmp/m.log 2>&1 &)",
+    "num script": "cat > /tmp/m.sh <<'E'\ngh pr merge $1 --merge --admin\nE\nbash /tmp/m.sh 5",
+    "em duas linhas": "gh pr merge 5 --merge \\\n  --admin",
+    "-R antes do merge": "gh pr -R a/b merge 5 --admin",
+    "bash -l -c": "bash -l -c 'gh pr merge 5 --admin'",
+    "bash -euo pipefail -c": "bash -euo pipefail -c 'gh pr merge 5 --admin'",
+    "eval": "eval 'gh pr merge 5 --admin'",
+    "depois de um comentário": "bash -c 'date # hora'; gh pr merge 5 --admin",
+    "número com cerquilha": "gh pr merge 5 -t '#12' --admin",
+}
+MERGES_LIVRES = {
+    "merge comum": "gh pr merge 1214 -R dono/PerpetualMiner --merge --match-head-commit 8d0a13fa",
+    "a fila de merge": "python3 scripts/crew.py mesclar PerpetualMiner#1205 c48322ea675c5b02f3ab1cc59467dc8a67de1c9b",
+    "perguntar se já entrou": "gh api repos/$R/pulls/1205/merge --silent && echo entrou",
+    "ler a proteção": "gh api repos/$R/branches/main/protection -q .enforce_admins.enabled",
+    "nota sobre o erro": "cat >> notas.md <<'E'\nERRO MEU: juntei por `gh api -X PUT repos/x/pulls/1205/merge`\nE",
+    "recado ao worker": 'python3 scripts/crew.py tell pm-x "junte com gh pr merge 1214 --merge. Sem --admin nem contorno"',
+    "outra API com PUT": "gh api -X PUT repos/$R/pulls/5/update-branch",
+    "comentário": "git status  # nunca gh pr merge 5 --admin",
+    "script que só cita no comentário": "cat > /tmp/m.sh <<'E'\n# nunca gh pr merge $1 --admin\ngh pr view $1\nE",
+}
 
 
 @unittest.skipUnless(shutil.which("node"), "node não está instalado")
@@ -94,6 +121,18 @@ class TravaDoChief(unittest.TestCase):
 
     def test_deixa_passar_o_que_nao_prende_o_chief(self):
         for nome, saida in zip(LIVRES, self.bash(*LIVRES.values()), strict=True):
+            with self.subTest(nome):
+                self.assertIsNone(saida["feito"])
+
+    def test_recusa_juntar_pr_por_atalho(self):
+        for nome, saida in zip(ATALHOS, self.bash(*ATALHOS.values()), strict=True):
+            with self.subTest(nome):
+                self.assertTrue((saida["feito"] or {}).get("block"))
+                self.assertIn("crew.py mesclar", saida["feito"]["reason"])
+        self.assertIsNone(self.bash(ATALHOS["em duas linhas"], worker=True)[0]["feito"])
+
+    def test_deixa_passar_merge_comum_e_texto_sobre_atalho(self):
+        for nome, saida in zip(MERGES_LIVRES, self.bash(*MERGES_LIVRES.values()), strict=True):
             with self.subTest(nome):
                 self.assertIsNone(saida["feito"])
 

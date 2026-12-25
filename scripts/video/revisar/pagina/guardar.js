@@ -7,6 +7,8 @@ var ESPERA_MS = 250;
 var ESPERAS = 20;
 
 var enviado = false;
+var velocidadeGuardada = null;
+var assentada = false;
 
 function armazem() {
   try {
@@ -53,7 +55,7 @@ function estadoDe(texto) {
 }
 
 function persistir(notas) {
-  const texto = JSON.stringify({ chave: R.dados.chave, notas, enviado });
+  const texto = JSON.stringify({ chave: R.dados.chave, notas, enviado, velocidade: velocidadeGuardada });
   const local = armazem();
   let onde = '';
   try {
@@ -82,6 +84,20 @@ function lembrar(estado) {
   enviado = Boolean(estado && estado.enviado);
 }
 
+function guardarVelocidade(valor) {
+  velocidadeGuardada = valor;
+  if (assentada) persistir(R.notas.todas());
+}
+
+function assentar(estado) {
+  assentada = true;
+  if (velocidadeGuardada != null) persistir(R.notas.todas());
+  else if (estado && estado.velocidade) {
+    velocidadeGuardada = estado.velocidade;
+    R.player.porVelocidade(velocidadeGuardada);
+  }
+}
+
 function naoEnviadas() {
   return enviado ? 0 : R.notas.contam().length;
 }
@@ -99,9 +115,10 @@ function esperarRestauro(quandoVier) {
     if (estado) return quandoVier(estado);
     vezes += 1;
     if (vezes < ESPERAS) globalThis.setTimeout(olhar, ESPERA_MS);
+    else quandoVier(null);
     return null;
   };
   globalThis.setTimeout(olhar, ESPERA_MS);
 }
 
-R.guarda = { preparar: prepararGuarda, guardar, ler: lerGuardado, esperarRestauro, marcarEnviado, lembrar, naoEnviadas };
+R.guarda = { preparar: prepararGuarda, guardar, ler: lerGuardado, esperarRestauro, marcarEnviado, lembrar, naoEnviadas, guardarVelocidade, assentar };
