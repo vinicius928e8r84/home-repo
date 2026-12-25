@@ -57,7 +57,16 @@ def mostrar(pasta):
     for post in dados["posts"]:
         if _saiu(pasta, post):
             post["estado"] = "postado"
-    return dados
+    fonte = b"".join(arquivo.read_bytes() for arquivo in (PAGINA, PAGINA.with_suffix(".js")) if arquivo.exists())
+    return dados | {"pagina": hashlib.sha256(fonte).hexdigest()[:12]}
+
+
+def registrar(pasta, **fato):
+    arquivo = guarda.pasta_privada(pasta / "revisar") / "registro.jsonl"
+    linha = {"quando": _agora().isoformat(timespec="seconds")} | {k: str(v)[:200] for k, v in fato.items()}
+    with open(arquivo, "a", encoding="utf-8") as saida:
+        saida.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    arquivo.chmod(0o600)
 
 
 def _achar(dados, numero):
@@ -74,11 +83,17 @@ def nova_versao(post, frase, imagem, mudou):
     return n
 
 
+def _ja_recebido(itens, uid):
+    return next((item for item in itens if uid and item.get("uid") == uid), None)
+
+
 def _comentar(pasta, post, pedido):
+    if _ja_recebido(post["comentarios"], pedido.get("uid")):
+        return {}, None
     frase = str(pedido.get("comentario", "")).strip()[:2000]
     if not frase:
         raise Recusa("o comentário está vazio")
-    nota = {chave: pedido.get(chave) for chave in ("versao", "alvo", "trecho", "x", "y")}
+    nota = {chave: pedido.get(chave) for chave in ("versao", "alvo", "trecho", "x", "y", "uid")}
     post["comentarios"].append(nota | {"comentario": frase, "quando": _agora().isoformat(timespec="seconds")})
     avisar = post["estado"] != "mudando"
     post["estado"] = "mudando"
@@ -105,7 +120,10 @@ def _imagem_do_pedido(pasta, post, pedido):
 
 
 def _salvar(pasta, post, pedido):
-    base = _conferir_base(post, pedido)
+    repetido = _ja_recebido(post["versoes"], pedido.get("uid"))
+    if repetido:
+        return {"n": repetido["n"]}, None
+    base = post["versoes"][-1] if pedido.get("mesmo_assim") is True else _conferir_base(post, pedido)
     frase = str(pedido.get("texto", base["texto"])).replace("\r", "").strip()
     if not frase or len(frase) > 1000:
         raise Recusa("o texto está vazio ou grande demais")
@@ -113,7 +131,9 @@ def _salvar(pasta, post, pedido):
     trocas = [nome for nome, mudou in (("texto", frase != base["texto"]), ("imagem", imagem != base["imagem"])) if mudou]
     if not trocas:
         raise Recusa("nada mudou")
-    return {"n": nova_versao(post, frase, imagem, "você trocou: " + " e ".join(trocas))}, None
+    n = nova_versao(post, frase, imagem, "você trocou: " + " e ".join(trocas))
+    post["versoes"][-1]["uid"] = pedido.get("uid")
+    return {"n": n}, f"x-posts: o dono SALVOU {' e '.join(trocas)} na versão {n} de {post['id']} (página de revisar)"
 
 
 def _na_pagina_de_postar(pasta):

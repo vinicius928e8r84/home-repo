@@ -1,5 +1,6 @@
 import base64
 import json
+import time
 
 from scripts.posts_x import revisar
 from scripts.posts_x.test_mao import NaMao
@@ -21,12 +22,41 @@ class Revisar(NaMao):
     def hoje(self):
         return json.loads(self.pedir("/revisar/dados.json")[1])["posts"][0]
 
+    def avisados(self, quantos):
+        for _ in range(100):
+            if len(self.avisos) >= quantos:
+                break
+            time.sleep(0.01)
+        return len(self.avisos)
+
+    def test_envio_repetido_nao_duplica(self):
+        self.agir("comentar", alvo="post", comentario="once", uid="a")
+        self.agir("comentar", alvo="post", comentario="once", uid="a")
+        self.assertEqual(self.agir("salvar", texto="Other", uid="b"), (200, {"n": 2}))
+        self.assertEqual(self.agir("salvar", texto="Other", uid="b"), (200, {"n": 2}))
+        post = self.hoje()
+        self.assertEqual((len(post["comentarios"]), len(post["versoes"])), (1, 2))
+
+    def test_salvar_por_cima_de_versao_nova_so_quando_ele_manda_e_avisa(self):
+        self.agir("salvar", texto="Second")
+        self.assertEqual(self.agir("salvar", texto="Mine")[0], 409)
+        self.assertEqual(self.agir("salvar", texto="Mine", mesmo_assim=True), (200, {"n": 3}))
+        self.assertEqual(self.avisados(2), 2)
+
+    def test_recusa_fica_registrada_sem_o_texto_dele(self):
+        self.agir("salvar", versao=9, texto="private words")
+        self.agir("erro", motivo="TypeError")
+        linhas = (self.pasta / "revisar/registro.jsonl").read_text()
+        self.assertIn("chegou uma vers", linhas)
+        self.assertIn("TypeError", linhas)
+        self.assertNotIn("private words", linhas)
+
     def test_comentario_fica_na_versao_e_avisa_uma_vez(self):
         self.assertEqual(self.agir("comentar", alvo="imagem", x=10, y=20, comentario="too busy")[0], 200)
         self.agir("comentar", alvo="post", comentario="again")
         post = self.hoje()
         self.assertEqual([c["versao"] for c in post["comentarios"]], [1, 1])
-        self.assertEqual((post["estado"], len(self.avisos)), ("mudando", 1))
+        self.assertEqual((post["estado"], self.avisados(1)), ("mudando", 1))
 
     def test_editar_cria_versao_e_a_antiga_fica(self):
         self.assertEqual(self.agir("salvar", texto="Other text"), (200, {"n": 2}))

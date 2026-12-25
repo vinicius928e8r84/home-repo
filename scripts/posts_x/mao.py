@@ -98,6 +98,8 @@ class Pedido(BaseHTTPRequestHandler):
             return None
         if caminho == "/revisar/":
             return self._responder(200, "text/html; charset=utf-8", revisar.PAGINA.read_bytes())
+        if caminho == "/revisar/revisar.js":
+            return self._responder(200, "text/javascript; charset=utf-8", revisar.PAGINA.with_suffix(".js").read_bytes())
         if caminho == "/revisar/dados.json":
             return self._json(200, revisar.mostrar(self.server.pasta))
         nome = caminho.removeprefix("/revisar/img/")
@@ -107,6 +109,8 @@ class Pedido(BaseHTTPRequestHandler):
         return self._responder(200, "image/png", imagem.read_bytes())
 
     def _agir(self):
+        acao, pedido = self.path.removeprefix("/revisar/"), {}
+        aparelho = self.headers.get("User-Agent", "")
         try:
             tamanho = int(self.headers.get("Content-Length", 0))
             if not 0 < tamanho <= revisar.MAIOR_PEDIDO:
@@ -114,14 +118,24 @@ class Pedido(BaseHTTPRequestHandler):
             pedido = json.loads(self.rfile.read(tamanho))
             if not isinstance(pedido, dict):
                 raise revisar.Recusa("pedido ilegível")
-            resposta, aviso = revisar.agir(self.server.pasta, self.path.removeprefix("/revisar/"), pedido)
+            if acao == "erro":
+                revisar.registrar(self.server.pasta, acao=acao, motivo=pedido.get("motivo"), aparelho=aparelho)
+                return self._json(200, {})
+            resposta, aviso = revisar.agir(self.server.pasta, acao, pedido)
         except revisar.Recusa as recusa:
-            return self._json(409, {"erro": str(recusa)})
+            return self._recusar(409, str(recusa), acao, pedido)
         except ValueError:
-            return self._json(400, {"erro": "pedido ilegível"})
+            return self._recusar(400, "pedido ilegível", acao, {})
+        revisar.registrar(self.server.pasta, acao=acao, post=pedido.get("id"), ok=True, aparelho=aparelho)
+        self._json(200, resposta)
         if aviso:
             self.server.avisar(aviso)
-        return self._json(200, resposta)
+        return None
+
+    def _recusar(self, codigo, motivo, acao, pedido):
+        aparelho = self.headers.get("User-Agent", "")
+        revisar.registrar(self.server.pasta, acao=acao, post=pedido.get("id"), motivo=motivo, aparelho=aparelho)
+        return self._json(codigo, {"erro": motivo})
 
     def do_GET(self):
         caminho = self.path.split("?")[0]
