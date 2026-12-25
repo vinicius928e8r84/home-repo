@@ -1,6 +1,7 @@
 import contextlib
 import io
 import os
+import shutil
 import stat
 import sys
 import types
@@ -47,6 +48,15 @@ class DrillDoServico(CrewCase):
             estados = {linha.split("|")[0] for linha in f}
         self.assertNotIn(self.state, estados)
         self.assertEqual([estado for estado in estados if os.path.exists(estado)], [])
+
+    def test_o_vigia_do_drill_nao_alcanca_a_mesa_o_github_nem_outra_maquina(self):
+        prova = self.crew.module("crew_drill_servico").Prova(pedido())
+        self.addCleanup(shutil.rmtree, prova.base.pasta)
+        prova.base.preparar = mock.Mock(side_effect=self.crew.Fail("drill", "basta até aqui"))
+        with self.assertRaises(self.crew.Fail):
+            prova.preparar()
+        for programa in ("pi", "lavish-axi", "gh", "ssh"):
+            self.assertEqual(shutil.which(programa, path=prova.base.env["PATH"]), os.path.join(prova.base.pasta, "bin", programa))
 
     def test_fora_do_linux_recusa_antes_de_abrir_qualquer_coisa(self):
         with mock.patch.object(sys, "platform", "win32"), self.assertRaises(self.crew.Fail):

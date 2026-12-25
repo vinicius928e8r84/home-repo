@@ -17,6 +17,8 @@ VEZES = 10
 LIMITE_SEGUNDOS = 120
 FOLGA_SEGUNDOS = 15
 ATE_A_PROXIMA_QUEDA = 5
+MUDOS = ("lavish-axi", "gh", "ssh")
+MUDO = "#!/bin/sh\nexit 1\n"
 PI_DE_MENTIRA = """#!%s
 import datetime, json, os, time
 arquivo = os.path.join(os.environ["CREW_STATE_DIR"], "_chief", "chief.json")
@@ -169,11 +171,12 @@ class Prova:
             self.manual.wait(FOLGA_SEGUNDOS)
 
     def preparar(self):
-        falso = os.path.join(self.base.pasta, "bin", "pi")
-        os.makedirs(os.path.dirname(falso))
-        crew.write_text(falso, PI_DE_MENTIRA % sys.executable)
-        os.chmod(falso, 0o755)
-        self.base.env.update(PATH=os.path.dirname(falso) + os.pathsep + self.base.env["PATH"], CREW_CHIEF_DIR=self.base.pasta)
+        falsos = os.path.join(self.base.pasta, "bin")
+        os.makedirs(falsos)
+        for nome, corpo in (("pi", PI_DE_MENTIRA % sys.executable), *((mudo, MUDO) for mudo in MUDOS)):
+            crew.write_text(os.path.join(falsos, nome), corpo)
+            os.chmod(os.path.join(falsos, nome), 0o755)
+        self.base.env.update(PATH=falsos + os.pathsep + self.base.env["PATH"], CREW_CHIEF_DIR=self.base.pasta)
         detalhe = self.base.preparar()
         self.base.parar_batida.set()
         self.base.herdr("pane", "run", self.base.env["HERDR_PANE_ID"], crew.module("crew_chief").COMANDO)
