@@ -3,8 +3,8 @@ import unittest
 from scripts.video import roteiro_termos
 from scripts.video.roteiro_cenas import Cena, Ponto
 
-DEF_CALLERS = "The callers are the files that use the module."
-DEF_MODULE = "A module is anything with an interface and an implementation."
+DEF_CALLERS = "The bakers are the people who use the recipe."
+DEF_MODULE = "A recipe is anything with an label and an filling."
 
 
 def cena(numero, *frases):
@@ -12,7 +12,7 @@ def cena(numero, *frases):
 
 
 def glossario(**extra):
-    return [{"termo": "callers", "formas": ["caller"], "definicao": DEF_CALLERS, **extra}]
+    return [{"termo": "bakers", "formas": ["caller"], "definicao": DEF_CALLERS, **extra}]
 
 
 def sem_curso(cenas, entradas):
@@ -25,12 +25,12 @@ class TermoExplicadoAntes(unittest.TestCase):
         self.assertEqual(sem_curso(cenas, glossario()), [])
 
     def test_mutante_mover_a_definicao_de_callers_para_depois_reprova_com_termo_e_cena(self):
-        cenas = [cena(1, "Look here.", "The callers wait.", "Okay."), cena(2, DEF_CALLERS)]
+        cenas = [cena(1, "Look here.", "The bakers wait.", "Okay."), cena(2, DEF_CALLERS)]
         self.assertEqual(sem_curso([cena(1, DEF_CALLERS)], glossario()), [])
-        self.assertEqual(sem_curso([cena(1, "The callers wait.")], glossario())[0].regra, "termo-sem-definicao")
+        self.assertEqual(sem_curso([cena(1, "The bakers wait.")], glossario())[0].regra, "termo-sem-definicao")
         achado = sem_curso(cenas, glossario())[0]
         self.assertEqual((achado.onde, achado.regra), ("c1", "termo-antes-da-definicao"))
-        self.assertIn("'callers'", achado.detalhe)
+        self.assertIn("'bakers'", achado.detalhe)
         self.assertIn("cena 1", achado.detalhe)
         self.assertIn("cena 2", achado.detalhe)
         self.caso_nome_do_curso_sem_glossario_reprova_e_a_excecao_vale_so_para_a_definicao_de_outro()
@@ -41,9 +41,9 @@ class TermoExplicadoAntes(unittest.TestCase):
             achados = roteiro_termos.conferir([cena(1, f"Look at the {nome}.")], [])
             self.assertEqual([(a.regra, a.onde) for a in achados], [("termo-fora-do-glossario", "c1")], nome)
             self.assertIn(f"'{nome}'", achados[0].detalhe)
-        entradas = [{"termo": "module", "definicao": DEF_MODULE}, {"termo": "interface", "definicao": "The interface is what you must know."}]
-        self.assertEqual(sem_curso([cena(1, DEF_MODULE, "The interface is what you must know.")], entradas), [])
-        usado = [cena(1, "Look at the interface.", DEF_MODULE, "The interface is what you must know.")]
+        entradas = [{"termo": "recipe", "definicao": DEF_MODULE}, {"termo": "label", "definicao": "The label is what you must know."}]
+        self.assertEqual(sem_curso([cena(1, DEF_MODULE, "The label is what you must know.")], entradas), [])
+        usado = [cena(1, "Look at the label.", DEF_MODULE, "The label is what you must know.")]
         self.assertEqual([a.regra for a in sem_curso(usado, entradas)], ["termo-antes-da-definicao"])
 
     def caso_plural_e_ja_explicado(self):
@@ -51,35 +51,35 @@ class TermoExplicadoAntes(unittest.TestCase):
         self.assertEqual([a.regra for a in sem_curso(antes, glossario())], ["termo-antes-da-definicao"])
         self.assertEqual(sem_curso(antes, glossario(ja_explicado=True)), [])
         self.assertEqual([a.regra for a in sem_curso(antes, glossario(ja_explicado=False))], ["termo-antes-da-definicao"])
-        modulos = [cena(1, "The modules run.", DEF_MODULE)]
-        self.assertEqual([a.regra for a in sem_curso(modulos, [{"termo": "module", "definicao": DEF_MODULE}])], ["termo-antes-da-definicao"])
+        modulos = [cena(1, "The recipes run.", DEF_MODULE)]
+        self.assertEqual([a.regra for a in sem_curso(modulos, [{"termo": "recipe", "definicao": DEF_MODULE}])], ["termo-antes-da-definicao"])
 
     def test_a_propria_frase_da_definicao_conta_como_explicar_antes_do_uso(self):
         self.assertEqual(sem_curso([cena(1, DEF_CALLERS)], glossario()), [])
 
     def test_mutante_definicao_que_nao_esta_no_roteiro_reprova(self):
-        achado = sem_curso([cena(1, "The callers wait.")], glossario())[0]
+        achado = sem_curso([cena(1, "The bakers wait.")], glossario())[0]
         self.assertEqual(achado.regra, "termo-sem-definicao")
-        self.assertEqual(sem_curso([cena(1, "The callers wait.")], [{"termo": "callers"}])[0].regra, "termo-sem-definicao")
+        self.assertEqual(sem_curso([cena(1, "The bakers wait.")], [{"termo": "bakers"}])[0].regra, "termo-sem-definicao")
 
     def test_termo_citado_so_na_frase_que_define_outro_termo_do_glossario_nao_acusa(self):
-        entradas = [{"termo": "module", "definicao": DEF_MODULE}, {"termo": "interface", "definicao": "The interface is everything you must know."}]
-        cenas = [cena(1, DEF_MODULE, "The interface is everything you must know.")]
+        entradas = [{"termo": "recipe", "definicao": DEF_MODULE}, {"termo": "label", "definicao": "The label is everything you must know."}]
+        cenas = [cena(1, DEF_MODULE, "The label is everything you must know.")]
         self.assertEqual(sem_curso(cenas, entradas), [])
-        usado_antes = [cena(1, "Look at the interface.", DEF_MODULE, "The interface is everything you must know.")]
+        usado_antes = [cena(1, "Look at the label.", DEF_MODULE, "The label is everything you must know.")]
         self.assertEqual([(a.regra, a.onde) for a in sem_curso(usado_antes, entradas)], [("termo-antes-da-definicao", "c1")])
 
     def test_termo_que_o_roteiro_nao_usa_nao_acusa(self):
-        self.assertEqual(sem_curso([cena(1, "Nothing here.")], [{"termo": "callers", "definicao": DEF_CALLERS}]), [])
+        self.assertEqual(sem_curso([cena(1, "Nothing here.")], [{"termo": "bakers", "definicao": DEF_CALLERS}]), [])
 
     def test_ja_explicado_em_trecho_anterior_do_video_passa(self):
-        cenas = [cena(1, "The callers wait.")]
+        cenas = [cena(1, "The bakers wait.")]
         self.assertEqual(sem_curso(cenas, glossario(ja_explicado=True)), [])
         self.assertEqual(sem_curso(cenas, glossario(ja_explicado=False))[0].regra, "termo-sem-definicao")
 
     def test_a_forma_casa_plural_e_nao_pedaco_de_palavra(self):
-        self.assertTrue(roteiro_termos.contem("The modules run.", ["module"]))
-        self.assertFalse(roteiro_termos.contem("The modular way.", ["module"]))
+        self.assertTrue(roteiro_termos.contem("The recipes run.", ["recipe"]))
+        self.assertFalse(roteiro_termos.contem("The modular way.", ["recipe"]))
         self.assertTrue(roteiro_termos.contem("Run the deletion tests.", ["deletion test"]))
         self.assertFalse(roteiro_termos.contem("The deletion of a test.", ["deletion test"]))
 

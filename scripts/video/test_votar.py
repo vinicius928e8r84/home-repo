@@ -67,8 +67,8 @@ class PaginasDeTeste(unittest.TestCase):
 
     def test_fixtures_cobrem_todos_os_defeitos(self):
         self.assertEqual(set(votar_mutantes.FIXTURES), set(votar_mutantes.DEFEITOS))
-        self.assertEqual(len(votar_mutantes.FIXTURES), 4)
-        self.assertEqual(sum(len(d) for d in votar_mutantes.DEFEITOS.values()), 8)
+        self.assertEqual(len(votar_mutantes.FIXTURES), 5)
+        self.assertEqual(sum(len(d) for d in votar_mutantes.DEFEITOS.values()), 18)
 
 
 class Navegador(unittest.TestCase):
@@ -102,7 +102,7 @@ class Navegador(unittest.TestCase):
         permitida = votar_navegador.escrita_permitida
         self.assertTrue(permitida("http://127.0.0.1:4597/voto"))
         self.assertTrue(permitida("http://localhost:3000/"))
-        self.assertFalse(permitida("https://contabo-vps.tailcc6c46.ts.net:8446/voto"))
+        self.assertFalse(permitida("https://vps.tail000000.ts.net:8446/voto"))
         self.assertFalse(permitida("/tmp/protos-web/quadro-cena-r2"))
 
     def test_envio_e_barrado_e_leitura_passa(self):
@@ -118,6 +118,48 @@ class Navegador(unittest.TestCase):
         votar_navegador.sem_escrita(rota, escritas)
         rota.continue_.assert_called_once()
         self.assertEqual(len(escritas), 4)
+
+    def abrir_no_celular(self, erro_depois_do_envio):
+        rotas, ouvintes, navegador = [], {}, mock.MagicMock()
+        contexto = navegador.new_context.return_value
+        pagina = contexto.new_page.return_value
+        contexto.route.side_effect = lambda padrao, funcao: rotas.append((padrao, funcao))
+        pagina.on.side_effect = ouvintes.__setitem__
+        pagina.locator.return_value.evaluate_all.return_value = [True]
+        pagina.evaluate.return_value = {"largura": 390, "sobra": 0, "culpado": "", "cortado": ""}
+        envio = mock.Mock()
+        envio.request.method, envio.request.url = "POST", "https://x.test/api/voto"
+
+        def abrir(*_, **__):
+            passos = [lambda: rotas[0][1](envio), lambda: ouvintes["pageerror"]("x is undefined")]
+            for passo in passos if erro_depois_do_envio else passos[::-1]:
+                passo()
+
+        pagina.goto.side_effect = abrir
+        faltas = votar_navegador.no_celular(navegador, "https://x.test/", 1)
+        self.assertEqual(rotas[0][0], "**/*")
+        return envio, faltas
+
+    def test_mutante_envio_tambem_e_barrado_no_celular(self):
+        envio, _ = self.abrir_no_celular(True)
+        envio.fulfill.assert_called_once()
+        envio.continue_.assert_not_called()
+
+    def test_erro_so_conta_se_nao_veio_depois_de_um_envio_barrado(self):
+        self.assertEqual(self.abrir_no_celular(True)[1], [])
+        self.assertIn("x is undefined", self.abrir_no_celular(False)[1][0])
+
+    def test_mutante_celular_e_medido_antes_do_voto_que_fica_guardado(self):
+        guardado = []
+
+        def votar_de_verdade(_):
+            guardado.append("voto")
+            return {"problemas": ["do voto"]}
+
+        with mock.patch.multiple(votar_navegador, abrir_playwright=mock.MagicMock(), achar_chromium=mock.Mock(), limitar_a_dois_nucleos=mock.Mock(),
+                                 opcoes_ao_abrir=mock.Mock(return_value=2), no_celular=lambda *_: ["somem opções"] if guardado else []):
+            feito = votar_navegador.com_pagina("http://127.0.0.1:1/voto", votar_de_verdade, barrar_escrita=False)
+        self.assertEqual((guardado, feito["problemas"]), (["voto"], ["do voto"]))
 
     def test_chromium_mais_novo_e_o_escolhido(self):
         with tempfile.TemporaryDirectory() as casa:
@@ -196,18 +238,18 @@ class Comando(unittest.TestCase):
             self.assertEqual(paginas[f"{nome}.html"], texto)
             for indice, trocas in enumerate(votar_mutantes.DEFEITOS[nome].values()):
                 self.assertEqual(paginas[f"{nome}-mutante{indice}.html"], votar_mutantes.mutante(texto, trocas))
-        self.assertEqual(saida.count("ok "), 12)
+        self.assertEqual(saida.count("ok "), 23)
         self.assertIn("autoteste: tudo certo", saida)
 
     def test_autoteste_reprova_se_o_defeito_passar(self):
         codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo, **_: resultado())
         self.assertEqual(codigo, 1)
-        self.assertEqual(saida.count("ERRO"), 8)
+        self.assertEqual(saida.count("ERRO"), 18)
 
     def test_autoteste_reprova_se_a_pagina_boa_reprovar(self):
         codigo, saida, _ = self.rodar(["--autoteste"], verificar=lambda arquivo, **_: resultado(["x"]))
         self.assertEqual(codigo, 1)
-        self.assertEqual(saida.count("ERRO"), 4)
+        self.assertEqual(saida.count("ERRO"), 5)
 
     def test_sem_navegador_e_erro_de_ambiente(self):
         def sem(origem):

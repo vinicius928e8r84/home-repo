@@ -4,7 +4,7 @@ from scripts.video import prosodia_medidas as medidas
 from scripts.video import roteiro
 from scripts.video.prosodia_alinhar import Casada
 
-TEXTO = "the callers are the files that use it"
+TEXTO = "the bakers are the people who knead it"
 FORMAS = roteiro.formas_do_texto(TEXTO)
 
 
@@ -18,39 +18,39 @@ def casada(inicios=None, **por_palavra):
     return Casada(palavras, list(range(len(palavras))), 1.0)
 
 
-FORTE = {"callers": {"tom_hz": 180.0, "tom_max_hz": 180.0, "energia_max_db": 70.0, "duracao_s": 0.4}}
+FORTE = {"bakers": {"tom_hz": 180.0, "tom_max_hz": 180.0, "energia_max_db": 70.0, "duracao_s": 0.4}}
 
 
 class Fortes(unittest.TestCase):
     def test_palavra_mais_alta_forte_e_longa_sai_marcada(self):
-        self.assertEqual(medidas.fortes(casada(**FORTE), FORMAS, ["callers"]), ({"ok": 1, "de": 1}, None))
+        self.assertEqual(medidas.fortes(casada(**FORTE), FORMAS, ["bakers"]), ({"ok": 1, "de": 1}, None))
 
     def test_palavra_igual_as_vizinhas_nao_sai(self):
-        self.assertEqual(medidas.fortes(casada(), FORMAS, ["callers"])[0], {"ok": 0, "de": 1})
+        self.assertEqual(medidas.fortes(casada(), FORMAS, ["bakers"])[0], {"ok": 0, "de": 1})
 
     def test_um_pouquinho_acima_nao_basta(self):
-        quase = {"callers": {"tom_max_hz": 120.5, "energia_max_db": 60.2, "duracao_s": 0.26}}
-        self.assertEqual(medidas.fortes(casada(**quase), FORMAS, ["callers"])[0], {"ok": 0, "de": 1})
+        quase = {"bakers": {"tom_max_hz": 120.5, "energia_max_db": 60.2, "duracao_s": 0.26}}
+        self.assertEqual(medidas.fortes(casada(**quase), FORMAS, ["bakers"])[0], {"ok": 0, "de": 1})
 
     def test_duas_fortes_contam_cada_uma(self):
-        dois = {**FORTE, "files": {"tom_max_hz": 90.0}}
-        self.assertEqual(medidas.fortes(casada(**dois), FORMAS, ["callers", "files"])[0], {"ok": 1, "de": 2})
+        dois = {**FORTE, "people": {"tom_max_hz": 90.0}}
+        self.assertEqual(medidas.fortes(casada(**dois), FORMAS, ["bakers", "people"])[0], {"ok": 1, "de": 2})
 
     def test_forte_de_duas_palavras_exige_as_duas(self):
-        dupla = {**FORTE, "are": FORTE["callers"]}
-        self.assertEqual(medidas.fortes(casada(**dupla), FORMAS, ["callers are"])[0], {"ok": 1, "de": 1})
-        self.assertEqual(medidas.fortes(casada(**FORTE), FORMAS, ["callers are"])[0], {"ok": 0, "de": 1})
+        dupla = {**FORTE, "are": FORTE["bakers"]}
+        self.assertEqual(medidas.fortes(casada(**dupla), FORMAS, ["bakers are"])[0], {"ok": 1, "de": 1})
+        self.assertEqual(medidas.fortes(casada(**FORTE), FORMAS, ["bakers are"])[0], {"ok": 0, "de": 1})
 
     def test_palavra_nao_dita_nao_tem_o_que_medir(self):
         sem = casada(**FORTE)
         sem.posicoes[1] = None
-        valor, motivo = medidas.fortes(sem, FORMAS, ["callers"])
+        valor, motivo = medidas.fortes(sem, FORMAS, ["bakers"])
         self.assertIsNone(valor)
         self.assertIn("nenhuma palavra forte", motivo)
 
 
 class Pausas(unittest.TestCase):
-    BLOCOS = ["the callers are", "the files that use it"]
+    BLOCOS = ["the bakers are", "the people who knead it"]
 
     def test_pausa_entre_os_blocos_cai_no_lugar(self):
         inicios = [0, 0.3, 0.6, 1.8, 2.1, 2.4, 2.7, 3.0]
@@ -80,7 +80,7 @@ class Pausas(unittest.TestCase):
         self.assertEqual(medidas.pausas(casada(inicios), [TEXTO], 8)[0], {"n": 1, "no_lugar": 0})
 
     def test_blocos_que_nao_refazem_a_frase_nao_servem(self):
-        valor, motivo = medidas.pausas(casada(), ["the callers"], 8)
+        valor, motivo = medidas.pausas(casada(), ["the bakers"], 8)
         self.assertIsNone(valor)
         self.assertIn("blocos", motivo)
 
@@ -94,7 +94,7 @@ class Pausas(unittest.TestCase):
 
 class Tom(unittest.TestCase):
     def test_faixa_em_semitons_entre_a_mais_grave_e_a_mais_aguda(self):
-        self.assertEqual(medidas.faixa_de_tom(casada(callers={"tom_hz": 240.0})), (12.0, None))
+        self.assertEqual(medidas.faixa_de_tom(casada(bakers={"tom_hz": 240.0})), (12.0, None))
 
     def test_voz_sem_tom_diz_o_motivo(self):
         semtom = casada(**{p: {"tom_hz": None} for p in TEXTO.split()})
@@ -114,7 +114,7 @@ class Tom(unittest.TestCase):
         self.assertEqual(medidas.contorno(casada(), "desce")[0], {"dito": "plano", "esperado": "desce"})
 
     def test_usa_a_penultima_quando_a_ultima_nao_tem_tom(self):
-        sem_fim = casada(it={"tom_ini_hz": None, "tom_fim_hz": None}, use={"tom_ini_hz": 130.0, "tom_fim_hz": 100.0})
+        sem_fim = casada(it={"tom_ini_hz": None, "tom_fim_hz": None}, knead={"tom_ini_hz": 130.0, "tom_fim_hz": 100.0})
         self.assertEqual(medidas.contorno(sem_fim, "desce")[0]["dito"], "desce")
 
     def test_sem_entonacao_no_mapa_nao_mede(self):

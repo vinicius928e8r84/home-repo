@@ -22,7 +22,10 @@ class Alvo:
         return self.marca if atributo == votar_roteiro.MARCA else 0
 
     def atributos_de(self, atributo):
-        return self.selo
+        return self.selo if atributo == votar_roteiro.SELO else None
+
+    def valores(self, atributo):
+        return []
 
 
 def selo(acusacoes="0", sha=SHA):

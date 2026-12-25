@@ -15,30 +15,30 @@ Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, per
 ```json
 {
   "edicao_aprovada": {
-    "arquivo": "/home/factory/gravacoes/parte-1-ref/corte-3.mp4",
+    "arquivo": "~/gravacoes/parte-1-ref/corte-3.mp4",
     "sha256": "cf22a163a323cdb4f69663c17fb6ce5e5fdf0262679cd28e18c8a29f69373f67",
     "falas": "falas-aprovadas.json",
     "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "quando": "2026-12-16"}
   },
   "soltas": [
-    {"id": "what-the-hell", "cena": 2, "texto": "So what the hell is a Software Factory?",
+    {"id": "pergunta-solta", "cena": 2, "texto": "So what is a sample bakery?",
      "original": {"de": 759.30, "ate": 761.22}, "depois_da_frase": 5,
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 2, "quando": "2026-12-16"}}
   ],
   "animacoes": [
-    {"id": "tres-partes-juntas", "cena": 4, "deixa": "The three parts together",
-     "mostra": "Agents + Triggers + Brakes viram Software Factory; sem Brakes, slop cannon",
+    {"id": "tres-ingredientes", "cena": 4, "deixa": "The three ingredients together",
+     "mostra": "Farinha + água + tempo viram pão; sem tempo, massa crua",
      "origem": "corte-3 02:26,2–02:32,6; cenas3.py, juntas()",
      "min_s": 6.4, "assenta_s": 1.5, "materiais": [],
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 11, "quando": "2026-12-16"}}
   ],
   "visuais": [
-    {"id": "logo-perpetualminer", "deixa": "PerpetualMiner", "peca": "logo", "quando": "primeira citação da cena",
+    {"id": "logo-da-marca", "deixa": "SampleBrand", "peca": "logo", "quando": "primeira citação da cena",
      "min_s": 2.0, "materiais": [{"arquivo": "…/icone.svg", "sha256": "…"}],
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 14, "quando": "2026-12-16"}}
   ],
   "remocoes": [
-    {"alvo": "soltas/what-the-hell", "motivo": "…", "fonte": {"arquivo": "…", "quando": "…"}}
+    {"alvo": "soltas/pergunta-solta", "motivo": "…", "fonte": {"arquivo": "…", "quando": "…"}}
   ]
 }
 ```
@@ -85,6 +85,6 @@ O item que está em `remocoes` não reprova. A `animacao-aprovada` é **experime
 
 ## A parte 1
 
-A semente da parte 1, tirada do corte 3, da v2 e do comentário de 16/12, está em `/home/factory/video-dados/retro-respostas/aprovado-parte-1.json`: 9 falas soltas, 8 animações (5 do corte 3, 3 da v2) e 3 visuais. Ela vai para `roteiro/aprovado.json` quando a pasta da parte existir em `video-dados`.
+A semente da parte 1, tirada do corte 3, da v2 e do comentário de 16/12, está em `~/video-dados/retro-respostas/aprovado-parte-1.json`: 9 falas soltas, 8 animações (5 do corte 3, 3 da v2) e 3 visuais. Ela vai para `roteiro/aprovado.json` quando a pasta da parte existir em `video-dados`.
 
 O dono disse que as animações do corte 3 são "quase todas muito boas" e citou cinco por nome. As outras 12 estão na semente em `a_decidir_pelo_dono`, fora das listas: entram em `animacoes` as que ele marcar.

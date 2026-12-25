@@ -182,11 +182,11 @@ class Medir(unittest.TestCase):
     def test_roteiro_e_termos_chegam_as_opcoes(self):
         roteiro = os.path.join(self.tmp.name, "roteiro.txt")
         with open(roteiro, "w", encoding="utf-8") as arquivo:
-            arquivo.write("See the callers")
+            arquivo.write("See the bakers")
         with mock.patch.object(medir, "medir", return_value=self.resposta(150)) as chamada:
-            rodar("medir", self.arquivo, "--roteiro", roteiro, "--termos", "callers, lib")
+            rodar("medir", self.arquivo, "--roteiro", roteiro, "--termos", "bakers, lib")
         opcoes = chamada.call_args[0][1]
-        self.assertEqual((opcoes.roteiro, opcoes.termos), ("See the callers", ("callers", "lib")))
+        self.assertEqual((opcoes.roteiro, opcoes.termos), ("See the bakers", ("bakers", "lib")))
 
     def test_roteiro_que_nao_existe_sai_com_2(self):
         codigo, _, erro = rodar("medir", self.arquivo, "--roteiro", os.path.join(self.tmp.name, "x.txt"))
@@ -195,7 +195,7 @@ class Medir(unittest.TestCase):
 
     def mapa_aprovado(self):
         caminho = os.path.join(self.tmp.name, "prosodia.json")
-        entradas = [{"frase": "See the callers.", "forte": ["callers"], "blocos": ["See the callers."], "entonacao": "desce"}]
+        entradas = [{"frase": "See the bakers.", "forte": ["bakers"], "blocos": ["See the bakers."], "entonacao": "desce"}]
         with open(caminho, "w", encoding="utf-8") as arquivo:
             json.dump(entradas, arquivo)
         with open(voz_congelar.caminho_da_aprovacao(caminho), "w", encoding="utf-8") as arquivo:
@@ -231,13 +231,13 @@ class Medir(unittest.TestCase):
 
     def test_frase_vermelha_e_aviso_e_sai_com_0_mostrando_as_medidas(self):
         caminho, entradas = self.mapa_aprovado()
-        frase = prosodia.avaliar(fala({}, pausa=0.0), [{**entradas[0], "frase": "The callers are the files that use it."}])[0]
+        frase = prosodia.avaliar(fala({}, pausa=0.0), [{**entradas[0], "frase": "The bakers are the people who knead it."}])[0]
         self.assertEqual(frase["cor"], "vermelha")
         resposta = {"medidas": {"ppm": 150, "prosodia": {"verde": 0, "amarela": 0, "vermelha": 1}, "erro": {}}, "arquivos": [{"frases": [frase]}]}
         with mock.patch.object(medir, "medir", return_value=resposta):
             codigo, saida, _ = rodar("medir", self.arquivo, "--prosodia", caminho)
         self.assertEqual(codigo, 0)
-        self.assertIn("vermelha: The callers are the files that use it.", saida)
+        self.assertIn("vermelha: The bakers are the people who knead it.", saida)
         self.assertIn("fora: palavra forte saiu em 0 de 1", saida)
         self.assertNotIn("{}", "\n".join(saida.splitlines()[1:]))
 

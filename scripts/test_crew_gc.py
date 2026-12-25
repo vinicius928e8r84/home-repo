@@ -17,11 +17,11 @@ from scripts.test_crew_vigia import VigiaCase
 HORA = 3600
 DIA = 24 * HORA
 CHROME_DA_PESQUISA = "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing --headless=new --user-data-dir=/tmp/nova-p16-mPtU"
-CHROME_DO_PLAYWRIGHT = "/home/factory/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome --headless --user-data-dir=/tmp/pm-e2e-nPt7qJ"
+CHROME_DO_PLAYWRIGHT = "/home/x/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome --headless --user-data-dir=/tmp/pm-e2e-nPt7qJ"
 ANKI_DO_DONO = "/Applications/Anki.app/Contents/MacOS/anki"
 TRAVA_NO_MAC = "/tmp/fm-mac.lock"
-TRAVA_DO_MAC_NA_VPS = "/home/factory/crew-state/mac.lock"
-TRAVA_E2E = "/home/factory/crew-state/e2e.lock"
+TRAVA_DO_MAC_NA_VPS = "/home/x/crew-state/mac.lock"
+TRAVA_E2E = "/home/x/crew-state/e2e.lock"
 
 
 def etime(segundos):

@@ -1,9 +1,12 @@
 import re
+import subprocess
 import wave
 
 import numpy as np
 
-from scripts.video.montar.base import FF, rodar
+from scripts.video.montar.base import FF, ErroDeMontagem, rodar
+
+LIMITE_DO_VOLUME_S = 900
 
 
 def ler_wav(path):
@@ -37,6 +40,10 @@ def repetir(x, n, sr, fusao=2.0):
     return saida[:n]
 
 
+def amostras(x):
+    return np.clip(np.round(x * 32767), -32768, 32767).astype("<i2").tobytes()
+
+
 def gravar_wav(path, x, sr):
     x = np.asarray(x)
     x = x.reshape(len(x), -1)
@@ -44,13 +51,19 @@ def gravar_wav(path, x, sr):
         w.setnchannels(x.shape[1])
         w.setsampwidth(2)
         w.setframerate(sr)
-        w.writeframes(np.clip(np.round(x * 32767), -32768, 32767).astype("<i2").tobytes())
+        w.writeframes(amostras(x))
 
 
 def lufs(path, fios=2):
-    r = rodar(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostats", "-threads", str(fios), "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"],
-              capture_output=True, text=True)
-    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)[-1])
+    try:
+        r = rodar(["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-threads", str(fios), "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"],
+                  capture_output=True, text=True, timeout=LIMITE_DO_VOLUME_S)
+    except subprocess.TimeoutExpired as erro:
+        raise ErroDeMontagem(f"medir o volume de {path}: passou de {LIMITE_DO_VOLUME_S} s e foi parado") from erro
+    resumo = re.search(r"Summary:.*?I:\s+(-?[\d.]+) LUFS", r.stderr, re.S)
+    if r.returncode or not resumo:
+        raise ErroDeMontagem(f"medir o volume de {path}: o ffmpeg morreu antes do fim (saida {r.returncode})")
+    return float(resumo.group(1))
 
 
 def gerar_whoosh(sr):

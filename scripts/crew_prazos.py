@@ -5,9 +5,13 @@ Fail = None
 crew = None
 
 PERGUNTA_HORAS = 24
+PARADO_HORAS = 6
+PARADO = "parado "
 DISCO_AVISOS_GB = (25, 15)
 DISCO_REARMA_GB = 30
 LEITURA_VELHA_MINUTOS = 15
+FINAL = "final sem conferir "
+VIDEOS = os.path.join("~", "edicao-padrao")
 
 
 def arquivo():
@@ -50,6 +54,32 @@ def perguntas_velhas():
     return itens
 
 
+def pr_aberta(meta):
+    prs = crew.file_state(crew.module("crew_prs").arquivo()).get("prs", {}).get(meta["repo"], [])
+    return next((" com a PR #%d aberta" % pr["number"] for pr in prs if pr.get("state") == "OPEN" and pr.get("branch") == meta["branch"]), "")
+
+
+def parados_com_relatorio(avisados, erros):
+    try:
+        return achar_parados()
+    except Exception as e:
+        erros.append("parados: %s: %s" % (type(e).__name__, e))
+        return {item: None for item in avisados if item.startswith(PARADO)}
+
+
+def achar_parados():
+    com_pergunta, itens = {d["worker"] for d in crew.decisions().values() if d.get("status") == "open"}, {}
+    for meta in crew.workers():
+        visto = crew.file_state(meta["state_file"])
+        if visto.get("state") != "idle" or meta["name"] in com_pergunta or not os.path.exists(meta["report"]):
+            continue
+        horas = crew.minutes_since(visto.get("at")) // 60
+        if horas >= PARADO_HORAS:
+            itens[PARADO + meta["name"]] = "%s entregou o relatório e está parado há %d h%s: leia %s e feche com `crew.py close %s`, ou mande o próximo passo" % (
+                meta["name"], horas, pr_aberta(meta), meta["report"], meta["name"])
+    return itens
+
+
 def recusar_fechar(meta):
     nome, onde = meta["name"], " na máquina %s" % meta["host"] if meta.get("host") else ""
     abertas = [d["id"] for d in perguntas_do_dono() if d["worker"] == nome]
@@ -58,22 +88,36 @@ def recusar_fechar(meta):
             nome, ", ".join(abertas), abertas[0], meta.get("pane"), onde))
 
 
+def finais_sem_conferir(avisados, erros):
+    try:
+        achados, falhas = crew.module("video/revisar/sem_conferir").atrasados(os.path.expanduser(VIDEOS))
+    except Exception as e:
+        achados, falhas = [], ["%s: %s" % (type(e).__name__, e)]
+    erros += falhas
+    itens = {item: None for item in avisados if falhas and item.startswith(FINAL)}
+    itens.update({"%s%s %d" % (FINAL, a["video"], a["feito"]): "%s ficou pronto há %d h e não tem resultado do conferir: rode `%s`" % (a["video"].name, a["horas"], a["comando"]) for a in achados})
+    return itens
+
+
 def ja_avisados():
     lido = crew.file_state(arquivo())
     lista = lido.get("avisados") if isinstance(lido, dict) else None
     return set(lista) if isinstance(lista, list) else set()
 
 
-def itens(avisados):
-    return {**discos(avisados), **perguntas_velhas()}
+def itens(avisados, erros=None):
+    erros = [] if erros is None else erros
+    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio(avisados, erros), **finais_sem_conferir(avisados, erros)}
 
 
 def rodada(chief):
-    avisados = ja_avisados()
-    agora = itens(avisados)
+    avisados, erros = ja_avisados(), []
+    agora = itens(avisados, erros)
     novos = {item: texto for item, texto in agora.items() if texto and item not in avisados}
     vigia = crew.module("crew_vigia")
     linhas = [vigia.aviso(dict(kind="prazo", worker="chief", item=item), texto) for item, texto in novos.items()]
     if linhas and not vigia.avisar(chief, linhas):
         agora = {item: texto for item, texto in agora.items() if item not in novos}
-    crew.write_text(arquivo(), json.dumps(dict(avisados=sorted(agora)), ensure_ascii=False))
+    guardados = {*agora, *(item for item in avisados if item.startswith(FINAL))}
+    crew.write_text(arquivo(), json.dumps(dict(avisados=sorted(guardados)), ensure_ascii=False))
+    return "; ".join(erros)

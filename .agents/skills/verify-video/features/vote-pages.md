@@ -12,7 +12,7 @@ Pages that ask the owner for a vote (the contract is in `docs/pagina-de-voto.md`
 ## How to get to it (user POV)
 
 - A `.html` under `/tmp/protos-web` or `.lavish/`, opened by file path, by URL, or as a Lavish session.
-- The test pages are `unico.html`, `quadro.html`, `audio.html` in scripts/video/dados_de_teste/votar (`roteiro.html` needs `--mapa` and is not part of this journey).
+- The test pages are `unico.html`, `quadro.html`, `audio.html` in scripts/video/dados_de_teste/votar (`roteiro.html` needs `--mapa`, `cego.html` needs `--gabarito`; neither is part of this journey).
 
 ## Driving it with Playwright (journey `voto`)
 
