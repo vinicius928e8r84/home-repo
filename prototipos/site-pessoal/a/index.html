@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>[nome] · Protótipo A</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body data-cena="oi">
+
+<svg class="paisagem" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <circle class="astro" cx="640" cy="470" r="74"/>
+  <path class="morro-longe" d="M0 520 L150 455 L260 490 L430 410 L590 500 L740 445 L900 505 L1050 430 L1280 510 V800 H0 Z"/>
+  <rect class="mar" y="540" width="1280" height="260"/>
+  <g class="brilho">
+    <rect x="585" y="556" width="110" height="5"/><rect x="608" y="578" width="74" height="5"/>
+    <rect x="560" y="602" width="128" height="5"/><rect x="620" y="628" width="60" height="5"/>
+  </g>
+  <g class="barco">
+    <path class="casco" d="M500 588 h112 l-20 26 h-74 Z"/>
+    <path class="vela" d="M552 582 V498 L602 582 Z"/><path class="vela" d="M545 582 V516 L512 582 Z"/>
+  </g>
+  <path class="feixe" d="M803 402 L330 330 L330 440 Z"/>
+  <g class="farol">
+    <path class="torre" d="M790 570 L797 424 H823 L830 570 Z"/>
+    <path class="listra" d="M795.200 462 H824.800 L826.400 496 H793.600 Z M791.800 532 H828.200 L830 570 H790 Z"/>
+    <rect class="lampada" x="799" y="394" width="22" height="26"/>
+    <path class="torre" d="M793 394 L810 376 L827 394 Z M792 420 H828 V427 H792 Z"/>
+  </g>
+  <path class="cais" d="M720 570 H1280 V800 H690 Z"/>
+</svg>
+
+<header>
+  <p class="marca">[nome]</p>
+  <button class="seguir-topo" type="button" data-ir="seguir">Seguir</button>
+</header>
+
+<main>
+  <section class="cena" id="cena-oi" aria-labelledby="t-oi">
+    <h1 class="legenda" id="t-oi"><span>Oi, aqui é [nome].</span> <span>Eu faço o PerpetualMiner: ele transforma frases de séries e vídeos em cartões do Anki.</span></h1>
+    <div class="acoes">
+      <button class="principal" type="button" data-ir="videos">Ver o vídeo</button>
+      <button type="button" data-ir="como">Fazer um cartão agora</button>
+    </div>
+  </section>
+
+  <section class="cena" id="cena-como" aria-labelledby="t-como" hidden>
+    <div class="mesa">
+      <button class="cartao" id="cartao" type="button" aria-live="polite" hidden></button>
+      <p class="dica" id="dica">Toque numa palavra da legenda. Ela vira um cartão.</p>
+    </div>
+    <h2 class="legenda" id="t-como" lang="en"><span>We should <button type="button" data-palavra="reach">reach</button> the <button type="button" data-palavra="harbor">harbor</button> <button type="button" data-palavra="before">before</button> <button type="button" data-palavra="dark">dark</button>.</span></h2>
+    <p class="nota">Frase de exemplo, em inglês. O PerpetualMiner funciona no Chrome do computador.</p>
+    <div class="acoes">
+      <button class="principal" type="button" data-fora="o site do PerpetualMiner">Conhecer o PerpetualMiner</button>
+    </div>
+  </section>
+
+  <section class="cena" id="cena-videos" aria-labelledby="t-videos" hidden>
+    <ul class="fitas" id="fitas"></ul>
+    <h2 class="legenda" id="t-videos"><span id="resumo"></span></h2>
+    <div class="acoes">
+      <button class="principal" type="button" data-fora="este vídeo no YouTube">Assistir no YouTube</button>
+    </div>
+  </section>
+
+  <section class="cena" id="cena-seguir" aria-labelledby="t-seguir" hidden>
+    <h2 class="legenda" id="t-seguir"><span>Vídeos no YouTube.</span> <span>O dia a dia do projeto no X.</span></h2>
+    <div class="acoes">
+      <button class="principal" type="button" data-fora="o canal no YouTube">Seguir no YouTube</button>
+      <button class="principal" type="button" data-fora="o perfil no X">Seguir no X</button>
+      <button type="button" data-fora="o site do PerpetualMiner">Conhecer o PerpetualMiner</button>
+    </div>
+  </section>
+</main>
+
+<p class="aviso" id="aviso" role="status" hidden></p>
+
+<nav class="tempo" aria-label="Partes do site">
+  <button class="tocar" id="tocar" type="button" aria-label="Tocar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 L20 12 L7 20 Z"/></svg></button>
+  <ol>
+    <li><button type="button" data-ir="oi"><i></i>Oi</button></li>
+    <li><button type="button" data-ir="como"><i></i>Como funciona</button></li>
+    <li><button type="button" data-ir="videos"><i></i>Vídeos</button></li>
+    <li><button type="button" data-ir="seguir"><i></i>Seguir</button></li>
+  </ol>
+</nav>
+<a class="volta" href="../index.html">Protótipo A · voltar ao índice</a>
+
+<script src="app.js"></script>
+</body>
+</html>

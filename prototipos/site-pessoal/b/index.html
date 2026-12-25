@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>[nome] · Protótipo B</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<aside class="quem">
+  <p class="nome">[nome]</p>
+  <h1>Eu faço o <b>PerpetualMiner</b>, que transforma frases de séries e vídeos em cartões do Anki.</h1>
+  <div class="seguir" id="seguir">
+    <button type="button" data-fora="o canal no YouTube">Seguir no YouTube</button>
+    <button type="button" data-fora="o perfil no X">Seguir no X</button>
+  </div>
+</aside>
+
+<main>
+  <section class="chegada" aria-labelledby="t-chegada">
+    <div class="origem" role="group" aria-label="De onde você veio">
+      <button type="button" data-origem="youtube">Vim de um vídeo</button>
+      <button type="button" data-origem="x">Vim de um post</button>
+    </div>
+    <div id="chegada" data-inventado></div>
+  </section>
+
+  <section class="produto" aria-labelledby="t-produto">
+    <h2 id="t-produto">O que o PerpetualMiner faz</h2>
+    <ol class="passos">
+      <li>
+        <p class="tela" lang="en">We should reach the harbor before dark.</p>
+        <p>Você ouve uma frase boa e aperte <kbd>Alt</kbd>+<kbd>S</kbd>. Ela fica guardada.</p>
+      </li>
+      <li>
+        <p class="lista" lang="en">We should reach the <mark>harbor</mark> before dark.</p>
+        <p>Você escolhe a palavra que quer aprender.</p>
+      </li>
+      <li>
+        <p class="cartao"><mark lang="en">harbor</mark><span>porto</span></p>
+        <p>O cartão chega ao Anki, com áudio e imagem.</p>
+      </li>
+    </ol>
+    <p class="nota">Frase de exemplo. Funciona no Chrome do computador, para inglês e russo.</p>
+    <button class="forte" type="button" data-fora="o site do PerpetualMiner">Conhecer o PerpetualMiner</button>
+  </section>
+
+  <section class="tudo" aria-labelledby="t-tudo">
+    <h2 id="t-tudo">O que eu publico</h2>
+    <div class="filtro" role="group" aria-label="Mostrar">
+      <button type="button" data-filtro="tudo" aria-pressed="true">Tudo</button>
+      <button type="button" data-filtro="video" aria-pressed="false">Vídeos</button>
+      <button type="button" data-filtro="post" aria-pressed="false">Posts</button>
+    </div>
+    <div id="lista"></div>
+  </section>
+  <a class="volta" href="../index.html">Protótipo B · voltar ao índice</a>
+</main>
+
+<p class="aviso" id="aviso" role="status" hidden></p>
+<script src="app.js"></script>
+</body>
+</html>
