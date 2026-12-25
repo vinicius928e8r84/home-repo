@@ -1,0 +1,34 @@
+#app { display: grid; grid-template: auto minmax(0, 1fr) / 300px minmax(0, 1fr); }
+.faixa { grid-column: 1 / -1; }
+.agenda, .mesa, .acabou { grid-row: 2; }
+.agenda { display: flex; flex-direction: column; min-height: 0; border-right: 2px solid var(--tinta); }
+.frase { flex-wrap: wrap; padding: 8px 14px; gap: 4px 10px; } .frase b { flex: 1 0 60%; }
+.tira { flex: none; grid-template-columns: 1fr; grid-auto-rows: 46px; }
+.tira > * { grid-template-columns: 62px 76px minmax(0, 1fr); align-items: stretch; min-height: 0; text-align: left; border-left: 0; border-bottom: 2px solid var(--tinta); }
+.tira > :last-child { border-bottom: 0; }
+.tira small { display: grid; place-items: center; font-size: 16px; border: 0; border-right: 2px solid var(--tinta); }
+.tira .mini, .buraco, .letras { height: 100%; min-height: 0; } .tira .mini { position: absolute; left: 62px; width: 76px; }
+.tira em { display: block; grid-column: 3; align-self: center; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 16px; font-weight: 600; }
+.tira .destino::after, .tira .aberto::after { display: none; }
+
+.mesa { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 360px; }
+.cabeca { width: 100%; max-width: 688px; margin-inline: auto; padding: 10px 12px 4px 24px; } .cabeca h1 { font-size: 24px; }
+.papel { grid-column: 1; padding: 4px 24px 20px; } .papel > div { max-width: 640px; margin-inline: auto; }
+.x img { width: auto; max-width: 100%; }
+.lado { grid-area: 1 / 2 / -1 / 3; display: flex; flex-direction: column; min-height: 0; border-left: 2px solid var(--tinta); }
+
+.checks { order: 1; border-top: 0; min-height: 0; overflow: auto; } .checks > div { padding: 12px 18px; flex-direction: column; align-items: flex-start; gap: 2px; } .checks li { padding-inline: 18px; } .checks > div > button { width: 100%; }
+.pes, .mesa .acoes { flex: none; display: grid; gap: 10px; min-height: 0; padding: 18px; border: 0; border-bottom: 2px solid var(--tinta); }
+.pes { height: 324px; align-content: space-between; } .pes .junto { grid-template: 104px 48px / 1fr; gap: 10px; border: 0; }
+.pes .marcar, .ja { border: 2px solid var(--tinta); }
+.pes .trio, .pes .duo { grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0; grid-auto-rows: 48px; } .pes .trio:not(.duo) { grid-template-rows: 56px 48px; } .pes .trio > .agora { grid-column: 1 / -1; }
+.pes .leve, .mesa .acoes .leve, .mesa .acoes .leve:nth-child(n) { min-height: 48px; border: 2px solid var(--tinta); font-size: 16px; } .mesa .acoes > * { min-height: 56px; }
+.mesa button:hover:not(:disabled), .tira button:hover { filter: brightness(.94); }
+
+.proximos { flex: 1; min-height: 0; display: flex; flex-direction: column; } .proximos h2 { flex: none; padding: 12px 14px 8px; font-size: 16px; }
+.proximos ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.proximos button { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 6px 14px; text-align: left; font-size: 15px; font-weight: 600; }
+.proximos button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .proximos .mini { width: 44px; height: 44px; border-radius: 0; }
+.proximos [aria-current=true] { background: var(--tinta); color: #fff; }
+
+.acabou { margin: 0; padding: 24px; } .acabou h1 { font-size: 64px; } .enorme b { font-size: min(118cqh, 80cqw); } .enorme span { font-size: 64px; }

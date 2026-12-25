@@ -91,7 +91,15 @@ class Atendente(BaseHTTPRequestHandler):
         mundo.sessoes[nome] = {"recurso": json.loads(self.corpo), "bytes": bytearray(), "video": None}
         self.responder(200, Location=f"http://{self.headers['Host']}/upload/youtube/v3/videos?upload_id={nome}")
 
+    def mudar_video(self, mundo):
+        pedido = json.loads(self.corpo)
+        guardado = mundo.videos[pedido["id"]]["status"]
+        mundo.videos[pedido["id"]]["status"] = {"uploadStatus": guardado["uploadStatus"], **pedido["status"]}
+        self.quebrar_ou(200, {"id": pedido["id"]})
+
     def rota_videos_put(self, mundo):
+        if "upload_id" not in self.consulta:
+            return self.mudar_video(mundo)
         sessao = mundo.sessoes.get(self.consulta["upload_id"])
         if sessao is None:
             return self.responder(404)

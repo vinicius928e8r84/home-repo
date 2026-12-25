@@ -28,7 +28,7 @@ FORMULARIO = """<h1>Conectar o X</h1><p>Cole os dois códigos da tela “Keys an
 <label>Client ID<input name="client_id" required autocomplete="off"></label>
 <label>Client Secret<input name="client_secret" type="password" required autocomplete="off"></label>
 <button>Continuar no X</button></form>"""
-CONFIRMAR = """<h1>É a sua conta?</h1><p>O X respondeu com a conta <b>@{nome}</b>. O coletor só vai ler essa conta.</p>
+CONFIRMAR = """<h1>É a sua conta?</h1><p>O X respondeu com a conta <b>@{nome}</b>. {promessa}</p>
 <form method="post" action="/confirmar"><input type="hidden" name="codigo" value="{codigo}">
 <button name="resposta" value="sim">Sim, é a minha</button><button name="resposta" value="nao">Não é a minha</button></form>"""
 DE_NOVO = "<h1>Não deu certo</h1><p>{motivo} <a href='/{codigo}'>Tentar de novo</a></p>"
@@ -45,6 +45,9 @@ def _igual(recebido, certo):
 
 
 class Entrada:
+    pedir = staticmethod(x_conta.pedido_de_login)
+    promessa = "O coletor só vai ler essa conta."
+
     def __init__(self, volta, concluir=x_conta.concluir_login, salvar=x_conta.salvar):
         self.volta = volta
         self.concluir = concluir
@@ -76,7 +79,7 @@ class Entrada:
         codigos = {nome: campos.get(nome, "").strip() for nome in ("client_id", "client_secret")}
         if not all(codigos.values()):
             return 400, DE_NOVO.format(motivo="Faltou um código.", codigo=self.codigo)
-        destino, pedido = x_conta.pedido_de_login(codigos, self.volta)
+        destino, pedido = self.pedir(codigos, self.volta)
         self.pedidos[pedido["estado"]] = pedido
         for antigo in list(self.pedidos)[:-PEDIDOS_ABERTOS]:
             del self.pedidos[antigo]
@@ -101,7 +104,7 @@ class Entrada:
         return self._perguntar()
 
     def _perguntar(self):
-        return 200, CONFIRMAR.format(nome=html.escape(self.conta["nome"]), codigo=self.conta["codigo"])
+        return 200, CONFIRMAR.format(nome=html.escape(self.conta["nome"]), promessa=self.promessa, codigo=self.conta["codigo"])
 
     def _confirmar(self, campos):
         conta, self.conta = self.conta, None
@@ -181,14 +184,17 @@ def main(argumentos=None):
     analisador.add_argument("--porta", type=int, default=4396)
     analisador.add_argument("--minutos", type=int, default=MINUTOS_ABERTA, help="fecha sozinha depois desse prazo")
     opcoes = analisador.parse_args(argumentos)
-    entrada = Entrada(opcoes.volta)
-    with servidor(entrada, opcoes.porta) as pagina:
-        guarda.trocar(ENDERECO, entrada.endereco() + "\n")
-        print(f"endereço de uso único em {ENDERECO}; fecha em {opcoes.minutos} minutos", flush=True)
+    return atender(Entrada(opcoes.volta), opcoes.porta, opcoes.minutos, ENDERECO)
+
+
+def atender(entrada, porta, minutos, endereco):
+    with servidor(entrada, porta) as pagina:
+        guarda.trocar(endereco, entrada.endereco() + "\n")
+        print(f"endereço de uso único em {endereco}; fecha em {minutos} minutos", flush=True)
         try:
-            ficar_aberta(pagina, opcoes.minutos * 60)
+            ficar_aberta(pagina, minutos * 60)
         finally:
-            ENDERECO.unlink(missing_ok=True)
+            endereco.unlink(missing_ok=True)
     print("X conectado" if entrada.pronto else "fechou sem conectar")
     return 0 if entrada.pronto else 1
 
