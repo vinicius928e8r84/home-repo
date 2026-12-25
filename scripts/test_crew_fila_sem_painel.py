@@ -1,6 +1,5 @@
 import os
 import subprocess
-import types
 from unittest import mock
 
 from scripts.test_crew import git
@@ -25,6 +24,9 @@ class FilaQueCai(FilaCase):
 
     def esperas(self):
         return {tarefa["name"]: tarefa["espera"] for tarefa in self.fila()}
+
+    def dar_por_fechada(self, nome):
+        self.crew.write_meta(dict(self.crew.read_meta(nome), closed=self.crew.now()))
 
     def quantos(self, tipo):
         return self.kinds().count(tipo)
@@ -196,7 +198,7 @@ class AberturaPelaMetade(VpsDeMentira):
                 self.rodadas(2)
                 self.assertEqual((self.nomes_na_fila(), self.abertos()), ([], ["t-" + tarefa]))
                 self.assertEqual(git(self.repo, "worktree", "list").count("Test-" + tarefa), 1)
-                self.crew.cmd_close(types.SimpleNamespace(name="t-" + tarefa, force=True))
+                self.dar_por_fechada("t-" + tarefa)
         self.assertEqual((self.quantos("spawned"), self.quantos("spawn_failed")), (3, 0))
 
     def test_worktree_com_trabalho_dentro_nao_e_apagado(self):

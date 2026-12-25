@@ -54,8 +54,7 @@ class OVigiaMorreAbrindo(VpsDeMentira):
         self.encher("um")
         abrir = self.crew.cmd_spawn
         self.morrer_na_rodada(self.crew, "cmd_spawn", lambda pedido: morrer(abrir(pedido)))
-        meta = self.crew.read_meta("t-um")
-        self.crew.write_meta(dict(meta, closed=self.crew.now()))
+        self.dar_por_fechada("t-um")
         self.rodadas()
         self.assertEqual((self.nomes_na_fila(), self.quantos("spawned"), self.quantos("spawn_failed")), ([], 1, 0))
 
@@ -69,7 +68,7 @@ class OVigiaMorreAbrindo(VpsDeMentira):
                 self.rodadas()
                 self.assertEqual((self.nomes_na_fila(), self.quantos("spawn_failed")), ([], 0))
                 self.assertIn("t-" + tarefa, self.abertos())
-                self.crew.write_meta(dict(self.crew.read_meta("t-" + tarefa), closed=self.crew.now()))
+                self.dar_por_fechada("t-" + tarefa)
 
 
 class DuasRodadasJuntas(FilaQueCai):
