@@ -85,6 +85,14 @@ class Avisos(unittest.TestCase):
             self.passo(estado("amarelo", frase=depois), marcas, 1)
             self.assertEqual(len(self.mandados), 1, depois)
 
+    def test_problema_que_some_durante_a_rodada_nao_avisa_de_novo(self):
+        marcas = self.passo(estado("amarelo"), {})
+        rodando = estado("verde", False)
+        rodando["fontes"][0]["conferindo"] = True
+        marcas = self.passo(rodando, marcas, 1)
+        self.passo(estado("amarelo"), marcas, 2)
+        self.assertEqual(len(self.mandados), 1)
+
     def test_marca_antiga_sem_tipo_nao_repete(self):
         self.passo(estado(), {"x": {"cor": "vermelho", "em": AGORA.isoformat()}}, 1)
         self.assertEqual(self.mandados, [])

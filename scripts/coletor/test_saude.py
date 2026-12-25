@@ -375,6 +375,12 @@ class SilencioQueEscondiaFalha(Copia):
         for chave in ("ia", self.CHAVE):
             self.assertEqual(self.ver(chave)["cor"], "verde")
 
+    def test_item_diz_quando_a_rodada_esta_em_andamento(self):
+        for servico, chave in (("coletor", "ia"), ("whatsapp", self.CHAVE)):
+            self.assertFalse(self.ver(chave)["conferindo"])
+            self.servicos[servico] = saude.Servico(AGORA, "success", True)
+            self.assertTrue(self.ver(chave)["conferindo"])
+
     def test_arquivo_auxiliar_partido_nao_derruba_as_outras_fontes(self):
         self.gravar("web/nomes.json", '{"bia-chat": "Bi')
         self.gravar("web/bons", "dois\n")
