@@ -38,5 +38,5 @@ Promessa que ainda não existe, assunto já explicado antes, palavra que ele cor
 
 Só para roteiro com metáfora, e as duas linhas juntas: depois da última cena, o `escrita` avisa se uma dessas palavras volta. Sem metáfora, apague esta seção.
 
-- Palavras: separadas por vírgula, em inglês; comece pelo objeto principal. Numa metáfora de forno, "oven" vem antes de "tray". Uma forma basta: "plug" também acha "plugs" e "plugged"
+- Palavras: separadas por vírgula, em inglês; comece pelo objeto principal. Numa metáfora de forno, "oven" vem antes de "tray". Uma forma basta: "plug" também acha "plugs" e "plugged"; palavra de 3 letras só acha o plural
 - Última cena: o título da cena como está no roteiro

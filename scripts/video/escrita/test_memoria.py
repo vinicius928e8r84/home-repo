@@ -101,6 +101,12 @@ class Metafora(Base):
             with self.subTest(texto):
                 self.assertEqual(bool(self.acusados(texto, spec)), avisa)
 
+    def test_mutante_palavra_de_tres_letras_acha_so_o_plural(self):
+        spec = SPEC.replace("wall, socket", "key, box, ice, at")
+        for texto, avisa in (("Two keys.", True), ("Old boxes.", True), ("One key.", True), ("She keyed the code.", False), ("He iced over.", False), ("The ats are off.", False)):
+            with self.subTest(texto):
+                self.assertEqual(bool(self.acusados(texto, spec)), avisa)
+
     def test_mutante_a_segunda_palavra_da_metafora_tambem_vale(self):
         self.assertEqual(self.acusados("You bake near the socket."), [("linha 11", "metafora")])
 

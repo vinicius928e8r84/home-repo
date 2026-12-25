@@ -164,9 +164,20 @@ def _so_as_secoes(texto, nomes):
     return "\n".join(linhas)
 
 
+def _sem_o_pedido(texto):
+    linhas, dentro, tem_pedido = [], False, False
+    for linha in texto.split("\n"):
+        secao = SECAO.match(EXCECAO.sub("", linha))
+        if secao:
+            dentro = secao["nome"] in PEDIDO
+            tem_pedido = tem_pedido or dentro
+        linhas.append("" if dentro or secao else linha)
+    return "\n".join(linhas) if tem_pedido else texto
+
+
 def so_a_fala(texto):
     fala = _so_as_secoes(texto, FALADAS)
-    return fala if fala.strip("\n") else texto
+    return fala if fala.strip("\n") else _sem_o_pedido(texto)
 
 
 def dos_pedidos(texto):

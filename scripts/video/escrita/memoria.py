@@ -11,6 +11,7 @@ SEM_REVISOES = "revisões: rodou sem as notas dele"
 NAO_E_ESCRITA = frozenset({"conteudo", "prompt"})
 FINAL_DE_VERBO = r"(?:s|es|d|ed|ing)"
 MENOR_COM_VARIACAO = 4
+MENOR_COM_PLURAL = 3
 DATA = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d")
 SECAO_DA_METAFORA = re.compile(r"^## Metáfora\s*$(.*?)(?=^## |\Z)", re.M | re.S)
 CAMPO = re.compile(r"^- (?P<nome>Palavras|Última cena):[ \t]*(?P<valor>.*?)\s*$", re.M)
@@ -48,7 +49,7 @@ def _contem(texto, pedaco):
 
 def _variacoes(palavra):
     if len(palavra) < MENOR_COM_VARIACAO:
-        return re.escape(palavra)
+        return re.escape(palavra) + ("(?:s|es)?" if len(palavra) >= MENOR_COM_PLURAL else "")
     raiz, fim = re.escape(palavra[:-1]), re.escape(palavra[-1])
     formas = [rf"{raiz}{fim}{FINAL_DE_VERBO}?", rf"{raiz}{fim}{fim}(?:ed|ing)"]
     formas += [rf"{raiz}ing"] if palavra.endswith("e") else [rf"{raiz}ie[sd]"] if palavra.endswith("y") else []
