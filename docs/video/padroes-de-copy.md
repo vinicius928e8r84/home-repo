@@ -24,12 +24,12 @@ Pergunta e advérbio são livres em roteiro, post, página e bio (dono, 25/12): 
 | `escrita-dois-pontos` | roteiro | Sem dois-pontos falados: ligue as partes como numa conversa | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-nao-diria` | todos | Vá direto ao fato, sem "the funny part", "one more warning" ou "it's that simple" | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-ao-vivo` | roteiro | Não promete criar a coisa ao vivo | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
-| `escrita-relembrar` | todos | Relembre pelo nome ("Remember the map?"), sem listar as etapas outra vez | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-relembrar` | todos | Relembre pelo nome ("Remember the recipe?"), sem listar as etapas outra vez | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-email` | roteiro | A fala diz só que o link está na descrição; a página é que pede o email | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-comentario` | todos | O convite diz o que comentar | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
-| `escrita-quem-fez` | todos | "I put 16 bugs in it", não "it got broken" nem "I had 16 bugs put in" | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-quem-fez` | todos | "I put the dough in a cold oven", não "the dough got put in" | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-pergunta-seca` | todos | Sem "The rest? None." | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
-| `escrita-fragmentos` | todos | Sem pedaços sem verbo em sequência ("No plug. No socket.") | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
+| `escrita-fragmentos` | todos | Sem pedaços sem verbo em sequência ("No lid. No towel.") | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-bloco` | post | Bloco de até duas linhas | [`escrita.md`](escrita.md#as-regras-tiradas-das-revisões) | `escrita` |
 | `escrita-nota-atendida` | todos | O trecho que ele criticou não volta igual | [`escrita.md`](escrita.md#as-regras-dos-lotes-3-e-4) | `escrita`, com as notas da pasta pessoal |
 | `escrita-expressao` | todos | A expressão que ele já trocou não volta | [`escrita.md`](escrita.md#as-regras-dos-lotes-3-e-4) | `escrita`, com a lista da pasta pessoal |
@@ -61,8 +61,8 @@ Quem já entendeu para de prestar atenção na segunda vez. Leia o texto inteiro
 
 | | Texto |
 |---|---|
-| Errado | "A seam is a place where you can swap one part. [...] Now we add a seam, which is a spot where you can change a piece." |
-| Certo | "A seam is a place where you can swap one part. [...] Now we add a seam in front of the database." |
+| Errado | "Proofing is when the dough rests and grows. [...] Now we do the proofing, which means the dough sits there and gets bigger." |
+| Certo | "Proofing is when the dough rests and grows. [...] Now we do the proofing in the fridge." |
 
 Não é repetição: usar de novo o termo já explicado, um resumo de uma linha no fecho, um passo que se faz duas vezes, a pergunta que abre a cena seguinte.
 

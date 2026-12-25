@@ -1,6 +1,6 @@
 # Identidade do canal
 
-Aqui fica só o que ele já publicou no X ou já está neste repositório. O resto mora na pasta privada. **(dedução)**, quando aparece, marca o que falta ele confirmar.
+Aqui fica o que ele já publicou no X, o que já está neste repositório e as réguas que ele confirmou, com a data. O resto mora na pasta privada. **(dedução)**, quando aparece, marca o que falta ele confirmar.
 
 ## A frase que só o canal dele pode dizer
 

@@ -7,7 +7,7 @@ from scripts.video.escrita import conferencia, leitura, tabela
 LONGO = "I baked a loaf last night and it came out flat because the oven was cold. So today I waited ten more minutes, and the same dough came out twice as tall as the first one did."
 CASOS = {
     "paragrafo": ("post", (LONGO,), (LONGO.replace(". So", ".\n\nSo"), "I waited ten more minutes.")),
-    "pergunta": ("post", ("Do you want better bread?", "Quer um pão melhor?"), ("You wait for the oven, right?", "Você espera o forno, né?", "Why does cold dough make better bread?", "Por que a massa fria faz um pão melhor?", "I baked a loaf.")),
+    "pergunta": ("post", ("Do you hate dense loaves?", "Quer um pão melhor?"), ("You wait for the oven, right?", "Você espera o forno, né?", "Why does cold dough make better bread?", "Por que a massa fria faz um pão melhor?", "I baked a loaf.")),
     "adverbio": ("post", ("The oven heats quickly.", "It's a very hot oven.", "O forno esquenta rapidamente."), ("The oven heats in 5 minutes.", "I only bake for my family.", "Just open the oven.", "Ela plantou a semente.")),
     "imagine": ("post", ("Imagine you open the oven.", "Imagina que você abre o forno."), ("You open the oven and the bread is still flat.", "I took a picture of the oven.")),
     "sem-ponte": ("post", ("I baked a loaf.\n\nMy phone died.\n\nYou should buy lamps.",), ("I baked a loaf.\n\nSo the loaf came out flat.\n\nYou should wait before you bake it.", "I baked a loaf.\n\nMy phone died.")),

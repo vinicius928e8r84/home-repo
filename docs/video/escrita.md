@@ -55,14 +55,14 @@ Saíram em 25/12 das notas do dono em cinco versões de um roteiro e nos posts. 
 | `uma-pessoa` | "Do you guys test your code?" | "Do you test your code?" | todos |
 | `detalhe` | "It breaks in `oven-queue.js`, line 40." | "It breaks in the part that lines up the bread." | roteiro |
 | `dois-pontos` | "The oven has one job: baking." | "The oven has one job, and that's baking." | roteiro |
-| `nao-diria` | "The funny part is that I have a timer." | "I even have a timer." | todos |
-| `ao-vivo` | "Let's build an oven right now." | "This oven bakes any bread." | roteiro |
+| `nao-diria` | "The funny part, my cat ate the dough." | "My cat ate the dough." | todos |
+| `ao-vivo` | "Let's make a pizza together." | "This oven bakes any bread." | roteiro |
 | `relembrar` | "Remember the recipe, where you mix, rest, shape, proof and bake?" | "Remember the recipe?" | todos |
-| `email` | "Leave your email on the page to get the recipe." | "The link for the recipe is in the description." | roteiro |
-| `comentario` | "It's worth putting it in the comments right now." | "Tell me in the comments which bread you keep burning." | todos |
-| `quem-fez` | "My oven got broken 16 ways on purpose" | "I had my friends put 16 loaves in my oven on purpose" | todos, só em inglês |
-| `pergunta-seca` | "The other 10 ovens? None took bread" | "The other 10 ovens don't take bread" | todos |
-| `fragmentos` | "The lamp goes into the wall. No plug. No socket." | "The lamp goes into the wall, with no plug and no socket." | todos |
+| `email` | "Drop your email here and I'll send you the recipe." | "You can grab the recipe under the video." | roteiro |
+| `comentario` | "Drop yours in the comments and we'll talk." | "Write your flour brand in the comments." | todos |
+| `quem-fez` | "The dough got put in a cold oven" | "I put the dough in a cold oven" | todos, só em inglês |
+| `pergunta-seca` | "My three neighbors with bread machines? Nope, all flat" | "My three neighbors make flat bread" | todos |
+| `fragmentos` | "The dough sits in the bowl. No lid. No towel." | "The dough sits in the bowl, without a lid or a towel." | todos |
 | `bloco` | três linhas seguidas sem linha em branco | duas linhas, linha em branco, uma linha | post |
 
 `dois-pontos` é de 25/12 e vale sobre as partes 1 e 2, aprovadas antes: a fala mais nova do dono vence, e lá o comando avisa 33 vezes.
@@ -81,14 +81,14 @@ Vieram em 25/12 de duas leituras: as notas do dono nas versões do roteiro e dos
 |---|---|---|---|
 | `nota-atendida` | o trecho que ele criticou volta inteiro, sem olhar caixa nem ponto | só uma das frases dele continua | todos |
 | `expressao` | uma expressão que ele já trocou | outro jeito de dizer | todos |
-| `metafora` | "Every loaf hits the wall." depois da última cena da metáfora | "Every loaf passes the check." | roteiro, com `--spec` |
-| `lado-da-tela` | "On the left it burned." | "The oven was hot, so it burned." | roteiro |
+| `metafora` | "The dough sticks to the wall." depois da última cena da metáfora | "The dough sticks to the bowl." | roteiro, com `--spec` |
+| `lado-da-tela` | "The first tray rose, and on the right they went flat." | "The first tray rose, and the second one went flat." | roteiro |
 | `ponto-final` | "I baked a loaf." | "I baked a loaf" | post |
 | `nunca-diria` | "This oven is a game-changer" | "This oven bakes twice the bread" | todos, só em inglês |
 | `contracao` | "It does not work with my oven" | "It doesn't work with my oven" | todos, só em inglês |
 | `apresentacao` | "In this video you bake bread" | "Today you bake bread" | todos, só em inglês |
-| `termo-fixo` | "my agent fleet" | "my software factory" | todos, só em inglês |
-| `um-video-so` | "In this part, your oven cleans itself." | "Now your oven cleans itself." | roteiro |
+| `termo-fixo` | "It bakes with my agent fleet" | "It bakes with my software factory" | todos, só em inglês |
+| `um-video-so` | "We knead the dough in this part." | "We knead the dough now." | roteiro |
 
 As quatro de voz são as mesmas listas do `voz`, que antes só liam o mapa de fala. Uma bio roda com `--tipo post`. Se "chief" ou "worker" é o assunto do texto, aceite na linha com `escrita-ok` e o motivo. `ponto-final` não vale na descrição do vídeo (`publicar checar`). `um-video-so` só vale na fala: em 24/12 o dono pediu que a descrição avise que o vídeo é só a parte 1.
 

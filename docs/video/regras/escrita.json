@@ -387,7 +387,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_o_trecho_criticado_que_volta_igual_avisa_sem_olhar_caixa_nem_ponto"
+     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_mutante_o_trecho_criticado_que_volta_igual_avisa_sem_olhar_caixa_nem_ponto"
     }
    ]
   },
@@ -404,7 +404,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_expressao_trocada_avisa_e_a_parecida_passa"
+     "teste": "scripts/video/escrita/test_memoria.py::Notas.test_mutante_expressao_trocada_avisa_e_a_parecida_passa"
     }
    ]
   },
@@ -421,7 +421,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_o_exemplo_ruim_avisa_e_o_bom_passa"
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
     }
    ]
   },
@@ -438,7 +438,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_o_exemplo_ruim_avisa_e_o_bom_passa"
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
     }
    ]
   },
@@ -455,7 +455,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_o_exemplo_ruim_avisa_e_o_bom_passa"
+     "teste": "scripts/video/escrita/test_do_dono.py::RegrasDasRevisoes.test_mutante_sem_a_regra_o_exemplo_ruim_passa"
     }
    ]
   },
@@ -558,7 +558,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_memoria.py::Metafora.test_a_palavra_depois_da_ultima_cena_avisa_e_antes_ou_dentro_de_outra_passa"
+     "teste": "scripts/video/escrita/test_memoria.py::Metafora.test_mutante_a_palavra_depois_da_ultima_cena_avisa_e_antes_ou_dentro_de_outra_passa"
     }
    ]
   },

@@ -147,21 +147,21 @@ class Persona(ComClaudeDeMentira):
 
 
 class Resposta(unittest.TestCase):
-    TEXTO = "You can test it now.\nThe agent opens one file."
+    TEXTO = "You can bake it now.\nThe agent opens one file."
 
     def test_achado_com_frase_do_texto_e_regra_conhecida_vale(self):
         achados, recusados, *_ = revisor.ler_resposta(resposta_de([item("escrita-4us", "The agent opens one file.", "The agent opens only app.py.")]), self.TEXTO)
         self.assertEqual(([a.regra for a in achados], recusados), (["escrita-4us"], []))
 
     def test_mutante_frase_ou_regra_inventada_e_recusada_e_a_troca_com_numero_novo_sai(self):
-        achados, recusados, *_ = revisor.ler_resposta(resposta_de([item("escrita-4us", "Never said."), item("inventada", "You can test it now."), item("unslop", "The agent opens one file.", "It opens 16 files.")]), self.TEXTO)
+        achados, recusados, *_ = revisor.ler_resposta(resposta_de([item("escrita-4us", "Never said."), item("inventada", "You can bake it now."), item("unslop", "The agent opens one file.", "It opens 16 files.")]), self.TEXTO)
         self.assertEqual(len(recusados), 2)
         self.assertEqual([a.melhor for a in achados], ["sem troca segura: a do revisor inventou 16"])
 
     def test_a_prova_copiada_com_outra_caixa_vale_e_volta_como_no_texto(self):
-        ditas = [{"pergunta": p, "resposta": "sim", "frase": "you can TEST it now.", "porque": "x", "melhor": ""} for p in revisor.perguntas("copy")]
+        ditas = [{"pergunta": p, "resposta": "sim", "frase": "you can BAKE it now.", "porque": "x", "melhor": ""} for p in revisor.perguntas("copy")]
         revisao = revisor.ler_resposta(json.dumps({"respostas": ditas, "achados": [item("unslop", "the agent opens one file.")]}), self.TEXTO)
-        self.assertEqual(({r.frase for r in revisao.respostas}, revisao.achados[0].frase, revisao.sem_prova), ({"You can test it now."}, "The agent opens one file.", ()))
+        self.assertEqual(({r.frase for r in revisao.respostas}, revisao.achados[0].frase, revisao.sem_prova), ({"You can bake it now."}, "The agent opens one file.", ()))
 
     def test_resposta_fora_do_formato_e_erro(self):
         for resposta in ("looks good!", '{"achados": []}', "[]", resposta_de([{"regra": "unslop"}])):
@@ -256,7 +256,7 @@ class Padroes(unittest.TestCase):
 class JaExplicado(unittest.TestCase):
     EXPLICA = "The deletion test means you delete the file and check that nothing gets harder"
     DE_NOVO = "With the deletion test you delete a file and check if anything gets harder"
-    USA = "So run the deletion test on this one first"
+    USA = "So run the deletion test here first"
 
     def regras(self, *frases, todas=True):
         return [a.regra for a in conferencia.conferir([leitura.Frase(f"l{n}", f) for n, f in enumerate(frases)], "en", todas=todas).avisos]

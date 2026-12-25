@@ -74,7 +74,7 @@ def ao_vivo(frase, idioma):
 def relembrar(frase, idioma):
     tamanho = len(medidas.palavras(frase))
     if RELEMBRA[idioma].search(frase) and tamanho > limites.ESCRITA_RELEMBRAR_ATE:
-        yield f"relembra e explica de novo ({tamanho} palavras)", "cite só o nome e siga: “Remember the map?”"
+        yield f"relembra e explica de novo ({tamanho} palavras)", "cite só o nome e siga: “Remember the recipe?”"
 
 
 def pede_email(frase, idioma):
@@ -85,7 +85,7 @@ def pede_email(frase, idioma):
 def comentario_vago(frase, idioma):
     achado = COMENTARIO_VAGO[idioma].search(frase)
     if achado:
-        yield f"convite sem dizer o que comentar: “{achado.group()}”", "diga a coisa: “Tell me in the comments which …”"
+        yield f"convite sem dizer o que comentar: “{achado.group()}”", "diga a coisa: “Write your … in the comments”"
 
 
 def voz_sofrida(frase, idioma):

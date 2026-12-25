@@ -33,7 +33,7 @@ def rodar(argv):
 class FraseAtiva(unittest.TestCase):
     def test_passiva_com_quem_fez_ganha_a_versao_ativa(self):
         for idioma, frase, ativa in (
-            ("en", "The test was written by the agent.", "The agent wrote the test."),
+            ("en", "The letter was written by the baker.", "The baker wrote the letter."),
             ("en", "So they were checked by me yesterday.", "So I checked them yesterday."),
             ("pt", "O texto foi publicado pelo agente ontem.", "O agente publicou o texto ontem."),
             ("pt", "As notas foram escritas pelos donos.", "Os donos escreveram as notas."),
@@ -128,7 +128,7 @@ class IndiceDeLeitura(unittest.TestCase):
 
 
 class Mutantes(unittest.TestCase):
-    CASOS = {"ativa": ("The test was written by the agent.", "en"), "simples": (ENCAIXADA, "en"), "curta": (LONGA, "en"), "comum": ("Utilize the tool.", "en")}
+    CASOS = {"ativa": ("The letter was written by the baker.", "en"), "simples": (ENCAIXADA, "en"), "curta": (LONGA, "en"), "comum": ("Utilize the tool.", "en")}
 
     def test_mutante_cada_regra_desligada_deixa_o_caso_ruim_passar(self):
         for regra, (frase, idioma) in self.CASOS.items():
@@ -217,10 +217,10 @@ class Comando(unittest.TestCase):
     def test_avisa_com_a_frase_a_regra_o_porque_e_a_versao_melhor_e_sai_com_zero(self):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = Path(pasta, "post.txt")
-            arquivo.write_text("The test was written by the agent.", encoding="utf-8")
+            arquivo.write_text("The letter was written by the baker.", encoding="utf-8")
             codigo, texto = rodar(["escrita", str(arquivo), "--tipo", "post", "--so-codigo"])
         self.assertEqual(codigo, 0)
-        for parte in ("linha 1: [ativa]", "frase: The test was written by the agent.", "por quê: quem faz vem primeiro", "melhor: The agent wrote the test."):
+        for parte in ("linha 1: [ativa]", "frase: The letter was written by the baker.", "por quê: quem faz vem primeiro", "melhor: The baker wrote the letter."):
             self.assertIn(parte, texto)
 
     def test_json_que_nao_e_roteiro_sai_com_dois(self):

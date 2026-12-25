@@ -116,11 +116,11 @@
  {
   "nome": "pão, ruim",
   "tipo": "post",
-  "texto": "Do you guys want better bread?\n\nThe thermometer. The dough. The flour.\n\nImagine a perfect loaf every day",
+  "texto": "Do you guys hate dense loaves?\n\nThe thermometer. The dough. The flour.\n\nImagine a perfect loaf every day",
   "plantas": [
    {
     "regra": "p-uma-pessoa",
-    "erro": "Do you guys want better bread?"
+    "erro": "Do you guys hate dense loaves?"
    },
    {
     "regra": "escrita-fragmentos",
@@ -134,15 +134,15 @@
  },
  {
   "nome": "convite, ruim",
-  "texto": "So now your oven is at the right heat, and your bread is going to rise. It's worth putting it in the comments right now while you remember it. And you can use a probe, or a dial, or a laser, which is the one I use here.",
+  "texto": "So now your oven is at the right heat, and your bread is going to rise. Drop a comment before you close this. And you can check the heat with a probe, or with a dial, or with a laser.",
   "plantas": [
    {
     "regra": "p-convite",
-    "erro": "It's worth putting it in the comments right now while you remember it."
+    "erro": "Drop a comment before you close this."
    },
    {
     "regra": "p-ferramenta",
-    "erro": "And you can use a probe, or a dial, or a laser, which is the one I use here."
+    "erro": "And you can check the heat with a probe, or with a dial, or with a laser."
    }
   ]
  },

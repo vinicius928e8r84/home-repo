@@ -8,19 +8,19 @@ from unittest import mock
 from scripts import pessoal
 from scripts.video.escrita import conferencia, leitura, memoria, passiva, revisor, tabela
 
-TRECHO = "Look at the oven, from the dough up to the bread. It never works without the yeast."
+TRECHO = "The dough sleeps in a cold bowl. The yeast wakes up around noon."
 PARES = [
     {"id": "a-1", "trecho": TRECHO, "nota_do_dono": "Liga as duas.", "tema": ["conectar"], "data": "2026-12-24T10:00", "depois": ["So it needs the yeast."]},
     {"id": "a-2", "trecho": "The oven is red.", "nota_do_dono": "Muda a cor.", "tema": "conteudo", "data": "2026-12-24T10:00", "depois": []},
-    {"id": "a-3", "trecho": "x", "nota_do_dono": "Eu diria assim.", "tema": "jeito-dele", "tipo_nota": "diria", "data": "2026-12-24T11:00", "depois": ["You just want warm bread."]},
+    {"id": "a-3", "trecho": "x", "nota_do_dono": "Eu diria assim.", "tema": "jeito-dele", "tipo_nota": "diria", "data": "2026-12-24T11:00", "depois": ["Warm bread beats cold cake."]},
 ]
 APROVADOS = [
-    {"texto": ["It's not a wall. It's more flour for your bread."], "data": "2026-12-24T09:00"},
+    {"texto": ["The crust is a gift. The crumb pays the rent."], "data": "2026-12-24T09:00"},
     {"texto": ["Keep the old oven."], "data": "2026-12-24T09:00", "obs": "VENCIDO: ele mudou"},
-    {"texto": ["It never works without the yeast."], "data": "2026-12-24T09:00"},
+    {"texto": ["The yeast wakes up around noon."], "data": "2026-12-24T09:00"},
 ]
 SPEC = "# Spec\n\n## Metáfora\n\n- Palavras: wall, socket\n- Última cena: The lamp\n\n## Outra\n"
-ROTEIRO = "### 1. The lamp\n\n**Fala**\n\n- The lamp goes into the wall.\n\n### 2. The code\n\n**Fala**\n\n- {}\n"
+ROTEIRO = "### 1. The lamp\n\n**Fala**\n\n- The wall holds the bulb.\n\n### 2. The code\n\n**Fala**\n\n- {}\n"
 
 
 class Base(unittest.TestCase):
@@ -43,13 +43,13 @@ class Base(unittest.TestCase):
 
 
 class Notas(Base):
-    def test_o_trecho_criticado_que_volta_igual_avisa_sem_olhar_caixa_nem_ponto(self):
-        voltou = "You bake.\n\nlook at the oven from the dough up to the bread, it NEVER works without the yeast"
+    def test_mutante_o_trecho_criticado_que_volta_igual_avisa_sem_olhar_caixa_nem_ponto(self):
+        voltou = "You bake.\n\nthe dough sleeps in a cold bowl, the yeast WAKES up around noon"
         self.assertEqual(self.avisos(voltou, self.lida()), [("linha 3", "nota-atendida")])
         self.assertEqual(self.avisos(voltou, memoria.Memoria()), [])
 
     def test_mutante_so_uma_das_duas_frases_ou_nota_de_conteudo_passa(self):
-        for texto in ("Look at the oven, from the dough up to the bread.", "It never works without the yeast.", "The oven is red."):
+        for texto in ("The dough sleeps in a cold bowl.", "The yeast wakes up around noon.", "The oven is red."):
             with self.subTest(texto):
                 self.assertEqual(self.avisos(texto, self.lida()), [])
 
@@ -60,9 +60,10 @@ class Notas(Base):
                 self.gravar("notas.json", {"pares": [nota], "aprovados": [{"texto": ["Warm bread every time."], "data": f"2026-12-24T{hora}"}]})
                 self.assertEqual(self.avisos("Warm bread every time.", self.lida()), esperado)
 
-    def test_expressao_trocada_avisa_e_a_parecida_passa(self):
+    def test_mutante_expressao_trocada_avisa_e_a_parecida_passa(self):
         self.assertEqual(self.avisos("The bread? It’s going to rise and rise.", self.lida()), [("linha 1", "expressao")])
         self.assertEqual(self.avisos("It's going to rise.", self.lida()), [])
+        self.assertEqual(self.avisos("The bread? It’s going to rise and rise.", memoria.Memoria()), [])
 
 
 class Metafora(Base):
@@ -71,15 +72,15 @@ class Metafora(Base):
         arquivo.write_text(spec, encoding="utf-8")
         return self.avisos(ROTEIRO.format(segunda), self.lida(str(arquivo)))
 
-    def test_a_palavra_depois_da_ultima_cena_avisa_e_antes_ou_dentro_de_outra_passa(self):
-        self.assertEqual(self.acusados("Every loaf hits the wall."), [("linha 11", "metafora")])
-        self.assertEqual(self.acusados("Every loaf passes the firewall."), [])
+    def test_mutante_a_palavra_depois_da_ultima_cena_avisa_e_antes_ou_dentro_de_outra_passa(self):
+        self.assertEqual(self.acusados("The dough sticks to the wall."), [("linha 11", "metafora")])
+        self.assertEqual(self.acusados("The dough stays behind the firewall."), [])
 
     def test_mutante_cena_que_nao_existe_avisa_e_spec_pela_metade_e_erro(self):
         self.assertEqual(self.acusados("You bake.", SPEC.replace("The lamp", "The bulb")), [("linha 5", "metafora")])
         with self.assertRaises(memoria.ErroDaMemoria):
             self.acusados("You bake.", SPEC.replace("- Última cena: The lamp\n", ""))
-        self.assertEqual(self.acusados("Every loaf hits the wall.", "# Spec\n"), [])
+        self.assertEqual(self.acusados("The dough sticks to the wall.", "# Spec\n"), [])
 
 
 class FraseDele(Base):
@@ -90,15 +91,15 @@ class FraseDele(Base):
         return revisor.separar_as_dele(revisor.Revisao(achados, [], 0.0, respostas), frases, lida)
 
     def test_o_achado_na_frase_ditada_ou_aprovada_sai_da_conta_e_diz_que_fica(self):
-        for texto in ("It's not a wall.", "You just want warm bread."):
+        for texto in ("The crust is a gift.", "Warm bread beats cold cake."):
             with self.subTest(texto):
                 revisao = self.separadas(texto, self.lida())
                 self.assertEqual((revisao.achados, len(revisao.dele), revisao.respostas[0].melhor), ([], 1, revisor.FICA))
                 self.assertIn(revisor.FICA, "\n".join(revisor.linhas("copy", revisao, "m")))
 
     def test_mutante_lista_vazia_frase_de_fora_vencida_ou_criticada_depois_continuam(self):
-        self.assertEqual(len(self.separadas("It's not a wall.", memoria.Memoria()).achados), 1)
-        for texto in ("The bread is a testament.", "Keep the old oven.", "It never works without the yeast."):
+        self.assertEqual(len(self.separadas("The crust is a gift.", memoria.Memoria()).achados), 1)
+        for texto in ("The bread is a testament.", "Keep the old oven.", "The yeast wakes up around noon."):
             with self.subTest(texto):
                 self.assertEqual(len(self.separadas(texto, self.lida()).achados), 1)
 
@@ -119,7 +120,7 @@ class Carregar(Base):
 
 class PassivaEmPortugues(unittest.TestCase):
     def test_o_agente_sem_artigo_tambem_e_quem_fez(self):
-        for frase in ("A padaria foi invadida por clientes famintos.", "Os pães de 5 reais foram comprados por vizinhos em 3 dias.", "As taxas foram opostas por uma ampla união de padeiros."):
+        for frase in ("A padaria foi invadida por clientes famintos.", "Os pães de 5 reais foram comprados por vizinhos em 3 dias.", "As taxas foram opostas por padeiros de três bairros."):
             with self.subTest(frase):
                 self.assertIsNotNone(passiva.achar(frase, "pt"))
         self.assertEqual(passiva.ativa("O pão foi queimado por clientes.", "pt"), "Clientes queimaram o pão.")
@@ -131,13 +132,13 @@ class PassivaEmPortugues(unittest.TestCase):
 
 
 class AchadoDoRevisor(unittest.TestCase):
-    TEXTO = "Keep your AGENTS.md short. It breaks in oven-queue.js. You use one oven, and also another oven."
+    TEXTO = "Write the recipe in AGENTS.md. It breaks in oven-queue.js. You use one oven, and also another oven."
 
     def ler(self, regra, frase, lado="copy"):
         return revisor.ler_resposta(json.dumps({"respostas": [], "achados": [{"regra": regra, "frase": frase, "porque": "x", "melhor": "Use one oven."}]}), self.TEXTO, lado)
 
     def test_arquivo_md_que_a_pessoa_tambem_tem_nao_e_detalhe_e_o_do_repo_dele_e(self):
-        self.assertEqual([len(self.ler("escrita-detalhe", f).achados) for f in ("Keep your AGENTS.md short.", "It breaks in oven-queue.js.")], [0, 1])
+        self.assertEqual([len(self.ler("escrita-detalhe", f).achados) for f in ("Write the recipe in AGENTS.md.", "It breaks in oven-queue.js.")], [0, 1])
 
     def test_duas_ferramentas_no_mesmo_papel_nao_ganham_troca(self):
         self.assertEqual(self.ler("p-ferramenta", "You use one oven, and also another oven.", "funcao").achados[0].melhor, "")
