@@ -11,11 +11,46 @@ AGORA = datetime(2026, 3, 10, 18, 0, tzinfo=UTC)
 CHEIO = {
     "dia": "2026-03-10",
     "atualizado": "2026-03-10T14:00:00-03:00",
-    "resumo": {"decidiu": [{"pergunta": "Ligar <b>?", "resposta": "Sim"}], "andou": [], "aberto": [{"texto": "Posso ligar?"}], "fora": 2},
-    "projetos": [{"nome": "bia", "mudancas": [{"texto": "A fila não trava.", "url": "https://github.com/bia/bia/pull/1"}, {"texto": "Ruim", "url": "javascript:x"}]}],
-    "rodape": [{"nome": "WhatsApp", "veio": 4, "de": 32, "nota": "28 ainda não entraram hoje"}],
-    "ideias": [{"id": "i1", "en": "Ship it.", "pt": "Entregue.", "de": "bora entregar", "estado": "nova"}, {"id": "i2", "en": "Gone", "pt": "x", "de": "x", "estado": "descartada"}],
-    "aprendi": [{"id": "a1", "tipo": "voz", "regra": "Frases curtas.", "frase": "corta isso", "estado": "proposta"}],
+    "resumo": {
+        "decidiu": [{"pergunta": "Ligar <b>?", "resposta": "Sim"}],
+        "andou": [],
+        "aberto": [{"texto": "Posso ligar?"}],
+        "fora": 2,
+    },
+    "projetos": [
+        {
+            "nome": "bia",
+            "mudancas": [
+                {
+                    "texto": "A fila não trava.",
+                    "url": "https://github.com/bia/bia/pull/1",
+                },
+                {"texto": "Ruim", "url": "javascript:x"},
+            ],
+        }
+    ],
+    "rodape": [
+        {"nome": "WhatsApp", "veio": 4, "de": 32, "nota": "28 ainda não entraram hoje"}
+    ],
+    "ideias": [
+        {
+            "id": "i1",
+            "en": "Ship it.",
+            "pt": "Entregue.",
+            "de": "bora entregar",
+            "estado": "nova",
+        },
+        {"id": "i2", "en": "Gone", "pt": "x", "de": "x", "estado": "descartada"},
+    ],
+    "aprendi": [
+        {
+            "id": "a1",
+            "tipo": "voz",
+            "regra": "Frases curtas.",
+            "frase": "corta isso",
+            "estado": "proposta",
+        }
+    ],
 }
 
 
@@ -34,20 +69,39 @@ class Pagina(unittest.TestCase):
     def test_mostra_as_cinco_partes_escapadas(self):
         codigo, html = self.ver(CHEIO)
         self.assertEqual(codigo, 200)
-        for trecho in ("Ligar &lt;b&gt;?", "Posso ligar?", "A fila não trava.", "Ship it.", "Frases curtas.", "4 de 32", "2 itens ficaram de fora"):
+        for trecho in (
+            "Ligar &lt;b&gt;?",
+            "Posso ligar?",
+            "A fila não trava.",
+            "Ship it.",
+            "Frases curtas.",
+            "4 de 32",
+            "2 itens ficaram de fora",
+        ):
             self.assertIn(trecho, html)
         self.assertNotIn("javascript:", html)
         self.assertNotIn("Gone", html)
         self.assertIn('data-acao="guardar" data-id="i1"', html)
         self.assertIn('data-acao="sim" data-id="a1"', html)
 
+    def test_ideia_sem_origem_nao_mostra_de_onde_veio(self):
+        _, html = self.ver({**CHEIO, "ideias": [{**CHEIO["ideias"][0], "de": ""}]})
+        self.assertNotIn("Veio de", html)
+
     def test_sem_ideias_nem_aprendizado_avisa(self):
-        _, html = self.ver({chave: valor for chave, valor in CHEIO.items() if chave not in ("ideias", "aprendi")})
+        _, html = self.ver({
+            chave: valor
+            for chave, valor in CHEIO.items()
+            if chave not in ("ideias", "aprendi")
+        })
         self.assertEqual(html.count("Ainda não há."), 2)
 
     def test_sem_arquivo_ou_de_outro_dia_nao_finge_que_esta_em_dia(self):
         self.assertIn("ainda não foi montada", self.ver()[1])
-        self.assertIn("A página de hoje não foi montada", self.ver({**CHEIO, "dia": "2026-03-08"})[1])
+        self.assertIn(
+            "A página de hoje não foi montada",
+            self.ver({**CHEIO, "dia": "2026-03-08"})[1],
+        )
 
     def test_arquivo_quebrado_avisa(self):
         (self.pasta / "2026-03-10.json").write_text("{")
@@ -55,25 +109,47 @@ class Pagina(unittest.TestCase):
 
 
 class Acao(unittest.TestCase):
-    def agir(self, pedido, saida=0, frase="Guardado."):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.pasta = Path(tmp.name)
         self.chamadas = []
 
+    def agir(self, pedido, saida=0, frase="Guardado."):
         def rodar(comando, **resto):
             self.chamadas.append(comando)
             return subprocess.CompletedProcess(comando, saida, stdout=frase, stderr="")
 
-        codigo, _, corpo = seu_dia_pagina.agir(pedido, rodar)
+        codigo, _, corpo = seu_dia_pagina.agir(pedido, rodar, self.pasta)
         return codigo, json.loads(corpo)["frase"]
 
     def test_chama_o_comando_da_voz(self):
         self.assertEqual(self.agir({"acao": "guardar", "id": "i1"}), (200, "Guardado."))
-        self.assertEqual(self.chamadas, [["python3", "-m", "scripts.aprender.seu_dia", "guardar", "i1"]])
+        self.assertEqual(
+            self.chamadas,
+            [["python3", "-m", "scripts.aprender.seu_dia", "guardar", "i1"]],
+        )
+
+    def test_toque_repetido_nao_roda_de_novo(self):
+        dados = {**CHEIO, "ideias": [{**CHEIO["ideias"][0], "estado": "guardada"}]}
+        (self.pasta / "2026-03-10.json").write_text(json.dumps(dados))
+        self.assertEqual(
+            self.agir({"acao": "guardar", "id": "i1"}), (200, "Já estava feito.")
+        )
+        self.assertEqual(self.chamadas, [])
 
     def test_erro_do_comando_volta_com_a_frase(self):
-        self.assertEqual(self.agir({"acao": "sim", "id": "a1"}, 1, "Já respondida."), (409, "Já respondida."))
+        self.assertEqual(
+            self.agir({"acao": "sim", "id": "a1"}, 1, "Não achei."), (409, "Não achei.")
+        )
 
     def test_recusa_acao_e_id_fora_do_formato(self):
-        for pedido in ({"acao": "publicar", "id": "i1"}, {"acao": "sim", "id": "-x"}, {"acao": "sim", "id": "a b"}, {"acao": "sim"}):
+        for pedido in (
+            {"acao": "publicar", "id": "i1"},
+            {"acao": "sim", "id": "-x"},
+            {"acao": "sim", "id": "a b"},
+            {"acao": "sim"},
+        ):
             self.assertEqual(self.agir(pedido)[0], 400)
             self.assertEqual(self.chamadas, [])
 

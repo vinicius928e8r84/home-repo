@@ -1,0 +1,208 @@
+import argparse
+import json
+import re
+import subprocess
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from scripts.coletor import guarda
+
+PASTA = Path("~/video-dados/persona/seu-dia").expanduser()
+MESA = Path("~/video-dados/links-do-dono").expanduser()
+RESPOSTAS = Path("~/home-repo/state/crew/_mesa/respostas-do-dono.jsonl").expanduser()
+ESTADO = Path(
+    "~/video-dados/mapa-conteudo/painel-coletor/estado/estado.json"
+).expanduser()
+FORTALEZA = ZoneInfo("America/Fortaleza")
+PARADO = timedelta(hours=1)
+SENSIVEL = re.compile(
+    r"senha|token|US\$|R\$|\bd[óo]lar|saldo|fatura|boleto|sa[úu]de|m[ée]dic|rem[ée]dio|terapia|namor",
+    re.IGNORECASE,
+)
+PREFIXO = re.compile(r"^\w+(\([^)]*\))?!?:\s*")
+
+
+def _do_dia(hora, dia):
+    return datetime.fromisoformat(hora).astimezone(FORTALEZA).date() == dia
+
+
+def _sem_sensivel(itens):
+    limpos = [item for item in itens if not SENSIVEL.search(" ".join(item.values()))]
+    return limpos, len(itens) - len(limpos)
+
+
+def _curto(texto, teto=180):
+    texto = " ".join(texto.split())
+    return texto if len(texto) <= teto else texto[:teto].rsplit(" ", 1)[0] + "…"
+
+
+def decidiu(respostas, dia):
+    ultimas = {
+        r["id"]: r
+        for r in respostas
+        if r.get("tipo") == "resposta" and _do_dia(r["hora"], dia)
+    }
+    itens, fora = _sem_sensivel([
+        {"pergunta": r["pergunta"], "resposta": r["resposta"]} for r in ultimas.values()
+    ])
+    return [
+        {chave: _curto(valor) for chave, valor in item.items()} for item in itens
+    ], fora
+
+
+def andou(frentes, mudancas, dia):
+    mexidas = {m["nome"] for m in mudancas if _do_dia(m["hora"], dia)}
+    itens = [
+        {"frente": f[0], "texto": re.split(r"(?<=[.!?])\s", f[1])[0]}
+        for f in frentes
+        if f[0] in mexidas and f[1]
+    ]
+    return _sem_sensivel(itens)
+
+
+def aberto(rapidas, respostas, frentes):
+    feitas = {r.get("decisao") for r in respostas} | {
+        r.get("pergunta") for r in respostas
+    }
+    perguntas = [
+        {"texto": q["pergunta"]}
+        for q in rapidas
+        if isinstance(q, dict)
+        and q.get("pergunta") not in feitas
+        and (not q.get("decisao") or q["decisao"] not in feitas)
+    ]
+    pedidos = [
+        {"texto": f"{f[0]}: {f[3]}"} for f in frentes if f[3] and f[3] != "Nada agora"
+    ]
+    return _sem_sensivel(perguntas + pedidos)
+
+
+def projetos(prs, frases):
+    grupos = {}
+    for pr in sorted(
+        prs, key=lambda pr: (pr["repository"]["name"].lower(), pr["number"])
+    ):
+        nome = pr["repository"]["name"]
+        titulo = PREFIXO.sub("", pr["title"])
+        texto = frases.get(f"{nome}#{pr['number']}") or titulo[:1].upper() + titulo[1:]
+        grupos.setdefault(nome, []).append({"texto": texto, "url": pr["url"]})
+    return [{"nome": nome, "mudancas": mudancas} for nome, mudancas in grupos.items()]
+
+
+def _entrou(item):
+    return item["ultima_rodada"].startswith("hoje") and item["cor"] != "vermelho"
+
+
+def _fonte(item):
+    veio = _entrou(item)
+    nota = item["entraram"] if veio else "falhou ou não rodou hoje"
+    return {"nome": item["nome"], "veio": int(veio), "de": 1, "nota": nota}
+
+
+def _whatsapp(conversas):
+    veio = sum(_entrou(item) for item in conversas)
+    falta = len(conversas) - veio
+    nota = (
+        f"{falta} ainda não entr{'ou' if falta == 1 else 'aram'} hoje"
+        if falta
+        else "todas entraram"
+    )
+    return {"nome": "WhatsApp", "veio": veio, "de": len(conversas), "nota": nota}
+
+
+def rodape(estado, agora):
+    if not estado or agora - datetime.fromisoformat(estado["atualizado"]) > PARADO:
+        return [
+            {"nome": "Coletor", "veio": 0, "de": 1, "nota": "sem leitura do painel"}
+        ]
+    return [_fonte(item) for item in estado["fontes"]] + [
+        _whatsapp(estado["conversas"])
+    ]
+
+
+def gravar(pasta, dia, chaves):
+    arquivo = pasta / f"{dia.isoformat()}.json"
+    with guarda.tranca(pasta):
+        try:
+            dados = json.loads(arquivo.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            dados = {}
+        dados.update(chaves, dia=dia.isoformat())
+        guarda.trocar(arquivo, json.dumps(dados, ensure_ascii=False, indent=1))
+
+
+def _ler(caminho, vazio):
+    try:
+        texto = caminho.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return vazio
+    if caminho.suffix == ".jsonl":
+        return [json.loads(linha) for linha in texto.splitlines() if linha.strip()]
+    return json.loads(texto)
+
+
+def _gh(*argumentos):
+    return subprocess.run(
+        ["gh", *argumentos], capture_output=True, text=True, check=True, timeout=60
+    ).stdout
+
+
+def mescladas(dia):
+    comeco = datetime.combine(dia, datetime.min.time(), FORTALEZA).astimezone(UTC)
+    fim = comeco + timedelta(days=1, seconds=-1)
+    periodo = f"{comeco:%Y-%m-%dT%H:%M:%SZ}..{fim:%Y-%m-%dT%H:%M:%SZ}"
+    dono = _gh("api", "user", "--jq", ".login").strip()
+    saida = _gh(
+        "search",
+        "prs",
+        "--owner",
+        dono,
+        "--merged",
+        "--merged-at",
+        periodo,
+        "--limit",
+        "200",
+        "--json",
+        "repository,number,title,url",
+    )
+    return json.loads(saida)
+
+
+def _resumo(dia):
+    respostas = _ler(RESPOSTAS, [])
+    frentes = _ler(MESA / "frentes.json", [])
+    partes = {
+        "decidiu": decidiu(respostas, dia),
+        "andou": andou(frentes, _ler(MESA / "frentes-mudancas.jsonl", []), dia),
+        "aberto": aberto(_ler(MESA / "rapidas.json", []), respostas, frentes),
+    }
+    resumo = {nome: itens for nome, (itens, _) in partes.items()}
+    return {**resumo, "fora": sum(fora for _, fora in partes.values())}
+
+
+def montar(dia, agora):
+    return {
+        "atualizado": agora.astimezone(FORTALEZA).isoformat(timespec="seconds"),
+        "resumo": _resumo(dia),
+        "projetos": projetos(mescladas(dia), _ler(PASTA / "frases.json", {})),
+        "rodape": rodape(_ler(ESTADO, None), agora),
+    }
+
+
+def main():
+    argumentos = argparse.ArgumentParser(prog="seu_dia")
+    argumentos.add_argument("--dia", type=date.fromisoformat)
+    agora = datetime.now(UTC)
+    dia = argumentos.parse_args().dia or agora.astimezone(FORTALEZA).date()
+    chaves = montar(dia, agora)
+    gravar(PASTA, dia, chaves)
+    resumo = chaves["resumo"]
+    print(
+        f"{dia}: {len(resumo['decidiu'])} decisões, {len(resumo['andou'])} frentes, {len(resumo['aberto'])} abertos, "
+        f"{sum(len(p['mudancas']) for p in chaves['projetos'])} mudanças, {resumo['fora']} de fora"
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,3 +1,4 @@
+import importlib.util
 import json
 from datetime import UTC, datetime, timedelta
 from html import escape
@@ -12,6 +13,8 @@ PARADO = timedelta(hours=1)
 ARQUIVOS = {
     "/coletor/faixa.js": ("faixa.js", "text/javascript"),
     "/coletor/estilo.css": ("estilo.css", "text/css"),
+    "/coletor/dia.js": ("dia.js", "text/javascript"),
+    "/coletor/dia.css": ("dia.css", "text/css"),
 }
 CAMPOS = (
     ("Última rodada", "ultima_rodada"),
@@ -112,12 +115,29 @@ def _pagina(estado, falha, agora):
         '<meta http-equiv="refresh" content="300"><title>Coletor</title>'
         '<link rel="stylesheet" href="/coletor/estilo.css"></head><body>'
         f'<p><a href="/">Voltar</a></p><h1>Coletor</h1><p id="coletor-faixa" class="{faixa["cor"]}">{escape(faixa["texto"])}</p>'
-        f"{conferido}{_corpo(estado)}</body></html>"
+        f'{conferido}{_corpo(estado)}<p><a href="/coletor/dia">Ver «Seu dia»</a></p></body></html>'
     )
+
+
+def _seu_dia():
+    caminho = Path(__file__).with_name("seu_dia_pagina.py")
+    spec = importlib.util.spec_from_file_location("coletor_seu_dia_pagina", caminho)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def agir(caminho, pedido):
+    if caminho != "/coletor/dia/acao":
+        return 404, "text/plain; charset=utf-8", "não existe".encode()
+    return _seu_dia().agir(pedido)
 
 
 def responder(caminho, arquivo=ESTADO, agora=None):
     agora = agora or datetime.now(UTC)
+    if caminho == "/coletor/dia":
+        modulo = _seu_dia()
+        return modulo.responder(modulo.PASTA, agora)
     if caminho in ARQUIVOS:
         nome, tipo = ARQUIVOS[caminho]
         return (
