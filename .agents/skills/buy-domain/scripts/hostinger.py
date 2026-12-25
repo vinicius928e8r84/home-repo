@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import contextlib, http.client, json, os, re, shlex, socket, sys, urllib.error, urllib.request
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -60,8 +60,21 @@ def ler(caminho):
     return dados
 
 
+def preco_valido(preco):
+    inteiros = all(type(preco.get(campo)) is int and preco[campo] >= 0 for campo in ("first_period_price", "price"))
+    return inteiros and all(isinstance(preco.get(campo), str) and preco[campo] for campo in ("currency", "id"))
+
+
 def dinheiro(centavos):
     return Decimal(centavos) / 100
+
+
+def numero(texto):
+    try:
+        valor = Decimal(texto)
+    except InvalidOperation:
+        return None
+    return valor if valor.is_finite() else None
 
 
 def preco_ao_vivo(dominio):
@@ -74,7 +87,10 @@ def preco_ao_vivo(dominio):
         achados += [(p, item) for p in item.get("prices", []) if p.get("period") == 1 and str(p.get("period_unit", "")).lower().startswith("year")]
     if len(achados) != 1:
         parar(7, "cannot find exactly one 1-year catalog price for .%s (found %d)" % (sufixo, len(achados)))
-    return achados[0][0]
+    preco = achados[0][0]
+    if not preco_valido(preco):
+        parar(7, "malformed price in the catalog, nothing was bought: %s" % json.dumps(preco))
+    return preco
 
 
 def conferir_conta(dominio):
@@ -218,7 +234,7 @@ def comprar(dominio, confirmado):
     primeiro, renovacao_anual = dinheiro(preco["first_period_price"]), dinheiro(preco["price"])
     precos = "%s %.2f first year, %s %.2f per year to renew (without VAT)" % (preco["currency"], primeiro, preco["currency"], renovacao_anual)
     print("available: " + precos)
-    if confirmado is None or Decimal(confirmado) != primeiro:
+    if confirmado is None or numero(confirmado) != primeiro:
         parar(4, "tell the owner both prices, %s, wait for the owner's yes, then rerun with --confirm-price %.2f" % (precos, primeiro))
     conferir_conta(dominio)
     ajustar(dominio, enviar_compra(dominio, preco).get("subscription_id"))
