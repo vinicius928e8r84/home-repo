@@ -383,9 +383,20 @@ class NaMaoETeto(Base):
     def test_publicador_que_quebra_avisa(self):
         avisos = []
         quebra = mock.patch("scripts.posts_x.publicar.rodar", side_effect=KeyError("x"))
-        with quebra, mock.patch.object(linha_de_comando, "avisar", avisos.append):
+        outras = mock.patch("scripts.posts_x.redes.rodar", return_value=["aviso das redes"])
+        with quebra, outras, mock.patch.object(linha_de_comando, "avisar", lambda aviso: avisos.append(aviso) or True):
             self.assertRaises(KeyError, linha_de_comando.main, ["publicar"])
-        self.assertEqual(avisos, ["o publicador do X quebrou (KeyError): nada foi repetido, veja o journal"])
+        self.assertEqual(avisos, ["o publicador do X quebrou (KeyError): nada foi repetido, veja o journal", "aviso das redes"])
+
+    def test_publicar_confere_o_que_saiu_no_x_depois_de_publicar(self):
+        ordem, avisos = [], []
+        publicou = mock.patch("scripts.posts_x.publicar.rodar", lambda: ordem.append("publicou") or ["do X"])
+        conferiu = mock.patch("scripts.posts_x.conferir.pendentes", lambda pasta: ordem.append(pasta) or ["conferido"])
+        outras = mock.patch("scripts.posts_x.redes.rodar", return_value=[])
+        pasta = mock.patch.object(fila, "PASTA", self.pasta)
+        with publicou, conferiu, outras, pasta, mock.patch.object(linha_de_comando, "avisar", lambda aviso: avisos.append(aviso) or True):
+            linha_de_comando.main(["publicar"])
+        self.assertEqual((ordem, avisos), (["publicou", self.pasta], ["do X", "conferido"]))
 
 
 del Base

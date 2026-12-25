@@ -189,6 +189,14 @@ class ChecksAntes(DoApp):
         self.assertFalse(vaga["agora"])
         self.assertGreaterEqual(marcar.momento_escolhido(self.pasta, vaga["dia"], vaga["hora"]), agora + timedelta(minutes=29))
 
+    def test_vaga_do_x_so_conta_o_que_saiu_no_x(self):
+        agora = marcar.agora_no_fuso(self.pasta)
+        for quantas in (1, publicar.POSTS_POR_DIA):
+            for rede, livre in (("tiktok", True), (fila.DO_X, False)):
+                saida = {"post": "z", "rede": rede, "quando": (agora - timedelta(minutes=5)).isoformat(), "situacao": "saiu"}
+                fila.gravar({"posts": [], "registro": [saida] * quantas, "gasto": {}}, self.pasta)
+                self.assertEqual(self.dados()["vaga"]["agora"], livre, (rede, quantas))
+
     def test_vaga_pula_o_que_ja_esta_marcado(self):
         self.outro_post(LONGO)
         self.marcar_para("b", 0.2)
