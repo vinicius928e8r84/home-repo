@@ -46,7 +46,7 @@ class ExemploConcreto(unittest.TestCase):
     def test_acao_com_efeito_real_passa_em_qualquer_tema(self):
         for frase in (
             "Some code can't run in a test, like sending an email or charging a card.",
-            "Things like a database migration, an email going out, a credit card charge.",
+            "Things like a file deletion, a letter going out, a bank card charge.",
             "Some steps can't be rushed, like waiting an hour or covering the bowl.",
             "It's like a factory.",
             "I like cake.",

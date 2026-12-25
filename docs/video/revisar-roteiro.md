@@ -21,7 +21,7 @@ python -m scripts.video revisar-roteiro <roteiro novo.md> --antes <roteiro anter
 
 ## Onde as notas ficam
 
-O Lavish bloqueia o armazenamento do navegador dentro da página. Por isso cada nota vai para o guarda-notas, um servidor pequeno na porta 4389 (só na máquina e no Tailscale), que grava em `/home/factory/video-dados/revisao-de-roteiro/`. Na VPS ele é o serviço de usuário `guarda-notas-do-roteiro`, que roda de uma cópia de `scripts/video/revisar_roteiro/guarda.py` em `~/.local/share/guarda-notas-do-roteiro/`: mudou o arquivo, copie de novo e rode `systemctl --user restart guarda-notas-do-roteiro`.
+O Lavish bloqueia o armazenamento do navegador dentro da página. Por isso cada nota vai para o guarda-notas, um servidor pequeno na porta 4389 (só na máquina e no Tailscale), que grava em `~/video-dados/revisao-de-roteiro/`. Na VPS ele é o serviço de usuário `guarda-notas-do-roteiro`, que roda de uma cópia de `scripts/video/revisar_roteiro/guarda.py` em `~/.local/share/guarda-notas-do-roteiro/`: mudou o arquivo, copie de novo e rode `systemctl --user restart guarda-notas-do-roteiro`.
 
 Sem o guarda-notas, a página continua funcionando, as notas sobrevivem a recarregar e o topo avisa "Envie antes de fechar esta aba". Se ele estiver fora do ar na abertura, o topo diz que as notas salvas não abriram e a página tenta de novo.
 

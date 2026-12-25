@@ -5,7 +5,7 @@ crew = None
 
 PRECOS_US_POR_MILHAO_EM_ORDEM_DE_BUSCA = (("opus", 4, 20), ("sonnet", 3, 15), ("astra", 8, 40), ("neon", 3, 15), ("helium", 1.5, 7.5))
 PESO_CACHE_LIDO, PESO_CACHE_ESCRITO = 0.1, 1.25
-ETAPAS = os.environ.get("VIDEO_LOG_ETAPAS") or "/home/factory/video-dados/log/etapas.jsonl"
+ETAPAS = os.environ.get("VIDEO_LOG_ETAPAS") or os.path.expanduser("~/video-dados/log/etapas.jsonl")
 
 
 def custo(linha):

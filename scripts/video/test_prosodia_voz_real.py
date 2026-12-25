@@ -6,7 +6,7 @@ import unittest
 from scripts.video import acustica, audio, prosodia
 from scripts.video.test_prosodia_voz import achatar, parselmouth
 
-PASTA = "/home/factory/video-dados/resgate-1512/pv-video/treino/audio"
+PASTA = "/home/x/video-dados/resgate-1512/pv-video/treino/audio"
 DADOS = os.path.join(os.path.dirname(__file__), "dados_de_teste", "voz_modelo_andrew.json")
 FORTES_QUE_SAEM_NA_VOZ_MODELO = 4
 

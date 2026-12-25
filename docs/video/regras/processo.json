@@ -5,7 +5,7 @@
    "frase": "Todo comentário dele vira regra escrita, para nunca repetir. Todo feedback do dono gera, na mesma rodada, a linha correspondente.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "15h50"
    },
    "travas": [
@@ -21,7 +21,7 @@
    "frase": "Wiki/docs é contar com a sorte; o que garante é check/script determinístico PROVADO (mutante que reprova no CI).",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "16h50"
    },
    "travas": [
@@ -37,7 +37,7 @@
    "frase": "Os limiares de tela sem mudança, de mapa sem peça nova, de última peça de uma animação e de motion em tela cheia estão confirmados; deixam de ser valores de partida. Os números ficam só em docs/video/limiares.md.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "Decisões do dono depois do veredito da revisão da PR #218"
    },
    "travas": [
@@ -74,7 +74,7 @@
    "frase": "A página de voto ao dono só sai depois do teste que vota até o fim e exige o resumo.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "Decisões do dono depois do veredito da revisão da PR #218"
    },
    "travas": [
@@ -90,7 +90,7 @@
    "frase": "O garimpo, e depois a edição, decide sozinho o que tem certeza; o que não sabe (take duvidoso, fala solta, recorte de sujeira, corte de cena) vai para o dono numa página curta, e as decisões dele viram dados, para o sistema perguntar cada vez menos.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "Fase do dono no garimpo e na edição (16/12, issue #223)"
    },
    "travas": [

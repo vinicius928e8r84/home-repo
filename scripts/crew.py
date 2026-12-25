@@ -11,6 +11,7 @@ chief's pane inside Herdr.
   python scripts/crew.py fila            (the Tarefas waiting for Folga; spawn queues a Tarefa instead of failing)
   python scripts/crew.py pesado [--prioridade dono] -- <command>   (a heavy run: waits for room by itself, then runs capped in memory)
   python scripts/crew.py avise --nome "what" -- <command>   (the chief never waits: runs in the background and a notice arrives when it ends)
+  python scripts/crew.py mesclar PerpetualMiner#1205 <sha>   (the vigia merges it when every check is green, and tells the chief)
   python scripts/crew.py ask "question" --recommend "..." --para chief|dono   (a worker asks the chief or the owner)
   python scripts/crew.py answer D3 "the owner's answer"   (P3: the chief answers)
   python scripts/crew.py dono add "text" | done L1   (the owner's own list, on top of `mesa`; kept outside the repo)
@@ -139,9 +140,17 @@ def load(name):
     path = os.environ.get("CREW_REPOS") if name == "repos.json" and os.environ.get("CREW_REPOS") else os.path.join(ROOT, name)
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError) as e:
+            data = json.load(f)
+        return pessoal().completar_remotos(data) if name == "repos.json" else data
+    except Exception as e:
         raise Fail("config", "%s: %s" % (name, e))
+
+
+def pessoal():
+    spec = importlib.util.spec_from_file_location("pessoal", os.path.join(ROOT, "scripts", "pessoal.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def run(step, cmd, cwd=None):
@@ -608,7 +617,7 @@ def cmd_mesa(a):
 
 def ensure_watcher():
     sync_remote()
-    if (workers() or module("crew_avise").fichas()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
+    if (workers() or module("crew_avise").fichas() or module("crew_mesclar").pedidos()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
         try:
             start_watcher(my_pane("watch"))
         except Fail:
@@ -864,7 +873,7 @@ def watch_loop(a, beat, calar):
         sync_remote()
         beat(chief)
         open_workers = workers()
-        if open_workers or module("crew_avise").fichas() or module("crew_fila").pendentes() or module("crew_frota").abertos_nas_maquinas():
+        if open_workers or module("crew_avise").fichas() or module("crew_fila").pendentes() or module("crew_mesclar").pedidos() or module("crew_frota").abertos_nas_maquinas():
             quiet_since = time.time()
         elif time.time() - quiet_since > 600:
             calar()
@@ -944,6 +953,7 @@ def main():
     module("crew_fila").registrar(sub)
     module("crew_pesado").registrar(sub)
     module("crew_avise").registrar(sub)
+    module("crew_mesclar").registrar(sub)
     module("crew_maquinas").registrar(sub)
     module("crew_frota").registrar(sub)
     module("crew_doctor").registrar(sub)

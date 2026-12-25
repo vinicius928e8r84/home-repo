@@ -21,8 +21,8 @@ class Normalizar(unittest.TestCase):
 
 class AnuncioDeTomada(unittest.TestCase):
     def test_tira_take_e_o_numero_que_vem_depois(self):
-        achadas = fala.sem_anuncio_de_tomada(palavras("Take one. But first I want to show"))
-        self.assertEqual([p["palavra"] for p in achadas], ["But", "first", "I", "want", "to", "show"])
+        achadas = fala.sem_anuncio_de_tomada(palavras("Take one. But first I want to taste"))
+        self.assertEqual([p["palavra"] for p in achadas], ["But", "first", "I", "want", "to", "taste"])
 
     def test_take_no_meio_da_frase_sem_numero_fica(self):
         achadas = fala.sem_anuncio_de_tomada(palavras("we take a look at three things"))
@@ -44,7 +44,7 @@ class TempoDeFala(unittest.TestCase):
 
 class Recomecos(unittest.TestCase):
     def test_bigrama_repetido_em_ate_dez_palavras_e_um_recomeco(self):
-        achados = fala.recomecos(palavras("But first but first I want to show something"))
+        achados = fala.recomecos(palavras("But first but first I want to taste something"))
         self.assertEqual(len(achados), 1)
         self.assertEqual(achados[0][1], "but first")
 
@@ -60,7 +60,7 @@ class Recomecos(unittest.TestCase):
         self.assertEqual(fala.recomecos(palavras(texto)), [])
 
     def test_texto_sem_repeticao_nao_tem_recomeco(self):
-        self.assertEqual(fala.recomecos(palavras("this is a real pull request")), [])
+        self.assertEqual(fala.recomecos(palavras("this is a real warm loaf")), [])
 
     def test_o_tempo_vem_da_repeticao_nao_da_primeira_vez(self):
         achados = fala.recomecos(palavras("go home go home now"))
@@ -88,7 +88,7 @@ class Clareza(unittest.TestCase):
 
 class MedidasDeFala(unittest.TestCase):
     def test_ppm_e_recomecos_por_minuto_de_fala(self):
-        achadas = palavras("but first but first I want to show you this thing now", passo=0.3, duracao=0.3)
+        achadas = palavras("but first but first I want to taste you this thing now", passo=0.3, duracao=0.3)
         medidas = fala.medidas_de_fala([achadas])
         self.assertEqual(medidas["palavras"], 12)
         self.assertEqual(medidas["fala_s"], 3.6)

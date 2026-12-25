@@ -2,9 +2,9 @@
 
 As regras que fazem o vídeo ter a cara do dono. O dono aprovou este guia como base em 15/12/2026.
 
-A referência é o corte 3 da parte 1 (na VPS, `/home/factory/gravacoes/parte-1-ref/corte-3.mp4`): é a edição de que ele mais gostou e a direção da identidade dele, ainda com o que iterar. O que ele destacou nela: os motion do mapa, que já revelam aos poucos; muita demonstração; o vídeo dinâmico, que nunca fica parado; a música baixa; a legenda, que melhora a cada parte; e ele explicando.
+A referência é o corte 3 da parte 1 (na VPS, `~/gravacoes/parte-1-ref/corte-3.mp4`): é a edição de que ele mais gostou e a direção da identidade dele, ainda com o que iterar. O que ele destacou nela: os motion do mapa, que já revelam aos poucos; muita demonstração; o vídeo dinâmico, que nunca fica parado; a música baixa; a legenda, que melhora a cada parte; e ele explicando.
 
-Em 16/12 ele comentou a parte 1 v2 (`/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md`). Desse comentário saíram as regras 14 a 18, a legenda em uma linha (regra 5) e o limite da tela parada (regra 2). O que ele já aprovou numa edição fica gravado em `roteiro/aprovado.json`, descrito em [`aprovado.md`](aprovado.md), e a edição seguinte não pode perder.
+Em 16/12 ele comentou a parte 1 v2 (`~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md`). Desse comentário saíram as regras 14 a 18, a legenda em uma linha (regra 5) e o limite da tela parada (regra 2). O que ele já aprovou numa edição fica gravado em `roteiro/aprovado.json`, descrito em [`aprovado.md`](aprovado.md), e a edição seguinte não pode perder.
 
 Os números dos limiares (tela parada, mapa sem peça nova, tempo da última peça, motion em tela cheia) estão escritos num lugar só, [`limiares.md`](limiares.md); este guia os cita e não os repete. Onde a terceira coluna diz **a construir (#issue)**, a trava ainda não roda: quem edita confere à mão e escreve no relatório como conferiu.
 

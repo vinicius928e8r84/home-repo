@@ -9,7 +9,7 @@ from playwright.sync_api import Error as PlaywrightError
 
 AQUI = Path(__file__).resolve().parent
 REPO = AQUI.parents[3]
-PYTHON = os.environ.get("VERIFY_VIDEO_PYTHON", "/home/factory/video-venv/bin/python")
+PYTHON = os.environ.get("VERIFY_VIDEO_PYTHON", os.path.expanduser("~/video-venv/bin/python"))
 ESCOPO = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=2G", "-p", "OOMPolicy=continue", "nice", "-n", "19"]
 ARGS_DO_NAVEGADOR = ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"]
 VIVAS = (4388, 4396, 4398, 8446, 8449, 8091)
