@@ -36,17 +36,18 @@
     const resposta = await fetch(caminho, { ...opcoes, cache: "no-store", signal: AbortSignal.timeout(15000) });
     const lido = await resposta.json();
     if (resposta.ok) return lido;
-    throw Object.assign(new Error(lido.erro), { recusada: resposta.status >= 400 && resposta.status < 500 });
+    throw Object.assign(new Error(lido.erro), { respondeu: true, recusada: resposta.status >= 400 && resposta.status < 500 });
   }
 
   function motivo(erro) {
-    return erro.recusada || !(erro instanceof TypeError || erro.name === "TimeoutError" || erro instanceof SyntaxError) ? erro.message : "sem conexão com a máquina";
+    return erro.respondeu || !(erro instanceof TypeError || erro.name === "TimeoutError" || erro instanceof SyntaxError) ? erro.message : "sem conexão com a máquina";
   }
 
   function por(item) {
     const itens = fila();
-    const antigo = item.tipo === "resposta" && itens.find((i) => i.tipo === "resposta" && i.corpo.id === item.corpo.id);
-    if (antigo) item.corpo.substitui = [...(antigo.corpo.substitui || []), antigo.corpo.evento];
+    const deResposta = item.tipo === "resposta";
+    const antigo = itens.find((i) => (deResposta ? i.tipo === "resposta" && i.corpo.id === item.corpo.id : i.corpo.evento === item.corpo.evento));
+    if (deResposta && antigo) item.corpo.substitui = [...(antigo.corpo.substitui || []), antigo.corpo.evento];
     return gravarFila([...itens.filter((i) => i !== antigo), item]);
   }
 
@@ -54,18 +55,23 @@
     gravarFila(fila().filter((i) => i.corpo.evento !== evento));
   }
 
-  function marcar(evento, campos) {
-    gravarFila(fila().map((i) => (i.corpo.evento === evento ? { ...i, ...campos } : i)));
+  function largar(item) {
+    gravarFila(fila().filter((i) => i.vez !== item.vez));
+  }
+
+  function marcar(item, campos) {
+    gravarFila(fila().map((i) => (i.vez === item.vez ? { ...i, ...campos } : i)));
   }
 
   async function mandar(item) {
     try {
       const feito = await pedir(item.caminho, item.corpo);
-      tirar(item.corpo.evento);
+      largar(item);
       return { ok: true, feito };
     } catch (erro) {
-      marcar(item.corpo.evento, { falhou: motivo(erro), recusada: Boolean(erro.recusada) });
-      return { ok: false, motivo: motivo(erro), recusada: Boolean(erro.recusada) };
+      const falha = { recusada: Boolean(erro.recusada), respondeu: Boolean(erro.respondeu) };
+      marcar(item, { falhou: motivo(erro), ...falha });
+      return { ok: false, motivo: motivo(erro), ...falha };
     }
   }
 
@@ -82,7 +88,7 @@
       for (const item of fila().filter((i) => !i.recusada)) {
         const volta = await mandar(item);
         saiu = saiu || volta.ok || volta.recusada;
-        if (!volta.ok && !volta.recusada) break;
+        if (!volta.ok && !volta.respondeu) break;
       }
     } finally {
       enviando = false;
@@ -91,12 +97,19 @@
     if (saiu) ouvinte();
   }
 
-  async function enviar(item) {
-    item.corpo.evento = novoEvento();
-    const guardou = por(item);
+  async function quieta() {
     while (enviando) await new Promise((pronto) => setTimeout(pronto, 50));
+  }
+
+  async function enviar(item) {
+    item.vez = novoEvento();
+    item.corpo.evento ||= novoEvento();
+    const guardou = por(item);
+    await quieta();
     enviando = true;
     try {
+      const trocada = guardou && item.tipo !== "resposta" && !fila().some((i) => i.vez === item.vez);
+      if (trocada) return { ok: true, guardou };
       return { ...(await mandar(item)), guardou, evento: item.corpo.evento };
     } finally {
       enviando = false;
@@ -106,5 +119,5 @@
 
   globalThis.addEventListener("online", tentar);
   doc.addEventListener("visibilitychange", () => { if (!doc.hidden) tentar(); });
-  globalThis.envio = { enviar, tentar, fila, tirar, pedir, motivo, guardado, aoSair: (fazer) => { ouvinte = fazer; } };
+  globalThis.envio = { enviar, tentar, quieta, novoEvento, fila, tirar, pedir, motivo, guardado, aoSair: (fazer) => { ouvinte = fazer; } };
 })();

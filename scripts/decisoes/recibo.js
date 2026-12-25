@@ -41,11 +41,13 @@
   }
 
   function fecho(respostas, notasPresas) {
-    const presas = respostas.filter((r) => r.pendente).length + notasPresas;
+    const recusadas = notasPresas.filter((i) => i.recusada).length;
+    if (recusadas) return { classe: "nao", titulo: recusadas === 1 ? "1 nota recusada" : recusadas + " notas recusadas", fim: "Não tento de novo sozinho. Toque em Mudar, na nota, para corrigir ou apagar." };
+    const presas = respostas.filter((r) => r.pendente).length + notasPresas.length;
     if (presas) return { classe: "nao", titulo: presas === 1 ? "1 " + NA_FILA : presas + " NÃO enviadas", fim: "Deixe esta tela aberta. Está guardado neste aparelho e eu tento de novo sozinho." };
-    if (!respostas.length) return { classe: "", titulo: "Nada para decidir agora", fim: "Pode fechar." };
+    if (!respostas.length) return { classe: "", titulo: "Nada para decidir agora", fim: "" };
     const oQue = respostas.length === 1 ? (respostas[0].escolha || "sua resposta") : respostas.length + " respostas";
-    return { classe: "sim", titulo: "Recebido: " + oQue, fim: "Pode fechar." };
+    return { classe: "sim", titulo: "Recebido: " + oQue, fim: "Está tudo salvo. Pode fechar." };
   }
 
   globalThis.recibo = { curto, linha, fecho, passos: doServidor, naoSaiu };

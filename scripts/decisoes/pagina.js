@@ -2,14 +2,14 @@
 
 const doc = globalThis.document;
 const { criar, desenhar } = globalThis.visual;
-const { envio, comparar, notas, recibo } = globalThis;
+const { envio, comparar, notas, recibo, anotador, fim } = globalThis;
 const alvo = (id) => doc.getElementById(id);
 const TROCA_MS = 350;
 const MARCA_MS = 650;
 const PAUSA_DO_GASTO_MS = 700;
 const CONFIRMA_MS = 8000;
 const RELER_MS = 4000;
-const estado = { faltam: [], esperam: 0, respondidas: [], depois: new Set(), feitas: new Set(), ultima: "", atual: null, trocando: "", chave: "", livreEm: 0, toqueEm: 0, ocupado: false, armada: null, comparador: null, semLista: false };
+const estado = { faltam: [], esperam: 0, respondidas: [], depois: new Set(), feitas: new Set(), ultima: "", atual: null, trocando: "", chave: "", livreEm: 0, toqueEm: 0, ocupado: false, armada: null, comparador: null, volta: "", semLista: false };
 const relogio = { soma: 0, desde: 0 };
 
 function zerarRelogio() {
@@ -114,12 +114,13 @@ async function pular(modo) {
 function avisar(texto) {
   estado.aviso = texto;
   alvo("guardado").textContent = texto;
+  alvo("guardado").classList.toggle("nao", texto.includes("NÃO"));
 }
 
-async function desfazer(id) {
+async function desfazer(id, versao) {
   if (estado.ocupado) return;
   try {
-    await envio.pedir("/api/desfazer", { id });
+    await envio.pedir("/api/desfazer", { id, versao });
   } catch (erro) {
     falhar("NÃO desfiz: " + envio.motivo(erro) + ".");
     return;
@@ -174,7 +175,7 @@ function tocar(botao, d, o) {
     largarTroca();
     return;
   }
-  if (o.aprova && !confirmado) {
+  if (o.confirma && !confirmado) {
     armar(botao);
     return;
   }
@@ -235,49 +236,32 @@ function quando(iso) {
   return data.toDateString() === new Date().toDateString() ? "até hoje, " + hora : "até " + data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ", " + hora;
 }
 
-function anotarAqui(d, onde) {
-  const texto = criar("textarea");
-  texto.placeholder = "Escreva ou dite";
-  texto.setAttribute("aria-label", "Sua nota");
-  const lugar = [onde.elemento, onde.opcao].filter(Boolean).join(" ");
-  abrirFolha("Nota em: " + lugar, texto, async () => {
-    if (!texto.value.trim() || estado.ocupado) return;
-    ocupar(true);
-    const volta = await envio.enviar({ tipo: "nota", caminho: "/api/anotar", corpo: { id: d.id, texto: texto.value, ...onde } });
-    ocupar(false);
-    if (!volta.ok && !volta.guardou) {
-      falhar("Nota NÃO enviada: " + volta.motivo + ". Ela continua aqui.");
-      return;
-    }
-    alvo("folha").close();
-    avisar(volta.ok ? "Nota salva ✓" : "Nota NÃO enviada");
-    await atualizar();
-  });
-  texto.focus();
-}
-
-function abrirNota(nota) {
-  abrirFolha("Sua nota", notas.ver(nota, () => apagarNota(nota)));
-}
-
-async function apagarNota(nota) {
-  if (nota.pendente) envio.tirar(nota.evento);
-  try {
-    await envio.pedir("/api/apagar-nota", { evento: nota.evento });
-  } catch (erro) {
-    if (!nota.pendente) {
-      falhar("NÃO apaguei: " + envio.motivo(erro) + ".");
-      return;
-    }
-  }
-  alvo("folha").close();
-  await atualizar();
-}
-
 function pintarPinos() {
-  const d = estado.atual;
-  const dela = d && [...estado.faltam, ...estado.respondidas].find((x) => x.id === d.id);
-  notas.pinos(dela || d, abrirNota);
+  const d = estado.atual && comNotas(estado.atual);
+  const quantas = d ? notas.todas(d).length : notasDoFim().length;
+  notas.pinos(d, anotador.abrir);
+  anotador.pintar(quantas);
+}
+
+function comNotas(d) {
+  return [...estado.faltam, ...estado.respondidas].find((x) => x.id === d.id) || d;
+}
+
+function notasDoFim() {
+  const ids = new Set();
+  const decisoes = [...estado.respondidas, ...estado.faltam].filter((d) => !ids.has(d.id) && ids.add(d.id));
+  return notas.lista(decisoes);
+}
+
+function vizinha(passo) {
+  const i = estado.faltam.findIndex((d) => d.id === estado.atual?.id);
+  if (i < 0 || estado.faltam.length < 2) return;
+  anotador.fechar();
+  mostrar(estado.faltam.at((i + passo) % estado.faltam.length).id);
+}
+
+function deQualDecisao(tocado) {
+  return estado.atual?.id || tocado.closest("[data-decisao]")?.dataset.decisao || respostas()[0]?.id || "";
 }
 
 function marcada(peca, nome) {
@@ -292,11 +276,18 @@ function rodape(d) {
   linha.setAttribute("aria-label", "Outras saídas");
   if (d.saber) linha.append(atalho("Saber mais", "", () => abrirFolha(d.titulo, criar("p", d.saber))));
   if (!d.pagina) linha.append(atalho("Escrever", "", () => escrever(d)));
-  linha.append(atalho("Anotar", "", () => notas.ligar(true, (onde) => anotarAqui(d, onde))));
   if (!estado.trocando) linha.append(atalho("Não sei", "", () => pular("nao-sei")), atalho("Depois", "→", () => pular("depois")));
-  else linha.append(...(d.pendente ? [] : [atalho("Desfazer", "", () => desfazer(d.id))]), atalho("Voltar", "", largarTroca));
-  pe.append(linha);
+  else linha.append(...(d.pendente ? [] : [atalho("Desfazer", "", () => desfazer(d.id, d.versao))]), atalho("Voltar", "", largarTroca));
+  pe.append(linha, navegar());
   return pe;
+}
+
+function navegar() {
+  const linha = criar("nav", "", "so-anotando");
+  linha.setAttribute("aria-label", "Outras perguntas");
+  if (estado.faltam.length > 1 && !estado.trocando) linha.append(atalho("← Anterior", "", () => vizinha(-1)), atalho("Próxima →", "", () => vizinha(1)));
+  for (const botao of linha.children) botao.dataset.livre = "";
+  return linha;
 }
 
 function escolhas(d) {
@@ -330,27 +321,13 @@ function pintarSlide(d) {
   alvo("slide").replaceChildren(...feito, escolhas(d), rodape(d));
 }
 
-function notasPresas() {
-  return envio.fila().filter((i) => i.tipo === "nota").length;
-}
-
 function pintarFim() {
-  const feitas = respostas();
-  const fim = recibo.fecho(feitas, notasPresas());
-  const feito = [criar("h1", fim.titulo, fim.classe), criar("p", estado.depois.size ? "" : fim.fim, "fecho")];
-  if (estado.depois.size) {
-    const botao = criar("button", "Ver as que deixei para depois (" + estado.depois.size + ")", "opcao");
-    botao.type = "button";
-    botao.addEventListener("click", () => { estado.depois.clear(); mostrar(); });
-    feito.push(botao);
-  }
-  if (estado.esperam) feito.push(criar("p", estado.esperam === 1 ? "Mais 1 fica para amanhã." : "Mais " + estado.esperam + " ficam para amanhã."));
-  const lista = criar("ul");
-  lista.append(...feitas.map((r) => recibo.linha(r, () => trocar(r.id))));
-  feito.push(lista);
   estado.comparador = null;
   alvo("slide").className = "fim";
-  alvo("slide").replaceChildren(...feito);
+  alvo("slide").replaceChildren(...fim.pintar({
+    respostas: respostas(), depois: estado.depois.size, esperam: estado.esperam, lista: notasDoFim(), volta: estado.volta, falhar, trocar,
+    verDepois: () => { estado.depois.clear(); mostrar(); },
+  }));
   doc.dispatchEvent(new Event("acabou"));
 }
 
@@ -359,8 +336,10 @@ function escolherAtual(primeiro) {
   if (troca) return troca;
   estado.trocando = "";
   const presas = new Set(pendentes().map((i) => i.corpo.id));
+  const pedida = estado.faltam.find((d) => d.id === (primeiro || (anotador.ligado() && estado.atual?.id)));
+  if (pedida && !presas.has(pedida.id)) return pedida;
   const naFila = estado.faltam.filter((d) => !estado.depois.has(d.id) && !presas.has(d.id));
-  return naFila.find((d) => d.id === primeiro) || naFila.find((d) => d.id === estado.atual?.id) || naFila[0] || null;
+  return naFila.find((d) => d.id === estado.atual?.id) || naFila[0] || null;
 }
 
 function contar(d) {
@@ -372,17 +351,23 @@ function contar(d) {
   return passaram + 1 + " de " + total;
 }
 
+function acertarAviso() {
+  if (estado.aviso?.includes("NÃO") && !notas.presas().length) avisar("Notas salvas ✓");
+  alvo("guardado").classList.toggle("nao", Boolean(estado.aviso?.includes("NÃO")));
+}
+
 function pintarTopo(d) {
+  acertarAviso();
   alvo("conta").textContent = contar(d);
   const ultima = d && !estado.trocando && respostas().find((r) => r.id === estado.ultima);
   alvo("trocar").hidden = !ultima;
   if (ultima) alvo("guardado").replaceChildren(recibo.curto(ultima.escolha || "Seu texto", ultima.passos, ultima.pendente));
-  else alvo("guardado").textContent = estado.aviso || "";
+  else alvo("guardado").textContent = estado.aviso || (anotador.ligado() ? "Toque onde quiser" : "");
 }
 
 function chaveDe(d) {
   if (d) return JSON.stringify([estado.trocando, { ...d, notas: 0, passos: 0, pendente: Boolean(d.pendente) }]);
-  return JSON.stringify([respostas(), estado.esperam, estado.depois.size, notasPresas()]);
+  return JSON.stringify([respostas(), estado.esperam, estado.depois.size, notasDoFim(), estado.volta]);
 }
 
 function mostrar(primeiro) {
@@ -400,7 +385,7 @@ function mostrar(primeiro) {
 
 function trocarTela(d, mudou) {
   desarmar();
-  notas.ligar(false);
+  if (mudou) anotador.fechar();
   if (d) pintarSlide(d);
   else pintarFim();
   if (!mudou) return;
@@ -431,7 +416,7 @@ async function atualizar(primeiro) {
   if (estado.semLista) falhar("");
   estado.semLista = false;
   recolherRecusadas();
-  Object.assign(estado, { faltam: lido.faltam, esperam: lido.esperam, respondidas: lido.respondidas });
+  Object.assign(estado, { faltam: lido.faltam, esperam: lido.esperam, respondidas: lido.respondidas, volta: lido.volta || "" });
   mostrar(primeiro);
 }
 
@@ -451,7 +436,15 @@ const TECLAS = {
   ArrowRight: () => setaLateral(1, () => { if (estado.atual && !cedoDemais()) pular("depois"); }),
   ArrowLeft: () => setaLateral(-1, () => trocar(estado.ultima)),
   Enter: () => alvo("slide").querySelector(".escolhida, .recomendada")?.click(),
+  a: () => anotador.ligar(true),
   Escape: () => { if (estado.comparador?.cheia()) estado.comparador.sair(); },
+};
+
+const ANOTANDO = {
+  arrowright: () => setaLateral(1, () => vizinha(1)),
+  arrowleft: () => setaLateral(-1, () => vizinha(-1)),
+  a: () => anotador.ligar(false),
+  escape: () => anotador.ligar(false),
 };
 
 function naoEhParaMim(evento) {
@@ -467,11 +460,8 @@ function gestoDa(tecla) {
 }
 
 function teclar(evento) {
-  if (notas.ligado()) {
-    if (evento.key === "Escape") notas.ligar(false);
-    return;
-  }
-  const fazer = naoEhParaMim(evento) ? null : gestoDa(evento.key);
+  const gesto = anotador.ligado() ? ANOTANDO[evento.key.toLowerCase()] : gestoDa(evento.key.length === 1 ? evento.key.toLowerCase() : evento.key);
+  const fazer = naoEhParaMim(evento) ? null : gesto;
   if (!fazer) return;
   evento.preventDefault();
   fazer();
@@ -494,6 +484,20 @@ doc.addEventListener("visibilitychange", () => {
 for (const tipo of ["resize", "scroll"]) globalThis.addEventListener(tipo, pintarPinos);
 doc.addEventListener("mexeu", pintarPinos);
 envio.aoSair(() => atualizar());
+anotador.comecar({
+  decisao: deQualDecisao, falhar, dizer: avisar,
+  mudou: (reler) => {
+    desarmar();
+    if (reler) return atualizar();
+    if (estado.chave) mostrar();
+    return null;
+  },
+});
 envio.tentar();
 reler();
-globalThis.Conversa?.montar({ assunto: () => estado.atual?.titulo || "Fim das decisões" });
+function temRodada(desde) {
+  const depoisDe = (quando) => !desde || new Date(quando) > new Date(desde);
+  return respostas().some((r) => r.quando && depoisDe(r.quando)) || notasDoFim().some((n) => n.passos && depoisDe(n.passos[0].quando));
+}
+
+globalThis.Conversa?.montar({ assunto: () => estado.atual?.titulo || "Fim das decisões", temRodada });

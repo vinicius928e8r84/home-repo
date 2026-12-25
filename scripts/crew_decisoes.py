@@ -18,10 +18,12 @@ AVISO_MAX = 1500
 RECOMENDADO = "Fazer o recomendado"
 TELA_MAX_MS = 3_600_000
 CACHE = {}
+LIMPA = dict(chief_leu_at=None, andamento_at=None, feita_at=None, opcao=None, evento=None, via=None, entrega=None, nota=None, da_pagina=None, complemento=None)
 
 
 def argumentos_do_comando(s):
     s.add_argument("--andamento", action="store_true", help="tell the owner's page that work on his answer started")
+    s.add_argument("--volta", metavar="URL", help="with --servir: where the Encerrar button takes the owner")
     s.add_argument("--feita", action="store_true", help="tell the owner's page that what he answered is done")
 
 
@@ -71,6 +73,11 @@ def anexar(caminho, entrada):
                 f.write(b"\n")
         f.write(json.dumps(entrada, ensure_ascii=False).encode("utf-8") + b"\n")
         f.flush()
+        os.fsync(f.fileno())
+
+
+def sincronizar(caminho):
+    with open(caminho, "ab") as f:
         os.fsync(f.fileno())
 
 
@@ -171,6 +178,15 @@ def opcoes_de(d):
     return [dict(nome=RECOMENDADO), dict(nome="Não fazer")] if d.get("recommend") else []
 
 
+def confirma(d, opcao):
+    return not opcao.get("nada") if d.get("tipo") else not d.get("opcoes") and opcao["nome"] == RECOMENDADO
+
+
+def pede_o_dono(ident):
+    d = achar(ident)
+    return bool(d.get("tipo")) or any(confirma(d, o) for o in opcoes_de(d))
+
+
 def titulo_de(d):
     return d.get("titulo") or re.split(r"(?<=[.?!])\s", " ".join(d["question"].split()))[0]
 
@@ -180,7 +196,7 @@ def cartao(d, lavish):
     viva = lavish is None or (sessao or {}).get("status", "ended") != "ended"
     solto = "" if d.get("opcoes") else " ".join(filter(None, (d["question"], d.get("recommend"))))
     dados = {campo: d.get(campo) or "" for campo in ("motivo", "se_errar", "trava", "tipo", "efeito")}
-    return dict(dados, id=d["id"], versao=d.get("reaberta_at") or d["at"], titulo=titulo_de(d), saber=d.get("saber") or solto, opcoes=opcoes_de(d), visual=d.get("visual"),
+    return dict(dados, id=d["id"], versao=d.get("reaberta_at") or d["at"], titulo=titulo_de(d), saber=d.get("saber") or solto, opcoes=[dict(o, confirma=confirma(d, o)) for o in opcoes_de(d)], visual=d.get("visual"),
                 recomendada=d.get("recomendada") or (None if d.get("opcoes") else RECOMENDADO), pagina=d.get("pagina") if viva else None, prazo=d.get("prazo"))
 
 
@@ -202,6 +218,15 @@ def lista():
     return dict(faltam=faltam, esperam=len(esperam), respondidas=respondidas(lavish, notas), agora=crew.now())
 
 
+def so_comentario(d, texto):
+    return "O dono comentou, sem aprovar: " + texto if d.get("tipo") else texto
+
+
+def aprovada(d, opcao):
+    aprovou = d.get("recommend") if not d.get("opcoes") else d.get("efeito") if opcao.get("aprova") else None
+    return opcao["nome"] + (" (aprovou exatamente isto: %s)" % aprovou if aprovou and confirma(d, opcao) else "")
+
+
 def compor(d, pedido):
     opcao, texto = pedido.get("opcao"), pedido.get("texto") or ""
     if not isinstance(texto, str) or len(texto) > TEXTO_MAX:
@@ -210,16 +235,13 @@ def compor(d, pedido):
     if opcao is None and not texto:
         raise Fail("responder", "a resposta veio vazia")
     if opcao is None:
-        return "O dono comentou, sem aprovar: " + texto if d.get("tipo") else texto
+        return so_comentario(d, texto)
     escolhida = next((o for o in opcoes_de(d) if o["nome"] == opcao), None)
     if not escolhida:
         raise Fail("responder", "essa opção não existe mais; recarregue a página")
-    resposta = opcao
-    if escolhida.get("aprova"):
-        if pedido.get("confirmado") is not True:
-            raise Fail("responder", "falta confirmar que você aprova %s" % crew.module("crew_slide").TIPOS[d["tipo"]])
-        resposta += " (aprovou exatamente isto: %s)" % d["efeito"]
-    return resposta + (". O dono acrescentou: " + texto if texto else "")
+    if confirma(d, escolhida) and pedido.get("confirmado") is not True:
+        raise Fail("responder", "falta confirmar que você aprova %s" % crew.module("crew_slide").TIPOS.get(d.get("tipo"), "o recomendado"))
+    return aprovada(d, escolhida) + (". O dono acrescentou: " + texto if texto else "")
 
 
 def achar(ident):
@@ -273,9 +295,10 @@ def responder(pedido):
         d = achar(pedido.get("id"))
         resposta = compor(d, pedido)
         if d.get("status") == "answered" and d.get("answer") == resposta:
+            sincronizar(crew.DECISIONS)
             return confirmar(d["id"])
-        nova = dict(crew.module("crew_recibo").ZERO, id=d["id"], status="answered", answered_at=crew.now(), answer=resposta, opcao=pedido.get("opcao"), evento=pedido.get("evento"),
-                    via="pagina", entrega="pendente", nota=None, da_pagina=None, tela_ms=tela_ms(pedido))
+        nova = dict(LIMPA, id=d["id"], status="answered", answered_at=agora().isoformat(), answer=resposta, opcao=pedido.get("opcao"), evento=pedido.get("evento"),
+                    via="pagina", entrega="pendente", tela_ms=tela_ms(pedido))
         if not pode_trocar(d, pedido):
             conferir_aberta(d, pedido)
         elif d.get("entrega") != "pendente":
@@ -290,8 +313,10 @@ def desfazer(pedido):
         respondida = d.get("status") == "answered"
         if not respondida and not d.get("nao_sei_at"):
             raise Fail("desfazer", "essa pergunta já está aberta")
+        if respondida and pedido.get("versao") != d["answered_at"]:
+            raise Fail("desfazer", "a resposta mudou; confira a que vale agora")
         avisado = respondida and d.get("entrega") != "pendente"
-        volta = dict(crew.module("crew_recibo").ZERO, id=d["id"], status="open", opcao=None, evento=None, reaberta_at=agora().isoformat(), answer=None, entrega=None, via=None, nao_sei_at=None, fora=None)
+        volta = dict(LIMPA, id=d["id"], status="open", reaberta_at=agora().isoformat(), answered_at=None, answer=None, nao_sei_at=None, fora=None)
         if avisado:
             volta["desfeita"] = d.get("answer") or ""
         gravar(volta)
@@ -317,16 +342,23 @@ def ao_chief(texto):
     crew.tell_chief(crew.module("crew_conversa").chief_pane(), texto)
 
 
-def curta(d):
-    resposta = d["answer"]
-    return resposta if len(resposta) <= AVISO_MAX else resposta[:AVISO_MAX] + "... (inteira em `crew.py decisoes %s`)" % d["id"]
+def curta(ident, texto):
+    return texto if len(texto) <= AVISO_MAX else texto[:AVISO_MAX] + "... (inteira em `crew.py decisoes %s`)" % ident
+
+
+def gravar_se(ident, campo, valor, **campos):
+    with trancado():
+        vale = crew.decisions()[ident].get(campo) == valor
+        if vale:
+            gravar(dict(id=ident, **campos))
+    return vale
 
 
 def entregar_desfeita(d):
     texto = "o dono DESFEZ a resposta «%s». Pare o que começou por causa dela e espere a nova." % d["desfeita"][:AVISO_MAX]
     nota = ao_agente(d, texto, aviso=True)
     ao_chief("[mesa] %s (%s, %s): %s%s" % (d["id"], titulo_de(d), d["worker"], texto, " [%s]" % nota if nota else ""))
-    gravar(dict(id=d["id"], desfeita=None))
+    gravar_se(d["id"], "desfeita", d["desfeita"], desfeita=None)
 
 
 def codigo_de(d):
@@ -334,24 +366,41 @@ def codigo_de(d):
 
 
 def entregar_resposta(d):
-    nota = d.get("nota")
-    if d["entrega"] == "pendente":
-        nota = ao_agente(d, d["answer"])
-        gravar(dict(id=d["id"], entrega="agente", nota=nota))
+    anda = lambda **campos: gravar_se(d["id"], "answered_at", d["answered_at"], **campos)
+    nota, mais = d.get("nota"), d.get("complemento")
+    if d["entrega"] != "agente":
+        if not anda(entrega="indo"):
+            return
+        nota = ao_agente(d, "o dono mandou MAIS, depois da resposta: " + mais if mais else d["answer"], aviso=bool(mais))
+        if not anda(entrega="agente", nota=nota):
+            return
         crew.emit("decision_answered", d["worker"], id=d["id"], answer=d["answer"])
     recibo = crew.module("crew_recibo")
-    ao_chief("[mesa] o dono respondeu %s (%s, %s): %s (%s; ele vê na página: marque com `crew.py decisoes %s --andamento` e, no fim, `--feita`)%s" % (
-        d["id"], titulo_de(d), d["worker"], curta(d), recibo.marca(codigo_de(d)), d["id"], " [%s]" % nota if nota else ""))
-    gravar(dict(id=d["id"], entrega="feita"))
+    ao_chief("[mesa] o dono %s %s (%s, %s): %s (%s; ele vê na página: marque com `crew.py decisoes %s --andamento` e, no fim, `--feita`)%s" % (
+        "mandou MAIS em" if mais else "respondeu", d["id"], titulo_de(d), d["worker"], curta(d["id"], mais or d["answer"]), recibo.marca(codigo_de(d)), d["id"], " [%s]" % nota if nota else ""))
+    anda(entrega="feita")
+
+
+def envios_novos(d, sessao, ultima):
+    todos = envios(d, sessao)
+    if d["status"] == "open":
+        return todos, len(todos)
+    if d["status"] != "answered" or d["id"] != ultima or d.get("entrega") not in (None, "feita"):
+        return [], 0
+    vistos = d.get("da_pagina")
+    return todos[vistos:] if vistos is not None else [c for c in todos if hora(c["at"]) > hora(d["answered_at"])], len(todos)
 
 
 def recolher_das_paginas():
     lavish = sessoes()
-    for d in abertas():
-        novos = envios(d, sessao_de(d, lavish))
+    com_pagina = [d for d in do_dono() if d.get("pagina")]
+    ultimas = {d["pagina"]: d["id"] for d in sorted(com_pagina, key=lambda d: hora(d["at"]))}
+    for d in com_pagina:
+        novos, vistos = envios_novos(d, sessao_de(d, lavish), ultimas[d["pagina"]])
         if novos and segundos_desde(novos[-1]["at"]) >= QUIETO_S:
-            texto = "\n".join("- " + c["text"] for c in novos)
-            gravar(dict(id=d["id"], status="answered", answered_at=crew.now(), answer=texto, opcao=None, via="pagina", entrega="pendente", nota=None, da_pagina=len(novos)))
+            texto = so_comentario(d, "\n".join("- " + c["text"] for c in novos))
+            mais = dict(answer="%s\nDepois: %s" % (d.get("answer"), texto), complemento=texto) if d["status"] == "answered" else dict(answer=texto)
+            gravar(dict(LIMPA, id=d["id"], status="answered", answered_at=agora().isoformat(), via="pagina", entrega="pendente", da_pagina=vistos, **mais))
 
 
 def avisar_as_que_sairam():
@@ -359,7 +408,7 @@ def avisar_as_que_sairam():
         if d.get("fora") != motivo and not (d.get("nao_sei_at") and segundos_desde(d["nao_sei_at"]) < GRACA_S):
             ao_chief("[decisões] %s saiu da lista do dono sem resposta: %s («%s»). Refaça a pergunta, ou feche com `crew.py answer %s \"...\"`" % (
                 d["id"], motivo, titulo_de(d)[:120], d["id"]))
-            gravar(dict(id=d["id"], fora=motivo))
+            gravar_se(d["id"], "status", "open", fora=motivo)
 
 
 def anotar_leituras():
@@ -371,7 +420,7 @@ def anotar_leituras():
         if cod in respostas:
             gravar(dict(id=respostas[cod], chief_leu_at=quando))
         else:
-            notas.gravar(dict(evento=das_notas[cod], chief_leu_at=quando))
+            notas.lido(das_notas[cod], quando)
 
 
 def marcar(ident, campo):
@@ -383,23 +432,35 @@ def marcar(ident, campo):
     return dict(ok=True, id=d["id"], marcada=campo)
 
 
+def resumo_da_rodada(desde):
+    desde = hora(desde)
+    feitas = ["%s, %s: %s" % (d["id"], titulo_de(d)[:120], d["answer"][:200]) for d in do_dono()
+              if d.get("status") == "answered" and d.get("via") == "pagina" and hora(d["answered_at"]) > desde]
+    faltam = len(separar()[0])
+    return feitas + crew.module("crew_notas").desde(desde) + (["%d sem resposta, continuam na fila" % faltam] if faltam else [])
+
+
+def pronta(d):
+    esperou = d.get("da_pagina") or segundos_desde(d.get("answered_at") or crew.now()) >= GRACA_S
+    return d.get("status") == "answered" and d.get("entrega") in ("pendente", "indo", "agente") and esperou
+
+
 def rodada():
     crew.module("crew_notas").rodada()
     with trancado():
         anotar_leituras()
         recolher_das_paginas()
-        for d in do_dono():
-            if d.get("desfeita") is not None:
-                entregar_desfeita(d)
-            esperou = d.get("da_pagina") or segundos_desde(d.get("answered_at") or crew.now()) >= GRACA_S
-            if d.get("status") == "answered" and d.get("entrega") in ("pendente", "agente") and esperou:
-                entregar_resposta(d)
-        avisar_as_que_sairam()
+    for d in do_dono():
+        if d.get("desfeita") is not None:
+            entregar_desfeita(d)
+        if pronta(d):
+            entregar_resposta(d)
+    avisar_as_que_sairam()
 
 
 def comando(a):
     if a.servir:
-        return crew.module("crew_decisoes_servidor").servir(a.porta, a.origem or [], getattr(a, "conversa", None))
+        return crew.module("crew_decisoes_servidor").servir(a.porta, a.origem or [], getattr(a, "conversa", None), getattr(a, "volta", None))
     if a.andamento or a.feita:
         if not a.id:
             raise Fail("decisoes", "diga qual: crew.py decisoes D12 --andamento")

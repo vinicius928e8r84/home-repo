@@ -119,17 +119,39 @@ def fechar_perguntas(nome):
             crew.log_decision(dict(id=d["id"], status="closed", closed_at=crew.now(), reason="Worker fechado com PR mesclada."))
 
 
+def fechar_com(ident, texto):
+    with crew.module("crew_decisoes").trancado():
+        entry = crew.decisions().get(ident)
+        if not entry:
+            raise Fail("answer", "no decision %r (see `mesa`)" % ident)
+        if entry.get("status") == "closed":
+            raise Fail("answer", "%s: %s" % (ident, entry["reason"]))
+        if entry.get("status") != "open":
+            raise Fail("answer", "%s was already answered: %s" % (ident, entry.get("answer")))
+        feito = dict(crew.module("crew_decisoes").LIMPA, id=ident, status="answered", answered_at=crew.module("crew_decisoes").agora().isoformat(), answer=texto)
+        crew.module("crew_decisoes").gravar(feito)
+    return entry, feito
+
+
+def reabrir(feito):
+    with crew.module("crew_decisoes").trancado():
+        if crew.decisions()[feito["id"]].get("answered_at") == feito["answered_at"]:
+            crew.module("crew_decisoes").gravar(dict(id=feito["id"], status="open", answered_at=None, answer=None))
+
+
+def responder_e_levar(ident, texto, levar):
+    entry, feito = fechar_com(ident, texto)
+    try:
+        volta = levar(entry)
+    except (Fail, OSError, KeyError, ValueError):
+        reabrir(feito)
+        raise
+    crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
+    return entry, volta
+
+
 def answer(a):
-    entry = crew.decisions().get(a.id.upper())
-    if not entry:
-        raise Fail("answer", "no decision %r (see `mesa`)" % a.id)
-    if entry.get("status") == "closed":
-        raise Fail("answer", "%s: %s" % (entry["id"], entry["reason"]))
-    if entry.get("status") != "open":
-        raise Fail("answer", "%s was already answered: %s" % (entry["id"], entry.get("answer")))
-    note = entregar(entry, a.answer)
-    crew.log_decision(dict(id=entry["id"], status="answered", answered_at=crew.now(), answer=a.answer))
-    crew.emit("decision_answered", entry["worker"], id=entry["id"], answer=a.answer)
+    entry, note = responder_e_levar(a.id.upper(), a.answer, lambda entry: entregar(entry, a.answer))
     return dict(ok=True, id=entry["id"], worker=entry["worker"], delivered=note is None, note=note)
 
 

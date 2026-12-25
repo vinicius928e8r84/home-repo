@@ -20,6 +20,8 @@
 
   function numeros(v) {
     const linha = criar("div", "", "numeros");
+    linha.style.setProperty("--letras", Math.max(...v.itens.map((item) => item.valor.length)));
+    linha.dataset.quantos = v.itens.length;
     v.itens.forEach((item, i) => {
       if (i) linha.append(criar("span", "→", "seta"));
       const caixa = criar("div", "", "numero");

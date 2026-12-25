@@ -16,6 +16,7 @@ kbd { display: none; font: inherit; }
 header { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 17px; color: var(--meia); }
 #conta { white-space: nowrap; }
 #guardado { flex: 1; min-width: 0; text-align: right; color: var(--verde); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#anotar { min-height: 44px; padding: 0 12px; border: 2px solid var(--fio); border-radius: var(--mao); background: var(--caixa); color: var(--letra); white-space: nowrap; }
 #trocar { min-height: 44px; padding: 0 12px; border: 2px solid var(--fio); border-radius: var(--mao); color: var(--letra); white-space: nowrap; }
 #falha { background: var(--risco); color: #fff; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
 
@@ -28,9 +29,10 @@ h1 { font-size: clamp(27px, 7.4vw, 46px); line-height: 1.12; text-wrap: balance;
 .visual img { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 10px; }
 figcaption { color: var(--meia); font-size: 19px; }
 .numeros { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
-.numero { display: flex; flex-direction: column; padding: 14px 16px; border: 4px solid var(--fio); border-radius: var(--mao); background: var(--caixa); }
+.numero { min-width: 0; display: flex; flex-direction: column; padding: 14px 16px; border: 4px solid var(--fio); border-radius: var(--mao); background: var(--caixa); }
 .numero:last-child { border-color: var(--verde); background: color-mix(in srgb, var(--verde) 24%, var(--fundo)); }
-.numero b { font-size: clamp(38px, 11vw, 84px); line-height: 1; }
+.numero b { font-size: clamp(20px, min(11vw, 58vw / var(--letras)), 84px); line-height: 1; white-space: nowrap; }
+.numeros[data-quantos="1"] .numero b { font-size: clamp(20px, min(17vw, 120vw / var(--letras)), 84px); }
 .numero span { color: var(--meia); font-size: 17px; margin-top: 6px; }
 .seta { font-size: 34px; color: var(--azul); }
 .placar { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -100,7 +102,7 @@ main:not(.fim) .recomendada { grid-column: 1 / -1; grid-row: 1; min-height: 112p
   h1 { font-size: 25px; }
   .visual { gap: 5px; }
   .numero { padding: 7px 12px; }
-  .numero b { font-size: 34px; }
+  .numero b { font-size: min(34px, 58vw / var(--letras)); }
   .placar { gap: 6px; }
   .placar b { font-size: 48px; }
   .opcoes { gap: 7px; }

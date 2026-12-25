@@ -115,9 +115,7 @@ def responder(a):
     maquina, local = maquina_do_pedido(a.id.upper())
     if not entrada or entrada.get("status") != "open":
         return a.fn(a)
-    resposta = repassar(maquina, ["answer", "--", local, a.answer])
-    crew.log_decision(dict(id=entrada["id"], status="answered", answered_at=crew.now(), answer=a.answer))
-    crew.emit("decision_answered", entrada["worker"], id=entrada["id"], answer=a.answer)
+    _, resposta = crew.module("crew_conversa").responder_e_levar(entrada["id"], a.answer, lambda _: repassar(maquina, ["answer", "--", local, a.answer]))
     return dict(resposta, id=entrada["id"], na_maquina=local)
 
 

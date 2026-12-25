@@ -6,7 +6,7 @@ import types
 import unittest
 from unittest import mock
 
-from scripts.test_crew_decisoes import CASA, DecisoesCase
+from scripts.test_crew_decisoes import CASA, DecisoesCase, ha
 
 
 class Recibo(DecisoesCase):
@@ -79,7 +79,7 @@ class Recibo(DecisoesCase):
         self.assertEqual(self.crew.decisions()[ident]["answer"], "Não")
 
     def test_trocar_para_o_gasto_ainda_pede_confirmacao(self):
-        ident = self.perguntar(tipo="gasto", efeito="Gasta US$ 5.", opcoes=[dict(nome="Sim", aprova=True), dict(nome="Não")])
+        ident = self.perguntar(tipo="gasto", efeito="Gasta US$ 5.", opcoes=[dict(nome="Sim", aprova=True), dict(nome="Não", nada=True)])
         self.responder(ident, opcao="Não")
         self.recusa("falta confirmar", ident, versao=self.crew.decisions()[ident]["answered_at"], opcao="Sim", trocar=True)
 
@@ -92,6 +92,15 @@ class Notas(DecisoesCase):
     def anotar(self, ident, evento="a" * 32, **campos):
         return self.notas.anotar(dict(dict(id=ident, evento=evento, texto="mais claro", elemento="opção", opcao="Sim", trecho="", x=0.5, y=2), **campos))
 
+    def quieto(self):
+        for evento, n in self.notas.ler().items():
+            if n["entrega"] == "pendente":
+                self.notas.gravar(dict(evento=evento, mexida_at=ha(21)))
+        self.d.rodada()
+
+    def do_dono(self, ident):
+        return [n["texto"] for n in self.d.lista()["faltam"][0]["notas"]]
+
     def test_grava_onde_foi_e_nao_responde(self):
         ident = self.perguntar()
         self.anotar(ident)
@@ -100,25 +109,71 @@ class Notas(DecisoesCase):
         [nota] = self.d.lista()["faltam"][0]["notas"]
         self.assertEqual((nota["texto"], nota["opcao"], nota["x"], nota["y"]), ("mais claro", "Sim", 0.5, 1))
         self.d.rodada()
+        self.assertEqual(self.levados, [])
+        self.quieto()
         self.anotar(ident)
-        self.d.rodada()
+        self.quieto()
         self.assertEqual(len(self.levados), 1)
         self.assertIn("não é resposta nem aprovação", self.levados[0][1])
         self.assertEqual(sum("mais claro" in a for a in self.told_chief()), 1)
+
+    def test_varias_notas_seguidas_viram_um_aviso_so(self):
+        ident = self.perguntar()
+        for i, texto in enumerate(("fundo claro", "letra maior", "tira a seta")):
+            self.anotar(ident, evento=str(i) * 32, texto=texto)
+        self.quieto()
+        self.assertEqual((len(self.levados), len(self.told_chief())), (1, 1))
+        self.assertIn("3 notas", self.levados[0][1])
+        self.assertIn("3. em opção, opção Sim: tira a seta", self.levados[0][1])
+
+    def test_mudar_a_nota_vale_a_ultima_e_quem_leu_fica_sabendo(self):
+        ident = self.perguntar()
+        self.anotar(ident)
+        self.anotar(ident, texto="mais escuro")
+        self.assertEqual(self.do_dono(ident), ["mais escuro"])
+        self.quieto()
+        self.assertNotIn("MUDOU", self.levados[0][1])
+        self.notas.gravar(dict(evento="a" * 32, chief_leu_at=ha(1)))
+        volta = self.anotar(ident, texto="azul")
+        self.assertEqual([p["nome"] for p in volta["nota"]["passos"]], ["Salva"])
+        self.quieto()
+        self.assertIn("MUDOU a nota «mais escuro» para: azul", self.levados[1][1])
+
+    def test_mudar_durante_a_entrega_nao_se_perde(self):
+        ident = self.perguntar()
+        self.anotar(ident)
+        self.crew.module("crew_conversa").entregar = lambda d, texto: (self.levados.append(texto), len(self.levados) == 1 and self.anotar(ident, texto="azul"))[0]
+        self.quieto()
+        self.quieto()
+        self.assertIn("para: azul", self.levados[1])
+
+    def test_o_recibo_do_lote_vale_para_todas_as_notas(self):
+        ident = self.perguntar()
+        self.anotar(ident)
+        self.anotar(ident, evento="b" * 32, texto="outra")
+        self.quieto()
+        [(lote, eventos)] = self.notas.esperando().items()
+        self.assertIn(self.crew.module("crew_recibo").marca(lote), self.told_chief()[-1])
+        self.crew.module("crew_recibo").ler = lambda esperados: dict.fromkeys(esperados, ha(1))
+        self.d.rodada()
+        self.assertEqual((len(eventos), self.notas.esperando()), (2, {}))
+        self.assertTrue(all(n["passos"][-1]["nome"] == "Chief leu" for n in self.d.lista()["faltam"][0]["notas"]))
 
     def test_apagada_some_e_o_chief_sabe_so_se_ja_tinha_ido(self):
         ident = self.perguntar()
         self.anotar(ident)
         self.notas.apagar(dict(evento="a" * 32))
-        self.d.rodada()
+        self.quieto()
         self.assertEqual(self.told_chief(), [])
         self.anotar(ident, evento="b" * 32)
-        self.d.rodada()
-        self.notas.apagar(dict(evento="b" * 32))
-        self.d.rodada()
-        self.d.rodada()
-        self.assertEqual(self.d.lista()["faltam"][0]["notas"], [])
+        self.quieto()
+        for _ in range(2):
+            self.notas.apagar(dict(evento="b" * 32))
+            self.quieto()
+        self.assertEqual(self.do_dono(ident), [])
         self.assertEqual(sum("APAGOU" in a for a in self.told_chief()), 1)
+        with self.assertRaisesRegex(self.crew.Fail, "apagada"):
+            self.anotar(ident, evento="b" * 32, texto="volta")
 
     def test_recusa_nota_torta(self):
         ident = self.perguntar()
@@ -181,6 +236,21 @@ class Porta(DecisoesCase):
         self.assertEqual(self.chamar("/api/responder", dict(id="x" * 50000))[0], 400)
         self.assertEqual(self.chamar("/../crew.py")[0], 404)
         self.assertEqual(self.chamar("/")[0], 200)
+
+    def test_meio_emoji_e_defeito_no_servidor_tem_resposta(self):
+        ident = self.perguntar()
+        nota = dict(id=ident, evento="a" * 32, texto="oi", trecho="corte \ud83d")
+        self.assertEqual(self.chamar("/api/anotar", nota)[0], 200)
+        with mock.patch.object(self.crew.module("crew_notas"), "guardar", side_effect=RuntimeError("defeito")), mock.patch("sys.stderr"):
+            self.assertEqual(self.chamar("/api/anotar", dict(nota, evento="b" * 32))[0], 500)
+
+    def test_sem_conferir_quem_envia_nada_que_aprova_vale(self):
+        gasto = self.perguntar(tipo="gasto", efeito="Gasta US$ 5.", opcoes=[dict(nome="Sim", aprova=True), dict(nome="Não", nada=True)])
+        solta = self.ask("Pago?", para="dono")["id"]
+        for ident, opcao in ((gasto, "Sim"), (solta, "Fazer o recomendado")):
+            pedido = dict(id=ident, versao=self.crew.decisions()[ident]["at"], opcao=opcao, confirmado=True)
+            self.assertEqual(self.chamar("/api/responder", pedido)[0], 409)
+            self.assertEqual(self.crew.decisions()[ident]["status"], "open")
 
     def test_pular_foto_e_letra_pela_porta(self):
         ident = self.perguntar()

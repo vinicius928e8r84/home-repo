@@ -17,7 +17,7 @@ TETO = 40_000
 AQUI = os.path.dirname(os.path.abspath(__file__))
 LETRA = os.path.join(AQUI, "video", "fontes-tipo", "ShantellSans-Bold.ttf")
 PASTA = os.path.join(AQUI, "decisoes")
-NOMES = ("estilo.css", "recursos.css", "visual.js", "envio.js", "lente.js", "comparar.js", "notas.js", "recibo.js", "pagina.js")
+NOMES = ("estilo.css", "recursos.css", "visual.js", "envio.js", "lente.js", "comparar.js", "editor.js", "fim.js", "notas.js", "recibo.js", "pagina.js")
 ARQUIVOS = {"/": ("index.html", "text/html"), **{"/" + n: (n, "text/css" if n.endswith(".css") else "text/javascript") for n in NOMES}}
 CABECALHOS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
               "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
@@ -108,7 +108,7 @@ class Porteiro(BaseHTTPRequestHandler):
         if not self.casa_certa():
             self.recusar(403, "endereço recusado")
         elif self.path == "/api/lista":
-            self.responder(200, crew.module("crew_decisoes").lista())
+            self.responder(200, dict(crew.module("crew_decisoes").lista(), volta=self.server.volta))
         else:
             self.mandar_arquivo()
 
@@ -135,7 +135,8 @@ class Porteiro(BaseHTTPRequestHandler):
         if not (declarado.isascii() and declarado.isdigit()) or int(declarado) > TETO:
             return None
         try:
-            lido = json.loads(self.rfile.read(int(declarado)))
+            cru = json.loads(self.rfile.read(int(declarado)))
+            lido = json.loads(json.dumps(cru, ensure_ascii=False).encode("utf-8", "replace"))
         except ValueError:
             return None
         return lido if isinstance(lido, dict) else None
@@ -163,13 +164,21 @@ class Porteiro(BaseHTTPRequestHandler):
             return
         self.executar(acao, pedido)
 
+    def so_com_conversa(self, pedido):
+        if self.path == "/api/responder" and not self.server.conversa and crew.module("crew_decisoes").pede_o_dono(pedido.get("id")):
+            raise Fail("responder", "esta página não confere quem envia; gasto e aprovação só valem com --conversa")
+
     def executar(self, acao, pedido):
         try:
+            self.so_com_conversa(pedido)
             self.responder(200, acao(pedido))
         except Fail as e:
             self.recusar(409, e.error)
         except OSError:
             self.recusar(500, "não consegui guardar em disco")
+        except Exception as e:
+            sys.stderr.write("%s: %s\n" % (type(e).__name__, e))
+            self.recusar(500, "o servidor quebrou neste envio")
 
 
 def girar():
@@ -181,18 +190,22 @@ def girar():
         time.sleep(VOLTA_S)
 
 
-def montar(porta, origens, conversa=None):
+def montar(porta, origens, conversa=None, volta=None):
     if not origens:
         raise Fail("decisoes", "diga de onde a página abre: --origem https://<máquina>:<porta>")
     feito = ThreadingHTTPServer((ENDERECO, porta), Porteiro)
+    if volta and not volta.startswith("https://"):
+        raise Fail("decisoes", "--volta é um endereço https://")
     feito.conversa = carregar_conversa(conversa)
+    feito.volta = volta or ""
+    feito.resumo_da_rodada = lambda desde: crew.module("crew_decisoes").resumo_da_rodada(desde)
     feito.daemon_threads = True
     feito.origens = frozenset(o.rstrip("/") for o in origens)
     return feito
 
 
-def servir(porta, origens, conversa=None):
-    servidor = montar(porta, origens, conversa)
+def servir(porta, origens, conversa=None, volta=None):
+    servidor = montar(porta, origens, conversa, volta)
     crew.module("crew_decisoes")
     threading.Thread(target=girar, daemon=True).start()
     servidor.serve_forever()

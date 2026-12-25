@@ -57,6 +57,9 @@ class DecisoesCase(ConversaCase):
         d = self.crew.decisions()[ident]
         return self.d.responder(dict(dict(id=ident, versao=d.get("reaberta_at") or d["at"]), **pedido))
 
+    def desfazer(self, ident):
+        return self.d.desfazer(dict(id=ident, versao=self.crew.decisions()[ident].get("answered_at")))
+
     def recusa(self, erro, ident, **pedido):
         with self.assertRaisesRegex(self.crew.Fail, erro):
             self.responder(ident, **pedido)
@@ -153,7 +156,7 @@ class Resposta(DecisoesCase):
     def test_desfazer_antes_da_entrega_e_silencioso(self):
         ident = self.perguntar()
         self.responder(ident, opcao="Sim")
-        self.assertFalse(self.d.desfazer(dict(id=ident))["avisado"])
+        self.assertFalse(self.desfazer(ident)["avisado"])
         self.d.rodada()
         self.assertEqual((self.levados, self.faltam()), ([], [ident]))
 
@@ -161,7 +164,7 @@ class Resposta(DecisoesCase):
         ident = self.perguntar()
         self.responder(ident, opcao="Sim")
         self.passar(ident)
-        self.assertTrue(self.d.desfazer(dict(id=ident))["avisado"])
+        self.assertTrue(self.desfazer(ident)["avisado"])
         self.responder(ident, opcao="Não")
         self.passar(ident)
         self.assertIn("DESFEZ a resposta «Sim»", self.levados[1][1])
@@ -174,7 +177,7 @@ class Resposta(DecisoesCase):
         self.responder(ident, opcao="Sim")
         self.assertTrue(self.responder(ident, opcao="Sim")["ok"])
         self.recusa("já foi respondida", ident, opcao="Não")
-        self.d.desfazer(dict(id=ident))
+        self.desfazer(ident)
         self.recusa("a pergunta mudou", ident, opcao="Sim", versao=versao)
 
     def test_recusa_vazia_opcao_inventada_e_texto_enorme(self):
@@ -195,7 +198,7 @@ class Resposta(DecisoesCase):
 
 class Aprovacao(DecisoesCase):
     def gasto(self):
-        return self.perguntar(opcoes=[dict(nome="Sim", aprova=True), dict(nome="Não")], tipo="gasto", efeito="gasta até US$ 9, uma vez")
+        return self.perguntar(opcoes=[dict(nome="Sim", aprova=True), dict(nome="Não", nada=True)], tipo="gasto", efeito="gasta até US$ 9, uma vez")
 
     def test_so_vale_com_o_sim_confirmado_e_leva_o_que_foi_aprovado(self):
         ident = self.gasto()
@@ -247,7 +250,7 @@ class Slide(DecisoesCase):
         ident = self.ask("Pode seguir? Longa explicação.", para="dono")["id"]
         cartao = self.d.lista()["faltam"][0]
         self.assertEqual((cartao["titulo"], cartao["recomendada"]), ("Pode seguir?", "Fazer o recomendado"))
-        self.responder(ident, opcao="Fazer o recomendado")
+        self.responder(ident, opcao="Não fazer")
 
 
 class Pular(DecisoesCase):
@@ -268,7 +271,7 @@ class Pular(DecisoesCase):
         self.d.rodada()
         self.d.rodada()
         self.assertEqual(sum("Não sei" in a for a in self.told_chief()), 1)
-        self.d.desfazer(dict(id=ident))
+        self.desfazer(ident)
         self.assertEqual((self.faltam(), self.crew.decisions()[ident]["status"]), ([ident], "open"))
 
     def test_modo_inventado_e_pergunta_respondida_sao_recusados(self):
@@ -317,7 +320,7 @@ class Paginas(DecisoesCase):
         self.mudar(ident, at=ha(600))
         self.sessao(("sim", 60), status="ended")
         self.d.rodada()
-        self.d.desfazer(dict(id=ident))
+        self.desfazer(ident)
         cartao = self.d.lista()["faltam"][0]
         self.assertEqual((cartao["id"], cartao["pagina"]), (ident, None))
 

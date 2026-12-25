@@ -19,7 +19,7 @@ MIDIAS = dict(IMAGENS, **VIDEOS)
 COMPARAVEIS = ("imagem", "video", "texto")
 SESSAO = re.compile(r"/session/([0-9a-f]{8,})")
 VISUAIS = {"numeros": {"itens", "legenda"}, "placar": {"feito", "total", "precisa", "legenda"}, "imagem": {"arquivo"}}
-DA_OPCAO = {"nome", "valor", "nota", "aprova", *COMPARAVEIS}
+DA_OPCAO = {"nome", "valor", "nota", "aprova", "nada", *COMPARAVEIS}
 TEXTOS = ("pergunta", "recomendada", "motivo", "se_errar", "saber", "prazo", "trava", "tipo", "efeito", "pagina")
 CAMPOS = set(TEXTOS) | {"opcoes", "visual"}
 
@@ -84,8 +84,8 @@ def conferir_opcoes(s):
     exigir(isinstance(opcoes, list) and len(opcoes) in (2, 3), "são 2 ou 3 opções")
     for o in opcoes:
         exigir(isinstance(o, dict) and texto(o.get("nome")) and set(o) <= DA_OPCAO, "cada opção tem nome e, se quiser, %s" % ", ".join(sorted(DA_OPCAO - {"nome"})))
-        exigir(all(texto(v) for campo, v in o.items() if campo != "aprova"), "o que a opção mostra vai entre aspas, até número")
-        exigir(o.get("aprova", True) is True, "aprova é true ou não aparece")
+        exigir(all(texto(v) for campo, v in o.items() if campo not in ("aprova", "nada")), "o que a opção mostra vai entre aspas, até número")
+        exigir(o.get("aprova", True) is True and o.get("nada", True) is True, "aprova e nada são true ou não aparecem")
     nomes = [o["nome"] for o in opcoes]
     exigir(len(set(nomes)) == len(nomes), "há opções com o mesmo nome")
     tipos = [[c for c in COMPARAVEIS if c in o] for o in opcoes]
@@ -96,8 +96,10 @@ def conferir_opcoes(s):
 
 def conferir_aprovacao(s):
     aprova = any(o.get("aprova") for o in s["opcoes"])
+    marcas = [("aprova" in o) + ("nada" in o) for o in s["opcoes"]]
     exigir("tipo" not in s or s["tipo"] in TIPOS, "tipo é um de %s" % ", ".join(TIPOS))
     exigir(aprova == ("tipo" in s) == ("efeito" in s), "quem gasta, publica, junta ou não volta atrás diz o tipo, o efeito e qual opção tem \"aprova\": true")
+    exigir(all(m == ("tipo" in s) for m in marcas), "com tipo, cada opção leva \"aprova\": true (faz) ou \"nada\": true (não faz nada); sem tipo, nenhuma leva")
 
 
 def conferir_visual(s):
@@ -126,6 +128,7 @@ def conferir(s):
     exigir(isinstance(s, dict) and set(s) <= CAMPOS, "os campos são %s" % ", ".join(sorted(CAMPOS)))
     conferir_textos(s)
     exigir("pagina" not in s or SESSAO.search(s["pagina"]), "pagina precisa ser o endereço de uma sessão do Lavish (.../session/<chave>)")
+    exigir(not ("pagina" in s and "tipo" in s), "página do Lavish não aprova nada; o que gasta, publica, junta ou não volta atrás é slide com opções")
     if "pagina" in s and "opcoes" not in s:
         return
     conferir_opcoes(s)
