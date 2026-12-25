@@ -9,7 +9,7 @@ from scripts.video.escrita import leitura, revisor
 
 RAIZ = Path(__file__).resolve().parents[3]
 PLANTADOS = Path(__file__).with_name("plantados.json")
-MODELOS = ("claude-opus-5-5", "claude-fable-5-2")
+MODELOS = ("claude-opus-5-6", "claude-fable-5-2")
 AJUDA = "compara revisores de copy nas mesmas falas, com erros plantados: acertos, avisos falsos e tempo"
 
 
