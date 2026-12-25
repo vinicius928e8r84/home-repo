@@ -43,7 +43,7 @@ import sys
 import time
 
 AMBIENTE = ("STATE_DIR", "STATE_FILE", "AGENT_NAME", "HOME", "REPOS", "CHIEF_AQUI", "CHIEF_EM", "CHIEF_CREW", "CHIEF_DIR", "HERDR_SESSION", "HERDR_BIN",
-            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB", "CHIEF_CWD", "DECISOES_TETO", "LAVISH_STATE")
+            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "REMOTE_SYNC_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB", "CHIEF_CWD", "DECISOES_TETO", "LAVISH_STATE")
 
 
 def ler_o_time(ambiente):
@@ -622,8 +622,9 @@ def cmd_mesa(a):
     return saida
 
 
-def ensure_watcher():
-    sync_remote()
+def ensure_watcher(puxar=True):
+    if puxar:
+        sync_remote()
     if (workers() or module("crew_avise").fichas() or module("crew_mesclar").pedidos()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
         try:
             start_watcher(my_pane("watch"))

@@ -382,6 +382,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     if no_ensaio():
         avisar_eventos(chief, minutos)
         return
+    crew.module("crew_busca").lavish()
     if crew.module("crew_empurrar").destino():
         rodada_da_maquina()
         return

@@ -14,6 +14,7 @@ SESSION = os.environ.get("CREW_REMOTE_SESSION", "time")
 SESSAO_ANTIGA = "crew"
 CREW_HOME = os.environ.get("CREW_REMOTE_HOME", "$HOME/.local/share/crew")
 STATE_DIR = os.environ.get("CREW_REMOTE_DIR", "$HOME/crew-state")
+BUSCAS = ("sync", "lavish")
 GIT_TIMEOUT = os.environ.get("CREW_REMOTE_GIT_TIMEOUT", "120")
 PANE_ON_HOST = re.compile(r"@([A-Za-z0-9_.@-]+):(?:([A-Za-z0-9_.-]+)/)?(\S+)")
 PANE_VERBS = {"get", "run", "read", "send-text", "send-keys", "close"}
@@ -100,13 +101,19 @@ def cair(host, erro):
     return Fail("ssh", erro)
 
 
+def prazo_de(step):
+    return int(os.environ.get("CREW_REMOTE_SYNC_TIMEOUT") or 30) if step in BUSCAS else 180
+
+
 def ssh(host, command, step="remote", stdin=None):
     if fora(host):
         raise Fail("ssh", "skipped: %s already failed this round (%s)" % (host, FORA_NA_VOLTA[host]))
     kwargs = dict(input=stdin.encode("utf-8")) if stdin is not None else dict(stdin=subprocess.DEVNULL)
     try:
-        out = subprocess.run(ssh_argv(host) + [command], capture_output=True, timeout=180, **kwargs)
-    except (OSError, subprocess.TimeoutExpired) as e:
+        out = subprocess.run(ssh_argv(host) + [command], capture_output=True, timeout=prazo_de(step), **kwargs)
+    except subprocess.TimeoutExpired as e:
+        raise cair(host, "cannot reach %s: no answer in %d s" % (host, e.timeout)) from None
+    except OSError as e:
         raise cair(host, "cannot run ssh to %s: %s" % (host, e)) from e
     text = out.stdout.decode("utf-8", "replace")
     error = out.stderr.decode("utf-8", "replace").strip()
@@ -226,13 +233,9 @@ def mirror_worker(meta, item):
     register_asks(meta, item.get("asks"))
 
 
-def sync_host(host, group):
-    try:
-        pulled = pull(host, group)
-    except ValueError as e:
-        return ["%s answered something that is not the state of its workers (%s)" % (host, e)]
-    except Fail as e:
-        return ["%s: %s" % (host, e.error)]
+def mirror_host(group, pulled, error):
+    if error:
+        return [error]
     problems = []
     for meta in group:
         try:
@@ -246,7 +249,8 @@ def sync(metas):
     by_host = {}
     for meta in metas:
         by_host.setdefault(meta["host"], []).append(meta)
-    problems = [problem for host, group in by_host.items() for problem in sync_host(host, group)]
+    lidos = crew.module("crew_busca").estados(by_host)
+    problems = sorted(problem for host, pulled, error in lidos for problem in mirror_host(by_host[host], pulled, error))
     if problems:
         raise Fail("sync", "; ".join(problems))
 
