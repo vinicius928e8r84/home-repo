@@ -251,7 +251,8 @@ function verImagem(p) {
     }
     return d
   }
-  p.opcoes.imagens.forEach((nome, i) => faixa.append(carta('Opção ' + (i + 1), nome, nome !== v.imagem)))
+  const dele = p.opcoes.escolhidas || []
+  p.opcoes.imagens.forEach((nome, i) => faixa.append(carta((dele.includes(nome) ? 'Você escolheu · ' : dele.length ? 'Ideia nova · ' : '') + 'Opção ' + (i + 1), nome, nome !== v.imagem)))
   if (v.imagem) faixa.append(carta('Sem imagem', '', true))
   faixa.append(carta('A atual (versão ' + v.n + ')', v.imagem, false))
   const escolher = el('input'); escolher.type = 'file'; escolher.accept = 'image/*'
