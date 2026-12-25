@@ -76,7 +76,7 @@ class PeloSite(Base):
         self.assertFalse((self.pasta / site.LIGADO).exists())
 
     def test_tela_diferente_desliga_o_caminho_sem_enviar(self):
-        ao_abrir = ("login", "outro_endereco", "senha", "captcha")
+        ao_abrir = ("login", "outro_endereco", "senha", "captcha", "desafio")
         for falha in ("botao", "imagem", "texto", "outra_conta", "anexo_sobrando", "captcha_tarde", *ao_abrir):
             self.setUp()
             numero = self.por("um", imagem=self.png() if falha == "imagem" else None)
