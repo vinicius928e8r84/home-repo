@@ -116,7 +116,7 @@ export function folhaQuando(id) {
   const livre = !ocupada(p, e.dia, e.hora);
   return `${topo('Que dia ele sai?')}<div class="miolo"><div class="dias">${dias}</div>
     <div class="horas">${horas}<label>Outra<input type="time" id="outra-hora" value="${e.hora}"></label></div>
-    <p class="nota">${vizinho ? `Nesse dia já tem ${quando(vizinho)}: ${limpo(titulo(vizinho))}` : ''}</p></div>
+    <p class="nota">${vizinho ? `Nesse dia já tem ${quando(vizinho)}: ${limpo(titulo(vizinho))}` : ''}</p>${doToque('nota')}</div>
     <div class="acoes">${livre ? botaoMarcar(p, e, situacao(p) === 'marcado' ? 'Mudar para' : 'Marcar para') : '<p class="nota">Esse horário já passou ou está a menos de 30 minutos de outro post.</p>'}</div>`;
 }
 export function acharHora(p, dia, hora) {
@@ -187,7 +187,8 @@ export function folhaHistoria() {
   return `${topo('Já saiu')}<div class="miolo">${nada}<ul class="historia">${saidos.map(linha).join('')}${S.dados.recusados.map(recusado).join('')}</ul></div>`;
 }
 
-export const contagem = (p, s) => `<div class="contagem"><p>Vai ao ar no X, ${limpo(caminhoDe(p).nome)}, em</p><strong id="segundos">${s}</strong><p class="qual">${limpo(titulo(p))}</p><button class="parar" data-a="fechar">Não postar</button></div>`;
+const doToque = classe => (S.dados.automatico.aviso_do_toque ? `<p class="${classe}">${limpo(S.dados.automatico.aviso_do_toque)}</p>` : '');
+export const contagem = (p, s) => `<div class="contagem"><p>Vai ao ar no X, ${limpo(caminhoDe(p).nome)}, em</p><strong id="segundos">${s}</strong><p class="qual">${limpo(titulo(p))}</p>${doToque('qual')}<button class="parar" data-a="fechar">Não postar</button></div>`;
 export const enviando = p => `<div class="contagem"><p>Postando…</p><p class="qual">${limpo(titulo(p))}</p></div>`;
 export const noAr = (p, enderecos) => `<div class="contagem"><strong>${icone('feito')}</strong><p>No ar</p><p class="qual">${limpo(titulo(p))}</p><p>Falta conferir no X</p>${enderecos.map(l => `<a class="leve" href="${limpo(l)}" target="_blank" rel="noopener">Ver no X</a>`).join('')}<button class="parar" data-a="fechar">Pronto</button></div>`;
 export const pintarConta = html => escrever(html, 'conta');

@@ -58,6 +58,16 @@ class DesfazerNaTela(test_tela_pagina.Tela):
         self.aviso("Confirmado: fora da agenda, não sai")
         self.assertIsNone(self.estado_na_fila())
 
+    def test_imagem_nova_sem_rede_nao_vira_erro_solto(self):
+        self.abrir()
+        self.pagina.evaluate("navigator.serviceWorker.ready")
+        self.pagina.reload()
+        self.pagina.wait_for_function("navigator.serviceWorker.controller")
+        self.desligar()
+        caiu = self.pagina.evaluate("fetch('img/nunca-vista.png?s=1').then(r => r.status, () => 'caiu')")
+        self.pagina.wait_for_timeout(500)
+        self.assertEqual((caiu, self.erros), (504, []))
+
     def test_parado_so_guarda_o_dia(self):
         self.lembrar("api")
         self.pedir("parar")

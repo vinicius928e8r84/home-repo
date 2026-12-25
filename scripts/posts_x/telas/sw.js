@@ -20,7 +20,7 @@ async function imagem(pedido) {
   const cache = await caches.open(IMAGENS);
   const guardada = await cache.match(pedido);
   if (guardada) return guardada;
-  const resposta = await fetch(pedido);
+  const resposta = await fetch(pedido).catch(() => new Response(null, { status: 504 }));
   if (resposta.ok) {
     await cache.put(pedido, resposta.clone());
     const chaves = await cache.keys();

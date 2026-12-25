@@ -51,7 +51,7 @@ function guardarParaDepois() {
   if (!navigator.serviceWorker?.controller || S.semRede) return;
   posts().filter(p => situacao(p) !== 'saiu').flatMap(p => p.partes).filter(t => t.imagem && !baixadas.has(t.imagem)).forEach(t => {
     baixadas.add(t.imagem);
-    fetch(t.imagem).catch(() => baixadas.delete(t.imagem));
+    fetch(t.imagem).then(r => r.ok || baixadas.delete(t.imagem), () => baixadas.delete(t.imagem));
   });
 }
 async function atualizar() {
@@ -214,6 +214,11 @@ const ACOES = {
   },
   parar() { fazer('parar', {}, () => avisar('Parado. Nada sai sozinho', () => fazer('soltar', {}))); },
   soltar() { fazer('soltar', {}, () => avisar('Voltou. Os marcados saem na hora', () => fazer('parar', {}))); },
+  verTodos() {
+    S.so = null;
+    globalThis.history.replaceState(null, '', globalThis.location.pathname);
+    pintar();
+  },
   novos() { fazer('novos', {}, () => avisar('Pedido feito ao agente')); },
   quando({ id }) { if (lido(id)) abrir(() => folhaQuando(id)); },
   escolherDia({ dia }) { Object.assign(F.escolha, { dia, hora: acharHora(post(F.escolha.id), dia, F.escolha.hora) }); refolha(); },
@@ -247,7 +252,9 @@ const ACOES = {
 const prontas = new Map();
 function prepararImagens(p) {
   p.partes.filter(t => t.imagem && !prontas.has(t.imagem)).forEach(async t => {
-    const dados = await (await fetch(t.imagem)).blob();
+    const resposta = await fetch(t.imagem).catch(() => null);
+    if (!resposta?.ok) return;
+    const dados = await resposta.blob();
     prontas.set(t.imagem, new File([dados], nomeDaImagem(t.imagem), { type: dados.type }));
   });
 }
@@ -328,6 +335,8 @@ globalThis.addEventListener('online', atualizar);
 globalThis.addEventListener('offline', () => { S.semRede = true; if (!folhaAberta()) pintar(); });
 setInterval(() => { if (!document.hidden && !S.enviando) atualizar(); }, DE_NOVO);
 
+const soEstes = new URLSearchParams(globalThis.location.search).get('so');
+if (soEstes) S.so = soEstes.split(',');
 const copia = lembrado('copia');
 if (copia) { S.dados = montar(copia.dados); S.semRede = !navigator.onLine; pintar(); }
 await atualizar();

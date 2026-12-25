@@ -11,6 +11,7 @@ import { ajustarImagens, proximos, rolarFila } from './pc.mjs';
 export function atual() {
   const visto = post(S.foco);
   if (visto && situacao(visto) !== 'saiu') return visto;
+  if (S.so && decidir().length) return decidir()[0];
   return posts().find(p => ['duvida', 'falhou', 'mao'].includes(situacao(p))) ?? decidir()[0];
 }
 
@@ -45,6 +46,7 @@ function faixas() {
   const partes = [];
   if (parado()) partes.push(`<p class="faixa parada"><span><b>Envio parado.</b> Nada sai sozinho.</span><button data-a="soltar" ${S.semRede ? 'disabled' : ''}>Voltar a enviar</button></p>`);
   if (presos.length) partes.push(`<p class="faixa parada"><span><b>Fila travada.</b> Não sei se um post saiu.</span><button data-a="focar" data-id="${limpo(presos[0].id)}">Ver</button></p>`);
+  if (S.so) partes.push(`<p class="faixa"><span>Só os posts deste link: <b>${decidir().length} para decidir</b></span><button data-a="verTodos">Ver todos</button></p>`);
   if (S.semRede) {
     const texto = guardadas ? `${guardadas} ${guardadas > 1 ? 'mudanças guardadas' : 'mudança guardada'} aqui. Só vale quando a internet voltar.` : 'O que já está marcado sai na hora.';
     partes.push(`<p class="faixa">${icone('sem')}<span><b>Sem internet.</b> ${texto}</span></p>`);
