@@ -1,0 +1,34 @@
+{
+  "duracao_minima_s": 20,
+  "duracao_maxima_s": 58,
+  "cortes_minimo": 3,
+  "cortes_maximo": 5,
+  "folga_antes_s": 0.12,
+  "folga_depois_s": 0.4,
+  "pausa_que_fecha_frase_s": 1.5,
+  "pausa_maxima_dentro_s": 1.8,
+  "palavras_por_segundo_minimo": 1.6,
+  "encaixe_s": 0.35,
+  "reservas": 12,
+  "gancho": {
+    "ate_s": 6,
+    "palavras_maximo": 18,
+    "pontos": {"pergunta": 3, "numero": 2, "fala_com_voce": 2, "surpresa": 2, "historia": 2, "curta": 2}
+  },
+  "pontos_da_pausa_no_fim": 1,
+  "pontos_do_tamanho_bom": 1,
+  "tamanho_bom_s": [28, 50],
+  "depende_do_antes": {
+    "en": ["and", "but", "so", "because", "or", "then", "that", "that's", "this", "these", "those", "it", "it's", "its", "he", "she", "they", "they're", "them", "which", "also", "yeah", "yes", "no", "well", "again", "anyway", "there", "however", "therefore", "okay", "ok", "um", "uh", "thank", "thanks", "hello", "hi", "good"],
+    "pt": ["e", "mas", "então", "aí", "porque", "ou", "isso", "isto", "esse", "essa", "esses", "essas", "aquilo", "ele", "ela", "eles", "elas", "também", "sim", "não", "bom", "bem", "né", "portanto", "porém", "depois", "ok", "obrigado", "obrigada", "olá", "oi", "tá"]
+  },
+  "voce": {"en": ["you", "your", "you're", "yourself"], "pt": ["você", "vocês", "seu", "sua"]},
+  "surpresa": {
+    "en": ["never", "nobody", "secret", "wrong", "first", "biggest", "best", "worst", "hardest", "favorite", "favourite", "only", "impossible", "crazy", "incredible", "amazing", "problem", "mistake", "why", "imagine", "love", "fascinating", "beautiful", "weird", "surprised"],
+    "pt": ["nunca", "ninguém", "segredo", "errado", "primeiro", "primeira", "maior", "melhor", "pior", "único", "única", "impossível", "incrível", "problema", "erro", "imagine", "difícil", "favorito", "surpresa"]
+  },
+  "historia": {
+    "en": ["i", "i'm", "i've", "we", "when", "my", "if"],
+    "pt": ["eu", "nós", "quando", "minha", "meu", "se"]
+  }
+}
