@@ -117,10 +117,7 @@ def ler_livro():
 
 def gravar_livro(livro):
     os.makedirs(crew.STATE, exist_ok=True)
-    temporario = caminho_do_livro() + ".tmp"
-    with open(temporario, "w", encoding="utf-8") as f:
-        json.dump(livro, f, ensure_ascii=False, indent=2, sort_keys=True)
-    os.replace(temporario, caminho_do_livro())
+    crew.write_text(caminho_do_livro(), json.dumps(livro, ensure_ascii=False, indent=2, sort_keys=True))
 
 
 def chamar_gh(argumentos):
