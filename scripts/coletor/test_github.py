@@ -1,3 +1,4 @@
+import re
 import unittest
 from datetime import UTC, date, datetime, timedelta
 
@@ -110,6 +111,17 @@ class Periodos(unittest.TestCase):
 
         self.assertEqual(list(github.coletar(date(2026, 1, 2), chamar, datetime(2026, 1, 1, tzinfo=UTC))), [])
         self.assertTrue(all(consulta.endswith(":2026-01-02T00:00:00Z..2026-01-02T00:00:00Z") for consulta in consultas))
+
+    def test_periodo_que_nao_se_divide_mais_diz_qual_e(self):
+        cheio = [datado(numero, datetime(2026, 1, 2, 10, 0, 30, tzinfo=UTC)) for numero in range(1001)]
+        agora = datetime(2026, 1, 3, tzinfo=UTC)
+        guardados = []
+        with self.assertRaisesRegex(RuntimeError, r"mais de 1000 .* entre \S+Z e \S+Z") as parada:
+            guardados.extend(github.coletar(date(2026, 1, 1), github_de_mentira(cheio), agora))
+        inicio, fim = (datetime.fromisoformat(parte) for parte in re.findall(r"2026-\S+?Z", str(parada.exception)))
+        self.assertTrue(inicio <= datetime(2026, 1, 2, 10, 0, 30, tzinfo=UTC) <= fim)
+        self.assertLessEqual(fim - inicio, timedelta(minutes=1))
+        self.assertEqual(guardados, [])
 
 
 class Coletar(unittest.TestCase):
