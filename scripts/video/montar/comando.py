@@ -148,6 +148,11 @@ def exigir_material(P):
         raise ErroDeMontagem("material-presente: o montar parou antes de montar; falta material e não há substituição:\n  " + "\n  ".join(achados))
 
 
+def exigir_mapas(P):
+    if any(c.get("mapa") for c in P.cenas.values()):
+        mapas_da_serie()
+
+
 def _opcoes_validas(comando, opcoes):
     if comando is None and not opcoes.get("o_que_muda"):
         raise ErroDeMontagem("diga o comando (veja --help) ou use --o-que-muda")
@@ -191,8 +196,7 @@ def montar(parte, comando, extras=(), opcoes=None):
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
         exigir_material(P)
-        if any(c.get("mapa") for c in P.cenas.values()):
-            mapas_da_serie()
+        exigir_mapas(P)
     if opcoes.get("quantos"):
         _modulo("video").quantos(P)
         return 0
