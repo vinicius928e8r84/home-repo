@@ -1,0 +1,63 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+export const LIMITE = 10000;
+const COMECO = 5000;
+const FIM = 3000;
+const GUARDA_MS = 2 * 24 * 60 * 60 * 1000;
+
+const pastaDasSaidas = () => path.join(os.tmpdir(), `crew-saidas-${os.userInfo().username}`);
+
+export function limparSaidas(agora = Date.now()): void {
+  const pasta = pastaDasSaidas();
+  if (!fs.existsSync(pasta)) return;
+  for (const nome of fs.readdirSync(pasta)) {
+    const arquivo = path.join(pasta, nome);
+    const visto = fs.statSync(arquivo, { throwIfNoEntry: false });
+    if (visto && agora - visto.mtimeMs > GUARDA_MS) fs.rmSync(arquivo, { force: true });
+  }
+}
+
+function guardar(texto: string): string {
+  const pasta = pastaDasSaidas();
+  fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
+  const dona = fs.lstatSync(pasta);
+  if (!dona.isDirectory() || (process.getuid && dona.uid !== process.getuid())) throw new Error("pasta de outro dono");
+  const arquivo = path.join(pasta, `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.txt`);
+  fs.writeFileSync(arquivo, texto, { mode: 0o600, flag: "wx" });
+  return arquivo;
+}
+
+const inteiro = (texto: string) => texto.replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "");
+
+function comecoDe(texto: string): string {
+  const pedaco = texto.slice(0, COMECO);
+  const quebra = pedaco.lastIndexOf("\n");
+  return inteiro(quebra > COMECO / 2 ? pedaco.slice(0, quebra) : pedaco);
+}
+
+function fimDe(texto: string): string {
+  const pedaco = texto.slice(-FIM);
+  const quebra = pedaco.indexOf("\n");
+  return inteiro(quebra >= 0 && quebra < FIM / 2 ? pedaco.slice(quebra + 1) : pedaco);
+}
+
+export function encurtar(texto: string): string {
+  if (texto.length <= LIMITE) return texto;
+  const [comeco, fim] = [comecoDe(texto), fimDe(texto)];
+  const faltam = texto.length - comeco.length - fim.length;
+  const aviso = `[SAÍDA CORTADA: faltam aqui ${faltam} de ${texto.length} letras, do meio. Inteira em ${guardar(texto)} (2 dias): procure com grep ou abra só o trecho com read.]`;
+  return `${comeco}\n\n${aviso}\n\n${fim}`;
+}
+
+export function encurtarResultado(evento: any): { content: any[] } | undefined {
+  if (evento?.toolName !== "bash" || evento.parentToolCallId || !Array.isArray(evento.content)) return undefined;
+  const longa = (parte: any) => parte?.type === "text" && parte.text.length > LIMITE;
+  if (!evento.content.some(longa)) return undefined;
+  try {
+    return { content: evento.content.map((parte: any) => (longa(parte) ? { ...parte, text: encurtar(parte.text) } : parte)) };
+  } catch {
+    return undefined;
+  }
+}
