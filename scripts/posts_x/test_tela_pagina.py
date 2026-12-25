@@ -7,7 +7,7 @@ import zlib
 from itertools import product
 from pathlib import Path
 
-from scripts.posts_x import app, fila, marcar, revisar, toque
+from scripts.posts_x import app, fila, marcar, revisar, robo_pc, toque
 from scripts.posts_x.test_caminhos_e_checks import DoApp
 
 try:
@@ -51,6 +51,7 @@ class Tela(DoApp):
     def setUp(self):
         super().setUp()
         (self.pasta / toque.PROVADO).unlink()
+        (self.pasta / robo_pc.SIMULADO / "postar.py").unlink()
         self.encher()
         self.servidor = None
         self.ligar()
@@ -346,6 +347,7 @@ class NoCelular(Tela):
 
     def test_versao_nova_diz_o_que_mudou_e_mostra_como_era(self):
         dados = revisar.ler(self.pasta)
+        dados["posts"][0]["estado"] = "para revisar"
         dados["posts"][0]["versoes"].append({"n": 2, "texto": "A shorter thread.", "imagem": "", "mudou": "Mais curto" + " e mais direto" * 30})
         revisar.gravar(self.pasta, dados)
         self.abrir()
@@ -361,8 +363,16 @@ class NoCelular(Tela):
         self.tocar("antes")
         self.ve("#folha", "A thread about my home agents.")
 
+    def test_o_aprovado_abre_primeiro_mesmo_sem_revisao_do_texto(self):
+        dados = revisar.ler(self.pasta)
+        dados["posts"][0]["versoes"][-1]["checado"] = False
+        revisar.gravar(self.pasta, dados)
+        self.abrir()
+        self.assertEqual(self.pagina.get_attribute(".papel", "data-rola"), "a")
+
     def test_texto_sem_revisao_fica_por_ultimo(self):
         dados = revisar.ler(self.pasta)
+        dados["posts"][0]["estado"] = "para revisar"
         dados["posts"][0]["versoes"][-1]["checado"] = False
         revisar.gravar(self.pasta, dados)
         self.abrir()
