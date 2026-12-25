@@ -1,5 +1,5 @@
 import json, os, subprocess, sys, tempfile, threading, unittest
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("hostinger.py")
@@ -8,10 +8,13 @@ PRECO = {"id": "hostingercom-domain-shop-usd-1y", "currency": "USD", "price": 24
 
 class Estado:
     def __init__(self, **opcoes):
-        self.opcoes, self.chamadas, self.portfolio, self.zona = opcoes, [], [], [{"name": "@", "type": "MX", "records": [{"content": "mx.mail."}]}]
+        self.opcoes, self.chamadas, self.portfolio = opcoes, [], []
+        self.zona = [{"name": "@", "type": "MX", "records": [{"content": "mx.mail."}]}, *opcoes.get("zona", [])]
         self.privacidade, self.renovacao = False, True
 
 
+COMPRA = "/api/domains/v1/portfolio"
+COMPRAR = ("buy", "ex.shop", "--confirm-price", "1.99")
 ROTAS = {
     ("GET", "/api/billing/v1/catalog"): "catalogo",
     ("GET", "/api/billing/v1/payment-methods"): "cartoes",
@@ -30,9 +33,13 @@ ROTAS = {
 
 class Falso(BaseHTTPRequestHandler):
     def responder(self, codigo, corpo):
+        bruto = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()
         self.send_response(codigo)
+        if codigo == 302:
+            self.send_header("Location", self.server.estado.opcoes["desvio"])
+        self.send_header("Content-Length", str(len(bruto) + self.server.estado.opcoes.get("falta", 0) * (self.path == COMPRA and self.command == "POST")))
         self.end_headers()
-        self.wfile.write(json.dumps(corpo).encode())
+        self.wfile.write(bruto)
 
     def tratar(self, metodo):
         tamanho = int(self.headers.get("Content-Length") or 0)
@@ -43,31 +50,42 @@ class Falso(BaseHTTPRequestHandler):
         self.responder(codigo, resposta)
 
     def catalogo(self, corpo):
-        return 200, [{"id": "d", "name": ".shop domain", "category": "DOMAIN", "prices": [PRECO]}]
+        opcoes = self.server.estado.opcoes
+        preco = dict(PRECO, **opcoes.get("preco", {}))
+        return 200, [*opcoes.get("outros_itens", []), {"id": "d", "name": ".shop domain", "category": "DOMAIN", "prices": [preco]}]
 
     def cartoes(self, corpo):
         return 200, self.server.estado.opcoes.get("cartoes", [{"id": 1, "is_expired": False, "is_suspended": False}])
 
     def whois(self, corpo):
-        return 200, self.server.estado.opcoes.get("whois", [{"id": 5, "tld": "shop"}])
+        opcoes = self.server.estado.opcoes
+        if opcoes.get("juntas"):
+            opcoes["juntas"].wait(20)
+        if opcoes.get("some_antes_da_compra"):
+            self.server.shutdown()
+            self.server.server_close()
+        return 200, opcoes.get("whois", [{"id": 5, "tld": "shop"}])
 
     def disponibilidade(self, corpo):
-        return 200, [{"domain": "ex.shop", "is_available": self.server.estado.opcoes.get("livre", True), "is_premium": False}]
+        opcoes = self.server.estado.opcoes
+        return 200, [{"domain": "ex.shop", "is_available": opcoes.get("livre", True), "is_premium": opcoes.get("premium", False)}]
 
     def lista(self, corpo):
         return 200, self.server.estado.portfolio
 
     def compra(self, corpo):
         estado = self.server.estado
+        pedido = {"id": 1, "subscription_id": "sub1", "status": estado.opcoes.get("situacao", "completed")}
         if estado.opcoes.get("demora"):
-            threading.Event().wait(3)
-        if estado.opcoes.get("aceito"):
-            return 202, {"id": 1, "subscription_id": "sub1", "status": "pending"}
-        estado.portfolio.append({"domain": corpo["domain"]})
-        return 200, {"id": 1, "subscription_id": "sub1", "status": "completed"}
+            threading.Event().wait(2)
+        if "compra" in estado.opcoes:
+            return estado.opcoes["compra"]
+        if not estado.opcoes.get("portfolio_atrasado"):
+            estado.portfolio.append({"domain": corpo["domain"]})
+        return 200, pedido
 
     def sem_renovacao(self, corpo):
-        self.server.estado.renovacao = False
+        self.server.estado.renovacao = bool(self.server.estado.opcoes.get("renovacao_teimosa"))
         return 200, {}
 
     def privacidade(self, corpo):
@@ -78,12 +96,15 @@ class Falso(BaseHTTPRequestHandler):
         return 200, {"domain": "ex.shop", "is_privacy_protected": self.server.estado.privacidade}
 
     def assinaturas(self, corpo):
-        return 200, [{"id": "sub1", "name": "ex.shop", "is_auto_renewed": self.server.estado.renovacao}]
+        estado = self.server.estado
+        return 200, [*estado.opcoes.get("outras_assinaturas", []), {"id": "sub1", "name": estado.opcoes.get("nome_da_assinatura", "ex.shop"), "is_auto_renewed": estado.renovacao}]
 
     def gravar_zona(self, corpo):
         estado = self.server.estado
-        estado.zona = [z for z in estado.zona if not (z["type"] == "A" and z["name"] in ("@", "www"))]
-        estado.zona += [{"name": z["name"], "type": z["type"], "records": z["records"]} for z in corpo["zone"]]
+        for novo in corpo["zone"]:
+            iguais = [z for z in estado.zona if (z["name"], z["type"]) == (novo["name"], novo["type"])]
+            antigos = [] if corpo.get("overwrite", True) else [r for z in iguais for r in z["records"]]
+            estado.zona = [z for z in estado.zona if z not in iguais] + [{"name": novo["name"], "type": novo["type"], "records": antigos + novo["records"]}]
         return 200, {"message": "ok"}
 
     def ler_zona(self, corpo):
@@ -112,16 +133,26 @@ class Hostinger(unittest.TestCase):
         self.env.write_text("HOSTINGER_API_TOKEN=tok-teste\n")
 
     def tearDown(self):
-        self.servidor.shutdown()
         self.pasta.cleanup()
 
     def rodar(self, *args, estado=None, **opcoes):
-        self.estado = estado or Estado(**opcoes)
-        self.servidor = HTTPServer(("127.0.0.1", 0), Falso)
-        self.servidor.estado = self.estado
+        self.ligar(estado or Estado(**opcoes))
+        return self.executar(*args)
+
+    def ligar(self, estado):
+        self.estado = estado
+        self.servidor = ThreadingHTTPServer(("127.0.0.1", 0), Falso)
+        self.servidor.estado = estado
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
-        ambiente = dict(os.environ, HOSTINGER_ENV=str(self.env), HOSTINGER_TIMEOUT="1", HOSTINGER_API_BASE="http://127.0.0.1:%d" % self.servidor.server_port)
-        feito = subprocess.run([sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True, env=ambiente, timeout=60)
+        self.addCleanup(self.servidor.server_close)
+        self.addCleanup(self.servidor.shutdown)
+
+    def ambiente(self):
+        return dict(os.environ, HOSTINGER_ENV=str(self.env), HOSTINGER_TIMEOUT="1", HOSTINGER_API_BASE="http://127.0.0.1:%d" % self.servidor.server_port)
+
+    def executar(self, *args):
+        feito = subprocess.run([sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True, env=self.ambiente(), timeout=60)
+        self.erros = feito.stderr
         return feito.returncode, feito.stdout
 
     def compras(self):
@@ -139,7 +170,7 @@ class Hostinger(unittest.TestCase):
         self.assertEqual(self.compras(), [])
 
     def test_compra_confirmada_liga_privacidade_desliga_renovacao_e_le_de_volta(self):
-        codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", "1.99")
+        codigo, saida = self.rodar(*COMPRAR)
         self.assertEqual(codigo, 0, saida)
         self.assertEqual(len(self.compras()), 1)
         self.assertEqual(self.compras()[0][2], {"domain": "ex.shop", "item_id": PRECO["id"]})
@@ -147,38 +178,37 @@ class Hostinger(unittest.TestCase):
         self.assertIn("auto-renewal: False", saida)
 
     def test_dominio_ja_no_portfolio_nao_compra_de_novo(self):
-        self.rodar("buy", "ex.shop", "--confirm-price", "1.99")
-        self.servidor.shutdown()
-        codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", "1.99", estado=self.estado)
+        self.rodar(*COMPRAR)
+        codigo, saida = self.executar(*COMPRAR)
         self.assertEqual(codigo, 0, saida)
         self.assertEqual(len(self.compras()), 1)
 
     def test_resposta_202_para_e_manda_consultar(self):
-        codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", "1.99", aceito=True)
+        codigo, saida = self.rodar(*COMPRAR, compra=(202, {"id": 1, "subscription_id": "sub1", "status": "payment_initiated"}))
         self.assertEqual(codigo, 7)
         self.assertIn("NEVER repeat", saida)
         self.assertEqual(len(self.compras()), 1)
 
     def test_tempo_esgotado_depois_do_envio_para(self):
-        codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", "1.99", demora=True)
+        codigo, saida = self.rodar(*COMPRAR, demora=True)
         self.assertEqual(codigo, 7)
         self.assertIn("NEVER repeat", saida)
 
     def test_sem_cartao_ou_sem_whois_diz_qual_falta_e_nao_compra(self):
-        codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", "1.99", cartoes=[])
+        codigo, saida = self.rodar(*COMPRAR, cartoes=[])
         self.assertEqual((codigo, self.compras()), (8, []))
         self.assertIn("payment method", saida)
-        codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", "1.99", whois=[])
+        codigo, saida = self.rodar(*COMPRAR, whois=[])
         self.assertEqual((codigo, self.compras()), (8, []))
         self.assertIn("WHOIS", saida)
 
     def test_privacidade_que_nao_ligou_falha_alto(self):
-        codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", "1.99", sem_privacidade=True)
+        codigo, saida = self.rodar(*COMPRAR, sem_privacidade=True)
         self.assertEqual(codigo, 7, saida)
         self.assertIn("privacy must be on", saida)
 
     def test_indisponivel_nao_compra(self):
-        codigo, _ = self.rodar("buy", "ex.shop", "--confirm-price", "1.99", livre=False)
+        codigo, _ = self.rodar(*COMPRAR, livre=False)
         self.assertEqual((codigo, self.compras()), (2, []))
 
     def test_dns_poe_o_ip_em_arroba_e_www_e_guarda_o_email(self):
