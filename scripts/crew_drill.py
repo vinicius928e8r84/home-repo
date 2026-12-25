@@ -15,7 +15,7 @@ import uuid
 Fail = None
 crew = None
 
-MODELO = "claude-bridge/claude-haiku-5-5:low"
+MODELO = "claude-bridge/claude-opus-5-6:low"
 PEDIDO = ("Isto é um teste do drill da Retomada, não um trabalho. Responda apenas `pronto` e espere as mensagens do chief. "
           "Não crie arquivos, não escreva relatório e não rode comandos que o chief não mandou.")
 PRONTO = "Você respondeu `pronto`."

@@ -18,7 +18,7 @@ PERGUNTA = "Pergunta do drill do Chief: a caixa guarda isto?"
 MARCA = "DRILL_CHIEF_ANTIGO"
 PERGUNTA_ANTIGA = "Pergunta do drill ao Chief aberto à moda antiga: chegou?"
 EXTENSOES = ("crew-state.ts", "crew-aviso.ts", os.path.join("lib", "crew-chief.ts"), os.path.join("lib", "crew-saida.ts"))
-CONFIGURACAO = dict(defaultProvider="claude-bridge", defaultModel="claude-haiku-5-5", defaultThinkingLevel="low")
+CONFIGURACAO = dict(defaultProvider="claude-bridge", defaultModel="claude-opus-5-6", defaultThinkingLevel="low")
 
 
 def ler(caminho):
