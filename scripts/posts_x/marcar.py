@@ -125,7 +125,7 @@ def tirar(pasta, numero):
             return False
         if post["estado"] in EM_ANDAMENTO:
             raise revisar.Recusa("este post já saiu ou está saindo")
-        if post["enviados"] and post["estado"] != "aprovado":
+        if post["enviados"] and "selo" not in post:
             return False
         if post["enviados"]:
             post.update(estado="parado", aviso="você tirou da agenda com a thread pela metade")

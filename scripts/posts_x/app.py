@@ -161,7 +161,8 @@ class Pedido(mao.Pedido):
         except ValueError:
             return self._recusar(400, "pedido ilegível", acao, {})
         except OSError:
-            return self._recusar(500, "não consegui ler um arquivo deste post, nada mudou", acao, pedido)
+            self.server.avisar(f"x-posts: ERRO de arquivo no app em {acao} ({pedido.get('id')})")
+            return self._recusar(500, "deu erro no meio. Confira no X antes de tentar de novo", acao, pedido)
         aparelho = self.headers.get("User-Agent", "")
         revisar.registrar(self.server.pasta, acao=acao, post=pedido.get("id"), ok=True, aparelho=aparelho)
         self._json(200, resposta)

@@ -196,6 +196,18 @@ class Furos(Base):
         self.assertEqual((self.agenda()["estado"], self.agenda()["no_ar"]), ("publicado", 2))
         self.assertEqual([p["text"] for p in self.enviados()].count("first part"), 1)
 
+    def test_tirar_thread_pela_metade_nao_volta_pelo_retomar(self):
+        self.agendar()
+        self.x.falhas["post"] = [None, (403, "no")]
+        self.rodar()
+        marcar.tirar(self.pasta, "a")
+        estado = fila.ler(self.pasta)
+        rodada = publicar.Rodada(estado, self.pasta, self.hora + timedelta(minutes=20), {})
+        publicar.retomar(rodada, estado["posts"][0]["id"])
+        fila.gravar(estado, self.pasta)
+        self.rodar(60)
+        self.assertEqual(len(self.enviados()), 2)
+
     def test_retomar_nao_publica_fora_da_janela(self):
         self.agendar()
         self.x.falhas["post"] = [(403, "no")]

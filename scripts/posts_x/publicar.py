@@ -154,9 +154,7 @@ class Rodada:
 
     def ja_na_conta(self, post):
         indice = len(post["enviados"])
-        desde = self.agora - fila.VALIDADE
-        if not indice:
-            desde = min(desde, fila.momento(post["criado_em"]))
+        desde = min(self.agora - fila.VALIDADE, fila.momento(post["criado_em"]))
         try:
             numero = self.ler_a_conta(post, indice, desde - FOLGA_DO_RELOGIO)
         except Exception as erro:
