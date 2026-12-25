@@ -22,6 +22,11 @@ class SiteComFalsos(ComFalsos):
         feito = self.rodar("vps_site.py", "ex.localhost")
         self.assertEqual((feito.returncode, self.chamadas("certbot")), (3, []), feito.stdout)
 
+    def test_site_dir_que_nao_existe_e_erro_antes_de_gravar(self):
+        feito = self.rodar("vps_site.py", "ex.localhost", "--site-dir", str(self.raiz / "nao-existe"))
+        self.assertEqual((feito.returncode, self.chamadas()), (7, []), feito.stdout)
+        self.assertIn("nao-existe", feito.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

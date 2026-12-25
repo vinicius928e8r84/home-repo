@@ -34,6 +34,11 @@ class GoAteOSite(ComFalsos):
         self.assertIn(MOTIVO_DO_CERTBOT, feito.stdout)
         self.assertNotIn("DNS may still be spreading", feito.stdout)
 
+    def test_site_dir_que_nao_existe_para_antes_da_compra(self):
+        feito = self.rodar("go.py", "ex.shop", "--confirm-price", "1.99", "--site-dir", str(self.raiz / "nao-existe"))
+        self.assertEqual((feito.returncode, self.chamadas()), (7, []), feito.stdout)
+        self.assertIn("nao-existe", feito.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

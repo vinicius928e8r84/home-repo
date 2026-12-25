@@ -33,9 +33,9 @@ class GoShop(unittest.TestCase):
         return f.returncode, [l for l in linhas], f.stdout
 
     def test_caminho_completo_na_ordem_com_o_ip(self):
-        codigo, log, _ = self.rodar("ex.shop", "--confirm-price", "1.99", "--site-dir", "/x")
+        codigo, log, _ = self.rodar("ex.shop", "--confirm-price", "1.99", "--site-dir", self.pasta.name)
         self.assertEqual(codigo, 0)
-        self.assertEqual(log, ["hostinger.py buy ex.shop --confirm-price 1.99", "hostinger.py dns ex.shop 203.0.113.7", "vps_site.py ex.shop --site-dir /x"])
+        self.assertEqual(log, ["hostinger.py buy ex.shop --confirm-price 1.99", "hostinger.py dns ex.shop 203.0.113.7", "vps_site.py ex.shop --site-dir " + self.pasta.name])
 
     def test_preco_pendente_para_antes_do_dns_e_do_nginx(self):
         codigo, log, _ = self.rodar("ex.shop", COD_hostinger="4")
