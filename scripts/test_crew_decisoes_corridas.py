@@ -101,6 +101,18 @@ class ChiefEDono(DecisoesCase):
         with self.assertRaisesRegex(self.crew.Fail, "already answered"):
             self.do_chief(ident, "Sim")
 
+    def test_resposta_do_dono_a_caminho_nao_pede_para_o_chief_repetir(self):
+        ident = self.perguntar()
+        self.responder(ident, opcao="Sim")
+        self.mudar(ident, entrega="indo")
+        with self.assertRaisesRegex(self.crew.Fail, "already answered: Sim$"):
+            self.do_chief(ident, "Não")
+
+    def test_resposta_do_chief_nao_faz_ler_a_conversa_dele_atras_de_recibo(self):
+        self.do_chief(self.perguntar())
+        self.crew.module("crew_recibo").ler = mock.Mock(side_effect=AssertionError("leu"))
+        self.d.rodada()
+
     def test_repeticao_que_falha_reabre(self):
         ident = self.perguntar()
         self.cair_no_meio(ident)
