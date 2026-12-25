@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import contextlib, json, os, shlex, socket, sys, urllib.error, urllib.request
+import contextlib, http.client, json, os, shlex, socket, sys, urllib.error, urllib.request
 from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -155,13 +155,13 @@ def enviar_compra(dominio, preco):
     travar(dominio, preco)
     try:
         estado, pedido = chamar("POST", "/api/domains/v1/portfolio", {"domain": dominio, "item_id": preco["id"]})
-    except OSError as erro:
+    except (OSError, http.client.HTTPException, ValueError) as erro:
         if isinstance(getattr(erro, "reason", None), NUNCA_SAIU):
             nada_foi_comprado(dominio, "could not connect to Hostinger")
         parar(7, "purchase was sent and the answer was lost (%s): NEVER repeat; run: hostinger.py status %s" % (type(erro).__name__, dominio))
     if estado in RECUSAS_CERTAS:
         nada_foi_comprado(dominio, "Hostinger refused the purchase (HTTP %s)" % estado)
-    if estado != 200 or not pedido:
+    if estado != 200 or not isinstance(pedido, dict):
         parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
     print("ordered %s (status %s)" % (dominio, pedido.get("status")))
     return pedido
