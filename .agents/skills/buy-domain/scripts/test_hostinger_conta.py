@@ -68,6 +68,19 @@ class Conta(CasoHostinger):
         self.assertEqual((codigo, self.desligadas()), (7, []), saida)
         self.assertIn("no subscription was changed", saida)
 
+    def test_dns_mostra_o_registro_que_conflita_e_nao_diz_que_deu_certo(self):
+        for nome, tipo, valor in (("@", "AAAA", "2001:db8::1"), ("@", "ALIAS", "outro.example."), ("www", "CNAME", "outro.example."), ("www", "AAAA", "2001:db8::1")):
+            with self.subTest(nome=nome, tipo=tipo):
+                codigo, saida = self.rodar("dns", "ex.shop", "203.0.113.7", zona=[{"name": nome, "type": tipo, "records": [{"content": valor}]}])
+                self.assertEqual(codigo, 7, saida)
+                self.assertIn("%s %s %s" % (nome, tipo, valor), saida)
+                self.assertNotIn("dns: @ and www ->", saida)
+
+    def test_dns_aceita_registro_que_nao_conflita(self):
+        outros = [{"name": "blog", "type": "CNAME", "records": [{"content": "outro.example."}]}, {"name": "@", "type": "TXT", "records": [{"content": "v=spf1"}]}]
+        codigo, saida = self.rodar("dns", "ex.shop", "203.0.113.7", zona=outros)
+        self.assertEqual(codigo, 0, saida)
+
 
 if __name__ == "__main__":
     unittest.main()
