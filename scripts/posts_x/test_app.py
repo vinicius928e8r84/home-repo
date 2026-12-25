@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 from scripts.posts_x import api, app, conectar, fila, marcar, publicar, revisar
 from scripts.posts_x.x_falso import XFalso
@@ -215,7 +216,8 @@ class Furos(Base):
         self.x.agora = self.hora + timedelta(minutes=10)
         api.Api(lambda: ("42", {}), self.x.base).publicar("first part")
         self.hora += timedelta(days=2)
-        self.agendar()
+        with mock.patch.object(marcar, "agora_no_fuso", return_value=self.hora - timedelta(minutes=1)):
+            self.agendar()
         self.rodar()
         self.assertEqual([p["text"] for p in self.enviados()].count("first part"), 2)
 
