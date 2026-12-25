@@ -8,6 +8,15 @@ from scripts.posts_x.test_publicar import AGORA, DEPOIS, Base
 from scripts.posts_x.x_falso_site import SiteFalso
 
 
+COBRIR = """html => {
+  const capa = document.createElement('div')
+  capa.style = 'position:fixed;inset:0;z-index:9;background:white'
+  capa.innerHTML = html
+  document.body.append(capa)
+  setTimeout(() => capa.remove(), 4000)
+}"""
+
+
 def navegador_existe():
     try:
         from playwright.sync_api import sync_playwright
@@ -99,6 +108,33 @@ class PeloSite(Base):
             self.rodar()
         self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
         self.assertTrue((self.pasta / site.LIGADO).exists())
+
+    def test_botao_coberto_nao_envia_nem_espera_descobrir(self):
+        numero = self.por("um")
+        conferir = site.Site._conferir
+
+        def cobrir_e_conferir(caminho, pagina, *resto):
+            pagina.evaluate(COBRIR, "aviso que ninguém conhece")
+            conferir(caminho, pagina, *resto)
+
+        with mock.patch.object(site.Site, "_conferir", cobrir_e_conferir):
+            avisos = self.rodar()
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn("coberto", avisos[0])
+        self.assertFalse((self.pasta / site.LIGADO).exists())
+
+    def test_captcha_logo_depois_da_conferencia_vira_duvida_e_nao_envia(self):
+        numero = self.por("um")
+        conferir = site.Site._conferir
+
+        def conferir_e_cobrir(caminho, pagina, *resto):
+            conferir(caminho, pagina, *resto)
+            pagina.evaluate(COBRIR, '<iframe src="/captcha"></iframe>')
+
+        with mock.patch.object(site.Site, "_conferir", conferir_e_cobrir):
+            self.assertIn("Não sei se saiu", "".join(self.rodar()))
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "duvida"))
+        self.assertFalse((self.pasta / site.LIGADO).exists())
 
     def test_os_dois_caminhos_respeitam_os_mesmos_30_minutos(self):
         (self.pasta / "LIGADO-api").touch()
