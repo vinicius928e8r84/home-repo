@@ -133,6 +133,15 @@ class Trabalho(Caso):
         crew.minutes_since = lambda _: 0.5
         self.assertEqual(fila.recem_abertos("pod-1"), ["w"])
 
+    def test_a_rodada_dos_pods_nao_abre_tarefa_da_vps_nem_fecha_worker(self):
+        espera = [dict(name="da-vps", pedido=dict(host=None)), dict(name="do-pod", pedido=dict(host="pod-1"))]
+        fila = mock.Mock(ler_com_trava=lambda: espera)
+        fechar = fila.fechar_o_mais_antigo
+        fila_dos_pods.so_as_dos_pods(fila)
+        self.assertEqual([t["name"] for t in fila.ler_com_trava()], ["do-pod"])
+        fila.fechar_o_mais_antigo()
+        fechar.assert_not_called()
+
     def test_tarefa_que_nao_publica_fica_na_vps(self):
         self.com_tarefa_aberta(5)
         with base.mudar() as estado:
