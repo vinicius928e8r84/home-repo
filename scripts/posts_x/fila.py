@@ -9,7 +9,6 @@ from scripts.coletor import guarda
 from scripts.posts_x import texto
 
 PASTA = Path.home() / "video-dados/persona/posts"
-FUSO = ZoneInfo("America/Fortaleza")
 VALIDADE = timedelta(hours=24)
 CAMINHOS = ("api", "site")
 FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
@@ -42,9 +41,17 @@ def achar(estado, numero):
     raise ValueError(f"não há post {numero} na fila")
 
 
-def momento(data):
+def fuso(pasta=PASTA):
+    arquivo = pasta.parent / "fuso.txt"
+    nomes = arquivo.read_text(encoding="utf-8").split() if arquivo.exists() else []
+    return ZoneInfo(nomes[0]) if nomes else None
+
+
+def momento(data, zona=None):
     lido = datetime.fromisoformat(data)
-    return lido if lido.tzinfo else lido.replace(tzinfo=FUSO)
+    if lido.tzinfo:
+        return lido
+    return lido.replace(tzinfo=zona) if zona else lido.astimezone()
 
 
 def imagem_de(post, pasta):
@@ -75,7 +82,8 @@ def _guardar_imagem(origem, pasta):
 
 def incluir(estado, pedido, pasta, agora):
     partes = pedido["partes"]
-    quando = momento(pedido.get("quando") or agora.isoformat()).astimezone(FUSO).isoformat()
+    zona = fuso(pasta)
+    quando = momento(pedido.get("quando") or agora.isoformat(), zona).astimezone(zona).isoformat()
     post = {"quando": quando, "partes": partes, "estado": "rascunho", "enviados": []}
     dados = None
     if pedido.get("imagem"):

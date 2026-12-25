@@ -174,7 +174,7 @@ class Rodada:
 
 
 def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
-    agora = (agora or datetime.now(fila.FUSO)).astimezone(fila.FUSO)
+    agora = (agora or datetime.now().astimezone()).astimezone(fila.fuso(pasta))
     caminhos = caminhos or {"api": api.Api()}
     if (pasta / "PARAR").exists() or not any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
         return []

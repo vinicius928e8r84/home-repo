@@ -1,11 +1,11 @@
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from scripts.posts_x import fila, texto
 
-AGORA = datetime(2026, 1, 10, 21, 0, tzinfo=fila.FUSO)
+AGORA = datetime(2026, 1, 10, 21, 0, tzinfo=timezone.utc)
 
 
 class Votos(unittest.TestCase):
@@ -26,6 +26,11 @@ class Votos(unittest.TestCase):
         avisos = self.votar(f'{um["id"]}: Mudar: "p1\\n---\\np2"\n{dois["id"]}: Mudar: "{"a" * 281}"\n{tres["id"]}: Não')
         self.assertEqual((um["estado"], um["partes"], um["selo"]), ("aprovado", ["p1", "p2"], fila.selo(["p1", "p2"])))
         self.assertEqual((dois["estado"], tres["estado"], len(avisos)), ("rascunho", "recusado", 1))
+
+    def test_hora_sem_fuso_segue_o_fuso_txt_da_pasta_privada(self):
+        (self.pasta.parent / "fuso.txt").write_text("Etc/GMT+5\n", encoding="utf-8")
+        post = fila.incluir(self.estado, {"partes": ["um"], "quando": "2026-01-10T09:00"}, self.pasta, AGORA)
+        self.assertEqual(post["quando"], "2026-01-10T09:00:00-05:00")
 
     def test_parte_que_ja_saiu_nao_muda(self):
         post = self.novo("um", "dois")

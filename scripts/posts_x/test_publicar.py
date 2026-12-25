@@ -1,14 +1,14 @@
 import json
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 
 from scripts.posts_x import agenda, api, fila, publicar
 from scripts.posts_x.x_falso import XFalso
 
-AGORA = datetime(2026, 1, 11, 12, 5, tzinfo=fila.FUSO)
+AGORA = datetime(2026, 1, 11, 12, 5, tzinfo=timezone.utc)
 DEPOIS = AGORA + timedelta(hours=2)
 
 

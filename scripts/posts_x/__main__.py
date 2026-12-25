@@ -20,7 +20,7 @@ def _na_fila(acao):
     with guarda.tranca(fila.PASTA):
         estado = fila.ler(fila.PASTA)
         try:
-            resposta = acao(estado, datetime.now(fila.FUSO))
+            resposta = acao(estado, datetime.now().astimezone(fila.fuso()))
         except ValueError as erro:
             sys.exit(str(erro))
         fila.gravar(estado, fila.PASTA)
