@@ -39,7 +39,7 @@ body > #aviso { top: calc(var(--topo, 44px) + 1px); left: var(--esquerda, 12px);
 }
 
 #app { padding-top: env(safe-area-inset-top); }
-.frase { gap: 8px; } .frase b { font-size: 21px; } .frase button { margin: 0; } .frase .historia-abre { margin-left: auto; }
+.frase { gap: 0 8px; flex-wrap: wrap; } .frase b { font-size: 21px; } .frase button { margin: 0; } .frase .direita { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 48px; }
 .frase .para { text-decoration: none; border: 2px solid var(--ruim); color: var(--ruim); padding: 0 10px; min-height: 40px; font-weight: 700; }
 .checks { flex: none; border-top: 2px solid var(--tinta); font-size: 15px; } .checks > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; min-height: 46px; }
 .checks button { min-height: 44px; text-align: left; font-weight: 500; } .checks button b { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; } .checks .pede b { background: var(--marca); padding: 1px 6px; }
