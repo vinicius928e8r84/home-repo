@@ -14,6 +14,7 @@ section{{border-top:1px solid #888;margin-top:24px}}.a{{font-size:19px;font-weig
 <p><b>O que você decide:</b> por onde e a que hora cada um sai, e o toque no botão publica de verdade.</p>
 <p><b>Pode deixar comigo:</b> aqui eu espero o seu sim.</p>
 <p class="a">{recado}</p><p>{contas}</p>"""
+SO_ESTE = "Este toque envia só este post, mesmo com o envio automático desligado."
 RISCO = (
     "O robô usa o site do X, e a regra do X diz que automação assim “may result in the permanent suspension of "
     "your account”. Se o X pedir verificação ou a tela for diferente, ele não clica. Se for depois do clique, "
@@ -183,7 +184,7 @@ def _botoes(pasta, post, tela, marcado):
     )
     tirar = '<button name="caminho" value="tirar">Tirar da agenda</button>' if marcado else ""
     hora = '<label>Hora de hoje (vazio = agora)<input type="time" name="hora"></label>'
-    return f'<form method="post" action="/postar">{campos}{hora}{botoes}{tirar}{_a_mao(post["id"], aberto, tela["a_mao"])}</form><p><small>{RISCO}</small></p>'
+    return f'<form method="post" action="/postar">{campos}{hora}{botoes}{tirar}{_a_mao(post["id"], aberto, tela["a_mao"])}</form><p><small>{SO_ESTE} {RISCO}</small></p>'
 
 
 def _sem_toque(pasta, estado, numero):

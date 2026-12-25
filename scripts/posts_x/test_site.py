@@ -186,6 +186,46 @@ class PeloSite(Base):
         self.assertIn("coberto", avisos[0])
         self.assertFalse((self.pasta / site.LIGADO).exists())
 
+    def tocar_sem_a_chave(self, texto):
+        (self.pasta / site.LIGADO).unlink(missing_ok=True)
+        numero = self.por(texto)
+        self.mexer(lambda e: fila.achar(e, numero).update(toque="site"))
+        return numero
+
+    def test_o_toque_envia_sem_a_chave_e_so_o_post_tocado(self):
+        tocado = self.tocar_sem_a_chave("um")
+        outro = self.por("dois")
+        self.assertEqual((self.rodar(), self.rodar(DEPOIS)), ([], []))
+        self.assertEqual([enviado["texto"] for enviado in self.falso.enviados], ["um"])
+        self.assertEqual((self.post(tocado)["estado"], self.post(outro)["estado"]), ("publicado", "aprovado"))
+
+    def test_parar_e_parado_site_param_o_toque_antes_do_clique(self):
+        conferir = site.Site._conferir
+        for arquivo in ("PARAR", site.PARADO):
+            self.setUp()
+            numero = self.tocar_sem_a_chave("um")
+
+            def conferir_e_criar(caminho, *resto, nome=arquivo):
+                conferir(caminho, *resto)
+                (caminho.pasta / nome).touch()
+
+            with mock.patch.object(site.Site, "_conferir", conferir_e_criar):
+                self.rodar()
+            self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"), arquivo)
+
+    def test_chave_apagada_antes_do_clique_nao_envia(self):
+        numero = self.por("um")
+        conferir = site.Site._conferir
+
+        def conferir_e_desligar(caminho, *resto):
+            conferir(caminho, *resto)
+            (self.pasta / site.LIGADO).unlink()
+
+        with mock.patch.object(site.Site, "_conferir", conferir_e_desligar):
+            avisos = self.rodar()
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn(site.LIGADO, avisos[0])
+
     def test_captcha_logo_depois_da_conferencia_vira_duvida_e_nao_envia(self):
         numero = self.por("um")
         conferir = site.Site._conferir

@@ -186,11 +186,23 @@ class Rodada:
             return f"post {post['id']} já estava na conta, não enviei: {link(numero)}"
         return _parou(post, "parado", "essa parte já estava na conta")
 
+    def interrompido(self, post):
+        if (self.pasta / "PARAR").exists():
+            return "botão de parar"
+        if self.liberado(post):
+            return ""
+        nome = caminho_de(self.estado, post)
+        if (self.pasta / f"PARADO-{nome}").exists():
+            return f"PARADO-{nome} está ligado"
+        return f"o envio automático foi desligado: LIGADO-{nome} apagado"
+
     def mandar(self, post, caminho, anexos):
         post["estado"] = "enviando"
         for indice in range(len(post["enviados"]), len(post["partes"])):
-            if (self.pasta / "PARAR").exists():
-                return _parou(post, "parado", "botão de parar")
+            motivo = self.interrompido(post)
+            if motivo:
+                return _parou(post, "parado", motivo)
+            caminho.pelo_toque = post.get("toque") == caminho.nome
             parte, junto = post["partes"][indice], (self.midia or anexos).get(indice)
             anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
             if caminho.nome == "api":
