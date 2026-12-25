@@ -49,7 +49,9 @@ def dados(pasta):
     automatico = {"ligado": (pasta / "LIGADO-api").exists(), "parado": (pasta / "PARAR").exists()}
     automatico["conectado"] = conectar.conectado()
     posts = [_post(estado, post) for post in revisar.mostrar(pasta)["posts"]]
-    return {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts}
+    recusados = [{"id": p["id"], "titulo": p["titulo"]} for p in posts if p["estado"] == "recusado"]
+    posts = [p for p in posts if p["estado"] != "recusado"]
+    return {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts, "recusados": recusados}
 
 
 def _repetido(pasta, acao, pedido):
@@ -67,7 +69,7 @@ def _desmarcar(pasta, numero):
 
 def _mudar(acao, pasta, pedido):
     numero = pedido.get("id")
-    if acao == "editar" and marcar.comecou_a_sair(pasta, numero):
+    if acao in ("editar", "recusar") and marcar.comecou_a_sair(pasta, numero):
         raise revisar.Recusa("este post já saiu ou está saindo")
     repetido = _repetido(pasta, acao, pedido)
     resposta, aviso = revisar.agir(pasta, {"editar": "salvar"}.get(acao, acao), pedido)
@@ -78,9 +80,9 @@ def _mudar(acao, pasta, pedido):
 
 
 def agir(pasta, acao, pedido, caminhos=None):
-    if acao in ("comentar", "editar"):
+    if acao in ("comentar", "editar", "recusar"):
         return _mudar(acao, pasta, pedido)
-    if acao == "aprovar":
+    if acao in ("aprovar", "recuperar"):
         return revisar.agir(pasta, acao, pedido)
     if acao == "tirar":
         marcar.tirar(pasta, pedido.get("id"))
@@ -191,7 +193,7 @@ class Pedido(mao.Pedido):
 
     def _voltou_do_x(self, consulta):
         codigo, corpo = self.server.conexao.voltar({nome: valores[0] for nome, valores in consulta.items()})
-        revisar.registrar(self.server.pasta, acao="conectar: o X voltou", post="", ok=codigo)
+        revisar.registrar(self.server.pasta, acao="conectar: o X voltou", post="", ok=codigo == 200, codigo=codigo)
         return self._html(codigo, corpo)
 
     def do_GET(self):
@@ -226,7 +228,7 @@ class Pedido(mao.Pedido):
         acao = self.path.removeprefix("/app/")
         if acao == self.path or self.headers.get(mao.CABECALHO) != "1":
             return self._json(403, {"erro": "pedido recusado"})
-        impedido = acao in ("aprovar", "agora") and self._impedido(acao == "agora")
+        impedido = self._impedido(acao == "agora")
         if impedido:
             return self._json(403, {"erro": impedido})
         return self._app(acao)
@@ -253,6 +255,8 @@ class Pedido(mao.Pedido):
         self._json(200, resposta)
         if aviso:
             self.server.avisar(aviso)
+        if aviso and acao == "comentar":
+            self.server.avisar(aviso, "home-x-posts")
         return None
 
 
@@ -263,7 +267,8 @@ def servidor(pasta, porta, telas, conexao):
     novo.real, novo.toques, novo.recado, novo.vez = real, deque(maxlen=20), "", threading.Lock()
     novo.caminhos, novo.usados = None, deque(maxlen=20)
     novo.a_mao = f"https://{urlsplit(conexao.volta).hostname}:{MAO_NA_REDE}/" if conexao and real else ""
-    novo.avisar = mao.avisar if real else lambda aviso: mao.avisar(f"(app em CÓPIA, nada real) {aviso}")
+    copia = "(app em CÓPIA, nada real) "
+    novo.avisar = mao.avisar if real else lambda aviso, para="chief": mao.avisar(copia + aviso, para)
     return novo
 
 

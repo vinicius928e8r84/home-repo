@@ -32,7 +32,7 @@ class Recado(test_toque.ComToque):
     def test_metade_no_ar_nao_comeca_com_nao_saiu(self):
         self.x.falhas["post"] = [None, (403, "no")]
         recado = self.tocar()
-        self.assertTrue(recado.startswith("Saiu pela metade: 1 de 2 no ar"), recado)
+        self.assertTrue(recado.startswith("Saiu PELA METADE: 1 de 2 no ar"), recado)
 
     def tocar_e_parar_no_meio(self, relogio):
         def marcar_e_parar(*dados):

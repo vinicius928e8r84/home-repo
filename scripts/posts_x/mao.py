@@ -21,8 +21,8 @@ CABECALHO = "X-Na-Mao"
 PROCURAR_LINK = 1800
 
 
-def avisar(mensagem):
-    comando = [sys.executable, str(CREW), "tell", "chief", mensagem]
+def avisar(mensagem, para="chief"):
+    comando = [sys.executable, str(CREW), "tell", para, mensagem]
     try:
         return subprocess.run(comando, capture_output=True, timeout=120, check=False).returncode == 0
     except (OSError, subprocess.TimeoutExpired):

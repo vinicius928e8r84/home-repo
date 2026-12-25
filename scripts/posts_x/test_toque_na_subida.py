@@ -38,6 +38,11 @@ class DuranteASubida(test_toque.ComToque):
         self.tocar_e(lambda: app.agir(self.pasta, "comentar", {"id": "a", "versao": 1, "comentario": "muda"}))
         self.conferir_que_segurou()
 
+    def test_recusar_no_app_segura(self):
+        self.tocar_e(lambda: app.agir(self.pasta, "recusar", {"id": "a", "versao": 1}))
+        self.assertEqual(revisar.ler(self.pasta)["posts"][0]["estado"], "recusado")
+        self.conferir_que_segurou()
+
     def test_ja_postei_a_mao_segura(self):
         agora = marcar.agora_no_fuso(self.pasta).isoformat()
         self.tocar_e(lambda: saiu.anotar_na_mao(self.pasta, agora, texto.igual("first part"), None))

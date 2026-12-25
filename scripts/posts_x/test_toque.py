@@ -98,7 +98,8 @@ class Toque(ComToque):
 
     def test_metade_no_ar_o_novo_toque_so_manda_o_resto(self):
         self.x.falhas["post"] = [None, (403, "no")]
-        self.assertIn("1 de 2 no ar", self.tocar())
+        recado = self.tocar()
+        self.assertIn("PELA METADE: 1 de 2 no ar", recado)
         self.assertEqual(self.tocar(), "Saiu.")
         self.assertEqual(self.no_ar(), ["first part", "second part"])
         self.assertEqual(self.enviados()[-1]["reply"], {"in_reply_to_tweet_id": "1"})

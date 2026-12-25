@@ -26,7 +26,7 @@ BOTAO = """<h1>Conectar o X para postar</h1>
 <button type="button" id="copiar" data-endereco="{volta}">Copiar endereço</button>
 <p>3. Volte aqui e toque em Entrar no X. Se falhar outra vez, anote pela barra o que apareceu.</p>
 <script>{copiar}</script></body>"""
-ERRO = "<h1>Não deu certo</h1><p>{motivo}</p><p><a href='/conectar'>Tentar de novo</a></p>"
+ERRO = "<h1>Não deu certo</h1><p>{motivo}</p><p>Volte à página de conectar e toque em Entrar no X de novo.</p>"
 PRONTO = "<h1>Conectado como @{nome}</h1><p>Nada foi postado. Conectar não liga nem desliga o envio automático.</p>"
 
 
