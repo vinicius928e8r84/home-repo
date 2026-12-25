@@ -27,6 +27,14 @@ class SiteComFalsos(ComFalsos):
         self.assertEqual((feito.returncode, self.chamadas()), (7, []), feito.stdout)
         self.assertIn("nao-existe", feito.stdout)
 
+    def test_rodar_de_novo_no_ar_nunca_passa_pela_versao_so_http(self):
+        self.assertEqual(self.rodar("vps_site.py", "ex.localhost").returncode, 0)
+        self.assertEqual(self.conferidos(), ["http", "https"])
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
+        self.assertEqual(self.conferidos(), ["http", "https", "https"])
+        self.assertEqual(len(self.chamadas("certbot")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
