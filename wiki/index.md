@@ -2,6 +2,6 @@
 
 Uma linha por página: `[título](caminho)`: quando ler. Uma página nova ganha a sua linha aqui no mesmo commit.
 
-## me
+- [Princípios do home-repo](principios.md): antes de mudar o home-repo.
 
-- [Como trabalhar com o chief](me/como-trabalhar-com-o-chief.md): antes de pedir algo ao dono ou spawnar worker.
+O pessoal do dono fica fora do Git. Antes de pedir algo a ele ou spawnar worker, leia o índice em `python scripts/pessoal.py preferencias/index.md`.

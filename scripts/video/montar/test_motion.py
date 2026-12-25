@@ -19,7 +19,7 @@ def _seg(k, t, n, **mais):
 
 def _ctx(a=10.0, b=20.0, segs=()):
     pd = _pd()
-    return SimpleNamespace(pal=_pal("An issue, a label, a clock."), cena=1, P=SimpleNamespace(pd=pd), pd=pd, a=a, b=b, segs=list(segs))
+    return SimpleNamespace(pal=_pal("The cup, a spoon, a bowl."), cena=1, P=SimpleNamespace(pd=pd), pd=pd, a=a, b=b, segs=list(segs))
 
 
 @exige_numpy
@@ -27,10 +27,10 @@ class HoraDoMotion(unittest.TestCase):
     def test_a_deixa_e_a_hora_em_que_a_palavra_e_dita(self):
         from scripts.video.montar.motion_plano import hora
         ctx = _ctx()
-        self.assertAlmostEqual(hora(ctx, "a label", "x"), 11.0)
+        self.assertAlmostEqual(hora(ctx, "a spoon", "x"), 11.0)
         self.assertAlmostEqual(hora(ctx, {"na": "a", "vez": 2}, "x"), 12.0)
-        self.assertAlmostEqual(hora(ctx, {"na": "a label", "fim": True}, "x"), 11.9)
-        self.assertAlmostEqual(hora(ctx, {"na": "issue", "depois": 1.0}, "x"), 10.5 + ctx.pd.ritmo.velocidade)
+        self.assertAlmostEqual(hora(ctx, {"na": "a spoon", "fim": True}, "x"), 11.9)
+        self.assertAlmostEqual(hora(ctx, {"na": "cup", "depois": 1.0}, "x"), 10.5 + ctx.pd.ritmo.velocidade)
 
     def test_inicio_e_fim_sao_os_da_janela(self):
         from scripts.video.montar.motion_plano import hora
@@ -56,7 +56,7 @@ class HoraDoMotion(unittest.TestCase):
 
 @exige_numpy
 class ElementoDoMotion(unittest.TestCase):
-    E = {"tipo": "texto", "texto": "oi", "x": 1, "y": 2, "na": "label"}
+    E = {"tipo": "texto", "texto": "oi", "x": 1, "y": 2, "na": "spoon"}
 
     def test_entra_um_pouco_antes_da_palavra_e_sai_antes_do_fim(self):
         from scripts.video.montar.motion_plano import _elemento
@@ -70,16 +70,16 @@ class ElementoDoMotion(unittest.TestCase):
         from scripts.video.montar.motion_plano import _elemento
         ctx = _ctx()
         self.assertIsNone(_elemento(ctx, dict(self.E), {"painel": "cheio"}, "x")["fim"])
-        self.assertEqual(_elemento(ctx, {**self.E, "sai": {"na": "clock"}}, {"painel": "cheio"}, "x")["fim"], 12.5)
+        self.assertEqual(_elemento(ctx, {**self.E, "sai": {"na": "bowl"}}, {"painel": "cheio"}, "x")["fim"], 12.5)
 
     def test_pulsos_e_niveis_viram_horas(self):
         from scripts.video.montar.motion_plano import _elemento
-        e = _elemento(_ctx(), {**self.E, "pulsos": [{"na": "clock"}], "niveis": [["clock", 0.2]]}, {}, "x")
+        e = _elemento(_ctx(), {**self.E, "pulsos": [{"na": "bowl"}], "niveis": [["bowl", 0.2]]}, {}, "x")
         self.assertEqual((e["pulsos"], e["niveis"]), ([12.5], [[12.5, 0.2]]))
 
     def test_o_adianto_nao_tira_a_primeira_palavra_da_janela(self):
         from scripts.video.montar.motion_plano import _elemento
-        self.assertEqual(_elemento(_ctx(), {**self.E, "na": "An issue"}, {}, "x")["t"], 10.0)
+        self.assertEqual(_elemento(_ctx(), {**self.E, "na": "The cup"}, {}, "x")["t"], 10.0)
 
     def test_deixa_fora_da_janela_e_recusada(self):
         from scripts.video.montar.base import ErroDeMontagem
@@ -99,7 +99,7 @@ class JanelaDoMotion(unittest.TestCase):
     def _resolver(self, m):
         from scripts.video.montar.motion_plano import resolver
         pd = _pd()
-        return resolver(SimpleNamespace(pd=pd), m, (_pal("An issue, a label, a clock."), {1: 10.0}, {1: 20.0}, [])), pd
+        return resolver(SimpleNamespace(pd=pd), m, (_pal("The cup, a spoon, a bowl."), {1: 10.0}, {1: 20.0}, [])), pd
 
     def test_sem_de_nem_ate_a_janela_e_a_cena_inteira(self):
         r, _ = self._resolver({"cena": 1})
@@ -131,7 +131,7 @@ class JanelaDoMotion(unittest.TestCase):
         self.assertEqual(im.getpixel((10, 10)), (12, 12, 12, 255))
 
     def test_janela_falada_ganha_as_margens_do_padrao(self):
-        r, pd = self._resolver({"cena": 1, "nome": "m", "de": "issue", "ate": "label", "elementos": [{"tipo": "texto", "texto": "a", "x": 0, "y": 0, "na": "label"}]})
+        r, pd = self._resolver({"cena": 1, "nome": "m", "de": "cup", "ate": "spoon", "elementos": [{"tipo": "texto", "texto": "a", "x": 0, "y": 0, "na": "spoon"}]})
         fps, mp = pd.quadro.fps, pd.motion
         self.assertEqual((r["a"], r["b"]), (round((10.5 - mp.antes) * fps) / fps, round((11.9 + mp.depois) * fps) / fps))
         self.assertEqual(len(r["els"]), 1)
@@ -139,7 +139,7 @@ class JanelaDoMotion(unittest.TestCase):
     def test_janela_que_acaba_antes_de_comecar_e_recusada(self):
         from scripts.video.montar.base import ErroDeMontagem
         with self.assertRaisesRegex(ErroDeMontagem, "acaba antes de comecar"):
-            self._resolver({"cena": 1, "de": "clock", "ate": "issue"})
+            self._resolver({"cena": 1, "de": "bowl", "ate": "cup"})
 
     def test_cena_fora_do_corte_e_recusada(self):
         from scripts.video.montar.base import ErroDeMontagem
@@ -148,7 +148,7 @@ class JanelaDoMotion(unittest.TestCase):
             resolver(SimpleNamespace(pd=_pd()), {"cena": 7}, ([], {1: 10.0}, {1: 20.0}, []))
 
     def test_etiquetas_viram_uma_fileira_de_pecas(self):
-        r, _ = self._resolver({"cena": 1, "elementos": [{"tipo": "etiquetas", "x": 100, "y": 50, "itens": [{"texto": "issue", "na": "issue"}, {"texto": "label", "na": "label"}]}]})
+        r, _ = self._resolver({"cena": 1, "elementos": [{"tipo": "etiquetas", "x": 100, "y": 50, "itens": [{"texto": "cup", "na": "cup"}, {"texto": "spoon", "na": "spoon"}]}]})
         self.assertEqual([e["d"]["tipo"] for e in r["els"]], ["etiqueta", "etiqueta"])
         self.assertLess(r["els"][0]["x"], r["els"][1]["x"])
 
@@ -203,7 +203,7 @@ class MarcasDoMotion(unittest.TestCase):
 class DesenhoDoMotion(unittest.TestCase):
     def test_fileira_quebra_a_linha_quando_passa_da_largura(self):
         from scripts.video.montar.desenho import fileira
-        nomes = ["issue", "label", "clock", "cron job", "another agent"]
+        nomes = ["cup", "spoon", "bowl", "cron job", "another agent"]
         pecas = fileira({"x": 100, "y": 50, "largura": 300, "cor": "laranja", "itens": [{"texto": n, "na": n} for n in nomes]})
         self.assertEqual([(p["tipo"], p["cor"], p["na"]) for p in pecas], [("etiqueta", "laranja", n) for n in nomes])
         self.assertEqual((pecas[0]["x"], pecas[0]["y"]), (100, 50))
@@ -215,7 +215,7 @@ class DesenhoDoMotion(unittest.TestCase):
     def test_cada_tipo_de_peca_vira_imagem(self):
         from scripts.video.montar.desenho import imagem_de
         pecas = [{"tipo": "texto", "texto": "Lauren Tan", "tamanho": 96}, {"tipo": "caixa", "largura": 400, "altura": 150, "cor": "roxo", "texto": "Agents"},
-                 {"tipo": "etiqueta", "texto": "issue", "cor": "laranja"}, {"tipo": "barra", "largura": 10, "altura": 190, "cor": "roxo"},
+                 {"tipo": "etiqueta", "texto": "cup", "cor": "laranja"}, {"tipo": "barra", "largura": 10, "altura": 190, "cor": "roxo"},
                  {"tipo": "risco", "largura": 400, "altura": 150}, {"tipo": "linha", "largura": 34, "altura": 68, "pontos": [[[3, 34], [30, 34]]]},
                  {"tipo": "forma", "tamanho": [128, 128], "raio": 28, "fundo": [27, 26, 23], "poligonos": [{"cor": [255, 210, 122], "pontos": [[64, 14], [64, 114], [38, 92]]}]}]
         for d in pecas:

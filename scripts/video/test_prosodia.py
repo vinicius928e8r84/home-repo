@@ -2,10 +2,10 @@ import unittest
 
 from scripts.video import prosodia
 
-TEXTO = "the callers are the files that use it"
+TEXTO = "the bakers are the people who knead it"
 ENTRADA = {
-    "frase": "The callers are the files that use it.", "forte": ["callers"],
-    "blocos": ["The callers are", "the files that use it."], "entonacao": "desce", "intencao": "segura",
+    "frase": "The bakers are the people who knead it.", "forte": ["bakers"],
+    "blocos": ["The bakers are", "the people who knead it."], "entonacao": "desce", "intencao": "segura",
 }
 BOM = {
     "forte": {"ok": 1, "de": 1}, "pausas": {"n": 2, "no_lugar": 2}, "contorno": {"dito": "desce", "esperado": "desce"},
@@ -17,7 +17,7 @@ def fala(forte, pausa=0.3, **por_palavra):
     base = {"tom_hz": 120.0, "tom_max_hz": 120.0, "energia_max_db": 60.0, "duracao_s": 0.25, "tom_ini_hz": 120.0, "tom_fim_hz": 120.0}
     palavras = []
     for i, texto in enumerate(TEXTO.split()):
-        medidas = {**base, **(forte if texto == "callers" else {}), **por_palavra.get(texto, {})}
+        medidas = {**base, **(forte if texto == "bakers" else {}), **por_palavra.get(texto, {})}
         inicio = i * 0.4 + (pausa if i > 2 else 0)
         palavras.append({"palavra": texto, "inicio": inicio, "fim": inicio + 0.25, **medidas})
     return palavras
@@ -77,7 +77,7 @@ class Avaliar(unittest.TestCase):
         self.assertEqual(frase["cor"], "vermelha")
 
     def test_frase_do_mapa_que_nao_foi_dita_fica_de_fora(self):
-        outra = {**ENTRADA, "frase": "Delete it and the callers call the next one."}
+        outra = {**ENTRADA, "frase": "Bake it and the bakers call the next one."}
         self.assertEqual(prosodia.avaliar(fala(MARCADA), [outra]), [])
 
     def test_entrada_sem_frase_ou_que_nao_e_objeto_e_ignorada(self):

@@ -26,6 +26,7 @@ Os atributos podem ser postos pelo código da página (`setAttribute`), desde qu
 Exemplo mínimo, de uma página que mostra um item por vez e o painel do fim:
 
 ```html
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <div id="voto" data-voto-itens='["par-01", "par-02"]'>
   <button data-voto-opcao="A">A</button>
   <button data-voto-opcao="B">B</button>
@@ -77,12 +78,15 @@ O selo é só o que a página diz: ele não vale por si. Por isso a página de r
 5. O resumo não está vazio e lista todos os itens (um item só conta se aparece inteiro: `c1` não é achado dentro de `c10`).
 6. Cada item recebeu o voto que a trava deu: a linha do item no resumo traz o valor da opção votada nele. Página que para de avançar no meio deixa itens sem o voto, e reprova dizendo quais.
 
+7. No celular, emulado com 390 px de largura, ao abrir: a página tem a etiqueta `viewport`, sem a qual o celular a monta com 980 px e a encolhe; não passa mais de 8 px para o lado; nenhum texto, botão ou imagem fica cortado do lado direito, nem texto ou botão embaixo, por `overflow: hidden` ou `clip`; mostra tantas opções de voto quanto no computador; e não dá erro de código.
+
 Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato reprova com a lista do que pôr.
 
 ## O que a trava não prova
 
 - **Não grava voto de verdade.** Todo envio (POST, PUT, DELETE) que a página faz a um servidor é barrado e respondido com `200 {}` pela trava, a não ser que a página esteja numa URL da própria máquina (`http://127.0.0.1:<porta>/...`). Por isso a `/voto` do treino se prova numa cópia do servidor com os dados numa pasta de teste (`TREINO_V2_PASTA`), nunca no endereço do dono: o voto de teste apareceria como último voto dele.
 - **Não prova que o servidor guarda o voto.** Prova que a página, depois de votar, mostra o resumo.
+- **No celular, só olha a página ao abrir.** A trava não vota nem rola a 390 px: bloco largo que só aparece depois de um toque ou no painel final passa. Corte por painel fixo, por elemento com `transform` ou com reticências (`text-overflow: ellipsis`) e texto só para leitor de tela (`clip-path`), painel recolhido (altura até 8 px) e texto com limite de linhas (`line-clamp`) são tomados por intencionais e passam. Imagem cortada na altura, conteúdo que sai pela esquerda e `<audio>` cortado também passam. A medida a 390 px é feita antes de votar, porque uma página local que guarda o voto reabre já votada. Se a página já tentou um envio, que é barrado, o erro de código que vem depois não conta.
 - **Não julga a aparência.** Um resumo visível mas fora da tela, ilegível ou em cinza claro passa.
 - **Não sabe o que foi combinado com o dono.** Confere a lista que a página declara; quem escreve a lista copia do pedido.
 - **A ordem dos itens** não é conferida: a trava vota no que a página oferece e confere o resumo no fim.
@@ -90,14 +94,14 @@ Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato repr
 
 ## Onde roda
 
-O Chromium e o Playwright de Python só existem na VPS (`/home/factory/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py`, `test_votar_cego.py` e `test_votar.py`, que cobrem as regras (com os mutantes `test_mutante_*`), o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
+O Chromium e o Playwright de Python só existem na VPS (`~/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py`, `test_votar_cego.py` e `test_votar.py`, que cobrem as regras (com os mutantes `test_mutante_*`), o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
 
 ```
-/home/factory/video-venv/bin/python -m scripts.video.votar --autoteste
+~/video-venv/bin/python -m scripts.video.votar --autoteste
 ```
 
 Cada página de teste vota até o fim e deve passar, e cada defeito plantado nela deve reprovar: o painel do fim escondido (na `quadro`, exatamente o de 16/12), a página que trava no meio com o resumo sempre visível, o voto trocado no resumo, o resumo nunca escrito, na `cego`, o concorrente combinado que ficou de fora e os nomes escondidos e, na `roteiro`, o selo do `voz` ausente, com acusações ou com o sha256 quebrado. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
 
 A trava roda com `nice 19`, em até 2 núcleos, e leva de 1 a 2 s por item.
 
-Instalar o Playwright na venv, uma vez: `/home/factory/video-venv/bin/pip install playwright==1.63.0`.
+Instalar o Playwright na venv, uma vez: `~/video-venv/bin/pip install playwright==1.63.0`.
