@@ -2,13 +2,14 @@ import hashlib
 import json
 import os
 import subprocess
+import tempfile
 
 Fail = None
 crew = None
 
 COMANDO_NA_VPS = os.environ.get("CREW_CHIEF_CREW", "python3 ~/home-repo/scripts/crew.py")
 LOTE = 500
-ESPERA = 60
+ESPERA = 40
 INTERVALO = 60
 ULTIMO_ENVIO = {}
 
@@ -59,12 +60,35 @@ def pacote(enviado):
                 pedidos=[d for d in crew.decisions().values() if d.get("status") == "open"])
 
 
+def programas(host):
+    primeiro = crew.module("crew_remote").ssh_argv(host)
+    if os.environ.get("CREW_SSH") or primeiro[0] == "ssh":
+        return [primeiro]
+    return [primeiro, ["ssh"] + primeiro[1:]]
+
+
+def tentar(comando, dados):
+    with tempfile.TemporaryFile() as entrada:
+        entrada.write(dados)
+        entrada.seek(0)
+        feito = subprocess.run(comando, stdin=entrada, capture_output=True, timeout=ESPERA)
+    saida = feito.stdout.decode("utf-8", "replace")
+    if not saida.strip():
+        raise ValueError("saiu com %d: %s" % (feito.returncode, feito.stderr.decode("utf-8", "replace").strip()[-300:]))
+    return json.loads(saida)
+
+
 def enviar(conteudo):
-    comando = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", destino(), "%s receber %s" % (COMANDO_NA_VPS, conteudo["maquina"])]
-    feito = subprocess.run(comando, input=json.dumps(conteudo, ensure_ascii=False), capture_output=True, text=True, encoding="utf-8", timeout=ESPERA)
-    if not feito.stdout.strip():
-        raise ValueError("ssh %s saiu com %d: %s" % (destino(), feito.returncode, feito.stderr.strip()[-300:]))
-    return json.loads(feito.stdout)
+    remoto = "%s receber %s" % (COMANDO_NA_VPS, conteudo["maquina"])
+    dados = json.dumps(conteudo, ensure_ascii=False).encode("utf-8")
+    falhas = []
+    for programa in programas(destino()):
+        try:
+            return tentar(programa + [remoto], dados)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+            motivo = "sem resposta em %d s" % ESPERA if isinstance(e, subprocess.TimeoutExpired) else str(e)
+            falhas.append("%s: %s" % (programa[0], motivo))
+    raise ValueError("nenhum ssh entregou o pacote a %s | %s" % (destino(), " | ".join(falhas)))
 
 
 def rodada():
