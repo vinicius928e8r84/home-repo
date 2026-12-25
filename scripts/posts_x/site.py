@@ -24,6 +24,7 @@ CONTA = '[data-testid="SideNav_AccountSwitcher_Button"]'
 ESTRANHOS = 'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"]'
 ASSINATURAS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
 RESPONDIDOS = f'{JANELA} a[href*="/status/"]'
+CAMPOS = f'{JANELA} [data-testid^="tweetTextarea_"]'
 LINHAS = """campo => {
   const blocos = campo.querySelectorAll('[data-block="true"]')
   return [...(blocos.length ? blocos : campo.childNodes)].map(no => no.textContent).join('\\n')
@@ -122,6 +123,9 @@ class Site:
             pagina.click(ENVIAR, trial=True, timeout=PRAZO_DO_CLIQUE_MS)
         except Exception:
             raise TelaDiferente("o botão de enviar está coberto ou não está pronto") from None
+        nomes = pagina.locator(CAMPOS).evaluate_all("campos => campos.map(campo => campo.dataset.testid)")
+        if [nome for nome in nomes if re.fullmatch(r"tweetTextarea_\d+", nome)] != ["tweetTextarea_0"]:
+            raise TelaDiferente("a janela tem mais de um campo de texto")
         if pagina.locator(ESCREVER).evaluate(LINHAS) != parte:
             raise TelaDiferente("o texto na tela não é o aprovado")
         if pagina.locator(ANEXADO).count() != (anexo is not None):
