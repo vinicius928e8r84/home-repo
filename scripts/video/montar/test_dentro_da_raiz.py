@@ -62,6 +62,11 @@ class LinkParaFora(ComRaiz):
         self.ligar("finais", self.fora)
         self.recusa("finais/p1.mp4")
 
+    def test_recusa_a_saida_que_sobe_depois_de_passar_pelo_link(self):
+        (self.fora / "sub").mkdir()
+        self.ligar("finais/atalho", self.fora / "sub")
+        self.recusa(str(self.fora / "p1.mp4"), saida="finais/atalho/../p1.mp4")
+
     def test_recusa_o_que_o_montar_grava_ao_lado_da_saida(self):
         for nome in ("finais/p1-lista-de-cortes.md", "finais/p1.tmp.mp4", "finais/p1-amostra.tmp.mp4"):
             with self.subTest(nome):
@@ -115,7 +120,9 @@ class LinkQueVale(ComRaiz):
         dentro_da_raiz.conferir(Parte(P.arq, self.fora / "atalho"), "tudo")
 
     def test_saida_escrita_por_extenso_fora_da_raiz_e_escolha_de_quem_montou(self):
-        dentro_da_raiz.conferir(self.parte(saida=str(self.fora / "p1.mp4")), "tudo")
+        for saida in (str(self.fora / "p1.mp4"), "../fora/p1.mp4"):
+            with self.subTest(saida):
+                dentro_da_raiz.conferir(self.parte(saida=saida), "tudo")
 
 
 if __name__ == "__main__":
