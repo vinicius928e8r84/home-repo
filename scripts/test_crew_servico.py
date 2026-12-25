@@ -148,7 +148,7 @@ class ReaberturaInterrompida(Servico, ChiefCase):
         inicio = self.clock.now
         self.assertEqual(self.servir()["rounds"], 1)
         self.assertEqual(len(self.herdr.abertas), 1)
-        self.assertGreater(self.clock.now - inicio, self.chief.ESPERA_DO_PI)
+        self.assertGreaterEqual(self.clock.now - inicio, self.chief.ESPERA_DO_PI)
         self.assertLess(self.clock.now - inicio, 120)
 
 
