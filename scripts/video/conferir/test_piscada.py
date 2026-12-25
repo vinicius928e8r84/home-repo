@@ -69,8 +69,8 @@ class Piscadas(unittest.TestCase):
 
     def test_mutante_limite_cresce_com_a_duracao_do_video(self):
         curto, longo = piscada.limite_do(60), piscada.limite_do(1800)
-        self.assertEqual(curto.cpu_s, medicao.carregar()["checagens"]["piscada.conferir_piscada"]["cpu_s"])
-        self.assertGreater(piscada.limite_do(955).cpu_s, 253 * 1.2)
+        self.assertEqual(curto.cpu_s, medicao.carregar()["checagens"]["piscada.conferir_piscada"]["cpu_s"] * piscada.FRACAO_DO_ORCAMENTO)
+        self.assertGreater(piscada.limite_do(955).cpu_s, 253 * 1.05)
         self.assertGreater(longo.cpu_s, 1.8 * piscada.limite_do(955).cpu_s)
         self.assertGreater(longo.relogio_s, curto.relogio_s)
 
@@ -118,6 +118,53 @@ class NoRascunho(unittest.TestCase):
             piscada.conferir_piscada(c)
         (item,) = c.rel.itens
         self.assertIn("leu só até", item["texto"])
+
+
+@exige_numpy
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "precisa do ffmpeg")
+class ParadaNoLimiteComOrcamentoDeVerdade(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.pasta = tmp.name
+        cls.video = os.path.join(tmp.name, "parte-1-v2-rascunho.mp4")
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=gray:s=320x180:r=30:d=2", "-f", "lavfi", "-i", "anoisesrc=d=2:r=48000:a=0.3", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", cls.video], check=True)
+        dados = json.loads(Path(medicao.ARQUIVO).read_text(encoding="utf-8"))
+        dados["checagens"]["piscada.conferir_piscada"] = {"cpu_s": 12, "motivo": "teste"}
+        cls.orcamentos = os.path.join(tmp.name, "orcamentos.json")
+        Path(cls.orcamentos).write_text(json.dumps(dados), encoding="utf-8")
+
+    def rodar_ate_o_limite(self, *flags):
+        relogio = [0.0]
+
+        @contextlib.contextmanager
+        def abrir(_video):
+            class Lidos:
+                processo = SimpleNamespace(pid=-1)
+
+                def __iter__(self):
+                    for q in video_com([90], depois=600):
+                        relogio[0] += 0.125
+                        yield q
+
+            yield Lidos()
+
+        saida = os.path.join(self.pasta, "r.json")
+        with mock.patch.dict(os.environ, {medicao.VARIAVEL: "piscada"}), mock.patch.object(medicao, "ARQUIVO", self.orcamentos), mock.patch.object(medicao, "cpu_s", side_effect=lambda: relogio[0]), mock.patch.object(piscada, "abrir", abrir):
+            codigo, _, erro = rodar("conferir", self.video, "--saida", saida, *flags)
+        return codigo, erro, saida
+
+    def confere(self, codigo, erro, saida):
+        self.assertIn(codigo, (0, 1), erro)
+        self.assertNotIn("ORÇAMENTO ESTOURADO", erro)
+        self.assertIn("leu só até", json.dumps(json.loads(Path(saida).read_text(encoding="utf-8")), ensure_ascii=False))
+
+    def test_mutante_parar_no_limite_com_paralelo_1_sai_com_relatorio(self):
+        self.confere(*self.rodar_ate_o_limite("--paralelo", "1"))
+
+    def test_mutante_parar_no_limite_com_so_piscada_sai_com_relatorio(self):
+        self.confere(*self.rodar_ate_o_limite("--so", "piscada"))
 
 
 if __name__ == "__main__":

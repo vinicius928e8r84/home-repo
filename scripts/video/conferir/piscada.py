@@ -53,10 +53,13 @@ def abrir(video):
         raise ErroDeConferencia(f"o ffmpeg não leu {video} inteiro (saiu com {saiu}); as piscadas não foram medidas")
 
 
+FRACAO_DO_ORCAMENTO = 0.9
+
+
 def limite_do(duracao):
     lim = LIMITES["piscada"]
     cpu = medicao.limite_de(medicao.carregar(), "piscada.conferir_piscada", duracao)["cpu_s"]
-    return Limite(cpu, max(lim["relogio_s"], lim["relogio_por_s"] * duracao))
+    return Limite(cpu * FRACAO_DO_ORCAMENTO, max(lim["relogio_s"], lim["relogio_por_s"] * duracao))
 
 
 def gasto_do(quadros):
