@@ -11,7 +11,7 @@ from scripts.posts_x import api, fila, marcar, publicar, revisar
 VISTO = "pc-visto.json"
 LIGADO_HA = timedelta(minutes=3)
 PRAZO = timedelta(minutes=10)
-VALIDADE_DO_CLIQUE_S = 30
+VALIDADE_DO_CLIQUE = timedelta(seconds=30)
 SEM_INSTALAR = "o agente do PC ainda não existe"
 
 
@@ -51,7 +51,7 @@ def _partes(rodada, post):
     for indice in range(len(post["enviados"]), len(post["partes"])):
         imagem = anexos.get(indice)
         junto = {"imagem": base64.b64encode(imagem).decode(), "sha256": hashlib.sha256(imagem).hexdigest()} if imagem else {}
-        partes.append({"texto": post["partes"][indice], **junto})
+        partes.append({"parte": indice, "texto": post["partes"][indice], **junto})
     return partes
 
 
@@ -97,6 +97,8 @@ def _cedo(rodada, post):
 
 
 def _por_que_nao(rodada, post):
+    if post["pc"].get("cancelado"):
+        return "você parou tudo depois que o PC pegou o post"
     if post.get("sim_retirado"):
         return "você mudou o post depois do seu sim"
     return rodada.interrompido(post) or _cedo(rodada, post) or rodada.barrado(post)
@@ -111,15 +113,16 @@ def _clicar(rodada, ficha, parte):
     if _abertas(rodada.estado, ficha):
         return {"pode": False, "motivo": "já respondi sim para esta parte: não clique de novo"}
     motivo = _por_que_nao(rodada, post)
-    aviso = publicar._parou(post, "parado", motivo) if motivo else rodada.ja_na_conta(post)
-    if aviso:
-        rodada.avisos.append(aviso)
+    aviso = "" if motivo else rodada.ja_na_conta(post)
+    motivo = motivo or aviso or rodada.interrompido(post)
+    if motivo:
+        rodada.avisos.append(aviso or publicar._parou(post, "parado", motivo))
         post.pop("pc", None)
-        return {"pode": False, "motivo": motivo or aviso}
-    post["pc"]["ate"] = (rodada.agora + PRAZO).isoformat()
-    rodada.anotar(post, "tentando", caminho="pc", ficha=ficha)
-    responder_a = post["enviados"][-1] if post["enviados"] else ""
-    return {"pode": True, "responder_a": responder_a, "validade_s": VALIDADE_DO_CLIQUE_S}
+        return {"pode": False, "motivo": motivo}
+    post["pc"]["ate"] = (rodada.relogio() + PRAZO).isoformat()
+    anotacao = rodada.anotar(post, "tentando", caminho="pc", ficha=ficha)
+    ate = datetime.fromisoformat(anotacao["quando"]) + VALIDADE_DO_CLIQUE
+    return {"pode": True, "responder_a": post["enviados"][-1] if post["enviados"] else "", "clicar_ate": ate.isoformat()}
 
 
 def clicar(pasta, ficha, parte, caminhos=None):

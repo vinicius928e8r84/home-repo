@@ -220,7 +220,9 @@ class Agente(DoApp):
 
     def test_o_clique_vale_30_s_e_a_ausencia_so_conta_depois_de_30_min(self):
         pego = self.pego()
-        self.assertEqual(self.pc.clicar(pego["ficha"])["validade_s"], 30)
+        antes = datetime.now().astimezone()
+        ate = datetime.fromisoformat(self.pc.clicar(pego["ficha"])["clicar_ate"])
+        self.assertTrue(timedelta(seconds=25) < ate - antes < timedelta(seconds=40), ate - antes)
         publicar.rodar(self.pasta, self.depois(minutes=11), self.caminhos())
         conferir.conferir(self.pasta, "a", self.caminhos())
         self.assertEqual(self.post()["estado"], "duvida")
@@ -292,6 +294,39 @@ class Agente(DoApp):
         self.depois(minutes=11)
         agente.desisti(self.pasta, pego["ficha"], "o X pediu verificação", self.caminhos())
         self.assertTrue((self.pasta / "PARADO-pc").exists())
+
+    def test_parar_tudo_durante_a_leitura_da_conta_nega_o_clique(self):
+        pego = self.pego()
+        real = publicar.Rodada.ja_na_conta
+
+        def ler_e_parar(rodada, post):
+            aviso = real(rodada, post)
+            marcar.parar(self.pasta)
+            return aviso
+
+        with mock.patch.object(publicar.Rodada, "ja_na_conta", ler_e_parar):
+            self.assertFalse(self.pc.clicar(pego["ficha"])["pode"])
+        self.assertEqual((self.post()["estado"], self.cliques_pedidos()), ("parado", []))
+
+    def test_parar_com_clique_aberto_nao_deixa_o_resto_da_thread_sair(self):
+        pego = self.pego()
+        self.pc.clicar(pego["ficha"])
+        numero = self.pc.postar_no_x(pego["partes"][0], "")
+        marcar.parar(self.pasta)
+        marcar.soltar(self.pasta)
+        self.assertTrue(self.pc.confirmar(pego["ficha"], numero)["anotado"])
+        self.assertFalse(self.pc.clicar(pego["ficha"], 1)["pode"])
+        self.assertEqual((self.post()["estado"], len(self.x.no_ar)), ("parado", 1))
+
+    def test_thread_retomada_diz_qual_parte_falta(self):
+        pego = self.pego()
+        self.pc.clicar(pego["ficha"])
+        self.pc.confirmar(pego["ficha"], self.pc.postar_no_x(pego["partes"][0], ""))
+        publicar.rodar(self.pasta, self.depois(minutes=11), self.caminhos())
+        self.assertEqual((self.post()["estado"], pego["partes"][1]["parte"]), ("parado", 1))
+        self.pc.pegar()
+        self.mandar()
+        self.assertEqual([p["parte"] for p in self.pc.pegar()["partes"]], [1])
 
     def test_tela_diz_se_o_pc_esta_ligado(self):
         self.pc.pegar()

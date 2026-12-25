@@ -230,7 +230,11 @@ def parar(pasta, _=None):
 def _tirar_do_pc(estado):
     clicados = {r.get("ficha") for r in estado["registro"] if r["situacao"] == "tentando"}
     for post in fila.com(estado, "enviando"):
-        if "pc" in post and post["pc"]["ficha"] not in clicados:
+        if "pc" not in post:
+            continue
+        if post["pc"]["ficha"] in clicados:
+            post["pc"]["cancelado"] = True
+        else:
             publicar._parou(post, "parado", "você parou tudo enquanto o PC estava com ele")
 
 
