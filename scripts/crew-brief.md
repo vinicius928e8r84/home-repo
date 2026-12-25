@@ -37,7 +37,7 @@ Render, `montar`, `conferir`, Whisper e qualquer comando que passe de 3 GiB de m
 python "{home}/scripts/crew.py" pesado -- <comando>
 ```
 
-Ele espera sozinho até haver vaga (memória livre e no máximo 2 rodadas pesadas juntas), roda o comando com a memória limitada e registra a espera. Se o pedido diz que o dono espera o resultado, use `pesado --prioridade dono -- <comando>`. Enquanto espera, o comando fica parado no terminal: é a fila, não um travamento.
+Ele espera sozinho até haver vaga (memória livre e no máximo 2 rodadas pesadas juntas; uma que passe de 10 min deixa de contar se a carga da VPS permitir), roda o comando com a memória limitada e registra a espera. Se o pedido diz que o dono espera o resultado, use `pesado --prioridade dono -- <comando>`. Enquanto espera, o comando fica parado no terminal: é a fila, não um travamento.
 
 ## Perguntas e decisões
 

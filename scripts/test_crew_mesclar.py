@@ -17,8 +17,8 @@ OUTRO = "b8fa4f887714434d1f0efece1d550bf4e9b0374f"
 PR = "dono/perpetualminer#1205"
 
 
-def check(nome, conclusao, execucao=1):
-    return dict(__typename="CheckRun", name=nome, status="COMPLETED" if conclusao else "IN_PROGRESS", conclusion=conclusao,
+def check(nome, conclusao, execucao=1, fim=""):
+    return dict(__typename="CheckRun", name=nome, status="COMPLETED" if conclusao else "IN_PROGRESS", conclusion=conclusao, completedAt=fim,
                 detailsUrl="https://github.com/x/y/actions/runs/%d/job/2" % execucao)
 
 
@@ -33,6 +33,7 @@ class Mesclar(unittest.TestCase):
         self.recusa = None
         self.junta = True
         self.fora = False
+        self.refaz = True
         self.chamadas = []
         self.avisos = []
         self.agora = 1_000_000.0
@@ -50,6 +51,8 @@ class Mesclar(unittest.TestCase):
         self.addCleanup(troca.stop)
 
     def gh(self, comando, **_):
+        if comando[1] == "run":
+            return self.gh_run(comando)
         self.assertEqual((comando[:2], comando[3:6]), (["gh", "pr"], ["1205", "-R", "dono/perpetualminer"]))
         if self.fora:
             raise subprocess.TimeoutExpired(comando, 60)
@@ -60,6 +63,18 @@ class Mesclar(unittest.TestCase):
             self.pr["state"] = "MERGED"
         recusou = acao == "merge" and self.recusa
         return types.SimpleNamespace(returncode=1 if recusou else 0, stdout=json.dumps(self.pr) if acao == "view" else "", stderr=self.recusa or "")
+
+    def gh_run(self, comando):
+        self.assertEqual((comando[2], comando[4:]), ("rerun", ["-R", "dono/perpetualminer"]))
+        self.chamadas.append(["rerun", comando[3]])
+        if self.refaz:
+            velho = next(c for c in self.pr["statusCheckRollup"] if "/runs/%s/" % comando[3] in c["detailsUrl"])
+            velho.update(status="IN_PROGRESS", conclusion="")
+        return types.SimpleNamespace(returncode=0 if self.refaz else 1, stdout="", stderr="")
+
+    def terminar_de_novo(self, conclusao, execucao):
+        velho = next(c for c in self.pr["statusCheckRollup"] if "/runs/%d/" % execucao in c["detailsUrl"])
+        velho.update(status="COMPLETED", conclusion=conclusao, completedAt="2026-12-25T20:00:00Z")
 
     def pedir(self, sha=SHA, cancelar=False):
         return self.mesclar.comando(types.SimpleNamespace(alvo="PerpetualMiner#1205", sha=sha, cancelar=cancelar))
@@ -82,15 +97,65 @@ class Mesclar(unittest.TestCase):
         for conclusao in ("CANCELLED", "FAILURE"):
             with self.subTest(conclusao):
                 self.avisos.clear()
-                self.pr["statusCheckRollup"] = [check("Registro da PR", conclusao, 51592674281), check("Registro da PR", "SUCCESS", 9), check("Freios", "SUCCESS")]
+                self.pr["statusCheckRollup"] = [check("Freios da máquina", conclusao, 51592674281), check("Freios da máquina", "SUCCESS", 9), check("Freios", "SUCCESS")]
                 self.pedir()
                 self.rodadas(0, 4)
                 self.assertEqual(self.avisos, [])
                 self.rodadas(1)
                 self.assertEqual(self.chamadas, [])
-                self.assertIn("NÃO mesclada: check vermelho ou cancelado em Registro da PR (execução 51592674281). Se for", self.avisos[0])
+                self.assertIn("NÃO mesclada: check vermelho ou cancelado em Freios da máquina (execução 51592674281). Se for", self.avisos[0])
                 self.assertIn("gh run rerun", self.avisos[0])
                 self.assertEqual(self.mesclar.pedidos(), [])
+
+    def com_registro_velho(self, *velhas):
+        self.pr["statusCheckRollup"] = [check("Freios", "SUCCESS"), *(check("Registro da PR", "FAILURE", v, "2026-12-25T10:00:00Z") for v in velhas),
+                                        check("Registro da PR", "SUCCESS", 99, "2026-12-25T12:00:00Z")]
+        self.pedir()
+
+    def test_registro_velho_vermelho_com_verde_mais_novo_roda_de_novo_e_junta(self):
+        self.com_registro_velho(11, 12)
+        self.rodadas(1, 1)
+        self.assertEqual(self.chamadas, [["rerun", "11"]])
+        self.terminar_de_novo("SUCCESS", 11)
+        self.rodadas(1, 1)
+        self.assertEqual(self.chamadas, [["rerun", "11"], ["rerun", "12"]])
+        self.terminar_de_novo("SUCCESS", 12)
+        self.pr["mergeStateStatus"] = "CLEAN"
+        self.rodadas(1)
+        self.assertEqual(self.chamadas[2:], [["merge", "--merge", "--match-head-commit", SHA]])
+        self.assertEqual(self.avisos, ["[time] PR %s: MESCLADA." % PR])
+
+    def test_registro_que_falha_de_novo_nao_roda_a_terceira_vez(self):
+        self.com_registro_velho(11)
+        self.rodadas(1)
+        self.terminar_de_novo("FAILURE", 11)
+        self.rodadas(1, 6)
+        self.assertEqual(self.chamadas, [["rerun", "11"]])
+        self.assertIn("NÃO mesclada: check vermelho ou cancelado em Registro da PR (execução 11)", self.avisos[0])
+
+    def test_gh_que_recusa_rodar_de_novo_cai_no_aviso_de_sempre(self):
+        self.refaz = False
+        self.com_registro_velho(11)
+        self.rodadas(1, 1, 6)
+        self.assertEqual(self.chamadas, [["rerun", "11"]])
+        self.assertIn("gh run rerun", self.avisos[0])
+
+    def test_registro_vermelho_sem_verde_mais_novo_nao_roda_de_novo(self):
+        depois = check("Registro da PR", "FAILURE", 11, "2026-12-25T13:00:00Z")
+        for antes in ([], [check("Registro da PR", "SUCCESS", 9, "2026-12-25T12:00:00Z")]):
+            with self.subTest(len(antes)):
+                self.avisos.clear()
+                self.pr["statusCheckRollup"] = [*antes, depois]
+                self.pedir()
+                self.rodadas(1, 6)
+                self.assertEqual(self.chamadas, [])
+                self.assertIn("NÃO mesclada: check vermelho", self.avisos[0])
+
+    def test_outro_check_vermelho_nao_roda_de_novo(self):
+        self.pr["statusCheckRollup"] = [check("Freios", "FAILURE", 11, "2026-12-25T10:00:00Z"), check("Freios", "SUCCESS", 12, "2026-12-25T12:00:00Z")]
+        self.pedir()
+        self.rodadas(1, 6)
+        self.assertEqual(self.chamadas, [])
 
     def test_check_que_volta_a_rodar_zera_a_conta_da_falha(self):
         self.pr["statusCheckRollup"] = [check("Registro da PR", "FAILURE")]

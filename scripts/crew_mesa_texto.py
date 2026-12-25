@@ -15,7 +15,7 @@ def por_que(m):
                (snap["state"] == "gone", lambda: "o painel fechou"),
                (snap["not_pi"], lambda: "o agente do painel é %s, não Pi" % snap["agent"]),
                (snap["unstarted"], lambda: "o painel abriu mas o Pi nunca começou (0 turnos)"),
-               (snap["stalled"], lambda: "sem progresso há mais de %d min (a tela e os commits não mudaram)" % PARADO_HA))
+               (snap["stalled"] and snap["state"] != "idle", lambda: "sem progresso há mais de %d min (a tela e os commits não mudaram)" % PARADO_HA))
     return next((texto() for vale, texto in motivos if vale), "parou sem relatório e sem pedir decisão")
 
 
@@ -162,6 +162,11 @@ def resumir(linhas, limite=5):
     return out
 
 
+def linhas_dos_ganchos():
+    ganchos = crew.module("freios/ganchos")
+    return ["FREIOS DESLIGADOS: " + ganchos.AVISO, ""] if ganchos.desligados(crew.ROOT) else []
+
+
 def texto(a, frentes):
     everyone = crew.workers(True)
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
@@ -175,7 +180,7 @@ def texto(a, frentes):
         return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
     tudo = getattr(a, "tudo", False)
-    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""]
+    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""] + linhas_dos_ganchos()
     perguntas = crew.module("crew_conversa").questions_lines(abertas, tudo)
     out += perguntas if tudo else resumir(perguntas)
     out += linhas_das_decisoes(decisoes)

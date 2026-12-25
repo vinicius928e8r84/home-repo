@@ -2,6 +2,9 @@
   "name": "home-repo-freios",
   "private": true,
   "type": "module",
+  "scripts": {
+    "prepare": "node ganchos.mjs"
+  },
   "devDependencies": {
     "@typescript-eslint/parser": "8.73.0",
     "eslint": "9.39.5",

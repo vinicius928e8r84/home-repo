@@ -22,6 +22,7 @@ ACORDAM = {
     "PR pronta para revisão": {"pr_ready_review"},
     "Revisão automática": {"revisao_auto"},
     "PR pronta para merge": {"pr_ready_merge"},
+    "Rascunho que passou nas conferências": {"rascunhos_prontos"},
     "branch mesclada": {"merged"},
     "Tarefa esperando Folga": {"fila_espera"},
     "Retomada sem sucesso": {"retomada_esgotada"},
@@ -39,7 +40,6 @@ TIPOS_SEM_PR = {"review", "research", "prova", "prototype"}
 TEXTOS = {
     "gone": "o painel fechou",
     "spawn_failed": "não conseguiu abrir",
-    "stalled": "não progride: a tela e os commits não mudam há tempo demais",
     "never_started": "o painel abriu mas o Pi nunca começou (0 turnos)",
     "merged": "a branch entrou na base",
     "report_written": "escreveu o relatório e não tem PR",
@@ -54,12 +54,16 @@ RESUMO = {
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
 TEXTOS_COM_DADOS = {
+    "stalled": lambda e: "%s: %s" % (e["worker"], "não progride: a tela e os commits não mudam há tempo demais" if not e.get("sem_relatorio") else
+                                     "encerrou a vez há mais de %d min sem relatório, sem PR e sem pergunta aberta; %s" % (
+                                         e["minutes"], "sua última ordem: «%s»" % e["ordem"] if e.get("ordem") else "nenhuma ordem sua depois da abertura")),
     "revisao_auto": lambda e: "%s: %s" % (e["worker"], e["resultado"]),
     "fila_espera": lambda e: "%s: espera na Fila há %d min (%s)" % (e["worker"], e.get("minutos", 0), e.get("motivo")),
     "stopped": lambda e: "%s: parou, causa: %s" % (e["worker"], e.get("cause")),
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
+    "rascunhos_prontos": lambda e: "%s, %d: %s" % (e["repo"], e["quantos"], e["texto"]),
     "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM ou de decisão: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
     "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (

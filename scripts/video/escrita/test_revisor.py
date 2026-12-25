@@ -170,6 +170,21 @@ class Resposta(unittest.TestCase):
                 revisor.ler_resposta(resposta, self.TEXTO)
 
 
+class GanchoForaDoPost(unittest.TestCase):
+    def test_mutante_o_post_nao_recebe_a_pergunta_do_gancho_e_o_roteiro_recebe(self):
+        for tipo, vai in (("post", False), ("roteiro", True), ("pagina", True)):
+            with self.subTest(tipo):
+                pedido = revisor.instrucao("funcao", revisor.Material(tipo))
+                self.assertEqual("| `p-gancho` |" in pedido, vai)
+                self.assertIn("| `p-util` |", pedido)
+
+    def test_mutante_resposta_sobre_o_gancho_em_post_nao_conta(self):
+        dada = json.dumps({"respostas": [{"pergunta": "p-gancho", "resposta": "nao", "frase": "You bake it now.", "porque": "x", "melhor": ""}], "achados": []})
+        for tipo, contam in (("post", 0), ("roteiro", 1)):
+            with self.subTest(tipo), mock.patch.object(revisor, "chamar", return_value=dada):
+                self.assertEqual(len(revisor.revisar("funcao", "You bake it now.", "m", revisor.Material(tipo)).respostas), contam)
+
+
 class Comparacao(ComClaudeDeMentira):
     MODELOS = ("claude-opus-5-6", "claude-fable-5-2")
     DOIS = ("--modelo", MODELOS[0], "--modelo", MODELOS[1])

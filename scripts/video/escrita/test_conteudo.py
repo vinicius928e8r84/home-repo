@@ -21,7 +21,7 @@ DO_CONTEUDO = json.dumps({"respostas": [NO_PAO], "achados": [NO_MEL]})
 def modelo_de_mentira(_modelo, sistema, _texto):
     if "## Lado conteudo" in sistema:
         return DO_CONTEUDO
-    return json.dumps({"respostas": [{"pergunta": p, "resposta": "nao-se-aplica", "frase": "", "porque": "", "melhor": ""} for p in ("p-voz", "p-certeza", "p-promessa")], "achados": []})
+    return json.dumps({"respostas": [{"pergunta": p, "resposta": "nao-se-aplica", "frase": "", "porque": "", "melhor": ""} for p in ("p-voz", "p-certeza", "p-promessa", "p-pedido-normal")], "achados": []})
 
 
 class LadoConteudo(unittest.TestCase):

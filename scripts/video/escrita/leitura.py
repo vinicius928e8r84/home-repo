@@ -21,6 +21,7 @@ DO_BLOCO = frozenset("p div li ul ol h1 h2 h3 h4 h5 h6 section article header fo
 CORRIDO = frozenset({"p", "li", "dd", "td", "blockquote"})
 SECAO = re.compile(r"^(?:\*\*(?P<nome>[^*]+)\*\*\s*$|#{1,6}\s)")
 FALADAS = frozenset({"Fala", "Ponte"})
+PEDIDO = frozenset({"Pedido ao agente"})
 TITULO = re.compile(r"^#{1,6}\s+(.+?)\s*$")
 TRADUCAO = re.compile(r"^\s+\*[^*].*\*\s*$")
 SEM_TEXTO = frozenset({"title", "script", "style", "svg", "code", "pre", "template"})
@@ -152,15 +153,38 @@ def blocos_da_pagina(texto):
     return pagina.blocos
 
 
-def so_a_fala(texto):
-    linhas, falada = [], False
+def _so_as_secoes(texto, nomes):
+    linhas, dentro = [], False
     for linha in texto.split("\n"):
         nua = EXCECAO.sub("", linha)
         secao = SECAO.match(nua)
         if secao:
-            falada = secao["nome"] in FALADAS
-        linhas.append(linha if falada and not secao and not TRADUCAO.match(nua) else "")
-    return "\n".join(linhas) if any(linhas) else texto
+            dentro = secao["nome"] in nomes
+        linhas.append(linha if dentro and not secao and not TRADUCAO.match(nua) else "")
+    return "\n".join(linhas)
+
+
+def _sem_o_pedido(texto):
+    linhas, dentro, tem_pedido = [], False, False
+    for linha in texto.split("\n"):
+        secao = SECAO.match(EXCECAO.sub("", linha))
+        if secao:
+            dentro = secao["nome"] in PEDIDO
+            tem_pedido = tem_pedido or dentro
+        linhas.append("" if dentro or secao else linha)
+    return "\n".join(linhas) if tem_pedido else texto
+
+
+def so_a_fala(texto):
+    fala = _so_as_secoes(texto, FALADAS)
+    return fala if fala.strip("\n") else _sem_o_pedido(texto)
+
+
+def dos_pedidos(texto):
+    pedido = _so_as_secoes(texto, PEDIDO)
+    excecoes = excecoes_por_linha(_sem_cercas(pedido))
+    frases = [f for linha, bloco in blocos_do_markdown(pedido, True) for f in _frases_do_bloco(linha, bloco, excecoes)]
+    return _com_as_soltas(frases, excecoes)
 
 
 def _cena_da_linha(texto):
@@ -190,7 +214,10 @@ def _com_as_soltas(frases, excecoes):
 def do_texto(texto, formato="md", tipo="pagina"):
     excecoes = excecoes_por_linha(texto if formato == "html" else _sem_cercas(texto))
     cenas = _cena_da_linha(texto) if tipo == "roteiro" and formato == "md" else None
-    texto = so_a_fala(texto) if cenas else texto
+    if cenas:
+        do_pedido = excecoes_por_linha(_so_as_secoes(texto, PEDIDO))
+        excecoes = {n: lista for n, lista in excecoes.items() if n not in do_pedido}
+        texto = so_a_fala(texto)
     blocos = blocos_da_pagina(texto) if formato == "html" else blocos_do_markdown(texto, tipo != "post")
     frases = [f for linha, bloco in blocos for f in _frases_do_bloco(linha, bloco, excecoes)]
     return _com_as_soltas([f._replace(cena=cenas[int(f.onde.split()[1])]) for f in frases] if cenas else frases, excecoes)
@@ -222,6 +249,13 @@ def do_roteiro(dados):
             suas = tuple(_do_ponto(ponto.onde, d) for d in _declaradas(crus.get(ponto.onde, {})))
             frases += [Frase(ponto.onde, _limpo(texto), suas, cena.nome) for texto in ponto.frases]
     return frases
+
+
+def ler_pedidos(caminho, tipo):
+    if tipo != "roteiro" or not str(caminho).endswith((".md", ".txt")):
+        return []
+    with open(caminho, encoding="utf-8") as arquivo:
+        return dos_pedidos(arquivo.read())
 
 
 def ler(caminho, tipo):

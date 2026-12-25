@@ -67,7 +67,7 @@ Saíram em 25/12 das notas do dono em cinco versões de um roteiro e nos posts. 
 
 `dois-pontos` é de 25/12 e vale sobre as partes 1 e 2, aprovadas antes: a fala mais nova do dono vence, e lá o comando avisa 33 vezes.
 
-Em roteiro `.md` com seções, o comando lê só `**Fala**` e `**Ponte**`, sem a tradução em itálico.
+Em roteiro `.md` com seções, a fala é só `**Fala**` e `**Ponte**`, sem a tradução em itálico. O `**Pedido ao agente**` tem [regras próprias](#o-pedido-ao-agente).
 
 `bloco` conta a linha escrita no arquivo, não a linha quebrada na tela do celular.
 
@@ -80,8 +80,8 @@ Vieram em 25/12 de duas leituras: as notas do dono nas versões do roteiro e dos
 | Regra | Ruim | Bom | Vale em |
 |---|---|---|---|
 | `nota-atendida` | o trecho que ele criticou volta inteiro, sem olhar caixa nem ponto | só uma das frases dele continua | todos |
-| `expressao` | uma expressão que ele já trocou | outro jeito de dizer | todos |
-| `metafora` | "The dough sticks to the wall." depois da última cena da metáfora | "The dough sticks to the bowl." | roteiro, com `--spec` |
+| `expressao` | uma expressão que ele já trocou, também em outra forma ("locked the oven") | outro jeito de dizer | todos |
+| `metafora` | "The dough sticks to the wall." depois da última cena da metáfora; "plug" na lista também acha "plugged" | "The dough sticks to the bowl." | roteiro, com `--spec` |
 | `lado-da-tela` | "The first tray rose, and on the right they went flat." | "The first tray rose, and the second one went flat." | roteiro |
 | `ponto-final` | "I baked a loaf." | "I baked a loaf" | post |
 | `nunca-diria` | "This oven is a game-changer" | "This oven bakes twice the bread" | todos, só em inglês |
@@ -94,11 +94,22 @@ As quatro de voz são as mesmas listas do `voz`, que antes só liam o mapa de fa
 
 `nota-atendida`, `expressao` e a lista de frases dele são privadas: um `.json`, ou uma pasta deles, na chave `revisoes_da_copy` da pasta pessoal ou em `--revisoes`. Os campos: `pares` (`id`, `trecho`, `nota_do_dono`, `tema`, `data`, `depois`), `aprovados` (`texto`, `data`, `obs`) e `expressoes` (`expressao`). Sem eles o comando diz que rodou sem as notas.
 
-Quando o revisor acusa uma frase que o dono ditou ou aprovou, o aviso sai da conta e diz "fica". Vale sempre a fala mais nova: frase criticada depois de aprovada perde o "fica", e trecho aprovado depois da nota não avisa.
+Quando o revisor acusa uma frase que o dono ditou ou aprovou, o aviso sai da conta e diz "fica". Só vale para a frase inteira: um pedaço dela, picado em duas, volta a ser acusado. Vale sempre a fala mais nova: frase criticada depois de aprovada perde o "fica", e trecho aprovado depois da nota não avisa.
 
 Ligar frases com conectivo foi a nota que ele mais repetiu, e não virou check: o melhor código acertava 21% e o revisor achava 1 de 36. Fica com quem escreve.
 
-Quatro perguntas novas do revisor foram medidas em duas rodadas por texto, com a regra de decisão escrita antes, e ficaram fora: `p-prompt` achou o prompt ruim e acusou também o bom; `p-termo`, `p-comparacao` e `p-nicho` não acharam o alvo em nenhuma rodada.
+Quatro perguntas novas do revisor foram medidas em duas rodadas por texto, com a regra de decisão escrita antes, e ficaram fora: `p-prompt` achou o prompt ruim e acusou também o bom (o dono pediu a leitura do pedido no mesmo dia, e ela voltou num lado separado); `p-termo`, `p-comparacao` e `p-nicho` não acharam o alvo em nenhuma rodada.
+
+## O pedido ao agente
+
+O dono decidiu em 25/12: o check lê também o `**Pedido ao agente**` do roteiro, só como aviso. É o que ele digita no vídeo e quem assiste copia, então as regras da fala não valem nele, e as dele não valem na fala.
+
+| Regra | Ruim | Bom |
+|---|---|---|
+| `pedido-formal` | "Constraints: you MUST bake once." | "Make sure it only bakes once." |
+| `pedido-codigo` | "Fix `oven.bake()` in `oven-queue.js`." | "The oven bakes the same bread twice. Find out why and fix it." |
+
+O revisor lê os pedidos num quarto lado, `pedido`, com `p-pedido-normal` e `p-pedido-de-todos`. Roteiro sem pedido não chama esse lado. No `.json` do roteiro o pedido não é lido.
 
 ## A voz está atualizada hoje?
 
@@ -110,14 +121,17 @@ Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `
 
 ## O revisor
 
-É a segunda metade do `escrita`. Opções: `--spec`, `--persona`, `--falas`, `--revisoes` e `--modelo`. O padrão é o Gemini 4 Neon, em até quatro sessões novas que não se misturam:
+É a segunda metade do `escrita`. Opções: `--spec`, `--persona`, `--falas`, `--revisoes` e `--modelo`. O padrão é o Gemini 4 Neon, em sessões novas que não se misturam:
 
 | Lado | O que julga | O que recebe além do texto |
 |---|---|---|
 | `spec` | entregou o que ele pediu? | a spec, feita do [modelo](revisor/spec-modelo.md) e guardada na pasta privada do roteiro |
 | `copy` | parece ele falando, frente a frente, com uma pessoa? | os [padrões de copy](padroes-de-copy.md), a persona e falas reais dele |
 | `funcao` | cada frase tem um motivo para existir? | a [identidade](revisor/identidade.md), a persona e falas reais dele |
+| `pedido` | ele pede ao agente como pediria a uma pessoa inteligente? | a persona e falas reais dele; o texto são só os pedidos |
 | `conteudo` | só no roteiro `.md`: quem assiste consegue fazer o mesmo? | o roteiro inteiro, com tela, pedidos e gravação, sem a tradução; e a spec, se houver |
+
+Em post, `p-gancho` não vai ao revisor (25/12). Com os ganchos aprovados pelo dono como exemplo, ela ficou quieta nos 3 aprovados, mas só reclamou de 1 dos 3 que ele devolveu com gancho fraco. Quem julga o gancho de post é ele. Em roteiro e página ela continua.
 
 As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a frase que prova. O revisor não vê a conversa de quem escreveu. Sem `--spec`, o lado `spec` não roda e o comando avisa. A persona e as falas reais ficam na pasta pessoal, nas chaves `persona_da_copy` e `falas_da_copy`, ou em `--persona` e `--falas`. Sem uma das duas não há resultado de voz: o revisor não roda, o comando diz o que falta e sai com 2, com os avisos do código já mostrados. Arquivo apontado que não existe ou não abre também sai com 2.
 

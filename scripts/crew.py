@@ -43,7 +43,7 @@ import sys
 import time
 
 AMBIENTE = ("STATE_DIR", "STATE_FILE", "AGENT_NAME", "HOME", "REPOS", "CHIEF_AQUI", "CHIEF_EM", "CHIEF_CREW", "CHIEF_DIR", "HERDR_SESSION", "HERDR_BIN",
-            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB", "CHIEF_CWD")
+            "SSH", "LAVISH_HOSTS", "FROTA", "AVISO_MS", "REMOTE_SESSION", "REMOTE_HOME", "REMOTE_DIR", "REMOTE_GIT_TIMEOUT", "PESADO_MAX", "PESADO_MEM_GIB", "CHIEF_CWD", "DECISOES_TETO", "LAVISH_STATE")
 
 
 def ler_o_time(ambiente):
@@ -468,8 +468,7 @@ def abrir_worker(a):
     if not module("crew_empurrar").destino():
         herdr("herdr", "pane", "get", my_pane("herdr"))
     run("fetch", ["git", "-C", path, "fetch", "--quiet", "origin"])
-    run("worktree", ["git", "-C", path, "worktree", "add", "-b", branch, worktree, base])
-    meta["base_sha"] = run("worktree", ["git", "-C", worktree, "rev-parse", "HEAD"]).strip()
+    meta["base_sha"] = module("crew_worktree").criar(path, branch, worktree, base)
     os.makedirs(folder, exist_ok=True)
     with open(meta["brief"], "w", encoding="utf-8") as f:
         f.write(BRIEF.format(home=posix(ROOT), context_block=context_block, **meta))
@@ -529,8 +528,8 @@ def snapshot(meta, fetch, stall_minutes=0, unstarted_minutes=UNSTARTED_MINUTES):
     if head and head != meta.get("base_sha") and has_own_commit(meta):
         merged = subprocess.run(git_argv(meta) + ["merge-base", "--is-ancestor", head, meta["base"]], capture_output=True)
         snap["merged"] = merged.returncode == 0
-    if state == "working" and stall_minutes and seen.get("at"):
-        snap.update(module("crew_alarmes").avaliar(meta, seen, stall_minutes))
+    if state in ("working", "idle") and stall_minutes and seen.get("at"):
+        snap.update(module("crew_alarmes").avaliar(meta, seen, stall_minutes, snap))
     return snap
 
 
@@ -895,7 +894,7 @@ def watch_loop(a, beat, calar):
             if snap["merged"] and not old["merged"]:
                 new.append(emit("merged", name, branch=meta["branch"]))
             if snap["stalled"] and not old["stalled"]:
-                new.append(emit("stalled", name, minutes=a.stall))
+                new.append(emit("stalled", name, **module("crew_alarmes").dados_do_aviso(name, snap, a.stall)))
             if snap["not_pi"] and not old["not_pi"]:
                 new.append(emit("not_pi", name, agent=snap["agent"]))
             if snap["cause"] and snap["cause"] != old["cause"]:
@@ -951,6 +950,7 @@ def main():
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
+    module("crew_rascunhos").registrar(sub)
     module("crew_pesado").registrar(sub)
     module("crew_avise").registrar(sub)
     module("crew_mesclar").registrar(sub)
@@ -967,11 +967,20 @@ def main():
     s.add_argument("--login-mudou", metavar="MOTIVO", help="with --para dono: the login the Time already has changed (expired, revoked, replaced), so the ask is not blocked by the \"já existe\" brake; the reason is recorded in the decision")
     s.add_argument("--worker", help="default: this pane's worker")
     s.add_argument("--repo", help="for a decision the chief itself needs, with no worker: the repo (or `geral`) it is about")
+    module("crew_decisoes").argumentos(s)
     s.set_defaults(fn=lambda a: module("crew_conversa").ask(a))
     s = sub.add_parser("answer", help="record the owner's answer to a decision and deliver it to the worker")
     s.add_argument("id")
     s.add_argument("answer")
     s.set_defaults(fn=cmd_answer)
+    s = sub.add_parser("decisoes", help="what the owner's decision page shows now, what waits for tomorrow and what left the list, with the reason")
+    s.add_argument("id", nargs="?", help="one decision, whole")
+    s.add_argument("--servir", action="store_true", help="serve the page on 127.0.0.1 and deliver each answer to its agent and to the chief")
+    s.add_argument("--porta", type=int, default=4390)
+    s.add_argument("--origem", action="append", help="the address the page opens at (https://machine:port); any other is refused")
+    s.add_argument("--conversa", metavar="PY", help="the module that serves the chat with the chief and checks that a send comes from the owner")
+    module("crew_decisoes").argumentos_do_comando(s)
+    s.set_defaults(fn=lambda a: module("crew_decisoes").comando(a))
     s = sub.add_parser("dono", help="the list of what only the owner can do, shown first on `mesa`: `dono add \"text\"` adds an item, `dono done <id>` marks it done")
     s.add_argument("acao", choices=("add", "done"))
     s.add_argument("valor", help="the text of the item (add) or its id (done)")
