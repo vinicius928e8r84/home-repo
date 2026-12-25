@@ -1,6 +1,6 @@
 const VERSAO = 'casca';
 const ESPERA = 2500;
-const CASCA = ['./', 'base.css', 'app.css', 'nucleo.mjs', 'envio.mjs', 'folhas.mjs', 'mesa.mjs', 'app.mjs', 'bricolage.woff2', 'franklin.woff2', 'icone.png', 'manifest.webmanifest'];
+const CASCA = ['./', 'base.css', 'app.css', 'pc.css', 'nucleo.mjs', 'envio.mjs', 'folhas.mjs', 'mesa.mjs', 'pc.mjs', 'app.mjs', 'bricolage.woff2', 'franklin.woff2', 'icone.png', 'manifest.webmanifest'];
 const IMAGENS = 'imagens';
 const MAXIMO_DE_IMAGENS = 60;
 const { caches, clients, registration } = globalThis;
@@ -20,7 +20,7 @@ async function imagem(pedido) {
   const cache = await caches.open(IMAGENS);
   const guardada = await cache.match(pedido);
   if (guardada) return guardada;
-  const resposta = await fetch(pedido);
+  const resposta = await fetch(pedido).catch(() => new Response(null, { status: 504 }));
   if (resposta.ok) {
     await cache.put(pedido, resposta.clone());
     const chaves = await cache.keys();

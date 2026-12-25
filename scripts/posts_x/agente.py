@@ -12,7 +12,7 @@ VISTO = "pc-visto.json"
 LIGADO_HA = timedelta(minutes=3)
 PRAZO = timedelta(minutes=10)
 VALIDADE_DO_CLIQUE = timedelta(seconds=30)
-SEM_INSTALAR = "o agente do PC ainda não existe"
+SEM_INSTALAR = "ainda não ligado"
 
 
 def visto(pasta):

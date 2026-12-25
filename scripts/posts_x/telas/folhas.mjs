@@ -90,16 +90,16 @@ export function recado(p) {
 
 const PRECO = {
   api: p => `${dinheiro(p.custo_usd)} por este post`,
-  site: () => 'Só paga a conferência',
+  site: () => 'Pelo site do X, na VPS. Só a conferência custa',
   pc: () => '',
   mao: () => 'Você toca em Postar no X. Só a conferência custa',
 };
 export function folhaCaminhos(id) {
   const p = post(id);
   const preso = c => (c.id === 'mao' && situacao(p) === 'marcado' ? 'tire da agenda primeiro' : c.motivo);
-  const linha = c => `<button data-a="escolherCaminho" data-id="${limpo(id)}" data-caminho="${c.id}" aria-pressed="${p.caminho === c.id}" ${c.pronto && !preso(c) ? '' : 'disabled'}>${limpo(c.nome)}<small>${limpo(preso(c) ? `Desligado: ${preso(c)}` : [PRECO[c.id]?.(p), c.aviso].filter(Boolean).join('. '))}</small></button>`;
+  const linha = c => `<button data-a="escolherCaminho" data-id="${limpo(id)}" data-caminho="${c.id}" aria-pressed="${p.caminho === c.id}" ${c.pronto && !preso(c) ? '' : 'disabled'}>${limpo(c.nome)}<small>${limpo(preso(c) ? `${preso(c)[0].toUpperCase()}${preso(c).slice(1)}` : [PRECO[c.id]?.(p), c.aviso].filter(Boolean).join('. '))}</small></button>`;
   return `${topo('Como ele vai para o X?')}<div class="miolo"><p class="explica">É quem leva o post até o X. Ligado hoje: <b>${limpo(ligadosHoje())}</b>. Escolher não posta nada.</p><label class="lembrar"><input type="checkbox" id="sempre" ${F.sempre ? 'checked' : ''}>Usar também nos próximos</label>
-    <div class="caminhos">${S.dados.caminhos.filter(c => ['api', 'mao'].includes(c.id)).map(linha).join('')}</div></div>`;
+    <div class="caminhos">${S.dados.caminhos.map(linha).join('')}</div></div>`;
 }
 
 export function folhaQuando(id) {
@@ -116,7 +116,7 @@ export function folhaQuando(id) {
   const livre = !ocupada(p, e.dia, e.hora);
   return `${topo('Que dia ele sai?')}<div class="miolo"><div class="dias">${dias}</div>
     <div class="horas">${horas}<label>Outra<input type="time" id="outra-hora" value="${e.hora}"></label></div>
-    <p class="nota">${vizinho ? `Nesse dia já tem ${quando(vizinho)}: ${limpo(titulo(vizinho))}` : ''}</p></div>
+    <p class="nota">${vizinho ? `Nesse dia já tem ${quando(vizinho)}: ${limpo(titulo(vizinho))}` : ''}</p>${doToque('nota')}</div>
     <div class="acoes">${livre ? botaoMarcar(p, e, situacao(p) === 'marcado' ? 'Mudar para' : 'Marcar para') : '<p class="nota">Esse horário já passou ou está a menos de 30 minutos de outro post.</p>'}</div>`;
 }
 export function acharHora(p, dia, hora) {
@@ -187,7 +187,8 @@ export function folhaHistoria() {
   return `${topo('Já saiu')}<div class="miolo">${nada}<ul class="historia">${saidos.map(linha).join('')}${S.dados.recusados.map(recusado).join('')}</ul></div>`;
 }
 
-export const contagem = (p, s) => `<div class="contagem"><p>Vai ao ar no X, ${limpo(caminhoDe(p).nome)}, em</p><strong id="segundos">${s}</strong><p class="qual">${limpo(titulo(p))}</p><button class="parar" data-a="fechar">Não postar</button></div>`;
+const doToque = classe => (S.dados.automatico.aviso_do_toque ? `<p class="${classe}">${limpo(S.dados.automatico.aviso_do_toque)}</p>` : '');
+export const contagem = (p, s) => `<div class="contagem"><p>Vai ao ar no X, ${limpo(caminhoDe(p).nome)}, em</p><strong id="segundos">${s}</strong><p class="qual">${limpo(titulo(p))}</p>${doToque('qual')}<button class="parar" data-a="fechar">Não postar</button></div>`;
 export const enviando = p => `<div class="contagem"><p>Postando…</p><p class="qual">${limpo(titulo(p))}</p></div>`;
 export const noAr = (p, enderecos) => `<div class="contagem"><strong>${icone('feito')}</strong><p>No ar</p><p class="qual">${limpo(titulo(p))}</p><p>Falta conferir no X</p>${enderecos.map(l => `<a class="leve" href="${limpo(l)}" target="_blank" rel="noopener">Ver no X</a>`).join('')}<button class="parar" data-a="fechar">Pronto</button></div>`;
 export const pintarConta = html => escrever(html, 'conta');

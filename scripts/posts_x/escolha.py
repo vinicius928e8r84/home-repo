@@ -5,12 +5,22 @@ CAMINHOS = ("api", "site", "pc", "mao")
 SEM_AGENTE = agente.SEM_INSTALAR
 NOMES = {
     "api": "API",
-    "site": "Robô no site, pela VPS",
-    "pc": "Agente no navegador do seu PC",
-    "mao": "Postar pelo X, à mão",
+    "site": "Robô",
+    "pc": "Agente",
+    "mao": "À mão",
 }
+PROVADO = "PROVADO-site"
+PROVAS = {"texto", "imagem", "thread"}
+SEM_PROVA = "ainda não ligado"
 SEM_CONTA = "falta você entrar no X em Conectar"
 SEM_SESSAO = "falta entrar na conta dentro do robô"
+
+
+def _provado(pasta):
+    try:
+        return set((pasta / PROVADO).read_text(encoding="utf-8").split()) >= PROVAS
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def _motivo(pasta, caminho):
@@ -22,9 +32,16 @@ def _motivo(pasta, caminho):
         return f"parado: {toque._parado(pasta, caminho)}"
     if caminho == "pc":
         return "" if toque.pronto("api") else SEM_CONTA
+    if caminho == "site" and not _provado(pasta):
+        return SEM_PROVA
     if toque.pronto(caminho):
         return ""
     return SEM_CONTA if caminho == "api" or not toque.pronto("api") else SEM_SESSAO
+
+
+def barrar(pasta, pedido):
+    if pedido.get("caminho") in CAMINHOS and _motivo(pasta, pedido["caminho"]):
+        raise revisar.Recusa(f"esse caminho não está pronto: {_motivo(pasta, pedido['caminho'])}")
 
 
 def lista(pasta):

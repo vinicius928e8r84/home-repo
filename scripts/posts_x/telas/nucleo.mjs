@@ -13,7 +13,7 @@ const ICONES = {
 };
 
 export const $ = (s, r = document) => r.querySelector(s);
-export const S = { dados: null, foco: null, semRede: false, trocou: null, ultimo: null };
+export const S = { dados: null, foco: null, semRede: false, trocou: null, ultimo: null, so: null };
 export const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 export const limpo = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -63,8 +63,9 @@ export const situacao = p => SITUACOES.find(([, vale]) => vale(p))?.[0] ?? 'deci
 export const posts = () => S.dados?.posts ?? [];
 export const post = id => posts().find(p => p.id === id);
 export const parado = () => Boolean(S.dados?.automatico.parado);
-export const decidir = () => posts().filter(p => situacao(p) === 'decidir').sort((a, b) => Boolean(a.aviso_texto) - Boolean(b.aviso_texto));
-export const ligadosHoje = () => S.dados.caminhos.filter(c => c.pronto && c.id === 'api').map(c => c.nome).join(' e ') || 'nenhum';
+const noLink = p => !S.so || S.so.includes(p.id);
+export const decidir = () => posts().filter(p => situacao(p) === 'decidir' && noLink(p)).sort((a, b) => Boolean(a.aviso_texto) - Boolean(b.aviso_texto));
+export const ligadosHoje = () => S.dados.caminhos.filter(c => c.pronto && c.id !== 'mao').map(c => c.nome).join(' e ') || 'nenhum';
 export const oQueMudou = p => p.mudou.split(/\s*Em português:/)[0];
 export const titulo = p => p.partes[0].texto.split('\n')[0];
 export const caminhoDe = p => S.dados.caminhos.find(c => c.id === p.caminho);
