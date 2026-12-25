@@ -34,7 +34,7 @@ def plantar(caso):
 
 
 def _mesma(frase, erro):
-    return frase in erro or erro in frase
+    return erro in frase or (frase in erro and 2 * len(frase.split()) >= len(erro.split()))
 
 
 def corrigir(plantas, revisao):

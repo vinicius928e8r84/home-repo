@@ -8,7 +8,7 @@ O "code standards" do texto do dono: roteiro, post e página, em inglês ou port
 
 | Regra | Vale em | Em uma linha | Onde mora | Quem confere |
 |---|---|---|---|---|
-| `escrita-4us` | todos | Urgente, útil, única e ultraespecífica: o fato, o número ou o nome no lugar de "muito bom" | [`escrita.md`](escrita.md) | só leitura; `escrita --quatro-us` quando ligado |
+| `escrita-4us` | todos | Urgente, útil, única e ultraespecífica: o fato, o número ou o nome no lugar de "muito bom" | [`escrita.md`](escrita.md) | só leitura: o revisor responde uma pergunta para cada U |
 | `escrita-frase-ativa` | todos | Quem faz vem primeiro. Passiva passa quando não se sabe quem fez | [`escrita.md`](escrita.md) | `escrita` |
 | `escrita-frase-simples` | todos | Sem oração dentro de oração. "Porque" é permitido | [`escrita.md`](escrita.md) | `escrita` |
 | `escrita-frase-curta` | post, página | Uma ideia por frase. Roteiro não tem teto de palavras | [`escrita.md`](escrita.md) | `escrita` |

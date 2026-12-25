@@ -135,7 +135,7 @@ class VozDeHoje(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = Path(pasta, "post.txt")
             arquivo.write_text("I baked a loaf", encoding="utf-8")
-            argv = ["escrita", str(arquivo), "--tipo", "post"]
+            argv = ["escrita", str(arquivo), "--tipo", "post", "--so-codigo"]
             codigo, texto = self.rodar(argv, return_value=(False, "Voz desatualizada: teste."))
             self.assertEqual((codigo, texto.splitlines()[-1]), (0, "Voz desatualizada: teste."))
             codigo, texto = self.rodar(argv, side_effect=ValueError)

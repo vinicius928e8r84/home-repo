@@ -259,7 +259,8 @@ def relatorio(resultado):
 
 
 def da_escrita(dados):
-    return conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados), regras=tabela.do_tipo("roteiro")))
+    sem_titulo = [f"cena {cena.numero}: sem título; só avisa, não barra" for cena in roteiro_cenas.das_cenas(dados) if not cena.nome]
+    return conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados), regras=tabela.do_tipo("roteiro"))) + sem_titulo
 
 
 def main(argv=None):

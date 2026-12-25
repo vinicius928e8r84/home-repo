@@ -1,8 +1,10 @@
 # Check de escrita
 
-`python -m scripts.video escrita <arquivo> --tipo roteiro|post|pagina [--idioma en|pt]`
+`python -m scripts.video escrita <arquivo> --tipo roteiro|post|pagina [--spec ARQUIVO] [--idioma en|pt] [--so-codigo]`
 
-Lê Markdown, texto, HTML e o `.json` do roteiro, do mapa de fala e do kit. Cada aviso traz a frase, a regra, o porquê e uma versão melhor. Só avisa: sai com 0 mesmo com avisos, e com 2 quando não consegue ler. O `voz` mostra os mesmos avisos no roteiro, e o `publicar checar`, no título e na descrição.
+É um comando só: primeiro sai o que o código pega, depois o que o [revisor Neon](#o-revisor) acha. `--so-codigo` pula o Neon.
+
+Lê Markdown, texto, HTML e o `.json` do roteiro, do mapa de fala e do kit. Cada aviso traz a frase, a regra, o porquê e uma versão melhor. Só avisa: sai com 0 mesmo com avisos, e com 2 quando não consegue ler um arquivo ou quando uma parte da revisão não terminou. O `voz` mostra os mesmos avisos no roteiro, e o `publicar checar`, no título e na descrição.
 
 ## As regras
 
@@ -10,7 +12,6 @@ A tabela é `scripts/video/escrita/tabela.py`. Regra nova do dono é uma linha a
 
 | Regra | O que mede | Hoje |
 |---|---|---|
-| `4us` (1) | Urgente, útil, única e ultraespecífica: juízo de IA | desligada; `--quatro-us COMANDO` liga |
 | `ativa` (2) | Passiva que diz quem fez ("was written by the agent"). Sem quem fez, passa | avisa |
 | `simples` (3) | 3 ou mais orações encaixadas. "Porque" e lista de orações iguais não contam | avisa |
 | `curta` (4) | Mais de 25 palavras ([GOV.UK](https://insidegovuk.blog.gov.uk/2014/08/04/sentence-length-why-25-words-is-our-limit/)) | avisa em post e página; em roteiro, não |
@@ -29,7 +30,7 @@ O dono mandou as 10 inteiras em 25/12. Cinco já estavam na tabela de cima. As o
 
 | Diretriz | Quem confere | Ruim | Bom |
 |---|---|---|---|
-| 1. Os 4 U's | `4us`, desligada; quem lê | | |
+| 1. Os 4 U's | o revisor, uma pergunta para cada: `p-urgente`, `p-util`, `p-so-ele`, `p-especifica` | "Um cartão bom dá trabalho." | "Um cartão bom dá trabalho: são oito abas abertas." |
 | 2. Frase ativa | `ativa` | | |
 | 3. Frase simples | `simples`, `leitura` | | |
 | 4. Frase curta | `curta`, em post e página | | |
@@ -71,7 +72,7 @@ Em roteiro `.md` com seções, o comando lê só `**Fala**` e `**Ponte**`, sem a
 
 `bloco` conta a linha escrita no arquivo, não a linha quebrada na tela do celular.
 
-Sete ficam só com quem lê, porque o código não separa o certo do errado: `escrita-gancho`, `escrita-ligada`, `escrita-ponte`, `escrita-jargao`, `escrita-metafora`, `escrita-clara` e `escrita-convite-com-motivo`. O `revisar-copy` as recebe em [`padroes-de-copy.md`](padroes-de-copy.md) e só roda quando alguém chama.
+Sete ficam só com quem lê, porque o código não separa o certo do errado: `escrita-gancho`, `escrita-ligada`, `escrita-ponte`, `escrita-jargao`, `escrita-metafora`, `escrita-clara` e `escrita-convite-com-motivo`. O revisor as recebe em [`padroes-de-copy.md`](padroes-de-copy.md).
 
 ## A voz está atualizada hoje?
 
@@ -79,17 +80,11 @@ Sete ficam só com quem lê, porque o código não separa o certo do errado: `es
 
 ## Exceção
 
-Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `.json`, no ponto: `"escrita_ok": ["curta: ele fala assim"]`. Sem motivo ou com regra que não existe, a exceção não vale e vira aviso.
-
-## Os 4 U's
-
-`--quatro-us COMANDO` manda o pedido na entrada padrão do comando e espera JSON. `--fonte ARQUIVO` dá os fatos que a troca pode usar. O código recusa a resposta quando a prova não está no texto, e recusa a troca com número, urgência ou promessa que não está no texto nem na fonte: no lugar, sai o que perguntar ao dono. No CI a opção é recusada.
+Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `.json`, no ponto: `"escrita_ok": ["curta: ele fala assim"]`. Sem motivo ou com regra que não existe, a exceção não vale e vira aviso. Escrita na linha de cima ou de baixo, também. Ela vale para o código; o revisor não a lê.
 
 ## O revisor
 
-`python -m scripts.video revisar-copy <arquivo> --tipo roteiro|post|pagina [--spec ARQUIVO] [--modelo M] [--persona ARQUIVO]`
-
-O padrão é o Gemini 4 Neon, em três sessões novas que não se misturam:
+É a segunda metade do `escrita`. Opções: `--spec`, `--persona`, `--falas` e `--modelo`. O padrão é o Gemini 4 Neon, em três sessões novas que não se misturam:
 
 | Lado | O que julga | O que recebe além do texto |
 |---|---|---|
@@ -97,9 +92,9 @@ O padrão é o Gemini 4 Neon, em três sessões novas que não se misturam:
 | `copy` | parece ele falando, frente a frente, com uma pessoa? | os [padrões de copy](padroes-de-copy.md), a persona e falas reais dele |
 | `funcao` | cada frase tem um motivo para existir? | a [identidade](revisor/identidade.md), a persona e falas reais dele |
 
-As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a frase que prova. O revisor não vê a conversa de quem escreveu. `--lado` roda um só; sem `--spec`, o lado `spec` não roda e o comando avisa. As falas reais ficam na pasta pessoal, na chave `falas_da_copy`, ou em `--falas`.
+As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a frase que prova. O revisor não vê a conversa de quem escreveu. Sem `--spec`, o lado `spec` não roda e o comando avisa. As falas reais ficam na pasta pessoal, na chave `falas_da_copy`, ou em `--falas`. Arquivo apontado que não existe ou não abre sai com 2.
 
-Cada achado sai com a linha e a regra. O código recusa o que cita frase ou regra que não existe, o "sim" sem prova e a pergunta pulada. Só avisa: sai com 0 mesmo com achados, e com 2 quando o modelo não roda ou está sem cota. Não troca de modelo sozinho. No CI não roda.
+Cada achado sai com a linha e a regra. O código recusa o que cita frase ou regra que não existe, o "sim" sem prova e a pergunta pulada. Só avisa: sai com 0 mesmo com achados, e com 2 quando o modelo não roda ou está sem cota. Não troca de modelo sozinho. No CI ele não roda, e o comando diz isso.
 
 Com `--modelo claude-...`, roda pelo `claude` na assinatura ligada, sem ferramenta e sem a chave de API paga.
 
@@ -150,4 +145,4 @@ O defeito contrário também existe: o dono reclamou duas vezes de frase picada,
 | Frase simples | Continua avisando: 1 em 8 é falso |
 | Frase curta | Continua avisando em post e página: 1 em 4 é falso. No roteiro, mantém o voto de 17/12, sem teto |
 | Índice de leitura | Continua avisando: falta texto que passe do teto para medir |
-| 4 U's | Entra na revisão de post e página antes de publicar. Cada texto é uma chamada de IA, e ligar é decisão do dono |
+| Revisor Neon na fábrica | Rodar o `escrita` inteiro antes de publicar. Cada texto são 2 ou 3 chamadas ao Neon, pela assinatura |

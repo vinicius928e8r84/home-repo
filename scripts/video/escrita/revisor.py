@@ -1,4 +1,3 @@
-import argparse
 import json
 import os
 import re
@@ -10,8 +9,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from scripts import pessoal
-from scripts.freios import saida_utf8
-from scripts.video.escrita import conferencia, leitura, neon, quatro_us
+from scripts.video.escrita import neon
+from scripts.video.escrita.invencoes import invencoes
 
 PADROES = Path(__file__).resolve().parents[3] / "docs" / "video" / "padroes-de-copy.md"
 PERGUNTAS = PADROES.parent / "revisor" / "perguntas.md"
@@ -26,7 +25,6 @@ RESPOSTAS = ("sim", "nao", "nao-se-aplica")
 PRAZO_S = 300
 DA_API_PAGA = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 DO_LADO = {"spec": (), "copy": (PADROES,), "funcao": (IDENTIDADE,)}
-AJUDA = "o Neon revisa roteiro, post ou página em três sessões limpas: a spec, a voz com os padrões de copy, e a função de cada frase"
 SEM_PERSONA = "persona: rodou sem persona"
 SEM_FALAS = "falas: rodou sem as falas reais dele"
 
@@ -82,9 +80,14 @@ def ler_privado(chave, apontado, nome, sem):
     if not relativo:
         return "", f"{sem} (a chave {chave} não está configurada)"
     caminho = Path(relativo).expanduser() if apontado else pessoal.pasta() / Path(relativo).expanduser()
+    if apontado and not caminho.is_file():
+        raise ErroDoRevisor(f"{nome}: o arquivo {apontado} não existe")
     if not caminho.is_file():
         return "", f"{sem} (o caminho configurado não existe)"
-    return caminho.read_text(encoding="utf-8"), f"{nome}: lida do caminho configurado"
+    try:
+        return caminho.read_text(encoding="utf-8"), f"{nome}: lida do caminho configurado"
+    except (OSError, UnicodeDecodeError) as erro:
+        raise ErroDoRevisor(f"{nome}: não deu para ler {caminho.name} ({type(erro).__name__})") from erro
 
 
 def ler_persona(apontada=None):
@@ -138,6 +141,11 @@ def _junto(texto):
     return " ".join(str(texto or "").split())
 
 
+def _do_texto(frase, limpo):
+    achada = re.search(re.escape(frase), limpo, re.IGNORECASE) if frase else None
+    return achada.group() if achada else ""
+
+
 def _itens(dados, chave, campos):
     itens = dados.get(chave) if isinstance(dados, dict) else None
     if not isinstance(itens, list) or not all(isinstance(i, dict) and set(i) == campos for i in itens):
@@ -146,7 +154,7 @@ def _itens(dados, chave, campos):
 
 
 def _segura(melhor, limpo):
-    inventou = quatro_us.invencoes(melhor, limpo)
+    inventou = invencoes(melhor, limpo)
     return f"sem troca segura: a do revisor inventou {', '.join(inventou)}" if inventou else melhor
 
 
@@ -156,10 +164,10 @@ def _respostas(itens, limpo, conhecidas):
         r = Resposta(*(_junto(item[campo]) for campo in Resposta._fields))
         if r.pergunta not in conhecidas or r.resposta not in RESPOSTAS:
             recusados.append("respondeu uma pergunta que não existe, ou não disse sim nem não")
-        elif r.resposta != "nao-se-aplica" and (not r.frase or r.frase not in limpo):
+        elif r.resposta != "nao-se-aplica" and not _do_texto(r.frase, limpo):
             recusados.append(f"{r.pergunta}: “{r.resposta}” sem uma frase do texto que prove")
         else:
-            boas[r.pergunta] = r._replace(melhor=_segura(r.melhor, limpo))
+            boas[r.pergunta] = r._replace(frase=_do_texto(r.frase, limpo), melhor=_segura(r.melhor, limpo))
     faltou = sorted(conhecidas - set(boas) - {r.split(":")[0] for r in recusados})
     return tuple(boas.values()), recusados + [f"{p}: ficou sem resposta" for p in faltou]
 
@@ -168,12 +176,12 @@ def _achados(itens, limpo, conhecidas):
     achados, recusados = [], []
     for item in itens:
         achado = Achado(*(_junto(item[campo]) for campo in Achado._fields))
-        if not achado.frase or achado.frase not in limpo:
+        if not _do_texto(achado.frase, limpo):
             recusados.append("citou uma frase que não está no texto")
         elif achado.regra not in conhecidas:
             recusados.append("citou uma regra que não existe")
         else:
-            achados.append(achado._replace(melhor=_segura(achado.melhor, limpo)))
+            achados.append(achado._replace(frase=_do_texto(achado.frase, limpo), melhor=_segura(achado.melhor, limpo)))
     return achados, recusados
 
 
@@ -214,41 +222,17 @@ def linhas(lado, revisao, modelo, frases=()):
     return saida + [f"  recusado: {motivo}" for motivo in (*revisao.recusados, *revisao.sem_prova)]
 
 
-def _argumentos(argv):
-    parser = argparse.ArgumentParser(prog="python -m scripts.video revisar-copy", description=AJUDA)
-    parser.add_argument("arquivo")
-    parser.add_argument("--tipo", required=True, choices=conferencia.TIPOS)
-    parser.add_argument("--modelo", default=neon.MODELO, help="quem revisa, sempre em sessão nova (padrão: %(default)s)")
-    parser.add_argument("--spec", help="o que o texto promete, precisa ter e não pode; modelo em docs/video/revisor/spec-modelo.md")
-    parser.add_argument("--lado", choices=LADOS, help="só um dos lados (padrão: os três; sem --spec, copy e funcao)")
-    parser.add_argument("--persona", help=f"arquivo da persona; padrão: a chave {CHAVE_DA_PERSONA} da pasta pessoal")
-    parser.add_argument("--falas", help=f"arquivo com falas reais dele; padrão: a chave {CHAVE_DAS_FALAS} da pasta pessoal")
-    args = parser.parse_args(argv)
-    if args.lado == "spec" and not args.spec:
-        parser.error("o lado spec precisa de --spec")
-    return args
-
-
-def main(argv):
-    saida_utf8.configurar()
-    args = _argumentos(argv)
-    (persona, da_persona), (falas, das_falas) = ler_persona(args.persona), ler_falas(args.falas)
-    sys.stdout.write(f"{da_persona}\n{das_falas}\n")
-    lados = (args.lado,) if args.lado else LADOS if args.spec else LADOS[1:]
-    if "spec" not in lados:
-        sys.stdout.write("lado spec: não rodou, falta --spec\n" if not args.spec else "lado spec: não pedido\n")
-    codigo = 0
-    try:
-        frases = leitura.ler(args.arquivo, args.tipo)
-        material = Material(args.tipo, persona, falas, Path(args.spec).read_text(encoding="utf-8") if args.spec else "")
-    except (OSError, ValueError) as erro:
-        sys.stderr.write(f"revisar-copy: {args.arquivo}: {erro}\n")
-        return 2
-    for lado in lados:
+def rodar(frases, tipo, modelo, spec=None, persona=None, falas=None):
+    (da_persona, linha_da_persona), (das_falas, linha_das_falas) = ler_persona(persona), ler_falas(falas)
+    material = Material(tipo, da_persona, das_falas, ler_privado("", spec, "spec", "")[0] if spec else "")
+    sys.stdout.write(f"{linha_da_persona}\n{linha_das_falas}\n" + ("" if spec else "lado spec: não rodou, falta --spec\n"))
+    inteiro = True
+    for lado in LADOS if spec else LADOS[1:]:
+        sys.stdout.flush()
         try:
-            revisao = revisar(lado, "\n".join(f.texto for f in frases), args.modelo, material)
-            sys.stdout.write("\n".join(linhas(lado, revisao, args.modelo, frases)) + "\n")
+            revisao = revisar(lado, "\n".join(f.texto for f in frases), modelo, material)
+            sys.stdout.write("\n".join(linhas(lado, revisao, modelo, frases)) + "\n")
         except ErroDoRevisor as erro:
-            sys.stderr.write(f"revisar-copy: lado {lado}: {erro}\n")
-            codigo = 2
-    return codigo
+            sys.stderr.write(f"escrita: lado {lado}: {erro}\n")
+            inteiro = False
+    return inteiro

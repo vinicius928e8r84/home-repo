@@ -9,7 +9,7 @@ class Regra(NamedTuple):
     numero: int
     nome: str
     porque: str
-    acusar: Callable | None = None
+    acusar: Callable
     do_texto: bool = False
     desligada: str = ""
     desligada_no: tuple = ()
@@ -73,7 +73,6 @@ def explicada_de_novo(frases, idioma):
 
 
 REGRAS = (
-    Regra("4us", 1, "4 U's: urgente, útil, única, ultraespecífica", "o leitor decide em segundos se fica; a frase precisa dizer por que agora, o que ele ganha, o que só você tem e o detalhe exato"),
     Regra("ativa", 2, "frase ativa", "quem faz vem primeiro, e o leitor vê a ação na hora", frase_ativa),
     Regra("simples", 3, "frase simples", "cada oração dentro de outra obriga o leitor a guardar a primeira na cabeça", frase_simples),
     Regra("curta", 4, "frase curta", f"acima de {limites.ESCRITA_PALAVRAS_POR_FRASE} palavras o leitor começa a se perder (GOV.UK)", frase_curta, desligada_no=("roteiro",)),

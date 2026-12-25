@@ -25,7 +25,7 @@ class Resultado(NamedTuple):
 
 
 def _ligadas(regras, todas):
-    return [r for r in regras if r.acusar and (todas or not r.desligada)]
+    return [r for r in regras if todas or not r.desligada]
 
 
 def _da_frase(frase, idioma, regras):
@@ -45,7 +45,9 @@ def _do_texto(frases, idioma, regras):
 
 def _excecao_errada(frase, conhecidas):
     for excecao in frase.excecoes:
-        if excecao.regra not in conhecidas:
+        if excecao.solta:
+            yield Aviso(excecao.onde, "excecao", "exceção fora da linha da frase", f"escrita-ok {excecao.regra}", "a exceção só vale na linha da frase que ela aceita", "ponha o comentário na mesma linha da frase")
+        elif excecao.regra not in conhecidas:
             yield Aviso(excecao.onde, "excecao", f"a regra “{excecao.regra}” não existe", frase.texto, "exceção com nome errado não vale", f"use uma destas: {', '.join(sorted(conhecidas))}")
         elif not excecao.motivo:
             yield Aviso(excecao.onde, "excecao", "exceção sem motivo", frase.texto, "sem o motivo ninguém sabe se ainda vale", f"escrita-ok {excecao.regra}: o motivo")
@@ -53,7 +55,7 @@ def _excecao_errada(frase, conhecidas):
 
 def _motivo(aviso, frases):
     excecoes = [e for f in frases if (f.onde, f.texto) == (aviso.onde, aviso.frase) for e in f.excecoes]
-    return next((e.motivo for e in excecoes if e.regra == aviso.regra and e.motivo), None)
+    return next((e.motivo for e in excecoes if e.regra == aviso.regra and e.motivo and not e.solta), None)
 
 
 def conferir(frases, idioma=None, regras=tabela.REGRAS, todas=False):

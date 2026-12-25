@@ -56,4 +56,7 @@ A conversa ganha do corte. Se tirar a frase deixa a fala seca, telegráfica ou c
 | `p-convite` | Cada convite é discreto, um por vez, depois de a pessoa já ter ganhado algo, e diz o que fazer e o motivo real para agir agora? |
 | `p-seco` | O texto respira como conversa? No `nao`, copie onde ele ficou seco, telegráfico ou com cara de resumo |
 | `p-objecao` | As dúvidas de quem ouve ("é difícil?", "serve para mim?", "por que não do meu jeito?") têm resposta na conversa, sem tom de vendedor? Em `porque`, liste cada dúvida e onde ela é respondida |
-| `p-so-ele` | Só ele diria isto, ou qualquer canal poderia dizer? |
+| `p-so-ele` | Os 4 U's, única: só ele diria isto, ou qualquer canal poderia dizer? |
+| `p-urgente` | Os 4 U's, urgente: o texto dá um motivo verdadeiro para ler ou agir agora, sem prazo nem pressa inventada? |
+| `p-util` | Os 4 U's, útil: a pessoa sabe o que ganha com isto? |
+| `p-especifica` | Os 4 U's, ultraespecífica: o ponto principal traz o detalhe exato, com número, nome, passo ou resultado? |

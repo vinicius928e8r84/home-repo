@@ -50,7 +50,7 @@ class Diretrizes(unittest.TestCase):
             self.assertNotIn("conversa", avisos(texto, "roteiro"))
 
     def test_as_dez_diretrizes_tem_regra_na_tabela(self):
-        self.assertLessEqual(set(range(1, 11)), {r.numero for r in tabela.REGRAS})
+        self.assertLessEqual(set(range(2, 11)), {r.numero for r in tabela.REGRAS})
 
     def test_paragrafo_nao_vale_no_roteiro(self):
         self.assertNotIn("paragrafo", avisos(LONGO, "roteiro"))

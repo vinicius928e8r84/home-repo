@@ -13,7 +13,7 @@
      "id": "escrita",
      "estado": "construída",
      "experimental": true,
-     "teste": "scripts/video/escrita/test_quatro_us.py::Juizo.test_mutante_troca_com_numero_urgencia_ou_promessa_inventada_e_recusada"
+     "teste": "scripts/video/escrita/test_neon.py::PastaDoRevisor.test_mutante_cada_um_dos_quatro_us_tem_a_sua_pergunta"
     }
    ]
   },

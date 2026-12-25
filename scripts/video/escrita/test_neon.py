@@ -59,7 +59,7 @@ class RevisorNeon(unittest.TestCase):
     def rodar(self, *extras):
         saida = io.StringIO()
         with mock.patch("os.nice"), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
-            return cli.main(["revisar-copy", str(self.post), "--tipo", "post", *extras]), saida.getvalue()
+            return cli.main(["escrita", str(self.post), "--tipo", "post", *extras]), saida.getvalue()
 
     def vistos(self):
         return [json.loads(linha) for linha in (self.casa / "bin" / "visto.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -121,6 +121,9 @@ class RevisorNeon(unittest.TestCase):
 
 
 class PastaDoRevisor(unittest.TestCase):
+    def test_mutante_cada_um_dos_quatro_us_tem_a_sua_pergunta(self):
+        self.assertLessEqual({"p-urgente", "p-util", "p-so-ele", "p-especifica"}, set(revisor.perguntas("funcao")))
+
     def test_as_perguntas_tem_nome_unico_e_a_pasta_aponta_para_os_padroes(self):
         nomes = [*revisor.perguntas("spec"), *revisor.perguntas("copy")]
         self.assertEqual(revisor.perguntas("copy")[0], "p-voz")

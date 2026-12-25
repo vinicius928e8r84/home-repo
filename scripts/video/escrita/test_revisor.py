@@ -15,17 +15,21 @@ from scripts.video.escrita import comparar, conferencia, leitura, repetida, revi
 
 CENA = str(comparar.RAIZ / "scripts/video/prototipo_kit/cena_12.json")
 PERSONA = "Zuleide Inventada, 61, cria abelhas em Marte e odeia siglas."
+PAGAS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 CLAUDE_DE_MENTIRA = """#!{python}
 import json, os, sys
 from pathlib import Path
 aqui = Path(__file__).parent
 sistema = Path(sys.argv[sys.argv.index("--system-prompt-file") + 1]).read_text(encoding="utf-8") if "--system-prompt-file" in sys.argv else ""
-visto = {{"argv": sys.argv[1:], "sistema": sistema, "texto": sys.stdin.read(), "pasta": os.listdir("."), "chave": os.environ.get("ANTHROPIC_API_KEY")}}
+visto = {{"argv": sys.argv[1:], "sistema": sistema, "texto": sys.stdin.read(), "pasta": os.listdir("."), "chaves": sorted(k for k in {pagas!r} if k in os.environ)}}
 with open(aqui / "visto.jsonl", "a", encoding="utf-8") as arquivo:
     arquivo.write(json.dumps(visto) + "\\n")
 feitas = len((aqui / "visto.jsonl").read_text(encoding="utf-8").splitlines())
 if os.environ.get("FALHA_NA") == str(feitas):
     sys.exit(1)
+if os.environ.get("SAI_COM"):
+    sys.stdout.write((aqui / "resposta.json").read_text(encoding="utf-8"))
+    sys.exit(int(os.environ["SAI_COM"]))
 sys.stdout.write((aqui / "resposta.json").read_text(encoding="utf-8"))
 """
 
@@ -43,10 +47,10 @@ class ComClaudeDeMentira(unittest.TestCase):
         pasta = self.enterContext(tempfile.TemporaryDirectory())
         self.pasta = Path(pasta)
         programa = self.pasta / "claude"
-        programa.write_text(CLAUDE_DE_MENTIRA.format(python=sys.executable), encoding="utf-8")
+        programa.write_text(CLAUDE_DE_MENTIRA.format(python=sys.executable, pagas=PAGAS), encoding="utf-8")
         programa.chmod(0o755)
         ambiente = {k: v for k, v in os.environ.items() if k != "CI"}
-        ambiente.update({"PATH": f"{pasta}{os.pathsep}{os.environ['PATH']}", pessoal.VARIAVEL: pasta, "ANTHROPIC_API_KEY": "chave-de-mentira"})
+        ambiente.update({"PATH": f"{pasta}{os.pathsep}{os.environ['PATH']}", pessoal.VARIAVEL: pasta, **dict.fromkeys(PAGAS, "chave-de-mentira")})
         self.enterContext(mock.patch.dict(os.environ, ambiente, clear=True))
         self.responder([])
 
@@ -56,7 +60,7 @@ class ComClaudeDeMentira(unittest.TestCase):
 
     def rodar(self, *argv):
         saida = io.StringIO()
-        argv = (*argv, "--modelo", "claude-opus-5-6") if argv[0] == "revisar-copy" else argv
+        argv = (*argv, "--modelo", "claude-opus-5-6") if argv[0] == "escrita" else argv
         with mock.patch("os.nice"), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
             return cli.main(list(argv)), saida.getvalue()
 
@@ -66,7 +70,7 @@ class ComClaudeDeMentira(unittest.TestCase):
 
 class SessaoLimpa(ComClaudeDeMentira):
     def test_recebe_so_os_padroes_as_perguntas_e_o_texto_numa_pasta_vazia_e_sem_ferramenta(self):
-        codigo, saida = self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
+        codigo, saida = self.rodar("escrita", CENA, "--tipo", "roteiro")
         visto = self.vistos()[0]
         self.assertEqual((codigo, visto["pasta"]), (0, []))
         self.assertEqual(visto["sistema"], revisor.instrucao("copy", revisor.Material("roteiro")))
@@ -79,19 +83,25 @@ class SessaoLimpa(ComClaudeDeMentira):
         self.assertIn("0 achados", saida)
 
     def test_mutante_a_chave_da_api_paga_nunca_chega_ao_modelo(self):
-        self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
-        self.assertIsNone(self.vistos()[0]["chave"])
+        self.rodar("escrita", CENA, "--tipo", "roteiro")
+        self.assertEqual(self.vistos()[0]["chaves"], [])
         with mock.patch.object(revisor, "DA_API_PAGA", ()):
-            self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
-        self.assertEqual(self.vistos()[-1]["chave"], "chave-de-mentira")
+            self.rodar("escrita", CENA, "--tipo", "roteiro")
+        self.assertEqual(self.vistos()[-1]["chaves"], sorted(PAGAS))
+
+    def test_mutante_saida_com_erro_do_claude_nao_passa_por_revisao_feita(self):
+        with mock.patch.dict(os.environ, {"SAI_COM": "3"}):
+            codigo, saida = self.rodar("escrita", CENA, "--tipo", "roteiro")
+        self.assertEqual(codigo, 2)
+        self.assertIn("revisão incompleta", saida)
 
     def test_no_ci_e_sem_login_sai_com_erro_e_diz_o_motivo(self):
         self.responder("Not logged in", erro=True)
-        self.assertEqual(self.rodar("revisar-copy", CENA, "--tipo", "roteiro")[0], 2)
-        self.assertIn("Not logged in", self.rodar("revisar-copy", CENA, "--tipo", "roteiro")[1])
+        self.assertEqual(self.rodar("escrita", CENA, "--tipo", "roteiro")[0], 2)
+        self.assertIn("Not logged in", self.rodar("escrita", CENA, "--tipo", "roteiro")[1])
         chamadas = len(self.vistos())
         with mock.patch.dict(os.environ, {"CI": "true"}):
-            self.assertIn("não roda no CI", self.rodar("revisar-copy", CENA, "--tipo", "roteiro")[1])
+            self.assertIn("não roda no CI", self.rodar("escrita", CENA, "--tipo", "roteiro")[1])
         self.assertEqual(len(self.vistos()), chamadas)
 
 
@@ -103,7 +113,7 @@ class Persona(ComClaudeDeMentira):
         self.configurar({revisor.CHAVE_DA_PERSONA: "copy/persona.md"})
         (self.pasta / "copy").mkdir()
         (self.pasta / "copy" / "persona.md").write_text(PERSONA, encoding="utf-8")
-        _codigo, saida = self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
+        _codigo, saida = self.rodar("escrita", CENA, "--tipo", "roteiro")
         self.assertIn(f"<PERSONA>\n{PERSONA}\n</PERSONA>", self.vistos()[0]["sistema"])
         self.assertNotIn("Zuleide", " ".join(self.vistos()[0]["argv"]))
         self.assertIn("persona: lida", saida)
@@ -113,16 +123,28 @@ class Persona(ComClaudeDeMentira):
         for dados in ({}, {revisor.CHAVE_DA_PERSONA: "nao/existe.md"}):
             with self.subTest(dados):
                 self.configurar(dados)
-                codigo, saida = self.rodar("revisar-copy", CENA, "--tipo", "roteiro")
+                codigo, saida = self.rodar("escrita", CENA, "--tipo", "roteiro")
                 self.assertEqual(codigo, 0)
                 self.assertIn("rodou sem persona", saida)
         self.assertNotIn("\n<PERSONA>\n", self.vistos()[-1]["sistema"])
+
+    def test_mutante_arquivo_apontado_que_nao_abre_sai_com_dois_e_guarda_os_avisos_do_codigo(self):
+        torto = self.pasta / "torto.md"
+        torto.write_bytes(b"\xff\xfe\xe9")
+        for opcao in ("--persona", "--falas", "--spec"):
+            for arquivo in (torto, self.pasta / "nao-existe.md"):
+                with self.subTest(opcao, arquivo=arquivo.name):
+                    codigo, saida = self.rodar("escrita", CENA, "--tipo", "roteiro", opcao, str(arquivo))
+                    self.assertEqual(codigo, 2)
+                    self.assertIn(arquivo.name, saida)
+                    self.assertIn("só avisa, não barra", saida)
+        self.assertFalse((self.pasta / "visto.jsonl").exists())
 
     def test_a_persona_citada_pelo_modelo_nao_sai_na_tela_nem_no_arquivo(self):
         persona, gravado = self.pasta / "persona.md", self.pasta / "rodadas.json"
         persona.write_text(PERSONA, encoding="utf-8")
         self.responder([item("unslop", PERSONA)])
-        _codigo, tela = self.rodar("revisar-copy", CENA, "--tipo", "roteiro", "--persona", str(persona))
+        _codigo, tela = self.rodar("escrita", CENA, "--tipo", "roteiro", "--persona", str(persona))
         self.assertIn("não está no texto", tela)
         _codigo, tabela_na_tela = self.rodar("comparar-revisores", "--modelo", "claude-opus-5-6", "--persona", str(persona), "--saida", str(gravado))
         self.assertNotIn("Zuleide", tela + tabela_na_tela + gravado.read_text(encoding="utf-8"))
@@ -139,6 +161,11 @@ class Resposta(unittest.TestCase):
         achados, recusados, *_ = revisor.ler_resposta(resposta_de([item("escrita-4us", "Never said."), item("inventada", "You can test it now."), item("unslop", "The agent opens one file.", "It opens 16 files.")]), self.TEXTO)
         self.assertEqual(len(recusados), 2)
         self.assertEqual([a.melhor for a in achados], ["sem troca segura: a do revisor inventou 16"])
+
+    def test_a_prova_copiada_com_outra_caixa_vale_e_volta_como_no_texto(self):
+        ditas = [{"pergunta": p, "resposta": "sim", "frase": "you can TEST it now.", "porque": "x", "melhor": ""} for p in revisor.perguntas("copy")]
+        revisao = revisor.ler_resposta(json.dumps({"respostas": ditas, "achados": [item("unslop", "the agent opens one file.")]}), self.TEXTO)
+        self.assertEqual(({r.frase for r in revisao.respostas}, revisao.achados[0].frase, revisao.sem_prova), ({"You can test it now."}, "The agent opens one file.", ()))
 
     def test_resposta_fora_do_formato_e_erro(self):
         for resposta in ("looks good!", '{"achados": []}', "[]", resposta_de([{"regra": "unslop"}])):
@@ -165,6 +192,13 @@ class Comparacao(ComClaudeDeMentira):
         achados = [revisor.Achado("unslop", "A testament.", "", ""), revisor.Achado("unslop", "Good stuff.", "", ""), revisor.Achado("unslop", "Fine line.", "", "")]
         nota = comparar.corrigir(plantas, revisor.Revisao(achados, ["citou"], 1.0))
         self.assertEqual([len(campo) for campo in nota], [1, 1, 1, 2])
+
+    def test_mutante_pedaco_solto_da_frase_nao_conta_como_acerto(self):
+        planta = [{"regra": "unslop", "erro": "This is a testament of our work here."}]
+        for frase, acertos in (("of", 0), ("is a", 0), ("a testament of our work", 1), ("So. This is a testament of our work here.", 1)):
+            with self.subTest(frase):
+                nota = comparar.corrigir(planta, revisor.Revisao([revisor.Achado("unslop", frase, "", "")], [], 1.0))
+                self.assertEqual(len(nota.acertos), acertos)
 
     def test_os_dois_revisores_leem_as_mesmas_falas_e_a_tabela_sai(self):
         saida_json = self.pasta / "rodadas.json"

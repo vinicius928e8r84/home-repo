@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.video import cli, voz, voz_congelar, voz_regras
-from scripts.video.escrita import conferencia, leitura, medidas, passiva, tabela, vocabulario
+from scripts.video.escrita import conferencia, invencoes, leitura, medidas, passiva, tabela, vocabulario
 
 LONGA = "The agent opens the folder and reads each file from top to bottom, and the owner waits for the list with a cup of coffee in the kitchen."
 LONGA_PT = "O agente abre a pasta e lê cada arquivo do começo ao fim com muita calma, e o dono espera a lista pronta com um café na mesa da cozinha."
@@ -99,10 +99,9 @@ class PalavraComum(unittest.TestCase):
         self.assertNotIn("comum", regras_de("Você usa a interface para testar a extensão.", "pt"))
 
     def test_nenhuma_troca_traz_numero_urgencia_ou_promessa(self):
-        from scripts.video.escrita import quatro_us
         for tabela_do_idioma in vocabulario.TROCAS.values():
             for velha, nova in tabela_do_idioma.items():
-                self.assertEqual(quatro_us.invencoes(nova, velha), [], velha)
+                self.assertEqual(invencoes.invencoes(nova, velha), [], velha)
 
 
 class IndiceDeLeitura(unittest.TestCase):
@@ -175,29 +174,8 @@ class RoteiroSemTeto(unittest.TestCase):
 
     def test_o_comando_nao_mostra_o_teto_no_roteiro(self):
         arquivo = str(Path(__file__).parents[1] / "dados_de_teste" / "roteiro" / "cena-12-final.json")
-        self.assertNotIn("[curta]", rodar(["escrita", arquivo, "--tipo", "roteiro"])[1])
-        self.assertIn("[curta]", rodar(["escrita", arquivo, "--tipo", "roteiro", "--todas"])[1])
-
-
-class ExcecaoNaLinha(unittest.TestCase):
-    def conferir(self, marca):
-        return conferencia.do_texto(f"Fine.\n\n{LONGA} {marca}\n", "post")
-
-    def test_com_motivo_aceita_e_mostra_o_motivo(self):
-        resultado = self.conferir("<!-- escrita-ok curta: é citação -->")
-        self.assertEqual(resultado.avisos, [])
-        self.assertIn("aceito pela exceção: é citação", "\n".join(conferencia.linhas(resultado)))
-
-    def test_sem_motivo_de_outra_regra_ou_com_nome_errado_nao_vale(self):
-        self.assertEqual([a.regra for a in self.conferir("<!-- escrita-ok curta -->").avisos], ["curta", "excecao"])
-        self.assertEqual([a.regra for a in self.conferir("<!-- escrita-ok ativa: outra -->").avisos], ["curta"])
-        self.assertEqual([a.regra for a in self.conferir("<!-- escrita-ok crta: erro -->").avisos], ["curta", "excecao"])
-
-    def test_no_ponto_do_roteiro(self):
-        dados = {"cenas": {"1": {"nome": "Hook", "falas": [{"texto": LONGA, "escrita_ok": ["curta: ele fala assim"]}, {"texto": LONGA}]}}}
-        resultado = conferencia.conferir(leitura.do_roteiro(dados))
-        self.assertEqual([a.onde for a in resultado.avisos], ["c1-p2"])
-        self.assertEqual([motivo for _a, motivo in resultado.aceitos], ["ele fala assim"])
+        self.assertNotIn("[curta]", rodar(["escrita", arquivo, "--tipo", "roteiro", "--so-codigo"])[1])
+        self.assertIn("[curta]", rodar(["escrita", arquivo, "--tipo", "roteiro", "--todas", "--so-codigo"])[1])
 
 
 class Leitura(unittest.TestCase):
@@ -215,6 +193,18 @@ class Leitura(unittest.TestCase):
     def test_html_link_no_meio_da_frase_nao_parte_a_frase(self):
         self.assertEqual([f.texto for f in leitura.do_texto('<p>Leia a <a href="/x">política</a> hoje.</p><nav><a>Um</a><a>Dois</a></nav>', "html")], ["Leia a política hoje.", "Um", "Dois"])
 
+    def test_html_sem_fechar_a_cabeca_ainda_e_lido(self):
+        for cabeca in ("<head><title>Nome</title>", "<head><title>Nome</title></head>", "<title>Nome</title>"):
+            with self.subTest(cabeca):
+                self.assertEqual([f.texto for f in leitura.do_texto(cabeca + "<body><p>Oi, você.</p>", "html")], ["Oi, você."])
+
+    def test_html_etiqueta_em_varias_linhas_nao_desloca_a_conta(self):
+        texto = f"<p>Oi, <b\n class=x\n>você</b>. {LONGA} <!-- escrita-ok curta: citação --></p>"
+        frases = leitura.do_texto(texto, "html")
+        self.assertEqual([(f.onde, f.texto) for f in frases], [("linha 1", "Oi, você."), ("linha 3", LONGA)])
+        self.assertEqual([a.regra for a in conferencia.conferir(frases, "en").avisos], [])
+        self.assertEqual([f.texto for f in leitura.do_texto("<p>Oi vo<b\n>cê</b> aí.</p>", "html")], ["Oi você aí."])
+
     def test_markdown_pula_endereco_de_rodape(self):
         self.assertEqual([f.texto for f in leitura.do_texto("Oi.\n[s1]: https://x.y/z\n")], ["Oi."])
 
@@ -228,7 +218,7 @@ class Comando(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = Path(pasta, "post.txt")
             arquivo.write_text("The test was written by the agent.", encoding="utf-8")
-            codigo, texto = rodar(["escrita", str(arquivo), "--tipo", "post"])
+            codigo, texto = rodar(["escrita", str(arquivo), "--tipo", "post", "--so-codigo"])
         self.assertEqual(codigo, 0)
         for parte in ("linha 1: [ativa]", "frase: The test was written by the agent.", "por quê: quem faz vem primeiro", "melhor: The agent wrote the test."):
             self.assertIn(parte, texto)
@@ -237,7 +227,7 @@ class Comando(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = Path(pasta, "x.json")
             arquivo.write_text(json.dumps({"a": 1}), encoding="utf-8")
-            codigo, texto = rodar(["escrita", str(arquivo), "--tipo", "roteiro"])
+            codigo, texto = rodar(["escrita", str(arquivo), "--tipo", "roteiro", "--so-codigo"])
         self.assertEqual(codigo, 2)
         self.assertIn("não é roteiro", texto)
 

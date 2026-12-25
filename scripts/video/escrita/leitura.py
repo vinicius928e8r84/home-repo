@@ -22,7 +22,7 @@ CORRIDO = frozenset({"p", "li", "dd", "td", "blockquote"})
 SECAO = re.compile(r"^(?:\*\*(?P<nome>[^*]+)\*\*\s*$|#{1,6}\s)")
 FALADAS = frozenset({"Fala", "Ponte"})
 TRADUCAO = re.compile(r"^\s+\*[^*].*\*\s*$")
-SEM_TEXTO = frozenset({"head", "script", "style", "svg", "code", "pre", "template"})
+SEM_TEXTO = frozenset({"title", "script", "style", "svg", "code", "pre", "template"})
 
 
 class Frase(NamedTuple):
@@ -35,6 +35,7 @@ class Excecao(NamedTuple):
     onde: str
     regra: str
     motivo: str
+    solta: bool = False
 
 
 def _excecao(onde, achado):
@@ -133,7 +134,8 @@ class _Pagina(HTMLParser):
             return
         if not self.atual:
             self.comeco = self.getpos()[0]
-        self.atual += data
+        faltam = self.getpos()[0] - self.comeco - self.atual.count("\n")
+        self.atual += re.sub(r"\s", lambda branco: "\n" * faltam + branco.group(), data, count=1) if faltam > 0 else data
 
 
 def blocos_da_pagina(texto):
@@ -147,18 +149,34 @@ def blocos_da_pagina(texto):
 def so_a_fala(texto):
     linhas, falada = [], False
     for linha in texto.split("\n"):
-        secao = SECAO.match(linha)
+        nua = EXCECAO.sub("", linha)
+        secao = SECAO.match(nua)
         if secao:
             falada = secao["nome"] in FALADAS
-        linhas.append(linha if falada and not secao and not TRADUCAO.match(linha) else "")
+        linhas.append(linha if falada and not secao and not TRADUCAO.match(nua) else "")
     return "\n".join(linhas) if any(linhas) else texto
 
 
+def _sem_cercas(texto):
+    linhas, cerca = [], False
+    for linha in texto.split("\n"):
+        abre = bool(CERCA.match(linha))
+        linhas.append("" if cerca or abre else linha)
+        cerca = cerca != abre
+    return "\n".join(linhas)
+
+
+def _com_as_soltas(frases, excecoes):
+    usadas = {e for f in frases for e in f.excecoes}
+    soltas = tuple(e._replace(solta=True) for lista in excecoes.values() for e in lista if e not in usadas)
+    return [frases[0]._replace(excecoes=frases[0].excecoes + soltas), *frases[1:]] if frases and soltas else frases
+
+
 def do_texto(texto, formato="md", tipo="pagina"):
+    excecoes = excecoes_por_linha(texto if formato == "html" else _sem_cercas(texto))
     texto = so_a_fala(texto) if tipo == "roteiro" and formato == "md" else texto
-    excecoes = excecoes_por_linha(texto)
     blocos = blocos_da_pagina(texto) if formato == "html" else blocos_do_markdown(texto, tipo != "post")
-    return [f for linha, bloco in blocos for f in _frases_do_bloco(linha, bloco, excecoes)]
+    return _com_as_soltas([f for linha, bloco in blocos for f in _frases_do_bloco(linha, bloco, excecoes)], excecoes)
 
 
 def _pontos_crus(dados):
