@@ -337,7 +337,7 @@ def spawn(a, job):
     try:
         start_pi(a, meta, home, extension)
     except Fail as e:
-        if e.step == "ssh" and getattr(a, "da_fila", False) and not meta.get("pane"):
+        if getattr(a, "da_fila", False) and not meta.get("pane"):
             raise
         meta["error"] = dict(step=e.step, error=e.error)
         crew.write_meta(meta)

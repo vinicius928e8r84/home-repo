@@ -1,4 +1,5 @@
 import collections
+import contextlib
 import datetime
 import json
 import os
@@ -93,6 +94,14 @@ def caminho_do_livro():
     return os.path.join(crew.STATE, "_revisoes.json")
 
 
+@contextlib.contextmanager
+def mudar_livro():
+    with crew.module("crew_fila").trancar(caminho_do_livro(), "revisao", "o livro de revisões está trancado"):
+        livro = ler_livro()
+        yield livro
+        gravar_livro(livro)
+
+
 def ler_livro():
     try:
         with open(caminho_do_livro(), encoding="utf-8") as f:
@@ -165,9 +174,13 @@ def recusa(alvo, quem, onde):
     return Fail("revisao", "a PR %s já teve revisão independente (%s): %s. É a %s. %s Só o dono libera outra: repita com %s \"<palavras do dono>\"; o chief nunca usa isso por conta própria." % (alvo.chave, quem, onde, REGRA, DEPOIS, FLAG))
 
 
-def conferir_uma(alvo, entrada, quem):
+def conferir_no_livro(alvo, entrada, quem):
     if entrada.get("worker") and not (quem.da_fila and entrada["worker"] == quem.nome):
         raise recusa(alvo, "worker %s, head %s, em %s" % (entrada["worker"], entrada.get("head") or "?", entrada.get("at") or "?"), "consta no livro state/crew/_revisoes.json")
+
+
+def conferir_uma(alvo, entrada, quem):
+    conferir_no_livro(alvo, entrada, quem)
     if any(item.get("worker") == quem.nome for item in entrada.get("autorizadas", [])):
         return
     revisor = revisao_no_github(alvo.slug, alvo.numero)
@@ -179,16 +192,18 @@ def agora():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def reservar(livro, alvo, quem):
+def reservar(livro, alvo, quem, head):
     entrada = livro.setdefault(alvo.chave, {})
     if entrada.get("worker") != quem.nome:
         if entrada.get("worker"):
             entrada.setdefault("antes", []).append({k: entrada.get(k) for k in ("worker", "head", "at")})
-        entrada.update(worker=quem.nome, head=head_da_pr(alvo.slug, alvo.numero), at=agora())
+        entrada.update(worker=quem.nome, head=head, at=agora())
         crew.module("crew_etapas").avancar(entrada, "review", quem.nome)
     if quem.palavras:
         entrada["at"] = agora()
-        entrada.setdefault("autorizadas", []).append({"worker": quem.nome, "palavras": quem.palavras.strip(), "at": agora()})
+        autorizadas, palavras = entrada.setdefault("autorizadas", []), quem.palavras.strip()
+        if not any((item["worker"], item["palavras"]) == (quem.nome, palavras) for item in autorizadas):
+            autorizadas.append({"worker": quem.nome, "palavras": palavras, "at": agora()})
 
 
 def conferir_e_reservar(a, alvos, quem):
@@ -198,10 +213,13 @@ def conferir_e_reservar(a, alvos, quem):
             conferir_uma(alvo, livro.get(alvo.chave, {}), quem)
     if getattr(a, "dry_run", False):
         return
-    novas = {alvo.chave for alvo in alvos if livro.get(alvo.chave, {}).get("worker") != quem.nome}
-    for alvo in alvos:
-        reservar(livro, alvo, quem)
-    gravar_livro(livro)
+    heads = {alvo.chave: head_da_pr(alvo.slug, alvo.numero) for alvo in alvos if livro.get(alvo.chave, {}).get("worker") != quem.nome}
+    with mudar_livro() as livro:
+        novas = {alvo.chave for alvo in alvos if livro.get(alvo.chave, {}).get("worker") != quem.nome}
+        for alvo in alvos:
+            if not quem.palavras:
+                conferir_no_livro(alvo, livro.get(alvo.chave, {}), quem)
+            reservar(livro, alvo, quem, heads.get(alvo.chave))
     a.reserva_de_revisao = sorted({*getattr(a, "reserva_de_revisao", []), *novas})
 
 
@@ -254,15 +272,14 @@ def liberar(a, nome):
     chaves = getattr(a, "reserva_de_revisao", None)
     if not chaves:
         return
-    livro = ler_livro()
-    for chave in chaves:
-        entrada = livro.get(chave, {})
-        crew.module("crew_etapas").desfazer(entrada, nome)
-        if entrada.get("worker") == nome:
-            antes = entrada.get("antes") or [{}]
-            entrada.update(antes.pop() or {"worker": None, "head": None, "at": None})
-            if not entrada.get("antes"):
-                entrada.pop("antes", None)
-        if not (entrada.get("worker") or entrada.get("autorizadas") or entrada.get("etapa")):
-            livro.pop(chave, None)
-    gravar_livro(livro)
+    with mudar_livro() as livro:
+        for chave in chaves:
+            entrada = livro.get(chave, {})
+            crew.module("crew_etapas").desfazer(entrada, nome)
+            if entrada.get("worker") == nome:
+                antes = entrada.get("antes") or [{}]
+                entrada.update(antes.pop() or {"worker": None, "head": None, "at": None})
+                if not entrada.get("antes"):
+                    entrada.pop("antes", None)
+            if not (entrada.get("worker") or entrada.get("autorizadas") or entrada.get("etapa")):
+                livro.pop(chave, None)

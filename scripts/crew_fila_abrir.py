@@ -119,20 +119,28 @@ def tentar(tarefa, host):
     crew.cmd_spawn(types.SimpleNamespace(**dict(tarefa["pedido"], host=host, dry_run=False, request_file=None, da_fila=True)))
 
 
+def devolver(tarefa, passo, erro):
+    falhou = None if passo in DO_AMBIENTE else passo
+    if falhou and tarefa.get("falhou") != falhou:
+        crew.emit("spawn_failed", tarefa["name"], step=passo, error="%s (a Tarefa voltou para a Fila)" % erro)
+    campos = dict(abrindo=False, sobra=passo != "worktree", falhou=falhou)
+    tarefa.update(campos)
+    mudar(tarefa["name"], **campos)
+    return "não abriu (%s): %s" % (passo, erro)
+
+
 def abrir(tarefa, host):
-    nome = tarefa["name"]
-    if not mudar(nome, abrindo=True):
+    if not mudar(tarefa["name"], abrindo=True):
         return None
     try:
         tentar(tarefa, host)
     except Exception as e:
         passo, erro = getattr(e, "step", "fila"), getattr(e, "error", repr(e))
-        if passo in DO_AMBIENTE:
-            descartar_a_que_nao_lancou(tarefa)
-            if not ja_aberta(tarefa):
-                mudar(nome, abrindo=False, sobra=passo == "ssh")
-                return "não abriu (%s): %s" % (passo, erro)
-        if not crew.file_state(crew.meta_path(nome)).get("error"):
-            crew.emit("spawn_failed", nome, step=passo, error=erro)
-    tirar(nome)
+        descartar_a_que_nao_lancou(tarefa)
+        if not ja_aberta(tarefa):
+            return devolver(tarefa, passo, erro)
+        if not crew.file_state(crew.meta_path(tarefa["name"])).get("error"):
+            crew.emit("spawn_failed", tarefa["name"], step=passo, error=erro)
+    tarefa["falhou"] = None
+    tirar(tarefa["name"])
     return None

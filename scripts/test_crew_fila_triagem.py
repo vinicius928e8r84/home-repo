@@ -113,6 +113,14 @@ class QualquerFalhaDevolve(VpsDeMentira):
         self.assertEqual(git(self.repo, "worktree", "list").count("Test-um"), 1)
 
 
+    def test_erro_inesperado_com_o_painel_ja_criado_avisa_e_nao_abre_outro(self):
+        self.encher("um")
+        with mock.patch.object(self.crew, "deliver_brief", side_effect=ValueError("inesperado")):
+            self.rodadas(2)
+        self.assertEqual((self.nomes_na_fila(), self.abertos(), self.quantos("spawn_failed")), ([], ["t-um"], 1))
+        self.assertEqual(len(self.herdr.launched), 1)
+
+
 class OLivroComTrava(Base):
     def setUp(self):
         super().setUp()
@@ -166,6 +174,13 @@ class OLivroComTrava(Base):
         with self.assertRaises(self.crew.Fail) as recusado:
             self.revisar("rev-1", 5)
         self.assertEqual((recusado.exception.step, self.livro()[PR]["worker"]), ("revisao", "t-rev-2"))
+
+    def test_conserto_e_recusado_se_a_pr_andou_enquanto_ele_conferia(self):
+        self.mod.gravar_livro({PR: {"etapa": "review"}})
+        self.no_meio_do_gh(lambda: self.mod.gravar_livro({PR: {"etapa": "merge"}}))
+        with self.assertRaises(self.crew.Fail) as recusado:
+            self.spawn("fix-1", "Conserte", etapa="fix", pr="5")
+        self.assertEqual((recusado.exception.step, self.livro()[PR]["etapa"]), ("etapa", "merge"))
 
     def test_toda_gravacao_do_livro_acontece_com_a_trava(self):
         gravar, travadas = self.mod.gravar_livro, []

@@ -20,6 +20,7 @@ CARGA_MAXIMA = 12.0
 MEMORIA_LIVRE_PARALELA_MB = 6 * 1024
 ABERTAS_EM_PARALELO = 3
 COM_PRIORIDADE = ("merge", "review")
+OPCIONAIS = ("frente", "revisa", "triagem", "etapa", "pr", "outra_revisao_do_dono")
 LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 15
 OCIOSO_MINUTOS = 60
@@ -223,7 +224,7 @@ def entrar(a, name, request, espera):
     if a.dry_run:
         return dict(resposta, dry_run=True)
     pedido = dict(repo=a.repo, task=a.task, type=a.type, model=a.model, request=request, done=a.done, context=a.context, host=a.host,
-                  frente=getattr(a, "frente", None), revisa=getattr(a, "revisa", None), start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout)
+                  start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout, **{campo: getattr(a, campo, None) for campo in OPCIONAIS})
     tipo = a.type or crew.load("model_routing.json").get("default")
     with trava():
         tarefas = ler()
@@ -310,7 +311,7 @@ def andar():
         if motivo is None:
             destino = (host, tarefa["pedido"]["repo"])
             motivo = abridor.impedimento(host) or quedas.get(destino) or abridor.abrir(tarefa, host)
-            quedas[destino] = motivo
+            quedas[destino] = None if tarefa.get("falhou") else motivo
         tarefa["espera"] = motivo
         if motivo:
             avisar_se_demorou(tarefa)

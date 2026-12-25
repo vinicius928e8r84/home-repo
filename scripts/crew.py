@@ -480,6 +480,8 @@ def abrir_worker(a):
         else:
             abrir_pi(meta, model, level, a)
     except Fail as e:
+        if getattr(a, "da_fila", False) and not meta.get("pane"):
+            raise
         meta["error"] = dict(step=e.step, error=e.error)
         write_meta(meta)
         emit("spawn_failed", name, step=e.step, error=e.error)
