@@ -74,7 +74,8 @@ class GanchoDoPush(unittest.TestCase):
     def test_o_ci_continua_rodando_a_suite_inteira(self):
         texto = (Path(RAIZ_PADRAO) / ".github" / "workflows" / "freios.yml").read_text(encoding="utf-8")
         self.assertIn("freios.py --tudo --sem-testes", texto)
-        self.assertIn("python -m unittest discover", texto)
+        self.assertIn("parte: [1, 2, 3, 4]\n", texto)
+        self.assertIn("PARTE: ${{ matrix.parte }}/4\n        run: python -m unittest scripts.freios.partes\n", texto)
         self.assertNotIn("--push", texto)
 
 
