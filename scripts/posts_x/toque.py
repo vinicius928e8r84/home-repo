@@ -52,27 +52,28 @@ def _ja_foi(post, ficha):
     return bool(ficha and ficha["estado"] in FORA) or (post["estado"] == "postado" and not pela_metade)
 
 
-def _quando(pasta, numero, hora):
+def _quando(pasta, numero, hora, dia=None):
     agora = marcar.agora_no_fuso(pasta)
-    if not hora:
+    if not hora and not dia:
         return agora
     if not relogio_ligado():
         raise revisar.Recusa("o relógio ainda não está ligado: deixe a hora vazia para postar agora")
-    quando = marcar.momento_escolhido(pasta, f"{agora:%Y-%m-%d}", hora)
+    quando = marcar.momento_escolhido(pasta, dia or f"{agora:%Y-%m-%d}", hora)
     marcar.conferir_vaga(pasta, numero, quando)
     return quando
 
 
-def _pode(pasta, numero, caminho, visto):
+def _pode(pasta, pedido, estados=("aprovado",)):
+    numero, caminho = pedido.get("id"), pedido.get("caminho")
     if (pasta / "PARAR").exists():
         raise revisar.Recusa("está tudo parado")
     if caminho not in NOMES or not pronto(caminho) or _parado(pasta, caminho):
         raise revisar.Recusa("esse caminho não está pronto")
     post = next((p for p in revisar.mostrar(pasta)["posts"] if p["id"] == numero), None)
     cru = next((p["estado"] for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
-    if cru != "aprovado" or _ja_foi(post, marcar.agenda_de(fila.ler(pasta), numero)):
+    if cru not in estados or _ja_foi(post, marcar.agenda_de(fila.ler(pasta), numero)):
         raise revisar.Recusa("este post não está aprovado, ou já saiu")
-    if visto != marcar.selo_da_tela(pasta, post["versoes"][-1]):
+    if pedido.get("selo") != marcar.selo_da_tela(pasta, post["versoes"][-1]):
         raise revisar.Recusa("o post mudou depois que a tela abriu. Nada foi enviado, confira de novo")
 
 
@@ -105,6 +106,8 @@ def _sem_relogio(pasta, numero):
     marcar.tirar(pasta, numero)
     if (pasta / "PARAR").exists():
         return "NÃO SAIU: o botão de parar está ligado. Volte a ligar e toque de novo."
+    if fila.com(fila.ler(pasta), "duvida"):
+        return "NÃO SAIU: há um post em dúvida e a fila inteira espera a gente conferir."
     return "NÃO SAIU: há um intervalo de 30 minutos entre posts ou outro na frente. Toque de novo mais tarde."
 
 
@@ -116,7 +119,7 @@ def tocar(pasta, pedido, caminhos=None):
     if caminho == "liberar":
         marcar.soltar_a_mao(pasta, numero)
         return "Liberado para a API e o robô.", f"x-posts: o dono disse que NÃO postou à mão {numero}"
-    _pode(pasta, numero, caminho, pedido.get("selo"))
+    _pode(pasta, pedido)
     quando = _quando(pasta, numero, pedido.get("hora"))
     versao = pedido.get("versao", "")
     visto = {"id": numero, "versao": int(versao) if versao.isdigit() else None, "selo": pedido.get("selo")}
@@ -125,6 +128,25 @@ def tocar(pasta, pedido, caminhos=None):
     recado = _sem_relogio(pasta, numero) or _resultado(pasta, numero)
     aviso = " | ".join(avisos) or f"x-posts: o dono TOCOU em {numero} pelo {NOMES[caminho]}. {recado}"
     return recado, aviso
+
+
+def pelo_app(pasta, acao, pedido, caminhos=None):
+    numero, agendar = pedido.get("id"), acao == "agendar"
+    if agendar and not (pedido.get("dia") and pedido.get("hora")):
+        raise revisar.Recusa("escolha o dia e a hora")
+    _pode(pasta, pedido | {"caminho": "api"}, ("aprovado", "para revisar"))
+    quando = _quando(pasta, numero, pedido.get("hora"), pedido.get("dia")) if agendar else marcar.agora_no_fuso(pasta)
+    marcar.marcar(pasta, pedido, quando, "api")
+    if agendar:
+        hora = f"{quando:%d/%m} às {quando:%H:%M}"
+        aviso = f"sai sozinho pela API em {hora}. Para desistir, tire da agenda"
+        return {"aviso": aviso}, f"x-posts: o dono AGENDOU com o toque dele {numero} para {hora}"
+    avisos = publicar.rodar(pasta, None, caminhos)
+    recado = _sem_relogio(pasta, numero) or _resultado(pasta, numero)
+    ficha = marcar.agenda_de(fila.ler(pasta), numero)
+    saiu = bool(ficha) and ficha["estado"] == "publicado"
+    resposta = {"publicado": saiu, "links": ficha["links"] if ficha else [], "aviso": "" if saiu else recado}
+    return resposta, " | ".join(avisos) or f"x-posts: o dono mandou POSTAR AGORA {numero}. {recado}"
 
 
 def _custo(partes):

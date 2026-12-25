@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from scripts.coletor import x_entrada
-from scripts.posts_x import conectar, dono, fila, mao, marcar, revisar, toque
+from scripts.posts_x import conectar, dono, fila, gasto, mao, marcar, revisar, toque
 
 PORTA = 4490
 MAO_NA_REDE = 8490
@@ -32,7 +32,7 @@ def _anterior(post):
     return {"versao": versao["n"], "partes": _partes(versao)}
 
 
-def _post(estado, post):
+def _post(pasta, estado, post):
     versao = post["versoes"][-1]
     opcoes = post.get("opcoes") or {}
     textos = [{"texto": o["text"], "texto2": o.get("text2"), "sentido": o["sentido"]} for o in opcoes.get("textos", [])]
@@ -41,6 +41,9 @@ def _post(estado, post):
     campos = {chave: post.get(chave, "") for chave in ("id", "titulo", "estado", "marca", "recado")}
     campos |= {"versao": versao["n"], "mudou": versao.get("mudou", ""), "partes": _partes(versao), "comentarios": post["comentarios"]}
     campos["anterior"] = _anterior(post)
+    campos["selo"] = marcar.selo_da_tela(pasta, versao)
+    campos["a_mao_aberto"] = post["id"] in marcar.abertos_a_mao(pasta)
+    campos["custo_usd"] = round(sum(gasto.de_uma_parte(p["texto"], bool(p["imagem"])) for p in marcar.partes_de(versao)), 3)
     return campos | {"opcoes": {"textos": textos, "imagens": imagens}, "agenda": marcar.agenda_de(estado, post["id"])}
 
 
@@ -48,7 +51,9 @@ def dados(pasta):
     estado = fila.ler(pasta)
     automatico = {"ligado": (pasta / "LIGADO-api").exists(), "parado": (pasta / "PARAR").exists()}
     automatico["conectado"] = conectar.conectado()
-    posts = [_post(estado, post) for post in revisar.mostrar(pasta)["posts"]]
+    automatico["um_toque"] = bool(automatico["conectado"]) and not automatico["parado"]
+    automatico["relogio"] = toque.relogio_ligado()
+    posts = [_post(pasta, estado, post) for post in revisar.mostrar(pasta)["posts"]]
     recusados = [{"id": p["id"], "titulo": p["titulo"]} for p in posts if p["estado"] == "recusado"]
     posts = [p for p in posts if p["estado"] != "recusado"]
     return {"automatico": automatico, "sugestao_hora": marcar.SUGESTAO, "posts": posts, "recusados": recusados}
@@ -80,16 +85,25 @@ def _mudar(acao, pasta, pedido):
     return resposta, aviso
 
 
+def _sem_publicar(pasta, acao, numero):
+    if acao == "tirar":
+        marcar.tirar(pasta, numero)
+        return {}, f"x-posts: o dono TIROU DA AGENDA {numero}"
+    if acao == "liberar":
+        marcar.soltar_a_mao(pasta, numero)
+        return {}, f"x-posts: o dono disse que NÃO postou à mão {numero}"
+    return {}, "x-posts: o dono tocou em TERMINEI no app"
+
+
 def agir(pasta, acao, pedido, caminhos=None):
     if acao in ("comentar", "editar", "recusar"):
         return _mudar(acao, pasta, pedido)
     if acao in ("aprovar", "recuperar"):
         return revisar.agir(pasta, acao, pedido)
-    if acao == "tirar":
-        marcar.tirar(pasta, pedido.get("id"))
-        return {}, f"x-posts: o dono TIROU DA AGENDA {pedido.get('id')}"
-    if acao == "terminei":
-        return {}, "x-posts: o dono tocou em TERMINEI no app"
+    if acao in ("tirar", "liberar", "terminei"):
+        return _sem_publicar(pasta, acao, pedido.get("id"))
+    if acao in ("agora", "agendar") and pedido.get("selo"):
+        return toque.pelo_app(pasta, acao, pedido, caminhos)
     if acao == "agora":
         return marcar.agora(pasta, pedido, caminhos)
     acoes = {"agendar": marcar.agendar, "parar": marcar.parar, "soltar": marcar.soltar}

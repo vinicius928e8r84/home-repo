@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.posts_x import app, marcar, revisar, saiu, texto
+from scripts.posts_x import app, fila, marcar, revisar, saiu, texto
 from scripts.posts_x.test_app import Base
 
 
@@ -50,6 +50,25 @@ class SemSimOuDuasVezes(Base):
         self.rodar()
         with self.assertRaises(revisar.Recusa):
             self.agir("aprovar")
+
+
+class PelaMetadeEAvisos(Base):
+    def test_thread_pela_metade_comentada_pode_ser_aprovada_de_novo(self):
+        self.agendar()
+        estado = fila.ler(self.pasta)
+        estado["posts"][0].update(estado="parado", enviados=["1"])
+        fila.gravar(estado, self.pasta)
+        saiu.anotar_na_mao(self.pasta, marcar.agora_no_fuso(self.pasta).isoformat(), "first part", None)
+        revisar.agir(self.pasta, "comentar", {"id": "a", "versao": 1, "comentario": "hm"})
+        resposta, _aviso = revisar.agir(self.pasta, "aprovar", {"id": "a", "versao": 1})
+        self.assertIn("na_fila", resposta)
+
+    def test_aprovar_avisa_quando_tira_da_agenda(self):
+        self.agendar()
+        revisar.agir(self.pasta, "comentar", {"id": "a", "versao": 1, "comentario": "hm"})
+        resposta, aviso = revisar.agir(self.pasta, "aprovar", {"id": "a", "versao": 1})
+        self.assertTrue(resposta["tirado_da_agenda"])
+        self.assertIn("SAIU DA AGENDA", aviso)
 
 
 if __name__ == "__main__":

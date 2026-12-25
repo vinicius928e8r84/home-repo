@@ -147,10 +147,18 @@ def _segurar(pasta, post):
 
 def _largar_agenda(pasta, numero):
     estado = fila.ler(pasta)
-    for item in estado["posts"]:
-        if item.get("revisao") == numero and item["estado"] == "aprovado":
-            fila.largar(estado, item)
-            fila.gravar(estado, pasta)
+    marcados = [p for p in estado["posts"] if p.get("revisao") == numero and p["estado"] == "aprovado"]
+    for item in marcados:
+        fila.largar(estado, item)
+        fila.gravar(estado, pasta)
+    return bool(marcados)
+
+
+def conferir_que_nao_saiu(pasta, post):
+    antigas = [p for p in fila.ler(pasta)["posts"] if p.get("revisao") == post["id"]]
+    pela_metade = antigas and 0 < len(antigas[-1]["enviados"]) < len(antigas[-1]["partes"])
+    if not pela_metade and _saiu(pasta, post):
+        raise Recusa("este post já saiu")
 
 
 def _conferir_vivo(post):
@@ -242,14 +250,12 @@ def _para_postar(parte):
 
 def _aprovar(pasta, post, pedido):
     _conferir_vivo(post)
-    if _saiu(pasta, post):
-        raise Recusa("este post já saiu")
+    conferir_que_nao_saiu(pasta, post)
     versao = _conferir_base(post, pedido)
     for parte in (versao, versao.get("resposta")):
         if parte and texto.tamanho(parte["texto"]) > texto.LIMITE:
             raise Recusa(f"tem {texto.tamanho(parte['texto'])} caracteres e o X só aceita {texto.LIMITE}")
-    if post["estado"] != "aprovado":
-        _largar_agenda(pasta, post["id"])
+    saiu_da_agenda = post["estado"] != "aprovado" and _largar_agenda(pasta, post["id"])
     post["estado"] = "aprovado"
     na_fila = _ocupada(pasta, post)
     if not na_fila:
@@ -257,7 +263,9 @@ def _aprovar(pasta, post, pedido):
         if versao.get("resposta"):
             novo["resposta"] = _para_postar(versao["resposta"])
         guarda.trocar(pasta / "na-mao.json", json.dumps(novo | {"revisao": post["id"]}, ensure_ascii=False))
-    return {"na_fila": na_fila}, f"x-posts: o dono APROVOU a versão {versao['n']} de {post['id']} (nada publicado)"
+    resposta = {"na_fila": na_fila} | ({"tirado_da_agenda": True} if saiu_da_agenda else {})
+    agenda = ", SAIU DA AGENDA: marcar de novo" if saiu_da_agenda else ""
+    return resposta, f"x-posts: o dono APROVOU a versão {versao['n']} de {post['id']} (nada publicado{agenda})"
 
 
 def _recusar(pasta, post, pedido):

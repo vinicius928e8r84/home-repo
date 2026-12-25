@@ -103,12 +103,10 @@ def abertos_a_mao(pasta):
     return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
 
 
-def _conferir_situacao(pasta, post, estado):
+def _conferir_situacao(pasta, post):
     if post["estado"] == "recusado":
         raise revisar.Recusa("você recusou este post: toque em Recuperar antes")
-    antiga = da_revisao(estado, post["id"])
-    if not (antiga and antiga.get("enviados")) and revisar._saiu(pasta, post):
-        raise revisar.Recusa("este post já saiu")
+    revisar.conferir_que_nao_saiu(pasta, post)
 
 
 def marcar(pasta, pedido, quando, toque=None):
@@ -122,7 +120,7 @@ def marcar(pasta, pedido, quando, toque=None):
         _conferir(versao)
         _conferir_tela(pasta, versao, pedido.get("selo") if toque else None)
         estado = fila.ler(pasta)
-        _conferir_situacao(pasta, post, estado)
+        _conferir_situacao(pasta, post)
         novo = _entrada(estado, pasta, post, _pedido(post, versao, quando))
         novo.pop("toque", None)
         if toque:
