@@ -80,7 +80,7 @@ def minha_vez(ficha, maximo, minimo_gib):
         rodando = len([x for x in todas if x["estado"] == "roda"])
         esperando = sorted((x for x in todas if x["estado"] == "espera"), key=ordem)
         frente = vez.na_frente(ficha, esperando)
-        if any(vez.segura(x, rodando, maximo) for x in frente) or rodando >= maximo or memoria_livre_gib() < minimo_gib:
+        if any(vez.segura(x, ficha, rodando, maximo) for x in frente) or rodando >= maximo or memoria_livre_gib() < minimo_gib:
             return False
         vez.ultrapassar(frente, gravar)
         ficha["estado"] = "roda"

@@ -87,6 +87,14 @@ class VezTest(unittest.TestCase):
         crew_pesado.gravar({**dono, "prioridade": "dono"})
         self.assertFalse(crew_pesado.minha_vez(self.ficha("normal", 11, limite=4), 4, 5))
 
+    def test_dono_que_cabe_passa_outro_dono_que_nao_cabe(self):
+        self.rodando(3)
+        primeira = self.ficha("primeira", 10, limite=3)
+        segunda = {**self.ficha("segunda", 11, limite=4), "prioridade": "dono"}
+        crew_pesado.gravar({**primeira, "prioridade": "dono"})
+        crew_pesado.gravar(segunda)
+        self.assertTrue(crew_pesado.minha_vez(segunda, 4, 5))
+
 
 if __name__ == "__main__":
     unittest.main()

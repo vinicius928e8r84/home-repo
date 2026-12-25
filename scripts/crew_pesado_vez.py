@@ -7,9 +7,10 @@ def na_frente(ficha, esperando):
     return list(takewhile(lambda x: x["id"] != ficha["id"], esperando))
 
 
-def segura(ficha, rodando, maximo):
+def segura(ficha, quem, rodando, maximo):
     cabe = rodando < ficha.get("limite", maximo)
-    return cabe or ficha.get("ultrapassada", 0) >= PASSAGENS
+    dono_antes = ficha["prioridade"] == "dono" != quem["prioridade"]
+    return cabe or dono_antes or ficha.get("ultrapassada", 0) >= PASSAGENS
 
 
 def ultrapassar(frente, gravar):
