@@ -126,13 +126,21 @@ class Trabalho(Caso):
         self.assertEqual(os.sched_getaffinity(0), os.sched_getaffinity(1))
 
     def test_respiro_curto_so_nos_pods(self):
-        crew = mock.Mock(workers=lambda: [dict(name="w", host="pod-1", started="x")], minutes_since=lambda _: 2)
-        fila = mock.Mock(ABERTAS_NA_RODADA={}, recem_abertos=lambda lugar: ["o de sempre"])
-        fila_dos_pods.encurtar(crew, fila)
-        self.assertEqual(fila.recem_abertos("pod-1"), [])
-        self.assertEqual(fila.recem_abertos("vps"), ["o de sempre"])
-        crew.minutes_since = lambda _: 0.5
-        self.assertEqual(fila.recem_abertos("pod-1"), ["w"])
+        fila = mock.Mock(ABERTAS_NA_RODADA={"pod-1": ["w"]}, recem_abertos=lambda lugar: ["o de sempre"], vagas_sem_respiro=lambda leitura: 1)
+        fila_dos_pods.encurtar(fila)
+        self.assertEqual([fila.recem_abertos(lugar) for lugar in ("pod-1", "pod-2", "vps")], [["w"], [], ["o de sempre"]])
+        self.assertEqual(fila.vagas_sem_respiro({}), 5)
+
+    def test_abre_varias_por_rodada_e_nenhuma_no_pod_fechado(self):
+        for fechado, esperado in ((False, 5), (True, 0)):
+            with base.mudar() as estado:
+                estado.update(pods={"pod-1": dict(criado=0, preco=0, vagas=8, sem_novas=fechado)}, agentes=8, cota_liberada=True, fim=time.time() + 9999)
+                estado["tarefas"] = [dict(TAREFA, tarefa="t%d" % n, estado="espera", leve=True) for n in range(9)]
+            with mock.patch.object(trabalho, "medir", return_value=(True, True)), mock.patch.object(trabalho, "cota_fechada", return_value=False), \
+                    mock.patch.object(trabalho, "acertar_as_abertas", return_value=(0, 0)), mock.patch.object(trabalho, "andar_a_fila"), \
+                    mock.patch.object(trabalho, "abrir", return_value=dict(estado="aberta")):
+                trabalho.alimentar("pod-1", [], set())
+            self.assertEqual(sum(t["estado"] == "aberta" for t in base.ler()["tarefas"]), esperado)
 
     def test_a_rodada_dos_pods_nao_abre_tarefa_da_vps_nem_fecha_worker(self):
         espera = [dict(name="da-vps", pedido=dict(host=None)), dict(name="do-pod", pedido=dict(host="pod-1"))]

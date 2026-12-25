@@ -14,7 +14,7 @@ import base
 
 UM_POR_VEZ = threading.Lock()
 MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
-REPETICOES, ULTIMA_ANTES_DO_FIM = 2, 45 * 60
+REPETICOES, POR_RODADA, ULTIMA_ANTES_DO_FIM = 2, 5, 45 * 60
 PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_CHEIA = 50, 12, 2, 180, 70
 NOME_DE_TAREFA = re.compile(r"[a-z0-9][a-z0-9-]{1,24}")
 AVISO_DO_POD = """
@@ -222,7 +222,7 @@ def vagas_do_pod(nome, vivos, cabe):
             vagas = min(teto, vagas + MAIS_VAGAS)
             pod.update(vagas=vagas, subiu=agora)
             base.anotar("%s: limite sobe para %d agentes" % (nome, vagas))
-        return min(vagas, teto)
+        return 0 if pod.get("sem_novas") else min(vagas, teto)
 
 
 def abrir_a_proxima(nome, cabe_pesada):
@@ -245,8 +245,10 @@ def alimentar(nome, metas, prontos):
     vagas = vagas_do_pod(nome, vivos, cabe)
     if not cabe or time.time() >= base.ler()["fim"] - ULTIMA_ANTES_DO_FIM or cota_fechada():
         return
-    if not esperando and vivos < vagas:
-        esperando = abrir_a_proxima(nome, cabe_pesada and vivos < VAGAS_DE_INICIO)
+    for lugar in range(vivos + esperando, min(vagas, vivos + POR_RODADA)):
+        if not abrir_a_proxima(nome, cabe_pesada and lugar < VAGAS_DE_INICIO):
+            break
+        esperando += 1
     if esperando:
         andar_a_fila()
 
