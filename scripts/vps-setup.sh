@@ -207,6 +207,11 @@ clone_or_fetch() {
 clone_or_fetch "$HOME/home-repo" home-repo
 clone_or_fetch "$HOME/Nova-AI" Nova-AI
 clone_or_fetch "$HOME/PerpetualMiner" PerpetualMiner
+if [ -n "${PESSOAL_REPO:-}" ]; then
+  clone_or_fetch "$HOME/pessoal" "$PESSOAL_REPO"
+else
+  echo "private folder NOT cloned: pass PESSOAL_REPO=<name> (gh repo list --visibility private shows which)"
+fi
 
 step "pi-claude-bridge"
 if grep -q 'pi-claude-bridge' "$PI_AGENT_DIR/settings.json" 2>/dev/null; then
