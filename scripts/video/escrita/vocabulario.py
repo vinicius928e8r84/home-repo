@@ -20,7 +20,7 @@ EXATAS = {
         "subsequently": "later", "subsequent": "later", "sufficient": "enough", "approximately": "about", "regarding": "about",
         "furthermore": "also", "therefore": "so", "in the event of": "if there is", "due to the fact that": "because",
         "with the exception of": "except for", "a number of": "some",
-        "leverage": "use", "leverages": "uses", "in addition": "also", "methodology": "method",
+        "in addition": "also", "methodology": "method",
     },
     "pt": {
         "realizar": "fazer", "realiza": "faz", "realizam": "fazem", "realizou": "fez", "realizado": "feito", "realizada": "feita",
@@ -55,6 +55,9 @@ PADROES = {
 }
 
 
+CITADO = re.compile(r"[\"“][^\"”]*[\"”]|`[^`]*`")
+
+
 def _com_a_caixa(velha, nova):
     return nova[:1].upper() + nova[1:] if velha[:1].isupper() else nova
 
@@ -62,8 +65,11 @@ def _com_a_caixa(velha, nova):
 def trocar(frase, idioma):
     tabela = TROCAS[idioma]
     pares = []
+    citados = [c.span() for c in CITADO.finditer(frase)]
 
     def troca(achado):
+        if any(inicio <= achado.start() < fim for inicio, fim in citados):
+            return achado.group()
         nova = _com_a_caixa(achado.group(), tabela[achado.group().lower()])
         pares.append((achado.group(), nova))
         return nova

@@ -61,7 +61,7 @@ def leitura(frases, idioma):
     nivel, teto = medidas.nivel(frases, idioma), limites.ESCRITA_NIVEL_DE_LEITURA[idioma]
     total = sum(len(medidas.palavras(f)) for f in frases)
     if nivel > teto and total >= limites.ESCRITA_LEITURA_A_PARTIR_DE:
-        pior = max(frases, key=lambda f: medidas.nivel([f], idioma) if len(medidas.palavras(f)) >= medidas.LADO_MINIMO else 0)
+        pior = max(frases, key=lambda f: medidas.nivel([f], idioma) if len(medidas.palavras(f)) >= 2 * medidas.LADO_MINIMO else 0)
         yield pior, f"o texto pede {nivel:.1f} anos de escola (aviso acima de {teto}); esta é a frase mais difícil", _separar(pior, idioma)
 
 

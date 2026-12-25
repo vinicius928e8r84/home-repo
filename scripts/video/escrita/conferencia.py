@@ -1,6 +1,7 @@
 from collections import Counter
 from typing import NamedTuple
 
+from scripts.video import voz_regras as limites
 from scripts.video.escrita import leitura, medidas, tabela
 
 TIPOS = ("roteiro", "post", "pagina")
@@ -20,7 +21,7 @@ class Resultado(NamedTuple):
     aceitos: list
     n_frases: int
     idioma: str
-    nivel: float
+    nivel: float | None
 
 
 def _ligadas(regras, todas):
@@ -63,10 +64,12 @@ def conferir(frases, idioma=None, regras=tabela.REGRAS, todas=False):
     com_motivo = [(a, _motivo(a, frases)) for a in achados]
     conhecidas = {r.id for r in regras}
     erradas = {(e.onde, e.detalhe): e for f in frases for e in _excecao_errada(f, conhecidas)}
+    textos = [f.texto for f in frases]
+    mede = sum(len(medidas.palavras(t)) for t in textos) >= limites.ESCRITA_LEITURA_A_PARTIR_DE
     return Resultado(
         [a for a, motivo in com_motivo if not motivo] + list(erradas.values()),
         [(a, motivo) for a, motivo in com_motivo if motivo],
-        len(frases), idioma, medidas.nivel([f.texto for f in frases], idioma),
+        len(frases), idioma, medidas.nivel(textos, idioma) if mede else None,
     )
 
 
@@ -74,7 +77,7 @@ def linhas(resultado):
     contagem = ", ".join(f"{regra} {n}" for regra, n in Counter(a.regra for a in resultado.avisos).most_common())
     saida = [
         f"escrita: {len(resultado.avisos)} avisos em {resultado.n_frases} frases ({resultado.idioma})" + (f": {contagem}" if contagem else "")
-        + f"; leitura: {resultado.nivel:.1f} anos de escola; só avisa, não barra",
+        + ("" if resultado.nivel is None else f"; leitura: {resultado.nivel:.1f} anos de escola") + "; só avisa, não barra",
     ]
     for aviso in resultado.avisos:
         saida += [f"  {aviso.onde}: [{aviso.regra}] {aviso.detalhe}", f"    frase: {aviso.frase}", f"    por quê: {aviso.porque}", f"    melhor: {aviso.melhor}"]

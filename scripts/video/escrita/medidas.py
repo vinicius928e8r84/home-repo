@@ -20,7 +20,8 @@ SUBORDINA = {
     ),
     "pt": re.compile(r"\b(?:que|qual|quais|cujo|cuja|cujos|cujas|onde|quando|embora|enquanto|caso|se(?= (?:o|a|os|as|você|ele|ela|houver|for|um|uma|não)\b))\b", re.IGNORECASE),
 }
-NAO_SUBORDINA = re.compile(r"\b(?:mais|menos|maior|menor|melhor|pior|antes|depois) (?:do )?que\b|\bo que\b(?=\?)|\bpor ?que\b|\bsó que\b|\bdo que\b|\bas what\b", re.IGNORECASE)
+NAO_SUBORDINA = re.compile(r"\b(?:mais|menos|maior|menor|melhor|pior|antes|depois) (?:do )?que\b|\bo que\b(?=\?)|\bpor ?que\b|\bsó que\b|\bdo que\b|\bas what\b|\b(?:what|how|where|when|which|whether) to\b", re.IGNORECASE)
+EM_LISTA = re.compile(r"(?:[,;(]|\b(?:and|or|e|ou|nem))\s*(?:[ao]s?\s+)?$", re.IGNORECASE)
 JUNCAO = {
     idioma: re.compile(
         rf"(?:;\s+(?:{LIGACAO[idioma]}\s+)?|:\s+(?={SUJEITO[idioma]}\b)|,\s+{LIGACAO[idioma]}\s+(?={SUJEITO[idioma]}\b|{ARTIGO[idioma]}\b)|\s+{LIGACAO[idioma]}\s+(?={SUJEITO[idioma]}\b))",
@@ -87,11 +88,23 @@ def nivel(frases, idioma):
 
 
 def encaixes(frase, idioma):
-    return [m.group().lower() for m in SUBORDINA[idioma].finditer(NAO_SUBORDINA.sub(" ", frase))]
+    limpa = NAO_SUBORDINA.sub(" ", frase)
+    fundos, vistos = [], set()
+    for achado in SUBORDINA[idioma].finditer(limpa):
+        conectivo = achado.group().lower()
+        if conectivo in vistos and EM_LISTA.search(limpa[: achado.start()]):
+            continue
+        vistos.add(conectivo)
+        fundos.append(conectivo)
+    return fundos
 
 
 def _maiuscula(texto):
     return texto[:1].upper() + texto[1:]
+
+
+def _abre_e_nao_fecha(texto):
+    return texto.count("(") > texto.count(")") or texto.count("“") > texto.count("”") or texto.count('"') % 2 == 1
 
 
 def cortar(frase, idioma):
@@ -99,8 +112,8 @@ def cortar(frase, idioma):
     melhor = None
     for juncao in JUNCAO[idioma].finditer(frase):
         inicio = juncao.start()
-        esquerda, direita = frase[:inicio], frase[inicio:].lstrip(",; ")
-        if esquerda.count("(") > esquerda.count(")"):
+        esquerda, direita = frase[:inicio], frase[inicio:].lstrip(",;: ")
+        if _abre_e_nao_fecha(esquerda):
             continue
         lados = len(palavras(esquerda)), len(palavras(direita))
         if min(lados) >= LADO_MINIMO and (melhor is None or abs(lados[0] - meio) < melhor[0]):

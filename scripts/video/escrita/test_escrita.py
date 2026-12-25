@@ -58,6 +58,11 @@ class FraseSimplesECurta(unittest.TestCase):
         self.assertNotIn("simples", regras_de("The file that the agent wrote breaks when you save.", "en"))
         self.assertNotIn("simples", regras_de("O arquivo que o agente escreveu quebra quando você salva.", "pt"))
 
+    def test_lista_de_oracoes_iguais_nao_e_encaixe(self):
+        self.assertNotIn("simples", regras_de("Say what finished, what needs them, and what is next.", "en"))
+        self.assertNotIn("simples", regras_de("Diga o que mudou, o que ficou e o que saiu.", "pt"))
+        self.assertNotIn("simples", regras_de("Say what to keep, how to test and when to stop.", "en"))
+
     def test_porque_e_permitido(self):
         self.assertEqual(medidas.encaixes("Eu parei porque cansei, porque choveu e porque era tarde.", "pt"), [])
         self.assertEqual(medidas.encaixes("I stopped because it rained, because it was late.", "en"), [])
@@ -83,6 +88,9 @@ class PalavraComum(unittest.TestCase):
         self.assertEqual(melhor("Utilize the tool in order to test.", "en", "comum"), "Use the tool to test.")
         self.assertEqual(melhor("Você precisa realizar o teste.", "pt", "comum"), "Você precisa fazer o teste.")
 
+    def test_palavra_citada_nao_e_acusada(self):
+        self.assertNotIn("comum", regras_de("Never write \"utilize\" in a post.", "en"))
+
     def test_palavra_comum_e_termo_tecnico_passam(self):
         self.assertNotIn("comum", regras_de("You use the interface to test the implementation.", "en"))
         self.assertNotIn("comum", regras_de("Você usa a interface para testar a extensão.", "pt"))
@@ -103,6 +111,11 @@ class IndiceDeLeitura(unittest.TestCase):
     def test_a_formula_de_cada_idioma(self):
         self.assertAlmostEqual(medidas.nivel(["the cat sat"], "en"), 0.39 * 3 + 11.8 - 15.59)
         self.assertAlmostEqual(medidas.nivel(["a casa boa"], "pt"), 0.36 * 3 + 10.4 * 5 / 3 - 18)
+
+    def test_texto_curto_nao_mostra_anos_de_escola(self):
+        for vezes, aparece in ((1, False), (20, True)):
+            resultado = conferencia.conferir([leitura.Frase("x", "You go up and see the cat now.")] * vezes, "en")
+            self.assertEqual("anos de escola" in conferencia.linhas(resultado)[0], aparece)
 
     def test_texto_dificil_avisa_uma_vez_e_texto_facil_ou_pequeno_passa(self):
         dificil = [leitura.Frase(f"linha {n}", "Organizational implementation considerations necessitate comprehensive documentation.") for n in range(20)]

@@ -28,7 +28,7 @@ VOZ = {
     ),
     "pt": re.compile(
         rf"\b(?P<ser>foi|foram|é|são|era|eram|será|serão|ser|sendo|sido)\s+(?:\w+mente\s+)?(?P<feito>(?:{'|'.join(FEITOS)}|\w{{2,}}[ai]d)[oa]s?)\s+"
-        rf"(?P<por>pel[oa]s?|por(?=\s+(?:um|uma|você|vocês|ele|ela|eles|elas|mim|nós|quem|[A-ZÀ-Þ])))\s+"
+        rf"(?P<por>pel[oa]s?|por(?=\s+(?:um|uma|você|vocês|ele|ela|eles|elas|mim|nós|quem|(?-i:[A-ZÀ-Þ]))))\s+"
         rf"(?!{NAO_FEZ['pt']}\b)(?P<agente>\w[\w-]*(?:\s+[\w-]+){{0,4}}?){FIM_DO_AGENTE['pt']}",
         re.IGNORECASE,
     ),
