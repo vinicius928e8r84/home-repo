@@ -21,7 +21,8 @@ PRONTO = f'{ENVIAR}:not([disabled]):not([aria-disabled="true"])'
 ANEXADO = f'{JANELA} [data-testid="attachments"] img, {JANELA} [data-testid="attachments"] video'
 ENVIADO = '[data-testid="toast"] a[href*="/status/"]'
 CONTA = '[data-testid="SideNav_AccountSwitcher_Button"]'
-ESTRANHOS = 'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"]'
+LOGIN = "input[name=text], input[name=password]"
+ESTRANHOS = f'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"], {LOGIN}'
 ASSINATURAS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
 RESPONDIDOS = f'{JANELA} a[href*="/status/"]'
 CAMPOS = f'{JANELA} [data-testid^="tweetTextarea_"]'
@@ -95,7 +96,7 @@ class Site:
     def _abrir(self, pagina, resposta_a):
         alvo = f"/{conta.ARROBA}/status/{resposta_a}" if resposta_a else "/compose/post"
         pagina.goto(self.base + alvo)
-        pagina.wait_for_selector(f"{CONTA}, {ESTRANHOS}, input[name=text], input[name=password]", state="attached")
+        pagina.wait_for_selector(f"{CONTA}, {ESTRANHOS}", state="attached")
         if urlsplit(pagina.url).path != alvo or pagina.locator(ESTRANHOS).count():
             raise TelaDiferente("o X abriu outra tela (login, captcha ou aviso)")
         if not re.search(rf"@{conta.ARROBA}(?!\w)", pagina.locator(CONTA).inner_text(), re.I):
