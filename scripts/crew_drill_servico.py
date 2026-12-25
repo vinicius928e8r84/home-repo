@@ -16,11 +16,13 @@ crew = None
 VEZES = 10
 LIMITE_SEGUNDOS = 120
 FOLGA_SEGUNDOS = 15
+PI_DEMORA_SEGUNDOS = 8
 ATE_A_PROXIMA_QUEDA = 5
 MUDOS = ("lavish-axi", "gh", "ssh")
 MUDO = "#!/bin/sh\nexit 1\n"
 PI_DE_MENTIRA = """#!%s
 import datetime, json, os, time
+time.sleep(%d)
 arquivo = os.path.join(os.environ["CREW_STATE_DIR"], "_chief", "chief.json")
 os.makedirs(os.path.dirname(arquivo), exist_ok=True)
 while True:
@@ -173,14 +175,14 @@ class Prova:
     def preparar(self):
         falsos = os.path.join(self.base.pasta, "bin")
         os.makedirs(falsos)
-        for nome, corpo in (("pi", PI_DE_MENTIRA % sys.executable), *((mudo, MUDO) for mudo in MUDOS)):
+        for nome, corpo in (("pi", PI_DE_MENTIRA % (sys.executable, PI_DEMORA_SEGUNDOS)), *((mudo, MUDO) for mudo in MUDOS)):
             crew.write_text(os.path.join(falsos, nome), corpo)
             os.chmod(os.path.join(falsos, nome), 0o755)
         self.base.env.update(PATH=falsos + os.pathsep + self.base.env["PATH"], CREW_CHIEF_DIR=self.base.pasta)
         detalhe = self.base.preparar()
         self.base.parar_batida.set()
         self.base.herdr("pane", "run", self.base.env["HERDR_PANE_ID"], crew.module("crew_chief").COMANDO)
-        self.base.esperar(self.chiefs, 30, "o Chief de mentira abrir")
+        self.base.esperar(lambda: self.estado().get("pid") in self.chiefs(), 30, "o Chief de mentira abrir")
         return detalhe
 
     def abrir_a_mao(self):
@@ -220,6 +222,19 @@ class Prova:
         return "%d de %d vezes os dois voltaram, em %s s; em %d olhadas nunca houve mais de 1 Vigia, e o Chief foi reaberto %d vezes" % (
             len(tempos), self.a.vezes, ", ".join("%.1f" % t for t in tempos), self.olhadas, feitas)
 
+    def matar_no_meio_da_reabertura(self):
+        vigia, chief = self.de_pe()
+        os.kill(chief, signal.SIGKILL)
+        self.base.esperar(lambda: self.chiefs() - {chief}, self.a.limite, "o Vigia abrir o Pi novo")
+        if self.estado().get("pid") != chief:
+            raise Fail("drill", "o Pi novo já tinha subido: a prova não vale")
+        os.kill(vigia, signal.SIGKILL)
+        levou = self.esperar_os_dois(self.a.limite)
+        time.sleep(FOLGA_SEGUNDOS)
+        if not self.de_pe():
+            raise Fail("drill", "a reabertura interrompida deixou os Chiefs %s" % self.chiefs())
+        return "o Vigia morreu com o Pi novo ainda subindo; os dois ficaram de pé em %.1fs, com um Chief só" % levou
+
     def conviver(self):
         self.parar_de_olhar.set()
         do_servico = self.batida()["pid"]
@@ -258,6 +273,7 @@ SEQUENCIA = (
     ("antes: sem o serviço, os dois caem e ninguém volta", "sem_o_servico"),
     ("ligar o serviço", "ligar_o_servico"),
     ("matar Vigia e Chief juntos, várias vezes seguidas", "matar_varias_vezes"),
+    ("matar o Vigia no meio da reabertura do Chief", "matar_no_meio_da_reabertura"),
     ("conviver com um Vigia aberto à mão", "conviver"),
 )
 

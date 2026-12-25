@@ -28,6 +28,7 @@ class Servico:
 
     def ao_esperar(self, *acoes):
         passos, dormir = iter(acoes), self.clock.sleep
+        self.addCleanup(lambda: self.assertEqual(list(passos), [], "o serviço não esperou todos os passos do teste"))
 
         def esperar(segundos):
             dormir(segundos)
@@ -127,6 +128,28 @@ class UmVigiaPorVez(Servico, ChiefCase):
         self.ao_esperar(self.sem_mexer, lambda: self.herdr.handlers.update({("workspace", "list"): listar}))
         self.assertEqual(self.servir()["rounds"], 1)
         self.assertEqual(len(self.herdr.abertas), 1)
+
+
+class ReaberturaInterrompida(Servico, ChiefCase):
+    def setUp(self):
+        super().setUp()
+        self.escrever_chief()
+        self.crew.write_text(self.chief.arquivo("trava"), json.dumps(dict(pid=MORTO, at=self.clock.now)))
+
+    def nada_aberto(self):
+        self.assertEqual(self.herdr.abertas, [])
+
+    def test_o_pi_que_o_vigia_morto_abriu_ganha_tempo_de_subir_e_nao_nasce_um_segundo_chief(self):
+        self.ao_esperar(self.nada_aberto, lambda: self.escrever_chief(pid=NOVO))
+        self.assertEqual(self.servir()["rounds"], 1)
+        self.nada_aberto()
+
+    def test_se_o_pi_nao_subiu_no_prazo_dele_reabre(self):
+        inicio = self.clock.now
+        self.assertEqual(self.servir()["rounds"], 1)
+        self.assertEqual(len(self.herdr.abertas), 1)
+        self.assertGreater(self.clock.now - inicio, self.chief.ESPERA_DO_PI)
+        self.assertLess(self.clock.now - inicio, 120)
 
 
 class CodigoNovo(Servico, ChiefCase):
