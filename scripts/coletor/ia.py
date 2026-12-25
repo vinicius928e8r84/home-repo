@@ -20,6 +20,10 @@ SKILL = re.compile(r"<skill\b[^>]*>.*?</skill>", re.S)
 IMAGEM = re.compile(r"\S*/herdr-clipboard-images\S*")
 ANEXO = re.compile(r"(?:https?://\S+|file://\S+|\[imagem\]|\s)+")
 MARCA = '"role":"user"'
+DADO_DO_WHATSAPP = re.compile(
+    r"whatsapp\.jsonl|whatsapp-export|whatsapp-web/|voz/seca\.jsonl|_chat\.txt|ChatStorage\.sqlite"
+    r"|persona/(?:filtrado|bruto|dia|autoconhecimento)\b|filtrado/\d{4}-\d{2}-\d{2}"
+)
 COMECO = 400
 
 
@@ -85,8 +89,25 @@ def ler_sessao(caminho):
                 yield registro
 
 
+def _chamadas(linha):
+    try:
+        partes = json.loads(linha)["message"]["content"]
+        return [json.dumps(p.get("arguments"), ensure_ascii=False) for p in partes if p.get("type") == "toolCall"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return [linha]
+
+
+def leu_whatsapp(caminho):
+    with open(caminho, encoding="utf-8", errors="replace") as linhas:
+        suspeitas = (linha for linha in linhas if '"toolCall"' in linha and DADO_DO_WHATSAPP.search(linha))
+        return any(DADO_DO_WHATSAPP.search(chamada) for linha in suspeitas for chamada in _chamadas(linha))
+
+
 def coletar(pasta_das_sessoes, casa):
     for pasta in sorted(pasta_das_sessoes.iterdir()):
-        if casa in pasta.name or "worktrees" in pasta.name:
-            for caminho in sorted(pasta.glob("*.jsonl")):
+        de_worker = "worktrees" in pasta.name
+        if casa not in pasta.name and not de_worker:
+            continue
+        for caminho in sorted(pasta.glob("*.jsonl")):
+            if not (de_worker and leu_whatsapp(caminho)):
                 yield from ler_sessao(caminho)
