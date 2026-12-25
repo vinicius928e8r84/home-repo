@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 
+from scripts.video.escrita import conferencia
 from scripts.video.publicar import acesso, envio, pacote
 from scripts.video.publicar.api import Api, ErroDeEnvio
 
@@ -18,9 +19,17 @@ def dizer(*linhas):
     sys.stdout.write("\n".join(linhas) + "\n")
 
 
+def avisos_de_escrita(lido):
+    textos = [("título", lido.dados["titulo"])]
+    if lido.arquivo("descricao").is_file():
+        textos.append(("descrição", pacote.CAPITULO.sub("", lido.descricao())))
+    return [linha for nome, texto in textos for linha in conferencia.linhas(conferencia.do_texto(texto, "post", nome, fora=("ponto-final",)))]
+
+
 def comando_checar(args):
-    achados = pacote.problemas(pacote.ler(args.pacote))
-    dizer(*(achados or ["pacote aprovado; nada foi enviado"]))
+    lido = pacote.ler(args.pacote)
+    achados = pacote.problemas(lido)
+    dizer(*(achados or ["pacote aprovado; nada foi enviado"]), *avisos_de_escrita(lido))
     return 1 if achados else 0
 
 
