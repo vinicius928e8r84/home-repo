@@ -92,13 +92,16 @@ ${conversa}
 
 const CARACTERES_MANTIDOS = 18000;
 
+const tamanhoDe = (entry: any): number => JSON.stringify(entry.message?.content ?? entry.content ?? "").length;
+const podeSerCorte = (entry: any): boolean => entry.type === "custom_message" || (entry.type === "message" && entry.message.role !== "toolResult");
+
 export function corteDe(entries: any[]): number {
   let usado = 0;
   let corte = entries.length;
   for (let i = entries.length - 1; i >= 0; i--) {
-    usado += JSON.stringify(entries[i].message?.content ?? entries[i].content ?? "").length;
+    usado += tamanhoDe(entries[i]);
     if (usado > CARACTERES_MANTIDOS && corte < entries.length) break;
-    if (entries[i].type === "custom_message" || (entries[i].type === "message" && entries[i].message.role !== "toolResult")) corte = i;
+    if (podeSerCorte(entries[i])) corte = i;
   }
   return corte;
 }
