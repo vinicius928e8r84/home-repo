@@ -139,6 +139,9 @@ class TesteDoYaml(BaseDoLexico):
             ("a: |\n  # x\nb: |\n  # y\nc: 1 # n", [(5, "# n")]),
         )
 
+    def test_comentario_mais_recuado_depois_do_bloco_conta(self):
+        self.confere(("- run: |\n    x\n- with:\n    a: 1 # nota", [(4, "# nota")]))
+
     def test_comentario_no_cabecalho_do_bloco_conta(self):
         self.confere(("a: | # n\n  # b\n# m", [(1, "# n"), (3, "# m")]))
 
