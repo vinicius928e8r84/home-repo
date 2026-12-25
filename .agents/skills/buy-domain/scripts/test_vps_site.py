@@ -31,7 +31,7 @@ class Site(unittest.TestCase):
         (self.raiz / "certbot").chmod(stat.S_IRWXU)
         (self.raiz / "nginx.conf").write_text(
             "pid %s/nginx.pid;\nevents {}\nhttp {\n access_log off; error_log %s/erro.log;\n client_body_temp_path %s/tmp;\n"
-            " server { listen 127.0.0.1:%d default_server; listen 127.0.0.1:%d; return 200 outro; }\n include %s/sites/*;\n}\n" % (self.raiz, self.raiz, self.raiz, self.http, self.https, self.raiz))
+            " server { listen 127.0.0.1:%d default_server; return 200 outro; }\n server { listen 127.0.0.1:%d ssl default_server; ssl_reject_handshake on; }\n include %s/sites/*;\n}\n" % (self.raiz, self.raiz, self.raiz, self.http, self.https, self.raiz))
         self.nginx = "%s -p %s/ -e %s/erro.log -c %s/nginx.conf" % (NGINX, self.raiz, self.raiz, self.raiz)
         subprocess.run(self.nginx.split(), check=True)
         self.env = dict(os.environ, FALSO=str(self.raiz), BUY_SUDO="", BUY_NGINX=self.nginx, BUY_CERTBOT=str(self.raiz / "certbot"), BUY_NGINX_SITES=str(self.raiz / "sites"),

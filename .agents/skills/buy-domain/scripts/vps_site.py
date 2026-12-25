@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, shlex, socket, subprocess, sys, time
+import os, re, shlex, socket, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from domain_name import check_domain
@@ -20,6 +20,7 @@ USO = """Puts a domain live on this VPS with nginx and Let's Encrypt: vps_site.p
 
 Writes /var/www/<domain> (DIR copied, or a placeholder page), an HTTP-only vhost, nginx -t, reload, certbot (webroot), the HTTPS vhost, nginx -t, reload,
 then checks the new site and the sites already served. An nginx failure, another site that changes its answer, or a new site without a 200 puts the previous nginx config back and reloads. Rerun is safe: with a certificate already there it goes straight to the HTTPS vhost.
+It listens only on the addresses the current nginx config already uses for ports 80 and 443 (read with nginx -T), never on every address, and stops when there is none.
 Exit codes: 0 live, 3 files and HTTP vhost ready but DNS does not point here yet (A for @ and www to this VPS): rerun once it does, 7 failed (the line before says which step; the nginx config is back as it was), 10 certbot failed (called once, its reason is printed; the HTTP site stays).
 """
 
@@ -38,11 +39,22 @@ def escrever(caminho, texto):
         parar("cannot write " + caminho)
 
 
-def vhost(dominio, com_certificado):
+def enderecos_do_nginx():
+    config = re.sub("#.*", "", rodar([*NGINX, "-T"]).stdout)
+    achados = re.findall(r"\blisten\s+(\[[0-9a-fA-F:.]+\]|[0-9]+(?:\.[0-9]+){3}):([0-9]+)[\s;]", config)
+    por_porta = {porta: sorted({e for e, p in achados if p == porta} - {"0.0.0.0", "[::]"}) for porta in (HTTP, HTTPS)}
+    for porta, enderecos in por_porta.items():
+        if not enderecos:
+            parar("the current nginx config has no listen with an address on port %s: a listen on every address would take the port from other services, so nothing was changed" % porta)
+    return por_porta
+
+
+def vhost(dominio, com_certificado, enderecos):
     raiz = "%s/%s" % (WWW, dominio)
-    escuta = "  listen %s; listen [::]:%s;\n" % (HTTP, HTTP)
+    escuta = "".join("  listen %s:%s;\n" % (e, HTTP) for e in enderecos[HTTP])
     if com_certificado:
-        escuta += "  listen %s ssl; listen [::]:%s ssl;\n  ssl_certificate %s/%s/fullchain.pem;\n  ssl_certificate_key %s/%s/privkey.pem;\n" % (HTTPS, HTTPS, LIVE, dominio, LIVE, dominio)
+        escuta += "".join("  listen %s:%s ssl;\n" % (e, HTTPS) for e in enderecos[HTTPS])
+        escuta += "  ssl_certificate %s/%s/fullchain.pem;\n  ssl_certificate_key %s/%s/privkey.pem;\n" % (LIVE, dominio, LIVE, dominio)
     return "%s\nserver {\n%s  server_name %s www.%s;\n  root %s;\n  index index.html;\n  server_tokens off;\n  location /.well-known/acme-challenge/ { root %s; }\n  location / { try_files $uri $uri/ =404; }\n}\n" % (MARCA, escuta, dominio, dominio, raiz, raiz)
 
 
@@ -117,9 +129,9 @@ def pedir_certificado(dominio):
         parar("certbot failed (reason above) and is not tried again: fix the cause before the next run, Let's Encrypt limits failed tries. The HTTP site stays", 10)
 
 
-def carregar(dominio, arquivo, antes, com_certificado):
+def carregar(dominio, arquivo, antes, enderecos, com_certificado):
     nome = "HTTPS" if com_certificado else "HTTP"
-    escrever(arquivo, vhost(dominio, com_certificado))
+    escrever(arquivo, vhost(dominio, com_certificado, enderecos))
     if not recarregar():
         recolocar(arquivo, antes)
         parar("nginx -t failed with the %s vhost; config put back" % nome)
@@ -155,13 +167,14 @@ def main(a):
     if existente.returncode == 0 and MARCA not in existente.stdout:
         parar("%s already exists and was not written by buy-domain: not touching it" % arquivo)
     antes = existente.stdout if existente.returncode == 0 else None
+    enderecos = enderecos_do_nginx()
     antes_dos_outros = {u: responde(u) for u in OUTROS}
     publicar_arquivos(dominio, pasta)
     print("[site] files in %s/%s" % (WWW, dominio))
     if not tem_certificado(dominio):
-        carregar(dominio, arquivo, antes, False)
+        carregar(dominio, arquivo, antes, enderecos, False)
         pedir_certificado(dominio)
-    carregar(dominio, arquivo, antes, True)
+    carregar(dominio, arquivo, antes, enderecos, True)
     conferir(dominio, antes_dos_outros, arquivo, antes)
     print("[done] live: " + URL % dominio)
 
