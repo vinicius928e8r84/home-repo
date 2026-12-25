@@ -148,6 +148,8 @@ def _saiu(rodada, ficha, parte, numero):
         return {"anotado": False, "motivo": "não há clique pedido para essa ficha e essa parte"}
     if anotacao["situacao"] == "saiu":
         return {"anotado": anotacao["id"] == numero, "motivo": "essa parte já estava anotada"}
+    if any(r["situacao"] == "saiu" and r.get("id") == numero for r in rodada.estado["registro"]):
+        return {"anotado": False, "motivo": "esse id já é de outra parte"}
     tarde = anotacao["situacao"] == "nao_saiu"
     anotacao.update(situacao="saiu", id=numero)
     post = next((p for p in rodada.estado["posts"] if p["id"] == anotacao["post"]), None)

@@ -328,6 +328,32 @@ class Agente(DoApp):
         self.mandar()
         self.assertEqual([p["parte"] for p in self.pc.pegar()["partes"]], [1])
 
+    def test_o_mesmo_id_nas_duas_partes_nao_fecha_a_thread(self):
+        pego = self.pego()
+        self.pc.clicar(pego["ficha"])
+        numero = self.pc.postar_no_x(pego["partes"][0], "")
+        self.pc.confirmar(pego["ficha"], numero)
+        self.pc.clicar(pego["ficha"], 1)
+        self.assertFalse(self.pc.confirmar(pego["ficha"], numero, 1)["anotado"])
+        self.assertEqual((self.post()["estado"], self.post()["enviados"]), ("enviando", [numero]))
+
+    def test_texto_trocado_entre_pegar_e_clicar_nega_o_clique(self):
+        pego = self.pego()
+        estado = fila.ler(self.pasta)
+        estado["posts"][-1]["partes"][0] = "another text"
+        fila.gravar(estado, self.pasta)
+        resposta = self.pc.clicar(pego["ficha"])
+        self.assertEqual((resposta["pode"], resposta["motivo"]), (False, "o texto ou o anexo não é o que foi aprovado"))
+        self.assertEqual((self.post()["estado"], self.cliques_pedidos()), ("parado", []))
+
+    def test_o_pc_nao_pega_post_marcado_para_a_api(self):
+        self.pc.pegar()
+        quando = marcar.agora_no_fuso(self.pasta) + timedelta(hours=1)
+        self.pedir("agendar", caminho="api", ciente=True, dia=f"{quando:%Y-%m-%d}", hora=f"{quando:%H:%M}")
+        self.depois(hours=1, minutes=1)
+        self.assertEqual(self.pc.pegar()["ficha"], "")
+        self.assertEqual(self.post()["estado"], "aprovado")
+
     def test_tela_diz_se_o_pc_esta_ligado(self):
         self.pc.pegar()
         pc = next(c for c in escolha.lista(self.pasta) if c["id"] == "pc")
