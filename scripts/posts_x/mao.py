@@ -29,7 +29,7 @@ def avisar(mensagem):
 
 def carregar(pasta):
     post = json.loads((pasta / ARQUIVO).read_text(encoding="utf-8"))
-    imagem = (pasta / post["imagem"]).read_bytes()
+    imagem = (pasta / post["imagem"]).read_bytes() if post["imagem"] else b""
     versao = hashlib.sha256(post["texto"].encode() + imagem).hexdigest()[:12]
     return post | {"versao": versao}, imagem
 
@@ -150,11 +150,16 @@ class Pedido(BaseHTTPRequestHandler):
         if caminho not in ("/post.json", "/imagem.png"):
             return self._json(404, {"erro": "não existe"})
         post, imagem = carregar(self.server.pasta)
-        if caminho == "/imagem.png":
+        if post.get("segurado"):
+            return self._json(200, {"segurado": True}) if caminho == "/post.json" else self._json(404, {})
+        if caminho == "/imagem.png" and imagem:
             return self._responder(200, "image/png", imagem)
+        if caminho == "/imagem.png":
+            return self._json(404, {"erro": "sem imagem"})
         lembrar(self.server.pasta, post)
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
-        return self._json(200, dados | {"postado": ja_saiu(self.server.pasta, post)})
+        dados |= {"postado": ja_saiu(self.server.pasta, post), "sem_imagem": not imagem}
+        return self._json(200, dados)
 
     def do_POST(self):
         if self.path.startswith("/revisar/") and self.headers.get(CABECALHO) == "1":
@@ -166,6 +171,8 @@ class Pedido(BaseHTTPRequestHandler):
             versao = json.loads(self.rfile.read(tamanho))["versao"]
         except (ValueError, KeyError, TypeError):
             return self._json(400, {"erro": "pedido ilegível"})
+        if carregar(self.server.pasta)[0].get("segurado"):
+            return self._json(409, {"erro": "Este post ainda está em revisão"})
         feito, resposta = anotar(self.server.pasta, versao)
         if not feito:
             return self._json(409, {"erro": resposta})

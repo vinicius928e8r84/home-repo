@@ -90,6 +90,12 @@ class Revisar(NaMao):
         self.assertEqual(self.pedir("/imagem.png")[1], b"\x89PNG dois")
         self.assertEqual(self.hoje()["estado"], "aprovado")
 
+    def test_sem_imagem_vai_para_postar_so_com_o_texto(self):
+        self.assertEqual(self.agir("salvar", imagem=""), (200, {"n": 2}))
+        self.assertEqual(self.agir("aprovar", versao=2), (200, {"na_fila": False}))
+        self.assertTrue(json.loads(self.pedir("/post.json")[1])["sem_imagem"])
+        self.assertEqual(self.pedir("/imagem.png")[0], 404)
+
     def test_outro_post_nao_toma_o_lugar_do_que_ainda_nao_saiu(self):
         self.agir("aprovar")
         self.assertEqual(self.agir("aprovar", id="depois"), (200, {"na_fila": True}))

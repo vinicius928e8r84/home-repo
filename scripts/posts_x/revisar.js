@@ -241,7 +241,7 @@ function verImagem(p) {
   const v = p.versoes.at(-1), faixa = el('div', 'faixa')
   const carta = (rotulo, nome, usar) => {
     const m = el('img'); m.src = 'img/' + nome; m.alt = rotulo
-    const d = el('div', 'carta', [el('div', 'rotulo', rotulo), el('div', 'img', m)])
+    const d = el('div', 'carta', [el('div', 'rotulo', rotulo), nome ? el('div', 'img', m) : el('p', 'p', 'Sem imagem, só o texto')])
     if (usar) {
       const b = botao('Usar esta imagem', async () => {
         const r = await pedir('salvar', {id: p.id, versao: v.n, imagem: nome}, b)
@@ -252,6 +252,7 @@ function verImagem(p) {
     return d
   }
   p.opcoes.imagens.forEach((nome, i) => faixa.append(carta('Opção ' + (i + 1), nome, nome !== v.imagem)))
+  if (v.imagem) faixa.append(carta('Sem imagem', '', true))
   faixa.append(carta('A atual (versão ' + v.n + ')', v.imagem, false))
   const escolher = el('input'); escolher.type = 'file'; escolher.accept = 'image/*'
   escolher.onchange = () => escolher.files[0] && enviarImagem(p, v, escolher.files[0], escolher.parentElement || escolher).catch(() => falhou(escolher, 'não li essa imagem', 'Escolher outra', () => escolher.click()))

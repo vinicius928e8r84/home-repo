@@ -46,6 +46,14 @@ class NaMao(unittest.TestCase):
     def postei(self, versao, **k):
         return self.pedir("/ja-postei", {"versao": versao}, **k)[0]
 
+    def test_post_segurado_nao_mostra_texto_nem_aceita_ja_postei(self):
+        versao = self.post()["versao"]
+        arquivo = self.pasta / "na-mao.json"
+        arquivo.write_text(json.dumps(json.loads(arquivo.read_text()) | {"segurado": True}))
+        self.assertEqual(self.post(), {"segurado": True})
+        self.assertEqual(self.pedir("/imagem.png")[0], 404)
+        self.assertEqual(self.postei(versao), 409)
+
     def test_mostra_o_texto_a_imagem_e_o_aviso_do_arquivo(self):
         dados = self.post()
         self.assertEqual((dados["texto"], dados["aviso"], dados["postado"]), (TEXTO, "esperando sua escolha", False))

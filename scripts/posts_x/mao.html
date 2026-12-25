@@ -39,10 +39,14 @@ const toque = matchMedia('(pointer: coarse)').matches
 let post, imagem, arquivo
 
 async function carregar() {
-  post = await (await fetch('post.json')).json()
-  imagem = await (await fetch('imagem.png?v=' + post.versao)).blob()
-  arquivo = new File([imagem], 'post-x.png', {type: 'image/png'})
-  $('imagem').src = 'imagem.png?v=' + post.versao
+  post = await (await fetch('post.json', {cache: 'no-store'})).json()
+  if (post.segurado) return segurar()
+  $('moldura').hidden = $('guardar').hidden = post.sem_imagem
+  if (!post.sem_imagem) {
+    imagem = await (await fetch('imagem.png?v=' + post.versao)).blob()
+    arquivo = new File([imagem], 'post-x.png', {type: 'image/png'})
+    $('imagem').src = 'imagem.png?v=' + post.versao
+  }
   $('texto').replaceChildren(...post.texto.trim().split('\n\n').map(bloco => {
     const p = document.createElement('p'); p.textContent = bloco; return p
   }))
@@ -51,12 +55,26 @@ async function carregar() {
   $('aviso').textContent = post.aviso || ''
   $('so_texto').href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(post.texto.trim())
   if (!toque) { $('guardar').textContent = 'Copiar imagem'; $('so_texto').hidden = true }
+  if (post.sem_imagem) $('so_texto').textContent = 'Só o texto no X'
   $('abrir').disabled = $('guardar').disabled = false
   $('postei').disabled = post.postado
   if (post.postado) dizer('Este post já está anotado como publicado')
 }
 
-const compartilha = () => toque && navigator.canShare && navigator.canShare({files: [arquivo]})
+function segurar() {
+  if (document.querySelector('h1')) return
+  const titulo = document.createElement('h1'), ir = document.createElement('a')
+  titulo.textContent = 'Ainda em revisão'
+  ir.href = 'revisar/#hoje'
+  ir.className = 'botao'
+  ir.textContent = 'Abrir a revisão'
+  for (const e of document.body.querySelectorAll(':scope > :not(script):not(#barra-do-dono)')) e.hidden = true
+  document.body.prepend(titulo, ir)
+}
+
+addEventListener('visibilitychange', () => { if (!document.hidden) carregar().then(() => { if (!post.segurado && document.querySelector('h1')) location.reload() }).catch(() => {}) })
+
+const compartilha = () => toque && arquivo && navigator.canShare && navigator.canShare({files: [arquivo]})
 
 function compartilhar(dados) {
   navigator.share(dados).catch(erro => { if (erro.name !== 'AbortError') dizer('Não abriu. Use os botões 1 e 2') })

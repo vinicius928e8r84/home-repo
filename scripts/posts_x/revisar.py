@@ -152,7 +152,7 @@ def _imagem_do_pedido(pasta, post, pedido):
         except binascii.Error as erro:
             raise Recusa("imagem ilegível") from erro
         return guardar_imagem(pasta, conteudo)
-    conhecidas = [v["imagem"] for v in post["versoes"]] + post["opcoes"]["imagens"]
+    conhecidas = ["", *post["opcoes"]["imagens"], *(v["imagem"] for v in post["versoes"])]
     if pedido.get("imagem") not in conhecidas:
         raise Recusa("imagem desconhecida")
     return pedido["imagem"]
@@ -194,7 +194,8 @@ def _aprovar(pasta, post, pedido):
     post["estado"] = "aprovado"
     na_fila = _ocupada(pasta, post)
     if not na_fila:
-        novo = {"texto": versao["texto"], "imagem": "revisar/img/" + versao["imagem"], "peca": post.get("peca")}
+        imagem = versao["imagem"] and "revisar/img/" + versao["imagem"]
+        novo = {"texto": versao["texto"], "imagem": imagem, "peca": post.get("peca")}
         guarda.trocar(pasta / "na-mao.json", json.dumps(novo | {"revisao": post["id"]}, ensure_ascii=False))
     return {"na_fila": na_fila}, f"x-posts: o dono APROVOU a versão {versao['n']} de {post['id']} (nada publicado)"
 
