@@ -169,6 +169,14 @@ class Compra(CasoHostinger):
                 self.assertEqual((recebidos, codigo, len(self.compras())), ([], 7, esperado), saida)
                 self.assertIn("answered 302", saida)
 
+    def test_confirmacao_mostra_a_moeda(self):
+        _, saida = self.rodar("buy", "ex.shop", preco={"currency": "BRL"})
+        parada = saida[saida.index("STOP 4"):]
+        self.assertIn("BRL 1.99", parada)
+        self.assertIn("BRL 24.99", parada)
+        _, saida = self.executar(*COMPRAR)
+        self.assertIn("ordered ex.shop for BRL 1.99", saida)
+
 
 if __name__ == "__main__":
     unittest.main()
