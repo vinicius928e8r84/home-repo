@@ -877,7 +877,7 @@ def watch_loop(a, beat, calar):
             beat(chief)
             name = meta["name"]
             seen_file = os.path.join(STATE, name, "watch.json")
-            old = dict(BASELINE, **file_state(seen_file))
+            old = module("crew_visto").do_worker(name, seen_file)
             new = []
             if snap["turns"] > old["turns"]:
                 new.append(emit("turn_ended", name, turns=snap["turns"]))
@@ -897,7 +897,7 @@ def watch_loop(a, beat, calar):
                 new.append(emit("stopped", name, cause=snap["cause"]))
             if snap["unstarted"] and not old["unstarted"]:
                 new.append(emit("never_started", name, minutes=a.unstarted))
-            write_text(seen_file, json.dumps(snap))
+            module("crew_visto").marcar(seen_file, snap)
             for event in new:
                 print(json.dumps(event, ensure_ascii=False), flush=True)
         beat(chief)

@@ -223,6 +223,28 @@ class QuedaAntesDeMarcarComoVisto(Receptor):
         self.empurrar(eventos + [evento("turn_ended", turns=3)])
         self.assertEqual([(e["kind"], e["posicao"]) for e in self.da_maquina()], [("stopped", 0), ("turn_ended", 1), ("turn_ended", 2)])
 
+    def test_maquina_muda_e_maquina_de_volta_entram_uma_vez(self):
+        self.empurrar([evento("turn_ended", turns=1)])
+        self.clock.now += 3600
+        with mock.patch.object(self.maquinas, "gravar_ficha", cair), self.assertRaises(Queda):
+            self.maquinas.rodada()
+        self.maquinas.rodada()
+        with mock.patch.object(self.maquinas, "gravar_ficha", cair), self.assertRaises(Queda):
+            self.empurrar(desde=1)
+        self.empurrar(desde=1)
+        self.clock.now += 3600
+        self.maquinas.rodada()
+        self.assertEqual(self.tipos("maquina_muda", "maquina_voltou"), ["maquina_muda", "maquina_voltou", "maquina_muda"])
+
+    def test_ficha_de_hoje_continua_valendo(self):
+        self.empurrar([evento("turn_ended", turns=1)])
+        ficha = self.maquinas.ficha_de("pc")
+        ficha.pop("eventos", None)
+        with open(os.path.join(self.maquinas.pasta("pc"), "ficha.json"), "w", encoding="utf-8") as f:
+            json.dump(ficha, f)
+        resposta = self.empurrar([evento("turn_ended", turns=1), evento("stopped", cause="disco")])
+        self.assertEqual((resposta["cursor"], [e["kind"] for e in self.da_maquina()]), (2, ["turn_ended", "stopped"]))
+
     def test_o_pedido_da_maquina_entra_uma_vez(self):
         pedidos = [dict(id="P1", at=minutes_ago(5), worker="pc-job", repo="Test", question="qual banco?", para="chief", status="open")]
         with self.cair_ao_gravar("pedidos.json"), self.assertRaises(Queda):
@@ -233,6 +255,8 @@ class QuedaAntesDeMarcarComoVisto(Receptor):
 
 
 class RespostaCujoRetornoSePerde(Repasse):
+    retorno_chega = False
+
     def setUp(self):
         super().setUp()
         self.add_worker("pc-job")
@@ -252,6 +276,8 @@ class RespostaCujoRetornoSePerde(Repasse):
         finally:
             for nome, valor in fora_da_vps.items():
                 setattr(self.crew, nome, valor)
+        if self.retorno_chega:
+            return subprocess.CompletedProcess(comando, 0, json.dumps(dict(ok=True)), "")
         raise subprocess.TimeoutExpired(comando, 300)
 
     def responder(self, texto):
@@ -271,6 +297,13 @@ class RespostaCujoRetornoSePerde(Repasse):
         self.watch(rounds=2)
         self.assertEqual(self.na_lista(), ("answered", "postgres"))
         self.assertEqual([e["answer"] for e in self.eventos_na_vps("decision_answered")], ["postgres"])
+
+    def test_resposta_cujo_retorno_chega_e_gravada_uma_vez(self):
+        self.retorno_chega = True
+        self.assertTrue(self.responder("postgres")["ok"])
+        self.watch(rounds=2)
+        self.assertEqual(self.na_lista(), ("answered", "postgres"))
+        self.assertEqual(len(self.eventos_na_vps("decision_answered")), 1)
 
     def test_responder_de_novo_fecha_a_que_ja_estava_presa(self):
         with self.assertRaises(self.crew.Fail):

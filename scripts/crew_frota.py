@@ -115,10 +115,7 @@ def responder(a):
     maquina, local = maquina_do_pedido(a.id.upper())
     if not entrada or entrada.get("status") != "open":
         return a.fn(a)
-    resposta = repassar(maquina, ["answer", "--", local, a.answer])
-    crew.log_decision(dict(id=entrada["id"], status="answered", answered_at=crew.now(), answer=a.answer))
-    crew.emit("decision_answered", entrada["worker"], id=entrada["id"], answer=a.answer)
-    return dict(resposta, id=entrada["id"], na_maquina=local)
+    return crew.module("crew_resposta").entregar(maquina, entrada["id"], local, a.answer)
 
 
 def roteador(a):
@@ -218,7 +215,8 @@ def receber_pedidos(maquina, pedidos, reiniciou=False):
                 crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
             continue
         pergunta = "[%s] %s" % (maquina, pedido.get("question", ""))
-        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend"), login_mudou=motivo), pedido["para"])
+        origem = crew.module("crew_visto").origem(maquina, pedido["id"], pedido.get("at"), pergunta)
+        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend"), login_mudou=motivo, origem=origem, so_aberta=True), pedido["para"])
         mapa[pedido["id"]] = entrada["id"]
         crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
 

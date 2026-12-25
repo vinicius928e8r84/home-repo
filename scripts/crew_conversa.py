@@ -48,11 +48,12 @@ def register(name, repo, ask, para):
         raise ValueError("para must be one of %s" % ", ".join(PARAS))
     question, recommend = ask["question"], ask.get("recommend")
     with crew.module("crew_fila").trancar(crew.DECISIONS, "ask", "a lista de perguntas está trancada"):
-        entry = dict(id=next_id(para), at=crew.now(), worker=name, repo=repo, question=question, recommend=recommend, status="open", para=para)
-        if ask.get("login_mudou"):
-            entry["login_mudou"] = ask["login_mudou"]
-        crew.log_decision(entry)
-    crew.emit("decision_needed" if para == "dono" else "question_for_chief", name, id=entry["id"], question=question)
+        repetida = crew.module("crew_visto").ja_pedida(ask)
+        entry = repetida or dict(id=next_id(para), at=crew.now(), worker=name, repo=repo, question=question, recommend=recommend, status="open", para=para)
+        entry.update({campo: ask[campo] for campo in ("login_mudou", "origem") if ask.get(campo)})
+        if not repetida:
+            crew.log_decision(entry)
+    crew.module("crew_visto").avisar_do_pedido(entry, "decision_needed" if para == "dono" else "question_for_chief", bool(repetida))
     return entry
 
 

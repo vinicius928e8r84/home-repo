@@ -23,7 +23,7 @@ def ficha_de(maquina):
 
 
 def gravar_ficha(maquina, ficha):
-    crew.write_text(os.path.join(pasta(maquina), "ficha.json"), json.dumps(ficha))
+    crew.write_text(os.path.join(pasta(maquina), "ficha.json"), json.dumps(dict(ficha, eventos=crew.module("crew_visto").tamanho())))
 
 
 @contextlib.contextmanager
@@ -58,9 +58,9 @@ def aceitar(cursor, pacote):
     return max(cursor, desde + len(eventos)), eventos[cursor - desde:]
 
 
-def acrescentar(maquina, eventos, primeira):
+def acrescentar(maquina, eventos, primeira, ficha):
     novos = [dict(e, maquina=maquina, posicao=posicao) for posicao, e in enumerate(eventos, primeira) if e["kind"] not in SO_NA_MAQUINA]
-    crew.module("crew_registro").acrescentar(crew.EVENTS, novos)
+    crew.module("crew_registro").acrescentar(crew.EVENTS, crew.module("crew_visto").novos_da_maquina(ficha, novos))
 
 
 def limpar(workers):
@@ -77,14 +77,15 @@ def guardar(maquina, pacote):
     reiniciou = refeita(ficha, pacote)
     antes = 0 if reiniciou else ficha.get("cursor", 0)
     cursor, novos = aceitar(antes, pacote)
-    acrescentar(maquina, novos, antes)
+    acrescentar(maquina, novos, antes, ficha)
     frota = crew.module("crew_frota")
     frota.receber_pedidos(maquina, pacote.get("pedidos"), reiniciou)
+    crew.module("crew_resposta").fechar_respondidas(maquina, novos, pacote.get("pedidos"))
     frota.receber_avisos(maquina, novos)
     if reiniciou:
-        crew.emit("maquina_reiniciada", maquina, maquina=maquina)
+        crew.module("crew_visto").emitir_da_maquina(ficha, "maquina_reiniciada", maquina)
     if ficha.get("muda"):
-        crew.emit("maquina_voltou", maquina, maquina=maquina)
+        crew.module("crew_visto").emitir_da_maquina(ficha, "maquina_voltou", maquina)
     crew.write_text(os.path.join(pasta(maquina), "workers.json"), json.dumps(limpar(pacote.get("workers"))))
     abertos, fila = ([n for n in pacote.get(c) or [] if NOME_DE_WORKER.fullmatch(str(n))] for c in ("abertos", "fila"))
     log = pacote.get("log") or ficha.get("log")
@@ -109,7 +110,7 @@ def avisar_silencio(maquina):
         ficha = ficha_de(maquina)
         if livre and silenciosa(ficha):
             minutos = int((crew.time.time() - ficha["recebido_em"]) // 60)
-            crew.emit("maquina_muda", maquina, maquina=maquina, minutos=minutos, abertos=ficha["abertos"])
+            crew.module("crew_visto").emitir_da_maquina(ficha, "maquina_muda", maquina, minutos=minutos, abertos=ficha["abertos"])
             gravar_ficha(maquina, dict(ficha, muda=True))
 
 
