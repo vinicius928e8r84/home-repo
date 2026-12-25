@@ -1,19 +1,31 @@
+import base64
 import html
 import json
+from hashlib import sha256
 
 from scripts.coletor import guarda, x_conta, x_entrada
 from scripts.posts_x import conta
 
 APP_DO_LEITOR = x_conta.ARQUIVO
+COPIAR = (
+    "const b=document.getElementById('copiar');b.onclick=()=>navigator.clipboard.writeText(b.dataset.endereco)"
+    ".then(()=>b.textContent='Copiado',()=>b.textContent='Não copiou, selecione o endereço')"
+)
+SELO_DE_COPIAR = "'sha256-" + base64.b64encode(sha256(COPIAR.encode()).digest()).decode() + "'"
 BOTAO = """<h1>Conectar o X para postar</h1>
 <p><b>O que é:</b> a página que dá ao robô o direito de publicar como @fromvinicius.</p>
 <p><b>O que você decide:</b> se entra no X agora para dar essa permissão, e conectar não posta nada.</p>
 <p><b>Pode deixar comigo:</b> aqui eu espero o seu sim.</p>
 <p>{estado}</p>
-<p>Antes do botão, em console.x.com, no app que já lê o X, acrescente em Callback URLs este endereço exato e salve:</p>
+<form method="post" action="/conectar"><button>Entrar no X</button></form>
+<p>Não precisa mexer no console: a volta usa o mesmo endereço que o leitor já usa. No X, toque em Authorize app e espere aparecer "Conectado como @fromvinicius". {promessa}</p>
+<h2 style="font-size:18px">Se o X disser "Something went wrong" de novo</h2>
+<p>1. Confira que o X deste navegador está em @fromvinicius.</p>
+<p>2. Em console.x.com, abra o app, vá em Callback URLs e veja se este endereço está lá, igualzinho. Se faltar, acrescente sem apagar os outros e salve.</p>
 <p style="overflow-wrap:anywhere"><code>{volta}</code></p>
-<p>Entrar no X: você autoriza e volta com "Conectado como @fromvinicius", e isso não liga nem desliga o envio automático. {promessa}</p>
-<form method="post" action="/conectar"><button>Entrar no X</button></form></body>"""
+<button type="button" id="copiar" data-endereco="{volta}">Copiar endereço</button>
+<p>3. Volte aqui e toque em Entrar no X. Se falhar outra vez, anote pela barra o que apareceu.</p>
+<script>{copiar}</script></body>"""
 ERRO = "<h1>Não deu certo</h1><p>{motivo}</p><p><a href='/conectar'>Tentar de novo</a></p>"
 PRONTO = "<h1>Conectado como @{nome}</h1><p>Nada foi postado. Conectar não liga nem desliga o envio automático.</p>"
 
@@ -29,7 +41,7 @@ class Conexao:
 
     def pagina(self):
         estado = f"Conectado como @{conta.ARROBA}." if conectado(self.arquivo) else "Ainda não está conectado."
-        return 200, BOTAO.format(estado=estado, promessa=conta.PROMESSA, volta=html.escape(self.volta))
+        return 200, BOTAO.format(estado=estado, promessa=conta.PROMESSA, volta=html.escape(self.volta), copiar=COPIAR)
 
     def comecar(self):
         try:

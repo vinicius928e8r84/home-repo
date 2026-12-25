@@ -102,6 +102,12 @@ def _politica(regras, script):
     return f"{regras}{fontes}; img-src 'self' {casa} data: blob:; media-src {casa} blob:"
 
 
+def _com_copiar(regras):
+    if "script-src " in regras:
+        return regras.replace("script-src ", f"script-src {conectar.SELO_DE_COPIAR} ")
+    return f"{regras}; script-src {conectar.SELO_DE_COPIAR}"
+
+
 class Pedido(mao.Pedido):
     timeout = 30
 
@@ -114,7 +120,8 @@ class Pedido(mao.Pedido):
         pagina = x_entrada.MOLDE.format(corpo=corpo).replace("Conectar o X</title>", "X @fromvinicius</title>").encode()
         if pasta:
             regras = cabecalhos["Content-Security-Policy"]
-            cabecalhos["Content-Security-Policy"] = _politica(regras, revisar._barra(pasta).get("script"))
+            regras = _politica(regras, revisar._barra(pasta).get("script"))
+            cabecalhos["Content-Security-Policy"] = _com_copiar(regras) if conectar.COPIAR in corpo else regras
             pagina = revisar.com_barra(pasta, pagina)
         for nome, valor in cabecalhos.items():
             self.send_header(nome, valor)
@@ -176,6 +183,11 @@ class Pedido(mao.Pedido):
         self.server.avisar(aviso)
         return recado
 
+    def _voltou_do_x(self, consulta):
+        codigo, corpo = self.server.conexao.voltar({nome: valores[0] for nome, valores in consulta.items()})
+        revisar.registrar(self.server.pasta, acao="conectar: o X voltou", post="", ok=codigo)
+        return self._html(codigo, corpo)
+
     def do_GET(self):
         partes = urlsplit(self.path)
         caminho = partes.path
@@ -183,9 +195,8 @@ class Pedido(mao.Pedido):
             return self._tela_de_postar()
         if caminho == "/conectar":
             return self._html(*self.server.conexao.pagina(), self.server.pasta)
-        if caminho == "/conectar/volta":
-            campos = {nome: valores[0] for nome, valores in parse_qs(partes.query).items()}
-            return self._html(*self.server.conexao.voltar(campos))
+        if self.server.conexao and caminho == urlsplit(self.server.conexao.volta).path:
+            return self._voltou_do_x(parse_qs(partes.query))
         if caminho in ("/", "/app"):
             self.send_response(302)
             self.send_header("Location", "app/")
@@ -203,7 +214,9 @@ class Pedido(mao.Pedido):
         if self.path == "/postar":
             return self._toque()
         if self.path == "/conectar":
-            return self._html(*self.server.conexao.comecar())
+            codigo, destino = self.server.conexao.comecar()
+            revisar.registrar(self.server.pasta, acao="conectar: tocou em Entrar no X", post="", ok=codigo)
+            return self._html(codigo, destino)
         acao = self.path.removeprefix("/app/")
         if acao == self.path or self.headers.get(mao.CABECALHO) != "1":
             return self._json(403, {"erro": "pedido recusado"})

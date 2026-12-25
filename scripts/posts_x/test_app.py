@@ -316,8 +316,9 @@ class Servidor(Base):
             regras, pagina = resposta.headers["Content-Security-Policy"], resposta.read()
         self.assertIn(b'src="https://casa:1/barra.js"', pagina)
         self.assertIn(b"https://h/conectar/volta", pagina)
-        self.assertIn("script-src https://casa:1", regras)
         self.assertIn("style-src https://casa:1", regras)
+        self.assertIn(f"script-src {conectar.SELO_DE_COPIAR} https://casa:1", regras)
+        self.assertEqual(pagina.count(conectar.COPIAR.encode()), 1)
         volta = self.pedir("/conectar/volta?state=x&code=y")[1]
         self.assertNotIn(b"barra.js", volta)
 
