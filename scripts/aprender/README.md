@@ -33,7 +33,19 @@ Conversas com agentes:
 - sessão de worker que abriu dado do WhatsApp fica fora inteira, por regra, sem lista;
 - da sessão do chief entra apenas texto digitado pelo dono, filtrado igual ao WhatsApp.
 
-## Ligar (só depois da revisão e de uma rodada real lida)
+## Trava de commit
+
+O gancho `.githooks/commit-msg` recusa, em branch que altera `scripts/aprender`, linha ou mensagem que repita trecho das conversas, nome de `terceiros.txt` ou termo da chave `das_conversas` de `sensiveis.json`. Roda só onde existe a pasta privada; no CI não há com que comparar.
+
+## Desligar
+
+Para interromper a rotina, execute:
+
+```
+rm -f ~/.config/systemd/user/coletor-diario.service.d/voz.conf && systemctl --user daemon-reload && systemctl --user stop voz-diaria.service
+```
+
+## Ligar
 
 ```
 git -C ~/home-repo worktree add --detach ~/worktrees/home-repo-voz-rotina <commit revisado>
@@ -41,5 +53,3 @@ cp scripts/aprender/voz-diaria.service ~/.config/systemd/user/
 install -D scripts/aprender/depois-da-coleta.conf ~/.config/systemd/user/coletor-diario.service.d/voz.conf
 systemctl --user daemon-reload
 ```
-
-Para desligar, apague o `voz.conf` e rode `systemctl --user daemon-reload`.
