@@ -1,5 +1,7 @@
+import json
 import re
 from collections import defaultdict
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from scripts.coletor import guarda, whatsapp
@@ -104,6 +106,15 @@ def partes(pasta):
     return [_novas(pasta, caminho, conversa, guardados[whatsapp.codigo(conversa)]) for caminho, conversa in listadas]
 
 
+def _anotar_chegada(pasta, caminho):
+    anotadas = pasta / "bruto/whatsapp-apagadas.json"
+    chegadas = json.loads(anotadas.read_text(encoding="utf-8")) if anotadas.exists() else {}
+    chegadas[caminho.stem] = datetime.fromtimestamp(caminho.stat().st_mtime, UTC).isoformat()
+    novo = anotadas.with_suffix(".novo")
+    novo.write_text(json.dumps(chegadas, ensure_ascii=False), encoding="utf-8")
+    novo.replace(anotadas)
+
+
 def apagar_guardadas(pasta):
     lista, guardados = Lista(pasta / "conversas.txt"), _guardados(pasta)
     apagadas = 0
@@ -117,6 +128,7 @@ def apagar_guardadas(pasta):
         except whatsapp.ESTRAGADO:
             continue
         if lidos <= {(registro["id"], registro["autor"]) for registro in desta} and whatsapp.so_tem_texto(caminho):
+            _anotar_chegada(pasta, caminho)
             caminho.unlink()
             apagadas += 1
     return apagadas

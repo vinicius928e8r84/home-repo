@@ -55,7 +55,7 @@ def pacote(enviado):
     workers = {m["name"]: dict(caminho=m["caminho"], ilegivel=m["ilegivel"]) for m in crew.ilegiveis()}
     workers.update((m["name"], estado_de(m)) for m in abertos)
     return dict(maquina=maquina(), log=log, desde=cursor, total=len(eventos), eventos=eventos[cursor:cursor + LOTE],
-                abertos=[m["name"] for m in abertos], fila=[t["name"] for t in crew.module("crew_fila").ler()], workers=workers,
+                abertos=[m["name"] for m in abertos], fila=[t["name"] for t in crew.module("crew_registro").fila_ou_vazia()], workers=workers,
                 pedidos=[d for d in crew.decisions().values() if d.get("status") == "open"])
 
 

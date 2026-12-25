@@ -5,6 +5,7 @@ import tempfile
 import unicodedata
 import unittest
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -242,6 +243,14 @@ class Arquivos(Base):
         self.assertNotIn("Souza", saida)
         self.assertIn("1 exportações já guardadas, apagadas", saida)
         self.assertEqual(sorted(arquivo.name for arquivo in self.entrada.iterdir()), ["Aaa.zip", "Abb.zip"])
+
+    def test_apagar_anota_quando_o_arquivo_tinha_chegado(self):
+        self.listar("Bia = bia")
+        self.rodar()
+        chegou = (self.entrada / "Bia.txt").stat().st_mtime
+        self.rodar("--apagar-exportacao")
+        anotado = json.loads((self.pasta / "bruto/whatsapp-apagadas.json").read_text(encoding="utf-8"))
+        self.assertAlmostEqual(datetime.fromisoformat(anotado["Bia"]).timestamp(), chegou, places=3)
 
     def test_apagar_deixa_o_arquivo_que_nao_entrou_inteiro(self):
         self.listar("Bia = bia")

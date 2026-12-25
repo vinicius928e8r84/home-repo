@@ -1,0 +1,329 @@
+import datetime
+import json
+import os
+import unittest
+from unittest import mock
+
+from scripts.test_crew_conversa import ConversaCase
+
+CASA = "https://maquina.teste:8457"
+CHAVE = "abcdef0123456789"
+PAGINA = "http://maquina.teste:4388/session/" + CHAVE
+
+
+def ha(segundos):
+    return (datetime.datetime.now().astimezone() - datetime.timedelta(seconds=segundos)).isoformat()
+
+
+class DecisoesCase(ConversaCase):
+    def setUp(self):
+        super().setUp()
+        self.d = self.crew.module("crew_decisoes")
+        self.lavish = os.path.join(self.state, "lavish.json")
+        ambiente = mock.patch.dict(os.environ, CREW_LAVISH_STATE=self.lavish)
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+        self.levados = []
+        self.crew.module("crew_conversa").entregar = lambda d, texto: self.levados.append((d["id"], texto))
+
+    def slide(self, question="Seguimos?", **campos):
+        base = dict(pergunta=question, opcoes=[dict(nome="Sim"), dict(nome="Não")], recomendada="Sim", motivo="já funcionou",
+                    se_errar="Volta fácil.", visual=dict(tipo="numeros", legenda="por dia", itens=[dict(valor="1", nome="hoje")]))
+        caminho = os.path.join(self.state, "slide.json")
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in dict(base, **campos).items() if v is not None}, f)
+        return caminho
+
+    def perguntar(self, question="Seguimos?", worker="t-job", **campos):
+        return self.ask(question, para="dono", worker=worker, slide=self.slide(question, **campos))["id"]
+
+    def pular(self, ident, modo):
+        d = self.crew.decisions()[ident]
+        return self.d.pular(dict(id=ident, versao=d.get("reaberta_at") or d["at"], modo=modo, tela_ms=900))
+
+    def mudar(self, ident, **campos):
+        self.d.gravar(dict(id=ident, **campos))
+
+    def sessao(self, *chat, status="open"):
+        falas = [dict(role="user", text=texto, at=ha(segundos)) for texto, segundos in chat]
+        with open(self.lavish, "w", encoding="utf-8") as f:
+            json.dump(dict(sessions={CHAVE: dict(status=status, chat=falas, prompts=[])}), f)
+        self.d.CACHE.clear()
+
+    def faltam(self):
+        return [c["id"] for c in self.d.lista()["faltam"]]
+
+    def responder(self, ident, **pedido):
+        d = self.crew.decisions()[ident]
+        return self.d.responder(dict(dict(id=ident, versao=d.get("reaberta_at") or d["at"]), **pedido))
+
+    def desfazer(self, ident):
+        return self.d.desfazer(dict(id=ident, versao=self.crew.decisions()[ident].get("answered_at")))
+
+    def recusa(self, erro, ident, **pedido):
+        with self.assertRaisesRegex(self.crew.Fail, erro):
+            self.responder(ident, **pedido)
+
+    def passar(self, ident, segundos=31):
+        self.mudar(ident, answered_at=ha(segundos))
+        self.d.rodada()
+
+
+class Lista(DecisoesCase):
+    def test_a_mais_urgente_vem_primeiro(self):
+        solta = self.perguntar()
+        trava = self.perguntar(trava="a montagem")
+        amanha = self.perguntar(prazo="2099-01-02T10:00")
+        antes = self.perguntar(prazo="2099-01-01T10:00")
+        self.assertEqual(self.faltam(), [antes, amanha, trava, solta])
+
+    def test_pergunta_ao_chief_nao_aparece(self):
+        self.ask("só do chief?")
+        self.assertEqual(self.faltam(), [])
+
+    def test_o_teto_do_dia_segura_o_resto_menos_o_que_vence_hoje(self):
+        with mock.patch.dict(os.environ, CREW_DECISOES_TETO="2"):
+            ids = [self.perguntar("numero %d?" % n) for n in range(4)]
+            self.assertEqual(self.faltam(), ids[:2])
+            self.assertEqual(self.d.lista()["esperam"], 2)
+            self.responder(ids[0], opcao="Sim")
+            self.assertEqual(self.faltam(), ids[1:2])
+            self.mudar(ids[3], prazo=ha(60))
+            self.assertEqual(self.faltam(), [ids[3]])
+            self.responder(ids[3], opcao="Sim")
+            self.mudar(ids[2], prazo=ha(60))
+            self.assertEqual(self.faltam(), [ids[2]])
+
+    def test_sai_o_que_ficou_velho_e_o_chief_sabe_uma_vez(self):
+        fechado, velha, viva = self.perguntar("do fechado?"), self.perguntar("velha?", worker="outro") if self.add_worker(name="outro", pane="w5:p1") else None, None
+        meta = self.crew.read_meta("t-job")
+        with open(self.crew.meta_path("t-job"), "w", encoding="utf-8") as f:
+            json.dump(dict(meta, closed=ha(5)), f)
+        self.mudar(velha, at=ha(8 * 86400))
+        viva = self.perguntar("viva?", worker="outro")
+        self.assertEqual(self.faltam(), [viva])
+        self.d.rodada()
+        self.d.rodada()
+        avisos = [a for a in self.told_chief() if "saiu da lista" in a]
+        self.assertEqual(len(avisos), 2)
+        self.assertIn(fechado, " ".join(avisos))
+
+    def test_pergunta_de_outra_maquina_nao_conta_como_agente_fechado(self):
+        ident = self.perguntar()
+        self.mudar(ident, worker="longe")
+        self.assertEqual(self.faltam(), [])
+        self.crew.module("crew_frota").maquina_do_pedido = lambda _: ("pc", "D1")
+        self.assertEqual(self.faltam(), [ident])
+
+
+class Resposta(DecisoesCase):
+    def test_some_da_lista_e_chega_ao_agente_e_ao_chief_depois_da_graca(self):
+        ident = self.perguntar()
+        self.responder(ident, opcao="Sim", texto=" mas  devagar ")
+        self.assertEqual(self.faltam(), [])
+        self.assertEqual(self.d.lista()["respondidas"][0]["resposta"], "Sim. O dono acrescentou: mas devagar")
+        self.d.rodada()
+        self.assertEqual(self.levados, [])
+        self.passar(ident)
+        self.d.rodada()
+        self.assertEqual(self.levados, [(ident, "Sim. O dono acrescentou: mas devagar")])
+        self.assertEqual(sum("o dono respondeu " + ident in a for a in self.told_chief()), 1)
+
+    def test_queda_entre_o_agente_e_o_chief_nao_repete_ao_agente(self):
+        ident = self.perguntar()
+        self.responder(ident, opcao="Sim")
+        with mock.patch.object(self.d, "ao_chief", side_effect=OSError("disco")), self.assertRaises(OSError):
+            self.passar(ident)
+        self.d.rodada()
+        self.assertEqual(len(self.levados), 1)
+        self.assertTrue(any("o dono respondeu" in a for a in self.told_chief()))
+
+    def test_agente_fora_do_ar_o_chief_fica_sabendo(self):
+        ident = self.perguntar()
+        self.crew.module("crew_conversa").entregar = mock.Mock(side_effect=self.crew.Fail("send", "painel sumiu"))
+        self.responder(ident, opcao="Não")
+        self.passar(ident)
+        self.assertIn("painel sumiu", self.told_chief()[-1])
+
+    def test_de_outra_maquina_a_resposta_vai_pela_frota(self):
+        ident, frota = self.perguntar(), self.crew.module("crew_frota")
+        frota.maquina_do_pedido = lambda _: ("pc", "D7")
+        frota.repassar = mock.Mock(return_value={})
+        self.responder(ident, opcao="Sim")
+        self.passar(ident)
+        frota.repassar.assert_called_once_with("pc", ["answer", "--", "D7", "Sim"])
+
+    def test_desfazer_antes_da_entrega_e_silencioso(self):
+        ident = self.perguntar()
+        self.responder(ident, opcao="Sim")
+        self.assertFalse(self.desfazer(ident)["avisado"])
+        self.d.rodada()
+        self.assertEqual((self.levados, self.faltam()), ([], [ident]))
+
+    def test_desfazer_depois_manda_parar_e_a_nova_resposta_vai_em_seguida(self):
+        ident = self.perguntar()
+        self.responder(ident, opcao="Sim")
+        self.passar(ident)
+        self.assertTrue(self.desfazer(ident)["avisado"])
+        self.responder(ident, opcao="Não")
+        self.passar(ident)
+        self.assertIn("DESFEZ a resposta «Sim»", self.levados[1][1])
+        self.assertEqual(self.levados[2], (ident, "Não"))
+        self.assertEqual(len(self.levados), 3)
+
+    def test_repetir_o_mesmo_toque_nao_da_erro_e_outro_diferente_da(self):
+        ident = self.perguntar()
+        versao = self.crew.decisions()[ident]["at"]
+        self.responder(ident, opcao="Sim")
+        self.assertTrue(self.responder(ident, opcao="Sim")["ok"])
+        self.recusa("já foi respondida", ident, opcao="Não")
+        self.desfazer(ident)
+        self.recusa("a pergunta mudou", ident, opcao="Sim", versao=versao)
+
+    def test_recusa_vazia_opcao_inventada_e_texto_enorme(self):
+        ident = self.perguntar()
+        self.recusa("vazia", ident, opcao=None)
+        self.recusa("não existe mais", ident, opcao="Talvez")
+        self.recusa("passou", ident, texto="a" * 5001)
+        with self.assertRaisesRegex(self.crew.Fail, "não existe"):
+            self.d.responder(dict(id=self.ask("do chief?")["id"], opcao="Sim"))
+
+    def test_linha_cortada_no_registro_nao_engole_a_resposta(self):
+        ident = self.perguntar()
+        with open(self.crew.DECISIONS, "a", encoding="utf-8") as f:
+            f.write('{"id": "D9", "sta')
+        self.responder(ident, opcao="Sim")
+        self.assertEqual(self.crew.decisions()[ident]["status"], "answered")
+
+
+class Aprovacao(DecisoesCase):
+    def gasto(self):
+        return self.perguntar(opcoes=[dict(nome="Sim", aprova=True), dict(nome="Não", nada=True)], tipo="gasto", efeito="gasta até US$ 9, uma vez")
+
+    def test_so_vale_com_o_sim_confirmado_e_leva_o_que_foi_aprovado(self):
+        ident = self.gasto()
+        self.recusa("falta confirmar", ident, opcao="Sim")
+        self.recusa("falta confirmar", ident, opcao="Sim", confirmado="true")
+        self.responder(ident, opcao="Sim", confirmado=True)
+        self.assertEqual(self.crew.decisions()[ident]["answer"], "Sim (aprovou exatamente isto: gasta até US$ 9, uma vez)")
+
+    def test_nao_dispensa_confirmar_e_so_texto_nao_aprova(self):
+        self.responder(self.gasto(), opcao="Não")
+        ident = self.gasto()
+        self.responder(ident, texto="sim, pode")
+        self.assertTrue(self.crew.decisions()[ident]["answer"].startswith("O dono comentou, sem aprovar"))
+
+
+class Slide(DecisoesCase):
+    def test_o_que_nao_cabe_num_slide_e_recusado(self):
+        sim, nao = dict(nome="Sim"), dict(nome="Não")
+        placar = dict(tipo="placar", legenda="votos", feito=3, precisa=8, total=9)
+        errados = dict(
+            longa=dict(pergunta="a " * 13), motivo_longo=dict(motivo="a " * 9), sem_motivo=dict(motivo=None), sem_risco=dict(se_errar=None), sem_diferenca=dict(visual=None),
+            quatro=dict(opcoes=[sim, nao, dict(nome="C"), dict(nome="D")]), uma=dict(opcoes=[sim]), iguais=dict(opcoes=[sim, sim]), fora=dict(recomendada="Talvez"),
+            merge_sem_efeito=dict(tipo="merge"), aprova_sem_tipo=dict(opcoes=[dict(sim, aprova=True), nao]), efeito_sem_aprova=dict(tipo="gasto", efeito="gasta US$ 9"),
+            numero_solto=dict(opcoes=[dict(sim, valor=10), nao]), item_solto=dict(visual=dict(tipo="numeros", legenda="x", itens=[dict(valor=1, nome="hoje")])),
+            legenda=dict(visual=dict(placar, legenda=3)), placar=dict(visual=dict(placar, feito=10)), prazo=dict(prazo="amanhã"), pagina=dict(pagina="http://x/"),
+            inventado=dict(cor="azul"), meia_foto=dict(opcoes=[dict(sim, imagem="a.png"), nao]), svg=dict(opcoes=[dict(sim, imagem="a.svg"), dict(nao, imagem="b.svg")]))
+        for nome, errado in errados.items():
+            with self.subTest(nome), self.assertRaisesRegex(self.crew.Fail, "slide: "):
+                self.perguntar(**errado)
+        self.assertEqual(self.crew.decisions(), {})
+        self.assertTrue(self.perguntar(visual=placar))
+
+    def test_slide_so_vale_para_o_dono(self):
+        with self.assertRaisesRegex(self.crew.Fail, "só vale com --para dono"):
+            self.ask(slide=self.slide())
+
+    def test_a_foto_fica_guardada_mesmo_se_o_original_sumir(self):
+        fotos = [os.path.join(self.state, n + ".png") for n in "ab"]
+        for foto in fotos:
+            with open(foto, "wb") as f:
+                f.write(foto.encode())
+        self.perguntar(visual=None, opcoes=[dict(nome="Sim", imagem="a.png"), dict(nome="Não", imagem="b.png")])
+        for foto in fotos:
+            os.remove(foto)
+        nomes = [o["imagem"] for o in self.d.lista()["faltam"][0]["opcoes"]]
+        self.assertEqual(sorted(nomes), sorted(os.listdir(self.crew.module("crew_slide").pasta())))
+
+    def test_pergunta_antiga_sem_slide_ainda_da_para_responder(self):
+        ident = self.ask("Pode seguir? Longa explicação.", para="dono")["id"]
+        cartao = self.d.lista()["faltam"][0]
+        self.assertEqual((cartao["titulo"], cartao["recomendada"]), ("Pode seguir?", "Fazer o recomendado"))
+        self.responder(ident, opcao="Não fazer")
+
+
+class Pular(DecisoesCase):
+    def test_depois_continua_na_lista_e_nao_e_resposta(self):
+        ident = self.perguntar()
+        self.pular(ident, "depois")
+        self.pular(ident, "depois")
+        self.d.rodada()
+        d = self.crew.decisions()[ident]
+        self.assertEqual((d["status"], d["depois"], d["tela_ms"], self.faltam(), self.levados), ("open", 2, 900, [ident], []))
+
+    def test_nao_sei_sai_avisa_o_chief_uma_vez_e_da_para_desfazer(self):
+        ident = self.perguntar()
+        self.pular(ident, "nao-sei")
+        self.d.rodada()
+        self.assertEqual((self.faltam(), self.told_chief(), self.levados), ([], [], []))
+        self.mudar(ident, nao_sei_at=ha(31))
+        self.d.rodada()
+        self.d.rodada()
+        self.assertEqual(sum("Não sei" in a for a in self.told_chief()), 1)
+        self.desfazer(ident)
+        self.assertEqual((self.faltam(), self.crew.decisions()[ident]["status"]), ([ident], "open"))
+
+    def test_modo_inventado_e_pergunta_respondida_sao_recusados(self):
+        ident = self.perguntar()
+        with self.assertRaisesRegex(self.crew.Fail, "não entendi"):
+            self.pular(ident, "nunca")
+        self.responder(ident, opcao="Sim")
+        with self.assertRaisesRegex(self.crew.Fail, "já foi respondida"):
+            self.pular(ident, "nao-sei")
+
+    def test_tempo_de_tela_so_guarda_numero_que_faz_sentido(self):
+        for veio, fica in ((1200, 1200), (-1, None), (True, None), ("9", None), (10 ** 9, None)):
+            ident = self.perguntar()
+            self.responder(ident, opcao="Sim", tela_ms=veio)
+            self.assertEqual(self.crew.decisions()[ident]["tela_ms"], fica)
+
+
+class Paginas(DecisoesCase):
+    def pagina(self):
+        self.sessao()
+        return self.perguntar(opcoes=None, recomendada=None, motivo=None, se_errar=None, visual=None, pagina=PAGINA)
+
+    def test_enviou_na_pagina_a_resposta_anda_sozinha(self):
+        ident = self.pagina()
+        self.assertEqual(self.faltam(), [ident])
+        self.mudar(ident, at=ha(600))
+        self.sessao(("antiga", 900), ("gostei da A", 100), ("troque o fundo", 5))
+        self.assertEqual(self.faltam(), [])
+        self.d.rodada()
+        self.assertEqual(self.levados, [])
+        self.sessao(("antiga", 900), ("gostei da A", 100), ("troque o fundo", 25), status="ended")
+        self.d.rodada()
+        self.assertEqual(self.levados, [(ident, "- gostei da A\n- troque o fundo")])
+        self.assertIn("gostei da A", self.told_chief()[-1])
+
+    def test_pagina_fechada_sem_envio_sai_e_lavish_ilegivel_nao_tira_nada(self):
+        ident = self.pagina()
+        self.sessao(status="ended")
+        self.assertEqual(self.faltam(), [])
+        with open(self.lavish, "w", encoding="utf-8") as f:
+            f.write("{cortado")
+        self.assertEqual(self.faltam(), [ident])
+
+    def test_desfeita_de_pagina_fechada_volta_para_responder_ali(self):
+        ident = self.pagina()
+        self.mudar(ident, at=ha(600))
+        self.sessao(("sim", 60), status="ended")
+        self.d.rodada()
+        self.desfazer(ident)
+        cartao = self.d.lista()["faltam"][0]
+        self.assertEqual((cartao["id"], cartao["pagina"]), (ident, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

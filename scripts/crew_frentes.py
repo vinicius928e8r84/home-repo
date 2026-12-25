@@ -69,7 +69,7 @@ def liga_a(item, slug, numero):
 
 
 def continuacoes(slug, frente, abertas, numeros):
-    return [dict(numero=i["number"], titulo=i.get("title", "")) for i in abertas if i["number"] not in numeros and liga_a(i, slug, frente["numero"])]
+    return [dict(numero=i["number"], titulo=i.get("title", ""), corpo=i.get("body")) for i in abertas if i["number"] not in numeros and liga_a(i, slug, frente["numero"])]
 
 
 def frentes_do_repo(nome, slug):
@@ -77,10 +77,11 @@ def frentes_do_repo(nome, slug):
     for rotulo, tipo in ROTULOS:
         for item in issues(slug, "state=all&labels=" + rotulo):
             achadas.setdefault(item["number"], dict(repo=nome, numero=item["number"], titulo=item.get("title", ""), tipo=tipo,
-                                                    aberta=item.get("state") == "open", url=item.get("html_url", "")))
+                                                    aberta=item.get("state") == "open", url=item.get("html_url", ""), corpo=item.get("body")))
     abertas = issues(slug, "state=open")
     for frente in achadas.values():
         frente["continuacoes"] = continuacoes(slug, frente, abertas, achadas)
+        frente["campos"] = crew.module("crew_frente_campos").ler(frente.pop("corpo"), *[c.pop("corpo") for c in frente["continuacoes"]])
         frente["filhas"] = []
         if frente["aberta"] or frente["continuacoes"]:
             for numero in [frente["numero"]] + [c["numero"] for c in frente["continuacoes"]]:

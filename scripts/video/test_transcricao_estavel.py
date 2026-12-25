@@ -6,7 +6,7 @@ import unittest
 
 from scripts.video import transcricao
 
-MP3 = "/home/x/video-dados/resgate-1512/pv-video/treino/audio/c4-t1-andrew.mp3"
+MP3 = os.path.expanduser("~/video-dados/resgate-1512/pv-video/treino/audio/c4-t1-andrew.mp3")
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROGRAMA = (
     "import sys\nsys.path.insert(0, sys.argv[2])\nimport json, sys, tempfile, os\n"

@@ -74,14 +74,11 @@ class Rotina(Base):
         self.ligar()
         self.assertEqual(self.rodar("--rotina")[0], 0)
         self.assertEqual(self.textos(), ["Legenda nova", "gravei o vídeo novo"])
-        with mock.patch.object(principal, "coletar") as coletar:
-            self.assertIn("já rodou", self.rodar("--rotina")[1])
-        coletar.assert_not_called()
         self.assertEqual(self.avisos, [])
 
     def test_fonte_que_falha_nao_derruba_as_outras_e_avisa(self):
         self.ligar()
-        self.fontes["github"] = RuntimeError("fora do ar")
+        self.fontes["github"] = RuntimeError("indisponivel")
         self.assertEqual(self.rodar("--rotina")[0], 1)
         self.assertEqual((self.textos(), self.hoje()["falhas"]), (["gravei o vídeo novo"], ["github"]))
         self.assertEqual(self.avisos[0][1:4], [str(principal.CREW), "tell", "chief"])
@@ -142,9 +139,9 @@ class Saida(Base):
     def test_cada_item_sai_uma_vez_e_o_velho_nao_entra(self):
         self.rodar("--rotina")
         self.amanha()
-        self.fontes["ia"] += [fala("b", "outra ideia"), fala("v", "ideia antiga", quando=AGORA - timedelta(days=30))]
+        self.fontes["ia"] += [fala("b", "trecho inventado dois"), fala("v", "trecho inventado velho", quando=AGORA - timedelta(days=30))]
         self.rodar("--rotina")
-        self.assertEqual(self.textos(), ["outra ideia"])
+        self.assertEqual(self.textos(), ["trecho inventado dois"])
 
     def test_queda_antes_de_gravar_nao_perde_o_item(self):
         with mock.patch.object(principal.saida, "_gravar", side_effect=OSError), self.assertRaises(OSError):

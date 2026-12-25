@@ -86,7 +86,7 @@ def argv_de(a):
     if a.cmd == "read":
         return ["read", "--lines=%s" % a.lines, "--", a.name]
     if a.cmd == "close":
-        return ["close"] + (["--force"] if a.force else []) + ["--", a.name]
+        return ["close"] + (["--force"] if a.force else []) + (["--herdeira=%d" % a.herdeira] if a.herdeira else []) + ["--", a.name]
     return ["retomar", "--start-timeout=%s" % a.start_timeout, "--prompt-timeout=%s" % a.prompt_timeout, "--", a.name]
 
 
@@ -113,12 +113,10 @@ def repassar(maquina, argv, espera=ESPERA):
 def responder(a):
     entrada = crew.decisions().get(a.id.upper())
     maquina, local = maquina_do_pedido(a.id.upper())
-    if not entrada or entrada.get("status") != "open":
+    if not entrada:
         return a.fn(a)
-    resposta = repassar(maquina, ["answer", "--", local, a.answer])
-    crew.log_decision(dict(id=entrada["id"], status="answered", answered_at=crew.now(), answer=a.answer))
-    crew.emit("decision_answered", entrada["worker"], id=entrada["id"], answer=a.answer)
-    return dict(resposta, id=entrada["id"], na_maquina=local)
+    _, resposta, repetida = crew.module("crew_conversa").responder_e_levar(entrada["id"], a.answer, lambda _: crew.module("crew_resposta").levar(maquina, entrada["id"], local, a.answer))
+    return dict(resposta or dict(ok=True), id=entrada["id"], na_maquina=local, repetida=repetida)
 
 
 def roteador(a):
@@ -218,7 +216,8 @@ def receber_pedidos(maquina, pedidos, reiniciou=False):
                 crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
             continue
         pergunta = "[%s] %s" % (maquina, pedido.get("question", ""))
-        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend"), login_mudou=motivo), pedido["para"])
+        origem = crew.module("crew_visto").origem(maquina, pedido["id"], pedido.get("at"), pergunta)
+        entrada = conversa.register(pedido.get("worker", "?"), pedido.get("repo", "?"), dict(question=pergunta, recommend=pedido.get("recommend"), login_mudou=motivo, origem=origem, so_aberta=True), pedido["para"])
         mapa[pedido["id"]] = entrada["id"]
         crew.write_text(os.path.join(pasta(maquina), "pedidos.json"), json.dumps(mapa))
 

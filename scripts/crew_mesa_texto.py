@@ -15,7 +15,7 @@ def por_que(m):
                (snap["state"] == "gone", lambda: "o painel fechou"),
                (snap["not_pi"], lambda: "o agente do painel é %s, não Pi" % snap["agent"]),
                (snap["unstarted"], lambda: "o painel abriu mas o Pi nunca começou (0 turnos)"),
-               (snap["stalled"], lambda: "sem progresso há mais de %d min (a tela e os commits não mudaram)" % PARADO_HA))
+               (snap["stalled"] and snap["state"] != "idle", lambda: "sem progresso há mais de %d min (a tela e os commits não mudaram)" % PARADO_HA))
     return next((texto() for vale, texto in motivos if vale), "parou sem relatório e sem pedir decisão")
 
 
@@ -31,10 +31,8 @@ def grupo_de(meta, snap, abertas):
 
 def separar(everyone, abertas):
     grupos = dict(running=[], review=[], trouble=[])
-    for meta in everyone:
-        if meta.get("closed"):
-            continue
-        snap = crew.snapshot(meta, False, PARADO_HA)
+    abertos = [meta for meta in everyone if not meta.get("closed")]
+    for meta, snap in zip(abertos, crew.module("crew_busca").snapshots(abertos, PARADO_HA)):
         meta["_snap"], meta["_result"] = snap, crew.result_of(meta)
         grupos[grupo_de(meta, snap, abertas)].append(meta)
     return grupos
@@ -48,7 +46,7 @@ def enxuto(m):
 
 
 def vista_enxuta(v):
-    return dict({k: v[k] for k in ("repo", "numero", "titulo", "tipo", "aberta", "url", "estado", "proximo", "espera")},
+    return dict({k: v[k] for k in ("repo", "numero", "titulo", "tipo", "aberta", "url", "estado", "proximo", "espera", "campos", "avisos")},
                 tarefas=[t["nome"] for t in v["tarefas"]])
 
 
@@ -81,7 +79,7 @@ def linhas_do_arquivo(asks, paineis):
 def como_json(grupos, abertas, decisoes, frentes):
     vistas, avulsas = frentes
     return dict(ok=True, decisions=decisoes, questions=crew.module("crew_conversa").open_questions(abertas),
-                frentes=[vista_enxuta(v) for v in vistas], avulsas=[t["nome"] for t in avulsas],
+                maquinas=crew.module("crew_busca").maquinas(), frentes=[vista_enxuta(v) for v in vistas], avulsas=[t["nome"] for t in avulsas],
                 **{chave: [enxuto(m) for m in lista] for chave, lista in grupos.items()})
 
 
@@ -162,6 +160,11 @@ def resumir(linhas, limite=5):
     return out
 
 
+def linhas_dos_ganchos():
+    ganchos = crew.module("freios/ganchos")
+    return ["FREIOS DESLIGADOS: " + ganchos.AVISO, ""] if ganchos.desligados(crew.ROOT) else []
+
+
 def texto(a, frentes):
     everyone = crew.workers(True)
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
@@ -175,7 +178,8 @@ def texto(a, frentes):
         return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
     tudo = getattr(a, "tudo", False)
-    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""]
+    out += crew.module("crew_busca").linhas()
+    out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""] + linhas_dos_ganchos()
     perguntas = crew.module("crew_conversa").questions_lines(abertas, tudo)
     out += perguntas if tudo else resumir(perguntas)
     out += linhas_das_decisoes(decisoes)

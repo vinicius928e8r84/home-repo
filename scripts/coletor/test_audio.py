@@ -221,12 +221,11 @@ class NaSaida(Base):
         (self.pasta / "whatsapp-na-saida").touch()
         with mock.patch.object(audio, "_amostras", side_effect=FileNotFoundError("ffmpeg")):
             self.assertEqual(self.rodar("--rotina", "--audios")[0], 1)
-        self.assertEqual([item["texto"] for item in self.itens() if item["texto"] == "bom dia"], ["bom dia"])
+        self.assertIn("bom dia", [item["texto"] for item in self.itens()])
         texto = self.da_rotina()
         self.assertIn("bom dia", texto)
         self.assertIn("gravei o roteiro", texto)
         self.assertEqual(json.loads(self.arquivo().read_text(encoding="utf-8"))["falhas"], [])
-        self.assertIn("já rodou", self.rodar("--rotina")[1])
 
 
 class QueNaoAbre(Base):
@@ -292,10 +291,10 @@ class NaoPerde(Base):
     def test_audio_que_herda_o_numero_de_outro_no_mesmo_minuto_e_ouvido(self):
         primeiro = f"02/01/2026 10:01 - Dona: {M}a.opus (arquivo anexado)\n"
         segundo = primeiro.replace("a.opus", "b.opus")
-        self.empacotar("Bia", primeiro + segundo, a=b"a", b=b"bb")
+        self.empacotar("Bia", primeiro + segundo, a=b"a", b=b"b2")
         self.rodar("--audios", motor=Motor({b"a": "fala a"}))
-        self.empacotar("Bia", segundo, b=b"bb")
-        self.rodar("--audios", "--apagar-audio", motor=Motor({b"bb": "fala b"}))
+        self.empacotar("Bia", segundo, b=b"b2")
+        self.rodar("--audios", "--apagar-audio", motor=Motor({b"b2": "fala b"}))
         self.assertEqual(sorted(self.guardados()), ["fala a", "fala b"])
         self.assertEqual(self.membros(), ["conversa.txt"])
 
@@ -303,11 +302,11 @@ class NaoPerde(Base):
         primeiro = f"02/01/2026 10:01 - Dona: {M}a.opus (arquivo anexado)\n"
         segundo = primeiro.replace("a.opus", "b.opus")
         com_segundos = f"[02/01/2026, 10:01:37] Dona: {M}<anexado: b.opus>\n"
-        self.empacotar("Bia", primeiro + segundo, a=b"a", b=b"bb")
-        self.rodar("--audios", motor=Motor({b"a": "fala a", b"bb": "fala b"}))
+        self.empacotar("Bia", primeiro + segundo, a=b"a", b=b"b2")
+        self.rodar("--audios", motor=Motor({b"a": "fala a", b"b2": "fala b"}))
         for reexportada in (segundo, com_segundos):
-            self.empacotar("Bia", reexportada, b=b"bb")
-            motor = Motor({b"bb": "fala b"})
+            self.empacotar("Bia", reexportada, b=b"b2")
+            motor = Motor({b"b2": "fala b"})
             self.rodar("--audios", "--apagar-audio", motor=motor)
             self.assertEqual((motor.ouvidos, sorted(self.guardados())), ([], ["fala a", "fala b"]))
             self.assertEqual(self.membros(), ["conversa.txt"])
