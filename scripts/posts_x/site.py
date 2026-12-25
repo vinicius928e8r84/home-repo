@@ -1,0 +1,147 @@
+import re
+import sqlite3
+import tempfile
+from contextlib import closing, contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from scripts.posts_x import conta
+from scripts.posts_x.caminho import Duvida, NaoPublicou, eh_video
+
+PERFIL = Path.home() / ".config/posts-x/navegador"
+BASE = "https://x.com"
+LIGADO = "LIGADO-site"
+PARADO = "PARADO-site"
+ESPERA_MS = 30_000
+ESPERA_DO_ANEXO_MS = 600_000
+JANELA = '[role="dialog"]'
+ESCREVER = f'{JANELA} [data-testid="tweetTextarea_0"]'
+ARQUIVO = f'{JANELA} input[data-testid="fileInput"]'
+ENVIAR = f'{JANELA} [data-testid="tweetButton"]'
+PRONTO = f'{ENVIAR}:not([disabled]):not([aria-disabled="true"])'
+ANEXADO = f'{JANELA} [data-testid="attachments"] img, {JANELA} [data-testid="attachments"] video'
+ENVIADO = '[data-testid="toast"] a[href*="/status/"]'
+CONTA = '[data-testid="SideNav_AccountSwitcher_Button"]'
+ESTRANHOS = 'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"]'
+ASSINATURAS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
+LINHAS = """campo => {
+  const blocos = campo.querySelectorAll('[data-block="true"]')
+  return [...(blocos.length ? blocos : campo.childNodes)].map(no => no.textContent).join('\\n')
+}"""
+
+
+class TelaDiferente(RuntimeError):
+    pass
+
+
+@contextmanager
+def janela(perfil, escondida=True):
+    from playwright.sync_api import sync_playwright
+
+    perfil.mkdir(mode=0o700, parents=True, exist_ok=True)
+    perfil.chmod(0o700)
+    with sync_playwright() as pw:
+        contexto = pw.chromium.launch_persistent_context(str(perfil), headless=escondida)
+        try:
+            yield contexto.new_page()
+        finally:
+            contexto.close()
+
+
+def entrar_a_mao(perfil=PERFIL):
+    with janela(perfil, escondida=False) as pagina:
+        pagina.goto(f"{BASE}/login")
+        pagina.wait_for_event("close", timeout=0)
+
+
+def com_sessao(perfil=PERFIL):
+    consulta = "select 1 from cookies where name = 'auth_token' and host_key in ('.x.com', 'x.com')"
+    for banco in (perfil / "Default/Cookies", perfil / "Default/Network/Cookies"):
+        if not banco.exists():
+            continue
+        try:
+            with closing(sqlite3.connect(f"{banco.as_uri()}?mode=ro", uri=True)) as base:
+                return base.execute(consulta).fetchone() is not None
+        except sqlite3.Error:
+            return False
+    return False
+
+
+def _nome_do_anexo(dados):
+    if eh_video(dados):
+        return "anexo.mp4"
+    return "anexo" + next((fim for comeco, fim in ASSINATURAS.items() if dados.startswith(comeco)), ".png")
+
+
+class Site:
+    nome = "site"
+
+    def __init__(self, pasta, base=BASE, perfil=PERFIL, espera=ESPERA_MS):
+        self.pasta = pasta
+        self.base = base
+        self.perfil = perfil
+        self.espera = espera
+
+    def publicar(self, parte, anexo=None, resposta_a=None):
+        clicou = False
+        try:
+            with janela(self.perfil) as pagina, tempfile.TemporaryDirectory() as temporaria:
+                pagina.set_default_timeout(self.espera)
+                self._abrir(pagina, resposta_a)
+                self._escrever(pagina, parte)
+                if anexo is not None:
+                    self._anexar(pagina, anexo, Path(temporaria))
+                self._conferir(pagina, parte, anexo)
+                if (self.pasta / "PARAR").exists():
+                    raise NaoPublicou("botão de parar")
+                clicou = True
+                pagina.click(ENVIAR)
+                return self._confirmar(pagina, resposta_a)
+        except NaoPublicou:
+            raise
+        except Exception as erro:
+            (self.pasta / LIGADO).unlink(missing_ok=True)
+            motivo = str(erro) if isinstance(erro, TelaDiferente) else type(erro).__name__
+            (self.pasta / PARADO).write_text(motivo, encoding="utf-8")
+            raise (Duvida if clicou else NaoPublicou)(f"desliguei o caminho do site: {motivo}") from None
+
+    def _abrir(self, pagina, resposta_a):
+        alvo = f"/{conta.ARROBA}/status/{resposta_a}" if resposta_a else "/compose/post"
+        pagina.goto(self.base + alvo)
+        pagina.wait_for_selector(f"{CONTA}, {ESTRANHOS}, input[name=text], input[name=password]", state="attached")
+        if urlsplit(pagina.url).path != alvo or pagina.locator(ESTRANHOS).count():
+            raise TelaDiferente("o X abriu outra tela (login, captcha ou aviso)")
+        if not re.search(rf"@{conta.ARROBA}(?!\w)", pagina.locator(CONTA).inner_text(), re.I):
+            raise TelaDiferente(f"a conta aberta não é @{conta.ARROBA}")
+        if resposta_a:
+            pagina.click(f'article:has(a[href$="/status/{resposta_a}"]) [data-testid="reply"]')
+
+    def _escrever(self, pagina, parte):
+        pagina.click(ESCREVER)
+        for indice, linha in enumerate(parte.split("\n")):
+            if indice:
+                pagina.keyboard.press("Enter")
+            if linha:
+                pagina.keyboard.insert_text(linha)
+
+    def _anexar(self, pagina, anexo, temporaria):
+        arquivo = temporaria / _nome_do_anexo(anexo)
+        arquivo.write_bytes(anexo)
+        pagina.locator(ARQUIVO).first.set_input_files(arquivo)
+        pagina.wait_for_selector(ANEXADO, state="attached")
+        pagina.wait_for_selector(PRONTO, timeout=max(self.espera, ESPERA_DO_ANEXO_MS if eh_video(anexo) else 0))
+
+    def _conferir(self, pagina, parte, anexo):
+        if pagina.locator(ESCREVER).evaluate(LINHAS) != parte:
+            raise TelaDiferente("o texto na tela não é o aprovado")
+        if pagina.locator(ANEXADO).count() != (anexo is not None):
+            raise TelaDiferente("o anexo na tela não é o aprovado")
+        if pagina.locator(ESTRANHOS).count() or not pagina.locator(PRONTO).count():
+            raise TelaDiferente("o botão de enviar não está como esperado")
+
+    def _confirmar(self, pagina, resposta_a):
+        endereco = pagina.wait_for_selector(ENVIADO).get_attribute("href")
+        numero = re.search(r"/status/(\d+)", endereco)[1]
+        if numero == resposta_a:
+            raise TelaDiferente("a confirmação aponta para o post anterior")
+        return numero

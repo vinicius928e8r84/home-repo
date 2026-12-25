@@ -4,11 +4,13 @@ import subprocess
 import sys
 import threading
 from datetime import datetime
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila, revisar, saiu, texto
+from scripts.posts_x import fila, marcar, revisar, saiu, texto
 
 PAGINA = Path(__file__).with_name("mao.html")
 ARQUIVO = "na-mao.json"
@@ -19,8 +21,8 @@ CABECALHO = "X-Na-Mao"
 PROCURAR_LINK = 1800
 
 
-def avisar(mensagem):
-    comando = [sys.executable, str(CREW), "tell", "chief", mensagem]
+def avisar(mensagem, para="chief"):
+    comando = [sys.executable, str(CREW), "tell", para, mensagem]
     try:
         return subprocess.run(comando, capture_output=True, timeout=120, check=False).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
@@ -31,8 +33,19 @@ def _bytes(pasta, nome):
     return (pasta / nome).read_bytes() if nome else b""
 
 
-def carregar(pasta):
-    post = json.loads((pasta / ARQUIVO).read_text(encoding="utf-8"))
+def _aprovado(pasta, numero):
+    post = next((p for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
+    if not post or post["estado"] not in ("aprovado", "postado"):
+        return {"texto": "", "imagem": "", "segurado": True, "revisao": numero}
+    versao = post["versoes"][-1]
+    novo = revisar._para_postar(versao) | {"peca": post.get("peca"), "revisao": numero}
+    if versao.get("resposta"):
+        novo["resposta"] = revisar._para_postar(versao["resposta"])
+    return novo
+
+
+def carregar(pasta, numero=None):
+    post = _aprovado(pasta, numero) if numero else json.loads((pasta / ARQUIVO).read_text(encoding="utf-8"))
     imagem = _bytes(pasta, post["imagem"])
     resposta = post.get("resposta") or {}
     segundo = resposta.get("texto", "").encode() + _bytes(pasta, resposta.get("imagem"))
@@ -81,6 +94,15 @@ def completar_links(pasta):
             achados.append((texto.igual(item["texto"]), item["id"].removeprefix("x:"), item["data"].replace("Z", "+00:00")))
     with guarda.tranca(pasta):
         return saiu.completar(pasta, achados)
+
+
+def porque_nao_abrir(pasta, numero, versao):
+    post = carregar(pasta, numero)[0]
+    if post.get("segurado"):
+        return "este post voltou para a revisão. Recarregue a página"
+    if post["versao"] != versao:
+        return "o post mudou. Recarregue a página"
+    return "você já postou este" if ja_saiu(pasta, post) else ""
 
 
 class Pedido(BaseHTTPRequestHandler):
@@ -157,6 +179,32 @@ class Pedido(BaseHTTPRequestHandler):
             return self._json(404, {"erro": "sem imagem"})
         return self._responder(200, "image/png", conteudo)
 
+    def _post(self, caminho, numero):
+        post, imagem = carregar(self.server.pasta, numero)
+        if post.get("segurado"):
+            segurado = {"segurado": True} | ({"revisao": numero} if numero else {})
+            return self._json(200, segurado) if caminho == "/post.json" else self._json(404, {})
+        if caminho != "/post.json":
+            return self._imagem(imagem if caminho == "/imagem.png" else self._segunda(post))
+        lembrar(self.server.pasta, post)
+        dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
+        dados |= {"postado": ja_saiu(self.server.pasta, post), "sem_imagem": not imagem}
+        dados["impedido"] = marcar.impedimento_a_mao(fila.ler(self.server.pasta), post.get("revisao"))
+        dados["aberto"] = marcar.abertos_a_mao(self.server.pasta).get(post.get("revisao"), "")
+        if post.get("resposta"):
+            dados["resposta"] = {"texto": post["resposta"]["texto"], "sem_imagem": not post["resposta"]["imagem"]}
+        return self._json(200, dados)
+
+    def _travar(self, pedido):
+        numero, aparelho = pedido.get("post"), str(pedido["aparelho"])
+        revisao = numero or carregar(self.server.pasta)[0].get("revisao")
+        try:
+            conferir = partial(porque_nao_abrir, self.server.pasta, numero, pedido.get("versao"))
+            marcar.abrir_a_mao(self.server.pasta, revisao, aparelho, conferir)
+        except revisar.Recusa as recusa:
+            return self._json(409, {"erro": str(recusa)})
+        return self._json(200, {})
+
     def do_GET(self):
         caminho = self.path.split("?")[0]
         if caminho.startswith("/revisar"):
@@ -165,29 +213,23 @@ class Pedido(BaseHTTPRequestHandler):
             return self._pagina(PAGINA)
         if caminho not in ("/post.json", "/imagem.png", "/imagem2.png"):
             return self._json(404, {"erro": "não existe"})
-        post, imagem = carregar(self.server.pasta)
-        if post.get("segurado"):
-            return self._json(200, {"segurado": True}) if caminho == "/post.json" else self._json(404, {})
-        if caminho != "/post.json":
-            return self._imagem(imagem if caminho == "/imagem.png" else self._segunda(post))
-        lembrar(self.server.pasta, post)
-        dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
-        dados |= {"postado": ja_saiu(self.server.pasta, post), "sem_imagem": not imagem}
-        if post.get("resposta"):
-            dados["resposta"] = {"texto": post["resposta"]["texto"], "sem_imagem": not post["resposta"]["imagem"]}
-        return self._json(200, dados)
+        numero = parse_qs(urlsplit(self.path).query).get("post", [None])[0]
+        return self._post(caminho, numero)
 
     def do_POST(self):
         if self.path.startswith("/revisar/") and self.headers.get(CABECALHO) == "1":
             return self._agir()
-        if self.path != "/ja-postei" or self.headers.get(CABECALHO) != "1":
+        if self.path not in ("/ja-postei", "/abri") or self.headers.get(CABECALHO) != "1":
             return self._json(403, {"erro": "pedido recusado"})
         try:
             tamanho = min(int(self.headers.get("Content-Length", 0)), 1000)
-            versao = json.loads(self.rfile.read(tamanho))["versao"]
-        except (ValueError, KeyError, TypeError):
+            pedido = json.loads(self.rfile.read(tamanho))
+            if self.path == "/abri":
+                return self._travar(pedido)
+            versao, numero = pedido["versao"], pedido.get("post")
+        except (ValueError, KeyError, TypeError, AttributeError):
             return self._json(400, {"erro": "pedido ilegível"})
-        if carregar(self.server.pasta)[0].get("segurado"):
+        if not numero and carregar(self.server.pasta)[0].get("segurado"):
             return self._json(409, {"erro": "Este post ainda está em revisão"})
         feito, resposta = anotar(self.server.pasta, versao)
         if not feito:

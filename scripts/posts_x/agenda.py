@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 UNIDADES = Path.home() / ".config/systemd/user"
-REPO = Path.home() / "home-repo"
+REPO = Path(__file__).resolve().parents[2]
 HORARIOS = {"publicar": "*-*-* *:0/5:00"}
 
 
@@ -28,4 +28,4 @@ def instalar(pasta=UNIDADES, chamar=subprocess.run):
         (pasta / nome).write_text(conteudo, encoding="utf-8")
     chamar(["systemctl", "--user", "daemon-reload"], check=True)
     chamar(["systemctl", "--user", "enable", "--now", *(f"posts-x-{nome}.timer" for nome in HORARIOS)], check=True)
-    return "agendado; nada sai até existir o arquivo LIGADO-api em ~/video-dados/persona/posts"
+    return "agendado; só sai o que ele tocar em /postar, ou tudo o que for aprovado se existir LIGADO-api ou LIGADO-site"
