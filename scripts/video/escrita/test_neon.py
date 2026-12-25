@@ -124,6 +124,35 @@ class RevisorNeon(unittest.TestCase):
                 self.assertIn("revisão incompleta", saida)
                 self.assertIn(f"[unslop] {FRASE}", saida)
 
+    def gravar_notas(self, dados):
+        arquivo = self.casa / "notas.json"
+        arquivo.write_text(dados if isinstance(dados, str) else json.dumps(dados), encoding="utf-8")
+        return str(arquivo)
+
+    def test_mutante_o_comando_entrega_as_notas_dele_as_regras(self):
+        self.post.write_text("The bread is a rock.", encoding="utf-8")
+        notas = self.gravar_notas({"pares": [{"id": "n-1", "trecho": "The bread is a rock.", "nota_do_dono": "Muda."}]})
+        self.assertIn("[nota-atendida]", self.rodar("--so-codigo", "--revisoes", notas)[1])
+        self.assertNotIn("[nota-atendida]", self.rodar("--so-codigo")[1])
+
+    def test_mutante_o_comando_entrega_a_metafora_da_spec_as_regras(self):
+        spec = self.casa / "spec.md"
+        spec.write_text("## Metáfora\n\n- Palavras: wall\n- Última cena: The lamp\n", encoding="utf-8")
+        self.post.write_text("### 1. The lamp\n\n**Fala**\n\n- The wall holds the bulb.\n\n### 2. The code\n\n**Fala**\n\n- You touch the wall.\n", encoding="utf-8")
+        self.assertIn("linha 11: [metafora]", self.rodar("--so-codigo", "--tipo", "roteiro", "--spec", str(spec))[1])
+        self.assertNotIn("[metafora]", self.rodar("--so-codigo", "--tipo", "roteiro")[1])
+
+    def test_mutante_o_comando_separa_a_frase_que_ele_aprovou(self):
+        self.responder(respostas(), [{"regra": "unslop", "frase": FRASE, "porque": "soa a manual", "melhor": ""}])
+        saida = self.rodar("--revisoes", self.gravar_notas({"aprovados": [{"texto": [FRASE]}]}))[1]
+        self.assertIn(f"[unslop] {revisor.FICA}: {FRASE}", saida)
+        self.assertNotIn(revisor.FICA, self.rodar()[1])
+
+    def test_mutante_notas_ilegiveis_sao_revisao_incompleta(self):
+        codigo, saida = self.rodar("--revisoes", self.gravar_notas("{torto"))
+        self.assertEqual(codigo, 2)
+        self.assertIn("revisão incompleta", saida)
+
     def test_o_nao_e_o_achado_saem_com_a_linha_e_a_regra(self):
         self.responder(respostas(p_voz={"resposta": "nao"}), [{"regra": "unslop", "frase": FRASE, "porque": "soa a manual", "melhor": ""}])
         saida = self.rodar()[1]

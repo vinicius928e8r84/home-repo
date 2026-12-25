@@ -9,7 +9,9 @@ from scripts.video.escrita import leitura, medidas
 CHAVE = "revisoes_da_copy"
 SEM_REVISOES = "revisões: rodou sem as notas dele"
 NAO_E_ESCRITA = frozenset({"conteudo", "prompt"})
-PEDACO_MINIMO = 4
+FINAL_DE_VERBO = r"(?:s|es|d|ed|ing)"
+MENOR_COM_VARIACAO = 4
+MENOR_COM_PLURAL = 3
 DATA = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d")
 SECAO_DA_METAFORA = re.compile(r"^## Metáfora\s*$(.*?)(?=^## |\Z)", re.M | re.S)
 CAMPO = re.compile(r"^- (?P<nome>Palavras|Última cena):[ \t]*(?P<valor>.*?)\s*$", re.M)
@@ -43,6 +45,21 @@ def nu(texto):
 
 def _contem(texto, pedaco):
     return bool(pedaco) and f" {pedaco} " in f" {texto} "
+
+
+def _variacoes(palavra):
+    if len(palavra) < MENOR_COM_VARIACAO:
+        return re.escape(palavra) + ("(?:s|es)?" if len(palavra) >= MENOR_COM_PLURAL else "")
+    raiz, fim = re.escape(palavra[:-1]), re.escape(palavra[-1])
+    formas = [rf"{raiz}{fim}{FINAL_DE_VERBO}?", rf"{raiz}{fim}{fim}(?:ed|ing)"]
+    formas += [rf"{raiz}ing"] if palavra.endswith("e") else [rf"{raiz}ie[sd]"] if palavra.endswith("y") else []
+    return f"(?:{'|'.join(formas)})"
+
+
+def _varia(texto, dita):
+    palavras = nu(dita).split()
+    achada = re.search(rf"(?<![\w']){' '.join(map(_variacoes, palavras))}(?![\w'])", nu(texto)) if palavras else None
+    return achada.group() if achada else ""
 
 
 def _temas(par):
@@ -126,8 +143,7 @@ def e_dele(memoria, frase, frases):
     pedaco = nu(frase)
     inteiras = {pedaco} | {nu(f.texto) for f in frases if _contem(nu(f.texto), pedaco)}
     ditas = {nu(parte) for texto in memoria.dele for parte in (texto, *leitura.separar(texto))}
-    longo = len(pedaco.split()) >= PEDACO_MINIMO
-    return bool(inteiras & ditas) or longo and any(_contem(dita, pedaco) for dita in ditas)
+    return bool(inteiras & ditas)
 
 
 def _no_idioma(trecho, idioma):
@@ -148,7 +164,7 @@ def nota_atendida(memoria, frases, idioma):
 def expressao(memoria, frases, _idioma):
     for n, frase in enumerate(frases):
         for trocada in memoria.expressoes:
-            if _contem(nu(frase.texto), nu(trocada)):
+            if _varia(frase.texto, trocada):
                 yield n, f"ele já trocou esta expressão: “{trocada}”", "diga de outro jeito"
 
 
@@ -158,7 +174,7 @@ def metafora_fora(memoria, frases, _idioma):
     if palavras and frases and not na_cena:
         yield 0, f"a spec diz que a metáfora acaba na cena “{ultima}”, que o texto não tem", "corrija o nome da cena na spec"
     for n in range(na_cena[-1] + 1 if na_cena else len(frases), len(frases)):
-        usadas = [p for p in palavras if _contem(nu(frases[n].texto), nu(p))]
+        usadas = list(dict.fromkeys(filter(None, (_varia(frases[n].texto, p) for p in palavras))))
         if usadas:
             yield n, f"a metáfora voltou: {', '.join(usadas)}", "fale da coisa em si"
 
