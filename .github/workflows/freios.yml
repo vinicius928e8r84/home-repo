@@ -144,6 +144,8 @@ jobs:
           python -m playwright install --with-deps chromium webkit
           python -m unittest discover -v -s scripts/posts_x -t . -p 'test_*.py' 2>&1 | tee "$RUNNER_TEMP/posts_x.txt"
           ! grep -E "[.]{3} skipped|skipped=" "$RUNNER_TEMP/posts_x.txt"
+      - name: Passo quebrado de propósito
+        run: exit 1
       - name: Guardar as fotos da tela dos posts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
