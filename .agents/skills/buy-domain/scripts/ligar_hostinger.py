@@ -7,7 +7,7 @@ import hostinger_token as ht  # noqa: E402
 
 USO = """One-use page on the tailnet where the owner pastes the Hostinger API token: ligar_hostinger.py [--host IP] [--porta N] [--horas H]
 
-Prints one line with the link (host defaults to this machine's tailnet IP, port 8492, 24 h). The page accepts one successful POST of the same origin, tests the token
+Prints one line with the link (host defaults to this machine's tailnet IP, port 8492, 24 h by default, the page states the real time). The page accepts one successful POST of the same origin, tests the token
 with read-only calls, saves it with hostinger_token.gravar (mode 600), shows whether a payment method exists, and then shuts the server down. Nothing is bought.
 """
 
@@ -19,7 +19,7 @@ ol{padding-left:22px;margin:6px 0}li{margin:6px 0}a.b,button{display:block;width
 input{display:block;width:100%;box-sizing:border-box;font:inherit;padding:12px;border:2px solid #9aa7b4;border-radius:10px}button:disabled{opacity:.5}
 #r{margin-top:10px}.ok{background:#e3f6e8;border:2px solid #1e9e45;color:#0b5a25;border-radius:10px;padding:12px}.erro{background:#fdeaea;border:2px solid #c0392b;color:#7a1c12;border-radius:10px;padding:12px}.aviso{background:#fff4dd;border:2px solid #d99a00;border-radius:10px;padding:12px;margin-top:8px}</style>
 <main><h1>Ligar a Hostinger</h1>
-<section><h2>O que é</h2><p>Uma página temporária, só sua, para entregar ao nosso assistente a chave que ele precisa para comprar e configurar domínios na sua conta da Hostinger. Ela funciona uma vez, vale 24 horas e se desliga sozinha depois de ligar.</p></section>
+<section><h2>O que é</h2><p>Uma página temporária, só sua, para entregar ao nosso assistente a chave que ele precisa para comprar e configurar domínios na sua conta da Hostinger. Ela funciona uma vez, vale __VALE__ e se desliga sozinha depois de ligar.</p></section>
 <section><h2>O que você faz</h2><ol>
 <li>Toque no botão roxo e entre na sua conta da Hostinger.</li>
 <li>Na página que abrir (menu API), crie uma chave e copie.</li>
@@ -102,7 +102,7 @@ class Pedido(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valido(""):
             return self.responder(404, b"", "text/plain")
-        self.responder(200, PAGINA.replace("__CAMINHO__", self.server.caminho).encode(), "text/html")
+        self.responder(200, PAGINA.replace("__CAMINHO__", self.server.caminho).replace("__VALE__", self.server.vale).encode(), "text/html")
 
     def do_POST(self):
         if not self.valido("/ligar"):
@@ -122,6 +122,7 @@ class Servidor(ThreadingHTTPServer):
     def __init__(self, endereco, prazo):
         super().__init__(endereco, Pedido)
         self.caminho, self.prazo, self.erros, self.trava = secrets.token_urlsafe(16), time.time() + prazo, 0, threading.Lock()
+        self.vale = por_extenso(prazo)
 
     def handle_error(self, *args):
         pass
@@ -138,6 +139,13 @@ class Servidor(ThreadingHTTPServer):
             finally:
                 if resultado["ok"] or self.erros >= 5:
                     threading.Thread(target=self.shutdown, daemon=True).start()
+
+
+def por_extenso(segundos):
+    horas = segundos / 3600
+    if horas >= 1:
+        return "%g hora%s" % (round(horas, 1), "" if round(horas, 1) == 1 else "s")
+    return "%d minutos" % max(1, round(segundos / 60))
 
 
 def opcao(args, nome, padrao):

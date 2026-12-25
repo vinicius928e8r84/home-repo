@@ -82,6 +82,15 @@ class Pagina(unittest.TestCase):
         self.assertEqual(self.pedir(self.origem + "/errado")[0], 404)
         self.assertEqual(self.pedir(self.origem + "/")[0], 404)
 
+    def test_pagina_diz_o_prazo_que_foi_pedido(self):
+        for horas, frase in (("2", "vale 2 horas"), ("1", "vale 1 hora e"), ("0.5", "vale 30 minutos")):
+            self.subir(horas=horas)
+            self.assertIn(frase, self.pedir(self.url)[1])
+            self.assertNotIn("24 horas", self.pedir(self.url)[1])
+            self.proc.kill()
+            self.proc.wait()
+            self.proc.stdout.close()
+
     def test_liga_grava_600_diz_que_tem_cartao_e_desliga(self):
         self.subir()
         codigo, texto = self.ligar()
