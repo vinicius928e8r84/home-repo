@@ -18,17 +18,20 @@ def excecoes_do_repo(slug, lista):
     return {nome: para_todos.get(nome, []) + do_repo.get(nome, []) for nome in {*para_todos, *do_repo}}
 
 
-def ferramenta_de_fora(ferramenta):
+def ferramenta_de_fora(ferramenta, excecoes):
+    globs = [item["glob"] for item in excecoes.get(ferramenta["nome"], [])]
     if ferramenta["nome"] == "eslint":
         comando = [str(PASTA / "node_modules/.bin/eslint"), "--no-error-on-unmatched-pattern", "--config",
-                   str(PASTA / "eslint.config.mjs")]
-        return {**ferramenta, "comando": comando, "quando_existe": [str(PASTA / "eslint.config.mjs")],
+                   str(PASTA / "eslint.de_fora.mjs"), *(parte for g in globs for parte in ("--ignore-pattern", g))]
+        return {**ferramenta, "comando": comando, "quando_existe": [str(PASTA / "eslint.de_fora.mjs")],
                 "instalado_em": str(PASTA / "node_modules"), "alvo_tudo": ["."]}
-    comando = [str(PASTA / "ruff.toml") if parte.endswith("ruff.toml") else parte for parte in ferramenta["comando"]]
-    return {**ferramenta, "comando": comando, "quando_existe": [str(PASTA / "ruff.toml")]}
+    comando = [str(PASTA / "ruff.regras.toml") if parte.endswith("ruff.toml") else parte for parte in ferramenta["comando"]]
+    comando += ["--config", f"extend-exclude={json.dumps(globs)}"]
+    return {**ferramenta, "comando": comando, "quando_existe": [str(PASTA / "ruff.regras.toml")]}
 
 
 def configuracao_de_fora(slug, base, modo):
     limites = carregar_json("limites.json")
-    limites["ferramentas"] = [ferramenta_de_fora(f) for f in limites["ferramentas"]]
-    return Configuracao(limites, excecoes_do_repo(slug, ler_lista()), base, modo)
+    excecoes = excecoes_do_repo(slug, ler_lista())
+    limites["ferramentas"] = [ferramenta_de_fora(f, excecoes) for f in limites["ferramentas"]]
+    return Configuracao(limites, excecoes, base, modo)

@@ -3,7 +3,9 @@ import sys
 import tempfile
 
 from scripts.fabrica.ensaio import ensaiar
-from scripts.fabrica.etiqueta import ETIQUETA, commit_da_etiqueta, commit_inteiro, exigir_avanco, exigir_checks, exigir_main, mover
+from scripts.fabrica.etiqueta import (
+    ETIQUETA, OFICIAL, commit_da_etiqueta, commit_inteiro, exigir_avanco, exigir_checks, exigir_main, mover, proteger_etiquetas,
+)
 from scripts.fabrica.ligar import ligar
 from scripts.freios import saida_utf8
 from scripts.freios.de_fora import ler_lista
@@ -50,6 +52,8 @@ def andar(etiqueta, commit):
     if not ensaio_passa(commit):
         print(f"✗ ensaio reprovado: a {etiqueta} fica em {(atual or 'lugar nenhum')[:12]}")
         return 1
+    if OFICIAL.fullmatch(etiqueta) and proteger_etiquetas():
+        print("as etiquetas oficiais agora não podem ser apagadas nem andar para trás")
     mover(etiqueta, commit, atual)
     print(f"a {etiqueta} andou de {(atual or 'nada')[:7]} para {commit[:7]}")
     return 0

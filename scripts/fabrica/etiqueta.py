@@ -6,6 +6,7 @@ from scripts.freios.instalar import RAIZ, Falha, chamar, rodar
 
 ETIQUETA = "v0"
 OFICIAL = re.compile(r"v\d+")
+REGRA = "Etiquetas da fábrica"
 CHECKS_DO_HOME = (
     "Freios",
     "Auditoria de dependências",
@@ -48,6 +49,31 @@ def exigir_avanco(etiqueta, commit, atual, rodar_=rodar):
     if situacao != "ahead":
         raise Falha(f"{commit[:7]} não vem depois de {atual[:7]}, onde a {etiqueta} está: ela só anda para a frente; "
                     "para desfazer uma mudança, reverta por PR e rode andar de novo")
+
+
+def regra_das_etiquetas():
+    return {"name": REGRA, "target": "tag", "enforcement": "active", "bypass_actors": [],
+            "conditions": {"ref_name": {"include": ["refs/tags/v[0-9]", "refs/tags/v[0-9][0-9]"], "exclude": []}},
+            "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}]}
+
+
+def em_dia(atual, certa):
+    tipos = {regra["type"] for regra in atual.get("rules", [])}
+    return (all(atual.get(campo) == certa[campo] for campo in ("target", "enforcement", "bypass_actors", "conditions"))
+            and tipos == {regra["type"] for regra in certa["rules"]})
+
+
+def proteger_etiquetas(slug=DONO_DA_FABRICA, rodar_=rodar):
+    regras = json.loads(rodar_(["gh", "api", f"repos/{slug}/rulesets?per_page=100"]))
+    numero = next((regra["id"] for regra in regras if regra["name"] == REGRA), None)
+    certa = regra_das_etiquetas()
+    if numero is None:
+        chamar(("POST", f"repos/{slug}/rulesets", certa), rodar_)
+        return True
+    if em_dia(json.loads(rodar_(["gh", "api", f"repos/{slug}/rulesets/{numero}"])), certa):
+        return False
+    chamar(("PUT", f"repos/{slug}/rulesets/{numero}", certa), rodar_)
+    return True
 
 
 def mover(etiqueta, commit, atual, rodar_=rodar):

@@ -84,9 +84,37 @@ class Etiqueta(unittest.TestCase):
         self.assertEqual(json.loads(rodar.call_args.kwargs["entrada"]), {"sha": SHA, "force": False})
 
 
+class RegraDasEtiquetas(unittest.TestCase):
+    def proteger(self, existentes, atual=None):
+        pedidos = []
+
+        def falso(comando, **_):
+            pedidos.append(" ".join(map(str, comando)))
+            if any(verbo in comando for verbo in ("POST", "PUT")):
+                return ""
+            return json.dumps(existentes if "?per_page" in pedidos[-1] else atual)
+
+        return etiqueta.proteger_etiquetas("dono/a", falso), pedidos
+
+    def test_cria_quando_falta(self):
+        mudou, pedidos = self.proteger([])
+        self.assertTrue(mudou)
+        self.assertIn("POST", pedidos[-1])
+
+    def test_nao_mexe_na_certa_e_conserta_a_afrouxada(self):
+        existentes = [{"id": 7, "name": etiqueta.REGRA}]
+        self.assertFalse(self.proteger(existentes, etiqueta.regra_das_etiquetas())[0])
+        for defeito in ({"enforcement": "disabled"}, {"rules": [{"type": "deletion"}]}, {"bypass_actors": [{"actor_id": 5}]}):
+            with self.subTest(defeito):
+                mudou, pedidos = self.proteger(existentes, {**etiqueta.regra_das_etiquetas(), **defeito})
+                self.assertTrue(mudou)
+                self.assertIn("PUT", pedidos[-1])
+
+
 class Andar(unittest.TestCase):
     def andar(self, atual, passa=True):
-        trocas = {"exigir_main": None, "exigir_avanco": None, "exigir_checks": None, "commit_da_etiqueta": atual, "ensaio_passa": passa}
+        trocas = {"exigir_main": None, "exigir_avanco": None, "exigir_checks": None, "commit_da_etiqueta": atual, "ensaio_passa": passa,
+                  "proteger_etiquetas": False}
         with contextlib.ExitStack() as pilha:
             for nome, valor in trocas.items():
                 pilha.enter_context(mock.patch.object(comando, nome, return_value=valor))
@@ -103,6 +131,10 @@ class Andar(unittest.TestCase):
 
 
 class Ligar(unittest.TestCase):
+    def test_avisa_das_prs_ja_abertas(self):
+        self.assertIn("3, 9", ligar.aviso_das_abertas("dono/a", lambda *_, **__: '[{"number": 3}, {"number": 9}]'))
+        self.assertEqual(ligar.aviso_das_abertas("dono/a", lambda *_, **__: "[]"), "")
+
     def test_repo_desligado_ou_fora_da_lista_nao_liga(self):
         lista = {"repos": {"dono/a": {"ligado": False}}}
         for slug in ("dono/a", "dono/b"):

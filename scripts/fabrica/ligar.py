@@ -46,7 +46,8 @@ def abrir_pr(slug, pasta, ramo, etiqueta):
     rodar(["git", "push", "-q", "-u", "origin", branch], cwd=pasta)
     url = rodar(["gh", "pr", "create", "--repo", slug, "--base", ramo, "--head", branch, "--title",
                  "Liga a fábrica do home-repo", "--body", CORPO.format(etiqueta=etiqueta)], cwd=pasta)
-    return f"PR aberta: {url.strip()}. Rode de novo depois de mesclar, para proteger a {ramo}."
+    return (f"PR aberta: {url.strip()}. Se este repo exige o Registro da PR, faltam nela a seção Prova real e a revisão. "
+            f"Rode de novo depois de mesclar, para proteger a {ramo}.")
 
 
 def seguranca_ligada(slug, rodar_=rodar):
@@ -57,6 +58,14 @@ def seguranca_ligada(slug, rodar_=rodar):
 def protecao_que_falta(slug, ramo, rodar_=rodar):
     chamadas = chamadas_de_protecao(slug, ramo, protecao_atual(slug, ramo, rodar_), CHECKS)
     return chamadas[1:] if seguranca_ligada(slug, rodar_) else chamadas
+
+
+def aviso_das_abertas(slug, rodar_=rodar):
+    prs = json.loads(rodar_(["gh", "pr", "list", "--repo", slug, "--state", "open", "--limit", "100", "--json", "number"]) or "[]")
+    if not prs:
+        return ""
+    numeros = ", ".join(str(pr["number"]) for pr in prs)
+    return f"Aviso: estas PRs já abertas só rodam a fábrica depois de um commit novo ou de fechar e reabrir: {numeros}\n"
 
 
 def proteger(slug, ramo, simular, saida):
@@ -70,6 +79,8 @@ def proteger(slug, ramo, simular, saida):
         if not simular:
             chamar(chamada)
         saida.write(("faria: " if simular else "feito: ") + descrever(chamada) + "\n")
+    if chamadas:
+        saida.write(aviso_das_abertas(slug))
 
 
 def ligar(slug, etiqueta, simular=False, saida=sys.stdout):
