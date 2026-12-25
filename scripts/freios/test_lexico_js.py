@@ -68,6 +68,9 @@ class TesteDoJs(unittest.TestCase):
         for operando in ("x", "$", "x_1", "9", "f()", "a[0]", "returno", "meu_return", "x   "):
             self.confere([(operando + " / '/' // n", [(1, "// n")])])
 
+    def test_barra_sozinha_na_linha_nao_alcanca_a_seguinte(self):
+        self.confere([("a = [ / 2;\n// n", [(2, "// n")]), ("a = [ /[2;\n// n]/", [(2, "// n]/")])])
+
     def test_regex_na_primeira_posicao(self):
         self.confere([("/'/.test(x); // n", [(1, "// n")])])
 
@@ -81,6 +84,7 @@ class TesteDoMolde(unittest.TestCase):
             ("a = `\n// x\n`; // n", [(3, "// n")]),
             ("a = `${ b /* c */ } // x`; // n", [(1, "/* c */"), (1, "// n")]),
             ("a = `${b}${ /* c */ d} // x`; // n", [(1, "/* c */"), (1, "// n")]),
+            ("a = `${ /* b */ }${ /* c */ }`;", [(1, "/* b */"), (1, "/* c */")]),
         ])
 
     def test_escape_no_molde(self):

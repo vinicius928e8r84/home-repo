@@ -1,14 +1,17 @@
 import contextlib
 import io
+import os
 import unittest
 from unittest import mock
 
 from scripts.freios import registro_da_pr
+from scripts.freios.apoio_de_teste import RepositorioTemporario
 from scripts.freios.github_api import ErroDoGitHub
 from scripts.freios.registro_da_pr import (
     Pr,
     atencao_de,
     caminhos_sensiveis,
+    categorias_desde,
     conferir,
     exige_categoria,
     falta_da_issue,
@@ -130,6 +133,10 @@ class TesteDaProva(Base):
         dados = pr("BAIXA", arquivos=["AGENTS.md"])
         self.falha(dados, "mexe em caminho sensível", "não tem a seção")
 
+    def test_a_mensagem_so_culpa_o_revisor_quando_foi_ele_que_subiu(self):
+        self.assertNotIn("o revisor disse", conferir(pr("BAIXA", arquivos=["AGENTS.md"]))[1])
+        self.assertNotIn("o revisor disse", conferir(pr("ALTA", registros=[revisao(risco="ALTA")]))[1])
+
     def test_a_mensagem_mostra_ate_cinco_caminhos(self):
         caminhos = [f"scripts/freios/f{n}.py" for n in range(7)]
         mensagem = self.falha(pr("BAIXA", arquivos=["wiki/a.md", *caminhos]), "; ".join(caminhos[:5]))
@@ -201,6 +208,16 @@ class TesteDaData(unittest.TestCase):
 
     def test_sem_a_data_da_pr_a_categoria_e_exigida(self):
         self.assertTrue(exige_categoria(pr(criada=None, categorias_desde="2026-01-01T00:00:00Z")))
+
+    def test_mudar_a_lista_depois_nao_muda_a_data_em_que_ela_chegou(self):
+        repo = RepositorioTemporario()
+        self.addCleanup(repo.limpar)
+        for dia, lista in (("2026-01-01", "[]\n"), ("2026-03-03", "[1]\n")):
+            repo.adicionar("scripts/freios/categorias.json", lista)
+            with mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": f"{dia}T00:00:00Z"}):
+                repo.commitar("lista")
+        repo.git("update-ref", "refs/remotes/origin/main", "main")
+        self.assertEqual(instante(categorias_desde("main", str(repo.raiz))), instante("2026-01-01T00:00:00Z"))
 
 
 class TesteDoComando(unittest.TestCase):

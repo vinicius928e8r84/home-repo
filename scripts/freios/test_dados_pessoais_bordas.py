@@ -100,6 +100,7 @@ class TesteDoCaminho(BaseDasBordas):
                     self.falham("caminho", unidade + ":" + barra + pasta + barra + "fulano" + barra + "x")
 
     def test_o_que_nao_e_unidade_do_windows_passa(self):
+        self.passam("AC:" + BARRA + "Users" + BARRA + "fulano")
         self.passam("abC:" + BARRA + "Users" + BARRA + "fulano")
 
     def test_o_nome_para_em_espaco_aspas_e_dois_pontos(self):

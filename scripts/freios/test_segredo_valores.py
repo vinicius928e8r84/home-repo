@@ -93,7 +93,7 @@ class TesteDaUrl(Base):
 
     def test_senha_de_exemplo_passa_so_quando_e_a_senha_inteira(self):
         senhas = (
-            "senha", "password", "passwd", "pass", "secret", "segredo", "usuario", "user", "username", "xxxx", "****",
+            "senha", "password", "passwd", "pass", "pwd", "secret", "segredo", "usuario", "user", "username", "xxxx", "****",
             "porta", "port", "host", "s3nha", "s3nh4", "<senha>", "{senha}", "$SENHA", "${SENHA}", "%SENHA", "PASSWORD",
         )
         for senha in senhas:
@@ -108,9 +108,20 @@ class TesteDaUrl(Base):
     def test_proxy_com_o_servidor_antes_do_usuario(self):
         self.acha(URL, f"http://proxy.net:8080@admin:{SENHA}")
         self.acha(None, "http://proxy.net:8080@usuario:senha", f"http://proxy.example.com:8080@admin:{SENHA}")
+        self.acha(None, "http://proxy.net:18080@usuario:senha", f"http://example.com:18080@admin:{SENHA}")
+
+    def test_senha_com_dois_pontos_conta_pelo_fim(self):
+        self.acha(URL, f"https://admin:senha:{SENHA}{SERVIDOR}")
+        self.acha(None, f"https://admin:{SENHA}:senha{SERVIDOR}")
+
+    def test_a_url_acaba_na_aspa(self):
+        self.acha(None, f"'https://a' b:{SENHA}{SERVIDOR}".replace(" ", ""), f'"https://a"b:{SENHA}{SERVIDOR}')
 
 
 class TesteDasJanelas(Base):
+    def test_linha_comprida_sem_segredo_passa(self):
+        self.acha(None, "-" * 5000, "texto comum " * 900)
+
     def test_segredo_no_corte_da_janela_e_achado(self):
         for inicio in range(1780, 2021, 20):
             self.acha("chave de acesso da AWS", "-" * inicio + CHAVE_AWS + "-" * 3000)

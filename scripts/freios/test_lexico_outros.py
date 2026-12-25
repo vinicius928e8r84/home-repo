@@ -50,6 +50,8 @@ class TesteDoShell(BaseDoLexico):
         self.confere(
             ("cat <<FIM\nFIMX\n# a\nXFIM\n# b\nFIM \n# n", [(7, "# n")]),
             ("cat <<FIM\n# a\n# b", []),
+            ("cat <<-FIM\n# a\n\t\t FIM\n# n", [(4, "# n")]),
+            ("cat <<FIM\n# a\nFIM\t\n# n", [(4, "# n")]),
             ("cat <<A <<B\n# a\nA\n# b\nB\n# n", [(6, "# n")]),
             ("cat <<A\n# a\nA\n# n\ncat <<A\n# a\nA\n# m", [(4, "# n"), (8, "# m")]),
         )
@@ -106,6 +108,8 @@ class TesteDoToml(BaseDoLexico):
             ("a = '''b''' # n\nc = '''d'''", [(1, "# n")]),
             ("a = 'b\n# n", [(2, "# n")]),
             ('a = "b\n# n', [(2, "# n")]),
+            ('a = "b\n# n\nc = "d"', [(2, "# n")]),
+            ("a = 'b\n# n\nc = 'd'", [(2, "# n")]),
         )
 
 
