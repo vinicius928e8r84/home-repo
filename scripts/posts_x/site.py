@@ -83,12 +83,6 @@ def janela(perfil, escondida=True, **opcoes):
             contexto.close()
 
 
-def entrar_a_mao(perfil=PERFIL):
-    with janela(perfil, escondida=False) as pagina:
-        pagina.goto(f"{BASE}/login")
-        pagina.wait_for_event("close", timeout=0)
-
-
 def _nome_do_anexo(dados):
     if eh_video(dados):
         return "anexo.mp4"
