@@ -7,6 +7,8 @@ from unittest.mock import Mock, patch
 
 from scripts import agy_contas as agy
 
+CASAS_DE_VERDADE = agy.CONTAS
+
 
 class Contas(unittest.TestCase):
     def setUp(self):
@@ -17,6 +19,10 @@ class Contas(unittest.TestCase):
         self.agora = self.enterContext(patch.object(agy.time, "time", return_value=1000))
         self.a, self.b = str(self.pasta / "a"), str(self.pasta / "b")
         self.enterContext(patch.object(agy, "CONTAS", (self.a, self.b)))
+
+    def test_o_login_fica_fora_do_tmp_que_esvazia_ao_reiniciar(self):
+        for casa in CASAS_DE_VERDADE:
+            self.assertTrue(casa.startswith(os.path.expanduser("~/")), casa)
 
     def test_ambiente_de_cada_login(self):
         self.assertNotIn("SSH_CONNECTION", agy.ambiente(self.a))
