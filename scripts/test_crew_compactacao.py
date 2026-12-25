@@ -25,7 +25,7 @@ def modelos_do_repo():
 
 
 def janelas_do_pi():
-    return dict({modelo: "1M" for modelo in modelos_do_repo()}, **{"outro/modelo-de-128k": "128K", "outro/modelo-de-200k": "200K", "outro/modelo-de-400k": "400K"})
+    return dict({modelo: "1M" for modelo in (*modelos_do_repo(), OPUS, SONNET, FABLE)}, **{"outro/modelo-de-128k": "128K", "outro/modelo-de-200k": "200K", "outro/modelo-de-400k": "400K"})
 
 
 def settings_com(*modelos, **resto):
