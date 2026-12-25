@@ -91,6 +91,21 @@ class SessaoTest(Base):
         self.assertEqual(achado["contexto"], 2 + 300 + 50000 + 1000)
         self.assertEqual(achado["compacta_em"], 150000)
 
+    def test_le_de_novo_so_o_que_entrou_e_percebe_arquivo_regravado(self):
+        self.sessao("a", "1", cabeca(50), resposta(40, lido=1000))
+        arquivo = os.path.join(self.pi, "sessions", crew_sessao.pasta_da_sessao(self.worktree("a")), "1.jsonl")
+        contexto = lambda: crew_sessao.resumo(self.pi, self.worktree("a"), iso(60))["contexto"]
+        self.assertEqual(contexto(), 1102)
+        nova = resposta(30, lido=5000)
+        with open(arquivo, "a", encoding="utf-8") as f:
+            f.write(nova[:40])
+        self.assertEqual(contexto(), 1102)
+        with open(arquivo, "a", encoding="utf-8") as f:
+            f.write(nova[40:] + "\n")
+        self.assertEqual(contexto(), 5102)
+        self.sessao("a", "1", cabeca(50), resposta(20, lido=7000), compactacao(19, 7000), resposta(18, lido=200))
+        self.assertEqual(contexto(), 302)
+
     def test_o_ajuste_do_worktree_vence_o_global(self):
         gravar(os.path.join(self.worktree("a"), ".pi", "settings.json"), json.dumps({"compaction": {"modelOverrides": {"claude-bridge/claude-opus-5-5": {"reserveTokens": 900000}}}}))
         self.sessao("a", "1", cabeca(50), resposta(40))
