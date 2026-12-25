@@ -42,6 +42,10 @@ class TestTranscricao(unittest.TestCase):
         ps = falado.de_legenda("WEBVTT\n\n00:01.000 --> 00:02.000\nfirst line\n\n00:02.000 --> 00:03.000\nfirst line\nsecond line\n")
         self.assertEqual(" ".join(p["palavra"] for p in ps), "first line second line")
 
+    def test_marcas_de_som_e_de_quem_fala_saem(self):
+        ps = falado.de_legenda("1\n00:00:01,000 --> 00:00:03,000\n>> Good morning. [ LAUGHTER ]\n")
+        self.assertEqual([p["palavra"] for p in ps], ["Good", "morning."])
+
     def test_json_do_whisper(self):
         ps = falado.de_json({"segments": [{"words": [{"word": " Hi", "start": 1, "end": 2}]}]})
         self.assertEqual(ps, [{"palavra": "Hi", "inicio": 1.0, "fim": 2.0}])
@@ -85,6 +89,15 @@ class TestEscolha(unittest.TestCase):
     def test_correcao_a_mao_fora_de_uma_frase_e_recusada(self):
         self.assertTrue(escolher.encaixar(self.fs, {"inicio": self.fs[1]["inicio"] + 1.2, "fim": self.fs[2]["fim"]}, "en")[2])
         self.assertFalse(escolher.encaixar(self.fs, {"inicio": self.fs[1]["inicio"] + 0.2, "fim": self.fs[2]["fim"]}, "en")[2])
+
+    def test_recusa_fim_em_pergunta(self):
+        fs = escolher.frases(fala(("My " + corrida(60), 0.1), ("And what now?", 0.5)))
+        self.assertIn("acaba numa pergunta sem resposta", escolher.problemas(fs, 0, 1, "en"))
+
+    def test_muleta_sai_da_abertura(self):
+        fs = escolher.frases(fala(("He laughed.", 0.3), ("Okay, well, the first thing I do is sleep.", 0.5)))
+        self.assertEqual([f["texto"] for f in fs], ["He laughed.", "Okay, well,", "The first thing I do is sleep."])
+        self.assertTrue(fs[1]["inteira"])
 
     def test_janela_nao_pega_a_palavra_vizinha(self):
         inicio, fim = escolher.janela(self.fs, 1, 2)

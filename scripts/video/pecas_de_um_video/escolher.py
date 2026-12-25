@@ -12,16 +12,35 @@ def _limpa(palavra):
     return re.sub(r"^\W+|\W+$", "", palavra.lower().replace("’", "'"))
 
 
+def _pergunta(frase):
+    return frase["texto"].rstrip("\"”'").endswith("?")
+
+
+def _frase(palavras, inteira, pausa_depois):
+    return {
+        "inicio": palavras[0]["inicio"], "fim": palavras[-1]["fim"], "texto": " ".join(p["palavra"] for p in palavras), "palavras": palavras,
+        "inteira": inteira, "pausa_depois": pausa_depois,
+    }
+
+
+def _sem_muleta(palavras, inteira, pausa_depois, r):
+    k = 0
+    while k < len(palavras) and _limpa(palavras[k]["palavra"]) in r["muletas"] and palavras[k]["palavra"].endswith(","):
+        k += 1
+    if not k or len(palavras) - k < r["palavras_depois_da_muleta"]:
+        return [_frase(palavras, inteira, pausa_depois)]
+    primeira = palavras[k]["palavra"]
+    resto = [{**palavras[k], "palavra": primeira[:1].upper() + primeira[1:]}, *palavras[k + 1:]]
+    return [_frase(palavras[:k], True, resto[0]["inicio"] - palavras[k - 1]["fim"]), _frase(resto, inteira, pausa_depois)]
+
+
 def frases(palavras, r=REGRAS):
     saida, atual = [], []
     for i, p in enumerate(palavras):
         atual.append(p)
         depois = palavras[i + 1] if i + 1 < len(palavras) else None
         if depois is None or fim_de_frase(p["palavra"]) or depois["inicio"] - p["fim"] > r["pausa_que_fecha_frase_s"]:
-            saida.append({
-                "inicio": atual[0]["inicio"], "fim": p["fim"], "texto": " ".join(x["palavra"] for x in atual), "palavras": atual,
-                "inteira": fim_de_frase(p["palavra"]), "pausa_depois": depois["inicio"] - p["fim"] if depois else 9.0,
-            })
+            saida += _sem_muleta(atual, fim_de_frase(p["palavra"]), depois["inicio"] - p["fim"] if depois else 9.0, r)
             atual = []
     return saida
 
@@ -35,6 +54,8 @@ def problemas(fs, i, j, idioma, r=REGRAS):
         achados.append("começa no meio de uma frase")
     if not trecho[-1]["inteira"]:
         achados.append("acaba no meio de uma frase")
+    if _pergunta(trecho[-1]):
+        achados.append("acaba numa pergunta sem resposta")
     if not trecho[0]["texto"][0].isupper() and not trecho[0]["texto"][0].isdigit():
         achados.append("a primeira palavra não abre uma frase")
     primeira = _limpa(trecho[0]["palavras"][0]["palavra"])
@@ -50,7 +71,7 @@ def problemas(fs, i, j, idioma, r=REGRAS):
 def gancho(frase, idioma, r=REGRAS):
     ditas = [_limpa(p["palavra"]) for p in frase["palavras"] if p["inicio"] - frase["inicio"] <= r["gancho"]["ate_s"]]
     sinais = {
-        "pergunta": frase["texto"].rstrip("\"”'").endswith("?"),
+        "pergunta": _pergunta(frase),
         "numero": any(re.search(r"\d", p) for p in ditas),
         "fala_com_voce": bool(set(ditas) & set(r["voce"].get(idioma, []))),
         "surpresa": bool(set(ditas) & set(r["surpresa"].get(idioma, []))),

@@ -8,6 +8,8 @@
   "pausa_que_fecha_frase_s": 1.5,
   "pausa_maxima_dentro_s": 1.8,
   "palavras_por_segundo_minimo": 1.6,
+  "muletas": ["well", "okay", "ok", "so", "um", "uh", "wow", "yeah", "bom", "bem", "então", "olha", "né"],
+  "palavras_depois_da_muleta": 4,
   "encaixe_s": 0.35,
   "reservas": 12,
   "gancho": {

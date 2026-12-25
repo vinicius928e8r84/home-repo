@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 TEMPO = re.compile(r"(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{3})")
-MARCA = re.compile(r"<[^>]*>|\{\\[^}]*\}")
+MARCA = re.compile(r"</?[a-zA-Z0-9][^>]*>|\{\\[^}]*\}|\[[^\]]*\]|♪|>{2,}")
 MODELO_PEQUENO = "small"
 
 
