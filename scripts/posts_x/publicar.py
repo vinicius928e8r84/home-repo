@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import api, fila, gasto, saiu, texto
+from scripts.posts_x import api, fila, gasto, saiu, site, texto
 from scripts.posts_x.caminho import Duvida, NaoPublicou, link
 
 ESPACO = timedelta(minutes=30)
@@ -104,6 +104,8 @@ class Rodada:
 
     def custo_do_envio(self, post, anexo):
         falta = post["partes"][len(post["enviados"]) :]
+        if caminho_de(self.estado, post) != "api":
+            return 0
         junto = gasto.USD_POR_ANEXO if anexo is not None and not post["enviados"] else 0
         return junto + sum(gasto.de_uma_parte(parte, False) for parte in falta)
 
@@ -157,7 +159,8 @@ class Rodada:
                 return _parou(post, "parado", "botão de parar")
             parte, junto = post["partes"][indice], anexo if indice == 0 else None
             anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
-            gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None))
+            if caminho.nome == "api":
+                gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None))
             self.gravar()
             try:
                 numero = caminho.publicar(parte, junto, post["enviados"][-1] if post["enviados"] else None)
@@ -219,7 +222,7 @@ class Rodada:
 
 def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
     agora = (agora or datetime.now().astimezone()).astimezone(fila.fuso(pasta))
-    caminhos = caminhos or {"api": api.Api(parar=(pasta / "PARAR").exists)}
+    caminhos = caminhos or {"api": api.Api(parar=(pasta / "PARAR").exists), "site": site.Site(pasta)}
     if (pasta / "PARAR").exists() or not any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
         return []
     with guarda.tranca(pasta):
