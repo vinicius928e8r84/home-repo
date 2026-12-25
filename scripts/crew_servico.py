@@ -43,6 +43,12 @@ def herdr_responde():
     return True
 
 
+def reabertura_interrompida(chief):
+    trava = crew.file_state(chief.arquivo("trava"))
+    recente = crew.time.time() - trava.get("at", 0) < chief.ESPERA_DO_PI
+    return recente and chief.caiu(chief.visto()) and not chief.trava_ativa()
+
+
 def achar_o_chief():
     chief = crew.module("crew_chief")
     ultimo = chief.visto().get("pane") or crew.module("crew_coracao").ultima_batida().get("chief")
@@ -50,6 +56,8 @@ def achar_o_chief():
         return None, "nenhum Chief abriu ainda"
     if not herdr_responde():
         return None, "o Herdr não responde"
+    if reabertura_interrompida(chief):
+        return None, "um Vigia morreu reabrindo o Chief: espero o Pi que ele abriu"
     painel = chief.seguir(ultimo)
     if not painel:
         return None, "o Chief saiu por vontade própria"
