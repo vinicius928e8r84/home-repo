@@ -4,6 +4,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+from scripts.fabrica import lista_local
 from scripts.freios.de_fora import ler_lista
 from scripts.freios.instalar import (
     Falha, chamadas_de_protecao, chamar, commitar, descrever, e_privado, preparar_pasta, protecao_atual, rodar,
@@ -84,7 +85,19 @@ def proteger(slug, ramo, simular, saida):
 
 
 def ligar(slug, etiqueta, simular=False, saida=sys.stdout):
-    exigir_ligado(slug, ler_lista())
+    lista = ler_lista()
+    privado = lista_local.ler()["repos"].get(slug) if slug not in lista["repos"] else None
+    if privado is None:
+        return _ligar(slug, etiqueta, lista, simular, saida)
+    lista = {**lista, "repos": {**lista["repos"], slug: privado}}
+    try:
+        return _ligar(slug, etiqueta, lista, simular, lista_local.Mascarada(saida, slug))
+    except Falha as erro:
+        raise Falha(lista_local.esconder(str(erro), slug)) from None
+
+
+def _ligar(slug, etiqueta, lista, simular, saida):
+    exigir_ligado(slug, lista)
     with tempfile.TemporaryDirectory() as temporaria:
         pasta = Path(temporaria) / "repo"
         ramo = preparar_pasta(slug, pasta, False)
