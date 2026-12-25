@@ -239,6 +239,55 @@ class NuncaDuasVezes(Base):
         self.assertIn("botão de parar", self.rodar()[0])
         self.assertEqual((len(self.x.postados()), self.post(numero)["estado"]), (1, "parado"))
 
+    def test_chave_apagada_no_meio_do_fio_para_na_parte_seguinte(self):
+        (self.pasta / "LIGADO-api").unlink()
+        (self.pasta / "LIGADO-site").touch()
+        self.mexer(lambda e: e.update(caminho_padrao="site"))
+        numero = self.por("um", "dois", "três")
+        original = self.site.publicar
+
+        def publicar_e_desligar(*dados):
+            feito = original(*dados)
+            (self.pasta / "LIGADO-site").unlink()
+            return feito
+
+        self.site.publicar = publicar_e_desligar
+        avisos = self.rodar()
+        self.assertEqual((self.site.enviados, self.post(numero)["estado"], self.post(numero)["enviados"]), (["um"], "parado", ["s1"]))
+        self.assertIn("LIGADO-site", avisos[0])
+        self.assertIn("1 de 3 no ar", avisos[0])
+        (self.pasta / "LIGADO-site").touch()
+        self.assertEqual((self.rodar(DEPOIS), self.site.enviados), ([], ["um"]))
+
+    def fio_tocado_com(self, arquivo):
+        (self.pasta / "LIGADO-api").unlink()
+        numero = self.por("um", "dois", "três")
+        self.mexer(lambda e: fila.achar(e, numero).update(caminho="site", toque="site"))
+        original = self.site.publicar
+
+        def publicar_e_criar(*dados):
+            feito = original(*dados)
+            if arquivo:
+                (self.pasta / arquivo).touch()
+            return feito
+
+        self.site.publicar = publicar_e_criar
+        return numero, "".join(self.rodar())
+
+    def test_o_toque_manda_o_fio_inteiro_sem_a_chave(self):
+        numero, _ = self.fio_tocado_com(None)
+        self.assertEqual((self.site.enviados, self.post(numero)["estado"]), (["um", "dois", "três"], "publicado"))
+
+    def test_parar_no_meio_para_o_fio_tocado(self):
+        numero, aviso = self.fio_tocado_com("PARAR")
+        self.assertEqual((self.site.enviados, self.post(numero)["estado"]), (["um"], "parado"))
+        self.assertIn("botão de parar", aviso)
+
+    def test_parado_site_no_meio_para_o_fio_tocado(self):
+        numero, aviso = self.fio_tocado_com("PARADO-site")
+        self.assertEqual((self.site.enviados, self.post(numero)["estado"]), (["um"], "parado"))
+        self.assertIn("PARADO-site", aviso)
+
     def test_imagem_que_nao_sobe_e_recusa_clara(self):
         numero = self.por("um", imagem=self.png())
         self.x.falhas["imagem"] = ["cai"]

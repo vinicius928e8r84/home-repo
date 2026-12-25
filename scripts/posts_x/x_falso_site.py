@@ -26,12 +26,16 @@ const botao = document.querySelector('#escrever button')
 document.querySelector('[data-testid="reply"]')?.addEventListener('click', () => {
   const janela = document.querySelector('#escrever')
   if (respostaA) janela.insertAdjacentHTML('afterbegin', '<article><a href="/__CONTA__/status/' + respostaA + '">post</a></article>')
+  if (falha === 'resposta_com_outro') janela.insertAdjacentHTML('afterbegin', '<article><a href="/__CONTA__/status/999">outro</a></article>')
   janela.hidden = false
 })
 const anexar = () => document.querySelector('[data-testid="attachments"]').append(document.createElement('img'))
 if (falha === 'anexo_sobrando') anexar()
 if (falha === 'captcha_tarde') campo.addEventListener('input', () => document.body.insertAdjacentHTML('beforeend', '<iframe src="/captcha"></iframe>'), {once: true})
 if (falha === 'texto') campo.addEventListener('input', () => campo.append(' .'), {once: true})
+const faixa = frase => document.body.insertAdjacentHTML('afterbegin', '<div>' + frase + '</div>')
+if (falha === 'faixa') faixa('Confirme sua identidade para continuar')
+if (falha === 'faixa_tarde') campo.addEventListener('input', () => faixa('Verify your identity to continue'), {once: true})
 document.querySelector('input[type=file]').addEventListener('change', () => {
   if (falha === 'imagem') { botao.disabled = true; return }
   anexar()
@@ -49,7 +53,7 @@ botao.addEventListener('click', async () => {
   document.body.append(aviso)
 })
 </script>"""
-ARTIGO = """<article><a href="/__CONTA__/status/__RESPOSTA__">post</a><button data-testid="reply">Reply</button></article>"""
+ARTIGO = """<article><a href="/__CONTA__/status/__RESPOSTA__">post</a><div data-testid="tweetText">verify your identity</div><button data-testid="reply">Reply</button></article>"""
 
 
 class _Atendente(BaseHTTPRequestHandler):
@@ -74,6 +78,8 @@ class _Atendente(BaseHTTPRequestHandler):
         pagina = PAGINA.replace("__CORPO__", ARTIGO if resposta_a else "")
         if falha == "captcha":
             pagina += '<iframe src="/captcha"></iframe>'
+        if falha == "desafio":
+            pagina += '<iframe src="/challenges.cloudflare.com/turnstile"></iframe>'
         if falha == "senha":
             pagina += '<input name="password" type="password">'
         trocas = {"__CONTA__": f"{conta.ARROBA}_2" if falha == "outra_conta" else conta.ARROBA, "__FALHA__": falha, "__RESPOSTA__": resposta_a}

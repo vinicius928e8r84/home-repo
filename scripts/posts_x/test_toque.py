@@ -307,7 +307,7 @@ class Tela(ComToque):
 
     def test_a_tela_mostra_as_duas_partes_as_imagens_e_o_custo(self):
         tela = self.abrir()
-        for trecho in ("first part", "second part", "@fromvinicius", "US$ 0,04", "Postar pelo robô"):
+        for trecho in ("first part", "second part", "@fromvinicius", "US$ 0,04", "Postar pelo robô", toque.SO_ESTE):
             self.assertIn(trecho, tela)
         self.assertEqual(tela.count('<img src="/app/img/'), 2)
 

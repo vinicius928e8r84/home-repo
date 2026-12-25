@@ -57,7 +57,7 @@ class PeloSite(Base):
         self.assertEqual([envio["respostaA"] for envio in self.falso.enviados], ["", "1", "2"])
 
     def test_parte_do_fio_que_nao_abre_como_resposta_ao_post_certo_nao_sai(self):
-        for falha in ("resposta_solta", "resposta_a_outro"):
+        for falha in ("resposta_solta", "resposta_a_outro", "resposta_com_outro"):
             self.setUp()
             numero = self.por("um", "dois")
             self.falso.falhas = ["", falha]
@@ -75,8 +75,37 @@ class PeloSite(Base):
         self.assertIn("campo de texto", avisos[0])
         self.assertFalse((self.pasta / site.LIGADO).exists())
 
+    def test_verificacao_so_em_texto_para_antes_de_enviar(self):
+        for falha in ("faixa", "faixa_tarde"):
+            self.setUp()
+            numero = self.por("um")
+            self.falso.falhas = [falha]
+            aviso = "".join(self.rodar())
+            self.assertIn("pediu verificação", aviso, falha)
+            self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"), falha)
+
+    def test_frase_de_verificacao_no_texto_do_post_nao_para(self):
+        self.por("verify your identity", "confirme sua identidade")
+        self.assertEqual((self.rodar(), len(self.falso.enviados)), ([], 2))
+
+    def test_parada_do_envio_para_tambem_o_sininho(self):
+        (self.pasta / "LIGADO-sininho").touch()
+        self.por("um")
+        self.falso.falhas = ["captcha"]
+        self.rodar()
+        self.assertFalse((self.pasta / "LIGADO-sininho").exists())
+        self.assertIn("outra tela", (self.pasta / "PARADO-site").read_text(encoding="utf-8"))
+
+    def test_com_o_robo_parado_o_site_nao_abre_nem_envia(self):
+        (self.pasta / "PARADO-site").write_text("captcha", encoding="utf-8")
+        numero = self.por("um")
+        self.assertEqual(self.rodar(), [])
+        with self.assertRaisesRegex(site.NaoPublicou, "parado"):
+            self.site.publicar("um")
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"], self.perfil.exists()), ([], "aprovado", False))
+
     def test_tela_diferente_desliga_o_caminho_sem_enviar(self):
-        ao_abrir = ("login", "outro_endereco", "senha", "captcha")
+        ao_abrir = ("login", "outro_endereco", "senha", "captcha", "desafio")
         for falha in ("botao", "imagem", "texto", "outra_conta", "anexo_sobrando", "captcha_tarde", *ao_abrir):
             self.setUp()
             numero = self.por("um", imagem=self.png() if falha == "imagem" else None)
@@ -156,6 +185,46 @@ class PeloSite(Base):
         self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
         self.assertIn("coberto", avisos[0])
         self.assertFalse((self.pasta / site.LIGADO).exists())
+
+    def tocar_sem_a_chave(self, texto):
+        (self.pasta / site.LIGADO).unlink(missing_ok=True)
+        numero = self.por(texto)
+        self.mexer(lambda e: fila.achar(e, numero).update(toque="site"))
+        return numero
+
+    def test_o_toque_envia_sem_a_chave_e_so_o_post_tocado(self):
+        tocado = self.tocar_sem_a_chave("um")
+        outro = self.por("dois")
+        self.assertEqual((self.rodar(), self.rodar(DEPOIS)), ([], []))
+        self.assertEqual([enviado["texto"] for enviado in self.falso.enviados], ["um"])
+        self.assertEqual((self.post(tocado)["estado"], self.post(outro)["estado"]), ("publicado", "aprovado"))
+
+    def test_parar_e_parado_site_param_o_toque_antes_do_clique(self):
+        conferir = site.Site._conferir
+        for arquivo in ("PARAR", site.PARADO):
+            self.setUp()
+            numero = self.tocar_sem_a_chave("um")
+
+            def conferir_e_criar(caminho, *resto, nome=arquivo):
+                conferir(caminho, *resto)
+                (caminho.pasta / nome).touch()
+
+            with mock.patch.object(site.Site, "_conferir", conferir_e_criar):
+                self.rodar()
+            self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"), arquivo)
+
+    def test_chave_apagada_antes_do_clique_nao_envia(self):
+        numero = self.por("um")
+        conferir = site.Site._conferir
+
+        def conferir_e_desligar(caminho, *resto):
+            conferir(caminho, *resto)
+            (self.pasta / site.LIGADO).unlink()
+
+        with mock.patch.object(site.Site, "_conferir", conferir_e_desligar):
+            avisos = self.rodar()
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
+        self.assertIn(site.LIGADO, avisos[0])
 
     def test_captcha_logo_depois_da_conferencia_vira_duvida_e_nao_envia(self):
         numero = self.por("um")
