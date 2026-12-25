@@ -1,0 +1,34 @@
+import subprocess
+import unittest
+from datetime import timedelta
+from unittest import mock
+
+from scripts.posts_x import marcar, revisar, test_toque, toque
+
+RELOGIO = toque.relogio_ligado
+
+
+class Recado(test_toque.ComToque):
+    def tocar_com_outro_na_frente(self):
+        dados = revisar.ler(self.pasta)
+        versao = dados["posts"][0]["versoes"][-1] | {"texto": "third", "resposta": None}
+        dados["posts"].append(dados["posts"][0] | {"id": "b", "versoes": [versao]})
+        revisar.gravar(self.pasta, dados)
+        self.tocar()
+        return self.tocar(id="b", selo=marcar.selo_da_tela(self.pasta, versao))
+
+    def conferir_relogio_que_falha(self, falha):
+        with mock.patch.object(toque, "relogio_ligado", RELOGIO), mock.patch.object(subprocess, "run", side_effect=falha):
+            self.assertIn("NÃO SAIU", self.tocar_com_outro_na_frente())
+        self.relogio(marcar.agora_no_fuso(self.pasta) + timedelta(minutes=45))
+        self.assertEqual(self.no_ar(), ["first part", "second part"])
+
+    def test_relogio_que_nao_responde_nao_deixa_marcado(self):
+        self.conferir_relogio_que_falha(subprocess.TimeoutExpired("systemctl", 10))
+
+    def test_maquina_sem_systemctl_nao_deixa_marcado(self):
+        self.conferir_relogio_que_falha(FileNotFoundError("systemctl"))
+
+
+if __name__ == "__main__":
+    unittest.main()
