@@ -102,8 +102,9 @@ class Pedido(mao.Pedido):
         script = pasta and revisar._barra(pasta).get("script")
         if script:
             casa = "{0.scheme}://{0.netloc}".format(urlsplit(script))
+            regras = cabecalhos["Content-Security-Policy"].replace("style-src", f"style-src {casa}")
             fontes = "".join(f"; {tipo}-src {casa}" for tipo in ("script", "connect", "frame"))
-            cabecalhos["Content-Security-Policy"] += f"{fontes}; img-src {casa} data: blob:"
+            cabecalhos["Content-Security-Policy"] = f"{regras}{fontes}; img-src {casa} data: blob:; media-src {casa} blob:"
             pagina = revisar.com_barra(pasta, pagina)
         for nome, valor in cabecalhos.items():
             self.send_header(nome, valor)
