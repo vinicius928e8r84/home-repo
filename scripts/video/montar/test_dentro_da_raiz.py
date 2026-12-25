@@ -55,6 +55,13 @@ class LinkParaFora(ComRaiz):
         self.ligar("finais", self.fora)
         self.recusa("finais/p1.mp4")
 
+    def test_recusa_o_que_o_montar_grava_ao_lado_da_saida(self):
+        for nome in ("finais/p1-lista-de-cortes.md", "finais/p1.tmp.mp4", "finais/p1-amostra.tmp.mp4"):
+            with self.subTest(nome):
+                self.ligar(nome, self.fora / "original")
+                self.recusa(nome)
+                (self.raiz / nome).unlink()
+
     def test_recusa_a_pasta_da_conferencia_do_rascunho(self):
         self.ligar("trabalho/p1-rascunho", self.fora)
         self.recusa("trabalho/p1-rascunho", saida="finais/p1-rascunho.mp4")
