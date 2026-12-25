@@ -18,26 +18,35 @@ INSTALAR = "/home/factory/video-venv/bin/pip install playwright==1.63.0"
 PRONTAS = "els => els.map(e => e.checkVisibility({ visibilityProperty: true }) && !e.disabled)"
 LER_TEXTO = "e => (typeof e.value === 'string' && e.value) ? e.value : (e.innerText || e.textContent || '')"
 MEDIR_A_TELA = """folga => {
-  const largura = document.documentElement.clientWidth, raiz = [document.body, document.documentElement];
+  const largura = document.documentElement.clientWidth;
   const nome = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].map(c => '.' + c).join('');
   const direita = e => e.getBoundingClientRect().right;
   const fora = [...document.querySelectorAll('body *')].filter(e => direita(e) > largura + 1).sort((a, b) => direita(b) - direita(a))[0];
-  const fimDoConteudo = e => {
-    if (e.matches('button, input, select, textarea, img, video, canvas')) return direita(e);
+  const html = document.documentElement, daTela = a => a === html || (a === document.body && getComputedStyle(html).overflowX === 'visible');
+  const fimDoConteudo = (e, lado) => {
+    if (e.matches(lado === 'right' ? 'button, input, select, textarea, img, video, canvas' : 'button, input, select, textarea')) return e.getBoundingClientRect()[lado];
     const textos = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim());
-    return Math.max(0, ...textos.map(n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().right; }));
+    return Math.max(0, ...textos.map(n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect()[lado]; }));
   };
-  const cortado = e => {
-    let fim = fimDoConteudo(e);
-    if (!fim || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+  const deProposito = estilo => estilo.position === 'fixed' || estilo.transform !== 'none' || estilo.textOverflow === 'ellipsis' || estilo.clipPath !== 'none';
+  const recolhido = (a, estilo) => estilo.webkitLineClamp !== 'none' || (!daTela(a) && estilo.display !== 'inline' && a.clientHeight <= folga);
+  const cortadoNo = (e, lado, eixo, tela) => {
+    let fim = fimDoConteudo(e, lado), solto = false;
+    if (!fim) return false;
     for (let a = e; a; a = a.parentElement) {
-      const estilo = getComputedStyle(a), borda = raiz.includes(a) ? largura : direita(a);
-      if (estilo.position === 'fixed' || estilo.transform !== 'none' || estilo.textOverflow === 'ellipsis' || estilo.clipPath !== 'none') return false;
-      if (['auto', 'scroll'].includes(estilo.overflowX)) fim = Math.min(fim, borda);
-      else if (['hidden', 'clip'].includes(estilo.overflowX) && fim > borda + folga) return true;
+      const estilo = getComputedStyle(a), borda = daTela(a) ? tela : a.getBoundingClientRect()[lado], corte = estilo[eixo];
+      if (deProposito(estilo)) return false;
+      if (solto && estilo.position === 'static' && !daTela(a)) continue;
+      solto = estilo.position === 'absolute';
+      if (['auto', 'scroll'].includes(corte)) fim = daTela(a) ? 0 : Math.min(fim, borda);
+      else if (['hidden', 'clip'].includes(corte)) {
+        if (eixo === 'overflowY' && recolhido(a, estilo)) return false;
+        if (fim > borda + folga) return true;
+      }
     }
     return false;
   };
+  const cortado = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && (cortadoNo(e, 'right', 'overflowX', largura) || cortadoNo(e, 'bottom', 'overflowY', html.clientHeight));
   const culpado = [...document.querySelectorAll('body *')].find(cortado);
   return { largura, sobra: document.documentElement.scrollWidth - largura, culpado: fora ? nome(fora) : '', cortado: culpado ? nome(culpado) : '' };
 }"""
@@ -224,8 +233,9 @@ def com_pagina(url, funcao, barrar_escrita=True):
             pagina.on("dialog", lambda dialogo: dialogo.dismiss())
             pagina.goto(url, wait_until="load", timeout=ESPERA_MS * 5)
             opcoes = opcoes_ao_abrir(pagina)
+            do_celular = no_celular(navegador, url, opcoes)
             resultado = funcao(AlvoPlaywright(pagina))
-            resultado["problemas"] = resultado["problemas"] + no_celular(navegador, url, opcoes)
+            resultado["problemas"] = resultado["problemas"] + do_celular
         finally:
             navegador.close()
     resultado["escritas_barradas"] = escritas
