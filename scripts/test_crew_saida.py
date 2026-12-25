@@ -86,6 +86,56 @@ class SaidaCurta(unittest.TestCase):
         self.assertLess(len(partes[1]["text"]), 8500)
         partes[1]["text"].encode("utf-8")
 
+    def cortada_pelo_pi(self, estado="", guardou=True):
+        inteira = "ERRO_NO_COMECO\n" + "\n".join("linha %05d" % i for i in range(50000))
+        log = Path(self.tmp, "pi-bash-abc.log")
+        if guardou:
+            log.write_text(inteira, encoding="utf-8")
+        onde = "Full output: %s" % log if guardou else "Could not save the full output: ENOSPC"
+        texto = "\n".join(inteira.split("\n")[-2000:]) + "\n\n[Showing lines 48002-50001 of 50001. %s]" % onde + estado
+        return str(log), texto
+
+    def test_cortada_pelo_pi_aponta_para_a_inteira_e_mostra_o_comeco_dela(self):
+        log, texto = self.cortada_pelo_pi()
+        com_erro = self.cortada_pelo_pi("\n\nCommand exited with code 3")[1]
+        sem_detalhes = self.cortada_pelo_pi("\n\nCommand timed out after 5 seconds")[1]
+        detalhes = dict(truncation=dict(truncated=True), fullOutputPath=log)
+        for nome, caso in dict(certa=dict(texto=texto, details=detalhes), erro=dict(texto=com_erro, details=detalhes), outro_rodape=dict(texto=texto.replace("[Showing", "[Mostrando"), details=detalhes), prazo=dict(texto=sem_detalhes)).items():
+            with self.subTest(nome):
+                curto = self.rodar(**caso)["primeiro"]["content"][0]["text"]
+                self.assertTrue(curto.startswith("ERRO_NO_COMECO\nlinha 00000\n"))
+                self.assertTrue(curto.endswith(caso["texto"][-200:]))
+                self.assertIn("Inteira em %s:" % log, curto)
+                self.assertNotIn("faltam aqui", curto)
+                self.assertLess(len(curto), 8500)
+        self.assertEqual(self.saidas(), [])
+
+    def test_cortada_pelo_pi_sem_a_inteira_no_disco_nao_e_cortada_de_novo(self):
+        _, texto = self.cortada_pelo_pi(guardou=False)
+        sumiu = self.cortada_pelo_pi()[1].replace("abc.log", "outro.log")
+        detalhes = dict(truncation=dict(truncated=True), fullOutputError="ENOSPC")
+        for caso in (dict(texto=texto, details=detalhes), dict(texto=texto), dict(texto=sumiu)):
+            self.assertIsNone(self.rodar(**caso)["primeiro"])
+        self.assertEqual(self.saidas(), [])
+
+    @unittest.skipIf(os.name == "nt", "permissão de arquivo é do Unix")
+    def test_pasta_aberta_e_fechada_antes_de_guardar(self):
+        self.rodar(LONGA)
+        pasta = self.saidas()[0].parent
+        pasta.chmod(0o777)
+        self.rodar(LONGA)
+        self.assertEqual(stat.S_IMODE(pasta.stat().st_mode), 0o700)
+
+    def test_subpasta_velha_nao_para_a_limpeza(self):
+        self.rodar(LONGA)
+        velha, = self.saidas()
+        subpasta = velha.parent / "0-antes"
+        subpasta.mkdir()
+        for caminho in (velha, subpasta):
+            os.utime(caminho, (1, 1))
+        self.rodar("curta")
+        self.assertEqual(self.saidas(), [subpasta])
+
     def test_guardadas_ha_mais_de_dois_dias_saem(self):
         self.rodar(LONGA)
         velha, = self.saidas()

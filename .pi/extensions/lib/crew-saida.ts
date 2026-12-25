@@ -5,6 +5,7 @@ import * as path from "node:path";
 const LIMITE = 10000;
 const COMECO = 5000;
 const FIM = 3000;
+const RODAPE_DO_PI = /\n\n\[Showing [^\n]*(?:Full output: ([^\n]+)|Could not save the full output: [^\n]*)\](?:\n\nCommand [^\n]*)?$/;
 const GUARDA_MS = 2 * 24 * 60 * 60 * 1000;
 
 const pastaDasSaidas = () => path.join(os.tmpdir(), `crew-saidas-${os.userInfo().username}`);
@@ -15,7 +16,7 @@ export function limparSaidas(agora = Date.now()): void {
   for (const nome of fs.readdirSync(pasta)) {
     const arquivo = path.join(pasta, nome);
     const visto = fs.statSync(arquivo, { throwIfNoEntry: false });
-    if (visto && agora - visto.mtimeMs > GUARDA_MS) fs.rmSync(arquivo, { force: true });
+    if (visto?.isFile() && agora - visto.mtimeMs > GUARDA_MS) fs.rmSync(arquivo, { force: true });
   }
 }
 
@@ -23,6 +24,7 @@ function guardar(texto: string): string {
   const pasta = pastaDasSaidas();
   fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
   if (process.getuid && fs.lstatSync(pasta).uid !== process.getuid()) throw new Error("pasta de outro dono");
+  if (process.getuid) fs.chmodSync(pasta, 0o700);
   const arquivo = path.join(pasta, `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.txt`);
   fs.writeFileSync(arquivo, texto, { mode: 0o600, flag: "wx" });
   return arquivo;
@@ -42,10 +44,28 @@ function fimDe(texto: string): string {
   return inteiro(quebra >= 0 && quebra < FIM / 2 ? pedaco.slice(quebra + 1) : pedaco);
 }
 
-function encurtar(texto: string): string {
+function primeirasLetras(arquivo: string): string {
+  const aberto = fs.openSync(arquivo, "r");
+  try {
+    const bytes = Buffer.alloc(COMECO * 4);
+    return bytes.toString("utf8", 0, fs.readSync(aberto, bytes, 0, bytes.length, 0));
+  } finally {
+    fs.closeSync(aberto);
+  }
+}
+
+function encurtarCortadaPeloPi(texto: string, inteira?: string): string {
+  if (!inteira) throw new Error("o Pi não guardou a inteira");
+  const aviso = `[SAÍDA CORTADA: aqui só o começo e o fim. Inteira em ${inteira}: procure com grep ou abra só o trecho com read.]`;
+  return `${comecoDe(primeirasLetras(inteira))}\n\n${aviso}\n\n${fimDe(texto)}`;
+}
+
+function encurtar(texto: string, detalhes: any): string {
+  const rodape = RODAPE_DO_PI.exec(texto);
+  if (detalhes?.truncation?.truncated || rodape) return encurtarCortadaPeloPi(texto, detalhes?.fullOutputPath ?? rodape?.[1]);
   const [comeco, fim] = [comecoDe(texto), fimDe(texto)];
   const faltam = texto.length - comeco.length - fim.length;
-  const aviso = `[SAÍDA CORTADA: faltam aqui ${faltam} de ${texto.length} letras, do meio. Inteira em ${guardar(texto)} (2 dias): procure com grep ou abra só o trecho com read.]`;
+  const aviso = `[SAÍDA CORTADA: faltam aqui ${faltam} de ${texto.length} letras, do meio. Inteira em ${guardar(texto)} (fica pelo menos 2 dias): procure com grep ou abra só o trecho com read.]`;
   return `${comeco}\n\n${aviso}\n\n${fim}`;
 }
 
@@ -54,7 +74,7 @@ export function encurtarResultado(evento: any): { content: any[] } | undefined {
   const longa = (parte: any) => parte?.type === "text" && parte.text.length > LIMITE;
   if (!evento.content.some(longa)) return undefined;
   try {
-    return { content: evento.content.map((parte: any) => (longa(parte) ? { ...parte, text: encurtar(parte.text) } : parte)) };
+    return { content: evento.content.map((parte: any) => (longa(parte) ? { ...parte, text: encurtar(parte.text, evento.details) } : parte)) };
   } catch {
     return undefined;
   }
