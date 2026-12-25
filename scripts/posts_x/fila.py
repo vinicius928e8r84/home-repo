@@ -15,6 +15,7 @@ FORMATOS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 MAIOR_IMAGEM = 5 * 1024 * 1024
 VOTAVEIS = ("rascunho", "aprovado", "parado")
 SEPARADOR = "---"
+NUMERO = re.compile(r"\b\d\d-\d\d-[0-9a-f]{8}\b")
 PRIVADA = "conversa privada"
 ORIGENS = ("aberta", PRIVADA)
 MARCA = f"veio de {PRIVADA}"
@@ -130,6 +131,11 @@ def _achados(post, partes):
     return achados
 
 
+def _reprovar(post):
+    post["estado"] = "parado" if post.get("enviados") else "rascunho"
+    post.pop("selo", None)
+
+
 def aprovar(post, partes, pasta, agora):
     achados = _achados(post, partes)
     if post.get("origem") not in ORIGENS:
@@ -137,6 +143,7 @@ def aprovar(post, partes, pasta, agora):
     if post.get("imagem") and _digesto(imagem_de(post, pasta)) != post.get("sha_da_imagem"):
         achados.append("a imagem não é a que está no rascunho")
     if achados:
+        _reprovar(post)
         return f"{post['id']}: não aprovado ({', '.join(achados)})"
     post.update(partes=partes, estado="aprovado", selo=selo_do_post(post, partes, pasta), aprovado_em=agora.isoformat())
     if agora - momento(post["quando"]) > VALIDADE:
@@ -158,8 +165,8 @@ def _entender(post, linhas):
         raise ValueError("Aprovar não leva texto, para trocar é Mudar")
     if voto == "Mudar" and not partes:
         raise ValueError("Mudar precisa do texto novo")
-    if post.get("origem") == PRIVADA and not marca:
-        raise ValueError(f"o sim veio sem a marca '{MARCA}'")
+    if bool(marca) != (post.get("origem") == PRIVADA):
+        raise ValueError(f"a marca '{MARCA}' do voto não bate com a origem do rascunho")
     return partes or post["partes"]
 
 
@@ -167,8 +174,7 @@ def _votar(post, linhas, pasta, agora):
     try:
         partes = _entender(post, linhas)
     except ValueError as erro:
-        post["estado"] = "parado" if post.get("enviados") else "rascunho"
-        post.pop("selo", None)
+        _reprovar(post)
         return f"{post['id']}: não aprovado ({erro})"
     if partes is None:
         post["estado"] = "recusado"
@@ -176,19 +182,39 @@ def _votar(post, linhas, pasta, agora):
     return aprovar(post, partes, pasta, agora)
 
 
-def aplicar_votos(estado, votos, pasta, agora):
-    linhas = [linha.strip() for linha in votos.splitlines() if linha.strip()]
-    rodada = _digesto("\n".join(linhas).encode())
-    if rodada in estado["votos"]:
-        return ["esses votos já foram usados: um novo sim precisa vir de uma rodada nova"]
-    estado["votos"].append(rodada)
-    por_id = {p["id"]: p for p in com(estado, *VOTAVEIS)}
-    dados = {}
-    for linha in linhas:
-        numero = linha.partition(":")[0]
-        if numero in por_id:
+def _separar(votos):
+    cabecalho, dados = [], {}
+    for linha in filter(None, map(str.strip, votos.splitlines())):
+        numeros = NUMERO.findall(linha.partition('"')[0])
+        if not numeros:
+            cabecalho.append(linha)
+        for numero in numeros:
             dados.setdefault(numero, set()).add(linha)
-    avisos = [_votar(por_id[numero], suas, pasta, agora) for numero, suas in dados.items()]
+    return cabecalho, dados
+
+
+def _destino(estado, numero):
+    post = next((p for p in estado["posts"] if p["id"] == numero), None)
+    if not post:
+        return None, f"não há post {numero} na fila: o voto não valeu"
+    if post["estado"] not in VOTAVEIS:
+        return None, f"{numero} está {post['estado']}: o voto não mudou nada"
+    return post, ""
+
+
+def aplicar_votos(estado, votos, pasta, agora):
+    cabecalho, dados = _separar(votos)
+    avisos = []
+    for numero, linhas in dados.items():
+        post, aviso = _destino(estado, numero)
+        chave = _digesto("\n".join([*cabecalho, *sorted(linhas)]).encode())
+        if post and chave in estado["votos"]:
+            aviso = f"{numero}: esse sim já foi usado, um novo precisa vir de uma rodada nova"
+        elif post:
+            aviso = _votar(post, linhas, pasta, agora)
+            if post["estado"] == "aprovado":
+                estado["votos"].append(chave)
+        avisos.append(aviso)
     return [aviso for aviso in avisos if aviso]
 
 

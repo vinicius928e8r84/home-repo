@@ -9,7 +9,7 @@ from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-LINK = re.compile(r"(?:https?://\S+?|\b(?:[\w-]+\.)+(?:com|br|ai|xyz)\b(?:/\S*?)?)(?=[.,;:!?)]*(?:\s|$))")
+LINK = re.compile(r"(?:https?://\S+?|\b(?:[\w-]+\.)+(?:com|br|ai|xyz)\b(?:[/?#]\S*?)?)(?=[.,;:!?]*(?:\s|$))")
 
 
 class _Atendente(BaseHTTPRequestHandler):

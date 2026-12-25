@@ -44,7 +44,7 @@ class Base(unittest.TestCase):
         return json.loads((self.pasta / "bruto/x-estado.json").read_text(encoding="utf-8"))
 
     def liberar(self, agora):
-        x_leitura.Caderno(self.pasta).liberar(x_leitura.mes_de(agora))
+        x_leitura.Caderno(self.pasta).liberar(x_leitura.ciclo_de(agora))
 
 
 class Janelas(Base):
@@ -73,7 +73,7 @@ class Janelas(Base):
         self.assertEqual(self.rodar(falso, INICIO + 60 * DIA), ([250, 0], []))
         self.assertEqual((len(falso.pedidos), falso.lidos), (4, 250))
         self.assertEqual({item["marca"] for item in self.bruto("x-medicoes")}, {"historico"})
-        self.assertEqual(self.estado()["gasto"], {"2026-03": 250})
+        self.assertEqual(self.estado()["gasto"], {"2026-02-20": 250})
 
     def test_le_so_a_conta_do_login_sem_reposts(self):
         falso = XFalso([post(1, INICIO)], [post(2, INICIO)])
@@ -112,7 +112,7 @@ class Falha(Base):
     def test_queda_no_meio_guarda_o_pago_e_segue_de_onde_parou(self):
         falso = XFalso(varios(450), quebras={("tweets", 3): FORA_DO_AR})
         self.assertEqual(self.rodar(falso, INICIO + DIA), ([200, 0], [FORA_DO_AR]))
-        self.assertEqual(self.estado()["gasto"], {"2026-01": 200})
+        self.assertEqual(self.estado()["gasto"], {"2025-12-20": 200})
         self.assertEqual(self.rodar(falso, INICIO + DIA)[0], [250, 0])
         self.assertEqual((len(self.bruto()), falso.lidos), (450, 451))
         self.assertEqual(self.estado()["falta"], {"historico": [], "mencoes": []})
@@ -168,7 +168,7 @@ class Falha(Base):
                 falso = mock.Mock(return_value=resposta)
                 self.assertRegex(str(self.rodar(falso, INICIO + DIA)[1]), "incompleta|nada legível")
                 self.assertEqual(self.estado()["falta"]["historico"], [["2026-01-01T00:00:00Z", "2026-01-01T23:59:00Z"]])
-                self.assertEqual(self.estado()["gasto"].get("2026-01", 0), 2 * pagos)
+                self.assertEqual(self.estado()["gasto"].get("2025-12-20", 0), 2 * pagos)
 
     def test_paginas_vazias_com_marcador_sempre_novo_param(self):
         pedidos = []
@@ -196,10 +196,10 @@ class Teto(Base):
         self.assertEqual(len(self.bruto()), 1500)
         self.assertLess(falso.lidos, 1510)
 
-    def test_teto_do_mes_segura_volta_no_mes_seguinte_ou_quando_liberado(self):
-        x_leitura.Caderno(self.pasta).gastar("2026-01", x_leitura.TETO_DO_MES - 10)
+    def test_teto_do_ciclo_segura_volta_no_seguinte_ou_quando_liberado(self):
+        x_leitura.Caderno(self.pasta).gastar(x_leitura.ciclo_de(INICIO), x_leitura.TETO_DO_CICLO - 10)
         falso = XFalso(varios(50))
-        self.assertIn("mês", str(self.rodar(falso, INICIO + 5 * DIA)[1][0]))
+        self.assertIn("ciclo", str(self.rodar(falso, INICIO + 5 * DIA)[1][0]))
         self.assertEqual((falso.lidos, len(self.bruto())), (10, 10))
         self.rodar(falso, INICIO + 6 * DIA)
         self.assertEqual(falso.lidos, 10)
@@ -207,8 +207,8 @@ class Teto(Base):
         self.assertEqual(self.rodar(falso, INICIO + 6 * DIA)[1], [])
         self.assertEqual(len(self.bruto()), 50)
 
-    def test_no_mes_seguinte_volta_sozinho(self):
-        x_leitura.Caderno(self.pasta).gastar("2026-01", x_leitura.TETO_DO_MES)
+    def test_no_ciclo_seguinte_volta_sozinho(self):
+        x_leitura.Caderno(self.pasta).gastar(x_leitura.ciclo_de(INICIO), x_leitura.TETO_DO_CICLO)
         falso = XFalso(varios(50))
         self.assertTrue(self.rodar(falso, INICIO + 5 * DIA)[1])
         self.assertEqual(self.rodar(falso, INICIO + 31 * DIA)[1], [])

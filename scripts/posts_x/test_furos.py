@@ -4,6 +4,7 @@ import unittest
 from datetime import timedelta
 from unittest import mock
 
+from scripts.coletor import x_leitura
 from scripts.posts_x import __main__ as linha_de_comando
 from scripts.posts_x import fila, texto
 from scripts.posts_x.test_publicar import AGORA, DEPOIS, Base
@@ -22,7 +23,8 @@ class LinkEAcento(Base):
         return numero
 
     def test_link_encurtado_pelo_x_nao_sai_duas_vezes(self):
-        for escrito in ("leia claude.ai hoje", "leia claude.ai.", "loja em loja.com.br hoje", "veja exemplo.xyz hoje"):
+        for escrito in ("leia claude.ai hoje", "leia claude.ai.", "loja em loja.com.br hoje", "veja exemplo.xyz hoje", "veja exemplo.com?ref=x hoje",
+                        "leia https://pt.wikipedia.org/wiki/Rede_(arte) hoje"):
             self.setUp()
             numero = self.cai_depois_e_retoma(escrito)
             self.assertEqual((len(self.x.postados()), self.post(numero)["estado"]), (1, "publicado"), escrito)
@@ -67,7 +69,7 @@ class Votos(Base):
         numero = self.por("um", aprovado=False)
         self.votar(f"{numero}: Aprovar")
         self.mexer(lambda e: fila.desfazer(e, numero))
-        self.assertIn("já foram usados", self.votar(f"{numero}: Aprovar\n\n")[0])
+        self.assertIn("já foi usado", self.votar(f"{numero}: Aprovar\n\n")[0])
         self.rodar()
         self.assertEqual((self.x.pedidos, self.post(numero)["estado"]), ([], "rascunho"))
         self.assertEqual(self.votar(f"rodada 2:\n{numero}: Aprovar"), [])
@@ -79,6 +81,79 @@ class Votos(Base):
             estragar(self.pasta / "imagens" / self.post(numero)["imagem"])
             self.assertIn("imagem", self.votar(f"{numero}: Aprovar")[0])
             self.assertEqual(self.post(numero)["estado"], "rascunho")
+
+
+    def test_mudar_recusado_nao_deixa_o_original_aprovado(self):
+        numero = self.por("original")
+        self.assertIn("não aprovado", self.votar(f'{numero}: Mudar: "texto novo!"')[0])
+        self.rodar()
+        self.assertEqual((self.x.pedidos, self.post(numero)["estado"]), ([], "rascunho"))
+
+    def test_nao_escrito_de_outro_jeito_tira_a_aprovacao(self):
+        for voto in ("- {}: Não", "{} : Não", "{} Não", "**{}**: Não", "Post {}: Não"):
+            self.setUp()
+            numero = self.por("um")
+            self.assertIn("não entendi", self.votar(voto.format(numero))[0], voto)
+            self.rodar()
+            self.assertEqual(self.x.pedidos, [], voto)
+
+    def test_voto_em_post_que_nao_aceita_mais_avisa(self):
+        numero = self.por("um")
+        self.rodar()
+        self.assertIn("publicado", self.votar(f"{numero}: Não")[0])
+        self.assertIn("não há", self.votar("01-01-0123abcd: Aprovar")[0])
+
+    def test_linha_de_sim_usada_nao_volta_dentro_de_outro_arquivo(self):
+        um, dois = self.por("um", aprovado=False), self.por("dois", aprovado=False)
+        self.votar(f"{um}: Aprovar")
+        self.mexer(lambda e: fila.desfazer(e, um))
+        self.assertIn("já foi usado", self.votar(f"{um}: Aprovar\n{dois}: Aprovar")[0])
+        self.assertEqual((self.post(um)["estado"], self.post(dois)["estado"]), ("rascunho", "aprovado"))
+
+    def test_retomar_com_sim_de_mais_de_24_h_pede_um_novo(self):
+        numero = self.por("um")
+        self.x.falhas["post"] = [(403, "nao pode")]
+        self.rodar()
+        muito_depois = AGORA + timedelta(days=40)
+        self.assertIn("novo sim", self.retomar(numero, muito_depois))
+        self.rodar(muito_depois)
+        self.assertEqual((len(self.x.postados()), self.post(numero)["estado"]), (1, "rascunho"))
+
+
+class Parado(Base):
+    def test_ja_saiu_vale_para_post_parado(self):
+        numero = self.por("um", "dois")
+        self.x.falhas["post"] = [(403, "nao pode")]
+        self.rodar()
+        self.retomar(numero, ja_saiu="999")
+        self.rodar(DEPOIS + timedelta(minutes=31))
+        mandados = [corpo["text"] for corpo in self.x.postados()]
+        self.assertEqual((mandados, self.post(numero)["enviados"][0]), (["um", "dois"], "999"))
+
+
+class Avisos(Base):
+    def test_duvida_e_lembrada_uma_vez_por_dia(self):
+        self.por("um")
+        self.x.falhas["post"] = ["cai"]
+        self.assertEqual(len(self.rodar()), 1)
+        self.assertEqual(self.rodar(AGORA + timedelta(minutes=5)), [])
+        amanha = AGORA + timedelta(days=1)
+        self.assertIn("ainda em dúvida", self.rodar(amanha)[0])
+        self.assertEqual(self.rodar(amanha + timedelta(minutes=5)), [])
+
+    def test_aviso_que_nao_chegou_vai_de_novo(self):
+        chegou, mandados = [False, True], []
+
+        def avisar(mensagem):
+            mandados.append(mensagem)
+            return chegou.pop(0)
+
+        publicador = mock.patch("scripts.posts_x.publicar.rodar", side_effect=[["parou"], []])
+        pasta = mock.patch.object(fila, "PASTA", self.pasta)
+        with pasta, publicador, mock.patch.object(linha_de_comando, "avisar", avisar):
+            linha_de_comando.main(["publicar"])
+            linha_de_comando.main(["publicar"])
+        self.assertEqual(mandados, ["parou", "parou"])
 
 
 class ConversaPrivada(Base):
@@ -97,6 +172,14 @@ class ConversaPrivada(Base):
         self.mexer(lambda e: fila.achar(e, numero).update(origem="??", estado="aprovado"))
         self.assertIn("sem a origem", self.rodar()[0])
         self.assertEqual(self.x.pedidos, [])
+
+    def test_marca_em_post_de_origem_aberta_nao_aprova(self):
+        numero = self.por("um", aprovado=False)
+        aviso = self.mexer(lambda e: fila.aplicar_votos(e, f"{numero}: Aprovar (veio de conversa privada)", self.pasta, AGORA))
+        self.assertIn("não bate", aviso[0])
+
+    def test_post_so_com_link_e_recusado(self):
+        self.assertIn("só link", texto.problemas("claude.ai")[0])
 
 
 class NaMaoETeto(Base):
@@ -131,11 +214,20 @@ class NaMaoETeto(Base):
         self.assertEqual(self.rodar(virou), [])
         self.assertEqual(len(self.x.postados()), 1)
 
-    def test_o_coletor_dos_dois_meses_do_ciclo_entra(self):
-        self.gastos(coletor=json.dumps({"gasto": {"2025-12": 3000, "2026-01": 1950}, "liberado": {}}))
+    def test_o_coletor_que_passou_da_cota_entra(self):
+        self.gastos(coletor=json.dumps({"gasto": {CICLO: 4950}, "liberado": {}}))
         self.por("um")
         self.assertIn("teto", self.rodar()[0])
         self.assertEqual(self.x.pedidos, [])
+
+    def test_o_coletor_tambem_conta_de_20_a_20(self):
+        persona = self.pasta.parent
+        (persona / "bruto").mkdir(exist_ok=True)
+        (persona / "bruto/x-estado.json").write_text(json.dumps({"gasto": {"2025-12": 576}, "liberado": {}}))
+        caderno = x_leitura.Caderno(persona)
+        em_dezembro, em_janeiro = x_leitura.ciclo_de(AGORA.replace(day=5)), x_leitura.ciclo_de(AGORA)
+        self.assertEqual((em_dezembro, em_janeiro), (CICLO, CICLO))
+        self.assertEqual(caderno.restam(CICLO), x_leitura.TETO_DO_CICLO - 576)
 
     def test_a_leitura_da_conta_e_reservada_antes(self):
         self.gastos(robo=1.95)

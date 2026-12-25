@@ -160,6 +160,15 @@ class Rodada:
         self.publicado(post)
         return ""
 
+    def lembrar_das_duvidas(self):
+        hoje = self.agora.date().isoformat()
+        avisos = []
+        for post in fila.com(self.estado, "duvida"):
+            if post.setdefault("lembrado_em", hoje) != hoje:
+                post["lembrado_em"] = hoje
+                avisos.append(f"post {post['id']} ainda em dúvida: a fila inteira espera o retomar")
+        return avisos
+
     def enviar_o_proximo(self):
         post = self.escolher()
         if not post:
@@ -206,8 +215,21 @@ def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
         avisos += rodada.vencer()
         if not fila.com(rodada.estado, "duvida"):
             avisos.append(rodada.enviar_o_proximo())
+        avisos += rodada.lembrar_das_duvidas()
         rodada.gravar()
     return [aviso for aviso in avisos if aviso]
+
+
+def _devolver_a_fila(rodada, post):
+    if len(post["enviados"]) == len(post["partes"]):
+        rodada.publicado(post)
+    elif rodada.agora - datetime.fromisoformat(post["aprovado_em"]) > fila.VALIDADE:
+        post["estado"] = "parado" if post["enviados"] else "rascunho"
+        post.pop("selo", None)
+        return ", o sim tem mais de 24 h e precisa de um novo sim"
+    else:
+        post.update(estado="aprovado", quando=rodada.agora.isoformat())
+    return ""
 
 
 def retomar(rodada, numero, ja_saiu=None):
@@ -218,8 +240,9 @@ def retomar(rodada, numero, ja_saiu=None):
         espera = rodada.tirar_a_duvida(post, ja_saiu)
         if espera:
             return espera
-    if len(post["enviados"]) == len(post["partes"]):
-        rodada.publicado(post)
-    else:
-        post.update(estado="aprovado", quando=rodada.agora.isoformat())
-    return f"{numero}: {post['estado']}, {len(post['enviados'])} de {len(post['partes'])} no ar"
+    elif ja_saiu:
+        rodada.anotar(post, "saiu", caminho="fora do robô", id=ja_saiu)
+        _no_ar(post, ja_saiu)
+    post.pop("lembrado_em", None)
+    nota = _devolver_a_fila(rodada, post)
+    return f"{numero}: {post['estado']}, {len(post['enviados'])} de {len(post['partes'])} no ar{nota}"

@@ -140,7 +140,7 @@ class OQueSai(Base):
 
     def test_teto_conta_o_coletor(self):
         numero = self.por("um")
-        estado = {"liberado": {"2026-01": 4990}, "gasto": {}}
+        estado = {"liberado": {"2025-12-20": 4990}, "gasto": {}}
         (self.pasta.parent / "bruto").mkdir()
         (self.pasta.parent / "bruto/x-estado.json").write_text(json.dumps(estado))
         self.assertIn("teto", self.rodar()[0])

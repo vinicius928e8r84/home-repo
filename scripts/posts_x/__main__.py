@@ -13,7 +13,11 @@ CREW = Path(__file__).resolve().parents[1] / "crew.py"
 
 def avisar(mensagem):
     print(mensagem)
-    subprocess.run([sys.executable, str(CREW), "tell", "chief", mensagem], capture_output=True, timeout=120, check=False)
+    comando = [sys.executable, str(CREW), "tell", "chief", mensagem]
+    try:
+        return subprocess.run(comando, capture_output=True, timeout=120, check=False).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
 
 
 def _na_fila(acao):
@@ -75,8 +79,11 @@ def _publicar(_):
     except Exception as erro:
         avisar(f"o publicador do X quebrou ({type(erro).__name__}): nada foi repetido, veja o journal")
         raise
-    for aviso in avisos:
-        avisar(aviso)
+    arquivo = fila.PASTA / "avisos-pendentes.json"
+    pendentes = json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else []
+    falharam = [aviso for aviso in pendentes + avisos if not avisar(aviso)]
+    if falharam or pendentes:
+        guarda.trocar(arquivo, json.dumps(falharam, ensure_ascii=False))
 
 
 def _parar(_):

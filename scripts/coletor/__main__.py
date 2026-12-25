@@ -117,10 +117,10 @@ def limpar(pasta):
 
 
 def liberar_x(pasta):
-    mes = x_leitura.mes_de(datetime.now(UTC))
+    ciclo = x_leitura.ciclo_de(datetime.now(UTC))
     caderno = x_leitura.Caderno(pasta)
-    caderno.liberar(mes)
-    print(f"x: liberado para mais {x_leitura.TETO_DA_RODADA} leituras; este mês já teve {caderno.gasto(mes)}")
+    caderno.liberar(ciclo)
+    print(f"x: liberado para mais {x_leitura.TETO_DA_RODADA} leituras; este ciclo já teve {caderno.gasto(ciclo)}")
 
 
 def _linhas(caminho):

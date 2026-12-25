@@ -84,10 +84,10 @@ class Rodar(unittest.TestCase):
 
     def test_liberar_o_x_solta_a_trava_e_diz_quanto_ja_gastou(self):
         caderno = x_leitura.Caderno(self.pasta)
-        mes = x_leitura.mes_de(datetime.now(UTC))
-        caderno.gastar(mes, x_leitura.TETO_DO_MES)
+        mes = x_leitura.ciclo_de(datetime.now(UTC))
+        caderno.gastar(mes, x_leitura.TETO_DO_CICLO)
         caderno.parar()
-        self.assertIn(f"este mês já teve {x_leitura.TETO_DO_MES}", self.rodar("--liberar-x")[1])
+        self.assertIn(f"este ciclo já teve {x_leitura.TETO_DO_CICLO}", self.rodar("--liberar-x")[1])
         solto = x_leitura.Caderno(self.pasta)
         self.assertEqual((solto.dados["parado"], solto.restam(mes)), (False, x_leitura.TETO_DA_RODADA))
 

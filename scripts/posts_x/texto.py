@@ -53,6 +53,8 @@ def problemas(texto):
         achados.append("bloco com mais de 2 linhas no celular")
     if segredo.sem_segredo(texto) != texto:
         achados.append("parece ter segredo")
+    if LINK.search(texto) and not igual(texto):
+        achados.append("só link, sem texto")
     return achados
 
 
@@ -65,4 +67,4 @@ def composto(texto):
 
 
 def igual(texto):
-    return " ".join(LINK.sub("", composto(texto)).lower().split())
+    return " ".join(palavra for palavra in composto(texto).lower().split() if not LINK.search(palavra))
