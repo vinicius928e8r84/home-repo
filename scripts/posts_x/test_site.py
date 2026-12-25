@@ -1,10 +1,14 @@
+import json
+import unicodedata
 import unittest
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
-from scripts.posts_x import api, conta, fila, publicar, site
+from scripts.posts_x import __main__ as linha_de_comando
+from scripts.posts_x import api, conta, fila, publicar, site, texto
 from scripts.posts_x.test_publicar import AGORA, DEPOIS, Base
+from scripts.posts_x.test_video import VIDEO
 from scripts.posts_x.x_falso_site import SiteFalso
 
 
@@ -140,6 +144,81 @@ class PeloSite(Base):
             self.assertIn("confirmação", aviso)
             self.assertEqual(len(self.falso.enviados), parte)
             self.assertFalse((self.pasta / site.LIGADO).exists())
+
+    def aprovar_direto(self, numero, partes):
+        return self.mexer(lambda e: fila.aprovar(fila.achar(e, numero), partes, self.pasta, AGORA))
+
+    def test_video_sobe_pelo_site_e_espera_o_botao_liberar(self):
+        corte = self.raiz / "corte.mp4"
+        corte.write_bytes(VIDEO)
+        self.site.espera = 3000
+        numero = self.por("um", imagem=str(corte))
+        self.falso.falhas = ["processando"]
+        self.assertEqual(self.rodar(), [])
+        self.assertEqual(self.falso.enviados, [{"texto": "um", "anexos": [VIDEO.decode()], "respostaA": ""}])
+        self.assertEqual((self.post(numero)["estado"], site._nome_do_anexo(VIDEO)), ("publicado", "anexo.mp4"))
+
+    def test_acento_link_e_280_saem_iguais_e_281_nao_passa(self):
+        linha = " ".join(["ação"] * 14)
+        no_limite = "\n\n".join([linha] * 3 + [" ".join(["ação"] * 13) + " ok"])
+        com_link = "veja o número\n\nhttps://exemplo.com/ação?a=1&b=2"
+        self.assertEqual(texto.tamanho(no_limite), texto.LIMITE)
+        numero = self.por(unicodedata.normalize("NFD", no_limite), com_link)
+        self.mexer(lambda e: fila.liberar_link(e, numero, self.pasta))
+        self.assertEqual(self.rodar(), [])
+        self.assertEqual([envio["texto"] for envio in self.falso.enviados], [no_limite, com_link])
+        longo = self.por(no_limite + "s", aprovado=False)
+        self.assertIn("281 caracteres", self.aprovar_direto(longo, [no_limite + "s"]))
+
+    def test_emoji_nao_e_aprovado_mas_o_navegador_o_escreveria_inteiro(self):
+        frase = "café 🙂 👩\u200d👩\u200d👧"
+        numero = self.por(frase, aprovado=False)
+        self.assertIn("emoji", self.aprovar_direto(numero, [frase]))
+        self.assertEqual((self.rodar(), self.falso.enviados), ([], []))
+        self.site.publicar(frase)
+        self.assertEqual([envio["texto"] for envio in self.falso.enviados], [frase])
+
+    def test_login_pedido_na_parte_2_para_e_depois_continua_sem_repetir(self):
+        numero = self.por("um", "dois", "tres")
+        self.falso.falhas = ["", "login"]
+        aviso = "".join(self.rodar())
+        post = self.post(numero)
+        self.assertEqual((post["estado"], post["enviados"]), ("parado", ["1"]))
+        self.assertIn("1 de 3 no ar", aviso)
+        self.assertIn("o X abriu outra tela", (self.pasta / site.PARADO).read_text(encoding="utf-8"))
+        self.assertFalse((self.pasta / site.LIGADO).exists())
+        self.rodar(DEPOIS)
+        self.assertEqual(len(self.falso.enviados), 1)
+        (self.pasta / site.PARADO).unlink()
+        (self.pasta / site.LIGADO).touch()
+        self.retomar(numero)
+        self.assertEqual(self.rodar(DEPOIS + timedelta(hours=1)), [])
+        self.assertEqual([envio["texto"] for envio in self.falso.enviados], ["um", "dois", "tres"])
+        self.assertEqual(self.post(numero)["estado"], "publicado")
+
+    def test_linha_de_comando_do_incluir_ao_publicar(self):
+        self.mexer(lambda e: e.update(caminho_padrao="api"))
+        pedido = self.raiz / "pedido.json"
+        pedido.write_text(json.dumps([{"partes": ["um"], "origem": "aberta"}]), encoding="utf-8")
+        avisos = []
+        with (
+            mock.patch.object(fila, "PASTA", self.pasta),
+            mock.patch.object(publicar.rodar, "__defaults__", (self.pasta, None, None)),
+            mock.patch.object(site.Site.__init__, "__defaults__", (self.falso.base, self.perfil, 8000)),
+            mock.patch.object(api, "Api", lambda **_: self.api),
+            mock.patch.object(linha_de_comando, "avisar", avisos.append),
+        ):
+            self.assertEqual(site.Site(self.pasta).base, self.falso.base)
+            linha_de_comando.main(["incluir", str(pedido)])
+            numero = fila.ler(self.pasta)["posts"][0]["id"]
+            votos = self.raiz / "votos.txt"
+            votos.write_text(f"{numero}: Aprovar", encoding="utf-8")
+            linha_de_comando.main(["votos", str(votos)])
+            linha_de_comando.main(["caminho", "site", numero])
+            linha_de_comando.main(["publicar"])
+        self.assertEqual(avisos, [])
+        self.assertEqual([envio["texto"] for envio in self.falso.enviados], ["um"])
+        self.assertEqual(self.post(numero)["estado"], "publicado")
 
     def test_queda_no_meio_do_fio_continua_da_parte_certa(self):
         numero = self.por("um", "dois", "tres")
