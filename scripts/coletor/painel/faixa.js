@@ -1,5 +1,6 @@
 "use strict";
 (() => {
+  const { document } = globalThis;
   const folha = document.createElement("link");
   folha.rel = "stylesheet";
   folha.href = "/coletor/estilo.css";

@@ -8,8 +8,8 @@ body:has(h1 + #coletor-faixa) li { margin: 0 0 12px; padding: 12px 14px; border:
 body:has(h1 + #coletor-faixa) li.verde { border-left-color: #1f7a4d; }
 body:has(h1 + #coletor-faixa) li.amarelo { border-left-color: #fcc419; }
 body:has(h1 + #coletor-faixa) li.vermelho { border-left-color: #b23a12; }
-body:has(h1 + #coletor-faixa) h3 { margin: 0; font-size: 18px; }
-body:has(h1 + #coletor-faixa) h3 span { float: right; font-size: 14px; font-weight: 400; }
+body:has(h1 + #coletor-faixa) h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font-size: 18px; }
+body:has(h1 + #coletor-faixa) h3 span { font-size: 14px; font-weight: 400; }
 body:has(h1 + #coletor-faixa) li p { margin: 6px 0; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 15px; }
 dd { margin: 0; }
