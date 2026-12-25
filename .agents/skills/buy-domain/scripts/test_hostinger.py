@@ -12,69 +12,97 @@ class Estado:
         self.privacidade, self.renovacao = False, True
 
 
-def fabricar(estado):
-    class Falso(BaseHTTPRequestHandler):
-        def responder(self, codigo, corpo):
-            self.send_response(codigo)
-            self.end_headers()
-            self.wfile.write(json.dumps(corpo).encode())
+ROTAS = {
+    ("GET", "/api/billing/v1/catalog"): "catalogo",
+    ("GET", "/api/billing/v1/payment-methods"): "cartoes",
+    ("GET", "/api/domains/v1/whois"): "whois",
+    ("POST", "/api/domains/v1/availability"): "disponibilidade",
+    ("GET", "/api/domains/v1/portfolio"): "lista",
+    ("POST", "/api/domains/v1/portfolio"): "compra",
+    ("DELETE", "/api/billing/v1/subscriptions/sub1/auto-renewal/disable"): "sem_renovacao",
+    ("PUT", "/api/domains/v1/portfolio/ex.shop/privacy-protection"): "privacidade",
+    ("GET", "/api/domains/v1/portfolio/ex.shop"): "ficha",
+    ("GET", "/api/billing/v1/subscriptions"): "assinaturas",
+    ("PUT", "/api/dns/v1/zones/ex.shop"): "gravar_zona",
+    ("GET", "/api/dns/v1/zones/ex.shop"): "ler_zona",
+}
 
-        def tratar(self, metodo):
-            tamanho = int(self.headers.get("Content-Length") or 0)
-            corpo = json.loads(self.rfile.read(tamanho)) if tamanho else None
-            estado.chamadas.append((metodo, self.path, corpo))
-            rota = (metodo, self.path)
-            if rota == ("GET", "/api/billing/v1/catalog"):
-                return self.responder(200, [{"id": "d", "name": ".shop domain", "category": "DOMAIN", "prices": [PRECO]}])
-            if rota == ("GET", "/api/billing/v1/payment-methods"):
-                return self.responder(200, estado.opcoes.get("cartoes", [{"id": 1, "is_expired": False, "is_suspended": False}]))
-            if rota == ("GET", "/api/domains/v1/whois"):
-                return self.responder(200, estado.opcoes.get("whois", [{"id": 5, "tld": "shop"}]))
-            if rota == ("POST", "/api/domains/v1/availability"):
-                return self.responder(200, [{"domain": "ex.shop", "is_available": estado.opcoes.get("livre", True), "is_premium": False}])
-            if rota == ("GET", "/api/domains/v1/portfolio"):
-                return self.responder(200, estado.portfolio)
-            if rota == ("POST", "/api/domains/v1/portfolio"):
-                if estado.opcoes.get("demora"):
-                    threading.Event().wait(3)
-                if estado.opcoes.get("aceito"):
-                    return self.responder(202, {"id": 1, "subscription_id": "sub1", "status": "pending"})
-                estado.portfolio.append({"domain": corpo["domain"]})
-                return self.responder(200, {"id": 1, "subscription_id": "sub1", "status": "completed"})
-            if rota == ("DELETE", "/api/billing/v1/subscriptions/sub1/auto-renewal/disable"):
-                estado.renovacao = False
-                return self.responder(200, {})
-            if rota == ("PUT", "/api/domains/v1/portfolio/ex.shop/privacy-protection"):
-                estado.privacidade = not estado.opcoes.get("sem_privacidade")
-                return self.responder(200, {})
-            if rota == ("GET", "/api/domains/v1/portfolio/ex.shop"):
-                return self.responder(200, {"domain": "ex.shop", "is_privacy_protected": estado.privacidade})
-            if rota == ("GET", "/api/billing/v1/subscriptions"):
-                return self.responder(200, [{"id": "sub1", "name": "ex.shop", "is_auto_renewed": estado.renovacao}])
-            if rota == ("PUT", "/api/dns/v1/zones/ex.shop"):
-                estado.zona = [z for z in estado.zona if not (z["type"] == "A" and z["name"] in ("@", "www"))]
-                estado.zona += [{"name": z["name"], "type": z["type"], "records": z["records"]} for z in corpo["zone"]]
-                return self.responder(200, {"message": "ok"})
-            if rota == ("GET", "/api/dns/v1/zones/ex.shop"):
-                return self.responder(200, estado.zona)
-            self.responder(404, {})
 
-        def do_GET(self):
-            self.tratar("GET")
+class Falso(BaseHTTPRequestHandler):
+    def responder(self, codigo, corpo):
+        self.send_response(codigo)
+        self.end_headers()
+        self.wfile.write(json.dumps(corpo).encode())
 
-        def do_POST(self):
-            self.tratar("POST")
+    def tratar(self, metodo):
+        tamanho = int(self.headers.get("Content-Length") or 0)
+        corpo = json.loads(self.rfile.read(tamanho)) if tamanho else None
+        self.server.estado.chamadas.append((metodo, self.path, corpo))
+        rota = ROTAS.get((metodo, self.path))
+        codigo, resposta = getattr(self, rota)(corpo) if rota else (404, {})
+        self.responder(codigo, resposta)
 
-        def do_PUT(self):
-            self.tratar("PUT")
+    def catalogo(self, corpo):
+        return 200, [{"id": "d", "name": ".shop domain", "category": "DOMAIN", "prices": [PRECO]}]
 
-        def do_DELETE(self):
-            self.tratar("DELETE")
+    def cartoes(self, corpo):
+        return 200, self.server.estado.opcoes.get("cartoes", [{"id": 1, "is_expired": False, "is_suspended": False}])
 
-        def log_message(self, *args):
-            pass
+    def whois(self, corpo):
+        return 200, self.server.estado.opcoes.get("whois", [{"id": 5, "tld": "shop"}])
 
-    return Falso
+    def disponibilidade(self, corpo):
+        return 200, [{"domain": "ex.shop", "is_available": self.server.estado.opcoes.get("livre", True), "is_premium": False}]
+
+    def lista(self, corpo):
+        return 200, self.server.estado.portfolio
+
+    def compra(self, corpo):
+        estado = self.server.estado
+        if estado.opcoes.get("demora"):
+            threading.Event().wait(3)
+        if estado.opcoes.get("aceito"):
+            return 202, {"id": 1, "subscription_id": "sub1", "status": "pending"}
+        estado.portfolio.append({"domain": corpo["domain"]})
+        return 200, {"id": 1, "subscription_id": "sub1", "status": "completed"}
+
+    def sem_renovacao(self, corpo):
+        self.server.estado.renovacao = False
+        return 200, {}
+
+    def privacidade(self, corpo):
+        self.server.estado.privacidade = not self.server.estado.opcoes.get("sem_privacidade")
+        return 200, {}
+
+    def ficha(self, corpo):
+        return 200, {"domain": "ex.shop", "is_privacy_protected": self.server.estado.privacidade}
+
+    def assinaturas(self, corpo):
+        return 200, [{"id": "sub1", "name": "ex.shop", "is_auto_renewed": self.server.estado.renovacao}]
+
+    def gravar_zona(self, corpo):
+        estado = self.server.estado
+        estado.zona = [z for z in estado.zona if not (z["type"] == "A" and z["name"] in ("@", "www"))]
+        estado.zona += [{"name": z["name"], "type": z["type"], "records": z["records"]} for z in corpo["zone"]]
+        return 200, {"message": "ok"}
+
+    def ler_zona(self, corpo):
+        return 200, self.server.estado.zona
+
+    def do_GET(self):
+        self.tratar("GET")
+
+    def do_POST(self):
+        self.tratar("POST")
+
+    def do_PUT(self):
+        self.tratar("PUT")
+
+    def do_DELETE(self):
+        self.tratar("DELETE")
+
+    def log_message(self, *args):
+        pass
 
 
 class Hostinger(unittest.TestCase):
@@ -89,7 +117,8 @@ class Hostinger(unittest.TestCase):
 
     def rodar(self, *args, estado=None, **opcoes):
         self.estado = estado or Estado(**opcoes)
-        self.servidor = HTTPServer(("127.0.0.1", 0), fabricar(self.estado))
+        self.servidor = HTTPServer(("127.0.0.1", 0), Falso)
+        self.servidor.estado = self.estado
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
         ambiente = dict(os.environ, HOSTINGER_ENV=str(self.env), HOSTINGER_TIMEOUT="1", HOSTINGER_API_BASE="http://127.0.0.1:%d" % self.servidor.server_port)
         feito = subprocess.run([sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True, env=ambiente, timeout=60)
