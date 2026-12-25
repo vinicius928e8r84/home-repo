@@ -9,7 +9,6 @@ WWW = os.environ.get("BUY_WWW", "/var/www")
 LIVE = os.environ.get("BUY_LE_LIVE", "/etc/letsencrypt/live")
 HTTP, HTTPS = os.environ.get("BUY_HTTP_PORT", "80"), os.environ.get("BUY_HTTPS_PORT", "443")
 OUTROS = os.environ.get("BUY_CHECK_URLS", "https://perpetualminer.com/").split()
-IP = os.environ.get("BUY_IP", "77.216.233.36")
 RESOLVE = os.environ.get("BUY_RESOLVE", "")
 URL = os.environ.get("BUY_URL", "https://%s/")
 MARCA = "# buy-domain"
@@ -60,10 +59,18 @@ def espera_resposta(url, esperado, nome=None):
     return codigo
 
 
+def ip_desta_vps():
+    if os.environ.get("BUY_IP"):
+        return os.environ["BUY_IP"]
+    rota = rodar(["ip", "-4", "route", "get", "192.0.2.1"]).stdout.split()
+    return rota[rota.index("src") + 1] if "src" in rota else parar("cannot tell this VPS public IP: set BUY_IP")
+
+
 def aponta_para_ca(dominio):
+    ip = ip_desta_vps()
     for nome in (dominio, "www." + dominio):
         try:
-            if socket.gethostbyname(nome) != IP:
+            if socket.gethostbyname(nome) != ip:
                 return False
         except OSError:
             return False
@@ -93,6 +100,35 @@ def publicar_arquivos(dominio, pasta):
         escrever(raiz + "/index.html", "<!doctype html><meta charset=utf-8><title>%s</title><p>%s</p>\n" % (dominio, dominio))
 
 
+def certificado(dominio, arquivo, antes):
+    if rodar([*SUDO, "test", "-f", "%s/%s/fullchain.pem" % (LIVE, dominio)]).returncode:
+        if not aponta_para_ca(dominio):
+            print("[dns] %s and www.%s do not resolve to %s yet: the site is ready and waits; add an A record for @ and one for www, then rerun." % (dominio, dominio, ip_desta_vps()))
+            sys.exit(3)
+        for tentativa in range(1, 7):
+            feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email"])
+            if feito.returncode == 0:
+                break
+            print("[cert] try %d: %s" % (tentativa, (feito.stdout + feito.stderr).strip()[-140:]))
+            time.sleep(float(os.environ.get("BUY_RETRY", "20")))
+        else:
+            print("[cert] not issued; the HTTP site stays, rerun later")
+            sys.exit(3)
+
+
+def conferir(dominio, antes_dos_outros, arquivo, antes):
+    for url, codigo in antes_dos_outros.items():
+        agora = espera_resposta(url, codigo)
+        print("[verify] %s %s -> %s" % (url, codigo, agora))
+        if agora != codigo:
+            recolocar(arquivo, antes)
+            parar("%s changed its answer; config put back" % url)
+    codigo = espera_resposta(URL % dominio, "200", dominio)
+    print("[verify] %s -> %s" % (URL % dominio, codigo))
+    if codigo != "200":
+        parar("the new site does not answer 200 yet (DNS, or the cert); the files and vhost stay, rerun to retry")
+
+
 def main(a):
     if not a or a[0].startswith("-"):
         sys.exit(USO)
@@ -111,34 +147,13 @@ def main(a):
         recolocar(arquivo, antes)
         parar("nginx -t failed with the HTTP vhost; config put back")
     print("[nginx] HTTP vhost loaded")
-    if rodar([*SUDO, "test", "-f", "%s/%s/fullchain.pem" % (LIVE, dominio)]).returncode:
-        if not aponta_para_ca(dominio):
-            print("[dns] %s and www.%s do not resolve to %s yet: the site is ready and waits; add an A record for @ and one for www, then rerun." % (dominio, dominio, IP))
-            sys.exit(3)
-        for tentativa in range(1, 7):
-            feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email"])
-            if feito.returncode == 0:
-                break
-            print("[cert] try %d: %s" % (tentativa, (feito.stdout + feito.stderr).strip()[-140:]))
-            time.sleep(float(os.environ.get("BUY_RETRY", "20")))
-        else:
-            print("[cert] not issued; the HTTP site stays, rerun later")
-            sys.exit(3)
+    certificado(dominio, arquivo, antes)
     escrever(arquivo, vhost(dominio, True))
     if not recarregar():
         recolocar(arquivo, antes)
         parar("nginx -t failed with the HTTPS vhost; config put back")
     print("[nginx] HTTPS vhost loaded")
-    for url, codigo in antes_dos_outros.items():
-        agora = espera_resposta(url, codigo)
-        print("[verify] %s %s -> %s" % (url, codigo, agora))
-        if agora != codigo:
-            recolocar(arquivo, antes)
-            parar("%s changed its answer; config put back" % url)
-    codigo = espera_resposta(URL % dominio, "200", dominio)
-    print("[verify] %s -> %s" % (URL % dominio, codigo))
-    if codigo != "200":
-        parar("the new site does not answer 200 yet (DNS, or the cert); the files and vhost stay, rerun to retry")
+    conferir(dominio, antes_dos_outros, arquivo, antes)
     print("[done] live: " + URL % dominio)
 
 
