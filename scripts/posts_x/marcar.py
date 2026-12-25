@@ -1,3 +1,5 @@
+import hashlib
+import json
 from datetime import datetime, timedelta
 
 from scripts.coletor import guarda
@@ -28,12 +30,26 @@ def da_revisao(estado, numero):
     return next((p for p in reversed(estado["posts"]) if p.get("revisao") == numero), None)
 
 
-def _partes(versao):
+def partes_de(versao):
     return [parte for parte in (versao, versao.get("resposta")) if parte]
 
 
+def selo_da_tela(pasta, versao):
+    vistas = [versao["n"]]
+    for parte in partes_de(versao):
+        arquivo = parte["imagem"] and pasta / "revisar/img" / parte["imagem"]
+        imagem = hashlib.sha256(arquivo.read_bytes()).hexdigest() if arquivo and arquivo.is_file() else parte["imagem"]
+        vistas.append([texto.composto(parte["texto"]), imagem])
+    return hashlib.sha256(json.dumps(vistas).encode()).hexdigest()
+
+
+def _conferir_tela(pasta, versao, visto):
+    if visto is not None and visto != selo_da_tela(pasta, versao):
+        raise revisar.Recusa("o post mudou depois que a tela abriu. Nada foi enviado, confira de novo")
+
+
 def _conferir(versao):
-    for parte in _partes(versao):
+    for parte in partes_de(versao):
         if texto.tem_link(parte["texto"]):
             raise revisar.Recusa("tem link: o app ainda não manda post com link")
         achados = texto.problemas(parte["texto"])
@@ -48,7 +64,7 @@ def _imagem(pasta, parte):
 
 
 def _pedido(post, versao, quando):
-    partes = [texto.composto(parte["texto"]) for parte in _partes(versao)]
+    partes = [texto.composto(parte["texto"]) for parte in partes_de(versao)]
     origem = fila.PRIVADA if post.get("marca") else "aberta"
     anexo = versao["imagem"]
     return {"partes": partes, "quando": quando.isoformat(), "origem": origem, "peca": post.get("peca"), "anexo": anexo}
@@ -88,6 +104,7 @@ def marcar(pasta, pedido, quando, toque=None):
         post = revisar._achar(dados, numero)
         versao = revisar._conferir_base(post, pedido)
         _conferir(versao)
+        _conferir_tela(pasta, versao, pedido.get("selo") if toque else None)
         estado = fila.ler(pasta)
         novo = _entrada(estado, pasta, post, _pedido(post, versao, quando))
         novo.pop("toque", None)

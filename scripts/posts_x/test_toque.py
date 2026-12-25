@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import urlencode
 
-from scripts.posts_x import api, app, dono, marcar, publicar, revisar, site, toque
+from scripts.posts_x import api, app, dono, mao, marcar, publicar, revisar, saiu, site, texto, toque
 from scripts.posts_x.test_app import Base, CaiNaSegunda, Morreu
 
 
@@ -33,7 +33,7 @@ class ComToque(Base):
         return {"api": classe(lambda: ("42", {}), self.x.base, (self.pasta / "PARAR").exists)}
 
     def tocar(self, classe=api.Api, **mais):
-        visto = toque.selo(self.pasta, revisar.ler(self.pasta)["posts"][0]["versoes"][-1])
+        visto = marcar.selo_da_tela(self.pasta, revisar.ler(self.pasta)["posts"][0]["versoes"][-1])
         pedido = {"id": "a", "versao": "1", "selo": visto, "caminho": "api", "hora": ""} | mais
         return toque.tocar(self.pasta, pedido, self.caminhos(classe))[0]
 
@@ -51,6 +51,18 @@ class Toque(ComToque):
         self.assertEqual(self.no_ar(), ["first part", "second part"])
         self.assertEqual(self.enviados()[1]["reply"], {"in_reply_to_tweet_id": "1"})
         self.assertFalse(list(self.pasta.glob("LIGADO*")))
+
+    def test_o_que_saiu_pelo_toque_aparece_como_postado_na_pagina_de_mao(self):
+        post = {"texto": "first part", "peca": None}
+        self.assertFalse(mao.ja_saiu(self.pasta, post))
+        self.tocar()
+        self.assertTrue(mao.ja_saiu(self.pasta, post))
+
+    def test_postado_a_mao_nao_sai_pelo_toque(self):
+        saiu.anotar_na_mao(self.pasta, marcar.agora_no_fuso(self.pasta).isoformat(), texto.igual("first part"), None)
+        with self.assertRaises(revisar.Recusa):
+            self.tocar()
+        self.assertEqual(self.x.no_ar, [])
 
     def test_segundo_toque_nao_repete(self):
         self.tocar()
@@ -77,7 +89,7 @@ class Toque(ComToque):
 
     def test_queda_depois_de_o_x_receber_nao_repete(self):
         self.x.falhas["post"] = ["cai_depois"]
-        self.assertIn("Não saiu", self.tocar())
+        self.assertIn("NÃO SEI se saiu", self.tocar())
         with self.assertRaises(revisar.Recusa):
             self.tocar()
         self.relogio(marcar.agora_no_fuso(self.pasta) + timedelta(minutes=45))
@@ -104,7 +116,7 @@ class Toque(ComToque):
 
     def test_imagem_trocada_depois_da_tela_nao_sai(self):
         versao = revisar.ler(self.pasta)["posts"][0]["versoes"][-1]
-        visto = toque.selo(self.pasta, versao)
+        visto = marcar.selo_da_tela(self.pasta, versao)
         with (self.pasta / "revisar/img" / versao["imagem"]).open("ab") as imagem:
             imagem.write(b"outra")
         with self.assertRaises(revisar.Recusa):
@@ -132,6 +144,26 @@ class Toque(ComToque):
             self.tocar(hora="13:00")
             marcar.tirar(self.pasta, "a")
         self.assertFalse(publicar.ha_o_que_enviar(self.pasta))
+
+    def test_imagem_trocada_enquanto_o_toque_espera_a_tranca_nao_sai(self):
+        versao = revisar.ler(self.pasta)["posts"][0]["versoes"][-1]
+        pedido = {"id": "a", "versao": 1, "selo": marcar.selo_da_tela(self.pasta, versao)}
+        with (self.pasta / "revisar/img" / versao["imagem"]).open("ab") as imagem:
+            imagem.write(b"outra")
+        with self.assertRaises(revisar.Recusa):
+            marcar.marcar(self.pasta, pedido, marcar.agora_no_fuso(self.pasta), "api")
+
+    def test_sem_relogio_o_que_nao_sai_na_hora_sai_da_agenda(self):
+        agora = marcar.agora_no_fuso(self.pasta)
+        dados = revisar.ler(self.pasta)
+        dados["posts"].append(dados["posts"][0] | {"id": "b", "versoes": [dados["posts"][0]["versoes"][-1] | {"texto": "third", "resposta": None}]})
+        revisar.gravar(self.pasta, dados)
+        self.tocar()
+        visto = marcar.selo_da_tela(self.pasta, dados["posts"][-1]["versoes"][-1])
+        with mock.patch.object(toque, "relogio_ligado", lambda: False):
+            self.assertIn("NÃO SAIU", self.tocar(id="b", selo=visto))
+        self.relogio(agora + timedelta(minutes=45))
+        self.assertEqual(len(self.no_ar()), 2)
 
     def test_versao_velha_ou_parado_recusam(self):
         with self.assertRaises(revisar.Recusa):
