@@ -285,7 +285,8 @@ class Servidor(Base):
     def setUp(self):
         super().setUp()
         novo = app.servidor(self.pasta, 0, self.pasta, conectar.Conexao("https://h/conectar/volta", self.pasta / "nada"))
-        novo.avisar = lambda _: True
+        novo.avisar = lambda *_: True
+        self.servidor_de_teste = novo
         threading.Thread(target=novo.serve_forever, args=(0.05,), daemon=True).start()
         self.addCleanup(novo.server_close)
         self.addCleanup(novo.shutdown)
@@ -298,6 +299,36 @@ class Servidor(Base):
                 return resposta.status, resposta.read()
         except urllib.error.HTTPError as erro:
             return erro.code, erro.read()
+
+    def agir(self, acao, **pedido):
+        cabecalhos = {"X-Na-Mao": "1"}
+        codigo, corpo = self.pedir(f"/app/{acao}", json.dumps({"id": "a", "versao": 1} | pedido).encode(), cabecalhos)
+        return codigo, json.loads(corpo)
+
+    def lista(self):
+        dados = json.loads(self.pedir("/app/dados.json")[1])
+        return [p["id"] for p in dados["posts"]], [p["id"] for p in dados["recusados"]]
+
+    def test_recusado_sai_da_lista_e_da_agenda_e_volta_para_revisar(self):
+        self.agendar()
+        self.assertEqual(self.agir("recusar")[0], 200)
+        self.assertEqual((self.lista(), self.agenda()), (([], ["a"]), None))
+        self.rodar()
+        self.assertEqual(self.enviados(), [])
+        self.assertEqual(self.agir("recuperar")[0], 200)
+        self.assertEqual(self.lista(), (["a"], []))
+        self.assertEqual(revisar.ler(self.pasta)["posts"][0]["estado"], "para revisar")
+
+    def test_o_que_saiu_nao_se_recusa(self):
+        self.agendar()
+        self.rodar()
+        self.assertEqual(self.agir("recusar")[0], 409)
+
+    def test_na_pasta_de_verdade_so_o_dono_muda(self):
+        self.servidor_de_teste.real = True
+        for acao in ("aprovar", "agora", "agendar", "recusar", "parar"):
+            self.assertEqual(self.agir(acao)[0], 403, acao)
+        self.assertEqual(revisar.ler(self.pasta)["posts"][0]["estado"], "para revisar")
 
     def test_dados_pedidos_e_arquivos(self):
         dados = json.loads(self.pedir("/app/dados.json")[1])

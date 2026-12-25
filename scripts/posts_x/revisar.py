@@ -154,9 +154,9 @@ def _comentar(pasta, post, pedido):
     _segurar(pasta, post)
     nota = {chave: pedido.get(chave) for chave in ("versao", "alvo", "trecho", "x", "y", "uid")}
     post["comentarios"].append(nota | {"comentario": frase, "quando": _agora().isoformat(timespec="seconds")})
-    avisar = post["estado"] != "mudando"
     post["estado"] = "mudando"
-    return {}, f"x-posts: o dono COMENTOU na página de revisar ({post['id']})" if avisar else None
+    onde = f"{post['id']} versão {pedido.get('versao')} ({pedido.get('alvo')})"
+    return {}, f"x-posts: o dono PEDIU MUDANÇA em {onde}: {frase}"
 
 
 def _conferir_base(post, pedido):
@@ -240,7 +240,23 @@ def _aprovar(pasta, post, pedido):
     return {"na_fila": na_fila}, f"x-posts: o dono APROVOU a versão {versao['n']} de {post['id']} (nada publicado)"
 
 
-ACOES = {"comentar": _comentar, "salvar": _salvar, "aprovar": _aprovar}
+def _recusar(pasta, post, pedido):
+    _conferir_base(post, pedido)
+    if _saiu(pasta, post):
+        raise Recusa("este post já saiu")
+    _segurar(pasta, post)
+    post["estado"] = "recusado"
+    return {}, f"x-posts: o dono RECUSOU {post['id']}"
+
+
+def _recuperar(pasta, post, pedido):
+    if post["estado"] != "recusado":
+        raise Recusa("este post não está recusado")
+    post["estado"] = "para revisar"
+    return {}, f"x-posts: o dono RECUPEROU {post['id']}"
+
+
+ACOES = {"comentar": _comentar, "salvar": _salvar, "aprovar": _aprovar, "recusar": _recusar, "recuperar": _recuperar}
 
 
 def agir(pasta, acao, pedido):

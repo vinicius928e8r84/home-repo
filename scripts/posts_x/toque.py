@@ -144,7 +144,7 @@ def _botoes(pasta, post, tela, marcado):
     campos = "".join(f'<input type="hidden" name="{n}" value="{html.escape(str(v))}">' for n, v in ocultos.items())
     aberto = marcar.abertos_a_mao(pasta).get(post["id"])
     botoes = "".join(
-        f'<button name="caminho" value="{nome}"{"" if not aberto and pronto(nome) and not _parado(pasta, nome) else " disabled"}>{rotulo}</button>'
+        f'<button name="caminho" value="{nome}"{"" if not aberto and pronto(nome) and not _parado(pasta, nome) else " disabled"}>{rotulo if nome == "api" or pronto(nome) else "Robô: ainda não"}</button>'
         for nome, rotulo in ROTULOS.items()
     )
     tirar = '<button name="caminho" value="tirar">Tirar da agenda</button>' if marcado else ""

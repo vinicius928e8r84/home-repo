@@ -63,12 +63,12 @@ class Revisar(NaMao):
         notas.write_text(notas.read_text() + json.dumps({"tipo": "apagar", "evento": "a"}) + "\n")
         self.assertEqual(self.hoje()["comentarios"], [])
 
-    def test_comentario_fica_na_versao_e_avisa_uma_vez(self):
+    def test_cada_pedido_de_mudanca_fica_na_versao_e_avisa(self):
         self.assertEqual(self.agir("comentar", alvo="imagem", x=10, y=20, comentario="too busy")[0], 200)
         self.agir("comentar", alvo="post", comentario="again")
         post = self.hoje()
         self.assertEqual([c["versao"] for c in post["comentarios"]], [1, 1])
-        self.assertEqual((post["estado"], self.avisados(1)), ("mudando", 1))
+        self.assertEqual((post["estado"], self.avisados(2)), ("mudando", 2))
 
     def test_editar_cria_versao_e_a_antiga_fica(self):
         self.assertEqual(self.agir("salvar", texto="Other text"), (200, {"n": 2}))
