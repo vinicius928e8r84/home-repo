@@ -125,14 +125,15 @@ class MuitasRetomadas(Defeitos):
 
 class DuasRetomadas(Defeitos):
 
-    def test_a_segunda_retomada_e_recusada_e_so_um_agente_fica_na_conversa(self):
+    def test_a_segunda_retomada_nao_faz_nada_e_so_um_agente_fica_na_conversa(self):
         self.parado()
-        recusas = []
-        self.uma_vez_ao(("tab", "create"), lambda: recusas.append(self.tentar_retomar()))
+        segundas = []
+        self.uma_vez_ao(("tab", "create"), lambda: segundas.append(self.retomar()))
         resultado = self.retomar()
         self.assertEqual(self.paineis_do_worker(), [resultado["pane"]])
         self.assertEqual(list(self.herdr.launched), [resultado["pane"]])
-        self.recusa(recusas[0], "em andamento")
+        self.assertTrue(segundas[0].get("already_running"))
+        self.assertEqual(self.tipos().count("resumed"), 1)
 
     def test_quem_esperou_a_outra_acabar_nao_reabre_por_cima(self):
         self.parado()
@@ -141,9 +142,9 @@ class DuasRetomadas(Defeitos):
         ler = self.crew.read_meta
         leituras = [antes]
         with mock.patch.object(self.crew, "read_meta", lambda nome: leituras.pop() if leituras else ler(nome)):
-            falha = self.tentar_retomar()
+            segunda = self.retomar()
         self.assertEqual(self.paineis_do_worker(), [resultado["pane"]])
-        self.recusa(falha, "acabou de reabrir")
+        self.assertEqual((segunda.get("already_running"), segunda["pane"]), (True, resultado["pane"]))
 
     def test_depois_de_uma_retomada_outra_ainda_pode_acontecer(self):
         self.parado()
@@ -226,6 +227,14 @@ class FechadoDurante(Defeitos):
         self.parado()
         self.uma_vez_ao(("pane", "send-keys"), self.fechar)
         self.confere_fechado()
+
+    def test_segundo_close_com_o_primeiro_em_andamento_e_recusado(self):
+        self.parado()
+        troca = self.crew.module("crew_troca")
+        with troca.trancado("t-job", "close"), self.assertRaises(self.crew.Fail) as falha:
+            troca.derrubar("t-job", True)
+        self.assertEqual(falha.exception.step, "close")
+        self.assertFalse(self.crew.read_meta("t-job").get("closed"))
 
     def test_retomada_no_meio_do_close_nao_abre_painel(self):
         self.parado()

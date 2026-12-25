@@ -213,11 +213,11 @@ def recusar(meta):
 def retomar(a):
     antes = crew.read_meta(a.name)
     recusar(antes)
-    with crew.module("crew_troca").trancado(a.name, "retomar"):
+    with crew.module("crew_troca").trancado(a.name, "retomar") as minha:
         meta = crew.read_meta(a.name)
         recusar(meta)
-        if meta.get("pane") != antes.get("pane"):
-            raise Fail("retomar", "outra Retomada acabou de reabrir %s" % meta["name"])
+        if not minha or meta.get("pane") != antes.get("pane"):
+            return dict(ok=True, already_running=True, worker=meta["name"], pane=meta.get("pane"))
         causa = crew.module("crew_causa").da_parada(crew.file_state(meta["state_file"]))
         try:
             feito = refazer(meta, causa, a)

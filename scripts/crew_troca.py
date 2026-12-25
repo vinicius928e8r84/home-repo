@@ -7,10 +7,6 @@ crew = None
 
 ESPERA_DA_TRAVA_SEGUNDOS = 1
 SONDAGENS = 5
-EM_ANDAMENTO = {
-    "retomar": "a Retomada de %s já está em andamento em outro processo",
-    "close": "o worker %s já está sendo fechado por outro processo",
-}
 
 
 def arquivo(nome, passo):
@@ -33,11 +29,9 @@ def ocupado(nome, passo):
 def trancado(nome, passo):
     limite = time.monotonic() + ESPERA_DA_TRAVA_SEGUNDOS
     with open(arquivo(nome, passo), "a+b") as trava:
-        while not crew.module("crew_fila").tentar_travar(trava):
-            if time.monotonic() > limite:
-                raise Fail(passo, EM_ANDAMENTO[passo] % nome)
+        while not (minha := crew.module("crew_fila").tentar_travar(trava)) and time.monotonic() < limite:
             time.sleep(0.05)
-        yield
+        yield minha
 
 
 def fechado(nome):
@@ -62,7 +56,9 @@ def anotar_painel(meta, pane):
 
 
 def derrubar(nome, force):
-    with trancado(nome, "close"):
+    with trancado(nome, "close") as minha:
+        if not minha:
+            raise Fail("close", "o worker %s já está sendo fechado por outro processo" % nome)
         with meta_trancado(nome):
             meta = crew.read_meta(nome)
         notas = crew.take_down(meta, force)
