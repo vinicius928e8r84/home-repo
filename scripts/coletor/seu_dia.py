@@ -20,6 +20,11 @@ SENSIVEL = re.compile(
     r"senha|token|US\$|R\$|\bd[óo]lar|saldo|fatura|boleto|sa[úu]de|m[ée]dic|rem[ée]dio|terapia|namor",
     re.IGNORECASE,
 )
+CONTA = (
+    "import json, casar, dados, fora; feitas, fora_da_pagina = dados.valendo(), fora.decisoes(); "
+    "print(json.dumps([q['pergunta'] for q in dados.perguntas() "
+    "if q['id'] not in feitas and not casar.caiu(q, fora_da_pagina)]))"
+)
 PREFIXO = re.compile(r"^\w+(\([^)]*\))?!?:\s*")
 
 
@@ -62,21 +67,12 @@ def andou(frentes, mudancas, dia):
     return _sem_sensivel(itens)
 
 
-def aberto(rapidas, respostas, frentes):
-    feitas = {r.get("decisao") for r in respostas} | {
-        r.get("pergunta") for r in respostas
-    }
-    perguntas = [
-        {"texto": q["pergunta"]}
-        for q in rapidas
-        if isinstance(q, dict)
-        and q.get("pergunta") not in feitas
-        and (not q.get("decisao") or q["decisao"] not in feitas)
-    ]
-    pedidos = [
+def aberto(perguntas, frentes):
+    itens = [{"texto": pergunta} for pergunta in perguntas]
+    itens += [
         {"texto": f"{f[0]}: {f[3]}"} for f in frentes if f[3] and f[3] != "Nada agora"
     ]
-    return _sem_sensivel(perguntas + pedidos)
+    return _sem_sensivel(itens)
 
 
 def projetos(prs, frases):
@@ -170,13 +166,25 @@ def mescladas(dia):
     return json.loads(saida)
 
 
+def _perguntas_abertas():
+    saida = subprocess.run(
+        ["python3", "-B", "-c", CONTA],
+        cwd=MESA / "pagina",
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    return json.loads(saida.stdout)
+
+
 def _resumo(dia):
     respostas = _ler(RESPOSTAS, [])
     frentes = _ler(MESA / "frentes.json", [])
     partes = {
         "decidiu": decidiu(respostas, dia),
         "andou": andou(frentes, _ler(MESA / "frentes-mudancas.jsonl", []), dia),
-        "aberto": aberto(_ler(MESA / "rapidas.json", []), respostas, frentes),
+        "aberto": aberto(_perguntas_abertas(), frentes),
     }
     resumo = {nome: itens for nome, (itens, _) in partes.items()}
     return {**resumo, "fora": sum(fora for _, fora in partes.values())}
