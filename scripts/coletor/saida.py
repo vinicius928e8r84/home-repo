@@ -42,7 +42,7 @@ def _passa(item, proibidos):
     return not any(re.search(rf"(?<![^\W_]){re.escape(nome)}(?![^\W_])", simples) for nome in proibidos)
 
 
-def do_dono(abertos, proibidos, com_whatsapp=False):
+def do_dono(abertos, proibidos, com_whatsapp):
     proibidos = {dobrar(nome.strip()) for nome in proibidos if nome.strip()}
     passam, retidos = {}, {}
     for registro in abertos:
