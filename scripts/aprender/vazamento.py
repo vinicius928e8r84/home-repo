@@ -136,15 +136,20 @@ def _da_area():
     return bool(_git("diff", "--cached", "--name-only", base, "--", AREA).strip())
 
 
-def _base():
-    juntando = Path(_git("rev-parse", "--git-path", "MERGE_HEAD").strip()).exists()
-    return "MERGE_HEAD" if juntando else "HEAD"
+def _novas():
+    if not Path(_git("rev-parse", "--git-path", "MERGE_HEAD").strip()).exists():
+        return acrescidas("HEAD")
+    do_outro_lado = set(acrescidas("MERGE_HEAD"))
+    try:
+        return do_outro_lado & set(acrescidas("origin/main"))
+    except subprocess.CalledProcessError:
+        return do_outro_lado
 
 
 def _conferir(mensagem, persona, mesa):
     if not _da_area():
         return []
-    linhas = [*acrescidas(_base()), *_da_mensagem(mensagem)]
+    linhas = [*_novas(), *_da_mensagem(mensagem)]
     return sorted({*_nas_listas(linhas, persona), *_nas_mensagens(linhas, persona, mesa)})
 
 
