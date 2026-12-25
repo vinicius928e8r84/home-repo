@@ -11,13 +11,13 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 PAGINA = AQUI / "pagina_mudou"
 LETRA = AQUI.parent / "fontes-tipo" / "ShantellSans-Bold.ttf"
-TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".ttf": "font/ttf"}
+TIPOS = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".ttf": "font/ttf"}
 TETO = 2_000_000
 QUIETO_MS = 10 * 60 * 1000
 VOLTA_S = 30
 FUTURO_MS = 86_400_000
 AVISO_MAX = 1200
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; font-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; font-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
@@ -85,6 +85,8 @@ class Caderno:
                     junto["mexido"] = agora()
                 self.escrever("estado.json", json.dumps(junto, ensure_ascii=False, indent=1))
                 self.escrever("notas-do-dono-v3.md", self.legivel(junto))
+            if "encerrado" in marcas:
+                self.escrever("encerrado.txt", str(marcas["encerrado"]) + "\n")
         return junto
 
     def legivel(self, estado):
@@ -114,10 +116,10 @@ def precisa_avisar(estado, hora):
 
 
 def avisar(caderno, entregar):
-    estado = caderno.ler()
-    if not precisa_avisar(estado, agora()):
-        return False
     hora = agora()
+    estado = caderno.ler()
+    if not precisa_avisar(estado, hora):
+        return False
     entregar(recado(estado, caderno.pasta, estado.get("encerrado", 0) > estado.get("avisado", 0)))
     caderno.guardar({}, avisado=hora)
     return True
@@ -168,31 +170,33 @@ class Porteiro(BaseHTTPRequestHandler):
         else:
             self.json(404, {"ok": False, "erro": "não existe"})
 
+    def guardar(self):
+        conversa = self.server.conversa
+        conversa.da_casa(self, self.server.origens)
+        conversa.dono(self)
+        if self.path not in ("/api/estado", "/api/encerrar"):
+            raise conversa.Recusa("não existe", 404)
+        estado = conversa.corpo_json(self, TETO)
+        if not valido(estado):
+            raise conversa.Recusa("não é um estado de notas", 400)
+        return self.server.caderno.guardar(estado, **({"encerrado": agora()} if self.path == "/api/encerrar" else {}))
+
     def do_POST(self):
         conversa = self.server.conversa
         if conversa.atender(self, self.server.origens):
             return
         try:
-            conversa.da_casa(self, self.server.origens)
-            conversa.dono(self)
-            if self.path not in ("/api/estado", "/api/encerrar"):
-                raise conversa.Recusa("não existe", 404)
-            estado = conversa.corpo_json(self, TETO)
-            if not valido(estado):
-                raise conversa.Recusa("não é um estado de notas", 400)
-            marcas = {"encerrado": agora()} if self.path == "/api/encerrar" else {}
-            self.json(200, dict(self.server.caderno.guardar(estado, **marcas), ok=True))
+            guardado = self.guardar()
         except conversa.Recusa as e:
             self.close_connection = True
             self.json(e.codigo, {"ok": False, "erro": str(e)})
-        except (BrokenPipeError, ConnectionResetError):
-            raise
+            return
         except OSError:
             self.close_connection = True
             self.json(500, {"ok": False, "erro": "não consegui guardar em disco"})
-        else:
-            if marcas:
-                self.server.acordar.set()
+            return
+        self.server.acordar.set()
+        self.json(200, dict(guardado, ok=True))
 
 
 def girar(servidor):

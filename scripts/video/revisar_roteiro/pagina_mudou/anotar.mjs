@@ -1,8 +1,8 @@
-import { estado, mexer, vivas } from "./guardar.js";
+import { estado, mexer, vivas } from "./guardar.mjs";
 
 const LIGADO = "roteiro-v3-anotando";
-const alvo = (id) => document.getElementById(id);
-const raiz = document.documentElement;
+const alvo = (id) => globalThis.document.getElementById(id);
+const raiz = globalThis.document.documentElement;
 let aberta = null;
 let gancho = {};
 
@@ -24,7 +24,7 @@ function mudarModo(sim) {
 }
 
 function marca(id, n) {
-  const b = document.createElement("button");
+  const b = globalThis.document.createElement("button");
   b.type = "button";
   b.className = "marca livre";
   b.textContent = n;
@@ -34,8 +34,8 @@ function marca(id, n) {
 }
 
 export function marcar() {
-  document.querySelectorAll(".marca").forEach((m) => m.remove());
-  const lugares = new Map([...document.querySelectorAll("[data-anota]")].map((e) => [e.dataset.anota, e]));
+  globalThis.document.querySelectorAll(".marca").forEach((m) => m.remove());
+  const lugares = new Map([...globalThis.document.querySelectorAll("[data-anota]")].map((e) => [e.dataset.anota, e]));
   vivas().forEach(([id, nota], i) => lugares.get(nota.alvo)?.append(marca(id, i + 1)));
   pintarBotao();
 }
@@ -60,18 +60,23 @@ function comFotos({ nota, fotos, pronta }) {
 
 const mudouNota = (a, b) => ["texto", "faltaImagem", "apagada"].some((c) => (a[c] || "") !== (b[c] || "")) || String(a.imagens || "") !== String(b.imagens || "");
 
-export function fechar() {
-  if (!aberta) return;
-  const { id, fotos } = aberta;
-  const nota = { ...comFotos(aberta), texto: alvo("nota-texto").value.trim() };
-  const vazia = !nota.texto && !nota.imagens?.length && !nota.faltaImagem;
-  const antes = estado.notas[id];
+const vazia = (nota) => !nota.texto && !nota.imagens?.length && !nota.faltaImagem;
+const valeGuardar = (nota, antes) => (antes ? mudouNota(nota, antes) : !nota.apagada);
+
+function esconder() {
+  aberta.fotos?.soltar();
   aberta = null;
-  fotos?.soltar();
   alvo("nota").hidden = true;
   alvo("nota-texto").blur();
-  if (vazia) nota.apagada = true;
-  if (antes ? mudouNota(nota, antes) : !vazia) mexer("notas", id, nota);
+}
+
+export function fechar() {
+  if (!aberta) return;
+  const id = aberta.id;
+  const nota = { ...comFotos(aberta), texto: alvo("nota-texto").value.trim() };
+  if (vazia(nota)) nota.apagada = true;
+  esconder();
+  if (valeGuardar(nota, estado.notas[id])) mexer("notas", id, nota);
   if (nota.faltaImagem) vigiarFotos(id);
   marcar();
 }
@@ -96,28 +101,30 @@ function abrir(id, nota) {
 }
 
 function apagar() {
-  const { id, nota, fotos } = aberta;
-  aberta = null;
-  fotos?.soltar();
-  alvo("nota").hidden = true;
+  const { id, nota } = aberta;
+  esconder();
   if (estado.notas[id]) mexer("notas", id, { ...nota, texto: alvo("nota-texto").value, faltaImagem: false, apagada: true });
   marcar();
 }
 
+const largo = () => globalThis.innerWidth >= 1000;
+
 function acompanhar() {
   const v = globalThis.visualViewport;
-  if (!aberta || !v) return;
-  alvo("nota").style.bottom = Math.max(10, innerHeight - v.height - v.offsetTop + 10) + "px";
+  if (aberta && v) alvo("nota").style.top = largo() ? "" : v.offsetTop + 8 + "px";
 }
 
 function mostrarLugar(lugar) {
   const { top, bottom } = lugar.getBoundingClientRect();
-  if (bottom > innerHeight * 0.4) scrollBy({ top: Math.min(top - 140, bottom - innerHeight * 0.4), behavior: "smooth" });
+  const nota = alvo("nota").getBoundingClientRect();
+  if (!largo()) globalThis.scrollBy(0, top - nota.bottom - 12);
+  else if (bottom > nota.top) globalThis.scrollBy(0, Math.min(top - 90, bottom - nota.top + 12));
 }
 
 function textoDe(lugar) {
   const copia = lugar.cloneNode(true);
   copia.querySelectorAll(".marca").forEach((m) => m.remove());
+  copia.querySelectorAll("p, h1, h2, small, b, span").forEach((e) => e.append(" "));
   return copia.textContent.replace(/\s+/g, " ").trim().slice(0, 300);
 }
 
@@ -126,7 +133,7 @@ function tocar(e) {
   e.preventDefault();
   e.stopPropagation();
   const lugar = e.target.closest("[data-anota]") || alvo("tela");
-  const escolhido = String(getSelection()).trim().slice(0, 300);
+  const escolhido = String(globalThis.getSelection()).trim().slice(0, 300);
   fechar();
   const deTela = lugar === alvo("tela");
   abrir(novoId(), { nasceu: Date.now(), alvo: deTela ? gancho.onde() : lugar.dataset.anota, trecho: escolhido || (deTela ? "" : textoDe(lugar)), cena: gancho.onde(), versao: gancho.versao });
@@ -140,8 +147,8 @@ function tecla(e) {
 
 export function montar(opcoes) {
   gancho = opcoes;
-  document.addEventListener("click", tocar, true);
-  document.addEventListener("keydown", tecla);
+  globalThis.document.addEventListener("click", tocar, true);
+  globalThis.document.addEventListener("keydown", tecla);
   alvo("anotar").addEventListener("click", () => mudarModo(!ligado()));
   alvo("nota-pronto").addEventListener("click", fechar);
   alvo("nota-apagar").addEventListener("click", apagar);

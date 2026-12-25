@@ -2,6 +2,7 @@ import argparse
 import json
 import re
 import shutil
+import sys
 from pathlib import Path
 
 from scripts.video.revisar_roteiro import comparar, ler
@@ -100,14 +101,19 @@ def main(argv=None):
                         ("pasta", "onde gravar os dados da página"), ("anterior", "link da versão anterior")):
         p.add_argument("--" + nome, required=True, help=ajuda)
     a = vars(p.parse_args(argv))
+    try:
+        dados = montar(a, a["anterior"])
+    except (ErroDeRoteiro, OSError) as e:
+        sys.stderr.write(f"{e}\n")
+        return 1
     pasta = Path(a["pasta"])
     pasta.mkdir(parents=True, exist_ok=True)
-    dados = montar(a, a["anterior"])
     novo = pasta / "dados.novo"
     novo.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
     shutil.move(novo, pasta / "dados.json")
-    return dados
+    sys.stdout.write(f"{len(dados['cartoes'])} trechos em {pasta / 'dados.json'}\n")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

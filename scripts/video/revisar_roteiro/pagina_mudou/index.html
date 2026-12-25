@@ -2,18 +2,20 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Roteiro novo: o que mudou</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roteiro: continue de onde parou</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/conversa.css">
 <link rel="stylesheet" href="/anexo.css">
 <link rel="stylesheet" href="/estilo.css">
 <script src="/anexo.js" defer></script>
 <script src="/conversa.js" defer></script>
-<script src="/pagina.js" type="module"></script>
+<script src="/pagina.mjs" type="module"></script>
 </head>
 <body>
 <header class="livre">
 <nav aria-label="Partes da página">
+<button type="button" id="ver-falta" hidden>Continuar</button>
 <button type="button" id="ver-mudou">O que mudou</button>
 <button type="button" id="ver-tudo">Ler tudo</button>
 </nav>

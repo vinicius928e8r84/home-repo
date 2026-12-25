@@ -2,7 +2,7 @@ const NOMES = { tela: "Na tela", fala: "Fala", fazer: "Fazer", ponte: "Ponte", p
 const TIPOS = { cortar: "você mandou cortar", nota: "sua nota", diria: "você diria assim", "nao-entendi": "você não entendeu" };
 
 export function el(tag, classe = "", ...dentro) {
-  const e = document.createElement(tag);
+  const e = globalThis.document.createElement(tag);
   if (classe) e.className = classe;
   e.append(...dentro.filter((d) => d !== null && d !== ""));
   return e;

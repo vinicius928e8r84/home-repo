@@ -6,6 +6,7 @@
 |---|---|
 | `voz` | Confere o roteiro: tom de conversa, tamanho das frases, gramática, termos difíceis e o mapa de prosódia completo |
 | `revisar-roteiro` | A página em que o dono lê o roteiro, anota qualquer trecho e aprova cena a cena; `--guardar` entrega as notas ao escritor ([`revisar-roteiro.md`](revisar-roteiro.md)) |
+| `roteiro-mudou` | A página da versão nova: abre no que mudou, cada nota do dono ao lado do trecho novo ([`revisar-roteiro.md`](revisar-roteiro.md#a-versão-nova-só-o-que-mudou)) |
 | `cena` | Confere o ambiente antes da sessão, anuncia a intenção da tomada, roda a checagem de 30 segundos no PC e conta as tomadas |
 | `gravar` | As checagens da gravação, na VPS: `checar-antes` fala com o OBS do PC pelo obs-websocket e confere o teste de 10 s; `checar-tomada` roda a checagem de 30 s sobre o arquivo da tomada e grava a linha no registro; `checar-bloco` fecha o bloco: lista as frases sem tomada completa, avisa a tela errada de cada cena e escreve o `regravar.md` |
 | `inventario` | Carimba a sessão: arquivos, duração, sha256, uma linha por tentativa e o que falta contra o roteiro |

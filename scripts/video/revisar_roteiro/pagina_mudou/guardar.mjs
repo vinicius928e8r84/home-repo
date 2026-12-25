@@ -22,7 +22,7 @@ export const aoMudar = (f) => { ouvintes.add(f); };
 
 export function situacao() {
   const quantas = Object.keys(estado.faltam).length;
-  return { quantas, falhou: quantas ? falhou : "" };
+  return { quantas, falhou: quantas ? falhou : "", motivo: falhou };
 }
 
 function receber(veio) {
@@ -95,7 +95,7 @@ export function mexer(grupo, nome, item) {
 export async function comecar() {
   try { receber(await pedir("/api/estado")); noAparelho(); } catch (e) { falhou = e.message; }
   setInterval(() => { if (!indo) enviar(); }, VOLTA_MS);
-  addEventListener("online", () => enviar());
+  globalThis.addEventListener("online", () => enviar());
   enviar();
 }
 
