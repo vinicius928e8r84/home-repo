@@ -70,9 +70,10 @@ function faixas() {
   return S.copia ? '<p class="faixa">Exemplo: nada aqui é real nem sai.</p>' : '';
 }
 
+const primeiraLinha = p => (p.titulo || p.partes[0]).split('\n')[0];
 function celula(p, aberto) {
   const marca = p.estado === 'aprovado' ? icone('feito') : p.situacao === 'ja' ? 'já' : p.hora;
-  return `<button class="${p.estado}" data-a="focar" data-id="${limpo(p.id)}" aria-current="${p === aberto}" aria-label="${p.nome}, ${quando(p)}, ${p.estado === 'aprovado' ? 'aprovado' : 'falta aprovar'}"><small>${p.nome}</small><b>${marca}</b></button>`;
+  return `<button class="${p.estado}" data-a="focar" data-id="${limpo(p.id)}" aria-current="${p === aberto}" aria-label="${p.nome}, ${quando(p)}, ${p.estado === 'aprovado' ? 'aprovado' : 'falta aprovar'}"><small>${p.nome}</small><b>${marca}</b><em><span>${horario(p)}</span><span>${limpo(primeiraLinha(p))}</span></em></button>`;
 }
 
 function pintar() {
@@ -99,6 +100,8 @@ function avisar(texto, desfaz) {
   clearTimeout(relogioDoAviso);
   const aviso = $('#aviso');
   aviso.innerHTML = `<span>${limpo(texto)}</span>${desfaz ? '<button data-a="desfazerUltimos">Desfazer</button>' : ''}`;
+  const mesa = $('.mesa')?.getBoundingClientRect();
+  if (mesa) Object.entries({ topo: mesa.top + 1, esquerda: mesa.left + 12, largura: mesa.width - 24 }).forEach(([nome, px]) => aviso.style.setProperty(`--${nome}`, `${px}px`));
   aviso.hidden = false;
   relogioDoAviso = setTimeout(() => { aviso.hidden = true; }, 12000);
 }
@@ -162,7 +165,7 @@ async function aprovar(itens) {
 
 function grupo(classe, nome, frase, itens) {
   if (!itens.length) return '';
-  const linhas = itens.map(p => `<li><b>${p.nome}<time>${classe === 'ja' ? 'já' : p.passou ? 'ao ligar' : quando(p)}</time></b><span>${limpo((p.titulo || p.partes[0]).split('\n')[0])}</span><span>${p.quem_ve}</span></li>`);
+  const linhas = itens.map(p => `<li><b>${p.nome}<time>${classe === 'ja' ? 'já' : p.passou ? 'ao ligar' : quando(p)}</time></b><span>${limpo(primeiraLinha(p))}</span><span>${p.quem_ve}</span></li>`);
   return `<section class="grupo ${classe}"><h3>${nome}</h3><p>${frase}</p><ul>${linhas.join('')}</ul></section>`;
 }
 

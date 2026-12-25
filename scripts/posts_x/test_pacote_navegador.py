@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.posts_x import fila, pacote_exemplo, pacote_tela
-from scripts.video import votar_navegador
 from scripts.video.publicar import pacote as pacotes
 
 try:
@@ -15,17 +14,19 @@ except ImportError:
     sync_playwright = None
 
 FOTOS = os.environ.get("FOTOS_DA_TELA")
-CELULAR, COMPUTADOR = {"width": 390, "height": 844}, {"width": 1366, "height": 768}
+CELULAR, COMPUTADOR = {"width": 390, "height": 844}, {"width": 1440, "height": 900}
 FURO = '<img src=x onerror="window.furo = 1"> & "aspas"'
 
 
-@unittest.skipUnless(sync_playwright, "playwright não instalado: use o venv do vídeo")
+@unittest.skipUnless(sync_playwright, "playwright não instalado: roda no CI")
 class Tela(unittest.TestCase):
+    APARELHO = CELULAR
+
     @classmethod
     def setUpClass(cls):
         cls.playwright = sync_playwright().start()
         cls.addClassCleanup(cls.playwright.stop)
-        cls.navegador = cls.playwright.chromium.launch(executable_path=votar_navegador.achar_chromium(), args=["--no-sandbox"])
+        cls.navegador = cls.playwright.webkit.launch()
         cls.addClassCleanup(cls.navegador.close)
 
     def setUp(self):
@@ -39,11 +40,14 @@ class Tela(unittest.TestCase):
         threading.Thread(target=self.servidor.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(self.servidor.server_close)
         self.addCleanup(self.servidor.shutdown)
-        self.abrir(CELULAR)
+        self.abrir()
 
-    def abrir(self, tamanho):
-        self.contexto = self.navegador.new_context(viewport=tamanho, has_touch=True, device_scale_factor=2)
+    def abrir(self):
+        self.contexto = self.navegador.new_context(viewport=self.APARELHO, has_touch=self.APARELHO is CELULAR, device_scale_factor=2)
         self.addCleanup(self.contexto.close)
+        self.erros = []
+        self.contexto.on("weberror", lambda erro: self.erros.append(str(erro.error)))
+        self.addCleanup(lambda: self.assertEqual(self.erros, []))
         self.pagina = self.contexto.new_page()
         self.pagina.set_default_timeout(5000)
         self.pagina.goto(f"http://127.0.0.1:{self.servidor.server_port}/")
@@ -52,8 +56,9 @@ class Tela(unittest.TestCase):
 
     def foto(self, nome):
         if FOTOS:
+            Path(FOTOS).mkdir(parents=True, exist_ok=True)
             self.pagina.wait_for_timeout(300)
-            self.pagina.screenshot(path=str(Path(FOTOS) / f"{nome}.png"))
+            self.pagina.screenshot(path=f"{FOTOS}/pacote-{nome}-{self.APARELHO['width']}.png")
 
     def estados(self):
         return [p["estado"] for p in fila.ler(self.pasta)["posts"]]
@@ -72,14 +77,14 @@ class Tela(unittest.TestCase):
             self.assertEqual([e.text_content() for e in self.pagina.query_selector_all("dt")], ["Sai", "Quem vê"])
             self.pagina.wait_for_function("[...document.querySelectorAll('[data-midia]')].every(e => e.videoWidth || e.naturalWidth)")
             largura = self.pagina.evaluate("[document.documentElement.scrollWidth, document.querySelector('.papel').scrollWidth <= document.querySelector('.papel').clientWidth]")
-            self.assertEqual(largura, [390, True])
+            self.assertEqual(largura, [self.APARELHO["width"], True])
             texto, botao = (self.pagina.locator(alvo).bounding_box() for alvo in ("[data-parte='0']", ".pes"))
             self.assertLess(texto["y"] + 23, botao["y"])
-            self.foto(f"celular-{numero}-{fila.rede_de(post)}")
+            self.foto(f"{numero}-{fila.rede_de(post)}")
 
     def test_aprovar_tudo_mostra_antes_o_que_sai_ja(self):
         self.pagina.click("[data-a=tudo]")
-        self.foto("celular-aprovar-tudo")
+        self.foto("aprovar-tudo")
         self.assertEqual(self.pagina.locator(".grupo.ja li").count(), 1)
         self.assertIn("Facebook", self.pagina.text_content(".grupo.ja"))
         self.assertEqual(self.pagina.locator(".grupo li").count(), 7)
@@ -89,7 +94,7 @@ class Tela(unittest.TestCase):
         self.pagina.wait_for_selector("[data-a=desfazerUltimos]")
         self.assertEqual(set(self.estados()), {"aprovado"})
         self.assertIn("Se a rede for ligada até", self.pagina.text_content(".sim"))
-        self.foto("celular-tudo-aprovado")
+        self.foto("tudo-aprovado")
         self.pagina.click("[data-a=desfazerUltimos]")
         self.pagina.wait_for_selector("text=Desfeito")
         self.assertEqual(set(self.estados()), {"rascunho"})
@@ -116,7 +121,7 @@ class Tela(unittest.TestCase):
         self.contexto.set_offline(True)
         self.pagina.wait_for_selector("text=Sem internet")
         self.assertTrue(self.pagina.is_disabled("[data-a=aprovar]"))
-        self.foto("celular-sem-internet")
+        self.foto("sem-internet")
 
     def test_video_cresce_ao_tocar(self):
         video = self.pagina.locator("video")
@@ -124,11 +129,13 @@ class Tela(unittest.TestCase):
         video.evaluate("v => { v.muted = true; return v.play(); }")
         self.pagina.wait_for_selector("video.grande")
         self.assertGreater(video.bounding_box()["height"], antes * 2)
-        self.foto("celular-video-tocando")
+        self.foto("video-tocando")
 
-    def test_computador(self):
-        self.abrir(COMPUTADOR)
-        self.foto("computador-youtube")
-        self.assertEqual(self.pagina.evaluate("document.documentElement.scrollWidth"), 1366)
-        self.pagina.click("[data-a=tudo]")
-        self.foto("computador-aprovar-tudo")
+
+class NoComputador(Tela):
+    APARELHO = COMPUTADOR
+
+    def test_lista_fica_ao_lado_do_item(self):
+        lista, mesa = (self.pagina.locator(alvo).bounding_box() for alvo in (".tira", ".mesa"))
+        self.assertEqual((round(lista["x"] + lista["width"]), lista["y"]), (round(mesa["x"]), mesa["y"]))
+        self.assertIn("A sink on the space station", self.pagina.text_content(".tira"))

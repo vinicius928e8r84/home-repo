@@ -23,6 +23,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .tira button:first-child { border-left: 0; }
 .tira small { display: block; font-size: 13px; font-weight: 600; line-height: 24px; border-bottom: 2px solid var(--tinta); }
 .tira b { display: grid; place-items: center; height: 50px; font-size: 21px; font-weight: 800; letter-spacing: -.03em; background: var(--marca); }
+.tira em { display: none; }
 .tira .aprovado b { background: #fff; }
 .tira [aria-current=true] small { background: var(--tinta); color: #fff; }
 
@@ -31,7 +32,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .cabeca h1 { font-size: 20px; font-weight: 700; flex: 1; }
 .cabeca h1 span { font-weight: 400; }
 .cabeca button { width: 48px; height: 44px; display: grid; place-items: center; }
-.papel { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 18px; }
+.papel { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 4px 14px 18px; }
 .papel > * { max-width: 560px; }
 .papel h2 { font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
 .fatos { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0 16px; padding: 10px 0; border-block: 2px solid var(--tinta); font-size: 16px; }
@@ -46,16 +47,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 details { border-top: 2px solid var(--tinta); padding: 10px 0; }
 summary { min-height: 34px; font-weight: 700; cursor: pointer; }
 
-.pes { flex: none; border-top: 2px solid var(--tinta); padding-bottom: env(safe-area-inset-bottom); }
-.aprovar { width: 100%; min-height: 104px; display: flex; align-items: center; gap: 16px; padding: 8px 16px; text-align: left; font-size: 17px; font-weight: 600; background: var(--marca); color: var(--sobre); }
+.pes { flex: 1 0 auto; display: flex; flex-direction: column; border-top: 2px solid var(--tinta); padding-bottom: env(safe-area-inset-bottom); }
+.aprovar { flex: 1 0 104px; container-type: size; width: 100%; display: flex; align-items: center; gap: 16px; padding: 8px 16px; text-align: left; font-size: 17px; font-weight: 600; background: var(--marca); color: var(--sobre); }
 .aprovar.ja { background: var(--tinta); color: #fff; }
 .aprovar:disabled { opacity: .45; }
 .aprovar span b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
-.aprovar .num { font-size: 88px; line-height: .8; font-weight: 800; letter-spacing: -.07em; }
+.aprovar .num { font-size: min(112cqh, 38cqw); line-height: .74; font-weight: 800; letter-spacing: -.07em; }
 .aprovar svg { width: 52px; height: 52px; }
-.leve { width: 100%; min-height: 60px; padding: 6px 14px; background: #fff; font-size: 18px; font-weight: 700; }
+.leve { flex: none; width: 100%; min-height: 60px; padding: 6px 14px; background: #fff; font-size: 18px; font-weight: 700; }
 .leve + .leve, .aprovar + .leve { border-top: 2px solid var(--tinta); }
-.sim { display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 8px 16px; font-size: 17px; }
+.sim { flex: 1 0 104px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; font-size: 17px; }
 .sim b { display: block; font-size: 22px; font-weight: 800; }
 .sim svg { width: 44px; height: 44px; }
 
@@ -80,21 +81,26 @@ summary { min-height: 34px; font-weight: 700; cursor: pointer; }
 .grupo ul { margin-top: 8px; }
 .grupo li b { display: flex; justify-content: space-between; gap: 12px; }
 .grupo li span { display: block; font-size: 14px; }
-#folha .aprovar { border-top: 2px solid var(--tinta); padding-bottom: calc(8px + env(safe-area-inset-bottom)); min-height: 84px; }
+#folha .aprovar { flex: none; container-type: normal; border-top: 2px solid var(--tinta); padding-bottom: calc(8px + env(safe-area-inset-bottom)); min-height: 84px; }
 
-#aviso { position: fixed; z-index: 5; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); margin: auto; max-width: 460px; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; min-height: 56px; background: var(--tinta); border: 2px solid #fff; color: #fff; font-weight: 600; box-shadow: 0 6px 24px #0004; }
+#aviso { position: fixed; z-index: 5; top: var(--topo, 12px); left: var(--esquerda, 12px); width: var(--largura, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; min-height: 56px; background: var(--tinta); border: 2px solid #fff; color: #fff; font-weight: 600; box-shadow: 0 6px 24px #0004; }
 #aviso[hidden] { display: none; }
 #aviso span { flex: 1; }
 #aviso button { min-height: 44px; padding: 0 16px; background: #fff; color: var(--tinta); font-weight: 700; }
 
 @media (min-width: 900px) {
-  .mesa { display: grid; grid-template: auto 1fr / 1fr 420px; }
-  .cabeca { grid-column: 1 / -1; padding-left: 24px; border-bottom: 2px solid var(--tinta); }
-  .papel { padding: 20px 24px; }
-  .papel video, .papel img { max-height: 52dvh; }
-  .pes { border-top: 0; border-left: 2px solid var(--tinta); align-self: stretch; }
-  .pes .aprovar, .pes .sim { min-height: 180px; }
-  .pes .leve { border-bottom: 2px solid var(--tinta); }
+  #app { display: grid; grid-template: auto 1fr / 1fr 1.25fr; }
+  #app > .faixa, #app > .acabou { grid-column: 1 / -1; }
+  .tira, .mesa { grid-row: 2; }
+  .tira { display: flex; flex-direction: column; overflow: hidden auto; border-bottom: 0; border-right: 2px solid var(--tinta); }
+  .tira button { flex: 1 0 58px; display: grid; grid-template-columns: 104px 92px 1fr; border-left: 0; border-bottom: 2px solid var(--tinta); text-align: left; }
+  .tira small { display: grid; place-items: center; border: 0; border-right: 2px solid var(--tinta); font-size: 17px; }
+  .tira b { height: 100%; }
+  .tira em { display: block; min-width: 0; align-self: center; padding: 0 14px; font-style: normal; font-size: 17px; font-weight: 600; }
+  .tira em span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tira em span:first-child { font-size: 14px; font-weight: 500; color: var(--apoio); }
+  .cabeca, .papel { padding-left: 24px; }
+  .papel video, .papel img { max-height: 30dvh; }
   .acabou h1 { font-size: 72px; }
   #folha { margin: auto; }
   button:hover:not(:disabled) { filter: brightness(.96); }
