@@ -363,12 +363,18 @@ function escolherAtual(primeiro) {
   return naFila.find((d) => d.id === primeiro) || naFila.find((d) => d.id === estado.atual?.id) || naFila[0] || null;
 }
 
-function pintarTopo(d) {
+function contar(d) {
+  if (!d) return "";
+  if (estado.trocando) return "Trocar";
   const presas = pendentes().map((i) => i.corpo.id);
   const total = new Set([...estado.feitas, ...presas, ...estado.faltam.map((f) => f.id)]).size;
   const passaram = new Set([...estado.feitas, ...presas, ...estado.depois]).size;
-  alvo("conta").textContent = !d ? "" : estado.trocando ? "Trocar" : passaram + 1 + " de " + total;
-  const ultima = d && !estado.trocando && estado.ultima && respostas().find((r) => r.id === estado.ultima);
+  return passaram + 1 + " de " + total;
+}
+
+function pintarTopo(d) {
+  alvo("conta").textContent = contar(d);
+  const ultima = d && !estado.trocando && respostas().find((r) => r.id === estado.ultima);
   alvo("trocar").hidden = !ultima;
   if (ultima) alvo("guardado").replaceChildren(recibo.curto(ultima.escolha || "Seu texto", ultima.passos, ultima.pendente));
   else alvo("guardado").textContent = estado.aviso || "";

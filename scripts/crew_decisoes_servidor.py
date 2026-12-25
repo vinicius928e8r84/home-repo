@@ -17,7 +17,7 @@ TETO = 40_000
 AQUI = os.path.dirname(os.path.abspath(__file__))
 LETRA = os.path.join(AQUI, "video", "fontes-tipo", "ShantellSans-Bold.ttf")
 PASTA = os.path.join(AQUI, "decisoes")
-NOMES = ("estilo.css", "recursos.css", "visual.js", "envio.js", "comparar.js", "notas.js", "recibo.js", "pagina.js")
+NOMES = ("estilo.css", "recursos.css", "visual.js", "envio.js", "lente.js", "comparar.js", "notas.js", "recibo.js", "pagina.js")
 ARQUIVOS = {"/": ("index.html", "text/html"), **{"/" + n: (n, "text/css" if n.endswith(".css") else "text/javascript") for n in NOMES}}
 CABECALHOS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
               "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}

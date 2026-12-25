@@ -37,12 +37,13 @@ main.fim { justify-content: flex-start; padding-top: 5vh; gap: 14px; }
 .aba span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aba[aria-pressed="true"] { border-color: var(--verde); background: var(--verde); color: #fff; }
 .ferramentas { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.ferramenta { min-width: 48px; min-height: 44px; padding: 0 12px; border: 2px solid var(--fio); border-radius: var(--mao); background: var(--caixa); font-size: 18px; }
-.nivel { min-width: 54px; text-align: center; font-size: 17px; color: var(--meia); }
+.ferramenta { min-width: 48px; min-height: 44px; padding: 0 10px; border: 2px solid var(--fio); border-radius: var(--mao); background: var(--caixa); font-size: 17px; white-space: nowrap; }
+.nivel { min-width: 46px; text-align: center; font-size: 16px; color: var(--meia); }
 .ampliada { position: fixed; inset: 0; z-index: 40; padding: 8px; background: var(--fundo); }
 .ampliada .palco { flex: 1; }
 .ampliada .aba img { display: none; }
-main.de-comparar:not(.fim) .recomendada { min-height: 64px; font-size: 24px; }
+.de-comparar .opcoes[data-quantas] { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; }
+main.de-comparar:not(.fim) .opcao, main.de-comparar:not(.fim) .recomendada { grid-column: auto; grid-row: auto; min-height: 60px; font-size: 20px; padding-inline: 6px; }
 
 #modo { position: fixed; z-index: 45; left: 12px; right: 12px; top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-radius: 10px; background: var(--azul); color: #fff; }
 #modo button { min-height: 44px; padding: 0 12px; border: 2px solid #fff; border-radius: 8px; }
@@ -62,9 +63,13 @@ main.de-comparar:not(.fim) .recomendada { min-height: 64px; font-size: 24px; }
   .comparar:not(.tipo-video):not(.ampliada) .abas { display: none; }
   .ampliada.comparar .palco { grid-auto-flow: row; }
   .ampliada .palco .janela:not(.atual), .tipo-video .janela:not(.atual) { display: none; }
-  .tipo-video:not(.ampliada) .janela { height: 46dvh; }
+  body:has(.tipo-video) { height: 100dvh; }
+  .tipo-video, .tipo-video .palco { flex: 1; }
+  .tipo-video .palco { grid-template-rows: minmax(0, 1fr); }
+  .tipo-video .janela { height: 100%; }
 }
 @media (max-width: 799px) {
+  .tipo-video .nivel { display: none; }
   body:has(.de-comparar) { height: 100dvh; }
   .comparar, .palco { flex: 1; }
   .palco { grid-template-rows: minmax(0, 1fr); }
@@ -72,11 +77,9 @@ main.de-comparar:not(.fim) .recomendada { min-height: 64px; font-size: 24px; }
   .janela { height: 100%; }
   .tipo-texto .janela { overflow: hidden auto; }
   .aba img { max-height: 48px; object-fit: contain; }
-  .de-comparar .opcoes[data-quantas] { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; }
   .de-comparar .opcoes[data-quantas="3"]:has(.recomendada:nth-child(1)) { grid-template-columns: 1.7fr 1fr 1fr; }
   .de-comparar .opcoes[data-quantas="3"]:has(.recomendada:nth-child(2)) { grid-template-columns: 1fr 1.7fr 1fr; }
   .de-comparar .opcoes[data-quantas="3"]:has(.recomendada:nth-child(3)) { grid-template-columns: 1fr 1fr 1.7fr; }
-  main.de-comparar:not(.fim) .opcao, main.de-comparar:not(.fim) .recomendada { grid-column: auto; grid-row: auto; min-height: 60px; font-size: 20px; padding-inline: 6px; }
   .de-comparar .motivo { font-size: 16px; line-height: 1.1; }
   nav button { padding: 0 2px; font-size: 16px; white-space: nowrap; }
 }
