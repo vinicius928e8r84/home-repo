@@ -184,6 +184,14 @@ class Trabalho(Caso):
                 self.assertEqual(base.ler()["tarefas"][0]["estado"], esperado)
         self.assertIn("sem painel", base.ler()["tarefas"][0]["motivo"])
 
+    def test_reserva_que_sobrou_de_uma_rodada_morta_volta(self):
+        with base.mudar() as estado:
+            estado["tarefas"] = [dict(TAREFA, estado="espera", leve=True)]
+        self.assertEqual(trabalho.reservar(False)["tarefa"], TAREFA["tarefa"])
+        self.assertIsNone(trabalho.reservar(False))
+        trabalho.soltar_as_reservas()
+        self.assertEqual(base.ler()["tarefas"][0]["estado"], "espera")
+
     def test_branch_que_ja_existe_e_recusada(self):
         achou = subprocess.CompletedProcess([], 0, "abc refs/heads/pi/conserto-x\n", "")
         with mock.patch.object(subprocess, "run", return_value=achou), mock.patch.object(trabalho, "crew") as crew:

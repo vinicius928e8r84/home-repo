@@ -259,6 +259,7 @@ def passo_do_relogio():
         apagar_tudo(com_calma=True)
         return
     folgados = sorted(base.vivos(estado).items(), key=lambda par: par[1].get("medida", {}).get("nucleos", 0))
+    trabalho.soltar_as_reservas()
     with concurrent.futures.ThreadPoolExecutor(3) as juntos:
         list(juntos.map(lambda par: cuidar_sem_cair(*par, agora), folgados))
 

@@ -1,3 +1,4 @@
+import concurrent.futures
 import contextlib
 import datetime
 import glob
@@ -7,12 +8,10 @@ import re
 import shlex
 import subprocess
 import sys
-import threading
 import time
 
 import base
 
-UM_POR_VEZ = threading.Lock()
 MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
 REPETICOES, POR_RODADA, ULTIMA_ANTES_DO_FIM = 2, 5, 45 * 60
 PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_CHEIA = 50, 12, 2, 180, 70
@@ -225,18 +224,34 @@ def vagas_do_pod(nome, vivos, cabe):
         return 0 if pod.get("sem_novas") else min(vagas, teto)
 
 
-def abrir_a_proxima(nome, cabe_pesada):
-    with UM_POR_VEZ:
-        estado = base.ler()
+def reservar(cabe_pesada):
+    with base.mudar() as estado:
         proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and (cabe_pesada or t.get("leve"))), None)
-        if not proxima:
-            return False
-        novo = abrir(proxima, nome, estado["cota_liberada"])
-        if novo["estado"] == "falhou":
-            devolver(proxima, "não abriu: " + novo["motivo"])
-            return False
-        anotar_tarefa(proxima["tarefa"], novo)
-        return True
+        if proxima:
+            proxima["estado"] = "abrindo"
+        return dict(proxima) if proxima else None
+
+
+def soltar_as_reservas():
+    with base.mudar() as estado:
+        for tarefa in estado["tarefas"]:
+            if tarefa["estado"] == "abrindo":
+                tarefa["estado"] = "espera"
+
+
+def abrir_a_proxima(nome, cabe_pesada):
+    proxima = reservar(cabe_pesada)
+    if not proxima:
+        return False
+    try:
+        novo = abrir(proxima, nome, base.ler()["cota_liberada"])
+    except Exception as e:
+        novo = dict(estado="falhou", motivo=repr(e)[:200])
+    if novo["estado"] == "falhou":
+        devolver(proxima, "não abriu: " + novo["motivo"])
+        return False
+    anotar_tarefa(proxima["tarefa"], novo)
+    return True
 
 
 def alimentar(nome, metas, prontos):
@@ -245,11 +260,10 @@ def alimentar(nome, metas, prontos):
     vagas = vagas_do_pod(nome, vivos, cabe)
     if not cabe or time.time() >= base.ler()["fim"] - ULTIMA_ANTES_DO_FIM or cota_fechada():
         return
-    for lugar in range(vivos + esperando, min(vagas, vivos + POR_RODADA)):
-        if not abrir_a_proxima(nome, cabe_pesada and lugar < VAGAS_DE_INICIO):
-            break
-        esperando += 1
-    if esperando:
+    lugares = [cabe_pesada and lugar < VAGAS_DE_INICIO for lugar in range(vivos + esperando, min(vagas, vivos + POR_RODADA))]
+    with concurrent.futures.ThreadPoolExecutor(POR_RODADA) as juntas:
+        abriu = list(juntas.map(lambda pesada: abrir_a_proxima(nome, pesada), lugares))
+    if esperando or any(abriu):
         andar_a_fila()
 
 
