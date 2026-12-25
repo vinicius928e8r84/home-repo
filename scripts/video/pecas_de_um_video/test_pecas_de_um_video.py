@@ -172,6 +172,7 @@ class TestTextos(unittest.TestCase):
         linhas = textos.capitulos(FICHA, cortes(), textos.FRASES["en"]).split("\n")
         self.assertEqual(linhas[0], "00:00 Start")
         self.assertEqual(linhas[1], "00:20 Idea number 1")
+        self.assertEqual(textos.capitulos(FICHA, cortes()[::-1], textos.FRASES["en"]).split("\n"), linhas)
 
 
 @exige_numpy

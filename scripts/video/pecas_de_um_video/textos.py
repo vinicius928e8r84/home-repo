@@ -56,6 +56,7 @@ def _marca(s):
 
 
 def capitulos(ficha, cortes, f):
+    cortes = sorted(cortes, key=lambda c: c["inicio"])
     marcos = [(0, f["comeco"])] if cortes[0]["inicio"] >= 10 else []
     marcos += [(0 if not marcos and k == 0 else c["inicio"], c["titulo"]) for k, c in enumerate(cortes)]
     return "\n".join(f"{_marca(t)} {nome}" for t, nome in marcos)

@@ -16,7 +16,9 @@
         "drain"
       ],
       "centro": null,
-      "textos_revisados": true
+      "textos_revisados": true,
+      "abre": "Of course, you want to see your family and your loved ones, but the thing I miss most from Earth that we do not have up here, and that's running water, a sink, and a drain.",
+      "fecha": "You don't have a drain."
     },
     {
       "nome": "corte-2",
@@ -34,7 +36,9 @@
         "mess"
       ],
       "centro": null,
-      "textos_revisados": true
+      "textos_revisados": true,
+      "abre": "What I've heard is the freeze-dried ice cream was only flown on a couple of shuttle missions and it's no longer on any of the flight menu items, and the reason I was told is that freeze-dried ice cream when you bite into it makes hundreds of little tiny crumbs, and in weightlessness they float all over and ice cream quickly absorbs water, and it turns back into melted ice cream, and then it sticks all over the wall and everything and it makes a mess.",
+      "fecha": "What I've heard is the freeze-dried ice cream was only flown on a couple of shuttle missions and it's no longer on any of the flight menu items, and the reason I was told is that freeze-dried ice cream when you bite into it makes hundreds of little tiny crumbs, and in weightlessness they float all over and ice cream quickly absorbs water, and it turns back into melted ice cream, and then it sticks all over the wall and everything and it makes a mess."
     },
     {
       "nome": "corte-3",
@@ -51,7 +55,9 @@
         "clockwork"
       ],
       "centro": null,
-      "textos_revisados": true
+      "textos_revisados": true,
+      "abre": "You have to remember that space is a frontier.",
+      "fecha": "So when you go to space, you have to accommodate the fact that this is not going on a tour on a cruise ship."
     },
     {
       "nome": "corte-4",
@@ -69,7 +75,9 @@
         "cosmos"
       ],
       "centro": null,
-      "textos_revisados": true
+      "textos_revisados": true,
+      "abre": "There's several facets to memorable moments.",
+      "fecha": "And then you have quiet time when you're by yourself, maybe looking out a window, looking at Earth, looking at the cosmos, and contemplating such philosophical things as where do I fit in this picture."
     }
   ],
   "reservas": []
