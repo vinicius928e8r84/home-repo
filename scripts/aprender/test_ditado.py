@@ -44,6 +44,55 @@ class Ditado(ComModelo):
         self.escrever(self.pasta / "wispr/apagados.txt", "f\n")
         self.assertEqual(self.textos(), [BOA])
 
+    def test_apagado_sensivel_continua_barrando_o_vizinho(self):
+        sensivel = fala("b", "estou com gripe hoje de novo", hora="12:00")
+        vizinha = fala("c", "essa vizinha de horário fica fora", hora="12:05")
+        self.ditados(sensivel, vizinha, fala("a", BOA))
+        self.escrever(self.pasta / "wispr/apagados.txt", "b\n")
+        self.assertEqual(self.textos(), [BOA])
+        self.ditados(vizinha, fala("a", BOA))
+        self.escrever(self.pasta / "wispr/apagados-focos.jsonl", [{"id": "b", "app": "editor", "data": sensivel["data"]}])
+        self.assertEqual(self.textos(), [BOA])
+
+    def test_id_numerico_apagado_fica_fora(self):
+        self.ditados(fala(7, BOA))
+        self.escrever(self.pasta / "wispr/apagados.txt", "7\n")
+        self.assertEqual(self.textos(), [])
+
+    def test_linha_sem_campo_nao_derruba_a_leitura(self):
+        self.ditados({"id": "z"}, fala("a", BOA))
+        self.assertEqual(self.textos(), [BOA])
+
+    def muitos(self):
+        self.ditados(*(fala(str(n), f"frase numero {'x' * 1900} {'y' * n}", hora="10:00") for n in range(1, 80)))
+
+    def apagar_tudo(self):
+        self.escrever(self.pasta / "wispr/apagados.txt", "".join(f"{n}\n" for n in range(1, 80)))
+
+    def test_apagar_durante_o_primeiro_lote_para_os_seguintes(self):
+        self.muitos()
+
+        def responder(pedido):
+            if "ditou por voz" in pedido:
+                self.apagar_tudo()
+            return '{"regras": []}'
+
+        self.rodar(responder, "--com-wispr")
+        self.assertEqual(sum("ditou por voz" in p for p in self.pedidos), 1)
+
+    def test_apagar_antes_da_segunda_tentativa_nao_reenvia(self):
+        self.muitos()
+
+        def responder(pedido):
+            if "ditou por voz" in pedido:
+                self.apagar_tudo()
+                return "isto não é o formato"
+            return '{"regras": []}'
+
+        self.rodar(responder, "--com-wispr")
+        self.assertEqual(sum("ditou por voz" in p for p in self.pedidos), 1)
+        self.assertIn("apagado durante a rodada", " ".join(self.avisos))
+
     def test_sem_o_sim_no_comando_o_ditado_nao_vai_ao_modelo(self):
         self.ditados(fala("a", BOA))
         self.rodar(regra)

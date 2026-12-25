@@ -5,7 +5,6 @@ import sys
 from collections import namedtuple
 from datetime import UTC, datetime
 from functools import partial
-from itertools import islice
 from pathlib import Path
 
 from scripts.aprender import atualizada, banco, barrar, ditado, fontes, modelo, perfil, ranking, regras, seca, seu_dia
@@ -122,15 +121,21 @@ def _leitura(opcoes, agora):
 def _ditados(opcoes, perguntar, limpar):
     if not opcoes.com_wispr:
         return [], []
-    try:
-        unidades = ditado.unidades(opcoes.pasta, limpar)
-    except barrar.SemListas as erro:
-        return [], [f"ditado: {erro}; nenhum ditado foi ao modelo"]
-    voz = opcoes.pasta / "voz"
-    feitas = set(_feitos(voz)["feitas"])
-    faltam = [unidade for unidade in unidades if unidade["id"] not in feitas]
-    de_hoje = [unidade for lote in islice(regras.lotes_de(faltam), ditado.LOTES_POR_DIA) for unidade in lote]
-    return aprender(Pilha(voz, voz / "regras.jsonl", "ditado"), de_hoje, perguntar, limpar)
+    voz, lidas, avisos, tentadas = opcoes.pasta / "voz", [], [], set()
+    for _ in range(ditado.LOTES_POR_DIA):
+        try:
+            unidades = ditado.unidades(opcoes.pasta, limpar)
+        except barrar.SemListas as erro:
+            return lidas, [*avisos, f"ditado: {erro}; nenhum ditado foi ao modelo"]
+        feitas = tentadas | set(_feitos(voz)["feitas"])
+        lote = next(regras.lotes_de([u for u in unidades if u["id"] not in feitas]), [])
+        if not lote:
+            break
+        tentadas |= {u["id"] for u in lote}
+        vigiada = ditado.vigiado(perguntar, opcoes.pasta, limpar, lote)
+        novas, falhas = aprender(Pilha(voz, voz / "regras.jsonl", "ditado"), lote, vigiada, limpar)
+        lidas, avisos = lidas + novas, avisos + falhas
+    return lidas, avisos
 
 
 def _sem_as_listas(pasta):
