@@ -109,7 +109,7 @@ def certificado(dominio, arquivo, antes):
             print("[dns] %s and www.%s do not resolve to %s yet: the site is ready and waits; add an A record for @ and one for www, then rerun." % (dominio, dominio, ip_desta_vps()))
             sys.exit(3)
         for tentativa in range(1, 7):
-            feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email"])
+            feito = rodar([*CERTBOT, "certonly", "--webroot", "-w", "%s/%s" % (WWW, dominio), "-d", dominio, "-d", "www." + dominio, "--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--deploy-hook", "systemctl reload nginx"])
             if feito.returncode == 0:
                 break
             print("[cert] try %d: %s" % (tentativa, (feito.stdout + feito.stderr).strip()[-140:]))
