@@ -8,7 +8,13 @@ AGORA = datetime(2026, 3, 10, 15, 0, tzinfo=UTC)
 
 
 def estado(cor="vermelho", problema=True):
-    item = {"chave": "x", "nome": "X", "cor": cor, "frase": "O X está sem leitura.", "problema": problema}
+    item = {
+        "chave": "x",
+        "nome": "X",
+        "cor": cor,
+        "frase": "O X está sem leitura.",
+        "problema": problema,
+    }
     return {"fontes": [item], "conversas": []}
 
 
@@ -22,7 +28,9 @@ class Avisos(unittest.TestCase):
         return self.chega
 
     def passo(self, atual, marcas, horas=0):
-        return saude_avisos.avisar_novos(atual, marcas, AGORA + timedelta(hours=horas), self.avisar)
+        return saude_avisos.avisar_novos(
+            atual, marcas, AGORA + timedelta(hours=horas), self.avisar
+        )
 
     def test_problema_novo_avisa_uma_vez_so(self):
         marcas = self.passo(estado(), {})
@@ -59,11 +67,18 @@ class Avisos(unittest.TestCase):
 
 
 class DoSystemd(unittest.TestCase):
-    def servico(self, proxima, ligado="active", resultado="success", agora_rodando="inactive"):
+    def servico(
+        self, proxima, ligado="active", resultado="success", agora_rodando="inactive"
+    ):
         def chamar(*argumentos):
             if argumentos[0] == "list-timers":
                 return json.dumps([{"next": proxima, "unit": "coletor-diario.timer"}])
-            propriedades = {"ActiveState": ligado if argumentos[1].endswith(".timer") else agora_rodando, "Result": resultado}
+            propriedades = {
+                "ActiveState": ligado
+                if argumentos[1].endswith(".timer")
+                else agora_rodando,
+                "Result": resultado,
+            }
             return "".join(f"{nome}={valor}\n" for nome, valor in propriedades.items())
 
         return saude_avisos.ler_servico("coletor-diario", AGORA, chamar)
@@ -71,7 +86,10 @@ class DoSystemd(unittest.TestCase):
     def test_le_a_proxima_rodada_e_o_resultado(self):
         daqui = AGORA + timedelta(hours=3)
         servico = self.servico(int(daqui.timestamp() * 1_000_000), resultado="timeout")
-        self.assertEqual((servico.proxima, servico.resultado, servico.rodando), (daqui, "timeout", False))
+        self.assertEqual(
+            (servico.proxima, servico.resultado, servico.rodando),
+            (daqui, "timeout", False),
+        )
 
     def test_timer_desligado_nao_tem_proxima(self):
         self.assertIsNone(self.servico(None, ligado="inactive").proxima)

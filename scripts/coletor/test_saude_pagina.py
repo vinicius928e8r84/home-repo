@@ -10,8 +10,20 @@ AGORA = datetime(2026, 3, 10, 15, 0, tzinfo=UTC)
 
 
 def item(chave, nome, cor="verde", problema=False, frase="Tudo certo."):
-    campos = {"ultima_rodada": "hoje às 06:00", "dado_mais_novo": "hoje às 05:00", "proxima_rodada": "amanhã às 06:00"}
-    return {"chave": chave, "nome": nome, "cor": cor, "problema": problema, "frase": frase, "entraram": "7 hoje", **campos}
+    campos = {
+        "ultima_rodada": "hoje às 06:00",
+        "dado_mais_novo": "hoje às 05:00",
+        "proxima_rodada": "amanhã às 06:00",
+    }
+    return {
+        "chave": chave,
+        "nome": nome,
+        "cor": cor,
+        "problema": problema,
+        "frase": frase,
+        "entraram": "7 hoje",
+        **campos,
+    }
 
 
 class Pagina(unittest.TestCase):
@@ -21,7 +33,11 @@ class Pagina(unittest.TestCase):
         self.arquivo = Path(pasta.name) / "estado.json"
 
     def guardar(self, *fontes, conversas=(), ha=timedelta(minutes=5)):
-        estado = {"atualizado": (AGORA - ha).isoformat(), "fontes": list(fontes), "conversas": list(conversas)}
+        estado = {
+            "atualizado": (AGORA - ha).isoformat(),
+            "fontes": list(fontes),
+            "conversas": list(conversas),
+        }
         self.arquivo.write_text(json.dumps(estado), encoding="utf-8")
 
     def pedir(self, caminho):
@@ -35,13 +51,25 @@ class Pagina(unittest.TestCase):
         self.guardar(item("x", "X"), conversas=[item("whatsapp:a", "Bia <b>")])
         codigo, tipo, html = self.pedir("/coletor")
         self.assertEqual((codigo, tipo), (200, "text/html; charset=utf-8"))
-        for trecho in ("X", "hoje às 06:00", "hoje às 05:00", "amanhã às 06:00", "7 hoje", "Bia &lt;b&gt;"):
+        for trecho in (
+            "X",
+            "hoje às 06:00",
+            "hoje às 05:00",
+            "amanhã às 06:00",
+            "7 hoje",
+            "Bia &lt;b&gt;",
+        ):
             self.assertIn(trecho, html)
         self.assertNotIn("Bia <b>", html)
 
     def test_vermelho_vai_para_o_topo_com_o_nome(self):
-        self.guardar(item("ia", "Conversas com IA"), item("x", "X", "vermelho", True, "Sem leitura."))
-        self.assertEqual(self.faixa(), {"cor": "vermelho", "texto": "Coletor com problema: X."})
+        self.guardar(
+            item("ia", "Conversas com IA"),
+            item("x", "X", "vermelho", True, "Sem leitura."),
+        )
+        self.assertEqual(
+            self.faixa(), {"cor": "vermelho", "texto": "Coletor com problema: X."}
+        )
 
     def test_so_amarelo_nao_pinta_o_topo_de_vermelho(self):
         self.guardar(item("x", "X", "amarelo", True), item("ia", "IA"))
@@ -49,7 +77,9 @@ class Pagina(unittest.TestCase):
 
     def test_tudo_certo_ignora_a_conversa_que_espera_a_vez(self):
         self.guardar(item("x", "X"), conversas=[item("whatsapp:a", "Bia", "amarelo")])
-        self.assertEqual(self.faixa(), {"cor": "verde", "texto": "Coletor: tudo certo."})
+        self.assertEqual(
+            self.faixa(), {"cor": "verde", "texto": "Coletor: tudo certo."}
+        )
 
     def test_monitor_parado_fica_vermelho(self):
         self.guardar(item("x", "X"), ha=timedelta(hours=2))
@@ -61,8 +91,12 @@ class Pagina(unittest.TestCase):
         self.assertEqual(self.pedir("/coletor")[0], 200)
 
     def test_entrega_o_script_e_o_estilo_e_recusa_o_resto(self):
-        self.assertEqual(self.pedir("/coletor/faixa.js")[1], "text/javascript; charset=utf-8")
-        self.assertEqual(self.pedir("/coletor/estilo.css")[1], "text/css; charset=utf-8")
+        self.assertEqual(
+            self.pedir("/coletor/faixa.js")[1], "text/javascript; charset=utf-8"
+        )
+        self.assertEqual(
+            self.pedir("/coletor/estilo.css")[1], "text/css; charset=utf-8"
+        )
         self.assertEqual(self.pedir("/coletor/../estado.json")[0], 404)
 
 

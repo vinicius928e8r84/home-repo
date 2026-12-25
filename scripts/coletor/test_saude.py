@@ -254,6 +254,16 @@ class ConversaDerrubada(Copia):
         item = self.ver("whatsapp:caio-chat")
         self.assertFalse(item["problema"], item["frase"])
 
+    def test_conversa_ainda_nunca_exportada_nao_conta_como_parada(self):
+        self.conversa("caio", [AGORA - timedelta(days=30)])
+        self.gravar("web/diario.txt", "bia-chat\ncaio-chat\n")
+        item = self.ver("whatsapp:caio-chat")
+        self.assertEqual(
+            (item["problema"], item["ultima_rodada"]),
+            (False, "ainda não rodou"),
+            item["frase"],
+        )
+
     def test_exportacao_falhou(self):
         self.zap("RESULTADO SemExportar")
         self.cai(self.CHAVE, "vermelho", "não deu certo")

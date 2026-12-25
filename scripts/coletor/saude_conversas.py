@@ -123,12 +123,17 @@ def _silencio(sinais, datas, agora):
 
 
 def _diaria(sinais, rodada, arquivo, nomeada):
+    ultimo = rodada.lugares.web / "diario-ultimo.txt"
+    resultado = _resultado(ler_texto(ultimo), arquivo)
     if rodada.servico.proxima is None:
         sinais.vermelho("A exportação do WhatsApp está desligada.")
     if not nomeada:
         sinais.vermelho("Sem exportar: falta o nome desta conversa no WhatsApp.")
     elif not rodada.servico.rodando:
         _exportacao(sinais, rodada, arquivo)
+    if resultado is None:
+        return False, "ainda não rodou"
+    return resultado.startswith("ok"), quando(mudou_em(ultimo), rodada.agora)
 
 
 def _guardadas(persona):
@@ -152,11 +157,15 @@ def montar(rodada, antes, leitura_falhou):
     for arquivo, conversa in sorted(lista.arquivos.items()):
         desta = datas.get(whatsapp.codigo(conversa), [])
         sinais, diaria = Sinais(), arquivo in diarias
+        ultima_rodada = "não roda"
         if diaria:
-            _diaria(sinais, rodada, arquivo, nomes.get(arquivo))
+            exportada, ultima_rodada = _diaria(
+                sinais, rodada, arquivo, nomes.get(arquivo)
+            )
             if leitura_falhou:
                 sinais.vermelho("O coletor não conseguiu ler o que foi exportado.")
-            _silencio(sinais, desta, agora)
+            if exportada:
+                _silencio(sinais, desta, agora)
         elif arquivo in fila:
             sinais.amarelo(
                 f"Ainda não atualiza sozinha; entra em {fila[arquivo]:%d/%m}.",
@@ -170,9 +179,7 @@ def montar(rodada, antes, leitura_falhou):
                 chave=chave,
                 nome=nomes.get(arquivo) or arquivo.removesuffix("-chat"),
                 total=len(desta),
-                ultima_rodada=quando(mudou_em(lugares.web / "diario-ultimo.txt"), agora)
-                if diaria
-                else "não roda",
+                ultima_rodada=ultima_rodada,
                 dado_mais_novo=quando(max(desta, default=None), agora),
                 entraram=entraram((chave, len(desta)), antes, agora),
                 proxima_rodada=quando(servico.proxima, agora) if diaria else "não roda",
