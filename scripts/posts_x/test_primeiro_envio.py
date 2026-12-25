@@ -31,8 +31,9 @@ class ComEnvio(ComRedes):
         self.lugar = self.raiz / "primeiro"
         self.preparar()
 
-    def preparar(self, titulo=TEXTO["titulo"]):
-        primeiro_envio.preparar(self.lugar, self.arquivo, titulo, TEXTO["texto"])
+    def preparar(self, **novos):
+        escrito = {"titulo": TEXTO["titulo"], "youtube_descricao": TEXTO["texto"], "instagram_tiktok_facebook": "For the rest", "x": "For X"}
+        primeiro_envio.preparar(self.lugar, self.arquivo, escrito | novos)
 
     def visto(self):
         return primeiro_envio.ler(self.lugar)["visto"]
@@ -69,7 +70,7 @@ class Regras(ComEnvio):
             self.responder("nao")
 
     def test_trocar_o_texto_ou_o_video_derruba_o_sim(self):
-        for trocar in (lambda: self.preparar("Outro"), lambda: self.arquivo.write_bytes(b"outro video")):
+        for trocar in (lambda: self.preparar(titulo="Outro"), lambda: self.preparar(x="Outro"), lambda: self.arquivo.write_bytes(b"outro video")):
             with self.subTest():
                 antigo = self.visto()
                 self.responder("aprovar")
@@ -131,6 +132,7 @@ class Tela(ComEnvio):
             pagina = self.abrir(largura)
             self.assertEqual(pagina.text_content("#titulo"), TEXTO["titulo"])
             self.assertEqual(pagina.text_content("#descricao"), TEXTO["texto"])
+            self.assertEqual(pagina.locator("#outras p").all_text_contents(), ["For the rest", "For X"])
             self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), largura)
             pagina.wait_for_function("document.querySelector('video').readyState > 0")
             self.foto(pagina, f"pergunta-{largura}")

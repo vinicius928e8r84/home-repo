@@ -18,6 +18,7 @@ video { display: block; width: 100%; max-width: 330px; aspect-ratio: 9 / 16; bac
 h2 { font-size: 14px; font-weight: 500; color: #4A4A4A; }
 .escrito { font-family: Franklin, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 #titulo { font-weight: 700; font-size: 20px; }
+#outras { display: grid; gap: 14px; }
 .lado { display: grid; gap: 14px; align-content: start; }
 button { font: inherit; font-weight: 700; color: #111; width: 100%; min-height: 56px; border: 2px solid #111; background: #fff; cursor: pointer; }
 .sim { background: #FFD60A; font-size: 20px; min-height: 72px; }
@@ -33,19 +34,19 @@ textarea { font: inherit; width: 100%; min-height: 84px; border: 2px solid #111;
 </head>
 <body>
 <main id="tela" data-voto-itens='["Resposta guardada"]'>
-<h1>Este vídeo pode subir ao YouTube como não listado?</h1>
+<h1>Aprova este corte com estes textos?</h1>
 <div class="fatos">
-<p>É o primeiro teste de verdade do envio ao seu canal.</p>
-<p><b>Quem vê:</b> só quem tiver o link. Não aparece no canal nem na busca.</p>
-<p><b>Depois:</b> para ficar público, eu peço outro sim.</p>
+<p><b>YouTube, com o seu sim:</b> sobe como não listado. Só vê quem tiver o link.</p>
+<p><b>Outras redes:</b> o seu sim aprova só o texto. Nada sai nelas ainda. Antes de cada post público, eu mostro o dia e a hora.</p>
 </div>
 <div class="par">
 <video controls playsinline preload="metadata" src="video.mp4"></video>
 <div class="lado">
-<div><h2>Título</h2><p class="escrito" id="titulo"></p></div>
-<div><h2>Descrição</h2><p class="escrito" id="descricao"></p></div>
+<div><h2>YouTube, título</h2><p class="escrito" id="titulo"></p></div>
+<div><h2>YouTube, descrição</h2><p class="escrito" id="descricao"></p></div>
+<div id="outras"></div>
 <p id="estado" role="status" data-voto-resumo hidden></p>
-<button class="sim" data-acao="aprovar" data-voto-opcao="Aprovar" disabled>Aprovar, só com o link</button>
+<button class="sim" data-acao="aprovar" data-voto-opcao="Aprovar" disabled>Aprovar vídeo e textos</button>
 <label>Quer mudar algo? Escreva aqui<textarea id="recado"></textarea></label>
 <button data-acao="nao" data-voto-opcao="Não subir" disabled>Não subir assim</button>
 </div>
@@ -66,11 +67,22 @@ function dizer(texto, link) {
     $('#estado').append(' ', a);
   }
 }
+function mostrar(onde, texto) {
+  const bloco = document.createElement('div');
+  const nome = document.createElement('h2');
+  const escrito = document.createElement('p');
+  nome.textContent = onde;
+  escrito.className = 'escrito';
+  escrito.textContent = texto;
+  bloco.append(nome, escrito);
+  return bloco;
+}
 async function abrir() {
   const p = await (await fetch('dados.json', { cache: 'no-store' })).json();
   visto = p.visto;
   $('#titulo').textContent = p.titulo;
   $('#descricao').textContent = p.descricao;
+  $('#outras').replaceChildren(...p.outras.map(([onde, texto]) => mostrar(onde, texto)));
   botoes.forEach(b => { b.disabled = Boolean(p.link); });
   $('.sim').hidden = p.aprovado || Boolean(p.link);
   if (p.link) dizer('Já subiu, não listado:', p.link);

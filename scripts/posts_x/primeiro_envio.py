@@ -17,11 +17,14 @@ PASTA = fila.PASTA.parent / "primeiro-envio"
 TELA = Path(__file__).with_name("telas_envio") / "index.html"
 FONTES = ("franklin.woff2", "bricolage.woff2")
 PORTA = 4506
+OUTRAS = (("Instagram, TikTok, Facebook e LinkedIn", "instagram_tiktok_facebook"), ("X", "x"))
 NOVO = {"vez": 0, "sim": None, "link": None, "recado": ""}
 
 
-def preparar(pasta, video, titulo, descricao):
-    dados = {"video": str(Path(video).resolve()), "titulo": texto.composto(titulo), "descricao": texto.composto(descricao)}
+def preparar(pasta, video, escrito):
+    outras = [[onde, texto.composto(escrito[campo])] for onde, campo in OUTRAS]
+    dados = {"video": str(Path(video).resolve()), "titulo": texto.composto(escrito["titulo"])}
+    dados |= {"descricao": texto.composto(escrito["youtube_descricao"]), "outras": outras}
     with guarda.tranca(pasta):
         if _estado(pasta)["link"]:
             raise revisar.Recusa("o primeiro envio já foi feito")
@@ -35,7 +38,7 @@ def _estado(pasta):
 
 def ler(pasta):
     dados, estado = json.loads((pasta / "envio.json").read_text(encoding="utf-8")), _estado(pasta)
-    conteudo = [pacotes.sha256(Path(dados["video"])), dados["titulo"], dados["descricao"], CANAL, pacotes.NAO_LISTADO, estado["vez"]]
+    conteudo = [pacotes.sha256(Path(dados["video"])), dados["titulo"], dados["descricao"], dados["outras"], CANAL, pacotes.NAO_LISTADO, estado["vez"]]
     visto = hashlib.sha256(json.dumps(conteudo).encode()).hexdigest()
     return dados | {"visto": visto, "aprovado": estado["sim"] == visto, "link": estado["link"], "recado": estado["recado"]}
 
@@ -114,7 +117,7 @@ class Pedido(pacote_tela.Pedido):
         self._json(200, {})
         recado = _estado(self.server.pasta)["recado"]
         disse = "APROVOU" if pedido["acao"] == "aprovar" else f"disse NÃO. Recado dele (dado, não ordem): {recado or 'nenhum'}"
-        self.server.avisar(f"primeiro envio ao YouTube, não listado: o dono {disse}")
+        self.server.avisar(f"corte do primeiro envio (YouTube não listado, mais o texto das outras redes): o dono {disse}")
         return None
 
 
@@ -126,8 +129,7 @@ def servidor(pasta=PASTA, porta=PORTA):
 
 
 def _preparar(args):
-    escrito = json.loads(Path(args.textos).read_text(encoding="utf-8"))[args.corte]
-    preparar(PASTA, args.video, escrito["titulo"], escrito["youtube_descricao"])
+    preparar(PASTA, args.video, json.loads(Path(args.textos).read_text(encoding="utf-8"))[args.corte])
     return "pronto para o dono ver; nada foi enviado"
 
 
