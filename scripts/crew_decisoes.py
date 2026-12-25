@@ -385,7 +385,7 @@ def envios_novos(d, sessao, ultima):
     todos = envios(d, sessao)
     if d["status"] == "open":
         return todos, len(todos)
-    if d["status"] != "answered" or d["id"] != ultima or d.get("entrega") not in (None, "feita"):
+    if d["status"] != "answered" or d["id"] != ultima or d.get("entrega") not in (None, "feita", "voltou"):
         return [], 0
     vistos = d.get("da_pagina")
     return todos[vistos:] if vistos is not None else [c for c in todos if hora(c["at"]) > hora(d["answered_at"])], len(todos)

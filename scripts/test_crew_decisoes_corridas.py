@@ -192,6 +192,15 @@ class SemSlide(DecisoesCase):
 
 
 class SegundoEnvio(DecisoesCase):
+    def test_o_que_o_dono_manda_depois_chega_mesmo_se_a_resposta_do_chief_nao_chegou(self):
+        ident = self.pagina()
+        with mock.patch.object(self.crew.module("crew_conversa"), "entregar", return_value="not delivered: fechado"):
+            self.crew.module("crew_conversa").answer(types.SimpleNamespace(id=ident, answer="Sim, siga"))
+        self.mudar(ident, answered_at=ha(100))
+        self.sessao(("troque o fundo", 40))
+        self.d.recolher_das_paginas()
+        self.assertIn("troque o fundo", self.crew.decisions()[ident]["answer"])
+
     def pagina(self, **campos):
         self.sessao()
         ident = self.perguntar(**dict(dict(opcoes=None, recomendada=None, motivo=None, se_errar=None, visual=None, pagina=PAGINA), **campos))

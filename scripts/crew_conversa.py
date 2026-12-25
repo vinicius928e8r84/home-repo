@@ -120,7 +120,7 @@ def fechar_perguntas(nome):
 
 
 def a_caminho(entry):
-    return entry.get("entrega") == "indo" and entry.get("via") != "pagina"
+    return entry.get("entrega") in ("indo", "voltou") and entry.get("via") != "pagina"
 
 
 def mesma_do_chief(entry, texto):
@@ -163,8 +163,7 @@ def responder_e_levar(ident, texto, levar):
     except (Fail, OSError, KeyError, ValueError):
         reabrir(feito)
         raise
-    if not nao_chegou(volta):
-        crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="feita")
+    crew.module("crew_decisoes").gravar_se(ident, "answered_at", feito["answered_at"], entrega="voltou" if nao_chegou(volta) else "feita")
     crew.emit("decision_answered", entry["worker"], id=ident, answer=texto)
     return entry, volta, False
 
