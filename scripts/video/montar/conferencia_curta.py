@@ -33,7 +33,20 @@ def esperar(processo, teto):
         return None
 
 
-def rodar(P, teto=TETO_S):
+def duracao_s(video):
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, text=True, timeout=60, check=False)
+        return float(r.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return 0.0
+
+
+def teto_do(P):
+    return max(TETO_S, duracao_s(P.saida))
+
+
+def rodar(P, teto=None):
+    teto = teto or teto_do(P)
     pasta = pasta_de(P)
     try:
         pasta.mkdir(parents=True, exist_ok=True)
@@ -47,5 +60,5 @@ def rodar(P, teto=TETO_S):
     if saiu in (0, 1, SAIDA_ESTOUROU) and (pasta / "conferir.md").is_file():
         dizer((pasta / "conferir.md").read_text(encoding="utf-8"))
         return
-    motivo = f"passou de {teto} s" if saiu is None else f"o conferir saiu com {saiu}"
+    motivo = f"passou de {teto:g} s" if saiu is None else f"o conferir saiu com {saiu}"
     dizer(f"aviso: rascunho não conferido: {motivo}; veja {pasta / 'conferir.log'}")

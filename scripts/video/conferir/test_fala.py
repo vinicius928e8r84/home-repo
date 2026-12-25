@@ -95,7 +95,7 @@ def ass_de(*blocos):
 
 @exige_numpy
 class LegendaEmUmaLinha(unittest.TestCase):
-    PEDIDO = ("0:00:23.16", "0:00:25.00", "Fala960", "to be in place before you can turn one on.")
+    PEDIDO = ("0:00:23.16", "0:00:25.00", "Fala960", "to be in order before you can hand one out.")
     CURTO = ("0:00:30.00", "0:00:31.50", "Fala960", "Then I will show you")
 
     def achados(self, *blocos):
@@ -110,27 +110,27 @@ class LegendaEmUmaLinha(unittest.TestCase):
         self.assertEqual(self.achados(self.PEDIDO, self.CURTO), ([], []))
 
     def test_quebra_dentro_do_bloco_reprova_dizendo_bloco_e_tempo(self):
-        quebrado = self.PEDIDO[:3] + ("to be in place before\\Nyou can turn one on.",)
+        quebrado = self.PEDIDO[:3] + ("to be in order before\\Nyou can hand one out.",)
         forma, _ = self.achados(quebrado, self.CURTO)
         self.assertEqual(len(forma), 1)
         self.assertIn("bloco de 00:23.16: 2 linhas", forma[0])
-        self.assertIn("to be in place before / you can turn one on.", forma[0])
+        self.assertIn("to be in order before / you can hand one out.", forma[0])
 
     def test_bloco_mais_largo_que_a_largura_livre_reprova(self):
-        longo = self.PEDIDO[:3] + ("to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on",)
+        longo = self.PEDIDO[:3] + ("to be in order before you can hand one out, and then the whole kitchen starts up by itself, every single time we ask it, and then it keeps going on and on",)
         forma, _ = self.achados(longo)
         self.assertEqual(len(forma), 1)
         self.assertRegex(forma[0], r"bloco de 00:23.16: linha de \d+ px e a largura livre é 1800 px")
 
     def test_a_largura_livre_vem_do_estilo_do_bloco(self):
-        meio = self.PEDIDO[:2] + ("Fala800", "to be in place before you can turn one on, and then the whole factory starts up by itself, ok yes and then it keeps going on")
+        meio = self.PEDIDO[:2] + ("Fala800", "to be in order before you can hand one out, and then the whole kitchen starts up by itself, ok yes and then it keeps going on")
         igual = meio[:2] + ("Fala960",) + meio[3:]
         self.assertEqual(self.achados(igual)[0], [])
         forma, _ = self.achados(meio)
         self.assertIn("a largura livre é 1480 px", forma[0])
 
     def test_o_teto_de_1800_px_vale_mesmo_com_o_estilo_sem_margem(self):
-        larga = self.PEDIDO[:2] + ("FalaTela", "to be in place before you can turn one on, and then the whole factory starts up by itself, every single time we ask it, and then it keeps going on and on")
+        larga = self.PEDIDO[:2] + ("FalaTela", "to be in order before you can hand one out, and then the whole kitchen starts up by itself, every single time we ask it, and then it keeps going on and on")
         forma, _ = self.achados(larga)
         self.assertEqual(len(forma), 1)
         self.assertIn("a largura livre é 1800 px", forma[0])
@@ -195,8 +195,8 @@ class Frases(unittest.TestCase):
 
     def test_frase_que_perde_o_final_reprova_mesmo_com_o_resto_da_cena_por_perto(self):
         longa = SimpleNamespace(cfg={}, pd=SimpleNamespace(regras=SimpleNamespace(cobertura_minima=0.6)))
-        frases = [(1, "t", "An accelerator with no brakes is a slop cannon: a lot of bad code, very fast.")]
-        dito = "an accelerator with no brakes is just a super slop cannon machine you know " + "so on we go with other things " * 3 + "bad code very fast"
+        frases = [(1, "t", "An apprentice with no teacher is a crumb cannon: a lot of bad bread, very fast.")]
+        dito = "an apprentice with no teacher is just a super crumb cannon machine you know " + "so on we go with other things " * 3 + "bad bread very fast"
         c = SimpleNamespace(parte=longa, rel=Relatorio())
         with mock.patch.object(fala, "frases_do_roteiro", return_value=frases), mock.patch.object(fala, "trechos_no_video", return_value=[{"cena": 1, "t0": 0.0, "t1": 20.0}]), \
                 mock.patch.object(fala, "regra_frases", return_value=([], [], [])):

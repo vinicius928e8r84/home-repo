@@ -97,7 +97,7 @@ def comando_neon(p, casa=None):
         return [os.environ["DEPOIS_NEON"], p["pasta"] + "/neon"]
     pedido = PEDIDO_NEON.format(**p)
     binario = Path(casa if casa in agy_contas.CONTAS else agy_contas.CONTAS[0], "bin", "agy")
-    return [str(binario), "-p", pedido, "--model", "gemini-4-neon-medium", "--dangerously-skip-permissions", "--add-dir", "/home/factory/video-dados",
+    return [str(binario), "-p", pedido, "--model", "gemini-4-neon-medium", "--dangerously-skip-permissions", "--add-dir", os.path.expanduser("~/video-dados"),
             "--add-dir", p["repo"], "--add-dir", p["pasta"], "--output-format", "stream-json"]
 
 

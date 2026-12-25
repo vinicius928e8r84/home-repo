@@ -102,7 +102,7 @@ class Navegador(unittest.TestCase):
         permitida = votar_navegador.escrita_permitida
         self.assertTrue(permitida("http://127.0.0.1:4597/voto"))
         self.assertTrue(permitida("http://localhost:3000/"))
-        self.assertFalse(permitida("https://contabo-vps.tailcc6c46.ts.net:8446/voto"))
+        self.assertFalse(permitida("https://vps.tail000000.ts.net:8446/voto"))
         self.assertFalse(permitida("/tmp/protos-web/quadro-cena-r2"))
 
     def test_envio_e_barrado_e_leitura_passa(self):

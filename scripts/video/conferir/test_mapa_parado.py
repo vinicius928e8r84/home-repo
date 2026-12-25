@@ -118,7 +118,7 @@ class PalavraChaveNaLegenda(unittest.TestCase):
         self.assertIn("#FCC419", item["detalhes"][0])
 
     def test_mutante_uma_palavra_na_cor_de_destaque_passa(self):
-        com = self.ASS.replace("about {\\u1\\1c&H00F7AB4D&\\fscx105\\fscy105}Software", "about {\\1c&H0019C4FC&}Software", 1)
+        com = self.ASS.replace("about {\\u1\\1c&H00F7AB4D&\\fscx105\\fscy105}Sourdough", "about {\\1c&H0019C4FC&}Sourdough", 1)
         self.assertNotEqual(com, self.ASS)
         self.assertEqual(self.rodar(com)["estado"], "ok")
 

@@ -62,7 +62,7 @@ def destino_das_falas(ap, pasta):
 
 
 def video_da_edicao(ap):
-    video, esperado = ap.edicao.get("arquivo"), ap.edicao.get("sha256")
+    video, esperado = os.path.expanduser(ap.edicao.get("arquivo") or ""), ap.edicao.get("sha256")
     if not video or not os.path.isfile(video):
         raise ErroDeConferencia(f"a edição aprovada {video} não está nesta máquina; as falas só se congelam a partir dela")
     if not esperado or leitor.sha256_do_arquivo(video) != esperado:

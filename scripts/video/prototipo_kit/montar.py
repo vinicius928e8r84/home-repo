@@ -13,17 +13,18 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from PIL import Image
 
+from scripts import pessoal
 from scripts.video.prototipo_kit import divisao, marcas
 from scripts.video.prototipo_kit.termos import forma, termos
 
 AQUI = Path(__file__).resolve().parent
-TREINO = Path("/home/factory/video-dados/treino-v2")
+TREINO = Path.home() / "video-dados/treino-v2"
 MAPA = Path("/tmp/protos-web/mapas-todas/record")
 TELA = (1920, 1080)
 FUNDO_DO_MAPA = "#0c0c0c"
 SAIDA = Path("/tmp/protos-web/kit-bloco-d")
-QUADROS = Path("/home/factory/video-dados/mapas-estilo-astra/p2/quadros")
-VOZ_DO_KIT = Path("/home/factory/video-dados/kit-voz")
+QUADROS = Path.home() / "video-dados/mapas-estilo-astra/p2/quadros"
+VOZ_DO_KIT = Path.home() / "video-dados/kit-voz"
 FONTES = ("fraunces-latin-wght-normal.woff2", "inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2")
 PALAVRAS_POR_LINHA = 5
 FOLGA_S = {"longa": 0.6, "curta": 0.3, None: 0.3}
@@ -224,7 +225,8 @@ def link_do_mapa(url: str) -> str:
 
 
 def ler_kit(caminho: Path) -> dict:
-    base = json.loads(caminho.read_text("utf-8"))
+    host = pessoal.dado("host", "{host}")
+    base = json.loads(caminho.read_text("utf-8").replace("{host}", host))
     base["cenas"] = [json.loads((caminho.parent / c).read_text("utf-8")) if isinstance(c, str) else c for c in base["cenas"]]
     return base
 
@@ -276,7 +278,10 @@ def montar(saida: Path, treino: Path, mapas_e_quadros: tuple[Path, Path | None],
     mapa, quadros = mapas_e_quadros
     tentativas = [json.loads(linha) for linha in (treino / "tentativas.jsonl").read_text("utf-8").splitlines() if linha.strip()]
     mapas = pecas_do_mapa(mapa)
-    pronto = kit(ler_kit(base), json.loads((treino / "dados.json").read_text("utf-8")), tentativas, mapas)
+    base_do_kit = ler_kit(base)
+    if "{host}" in json.dumps(base_do_kit):
+        raise KitInvalido(f'falta "host" em {pessoal.pasta() / "config.json"}: o endereço desta máquina na rede privada')
+    pronto = kit(base_do_kit, json.loads((treino / "dados.json").read_text("utf-8")), tentativas, mapas)
     juntar_quadros(pronto, quadros)
     for pasta in ("fontes", "voz", "mapa", "quadros"):
         (saida / pasta).mkdir(parents=True, exist_ok=True)

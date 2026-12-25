@@ -1,0 +1,81 @@
+name: Fábrica
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  freios:
+    name: Freios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: projeto
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: fabrica
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+      - name: Instalar ruff e ESLint
+        working-directory: fabrica
+        run: |
+          python -m pip install --disable-pip-version-check -r scripts/freios/requirements.txt
+          npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/freios
+      - name: Freios
+        env:
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          VERSAO: ${{ job.workflow_sha }}
+        run: |
+          set -o pipefail
+          echo "fábrica no commit $VERSAO"
+          python -I fabrica/scripts/freios/freios.py --tudo --sem-testes --raiz projeto --repo "$REPO" --base "origin/$BASE" 2>&1 | tee "$RUNNER_TEMP/freios.txt"
+      - name: Nenhuma ferramenta pulada
+        if: ${{ !cancelled() }}
+        working-directory: fabrica
+        run: python -m scripts.freios.sem_pulo "$RUNNER_TEMP/freios.txt"
+
+  auditoria:
+    name: Auditoria de dependências
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: projeto
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: fabrica
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+      - name: npm audit (só alta e crítica, só o que a mudança introduz)
+        working-directory: fabrica
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python -m scripts.freios.auditoria_npm --raiz "$GITHUB_WORKSPACE/projeto" --base "$BASE_SHA"

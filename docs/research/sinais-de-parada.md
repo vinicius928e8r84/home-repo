@@ -1,6 +1,6 @@
 # Que sinais dizem por que um worker parou
 
-Pesquisa do ticket [Que sinais dizem por que um worker parou](https://github.com/vinicius928e8r84/home-repo/issues/30), do mapa [Frota e painel do home-repo](https://github.com/vinicius928e8r84/home-repo/issues/26). Feita em 25/11/2026 contra o Pi 1.6.0 (`@earendil-works/pi-coding-agent`, instalado em `%APPDATA%/npm/node_modules`; código na tag [`v1.6.0`](https://github.com/earendil-works/pi/tree/v1.6.0)), o `pi-claude-bridge` 0.13.0 (`~/.pi/agent/npm/node_modules/pi-claude-bridge`; código no commit [`5ea9bb8`](https://github.com/elidickinson/pi-claude-bridge/blob/5ea9bb88bd54395c1fe38cc95ec2ce1dbdcf15cc/), o `gitHead` do npm) e as sessões em `~/.pi/agent/sessions`.
+Pesquisa do ticket Que sinais dizem por que um worker parou (#30), do mapa Frota e painel do home-repo (#26). Feita em 25/11/2026 contra o Pi 1.6.0 (`@earendil-works/pi-coding-agent`, instalado em `%APPDATA%/npm/node_modules`; código na tag [`v1.6.0`](https://github.com/earendil-works/pi/tree/v1.6.0)), o `pi-claude-bridge` 0.13.0 (`~/.pi/agent/npm/node_modules/pi-claude-bridge`; código no commit [`5ea9bb8`](https://github.com/elidickinson/pi-claude-bridge/blob/5ea9bb88bd54395c1fe38cc95ec2ce1dbdcf15cc/), o `gitHead` do npm) e as sessões em `~/.pi/agent/sessions`.
 
 ## Resposta curta
 

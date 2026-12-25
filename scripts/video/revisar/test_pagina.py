@@ -206,7 +206,7 @@ class Gerar(unittest.TestCase):
         args, kwargs = chamada.call_args
         self.assertEqual(args[0][:3], ["npx", "-y", "lavish-axi"])
         self.assertEqual(kwargs["env"]["LAVISH_AXI_PORT"], "4388")
-        self.assertEqual(kwargs["env"]["LAVISH_AXI_STATE_DIR"], "/home/factory/home-repo/state/crew/_mesa/lavish")
+        self.assertEqual(kwargs["env"]["LAVISH_AXI_STATE_DIR"], os.path.expanduser("~/home-repo/state/crew/_mesa/lavish"))
 
     def test_o_cli_do_video_chama_o_revisar(self):
         with mock.patch("os.nice"), mock.patch.object(uso, "main", return_value=0) as principal:

@@ -11,7 +11,7 @@ USO = "python -m scripts.video revisar"
 LAVISH = ["npx", "-y", "lavish-axi"]
 SERVIDOR_DO_CHIEF = {
     "LAVISH_AXI_PORT": "4388",
-    "LAVISH_AXI_STATE_DIR": "/home/factory/home-repo/state/crew/_mesa/lavish",
+    "LAVISH_AXI_STATE_DIR": os.path.expanduser("~/home-repo/state/crew/_mesa/lavish"),
     "LAVISH_AXI_NO_OPEN": "1",
     "LAVISH_AXI_IDLE_TIMEOUT_MS": "off",
     "LAVISH_AXI_DISCONNECT_GRACE_MS": "off",
