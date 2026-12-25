@@ -162,6 +162,11 @@ def resumir(linhas, limite=5):
     return out
 
 
+def linhas_dos_ganchos():
+    ganchos = crew.module("freios/ganchos")
+    return ["FREIOS DESLIGADOS: " + ganchos.AVISO, ""] if ganchos.desligados(crew.ROOT) else []
+
+
 def texto(a, frentes):
     everyone = crew.workers(True)
     abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
@@ -174,6 +179,7 @@ def texto(a, frentes):
     if getattr(a, "arquivo", False):
         return "\n".join(linhas_do_arquivo(arq_asks, arq_paineis))
     out = crew.module("crew_atraso").linhas() + ["# Mesa: %s" % datetime.datetime.now().strftime("%d/%m %H:%M"), ""]
+    out += linhas_dos_ganchos()
     tudo = getattr(a, "tudo", False)
     out += crew.module("crew_dono").linhas(decisoes) + [crew.module("logins").linha(), ""]
     perguntas = crew.module("crew_conversa").questions_lines(abertas, tudo)
