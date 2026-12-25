@@ -65,7 +65,7 @@ def falha(erro):
 def abrir_vigia(argv, inicio):
     parte, versao = quem_e(argv[1:])
     linha = dict(etapa=nome_da(argv), parte=parte, versao=versao, inicio=hora(inicio), argumentos=argv[1:], **tentar(do_pedido))
-    return subprocess.Popen([sys.executable, "-I", "-S", VIGIA, ARQUIVO, json.dumps(linha)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return subprocess.Popen([sys.executable, "-I", "-S", VIGIA, ARQUIVO, json.dumps(linha), str(inicio)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
 
 def fechar_vigia(vigia):

@@ -49,10 +49,10 @@ def sinal_da_etapa(pai):
     return VIVA if os.getppid() == pai else MORREU
 
 
-def main(destino, linha):
+def main(destino, linha, inicio):
     for sinal in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sinal, signal.SIG_IGN)
-    pai, comeco, linha = os.getppid(), time.time(), json.loads(linha)
+    pai, comeco, linha = os.getppid(), float(inicio), json.loads(linha)
     pico, cpu0 = olhar(pai)
     cpu = cpu0
     while (estado := sinal_da_etapa(pai)) == VIVA:

@@ -130,7 +130,7 @@ class LogEtapasTest(unittest.TestCase):
             with self.subTest(sinal), tempfile.TemporaryDirectory() as pasta:
                 (linha,) = self.etapa_morta(sinal, pasta)
                 self.assertEqual((linha["etapa"], linha["versao"], linha["falha"]), ("juntar", "v9", "morta sem avisar"))
-                self.assertGreaterEqual(linha["relogio_s"], 0.4)
+                self.assertGreaterEqual(linha["relogio_s"], 0.5)
                 self.assertGreater(linha["pico_total_mb"], 0)
 
     def test_outros_comandos_nao_logam(self):
