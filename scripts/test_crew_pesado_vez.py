@@ -81,6 +81,12 @@ class VezTest(unittest.TestCase):
             self.assertRaises(InterruptedError, crew_pesado.rodar, ["x"], "normal", 3, 5)
         self.assertEqual(gravadas[0]["limite"], 3)
 
+    def test_normal_nao_passa_o_dono(self):
+        self.rodando(3)
+        dono = self.ficha("dono", 10, limite=3)
+        crew_pesado.gravar({**dono, "prioridade": "dono"})
+        self.assertFalse(crew_pesado.minha_vez(self.ficha("normal", 11, limite=4), 4, 5))
+
 
 if __name__ == "__main__":
     unittest.main()
