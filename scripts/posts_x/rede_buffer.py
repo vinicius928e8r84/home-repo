@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-from scripts.posts_x.caminho import Duvida, NaoPublicou
+from scripts.posts_x.caminho import Duvida, NaoPublicou, perto_de_vencer
 from scripts.video.publicar.acesso import ler_segredo
 from scripts.video.publicar.api import PASSAGEIROS, ErroDeEnvio, FalhaPassageira, Pedido, trocar
 
@@ -33,17 +33,17 @@ class Buffer:
         self.graphql, self.subida = enderecos
         self.lido = None
 
-    def _chave(self):
+    def _segredo(self):
         try:
-            chave = ler_segredo(self.segredo, "falta a chave da API do Buffer").get("chave")
+            dados = ler_segredo(self.segredo, "falta a chave da API do Buffer")
         except ErroDeEnvio as erro:
             raise NaoPublicou(str(erro)) from erro
-        if not chave:
+        if not dados.get("chave"):
             raise NaoPublicou("falta a chave da API do Buffer")
-        return chave
+        return dados
 
     def _trocar(self, metodo, url, corpo, **cabecalhos):
-        cabecalhos = {nome.replace("_", "-"): valor for nome, valor in cabecalhos.items()} | {"Authorization": f"Bearer {self._chave()}"}
+        cabecalhos = {nome.replace("_", "-"): valor for nome, valor in cabecalhos.items()} | {"Authorization": f"Bearer {self._segredo()['chave']}"}
         try:
             resposta = trocar(Pedido(metodo, url, corpo, tuple(cabecalhos.items())))
         except FalhaPassageira as erro:
@@ -85,9 +85,9 @@ class Buffer:
         nomes = {"isDisconnected": "a ligação caiu, refaça em Channels", "isLocked": "o canal está travado", "isQueuePaused": "a fila do canal está pausada"}
         return ", ".join(aviso for campo, aviso in nomes.items() if canal[campo])
 
-    def acesso(self, _agora):
+    def acesso(self, agora):
         self.lido = None
-        return self._problema()
+        return self._problema() or perto_de_vencer(self._segredo(), agora)
 
     def subir(self, _post, arquivo):
         self.lido = None
