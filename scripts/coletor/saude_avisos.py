@@ -69,6 +69,13 @@ def _propriedades(unidade, nomes, chamar):
 
 
 def ler_servico(nome, agora, chamar=_systemctl):
+    try:
+        return _consultar(nome, agora, chamar)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return saude.Servico(None, "", False, consultado=False)
+
+
+def _consultar(nome, agora, chamar):
     ligado = (
         _propriedades(f"{nome}.timer", ["ActiveState"], chamar).get("ActiveState")
         == "active"

@@ -1,7 +1,7 @@
 import itertools
 import json
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from scripts.coletor import guarda, whatsapp
@@ -14,6 +14,7 @@ from scripts.coletor.saude_comum import (
     ler_texto,
     mudou_em,
     quando,
+    total_anterior,
 )
 from scripts.coletor.whatsapp_lista import Lista, linhas
 
@@ -54,6 +55,24 @@ class Rodada(NamedTuple):
     lugares: object
     servico: object
     agora: object
+    antes: dict
+
+
+class Diaria(NamedTuple):
+    arquivo: str
+    nomeada: str
+    datas: list
+
+
+def _chegou(persona, arquivo):
+    no_disco = mudou_em(persona / f"entrada/whatsapp/{arquivo}.zip")
+    if no_disco:
+        return no_disco
+    anotadas = ler_texto(persona / "bruto/whatsapp-apagadas.json")
+    try:
+        return datetime.fromisoformat(json.loads(anotadas)[arquivo])
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 def _sem_exportacao(sinais, rodada, arquivo, rodou):
@@ -63,7 +82,9 @@ def _sem_exportacao(sinais, rodada, arquivo, rodou):
         ler_texto(rodada.lugares.web / "diario-ultimo.txt"),
         re.MULTILINE,
     )
-    if (entrou and entrou > rodou) or arquivo in " ".join(onda).split():
+    ja_era = total_anterior(f"diaria:{arquivo}", rodada.antes, rodada.agora)
+    recente = entrou and entrou > rodou and ja_era is None
+    if recente or arquivo in " ".join(onda).split():
         sinais.amarelo(
             "Entrou agora na lista diária: a primeira rodada é a próxima.",
             problema=False,
@@ -76,6 +97,8 @@ def _arquivo_que_chegou(sinais, exportado, chegou, agora):
     if chegou is None or agora - chegou > LIMITE_SEM_RODAR:
         sinais.vermelho("A rodada disse que deu certo, mas o arquivo novo não chegou.")
         return
+    if not exportado.exists():
+        return
     try:
         total = len(whatsapp.ler_arquivo(exportado))
     except whatsapp.ESTRAGADO:
@@ -87,13 +110,20 @@ def _arquivo_que_chegou(sinais, exportado, chegou, agora):
         )
 
 
-def _exportacao(sinais, rodada, arquivo):
-    ultimo, agora = rodada.lugares.web / "diario-ultimo.txt", rodada.agora
-    rodou, exportado = (
-        mudou_em(ultimo),
-        rodada.lugares.persona / f"entrada/whatsapp/{arquivo}.zip",
+def _temporarias(sinais, datas):
+    desde = (
+        f" Sem coleta desde {max(datas).astimezone(FORTALEZA):%d/%m}." if datas else ""
     )
-    chegou = mudou_em(exportado)
+    sinais.vermelho(
+        "Mensagens temporárias (90 dias): o WhatsApp Web não exporta." + desde
+    )
+
+
+def _exportacao(sinais, rodada, conversa):
+    ultimo, agora = rodada.lugares.web / "diario-ultimo.txt", rodada.agora
+    arquivo, rodou = conversa.arquivo, mudou_em(ultimo)
+    exportado = rodada.lugares.persona / f"entrada/whatsapp/{arquivo}.zip"
+    chegou = _chegou(rodada.lugares.persona, arquivo)
     resultado = _resultado(ler_texto(ultimo), arquivo)
     if resultado is None:
         _sem_exportacao(sinais, rodada, arquivo, rodou)
@@ -106,6 +136,8 @@ def _exportacao(sinais, rodada, arquivo):
         marcar(
             "Há mensagem sem abrir no seu WhatsApp: a exportação ficou para a próxima."
         )
+    elif resultado.startswith("Temporarias"):
+        _temporarias(sinais, conversa.datas)
     elif not resultado.startswith("ok"):
         sinais.vermelho("A exportação não deu certo na última rodada.")
     else:
@@ -132,26 +164,28 @@ def _silencio(sinais, datas, agora):
     return None
 
 
-def _diaria(sinais, rodada, arquivo, nomeada):
+def _diaria(sinais, rodada, conversa):
     ultimo = rodada.lugares.web / "diario-ultimo.txt"
-    resultado = _resultado(ler_texto(ultimo), arquivo)
-    if rodada.servico.proxima is None:
+    resultado = _resultado(ler_texto(ultimo), conversa.arquivo)
+    if not rodada.servico.consultado:
+        sinais.vermelho("Não consegui consultar o serviço do WhatsApp.")
+    elif rodada.servico.proxima is None:
         sinais.vermelho("A exportação do WhatsApp está desligada.")
     rodou = mudou_em(ultimo)
     parada = rodou is None or rodada.agora - rodou > LIMITE_SEM_RODAR
-    if not nomeada:
+    if not conversa.nomeada:
         sinais.vermelho("Sem exportar: falta o nome desta conversa no WhatsApp.")
     elif parada:
         sinais.vermelho("O WhatsApp não é exportado há mais de um dia.")
     elif not rodada.servico.rodando:
-        _exportacao(sinais, rodada, arquivo)
+        _exportacao(sinais, rodada, conversa)
     if resultado is None:
         return "ainda não rodou"
     return quando(mudou_em(ultimo), rodada.agora)
 
 
 def _em_dia(rodada, arquivo):
-    chegou = mudou_em(rodada.lugares.persona / f"entrada/whatsapp/{arquivo}.zip")
+    chegou = _chegou(rodada.lugares.persona, arquivo)
     return chegou is not None and rodada.agora - chegou <= LIMITE_SEM_RODAR
 
 
@@ -191,8 +225,8 @@ def _geral(persona, lista, leitura_falhou, diarias):
     ]
 
 
-def montar(rodada, antes, leitura_falhou):
-    lugares, servico, agora = rodada
+def montar(rodada, leitura_falhou):
+    lugares, servico, agora, antes = rodada
     lista, datas = Lista(lugares.persona / "conversas.txt"), _guardadas(lugares.persona)
     nomes = _nomes(lugares.web)
     diarias, fila = (
@@ -205,9 +239,7 @@ def montar(rodada, antes, leitura_falhou):
         desta = datas.get(whatsapp.codigo(conversa), []) if conversa else []
         sinais, diaria = Sinais(), arquivo in diarias
         if arquivo in fora:
-            sinais.vermelho(
-                "Esta conversa falta em conversas.txt: o coletor não a lê."
-            )
+            sinais.vermelho("Esta conversa falta em conversas.txt: o coletor não a lê.")
         elif not lista.pode_ler(arquivo):
             sinais.vermelho(
                 "Esta conversa está numa linha errada de conversas.txt: o coletor não a lê."
@@ -217,7 +249,8 @@ def montar(rodada, antes, leitura_falhou):
             conferir_perda(sinais, (chave, len(desta)), antes, agora)
         ultima_rodada = "não roda"
         if diaria:
-            ultima_rodada = _diaria(sinais, rodada, arquivo, nomes.get(arquivo))
+            esta = Diaria(arquivo, nomes.get(arquivo), desta)
+            ultima_rodada = _diaria(sinais, rodada, esta)
             if leitura_falhou:
                 sinais.vermelho(NAO_LEU)
             if _em_dia(rodada, arquivo):

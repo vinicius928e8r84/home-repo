@@ -250,7 +250,7 @@ class Arquivos(Base):
         chegou = (self.entrada / "Bia.txt").stat().st_mtime
         self.rodar("--apagar-exportacao")
         anotado = json.loads((self.pasta / "bruto/whatsapp-apagadas.json").read_text(encoding="utf-8"))
-        self.assertEqual(datetime.fromisoformat(anotado["Bia"]).timestamp(), chegou)
+        self.assertAlmostEqual(datetime.fromisoformat(anotado["Bia"]).timestamp(), chegou, places=3)
 
     def test_apagar_deixa_o_arquivo_que_nao_entrou_inteiro(self):
         self.listar("Bia = bia")

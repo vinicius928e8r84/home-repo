@@ -40,6 +40,7 @@ class Servico(NamedTuple):
     proxima: object
     resultado: str
     rodando: bool
+    consultado: bool = True
 
 
 class Leitura(NamedTuple):
@@ -85,7 +86,9 @@ def _whatsapp_nao_foi_lido(leitura):
 
 
 def _rodada(sinais, fonte, leitura):
-    if leitura.servico.proxima is None:
+    if not leitura.servico.consultado:
+        sinais.vermelho("Não consegui consultar o serviço da coleta.")
+    elif leitura.servico.proxima is None:
         sinais.vermelho("A coleta está desligada: não vai rodar sozinha.")
     if leitura.rodou is None:
         sinais.vermelho("Não há registro de nenhuma rodada.")
@@ -95,7 +98,7 @@ def _rodada(sinais, fonte, leitura):
     if leitura.servico.rodando:
         return
     _linha_da_fonte(sinais, fonte, leitura.texto)
-    if not _terminou_bem(leitura):
+    if leitura.servico.consultado and not _terminou_bem(leitura):
         sinais.vermelho("A última rodada não terminou bem.")
 
 
@@ -179,8 +182,8 @@ def montar(lugares, servicos, agora, antes=None):
         ler_texto(ultimo), servicos["coletor"], mudou_em(ultimo), agora, lista_certa
     )
     fontes = [_fonte(fonte, lugares.persona, leitura, antes) for fonte in NOMES]
-    zap = saude_conversas.Rodada(lugares, servicos["whatsapp"], agora)
-    conversas = saude_conversas.montar(zap, antes, _whatsapp_nao_foi_lido(leitura))
+    zap = saude_conversas.Rodada(lugares, servicos["whatsapp"], agora, antes)
+    conversas = saude_conversas.montar(zap, _whatsapp_nao_foi_lido(leitura))
     return {
         "atualizado": agora.astimezone(FORTALEZA).isoformat(timespec="seconds"),
         "fontes": fontes,
@@ -193,6 +196,12 @@ def passo_de_dias(antes, estado, agora, manter=8):
     totais = {
         item["chave"]: item["total"] for item in estado["fontes"] + estado["conversas"]
     }
-    dias = {**antes, hoje: totais}
+    diarias = {
+        item["chave"].replace("whatsapp:", "diaria:"): 1
+        for item in estado["conversas"]
+        if item["chave"].startswith("whatsapp:")
+        and item["proxima_rodada"] != "não roda"
+    }
+    dias = {**antes, hoje: totais | diarias}
     limite = str((agora - timedelta(days=manter)).astimezone(FORTALEZA).date())
     return {dia: valor for dia, valor in dias.items() if dia >= limite}

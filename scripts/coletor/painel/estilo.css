@@ -11,6 +11,6 @@ body:has(h1 + #coletor-faixa) li.vermelho { border-left-color: #b23a12; }
 body:has(h1 + #coletor-faixa) h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font-size: 18px; }
 body:has(h1 + #coletor-faixa) h3 span { font-size: 14px; font-weight: 400; }
 body:has(h1 + #coletor-faixa) li p { margin: 6px 0; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 15px; }
-dd { margin: 0; }
-summary { padding: 10px 0; }
+body:has(h1 + #coletor-faixa) dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 15px; }
+body:has(h1 + #coletor-faixa) dd { margin: 0; }
+body:has(h1 + #coletor-faixa) summary { padding: 10px 0; }
