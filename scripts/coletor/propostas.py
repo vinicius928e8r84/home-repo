@@ -7,6 +7,7 @@ import tempfile
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from scripts.coletor import filtro, guarda, ideias, segredo
 from scripts.coletor.temas import temas_intimos
@@ -19,6 +20,8 @@ TETO_DO_RESUMO = 400
 MAXIMO = 5
 PALAVRAS_IGUAIS = 6
 MEMORIA = timedelta(days=30)
+DIAS_PARA_TRAS = 3
+FEITOS = "ideias/feitos.json"
 COMANDO = ("pi", "-p", "--model", "claude-bridge/claude-opus-5-6", "--no-tools", "--no-session")
 LINK = re.compile(r"(?i)\s*(?:https?://|www\.)\S+")
 REGRAS = f"""Você propõe assuntos de post para um programador que escreve sobre construir software com agentes de IA, programação, edição de vídeo por código e criação de conteúdo.
@@ -167,14 +170,50 @@ def propor(pasta, dia, perguntar=ao_modelo):
     return ideias.acrescentar(pasta, novas), fora
 
 
-def main(argumentos=None):
+def _feitos(pasta):
+    arquivo = pasta / FEITOS
+    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
+
+
+def _montado(pasta, dia):
+    return (pasta / "filtrado" / f"{dia}.jsonl").exists()
+
+
+def hoje_do_dono(pasta, agora):
+    arquivo = pasta / "fuso.txt"
+    fuso = ZoneInfo(arquivo.read_text(encoding="utf-8").strip()) if arquivo.exists() else None
+    return agora.astimezone(fuso).date()
+
+
+def pendentes(pasta, agora):
+    hoje, feitos = hoje_do_dono(pasta, agora), _feitos(pasta)
+    dias = [str(hoje - timedelta(days=atras)) for atras in range(DIAS_PARA_TRAS, 0, -1)]
+    return [dia for dia in dias if "geral" not in feitos.get(dia, {}) and _montado(pasta, dia)]
+
+
+def _fazer(pasta, dia, perguntar):
+    try:
+        novas, fora = propor(pasta, dia, perguntar)
+    except (ValueError, OSError, subprocess.SubprocessError) as erro:
+        print(f"{dia}: falhou ({type(erro).__name__}); fica para a próxima rodada")
+        return False
+    guarda.trocar(pasta / FEITOS, json.dumps(_feitos(pasta) | {dia: {"geral": novas}}, indent=1))
+    print(f"{dia}: {novas} ideias novas" + "".join(f"; {motivo}: {vezes}" for motivo, vezes in sorted(fora.items())))
+    return True
+
+
+def main(argumentos=None, perguntar=ao_modelo):
     analisador = argparse.ArgumentParser(prog="python -m scripts.coletor.propostas")
-    analisador.add_argument("dia", type=date.fromisoformat, help="dia já montado pelo coletor: AAAA-MM-DD")
+    analisador.add_argument("dia", nargs="?", type=date.fromisoformat, help="AAAA-MM-DD; sem ele, os últimos dias que faltam")
     analisador.add_argument("--pasta", type=Path, default=Path.home() / "video-dados/persona")
     opcoes = analisador.parse_args(argumentos)
-    novas, fora = propor(opcoes.pasta, opcoes.dia)
-    print(f"{opcoes.dia}: {novas} ideias novas" + "".join(f"; {motivo}: {vezes}" for motivo, vezes in sorted(fora.items())))
-    return 0
+    agora = datetime.now(UTC)
+    if opcoes.dia and (opcoes.dia >= hoje_do_dono(opcoes.pasta, agora) or not _montado(opcoes.pasta, opcoes.dia)):
+        analisador.error(f"{opcoes.dia} ainda não terminou ou o coletor não montou esse dia")
+    with guarda.tranca(opcoes.pasta / "ideias/rodada"):
+        dias = [str(opcoes.dia)] if opcoes.dia else pendentes(opcoes.pasta, agora)
+        certos = [_fazer(opcoes.pasta, dia, perguntar) for dia in dias]
+    return 0 if all(certos) else 1
 
 
 if __name__ == "__main__":
