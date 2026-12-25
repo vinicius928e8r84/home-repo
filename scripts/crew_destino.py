@@ -6,8 +6,9 @@ import subprocess
 Fail = None
 crew = None
 
-VEREDITO = re.compile(r"^\W*veredito:", re.I | re.M)
-SAIDAS = ("peça a revisão desse commit, feche a PR (`gh pr close %d`) ou, se outra PR já contém esse commit, "
+CRIAR = "gh pr create"
+LINK = re.compile(r"^https://github\.com/\S+/pull/\d+$", re.M)
+SAIDAS = ("peça a revisão desse commit (ou conserte o que ela achou), feche a PR (`gh pr close %s`) ou, se outra PR já contém esse commit, "
           "passe `--herdeira <número dela>`. O --force não pula isto: PR sem dono e sem revisão fica esquecida")
 
 
@@ -39,8 +40,10 @@ def do_gh(caminho, *argumentos_do_gh):
 
 
 def revisada(pr):
-    registros = [r.get("body") or "" for r in pr["comments"] + pr["reviews"] if r.get("authorAssociation") in crew.module("crew_rascunhos").QUEM_REGISTRA]
-    return any(VEREDITO.search(corpo) and pr["headRefOid"] in corpo for corpo in registros)
+    rascunhos = crew.module("crew_rascunhos")
+    registros = [r.get("body") or "" for r in pr["comments"] + pr["reviews"] if r.get("authorAssociation") in rascunhos.QUEM_REGISTRA]
+    vereditos = {v.strip().upper() for corpo in registros if pr["headRefOid"] in corpo for v in rascunhos.VEREDITO.findall(corpo)}
+    return vereditos == {"CLEAN"}
 
 
 def contida(caminho, commit, herdeira):
@@ -58,20 +61,34 @@ def ramos(meta):
     return sorted({meta["branch"], *(linha.split(" to ")[-1] for linha in linhas if linha.startswith("checkout: moving"))})
 
 
+def criadas(meta):
+    sessao, pedidos, links = crew.module("crew_sessao"), set(), set()
+    for caminho in sessao.sessoes_do_worker(crew.module("crew_retomada").pi_dir(meta), meta["worktree"], meta.get("started")):
+        for linha in sessao.linhas_de(caminho):
+            if CRIAR not in linha and not (pedidos and '"toolResult"' in linha):
+                continue
+            mensagem = sessao.decodificar(linha).get("message") or {}
+            blocos = [b for b in mensagem.get("content") or [] if isinstance(b, dict)]
+            pedidos.update(b.get("id") for b in blocos if b.get("type") == "toolCall" and CRIAR in str(b.get("arguments")))
+            if mensagem.get("toolCallId") in pedidos:
+                links.update(link for b in blocos for link in LINK.findall(b.get("text") or ""))
+    return links
+
+
 def recusar_sem_destino(meta, herdeira):
     prs = crew.module("crew_prs")
     caminho = prs.clone_local(meta)
     if not caminho or "github.com" not in rodar(["git", "remote", "get-url", "origin"], caminho).stdout:
         return
-    abertas = do_gh(caminho, "pr", "list", "--state", "open", "--limit", "300", "--json", "number,headRefName,headRefOid")
+    abertas = do_gh(caminho, "pr", "list", "--state", "open", "--limit", "300", "--json", "url,headRefName")
     dele = set(ramos(meta))
-    for numero in [aberta["number"] for aberta in abertas if aberta["headRefName"] in dele]:
-        pr = do_gh(caminho, "pr", "view", str(numero), "--json", "number,headRefOid,comments,reviews")
-        if revisada(pr) or herdeira and herdeira != pr["number"] and contida(caminho, pr["headRefOid"], herdeira):
+    for link in sorted(criadas(meta) | {aberta["url"] for aberta in abertas if aberta["headRefName"] in dele}):
+        pr = do_gh(caminho, "pr", "view", link, "--json", "number,state,headRefOid,comments,reviews")
+        if pr["state"] != "OPEN" or revisada(pr) or herdeira and herdeira != pr["number"] and contida(caminho, pr["headRefOid"], herdeira):
             continue
         porque = "a PR #%d não contém esse commit; " % herdeira if herdeira else ""
-        raise Fail("close", "%s tem a PR #%d aberta e sem revisão no commit %s: %s%s" % (
-            meta["name"], pr["number"], pr["headRefOid"][:8], porque, SAIDAS % pr["number"]))
+        raise Fail("close", "%s tem a PR #%d (%s) aberta e sem revisão CLEAN no commit %s: %s%s" % (
+            meta["name"], pr["number"], link, pr["headRefOid"][:8], porque, SAIDAS % link))
 
 
 def recusar_fechar(meta, herdeira=None):

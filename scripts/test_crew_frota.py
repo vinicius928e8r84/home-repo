@@ -62,6 +62,12 @@ class OChiefNaVpsMandaNaMaquina(Repasse):
             lido = self.analisar(argv)
             self.assertEqual(dict(revisa=lido.revisa, outra_revisao_do_dono=lido.outra_revisao_do_dono), campos)
 
+    def test_close_repassado_leva_a_herdeira(self):
+        self.worker_no_pc()
+        self.na_vps_rodar("close", name="pc-job", herdeira=9)
+        lido = self.analisar(self.enviados[-1][1])
+        self.assertEqual((lido.cmd, lido.name, lido.force, lido.herdeira), ("close", "pc-job", False, 9))
+
     def test_tell_read_close_e_retomar_de_worker_do_pc_vao_ao_pc(self):
         self.worker_no_pc()
         self.na_vps_rodar("tell", name="pc-job", message="oi")
