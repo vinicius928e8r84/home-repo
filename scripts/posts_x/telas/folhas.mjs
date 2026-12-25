@@ -79,7 +79,7 @@ const RECADOS = {
   duvida: p => nota(`<b>Pode já ter saído.</b> A fila inteira espera. ${limpo((p.saida?.falhas ?? []).join(', '))}`, 'ruim'),
   falhou: p => nota(limpo((p.saida?.falhas ?? []).join(', ') || p.agenda.aviso), 'ruim'),
   mudando: p => nota(`<b>Você pediu:</b> ${limpo(p.comentarios.at(-1)?.comentario)}. Ele só sai depois do seu novo sim.`),
-  decidir: p => (p.mudou ? nota(`<b>Mudou:</b> ${limpo(p.mudou)}${p.anterior ? ` <button data-a="antes" data-id="${limpo(p.id)}">Ver como era</button>` : ''}`) : ''),
+  decidir: p => (p.mudou ? `<details class="recado"><summary><b>Mudou:</b> ${limpo(p.mudou)}</summary>${p.anterior ? `<button data-a="antes" data-id="${limpo(p.id)}">Ver como era</button>` : ''}</details>` : ''),
   marcado: p => (p.agenda.sai_sozinho || parado() ? '' : nota(`<b>Marcado, mas ainda não sai sozinho.</b> ${limpo(p.agenda.aviso || 'O envio está desligado ou a fila está travada.')}`, 'ruim')),
 };
 export function recado(p) {

@@ -103,7 +103,8 @@ function cabeca(p) {
   const i = espera.indexOf(p);
   if (i < 0) return `<h1>${estadoDe(p)}</h1>${espera.length ? `<button class="volta" data-a="focar" data-id="${limpo(espera[0].id)}">Decidir ${espera.length}</button>` : ''}`;
   const setas = espera.length > 1 ? `<button data-a="andar" data-passo="-1" aria-label="Anterior">${icone('antes')}</button><button data-a="andar" data-passo="1" aria-label="Próximo">${icone('depois')}</button>` : '';
-  return `<h1>${p.mudou ? 'Versão nova' : 'Falta decidir'} <span>${i + 1} de ${espera.length}</span></h1>${setas}`;
+  const novidade = p.mudou ? 'Versão nova' : 'Falta decidir';
+  return `<h1>${p.estado === 'aprovado' ? 'Você já aprovou' : novidade} <span>${i + 1} de ${espera.length}</span></h1>${setas}`;
 }
 function frase(n) {
   const suspeitos = posts().filter(o => situacao(o) === 'saiu' && o.saida?.falhas.length).length;
@@ -125,6 +126,9 @@ export function pintar() {
   if (!S.dados) return;
   const papel = $('.papel');
   const [id, y] = [papel?.dataset.rola, papel?.scrollTop];
+  const aberto = $('details.recado')?.open;
   $('#app').innerHTML = desenhar();
-  if (id && $('.papel')?.dataset.rola === id) $('.papel').scrollTop = y;
+  if (!id || $('.papel')?.dataset.rola !== id) return;
+  $('details.recado')?.toggleAttribute('open', Boolean(aberto));
+  $('.papel').scrollTop = y;
 }

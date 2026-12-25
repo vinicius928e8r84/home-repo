@@ -317,13 +317,26 @@ class NoCelular(Tela):
 
     def test_versao_nova_diz_o_que_mudou_e_mostra_como_era(self):
         dados = revisar.ler(self.pasta)
-        dados["posts"][0]["versoes"].append({"n": 2, "texto": "A shorter thread.", "imagem": "", "mudou": "Mais curto"})
+        dados["posts"][0]["versoes"].append({"n": 2, "texto": "A shorter thread.", "imagem": "", "mudou": "Mais curto" + " e mais direto" * 30})
         revisar.gravar(self.pasta, dados)
         self.abrir()
         self.ve(".recado", "Mudou: Mais curto")
         self.ve(".checks", "Texto antigo, ainda sem revisão")
+        altura = "document.querySelector('.recado').getBoundingClientRect().height"
+        self.assertLessEqual(self.pagina.evaluate(altura), 44)
+        self.cabe("18-versao-nova")
+        self.pagina.click(".recado summary")
+        self.assertGreater(self.pagina.evaluate(altura), 100)
         self.tocar("antes")
         self.ve("#folha", "A thread about my home agents.")
+
+    def test_o_que_ele_ja_aprovou_nao_aparece_como_novidade(self):
+        dados = revisar.ler(self.pasta)
+        dados["posts"][0]["estado"] = "aprovado"
+        dados["posts"][0]["versoes"][-1]["mudou"] = "Mais curto"
+        revisar.gravar(self.pasta, dados)
+        self.abrir()
+        self.ve(".cabeca h1", "Você já aprovou 1 de")
 
     def test_arrastar_troca_de_post(self):
         self.abrir()

@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conta, conferir, fila, mao, publicar, sininho, site
+from scripts.posts_x import agenda, api, conferir, conta, entrada_site, fila, mao, publicar, sininho
 
 CREW = mao.CREW
 
@@ -99,8 +99,21 @@ def _parar(_):
 
 
 def _entrar_no_site(_):
-    site.entrar_a_mao()
-    print(f"perfil guardado em {site.PERFIL}; o caminho do site só liga com o arquivo {site.LIGADO}")
+    entrada_site.fechar_ao_ser_morto()
+    try:
+        print(entrada_site.entrar(fila.PASTA, lambda texto: print(texto, flush=True)))
+    except entrada_site.Recusa as erro:
+        sys.exit(str(erro))
+
+
+def _conferir_site(_):
+    try:
+        print(entrada_site.conferir(fila.PASTA))
+    except entrada_site.Parou as erro:
+        avisar(str(erro))
+        sys.exit(1)
+    except entrada_site.Recusa as erro:
+        sys.exit(str(erro))
 
 
 def _sininho(_):
@@ -139,6 +152,7 @@ def _argumentos():
     porta = ("--porta", {"type": int, "default": 4397})
     minutos = ("--minutos", {"type": int, "default": 60})
     comando("entrar-site", _entrar_no_site)
+    comando("conferir-site", _conferir_site)
     comando("entrar", _entrar, ("--volta", {"required": True, "help": "endereço https cadastrado no X"}), porta, minutos)
     return parser
 

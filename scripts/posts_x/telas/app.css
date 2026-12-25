@@ -63,3 +63,5 @@ a.leve, a.agora { color: var(--tinta); text-decoration: none; } a.agora { color:
 .horas { flex-wrap: wrap; } .horas label { flex: 1 0 112px; } .horas input { line-height: 42px; padding: 0 8px; }
 .leve small { display: block; font-size: 13px; font-weight: 500; color: var(--apoio); margin-top: 2px; }
 .mesa > .acoes { border-bottom: 2px solid var(--tinta); } .mesa > .acoes .leve + .leve:nth-child(odd) { border-left: 0; } .mesa > .acoes .leve:nth-child(n+3) { border-top: 2px solid var(--tinta); } .mesa > .acoes .leve { text-align: center; }
+details.recado { padding-block: 0; } .recado summary { min-height: 44px; line-height: 44px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; list-style: none; } .recado summary::-webkit-details-marker { display: none; }
+.recado[open] summary { white-space: normal; line-height: 1.35; padding-block: 12px 4px; }

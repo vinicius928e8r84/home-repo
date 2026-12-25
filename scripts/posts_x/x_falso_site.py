@@ -36,6 +36,8 @@ if (falha === 'texto') campo.addEventListener('input', () => campo.append(' .'),
 const faixa = frase => document.body.insertAdjacentHTML('afterbegin', '<div>' + frase + '</div>')
 if (falha === 'faixa') faixa('Confirme sua identidade para continuar')
 if (falha === 'faixa_tarde') campo.addEventListener('input', () => faixa('Verify your identity to continue'), {once: true})
+if (falha === 'escreve_sozinho') fetch('/enviar', {method: 'POST', body: JSON.stringify({texto: 'sozinho', anexos: [], respostaA: ''})})
+if (falha === 'vigia') for (const tipo of ['click', 'keydown', 'beforeinput', 'focusin']) addEventListener(tipo, () => { new Image().src = '/mexeu' }, true)
 document.querySelector('input[type=file]').addEventListener('change', () => {
   if (falha === 'imagem') { botao.disabled = true; return }
   anexar()
@@ -63,12 +65,22 @@ class _Atendente(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo.encode())
 
-    def do_GET(self):
-        caminho = urlsplit(self.path).path
+    def _fora_da_janela(self, caminho):
         if caminho == "/i/flow/login":
             return self._responder("text/html", '<input name="text">')
+        if caminho == "/mexeu":
+            self.server.mexidas.append(caminho)
+            return self._responder("text/plain", "")
+        if caminho == "/login":
+            fica = self.server.falhas.pop(0) == "fica" if self.server.falhas else False
+            volta = '<input name="text">' if fica else "<script>setTimeout(() => location.href = '/home', 300)</script>"
+            return self._responder("text/html", volta)
+        return self._responder("text/plain", "", 404)
+
+    def do_GET(self):
+        caminho = urlsplit(self.path).path
         if caminho not in ("/compose/post", "/home") and "/status/" not in caminho:
-            return self._responder("text/plain", "", 404)
+            return self._fora_da_janela(caminho)
         falha = self.server.falhas.pop(0) if self.server.falhas else ""
         if falha in ("login", "outro_endereco"):
             self.send_response(302)
@@ -107,7 +119,7 @@ class SiteFalso(ThreadingHTTPServer):
 
     def __init__(self, x):
         super().__init__(("127.0.0.1", 0), _Atendente)
-        self.x, self.falhas, self.enviados = x, [], []
+        self.x, self.falhas, self.enviados, self.mexidas = x, [], [], []
         self.base = f"http://127.0.0.1:{self.server_port}"
         threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
 
