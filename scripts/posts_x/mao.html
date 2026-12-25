@@ -14,6 +14,7 @@ h1{font-size:19px;line-height:1.2;flex:0 0 auto}
 #moldura{flex:1 1 0;min-height:90px;display:flex;justify-content:center}
 #moldura img{max-width:100%;max-height:100%;object-fit:contain;border:1px solid #ddd;border-radius:10px}
 #agora{background:#e8f2ff;border:2px solid #1d6fdc;border-radius:10px;padding:8px 10px;font-size:16px;font-weight:700;text-align:center;flex:0 0 auto}
+#antes{background:#ffdf3d;border:3px solid #111;border-radius:12px;padding:10px;font-size:22px;line-height:1.2;font-weight:800;text-align:center;flex:0 0 auto}
 #link{font:inherit;font-size:16px;width:100%;min-height:44px;border:2px solid #111;border-radius:12px;padding:0 10px;flex:0 0 auto}
 .como{font-size:13px;line-height:1.3;flex:0 0 auto}
 button,a.botao{font:inherit;font-weight:600;border-radius:12px;border:1px solid #111;background:#fff;color:#111;padding:4px 8px;min-height:44px;font-size:15px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer}
@@ -24,6 +25,7 @@ a.botao:not([href]){opacity:.35;cursor:default}
 .leve{border-color:#ccc;font-weight:500;font-size:14px}
 #estado{font-size:13px;text-align:center;flex:0 0 auto}
 #fim{flex:1 1 0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px}
+@media (pointer:coarse){#antes{font-size:17px}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -36,6 +38,7 @@ a.botao:not([href]){opacity:.35;cursor:default}
 <div id="como" class="como" hidden></div>
 <input id="link" type="url" autocomplete="off" placeholder="Cole aqui o link do post 1 (Ctrl V)" hidden>
 <div id="agora" hidden></div>
+<div id="antes" hidden></div>
 <a id="ir1" class="botao grande" target="_blank" rel="noopener" hidden></a>
 <a id="ir2" class="botao grande" target="_blank" rel="noopener" hidden></a>
 <button id="seguir" class="grande" hidden></button>
@@ -71,7 +74,7 @@ async function carregar() {
   const dois = post.resposta
   partes = [{texto: post.texto.trim(), imagem: post.sem_imagem ? null : await baixar('imagem.png')}]
   if (dois) partes.push({texto: dois.texto.trim(), imagem: dois.sem_imagem ? null : await baixar('imagem2.png')})
-  chave = 'passo:' + post.versao
+  chave = 'passo2:' + post.versao
   passo = lido()
   document.body.dataset.barraVersao = (post.revisao || 'post') + '@' + post.versao
   desenhar()
@@ -102,7 +105,7 @@ function endereco(n) {
 
 function mostrar(ids) {
   const sempre = ['titulo', 'estado']
-  for (const e of document.body.querySelectorAll('h1,#texto,#moldura,#fim,#como,#link,#agora,.botao,button')) {
+  for (const e of document.body.querySelectorAll('h1,#texto,#moldura,#fim,#como,#link,#agora,#antes,.botao,button')) {
     if (!e.closest('#barra-do-dono')) e.hidden = !sempre.includes(e.id) && !ids.includes(e.id)
   }
 }
@@ -131,11 +134,17 @@ function desenhar() {
   else ir.href = endereco(n)
   if (n === 2) ids.push('voltar')
   if (n === 2 && !abriu) pedirLink(ids)
+  if (!abriu && parte.imagem && !passo.semLink && !semCopia) avisarAntes(ids)
   if (!abriu) ids.push('ir' + n)
   else depoisDeAbrir(ids, n, parte)
   if (n === 2 && passo.semLink) semLink(ids, parte, abriu)
   if (semCopia && parte.imagem) ids.push('salvar')
   mostrar(ids)
+}
+
+function avisarAntes(ids) {
+  $('antes').textContent = toque ? 'No X, toque e segure no texto e escolha Colar para a imagem aparecer' : 'No X, aperte Ctrl+V para a imagem aparecer'
+  ids.push('antes')
 }
 
 function pedirLink(ids) {
