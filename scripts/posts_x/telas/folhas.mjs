@@ -42,13 +42,12 @@ const conferirNoX = p => botaoLeve('conferir', `<span>Conferir no X<small>${S.se
 const links = p => (p.saida?.links ?? []).map((l, i) => `<a class="leve" href="${limpo(l)}" target="_blank" rel="noopener">Ver no X${i ? `, parte ${i + 1}` : ''}</a>`);
 
 const botaoMao = p => `<button class="leve agora-mao" data-a="mao" data-id="${limpo(p.id)}" ${semRede()}><span>Postar à mão<small>abre o X</small></span></button>`;
+const espere = (p, texto) => `<button class="agora" disabled>${icone('agora')}<span>${texto}<small>espere até ${p.vaga.hora}</small></span></button>`;
 export function botaoAgora(p, texto = 'Postar agora') {
   if (parado()) return botaoMao(p);
   const trava = travaDoDia(p);
-  if (p.vaga && !p.vaga.agora && p.caminho === 'site') {
-    return `<button class="agora" disabled>${icone('agora')}<span>${texto}<small>espere até ${p.vaga.hora}</small></span></button>`;
-  }
   if (p.vaga && !p.vaga.agora) {
+    if (p.caminho === 'site') return espere(p, texto);
     return `<button class="agora" data-a="marcar" data-id="${limpo(p.id)}" data-dia="${p.vaga.dia}" data-hora="${p.vaga.hora}" ${trava}>${icone('marcar')}<span>Agendar ${p.vaga.hora}<small>${nomeDia(p.vaga.dia)}, agora está ocupado</small></span></button>`;
   }
   return `<button class="agora" data-a="agora" data-id="${limpo(p.id)}" ${trava || semRede()}>${icone('agora')}<span>${texto}<small>${S.semRede ? 'precisa de internet' : 'sai em 5 s'}</small></span></button>`;
@@ -90,10 +89,10 @@ const RECADOS = {
   decidir: p => (p.mudou ? `<details class="recado"><summary><b>Mudou:</b> ${limpo(oQueMudou(p))}</summary>${p.anterior ? `<button data-a="antes" data-id="${limpo(p.id)}">Ver como era</button>` : ''}</details>` : ''),
   marcado: p => (p.agenda.sai_sozinho || parado() ? '' : nota(`<b>Marcado, mas ainda não sai sozinho.</b> ${limpo(p.agenda.aviso || 'O envio está desligado ou a fila está travada.')}`, 'ruim')),
 };
+const roboNaoSaiu = p => (p.robo?.estado === 'nao_saiu' && situacao(p) === 'decidir' ? nota(limpo(p.robo.frase), 'ruim') : '');
 export function recado(p) {
   if (S.trocou?.id === p.id) return nota('<b>O texto mudou enquanto você lia.</b> Leia a parte marcada antes de tocar.', 'aviso-troca');
-  const doRobo = p.robo?.estado === 'nao_saiu' && situacao(p) === 'decidir' ? nota(limpo(p.robo.frase), 'ruim') : '';
-  return doRobo + (RECADOS[p.tirando ? 'tirando' : situacao(p)]?.(p) ?? '');
+  return roboNaoSaiu(p) + (RECADOS[p.tirando ? 'tirando' : situacao(p)]?.(p) ?? '');
 }
 
 const PRECO = {

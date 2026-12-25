@@ -3,7 +3,7 @@ import unittest
 from datetime import timedelta
 from unittest import mock
 
-from scripts.posts_x import fila, robo_pc, site, sonda_pc
+from scripts.posts_x import app, fila, revisar, robo_pc, site, sonda_pc
 from scripts.posts_x.test_caminhos_e_checks import DoApp
 
 LANCAR, RUN = robo_pc.lancar, subprocess.run
@@ -139,6 +139,15 @@ class RoboPeloApp(DoApp):
         with mock.patch.object(robo_pc, "NASCENDO", timedelta(0)):
             robo_pc.rodar(self.pasta, "a", intervalo=0)
         self.assertEqual((robo_pc.ver(self.pasta, "a")["fase"], self.chamadas()), ("nao_saiu", []))
+
+
+    def test_parado_site_deixa_o_robo_cinza_e_o_servidor_recusa(self):
+        (self.pasta / "PARADO-site").write_text("fechado até conferir", encoding="utf-8")
+        robo = next(c for c in app.dados(self.pasta)["caminhos"] if c["id"] == "site")
+        self.assertEqual((robo["pronto"], robo["motivo"]), (False, "parado: fechado até conferir"))
+        with self.assertRaisesRegex(revisar.Recusa, "parado: fechado"):
+            self.tocar()
+        self.assertEqual(self.chamadas(), [])
 
 
 class Respostas(unittest.TestCase):
