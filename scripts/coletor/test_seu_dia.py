@@ -151,6 +151,18 @@ class DinheiroNasMudancas(unittest.TestCase):
         )
 
 
+class DinheiroNoTitulo(unittest.TestCase):
+    def test_frase_limpa_nao_esconde_titulo_com_preco(self):
+        pr = {"repository": {"name": "exemplo"}, "number": 1, "url": "u"}
+        projetos = seu_dia.projetos(
+            [{**pr, "title": "feat: plano de R$ 9"}], {"exemplo#1": "Plano novo."}
+        )
+        self.assertEqual(
+            projetos[0]["mudancas"][0]["texto"],
+            "Mudança que fala de dinheiro, veja no GitHub.",
+        )
+
+
 class Rodape(unittest.TestCase):
     def test_conta_cada_fonte_e_o_que_falhou_sem_nome_de_conversa(self):
         estado = {

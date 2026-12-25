@@ -65,7 +65,7 @@ class Frases(Caso):
 class Noite(Caso):
     def rodar(self, agora, ideias=True, montar=None):
         dia = agora.astimezone(seu_dia.FORTALEZA).date()
-        if ideias:
+        if ideias and not (self.pasta / f"{dia}.json").exists():
             seu_dia.gravar(self.pasta, dia, {"ideias": [], "aprendi": []})
         feito = montar or mock.Mock(return_value={"resumo": {}, "rodape": []})
         with (
@@ -104,6 +104,33 @@ class Noite(Caso):
             codigo, _ = self.rodar(AGORA, montar=mock.Mock(side_effect=erro))
             self.assertEqual(codigo, 0)
             self.assertIn("a página", self.avisos[0])
+
+    def test_qualquer_excecao_avisa_sem_mostrar_conteudo(self):
+        segredo = RuntimeError("conteudo-privado")
+        codigo, _ = self.rodar(AGORA, montar=mock.Mock(side_effect=segredo))
+        self.assertEqual(codigo, 0)
+        self.assertIn("a página (RuntimeError)", self.avisos[0])
+        registro = (self.pasta / "noites.jsonl").read_text(encoding="utf-8")
+        self.assertNotIn("conteudo-privado", self.avisos[0] + registro)
+
+    def test_pagina_ilegivel_na_conferencia_tambem_avisa(self):
+        seu_dia.gravar(self.pasta, DIA, {"rodape": [{}]})
+        self.rodar(AGORA)
+        self.assertIn("a conferência da página (KeyError)", self.avisos[0])
+
+    def test_registro_quebrado_e_guardado_de_lado_e_avisa(self):
+        (self.pasta / "noites.jsonl").write_text("{quebrado", encoding="utf-8")
+        self.assertEqual(self.rodar(AGORA)[0], 0)
+        self.assertIn("o registro das noites", self.avisos[0])
+        self.assertTrue((self.pasta / "noites.quebrado").exists())
+        self.assertIn("2026-03-10", (self.pasta / "noites.jsonl").read_text("utf-8"))
+
+    def test_falha_ao_anotar_ainda_avisa(self):
+        with mock.patch.object(
+            seu_dia_noite.guarda, "trocar", side_effect=OSError("cheio")
+        ):
+            self.rodar(AGORA, ideias=False)
+        self.assertIn("não consegui anotar a noite (OSError)", self.avisos[-1])
 
     def test_aviso_que_nao_chega_vira_erro(self):
         self.avisar = lambda texto: False
