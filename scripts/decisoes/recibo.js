@@ -29,9 +29,13 @@
     return caixa;
   }
 
+  function comImagens(texto, quantas) {
+    return [texto, quantas && (quantas === 1 ? "1 imagem" : quantas + " imagens")].filter(Boolean).join(" + ");
+  }
+
   function linha(r, trocar) {
     const feita = criar("li");
-    feita.append(criar("span", r.titulo), criar("b", r.escolha || r.resposta.slice(0, 80)), r.pendente ? naoSaiu(r.pendente) : doServidor(r.passos, true));
+    feita.append(criar("span", r.titulo), criar("b", r.escolha || comImagens(r.resposta.slice(0, 80), r.imagens?.length || r.quantas)), r.pendente ? naoSaiu(r.pendente) : doServidor(r.passos, true));
     const botao = criar("button", "Trocar");
     botao.type = "button";
     botao.setAttribute("aria-label", "Trocar: " + r.titulo);
@@ -50,5 +54,5 @@
     return { classe: "sim", titulo: "Recebido: " + oQue, fim: "Está tudo salvo. Pode fechar." };
   }
 
-  globalThis.recibo = { curto, linha, fecho, passos: doServidor, naoSaiu };
+  globalThis.recibo = { curto, linha, fecho, passos: doServidor, naoSaiu, comImagens };
 })();

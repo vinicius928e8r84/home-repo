@@ -4,6 +4,7 @@
   const doc = globalThis.document;
   const CHAVE = "decisoes-fila";
   const NOVA_TENTATIVA_MS = 4000;
+  const IMAGEM_MS = 15000;
   let enviando = false;
   let relogio = 0;
   let ouvinte = () => {};
@@ -63,9 +64,19 @@
     gravarFila(fila().map((i) => (i.vez === item.vez ? { ...i, ...campos } : i)));
   }
 
+  async function comImagens(item) {
+    if (!item.quantas) return item.corpo;
+    const demora = new Promise((_, nao) => { setTimeout(() => nao(new TypeError("a imagem ainda está subindo")), IMAGEM_MS); });
+    try {
+      return { ...item.corpo, imagens: await Promise.race([globalThis.Anexo.enviar(item.chave), demora]) };
+    } catch (erro) {
+      throw erro.recusa ? Object.assign(new Error("tire a imagem com erro: " + erro.message), { respondeu: true, recusada: true }) : erro;
+    }
+  }
+
   async function mandar(item) {
     try {
-      const feito = await pedir(item.caminho, item.corpo);
+      const feito = await pedir(item.caminho, await comImagens(item));
       largar(item);
       return { ok: true, feito };
     } catch (erro) {

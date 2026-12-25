@@ -35,7 +35,7 @@ function pendentes() {
 }
 
 function respostas() {
-  const presas = pendentes().map((i) => ({ ...i.cartao, resposta: i.corpo.opcao || i.corpo.texto, escolha: i.corpo.opcao || "", pendente: i }));
+  const presas = pendentes().map((i) => ({ ...i.cartao, resposta: i.corpo.opcao || i.corpo.texto, imagens: [], quantas: i.quantas, escolha: i.corpo.opcao || "", pendente: i }));
   const ids = new Set(presas.map((r) => r.id));
   return [...presas, ...estado.respondidas.filter((r) => !ids.has(r.id))];
 }
@@ -57,13 +57,13 @@ function marcarTocada(texto) {
   tocada.append(criar("span", texto, "estado"));
 }
 
-async function responder(corpo) {
+async function responder(corpo, fotos) {
   if (estado.ocupado) return;
   const d = estado.atual;
   const vale = versaoAtual(d);
   ocupar(true);
   marcarTocada("Salvando");
-  const item = { tipo: "resposta", caminho: "/api/responder", cartao: { ...d, notas: [], trocar: vale.trocar }, corpo: { id: d.id, tela_ms: tempoDeTela(), ...vale, ...corpo } };
+  const item = { ...fotos, tipo: "resposta", caminho: "/api/responder", cartao: { ...d, notas: [], trocar: vale.trocar }, corpo: { id: d.id, tela_ms: tempoDeTela(), ...vale, ...corpo } };
   const volta = await envio.enviar(item);
   const seguiu = volta.ok || (volta.guardou && !volta.recusada);
   if (seguiu) {
@@ -82,7 +82,7 @@ async function depoisDeResponder(d, volta, seguiu) {
     await atualizar();
     return;
   }
-  if (volta.ok) rascunho(d.id, "");
+  if (volta.ok) for (const nome of [d.id, d.id + "-imagens"]) rascunho(nome, "");
   falhar("");
   alvo("folha").close();
   Object.assign(estado, { ultima: d.id, trocando: "" });
@@ -212,13 +212,32 @@ function abrirFolha(titulo, corpo, enviar) {
   alvo("folha").showModal();
 }
 
+function fotosDa(d, campo, onde) {
+  if (!globalThis.Anexo) return { quantas: () => 0, soltar: () => {} };
+  const marca = d.id + "-imagens";
+  const guardadas = rascunho(marca) || d.pendente?.quantas;
+  let peca = null;
+  const quantas = () => peca.ids().length + peca.pendentes();
+  peca = globalThis.Anexo.montar({ campo, onde, solta: alvo("folha"), chave: "resposta-" + d.id, mudou: () => { if (peca) rascunho(marca, quantas() ? "1" : ""); } });
+  if (!guardadas) peca.carregar(d.escolha ? [] : d.imagens || []);
+  return { quantas, soltar: peca.soltar };
+}
+
 function escrever(d) {
   const texto = criar("textarea");
   texto.placeholder = "Escreva ou dite";
   texto.setAttribute("aria-label", "Sua resposta");
   texto.value = rascunho(d.id) || (d.escolha ? "" : d.resposta || "");
   texto.addEventListener("input", () => rascunho(d.id, texto.value));
-  abrirFolha(d.titulo, texto, () => { if (texto.value.trim()) responder({ texto: texto.value }); });
+  const corpo = criar("div");
+  corpo.append(texto);
+  const fotos = fotosDa(d, texto, corpo);
+  const mandar = () => {
+    const quantas = fotos.quantas();
+    if (texto.value.trim() || quantas) responder({ texto: texto.value }, { quantas, chave: "resposta-" + d.id });
+  };
+  abrirFolha(d.titulo, corpo, mandar);
+  alvo("folha").addEventListener("close", fotos.soltar, { once: true });
   texto.focus();
 }
 
