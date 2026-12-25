@@ -151,9 +151,10 @@ function desenhar() {
   if (n === 2) ids.push('voltar')
   if (n === 2 && !abriu) pedirLink(ids)
   if (!abriu && parte.imagem && !passo.semLink && !semCopia) avisarAntes(ids)
-  if (!abriu) ids.push('ir' + n)
-  if (!abriu && n === 1 && daParaPartilhar(parte)) ids.push('partilhar')
-  else depoisDeAbrir(ids, n, parte)
+  if (!abriu) {
+    ids.push('ir' + n)
+    if (n === 1 && daParaPartilhar(parte)) ids.push('partilhar')
+  } else depoisDeAbrir(ids, n, parte)
   if (n === 2 && passo.semLink) semLink(ids, parte, abriu)
   if (semCopia && parte.imagem) ids.push('salvar')
   mostrar(ids)
@@ -265,8 +266,9 @@ $('de_novo').onclick = evento => abrir(evento, Number(evento.currentTarget.datas
 $('partilhar').onclick = () => {
   if (!travar()) return
   navigator.clipboard.writeText(partes[0].texto).catch(() => {})
-  navigator.share({files: [arquivo(partes[0])], text: partes[0].texto})
-    .then(() => mudar({abriu1: true, partilhou: true}), () => dizer('Não compartilhou. Toque de novo ou use o botão de cima'))
+  const envio = navigator.share({files: [arquivo(partes[0])], text: partes[0].texto})
+  mudar({abriu1: true, partilhou: true})
+  envio.catch(() => dizer('Não compartilhou. Confira o seu perfil no X e toque em Voltar para tentar de novo'))
 }
 $('seguir').onclick = () => mudar({n: passo.n + 1})
 $('voltar').onclick = () => {
