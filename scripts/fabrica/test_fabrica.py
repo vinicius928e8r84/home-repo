@@ -17,7 +17,14 @@ SHA = "a" * 40
 VELHO = "b" * 40
 LIMPO = "✓ comentarios\n\ntudo certo\n"
 REPROVADO = "✗ skills: x\n\n1 verificação(ões) falharam: skills\n"
-BARRADO = "✗ comentarios\n✗ depuracao\nruff falhou:\neslint falhou:\n\n3 verificação(ões) falharam: comentarios, depuracao, externos\n"
+DO_ESLINT = "    ensaio_plantado.js:1: eslint: 1 de no-unused-vars, a main tinha 0: x\n"
+BARRADO = f"""✗ comentarios: x (1)
+✗ depuracao: x (1)
+✗ externos: x (2)
+    ensaio_plantado.py:1: ruff: 1 de F401, a main tinha 0: x
+{DO_ESLINT}
+3 verificação(ões) falharam: comentarios, depuracao, externos
+"""
 
 
 class Ensaio(unittest.TestCase):
@@ -32,7 +39,7 @@ class Ensaio(unittest.TestCase):
         self.assertIn("seria barrada em skills", self.ensaiar(True, (1, REPROVADO)).problema)
 
     def test_freio_que_deixa_o_erro_passar_reprova(self):
-        self.assertIn("eslint falhou", self.ensaiar(True, (0, LIMPO), (1, BARRADO.replace("eslint falhou:", ""))).problema)
+        self.assertIn("eslint", self.ensaiar(True, (0, LIMPO), (1, BARRADO.replace(DO_ESLINT, ""))).problema)
         self.assertIn("comentarios", self.ensaiar(True, (0, LIMPO), (0, LIMPO)).problema)
 
     def test_freio_que_quebra_reprova_ate_em_repo_desligado(self):
