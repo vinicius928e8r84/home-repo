@@ -194,13 +194,24 @@ def _atualizar(pasta, agora, rodar):
     return _ler(pasta), aviso
 
 
+def _barra(pasta):
+    arquivo = pasta / "barra.txt"
+    url = arquivo.read_text(encoding="utf-8").strip() if arquivo.exists() else ""
+    return (
+        f'<script src="{escape(url)}" defer></script>'
+        if url.startswith("https://")
+        else ""
+    )
+
+
 def responder(pasta, agora, rodar=subprocess.run):
     dados, aviso = _atualizar(pasta, agora, rodar)
     html = (
         '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<title>Seu dia</title><link rel="stylesheet" href="/coletor/dia.css">'
-        '<script src="/coletor/dia.js" defer></script></head><body>'
+        '<script src="/coletor/dia.js" defer></script>'
+        f"{_barra(pasta)}</head><body>"
         f'<p><a href="/">Voltar</a></p>{aviso}{_corpo(dados, agora.astimezone(FORTALEZA).date())}</body></html>'
     )
     return 200, "text/html; charset=utf-8", html.encode()
