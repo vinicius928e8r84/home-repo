@@ -33,7 +33,25 @@ Conversas com agentes:
 - sessão de worker que abriu dado do WhatsApp fica fora inteira, por regra, sem lista;
 - da sessão do chief entra apenas texto digitado pelo dono, filtrado igual ao WhatsApp.
 
-## Ligar (só depois da revisão e de uma rodada real lida)
+## Trava de commit
+
+O gancho `.githooks/commit-msg` recusa, em branch que altera `scripts/aprender`, linha ou mensagem que repita trecho das conversas, nome de `terceiros.txt` ou termo da chave `das_conversas` de `sensiveis.json`. Onde a pasta privada existe, arquivo que falte (`sensiveis.json` com `das_conversas`, `terceiros.txt`, `bruto/whatsapp.jsonl`, `bruto/ia.jsonl`, `bruto/lavish.jsonl`) recusa o commit. Sem a pasta privada ou sem Python 3.11, o commit passa e o gancho avisa que não conferiu.
+
+Para desligar só esta trava neste clone (religue com `--unset`):
+
+```
+git config aprender.travaVazamento false
+```
+
+## Desligar
+
+Para interromper a rotina, execute:
+
+```
+rm -f ~/.config/systemd/user/coletor-diario.service.d/voz.conf && systemctl --user daemon-reload && systemctl --user stop voz-diaria.service
+```
+
+## Ligar
 
 ```
 git -C ~/home-repo worktree add --detach ~/worktrees/home-repo-voz-rotina <commit revisado>
@@ -41,5 +59,3 @@ cp scripts/aprender/voz-diaria.service ~/.config/systemd/user/
 install -D scripts/aprender/depois-da-coleta.conf ~/.config/systemd/user/coletor-diario.service.d/voz.conf
 systemctl --user daemon-reload
 ```
-
-Para desligar, apague o `voz.conf` e rode `systemctl --user daemon-reload`.
