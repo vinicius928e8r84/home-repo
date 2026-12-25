@@ -8,7 +8,7 @@
 body { background: var(--fundo); }
 main { max-width: 640px; margin: 0 auto; padding: 22px 14px 40px; }
 h1 { font-size: 27px; line-height: 1.15; letter-spacing: -.02em; margin: 0 4px 6px; text-wrap: balance; }
-h1 + p { margin: 0 4px 16px; color: var(--cinza); }
+#explica { margin: 0 4px 16px; font-size: 16px; }
 .opcao { display: flex; gap: 14px; background: #fff; border-radius: 18px; padding: 12px; margin-bottom: 10px; }
 .opcao > a { flex: none; width: 82px; height: 132px; border-radius: 10px; border: 1px solid var(--linha); overflow: hidden; }
 .opcao img { display: block; width: 100%; }
@@ -30,7 +30,11 @@ h1 + p { margin: 0 4px 16px; color: var(--cinza); }
 </style>
 <main id="voto" data-voto-itens='["Voto registrado"]'>
   <h1>Qual pede menos da sua atenção?</h1>
-  <p>Cinco decisões de exemplo. Nada é publicado.</p>
+  <div id="explica">
+    <p><b>O que é:</b> três jeitos de decidir, só teste.</p>
+    <p><b>O que você decide:</b> qual deles vai valer.</p>
+    <p><b>Pode deixar comigo:</b> faço o escolhido.</p>
+  </div>
   <section id="depois" role="status" hidden>
     <div><b data-voto-resumo></b><button data-voto="desfazer">Desfazer</button></div>
     <form><textarea placeholder="Quer dizer por quê?" aria-label="Recado"></textarea><button class="forte">Enviar</button></form>
@@ -77,4 +81,5 @@ Fila.ouvintes.push(desenhar);
 Fila.abrir();
 desenhar();
 </script>
+<script src="https://contabo-vps.tailcc6c46.ts.net:8457/barra.js" defer></script>
 </html>
