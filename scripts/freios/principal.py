@@ -6,6 +6,7 @@ from scripts.freios import (
     autoria, binario, catraca, comentarios, dados_pessoais, depuracao, externos, funcoes, links, orcamento, segredo,
     pasta_pessoal, rapidos, sintaxe, skills, tamanho, testes,
 )
+from scripts.freios.de_fora import configuracao_de_fora
 from scripts.freios.git import montar_contexto, raiz_do_repositorio
 
 POR_ARQUIVO = [tamanho, funcoes, comentarios, sintaxe, segredo, binario, dados_pessoais, depuracao, externos, pasta_pessoal]
@@ -36,6 +37,8 @@ def ler_argumentos(argv):
     analisador.add_argument("--completo", action="store_true", help="lista todos os achados, sem cortar")
     analisador.add_argument("--sem-testes", action="store_true", help="não roda python -m unittest discover")
     analisador.add_argument("--raiz", help="raiz do repositório (padrão: a do diretório atual)")
+    analisador.add_argument("--repo", metavar="DONO/NOME",
+                            help="confere outro repo com as travas daqui e as exceções dele em scripts/fabrica/lista.json")
     return analisador.parse_args(argv)
 
 
@@ -97,7 +100,8 @@ def main(argv=None):
         print(f"verificação desconhecida: {', '.join(desconhecidos)}", file=sys.stderr)
         return 2
     raiz = Path(args.raiz) if args.raiz else raiz_do_repositorio(Path.cwd())
-    ctx = montar_contexto(raiz, args.modo, args.base)
+    de_fora = configuracao_de_fora(args.repo, args.base, args.modo) if args.repo else None
+    ctx = montar_contexto(raiz, args.modo, args.base, de_fora)
     falhas = executar(ctx, verificacoes_do_modo(args), args.completo)
     for aviso in ctx.avisos:
         print(f"aviso: {aviso}")

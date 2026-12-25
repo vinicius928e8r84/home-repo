@@ -23,7 +23,7 @@ class AsActionsEstaoFixadasPorSha(unittest.TestCase):
             usadas = USES.findall(arquivo.read_text(encoding="utf-8"))
             for usada in usadas:
                 with self.subTest(arquivo=arquivo.name, action=usada):
-                    self.assertRegex(usada, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
+                    self.assertRegex(usada, r"^(?:[\w.-]+/[\w./-]+@[0-9a-f]{40}|\./\.github/workflows/fabrica\.yml)$")
 
     def test_todo_checkout_busca_o_historico_e_nao_deixa_o_token_no_git(self):
         for arquivo in sorted(WORKFLOWS.glob("*.yml")):

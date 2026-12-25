@@ -28,6 +28,8 @@ FECHA = f"Closes {ISSUE}"
 CATEGORIA = "Categoria: recurso"
 CAMINHOS_DE_TESTE = (
     "scripts/freios/freios.py",
+    "scripts/fabrica/etiqueta.py",
+    ".githooks/pre-commit",
     ".github/workflows/freios.yml",
     "scripts/crew.py",
     ".pi/extensions/fm-calm.ts",
