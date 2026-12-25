@@ -72,6 +72,7 @@ CURSOR = os.path.join(STATE, "events.cursor")
 HEARTBEAT = os.path.join(STATE, "watch.heartbeat")
 DECISIONS = os.path.join(STATE, "decisions.jsonl")
 NOTIFIED = os.path.join(STATE, "notify.cursor")
+MODELO_VETADO = re.compile(r"(?<!\d)(?<!\d[.-])5[.-]5(?!\d)")
 EXTENSION = os.path.join(ROOT, ".pi", "extensions", "crew-state.ts")
 UNSTARTED_MINUTES = 4
 SNAPSHOT_THREADS = 8  # ssh round trips overlap; sshd accepts 10 unauthenticated connections at once by default
@@ -341,6 +342,13 @@ def emit(kind, name, **extra):
 
 
 def route_for(task_type, model):
+    escolhido, nivel = rota_pedida(task_type, model)
+    if MODELO_VETADO.search(escolhido):
+        raise Fail("route", "%s é um modelo 5.5, e o dono proibiu abrir agente nele: use claude-bridge/claude-opus-5-6:medium (ou :low)" % escolhido)
+    return escolhido, nivel
+
+
+def rota_pedida(task_type, model):
     routing = load("model_routing.json")
     if model and module("crew_agy").eh_agy(model):
         return model, "agy"
