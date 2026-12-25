@@ -20,6 +20,36 @@ class Decidir(unittest.TestCase):
                 self.assertEqual(agente.decidir(evento, rotulo, "ready-for-agent", permissao), esperado)
 
 
+def bruto(*registros):
+    return "".join(f":{antes} {depois} {'a' * 40} {'b' * 40} M\0{caminho}\0" for caminho, antes, depois in registros)
+
+
+def comum(*caminhos):
+    return bruto(*((c, "100644", "100644") for c in caminhos))
+
+
+class Protegidos(unittest.TestCase):
+    def test_cada_prefixo_protegido_e_recusado_em_qualquer_caixa(self):
+        esperados = (".github/", "scripts/freios/", "scripts/fabrica/", "scripts/crew", ".githooks/", ".agents/skills/", ".git/",
+                     ".pi/", ".claude/", ".gitmodules", ".gitattributes", "model_routing.json", "repos.json")
+        for prefixo in esperados:
+            for caminho in (prefixo + "x", (prefixo + "x").upper()):
+                with self.subTest(caminho=caminho):
+                    self.assertEqual(agente.proibidos(comum(caminho)), [caminho])
+
+    def test_nomes_de_instrucao_em_qualquer_pasta(self):
+        for caminho in ("AGENTS.md", "a/b/Claude.md"):
+            self.assertEqual(agente.proibidos(comum(caminho)), [caminho])
+
+    def test_link_simbolico_e_submodulo_em_qualquer_lado_e_barra_com_pontos(self):
+        for antes, depois in (("120000", "100644"), ("100644", "120000"), ("160000", "100644"), ("100644", "160000")):
+            self.assertEqual(agente.proibidos(bruto(("ok.txt", antes, depois))), ["ok.txt"])
+        self.assertEqual(agente.proibidos(comum("a/../b.txt")), ["a/../b.txt"])
+
+    def test_parecido_com_protegido_mas_comum_passa(self):
+        self.assertEqual(agente.proibidos(comum("githubx/a.py", "docs/agents.txt", "src/.github.md")), [])
+
+
 class ComGitDeVerdade(unittest.TestCase):
     def setUp(self):
         pasta = TemporaryDirectory()
