@@ -277,8 +277,9 @@ def bloco_das_maquinas():
 def item_da_frente(v):
     quadro = crew.module("crew_quadro")
     tarefas = " · Tarefas: %s" % ", ".join(quadro.nome_da_tarefa(t) for t in v["tarefas"]) if v["tarefas"] else ""
-    return "<b>%s</b> %s %s<br><small>próximo passo: %s · espera: %s%s</small>" % (
-        esc(v["titulo"]), esc(quadro.cabecalho(v)), esc(v["estado"]), esc(v["proximo"]), esc(v["espera"]), esc(tarefas))
+    campos = "".join("<br>%s" % esc(linha) for linha in crew.module("crew_frente_campos").linhas(v))
+    return "<b>%s</b> %s %s<br><small>próximo passo: %s · espera: %s%s%s</small>" % (
+        esc(v["titulo"]), esc(quadro.cabecalho(v)), esc(v["estado"]), esc(v["proximo"]), esc(v["espera"]), esc(tarefas), campos)
 
 
 def bloco_das_frentes():

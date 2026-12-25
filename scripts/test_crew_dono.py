@@ -53,6 +53,7 @@ class DonoCase(CrewCase):
         os.environ.update(CREW_LAVISH_HOSTS="vps", FAKE_VPS_HOME=vps, CREW_SSH=json.dumps([sys.executable, "-I", os.path.join(self.tmp, "fake_ssh.py")]))
 
     def texto(self):
+        self.crew.module("crew_busca").lavish(agora=True)
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
             self.crew.cmd_mesa(types.SimpleNamespace(json=False))
