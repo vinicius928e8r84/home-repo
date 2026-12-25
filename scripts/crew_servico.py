@@ -174,6 +174,7 @@ def comando(a):
 
 
 def registrar(sub):
+    crew.module("crew_drill_servico").registrar(sub)
     s = sub.add_parser("vigia-servico", help="install or remove the systemd user service that keeps the Vigia up and, through it, reopens the Chief; nothing runs it by itself")
     s.add_argument("acao", choices=["instalar", "desinstalar"])
     s.add_argument("--dry-run", action="store_true", help="show the unit file and the commands, and change nothing")
