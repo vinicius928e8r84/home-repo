@@ -31,7 +31,7 @@ secao "Chromium "
 step "o que o container não tem"
 printf '%s\n' '#!/usr/bin/env bash' 'while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done' 'shift' 'exec "$@"' | sudo tee /usr/local/bin/systemd-run >/dev/null
 sudo chmod 755 /usr/local/bin/systemd-run
-printf 'unset CLAUDE_CODE_OAUTH_TOKEN\n' > "$HOME/.sem-segredo"
+printf 'unset CLAUDE_CODE_OAUTH_TOKEN\nexport CREW_PESADO_MAX=${CREW_PESADO_MAX:-4}\n' > "$HOME/.sem-segredo"
 sed -i "2i export BASH_ENV=\"$HOME/.sem-segredo\"" "$PI"
 sudo ln -sf "$HOME/.local/bin/claude" /usr/local/bin/claude
 git config --global user.name "vinicius928e8r84"
