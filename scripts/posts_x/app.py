@@ -185,7 +185,7 @@ class Pedido(mao.Pedido):
 
     def _voltou_do_x(self, consulta):
         codigo, corpo = self.server.conexao.voltar({nome: valores[0] for nome, valores in consulta.items()})
-        revisar.registrar(self.server.pasta, acao="conectar: o X voltou", post="", ok=codigo)
+        revisar.registrar(self.server.pasta, acao="conectar: o X voltou", post="", ok=codigo == 200, codigo=codigo)
         return self._html(codigo, corpo)
 
     def do_GET(self):
