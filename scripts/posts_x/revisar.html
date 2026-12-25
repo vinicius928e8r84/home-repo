@@ -148,6 +148,7 @@ function verPost(p) {
   if (p.estado !== 'postado') t.push(el('div', 'p', usar))
   if (p.pergunta) t.push(el('p', 'p', p.pergunta), comentarioLivre(p, v.n, 'pergunta', 'Opcional'))
   t.push(comentarioLivre(p, v.n, 'post', 'Comentário sobre este post'))
+  if (p.resposta_pronta) t.push(el('p', 'p fraco', 'Resposta pronta, se disserem que o teste é pequeno:'), el('p', 'p nota', p.resposta_pronta))
   p.comentarios.forEach((c, i) => t.push(el('div', 'p', el('div', 'nota', [el('small', '', (i + 1) + ' · versão ' + c.versao + ' · ' + (c.trecho || {imagem: 'imagem', pergunta: 'resposta à pergunta'}[c.alvo] || 'post inteiro')), el('div', '', c.comentario)]))))
   return t
 }
