@@ -13,20 +13,21 @@ POD = re.compile(r"(pod-\d+) (instalado|apagado)")
 
 
 def ler_pesado(pasta):
-    corridas, descartadas = [], 0
-    for arquivo in sorted(glob.glob(os.path.join(pasta, "pesado-*.jsonl"))):
-        maquina = os.path.basename(arquivo)[len("pesado-"):-len(".jsonl")]
-        with open(arquivo, encoding="utf-8") as f:
-            for linha in f:
-                dado = json.loads(linha)
-                if dado["espera_s"] >= REMENDO:
-                    descartadas += 1
-                    continue
-                fim = datetime.datetime.fromisoformat(dado["at"]).timestamp()
-                comeco = fim - dado["duracao_s"]
-                corridas.append(dict(maquina=maquina, agente=dado["worker"], pediu=comeco - dado["espera_s"], comeco=comeco, fim=fim,
-                                     dono=dado["prioridade"] == "dono"))
-    return corridas, descartadas
+    lidas = [(arquivo, json.loads(linha)) for arquivo in sorted(glob.glob(os.path.join(pasta, "pesado-*.jsonl"))) for linha in linhas_de(arquivo)]
+    boas = [corrida(arquivo, dado) for arquivo, dado in lidas if dado["espera_s"] < REMENDO]
+    return boas, len(lidas) - len(boas)
+
+
+def linhas_de(arquivo):
+    with open(arquivo, encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def corrida(arquivo, dado):
+    fim = datetime.datetime.fromisoformat(dado["at"]).timestamp()
+    comeco = fim - dado["duracao_s"]
+    return dict(maquina=os.path.basename(arquivo)[len("pesado-"):-len(".jsonl")], agente=dado["worker"], pediu=comeco - dado["espera_s"],
+                comeco=comeco, fim=fim, dono=dado["prioridade"] == "dono")
 
 
 def ler_eventos(arquivo, ano, fuso_horas):

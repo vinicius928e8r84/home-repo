@@ -1,6 +1,7 @@
 import bisect
 
 SONDA = 5
+MAXIMO = 4
 
 
 def vagas_reais(corridas):
@@ -15,7 +16,7 @@ def vagas_reais(corridas):
     return quantas
 
 
-def simular(corridas, extras, folego=1.0, maximo=4):
+def simular(corridas, extras, folego=1.0, desde=0):
     chegando = sorted((dict(c, dura=c["fim"] - c["comeco"]) for c in corridas), key=lambda c: c["pediu"])
     vagas, fila, normais, nas_extras, espera = vagas_reais(corridas), [], [], [], 0
     agora = chegando[0]["pediu"] if chegando else 0
@@ -24,8 +25,8 @@ def simular(corridas, extras, folego=1.0, maximo=4):
             fila.append(chegando.pop(0))
         fila.sort(key=lambda c: (not c["dono"], c["pediu"]))
         normais, nas_extras = ([fim for fim in lugar if fim > agora] for lugar in (normais, nas_extras))
-        livres = vagas(agora, maximo)
-        while fila and (len(normais) < livres or len(nas_extras) < extras):
+        livres = vagas(agora, MAXIMO)
+        while fila and (len(normais) < livres or (agora >= desde and len(nas_extras) < extras)):
             c = fila.pop(0)
             espera += agora - c["pediu"]
             if len(normais) < livres:
@@ -36,5 +37,5 @@ def simular(corridas, extras, folego=1.0, maximo=4):
     return espera
 
 
-def por_maquina(corridas, extras, folego=1.0):
-    return sum(simular([c for c in corridas if c["maquina"] == maquina], extras, folego) for maquina in {c["maquina"] for c in corridas})
+def por_maquina(corridas, extras, folego=1.0, desde=0):
+    return sum(simular([c for c in corridas if c["maquina"] == maquina], extras, folego, desde) for maquina in {c["maquina"] for c in corridas})

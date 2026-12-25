@@ -105,13 +105,17 @@ def registrar_rodada(ficha, espera, duracao, rc):
     crew.emit("pesado", ficha["worker"], prioridade=ficha["prioridade"], espera_s=espera, duracao_s=duracao, rc=rc)
 
 
-def rodar(comando, prioridade, maximo, minimo_gib, extras=False):
-    dono, medidor = prioridade == "dono", folga.Medidor() if extras else None
+def rodar(comando, prioridade, maximo, minimo_gib):
+    return rodar_na_vez(comando, prioridade, lambda ficha: minha_vez(ficha, maximo, minimo_gib))
+
+
+def rodar_na_vez(comando, prioridade, chegou):
+    dono = prioridade == "dono"
     ficha = dict(id=uuid.uuid4().hex, pid=os.getpid(), em=time.time(), estado="espera", prioridade=prioridade, comando=os.path.basename(comando[0]), worker=os.environ.get("CREW_AGENT_NAME") or "chief")
     os.makedirs(pasta(), exist_ok=True)
     gravar(ficha)
     try:
-        while not minha_vez(ficha, maximo, minimo_gib, medidor):
+        while not chegou(ficha):
             time.sleep(SONDA_SEGUNDOS)
         comeco = time.time()
         espera = round(comeco - ficha["em"])
@@ -138,7 +142,8 @@ def comando(a):
         raise Fail(PASSO, "dê o comando depois de `--`: crew.py pesado -- <comando>")
     maximo = a.max or int(os.environ.get("CREW_PESADO_MAX") or MAXIMO)
     minimo = float(os.environ.get("CREW_PESADO_MEM_GIB") or MEMORIA_GIB)
-    sys.exit(rodar(cmd, a.prioridade or "normal", maximo, minimo, extras=not a.max))
+    medidor = None if a.max else folga.Medidor()
+    sys.exit(rodar_na_vez(cmd, a.prioridade or "normal", lambda ficha: minha_vez(ficha, maximo, minimo, medidor)))
 
 
 def registrar(sub):

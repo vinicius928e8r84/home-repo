@@ -34,6 +34,11 @@ class FilaComFolga(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+    def pela_linha(self, comando, maximo=None):
+        with self.assertRaises(SystemExit) as saiu:
+            crew_pesado.comando(mock.Mock(comando=["--", *comando], max=maximo, prioridade=None))
+        return saiu.exception.code
+
     def ocupar(self, quantas, **campos):
         for n in range(quantas):
             crew_pesado.gravar(dict(id="r%d%s" % (n, sorted(campos)), pid=os.getpid(), em=n, estado="roda", prioridade="normal", **campos))
@@ -79,8 +84,8 @@ class FilaComFolga(unittest.TestCase):
         ver = [sys.executable, "-c", "import os,json; print(json.dumps([os.environ.get('CREW_PESADO_EXTRA'), sorted(os.sched_getaffinity(0))]))"]
         saida = os.path.join(self.pasta, "saida")
         ultimo = sorted(os.sched_getaffinity(0))[-1]
-        with mock.patch.object(folga, "nucleos_extras", lambda: [ultimo]), mock.patch.object(folga, "Medidor", lambda: Sempre(True)):
-            rc = crew_pesado.rodar(["sh", "-c", '"$@" > ' + saida, "x", *ver], "normal", 1, 5, extras=True)
+        with mock.patch.object(folga, "nucleos_extras", lambda: [ultimo]), mock.patch.object(folga, "Medidor", lambda: Sempre(True)), mock.patch.dict(os.environ, CREW_PESADO_MAX="1"):
+            rc = self.pela_linha(["sh", "-c", '"$@" > ' + saida, "x", *ver])
         self.assertEqual(rc, 0)
         with open(saida, encoding="utf-8") as f:
             self.assertEqual(json.load(f), ["1", [ultimo]])
@@ -88,10 +93,10 @@ class FilaComFolga(unittest.TestCase):
             self.assertTrue(json.loads(f.read())["extra"])
 
     def test_max_dado_na_linha_desliga_as_extras(self):
-        for maximo, extras in ((None, True), (1, False)):
-            with mock.patch.object(crew_pesado, "rodar", return_value=0) as rodar, self.assertRaises(SystemExit):
-                crew_pesado.comando(mock.Mock(comando=["--", "true"], max=maximo, prioridade=None))
-            self.assertEqual(rodar.call_args.kwargs["extras"], extras)
+        for maximo, tem_medidor in ((None, True), (1, False)):
+            with mock.patch.object(crew_pesado, "minha_vez", return_value=True) as vez:
+                self.assertEqual(self.pela_linha(["true"], maximo), 0)
+            self.assertEqual(vez.call_args.args[3] is not None, tem_medidor)
 
 
 class Medida(unittest.TestCase):
@@ -164,7 +169,7 @@ class ExtraDeVerdade(unittest.TestCase):
             for t in longas:
                 t.start()
             time.sleep(0.8)
-            crew_pesado.rodar(["true"], "normal", 4, 5, extras=True)
+            crew_pesado.rodar_na_vez(["true"], "normal", lambda ficha: crew_pesado.minha_vez(ficha, 4, 5, folga.Medidor()))
             self.assertTrue(all(t.is_alive() for t in longas))
             for t in longas:
                 t.join()

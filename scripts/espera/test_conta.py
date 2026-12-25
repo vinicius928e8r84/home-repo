@@ -17,8 +17,8 @@ linha solta de um erro
 """
 
 
-def corrida(pediu, comeco, fim, agente="x", maquina="pod-1"):
-    return dict(maquina=maquina, agente=agente, pediu=pediu, comeco=comeco, fim=fim, dono=False)
+def corrida(pediu, comeco, fim, agente="x"):
+    return dict(maquina="pod-1", agente=agente, pediu=pediu, comeco=comeco, fim=fim, dono=False)
 
 
 class Conta(unittest.TestCase):
@@ -80,6 +80,9 @@ class Simulador(unittest.TestCase):
 
     def test_com_extra_a_curta_nao_espera_as_longas(self):
         self.assertEqual(simulador.simular([*self.longas, corrida(100, 1000, 1010)], 2), 0)
+
+    def test_extra_so_vale_a_partir_da_hora_dada(self):
+        self.assertEqual(simulador.simular([*self.longas, corrida(100, 1000, 1010)], 2, 1.0, 600), 500)
 
     def test_extra_mais_lenta_segura_a_seguinte(self):
         fila = [*self.longas, corrida(100, 1000, 1010), corrida(100, 1000, 1010)]
