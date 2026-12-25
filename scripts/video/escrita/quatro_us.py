@@ -16,8 +16,10 @@ US = {
 CAMPOS = {"u", "atende", "prova", "porque", "troca", "falta"}
 PRAZO_S = 180
 NUMERO = re.compile(
-    r"\d+(?:[.,]\d+)*|\b(?:two|three|four|five|six|seven|eight|nine|ten|dozens?|hundreds?|thousands?|millions?|half|twice|double|triple"
-    r"|dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|dúzias?|cem|centenas?|mil|milhares|milhões|metade|dobro|triplo)\b",
+    r"\d+(?:[.,]\d+)*|\b(?:two|three|four|five|six|seven|eight|nine|ten"
+    r"|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|dozens?|hundreds?|thousands?|millions?|half|twice|double|triple"
+    r"|dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez"
+    r"|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|dúzias?|cem|centenas?|mil|milhares|milhões|metade|dobro|triplo)\b",
     re.IGNORECASE,
 )
 URGENCIA = re.compile(
