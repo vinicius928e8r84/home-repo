@@ -105,7 +105,7 @@ class XFalso(ThreadingHTTPServer):
         quando = (self.agora or datetime.now(UTC)).astimezone(UTC)
         post = {"id": numero, "text": texto, "created_at": f"{quando:%Y-%m-%dT%H:%M:%SZ}"}
         if "media" in corpo:
-            post["attachments"] = {"media_keys": list(corpo["media"]["media_ids"])}
+            post["attachments"] = {"media_keys": list(corpo["media"].get("media_ids", ["do-site"]))}
         if "reply" in corpo:
             post["referenced_tweets"] = [{"type": "replied_to", "id": corpo["reply"]["in_reply_to_tweet_id"]}]
         self.no_ar.append(post | ({"resposta": True} if "reply" in corpo else {}))

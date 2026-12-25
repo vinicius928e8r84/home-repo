@@ -114,11 +114,13 @@ class Tela(DoApp):
         return self.pagina.evaluate(
             """() => {
               const L = innerWidth, A = innerHeight;
+              const noDedo = b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button, a') === b; };
               const visiveis = [...document.querySelectorAll('.mesa button, .mesa a, .frase button')].filter(b => b.offsetParent && !b.closest('.papel'));
               return {
                 largura: document.documentElement.scrollWidth - L,
                 fora: visiveis.filter(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > L + 1 || r.bottom > A + 1; }).map(b => b.textContent),
                 baixos: visiveis.filter(b => b.getBoundingClientRect().height < 40).map(b => b.textContent),
+                tapados: visiveis.filter(b => !b.disabled && !noDedo(b)).map(b => b.textContent),
                 cortados: visiveis.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent),
               };
             }"""
@@ -126,7 +128,7 @@ class Tela(DoApp):
 
     def cabe(self, nome):
         self.foto(nome)
-        self.assertEqual(self.medir(), {"largura": 0, "fora": [], "baixos": [], "cortados": []}, nome)
+        self.assertEqual(self.medir(), {"largura": 0, "fora": [], "baixos": [], "cortados": [], "tapados": []}, nome)
 
 
 class NoCelular(Tela):
@@ -154,7 +156,9 @@ class NoCelular(Tela):
         self.tocar("parar")
         self.aviso("Parado")
         self.ve(".faixa", "Envio parado")
-        self.cabe("7-parado")
+        self.foto("7-parado")
+        self.pagina.evaluate("document.querySelector('#aviso').hidden = true")
+        self.cabe("7-parado-sem-aviso")
         self.assertTrue((self.pasta / "PARAR").exists())
 
     def test_sem_caminho_pergunta_e_so_marca_depois_da_escolha(self):
@@ -165,9 +169,11 @@ class NoCelular(Tela):
         self.pagina.check("#sempre")
         self.tocar("escolherCaminho", '[data-caminho="api"]')
         self.aviso("Marcado: sai")
+        self.pagina.click('[data-a="parar"]', trial=True)
+        self.foto("17-marcado-com-desfazer")
         self.assertEqual((self.estado_na_fila(), app.dados(self.pasta)["caminho_padrao"]), ("marcado", "api"))
         self.tocar("desfazer")
-        self.aviso("Fora da agenda")
+        self.aviso("Desfeito")
         self.assertIsNone(self.estado_na_fila())
 
     def test_postar_agora_conta_deixa_desistir_sai_uma_vez_e_confere(self):
@@ -363,7 +369,9 @@ class NoPC(Tela):
         antes = re.search(r"\d\d:\d\d", self.pagina.text_content('.junto [data-a="marcar"]')).group()
         self.tocar("marcar")
         self.aviso(antes)
+        self.pagina.click('[data-a="parar"]', trial=True)
+        self.foto("17-marcado-com-desfazer")
         self.assertEqual(self.estado_na_fila(), "marcado")
         self.tocar("desfazer")
-        self.aviso("Fora da agenda")
+        self.aviso("Desfeito")
         self.assertIsNone(self.estado_na_fila())

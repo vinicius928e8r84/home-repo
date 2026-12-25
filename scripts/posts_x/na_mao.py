@@ -1,4 +1,4 @@
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from scripts.coletor import guarda
 from scripts.posts_x import checks, fila, marcar, revisar, saiu, texto
@@ -50,7 +50,7 @@ def abrir(pasta, pedido):
 
 
 def endereco(frase):
-    return f"{COMPOR}?{urlencode({'text': frase})}"
+    return f"{COMPOR}?{urlencode({'text': frase}, quote_via=quote)}"
 
 
 def anotar(pasta, partes, peca):

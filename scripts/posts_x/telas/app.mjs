@@ -15,13 +15,19 @@ const DE_NOVO = 20e3;
 const baixadas = new Set();
 let conta, relogioAviso, desfazer, depois, esperando;
 
+function encaixarAviso() {
+  const lugar = $('.cabeca, .acabou')?.getBoundingClientRect();
+  if (!lugar) return;
+  const medidas = { topo: lugar.top, esquerda: lugar.left + 12, largura: Math.min(460, lugar.width - 24) };
+  Object.entries(medidas).forEach(([nome, valor]) => document.body.style.setProperty(`--${nome}`, `${valor}px`));
+}
 function avisar(texto, desfaz) {
   clearTimeout(relogioAviso);
   desfazer = desfaz;
   const a = $('#aviso');
   a.innerHTML = `<span>${limpo(texto)}</span>${desfaz ? '<button data-a="desfazer">Desfazer</button>' : ''}`;
   a.hidden = false;
-  if ($('.frase')) document.body.style.setProperty('--frase', `${$('.frase').getBoundingClientRect().top}px`);
+  encaixarAviso();
   (folhaAberta() ? $('#folha') : document.body).append(a);
   relogioAviso = setTimeout(() => { a.hidden = true; }, desfaz ? 7e3 : 9e3);
 }
@@ -142,7 +148,7 @@ const ACOES = {
     const p = post(id);
     if (!pronto(p, 'marcar', { dia, hora, ciente })) return;
     const antes = situacao(p) === 'marcado' && p.agenda;
-    const voltar = antes ? () => fazer('agendar', { ...base(p), dia: antes.dia, hora: antes.hora, caminho: p.caminho, ciente: true }) : () => fazer('tirar', { id });
+    const voltar = antes ? () => fazer('agendar', { ...base(p), dia: antes.dia, hora: antes.hora, caminho: p.caminho, ciente: true }) : () => fazer('tirar', { id }, () => avisar('Desfeito. Fora da agenda, não sai'));
     fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: Boolean(ciente) }, r => {
       const frase = parado() ? 'dia guardado, não sai enquanto estiver parado' : `sai ${nomeDia(dia)}, ${hora}`;
       avisar(`${como(r) || 'Marcado: '}${frase}`, voltarAtras(r, id, voltar));
