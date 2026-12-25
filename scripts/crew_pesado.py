@@ -13,8 +13,10 @@ PASSO = "pesado"
 MAXIMO = 2
 MEMORIA_GIB = 5
 SONDA_SEGUNDOS = 5
+LONGA_SEGUNDOS = 600
 AJUDA = ("run a heavy command (render, montar, conferir, Whisper) when the machine has room: waits by itself for MemAvailable and a free slot, "
-         "runs it under systemd-run with a memory cap, and logs wait and duration; `--prioridade dono` goes first (a queue ticket is a file in state/crew/_pesado)")
+         "runs it under systemd-run with a memory cap, and logs wait and duration; `--prioridade dono` goes first (a queue ticket is a file in state/crew/_pesado). "
+         "One run past 10 min stops counting as a slot while the load allows")
 
 
 def pasta():
@@ -68,15 +70,25 @@ def gravar(ficha):
     os.replace(caminho + ".novo", caminho)
 
 
+def carga_permite():
+    return os.getloadavg()[1] <= crew.module("crew_fila").CARGA_MAXIMA
+
+
+def vagas(rodando, maximo):
+    agora = time.time()
+    longa = any(agora - x.get("comeco", agora) > LONGA_SEGUNDOS for x in rodando)
+    return maximo + 1 if longa and maximo >= MAXIMO and carga_permite() else maximo
+
+
 def minha_vez(ficha, maximo, minimo_gib):
     with crew.module("crew_fila").trancar(os.path.join(pasta(), "vez.json"), PASSO, "a vez das rodadas pesadas"):
         todas = fichas()
         rodando = [x for x in todas if x["estado"] == "roda"]
         esperando = sorted((x for x in todas if x["estado"] == "espera"), key=ordem)
         na_frente = bool(esperando) and esperando[0]["id"] != ficha["id"]
-        if na_frente or len(rodando) >= maximo or memoria_livre_gib() < minimo_gib:
+        if na_frente or len(rodando) >= vagas(rodando, maximo) or memoria_livre_gib() < minimo_gib:
             return False
-        ficha["estado"] = "roda"
+        ficha.update(estado="roda", comeco=time.time())
         gravar(ficha)
         return True
 
@@ -130,6 +142,6 @@ def comando(a):
 def registrar(sub):
     s = sub.add_parser(PASSO, help=AJUDA)
     s.add_argument("--prioridade", choices=("dono",), help="something the owner is waiting for: goes first in line, with more CPU")
-    s.add_argument("--max", type=int, help="heavy runs at the same time (default 2, or CREW_PESADO_MAX)")
+    s.add_argument("--max", type=int, help="heavy runs at the same time (default 2, or CREW_PESADO_MAX); below 2 it is exact, with no extra slot for a long run")
     s.add_argument("comando", nargs=argparse.REMAINDER, help="after `--`: the command")
     s.set_defaults(fn=comando)
