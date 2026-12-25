@@ -53,6 +53,7 @@ def _um_lote(pilha, unidades, perguntar, limpar):
     guardadas = regras.ler(pilha.arquivo)
     ideias = None if pilha.ideias is None else banco.ja_propostas(pilha.ideias)[-IDEIAS_MOSTRADAS:]
     lidas, sugeridas = _resposta(regras.pedido(pilha.lote, unidades, guardadas, ideias), perguntar)
+    guardadas = regras.ler(pilha.arquivo)
     novas, aceitas = regras.juntar(guardadas, lidas, regras.Lote(pilha.lote, unidades), limpar)
     feitos = _feitos(pilha.voz)
     numeros = [unidade["id"] for unidade in unidades]

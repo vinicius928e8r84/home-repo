@@ -5,7 +5,7 @@ Fail = None
 crew = None
 
 MARCA = "[rotina] "
-TIPOS = {"merged", "main_verde", "handoff", "pr_ready_review"}
+TIPOS = {"merged", "main_verde", "handoff", "pr_ready_review", "rascunhos_prontos"}
 RECADOS = re.compile(r"\[time\] recados\b[^\n]*: acabou, deu certo\. Log: (\S+)")
 
 

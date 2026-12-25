@@ -1,0 +1,212 @@
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime
+from functools import partial
+from pathlib import Path
+
+from scripts.aprender import atualizada, banco, barrar, fontes, modelo, perfil, regras
+from scripts.coletor import guarda, ideias
+
+CASA = Path.home()
+DIAS = "seu-dia"
+QUANTAS = 3
+PEDIDAS = 5
+MAIOR_POST = 280
+ABERTOS = ("nova", "proposta")
+NO_APP = "conversa privada"
+JA_NA_FILA = "já está na fila"
+PEDIDO = """Escreva um post para o X para cada ideia do material, na voz descrita em "perfil" e em "regras".
+Cada post em inglês, com no máximo 280 caracteres, e a tradução fiel em português.
+Fatos só os que vierem em "ideia" ou "frase_dele"; nenhum dado, ferramenta ou experiência a mais.
+Sem nome de pessoa, dado privado, link ou hashtag.
+Responda só com este JSON: {"posts": [{"n": 1, "en": "...", "pt": "..."}]}
+Material:
+"""
+
+
+def _ler(arquivo):
+    return json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
+
+
+def _arquivos(pasta):
+    return sorted((pasta / DIAS).glob("????-??-??.json"))
+
+
+def _decididos(pasta):
+    estados = {}
+    for arquivo in _arquivos(pasta):
+        dados = _ler(arquivo)
+        estados |= {item["id"]: item["estado"] for item in [*dados.get("ideias", []), *dados.get("aprendi", [])]}
+    return {numero for numero, estado in estados.items() if estado not in ABERTOS}
+
+
+def _candidatas(pasta, serve):
+    da_voz = [
+        {"id": i["id"], "formato": i["formato"], "base": i["ideia"], "de": i["provas"][-1]["trecho"], "data": i["provas"][-1]["data"]}
+        for i in banco.ler(pasta)
+    ]
+    do_coletor = [
+        {"id": i["id"], "formato": i["formato_sugerido"], "base": f"{i['assunto']}. {i['resumo']}", "de": "", "data": i["criada_em"][:10]}
+        | {"publica": i["privacidade"] == "publico"}
+        for i in ideias.ler(pasta)
+        if i["estado"] == "nova"
+    ]
+    fora = _decididos(pasta)
+    todas = sorted([*da_voz, *do_coletor], key=lambda c: (bool(c["de"]), c["data"], c.get("publica", False)), reverse=True)
+    return [c for c in todas if c["id"] not in fora and serve(c["base"]) and (not c["de"] or serve(c["de"]))]
+
+
+def _voz(pasta, caminho):
+    aceitas = [r["texto"] for r in regras.ler(pasta / "voz/regras.jsonl") if r["classe"] == "voz" and r.get("perfil") == "aceita"]
+    return {"perfil": caminho.read_text(encoding="utf-8") if caminho.exists() else "", "regras": aceitas}
+
+
+def _redigir(escolhidas, voz, perguntar):
+    material = voz | {"ideias": [{"n": n, "ideia": c["base"], "frase_dele": c["de"]} for n, c in enumerate(escolhidas, 1)]}
+    resposta = perguntar(PEDIDO + json.dumps(material, ensure_ascii=False))
+    lida = json.loads(resposta[resposta.find("{") : resposta.rfind("}") + 1])
+    posts = lida.get("posts") if isinstance(lida, dict) else None
+    if not isinstance(posts, list):
+        raise ValueError("o modelo não respondeu no formato pedido")
+    return {p.get("n"): p for p in posts if isinstance(p, dict)}
+
+
+def _posts(escolhidas, escritos, serve):
+    prontos = []
+    for n, candidata in enumerate(escolhidas, 1):
+        textos = {lingua: str(escritos.get(n, {}).get(lingua, "")).strip() for lingua in ("en", "pt")}
+        if len(textos["en"]) <= MAIOR_POST and all(t and serve(t) and not regras.LINK.search(t) for t in textos.values()):
+            item = {campo: candidata[campo] for campo in ("id", "formato", "de", "data")}
+            prontos.append(item | textos | {"estado": "nova"})
+    return prontos[:QUANTAS]
+
+
+def _aprendizados(pasta, serve):
+    fora = _decididos(pasta)
+    livres = [
+        r for r in regras.ler(pasta / "voz/regras.jsonl")
+        if r["id"] not in fora and not r.get("perfil") and r["classe"] in ("voz", "pensa") and regras.estado(r) != "conflito"
+    ]
+    livres.sort(key=lambda r: (max(p["data"] for p in r["provas"]), len(r["grupos"]), r["vezes"]), reverse=True)
+    itens = []
+    for regra in livres:
+        prova = max(regra["provas"], key=lambda p: p["data"])
+        if serve(regra["texto"]) and serve(prova["trecho"]):
+            tipo = "voz" if regra["classe"] == "voz" else "trabalho"
+            itens.append({"id": regra["id"], "tipo": tipo, "regra": regra["texto"], "frase": prova["trecho"], "data": prova["data"], "estado": "proposta"})
+    um_de_cada = [next((i for i in itens if i["tipo"] == tipo), None) for tipo in ("voz", "trabalho")]
+    primeiros = [i for i in um_de_cada if i]
+    return [*primeiros, *(i for i in itens if i not in primeiros)][:QUANTAS]
+
+
+def _guardar_no_dia(pasta, dia, chave, itens):
+    with guarda.tranca(pasta / DIAS):
+        arquivo = pasta / DIAS / f"{dia}.json"
+        dados = _ler(arquivo)
+        dados = {"dia": dia} | dados | {chave: dados.get(chave) or itens}
+        guarda.trocar(arquivo, json.dumps(dados, ensure_ascii=False, indent=1))
+    return dados[chave]
+
+
+def montar(pasta, caminho_do_perfil, dia, perguntar):
+    barrar.carregar(pasta)
+    serve = partial(banco.serve, limpar=fontes.limpador(pasta))
+    aprendi = _guardar_no_dia(pasta, dia, "aprendi", _aprendizados(pasta, serve))
+    posts = _ler(pasta / DIAS / f"{dia}.json").get("ideias")
+    if not posts and (escolhidas := _candidatas(pasta, serve)[:PEDIDAS]):
+        escritos = _redigir(escolhidas, _voz(pasta, caminho_do_perfil), perguntar)
+        posts = _guardar_no_dia(pasta, dia, "ideias", _posts(escolhidas, escritos, serve))
+    return f"{dia}: {len(posts or [])} posts prontos e {len(aprendi)} propostas de regra"
+
+
+def _no_banco(pasta, numero, estado):
+    if any(i["id"] == numero for i in ideias.ler(pasta)):
+        ideias.mudar_estado(pasta, numero, estado)
+
+
+def _guardar(opcoes, item):
+    with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as pedido:
+        json.dump([{"partes": [item["en"]], "origem": NO_APP}], pedido, ensure_ascii=False)
+        pedido.flush()
+        comando = [sys.executable, "-m", "scripts.posts_x", "incluir", pedido.name]
+        feito = subprocess.run(comando, cwd=opcoes.app, capture_output=True, text=True, timeout=120, check=False)
+    if feito.returncode and JA_NA_FILA not in feito.stderr:
+        raise ValueError("o app não aceitou o rascunho")
+    _no_banco(opcoes.pasta, item["id"], "rascunho")
+    return "guardada", "Guardado no app como rascunho. Nada foi publicado nem agendado."
+
+
+def _descartar(opcoes, item):
+    _no_banco(opcoes.pasta, item["id"], "descartada")
+    return "descartada", "Descartado."
+
+
+def _responder(opcoes, item, aceitar):
+    arquivo = opcoes.pasta / "voz/regras.jsonl"
+    todas = regras.ler(arquivo)
+    if aceitar and item["tipo"] == "voz":
+        perfil.acrescentar(opcoes.perfil, item["regra"])
+    marca = "aceita" if aceitar else "recusada"
+    for regra in todas:
+        if regra["id"] == item["id"]:
+            regra["perfil"] = marca
+    regras.gravar(arquivo, todas)
+    return ("sim", "Regra aceita.") if aceitar else ("nao", "Regra recusada.")
+
+
+ACOES = {
+    "guardar": ("ideias", _guardar),
+    "descartar": ("ideias", _descartar),
+    "sim": ("aprendi", partial(_responder, aceitar=True)),
+    "nao": ("aprendi", partial(_responder, aceitar=False)),
+}
+
+
+def agir(opcoes, acao, numero):
+    chave, fazer = ACOES[acao]
+    with guarda.tranca(opcoes.pasta / DIAS):
+        for arquivo in reversed(_arquivos(opcoes.pasta)):
+            dados = _ler(arquivo)
+            if item := next((i for i in dados.get(chave, []) if i["id"] == numero), None):
+                break
+        else:
+            raise ValueError("Não achei esse item.")
+        if item["estado"] not in ABERTOS:
+            return "Esse item já foi respondido."
+        item["estado"], frase = fazer(opcoes, item)
+        guarda.trocar(arquivo, json.dumps(dados, ensure_ascii=False, indent=1))
+    return frase
+
+
+def argumentos(lista):
+    analisador = argparse.ArgumentParser(prog="python -m scripts.aprender.seu_dia")
+    analisador.add_argument("acao", choices=["montar", *ACOES])
+    analisador.add_argument("id", nargs="?", default="")
+    analisador.add_argument("--pasta", type=Path, default=CASA / "video-dados/persona")
+    analisador.add_argument("--perfil", type=Path, default=CASA / "pessoal/voz/perfil.md")
+    analisador.add_argument("--app", type=Path, default=CASA / "worktrees/home-repo-x-clique")
+    return analisador.parse_args(lista)
+
+
+def main(lista=None, perguntar_modelo=modelo.perguntar):
+    opcoes = argumentos(lista)
+    try:
+        if opcoes.acao == "montar":
+            dia = str(atualizada.dia_do_dono(opcoes.pasta, datetime.now(UTC)))
+            print(montar(opcoes.pasta, opcoes.perfil, dia, partial(perguntar_modelo, opcoes.pasta / DIAS, dia)))
+        else:
+            print(agir(opcoes, opcoes.acao, opcoes.id))
+    except (ValueError, OSError, subprocess.SubprocessError) as erro:
+        print(str(erro) if isinstance(erro, ValueError | modelo.Falha) else f"Não deu certo ({type(erro).__name__}).")
+        return 1
+    except barrar.SemListas as erro:
+        print(str(erro))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

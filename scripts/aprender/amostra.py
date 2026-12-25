@@ -16,6 +16,7 @@ LISTAS = {
     "encaminhada": [r"\[repassado\]"],
     "nao_e_nome": [r"^turquesa$"],
     "diagnostico": [r"girafite"],
+    "reservado": [r"\bberinjela\b"],
 }
 
 

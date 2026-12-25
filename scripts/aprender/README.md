@@ -20,7 +20,7 @@ Teto de 250 mil tokens por dia: ao chegar nele a rodada para, avisa o chief ; so
 
 O serviço passa `--com-whatsapp` (o dono decidiu em 25/12): só as mensagens dele, depois dos filtros. Mensagem sensível sai com as próximas (janela de 10 minutos por conversa); nomes de `terceiros.txt` viram `[pessoa]`; na dúvida, fica fora. `--com-intimo` o serviço não passa: precisa de um sim próprio do dono.
 
-As listas do filtro não ficam no repositório: vão em `sensiveis.json` na pasta privada, com as chaves `temas`, `sempre`, `conversa` (só WhatsApp e chief), `terceiro`, `encaminhada`, `diagnostico` e `nao_e_nome` (partes de nome da lista de terceiros que são palavras comuns), cada uma com expressões regulares.
+As listas do filtro não ficam no repositório: vão em `sensiveis.json` na pasta privada, com as chaves `temas`, `sempre`, `conversa` (só WhatsApp e chief), `terceiro`, `encaminhada`, `diagnostico`, `reservado` (dinheiro e dado de outra pessoa; puxa as vizinhas, como o íntimo) e `nao_e_nome` (partes de nome da lista de terceiros que são palavras comuns), cada uma com expressões regulares.
 
 Sem `terceiros.txt` ou `sensiveis.json` na pasta privada (ou com alguma dessas listas vazia) a rodada para antes de chamar o modelo. `--pasta` e `--perfil` dentro do repositório são recusados.
 
@@ -59,3 +59,9 @@ cp scripts/aprender/voz-diaria.service ~/.config/systemd/user/
 install -D scripts/aprender/depois-da-coleta.conf ~/.config/systemd/user/coletor-diario.service.d/voz.conf
 systemctl --user daemon-reload
 ```
+
+## Página "Seu dia"
+
+`python3 -m scripts.aprender.seu_dia montar` escreve em `persona/seu-dia/AAAA-MM-DD.json` até 3 posts em inglês com tradução (`ideias`) e até 3 propostas de regra (`aprendi`), sem tocar nas outras chaves do arquivo. O modelo tem teto de tokens próprio, separado da leitura diária.
+
+A página responde com `guardar <id>` (entra como rascunho na fila de `scripts.posts_x`, sem aprovar nem agendar), `descartar <id>`, `sim <id>` e `nao <id>`. Só o `sim` numa regra de voz muda o `perfil.md`.

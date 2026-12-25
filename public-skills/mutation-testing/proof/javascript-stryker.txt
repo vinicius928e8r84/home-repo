@@ -1,0 +1,107 @@
+Changed lines (step 1):
+src/cart.js:13-26
+
+$ npx stryker run --testRunner vitest --mutate "src/cart.js:13-26" --reporters clear-text
+
+All tests
+  cart.test.js
+    ✘ subtotal multiplies price by quantity [line 4] (covered 0)
+  shipping.test.js
+    ✓ large carts ship free [line 6] (killed 3)
+    ✓ small carts pay the full rate [line 10] (killed 3)
+    ✓ cheapest finds the lowest price [line 14] (killed 5)
+
+[Survived] EqualityOperator
+src/cart.js:16:7
+-     if (total >= 50) return 0;
++     if (total > 50) return 0;
+Tests ran:
+    large carts ship free
+    small carts pay the full rate
+
+
+[Survived] ConditionalExpression
+src/cart.js:17:10
+-     return total > 20 ? 5 : 8;
++     return false ? 5 : 8;
+Tests ran:
+    small carts pay the full rate
+
+
+[Survived] EqualityOperator
+src/cart.js:17:10
+-     return total > 20 ? 5 : 8;
++     return total >= 20 ? 5 : 8;
+Tests ran:
+    small carts pay the full rate
+
+
+[Survived] EqualityOperator
+src/cart.js:23:9
+-       if (price < best) best = price;
++       if (price <= best) best = price;
+Tests ran:
+    cheapest finds the lowest price
+
+
+Ran 1.13 tests per mutant on average.
+----------|------------------|----------|-----------|------------|----------|----------|
+          | % Mutation score |          |           |            |          |          |
+File      |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+All files |  73.33 |   73.33 |       11 |         0 |          4 |        0 |        0 |
+ cart.js  |  73.33 |   73.33 |       11 |         0 |          4 |        0 |        0 |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+
+--- tests added ---
+test("an order of exactly 50 ships free", () => {
+  expect(shipping(cart(50))).toBe(0);
+});
+
+test("orders above 20 pay the reduced rate, exactly 20 does not", () => {
+  expect(shipping(cart(21))).toBe(5);
+  expect(shipping(cart(20))).toBe(8);
+});
+
+$ npx stryker run --testRunner vitest --mutate "src/cart.js:13-26" --reporters clear-text
+
+All tests
+  cart.test.js
+    ✘ subtotal multiplies price by quantity [line 4] (covered 0)
+  shipping.test.js
+    ✓ large carts ship free [line 6] (killed 3)
+    ✓ small carts pay the full rate [line 10] (killed 3)
+    ✓ cheapest finds the lowest price [line 14] (killed 5)
+    ✓ an order of exactly 50 ships free [line 18] (killed 1)
+    ✓ orders above 20 pay the reduced rate, exactly 20 does not [line 22] (killed 2)
+
+[Survived] EqualityOperator
+src/cart.js:23:9
+-       if (price < best) best = price;
++       if (price <= best) best = price;
+Tests ran:
+    cheapest finds the lowest price
+
+
+Ran 1.33 tests per mutant on average.
+----------|------------------|----------|-----------|------------|----------|----------|
+          | % Mutation score |          |           |            |          |          |
+File      |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+All files |  93.33 |   93.33 |       14 |         0 |          1 |        0 |        0 |
+ cart.js  |  93.33 |   93.33 |       14 |         0 |          1 |        0 |        0 |
+----------|--------|---------|----------|-----------|------------|----------|----------|
+
+$ npm test
+
+> cart@1.0.0 test
+> vitest run
+
+
+
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  04:04:05
+   Duration  222ms (transform 57%, import 28%, worker 8%, tests 7%)
+

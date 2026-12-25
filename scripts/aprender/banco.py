@@ -37,7 +37,7 @@ def ja_propostas(pasta):
     return list(({i["id"]: i for i in antigas} | nossas).values())
 
 
-def _serve(texto, limpar):
+def serve(texto, limpar):
     if "[pessoa]" in texto or limpar(texto) != texto or segredo.sem_segredo(texto) != texto:
         return False
     return not barrar.motivo(texto, de_conversa=True) and not barrar.de_terceiro(texto)
@@ -51,7 +51,7 @@ def _lugar(item, por_id, limpar):
     if antiga := por_id.get(item.get("id")):
         return antiga
     texto, formato = " ".join(str(item.get("ideia", "")).split()), _formato(item.get("formato"))
-    if not formato or not regras.MENOR_TRECHO <= len(texto) <= TETO_DA_IDEIA or regras.LINK.search(texto) or not _serve(texto, limpar):
+    if not formato or not regras.MENOR_TRECHO <= len(texto) <= TETO_DA_IDEIA or regras.LINK.search(texto) or not serve(texto, limpar):
         return None
     numero = "voz-" + hashlib.sha256(filtro.dobrar(texto).encode()).hexdigest()[:8]
     return por_id.get(numero) or {"id": numero, "ideia": texto, "formato": formato, "vezes": 0, "grupos": [], "provas": []}
@@ -59,7 +59,7 @@ def _lugar(item, por_id, limpar):
 
 def _provas(item, unidades, limpar):
     lidas = (regras.prova(citada, unidades) for citada in item.get("provas") or [])
-    return [p for p in lidas if p and p["origem"] not in SEM_IDEIA and _serve(p["trecho"], limpar)]
+    return [p for p in lidas if p and p["origem"] not in SEM_IDEIA and serve(p["trecho"], limpar)]
 
 
 def juntar(pasta, propostas, unidades, limpar):

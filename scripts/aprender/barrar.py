@@ -15,9 +15,10 @@ LINK = "só link ou anexo"
 ENCAMINHADA = "mensagem encaminhada"
 INTIMO = "íntimo"
 PERTO = "perto de assunto íntimo"
+RESERVADO = "dinheiro ou dado de outra pessoa"
 NOSSO = "texto nosso"
 LISTAS = "sensiveis.json"
-PARTES_DAS_LISTAS = ("temas", "sempre", "conversa", "terceiro", "encaminhada", "nao_e_nome", "diagnostico")
+PARTES_DAS_LISTAS = ("temas", "sempre", "conversa", "terceiro", "encaminhada", "nao_e_nome", "diagnostico", "reservado")
 _listas = {}
 
 LINHAS_DE_COLADO = 15
@@ -32,9 +33,16 @@ DE_CODIGO = re.compile(
     r"(?m)```|^\s*(?:\$ |(?:git|cd|npm|npx|pip|python3?|sudo|curl|docker|ssh|gh) [-A-Za-z./~])"
     r"|^\s*(?:def|class|function) \w+\s*[(:{]|^\s*(?:from [\w.]+ )?import [\w.]+(?:, \w+)*\s*$|^Traceback "
 )
+NUMERO_DITO = (
+    r"\b(?:zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|meia|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze"
+    r"|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa"
+    r"|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos)\b"
+)
+ALGARISMOS = r"\d(?:[\s,.-]*\d){3,}"
+POR_EXTENSO = rf"{NUMERO_DITO}(?:[\s,.-]+(?:e[\s,.-]+)?{NUMERO_DITO}){{2,}}"
 SENHA_FALADA = re.compile(
-    r"(?i)\[segredo\]|\b(?:senhas?|password|passwd|pwd|pin)\b[^\n]{0,40}?(?:\bé\b|:|=|\bis\b)\s*\S{4,}"
-    r"|\bc[oó]digo\b[^\n]{0,30}?\d{4,}"
+    r"(?i)\[segredo\]|\b(?:senhas?|password|passwd)\b|\b(?:pwd|pin)\b[^\n]{0,40}?(?:\bé\b|:|=|\bis\b)\s*\S{4,}"
+    rf"|\b(?:c[oó]digo|pwd|pin)\b[^\n]{{0,40}}?(?:{ALGARISMOS}|{POR_EXTENSO})"
 )
 SENHA_SOLTA = re.compile(r"(?=\S*[A-Za-z])(?=\S*\d)\S{6,}")
 DOCUMENTO = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b")
@@ -121,6 +129,7 @@ REGRAS = (
     (CONTATO, _contato),
     (LINK, lambda texto: SO_ANEXO.fullmatch(texto.strip())),
     (INTIMO, intimo),
+    (RESERVADO, lambda texto: _na_lista("reservado", filtro.dobrar(texto))),
 )
 
 
@@ -136,7 +145,7 @@ def chave(registro):
 
 
 def _sensivel(texto):
-    return motivo(texto, de_conversa=True) in (INTIMO, SEGREDO, CONTATO)
+    return motivo(texto, de_conversa=True) in (INTIMO, SEGREDO, CONTATO, RESERVADO)
 
 
 def perto_do_intimo(registros):
