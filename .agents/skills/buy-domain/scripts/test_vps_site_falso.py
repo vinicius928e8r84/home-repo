@@ -1,6 +1,6 @@
 import unittest
 
-from falso_vps import ComFalsos
+from falso_vps import MOTIVO_DO_CERTBOT, ComFalsos
 
 
 class SiteComFalsos(ComFalsos):
@@ -10,6 +10,17 @@ class SiteComFalsos(ComFalsos):
         chamada = self.chamadas("certbot")[0]
         self.assertIn("--deploy-hook", chamada)
         self.assertEqual(chamada[chamada.index("--deploy-hook") + 1], "systemctl reload nginx")
+
+    def test_falha_do_certbot_chama_uma_vez_e_diz_o_motivo_com_codigo_proprio(self):
+        (self.raiz / "certbot-falha").write_text(MOTIVO_DO_CERTBOT)
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual((feito.returncode, len(self.chamadas("certbot"))), (10, 1), feito.stdout)
+        self.assertIn(MOTIVO_DO_CERTBOT, feito.stdout)
+
+    def test_dns_que_nao_chegou_segue_com_codigo_3_e_nao_chama_o_certbot(self):
+        self.env["BUY_IP"] = "192.0.2.9"
+        feito = self.rodar("vps_site.py", "ex.localhost")
+        self.assertEqual((feito.returncode, self.chamadas("certbot")), (3, []), feito.stdout)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import unittest
 
-from falso_vps import ComFalsos
+from falso_vps import MOTIVO_DO_CERTBOT, ComFalsos
 
 
 class GoAteOSite(ComFalsos):
@@ -26,6 +26,13 @@ class GoAteOSite(ComFalsos):
         feito = self.rodar("go.py", "ex.shop")
         self.assertEqual(feito.returncode, 2)
         self.assertIn("--site-only", feito.stdout)
+
+    def test_falha_do_certbot_faz_uma_chamada_e_nao_sessenta(self):
+        (self.raiz / "certbot-falha").write_text(MOTIVO_DO_CERTBOT)
+        feito = self.rodar("go.py", "ex.localhost", "--site-only")
+        self.assertEqual((feito.returncode, len(self.chamadas("certbot"))), (10, 1), feito.stdout[-600:])
+        self.assertIn(MOTIVO_DO_CERTBOT, feito.stdout)
+        self.assertNotIn("DNS may still be spreading", feito.stdout)
 
 
 if __name__ == "__main__":
