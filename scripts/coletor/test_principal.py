@@ -1,14 +1,16 @@
 import contextlib
+import functools
 import io
+import json
 import subprocess
 import tempfile
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from unittest import mock
 
 from scripts.coletor import __main__ as principal
-from scripts.coletor import guarda
+from scripts.coletor import guarda, x_conta, x_leitura
 
 SEGREDO = "sk-" + "aB3" * 12
 
@@ -30,6 +32,10 @@ class Rodar(unittest.TestCase):
         temporaria = tempfile.TemporaryDirectory()
         self.addCleanup(temporaria.cleanup)
         self.pasta = Path(temporaria.name) / "persona"
+        self.conta = Path(temporaria.name) / "conta.json"
+        troca = mock.patch.object(x_conta, "ARQUIVO", self.conta)
+        troca.start()
+        self.addCleanup(troca.stop)
 
     def rodar(self, *opcoes, **fontes):
         fontes = {**PADRAO, **fontes}
@@ -56,6 +62,45 @@ class Rodar(unittest.TestCase):
         self.assertFalse([arquivo for arquivo in arquivos if SEGREDO in arquivo.read_text(encoding="utf-8")])
         self.assertNotIn("mãe", (self.pasta / "filtrado/2026-01-02.jsonl").read_text(encoding="utf-8"))
         self.assertIn("mãe", (self.pasta / "autoconhecimento/2026-01-02.md").read_text(encoding="utf-8"))
+
+    def test_x_sem_login_nao_e_falha_e_com_login_vai_para_o_dia_e_o_catalogo(self):
+        self.assertIn("x: ainda sem login", self.rodar()[1])
+        self.conta.write_text("{}", encoding="utf-8")
+        (self.pasta / "terceiros.txt").write_text("Fulana", encoding="utf-8")
+        item = {"id": "1", "conversation_id": "1", "created_at": "2026-01-03T12:00:00Z", "text": "gostei @alguem, Fulana"}
+        medida = {"impression_count": 5, "like_count": 1, "reply_count": 0, "repost_count": 0}
+
+        def chamar(url, *_):
+            return {"data": [{**item, "public_metrics": medida}], "meta": {"result_count": 1}} if "/tweets?" in url else {"meta": {"result_count": 0}}
+
+        leitor = functools.partial(x_leitura.Leitor, chamar=chamar)
+        with mock.patch.object(x_conta, "abrir", lambda _: ("42", {})), mock.patch.object(x_leitura, "Leitor", leitor):
+            self.assertIn("x: 1 novos, 1 no total", self.rodar()[1])
+        pagina = (self.pasta / "dia/2026-01-03.md").read_text(encoding="utf-8")
+        self.assertIn("## Postou no X", pagina)
+        self.assertIn("gostei [pessoa], [pessoa]", pagina)
+        ficha = json.loads((self.pasta / "catalogo.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual((ficha["metricas"]["visualizacoes"], ficha["texto"]), (5, "gostei [pessoa], [pessoa]"))
+
+    def test_liberar_o_x_solta_a_trava_e_diz_quanto_ja_gastou(self):
+        caderno = x_leitura.Caderno(self.pasta)
+        mes = x_leitura.ciclo_de(datetime.now(UTC))
+        caderno.gastar(mes, x_leitura.TETO_DO_CICLO)
+        caderno.parar()
+        self.assertIn(f"este ciclo já teve {x_leitura.TETO_DO_CICLO}", self.rodar("--liberar-x")[1])
+        solto = x_leitura.Caderno(self.pasta)
+        self.assertEqual((solto.dados["parado"], solto.restam(mes)), (False, x_leitura.TETO_DA_RODADA))
+
+    def test_a_mesma_falha_em_varias_partes_aparece_uma_vez(self):
+        def quebra():
+            yield 1, 0
+            raise RuntimeError("fora do ar")
+
+        with mock.patch.object(principal, "_tarefas", lambda *_: [quebra, quebra]):
+            with contextlib.redirect_stdout(io.StringIO()) as saida:
+                self.assertFalse(principal._coletar_fonte("x", self.pasta / "bruto/x.jsonl", None))
+        self.assertEqual(saida.getvalue().count("fora do ar"), 1)
+        self.assertIn("x: 2 novos", saida.getvalue())
 
     def test_so_o_dono_le(self):
         self.rodar()
