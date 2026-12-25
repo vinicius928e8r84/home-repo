@@ -355,6 +355,19 @@ class Servidor(Base):
         with mock.patch.object(dono, "e_o_dono", lambda _: True):
             self.assertEqual((self.mandar("aprovar"), self.mandar("agora")), (200, 200))
 
+    def test_so_o_app_de_verdade_avisa_o_chief(self):
+        with mock.patch.object(app.mao.subprocess, "run") as rodou:
+            copia = app.servidor(self.pasta, 0, self.pasta, None)
+            self.addCleanup(copia.server_close)
+            copia.avisar("x-posts: o dono AGENDOU")
+            copia.avisar("x-posts: o dono AGENDOU", "home-x-posts")
+            rodou.assert_not_called()
+            with mock.patch.object(app.fila, "PASTA", self.pasta):
+                real = app.servidor(self.pasta, 0, self.pasta, None)
+            self.addCleanup(real.server_close)
+            real.avisar("x-posts: o dono AGENDOU")
+            rodou.assert_called_once()
+
     def test_copia_sem_x_falso_nao_posta_agora(self):
         with mock.patch.object(publicar, "rodar", return_value=[]) as rodar:
             self.assertEqual(self.mandar("agora"), 403)
