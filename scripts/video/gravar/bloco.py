@@ -6,8 +6,6 @@ import subprocess
 
 import numpy
 
-from scripts.video.audio import ErroDeAudio
-from scripts.video.transcricao import ErroDeTranscricao
 from scripts.video import audio, candidatas, candidatas_entrada, cobertura, fala, transcricao, transcricao_pc
 from scripts.video.gravar import quadros
 from scripts.video.gravar.base import OK, ErroDaGravacao, aviso, certo, errado

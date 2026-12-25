@@ -206,12 +206,13 @@ def pedido_do_bloco(args):
 
 
 def comando_bloco(args):
+    from scripts.video import audio, transcricao
     from scripts.video.gravar import bloco
 
     try:
         pedido = pedido_do_bloco(args)
         achados = bloco.checar(pedido, lambda: bloco.escolher_motor(max(1, min(args.threads, 2))))
-    except (ErroDaGravacao, ValueError, bloco.ErroDeAudio, bloco.ErroDeTranscricao) as erro:
+    except (ErroDaGravacao, ValueError, audio.ErroDeAudio, transcricao.ErroDeTranscricao) as erro:
         escrever(f"gravar: {erro}", sys.stderr)
         return 2
     for linha in base.linhas(achados):
