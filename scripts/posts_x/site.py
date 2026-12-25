@@ -23,6 +23,7 @@ ENVIADO = '[data-testid="toast"] a[href*="/status/"]'
 CONTA = '[data-testid="SideNav_AccountSwitcher_Button"]'
 ESTRANHOS = 'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"]'
 ASSINATURAS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
+RESPONDIDOS = f'{JANELA} a[href*="/status/"]'
 LINHAS = """campo => {
   const blocos = campo.querySelectorAll('[data-block="true"]')
   return [...(blocos.length ? blocos : campo.childNodes)].map(no => no.textContent).join('\\n')
@@ -77,7 +78,7 @@ class Site:
                 self._escrever(pagina, parte)
                 if anexo is not None:
                     self._anexar(pagina, anexo, Path(temporaria))
-                self._conferir(pagina, parte, anexo)
+                self._conferir(pagina, parte, anexo, resposta_a)
                 if (self.pasta / "PARAR").exists():
                     raise NaoPublicou("botão de parar")
                 clicou = True
@@ -116,7 +117,7 @@ class Site:
         pagina.wait_for_selector(ANEXADO, state="attached")
         pagina.wait_for_selector(PRONTO, timeout=max(self.espera, ESPERA_DO_ANEXO_MS if eh_video(anexo) else 0))
 
-    def _conferir(self, pagina, parte, anexo):
+    def _conferir(self, pagina, parte, anexo, resposta_a):
         try:
             pagina.click(ENVIAR, trial=True, timeout=PRAZO_DO_CLIQUE_MS)
         except Exception:
@@ -125,8 +126,14 @@ class Site:
             raise TelaDiferente("o texto na tela não é o aprovado")
         if pagina.locator(ANEXADO).count() != (anexo is not None):
             raise TelaDiferente("o anexo na tela não é o aprovado")
+        if resposta_a and self._respondidos(pagina) != {resposta_a}:
+            raise TelaDiferente("a janela aberta não é a resposta ao post certo")
         if pagina.locator(ESTRANHOS).count() or not pagina.locator(PRONTO).count():
             raise TelaDiferente("o botão de enviar não está como esperado")
+
+    def _respondidos(self, pagina):
+        enderecos = pagina.locator(RESPONDIDOS).evaluate_all("links => links.map(a => a.getAttribute('href'))")
+        return {endereco.split("/status/")[1].split("/")[0] for endereco in enderecos}
 
     def _confirmar(self, pagina, resposta_a):
         endereco = pagina.wait_for_selector(ENVIADO).get_attribute("href")
