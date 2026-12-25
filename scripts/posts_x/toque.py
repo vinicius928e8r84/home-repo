@@ -28,7 +28,10 @@ def pronto(caminho):
 
 def relogio_ligado():
     comando = ["systemctl", "--user", "is-active", "--quiet", "posts-x-publicar.timer"]
-    return subprocess.run(comando, check=False, timeout=10).returncode == 0
+    try:
+        return subprocess.run(comando, check=False, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def _parado(pasta, nome):
