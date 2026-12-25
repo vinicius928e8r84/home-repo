@@ -1,9 +1,10 @@
 import importlib.util, json, os, stat, subprocess, sys, threading, unittest
+from http.server import HTTPServer
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from apoio_hostinger import COMPRAR, PRECO, SCRIPT, CasoHostinger, Estado  # noqa: E402
+from apoio_hostinger import COMPRA, COMPRAR, PRECO, SCRIPT, CasoHostinger, Estado, Falso  # noqa: E402
 
 
 class Compra(CasoHostinger):
@@ -155,6 +156,18 @@ class Compra(CasoHostinger):
         codigo, saida = self.rodar(*COMPRAR, outros_itens=outros)
         self.assertEqual(codigo, 0, saida)
         self.assertEqual([c[2]["item_id"] for c in self.compras()], [PRECO["id"]])
+
+    def test_token_nao_segue_desvio_para_outro_servidor(self):
+        for metodo, caminho, esperado in (("GET", "/api/billing/v1/catalog", 0), ("POST", COMPRA, 1)):
+            with self.subTest(metodo):
+                recebidos = []
+                alheio = HTTPServer(("127.0.0.1", 0), type("Alheio", (Falso,), {"tratar": lambda pedido, _: recebidos.append(pedido.headers.get("Authorization"))}))
+                threading.Thread(target=alheio.serve_forever, daemon=True).start()
+                codigo, saida = self.rodar(*COMPRAR, desviada=(metodo, caminho), desvio="http://127.0.0.1:%d/" % alheio.server_port)
+                alheio.shutdown()
+                alheio.server_close()
+                self.assertEqual((recebidos, codigo, len(self.compras())), ([], 7, esperado), saida)
+                self.assertIn("answered 302", saida)
 
 
 if __name__ == "__main__":

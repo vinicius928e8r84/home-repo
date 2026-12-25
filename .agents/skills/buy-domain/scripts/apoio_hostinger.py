@@ -48,6 +48,8 @@ class Falso(BaseHTTPRequestHandler):
         self.server.estado.chamadas.append((metodo, self.path, corpo))
         rota = ROTAS.get((metodo, self.path))
         codigo, resposta = getattr(self, rota)(corpo) if rota else (404, {})
+        if self.server.estado.opcoes.get("desviada") == (metodo, self.path):
+            codigo = 302
         with contextlib.suppress(ConnectionError):
             self.responder(codigo, resposta)
 
