@@ -234,6 +234,11 @@ class EntreFrentes(ChefesCase):
         self.assertEqual(self.caixa("chief-conteudo").strip(), "[frente chief-pm] a versão 0.4.59 saiu")
         self.assertEqual((self.caixa("chief"), self.caixa("chief-pm")), ("", ""))
 
+    def test_etiqueta_que_o_chief_ja_escreveu_nao_sai_dobrada(self):
+        self.ligar()
+        self.rodar("tell", eu="chief-pm", name="chief-conteudo", message="[superior] [frente chief-pm] oi")
+        self.assertEqual(self.caixa("chief-conteudo").strip(), "[frente chief-pm] oi")
+
     def test_recado_para_frente_caida_vai_ao_superior_e_diz_para_quem_era(self):
         self.ligar()
         self.chief("chief-conteudo", pid=999999999)
