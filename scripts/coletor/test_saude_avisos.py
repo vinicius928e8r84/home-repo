@@ -1,8 +1,13 @@
 import json
+import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest import mock
 
-from scripts.coletor import saude_avisos
+from scripts.coletor import saude, saude_avisos
 
 AGORA = datetime(2026, 3, 10, 15, 0, tzinfo=UTC)
 
@@ -83,6 +88,37 @@ class Avisos(unittest.TestCase):
     def test_marca_antiga_sem_tipo_nao_repete(self):
         self.passo(estado(), {"x": {"cor": "vermelho", "em": AGORA.isoformat()}}, 1)
         self.assertEqual(self.mandados, [])
+
+
+class DoisMonitores(unittest.TestCase):
+    def test_dois_ao_mesmo_tempo_avisam_uma_vez_so(self):
+        mandados = []
+
+        def avisar(texto):
+            mandados.append(texto)
+            time.sleep(0.2)
+            return True
+
+        with (
+            tempfile.TemporaryDirectory() as pasta,
+            mock.patch.object(
+                saude_avisos, "ler_servico", return_value=saude.Servico(None, "", False)
+            ),
+        ):
+            raiz = Path(pasta)
+            lugares = saude.Lugares(raiz / "persona", raiz / "rotina", raiz / "web")
+            with ThreadPoolExecutor(2) as juntos:
+                rodadas = [
+                    juntos.submit(
+                        saude_avisos.rodar, lugares, raiz / "saida", avisar, AGORA
+                    )
+                    for _ in range(2)
+                ]
+            for rodada in rodadas:
+                rodada.result()
+            gravado = json.loads((raiz / "saida/avisados.json").read_text("utf-8"))
+        self.assertEqual(len(mandados), 1)
+        self.assertIn("ia", gravado)
 
 
 class DoSystemd(unittest.TestCase):

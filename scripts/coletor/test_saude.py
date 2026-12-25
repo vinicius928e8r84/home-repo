@@ -375,6 +375,12 @@ class SilencioQueEscondiaFalha(Copia):
         for chave in ("ia", self.CHAVE):
             self.assertEqual(self.ver(chave)["cor"], "verde")
 
+    def test_arquivo_auxiliar_partido_nao_derruba_as_outras_fontes(self):
+        self.gravar("web/nomes.json", '{"bia-chat": "Bi')
+        self.gravar("web/bons", "dois\n")
+        self.assertEqual(self.ver("ia")["cor"], "verde")
+        self.cai(self.CHAVE, "vermelho", "falta o nome")
+
     def test_total_menor_que_o_de_ontem_e_perda(self):
         antes = {"2026-03-09": {"ia": 1000, self.CHAVE: 500}}
         itens = saude.montar(self.lugares, self.servicos, AGORA, antes)

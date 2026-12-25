@@ -45,6 +45,13 @@ class Pagina(unittest.TestCase):
         codigo, tipo, corpo = saude_pagina.responder(caminho, self.arquivo, AGORA)
         return codigo, tipo, corpo.decode("utf-8")
 
+    def test_estado_incompleto_ou_sem_fuso_fica_sem_leitura(self):
+        inteiro = {"atualizado": AGORA.isoformat(), "fontes": [], "conversas": []}
+        for troca in ({"fontes": None}, {"atualizado": "2026-03-10T15:00:00"}):
+            self.arquivo.write_text(json.dumps({**inteiro, **troca}), encoding="utf-8")
+            self.assertIn("sem leitura", self.faixa()["texto"])
+            self.assertEqual(self.pedir("/coletor")[0], 200)
+
     def faixa(self):
         return json.loads(self.pedir("/coletor/faixa.json")[2])
 
