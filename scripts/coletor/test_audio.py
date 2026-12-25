@@ -299,6 +299,19 @@ class NaoPerde(Base):
         self.assertEqual(sorted(self.guardados()), ["fala a", "fala b"])
         self.assertEqual(self.membros(), ["conversa.txt"])
 
+    def test_audio_ja_ouvido_que_herda_o_numero_nao_e_ouvido_de_novo(self):
+        primeiro = f"02/01/2026 10:01 - Dona: {M}a.opus (arquivo anexado)\n"
+        segundo = primeiro.replace("a.opus", "b.opus")
+        com_segundos = f"[02/01/2026, 10:01:37] Dona: {M}<anexado: b.opus>\n"
+        self.empacotar("Bia", primeiro + segundo, a=b"a", b=b"bb")
+        self.rodar("--audios", motor=Motor({b"a": "fala a", b"bb": "fala b"}))
+        for reexportada in (segundo, com_segundos):
+            self.empacotar("Bia", reexportada, b=b"bb")
+            motor = Motor({b"bb": "fala b"})
+            self.rodar("--audios", "--apagar-audio", motor=motor)
+            self.assertEqual((motor.ouvidos, sorted(self.guardados())), ([], ["fala a", "fala b"]))
+            self.assertEqual(self.membros(), ["conversa.txt"])
+
     def test_som_citado_por_duas_mensagens_so_sai_com_as_duas_transcritas(self):
         class SoAPrimeira(Motor):
             def transcribe(self, dito, **opcoes):
@@ -322,6 +335,16 @@ class NaoPerde(Base):
         self.assertTrue((self.pasta / f"saida/{date.today()}.json").exists())
         self.assertEqual(list(self.pasta.glob(".pacote.novo")), [])
         self.assertEqual(self.pacote.read_bytes(), bytes(estragado))
+
+    def test_pacote_estragado_avisa_mesmo_sem_transcrever(self):
+        (self.pasta / "rotina-ligada").touch()
+        self.empacotar("Bia", um=b"um", dois=b"dois-som-inteiro")
+        self.rodar("--audios", motor=Motor({b"um": "fala"}))
+        estragado = bytearray(self.pacote.read_bytes())
+        estragado[estragado.index(b"dois-som-inteiro")] ^= 1
+        self.pacote.write_bytes(estragado)
+        self.assertEqual(self.rodar("--rotina", "--apagar-audio")[0], 1)
+        self.assertIn("falhou em audios;", self.avisos[0])
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and importlib.util.find_spec("numpy"), "precisa do ffmpeg e do numpy")
@@ -350,6 +373,13 @@ class Conversao(unittest.TestCase):
         feito = SimpleNamespace(returncode=0, stderr=b"pedaco perdido", stdout=bytes(2))
         with mock.patch.object(audio.subprocess, "run", return_value=feito), self.assertRaises(audio.AudioRuim):
             audio._amostras(b"som")
+
+    def test_conversor_que_nao_rodou_nao_e_audio_ruim(self):
+        for codigo in (-9, 127):
+            feito = SimpleNamespace(returncode=codigo, stderr=b"failed to map segment", stdout=b"")
+            with self.subTest(codigo), mock.patch.object(audio.subprocess, "run", return_value=feito):
+                with self.assertRaises(OSError):
+                    audio._amostras(b"som")
 
     def test_lista_de_arquivos_disfarcada_de_audio_nao_e_seguida(self):
         with self.assertRaises(audio.AudioRuim):

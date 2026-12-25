@@ -37,6 +37,15 @@ def _ja_marcados(registros):
     return {(registro["id"].removesuffix(f":{registro.get('som')}"), registro.get("som")) for registro in registros}
 
 
+def _chaves(registro, som):
+    mensagem = (registro.get("conversa"), registro["data"][:16], registro.get("autor"), som)
+    return {(registro["id"].removesuffix(f":{som}"), som), mensagem}
+
+
+def _ouvidos(registros):
+    return {chave for registro in registros for chave in _chaves(registro, registro.get("som"))}
+
+
 def falharam(pasta):
     return _ja_marcados(guarda.ler(_quais_falharam(pasta)))
 
@@ -59,11 +68,12 @@ def _nos_pacotes(pasta):
 
 
 def pendentes(pasta):
-    vistos = _ja_marcados(guarda.ler(_guardados(pasta)))
+    vistos = _ouvidos(guarda.ler(_guardados(pasta)))
     for caminho, audios in _nos_pacotes(pasta):
         for membro, registro, som in audios:
-            if (registro["id"], som) not in vistos:
-                vistos.add((registro["id"], som))
+            chaves = _chaves(registro, som)
+            if vistos.isdisjoint(chaves):
+                vistos |= chaves
                 yield caminho, membro, registro, som
 
 
@@ -74,8 +84,8 @@ def _amostras(som):
         arquivo.write(som)
         arquivo.seek(0)
         feito = subprocess.run(CONVERTER_SEM_O_AV, stdin=arquivo, capture_output=True, check=False, timeout=300)
-    if feito.returncode < 0:
-        raise OSError("o ffmpeg foi derrubado")
+    if feito.returncode < 0 or feito.returncode == 127:
+        raise OSError("o ffmpeg não chegou a converter")
     if feito.returncode or feito.stderr or not feito.stdout:
         raise AudioRuim
     return numpy.frombuffer(feito.stdout, dtype=numpy.int16).astype(numpy.float32) / 32768
@@ -142,13 +152,13 @@ def _sem_os_membros(pasta, caminho, membros):
 
 
 def apagar(pasta):
-    com_texto = _ja_marcados(registro for registro in guarda.ler(_guardados(pasta)) if registro["texto"])
+    com_texto = _ouvidos(registro for registro in guarda.ler(_guardados(pasta)) if registro["texto"])
     apagados = estragados = 0
     for caminho, audios in list(_nos_pacotes(pasta)):
-        citado = defaultdict(set)
+        citado = defaultdict(list)
         for membro, registro, som in audios:
-            citado[membro].add((registro["id"], som))
-        lidos = {membro for membro, quais in citado.items() if quais <= com_texto}
+            citado[membro].append(_chaves(registro, som))
+        lidos = {membro for membro, quais in citado.items() if all(chaves & com_texto for chaves in quais)}
         if lidos:
             try:
                 _sem_os_membros(pasta, caminho, lidos)
