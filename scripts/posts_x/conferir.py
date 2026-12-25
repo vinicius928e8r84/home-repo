@@ -245,3 +245,9 @@ def saida(estado, numero, aberto):
         links = agenda["links"] if agenda and agenda["estado"] == "publicado" else []
         return nada | {"situacao": "falta", "frase": "Saiu, falta conferir", "links": links}
     return None
+
+
+def saiu_em(estado, numero):
+    item = marcar.da_revisao(estado, numero) or {}
+    pela_mao = estado.get("a_mao", {}).get(numero, {}).get("postei", "")
+    return item["publicado_em"] if item.get("estado") == "publicado" and item.get("publicado_em") else pela_mao

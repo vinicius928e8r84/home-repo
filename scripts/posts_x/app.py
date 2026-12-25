@@ -15,7 +15,7 @@ MAO_NA_REDE = 8490
 NOME_DE_ARQUIVO = re.compile(r"[\w-]+(?:\.[\w-]+)+")
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 TIPOS |= {".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml"}
-TIPOS |= {".woff2": "font/woff2"}
+TIPOS |= {".woff2": "font/woff2", ".mjs": TIPOS[".js"]}
 PUBLICA = ("agora", "conferir")
 
 
@@ -50,6 +50,7 @@ def _da_tela_nova(vista, post, campos):
     estado, vivo = vista.estado, post["estado"] not in ("postado", "recusado")
     novos = {"rede": "x", "caminho": escolha.do_post(estado, numero), "postando": campos["a_mao_aberto"] and vivo}
     novos["checks"] = checks.do_post(vista, post) if vivo else []
+    novos["saiu_em"] = conferir.saiu_em(estado, numero)
     novos["saida"] = conferir.saida(estado, numero, campos["a_mao_aberto"])
     return novos | {"vaga": checks.vaga(vista, numero, partes) if vivo else None}
 
