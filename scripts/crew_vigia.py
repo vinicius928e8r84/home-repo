@@ -60,7 +60,7 @@ TEXTOS_COM_DADOS = {
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
-    "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM: %s" % (
+    "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM ou de decisão: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
     "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (
         e.get("titulo"), e.get("teste") or "não achei no log", e.get("url")),
@@ -110,6 +110,11 @@ def lembretes_do_chief(_item):
 
 LEMBRETES = {"lembrete": lembretes_do_chief, "prazo": lambda item: crew.module("crew_prazos").itens({item})}
 
+PASSOU = {
+    "main_verde": lambda _: bool(crew.file_state(arquivo("main_vermelha.json")).get("vermelha")),
+    "fila_espera": lambda e: e["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()},
+}
+
 
 def obsoleto(evento, ciclo):
     tipo, fechado = evento["kind"], ciclo.get(evento["worker"], {})
@@ -119,8 +124,8 @@ def obsoleto(evento, ciclo):
         return fechado.get("kind") == "closed"
     if tipo in PRS_PRONTAS | {"pr_orfa"}:
         return (tipo != "pr_orfa" and fechado.get("kind") == "closed" and bool(fechado.get("merged"))) or pr_encerrada(evento)
-    if tipo == "fila_espera":
-        return evento["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()}
+    if tipo in PASSOU:
+        return PASSOU[tipo](evento)
     if tipo == "stopped":
         return not evento.get("maquina") and evento.get("cause") in crew.module("crew_retomada_auto").SEM_AVISO_NA_HORA
     if tipo == "atraso_no_lead":
@@ -224,6 +229,13 @@ def chave(e):
     return e["worker"], e.get("item", e["kind"])
 
 
+def juntar(antes, e):
+    if not antes:
+        return e
+    acorda = not all(map(crew.module("crew_rotina").pode_esperar, (antes, e)))
+    return dict(antes if e.get("lembrete") else e, acorda=acorda)
+
+
 def entregar(linhas):
     ciclo = ciclo_de_vida(crew.read_events())
     itens = {}
@@ -233,8 +245,8 @@ def entregar(linhas):
             continue
         for e in json.loads(linha[len(PREFIXO):]):
             k = chave(e)
-            if not obsoleto(e, ciclo) and (k not in itens or not e.get("lembrete")):
-                itens[k] = e
+            if not obsoleto(e, ciclo):
+                itens[k] = juntar(itens.get(k), e)
     prs = [k for k in itens if isinstance(k, tuple) and len(k) == 3]
     for k, e in list(itens.items()):
         if isinstance(k, str):
@@ -242,7 +254,8 @@ def entregar(linhas):
                 itens[p]["worker"] == e["worker"] or "%s#%s" % p[:2] in e["texto"])]
             if len(pares) == 1:
                 itens[pares[0]]["texto"] += " | " + itens.pop(k)["texto"]
-    return "\n".join(formatar(e) if isinstance(e, dict) else e for e in itens.values())
+                itens[pares[0]]["com_pedido"] = True
+    return crew.module("crew_rotina").montar(list(itens.values()), formatar)
 
 
 def formatar(e):
@@ -379,5 +392,7 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
         return
     crew.write_text(crew.NOTIFIED, str(len(eventos)))
     resumir(chief, eventos, minutos, sem_pr)
+    avisar_erro("avise", crew.module("crew_avise").rodada())
+    avisar_erro("mesclar", crew.module("crew_mesclar").rodada())
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))
-    crew.module("crew_prazos").rodada(chief)
+    avisar_erro("prazos", crew.module("crew_prazos").rodada(chief))

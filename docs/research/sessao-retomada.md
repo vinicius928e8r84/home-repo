@@ -1,6 +1,6 @@
 # Como o Pi e o Herdr reabrem um worker com a mesma conversa
 
-Pesquisa do ticket [Como o Pi e o Herdr reabrem um worker com a mesma conversa](https://github.com/vinicius928e8r84/home-repo/issues/29), do mapa [Frota e painel do home-repo](https://github.com/vinicius928e8r84/home-repo/issues/26). Feita em 25/11/2026 contra:
+Pesquisa do ticket Como o Pi e o Herdr reabrem um worker com a mesma conversa (#29), do mapa Frota e painel do home-repo (#26). Feita em 25/11/2026 contra:
 
 - PC: Pi 1.6.0 (`%APPDATA%/npm/node_modules/@earendil-works/pi-coding-agent`; código na tag [`v1.6.0`](https://github.com/earendil-works/pi/tree/v1.6.0)), Herdr 0.9.5, integração pi do Herdr v9 (`~/.pi/agent/extensions/herdr-agent-state.ts`).
 - VPS: Pi 1.5.2, Herdr 0.9.1, integração pi do Herdr **não instalada** (`herdr integration status`).

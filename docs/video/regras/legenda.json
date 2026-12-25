@@ -5,7 +5,7 @@
    "frase": "Legenda em UMA linha só, nunca duas.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "16h"
    },
    "travas": [
@@ -31,7 +31,7 @@
    "frase": "Legenda no quadro 16:9 nunca passa de 1.100 px nem encosta na câmera do dono (a caixa dele começa em x 1.371 no 0:18 da v5); o corte vertical 9:16 é coberto pela regra da legenda de uma linha vertical-segura do estilo-montar, não por esta.",
    "data": "2026-12-18",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "secao": "1 e 2"
    },
    "travas": [
@@ -52,7 +52,7 @@
    "frase": "Legenda segura para vertical: uma linha de 592 px, letra de 46 px e piso de 0,40 s por bloco.",
    "data": "2026-12-18",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/estilo-p1-votos-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/estilo-p1-votos-1812.md",
     "secao": "1"
    },
    "travas": [
@@ -73,7 +73,7 @@
    "frase": "Pausas curtas que mantêm as com sentido, sem cortar palavra (o “on” final de “turn one on”), com cortes menos nítidos.",
    "data": "2026-12-18",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/estilo-p1-votos-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/estilo-p1-votos-1812.md",
     "secao": "8"
    },
    "travas": [
@@ -99,7 +99,7 @@
    "frase": "O rodapé de capítulo no estilo do mapa nunca cobre o texto do mapa.",
    "data": "2026-12-18",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/estilo-p1-votos-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/estilo-p1-votos-1812.md",
     "secao": "5"
    },
    "travas": [
@@ -115,7 +115,7 @@
    "frase": "O rodapé de capítulo não aparece enquanto o título do mapa na tela diz o mesmo texto.",
    "data": "2026-12-19",
    "fonte": {
-    "arquivo": "/home/factory/home-repo/state/crew/home-fix288/brief.md",
+    "arquivo": "~/home-repo/state/crew/home-fix288/brief.md",
     "secao": "6"
    },
    "travas": [
@@ -123,6 +123,22 @@
      "id": "montar-rodape-sem-titulo-repetido",
      "issue": null,
      "teste": "scripts/video/montar/test_estilo_votado.py::RodapeSemTituloRepetido.test_mutante_titulo_diferente_ou_que_so_entra_depois_deixa_o_rodape"
+    }
+   ]
+  },
+  {
+   "id": "legenda-sem-tropeco",
+   "frase": "A legenda segue o que ele diz, com só os tropeços limpos: hesitação, nome trocado e construção quebrada não ficam na tela.",
+   "data": "2026-12-24",
+   "fonte": {
+    "arquivo": "docs/video/checks-que-avisam.md",
+    "secao": "Tropeços na legenda"
+   },
+   "travas": [
+    {
+     "id": "legenda-tropecos",
+     "issue": 449,
+     "teste": "scripts/video/montar/test_tropecos.py::Tropecos.test_mutante_os_tres_tropecos_da_v3"
     }
    ]
   }

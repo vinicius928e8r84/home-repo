@@ -5,7 +5,7 @@ import unittest
 
 from scripts.video import candidatas, candidatas_divisao, candidatas_limiares, pecas
 
-DADOS = "/home/factory/video-dados"
+DADOS = os.path.expanduser("~/video-dados")
 FRASES = [
     {"cena": 1, "id": "a", "frase": "The prompt is not the factory, the repo is."},
     {"cena": 1, "id": "b", "frase": "Brakes keep the garbage out of the repository."},
@@ -81,10 +81,10 @@ class Pecas(unittest.TestCase):
 
     def test_frases_vem_do_kit_sem_marcas(self):
         with tempfile.TemporaryDirectory() as pasta:
-            kit = {"pontos": [{"frases": [{"id": "x-f1", "linhas": ["Ok^ay, / so_it *buil(t)", "~me_~a *p^age. ↘ //"]}]}]}
+            kit = {"pontos": [{"frases": [{"id": "x-f1", "linhas": ["Ok^ay, / so_it *bak(ed)", "~me_~a *c^ake. ↘ //"]}]}]}
             with open(os.path.join(pasta, "cena_7.json"), "w", encoding="utf-8") as arquivo:
                 json.dump(kit, arquivo)
-            self.assertEqual(pecas.frases_do_kit(7, pasta), [{"cena": 7, "id": "x-f1", "frase": "Okay, so it built me a page."}])
+            self.assertEqual(pecas.frases_do_kit(7, pasta), [{"cena": 7, "id": "x-f1", "frase": "Okay, so it baked me a cake."}])
 
 
 ESCOLHIDOS = {

@@ -6,7 +6,7 @@ MEMORIA_PADRAO = "2G"
 MEMORIA_DO_OUVIDO = "5G"
 DO_OUVIDO = ("fala", "regras", "estilo", "prosodia", "soltas", "aprovado", "material", "animacoes", "visuais")
 LEVES = ("compressao", "som", "fala", "soltas")
-PESADAS = ("dono", "telas", "sincronia", "revelacao")
+PESADAS = ("dono", "telas", "sincronia", "revelacao", "piscada")
 TELAS = ("regras", "estilo")
 EM_CINZA = ("fundo", "revelacao", "dono")
 

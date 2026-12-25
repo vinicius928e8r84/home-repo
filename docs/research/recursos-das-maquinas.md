@@ -1,6 +1,6 @@
 # Como o chief lê os recursos do PC e da VPS para decidir
 
-Pesquisa do ticket [Como o chief lê os recursos do PC e da VPS para decidir](https://github.com/vinicius928e8r84/home-repo/issues/49), do mapa [Frota e painel do home-repo](https://github.com/vinicius928e8r84/home-repo/issues/26). Feita em 25/11/2026, entre 07:30 e 08:00 UTC. As medições foram feitas de verdade, só com leituras: a VPS (`srv1835512`, onde este worker roda), o PC (`ssh windows-pc`, Windows 11 e PowerShell 5.1) e o Mac (`ssh fm-mac`, macOS 15.6.1).
+Pesquisa do ticket Como o chief lê os recursos do PC e da VPS para decidir (#49), do mapa Frota e painel do home-repo (#26). Feita em 25/11/2026, entre 07:30 e 08:00 UTC. As medições foram feitas de verdade, só com leituras: a VPS (`srv1835512`, onde este worker roda), o PC (`ssh windows-pc`, Windows 11 e PowerShell 5.1) e o Mac (`ssh fm-mac`, macOS 15.6.1).
 
 ## Resposta curta
 
@@ -60,11 +60,11 @@ Saída real: `{"livre_mb":2473,"cpu_pct":65,"fila":37,"nucleos":16,"disco_livre_
 **`e2e.lock` (VPS).** Os briefs do PerpetualMiner mandam rodar todo e2e na VPS com `flock ~/crew-state/e2e.lock npx playwright test …`. O `flock(1)` deixa o segundo processo esperando enquanto o primeiro tem a trava ([flock(1)](https://man7.org/linux/man-pages/man1/flock.1.html)). Quem tem a trava e quem espera aparecem no `lslocks`: quem espera vem com `WRITE*` e o pid de quem bloqueia em `BLOCKER`. Testado com uma trava descartável (dois `flock` no mesmo arquivo): o segundo apareceu com `MODE WRITE*` e `BLOCKER` igual ao pid do primeiro. O `/proc/locks` mostra o mesmo com `->`. Para saber de qual Worker é cada processo, basta o `cwd` (`readlink /proc/<pid>/cwd`) e o tempo (`ps -o etimes=`). Leitura real às 07:40 UTC:
 
 ```
-lslocks --json -o COMMAND,PID,MODE,BLOCKER,PATH  →  [{"command":"flock","pid":2288803,"mode":"WRITE","blocker":null,"path":"/home/factory/crew-state/e2e.lock"}]
-readlink /proc/2288803/cwd  →  /home/factory/worktrees/PerpetualMiner-rev-t3/e2e   (havia 57 s; ninguém esperando)
+lslocks --json -o COMMAND,PID,MODE,BLOCKER,PATH  →  [{"command":"flock","pid":2288803,"mode":"WRITE","blocker":null,"path":"~/crew-state/e2e.lock"}]
+readlink /proc/2288803/cwd  →  ~/worktrees/PerpetualMiner-rev-t3/e2e   (havia 57 s; ninguém esperando)
 ```
 
-**A vez do Anki (porta 8766).** A Conexão com o Anki escuta em `127.0.0.1:8766` ([README do PerpetualMiner](https://github.com/vinicius928e8r84/PerpetualMiner/blob/main/README.md)), e só um processo por máquina escuta nessa porta. Os testes e2e não usam a porta, porque o Chromium de teste a desvia para a Conexão de mentira (`verify-perpetualminer/SKILL.md` do PerpetualMiner). Só a prova real com o Anki de verdade, no Windows e no Mac, disputa a porta com o Anki do dono. Hoje não existe fila para isso. O que dá para saber é se a porta está ocupada e por quem: `Get-NetTCPConnection -LocalPort 8766 -State Listen` e o `OwningProcess` no PC ([Get-NetTCPConnection](https://learn.microsoft.com/en-us/powershell/module/nettcpip/get-nettcpconnection)), e o `lsof` acima no Mac. Às 07:50 UTC, ninguém escutava na 8766, nem no PC nem no Mac.
+**A vez do Anki (porta 8766).** A Conexão com o Anki escuta em `127.0.0.1:8766` (README do PerpetualMiner (repo PerpetualMiner, /blob/main/README.md)), e só um processo por máquina escuta nessa porta. Os testes e2e não usam a porta, porque o Chromium de teste a desvia para a Conexão de mentira (`verify-perpetualminer/SKILL.md` do PerpetualMiner). Só a prova real com o Anki de verdade, no Windows e no Mac, disputa a porta com o Anki do dono. Hoje não existe fila para isso. O que dá para saber é se a porta está ocupada e por quem: `Get-NetTCPConnection -LocalPort 8766 -State Listen` e o `OwningProcess` no PC ([Get-NetTCPConnection](https://learn.microsoft.com/en-us/powershell/module/nettcpip/get-nettcpconnection)), e o `lsof` acima no Mac. Às 07:50 UTC, ninguém escutava na 8766, nem no PC nem no Mac.
 
 **O Mac livre.** Também não há trava nem fila. Pelo ssh dá para ler a carga, a memória e os processos de teste. O Mac não tem `flock`, mas tem `lockf(1)` e `shlock` ([lockf(1)](https://man.freebsd.org/cgi/man.cgi?query=lockf&sektion=1)), que fazem a mesma fila. Achado: o Mac tem um Chrome for Testing sem cabeça (`/tmp/nova-p16-mPtU`) rodando há 4 dias, provavelmente sobra de uma prova do Nova-AI. Pelos processos, o Mac parece ocupado sem estar.
 

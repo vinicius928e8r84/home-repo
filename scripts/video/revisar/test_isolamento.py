@@ -20,7 +20,7 @@ class Isolamento(unittest.TestCase):
             padrao.pasta_das_notas()
             feedback.arquivo_de_estado()
         tocou = iso.encerrar()
-        self.assertEqual(sorted(str(p) for p in tocou), ["/home/factory/home-repo/state/crew/_mesa/lavish/state.json", "/home/factory/video-dados"])
+        self.assertEqual(sorted(str(p) for p in tocou), [os.path.expanduser("~/home-repo/state/crew/_mesa/lavish/state.json"), os.path.expanduser("~/video-dados")])
 
     def test_o_helper_precisa_ser_usado_pelas_tres_suites_que_geram_pagina(self):
         from pathlib import Path

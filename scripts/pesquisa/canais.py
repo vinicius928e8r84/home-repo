@@ -8,7 +8,7 @@ from datetime import date
 
 from scripts.pesquisa import amostras, baixados, coleta, estatistica, miniaturas, semana
 
-SAIDA_PADRAO = "/home/factory/video-dados/canais-ia"
+SAIDA_PADRAO = os.path.expanduser("~/video-dados/canais-ia")
 ENVOLTORIO = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=2G", "nice", "-n", "19"]
 MARCA_DO_ENVOLTORIO = "PESQUISA_ENVOLVIDO"
 USO = ("uso: python -m scripts.pesquisa.canais <url…> [--saida PASTA] [--atualizar] [--sem-amostras] [--com-video] [--outliers N] [--medianos N] [--baixados PASTA]\n"

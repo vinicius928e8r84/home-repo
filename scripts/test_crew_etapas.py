@@ -54,7 +54,7 @@ def cenario_fix_da_prova_so_se_achou(caso, modulo):
 
 def cenario_depois_do_fix_da_prova_so_merge(caso, modulo):
     guardar(caso, modulo, "fix-da-prova")
-    caso.assertIn("fora de ordem", refusa(caso, modulo, type="review"))
+    caso.assertIn("fora de ordem", refusa(caso, modulo, type="review", revisa=["Test#5"]))
     passa(caso, modulo, type="merge")
 
 
@@ -85,14 +85,14 @@ class EtapasDaPr(Base):
             return f.read()
 
     def fluxo_ate(self, etapa):
-        self.spawn("rev-1", "Revise a PR #5", "review")
+        self.revisar("rev-1", 5)
         if etapa == "review":
             return
         self.etapa(marcar="prova", limpa=True)
 
     def test_o_comando_mostra_a_etapa_e_o_proximo_passo(self):
         self.assertIsNone(self.etapa()["etapa"])
-        self.spawn("rev-1", "Revise a PR #5", "review")
+        self.revisar("rev-1", 5)
         dito = self.etapa()
         self.assertEqual((dito["etapa"], dito["proximos"]), ("review", ["fix", "prova"]))
         self.assertEqual(self.etapa(alvo="Test#5")["pr"], "dono/test#5")

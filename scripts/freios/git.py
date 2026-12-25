@@ -98,7 +98,7 @@ def leitor_do_indice(raiz):
     return ler
 
 
-def montar_contexto(raiz, modo, base):
+def montar_contexto(raiz, modo, base, configuracao=None):
     universo = entradas_do_indice(raiz)
     alvos = universo
     if modo == "commit":
@@ -108,5 +108,6 @@ def montar_contexto(raiz, modo, base):
         escolhidos = caminhos_do_push(raiz, base)
         if escolhidos is not None:
             alvos = [e for e in universo if e.caminho in escolhidos]
-    configuracao = Configuracao(carregar_json("limites.json"), carregar_json("excecoes.json"), base, modo)
+    if configuracao is None:
+        configuracao = Configuracao(carregar_json("limites.json"), carregar_json("excecoes.json"), base, modo)
     return Contexto(raiz, Selecao(universo, alvos), leitor_do_indice(raiz), configuracao)

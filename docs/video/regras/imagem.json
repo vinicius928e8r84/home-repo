@@ -5,7 +5,7 @@
    "frase": "Os créditos à Potato (Laura Tan, engenheira principal da SpaceX): a fala e o motion design bonito dela, \"que não deve ser trocado\". O 'Vida do Lago' não existe.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      1
     ]
@@ -35,7 +35,7 @@
    "frase": "A imagem fica muito tempo parada, sem mostrar o dono nem nada. Na primeira edição a abertura ficou ~20 s com ele falando de fundo e imagem parada, também ruim.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      8
     ]
@@ -58,7 +58,7 @@
    "frase": "Onde brilha é a MISTURA de motion design com o mapa original em progressive disclosure, nenhum dos dois sozinho. Combinar as duas coisas.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      9,
      10
@@ -93,7 +93,7 @@
    "frase": "Aparece rápido demais: deve ficar mais tempo na tela (não muito, mas o suficiente).",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      11
     ]
@@ -121,7 +121,7 @@
    "frase": "\"Todas as cinco etapas passam pelo mesmo processo\": merece um motion design também.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      12
     ]
@@ -144,7 +144,7 @@
    "frase": "Gostou da animação em \"where you end up\" (fica).",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      13
     ]
@@ -163,7 +163,7 @@
    "frase": "Quando fala do PerpetualMiner, não mostra a logo, nem animação.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      14
     ]
@@ -188,7 +188,7 @@
    "frase": "Quando explica o que é (salvar as frases etc.), seria bom mostrar o PerpetualMiner funcionando, uma demo.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v2-1612.md",
     "pontos": [
      15
     ]
@@ -207,7 +207,7 @@
    "frase": "Logo do PerpetualMiner só na primeira citação de cada cena; nas seguintes, pelo menos uma com visual variado (logo, demonstração ou animação).",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/regras-do-dono-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",
     "secao": "Decisões do dono depois do veredito da revisão da PR #218"
    },
    "travas": [
@@ -225,7 +225,7 @@
    "frase": "Quando entra o motion design, às vezes fica com um fundo diferente de trás; seria bom deixar tudo igual.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
     "secao": "1"
    },
    "travas": [
@@ -241,7 +241,7 @@
    "frase": "Quando coloca eu dentro do motion design, aparecem umas partes que não é interessante; um contorno, um formato que acaba invadindo.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
     "secao": "2"
    },
    "travas": [
@@ -258,7 +258,7 @@
    "frase": "Em alguns frames dá para ver coisas tampando a parte do progressive disclosure; ficam evidentes as coisas tampando o que vai aparecer depois.",
    "data": "2026-12-16",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v3-1612.md",
     "secao": "3"
    },
    "travas": [
@@ -276,11 +276,27 @@
    ]
   },
   {
+   "id": "nenhuma-tela-pisca",
+   "frase": "Nenhuma tela aparece por um instante e some: em 13:09 o terminal entrou por 1 quadro e em 14:49 um X vermelho entrou por 2.",
+   "data": "2026-12-24",
+   "fonte": {
+    "arquivo": "docs/video/checks-que-avisam.md",
+    "secao": "Check que só avisa, e quando volta a travar"
+   },
+   "travas": [
+    {
+     "id": "piscada",
+     "issue": 437,
+     "teste": "scripts/video/conferir/test_piscada.py::Piscadas.test_mutante_tela_que_pisca_avisa_e_corte_ou_zoom_nao"
+    }
+   ]
+  },
+  {
    "id": "fundo-sem-fantasma-atras-do-mapa",
    "frase": "Nenhuma tela de fundo quase invisível atrás do mapa (1:55 da v5): a máscara do dono só guarda o que toca a caixa.",
    "data": "2026-12-18",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "pontos": [
      4
     ]
@@ -298,7 +314,7 @@
    "frase": "O cabelo do dono aparece inteiro, sem corte reto no topo da caixa e sem piscar (2:38 a 2:47 da v5).",
    "data": "2026-12-19",
    "fonte": {
-    "arquivo": "/home/factory/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
+    "arquivo": "~/video-dados/retro-respostas/feedback-dono-parte-1-v5-1812.md",
     "pontos": [
      8
     ]

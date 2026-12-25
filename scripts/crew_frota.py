@@ -60,6 +60,12 @@ def maquina_do_pedido(id_na_vps):
     return next(((m, local) for m in frota() for local, vps in pedidos_de(m).items() if vps == id_na_vps), (None, None))
 
 
+def da_revisao(a):
+    palavras = getattr(a, "outra_revisao_do_dono", None)
+    liberada = [] if palavras is None else ["--outra-revisao-do-dono=%s" % palavras]
+    return ["--revisa=%s" % pr for pr in getattr(a, "revisa", None) or []] + liberada
+
+
 def argv_do_spawn(a):
     pedido = a.request
     if a.request_file:
@@ -68,7 +74,7 @@ def argv_do_spawn(a):
     argv = ["spawn", "--host=local", "--start-timeout=%s" % a.start_timeout, "--prompt-timeout=%s" % a.prompt_timeout]
     for opcao, valor in (("--type", a.type), ("--model", a.model), ("--request", pedido), ("--done", a.done), ("--frente", a.frente)):
         argv += ["%s=%s" % (opcao, valor)] if valor else []
-    argv += ["--context=%s" % item for item in a.context or []]
+    argv += ["--context=%s" % item for item in a.context or []] + da_revisao(a)
     return argv + (["--dry-run"] if a.dry_run else []) + ["--", a.repo, a.task]
 
 
@@ -76,7 +82,7 @@ def argv_de(a):
     if a.cmd == "spawn":
         return argv_do_spawn(a)
     if a.cmd == "tell":
-        return ["tell", "--", a.name, a.message]
+        return ["tell", *da_revisao(a), "--", a.name, a.message]
     if a.cmd == "read":
         return ["read", "--lines=%s" % a.lines, "--", a.name]
     if a.cmd == "close":

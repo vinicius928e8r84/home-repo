@@ -1,6 +1,6 @@
 # Como medir e mostrar a cota da conta Claude
 
-Pesquisa do ticket [Como medir e mostrar a cota da conta Claude](https://github.com/vinicius928e8r84/home-repo/issues/31), do mapa [Frota e painel do home-repo](https://github.com/vinicius928e8r84/home-repo/issues/26). Feita em 25/11/2026 no PC do dono.
+Pesquisa do ticket Como medir e mostrar a cota da conta Claude (#31), do mapa Frota e painel do home-repo (#26). Feita em 25/11/2026 no PC do dono.
 
 Versões lidas: quota-axi 0.1.69 no `npx` e o código da `main` no commit [`053d364`](https://github.com/kunchenguid/quota-axi/blob/053d364b856c2cd469882a53f3aaf27096fa23d8/) (24/11/2026; entre a 0.1.69 e ele só mudou o README, não o `src/providers/claude.ts`), pi-claude-bridge 0.13.0 (commit [`5ea9bb8`](https://github.com/elidickinson/pi-claude-bridge/blob/5ea9bb88bd54395c1fe38cc95ec2ce1dbdcf15cc/), o `gitHead` do npm), Claude Agent SDK 0.3.321 (o `claude.exe` que o bridge roda), Pi 1.6.0 (tag [`v1.6.0`](https://github.com/earendil-works/pi/tree/v1.6.0)).
 

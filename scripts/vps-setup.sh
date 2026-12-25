@@ -8,7 +8,7 @@ HERDR="$CREW_HOME/bin/herdr"
 PI="$CREW_HOME/bin/pi"
 PI_AGENT_DIR="$CREW_HOME/pi-agent"
 STATE_DIR="${TIME_REMOTE_DIR:-${CREW_REMOTE_DIR:-$HOME/crew-state}}"
-GH_OWNER="${GH_OWNER:-vinicius928e8r84}"
+GH_OWNER="${GH_OWNER:?passe GH_OWNER=<dono dos repos no GitHub>}"
 MODEL="${MODEL:-claude-bridge/claude-sonnet-5-6}"
 NODE_MAJOR="${NODE_MAJOR:-24}"
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.63.0}"
@@ -207,6 +207,11 @@ clone_or_fetch() {
 clone_or_fetch "$HOME/home-repo" home-repo
 clone_or_fetch "$HOME/Nova-AI" Nova-AI
 clone_or_fetch "$HOME/PerpetualMiner" PerpetualMiner
+if [ -n "${PESSOAL_REPO:-}" ]; then
+  clone_or_fetch "$HOME/pessoal" "$PESSOAL_REPO"
+else
+  echo "private folder NOT cloned: pass PESSOAL_REPO=<name> (gh repo list --visibility private shows which)"
+fi
 
 step "pi-claude-bridge"
 if grep -q 'pi-claude-bridge' "$PI_AGENT_DIR/settings.json" 2>/dev/null; then

@@ -10,7 +10,7 @@ Sai com 0 se todas passam, 1 se alguma reprova (cada reprovação diz o conserto
 
 ## O contrato
 
-Cinco atributos `data-voto-*`. Os três primeiros são obrigatórios.
+Seis atributos `data-voto-*`. Os três primeiros são obrigatórios; o último, só no teste cego.
 
 | Atributo | Onde | O que diz |
 |---|---|---|
@@ -19,12 +19,14 @@ Cinco atributos `data-voto-*`. Os três primeiros são obrigatórios.
 | `data-voto-resumo` | o bloco ou caixa de texto com o resumo que o dono copia | Só aparece (visível e preenchido) depois do último voto. Depois dele, está visível e tem, para cada item de `data-voto-itens`, uma linha com o item e o valor votado nele. Com um item só, pode já estar visível antes. |
 | `data-voto-avancar` | o botão que confirma ou avança depois de votar, quando o voto não avança sozinho (opcional) | Clicado depois de cada voto, se estiver visível e habilitado. |
 | `data-voto-concluir` | o botão que abre o resultado (opcional) | Clicado depois do último voto, se estiver visível e habilitado. |
+| `data-voto-concorrentes` | o parágrafo que diz ao dono quem concorre (obrigatório no teste cego) | Lista JSON dos nomes combinados com o dono: `'["Opus 5.6", "Neon"]'`. Os mesmos nomes aparecem no texto do parágrafo, à vista antes do primeiro voto. |
 
 Os atributos podem ser postos pelo código da página (`setAttribute`), desde que existam quando a trava os lê: `data-voto-itens`, `data-voto-opcao` e `data-voto-resumo` na carga e a cada passo.
 
 Exemplo mínimo, de uma página que mostra um item por vez e o painel do fim:
 
 ```html
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <div id="voto" data-voto-itens='["par-01", "par-02"]'>
   <button data-voto-opcao="A">A</button>
   <button data-voto-opcao="B">B</button>
@@ -35,6 +37,27 @@ Exemplo mínimo, de uma página que mostra um item por vez e o painel do fim:
 Voto único (uma escolha e um botão Votar): `data-voto-itens` com um texto só, o que a página escreve ao registrar (`'["Voto registrado"]'`); `data-voto-opcao` nos botões de rádio; `data-voto-avancar` no Votar; `data-voto-resumo` na linha de estado.
 
 Páginas de exemplo, uma de cada forma (um item por vez; votar, avançar e ver o resultado; voto único): `scripts/video/dados_de_teste/votar/`.
+
+## O teste cego e quem concorre
+
+No teste cego o dono vota sem saber quem fez cada versão, mas tem de saber quem está concorrendo. Em 24/12 ele votou em três versões de um texto e só depois soube que o Opus 5.6, o Neon e o Helium não estavam entre elas.
+
+```
+python -m scripts.video.votar <página> --gabarito <gabarito.json>
+```
+
+O gabarito diz, por item, de quem é cada letra: `{"abertura": {"A": "Neon", "B": "Opus 5.6"}}`. Ele fica fora da pasta da página, que é servida ao dono. Os itens do gabarito são os mesmos textos de `data-voto-itens`, e as letras de cada item são as opções dele (`A` casa com `Versão A`; "Tanto faz" e outras que não são letra ficam de fora). A trava reprova se:
+
+- um nome de `data-voto-concorrentes` não está no gabarito, ou o gabarito tem um nome que a página não declara (a grafia é a mesma nos dois);
+- o dono não lê os nomes na página;
+- a página declara concorrentes e foi votada sem `--gabarito`, ou o contrário;
+- falta ou sobra item no gabarito; num item, uma letra não tem botão, um botão de letra não tem dono ou um nome se repete;
+- o gabarito está na pasta da página;
+- um nome está num botão de voto (texto ou atributo), ou a página liga letra e nome (`A = Neon`, `"A": "Neon"`) no texto ou no código.
+
+A procura por quem entrega a resposta não é completa: não vê nome de arquivo de áudio ou imagem, script em arquivo à parte, rótulo ao lado do botão nem a ligação escrita de outro jeito. Quando a origem é uma URL, a pasta servida não é conhecida e não é conferida.
+
+Quando passa, a trava imprime os nomes: eles vão no aviso ao dono, sem dizer qual é qual. Página sem `data-voto-concorrentes` e votada sem `--gabarito` não é tratada como cega. Se as opções dela são só letras (A/B, X/Y, Versão A), sai um aviso, que não reprova.
 
 ## A página de roteiro e o selo do `voz`
 
@@ -55,26 +78,30 @@ O selo é só o que a página diz: ele não vale por si. Por isso a página de r
 5. O resumo não está vazio e lista todos os itens (um item só conta se aparece inteiro: `c1` não é achado dentro de `c10`).
 6. Cada item recebeu o voto que a trava deu: a linha do item no resumo traz o valor da opção votada nele. Página que para de avançar no meio deixa itens sem o voto, e reprova dizendo quais.
 
+7. No celular, emulado com 390 px de largura, ao abrir: a página tem a etiqueta `viewport`, sem a qual o celular a monta com 980 px e a encolhe; não passa mais de 8 px para o lado; nenhum texto, botão ou imagem fica cortado do lado direito, nem texto ou botão embaixo, por `overflow: hidden` ou `clip`; mostra tantas opções de voto quanto no computador; e não dá erro de código.
+
 Cada reprovação sai com a linha `conserto:`. Uma página fora do contrato reprova com a lista do que pôr.
 
 ## O que a trava não prova
 
 - **Não grava voto de verdade.** Todo envio (POST, PUT, DELETE) que a página faz a um servidor é barrado e respondido com `200 {}` pela trava, a não ser que a página esteja numa URL da própria máquina (`http://127.0.0.1:<porta>/...`). Por isso a `/voto` do treino se prova numa cópia do servidor com os dados numa pasta de teste (`TREINO_V2_PASTA`), nunca no endereço do dono: o voto de teste apareceria como último voto dele.
 - **Não prova que o servidor guarda o voto.** Prova que a página, depois de votar, mostra o resumo.
+- **No celular, só olha a página ao abrir.** A trava não vota nem rola a 390 px: bloco largo que só aparece depois de um toque ou no painel final passa. Corte por painel fixo, por elemento com `transform` ou com reticências (`text-overflow: ellipsis`) e texto só para leitor de tela (`clip-path`), painel recolhido (altura até 8 px) e texto com limite de linhas (`line-clamp`) são tomados por intencionais e passam. Imagem cortada na altura, conteúdo que sai pela esquerda e `<audio>` cortado também passam. A medida a 390 px é feita antes de votar, porque uma página local que guarda o voto reabre já votada. Se a página já tentou um envio, que é barrado, o erro de código que vem depois não conta.
 - **Não julga a aparência.** Um resumo visível mas fora da tela, ilegível ou em cinza claro passa.
+- **Não sabe o que foi combinado com o dono.** Confere a lista que a página declara; quem escreve a lista copia do pedido.
 - **A ordem dos itens** não é conferida: a trava vota no que a página oferece e confere o resumo no fim.
 - **O que o dono vê numa página que trava** não é julgado além disso: a trava só sabe que o voto não chegou ao resumo.
 
 ## Onde roda
 
-O Chromium e o Playwright de Python só existem na VPS (`/home/factory/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py` e `test_votar.py`, que cobrem as regras (com os mutantes `test_mutante_*`), o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
+O Chromium e o Playwright de Python só existem na VPS (`~/video-venv`, Chromium em `~/.cache/ms-playwright/chromium-*/`; `VOTAR_CHROMIUM` aponta outro executável). O CI não tem Chromium e não roda a trava no navegador: roda os testes de `scripts/video/test_votar_regras.py`, `test_votar_cego.py` e `test_votar.py`, que cobrem as regras (com os mutantes `test_mutante_*`), o contrato das páginas de teste, o servidor de pastas, a barreira de envios e o comando com uma página simulada. A prova no Chromium é local:
 
 ```
-/home/factory/video-venv/bin/python -m scripts.video.votar --autoteste
+~/video-venv/bin/python -m scripts.video.votar --autoteste
 ```
 
-Cada página de teste vota até o fim e deve passar, e cada defeito plantado nela deve reprovar: o painel do fim escondido (na `quadro`, exatamente o de 16/12), a página que trava no meio com o resumo sempre visível, o voto trocado no resumo, o resumo nunca escrito e, na `roteiro`, o selo do `voz` ausente, com acusações ou com o sha256 quebrado. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
+Cada página de teste vota até o fim e deve passar, e cada defeito plantado nela deve reprovar: o painel do fim escondido (na `quadro`, exatamente o de 16/12), a página que trava no meio com o resumo sempre visível, o voto trocado no resumo, o resumo nunca escrito, na `cego`, o concorrente combinado que ficou de fora e os nomes escondidos e, na `roteiro`, o selo do `voz` ausente, com acusações ou com o sha256 quebrado. O autoteste sai com 1 se alguma página boa reprovar ou algum defeito passar. Rode-o depois de mexer na trava.
 
 A trava roda com `nice 19`, em até 2 núcleos, e leva de 1 a 2 s por item.
 
-Instalar o Playwright na venv, uma vez: `/home/factory/video-venv/bin/pip install playwright==1.63.0`.
+Instalar o Playwright na venv, uma vez: `~/video-venv/bin/pip install playwright==1.63.0`.

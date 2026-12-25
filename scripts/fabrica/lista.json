@@ -1,0 +1,42 @@
+{
+  "para_todos": {
+    "eslint": [
+      {
+        "glob": "**/*.min.js",
+        "motivo": "código empacotado de terceiros; ninguém o edita à mão"
+      }
+    ],
+    "tamanho": [
+      {
+        "glob": "package-lock.json",
+        "motivo": "trava de pacotes gerada pelo npm; ninguém a edita à mão"
+      },
+      {
+        "glob": "pnpm-lock.yaml",
+        "motivo": "trava de pacotes gerada pelo pnpm; ninguém a edita à mão"
+      },
+      {
+        "glob": "yarn.lock",
+        "motivo": "trava de pacotes gerada pelo yarn; ninguém a edita à mão"
+      }
+    ]
+  },
+  "repos": {
+    "vinicius928e8r84/fabrica-teste": {
+      "ligado": true,
+      "excecoes": {}
+    },
+    "vinicius928e8r84/cloakbrowser-perfis": {
+      "ligado": false,
+      "excecoes": {}
+    },
+    "vinicius928e8r84/encenario": {
+      "ligado": false,
+      "excecoes": {}
+    },
+    "vinicius928e8r84/PerpetualMiner": {
+      "ligado": false,
+      "excecoes": {}
+    }
+  }
+}
