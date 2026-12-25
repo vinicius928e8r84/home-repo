@@ -141,15 +141,26 @@ async function mandar(acao, itens) {
   if (S.ocupado) return false;
   S.ocupado = true;
   pintar();
+  let dados = {};
   let erro = 'Sem resposta. Veja abaixo o que ficou aprovado';
   try {
     const resposta = await fetch(acao, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Na-Mao': '1' }, body: JSON.stringify({ itens }) });
-    erro = resposta.ok ? '' : (await resposta.json()).erro;
+    dados = await resposta.json();
+    erro = resposta.ok ? '' : dados.erro;
   } catch {}
   S.ocupado = false;
   mostrar(await buscar());
   if (erro) avisar(erro);
-  return !erro;
+  return erro ? null : dados;
+}
+
+async function desfazer(itens, tudoCerto) {
+  const feito = await mandar('desfazer', itens);
+  if (feito) {
+    S.foco = feito.mexidos[0];
+    avisar(feito.ficaram.length ? `Desfeito, menos: ${feito.ficaram.join(', ')}` : tudoCerto);
+  }
+  pintar();
 }
 
 const tocado = p => ({ id: p.id, visto: p.visto, situacao: p.situacao });
@@ -176,8 +187,8 @@ const ACOES = {
     ACOES.focar({ id: S.itens[(i + S.itens.length) % S.itens.length].id });
   },
   aprovar() { return Date.now() - S.desde < ESPERA_PARA_LER ? null : aprovar([atual()]); },
-  async desfazer({ id }) { if (await mandar('desfazer', [id])) { S.foco = id; avisar('Desfeito. Este item não sai'); } pintar(); },
-  async desfazerUltimos() { if (await mandar('desfazer', S.ultimos)) { S.foco = S.ultimos[0]; avisar('Desfeito. Nada disso sai'); } pintar(); },
+  desfazer({ id }) { return desfazer([id], 'Desfeito. Este item não sai'); },
+  desfazerUltimos() { return desfazer(S.ultimos, 'Desfeito. Nada disso sai'); },
   tudo() {
     const itens = prontos();
     const de = nome => itens.filter(p => p.situacao === nome);

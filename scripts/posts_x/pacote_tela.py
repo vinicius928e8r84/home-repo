@@ -105,23 +105,23 @@ class Pedido(mao.Pedido):
             if not 0 < tamanho <= revisar.MAIOR_PEDIDO:
                 raise ValueError
             itens = json.loads(self.rfile.read(tamanho))["itens"]
-            mexidos = self._agir(acao, itens)
+            mexidos, ficaram = self._agir(acao, itens)
         except revisar.Recusa as recusa:
             return self._recusar(409, str(recusa), f"pacote: {acao}", {})
         except (ValueError, KeyError, TypeError):
             return self._recusar(400, "pedido ilegível", f"pacote: {acao}", {})
-        self._json(200, {"mexidos": mexidos})
+        self._json(200, {"mexidos": mexidos, "ficaram": ficaram})
         if mexidos:
             nomes, aparelho = resumo(self.server.pasta, mexidos), self.headers.get("User-Agent", "")
+            resto = f"; não deu para desfazer: {', '.join(ficaram)}" if ficaram else ""
             revisar.registrar(self.server.pasta, acao=f"pacote: {acao}", post=" ".join(mexidos), ok=True, aparelho=aparelho)
-            self.server.avisar(f"posts: o dono {'APROVOU' if acao == 'aprovar' else 'DESFEZ o sim de'} {nomes}")
+            self.server.avisar(f"posts: o dono {'APROVOU' if acao == 'aprovar' else 'DESFEZ o sim de'} {nomes}{resto}")
         return None
 
     def _agir(self, acao, itens):
         if acao == "aprovar":
-            return pacote.aprovar(self.server.pasta, itens)
-        pacote.desfazer(self.server.pasta, itens)
-        return itens
+            return pacote.aprovar(self.server.pasta, itens), []
+        return pacote.desfazer(self.server.pasta, itens)
 
 
 def servidor(pasta, porta=PORTA):

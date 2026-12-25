@@ -84,6 +84,15 @@ class Troca:
             self.dormir(PASSO_S)
         raise NaoDeu("um envio não terminou; nada foi trocado")
 
+    def parar_o_relogio(self):
+        ligado = self.systemctl("is-active", RELOGIO, falha=False) == "active"
+        self.systemctl("stop", RELOGIO)
+        return ligado
+
+    def devolver_o_relogio(self, ligado):
+        if ligado:
+            self.systemctl("start", RELOGIO)
+
     def ajuste(self, servico):
         return self.unidades / f"{servico}.d" / AJUSTE
 
@@ -96,7 +105,7 @@ class Troca:
         achados = self.problemas()
         if achados:
             raise NaoDeu("; ".join(achados))
-        self.systemctl("stop", RELOGIO)
+        ligado = self.parar_o_relogio()
         try:
             self.esperar_o_envio()
             for servico in self.servicos:
@@ -110,7 +119,7 @@ class Troca:
             self.tirar_o_ajuste()
             raise
         finally:
-            self.systemctl("start", RELOGIO)
+            self.devolver_o_relogio(ligado)
         return f"trocado para {self.codigo}; para voltar: python -m scripts.posts_x.relogio voltar"
 
     def tirar_o_ajuste(self):
@@ -124,7 +133,7 @@ class Troca:
         return [p["id"] for p in fila.ler(self.pasta)["posts"] if fila.rede_de(p) != fila.DO_X and p["estado"] not in ACABADOS]
 
     def voltar(self):
-        self.systemctl("stop", RELOGIO)
+        ligado = self.parar_o_relogio()
         try:
             self.esperar_o_envio()
             presos = self.de_outras_redes()
@@ -132,7 +141,7 @@ class Troca:
                 (self.pasta / "PARAR").touch()
             self.tirar_o_ajuste()
         finally:
-            self.systemctl("start", RELOGIO)
+            self.devolver_o_relogio(ligado)
         aviso = f"; há {len(presos)} item de outra rede na fila, então PAREI TUDO, o X também (PARAR)" if presos else ""
         return f"voltou para {self.onde(SERVICO)}{aviso}"
 

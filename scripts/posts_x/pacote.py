@@ -21,6 +21,10 @@ QUEM_VE = {
     "tiktok": "Qualquer pessoa, se a sua conta estiver pública",
     "linkedin": "Público do LinkedIn, no seu perfil",
 }
+FICOU = {
+    "publicado": "já saiu", "enviando": "está saindo", "confirmando": "está saindo",
+    "duvida": "pode ter saído", "parado": "tinha parado e não sai", "recusado": "não ia sair",
+}
 ERROS = (ErroDeEnvio, OSError, ValueError, KeyError)
 _selos = {}
 
@@ -58,7 +62,7 @@ def _selo_guardado(post, pasta):
 
 
 def _visto(post, selo):
-    return _digesto([post["id"], fila.rede_de(post), post["quando"], selo])
+    return _digesto([post["id"], fila.rede_de(post), post["quando"], selo, post.get("pedido", 1), post.get("sins", 0)])
 
 
 def _ligada(estado, post, pasta):
@@ -183,7 +187,7 @@ def _aprovar_um(estado, tocado, pasta, agora):
     falha = fila.aprovar(post, post["partes"], pasta, agora) if _do_x(post) else item._aprovar([post], pasta, agora)
     if falha:
         raise Recusa(f"{nome}{falha}")
-    post["visto"] = tocado["visto"]
+    post.update(visto=tocado["visto"], sins=post.get("sins", 0) + 1)
     return True
 
 
@@ -202,17 +206,32 @@ def aprovar(pasta, tocados, agora=None):
     return novos
 
 
+def _por_que_ficou(post):
+    if post["estado"] in ("aprovado", "rascunho"):
+        return "já saiu em parte" if post.get("enviados") else ""
+    return FICOU[post["estado"]]
+
+
+def _desfazer_um(post):
+    if post["estado"] == "aprovado":
+        fila._reprovar(post)
+    fila._gastar_o_pedido(post)
+    post.pop("visto", None)
+
+
 def desfazer(pasta, numeros):
     if not isinstance(numeros, list) or not numeros:
         raise Recusa("pedido ilegível")
     with guarda.tranca(pasta):
         estado = fila.ler(pasta)
         posts = [post for post in estado["posts"] if post["id"] in numeros]
-        if len(posts) != len(set(numeros)) or any(p["estado"] not in ("aprovado", "rascunho") or p.get("enviados") for p in posts):
-            raise Recusa("já saiu, está saindo ou parou: não dá mais para desfazer")
-        for post in posts:
-            if post["estado"] == "aprovado":
-                fila._reprovar(post)
-                fila._gastar_o_pedido(post)
-                post.pop("visto", None)
+        desfeitos = [post for post in posts if not _por_que_ficou(post)]
+        ficaram = [f"{NOMES[fila.rede_de(post)]} {motivo}" for post in posts if (motivo := _por_que_ficou(post))]
+        if len(posts) != len(set(numeros)):
+            ficaram.append("há item que não está mais na fila")
+        if not desfeitos:
+            raise Recusa(f"não deu para desfazer: {', '.join(ficaram)}")
+        for post in desfeitos:
+            _desfazer_um(post)
         fila.gravar(estado, pasta)
+    return [post["id"] for post in desfeitos], ficaram
