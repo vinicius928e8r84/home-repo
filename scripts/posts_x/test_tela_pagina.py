@@ -320,6 +320,8 @@ class NoCelular(Tela):
         dados["posts"][0]["versoes"].append({"n": 2, "texto": "A shorter thread.", "imagem": "", "mudou": "Mais curto" + " e mais direto" * 30})
         revisar.gravar(self.pasta, dados)
         self.abrir()
+        self.ve("h1", "1 de 4")
+        self.tocar("andar", '[data-passo="-1"]')
         self.ve(".recado", "Mudou: Mais curto")
         self.ve(".checks", "Texto antigo, ainda sem revisão")
         altura = "document.querySelector('.recado').getBoundingClientRect().height"

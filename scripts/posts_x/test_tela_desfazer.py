@@ -39,6 +39,7 @@ class DesfazerNaTela(test_tela_pagina.Tela):
         self.aviso("Falta o servidor confirmar")
         self.ve(".recado", "ele ainda pode sair")
         self.assertNotIn("não sai", self.pagina.text_content("#aviso"))
+        self.pagina.evaluate("document.querySelector('#aviso').hidden = true")
         self.cabe("19-desfazer-na-duvida")
         remendo.stop()
         self.pagina.evaluate("dispatchEvent(new Event('online'))")
