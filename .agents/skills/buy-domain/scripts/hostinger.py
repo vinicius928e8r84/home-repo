@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+import json, os, sys, urllib.error, urllib.request
+from decimal import Decimal
+
+ENV = os.path.expanduser(os.environ.get("HOSTINGER_ENV", "~/.config/firstmate-secrets/hostinger.env"))
+BASE = os.environ.get("HOSTINGER_API_BASE", "https://developers.hostinger.com")
+ESPERA = float(os.environ.get("HOSTINGER_TIMEOUT", "40"))
+
+USO = """Hostinger domain helper for the buy-domain skill. Standard library only.
+
+  hostinger.py buy <domain> [--confirm-price X.XX]   first run prints the live price and stops (exit 4); buys only when X.XX equals it
+  hostinger.py status <domain>                       portfolio entry, privacy and auto-renewal read back
+  hostinger.py dns <domain> <ip>                     A records for @ and www; other records (mail) are kept
+
+Prices are the first year, without VAT. Token: HOSTINGER_API_TOKEN in ~/.config/firstmate-secrets/hostinger.env (hostinger_token.py saves it).
+Exit codes: 0 done, 2 not available, 4 price shown or differs, 7 failed (after a purchase was sent: never repeat, run status), 8 payment method or WHOIS profile missing.
+"""
+
+
+def parar(codigo, texto):
+    print("STOP %d: %s" % (codigo, texto))
+    sys.exit(codigo)
+
+
+def token():
+    for linha in open(ENV):
+        chave, _, valor = linha.strip().partition("=")
+        if chave == "HOSTINGER_API_TOKEN":
+            return valor
+    parar(7, "HOSTINGER_API_TOKEN missing in %s: run hostinger_token.py" % ENV)
+
+
+def chamar(metodo, caminho, corpo=None):
+    cabecalhos = {"Authorization": "Bearer " + token(), "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "buy-domain/1"}
+    pedido = urllib.request.Request(BASE + caminho, json.dumps(corpo).encode() if corpo is not None else None, cabecalhos, method=metodo)
+    try:
+        with urllib.request.urlopen(pedido, timeout=ESPERA) as resposta:
+            return resposta.status, json.loads(resposta.read() or "null")
+    except urllib.error.HTTPError as erro:
+        return erro.code, None
+
+
+def ler(caminho):
+    estado, dados = chamar("GET", caminho)
+    if estado != 200:
+        parar(7, "Hostinger answered %s to %s" % (estado, caminho))
+    return dados
+
+
+def dinheiro(centavos):
+    return Decimal(centavos) / 100
+
+
+def preco_ao_vivo(dominio):
+    sufixo = dominio.split(".", 1)[1]
+    achados = []
+    for item in ler("/api/billing/v1/catalog"):
+        if str(item.get("category", "")).upper() != "DOMAIN" or ("." + sufixo) not in item.get("name", "").lower() + " ":
+            continue
+        achados += [(p, item) for p in item.get("prices", []) if p.get("period") == 1 and str(p.get("period_unit", "")).lower().startswith("year")]
+    if len(achados) != 1:
+        parar(7, "cannot find exactly one 1-year catalog price for .%s (found %d)" % (sufixo, len(achados)))
+    return achados[0][0]
+
+
+def conferir_conta(dominio):
+    sufixo = dominio.split(".", 1)[1]
+    if not [m for m in ler("/api/billing/v1/payment-methods") if not m.get("is_expired") and not m.get("is_suspended")]:
+        parar(8, "no usable payment method on the Hostinger account: add a card in hPanel")
+    if not [w for w in ler("/api/domains/v1/whois") if w.get("tld") in (sufixo, None, "")]:
+        parar(8, "no WHOIS profile for .%s on the account: create the owner details in hPanel" % sufixo)
+
+
+def no_portfolio(dominio):
+    return any(d.get("domain") == dominio for d in ler("/api/domains/v1/portfolio"))
+
+
+def assinatura(dominio):
+    for d in ler("/api/billing/v1/subscriptions"):
+        if dominio in d.get("name", ""):
+            return d
+    return None
+
+
+def ajustar(dominio, assinatura_id):
+    if assinatura_id:
+        chamar("DELETE", "/api/billing/v1/subscriptions/%s/auto-renewal/disable" % assinatura_id)
+    chamar("PUT", "/api/domains/v1/portfolio/%s/privacy-protection" % dominio)
+    ficha = ler("/api/domains/v1/portfolio/" + dominio)
+    sub = assinatura(dominio)
+    print("privacy: %s" % ficha.get("is_privacy_protected"))
+    print("auto-renewal: %s" % (sub or {}).get("is_auto_renewed"))
+    if ficha.get("is_privacy_protected") is not True or (sub or {}).get("is_auto_renewed") is not False:
+        parar(7, "privacy must be on and auto-renewal off; fix it in hPanel (the domain itself is bought)")
+
+
+def comprar(dominio, confirmado):
+    if no_portfolio(dominio):
+        print("already in the portfolio, no purchase")
+        return ajustar(dominio, (assinatura(dominio) or {}).get("id"))
+    sufixo = dominio.split(".", 1)[1]
+    nome = dominio.split(".", 1)[0]
+    estado, achados = chamar("POST", "/api/domains/v1/availability", {"domain": nome, "tlds": [sufixo]})
+    achado = next((a for a in achados or [] if a.get("domain") == dominio), {})
+    if estado != 200 or not achado.get("is_available") or achado.get("is_premium"):
+        parar(2, "%s is not available as a regular registration (%s)" % (dominio, achado.get("restriction") or estado))
+    preco = preco_ao_vivo(dominio)
+    primeiro, renovacao = dinheiro(preco["first_period_price"]), dinheiro(preco["price"])
+    print("available: %s %.2f first year, %s %.2f per year to renew (without VAT)" % (preco["currency"], primeiro, preco["currency"], renovacao))
+    if confirmado is None or Decimal(confirmado) != primeiro:
+        parar(4, "tell the owner both prices and wait for his yes, then rerun with --confirm-price %.2f" % primeiro)
+    conferir_conta(dominio)
+    try:
+        estado, pedido = chamar("POST", "/api/domains/v1/portfolio", {"domain": dominio, "item_id": preco["id"]})
+    except OSError as erro:
+        parar(7, "purchase was sent and the answer was lost (%s): NEVER repeat; run: hostinger.py status %s" % (type(erro).__name__, dominio))
+    if estado != 200 or not pedido:
+        parar(7, "purchase answered %s (202 means payment still processing): NEVER repeat; run: hostinger.py status %s and check hPanel" % (estado, dominio))
+    print("ordered %s (status %s)" % (dominio, pedido.get("status")))
+    ajustar(dominio, pedido.get("subscription_id"))
+
+
+def apontar(dominio, ip):
+    registros = [{"name": nome, "type": "A", "ttl": 300, "records": [{"content": ip}]} for nome in ("@", "www")]
+    estado, _ = chamar("PUT", "/api/dns/v1/zones/" + dominio, {"overwrite": True, "zone": registros})
+    if estado != 200:
+        parar(7, "DNS update answered %s" % estado)
+    pontos = {z["name"]: [r["content"] for r in z["records"]] for z in ler("/api/dns/v1/zones/" + dominio) if z.get("type") == "A"}
+    if any(pontos.get(nome) != [ip] for nome in ("@", "www")):
+        parar(7, "A records read back differ from %s: %s" % (ip, json.dumps(pontos)))
+    print("dns: @ and www -> %s (other records untouched)" % ip)
+
+
+def main(a):
+    if len(a) < 2 or a[0] not in ("buy", "status", "dns"):
+        sys.exit(USO)
+    dominio = a[1].lower()
+    if a[0] == "buy":
+        comprar(dominio, a[3] if len(a) > 3 and a[2] == "--confirm-price" else None)
+    elif a[0] == "dns" and len(a) == 3:
+        apontar(dominio, a[2])
+    elif a[0] == "status":
+        print(json.dumps(next((d for d in ler("/api/domains/v1/portfolio") if d.get("domain") == dominio), None)))
+        ajustar(dominio, (assinatura(dominio) or {}).get("id"))
+    else:
+        sys.exit(USO)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
