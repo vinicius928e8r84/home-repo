@@ -12,6 +12,8 @@ FAIXA_DE_TURNO = re.compile(r"^\u2500+ [\u2800-\u28ff] \w+ \u2500+\s*$", re.M)
 ESPERA = re.compile(r"\bsleep\b|\bgh\s+pr\s+checks\b|\bgh\s+run\s+watch\b|--watch\b|\blavish", re.I)
 INICIO_DE_COMANDO = " $ "
 SITUACAO = re.compile(r"^(Elapsed|Took) ")
+SEM_RELATORIO_MINUTOS = 30
+ORDEM_MAXIMA = 200
 
 
 def ler_tela(meta):
@@ -65,7 +67,26 @@ def silencio(meta, seen, progress):
     return min([crew.minutes_since(seen["at"]), crew.minutes_since(progress["at"])] + answered)
 
 
-def avaliar(meta, seen, minutos):
+def sem_relatorio(meta, seen, snap):
+    if snap["report"] or snap["merged"] or not snap["had_turn"] or silencio(meta, seen, seen) <= SEM_RELATORIO_MINUTOS:
+        return False
+    if crew.has_own_commit(meta) and not crew.module("crew_vigia").pediu_sem_pr(meta):
+        return False
+    return meta["name"] not in crew.module("crew_prs").com_pr()
+
+
+def ultima_ordem(nome):
+    ditas = [e.get("message") or "" for e in crew.read_events() if e and e["kind"] == "told" and e["worker"] == nome]
+    return " ".join(ditas[-1].split())[:ORDEM_MAXIMA] if ditas else ""
+
+
+def dados_do_aviso(nome, snap, minutos):
+    return dict(minutes=SEM_RELATORIO_MINUTOS, sem_relatorio=True, ordem=ultima_ordem(nome)) if snap["state"] == "idle" else dict(minutes=minutos)
+
+
+def avaliar(meta, seen, minutos, snap):
+    if snap["state"] == "idle":
+        return dict(stalled=sem_relatorio(meta, seen, snap))
     tela = ler_tela(meta)
     andamento = progresso(meta, seen, tela)
     quieto = silencio(meta, seen, andamento) > minutos

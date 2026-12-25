@@ -10,6 +10,7 @@ from pathlib import Path
 PASTA = Path("scripts/freios")
 LISTAS = ("package.json", "package-lock.json")
 IGNORAR = "/scripts/freios/node_modules"
+PRAZO_SEGUNDOS = 300
 NPM = ("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund")
 
 
@@ -19,7 +20,9 @@ class NaoInstalou(Exception):
 
 def rodar(comando, cwd):
     try:
-        resposta = subprocess.run(comando, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+        resposta = subprocess.run(comando, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PRAZO_SEGUNDOS, check=False)
+    except subprocess.TimeoutExpired as erro:
+        raise NaoInstalou(f"{' '.join(comando[:2])} passou de {PRAZO_SEGUNDOS} s e foi parado") from erro
     except OSError as erro:
         raise NaoInstalou(f"{comando[0]}: {erro}") from erro
     if resposta.returncode:
@@ -40,9 +43,15 @@ def ignorar(comum):
             f.write(("" if not texto or texto.endswith("\n") else "\n") + IGNORAR + "\n")
 
 
-def travar(pasta):
+def permitir(pasta, modo):
     for atual, _, _ in os.walk(pasta):
-        os.chmod(atual, 0o555)
+        os.chmod(atual, modo)
+
+
+def apagar(rascunho):
+    if rascunho.is_dir():
+        permitir(rascunho, 0o755)
+        shutil.rmtree(rascunho, ignore_errors=True)
 
 
 def instalar(origem, comum, npm):
@@ -58,14 +67,14 @@ def instalar(origem, comum, npm):
         rodar(list(npm), rascunho)
         if not (rascunho / "node_modules").is_dir():
             raise NaoInstalou("o npm terminou sem criar node_modules")
+        permitir(rascunho / "node_modules", 0o555)
         try:
             rascunho.rename(destino)
         except OSError:
             if not destino.is_dir():
                 raise
-        travar(destino / "node_modules")
     finally:
-        shutil.rmtree(rascunho, ignore_errors=True)
+        apagar(rascunho)
     return destino / "node_modules"
 
 
