@@ -129,6 +129,7 @@ Na linha da frase, com o motivo: `<!-- escrita-ok curta: é citação -->`. No `
 | `copy` | parece ele falando, frente a frente, com uma pessoa? | os [padrões de copy](padroes-de-copy.md), a persona e falas reais dele |
 | `funcao` | cada frase tem um motivo para existir? | a [identidade](revisor/identidade.md), a persona e falas reais dele |
 | `pedido` | ele pede ao agente como pediria a uma pessoa inteligente? | a persona e falas reais dele; o texto são só os pedidos |
+| `conteudo` | só no roteiro `.md`: quem assiste consegue fazer o mesmo? | o roteiro inteiro, com tela, pedidos e gravação, sem a tradução; e a spec, se houver |
 
 Em post, `p-gancho` não vai ao revisor (25/12). Com os ganchos aprovados pelo dono como exemplo, ela ficou quieta nos 3 aprovados, mas só reclamou de 1 dos 3 que ele devolveu com gancho fraco. Quem julga o gancho de post é ele. Em roteiro e página ela continua.
 
@@ -139,6 +140,8 @@ Duas réguas são do dono (sim dele em 25/12) e moram na [identidade](revisor/id
 Cada achado sai com a linha e a regra. O código recusa o que cita frase ou regra que não existe, o "sim" sem prova e a pergunta pulada. Só avisa: sai com 0 mesmo com achados, e com 2 quando o modelo não roda, está sem cota ou não dá nenhuma resposta válida num dos lados. O pedido vai pela entrada, nunca no argumento, que outros usuários da máquina leem. Não troca de modelo sozinho. No CI ele não roda, e o comando diz isso.
 
 Com `--modelo claude-...`, roda pelo `claude` na assinatura ligada, sem ferramenta e sem a chave de API paga.
+
+O lado `conteudo` tem duas perguntas: `p-qualquer-projeto` e `p-obvio`. Com `--antes ROTEIRO`, a versão que o dono já leu, ele só avisa nas cenas que mudaram e nem chama o modelo se nenhuma mudou. A medição está em [avisos do lado conteudo](revisor/medida-conteudo.md).
 
 ## O banco de textos
 
