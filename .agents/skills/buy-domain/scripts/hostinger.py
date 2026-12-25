@@ -38,11 +38,16 @@ def token():
     parar(7, "HOSTINGER_API_TOKEN missing in %s: run hostinger_token.py" % ENV)
 
 
+class SemDesvio(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None
+
+
 def chamar(metodo, caminho, corpo=None):
     cabecalhos = {"Authorization": "Bearer " + token(), "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "buy-domain/1"}
     pedido = urllib.request.Request(BASE + caminho, json.dumps(corpo).encode() if corpo is not None else None, cabecalhos, method=metodo)
     try:
-        with urllib.request.urlopen(pedido, timeout=ESPERA) as resposta:
+        with urllib.request.build_opener(SemDesvio).open(pedido, timeout=ESPERA) as resposta:
             return resposta.status, json.loads(resposta.read() or "null")
     except urllib.error.HTTPError as erro:
         return erro.code, None
