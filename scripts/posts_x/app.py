@@ -123,9 +123,10 @@ def _mudar(acao, pasta, pedido):
     return resposta, aviso
 
 
-def _sem_publicar(pasta, acao, numero):
+def _sem_publicar(pasta, acao, pedido):
+    numero = pedido.get("id")
     if acao == "tirar":
-        marcar.tirar(pasta, numero)
+        marcar.tirar(pasta, numero, pedido.get("anula"))
         return {}, f"x-posts: o dono TIROU DA AGENDA {numero}"
     if acao == "liberar":
         na_mao.nao_postei(pasta, numero)
@@ -153,7 +154,7 @@ def agir(pasta, acao, pedido, caminhos=None):
     if acao in ("caminho", "mao", "postei", "conferir"):
         return _da_tela_um_por_vez(pasta, acao, pedido, caminhos)
     if acao in ("tirar", "liberar", "terminei", "novos"):
-        return _sem_publicar(pasta, acao, pedido.get("id"))
+        return _sem_publicar(pasta, acao, pedido)
     if acao in ("agora", "agendar") and pedido.get("selo"):
         return toque.pelo_app(pasta, acao, pedido, caminhos)
     if acao == "agora":

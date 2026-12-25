@@ -65,10 +65,13 @@ def _quando(pasta, numero, hora, dia=None):
     return quando
 
 
-def _pode(pasta, pedido, estados=("aprovado",)):
-    numero, caminho = pedido.get("id"), pedido.get("caminho")
+def _solto(pasta):
     if (pasta / "PARAR").exists():
         raise revisar.Recusa("está tudo parado")
+
+
+def _pode(pasta, pedido, estados=("aprovado",)):
+    numero, caminho = pedido.get("id"), pedido.get("caminho")
     if fila.com(fila.ler(pasta), "duvida"):
         raise revisar.Recusa("há um post em dúvida: nada sai até a gente conferir")
     if caminho not in NOMES or not pronto(caminho) or _parado(pasta, caminho):
@@ -123,6 +126,7 @@ def tocar(pasta, pedido, caminhos=None):
     if caminho == "liberar":
         marcar.soltar_a_mao(pasta, numero)
         return "Liberado para a API e o robô.", f"x-posts: o dono disse que NÃO postou à mão {numero}"
+    _solto(pasta)
     _pode(pasta, pedido)
     quando = _quando(pasta, numero, pedido.get("hora"))
     versao = pedido.get("versao", "")
@@ -134,19 +138,27 @@ def tocar(pasta, pedido, caminhos=None):
     return recado, aviso
 
 
+def _agendado(pasta, numero, quando, caminho):
+    hora = f"{quando:%d/%m} às {quando:%H:%M}"
+    aviso = f"sai sozinho {POR_ONDE[caminho]} em {hora}. Para desistir, tire da agenda"
+    if (pasta / "PARAR").exists():
+        aviso = f"dia guardado para {hora}. Está tudo parado: nada sai até você voltar a enviar"
+    return {"aviso": aviso}, f"x-posts: o dono AGENDOU com o toque dele {numero} para {hora}"
+
+
 def pelo_app(pasta, acao, pedido, caminhos=None):
     numero, agendar = pedido.get("id"), acao == "agendar"
     if agendar and not (pedido.get("dia") and pedido.get("hora")):
         raise revisar.Recusa("escolha o dia e a hora")
+    if not agendar:
+        _solto(pasta)
     caminho = pedido.get("caminho") or "api"
     _pode(pasta, pedido | {"caminho": caminho}, ("aprovado", "para revisar"))
     checks.barrar(pasta, numero, pedido.get("ciente") is True or "caminho" not in pedido)
     quando = _quando(pasta, numero, pedido.get("hora"), pedido.get("dia")) if agendar else marcar.agora_no_fuso(pasta)
     marcar.marcar(pasta, pedido, quando, caminho)
     if agendar:
-        hora = f"{quando:%d/%m} às {quando:%H:%M}"
-        aviso = f"sai sozinho {POR_ONDE[caminho]} em {hora}. Para desistir, tire da agenda"
-        return {"aviso": aviso}, f"x-posts: o dono AGENDOU com o toque dele {numero} para {hora}"
+        return _agendado(pasta, numero, quando, caminho)
     avisos = publicar.rodar(pasta, None, caminhos)
     recado = _sem_relogio(pasta, numero) or _resultado(pasta, numero)
     ficha = marcar.agenda_de(fila.ler(pasta), numero)

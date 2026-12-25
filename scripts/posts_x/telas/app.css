@@ -31,7 +31,7 @@
 body > #aviso { top: calc(var(--topo, 44px) + 1px); left: var(--esquerda, 12px); right: auto; width: var(--largura, calc(100% - 24px)); margin: 0; bottom: auto; min-height: 50px; padding-block: 1px; }
 @media (min-width: 900px) {
   .agenda, .mesa, .acabou { grid-row: 2; } .acabou { margin: 0; padding: 24px; } .acabou h1 { font-size: 64px; } .enorme b { font-size: min(118cqh, 80cqw); } .enorme span { font-size: 64px; }
-  #app { display: grid; grid-template: auto 1fr / 1fr 1.25fr; } .faixa { grid-column: 1 / -1; }
+  #app { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr); } .faixa { grid-column: 1 / -1; }
   .agenda { display: flex; flex-direction: column; border-right: 2px solid var(--tinta); min-height: 0; } .tira { grid-template-columns: 1fr; flex: 1; border-bottom: 0; }
   .tira > * { grid-template-columns: 70px 92px 1fr; align-items: stretch; text-align: left; border-left: 0; border-bottom: 2px solid var(--tinta); min-height: 0; } .tira small { display: grid; place-items: center; font-size: 17px; border: 0; border-right: 2px solid var(--tinta); } .tira .mini, .buraco, .letras { height: 100%; min-height: 0; }
   .tira .mini { position: absolute; left: 70px; width: 92px; } .tira em { display: block; grid-column: 3; font-style: normal; align-self: center; padding: 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; } .tira .destino::after, .tira .aberto::after { display: none; }
@@ -58,7 +58,6 @@ a.leve, a.agora { color: var(--tinta); text-decoration: none; } a.agora { color:
 .pes .marcar:disabled { background: #EFEFEF; color: var(--apoio); } .pes .marcar.cheio { grid-column: 1 / -1; } .pes .duo { grid-template-columns: 1fr 1fr; } .pes .duo > :first-child { border-left: 0; }
 .faixa.parada a { color: #fff; } .carregando { padding: 24px 14px; font-size: 18px; font-weight: 600; }
 .recado button { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.traducao { padding: 8px 14px 14px; font-size: 14px; line-height: 1.4; color: var(--apoio); white-space: pre-line; }
 .pes .junto > * { overflow: hidden; } .checks { position: relative; z-index: 1; background: #fff; }
 .horas { flex-wrap: wrap; } .horas label { flex: 1 0 112px; } .horas input { line-height: 42px; padding: 0 8px; }
 .leve small { display: block; font-size: 13px; font-weight: 500; color: var(--apoio); margin-top: 2px; }

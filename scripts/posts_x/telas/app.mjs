@@ -7,7 +7,7 @@ import {
   folhaEditar, folhaHistoria, folhaMudar, folhaPassos, folhaPost, folhaQuando, noAr, pintarConta, refolha, voltarFolha,
 } from './folhas.mjs';
 import { atual, pintar } from './mesa.mjs';
-import { desistir, montar, pedir, sincronizar } from './envio.mjs';
+import { desistir, fila, montar, pedir, sincronizar } from './envio.mjs';
 
 const { document, navigator } = globalThis;
 const SEGUNDOS = 5;
@@ -41,9 +41,10 @@ function receber(dados) {
   S.trocou = { id: lia.id, antes: textos(lia) };
 }
 const semHora = d => JSON.stringify({ ...d, agora: '' });
+const FOI = { tirar: 'Confirmado: fora da agenda, não sai' };
 function contarEnvio({ recusas, foram, erro }) {
   if (recusas.length) avisar(recusas.join(' '));
-  else if (foram) avisar(foram > 1 ? `Foram as ${foram} mudanças guardadas` : 'Foi a mudança guardada');
+  else if (foram.length) avisar(foram.length > 1 ? `Foram as ${foram.length} mudanças guardadas` : FOI[foram[0]] ?? 'Foi a mudança guardada');
   if (erro) avisar(erro);
 }
 function guardarParaDepois() {
@@ -86,7 +87,22 @@ async function fazer(acao, corpo, fim) {
 }
 const base = p => ({ id: p.id, versao: p.versao, selo: p.selo });
 const como = r => (r.guardado ? 'Guardado aqui, só vale com internet: ' : '');
-const voltarAtras = (r, id, desfeito) => (r.guardado ? () => { desistir(id); pintar(); } : desfeito);
+const NA_DUVIDA = 'Na dúvida, ficou fora da agenda. Falta o servidor confirmar';
+const JA_FOI = 'O pedido já tinha ido, não deu para desfazer';
+const DESISTIU = {
+  largou: () => 'Desfeito. O pedido nem saiu deste aparelho',
+  falhou: () => 'Não consegui desfazer, este aparelho está sem espaço. Toque em Parar',
+  duvida: acao => (['agendar', 'tirar'].includes(acao) ? NA_DUVIDA : 'O pedido pode já ter ido. Falta o servidor responder'),
+};
+async function desfazerGuardado(n, acao, desfeito) {
+  const deu = desistir(n);
+  if (deu === 'foi') { desfeito(); return; }
+  pintar();
+  avisar(DESISTIU[deu](acao));
+  await atualizar();
+  if (fila().length && !S.semRede) await atualizar();
+}
+const voltarAtras = (r, acao, desfeito) => (r.guardado ? () => desfazerGuardado(r.n, acao, desfeito) : desfeito);
 
 function lido(id) {
   if (S.trocou?.id !== id) return true;
@@ -148,10 +164,10 @@ const ACOES = {
     const p = post(id);
     if (!pronto(p, 'marcar', { dia, hora, ciente })) return;
     const antes = situacao(p) === 'marcado' && p.agenda;
-    const voltar = antes ? () => fazer('agendar', { ...base(p), dia: antes.dia, hora: antes.hora, caminho: p.caminho, ciente: true }) : () => fazer('tirar', { id }, () => avisar('Desfeito. Fora da agenda, não sai'));
+    const voltar = antes ? () => fazer('agendar', { ...base(p), dia: antes.dia, hora: antes.hora, caminho: p.caminho, ciente: true }) : () => fazer('tirar', { id }, r => avisar(r.guardado ? NA_DUVIDA : 'Desfeito. Fora da agenda, não sai'));
     fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: Boolean(ciente) }, r => {
       const frase = parado() ? 'dia guardado, não sai enquanto estiver parado' : `sai ${nomeDia(dia)}, ${hora}`;
-      avisar(`${como(r) || 'Marcado: '}${frase}`, voltarAtras(r, id, voltar));
+      avisar(`${como(r) || 'Marcado: '}${frase}`, voltarAtras(r, 'agendar', voltar));
     });
   },
   agora({ id, ciente }) { if (pronto(post(id), 'agora', { ciente })) contar(post(id), Boolean(ciente)); },
@@ -160,10 +176,10 @@ const ACOES = {
     const p = post(id);
     const { dia, hora } = p.agenda;
     fazer('tirar', { id }, r => avisar(r.guardado ? 'Guardado aqui. Ainda pode sair até a internet voltar' : 'Fora da agenda. Não sai mais',
-      voltarAtras(r, id, () => fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: true }))));
+      voltarAtras(r, 'tirar', () => fazer('agendar', { ...base(p), dia, hora, caminho: p.caminho, ciente: true }))));
   },
   recusar({ id }) {
-    fazer('recusar', { id, versao: post(id).versao }, r => avisar(`${como(r)}Recusado`, voltarAtras(r, id, () => fazer('recuperar', { id }))));
+    fazer('recusar', { id, versao: post(id).versao }, r => avisar(`${como(r)}Recusado`, voltarAtras(r, 'recusar', () => fazer('recuperar', { id }))));
   },
   trazer({ id }) { fazer('recuperar', { id }, () => avisar('De volta para decidir')); },
   desfazer() { $('#aviso').hidden = true; desfazer?.(); },
@@ -207,7 +223,7 @@ const ACOES = {
     const p = post(id);
     const [onde, trecho] = alvoEscolhido(p);
     fazer('comentar', { id, versao: p.versao, alvo: onde, trecho: trecho || null, comentario: pedido, uid: crypto.randomUUID() },
-      r => avisar(r.guardado ? 'Pedido guardado aqui, vai quando a internet voltar' : 'Pedido mandado ao agente', r.guardado && voltarAtras(r, id)));
+      r => avisar(r.guardado ? 'Pedido guardado aqui, vai quando a internet voltar' : 'Pedido mandado ao agente', r.guardado && voltarAtras(r, 'comentar', () => avisar(JA_FOI))));
   },
   editar({ id }) { F.edicao = null; abrir(() => folhaEditar(id)); },
   usarTexto({ id, n }) { const o = post(id).opcoes.textos[n]; F.edicao.textos = F.edicao.textos.map((t, i) => [o.texto, o.texto2][i] ?? t); refolha(); },

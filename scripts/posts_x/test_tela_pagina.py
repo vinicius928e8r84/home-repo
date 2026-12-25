@@ -118,6 +118,7 @@ class Tela(DoApp):
               const visiveis = [...document.querySelectorAll('.mesa button, .mesa a, .frase button')].filter(b => b.offsetParent && !b.closest('.papel'));
               return {
                 largura: document.documentElement.scrollWidth - L,
+                passa: [...document.querySelectorAll('#app *')].filter(e => e.checkVisibility() && !e.closest('summary') && e.getBoundingClientRect().right > L + 1).map(e => e.className || e.tagName),
                 fora: visiveis.filter(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > L + 1 || r.bottom > A + 1; }).map(b => b.textContent),
                 baixos: visiveis.filter(b => b.getBoundingClientRect().height < 40).map(b => b.textContent),
                 tapados: visiveis.filter(b => !b.disabled && !noDedo(b)).map(b => b.textContent),
@@ -128,7 +129,7 @@ class Tela(DoApp):
 
     def cabe(self, nome):
         self.foto(nome)
-        self.assertEqual(self.medir(), {"largura": 0, "fora": [], "baixos": [], "cortados": [], "tapados": []}, nome)
+        self.assertEqual(self.medir(), {"largura": 0, "passa": [], "fora": [], "baixos": [], "cortados": [], "tapados": []}, nome)
 
 
 class NoCelular(Tela):
@@ -137,8 +138,7 @@ class NoCelular(Tela):
         self.cabe("1-decidir-sem-caminho")
         self.tocar("caminhos")
         self.foto("2-por-onde")
-        self.assertTrue(self.pagina.is_disabled('[data-caminho="pc"]'))
-        self.ve('[data-caminho="pc"]', "Desligado: o agente do PC ainda não existe")
+        self.assertEqual(self.pagina.locator('[data-caminho="pc"], [data-caminho="site"]').count(), 0)
         self.tocar("fechar")
         self.lembrar("api")
         self.marcar_para("b", 24)
@@ -309,9 +309,9 @@ class NoCelular(Tela):
         self.assertEqual((self.estado_na_fila(), self.dados()["estado"]), (None, "mudando"))
 
     def test_texto_com_html_aparece_como_texto(self):
-        self.versao(texto=FURO, pt=FURO)
+        self.versao(texto=FURO, pt="uma tradução", mudou="mais curto. Em português: uma tradução")
         self.abrir()
-        self.assertEqual(self.pagina.text_content(".papel .traducao"), f"Em português: {FURO}")
+        self.assertNotIn("tradução", self.pagina.text_content(".papel"))
         self.assertEqual(self.pagina.text_content(".papel .texto"), FURO)
         self.assertIsNone(self.pagina.evaluate("window.furo ?? null"))
 

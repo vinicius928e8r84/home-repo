@@ -65,6 +65,7 @@ export const post = id => posts().find(p => p.id === id);
 export const parado = () => Boolean(S.dados?.automatico.parado);
 export const decidir = () => posts().filter(p => situacao(p) === 'decidir').sort((a, b) => Boolean(a.aviso_texto) - Boolean(b.aviso_texto));
 export const ligadosHoje = () => S.dados.caminhos.filter(c => c.pronto && c.id !== 'mao').map(c => c.nome).join(' e ') || 'nenhum';
+export const oQueMudou = p => p.mudou.split(/\s*Em português:/)[0];
 export const titulo = p => p.partes[0].texto.split('\n')[0];
 export const caminhoDe = p => S.dados.caminhos.find(c => c.id === p.caminho);
 
@@ -112,6 +113,6 @@ function corpo(p, texto) {
 export function xPost(p) {
   return `<div class="x">${p.partes.map((t, i) => `<article class="${i < p.partes.length - 1 ? 'segue' : ''}">
     <span class="foto" aria-hidden="true">V</span><div><p class="quem"><b>Vinicius</b> @fromvinicius</p>
-    <p class="texto">${corpo(p, t.texto)}</p>${t.imagem ? `<img src="${limpo(t.imagem)}" alt="Imagem da parte ${i + 1}">` : ''}</div></article>`).join('')}</div>${p.pt ? `<p class="traducao" lang="pt-BR"><b>Em português:</b> ${limpo(p.pt)}</p>` : ''}`;
+    <p class="texto">${corpo(p, t.texto)}</p>${t.imagem ? `<img src="${limpo(t.imagem)}" alt="Imagem da parte ${i + 1}">` : ''}</div></article>`).join('')}</div>`;
 }
 export const botaoLeve = (a, texto, p, outros = '') => `<button class="leve" data-a="${a}" data-id="${limpo(p?.id)}" ${outros}>${texto}</button>`;

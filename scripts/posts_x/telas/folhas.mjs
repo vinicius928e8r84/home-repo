@@ -1,6 +1,6 @@
 import {
   $, S, alvo, barrado, botaoLeve, caminhoDe, dinheiro, doDia, falhas, hoje, icone, ligadosHoje, limpo, lembrado, mais,
-  nomeDaImagem, nomeDia, numero, ocupada, parado, post, posts, quando, semana, situacao, titulo, xPost,
+  nomeDaImagem, nomeDia, numero, oQueMudou, ocupada, parado, post, posts, quando, semana, situacao, titulo, xPost,
 } from './nucleo.mjs';
 
 const { document } = globalThis;
@@ -79,12 +79,13 @@ const RECADOS = {
   duvida: p => nota(`<b>Pode já ter saído.</b> A fila inteira espera. ${limpo((p.saida?.falhas ?? []).join(', '))}`, 'ruim'),
   falhou: p => nota(limpo((p.saida?.falhas ?? []).join(', ') || p.agenda.aviso), 'ruim'),
   mudando: p => nota(`<b>Você pediu:</b> ${limpo(p.comentarios.at(-1)?.comentario)}. Ele só sai depois do seu novo sim.`),
-  decidir: p => (p.mudou ? `<details class="recado"><summary><b>Mudou:</b> ${limpo(p.mudou)}</summary>${p.anterior ? `<button data-a="antes" data-id="${limpo(p.id)}">Ver como era</button>` : ''}</details>` : ''),
+  tirando: () => nota('<b>Fora da agenda aqui, mas o servidor ainda não confirmou.</b> Até confirmar, ele ainda pode sair no horário.', 'ruim'),
+  decidir: p => (p.mudou ? `<details class="recado"><summary><b>Mudou:</b> ${limpo(oQueMudou(p))}</summary>${p.anterior ? `<button data-a="antes" data-id="${limpo(p.id)}">Ver como era</button>` : ''}</details>` : ''),
   marcado: p => (p.agenda.sai_sozinho || parado() ? '' : nota(`<b>Marcado, mas ainda não sai sozinho.</b> ${limpo(p.agenda.aviso || 'O envio está desligado ou a fila está travada.')}`, 'ruim')),
 };
 export function recado(p) {
   if (S.trocou?.id === p.id) return nota('<b>O texto mudou enquanto você lia.</b> Leia a parte marcada antes de tocar.', 'aviso-troca');
-  return RECADOS[situacao(p)]?.(p) ?? '';
+  return RECADOS[p.tirando ? 'tirando' : situacao(p)]?.(p) ?? '';
 }
 
 const PRECO = {
@@ -98,7 +99,7 @@ export function folhaCaminhos(id) {
   const preso = c => (c.id === 'mao' && situacao(p) === 'marcado' ? 'tire da agenda primeiro' : c.motivo);
   const linha = c => `<button data-a="escolherCaminho" data-id="${limpo(id)}" data-caminho="${c.id}" aria-pressed="${p.caminho === c.id}" ${c.pronto && !preso(c) ? '' : 'disabled'}>${limpo(c.nome)}<small>${limpo(preso(c) ? `Desligado: ${preso(c)}` : [PRECO[c.id]?.(p), c.aviso].filter(Boolean).join('. '))}</small></button>`;
   return `${topo('Como ele vai para o X?')}<div class="miolo"><p class="explica">É quem leva o post até o X. Ligado hoje: <b>${limpo(ligadosHoje())}</b>. Escolher não posta nada.</p><label class="lembrar"><input type="checkbox" id="sempre" ${F.sempre ? 'checked' : ''}>Usar também nos próximos</label>
-    <div class="caminhos">${S.dados.caminhos.map(linha).join('')}</div></div>`;
+    <div class="caminhos">${S.dados.caminhos.filter(c => c.pronto || ['api', 'mao'].includes(c.id)).map(linha).join('')}</div></div>`;
 }
 
 export function folhaQuando(id) {
@@ -176,7 +177,7 @@ const conferencia = p => (p.saida ? nota(`<b>${limpo(p.saida.frase)}</b>${p.said
 
 export function folhaAntes(id) {
   const p = post(id);
-  return `${topo('Como era')}<div class="miolo">${xPost({ ...p, partes: p.anterior.partes, pt: '' })}</div>`;
+  return `${topo('Como era')}<div class="miolo">${xPost({ ...p, partes: p.anterior.partes })}</div>`;
 }
 export function folhaHistoria() {
   const saidos = posts().filter(p => situacao(p) === 'saiu').sort((a, b) => (b.saiu_em || '').localeCompare(a.saiu_em || ''));

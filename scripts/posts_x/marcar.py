@@ -7,6 +7,7 @@ from scripts.posts_x import fila, publicar, revisar, texto
 
 SUGESTAO = "12:00"
 EM_ANDAMENTO = ("enviando", "duvida", "publicado")
+PEDIDOS_LEMBRADOS = 200
 FOLGA_DO_TOQUE = timedelta(minutes=2)
 ABERTOS = fila.ABERTOS
 abertos_a_mao = fila.abertos_a_mao
@@ -107,6 +108,18 @@ def _conferir_situacao(pasta, post, toque):
     revisar.conferir_que_nao_saiu(pasta, post)
 
 
+def _lembrar_pedido(estado, uid):
+    if uid:
+        estado["toques_vistos"] = [u for u in estado.get("toques_vistos", []) if u != uid][-PEDIDOS_LEMBRADOS:] + [uid]
+
+
+def _conferir_pedido(estado, numero, uid):
+    atual = da_revisao(estado, numero) or {}
+    vale = atual.get("estado") == "aprovado" and atual.get("uid_do_toque") == uid
+    if uid and uid in estado.get("toques_vistos", []) and not vale:
+        raise revisar.Recusa("você já desfez este pedido. Ele ficou fora da agenda")
+
+
 def marcar(pasta, pedido, quando, toque=None):
     numero = pedido.get("id")
     with guarda.tranca(pasta):
@@ -119,6 +132,7 @@ def marcar(pasta, pedido, quando, toque=None):
         _conferir_tela(pasta, versao, pedido.get("selo") if toque else None)
         estado = fila.ler(pasta)
         _conferir_situacao(pasta, post, toque)
+        _conferir_pedido(estado, numero, pedido.get("pedido"))
         novo = _entrada(estado, pasta, post, _pedido(post, versao, quando))
         novo |= {"revisao": numero, "versao": versao["n"], "barra": revisar.selo_da_barra(pasta, numero)}
         resposta = versao.get("resposta")
@@ -128,6 +142,8 @@ def marcar(pasta, pedido, quando, toque=None):
             raise revisar.Recusa(achado)
         if toque:
             novo |= {"caminho": toque, "toque": toque}
+        novo["uid_do_toque"] = pedido.get("pedido")
+        _lembrar_pedido(estado, novo["uid_do_toque"])
         post["estado"] = "aprovado"
         fila.gravar(estado, pasta)
         revisar.gravar(pasta, dados)
@@ -149,9 +165,16 @@ def agendar(pasta, pedido):
     return {"aviso": desligado_por_que(pasta)}, aviso
 
 
-def tirar(pasta, numero):
+def _esquecer_atrasado(pasta, estado, uid):
+    if uid:
+        _lembrar_pedido(estado, uid)
+        fila.gravar(estado, pasta)
+
+
+def tirar(pasta, numero, anula=None):
     with guarda.tranca(pasta):
         estado = fila.ler(pasta)
+        _esquecer_atrasado(pasta, estado, anula)
         post = da_revisao(estado, numero)
         if not post or post["estado"] == "rascunho":
             return False
