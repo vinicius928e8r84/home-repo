@@ -5,7 +5,7 @@ from datetime import timedelta
 from unittest import mock
 
 from scripts.posts_x import __main__ as linha_de_comando
-from scripts.posts_x import fila
+from scripts.posts_x import fila, texto
 from scripts.posts_x.test_publicar import AGORA, DEPOIS, Base
 
 CICLO = "2025-12-20"
@@ -35,6 +35,9 @@ class LinkEAcento(Base):
     def test_acento_em_duas_partes_nao_sai_duas_vezes(self):
         numero = self.cai_depois_e_retoma(unicodedata.normalize("NFD", "são três mãos"))
         self.assertEqual((len(self.x.postados()), self.post(numero)["estado"]), (1, "publicado"))
+
+    def test_a_comparacao_ignora_como_o_acento_foi_digitado(self):
+        self.assertEqual(texto.igual(unicodedata.normalize("NFD", "três mãos")), texto.igual("três mãos"))
 
 
 class Votos(Base):
