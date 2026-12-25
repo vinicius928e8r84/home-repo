@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from scripts.freios import (
-    autoria, binario, catraca, comentarios, dados_pessoais, depuracao, externos, funcoes, links, orcamento, segredo,
+    autoria, binario, catraca, comentarios, dados_pessoais, depuracao, externos, funcoes, ganchos, links, orcamento, segredo,
     pasta_pessoal, rapidos, sintaxe, skills, tamanho, testes,
 )
 from scripts.freios.de_fora import configuracao_de_fora
@@ -103,6 +103,8 @@ def main(argv=None):
     de_fora = configuracao_de_fora(args.repo, args.base, args.modo) if args.repo else None
     ctx = montar_contexto(raiz, args.modo, args.base, de_fora)
     falhas = executar(ctx, verificacoes_do_modo(args), args.completo)
+    if not args.repo and ganchos.desligados(raiz):
+        ctx.avisos.append(ganchos.AVISO)
     for aviso in ctx.avisos:
         print(f"aviso: {aviso}")
     if falhas:
