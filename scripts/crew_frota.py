@@ -86,7 +86,7 @@ def argv_de(a):
     if a.cmd == "read":
         return ["read", "--lines=%s" % a.lines, "--", a.name]
     if a.cmd == "close":
-        return ["close"] + (["--force"] if a.force else []) + ["--", a.name]
+        return ["close"] + (["--force"] if a.force else []) + (["--herdeira=%d" % a.herdeira] if a.herdeira else []) + ["--", a.name]
     return ["retomar", "--start-timeout=%s" % a.start_timeout, "--prompt-timeout=%s" % a.prompt_timeout, "--", a.name]
 
 

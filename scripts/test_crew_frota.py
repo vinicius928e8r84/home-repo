@@ -26,7 +26,7 @@ class Repasse(MaquinaEmpurra):
         local = dict(fn=lambda a: dict(ok=True, local=True))
         padrao = dict(spawn=dict(host=None, request=None, request_file=None, type=None, model=None, done=None, frente=None, context=None,
                                  dry_run=False, start_timeout=90, prompt_timeout=20),
-                      read=dict(lines=80), close=dict(force=False), retomar=dict(start_timeout=90, prompt_timeout=20))
+                      read=dict(lines=80), close=dict(force=False, herdeira=None), retomar=dict(start_timeout=90, prompt_timeout=20))
         a = types.SimpleNamespace(cmd=cmd, **dict(dict(local, **padrao.get(cmd, {})), **campos))
         with self.na_vps(), mock.patch.object(self.frota.subprocess, "run", self.ssh):
             return self.frota.roteador(a)(a)
