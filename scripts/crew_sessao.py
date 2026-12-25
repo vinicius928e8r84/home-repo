@@ -4,6 +4,8 @@ import os
 import re
 
 RESERVA_PADRAO = 16384
+CAMPOS_DA_RESPOSTA = ("role", "model", "provider", "thinkingLevel", "usage", "stopReason", "errorMessage")
+LIDOS = {}
 
 
 def pasta_da_sessao(cwd):
@@ -18,21 +20,12 @@ def ler_json(caminho):
         return {}
 
 
-def linhas_de(caminho):
+def abertura(caminho):
     try:
         with open(caminho, encoding="utf-8", errors="replace") as f:
-            return f.read().splitlines()
-    except OSError:
-        return []
-
-
-def abertura(caminho):
-    for linha in linhas_de(caminho)[:1]:
-        try:
-            return json.loads(linha).get("timestamp", "")
-        except ValueError:
-            return ""
-    return ""
+            return json.loads(f.readline()).get("timestamp", "")
+    except (OSError, ValueError):
+        return ""
 
 
 def em_utc(instante):
@@ -61,11 +54,38 @@ def decodificar(linha):
         return {}
 
 
+def enxutos(bloco):
+    for linha in bloco.decode("utf-8", "replace").split("\n"):
+        if '"role":"assistant"' not in linha and '"type":"compaction"' not in linha:
+            continue
+        evento = decodificar(linha)
+        resposta = evento.get("message") or {}
+        if evento.get("type") == "compaction":
+            yield {campo: evento.get(campo) for campo in ("type", "timestamp", "tokensBefore")}
+        elif resposta.get("role") == "assistant":
+            yield dict(timestamp=evento.get("timestamp"), message={campo: resposta.get(campo) for campo in CAMPOS_DA_RESPOSTA})
+
+
+def eventos_do_arquivo(caminho):
+    ate, final, guardados = LIDOS.get(caminho, (0, b"", []))
+    try:
+        with open(caminho, "rb") as f:
+            f.seek(ate - len(final))
+            if f.read(len(final)) != final:
+                ate, final, guardados = 0, b"", []
+                f.seek(0)
+            novo = f.read()
+    except OSError:
+        return []
+    inteiras = novo[: novo.rfind(b"\n") + 1]
+    guardados = guardados + list(enxutos(inteiras))
+    LIDOS[caminho] = (ate + len(inteiras), (final + inteiras)[-200:], guardados)
+    return guardados + list(enxutos(novo[len(inteiras):]))
+
+
 def eventos(caminhos):
     for caminho in caminhos:
-        for linha in linhas_de(caminho):
-            if '"role":"assistant"' in linha or '"type":"compaction"' in linha:
-                yield decodificar(linha)
+        yield from eventos_do_arquivo(caminho)
 
 
 def tamanho_do_contexto(usage):
