@@ -20,6 +20,14 @@ def ler_json(caminho):
         return {}
 
 
+def linhas_de(caminho):
+    try:
+        with open(caminho, encoding="utf-8", errors="replace") as f:
+            return f.read().removesuffix("\n").split("\n")
+    except OSError:
+        return []
+
+
 def abertura(caminho):
     try:
         with open(caminho, encoding="utf-8", errors="replace") as f:
