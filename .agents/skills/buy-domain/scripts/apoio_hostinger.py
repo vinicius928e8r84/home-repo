@@ -11,9 +11,20 @@ class Estado:
         self.opcoes, self.chamadas, self.portfolio = opcoes, [], []
         self.zona = [{"name": "@", "type": "MX", "records": [{"content": "mx.mail."}]}, *opcoes.get("zona", [])]
         self.privacidade, self.renovacao = False, True
+        self.presa, self.solta = threading.Event(), threading.Event()
 
 
 COMPRA = "/api/domains/v1/portfolio"
+PRAZO_SO_DA_PRESA = """
+import json, runpy, sys, urllib.request
+presa, script = json.loads(sys.argv[1]), sys.argv[2]
+sys.argv = sys.argv[2:]
+abrir = urllib.request.OpenerDirector.open
+def open(self, pedido, data=None, timeout=None):
+    return abrir(self, pedido, data, 0.3 if [pedido.get_method(), pedido.selector] == presa else timeout)
+urllib.request.OpenerDirector.open = open
+runpy.run_path(script, run_name="__main__")
+"""
 COMPRAR = ("buy", "ex.shop", "--confirm-price", "1.99")
 ROTAS = {
     ("GET", "/api/billing/v1/catalog"): "catalogo",
@@ -33,12 +44,12 @@ ROTAS = {
 
 
 class Falso(BaseHTTPRequestHandler):
-    def responder(self, codigo, corpo):
+    def responder(self, codigo, corpo, falta):
         bruto = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()
         self.send_response(codigo)
         if codigo == 302:
             self.send_header("Location", self.server.estado.opcoes["desvio"])
-        self.send_header("Content-Length", str(len(bruto) + self.server.estado.opcoes.get("falta", 0) * (self.path == COMPRA and self.command == "POST")))
+        self.send_header("Content-Length", str(len(bruto) + falta))
         self.end_headers()
         self.wfile.write(bruto)
 
@@ -50,8 +61,19 @@ class Falso(BaseHTTPRequestHandler):
         codigo, resposta = getattr(self, rota)(corpo) if rota else (404, {})
         if self.server.estado.opcoes.get("desviada") == (metodo, self.path):
             codigo = 302
+        falta = self.server.estado.opcoes.get("falta", 0) * ((metodo, self.path) == ("POST", COMPRA))
+        estraga, modo = self.server.estado.opcoes.get("estraga", (None, None))
+        if estraga == (metodo, self.path):
+            codigo, resposta, falta = self.estragar(modo, codigo, resposta)
         with contextlib.suppress(ConnectionError):
-            self.responder(codigo, resposta)
+            self.responder(codigo, resposta, falta)
+
+    def estragar(self, modo, codigo, resposta):
+        if modo == "presa":
+            self.server.estado.presa.set()
+            self.server.estado.solta.wait(300)
+        trocas = {"cortada": (codigo, resposta, 40), "html": (200, b"<html>ok</html>", 0), "vazia": (200, b"", 0), "500": (500, {}, 0)}
+        return trocas.get(modo, (codigo, resposta, 0))
 
     def catalogo(self, corpo):
         opcoes = self.server.estado.opcoes
@@ -64,7 +86,7 @@ class Falso(BaseHTTPRequestHandler):
     def whois(self, corpo):
         opcoes = self.server.estado.opcoes
         if opcoes.get("juntas"):
-            opcoes["juntas"].wait(20)
+            opcoes["juntas"].wait(60)
         if opcoes.get("some_antes_da_compra"):
             self.server.shutdown()
             self.server.server_close()
@@ -81,8 +103,6 @@ class Falso(BaseHTTPRequestHandler):
         estado = self.server.estado
         estado.opcoes.get("ao_comprar", lambda: None)()
         pedido = {"id": 1, "subscription_id": None if estado.opcoes.get("sem_id") else "sub1", "status": estado.opcoes.get("situacao", "completed")}
-        if estado.opcoes.get("demora"):
-            threading.Event().wait(2)
         if "compra" in estado.opcoes:
             return estado.opcoes["compra"]
         if not estado.opcoes.get("portfolio_atrasado"):
@@ -143,6 +163,7 @@ class CasoHostinger(unittest.TestCase):
         self.env = Path(self.pasta.name) / "h.env"
         self.env.write_text("HOSTINGER_API_TOKEN=tok-teste\n")
         self.trava = Path(self.pasta.name) / "hostinger-purchases" / "ex.shop.json"
+        self.estado, self.codigo, self.saida, self.erros = None, None, "", ""
 
     def tearDown(self):
         self.pasta.cleanup()
@@ -158,14 +179,25 @@ class CasoHostinger(unittest.TestCase):
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
         self.addCleanup(self.servidor.server_close)
         self.addCleanup(self.servidor.shutdown)
+        self.addCleanup(estado.solta.set)
 
     def ambiente(self):
-        return dict(os.environ, HOSTINGER_ENV=str(self.env), HOSTINGER_TIMEOUT="1", HOSTINGER_API_BASE="http://127.0.0.1:%d" % self.servidor.server_port)
+        sem_prazo = {nome: valor for nome, valor in os.environ.items() if nome != "HOSTINGER_TIMEOUT"}
+        return dict(sem_prazo, HOSTINGER_ENV=str(self.env), HOSTINGER_API_BASE="http://127.0.0.1:%d" % self.servidor.server_port)
 
     def executar(self, *args):
-        feito = subprocess.run([sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True, env=self.ambiente(), timeout=60)
-        self.erros = feito.stderr
+        chamada, modo = self.estado.opcoes.get("estraga", (None, None))
+        inicio = ["-c", PRAZO_SO_DA_PRESA, json.dumps(chamada)] if modo == "presa" else []
+        feito = subprocess.run([sys.executable, "-I", *inicio, str(SCRIPT), *args], capture_output=True, text=True, env=self.ambiente(), timeout=300)
+        self.codigo, self.saida, self.erros = feito.returncode, feito.stdout, feito.stderr
+        if modo == "presa":
+            self.assertTrue(self.estado.presa.wait(60), "a chamada presa nunca chegou")
         return feito.returncode, feito.stdout
+
+    def _formatMessage(self, msg, padrao):
+        rodada = "\nultima rodada: codigo %s, %d POST de compra, trava no disco: %s\nstdout:\n%s\nstderr:\n%s"
+        compras = len(self.compras()) if self.estado else 0
+        return super()._formatMessage(msg, padrao) + rodada % (self.codigo, compras, self.trava.exists(), self.saida, self.erros)
 
     def compras(self):
         return [c for c in self.estado.chamadas if c[:2] == ("POST", "/api/domains/v1/portfolio")]

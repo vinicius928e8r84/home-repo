@@ -3,12 +3,21 @@ import glob, ipaddress, json, os, socket, subprocess, sys, tempfile, time, urlli
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import cf_domain as cf  # noqa: E402
-import aa_site as aa  # noqa: E402
+from domain_name import check_domain
+
+cf = aa = None
+
+
+def load_cloudflare():
+    global cf, aa
+    import cf_domain
+    import aa_site
+    cf, aa = cf_domain, aa_site
 
 PLACEHOLDER = "<!doctype html><meta charset=utf-8><title>%s</title><p>%s</p>"
 
 USO = """One command from a domain name to a live site: go.py <domain> [--site-dir DIR] [--profile P] [--ip IP] [--confirm-price USD]
+       or, for a domain already bought anywhere: go.py <domain> --site-only [--site-dir DIR] [--ip IP]
 
 Resumable and idempotent: rerun after any stop. Steps, each printed as one line:
   1 zone   a zone already on our Cloudflare account skips the purchase (a domain bought elsewhere and added as a zone lands here)
@@ -18,7 +27,9 @@ Resumable and idempotent: rerun after any stop. Steps, each printed as one line:
   5 dns    proxied A records for @ and www
   6 cert   Let's Encrypt, retried while DNS spreads
   7 verify HTTPS from outside
-Exit codes: 0 live, 2 not registrable, 3 buy it on Hostinger (not on Cloudflare), 4 price shown, confirmation needed, 5 no VPS registered, 6 several VPS (pass --profile), 7 a step failed.
+A .shop name skips Cloudflare and aaPanel: hostinger.py buy (same --confirm-price rule), hostinger.py dns <this VPS ip>, then vps_site.py (nginx and certificate on this VPS, retried while DNS spreads).
+--site-only (any domain, bought by hand or in another account) skips the purchase and the DNS: it prints the IP that @ and www must point to and runs only vps_site.py.
+Exit codes: 0 live, 2 not registrable, 3 buy it on Hostinger (not on Cloudflare), 4 price shown, confirmation needed, 5 no VPS registered, 6 several VPS (pass --profile), 7 a step failed or DNS never arrived, 10 certbot failed (called once, reason printed); a failed purchase keeps the code of hostinger.py.
 """
 
 
@@ -178,11 +189,68 @@ def verify_live(domain):
         stop(7, "verify not green (a 525 means set the Cloudflare SSL mode to Full); rerun to retry")
 
 
+def run_step(name, script, args, **env):
+    r = subprocess.run([sys.executable, "-I", os.environ.get(name, os.path.join(HERE, script)), *args], capture_output=True, text=True, env=dict(os.environ, **env))
+    for line in r.stdout.splitlines() + r.stderr.splitlines():
+        say(script.split(".")[0], line)
+    return r.returncode
+
+
+def this_vps_ip(opt):
+    ip = opt.get("--ip") or os.environ.get("GO_IP", "")
+    if ip:
+        return ip
+    out = subprocess.run(["ip", "-4", "route", "get", "192.0.2.1"], capture_output=True, text=True).stdout.split()
+    return out[out.index("src") + 1] if "src" in out else stop(7, "cannot tell this VPS public IP: pass --ip")
+
+
+def shop(domain, opt):
+    ip = this_vps_ip(opt)
+    buy_args = ["buy", domain] + (["--confirm-price", opt["--confirm-price"]] if "--confirm-price" in opt else [])
+    code = run_step("GO_HOSTINGER", "hostinger.py", buy_args)
+    if code:
+        stop(code, "the purchase step stopped, its message is above. Nothing ran after it and nothing was tried again. If %s is already yours in another account, rerun with --site-only." % domain)
+    if run_step("GO_HOSTINGER", "hostinger.py", ["dns", domain, ip]):
+        stop(7, "DNS not set on Hostinger; rerun")
+    site_here(domain, opt, ip)
+
+
+def site_only(domain, opt):
+    ip = this_vps_ip(opt)
+    say("dns", "not touched: the A records for %s and www.%s must point to %s" % (domain, domain, ip))
+    site_here(domain, opt, ip)
+
+
+def site_here(domain, opt, ip):
+    site = ["--site-dir", opt["--site-dir"]] if "--site-dir" in opt else []
+    for _ in range(int(os.environ.get("GO_TRIES", "10"))):
+        code = run_step("GO_VPS_SITE", "vps_site.py", [domain, *site], BUY_IP=ip)
+        if code != 3:
+            break
+        time.sleep(float(os.environ.get("GO_WAIT", "30")))
+    if code == 3:
+        stop(7, "the site is not live yet (DNS may still be spreading); rerun")
+    if code:
+        stop(code, "the site step failed, its message is above; it was not tried again")
+    say("done", "live: https://%s/" % domain)
+
+
 def main(a):
     if not a or a[0].startswith("-"):
         sys.exit(USO)
-    domain = a[0].lower()
-    opt = dict(zip(a[1::2], a[2::2]))
+    try:
+        domain = check_domain(a[0])
+    except ValueError as error:
+        stop(7, str(error))
+    rest = [x for x in a[1:] if x != "--site-only"]
+    opt = dict(zip(rest[::2], rest[1::2]))
+    if "--site-dir" in opt and not os.path.isdir(opt["--site-dir"]):
+        stop(7, "--site-dir %s is not a folder; nothing was bought or changed" % opt["--site-dir"])
+    if "--site-only" in a:
+        return site_only(domain, opt)
+    if domain.endswith(".shop"):
+        return shop(domain, opt)
+    load_cloudflare()
 
     ensure_zone(domain, opt.get("--confirm-price"))
     profile, ip = find_vps(opt)
