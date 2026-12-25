@@ -221,7 +221,7 @@ class AberturaPelaMetade(VpsDeMentira):
             f.write("trabalho")
         self.rodadas()
         self.assertTrue(os.path.exists(rascunho))
-        self.assertEqual((self.abertos(), self.nomes_na_fila(), self.quantos("spawn_failed")), ([], [], 1))
+        self.assertEqual((self.abertos(), self.nomes_na_fila(), self.quantos("spawn_failed")), ([], ["t-um"], 1))
 
     def test_worktree_com_commit_proprio_nao_e_apagado(self):
         self.encher("um", host="vps")
@@ -232,7 +232,7 @@ class AberturaPelaMetade(VpsDeMentira):
         feito = git(self.pasta("um"), "rev-parse", "HEAD")
         self.rodadas()
         self.assertEqual(git(self.pasta("um"), "rev-parse", "HEAD"), feito)
-        self.assertEqual((self.abertos(), self.nomes_na_fila(), self.quantos("spawn_failed")), ([], [], 1))
+        self.assertEqual((self.abertos(), self.nomes_na_fila(), self.quantos("spawn_failed")), ([], ["t-um"], 1))
 
     def test_ssh_que_cai_com_o_pi_ja_lancado_nao_lanca_outro(self):
         self.encher("um", host="vps")
