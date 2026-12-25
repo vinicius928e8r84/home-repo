@@ -1,10 +1,11 @@
 import json
 import threading
 import unittest
+from datetime import datetime, timedelta
 from unittest import mock
 
 from scripts.posts_x import __main__ as linha_de_comando
-from scripts.posts_x import api, fila
+from scripts.posts_x import api, fila, publicar
 from scripts.posts_x.test_publicar import AGORA, Base
 
 VIDEO = b"\x00\x00\x00\x18ftypisom um corte curto"
@@ -139,6 +140,44 @@ class DuranteASubida(ComVideo):
         self.assertEqual(self.rodar(), [])
         outra.join()
         self.assertEqual((len(self.x.videos), len(self.x.postados()), self.post(numero)["estado"]), (1, 1, "publicado"))
+
+
+class EsperaDepoisDoEnvio(ComVideo):
+    def passar(self, **tempo):
+        self.x.agora += timedelta(**tempo)
+
+    def rodar_no_relogio(self):
+        relogio = mock.Mock(wraps=datetime)
+        relogio.now.side_effect = lambda: self.x.agora
+        with mock.patch.object(publicar, "datetime", relogio):
+            return publicar.rodar(self.pasta, None, {"api": self.api})
+
+    def ler_a_conta_devagar(self):
+        original = type(self.api).procurar
+
+        def procurar(*dados):
+            self.passar(minutes=12)
+            return original(self.api, *dados)
+
+        self.api.procurar = procurar
+
+    def test_os_10_minutos_contam_do_envio_e_nao_do_comeco_da_rodada(self):
+        for demora in (lambda: self.durante_a_subida(lambda: self.passar(minutes=12)), self.ler_a_conta_devagar):
+            self.setUp()
+            numero = self.por("um", imagem=self.mp4())
+            self.x.agora, self.x.atraso = AGORA, timedelta(seconds=60)
+            self.x.falhas["post"] = ["cai_depois"]
+            demora()
+            self.assertIn("Não sei se saiu", self.rodar_no_relogio()[0])
+            self.api = api.Api(self.api.entrar, self.x.base, self.api.parar)
+            self.passar(seconds=5)
+            resposta = self.retomar(numero, self.x.agora)
+            self.passar(seconds=15)
+            self.rodar_no_relogio()
+            self.assertEqual(len(self.x.postados()), 1, resposta)
+            self.assertIn("espere 10 minutos", resposta)
+            self.passar(minutes=10)
+            self.assertIn("publicado, 1 de 1", self.retomar(numero, self.x.agora))
 
 
 if __name__ == "__main__":
