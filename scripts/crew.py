@@ -617,7 +617,7 @@ def cmd_mesa(a):
 
 def ensure_watcher():
     sync_remote()
-    if (workers() or module("crew_avise").fichas() or module("crew_mesclar").pedidos()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
+    if not watcher_alive() and os.environ.get("HERDR_PANE_ID") and module("crew_coracao").ha_trabalho():
         try:
             start_watcher(my_pane("watch"))
         except Fail:
