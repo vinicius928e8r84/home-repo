@@ -156,6 +156,7 @@ def agir(pasta, acao, pedido, caminhos=None):
     if acao in ("tirar", "liberar", "terminei", "novos"):
         return _sem_publicar(pasta, acao, pedido)
     if acao in ("agora", "agendar") and pedido.get("selo"):
+        escolha.barrar(pasta, pedido)
         return toque.pelo_app(pasta, acao, pedido, caminhos)
     if acao == "agora":
         return marcar.agora(pasta, pedido, caminhos)

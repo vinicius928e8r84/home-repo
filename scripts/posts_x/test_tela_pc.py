@@ -1,0 +1,77 @@
+from scripts.posts_x import revisar, test_tela_pagina
+
+TELAS = ((1366, 768), (1440, 900), (1920, 1080))
+CURTO = "Short one."
+COMPRIDO = "\n\n".join(f"Line {n} of a long post about my agents." for n in range(1, 7))
+CAIXAS = """() => [...document.querySelectorAll('.pes button')].map(b => {
+  const r = b.getBoundingClientRect();
+  return [b.dataset.a, r.x, r.y, r.width, r.height].map(v => (typeof v === 'number' ? Math.round(v) : v));
+})"""
+IMAGEM = """() => {
+  const i = document.querySelector('.papel img').getBoundingClientRect(), p = document.querySelector('.papel').getBoundingClientRect();
+  return { inteira: i.top >= p.top && i.bottom <= p.bottom + 1, altura: Math.round(i.height) };
+}"""
+
+
+class PainelNoPC(test_tela_pagina.Tela):
+    APARELHO = test_tela_pagina.PC
+
+    def formatos(self):
+        dados = revisar.ler(self.pasta)
+        imagem = dados["posts"][0]["versoes"][-1]["imagem"]
+        casos = {"curto-sem": (CURTO, ""), "curto-com": (CURTO + " Pic.", imagem), "longo-sem": (COMPRIDO, ""), "longo-com": (COMPRIDO + " Pic.", imagem)}
+        dados["posts"] = dados["posts"][:1]
+        for numero, (texto, dela) in casos.items():
+            versao = {"n": 1, "texto": texto, "imagem": dela, "mudou": "mais curto", "checado": True}
+            novo = {"id": numero, "titulo": numero, "estado": "para revisar", "versoes": [versao], "comentarios": []}
+            dados["posts"].append(novo | {"opcoes": {"textos": [], "imagens": []}})
+        dados["posts"].pop(0)
+        revisar.gravar(self.pasta, dados)
+        return list(casos)
+
+    def test_botoes_no_mesmo_lugar_e_tamanho_em_qualquer_post(self):
+        formatos = self.formatos()
+        self.lembrar("api")
+        self.abrir()
+        for largura, altura in TELAS:
+            self.pagina.set_viewport_size({"width": largura, "height": altura})
+            medidas = {}
+            for numero in formatos:
+                self.tocar("focar", f'[data-id="{numero}"]')
+                self.pagina.wait_for_timeout(300)
+                self.cabe(f"30-{numero}-{largura}")
+                medidas[numero] = self.pagina.evaluate(CAIXAS)
+            self.assertEqual(len(medidas["curto-sem"]), 5)
+            for numero in formatos:
+                self.assertEqual(medidas[numero], medidas["curto-sem"], (largura, numero))
+
+    def test_imagem_inteira_a_vista_sem_rolar(self):
+        self.formatos()
+        self.abrir()
+        for largura, altura in TELAS:
+            self.pagina.set_viewport_size({"width": largura, "height": altura})
+            for numero in ("curto-com", "longo-com"):
+                self.tocar("focar", f'[data-id="{numero}"]')
+                self.pagina.wait_for_timeout(300)
+                medida = self.pagina.evaluate(IMAGEM)
+                self.assertTrue(medida["inteira"] and medida["altura"] >= 199, (largura, numero, medida))
+
+    def test_setas_do_teclado_trocam_de_post_e_nao_atrapalham_a_escrita(self):
+        self.formatos()
+        self.abrir()
+        self.ve("h1", "1 de 4")
+        self.pagina.keyboard.press("ArrowRight")
+        self.ve("h1", "2 de 4")
+        self.pagina.keyboard.press("ArrowLeft")
+        self.ve("h1", "1 de 4")
+        self.tocar("mudar")
+        self.pagina.click("#escrever textarea")
+        self.pagina.keyboard.press("ArrowRight")
+        self.ve("h1", "1 de 4")
+
+    def test_fila_mostra_todos_e_marca_o_aberto(self):
+        self.formatos()
+        self.abrir()
+        self.assertEqual(self.pagina.locator(".proximos button").count(), 4)
+        self.tocar("focar", '[data-id="longo-sem"]')
+        self.ve('.proximos [aria-current="true"]', "Line 1")

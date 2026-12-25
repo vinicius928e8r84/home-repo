@@ -4,11 +4,13 @@ from scripts.posts_x import fila, marcar, revisar, toque
 CAMINHOS = ("api", "site", "pc", "mao")
 NOMES = {
     "api": "API",
-    "site": "Robô no site, pela VPS",
-    "pc": "Agente no navegador do seu PC",
-    "mao": "Postar pelo X, à mão",
+    "site": "Robô",
+    "pc": "Agente",
+    "mao": "À mão",
 }
-SEM_AGENTE = "o agente do PC ainda não existe"
+PROVADO = "PROVADO-site"
+SEM_AGENTE = "ainda não ligado"
+SEM_PROVA = "ainda não ligado"
 SEM_CONTA = "falta você entrar no X em Conectar"
 SEM_SESSAO = "falta entrar na conta dentro do robô"
 
@@ -20,9 +22,16 @@ def _motivo(pasta, caminho):
         return SEM_AGENTE
     if toque._parado(pasta, caminho):
         return f"parado: {toque._parado(pasta, caminho)}"
+    if caminho == "site" and not (pasta / PROVADO).exists():
+        return SEM_PROVA
     if toque.pronto(caminho):
         return ""
     return SEM_CONTA if caminho == "api" or not toque.pronto("api") else SEM_SESSAO
+
+
+def barrar(pasta, pedido):
+    if pedido.get("caminho") in CAMINHOS and _motivo(pasta, pedido["caminho"]):
+        raise revisar.Recusa(f"esse caminho não está pronto: {_motivo(pasta, pedido['caminho'])}")
 
 
 def lista(pasta):

@@ -21,6 +21,7 @@ class DoApp(ComToque):
         remendo = mock.patch.object(conectar, "conectado", lambda *_: conta.ARROBA)
         remendo.start()
         self.addCleanup(remendo.stop)
+        (self.pasta / escolha.PROVADO).touch()
 
     def dados(self, numero="a"):
         return next(p for p in app.dados(self.pasta)["posts"] if p["id"] == numero)
@@ -74,6 +75,14 @@ class Caminhos(DoApp):
         self.outro_post(LONGO)
         self.pedir("caminho", id="b", caminho="api", lembrar=True)
         self.assertEqual((app.dados(self.pasta)["caminho_padrao"], self.dados()["caminho"]), ("api", "mao"))
+
+    def test_robo_com_sessao_mas_sem_prova_continua_desligado(self):
+        (self.pasta / escolha.PROVADO).unlink()
+        robo = next(c for c in escolha.lista(self.pasta) if c["id"] == "site")
+        self.assertEqual((robo["pronto"], robo["motivo"]), (False, "ainda não ligado"))
+        for acao in ("caminho", "agora", "agendar"):
+            self.recusa("ainda não ligado", acao, caminho="site", dia="2099-01-01", hora="12:00")
+        self.assertIsNone(self.dados()["agenda"])
 
     def test_padrao_do_dono_nao_muda_o_do_publicador(self):
         self.pedir("caminho", caminho="site", lembrar=True)

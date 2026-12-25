@@ -6,7 +6,7 @@ import unittest
 import zlib
 from pathlib import Path
 
-from scripts.posts_x import app, fila, marcar, revisar
+from scripts.posts_x import app, escolha, fila, marcar, revisar
 from scripts.posts_x.test_caminhos_e_checks import DoApp
 
 try:
@@ -49,6 +49,7 @@ class Tela(DoApp):
 
     def setUp(self):
         super().setUp()
+        (self.pasta / escolha.PROVADO).unlink()
         self.encher()
         self.servidor = None
         self.ligar()
@@ -138,7 +139,9 @@ class NoCelular(Tela):
         self.cabe("1-decidir-sem-caminho")
         self.tocar("caminhos")
         self.foto("2-por-onde")
-        self.assertEqual(self.pagina.locator('[data-caminho="pc"], [data-caminho="site"]').count(), 0)
+        self.assertEqual(self.pagina.locator(".caminhos button").evaluate_all("bs => bs.map(b => [b.firstChild.textContent, b.disabled])"), [["API", False], ["Robô", True], ["Agente", True], ["À mão", False]])
+        for caminho in ("site", "pc"):
+            self.ve(f'[data-caminho="{caminho}"]', "Ainda não ligado")
         self.tocar("fechar")
         self.lembrar("api")
         self.marcar_para("b", 24)

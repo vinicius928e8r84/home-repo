@@ -90,16 +90,16 @@ export function recado(p) {
 
 const PRECO = {
   api: p => `${dinheiro(p.custo_usd)} por este post`,
-  site: () => 'Só paga a conferência',
+  site: () => 'Pelo site do X, na VPS. Só a conferência custa',
   pc: () => '',
   mao: () => 'Você toca em Postar no X. Só a conferência custa',
 };
 export function folhaCaminhos(id) {
   const p = post(id);
   const preso = c => (c.id === 'mao' && situacao(p) === 'marcado' ? 'tire da agenda primeiro' : c.motivo);
-  const linha = c => `<button data-a="escolherCaminho" data-id="${limpo(id)}" data-caminho="${c.id}" aria-pressed="${p.caminho === c.id}" ${c.pronto && !preso(c) ? '' : 'disabled'}>${limpo(c.nome)}<small>${limpo(preso(c) ? `Desligado: ${preso(c)}` : [PRECO[c.id]?.(p), c.aviso].filter(Boolean).join('. '))}</small></button>`;
+  const linha = c => `<button data-a="escolherCaminho" data-id="${limpo(id)}" data-caminho="${c.id}" aria-pressed="${p.caminho === c.id}" ${c.pronto && !preso(c) ? '' : 'disabled'}>${limpo(c.nome)}<small>${limpo(preso(c) ? `${preso(c)[0].toUpperCase()}${preso(c).slice(1)}` : [PRECO[c.id]?.(p), c.aviso].filter(Boolean).join('. '))}</small></button>`;
   return `${topo('Como ele vai para o X?')}<div class="miolo"><p class="explica">É quem leva o post até o X. Ligado hoje: <b>${limpo(ligadosHoje())}</b>. Escolher não posta nada.</p><label class="lembrar"><input type="checkbox" id="sempre" ${F.sempre ? 'checked' : ''}>Usar também nos próximos</label>
-    <div class="caminhos">${S.dados.caminhos.filter(c => c.pronto || ['api', 'mao'].includes(c.id)).map(linha).join('')}</div></div>`;
+    <div class="caminhos">${S.dados.caminhos.map(linha).join('')}</div></div>`;
 }
 
 export function folhaQuando(id) {

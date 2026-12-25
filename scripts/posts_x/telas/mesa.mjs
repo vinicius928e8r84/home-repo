@@ -6,6 +6,7 @@ import {
   acoesDe, botaoAgora, estadoDe, recado, travaDoDia,
 } from './folhas.mjs';
 import { fila } from './envio.mjs';
+import { ajustarImagens, proximos, rolarFila } from './pc.mjs';
 
 export function atual() {
   const visto = post(S.foco);
@@ -55,7 +56,7 @@ const conectar = f => (f.id === 'conta' ? ' <a href="../conectar">Conectar</a>' 
 function avisosDe(p, c) {
   const itens = falhas(p).map(f => `<li class="${f.bloqueia ? 'barra' : ''}">${limpo(f.frase)}${conectar(f)}</li>`);
   if (p.aviso_texto) itens.push(`<li>${limpo(p.aviso_texto[0].toUpperCase() + p.aviso_texto.slice(1))}</li>`);
-  if (c && !c.pronto) itens.unshift(`<li class="barra">${limpo(c.nome)} desligado: ${limpo(c.motivo)}. Escolha outro</li>`);
+  if (c && !c.pronto) itens.unshift(`<li class="barra">${limpo(c.nome)}: ${limpo(c.motivo)}. Escolha outro</li>`);
   return itens;
 }
 function botaoCaminho(p, c) {
@@ -117,11 +118,11 @@ function frase(n) {
 function desenhar() {
   const p = atual();
   const n = vazios().length;
-  const tira = `<section class="agenda">${frase(n)}<div class="tira">${semanaToda().map(dia => celula(dia, p)).join('')}</div></section>`;
+  const tira = `<section class="agenda">${frase(n)}<div class="tira">${semanaToda().map(dia => celula(dia, p)).join('')}</div>${proximos(p)}</section>`;
   if (!p) return `${faixas()}${tira}${acabou(n)}`;
   const novo = p.id === S.ultimo ? '' : 'entra';
   S.ultimo = p.id;
-  return `${faixas()}${tira}<section class="mesa"><div class="cabeca">${cabeca(p)}</div><div class="papel" data-rola="${limpo(p.id)}"><div class="${novo}">${recado(p)}${xPost(p)}</div></div>${checks(p)}${acoesDaMesa(p)}</section>`;
+  return `${faixas()}${tira}<section class="mesa"><div class="cabeca">${cabeca(p)}</div><div class="papel" data-rola="${limpo(p.id)}"><div class="${novo}">${recado(p)}${xPost(p)}</div></div><div class="lado">${checks(p)}${acoesDaMesa(p)}</div></section>`;
 }
 function voltarAoLugar({ id, y, aberto }) {
   const papel = $('.papel');
@@ -134,5 +135,7 @@ export function pintar() {
   const papel = $('.papel');
   const antes = papel && { id: papel.dataset.rola, y: papel.scrollTop, aberto: Boolean($('details.recado')?.open) };
   $('#app').innerHTML = desenhar();
+  ajustarImagens();
+  rolarFila();
   if (antes) voltarAoLugar(antes);
 }

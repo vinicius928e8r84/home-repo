@@ -309,6 +309,15 @@ document.addEventListener('touchend', e => {
   if (Math.abs(x) > 60 && Math.abs(x) > 2 * Math.abs(clientY - toque.y)) ACOES.andar({ passo: x < 0 ? 1 : -1 });
 }, { passive: true });
 
+const LADOS = { ArrowLeft: -1, ArrowRight: 1 };
+const ocupado = e => folhaAberta() || $('#app').inert || e.target.closest('input, textarea, select');
+const comTecla = e => e.altKey || e.ctrlKey || e.metaKey;
+document.addEventListener('keydown', e => {
+  if (!LADOS[e.key] || comTecla(e) || ocupado(e) || !decidir().length) return;
+  e.preventDefault();
+  ACOES.andar({ passo: LADOS[e.key] });
+});
+
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { atualizar(); return; }
   if (!conta) return;
