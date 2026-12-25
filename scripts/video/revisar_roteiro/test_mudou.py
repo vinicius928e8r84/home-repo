@@ -72,6 +72,10 @@ class Montar(unittest.TestCase):
             with self.subTest(texto=texto[150:260], onde=onde), self.assertRaises(ErroDeRoteiro):
                 self.montar(texto, onde=onde)
 
+    def test_recusa_a_mesma_nota_em_duas_linhas(self):
+        with self.assertRaisesRegex(ErroDeRoteiro, "repetida"):
+            self.montar(MUDOU.replace("(3)", "(3 e 2)"))
+
     def test_recusa_pergunta_esquecida_ou_sem_uma_recomendacao(self):
         sem = {**PERGUNTA, "opcoes": [{"nome": "Sim"}, {"nome": "Não"}]}
         for perguntas in ([], [sem], [{**PERGUNTA, "opcoes": [{"nome": "A", "recomendada": True}] * 2}], [{k: v for k, v in PERGUNTA.items() if k != "motivo"}]):
@@ -151,6 +155,13 @@ class Guardar(unittest.TestCase):
         servidor.avisar(self.caderno, chega_outra)
         self.hora += servidor.QUIETO_MS + 1
         self.assertIn("2 notas", self.avisar()[0])
+
+    def test_avisar_nao_conta_como_mexer(self):
+        self.caderno.guardar({"notas": {"a": nota(1)}}, encerrado=self.hora)
+        mexido = self.caderno.ler()["mexido"]
+        self.hora += 5
+        self.avisar()
+        self.assertEqual(self.caderno.ler()["mexido"], mexido)
 
     def test_recusa_estado_estranho(self):
         for ruim in ([], {"notas": []}, {"notas": {"a": "x"}}, {"notas": {"a": nota(0)}}, {"notas": {"a": nota(True)}}, {"notas": {"a": nota(self.hora * 2)}},
