@@ -221,6 +221,14 @@ class Hostinger(unittest.TestCase):
         corpo = [c for c in self.estado.chamadas if c[0] == "PUT"][0][2]
         self.assertEqual({z["type"] for z in corpo["zone"]}, {"A"})
 
+    def test_nome_que_nao_e_dominio_para_antes_de_qualquer_chamada(self):
+        for comando in (["buy"], ["status"], ["dns"]):
+            for nome in ("../../billing/v1/x.shop", "ex.shop/..", "shop", "-ex.shop"):
+                with self.subTest(comando=comando, nome=nome):
+                    codigo, saida = self.rodar(*comando, nome, *["203.0.113.7"] * (comando == ["dns"]))
+                    self.assertEqual((codigo, self.estado.chamadas), (2, []), saida + self.erros)
+                    self.assertIn("not a valid domain name", saida)
+
 
 if __name__ == "__main__":
     unittest.main()
