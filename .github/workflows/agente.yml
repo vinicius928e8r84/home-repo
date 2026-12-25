@@ -1,0 +1,140 @@
+name: Agente
+
+on:
+  workflow_call:
+    inputs:
+      comando:
+        type: string
+        required: true
+      rotulo_agente:
+        type: string
+        default: ready-for-agent
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  liberar:
+    name: Liberar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tipo: ${{ steps.decidir.outputs.tipo }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: fabrica
+      - id: decidir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SENDER: ${{ github.event.sender.login }}
+          EVENTO: ${{ github.event_name }}
+          ROTULO: ${{ github.event.label.name }}
+          ROTULO_AGENTE: ${{ inputs.rotulo_agente }}
+        run: python3 -I fabrica/scripts/fabrica/agente.py liberar
+
+  implementar:
+    name: Implementar
+    needs: liberar
+    if: ${{ needs.liberar.outputs.tipo == 'implementar' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: agente-${{ github.repository }}-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          path: projeto
+      - name: Texto da issue, que é dado e não ordem
+        env:
+          TITULO: ${{ github.event.issue.title }}
+          CORPO: ${{ github.event.issue.body }}
+        run: printf '%s\n\n%s\n' "$TITULO" "$CORPO" > "$RUNNER_TEMP/issue.md"
+      - name: Agente
+        working-directory: projeto
+        env:
+          COMANDO: ${{ inputs.comando }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          git rev-parse HEAD > "$RUNNER_TEMP/base"
+          ISSUE_FILE="$RUNNER_TEMP/issue.md" bash -c "$COMANDO"
+      - name: Mudança do agente
+        working-directory: projeto
+        run: |
+          git add -A
+          git diff --cached --binary "$(cat "$RUNNER_TEMP/base")" > "$RUNNER_TEMP/agente.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: agente-patch
+          path: ${{ runner.temp }}/agente.patch
+          retention-days: 3
+
+  abrir_pr:
+    name: Abrir a PR
+    needs: [liberar, implementar]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          path: projeto
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: fabrica
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: agente-patch
+          path: ${{ runner.temp }}/patch
+      - name: Abrir
+        working-directory: projeto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DONO: ${{ github.repository_owner }}
+          BASE: ${{ github.event.repository.default_branch }}
+          NUMERO: ${{ github.event.issue.number }}
+          TITULO: ${{ github.event.issue.title }}
+          EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/patch/agente.patch"
+          git diff --cached --raw -z --no-renames HEAD > "$RUNNER_TEMP/real.raw"
+          python3 -I ../fabrica/scripts/fabrica/agente.py conferir "$RUNNER_TEMP/real.raw"
+          ramo="agente/issue-$NUMERO-$GITHUB_RUN_ID"
+          git switch -q -c "$ramo"
+          dono_id="$(gh api "users/$DONO" --jq .id)"
+          GIT_AUTHOR_NAME="$DONO" GIT_AUTHOR_EMAIL="$dono_id+$DONO@users.noreply.github.com" GIT_COMMITTER_NAME=GitHub GIT_COMMITTER_EMAIL=noreply@github.com \
+            git commit -q -m "Issue #$NUMERO: feito pelo agente" -m "Execução: $EXECUCAO"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin "$ramo"
+          printf 'Feita por um agente a partir da issue #%s (%s).\n\nA issue foi tratada como dado, o agente rodou sem token de escrita e a mudança passou pela conferência das travas. As verificações da Fábrica só rodam depois de um clique de gente em Approve and run workflows. O merge é de gente.\n\nCloses #%s\n' "$NUMERO" "$EXECUCAO" "$NUMERO" > "$RUNNER_TEMP/corpo.md"
+          url="$(gh pr create --base "$BASE" --head "$ramo" --title "Agente: $TITULO" --body-file "$RUNNER_TEMP/corpo.md" --draft)"
+          gh issue comment "$NUMERO" --body "O agente abriu $url"

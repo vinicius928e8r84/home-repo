@@ -6,3 +6,6 @@ state/
 config/*
 !config/logins.json
 node_modules/
+pessoal/
+conteudo/
+wiki/me/

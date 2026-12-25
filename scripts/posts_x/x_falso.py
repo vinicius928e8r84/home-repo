@@ -4,7 +4,7 @@ import json
 import re
 import threading
 import unicodedata
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -63,7 +63,7 @@ class _Atendente(BaseHTTPRequestHandler):
         self.server.pedidos.append(("leitura", desde))
         if self.server.falhas.get("leitura"):
             return self._responder(self.server.falhas["leitura"].pop(0), {})
-        achados = [p for p in reversed(self.server.no_ar) if p["created_at"] >= desde]
+        achados = [p for p in reversed(self.server.no_ar) if p["created_at"] >= desde and self.server.ja_aparece(p)]
         inicio = int(consulta.get("pagination_token", ["0"])[0])
         achados, resto = achados[inicio : inicio + cabem], achados[inicio + cabem :]
         meta = {"result_count": len(achados)}
@@ -83,7 +83,7 @@ class XFalso(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), _Atendente)
         self.pedidos, self.no_ar, self.imagens, self.falhas = [], [], [], {}
-        self.agora = None
+        self.agora, self.atraso = None, timedelta(0)
         self.videos, self.processamento = [], []
         self.base = f"http://127.0.0.1:{self.server_port}/2"
         threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
@@ -98,6 +98,9 @@ class XFalso(ThreadingHTTPServer):
         post = {"id": numero, "text": texto, "created_at": f"{quando:%Y-%m-%dT%H:%M:%SZ}"}
         self.no_ar.append(post | ({"resposta": True} if "reply" in corpo else {}))
         return numero
+
+    def ja_aparece(self, post):
+        return not self.atraso or datetime.fromisoformat(post["created_at"]) + self.atraso <= self.agora
 
     def andamento(self):
         situacao = self.processamento.pop(0) if self.processamento else "succeeded"

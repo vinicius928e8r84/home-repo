@@ -15,7 +15,7 @@ The commands the owner or the chief types: `montar`, `conferir`, `entregar`, `gr
 
 ## Driving it with the shell (journey `cli`)
 
-Preconditions: a real cut list at `/home/factory/video-dados/trava212/parte-1-v3.json` and a real take at `/home/factory/gravacoes/2026-12-13-14/2026-12-13_21-23/sf-v3 2026-12-13 21-23-22.mp4`, both read only (the cut list is copied). Heavy calls run under the 2 GB scope.
+Preconditions: a real cut list at `~/video-dados/trava212/parte-1-v3.json` and a real take at `~/gravacoes/2026-12-13-14/2026-12-13_21-23/sf-v3 2026-12-13 21-23-22.mp4`, both read only (the cut list is copied). Heavy calls run under the 2 GB scope.
 
 - **montar.** `montar --help`: exit 0. `montar partes/parte-1-v3.json nova-versao v4 --raiz <dir>`: exit 0 and `parte-1-v4.json` has `saida` `parte-1-v4.mp4`. The same call again: exit 1. `montar partes/parte-1-v4.json regras --raiz <dir>`: exit 1 (the prepared audio and words are missing).
 - **conferir.** A 6 s clip at -30 LUFS: `conferir <mp4> --so som --sem-cache --relatorio <md>` exits 1 with `REPROVOU` and the measured LUFS. A clip loudnormed to -14 LUFS, stereo 48 kHz AAC 320k: exit 0 and two `passou`. A missing file: exit 2.

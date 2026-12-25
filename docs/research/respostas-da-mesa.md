@@ -1,6 +1,6 @@
 # Como o Vigia recebe as respostas da Mesa sem agente aberto
 
-Pesquisa do ticket [Como o Vigia recebe as respostas da Mesa sem agente aberto](https://github.com/vinicius928e8r84/home-repo/issues/53), do mapa [Frota e painel do home-repo](https://github.com/vinicius928e8r84/home-repo/issues/26). Feita em 25/11/2026.
+Pesquisa do ticket Como o Vigia recebe as respostas da Mesa sem agente aberto (#53), do mapa Frota e painel do home-repo (#26). Feita em 25/11/2026.
 
 Versão lida: lavish-axi **0.1.98**, a mesma no PC e na VPS (o cache do `npx -y lavish-axi`, `~/.npm/_npx/1be68cb99ce3a4fa`; a cópia de `~/.local/share/firstmate-tools` na VPS é a 0.1.85 e não é a que o skill usa). O código-fonte citado é o da tag [`lavish-axi-v0.1.98`](https://github.com/kunchenguid/lavish-axi/tree/lavish-axi-v0.1.98); o `README.md` da tag é idêntico ao do pacote. O skill `.agents/skills/lavish/SKILL.md` só manda ler o `--help` do CLI e não diz mais nada sobre isso.
 

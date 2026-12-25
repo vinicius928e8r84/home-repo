@@ -5,6 +5,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 if not importlib.util.find_spec("PIL"):
@@ -16,6 +17,10 @@ from scripts.video.prototipo_kit import marcas, montar
 from scripts.video.prototipo_kit.termos import prova, termos
 
 KIT = montar.ler_kit(montar.AQUI / "bloco_d.json")
+
+
+def setUpModule():
+    unittest.enterModuleContext(mock.patch.object(montar.pessoal, "dado", return_value="vps.tail000000.ts.net"))
 
 
 def palavra(t, inicio):

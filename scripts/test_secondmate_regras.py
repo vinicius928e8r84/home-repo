@@ -143,7 +143,7 @@ class RegistroVelho(unittest.TestCase):
 
 class RevisaoComentada(unittest.TestCase):
     def comentada(self, veredito, head, quando):
-        return dict(revisao(veredito, head, quando=quando), state="COMMENTED", author=dict(login="vinicius928e8r84"), commit=dict(oid=head))
+        return dict(revisao(veredito, head, quando=quando), state="COMMENTED", author=dict(login="dono"), commit=dict(oid=head))
 
     def test_revisao_commented_com_veredito_no_texto_vale_como_clean(self):
         revisoes = [self.comentada("FINDINGS", VELHO, "2026-12-01T10:00:00Z"), self.comentada("CLEAN", HEAD, "2026-12-01T11:00:00Z")]

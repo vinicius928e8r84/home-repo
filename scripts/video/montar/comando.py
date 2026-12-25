@@ -157,8 +157,11 @@ def _opcoes_validas(comando, opcoes):
 
 
 def _e_depois(P, comando, opcoes, saiu):
-    if comando == "tudo" and not saiu and opcoes.get("depois") and not opcoes.get("rascunho"):
-        _modulo("depois").disparar(P)
+    if comando == "tudo" and not saiu and opcoes.get("depois"):
+        if opcoes.get("rascunho"):
+            _modulo("conferencia_curta").rodar(P)
+        else:
+            _modulo("depois").disparar(P)
     return saiu
 
 

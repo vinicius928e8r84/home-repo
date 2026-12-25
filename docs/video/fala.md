@@ -8,18 +8,18 @@ O texto soa como o dono contando a um amigo. Os movimentos que fazem isso:
 
 - abrir a cena apontando para a coisa na tela ou com uma pergunta ("See this PR?");
 - frases curtas, uma ideia por linha, com as contrações da fala ("there's", "you're");
-- o número concreto antes da conclusão ("Thirty files changed. All checks passed.");
-- pergunta e resposta curta ("You know what I was doing? Literally anything else.");
-- a emoção e o humor dele, inclusive rir de si ("And before you judge whoever wrote this... Yeah. It's my repo."); admissão pessoal só entra se for verdade;
+- o número concreto antes da conclusão ("Thirty loaves went in. All of them rose.");
+- pergunta e resposta curta ("You know what I was doing? Absolutely nothing useful.");
+- a emoção e o humor dele, inclusive rir de si ("And before you laugh at whoever baked this... Yeah. It was me."); admissão pessoal só entra se for verdade;
 - uma frase de efeito dele por parte.
 
-Um exemplo que o dono deu, para a direção e não para copiar:
+Um exemplo inventado, para a direção e não para copiar:
 
 | Como estava | Na voz dele |
 |---|---|
-| "And the crazy part here is that just one single feature needs sixteen files." | "You see these orange files? That's a report button. Sixteen files for a freaking report button." |
+| "And what surprised me most was how one plain loaf needs sixteen steps." | "You see this long list? That's one loaf. Sixteen steps for one freaking loaf." |
 
-`voz` roda em todo roteiro contra o perfil de voz (`conteudo/voz-vinicius.md`, que é local e fica fora de commit) e reprova forma sem contração, termo que o dono trocou por sinônimo, fala sem pausa acima do p90 dele e parte longe do perfil de voz (`scripts/video/voz-perfil.json`, medido das falas dele, sem teto rígido de palavras), construção de texto escrito e erro de gramática. As travas do roteiro estão em [`travas/roteiro.md`](travas/roteiro.md).
+`voz` roda em todo roteiro contra o perfil de voz (`~/pessoal/voz/perfil.md`, fora do Git) e reprova forma sem contração, termo que o dono trocou por sinônimo, fala sem pausa acima do p90 dele e parte longe do perfil de voz (`scripts/video/voz-perfil.json`, medido das falas dele, sem teto rígido de palavras), construção de texto escrito e erro de gramática. As travas do roteiro estão em [`travas/roteiro.md`](travas/roteiro.md).
 
 ## O mapa de prosódia
 
@@ -88,4 +88,4 @@ Cada tentativa do ensaio treina e registra um destes padrões:
 
 Toda tentativa vira uma linha do registro, com a fatia, o padrão treinado e a prosódia medida.
 
-O roteiro de cada parte tem um `parte-N-termos.json` (ou `termos.json`) com o glossário, e `python -m scripts.video roteiro` confere que cada termo é explicado antes de usado, que nenhuma explicação se repete e que a fala não cita partes: o vídeo é um só. O `spawn` do `crew.py` recusa o pedido de roteiro, mapa de fala ou treino que não cita `conteudo/voz-vinicius.md`.
+O roteiro de cada parte tem um `parte-N-termos.json` (ou `termos.json`) com o glossário, e `python -m scripts.video roteiro` confere que cada termo é explicado antes de usado, que nenhuma explicação se repete e que a fala não cita partes: o vídeo é um só. O `spawn` do `crew.py` recusa o pedido de roteiro, mapa de fala ou treino que não cita `voz/perfil.md`.

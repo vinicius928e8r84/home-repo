@@ -72,19 +72,25 @@ def decidir_levadas(j, pagina, quadro):
     quadro.click("#cmp-errado")
     quadro.click(".nota.ia .ia-confirmar")
     j.exigir("Could not place (1)" in quadro.inner_text("#sem-lugar"), "a nota de um trecho cortado vai para a lista a parte", quadro.inner_text("#sem-lugar"))
-    quadro.click("#tela-cheia")
-    pagina.wait_for_timeout(600)
-    j.exigir(not quadro.evaluate("Boolean(document.fullscreenElement)") and "own tab" in quadro.inner_text("#aviso"), "dentro do quadro do Lavish a tela cheia é bloqueada e a página diz como abrir sozinha", quadro.inner_text("#aviso"))
-    sozinha = pagina.context.new_page()
-    sozinha.goto(quadro.evaluate("location.href"))
-    sozinha.wait_for_function("window.R && R.notas")
-    sozinha.click("#tela-cheia")
-    sozinha.wait_for_timeout(600)
-    j.exigir(sozinha.evaluate("document.fullscreenElement && document.fullscreenElement.classList.contains('app')"), "aberta na própria aba, o botão Full screen põe a página em tela cheia de verdade")
-    sozinha.keyboard.press("f")
-    sozinha.wait_for_timeout(400)
-    j.exigir(not sozinha.evaluate("Boolean(document.fullscreenElement)"), "a tecla F sai da tela cheia")
-    sozinha.close()
+    tela_cheia_e_velocidade(j, pagina, quadro)
+
+
+def tela_cheia_e_velocidade(j, pagina, quadro):
+    quadro.click("#velocidade")
+    quadro.click("[data-velocidade='1.5']")
+    tempo = quadro.evaluate("R.player.agora()")
+    with pagina.expect_popup() as aberta:
+        quadro.click("#tela-cheia")
+    janela = aberta.value
+    janela.wait_for_function("window.R && document.querySelector('.app.grande') && document.getElementById('video-new').readyState >= 2")
+    j.exigir(abs(janela.evaluate("R.player.agora()") - tempo) < 0.1 and janela.inner_text("#velocidade") == "1.5x", "o botão Full screen abre o vídeo grande no mesmo tempo e velocidade", tempo)
+    janela.keyboard.press("ArrowRight")
+    janela.wait_for_function("document.fullscreenElement !== null")
+    j.foto(janela, "tela-cheia")
+    with janela.expect_event("close"):
+        janela.keyboard.press("f")
+    quadro.locator("#fora").wait_for(state="hidden")
+    j.exigir(abs(quadro.evaluate("R.player.agora()") - tempo - 1) < 0.1, "F sai da tela cheia e o Lavish volta no tempo em que a janela estava", tempo)
 
 
 def tocar_e_medir(j, pagina, quadro):

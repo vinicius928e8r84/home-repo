@@ -19,6 +19,9 @@ EMOJI = re.compile(r"[\U0001F300-\U0001FAFF]")
 FRASE_TELEGRAFICA_ATE = 4
 FOLEGO_MAXIMO = PERFIL["fala"]["sem_pausa"]["p90"]
 LISTA_FALADA_ATE = 3
+PICADA_ATE = 8
+PICADA_SEGUIDAS = 3
+PICADA_DA_CENA = 0.30
 
 NEGACOES = {
     "do not": "don't", "does not": "doesn't", "did not": "didn't", "is not": "isn't", "are not": "aren't",

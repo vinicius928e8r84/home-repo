@@ -3,12 +3,17 @@ import io
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from PIL import Image
 
 from scripts.video.prototipo_kit import montar
 from scripts.video import test_prototipo_kit as base_do_kit
+
+
+def setUpModule():
+    unittest.enterModuleContext(mock.patch.object(montar.pessoal, "dado", return_value="vps.tail000000.ts.net"))
 
 
 class QuadrosDoKit(unittest.TestCase):
@@ -47,3 +52,13 @@ class QuadrosDoKit(unittest.TestCase):
                 codigo = montar.main(args)
         self.assertEqual(codigo, 1)
         self.assertIn("falta o quadro cena-05/01.png", erros.getvalue())
+
+    def test_sem_o_endereco_na_pasta_privada_o_kit_nao_sai_e_diz_onde_por(self):
+        base = {"treino": "https://{host}/", "classes": [], "cenas": [base_do_kit.cena_do_kit(figura="mapa")]}
+        with tempfile.TemporaryDirectory() as pasta:
+            args = base_do_kit.Montagem.pastas(self, Path(pasta), base)
+            erros = io.StringIO()
+            with mock.patch.object(montar.pessoal, "dado", lambda _chave, padrao=None: padrao), contextlib.redirect_stderr(erros):
+                codigo = montar.main(args)
+        self.assertEqual(codigo, 1)
+        self.assertIn("config.json", erros.getvalue())

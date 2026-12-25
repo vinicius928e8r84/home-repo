@@ -12,6 +12,7 @@ BASE = "https://x.com"
 LIGADO = "LIGADO-site"
 ESPERA_MS = 30_000
 ESPERA_DO_ANEXO_MS = 600_000
+PRAZO_DO_CLIQUE_MS = 1000
 JANELA = '[role="dialog"]'
 ESCREVER = f'{JANELA} [data-testid="tweetTextarea_0"]'
 ARQUIVO = f'{JANELA} input[data-testid="fileInput"]'
@@ -20,8 +21,11 @@ PRONTO = f'{ENVIAR}:not([disabled]):not([aria-disabled="true"])'
 ANEXADO = f'{JANELA} [data-testid="attachments"] img, {JANELA} [data-testid="attachments"] video'
 ENVIADO = '[data-testid="toast"] a[href*="/status/"]'
 CONTA = '[data-testid="SideNav_AccountSwitcher_Button"]'
-ESTRANHOS = 'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"]'
+LOGIN = "input[name=text], input[name=password]"
+ESTRANHOS = f'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"], {LOGIN}'
 ASSINATURAS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
+RESPONDIDOS = f'{JANELA} a[href*="/status/"]'
+CAMPOS = f'{JANELA} [data-testid^="tweetTextarea_"]'
 LINHAS = """campo => {
   const blocos = campo.querySelectorAll('[data-block="true"]')
   return [...(blocos.length ? blocos : campo.childNodes)].map(no => no.textContent).join('\\n')
@@ -76,11 +80,11 @@ class Site:
                 self._escrever(pagina, parte)
                 if anexo is not None:
                     self._anexar(pagina, anexo, Path(temporaria))
-                self._conferir(pagina, parte, anexo)
+                self._conferir(pagina, parte, anexo, resposta_a)
                 if (self.pasta / "PARAR").exists():
                     raise NaoPublicou("botão de parar")
                 clicou = True
-                pagina.click(ENVIAR)
+                pagina.click(ENVIAR, timeout=PRAZO_DO_CLIQUE_MS)
                 return self._confirmar(pagina, resposta_a)
         except NaoPublicou:
             raise
@@ -92,7 +96,7 @@ class Site:
     def _abrir(self, pagina, resposta_a):
         alvo = f"/{conta.ARROBA}/status/{resposta_a}" if resposta_a else "/compose/post"
         pagina.goto(self.base + alvo)
-        pagina.wait_for_selector(f"{CONTA}, {ESTRANHOS}, input[name=text], input[name=password]", state="attached")
+        pagina.wait_for_selector(f"{CONTA}, {ESTRANHOS}", state="attached")
         if urlsplit(pagina.url).path != alvo or pagina.locator(ESTRANHOS).count():
             raise TelaDiferente("o X abriu outra tela (login, captcha ou aviso)")
         if not re.search(rf"@{conta.ARROBA}(?!\w)", pagina.locator(CONTA).inner_text(), re.I):
@@ -115,17 +119,30 @@ class Site:
         pagina.wait_for_selector(ANEXADO, state="attached")
         pagina.wait_for_selector(PRONTO, timeout=max(self.espera, ESPERA_DO_ANEXO_MS if eh_video(anexo) else 0))
 
-    def _conferir(self, pagina, parte, anexo):
+    def _conferir(self, pagina, parte, anexo, resposta_a):
+        try:
+            pagina.click(ENVIAR, trial=True, timeout=PRAZO_DO_CLIQUE_MS)
+        except Exception:
+            raise TelaDiferente("o botão de enviar está coberto ou não está pronto") from None
+        nomes = pagina.locator(CAMPOS).evaluate_all("campos => campos.map(campo => campo.dataset.testid)")
+        if [nome for nome in nomes if re.fullmatch(r"tweetTextarea_\d+", nome)] != ["tweetTextarea_0"]:
+            raise TelaDiferente("a janela tem mais de um campo de texto")
         if pagina.locator(ESCREVER).evaluate(LINHAS) != parte:
             raise TelaDiferente("o texto na tela não é o aprovado")
         if pagina.locator(ANEXADO).count() != (anexo is not None):
             raise TelaDiferente("o anexo na tela não é o aprovado")
+        if resposta_a and self._respondidos(pagina) != {resposta_a}:
+            raise TelaDiferente("a janela aberta não é a resposta ao post certo")
         if pagina.locator(ESTRANHOS).count() or not pagina.locator(PRONTO).count():
             raise TelaDiferente("o botão de enviar não está como esperado")
 
+    def _respondidos(self, pagina):
+        enderecos = pagina.locator(RESPONDIDOS).evaluate_all("links => links.map(a => a.getAttribute('href'))")
+        return {endereco.split("/status/")[1].split("/")[0] for endereco in enderecos}
+
     def _confirmar(self, pagina, resposta_a):
         endereco = pagina.wait_for_selector(ENVIADO).get_attribute("href")
-        numero = re.search(r"/status/(\d+)", endereco)[1]
-        if numero == resposta_a:
-            raise TelaDiferente("a confirmação aponta para o post anterior")
-        return numero
+        achado = re.fullmatch(rf"/{conta.ARROBA}/status/(\d+)", urlsplit(endereco).path, re.I)
+        if not achado or int(achado[1]) <= int(resposta_a or 0):
+            raise TelaDiferente("a confirmação não aponta para um post novo da conta")
+        return achado[1]
