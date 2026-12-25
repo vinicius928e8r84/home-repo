@@ -8,7 +8,7 @@ PASSOS = roteiro_mapa.ler_passos()
 PASTA = "scripts/video/dados_de_teste/roteiro/"
 FIM = "Step two is done. But there's one thing left."
 SO_METADE = "Step two is done, and we're only halfway there. The next step on the map is making it testable."
-FECHO = "So next, we put a seam in front of it, and an adapter behind it."
+FECHO = "So next, a seam goes in front of it, with an adapter behind."
 
 
 def recap(*falas, nome="Recap"):

@@ -15,15 +15,15 @@ LIMPAS = (
     "Ask your agent to refactor the module and test it.",
     "Even through a good window, you can't taste that from outside.",
     "Do you delete it or do you deepen it?",
-    "Seen your own opportunities: what to delete, and what to deepen.",
+    "Seen your own list: what to remove, and what to widen.",
     "You watch it fix the codebase.",
     "Imagine you delete it.",
     "Then your baker kneads it, and the oven bakes it.",
     "You trust the agent, and you care about the result.",
 )
 DEFEITUOSAS = (
-    ("And then you delete it or you deepen it, and you test it at the interface.", "delete"),
-    ("So now your codebase has fewer modules, and each one you deepened has one small interface.", "deepened"),
+    ("And then you remove it or you widen it, and you check it at the door.", "remove"),
+    ("So now your pantry has fewer jars, and each one you refilled has one small label.", "refilled"),
     ("You've probably refactored the codebase by now.", "refactored"),
     ("Then you'll rewrite the module.", "rewrite"),
     ("You ran the skill and deleted it.", "deleted"),
