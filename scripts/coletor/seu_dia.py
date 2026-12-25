@@ -186,7 +186,7 @@ def mescladas(dia):
         "--limit",
         "200",
         "--json",
-        "repository,number,title,url",
+        "repository,number,title,body,url",
     )
     return json.loads(saida)
 
@@ -215,13 +215,19 @@ def _resumo(dia):
     return {**resumo, "fora": sum(fora for _, fora in partes.values())}
 
 
-def montar(dia, agora):
+def montar(pasta, dia, referente, agora):
     return {
         "atualizado": agora.astimezone(FORTALEZA).isoformat(timespec="seconds"),
-        "resumo": _resumo(dia),
-        "projetos": projetos(mescladas(dia), _ler(PASTA / "frases.json", {})),
+        "referente": referente.isoformat(),
+        "resumo": _resumo(referente),
+        "projetos": projetos(mescladas(referente), _ler(pasta / "frases.json", {})),
         "rodape": rodape(_ler(ESTADO, None), agora, contar_whatsapp(dia)),
     }
+
+
+def referente_de(pasta, dia):
+    dados = _ler(pasta / f"{dia.isoformat()}.json", {})
+    return date.fromisoformat(dados.get("referente", dia.isoformat()))
 
 
 def main():
@@ -229,7 +235,7 @@ def main():
     argumentos.add_argument("--dia", type=date.fromisoformat)
     agora = datetime.now(UTC)
     dia = argumentos.parse_args().dia or agora.astimezone(FORTALEZA).date()
-    chaves = montar(dia, agora)
+    chaves = montar(PASTA, dia, referente_de(PASTA, dia), agora)
     gravar(PASTA, dia, chaves)
     resumo = chaves["resumo"]
     print(

@@ -120,6 +120,13 @@ def item(nome, cor, rodada, entraram="1 na última rodada"):
     }
 
 
+class Dinheiro(unittest.TestCase):
+    def test_preco_em_qualquer_moeda_fica_de_fora(self):
+        for texto in ("Custa € 9?", "São 9 euros.", "São 30 reais.", "Sobe 4 por mês."):
+            self.assertIsNotNone(seu_dia.SENSIVEL.search(texto), texto)
+        self.assertIsNone(seu_dia.SENSIVEL.search("Conferido com dados reais."))
+
+
 class Rodape(unittest.TestCase):
     def test_conta_cada_fonte_e_o_que_falhou_sem_nome_de_conversa(self):
         estado = {

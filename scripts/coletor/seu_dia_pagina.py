@@ -30,16 +30,18 @@ JA = {
 }
 
 
-def _ler(pasta):
-    arquivos = sorted(pasta.glob("????-??-??.json"))
-    if not arquivos:
-        return None
+def _montada(arquivo):
     try:
-        dados = json.loads(arquivos[-1].read_text(encoding="utf-8"))
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
         date.fromisoformat(dados["dia"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return dados if "resumo" in dados else None
+
+
+def _ler(pasta):
+    arquivos = sorted(pasta.glob("????-??-??.json"), reverse=True)
+    return next(filter(None, map(_montada, arquivos)), None)
 
 
 def _lista(itens, vazio="Nada."):
@@ -57,7 +59,7 @@ def _recolhida(itens, a_vista=5):
     return f"{_lista(itens[:a_vista])}<details><summary>Mais {len(resto)}</summary>{_lista(resto)}</details>"
 
 
-def _resumo(resumo):
+def _resumo(resumo, titulo):
     decidiu = [
         f"{escape(i['pergunta'])} <b>{escape(i['resposta'])}</b>"
         for i in resumo["decidiu"]
@@ -72,7 +74,7 @@ def _resumo(resumo):
         else ""
     )
     return (
-        "<h2>Resumo do dia</h2>"
+        f"<h2>{titulo}</h2>"
         f"<h3>O que você decidiu</h3>{_recolhida(decidiu)}"
         f"<h3>O que andou</h3>{_recolhida(andou)}"
         f"<h3>O que ficou aberto para você</h3>{_lista(aberto)}{fora}"
@@ -140,20 +142,38 @@ def _rodape(fontes):
     return f'<footer><h2>De onde veio</h2>{_lista(linhas)}<p><a href="/coletor">Ver o painel do coletor</a></p></footer>'
 
 
-def _decide(dia):
+def _ja_quer(pasta):
+    arquivo = pasta / "veredito.jsonl"
+    return arquivo.exists() and '"acao": "vir"' in arquivo.read_text(encoding="utf-8")
+
+
+def _decide(dia, ja_quer):
     ident = dia.isoformat()
     toques = "".join(
         f'<button type="button" data-acao="{acao}" data-id="{ident}">{rotulo}</button>'
         for acao, rotulo in RESPOSTAS.items()
+        if not (ja_quer and acao == "vir")
+    )
+    pergunta = (
+        "Você pediu para vir todo dia assim."
+        if ja_quer
+        else "É isto que você quer receber todo dia? Nada é ligado sem o seu toque."
     )
     return (
-        "<h2>O que você decide</h2><ul><li><p>É isto que você quer receber todo dia? Nada é ligado sem o seu toque.</p>"
+        f"<h2>O que você decide</h2><ul><li><p>{pergunta}</p>"
         '<label>O que mudar<textarea rows="3" maxlength="2000"></textarea></label>'
         f'<div class="botoes">{toques}</div><p class="nota" role="status"></p></li></ul>'
     )
 
 
-def _corpo(dados, hoje):
+def _titulo(dados, dia):
+    ontem = date.fromisoformat(dados.get("referente", dados["dia"]))
+    if ontem == dia:
+        return "Resumo do dia"
+    return f"Resumo de ontem, {SEMANA[ontem.weekday()]} {ontem:%d/%m}"
+
+
+def _corpo(dados, hoje, ja_quer):
     if dados is None:
         return '<h1>Seu dia</h1><p class="alerta">A página ainda não foi montada.</p>'
     dia = date.fromisoformat(dados["dia"])
@@ -165,7 +185,8 @@ def _corpo(dados, hoje):
     ate = f'<p class="nota">Atualizada às {escape(dados["atualizado"][11:16])} (Fortaleza).</p>'
     return (
         f"<h1>Seu dia: {SEMANA[dia.weekday()]}, {dia:%d/%m}</h1>{aviso}{ate}"
-        f"{_resumo(dados['resumo'])}{_projetos(dados['projetos'])}{_voz(dados)}{_rodape(dados['rodape'])}{_decide(dia)}"
+        f"{_resumo(dados['resumo'], _titulo(dados, dia))}{_projetos(dados['projetos'])}"
+        f"{_voz(dados)}{_rodape(dados['rodape'])}{_decide(dia, ja_quer)}"
     )
 
 
@@ -212,7 +233,7 @@ def responder(pasta, agora, rodar=subprocess.run):
         '<title>Seu dia</title><link rel="stylesheet" href="/coletor/dia.css">'
         '<script src="/coletor/dia.js" defer></script>'
         f"{_barra(pasta)}</head><body>"
-        f'<p><a href="/">Voltar</a></p>{aviso}{_corpo(dados, agora.astimezone(FORTALEZA).date())}</body></html>'
+        f'<p><a href="/">Voltar</a></p>{aviso}{_corpo(dados, agora.astimezone(FORTALEZA).date(), _ja_quer(pasta))}</body></html>'
     )
     return 200, "text/html; charset=utf-8", html.encode()
 
