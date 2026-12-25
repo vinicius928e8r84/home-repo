@@ -118,7 +118,7 @@ def recurso_do_video(pacote):
             "title": pacote.dados["titulo"], "description": pacote.descricao(), "categoryId": CATEGORIA_TECNOLOGIA,
             "defaultLanguage": IDIOMA, "defaultAudioLanguage": IDIOMA,
         },
-        "status": {"privacyStatus": pacotes.NAO_LISTADO, "selfDeclaredMadeForKids": False},
+        "status": {"privacyStatus": pacotes.privacidade(pacote), "selfDeclaredMadeForKids": False},
     }
 
 
@@ -248,19 +248,19 @@ def diferencas(item, pacote):
         "canal": (texto.get("channelId"), pacote.dados["canal"]),
         "título": (texto.get("title"), pacote.dados["titulo"]),
         "descrição": (texto.get("description"), pacote.descricao()),
-        "privacidade": (situacao.get("privacyStatus"), pacotes.NAO_LISTADO),
+        "privacidade": (situacao.get("privacyStatus"), pacotes.privacidade(pacote)),
         "não é para crianças": (situacao.get("selfDeclaredMadeForKids"), False),
     }
     return [f"{nome}: o YouTube diz {lido!r}, o pacote pede {pedido!r}" for nome, (lido, pedido) in pares.items() if lido != pedido]
 
 
-def pendencias(item, legendas):
+def pendencias(item, legendas, dados):
     espera = []
     if item["status"].get("uploadStatus") != "processed":
         espera.append("o YouTube ainda processa o vídeo")
-    if not item["contentDetails"].get("hasCustomThumbnail"):
+    if "miniatura" in dados and not item["contentDetails"].get("hasCustomThumbnail"):
         espera.append("a miniatura ainda não aparece")
-    if [t.get("status") for t in legendas] != ["serving"]:
+    if "legenda" in dados and [t.get("status") for t in legendas] != ["serving"]:
         espera.append("a legenda ainda não está no ar")
     return espera
 
@@ -275,7 +275,7 @@ def ler_de_volta(api, pacote, video):
         motivo = itens[0]["status"].get("failureReason") or itens[0]["status"].get("rejectionReason")
         erros.append(f"o YouTube recusou o vídeo: {itens[0]['status']['uploadStatus']} {motivo}")
     erros += [f"a legenda falhou: {t.get('failureReason')}" for t in legendas if t.get("status") == "failed"]
-    return erros, pendencias(itens[0], legendas)
+    return erros, pendencias(itens[0], legendas, pacote.dados)
 
 
 def esperar_leitura(api, pacote, video, voltas):
@@ -296,9 +296,9 @@ def enviar(api, pacote, pasta=acesso.PASTA, voltas=VOLTAS_DE_LEITURA):
         canal = conferir_canal(api, pacote)
         if not diario.dados.get("video"):
             subir_video(api, pacote, diario, canal)
-        if not diario.dados.get("miniatura"):
+        if "miniatura" in pacote.dados and not diario.dados.get("miniatura"):
             por_miniatura(api, pacote, diario)
-        if not diario.dados.get("legenda"):
+        if "legenda" in pacote.dados and not diario.dados.get("legenda"):
             por_legenda(api, pacote, diario)
         erros, espera = esperar_leitura(api, pacote, diario.dados["video"], voltas)
         return LINK + diario.dados["video"], erros, espera

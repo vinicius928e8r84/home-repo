@@ -21,14 +21,18 @@ FOLGA_DA_DURACAO_S = 1.5
 DURACAO = re.compile(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?")
 
 
+def arquivos(pacote):
+    return {campo: nome for campo, nome in ARQUIVOS.items() if campo in pacote.dados}
+
+
 def marca(pacote):
-    somas = {campo: pacotes.sha256(pacote.arquivo(campo)) for campo in ARQUIVOS}
+    somas = {campo: pacotes.sha256(pacote.arquivo(campo)) for campo in arquivos(pacote)}
     textos = {campo: valor for campo, valor in pacote.dados.items() if campo not in ARQUIVOS}
     return hashlib.sha256(json.dumps([somas, textos], sort_keys=True).encode()).hexdigest()
 
 
 def retrato(pacote):
-    fotos = [pacote.arquivo(campo).stat() for campo in ARQUIVOS]
+    fotos = [pacote.arquivo(campo).stat() for campo in arquivos(pacote)]
     return [(foto.st_ino, foto.st_size, foto.st_mtime_ns) for foto in fotos]
 
 
@@ -90,17 +94,17 @@ class ApiComSim(Api):
         return [item for item in itens if item["snippet"]["resourceId"]["videoId"] not in self.liberados]
 
 
-def congelar(caminho, rascunho=False):
-    original = pacotes.ler(caminho)
+def congelar(caminho, da_agenda=False, rascunho=False):
+    original = pacotes.ler(caminho, da_agenda)
     PASTA.mkdir(parents=True, exist_ok=True, mode=0o700)
     provisoria = Path(tempfile.mkdtemp(prefix=".novo-", dir=PASTA))
     try:
-        for campo, nome in ARQUIVOS.items():
+        for campo, nome in arquivos(original).items():
             shutil.copyfile(original.arquivo(campo), provisoria / nome)
             (provisoria / nome).chmod(0o400)
-        acesso.gravar(provisoria / "pacote.json", {**original.dados, **ARQUIVOS})
-        copia = pacotes.ler(provisoria / "pacote.json")
-        achados = pacotes.problemas(copia._replace(rascunho=rascunho))
+        acesso.gravar(provisoria / "pacote.json", {**original.dados, **arquivos(original)})
+        copia = pacotes.ler(provisoria / "pacote.json", da_agenda)._replace(rascunho=rascunho, privado=da_agenda)
+        achados = pacotes.problemas(copia)
         if achados:
             raise ErroDeEnvio("o pacote foi reprovado:\n  " + "\n  ".join(achados))
         codigo = marca(copia)
@@ -114,7 +118,7 @@ def congelar(caminho, rascunho=False):
 def abrir(codigo, sim=None):
     if not re.fullmatch(r"[0-9a-f]{64}", codigo):
         raise ErroDeEnvio("o código tem 64 letras e números; ele sai do preparar")
-    pacote = pacotes.ler(PASTA / codigo / "pacote.json")
+    pacote = pacotes.ler(PASTA / codigo / "pacote.json", bool(sim))
     foto = retrato(pacote)
     if marca(pacote) != codigo:
         raise ErroDeEnvio("o vídeo, a capa, a legenda ou o texto guardado mudou; prepare de novo e peça outro sim")

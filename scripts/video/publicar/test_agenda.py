@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from scripts.posts_x import mao
-from scripts.video.publicar import acesso, agenda, envio, pacote, test_envio, test_unico
+from scripts.video.publicar import acesso, agenda, envio, pacote, test_envio, test_unico, unico
 from scripts.video.publicar.api import ErroDeEnvio
 
 MEIA_NOITE = datetime(2026, 12, 26, 3, tzinfo=UTC)
@@ -25,6 +25,17 @@ class Agenda(test_unico.ComSim):
             alvo.start()
             self.addCleanup(alvo.stop)
         self.no_canal("antigo")
+        self.codigo = self.guardar(privacidade="private")
+        self.guardada = unico.PASTA / self.codigo
+
+    def guardar(self, sem=(), **mudancas):
+        dados = json.loads((self.pasta / "pacote.json").read_text()) | mudancas
+        (self.pasta / "novo.json").write_text(json.dumps({campo: valor for campo, valor in dados.items() if campo not in sem}))
+        return unico.congelar(self.pasta / "novo.json", True)
+
+    def guardar_curto(self):
+        (self.pasta / "curto.mp4").write_bytes(self.conteudo[:1500])
+        return self.guardar(sem=pacote.DO_LONGO, video="curto.mp4", titulo="Short", privacidade="private")
 
     def avisar(self, recado):
         self.recados.append(recado)
@@ -48,7 +59,7 @@ class Agenda(test_unico.ComSim):
 
     def bater(self, momento=MEIA_NOITE):
         self.agora = momento
-        return agenda.relogio(self.api)[0]
+        return agenda.relogio(self.codigo, self.api())
 
     def novos(self):
         return [video for video in self.mundo.videos if video != "antigo"]
@@ -73,22 +84,23 @@ class Agenda(test_unico.ComSim):
         for ruim in ruins:
             with self.subTest(ruim=ruim), self.assertRaises(ErroDeEnvio):
                 self.armar(**ruim)
-        self.assertEqual(agenda.relogio(self.api), [])
+        with self.assertRaisesRegex(ErroDeEnvio, "não está agendado"):
+            self.bater()
 
     def test_antes_da_hora_nao_faz_pedido_nenhum(self):
         self.armar()
         self.assertIn("espera", self.bater(MEIA_NOITE - timedelta(seconds=1)))
         self.assertEqual((self.mundo.pedidos, self.recados), ([], []))
 
-    def test_na_hora_sobe_um_nao_listado_avisa_e_nao_repete(self):
+    def test_na_hora_sobe_um_privado_avisa_e_nao_repete(self):
         self.armar()
         for volta in range(3):
             self.bater(MEIA_NOITE + volta * 5 * MINUTO)
         self.assertEqual(len(self.novos()), 1)
         video = self.mundo.videos[self.novos()[0]]
-        self.assertEqual((video["status"]["privacyStatus"], "publishAt" in video["status"], video["bytes"]), ("unlisted", False, self.conteudo))
+        self.assertEqual((video["status"]["privacyStatus"], "publishAt" in video["status"], video["bytes"]), ("private", False, self.conteudo))
         self.assertEqual(len(self.recados), 1)
-        for trecho in ("SUBIU e foi lido", "https://youtu.be/video1: unlisted", "começou", "terminou de subir", "capa própria True", "legenda ['serving']"):
+        for trecho in ("SUBIU e foi lido", "https://youtu.be/video1: private", "começou", "terminou de subir", "capa própria True", "legenda ['serving']"):
             self.assertIn(trecho, self.recados[0])
         self.assertNotIn("antigo", self.recados[0])
 
@@ -184,17 +196,63 @@ class Agenda(test_unico.ComSim):
         self.assertIn("NÃO CONFERE: duração", self.recados[0])
 
 
-class Rascunho(unittest.TestCase):
-    def test_dispensa_so_a_qualidade_do_video(self):
+    def test_o_curto_sobe_privado_sem_capa_nem_legenda(self):
+        self.codigo = self.guardar_curto()
+        self.armar(libera_repetido=[])
+        for volta in range(2):
+            self.bater(MEIA_NOITE + volta * 5 * MINUTO)
+        video = self.mundo.videos["video1"]
+        self.assertEqual((video["status"]["privacyStatus"], video["bytes"]), ("private", self.conteudo[:1500]))
+        self.assertEqual((len(self.novos()), len(self.recados), "SUBIU e foi lido" in self.recados[0]), (1, 1, True))
+        self.assertFalse([pedido for pedido in self.escreveu() if pedido[1] != test_envio.VIDEOS])
+
+    def test_o_longo_recusado_nao_impede_o_curto(self):
+        self.armar(libera_repetido=[])
+        self.bater()
+        self.assertIn("já tem um vídeo com este título", self.recados[0])
+        self.codigo, self.agora = self.guardar_curto(), MEIA_NOITE - MINUTO
+        self.armar(libera_repetido=[])
+        self.bater()
+        self.assertEqual((len(self.novos()), "SUBIU e foi lido" in self.recados[1]), (1, True))
+
+    def test_canal_que_devolve_outra_privacidade_acusa(self):
+        self.armar()
+        criar = self.mundo.criar_video
+
+        def nao_listado(sessao):
+            video = criar(sessao)
+            self.mundo.videos[video]["status"]["privacyStatus"] = "unlisted"
+            return video
+
+        self.mundo.criar_video = nao_listado
+        self.bater()
+        self.assertIn("NÃO CONFERE: privacidade", self.recados[0])
+
+    def test_so_a_agenda_aceita_pacote_curto(self):
+        guardado = unico.PASTA / self.guardar_curto() / "pacote.json"
+        with self.assertRaisesRegex(ErroDeEnvio, "precisa ter exatamente"):
+            pacote.ler(guardado)
+
+
+class Travas(unittest.TestCase):
+    def problemas(self, sem=(), **modo):
         with tempfile.TemporaryDirectory() as nome:
-            for arquivo in ("v", "d", "m", "l"):
+            dados = {"video": "v", "descricao": "d", "miniatura": "m", "legenda": "l"}
+            for arquivo in dados.values():
                 (Path(nome) / arquivo).write_text("x")
-            dados = {"video": "v", "descricao": "d", "miniatura": "m", "legenda": "l", "titulo": "T", "duracao_s": 99}
-            normal = pacote.Pacote(Path(nome), dados)
+            dados |= {"titulo": "T", "duracao_s": 99, "privacidade": "private", "para_criancas": False}
+            feito = pacote.Pacote(Path(nome), {campo: valor for campo, valor in dados.items() if campo not in sem}, **modo)
             sonda = {"format": {"duration": "2.5"}, "streams": []}
-            trocas = {"problemas_do_video": ["qualidade"], "problemas_da_miniatura": [], "problemas_da_legenda": [], "falas": []}
-            trocas |= {"problemas_dos_textos": [], "problemas_dos_capitulos": [], "problemas_das_travas": ["trava"]}
-            with mock.patch.multiple(pacote, **{nome: mock.Mock(side_effect=lambda *_, v=valor: list(v)) for nome, valor in trocas.items()}):
+            with mock.patch.multiple(pacote, problemas_do_video=lambda *_: ["qualidade"], problemas_do_longo=lambda *_: ["longo"]):
                 with mock.patch("scripts.video.conferir.base.sondar", return_value=sonda):
-                    achados = [pacote.problemas(p) for p in (normal, normal._replace(rascunho=True))]
-        self.assertEqual(achados, [["trava", "qualidade"], ["trava", "o vídeo tem 2.5 s, esperado 99.0 s"]])
+                    return pacote.problemas(feito)
+
+    def test_privado_so_passa_pela_agenda(self):
+        self.assertIn("só envia como 'unlisted'", self.problemas()[0])
+        self.assertEqual(self.problemas(privado=True), ["longo", "qualidade"])
+
+    def test_rascunho_dispensa_so_a_qualidade_do_video(self):
+        self.assertEqual(self.problemas(privado=True, rascunho=True), ["longo", "o vídeo tem 2.5 s, esperado 99.0 s"])
+
+    def test_o_curto_nao_pede_capa_legenda_nem_capitulos(self):
+        self.assertEqual(self.problemas(sem=pacote.DO_LONGO, privado=True), ["qualidade"])

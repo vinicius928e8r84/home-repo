@@ -112,7 +112,7 @@ def tentar(pasta, api):
     conferir()
     dados = conferir_a_vez(pasta)
     api.vigiar(conferir).liberados = tuple(dados["liberados"])
-    link, erros, espera = envio.enviar(api, pacote._replace(rascunho=dados["rascunho"]), pasta / "diario", 1)
+    link, erros, espera = envio.enviar(api, pacote._replace(rascunho=dados["rascunho"], privado=True), pasta / "diario", 1)
     if not erros and not espera:
         erros = unico.problemas_da_duracao(api, link.removeprefix(envio.LINK), pacote.dados["duracao_s"])
     return erros, espera
@@ -132,25 +132,25 @@ def bater(pasta, api):
         return encerrar(pasta, api, f"PAROU: {erro}")
     if espera and not erros:
         return f"subiu; a próxima batida lê de novo: {'; '.join(espera)}"
-    return encerrar(pasta, api, f"SUBIU, MAS NÃO CONFERE: {'; '.join(erros)}" if erros else "SUBIU e foi lido de volta igual, não listado.")
+    return encerrar(pasta, api, f"SUBIU, MAS NÃO CONFERE: {'; '.join(erros)}" if erros else "SUBIU e foi lido de volta igual, privado.")
 
 
-def relogio(fazer_api):
-    ditos = []
-    for arquivo in sorted(unico.PASTA.glob("*/agenda.json")):
-        with guarda.tranca(arquivo.parent):
-            ditos.append(f"{arquivo.parent.name[:8]}: {bater(arquivo.parent, fazer_api())}")
-    return ditos
+def relogio(codigo, api):
+    pasta = unico.PASTA / codigo
+    if not (pasta / "agenda.json").exists():
+        raise ErroDeEnvio(f"{codigo[:8]} não está agendado")
+    with guarda.tranca(pasta):
+        return f"{codigo[:8]}: {bater(pasta, api)}"
 
 
 def comando_armar(args):
-    codigo = unico.congelar(args.pacote, args.aceita_rascunho_720p)
+    codigo = unico.congelar(args.pacote, True, args.aceita_rascunho_720p)
     quando, limite = armar(codigo, args)
     return [f"armado {codigo}", f"sai {nos_dois(quando)}", f"desiste {nos_dois(limite)}", f"cancelar: touch {unico.PASTA / codigo / 'CANCELADO'}"]
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="python -m scripts.video.publicar.agenda", description="um envio não listado com hora marcada")
+    parser = argparse.ArgumentParser(prog="python -m scripts.video.publicar.agenda", description="um envio privado com hora marcada")
     comandos = parser.add_subparsers(required=True)
     novo = comandos.add_parser("armar", help="guarda o conteúdo e a hora; o relógio do app envia")
     novo.add_argument("pacote")
@@ -159,11 +159,12 @@ def main(argv=None):
     novo.add_argument("--libera-repetido", action="append", default=[], help="id de um vídeo que já está no canal com este título")
     novo.add_argument("--aceita-rascunho-720p", action="store_true")
     novo.set_defaults(funcao=comando_armar)
-    batida = comandos.add_parser("relogio", help="uma batida")
-    batida.set_defaults(funcao=lambda _: relogio(lambda: unico.ApiComSim(acesso.Credencial())))
+    batida = comandos.add_parser("relogio", help="uma batida de um envio")
+    batida.add_argument("codigo")
+    batida.set_defaults(funcao=lambda args: [relogio(args.codigo, unico.ApiComSim(acesso.Credencial()))])
     args = parser.parse_args(argv)
     try:
-        sys.stdout.write("\n".join(args.funcao(args) or ["nada agendado"]) + "\n")
+        sys.stdout.write("\n".join(args.funcao(args)) + "\n")
     except (ErroDeEnvio, OSError, ValueError) as erro:
         sys.exit(f"agenda: {erro}")
 
