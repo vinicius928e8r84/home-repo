@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 import json, os, subprocess, sys, urllib.request, urllib.error, urllib.parse
 
-ENV = os.path.expanduser("~/.config/firstmate-secrets/cloudflare.env")
-API = "https://api.cloudflare.com/client/v4"
+ENV = os.path.expanduser(os.environ.get("CF_ENV", "~/.config/firstmate-secrets/cloudflare.env"))
+API = os.environ.get("CF_API_BASE", "https://api.cloudflare.com/client/v4")
 
 USO = """Cloudflare Registrar and DNS helper for the buy-domain skill. Standard library only.
 
