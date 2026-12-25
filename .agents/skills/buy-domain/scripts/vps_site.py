@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 import os, shlex, socket, subprocess, sys, time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from domain_name import check_domain
+
 SUDO = shlex.split(os.environ.get("BUY_SUDO", "sudo"))
 NGINX = shlex.split(os.environ.get("BUY_NGINX", "sudo /usr/sbin/nginx"))
 CERTBOT = shlex.split(os.environ.get("BUY_CERTBOT", "sudo certbot"))
@@ -132,7 +135,10 @@ def conferir(dominio, antes_dos_outros, arquivo, antes):
 def main(a):
     if not a or a[0].startswith("-"):
         sys.exit(USO)
-    dominio = a[0].lower()
+    try:
+        dominio = check_domain(a[0])
+    except ValueError as erro:
+        parar(str(erro))
     pasta = a[2] if len(a) > 2 and a[1] == "--site-dir" else None
     arquivo = "%s/%s" % (SITES, dominio)
     existente = rodar([*SUDO, "cat", arquivo])

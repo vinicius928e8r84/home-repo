@@ -3,6 +3,8 @@ import glob, ipaddress, json, os, socket, subprocess, sys, tempfile, time, urlli
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from domain_name import check_domain
+
 cf = aa = None
 
 
@@ -217,7 +219,10 @@ def shop(domain, opt):
 def main(a):
     if not a or a[0].startswith("-"):
         sys.exit(USO)
-    domain = a[0].lower()
+    try:
+        domain = check_domain(a[0])
+    except ValueError as error:
+        stop(7, str(error))
     opt = dict(zip(a[1::2], a[2::2]))
     if domain.endswith(".shop"):
         return shop(domain, opt)
