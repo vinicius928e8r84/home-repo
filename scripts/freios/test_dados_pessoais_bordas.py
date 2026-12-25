@@ -148,6 +148,13 @@ class TesteDosNomes(BaseDasBordas):
         self.assertEqual(len(ctx.avisos), 1)
 
 
+class TesteDaExcecao(BaseDasBordas):
+    def test_arquivo_com_excecao_nao_esconde_os_seguintes(self):
+        ctx = contexto_de_memoria({"a.md": EMAIL, "b.md": EMAIL}, excecoes={"dados_pessoais": [{"glob": "a.md"}]})
+        with mock.patch.dict(os.environ, {"FREIOS_NOMES": str(self.lista)}):
+            self.assertEqual([a.arquivo for a in dados_pessoais.verificar(ctx)], ["b.md"])
+
+
 class TesteDoGrupo(BaseDasBordas):
     def grupos(self, texto):
         return [a.grupo for a in self.achados(texto)]

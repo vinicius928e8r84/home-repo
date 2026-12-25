@@ -158,6 +158,11 @@ class TesteDoArquivo(unittest.TestCase):
         achados = self.verificar({".env": CHAVE_AWS, "a.md": CHAVE_AWS, "b.dat": b"\0" + CHAVE_AWS.encode()})
         self.assertEqual([(a.arquivo, a.linha) for a in achados], [(".env", 0), ("a.md", 1), ("b.dat", 0)])
 
+    def test_arquivo_com_excecao_nao_esconde_os_seguintes(self):
+        excecoes = {"segredo": [{"glob": "a.md"}]}
+        achados = segredo.verificar(contexto_de_memoria({"a.md": CHAVE_AWS, "b.md": CHAVE_AWS}, excecoes=excecoes))
+        self.assertEqual([a.arquivo for a in achados], ["b.md"])
+
     def test_binario_so_conta_trecho_legivel_e_da_um_achado(self):
         chave = CHAVE_AWS.encode()
         self.assertEqual(len(self.verificar({"a.dat": b"\0" + chave + b"\0\xff" + chave + b"\0"})), 1)
