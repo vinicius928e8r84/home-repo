@@ -160,7 +160,7 @@ def _cartao(pasta, post, estado, nonce):
     acao = "" if _ja_foi(post, ficha) else f"<p>{_custo(partes)}</p>{_botoes(pasta, post, nonce, marcado)}"
     titulo = f"<h2>{html.escape(post['titulo'])} · versão {versao['n']}</h2>"
     situacao = _situacao(post, ficha, marcado and _sem_toque(pasta, estado, post["id"]))
-    return f"<section>{titulo}<p><b>{situacao}</b></p>{corpo}{acao}</section>"
+    return f"<section id=\"post-{html.escape(post['id'])}\">{titulo}<p><b>{situacao}</b></p>{corpo}{acao}</section>"
 
 
 def pagina(pasta, nonce, recado=""):

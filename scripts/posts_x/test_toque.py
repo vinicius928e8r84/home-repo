@@ -194,6 +194,10 @@ class Tela(ComToque):
         ocultos = {nome: tela.split(f'name="{nome}" value="')[1].split('"')[0] for nome in ("id", "versao", "selo", "nonce")}
         return ocultos | {"caminho": "api", "hora": ""}
 
+    def test_cada_post_tem_ancora_para_abrir_direto(self):
+        ident = self.campos()["id"]
+        self.assertIn(f'<section id="post-{ident}">', self.abrir())
+
     def test_a_tela_mostra_as_duas_partes_as_imagens_e_o_custo(self):
         tela = self.abrir()
         for trecho in ("first part", "second part", "@fromvinicius", "US$ 0,04", "Postar pelo robô"):
