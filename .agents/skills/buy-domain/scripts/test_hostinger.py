@@ -121,11 +121,34 @@ class Compra(CasoHostinger):
         self.assertEqual((codigo, self.compras()), (7, []), saida + self.erros)
         self.assertIn("nothing was sent", saida)
 
-    def test_intencao_sincroniza_o_arquivo_e_a_pasta(self):
+    def importar(self):
         with mock.patch.dict(os.environ, HOSTINGER_ENV=str(self.env)):
             spec = importlib.util.spec_from_file_location("hostinger_em_teste", SCRIPT)
             modulo = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(modulo)
+        return modulo
+
+    def test_disco_que_falha_ao_gravar_a_intencao_nao_deixa_trava(self):
+        modulo = self.importar()
+        real, chamadas = os.fsync, []
+
+        def falha_na(vez):
+            def fsync(fd):
+                chamadas.append(fd)
+                if len(chamadas) == vez:
+                    raise OSError("disco cheio")
+                real(fd)
+            return fsync
+
+        for vez in (1, 2, 3):
+            chamadas.clear()
+            with self.subTest(vez), mock.patch.object(modulo.os, "fsync", falha_na(vez)), self.assertRaises(modulo.Parada) as parada:
+                modulo.travar("ex.shop", PRECO)
+            self.assertIn("nothing was sent", str(parada.exception))
+            self.assertFalse(self.trava.exists())
+
+    def test_intencao_sincroniza_o_arquivo_e_a_pasta(self):
+        modulo = self.importar()
         gravados = []
         with mock.patch.object(modulo.os, "fsync", lambda fd: gravados.append((stat.S_ISDIR(os.fstat(fd).st_mode), os.fstat(fd).st_ino, os.fstat(fd).st_size > 0))):
             modulo.travar("ex.shop", PRECO)
