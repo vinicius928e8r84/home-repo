@@ -16,8 +16,8 @@ MAIOR_IMAGEM = 5 * 1024 * 1024
 VOTAVEIS = ("rascunho", "aprovado", "parado")
 SEPARADOR = "---"
 NUMERO = re.compile(r"(?<![0-9a-f])\d\d-\d\d-[0-9a-f]{8}(?![0-9a-f])", re.I)
-PALAVRA_DE_VOTO = re.compile(r"\b(?:aprovar|mudar|não)\b", re.I)
-PALAVRA_NAO = re.compile(r"\bnão\b", re.I)
+PALAVRA_DE_VOTO = re.compile(r"\b(?:aprovar|mudar|n[ãa]o)\b", re.I)
+PALAVRA_NAO = re.compile(r"\bn[ãa]o\b", re.I)
 PRIVADA = "conversa privada"
 ORIGENS = ("aberta", PRIVADA)
 MARCA = f"veio de {PRIVADA}"
@@ -216,7 +216,7 @@ def _votar(post, linhas, pasta, agora):
 def _separar(votos):
     soltas, dados = [], {}
     for linha in filter(None, map(str.strip, votos.splitlines())):
-        numeros = NUMERO.findall(re.split(r':\s*"', linha)[0])
+        numeros = NUMERO.findall(_sem_o_texto(linha))
         if not numeros and PALAVRA_DE_VOTO.search(linha):
             soltas.append(f"linha de voto sem número de post, não valeu: {linha[:60]}")
         for numero in numeros:
@@ -224,10 +224,26 @@ def _separar(votos):
     return soltas, dados
 
 
-def _destino(estado, numero):
+def _sem_o_texto(linha):
+    return re.split(r':\s*"', linha)[0]
+
+
+def _anotar_na_duvida(post, linhas):
+    lidos = [VOTO.match(linha) for linha in linhas]
+    if all(achado and achado[2] == "Aprovar" for achado in lidos):
+        return f"{post['id']} está {post['estado']}: o voto não mudou nada"
+    if any(PALAVRA_NAO.search(_sem_o_texto(linha)) for linha in linhas):
+        post["sim_retirado"] = "Não"
+    post.setdefault("sim_retirado", "Mudar")
+    return f"{post['id']} está {post['estado']}: anotei o voto; depois do retomar ele não sai sem um sim novo"
+
+
+def _destino(estado, numero, linhas):
     post = next((p for p in estado["posts"] if p["id"] == numero), None)
     if not post:
         return None, f"não há post {numero} na fila: o voto não valeu"
+    if post["estado"] in ("duvida", "enviando"):
+        return None, _anotar_na_duvida(post, linhas)
     if post["estado"] not in VOTAVEIS:
         return None, f"{numero} está {post['estado']}: o voto não mudou nada"
     return post, ""
@@ -244,7 +260,7 @@ def aplicar_votos(estado, votos, pasta, agora):
     soltas, dados = _separar(votos)
     avisos = _parar_tudo(soltas, pasta) + soltas
     for numero, linhas in dados.items():
-        post, aviso = _destino(estado, numero)
+        post, aviso = _destino(estado, numero, linhas)
         if post:
             aviso = _votar(post, linhas, pasta, agora)
         avisos.append(aviso)
@@ -260,7 +276,8 @@ def liberar_link(estado, numero, pasta):
 
 def desfazer(estado, numero):
     post = achar(estado, numero)
-    if post["estado"] not in VOTAVEIS:
+    recusado_sem_sair = post["estado"] == "recusado" and not post.get("enviados")
+    if post["estado"] not in VOTAVEIS and not recusado_sem_sair:
         raise ValueError(f"{numero} está {post['estado']}: não dá para desfazer por aqui")
     post["estado"] = "recusado" if post.get("enviados") else "rascunho"
     post.pop("selo", None)

@@ -104,8 +104,27 @@ class Votos(Base):
         self.assertIn("dois votos", self.votar(f"{numero}: Não\n{numero}#2: Aprovar")[0])
         self.assertEqual(self.post(numero)["estado"], "rascunho")
 
+    def test_nao_ou_mudar_durante_a_duvida_valem_depois_do_retomar(self):
+        for voto, falha, fim in (("Não", "cai", "recusado"), ("Não", "cai_depois", "recusado"), ("Mudar", "cai", "rascunho"), ("Mudar", "cai_depois", "parado"), ('Mudar: "não é isso"', "cai", "rascunho")):
+            self.setUp()
+            numero = self.por("um", "dois")
+            self.x.falhas["post"] = [falha]
+            self.rodar()
+            self.assertIn("anotei", self.votar(f"{numero}: {voto}")[0])
+            self.retomar(numero)
+            saidas = len(self.x.no_ar)
+            self.rodar(DEPOIS + timedelta(hours=1))
+            self.assertEqual((self.post(numero)["estado"], len(self.x.no_ar)), (fim, saidas), (voto, falha))
+
+    def test_desfazer_tira_do_recusado_e_pede_um_sim_novo(self):
+        numero = self.por("um", aprovado=False)
+        self.votar(f"{numero}: Não")
+        self.mexer(lambda e: fila.desfazer(e, numero))
+        self.assertIn(f"{numero}#2", self.votar(f"{numero}: Aprovar")[0])
+        self.assertEqual((self.votar(f"{numero}#2: Aprovar"), self.post(numero)["estado"]), ([], "aprovado"))
+
     def test_nao_sem_numero_para_tudo(self):
-        for solta in ("o do áudio: não", "NÃO publica o do áudio", "o do áudio: Não"):
+        for solta in ("o do áudio: não", "NÃO publica o do áudio", "o do áudio: Não", "o do áudio: nao", "Nao publica o do áudio"):
             self.setUp()
             numero = self.por("um")
             self.assertIn("parei tudo", self.votar(solta.replace("o do áudio", numero[:-1]))[0], solta)

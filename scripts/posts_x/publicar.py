@@ -220,13 +220,22 @@ def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
     return [aviso for aviso in avisos if aviso]
 
 
+def _sem_o_sim(post, estado):
+    post["estado"] = estado
+    post.pop("selo", None)
+
+
 def _devolver_a_fila(rodada, post):
+    retirado = post.pop("sim_retirado", "")
+    falta_sim = "parado" if post["enviados"] else "rascunho"
     if len(post["enviados"]) == len(post["partes"]):
         rodada.publicado(post)
-    elif rodada.agora - datetime.fromisoformat(post["aprovado_em"]) > fila.VALIDADE:
-        post["estado"] = "parado" if post["enviados"] else "rascunho"
-        post.pop("selo", None)
-        return f", o sim tem mais de 24 h e precisa de um novo sim ({fila.nome_do_pedido(post)})"
+    elif retirado == "Não":
+        _sem_o_sim(post, "recusado")
+    elif retirado or rodada.agora - datetime.fromisoformat(post["aprovado_em"]) > fila.VALIDADE:
+        _sem_o_sim(post, falta_sim)
+        motivo = "você pediu mudança" if retirado else "o sim tem mais de 24 h"
+        return f", {motivo} e precisa de um novo sim ({fila.nome_do_pedido(post)})"
     else:
         post.update(estado="aprovado", quando=rodada.agora.isoformat())
     return ""
