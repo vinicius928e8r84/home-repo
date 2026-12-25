@@ -78,6 +78,28 @@ class NaMao(Base):
         self.assertEqual((codigo, json.loads(corpo)), (409, {"erro": "o post foi trocado. Recarregue a página"}))
         self.assertEqual(self.pedir(f"/imagem.png?v={self.post()['versao']}"), (200, b"\x89PNG dois"))
 
+    def test_parecido_com_um_que_saiu_so_avisa_e_deixa_anotar(self):
+        pares = [("New video is up https://youtu.be/a", "New video is up https://youtu.be/b", None)]
+        pares += [("I tested claude.ai", "I tested cursor.com", None), ("Clip one", "Same clip, other words", "corte-2")]
+        for antes, depois, peca in pares:
+            with self.subTest(depois=depois):
+                self.mudar(antes, peca=peca)
+                self.assertEqual(self.postei(self.post()["versao"]), 200)
+                self.mudar(depois, peca=peca)
+                dados = self.post()
+                self.assertEqual((dados["postado"], dados["parecido"]), (False, True))
+                self.assertEqual((self.postei(dados["versao"]), self.postei(dados["versao"])), (200, 409))
+                self.assertTrue(self.post()["postado"])
+        self.assertEqual(len(saiu.ler(self.pasta)), 6)
+
+    def test_o_mesmo_texto_com_outra_imagem_continua_anotado(self):
+        self.assertFalse(self.post()["parecido"])
+        self.postei(self.post()["versao"])
+        (self.pasta / "i.png").write_bytes(b"\x89PNG dois")
+        self.mudar(TEXTO + "\n")
+        dados = self.post()
+        self.assertEqual((dados["postado"], self.postei(dados["versao"])), (True, 409))
+
     def test_versao_que_a_pagina_nunca_mostrou_nao_anota(self):
         self.assertEqual(self.postei("000000000000"), 409)
         self.assertEqual((saiu.ler(self.pasta), self.avisos), ([], []))

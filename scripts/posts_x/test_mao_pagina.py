@@ -120,6 +120,15 @@ class Pagina(test_mao.Base):
         self.assertEqual(self.estado(), "Este post já está anotado como publicado")
         self.assertFalse(self.pagina.is_enabled("#postei"))
 
+    def test_parecido_avisa_na_tela_e_o_botao_anota(self):
+        self.mudar("I tested claude.ai")
+        self.postei(self.post()["versao"])
+        self.mudar("I tested cursor.com")
+        self.abrir()
+        self.assertEqual(self.estado(), "Parecido com um post que saiu há menos de 28 dias. Confira antes de postar")
+        self.tocar_ja_postei()
+        self.assertEqual((self.estado(), len(saiu.ler(self.pasta))), ("Anotado e avisado", 2))
+
     def test_aviso_que_falhou_e_dito(self):
         self.servidor.avisar = lambda _: False
         self.abrir()
