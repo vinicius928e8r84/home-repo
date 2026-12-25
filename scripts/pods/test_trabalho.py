@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import base  # noqa: E402
+import fila_dos_pods  # noqa: E402
 import pods  # noqa: E402
 import trabalho  # noqa: E402
 from apoio_de_teste import ABRIR, TAREFA, TOKEN, Caso  # noqa: E402
@@ -64,6 +65,30 @@ class Trabalho(Caso):
             with base.mudar() as estado:
                 if esperado == "espera":
                     estado["tarefas"][0]["estado"] = "aberta"
+
+    def abre_com(self, falta_para_o_fim, recusou=False):
+        self.com_tarefa_aberta(5)
+        with base.mudar() as estado:
+            estado["fim"] = time.time() + falta_para_o_fim
+            estado["tarefas"][0]["estado"] = "espera"
+        with mock.patch.object(trabalho, "medir", return_value=True), mock.patch.object(trabalho, "claude_recusou", return_value=recusou), \
+                mock.patch.object(trabalho, "acertar_as_abertas", return_value=(0, 0)), mock.patch.object(trabalho, "andar_a_fila") as andar:
+            trabalho.alimentar("pod-1", [], set())
+        return andar.called
+
+    def test_nada_novo_nos_ultimos_45_minutos_nem_com_o_claude_no_limite(self):
+        self.assertTrue(self.abre_com(3600))
+        self.assertFalse(self.abre_com(2600))
+        self.assertFalse(self.abre_com(3600, recusou=True))
+
+    def test_respiro_curto_so_nos_pods(self):
+        crew = mock.Mock(workers=lambda: [dict(name="w", host="pod-1", started="x")], minutes_since=lambda _: 2)
+        fila = mock.Mock(ABERTAS_NA_RODADA={}, recem_abertos=lambda lugar: ["o de sempre"])
+        fila_dos_pods.encurtar(crew, fila)
+        self.assertEqual(fila.recem_abertos("pod-1"), [])
+        self.assertEqual(fila.recem_abertos("vps"), ["o de sempre"])
+        crew.minutes_since = lambda _: 0.5
+        self.assertEqual(fila.recem_abertos("pod-1"), ["w"])
 
     def test_tarefa_que_nao_publica_fica_na_vps(self):
         self.com_tarefa_aberta(5)

@@ -258,7 +258,8 @@ def passo_do_relogio():
         base.avisar("%d min sem agente trabalhando (falta login, tarefa ou cota): vou apagar" % (OCIOSO_SEGUNDOS / 60))
         apagar_tudo(com_calma=True)
         return
-    for nome, pod in base.vivos(estado).items():
+    folgados = sorted(base.vivos(estado).items(), key=lambda par: par[1].get("medida", {}).get("nucleos", 0))
+    for nome, pod in folgados:
         try:
             if pod.get("instalado"):
                 cuidar(nome, pod, agora)

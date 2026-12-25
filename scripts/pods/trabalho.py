@@ -11,8 +11,8 @@ import time
 
 import base
 
-MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 22e9, 0.8, 600
-REPETICOES = 2
+MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
+REPETICOES, ULTIMA_ANTES_DO_FIM = 2, 45 * 60
 NOME_DE_TAREFA = re.compile(r"[a-z0-9][a-z0-9-]{1,24}")
 AVISO_DO_POD = """
 Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima do resto do brief:
@@ -123,6 +123,22 @@ def medir(nome):
         return memoria < MEMORIA_CHEIA * pod.get("nucleos", 16) / 16 and nucleos < NUCLEOS_CHEIOS * pod.get("nucleos", 16)
 
 
+def andar_a_fila():
+    lancador = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fila_dos_pods.py")
+    feito = subprocess.run([sys.executable, lancador, base.CREW], capture_output=True, text=True, timeout=240, check=False)
+    if feito.returncode:
+        base.anotar("a fila do crew não andou: %s" % (feito.stdout + feito.stderr)[-300:])
+
+
+def claude_recusou():
+    pasta = os.environ.get("CREW_STATE_DIR") or os.path.join(os.path.dirname(os.path.dirname(base.CREW)), "state", "crew")
+    try:
+        with open(os.path.join(pasta, "_cota.json"), encoding="utf-8") as f:
+            return json.load(f).get("status") == "rejected"
+    except (OSError, ValueError):
+        return False
+
+
 def mortos(nome, metas):
     if not metas:
         return set()
@@ -166,8 +182,12 @@ def alimentar(nome, metas, prontos):
     tem_folga, estado = medir(nome), base.ler()
     proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera"), None)
     vagas = max(1, estado["agentes"] * estado["pods"][nome].get("nucleos", 16) // 16)
-    if proxima and tem_folga and vivos < vagas and not esperando:
+    na_hora = time.time() < estado["fim"] - ULTIMA_ANTES_DO_FIM and not claude_recusou()
+    if proxima and tem_folga and na_hora and vivos < vagas and not esperando:
         anotar_tarefa(proxima["tarefa"], abrir(proxima, nome, estado["cota_liberada"]))
+        esperando = 1
+    if esperando and tem_folga and na_hora:
+        andar_a_fila()
 
 
 def clone_na_vps(repo):

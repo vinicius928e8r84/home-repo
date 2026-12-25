@@ -5,7 +5,7 @@ import sys
 
 import base
 
-ARQUIVOS = ("pods.py", "api.py", "base.py", "escada.py", "relogio.py", "trabalho.py", "inicio.sh", "instalar.sh", "servidor.sh")
+ARQUIVOS = ("pods.py", "api.py", "base.py", "escada.py", "fila_dos_pods.py", "relogio.py", "trabalho.py", "inicio.sh", "instalar.sh", "servidor.sh")
 RELOGIOS = (("pods-da-noite", "andar", 540, "00"), ("pods-morte", "matar", 55, "00/20"))
 
 
