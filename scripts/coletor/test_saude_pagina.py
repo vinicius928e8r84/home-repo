@@ -92,6 +92,19 @@ class Pagina(unittest.TestCase):
             self.faixa(), {"cor": "verde", "texto": "Coletor: tudo certo."}
         )
 
+    def test_o_cartao_mostra_a_frase_do_problema(self):
+        self.guardar(item("x", "X", "vermelho", "Sem leitura."))
+        self.assertIn("<p>Sem leitura.</p>", self.pedir("/coletor")[2])
+
+    def test_o_estilo_nao_vaza_para_as_outras_paginas(self):
+        estilo = self.pedir("/coletor/estilo.css")[2]
+        soltas = [
+            linha
+            for linha in estilo.splitlines()
+            if linha and not linha.startswith(("#coletor-faixa", "body:has("))
+        ]
+        self.assertEqual(soltas, [])
+
     def test_monitor_parado_fica_vermelho(self):
         self.guardar(item("x", "X"), ha=timedelta(hours=2))
         self.assertEqual(self.faixa()["cor"], "vermelho")

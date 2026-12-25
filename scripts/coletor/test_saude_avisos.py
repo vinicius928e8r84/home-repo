@@ -1,4 +1,5 @@
 import json
+import subprocess
 import tempfile
 import time
 import unittest
@@ -139,6 +140,30 @@ class DoisMonitores(unittest.TestCase):
         self.assertIn("ia", gravado)
 
 
+class Rodar(unittest.TestCase):
+    def test_grava_o_estado_le_o_que_ja_avisou_e_nao_deixa_resto(self):
+        mandados = []
+
+        def avisar(texto):
+            mandados.append(texto)
+            return True
+
+        with (
+            tempfile.TemporaryDirectory() as pasta,
+            mock.patch.object(
+                saude_avisos, "ler_servico", return_value=saude.Servico(None, "", False)
+            ),
+        ):
+            raiz = Path(pasta)
+            lugares = saude.Lugares(raiz / "persona", raiz / "rotina", raiz / "web")
+            for _ in range(2):
+                saude_avisos.rodar(lugares, raiz / "saida", avisar, AGORA)
+            estado_gravado = json.loads((raiz / "saida/estado.json").read_text("utf-8"))
+            restos = list((raiz / "saida").glob("*.novo"))
+        self.assertEqual((len(mandados), restos), (1, []))
+        self.assertTrue(estado_gravado["fontes"])
+
+
 class DoSystemd(unittest.TestCase):
     def servico(
         self, proxima, ligado="active", resultado="success", agora_rodando="inactive"
@@ -163,6 +188,16 @@ class DoSystemd(unittest.TestCase):
             (servico.proxima, servico.resultado, servico.rodando),
             (daqui, "timeout", False),
         )
+
+    def test_systemctl_que_falha_nao_derruba_o_monitor(self):
+        for falha in (
+            subprocess.CalledProcessError(1, "systemctl"),
+            subprocess.TimeoutExpired("systemctl", 60),
+            FileNotFoundError("systemctl"),
+        ):
+            chamar = mock.Mock(side_effect=falha)
+            servico = saude_avisos.ler_servico("coletor-diario", AGORA, chamar)
+            self.assertFalse(servico.consultado, falha)
 
     def test_timer_desligado_nao_tem_proxima(self):
         self.assertIsNone(self.servico(None, ligado="inactive").proxima)
