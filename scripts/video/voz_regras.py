@@ -71,3 +71,8 @@ REDUCOES = (
     ("kind of", "kinda", frozenset()), ("sort of", "sorta", frozenset()), ("out of", "outta", frozenset({"memory", "range", "scope", "bounds", "sync", "date", "order"})),
     ("lot of", "lotta", frozenset()), ("lots of", "lotta", frozenset()),
 )
+ESCRITA_PALAVRAS_POR_FRASE = 25
+ESCRITA_ORACOES_ENCAIXADAS = 3
+ESCRITA_NIVEL_DE_LEITURA = {"en": 8, "pt": 9}
+ESCRITA_SILABAS_DA_PALAVRA_LONGA = {"en": 4, "pt": 5}
+ESCRITA_LEITURA_A_PARTIR_DE = 100

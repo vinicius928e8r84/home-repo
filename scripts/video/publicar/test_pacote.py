@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.video.conferir import base, compressao
-from scripts.video.publicar import pacote
+from scripts.video.publicar import pacote, uso
 from scripts.video.publicar.api import ErroDeEnvio
 
 DESCRICAO = "Intro\n\n00:00 Start\n00:12 Middle\n00:24 End\n"
@@ -38,6 +38,14 @@ class Pacote(unittest.TestCase):
 
     def test_pacote_certo_passa(self):
         self.assertEqual(self.problemas(), "")
+
+    def test_checar_mostra_os_avisos_de_escrita_sem_reprovar(self):
+        self.dados["titulo"] = "The test was written by the agent"
+        self.assertEqual(self.problemas(), "")
+        with mock.patch.object(pacote, "problemas", return_value=[]), mock.patch.object(uso, "dizer") as dizer:
+            codigo = uso.main(["checar", str(self.pasta / "p.json")])
+        self.assertEqual(codigo, 0)
+        self.assertIn("  título, linha 1: [ativa] passiva com quem fez no fim: “was written by the agent”", dizer.call_args.args)
 
     def test_mutante_privacidade_e_criancas(self):
         for campo, valores in (("privacidade", ("public", "private")), ("para_criancas", (True, None, 0))):

@@ -1,0 +1,90 @@
+from collections import Counter
+from typing import NamedTuple
+
+from scripts.video.escrita import leitura, medidas, tabela
+
+TIPOS = ("roteiro", "post", "pagina")
+
+
+class Aviso(NamedTuple):
+    onde: str
+    regra: str
+    detalhe: str
+    frase: str
+    porque: str
+    melhor: str
+
+
+class Resultado(NamedTuple):
+    avisos: list
+    aceitos: list
+    n_frases: int
+    idioma: str
+    nivel: float
+
+
+def _ligadas(regras, todas):
+    return [r for r in regras if r.acusar and (todas or not r.desligada)]
+
+
+def _da_frase(frase, idioma, regras):
+    for regra in regras:
+        if not regra.do_texto:
+            for detalhe, melhor in regra.acusar(frase.texto, idioma):
+                yield Aviso(frase.onde, regra.id, detalhe, frase.texto, regra.porque, melhor)
+
+
+def _do_texto(frases, idioma, regras):
+    textos = [f.texto for f in frases]
+    for regra in regras:
+        if regra.do_texto and textos:
+            for pior, detalhe, melhor in regra.acusar(textos, idioma):
+                yield Aviso(frases[textos.index(pior)].onde, regra.id, detalhe, pior, regra.porque, melhor)
+
+
+def _excecao_errada(frase, conhecidas):
+    for excecao in frase.excecoes:
+        if excecao.regra not in conhecidas:
+            yield Aviso(excecao.onde, "excecao", f"a regra “{excecao.regra}” não existe", frase.texto, "exceção com nome errado não vale", f"use uma destas: {', '.join(sorted(conhecidas))}")
+        elif not excecao.motivo:
+            yield Aviso(excecao.onde, "excecao", "exceção sem motivo", frase.texto, "sem o motivo ninguém sabe se ainda vale", f"escrita-ok {excecao.regra}: o motivo")
+
+
+def _motivo(aviso, frases):
+    excecoes = [e for f in frases if (f.onde, f.texto) == (aviso.onde, aviso.frase) for e in f.excecoes]
+    return next((e.motivo for e in excecoes if e.regra == aviso.regra and e.motivo), None)
+
+
+def conferir(frases, idioma=None, regras=tabela.REGRAS, todas=False):
+    frases = list(frases)
+    idioma = idioma or medidas.idioma_do_texto(" ".join(f.texto for f in frases))
+    ligadas = _ligadas(regras, todas)
+    achados = [a for f in frases for a in _da_frase(f, idioma, ligadas)] + list(_do_texto(frases, idioma, ligadas))
+    com_motivo = [(a, _motivo(a, frases)) for a in achados]
+    conhecidas = {r.id for r in regras}
+    erradas = {(e.onde, e.detalhe): e for f in frases for e in _excecao_errada(f, conhecidas)}
+    return Resultado(
+        [a for a, motivo in com_motivo if not motivo] + list(erradas.values()),
+        [(a, motivo) for a, motivo in com_motivo if motivo],
+        len(frases), idioma, medidas.nivel([f.texto for f in frases], idioma),
+    )
+
+
+def linhas(resultado):
+    contagem = ", ".join(f"{regra} {n}" for regra, n in Counter(a.regra for a in resultado.avisos).most_common())
+    saida = [
+        f"escrita: {len(resultado.avisos)} avisos em {resultado.n_frases} frases ({resultado.idioma})" + (f": {contagem}" if contagem else "")
+        + f"; leitura: {resultado.nivel:.1f} anos de escola; só avisa, não barra",
+    ]
+    for aviso in resultado.avisos:
+        saida += [f"  {aviso.onde}: [{aviso.regra}] {aviso.detalhe}", f"    frase: {aviso.frase}", f"    por quê: {aviso.porque}", f"    melhor: {aviso.melhor}"]
+    return saida + [f"  {a.onde}: [{a.regra}] aceito pela exceção: {motivo}" for a, motivo in resultado.aceitos]
+
+
+def do_arquivo(caminho, tipo, idioma=None, todas=False):
+    return conferir(leitura.ler(caminho, tipo), idioma, todas=todas)
+
+
+def do_texto(texto, tipo, onde=None):
+    frases = leitura.do_texto(texto, tipo=tipo)
+    return conferir([f._replace(onde=f"{onde}, {f.onde}") for f in frases] if onde else frases)

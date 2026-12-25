@@ -1,0 +1,166 @@
+import json
+import re
+from html.parser import HTMLParser
+from typing import NamedTuple
+
+from scripts.video import roteiro_cenas
+
+EXCECAO = re.compile(r"<!--\s*escrita-ok\s+(?P<regra>[\w-]+)\s*(?::\s*(?P<motivo>.*?))?\s*-->")
+EXCECAO_DO_PONTO = re.compile(r"^(?P<regra>[\w-]+)\s*(?::\s*(?P<motivo>.*?))?\s*$")
+COMENTARIO = re.compile(r"<!--.*?-->", re.S)
+FIM_DE_FRASE = re.compile(r"[.!?…]+[\"'”’)]*(?=\s+[\"'“‘(¿]?[A-ZÀ-Þ0-9])")
+SINAL_DE_LISTA = re.compile(r"^\s*(?:>\s*)*(?:[-*+]\s+|\d+[.)]\s+|#{1,6}\s+)?(?:\[[ xX]\]\s+)?")
+CERCA = re.compile(r"^\s*(?:```|~~~)")
+COMECA_BLOCO = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\|)")
+DESCARTAVEL = re.compile(r"^\s*(?:\||!\[[^\]]*\]\([^)]*\)\s*$|-{3,}\s*$)")
+IMAGEM = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+ETIQUETA = re.compile(r"</?[a-zA-Z][^>]*>")
+DO_BLOCO = frozenset("p div li ul ol h1 h2 h3 h4 h5 h6 section article header footer main nav br td th tr button blockquote figcaption label summary dt dd a".split())
+SEM_TEXTO = frozenset({"head", "script", "style", "svg", "code", "pre", "template"})
+
+
+class Frase(NamedTuple):
+    onde: str
+    texto: str
+    excecoes: tuple = ()
+
+
+class Excecao(NamedTuple):
+    onde: str
+    regra: str
+    motivo: str
+
+
+def _excecao(onde, achado):
+    return Excecao(onde, achado["regra"], (achado["motivo"] or "").strip())
+
+
+def _limpo(texto):
+    return " ".join(texto.split())
+
+
+def _pedacos(texto):
+    inicio = 0
+    for fim in FIM_DE_FRASE.finditer(texto):
+        yield inicio, fim.end()
+        inicio = fim.end()
+    yield inicio, len(texto)
+
+
+def _frases_do_bloco(linha, texto, excecoes):
+    for inicio, fim in _pedacos(texto):
+        bruto = texto[inicio:fim]
+        limpo = _limpo(bruto)
+        if not re.search(r"\w", limpo):
+            continue
+        primeira = linha + texto[:inicio + len(bruto) - len(bruto.lstrip())].count("\n")
+        ultima = primeira + bruto.strip().count("\n")
+        suas = tuple(e for n in range(primeira, ultima + 1) for e in excecoes.get(n, ()))
+        yield Frase(f"linha {primeira}", limpo, suas)
+
+
+def excecoes_por_linha(texto):
+    por_linha = {}
+    for n, linha in enumerate(texto.split("\n"), 1):
+        for achado in EXCECAO.finditer(linha):
+            por_linha.setdefault(n, []).append(_excecao(f"linha {n}", achado))
+    return por_linha
+
+
+def sem_marcacao(linha):
+    linha = LINK.sub(r"\1", IMAGEM.sub("", SINAL_DE_LISTA.sub("", linha, count=1)))
+    return ETIQUETA.sub("", re.sub(r"\*\*|__|`", "", linha))
+
+
+def _sem_comentarios(texto):
+    return COMENTARIO.sub(lambda c: "\n" * c.group().count("\n"), texto)
+
+
+def blocos_do_markdown(texto, junta_linhas):
+    atual, comeco, cerca = [], 0, False
+    for n, linha in enumerate(_sem_comentarios(texto).split("\n"), 1):
+        abre = bool(CERCA.match(linha))
+        fora = cerca or abre or not linha.strip() or DESCARTAVEL.match(linha)
+        cerca = cerca != abre
+        if atual and (fora or not junta_linhas or COMECA_BLOCO.match(linha)):
+            yield comeco, "\n".join(atual)
+            atual = []
+        if fora:
+            continue
+        comeco = comeco if atual else n
+        atual.append(sem_marcacao(linha))
+    if atual:
+        yield comeco, "\n".join(atual)
+
+
+class _Pagina(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocos, self.atual, self.comeco, self.mudo = [], "", 0, 0
+
+    def fechar(self):
+        if self.atual.strip():
+            self.blocos.append((self.comeco, self.atual))
+        self.atual = ""
+
+    def handle_starttag(self, tag, attrs):
+        self.mudo += tag in SEM_TEXTO
+        if tag in DO_BLOCO:
+            self.fechar()
+
+    def handle_endtag(self, tag):
+        self.mudo -= tag in SEM_TEXTO and self.mudo > 0
+        if tag in DO_BLOCO:
+            self.fechar()
+
+    def handle_data(self, data):
+        if self.mudo:
+            return
+        if not self.atual:
+            self.comeco = self.getpos()[0]
+        self.atual += data
+
+
+def blocos_da_pagina(texto):
+    pagina = _Pagina()
+    pagina.feed(texto)
+    pagina.close()
+    pagina.fechar()
+    return pagina.blocos
+
+
+def do_texto(texto, formato="md", tipo="pagina"):
+    excecoes = excecoes_por_linha(texto)
+    blocos = blocos_da_pagina(texto) if formato == "html" else blocos_do_markdown(texto, tipo != "post")
+    return [f for linha, bloco in blocos for f in _frases_do_bloco(linha, bloco, excecoes)]
+
+
+def _pontos_crus(dados):
+    if roteiro_cenas.e_kit(dados):
+        return {p["id"]: p for p in dados["pontos"]}
+    if roteiro_cenas.e_roteiro(dados):
+        return {f"c{c}-p{n}": p for c, cena in dados["cenas"].items() for n, p in enumerate(cena["falas"], 1)}
+    return {f"c{cena['cena']}-p{n}": p for cena in dados for n, p in enumerate(cena["pontos"], 1)}
+
+
+def do_roteiro(dados):
+    crus = _pontos_crus(dados)
+    frases = []
+    for cena in roteiro_cenas.das_cenas(dados):
+        for ponto in cena.pontos:
+            declaradas = (EXCECAO_DO_PONTO.match(e) for e in crus.get(ponto.onde, {}).get("escrita_ok", ()))
+            suas = tuple(_excecao(ponto.onde, d) for d in declaradas if d)
+            frases += [Frase(ponto.onde, _limpo(texto), suas) for texto in ponto.frases]
+    return frases
+
+
+def ler(caminho, tipo):
+    with open(caminho, encoding="utf-8") as arquivo:
+        texto = arquivo.read()
+    if str(caminho).endswith(".json"):
+        try:
+            return do_roteiro(json.loads(texto))
+        except (KeyError, TypeError, AttributeError) as erro:
+            raise ValueError("este .json não é roteiro, mapa de fala nem kit de gravação") from erro
+    return do_texto(texto, "html" if str(caminho).endswith((".html", ".htm")) else "md", tipo)

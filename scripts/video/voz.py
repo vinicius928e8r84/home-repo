@@ -9,6 +9,7 @@ from scripts.freios import saida_utf8
 from scripts.video import regras as registro
 from scripts.video import roteiro_cenas, voz_cena, voz_congelar, voz_marcas, voz_novas, voz_perfil, voz_texto
 from scripts.video import voz_regras as regras
+from scripts.video.escrita import conferencia, leitura
 from scripts.video.voz_texto import ANTIGAS, palavras
 
 USO = """Confere o mapa de fala de uma parte contra o perfil de voz do dono, frase por frase.
@@ -257,6 +258,10 @@ def relatorio(resultado):
     return linhas
 
 
+def dizer(linhas, dados):
+    print("\n".join([*linhas, *conferencia.linhas(conferencia.conferir(leitura.do_roteiro(dados)))]))
+
+
 def main(argv=None):
     saida_utf8.configurar()
     analisador = argparse.ArgumentParser(prog="voz", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -274,15 +279,15 @@ def main(argv=None):
     dados = _ler(argumentos.mapa)
     if roteiro_cenas.e_roteiro(dados):
         resultado = conferir_roteiro(dados, argumentos.meta)
-        print("\n".join(relatorio(resultado)))
+        dizer(relatorio(resultado), dados)
         return 1 if resultado.achados else 0
     resultado = conferir(dados, conhecidas, prosodia, argumentos.meta, completa=argumentos.prosodia_completa)
     if argumentos.aprovar:
         aprovado, linhas = voz_congelar.aprovar(caminho, prosodia, resultado.achados)
-        print("\n".join([*relatorio(resultado), *linhas]))
+        dizer([*relatorio(resultado), *linhas], dados)
         return 0 if aprovado else 1
     resultado.achados.extend(voz_congelar.conferir(caminho, prosodia))
-    print("\n".join(relatorio(resultado)))
+    dizer(relatorio(resultado), dados)
     return 1 if resultado.achados else 0
 
 

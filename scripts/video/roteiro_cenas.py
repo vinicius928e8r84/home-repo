@@ -48,7 +48,8 @@ def do_mapa(dados):
         for n, ponto in enumerate(cena["pontos"], 1):
             frases = list(ponto["modelo"]) + ([ponto["ponte"]] if ponto.get("ponte") else [])
             pontos.append(Ponto(f"c{cena['cena']}-p{n}", tuple(frases)))
-        cenas.append(Cena(cena["cena"], cena["titulo"], e_fecho(cena["titulo"], cena.get("fecho")), tuple(pontos)))
+        titulo = cena.get("titulo") or ""
+        cenas.append(Cena(cena["cena"], titulo, e_fecho(titulo, cena.get("fecho")), tuple(pontos)))
     return cenas
 
 
