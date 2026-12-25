@@ -117,6 +117,29 @@ class DuranteASubida(ComVideo):
         self.assertEqual((self.x.postados(), self.post(numero)["estado"]), ([], "parado"))
         self.assertIn("botão de parar", avisos[0])
 
+    def test_trocar_para_o_site_nao_leva_o_video_da_api(self):
+        numero = self.por("um", imagem=self.mp4())
+        (self.pasta / "LIGADO-site").touch()
+        self.durante_a_subida(lambda: linha_de_comando.main(["caminho", "site", numero]))
+        self.assertEqual((self.rodar(), self.x.postados(), self.site.enviados), ([], [], []))
+        self.rodar()
+        self.assertEqual((self.x.postados(), self.site.enviados), ([], ["um"]))
+
+    def test_queda_do_processo_para_o_post_sem_subir_de_novo(self):
+        numero = self.por("um", imagem=self.mp4())
+        self.durante_a_subida(mock.Mock(side_effect=SystemExit))
+        self.assertRaises(SystemExit, self.rodar)
+        self.assertIn("caiu durante a subida", self.rodar()[0])
+        self.assertEqual((self.x.pedidos, self.post(numero)["estado"]), ([], "parado"))
+
+    def test_outra_rodada_espera_esta_acabar(self):
+        numero = self.por("um", imagem=self.mp4())
+        outra = threading.Thread(target=self.rodar)
+        self.durante_a_subida(lambda: (outra.start(), outra.join(0.3)))
+        self.assertEqual(self.rodar(), [])
+        outra.join()
+        self.assertEqual((len(self.x.videos), len(self.x.postados()), self.post(numero)["estado"]), (1, 1, "publicado"))
+
 
 if __name__ == "__main__":
     unittest.main()
