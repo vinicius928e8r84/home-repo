@@ -5,10 +5,11 @@ from pathlib import Path
 UNIDADES = Path.home() / ".config/systemd/user"
 REPO = Path.home() / "home-repo"
 HORARIOS = {"publicar": "*-*-* *:0/5:00"}
+SININHO = {"sininho": "*-*-* *:2/15:00"}
 
 
-def unidades(repo=REPO):
-    for nome, quando in HORARIOS.items():
+def unidades(repo=REPO, horarios=HORARIOS):
+    for nome, quando in horarios.items():
         yield (
             f"posts-x-{nome}.service",
             f"[Unit]\nDescription=Posts do X: {nome}\n\n[Service]\nType=oneshot\nWorkingDirectory={repo}\n"
@@ -22,10 +23,15 @@ def unidades(repo=REPO):
         )
 
 
-def instalar(pasta=UNIDADES, chamar=subprocess.run):
+def instalar(pasta=UNIDADES, chamar=subprocess.run, horarios=HORARIOS):
     pasta.mkdir(parents=True, exist_ok=True)
-    for nome, conteudo in unidades():
+    for nome, conteudo in unidades(horarios=horarios):
         (pasta / nome).write_text(conteudo, encoding="utf-8")
     chamar(["systemctl", "--user", "daemon-reload"], check=True)
-    chamar(["systemctl", "--user", "enable", "--now", *(f"posts-x-{nome}.timer" for nome in HORARIOS)], check=True)
+    chamar(["systemctl", "--user", "enable", "--now", *(f"posts-x-{nome}.timer" for nome in horarios)], check=True)
     return "agendado; nada sai até existir LIGADO-api ou LIGADO-site em ~/video-dados/persona/posts"
+
+
+def instalar_sininho(pasta=UNIDADES, chamar=subprocess.run):
+    instalar(pasta, chamar, SININHO)
+    return "agendado; nada é lido até existir LIGADO-sininho em ~/video-dados/persona/posts"

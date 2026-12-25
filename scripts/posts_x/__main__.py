@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conta, fila, publicar, site
+from scripts.posts_x import agenda, api, conta, fila, publicar, sininho, site
 
 CREW = Path(__file__).resolve().parents[1] / "crew.py"
 
@@ -96,6 +96,12 @@ def _entrar_no_site(_):
     print(f"perfil guardado em {site.PERFIL}; o caminho do site só liga com o arquivo {site.LIGADO}")
 
 
+def _sininho(_):
+    sininho.rodar()
+    sininho.entregar_avisos(avisar)
+    sininho.entregar_parada(avisar)
+
+
 def _entrar(args):
     sys.exit(conta.conectar(args.volta, args.porta, args.minutos))
 
@@ -120,6 +126,9 @@ def _argumentos():
     comando("publicar", _publicar)
     comando("parar", _parar)
     comando("agendar", lambda _: print(agenda.instalar()))
+    comando("sininho", _sininho)
+    comando("sininho-estado", lambda _: print(sininho.resumo()))
+    comando("agendar-sininho", lambda _: print(agenda.instalar_sininho()))
     porta = ("--porta", {"type": int, "default": 4397})
     minutos = ("--minutos", {"type": int, "default": 60})
     comando("entrar-site", _entrar_no_site)

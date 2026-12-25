@@ -33,6 +33,9 @@ const anexar = () => document.querySelector('[data-testid="attachments"]').appen
 if (falha === 'anexo_sobrando') anexar()
 if (falha === 'captcha_tarde') campo.addEventListener('input', () => document.body.insertAdjacentHTML('beforeend', '<iframe src="/captcha"></iframe>'), {once: true})
 if (falha === 'texto') campo.addEventListener('input', () => campo.append(' .'), {once: true})
+const faixa = frase => document.body.insertAdjacentHTML('afterbegin', '<div>' + frase + '</div>')
+if (falha === 'faixa') faixa('Confirme sua identidade para continuar')
+if (falha === 'faixa_tarde') campo.addEventListener('input', () => faixa('Verify your identity to continue'), {once: true})
 document.querySelector('input[type=file]').addEventListener('change', () => {
   if (falha === 'imagem') { botao.disabled = true; return }
   anexar()
@@ -50,7 +53,7 @@ botao.addEventListener('click', async () => {
   document.body.append(aviso)
 })
 </script>"""
-ARTIGO = """<article><a href="/__CONTA__/status/__RESPOSTA__">post</a><button data-testid="reply">Reply</button></article>"""
+ARTIGO = """<article><a href="/__CONTA__/status/__RESPOSTA__">post</a><div data-testid="tweetText">verify your identity</div><button data-testid="reply">Reply</button></article>"""
 
 
 class _Atendente(BaseHTTPRequestHandler):

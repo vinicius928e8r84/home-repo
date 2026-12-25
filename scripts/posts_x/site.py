@@ -10,6 +10,8 @@ from scripts.posts_x.caminho import Duvida, NaoPublicou, eh_video
 PERFIL = Path.home() / ".config/posts-x/navegador"
 BASE = "https://x.com"
 LIGADO = "LIGADO-site"
+PARADO = "PARADO-site"
+LIGADO_DO_SININHO = "LIGADO-sininho"
 ESPERA_MS = 30_000
 ESPERA_DO_ANEXO_MS = 600_000
 PRAZO_DO_CLIQUE_MS = 1000
@@ -26,6 +28,25 @@ ESTRANHOS = f'iframe[src*="captcha"], iframe[src*="arkose"], iframe[src*="challe
 ASSINATURAS = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"GIF8": ".gif", b"RIFF": ".webp"}
 RESPONDIDOS = f'{JANELA} a[href*="/status/"]'
 CAMPOS = f'{JANELA} [data-testid^="tweetTextarea_"]'
+VERIFICACAO = re.compile(
+    r"(verify|confirm) (your (identity|account|phone|email)|it['’]s you|you(['’]re| are) (a )?human)|authenticate your account"
+    r"|(verifique|confirme) (a |o )?(sua|seu) (identidade|conta|telefone|número|e-?mail)|confirme que (é você|você é humano)"
+    r"|(unusual|suspicious) (login )?activity|atividade (incomum|suspeita)|security (check|verification)|verificação de segurança"
+    r"|are you a robot|prove you(['’]re| are) (a )?human|verifying (that )?you(['’]re| are) human|não é um robô"
+    r"|(your account (has been|is)|sua conta (foi|está)) (temporarily |temporariamente )?"
+    r"(locked|suspended|limited|restricted|bloqueada|suspensa|limitada|restrita)",
+    re.I,
+)
+TEXTO_DA_TELA = """() => {
+  const fora = 'article, [contenteditable], [data-testid="tweetText"], [data-testid="sidebarColumn"], [data-testid="UserCell"]'
+  const letras = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), texto = []
+  while (letras.nextNode()) {
+    const pai = letras.currentNode.parentElement
+    if (!pai.closest(fora) && pai.checkVisibility()) texto.push(letras.currentNode.data)
+  }
+  return texto.join(' ')
+}"""
+PEDIU = "o X pediu verificação"
 LINHAS = """campo => {
   const blocos = campo.querySelectorAll('[data-block="true"]')
   return [...(blocos.length ? blocos : campo.childNodes)].map(no => no.textContent).join('\\n')
@@ -36,14 +57,26 @@ class TelaDiferente(RuntimeError):
     pass
 
 
+def pede_verificacao(pagina):
+    return bool(VERIFICACAO.search(" ".join(pagina.evaluate(TEXTO_DA_TELA).split())))
+
+
+def parar(pasta, motivo):
+    try:
+        (pasta / PARADO).write_text(motivo, encoding="utf-8")
+    finally:
+        for ligado in (LIGADO, LIGADO_DO_SININHO):
+            (pasta / ligado).unlink(missing_ok=True)
+
+
 @contextmanager
-def janela(perfil, escondida=True):
+def janela(perfil, escondida=True, **opcoes):
     from playwright.sync_api import sync_playwright
 
     perfil.mkdir(mode=0o700, parents=True, exist_ok=True)
     perfil.chmod(0o700)
     with sync_playwright() as pw:
-        contexto = pw.chromium.launch_persistent_context(str(perfil), headless=escondida)
+        contexto = pw.chromium.launch_persistent_context(str(perfil), headless=escondida, **opcoes)
         try:
             yield contexto.new_page()
         finally:
@@ -72,13 +105,15 @@ class Site:
         self.espera = espera
 
     def _ainda_liberado(self):
-        if (self.pasta / "PARAR").exists():
+        if (self.pasta / "PARAR").exists() or (self.pasta / PARADO).exists():
             raise NaoPublicou("botão de parar")
         if not (self.pasta / LIGADO).exists():
             raise NaoPublicou(f"o envio automático foi desligado: {LIGADO} apagado")
 
     def publicar(self, parte, anexo=None, resposta_a=None):
         clicou = False
+        if (self.pasta / PARADO).exists():
+            raise NaoPublicou(f"o robô do site está parado; para voltar, apague {self.pasta / PARADO}")
         try:
             with janela(self.perfil) as pagina, tempfile.TemporaryDirectory() as temporaria:
                 pagina.set_default_timeout(self.espera)
@@ -94,14 +129,16 @@ class Site:
         except NaoPublicou:
             raise
         except Exception as erro:
-            (self.pasta / LIGADO).unlink(missing_ok=True)
             motivo = str(erro) if isinstance(erro, TelaDiferente) else type(erro).__name__
+            parar(self.pasta, motivo)
             raise (Duvida if clicou else NaoPublicou)(f"desliguei o caminho do site: {motivo}") from None
 
     def _abrir(self, pagina, resposta_a):
         alvo = f"/{conta.ARROBA}/status/{resposta_a}" if resposta_a else "/compose/post"
         pagina.goto(self.base + alvo)
         pagina.wait_for_selector(f"{CONTA}, {ESTRANHOS}", state="attached")
+        if pede_verificacao(pagina):
+            raise TelaDiferente(PEDIU)
         if urlsplit(pagina.url).path != alvo or pagina.locator(ESTRANHOS).count():
             raise TelaDiferente("o X abriu outra tela (login, captcha ou aviso)")
         if not re.search(rf"@{conta.ARROBA}(?!\w)", pagina.locator(CONTA).inner_text(), re.I):
@@ -125,6 +162,8 @@ class Site:
         pagina.wait_for_selector(PRONTO, timeout=max(self.espera, ESPERA_DO_ANEXO_MS if eh_video(anexo) else 0))
 
     def _conferir(self, pagina, parte, anexo, resposta_a):
+        if pede_verificacao(pagina):
+            raise TelaDiferente(PEDIU)
         try:
             pagina.click(ENVIAR, trial=True, timeout=PRAZO_DO_CLIQUE_MS)
         except Exception:
