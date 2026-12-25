@@ -12,11 +12,12 @@ BASE = "https://x.com"
 LIGADO = "LIGADO-site"
 ESPERA_MS = 30_000
 ESPERA_DO_ANEXO_MS = 600_000
-ESCREVER = '[data-testid="tweetTextarea_0"]'
-ARQUIVO = 'input[data-testid="fileInput"]'
-ENVIAR = '[data-testid="tweetButton"]'
+JANELA = '[role="dialog"]'
+ESCREVER = f'{JANELA} [data-testid="tweetTextarea_0"]'
+ARQUIVO = f'{JANELA} input[data-testid="fileInput"]'
+ENVIAR = f'{JANELA} [data-testid="tweetButton"]'
 PRONTO = f'{ENVIAR}:not([disabled]):not([aria-disabled="true"])'
-ANEXADO = '[data-testid="attachments"] img, [data-testid="attachments"] video'
+ANEXADO = f'{JANELA} [data-testid="attachments"] img, {JANELA} [data-testid="attachments"] video'
 ENVIADO = '[data-testid="toast"] a[href*="/status/"]'
 CONTA = '[data-testid="SideNav_AccountSwitcher_Button"]'
 ESTRANHOS = 'iframe[src*="captcha"], iframe[src*="arkose"], [data-testid="confirmationSheetDialog"]'
@@ -94,20 +95,24 @@ class Site:
         pagina.wait_for_selector(f"{CONTA}, {ESTRANHOS}, input[name=text], input[name=password]", state="attached")
         if urlsplit(pagina.url).path != alvo or pagina.locator(ESTRANHOS).count():
             raise TelaDiferente("o X abriu outra tela (login, captcha ou aviso)")
-        if f"@{conta.ARROBA}".lower() not in pagina.locator(CONTA).inner_text().lower():
+        if not re.search(rf"@{conta.ARROBA}(?!\w)", pagina.locator(CONTA).inner_text(), re.I):
             raise TelaDiferente(f"a conta aberta não é @{conta.ARROBA}")
         if resposta_a:
             pagina.click(f'article:has(a[href$="/status/{resposta_a}"]) [data-testid="reply"]')
 
     def _escrever(self, pagina, parte):
         pagina.click(ESCREVER)
-        pagina.keyboard.insert_text(parte)
+        for indice, linha in enumerate(parte.split("\n")):
+            if indice:
+                pagina.keyboard.press("Enter")
+            if linha:
+                pagina.keyboard.insert_text(linha)
 
     def _anexar(self, pagina, anexo, temporaria):
         arquivo = temporaria / _nome_do_anexo(anexo)
         arquivo.write_bytes(anexo)
         pagina.locator(ARQUIVO).first.set_input_files(arquivo)
-        pagina.wait_for_selector(ANEXADO)
+        pagina.wait_for_selector(ANEXADO, state="attached")
         pagina.wait_for_selector(PRONTO, timeout=max(self.espera, ESPERA_DO_ANEXO_MS if eh_video(anexo) else 0))
 
     def _conferir(self, pagina, parte, anexo):

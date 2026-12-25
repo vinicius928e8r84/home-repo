@@ -28,4 +28,4 @@ def instalar(pasta=UNIDADES, chamar=subprocess.run):
         (pasta / nome).write_text(conteudo, encoding="utf-8")
     chamar(["systemctl", "--user", "daemon-reload"], check=True)
     chamar(["systemctl", "--user", "enable", "--now", *(f"posts-x-{nome}.timer" for nome in HORARIOS)], check=True)
-    return "agendado; nada sai até existir o arquivo LIGADO-api em ~/video-dados/persona/posts"
+    return "agendado; nada sai até existir LIGADO-api ou LIGADO-site em ~/video-dados/persona/posts"

@@ -8,15 +8,18 @@ from scripts.posts_x import conta
 PAGINA = """<!doctype html><meta charset="utf-8"><title>X de mentira</title>
 <nav><button data-testid="SideNav_AccountSwitcher_Button">Eu @__CONTA__</button></nav>
 __CORPO__
-<div id="escrever" __ESCONDIDO__>
-<div data-testid="tweetTextarea_0" contenteditable="true" role="textbox" style="min-height:40px;border:1px solid"></div>
+<div data-testid="tweetTextarea_0" contenteditable="true">campo da página de trás</div>
+<div id="escrever" role="dialog" __ESCONDIDO__>
+<div data-testid="tweetTextarea_0" contenteditable="true" role="textbox" style="min-height:40px;border:1px solid;white-space:pre-wrap"></div>
 <input type="file" data-testid="fileInput">
 <div data-testid="attachments"></div>
 <button data-testid="__BOTAO__">Post</button>
 </div>
 <script>
 const falha = "__FALHA__", respostaA = "__RESPOSTA__"
-const campo = document.querySelector('[data-testid="tweetTextarea_0"]')
+const campo = document.querySelector('#escrever [data-testid="tweetTextarea_0"]')
+let colado = false
+campo.addEventListener('beforeinput', evento => { colado ||= (evento.data || '').includes('\\n') })
 const botao = document.querySelector('#escrever button')
 document.querySelector('[data-testid="reply"]')?.addEventListener('click', () => document.querySelector('#escrever').hidden = false)
 if (falha === 'texto') campo.addEventListener('input', () => campo.append(' .'), {once: true})
@@ -26,7 +29,7 @@ document.querySelector('input[type=file]').addEventListener('change', () => {
 })
 botao.addEventListener('click', async () => {
   botao.disabled = true
-  const texto = [...campo.childNodes].map(no => no.textContent).join('\\n')
+  const texto = [...campo.childNodes].map(no => no.textContent).join(colado ? ' ' : '\\n')
   const anexos = document.querySelectorAll('[data-testid="attachments"] img').length
   const resposta = await (await fetch('/enviar', {method: 'POST', body: JSON.stringify({texto, anexos, respostaA})})).json()
   if (falha === 'sem_confirmacao') return
@@ -47,19 +50,21 @@ class _Atendente(BaseHTTPRequestHandler):
         self.wfile.write(corpo.encode())
 
     def do_GET(self):
-        caminho, falha = urlsplit(self.path).path, self.server.falha or ""
-        if falha == "login" and caminho != "/i/flow/login":
+        caminho = urlsplit(self.path).path
+        if caminho == "/i/flow/login":
+            return self._responder("text/html", '<input name="text">')
+        if caminho != "/compose/post" and "/status/" not in caminho:
+            return self._responder("text/plain", "", 404)
+        falha = self.server.falhas.pop(0) if self.server.falhas else ""
+        if falha == "login":
             self.send_response(302)
             self.send_header("Location", "/i/flow/login")
             return self.end_headers()
-        if falha == "login":
-            return self._responder("text/html", '<input name="text">')
-        self.server.aberturas.append(caminho)
         resposta_a = caminho.rsplit("/", 1)[1] if "/status/" in caminho else ""
         pagina = PAGINA.replace("__CORPO__", ARTIGO if resposta_a else "")
         if falha == "captcha":
             pagina += '<iframe src="/captcha"></iframe>'
-        trocas = {"__CONTA__": "outra_pessoa" if falha == "outra_conta" else conta.ARROBA, "__FALHA__": falha, "__RESPOSTA__": resposta_a}
+        trocas = {"__CONTA__": f"{conta.ARROBA}_2" if falha == "outra_conta" else conta.ARROBA, "__FALHA__": falha, "__RESPOSTA__": resposta_a}
         trocas |= {"__BOTAO__": "botaoNovo" if falha == "botao" else "tweetButton", "__ESCONDIDO__": "hidden" if resposta_a else ""}
         for marca, valor in trocas.items():
             pagina = pagina.replace(marca, valor)
@@ -84,7 +89,7 @@ class SiteFalso(ThreadingHTTPServer):
 
     def __init__(self, x):
         super().__init__(("127.0.0.1", 0), _Atendente)
-        self.x, self.falha, self.enviados, self.aberturas = x, None, [], []
+        self.x, self.falhas, self.enviados = x, [], []
         self.base = f"http://127.0.0.1:{self.server_port}"
         threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
 

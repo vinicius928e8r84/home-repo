@@ -1,0 +1,107 @@
+import unittest
+from datetime import timedelta
+from pathlib import Path
+from unittest import mock
+
+from scripts.posts_x import conta, fila, publicar, site
+from scripts.posts_x.test_publicar import AGORA, DEPOIS, Base
+from scripts.posts_x.x_falso_site import SiteFalso
+
+
+def navegador_existe():
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return False
+    with sync_playwright() as pw:
+        return Path(pw.chromium.executable_path).exists()
+
+
+@unittest.skipUnless(navegador_existe(), "sem Chromium nem Playwright neste ambiente")
+class PeloSite(Base):
+    def setUp(self):
+        super().setUp()
+        (self.pasta / "LIGADO-api").unlink()
+        (self.pasta / site.LIGADO).touch()
+        self.mexer(lambda e: e.update(caminho_padrao="site"))
+        self.falso = SiteFalso(self.x)
+        self.addCleanup(self.falso.fechar)
+        self.perfil = self.raiz / "navegador"
+        self.site = site.Site(self.pasta, self.falso.base, self.perfil, 8000)
+
+    def test_texto_e_imagem_saem_iguais_ao_aprovado(self):
+        numero = self.por("um  dois\n\ntres\n\nquatro", imagem=self.png())
+        self.assertEqual(self.rodar(), [])
+        self.assertEqual(self.falso.enviados, [{"texto": "um  dois\n\ntres\n\nquatro", "anexos": 1, "respostaA": ""}])
+        self.assertEqual((self.post(numero)["estado"], self.post(numero)["links"]), ("publicado", ["https://x.com/i/web/status/1"]))
+        self.assertEqual(self.perfil.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(sum(fila.ler(self.pasta)["gasto"].values()), 0)
+
+    def test_cada_parte_do_fio_responde_a_anterior(self):
+        self.por("um", "dois", "tres")
+        self.assertEqual(self.rodar(), [])
+        self.assertEqual([envio["respostaA"] for envio in self.falso.enviados], ["", "1", "2"])
+
+    def test_tela_diferente_desliga_o_caminho_sem_enviar(self):
+        for falha in ("botao", "imagem", "texto", "login", "captcha", "outra_conta"):
+            self.setUp()
+            numero = self.por("um", imagem=self.png() if falha == "imagem" else None)
+            self.falso.falhas = [falha]
+            aviso = self.rodar()[0]
+            self.assertIn("desliguei o caminho do site", aviso, falha)
+            self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"), falha)
+            self.assertFalse((self.pasta / site.LIGADO).exists(), falha)
+        self.assertNotIn(conta.ARROBA + "@", aviso)
+
+    def test_envio_sem_confirmacao_fica_em_duvida_e_nao_repete(self):
+        numero = self.por("um")
+        self.falso.falhas = ["sem_confirmacao"]
+        self.assertIn("Não sei se saiu", self.rodar()[0])
+        self.assertFalse((self.pasta / site.LIGADO).exists())
+        (self.pasta / site.LIGADO).touch()
+        self.rodar(DEPOIS)
+        self.assertEqual((len(self.falso.enviados), self.post(numero)["estado"]), (1, "duvida"))
+        self.retomar(numero)
+        self.assertEqual((len(self.x.no_ar), self.post(numero)["estado"]), (1, "publicado"))
+
+    def test_queda_no_meio_do_fio_continua_da_parte_certa(self):
+        numero = self.por("um", "dois", "tres")
+        confirmar = site.Site._confirmar
+
+        def cair_na_segunda(caminho, pagina, resposta_a):
+            saiu = confirmar(caminho, pagina, resposta_a)
+            if resposta_a:
+                raise KeyboardInterrupt
+            return saiu
+
+        with mock.patch.object(site.Site, "_confirmar", cair_na_segunda), self.assertRaises(KeyboardInterrupt):
+            self.rodar()
+        self.assertIn("o processo caiu", self.rodar(DEPOIS)[0])
+        self.retomar(numero)
+        self.assertEqual(self.rodar(DEPOIS + timedelta(hours=1)), [])
+        self.assertEqual([envio["texto"] for envio in self.falso.enviados], ["um", "dois", "tres"])
+        self.assertEqual((self.falso.enviados[-1]["respostaA"], self.post(numero)["estado"]), ("2", "publicado"))
+
+    def test_parar_apertado_antes_do_clique_nao_envia(self):
+        numero = self.por("um")
+        conferir = site.Site._conferir
+
+        def apertar(caminho, *resto):
+            conferir(caminho, *resto)
+            (self.pasta / "PARAR").touch()
+
+        with mock.patch.object(site.Site, "_conferir", apertar):
+            self.rodar()
+        self.assertEqual((self.falso.enviados, self.post(numero)["estado"]), ([], "parado"))
+        self.assertTrue((self.pasta / site.LIGADO).exists())
+
+    def test_os_dois_caminhos_respeitam_os_mesmos_30_minutos(self):
+        (self.pasta / "LIGADO-api").touch()
+        self.por("um")
+        segundo = self.por("dois")
+        self.mexer(lambda e: fila.escolher_caminho(e, "api", segundo))
+        self.rodar()
+        self.rodar(AGORA + timedelta(minutes=10))
+        self.assertEqual((len(self.falso.enviados), self.x.postados()), (1, []))
+        self.rodar(AGORA + publicar.ESPACO)
+        self.assertEqual((len(self.falso.enviados), len(self.x.postados())), (1, 1))
