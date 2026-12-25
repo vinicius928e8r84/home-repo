@@ -123,6 +123,14 @@ class Periodos(unittest.TestCase):
         self.assertLessEqual(fim - inicio, timedelta(minutes=1))
         self.assertEqual(guardados, [])
 
+    def test_metade_incompleta_para_e_manda_rodar_de_novo(self):
+        itens = espalhados(2500, datetime(2026, 1, 1, tzinfo=UTC), timedelta(minutes=7))
+        chamar = github_de_mentira(itens, incompleta=lambda total: 0 < total <= 1000)
+        guardados = []
+        with self.assertRaisesRegex(RuntimeError, "incompleta: rode de novo"):
+            guardados.extend(github.coletar(date(2026, 1, 1), chamar))
+        self.assertEqual(guardados, [])
+
 
 class Coletar(unittest.TestCase):
     def test_pagina_ate_o_fim_e_marca_o_privado(self):
