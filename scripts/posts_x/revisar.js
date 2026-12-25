@@ -1,10 +1,10 @@
-const $ = id => document.getElementById(id)
+const $ = id => globalThis.document.getElementById(id)
 let posts = [], pagina = '', mostrada = 0
 const guardado = c => { try { return localStorage.getItem(c) || '' } catch { return '' } }
 const guardar = (c, v) => { try { v ? localStorage.setItem(c, v) : localStorage.removeItem(c) } catch {} }
 const dizer = f => { $('estado').textContent = f }
 function el(t, classe, filhos) {
-  const e = document.createElement(t)
+  const e = globalThis.document.createElement(t)
   if (classe) e.className = classe
   for (const f of [].concat(filhos ?? [])) e.append(f)
   return e
@@ -19,7 +19,7 @@ function faixaDe(classe, frase, botoes) {
   return faixa
 }
 function falhou(perto, frase, rotulo, denovo) {
-  document.querySelectorAll('main .falha').forEach(e => e.remove())
+  globalThis.document.querySelectorAll('main .falha').forEach(e => e.remove())
   const faixa = faixaDe('', frase, denovo ? [botao(rotulo, () => { faixa.remove(); denovo() })] : [])
   perto.after(faixa)
   faixa.scrollIntoView({block: 'nearest'})
@@ -47,14 +47,14 @@ async function mandar(acao, corpo) {
 const comUid = corpo => ({...corpo, uid: corpo.uid || Date.now().toString(36) + Math.random().toString(36).slice(2, 8)})
 async function conflito(pedido, perto) {
   await carregar().catch(() => {})
-  falhou(document.querySelector('[data-salvar]') || perto, 'Chegou uma versão nova enquanto você editava. Seu rascunho está guardado', 'Enviar mesmo assim', async () => {
-    const d = await pedir('salvar', {...pedido, mesmo_assim: true}, document.querySelector('[data-salvar]') || $('tela').lastElementChild)
+  falhou(globalThis.document.querySelector('[data-salvar]') || perto, 'Chegou uma versão nova enquanto você editava. Seu rascunho está guardado', 'Enviar mesmo assim', async () => {
+    const d = await pedir('salvar', {...pedido, mesmo_assim: true}, globalThis.document.querySelector('[data-salvar]') || $('tela').lastElementChild)
     if (d && d !== 'fila') trocado(pedido.id, d.n)
   })
   return null
 }
 async function pedir(acao, corpo, perto, denovo = () => perto.click()) {
-  document.querySelectorAll('.falha:not(.espera)').forEach(e => e.remove())
+  globalThis.document.querySelectorAll('.falha:not(.espera)').forEach(e => e.remove())
   confirmar(''); dizer('Enviando…')
   const pedido = comUid(corpo)
   const r = await mandar(acao, pedido)
@@ -89,7 +89,7 @@ function avisos() {
   if (f.length > presos.length) t.push(faixaDe('espera', (f.length - presos.length) + ' envio(s) NÃO chegaram ainda. Guardados no aparelho, reenvio sozinho', [botao('Tentar agora', esvaziar)]))
   for (const i of presos) t.push(faixaDe('espera', 'NÃO chegou: ' + i.parado + ' · ' + (i.corpo.comentario || i.corpo.texto || 'imagem').slice(0, 60), [
     botao('Enviar mesmo assim', () => { mudarFila(f => f.map(x => x.corpo.uid === i.corpo.uid ? {acao: x.acao, corpo: {...x.corpo, mesmo_assim: true}} : x)); esvaziar() })]))
-  if (avisos.pagina) t.push(faixaDe('espera', 'Tem versão nova da página. Seu rascunho fica', [botao('Recarregar', () => location.reload())]))
+  if (avisos.pagina) t.push(faixaDe('espera', 'Tem versão nova da página. Seu rascunho fica', [botao('Recarregar', () => globalThis.location.reload())]))
   if (avisos.post) t.push(faixaDe('espera', 'Chegou versão nova deste post. Seu rascunho fica', [botao('Ver', () => { avisos.post = false; desenhar(); avisos() })]))
   $('avisos').replaceChildren(...t)
 }
@@ -104,9 +104,9 @@ async function carregar() {
   avisos.post = false
   desenhar(); avisos()
 }
-const aberto = () => posts.find(x => x.id === location.hash.slice(1).split('/')[0])
+const aberto = () => posts.find(x => x.id === globalThis.location.hash.slice(1).split('/')[0])
 async function espiar() {
-  if (document.hidden) return
+  if (globalThis.document.hidden) return
   await esvaziar()
   const novos = await buscar().catch(() => null)
   if (!novos) return
@@ -123,7 +123,7 @@ function recebi(p) {
 }
 function trocado(id, n) {
   guardar(id + ':texto', ''); guardar(id + ':texto2', '')
-  carregar().catch(() => {}).then(() => { location.hash = id; confirmar('Trocado: versão ' + n) })
+  carregar().catch(() => {}).then(() => { globalThis.location.hash = id; confirmar('Trocado: versão ' + n) })
 }
 function cartaoX(texto, imagem) {
   const txt = el('div', 'txt')
@@ -157,11 +157,11 @@ function marcado(p, item) {
 }
 function lista() {
   const t = [el('h1', '', 'Revisar posts')]
-  for (const p of posts) t.push(marcado(p, el('div', 'p', botao([el('span', '', p.titulo), el('span', 'selo ' + p.estado.split(' ')[0], p.estado)], () => { location.hash = p.id }, 'item'))))
+  for (const p of posts) t.push(marcado(p, el('div', 'p', botao([el('span', '', p.titulo), el('span', 'selo ' + p.estado.split(' ')[0], p.estado)], () => { globalThis.location.hash = p.id }, 'item'))))
   return t
 }
 function topo(p, titulo) {
-  return [el('div', 'p', botao('← Voltar', () => { location.hash = titulo ? p.id : '' })), el('h1', 'p', titulo || p.titulo)]
+  return [el('div', 'p', botao('← Voltar', () => { globalThis.location.hash = titulo ? p.id : '' })), el('h1', 'p', titulo || p.titulo)]
 }
 function pinos(p, v, figura) {
   if (!figura) return
@@ -189,7 +189,7 @@ function verPost(p) {
   t.push(el('p', 'p fraco', 'Para comentar uma frase ou um ponto da imagem, use Anotar na barra.' + (antes ? ' Deslize para ver a anterior.' : '')))
   if (p.marca) t.push(el('p', 'p alerta', p.marca))
   if (v.mudou) t.push(el('p', 'p nota', 'O que mudou: ' + v.mudou))
-  t.push(el('div', 'p linha', [botao('Trocar texto', () => { location.hash = p.id + '/texto' }), botao('Trocar imagem', () => { location.hash = p.id + '/imagem' })]))
+  t.push(el('div', 'p linha', [botao('Trocar texto', () => { globalThis.location.hash = p.id + '/texto' }), botao('Trocar imagem', () => { globalThis.location.hash = p.id + '/imagem' })]))
   const usar = botao('Usar este', async () => {
     usar.disabled = true
     const d = await pedir('aprovar', {id: p.id, versao: v.n}, usar.parentElement, () => usar.click())
@@ -228,7 +228,7 @@ function verTexto(p) {
   const previas = campos.map(() => el('div', 'carta')), contas = campos.map(() => el('p', 'p fraco'))
   const ver = () => {
     campos.forEach((x, i) => previas[i].replaceChildren(cartaoX(x.value.trim())))
-    requestAnimationFrame(() => campos.forEach((x, i) => {
+    globalThis.requestAnimationFrame(() => campos.forEach((x, i) => {
       const m = medir(x, previas[i])
       contas[i].textContent = (fio ? 'Post ' + (i + 1) + ': ' : '') + m.frase
       contas[i].className = 'p ' + (m.ruim ? 'alerta' : 'fraco')
@@ -254,7 +254,7 @@ function verTexto(p) {
   return [...topo(p, 'Texto'), faixa, ...escrita, el('div', 'p', salvar)]
 }
 async function enviarImagem(p, v, arquivo, perto) {
-  const bruta = await createImageBitmap(arquivo), k = Math.min(1, 1600 / Math.max(bruta.width, bruta.height))
+  const bruta = await globalThis.createImageBitmap(arquivo), k = Math.min(1, 1600 / Math.max(bruta.width, bruta.height))
   const tela = el('canvas'); tela.width = Math.round(bruta.width * k); tela.height = Math.round(bruta.height * k)
   tela.getContext('2d').drawImage(bruta, 0, 0, tela.width, tela.height)
   const d = await pedir('salvar', {id: p.id, versao: v.n, imagem_nova: tela.toDataURL('image/png').split(',')[1]}, perto, () => enviarImagem(p, v, arquivo, perto))
@@ -297,23 +297,23 @@ function pronto(naFila) {
   const link = el('a', 'botao', 'Abrir a página de postar'); link.href = '../'
   const t = [el('h1', 'p', 'Pronto, chegou!'), el('p', 'p', naFila ? 'Aprovado. Fica na fila: a página de postar ainda tem outro post que você não marcou como postado.' : 'Este post já está na página de postar. Nada foi publicado: quem toca em Postar é você.')]
   if (!naFila) t.push(el('div', 'p', link))
-  t.push(el('div', 'p', botao('Voltar à lista', () => { location.hash = ''; desenhar() })))
-  $('tela').replaceChildren(...t); scrollTo(0, 0)
+  t.push(el('div', 'p', botao('Voltar à lista', () => { globalThis.location.hash = ''; desenhar() })))
+  $('tela').replaceChildren(...t); globalThis.scrollTo(0, 0)
 }
 function desenhar() {
-  const [id, parte] = location.hash.slice(1).split('/'), p = posts.find(x => x.id === id)
+  const [id, parte] = globalThis.location.hash.slice(1).split('/'), p = posts.find(x => x.id === id)
   const ver = parte === 'texto' ? verTexto : parte === 'imagem' ? verImagem : verPost
   $('tela').replaceChildren(...(p ? ver(p) : lista()))
   if (p) $('tela').dataset.barraVersao = p.id + '@' + p.versoes.at(-1).n
 }
-addEventListener('hashchange', () => { delete $('tela').dataset.barraVersao; dizer(''); avisos.post = false; desenhar(); avisos(); scrollTo(0, 0) })
-addEventListener('online', esvaziar)
-addEventListener('visibilitychange', espiar)
-addEventListener('error', e => anotar('pagina ' + e.message))
-addEventListener('unhandledrejection', e => anotar('pagina ' + (e.reason && e.reason.name + ': ' + e.reason.message)))
+globalThis.addEventListener('hashchange', () => { delete $('tela').dataset.barraVersao; dizer(''); avisos.post = false; desenhar(); avisos(); globalThis.scrollTo(0, 0) })
+globalThis.addEventListener('online', esvaziar)
+globalThis.addEventListener('visibilitychange', espiar)
+globalThis.addEventListener('error', e => anotar('pagina ' + e.message))
+globalThis.addEventListener('unhandledrejection', e => anotar('pagina ' + (e.reason && e.reason.name + ': ' + e.reason.message)))
 setInterval(espiar, 6000)
-addEventListener('paste', e => {
-  const [id, parte] = location.hash.slice(1).split('/'), arquivo = e.clipboardData.files[0], p = posts.find(x => x.id === id)
+globalThis.addEventListener('paste', e => {
+  const [id, parte] = globalThis.location.hash.slice(1).split('/'), arquivo = e.clipboardData.files[0], p = posts.find(x => x.id === id)
   if (parte === 'imagem' && arquivo && p) enviarImagem(p, p.versoes.at(-1), arquivo, $('tela').firstElementChild)
 })
 carregar().then(esvaziar).catch(() => dizer('Não consegui carregar os posts. Confira o Tailscale'))
