@@ -41,7 +41,7 @@ printf 'unset CLAUDE_CODE_OAUTH_TOKEN\nexport CREW_PESADO_MAX=4\n' > "$HOME/.sem
 sed -i "2i export BASH_ENV=\"$HOME/.sem-segredo\"" "$PI"
 sudo ln -sf "$HOME/.local/bin/claude" /usr/local/bin/claude
 git config --global user.name "vinicius928e8r84"
-git config --global user.email "vinicius928e8r84@users.noreply.github.com"
+git config --global user.email "48294278+vinicius928e8r84@users.noreply.github.com"
 for repo in home-repo PerpetualMiner; do git -C "$repo" remote set-url --push origin "o-pod-nao-envia"; done
 
 touch "$HOME/.pod-pronto"
