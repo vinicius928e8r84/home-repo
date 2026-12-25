@@ -12,7 +12,7 @@ PLANTADOS = {
     "ensaio_plantado.py": "import os\n\n# comentário\nprint('esquecido')\n",
     "ensaio_plantado.js": "const sobra = 1;\n",
 }
-TEM_DE_BARRAR = ("✗ comentarios", "✗ depuracao", "ruff falhou", "eslint falhou")
+TEM_DE_BARRAR = ("✗ comentarios", "✗ depuracao", "ensaio_plantado.py:1: ruff: ", "ensaio_plantado.js:1: eslint: ")
 
 
 @dataclass
