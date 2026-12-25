@@ -13,7 +13,7 @@ Uma vez: `pip install -r scripts/video/requirements-montar.txt` (e `requirements
 python scripts/crew.py pesado -- python -m scripts.video.pecas_de_um_video VIDEO.mp4 --ficha FICHA.json --transcricao FALA.srt --saida PASTA
 ```
 
-`--transcricao` aceita `.srt`, `.vtt` e `.json` com o tempo de cada palavra. O `.json` dá a legenda mais certeira: no `.srt` o tempo de cada palavra é calculado dentro do bloco. Sem `--transcricao`, o Whisper pequeno ouve o vídeo na própria máquina (na primeira vez ele baixa o modelo).
+`--transcricao` aceita `.srt`, `.vtt` e `.json` com o tempo de cada palavra. O `.json` dá a legenda mais certeira: no `.srt` o tempo de cada palavra é calculado dentro do bloco. Legenda feita ao vivo costuma vir fora de sincronia: a do vídeo de exemplo está de 4 a 9 segundos adiantada. O comando avisa quando boa parte da legenda cai em silêncio, mas esse aviso não pega todo atraso: veja um corte com som antes de postar. Sem `--transcricao`, o Whisper pequeno ouve o vídeo na própria máquina (na primeira vez ele baixa o modelo).
 
 ## O que sai na pasta
 
@@ -23,7 +23,7 @@ python scripts/crew.py pesado -- python -m scripts.video.pecas_de_um_video VIDEO
 | `textos/youtube.txt`... | um arquivo por rede, pronto para copiar |
 | `folha.jpg` | seis quadros de cada corte, para olhar de uma vez |
 | `escolha.json` | os trechos escolhidos, a nota, os motivos e as reservas |
-| `conferencia.json` | tamanho, duração, som, lugar da legenda e rosto de cada corte |
+| `conferencia.json` | tamanho, duração, som, lugar da legenda, legenda em silêncio e rosto de cada corte |
 
 ## Corrigir e rodar de novo
 
