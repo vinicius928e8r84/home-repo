@@ -156,7 +156,7 @@ def _da_lista(pasta):
     brutos = [registro for fonte in FONTES for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
     for aviso in lista.avisos(brutos):
         print(f"whatsapp: {aviso}")
-    return list(lista.decidir(brutos)), not lista.linhas_ruins
+    return list(lista.decidir(brutos)), lista.certa()
 
 
 def montar(pasta):

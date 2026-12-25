@@ -134,6 +134,19 @@ class ListaAtual(Base):
             self.assertNotIn("intima", json.loads(linha))
         self.assertNotIn("intima", self.lido("bruto"))
 
+    def test_lista_fora_de_utf8_fecha_tudo_e_avisa(self):
+        self.listar("Bia = bia")
+        self.rodar()
+        self.assertIn("roteiro", self.aberto())
+        (self.pasta / "conversas.txt").write_bytes("Bia = bia | íntima".encode("cp1252"))
+        codigo, saida = self.rodar("--apagar-exportacao")
+        self.assertEqual(codigo, 1)
+        self.assertIn("conversas.txt não está em UTF-8", saida)
+        self.assertNotIn("não estão mais em conversas.txt", saida)
+        self.assertNotIn("roteiro", self.aberto() + self.lido("autoconhecimento"))
+        self.assertIn("roteiro", self.lido("bruto"))
+        self.assertTrue((self.entrada / "Bia.txt").exists())
+
 
 class Vizinhos(Base):
     def test_resposta_perto_de_assunto_intimo_fecha_junto_e_a_distante_nao(self):
@@ -215,10 +228,98 @@ class Arquivos(Base):
         self.assertNotIn("cvv 123", self.lido("bruto"))
         self.assertIn("cvv [segredo]", self.lido("bruto"))
 
+    def test_apagar_passa_pelo_pacote_corrompido_sem_mostrar_o_nome(self):
+        for nome, metodo in (("Aaa", zipfile.ZIP_STORED), ("Abb", zipfile.ZIP_DEFLATED)):
+            caminho = self.entrada / f"{nome}.zip"
+            with zipfile.ZipFile(caminho, "w", metodo) as pacote:
+                pacote.writestr("Conversa com Bia Souza.txt", OUTRA)
+            dados = bytearray(caminho.read_bytes())
+            dados[60:70] = b"\xff" * 10
+            caminho.write_bytes(dados)
+        self.listar("Aaa = aaa", "Abb = abb", "Bia = bia")
+        codigo, saida = self.rodar("--apagar-exportacao")
+        self.assertEqual(codigo, 1)
+        self.assertNotIn("Souza", saida)
+        self.assertIn("1 exportações já guardadas, apagadas", saida)
+        self.assertEqual(sorted(arquivo.name for arquivo in self.entrada.iterdir()), ["Aaa.zip", "Abb.zip"])
+
     def test_apagar_deixa_o_arquivo_que_nao_entrou_inteiro(self):
         self.listar("Bia = bia")
         self.assertEqual(whatsapp_entrada.apagar_guardadas(self.pasta), 0)
         self.assertTrue((self.entrada / "Bia.txt").exists())
+
+    def do_computador(self, *linhas):
+        with zipfile.ZipFile(self.entrada / "Aba.zip", "w") as pacote:
+            pacote.writestr("chat.md", "# Conversa\n\n---\n\n## 2 de janeiro de 2026\n")
+            pacote.writestr("chat.txt", "".join(f"[1/2/26, {linha}\n" for linha in linhas))
+
+    def test_exportacao_do_computador_nao_repete_a_do_celular(self):
+        self.escrever("Bia", CONVERSA + "02/01/2026 15:00 - Dona: curto\n")
+        self.do_computador(
+            "9:59:59 AM] Dona: ideia de roteiro",
+            "10:01:00 AM] Bia Souza: gostei do roteiro!",
+            "10:01:01 AM] Dona: resposta no mesmo segundo",
+            "3:00:00 PM] Dona: gravei o vídeo",
+            "3:00:00 PM] Dona: curto",
+            "3:00:00 PM] Dona: curto",
+            "3:00:03 PM] Dona: novidade",
+        )
+        self.listar("Bia = bia", "Aba = bia")
+        self.assertIn("whatsapp: 7 novos", self.rodar()[1])
+        for novidade in ("resposta no mesmo segundo", "novidade"):
+            self.assertEqual(self.lido("bruto").count(novidade), 1)
+        self.assertIn("whatsapp: 0 novos", self.rodar()[1])
+
+    def test_no_computador_o_dono_se_chama_voce(self):
+        for minuto, nome in enumerate(("Você", "You", "Вы", "Tú")):
+            with self.subTest(nome=nome):
+                self.do_computador(f"9:0{minuto}:00 PM] {nome}: falei como {nome}")
+                self.listar("Aba = aba")
+                self.assertEqual(self.rodar()[0], 0)
+                ultima = json.loads(self.lido("bruto").splitlines()[-1])
+                self.assertEqual((ultima["autor"], ultima["texto"]), ("eu", f"falei como {nome}"))
+
+    def test_computador_so_com_o_outro_entra_se_o_dono_ja_falou_nessa_conversa(self):
+        self.do_computador("9:00:00 PM] Bia Souza: mandei agora")
+        self.listar("Aba = bia")
+        codigo, saida = self.rodar()
+        self.assertEqual(codigo, 1)
+        self.assertIn("confira eu.txt", saida)
+        self.listar("Bia = bia", "Aba = bia")
+        self.assertEqual(self.rodar()[0], 0)
+        self.assertIn("mandei agora", self.lido("bruto"))
+
+    def test_computador_so_com_o_outro_para_se_o_dono_nunca_falou_ali(self):
+        self.listar("Bia = bia")
+        self.rodar()
+        bruto = self.pasta / "bruto/whatsapp.jsonl"
+        bruto.write_text(bruto.read_text(encoding="utf-8").replace('"autor": "eu"', '"autor": "abc"'), encoding="utf-8")
+        self.do_computador("9:00:00 PM] Bia Souza: mandei agora")
+        self.listar("Aba = bia")
+        self.assertIn("confira eu.txt", self.rodar()[1])
+
+    def test_celular_sem_o_dono_para_mesmo_com_conversa_guardada(self):
+        self.listar("Bia = bia")
+        self.rodar()
+        self.escrever("Bia", "02/01/2026 15:00 - Você: oi\n")
+        self.assertEqual(self.rodar()[0], 1)
+
+    def test_mesma_hora_em_outra_conversa_nao_e_repeticao(self):
+        self.escrever("Caio", OUTRA)
+        self.do_computador("10:00:00 AM] Dona: mensagem só daqui")
+        self.listar("Caio = caio", "Aba = aba")
+        self.rodar()
+        self.assertIn("mensagem só daqui", self.lido("bruto"))
+
+    def test_apagar_passa_pelo_arquivo_que_acaba_no_meio(self):
+        self.listar("Bia = bia")
+        with mock.patch.object(whatsapp, "abrir", side_effect=EOFError):
+            self.assertEqual(whatsapp_entrada.apagar_guardadas(self.pasta), 0)
+
+    def test_apagar_a_do_computador_quando_tudo_ja_esta_guardado(self):
+        self.do_computador("10:00:00 AM] Dona: ideia de roteiro", "9:01:00 PM] Dona: outra")
+        self.listar("Bia = bia", "Aba = bia")
+        self.assertIn("2 exportações já guardadas, apagadas", self.rodar("--apagar-exportacao")[1])
 
 
 class Nomes(Base):

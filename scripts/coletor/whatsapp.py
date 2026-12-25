@@ -1,25 +1,32 @@
 import re
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from hashlib import sha256
 from itertools import pairwise
+from math import inf
 
 from scripts.coletor import filtro, pessoa
+from scripts.coletor.guarda import momento
 
 TETO_DO_TEXTO = 200_000_000
 DATAS_IMPOSSIVEIS = 0.1
 COM_SENHA = 1
 MARCA = "\u200e"
 INVISIVEIS = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
-DATA = r"(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2}),? (\d{1,2}):(\d{2})(?::(\d{2}))?"
-DO_IPHONE = re.compile(rf"^{MARCA}?\[{DATA}\] ([^:]+): ?(.*)$", re.S)
+DATA = r"(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2}),? (\d{1,2}):(\d{2})(?::(\d{2}))?(?:[ \u202f]([AP]M))?"
+PRIMEIRO_DIA = re.compile(r"^## \D*(\d{1,2})\b", re.M)
+COMECO_DO_MD = 4000
+RESUMO = "chat.md"
+MESMA_HORA = timedelta(seconds=1)
+DO_IPHONE = re.compile(rf"^{MARCA}?\[{DATA}\] (?:- |([^:]+): ?)(.*)$", re.S)
 DO_WINDOWS = re.compile(rf"^{MARCA}?{DATA} - (?:([^:]+): )?(.*)$", re.S)
 MIDIA_NO_FIM = re.compile(rf"\s*(?:{MARCA}(?P<iphone>[^{MARCA}<>\n]{{3,40}})|<(?P<windows>[^<>\n]{{3,40}})>)\s*$")
-AUSENTE = re.compile(r"отсутству|не добавлен|без медиа|omitid|ocult|omitted|nao incluid")
+MIDIA_NO_COMECO = re.compile(r"^<([^<>\n]{3,40})>")
+AUSENTE = re.compile(r"отсутству|не добавлен|без медиа|omitid|ocult|omitted|nao incluid|\(album\)")
 EDITADA = re.compile(rf"\s*{MARCA}?<[^<>\n]*(?:измен|editad|edited)[^<>\n]*>\s*$", re.I)
 ESPECIES = (
-    ("audio", re.compile(r"аудио|audio|\.(?:opus|ogg|m4a|mp3|aac|amr|wav)$")),
+    ("audio", re.compile(r"аудио|голосов|audio|mensagem de voz|voice message|\.(?:opus|ogg|m4a|mp3|aac|amr|wav)$")),
     ("figurinha", re.compile(r"стикер|figurinha|sticker|\.webp$")),
     ("video", re.compile(r"видео|video|\.(?:mp4|mov|3gp|gif)$")),
     ("imagem", re.compile(r"изображ|imagem|image|photo|\.(?:jpe?g|png|heic|heif)$")),
@@ -47,6 +54,9 @@ def _anexo(texto):
 def _midia(texto):
     if anexo := _anexo(texto):
         return anexo
+    comeco = MIDIA_NO_COMECO.match(texto)
+    if comeco and AUSENTE.search(nome := filtro.dobrar(comeco[1])):
+        return _especie(nome), texto[comeco.end() :]
     achado = MIDIA_NO_FIM.search(texto)
     nome = filtro.dobrar(achado["iphone"] or achado["windows"]) if achado else ""
     if not AUSENTE.search(nome):
@@ -63,29 +73,31 @@ def _separar(texto):
 
 
 def _data(partes, mes_primeiro=False):
-    dia, mes, ano, hora, minuto, segundo = (int(parte or 0) for parte in partes)
+    dia, mes, ano, hora, minuto, segundo = (int(parte or 0) for parte in partes[:6])
     if mes_primeiro:
         dia, mes = mes, dia
+    if metade := partes[6]:
+        if not 1 <= hora <= 12:
+            return None
+        hora = hora % 12 + (12 if metade == "PM" else 0)
     try:
         return datetime(ano + (2000 if len(partes[2]) == 2 else 0), mes, dia, hora, minuto, segundo)
     except ValueError:
         return None
 
 
-def _quando(achado):
-    return _data(achado.groups()[:6])
-
-
-def _mensagem(achado):
-    quando, autor, texto = _quando(achado), *achado.groups()[6:]
+def _mensagem(achado, quando):
+    autor, texto = achado.groups()[7:]
     tipo, limpo = _separar(texto) if autor else ("sistema", "")
     return {"quando": quando, "autor": INVISIVEIS.sub("", autor or "").strip(), "tipo": tipo, "texto": limpo}
 
 
-def _voltas(datas):
-    if None in datas:
-        return len(datas)
-    return sum(seguinte < anterior for anterior, seguinte in pairwise(datas))
+def _erros(datas):
+    possiveis = [data for data in datas if data]
+    impossiveis = len(datas) - len(possiveis)
+    if impossiveis > len(datas) * DATAS_IMPOSSIVEIS:
+        return inf
+    return impossiveis + sum(seguinte < anterior for anterior, seguinte in pairwise(possiveis))
 
 
 def _comecos(linhas, formato):
@@ -95,28 +107,39 @@ def _comecos(linhas, formato):
     return {posicao: achados[posicao] for posicao in inteiras} if fecha_com_cr else achados
 
 
-def _conferir_ordem(comecos):
-    partes = [achado.groups()[:6] for achado in comecos]
-    datas = [_data(parte) for parte in partes]
-    trocadas = _voltas([_data(parte, mes_primeiro=True) for parte in partes]) < _voltas([data for data in datas if data])
-    if trocadas or datas.count(None) > len(datas) * DATAS_IMPOSSIVEIS:
+def _datas(comecos, primeiro_dia):
+    partes = [achado.groups()[:7] for achado in comecos]
+    dia_antes, mes_antes = ([_data(parte, mes_primeiro) for parte in partes] for mes_primeiro in (False, True))
+    if dia_antes == mes_antes:
+        return dia_antes
+    ordens = [dia_antes, mes_antes] if partes[0][6] else [dia_antes]
+    melhor = min(_erros(dia_antes), _erros(mes_antes))
+    servem = [
+        datas
+        for datas in ordens
+        if _erros(datas) == melhor < inf and (primeiro_dia is None or (datas[0] and datas[0].day == primeiro_dia))
+    ]
+    if not servem:
         raise RuntimeError("exportação com as datas em outra ordem")
+    if len(servem) > 1:
+        raise RuntimeError("não dá para saber se a data é dia/mês ou mês/dia: exporte um período maior")
+    return servem[0]
 
 
-def ler_exportacao(texto):
+def ler_exportacao(texto, primeiro_dia=None):
     linhas = texto.lstrip("\ufeff").split("\n")
     formato = next((forma for forma in (DO_IPHONE, DO_WINDOWS) if any(map(forma.match, linhas[:20]))), None)
     if formato is None:
         raise RuntimeError("exportação em formato desconhecido")
     comecos = _comecos(linhas, formato)
-    _conferir_ordem(comecos.values())
+    datas = dict(zip(comecos, _datas(comecos.values(), primeiro_dia)))
     blocos = []
     for posicao, linha in enumerate(linhas):
-        if posicao in comecos and _quando(comecos[posicao]):
-            blocos.append(linha)
+        if datas.get(posicao):
+            blocos.append((linha, datas[posicao]))
         elif blocos:
-            blocos[-1] += "\n" + linha
-    return [_mensagem(formato.match(bloco.replace("\r\n", "\n").rstrip("\r\n"))) for bloco in blocos]
+            blocos[-1] = (blocos[-1][0] + "\n" + linha, blocos[-1][1])
+    return [_mensagem(formato.match(bloco.replace("\r\n", "\n").rstrip("\r\n")), quando) for bloco, quando in blocos]
 
 
 def abrir(caminho):
@@ -131,11 +154,37 @@ def abrir(caminho):
         return pacote.read(textos[0]).decode("utf-8", "replace")
 
 
-def so_tem_texto(caminho):
+def _primeiro_dia(caminho):
     if caminho.suffix != ".zip":
-        return True
+        return None
     with zipfile.ZipFile(caminho) as pacote:
-        return len(pacote.infolist()) == 1
+        if RESUMO not in pacote.namelist():
+            return None
+        with pacote.open(RESUMO) as resumo:
+            achado = PRIMEIRO_DIA.search(resumo.read(COMECO_DO_MD).decode("utf-8", "replace"))
+    return int(achado[1]) if achado else None
+
+
+def ler_arquivo(caminho):
+    return ler_exportacao(abrir(caminho), _primeiro_dia(caminho))
+
+
+def _nomes_no_pacote(caminho):
+    if caminho.suffix != ".zip":
+        return {caminho.name}
+    with zipfile.ZipFile(caminho) as pacote:
+        return set(pacote.namelist())
+
+
+def do_computador(caminho):
+    try:
+        return RESUMO in _nomes_no_pacote(caminho)
+    except zipfile.BadZipFile:
+        return False
+
+
+def so_tem_texto(caminho):
+    return len(_nomes_no_pacote(caminho) - {RESUMO}) == 1
 
 
 def _chave(mensagem, eus):
@@ -167,6 +216,32 @@ def registros(conversa, mensagens, eus, fuso):
             "conversa": codigo(conversa),
             "autor": "eu" if chave[1] == "eu" else _curto(mensagem["autor"])[:8],
         }
+
+
+def _lugar(registro):
+    return registro["autor"] == "eu", registro["tipo"]
+
+
+def _falta_do_outro(guardados, ids):
+    faltam = defaultdict(list)
+    for registro in guardados:
+        if registro["id"] not in ids:
+            faltam[_lugar(registro)].append(momento(registro["data"]))
+    return faltam
+
+
+def sem_repetir(novos, guardados):
+    novos = list(novos)
+    conhecidos = {registro["id"] for registro in guardados}
+    faltam = _falta_do_outro(guardados, {registro["id"] for registro in novos})
+    for registro in novos:
+        if registro["id"] not in conhecidos:
+            quando, horas = momento(registro["data"]), faltam[_lugar(registro)]
+            igual = next((hora for hora in horas if abs(hora - quando) <= MESMA_HORA), None)
+            if igual is not None:
+                horas.remove(igual)
+                continue
+        yield registro
 
 
 def _contar(mensagens, eus):

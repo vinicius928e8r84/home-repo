@@ -6,7 +6,10 @@ CAMPO_DE_FICHA = re.compile(r"\b(?:cpf|rg|nome|mae|pai|nascimento|nasc|endereco|
 CAMPOS_DE_UMA_FICHA = 3
 LIGA = r"(?:\s+[^\W\d]+){0,4}\s*[:=]?\s*"
 NOME_DE_RUA = r"(?:[^\W\d][\w.']*\s+){0,6}[^\W\d][\w.']*"
+NUMERO_DITO = r"\d(?:[ .-]?\d){2,11}"
 REGRAS = (
+    (re.compile(rf"(?i)\b(senhas?\b[^\n.;!?]{{0,80}}?(?:\b[eé]h?\s|[:=])\s*){NUMERO_DITO}(?![\w/:])"), r"\1[segredo]"),
+    (re.compile(rf"(?i)(?<![\w/:.-]){NUMERO_DITO}(\s+(?:[eé]h?|era)\s+(?:a\s+)?(?:minha\s+|nossa\s+|sua\s+)?senha)\b"), r"[segredo]\1"),
     (
         re.compile(rf"(?i)\b((?:senhas?|pin|pass(?:word)?|пароль|contraseña|clave){LIGA})\d(?:[ .-]?\d){{2,11}}(?![\w/:])"),
         r"\1[segredo]",
