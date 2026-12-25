@@ -118,6 +118,14 @@ class Tela(unittest.TestCase):
         self.assertTrue(self.pagina.is_disabled("[data-a=aprovar]"))
         self.foto("celular-sem-internet")
 
+    def test_video_cresce_ao_tocar(self):
+        video = self.pagina.locator("video")
+        antes = video.bounding_box()["height"]
+        video.evaluate("v => { v.muted = true; return v.play(); }")
+        self.pagina.wait_for_selector("video.grande")
+        self.assertGreater(video.bounding_box()["height"], antes * 2)
+        self.foto("celular-video-tocando")
+
     def test_computador(self):
         self.abrir(COMPUTADOR)
         self.foto("computador-youtube")

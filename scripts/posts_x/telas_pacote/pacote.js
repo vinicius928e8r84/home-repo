@@ -203,6 +203,8 @@ document.addEventListener('click', evento => {
   if (botao && !botao.disabled) ACOES[botao.dataset.a](botao.dataset);
 });
 
+document.addEventListener('play', evento => evento.target.classList.add('grande'), true);
+
 const vendo = () => $('#folha').open || S.ocupado || [...document.querySelectorAll('video')].some(v => !v.paused);
 async function atualizar() {
   if (vendo()) return;

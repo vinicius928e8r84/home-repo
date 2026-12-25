@@ -38,6 +38,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .fatos dt { color: var(--apoio); }
 .fatos dd { font-weight: 700; }
 .papel video, .papel img { display: block; max-width: 100%; max-height: 22dvh; margin: 0 0 14px; background: var(--tinta); }
+.papel video.grande { max-height: 52dvh; }
 .papel img { background: #fff; border: 1px solid #CFD9DE; border-radius: 16px; }
 .texto { font-family: -apple-system, Franklin, sans-serif; font-weight: 400; font-size: 17px; line-height: 23px; white-space: pre-line; overflow-wrap: anywhere; margin-bottom: 14px; }
 .texto.titulo { font-weight: 700; }
