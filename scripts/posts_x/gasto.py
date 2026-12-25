@@ -7,7 +7,7 @@ TETO_DO_CICLO_USD = 5.0
 USD_POR_LEITURA_DO_COLETOR = 0.001
 USD_POR_POST = 0.015
 USD_POR_POST_COM_LINK = 0.20
-USD_POR_IMAGEM = 0.005
+USD_POR_ANEXO = 0.005
 USD_POR_POST_LIDO = 0.001
 USD_DA_LEITURA = 100 * USD_POR_POST_LIDO
 
@@ -23,9 +23,9 @@ def resta(estado, persona, agora):
     return TETO_DO_CICLO_USD - do_coletor(persona, agora) - estado["gasto"].get(x_leitura.ciclo_de(agora), 0.0)
 
 
-def de_uma_parte(parte, com_imagem):
+def de_uma_parte(parte, com_anexo):
     preco = USD_POR_POST_COM_LINK if texto.tem_link(parte) else USD_POR_POST
-    return preco + (USD_POR_IMAGEM if com_imagem else 0)
+    return preco + (USD_POR_ANEXO if com_anexo else 0)
 
 
 def cobrar(estado, agora, valor):

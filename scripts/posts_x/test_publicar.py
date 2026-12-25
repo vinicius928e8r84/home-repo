@@ -33,12 +33,12 @@ class Base(unittest.TestCase):
         (self.pasta / "LIGADO-api").touch()
         self.x = XFalso()
         self.addCleanup(self.x.fechar)
-        self.api = api.Api(lambda: ("42", {}), self.x.base)
+        self.api = api.Api(lambda: ("42", {}), self.x.base, (self.pasta / "PARAR").exists)
         self.site = OutroCaminho()
 
     def por(self, *partes, imagem=None, aprovado=True, origem="aberta"):
         estado = fila.ler(self.pasta)
-        pedido = {"partes": list(partes), "quando": "2026-01-11T12:00:00", "imagem": imagem, "origem": origem}
+        pedido = {"partes": list(partes), "quando": "2026-01-11T12:00:00", "anexo": imagem, "origem": origem}
         post = fila.incluir(estado, pedido, self.pasta, AGORA)
         if aprovado:
             self.assertEqual(fila.aprovar(post, post["partes"], self.pasta, AGORA - timedelta(hours=1)), "")
@@ -97,7 +97,7 @@ class OQueSai(Base):
 
     def test_imagem_trocada_volta_para_aprovacao(self):
         numero = self.por("um", imagem=self.png())
-        (self.pasta / "imagens" / self.post(numero)["imagem"]).write_bytes(b"outra")
+        (self.pasta / "anexos" / self.post(numero)["anexo"]).write_bytes(b"outra")
         self.assertIn("não é o que foi aprovado", self.rodar()[0])
         self.assertEqual(self.x.pedidos, [])
 
@@ -231,8 +231,9 @@ class NuncaDuasVezes(Base):
         original = self.api.publicar
 
         def publicar_e_parar(*dados):
+            numero = original(*dados)
             (self.pasta / "PARAR").touch()
-            return original(*dados)
+            return numero
 
         self.api.publicar = publicar_e_parar
         self.assertIn("botão de parar", self.rodar()[0])

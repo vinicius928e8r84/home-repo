@@ -1,10 +1,12 @@
-from dataclasses import dataclass
+from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import api, fila, gasto, texto
-from scripts.posts_x.caminho import Duvida, NaoPublicou
+from scripts.posts_x import api, fila, gasto, saiu, texto
+from scripts.posts_x.caminho import Duvida, NaoPublicou, link
 
 ESPACO = timedelta(minutes=30)
 POSTS_POR_DIA = 7
@@ -17,13 +19,9 @@ def caminho_de(estado, post):
     return post.get("caminho") or estado.get("caminho_padrao", "api")
 
 
-def _link(numero):
-    return f"https://x.com/i/web/status/{numero}"
-
-
 def _no_ar(post, numero):
     post["enviados"].append(numero)
-    post["links"] = [_link(n) for n in post["enviados"]]
+    post["links"] = [link(n) for n in post["enviados"]]
 
 
 def _parou(post, situacao, motivo):
@@ -39,6 +37,10 @@ class Rodada:
     pasta: Path
     agora: datetime
     caminhos: dict
+    relogio: Callable | None = None
+    midia: str | None = None
+    a_subir: tuple | None = None
+    avisos: list = field(default_factory=list)
 
     def saidas(self):
         return [r for r in self.estado["registro"] if r["situacao"] != "nao_saiu"]
@@ -51,8 +53,9 @@ class Rodada:
 
     def anotar(self, post, situacao, **mais):
         indice = len(post["enviados"])
-        anotacao = {"post": post["id"], "parte": indice, "chave": texto.igual(post["partes"][indice])}
-        anotacao |= {"quando": self.agora.isoformat(), "situacao": situacao, **mais}
+        anotacao = {"post": post["id"], "parte": indice, "chave": texto.igual(post["partes"][indice]), "peca": post.get("peca")}
+        quando = self.relogio() if self.relogio else self.agora
+        anotacao |= {"quando": quando.isoformat(), "situacao": situacao, **mais}
         self.estado["registro"].append(anotacao)
         return anotacao
 
@@ -67,44 +70,53 @@ class Rodada:
                 avisos.append(f"post {post['id']} passou 24 h do horário sem sair: precisa de um novo sim ({fila.nome_do_pedido(post)})")
         return avisos
 
-    def escolher(self):
+    def prontos(self):
         feitas = [datetime.fromisoformat(r["quando"]) for r in self.saidas()]
         if feitas and self.agora - max(feitas) < ESPACO:
-            return None
+            return []
         hoje = sum(quando.date() == self.agora.date() for quando in feitas)
+        prontos = []
         for post in fila.com(self.estado, "aprovado"):
             nome = caminho_de(self.estado, post)
             cabe = not hoje or hoje + len(post["partes"]) - len(post["enviados"]) <= POSTS_POR_DIA
             chegou = fila.momento(post["quando"]) <= self.agora
             if nome in self.caminhos and self.ligado(nome) and cabe and chegou:
-                return post
-        return None
+                prontos.append(post)
+        return prontos
 
-    def barrado(self, post, imagem):
+    def repetido(self, post, chaves):
+        if chaves & {texto.igual(r["chave"]) for r in self.saidas()}:
+            return "esse texto já saiu ou pode ter saído"
+        try:
+            if saiu.repetido(self.pasta, self.agora, chaves, None if post["enviados"] else post.get("peca")):
+                return "essa peça ou esse texto já saiu no X há menos de 28 dias"
+        except (ValueError, KeyError) as erro:
+            return f"não consegui ler o {saiu.ARQUIVO}: {type(erro).__name__}"
+        return ""
+
+    def barrado(self, post, anexo):
         if post.get("origem") not in fila.ORIGENS:
             return "sem a origem do rascunho"
-        if fila.selo(post["partes"], imagem, post["origem"]) != post.get("selo"):
-            return "o texto ou a imagem não é o que foi aprovado"
+        if fila.selo(post["partes"], anexo, post["origem"]) != post.get("selo"):
+            return "o texto ou o anexo não é o que foi aprovado"
         if any(texto.problemas(parte) for parte in post["partes"]):
             return "o texto não passa na conferência"
         if any(map(texto.tem_link, post["partes"])) and post.get("link_liberado") != post["selo"]:
             return "tem link e falta o seu sim para o link"
         falta = post["partes"][len(post["enviados"]) :]
-        conhecidos = {texto.igual(r["chave"]) for r in self.saidas()}
-        if any(texto.igual(parte) in conhecidos for parte in falta):
-            return "esse texto já saiu ou pode ter saído"
-        return self.sem_dinheiro(post, imagem)
+        repetido = self.repetido(post, {texto.igual(parte) for parte in falta})
+        return repetido or self.sem_dinheiro(post, anexo)
 
     def sobra(self):
         return gasto.resta(self.estado, self.pasta.parent, self.agora)
 
-    def custo_do_envio(self, post, imagem):
+    def custo_do_envio(self, post, anexo):
         falta = post["partes"][len(post["enviados"]) :]
-        junto = gasto.USD_POR_IMAGEM if imagem is not None and not post["enviados"] else 0
+        junto = gasto.USD_POR_ANEXO if anexo is not None and not post["enviados"] and not self.midia else 0
         return junto + sum(gasto.de_uma_parte(parte, False) for parte in falta)
 
-    def sem_dinheiro(self, post, imagem):
-        custo = gasto.USD_DA_LEITURA + self.custo_do_envio(post, imagem)
+    def sem_dinheiro(self, post, anexo):
+        custo = gasto.USD_DA_LEITURA + self.custo_do_envio(post, anexo)
         try:
             sobra = self.sobra()
         except ValueError:
@@ -124,7 +136,7 @@ class Rodada:
             gasto.cobrar_leitura(self.estado, self.agora, lidos)
             if numero or not pagina:
                 return numero
-            if self.sobra() < gasto.USD_DA_LEITURA + self.custo_do_envio(post, post.get("imagem")):
+            if self.sobra() < gasto.USD_DA_LEITURA + self.custo_do_envio(post, post.get("anexo")):
                 raise Duvida("sem teto para ler o resto da conta")
         raise Duvida("a conta tem páginas demais")
 
@@ -139,24 +151,24 @@ class Rodada:
             return _parou(post, "parado", f"não consegui ler a conta antes de enviar: {type(erro).__name__}")
         if not numero:
             return ""
-        self.anotar(post, "saiu", caminho="fora do robô", id=numero)
+        self.anotar(post, "saiu", caminho=saiu.NA_MAO, id=numero)
         _no_ar(post, numero)
         if len(post["enviados"]) == len(post["partes"]):
             self.publicado(post)
-            return f"post {post['id']} já estava na conta, não enviei: {_link(numero)}"
+            return f"post {post['id']} já estava na conta, não enviei: {link(numero)}"
         return _parou(post, "parado", "essa parte já estava na conta")
 
-    def mandar(self, post, caminho, imagem):
+    def mandar(self, post, caminho, anexo):
         post["estado"] = "enviando"
         for indice in range(len(post["enviados"]), len(post["partes"])):
             if (self.pasta / "PARAR").exists():
                 return _parou(post, "parado", "botão de parar")
-            parte, anexo = post["partes"][indice], imagem if indice == 0 else None
+            parte, junto = post["partes"][indice], (self.midia or anexo) if indice == 0 else None
             anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
-            gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, anexo is not None))
+            gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, junto is not None and not self.midia))
             self.gravar()
             try:
-                numero = caminho.publicar(parte, anexo, post["enviados"][-1] if post["enviados"] else None)
+                numero = caminho.publicar(parte, junto, post["enviados"][-1] if post["enviados"] else None)
             except NaoPublicou as erro:
                 anotacao["situacao"] = "nao_saiu"
                 return _parou(post, "parado", str(erro))
@@ -179,15 +191,39 @@ class Rodada:
         return avisos
 
     def enviar_o_proximo(self):
-        post = self.escolher()
-        if not post:
-            return ""
-        imagem = fila.imagem_de(post, self.pasta)
-        motivo = self.barrado(post, imagem)
+        post = next(iter(self.prontos()), None)
+        return self.enviar(post, fila.anexo_de(post, self.pasta)) if post else ""
+
+    def enviar(self, post, anexo):
+        caminho = self.caminhos[caminho_de(self.estado, post)]
+        motivo = self.barrado(post, anexo)
         if motivo:
             mudou = "não é o que foi aprovado" in motivo and not post["enviados"]
             return _parou(post, "rascunho" if mudou else "parado", motivo)
-        return self.ja_na_conta(post) or self.mandar(post, self.caminhos[caminho_de(self.estado, post)], imagem)
+        if anexo is not None and not post["enviados"] and not self.midia and hasattr(caminho, "subir"):
+            gasto.cobrar(self.estado, self.agora, gasto.USD_POR_ANEXO)
+            post["subindo"] = True
+            self.a_subir = post["id"], caminho, anexo
+            return ""
+        return self.ja_na_conta(post) or self.mandar(post, caminho, anexo)
+
+    def depois_de_subir(self, numero, caminho, anexo, falha):
+        post = fila.achar(self.estado, numero)
+        del post["subindo"]
+        if post["estado"] != "aprovado":
+            return ""
+        if falha:
+            self.anotar(post, "nao_saiu", caminho=caminho.nome)
+            return _parou(post, "parado", falha)
+        mesmo_caminho = caminho_de(self.estado, post) == caminho.nome
+        return self.enviar(post, anexo) if mesmo_caminho and post in self.prontos() else ""
+
+    def quedas(self):
+        avisos = [_parou(p, "duvida", "o processo caiu no meio do envio") for p in fila.com(self.estado, "enviando")]
+        for post in [p for p in self.estado["posts"] if p.pop("subindo", False)]:
+            if post["estado"] == "aprovado":
+                avisos.append(_parou(post, "parado", "o processo caiu durante a subida do anexo"))
+        return avisos
 
     def tirar_a_duvida(self, post, ja_saiu):
         abertas = [r for r in self.estado["registro"] if r["post"] == post["id"] and r["situacao"] in ("tentando", "duvida")]
@@ -213,19 +249,44 @@ class Rodada:
         return ""
 
 
+@contextmanager
+def _com_a_fila(pasta, relogio, caminhos, midia=None):
+    with guarda.tranca(pasta):
+        rodada = Rodada(fila.ler(pasta), pasta, relogio(), caminhos, relogio, midia)
+        yield rodada
+        rodada.avisos += rodada.lembrar_das_duvidas()
+        rodada.gravar()
+        rodada.avisos.append(saiu.registrar(rodada.estado, pasta))
+
+
+def _subir(caminho, anexo):
+    try:
+        return caminho.subir(anexo), ""
+    except NaoPublicou as erro:
+        return None, str(erro)
+
+
 def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
-    agora = (agora or datetime.now().astimezone()).astimezone(fila.fuso(pasta))
-    caminhos = caminhos or {"api": api.Api()}
+    zona = fila.fuso(pasta)
+
+    def relogio():
+        return (agora or datetime.now().astimezone()).astimezone(zona)
+
+    caminhos = caminhos or {"api": api.Api(parar=(pasta / "PARAR").exists)}
     if (pasta / "PARAR").exists() or not any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
         return []
-    with guarda.tranca(pasta):
-        rodada = Rodada(fila.ler(pasta), pasta, agora, caminhos)
-        avisos = [_parou(p, "duvida", "o processo caiu no meio do envio") for p in fila.com(rodada.estado, "enviando")]
-        avisos += rodada.vencer()
-        if not fila.com(rodada.estado, "duvida"):
-            avisos.append(rodada.enviar_o_proximo())
-        avisos += rodada.lembrar_das_duvidas()
-        rodada.gravar()
+    with guarda.tranca(pasta / "rodada"):
+        with _com_a_fila(pasta, relogio, caminhos) as rodada:
+            rodada.avisos += rodada.quedas() + rodada.vencer()
+            if not fila.com(rodada.estado, "duvida"):
+                rodada.avisos.append(rodada.enviar_o_proximo())
+        avisos = rodada.avisos
+        if rodada.a_subir:
+            numero, caminho, anexo = rodada.a_subir
+            midia, falha = _subir(caminho, anexo)
+            with _com_a_fila(pasta, relogio, caminhos, midia) as rodada:
+                rodada.avisos.append(rodada.depois_de_subir(numero, caminho, anexo, falha))
+            avisos += rodada.avisos
     return [aviso for aviso in avisos if aviso]
 
 
@@ -261,8 +322,10 @@ def retomar(rodada, numero, ja_saiu=None):
         if espera:
             return espera
     elif ja_saiu:
-        rodada.anotar(post, "saiu", caminho="fora do robô", id=ja_saiu)
+        rodada.anotar(post, "saiu", caminho=saiu.NA_MAO, id=ja_saiu)
         _no_ar(post, ja_saiu)
+    aviso = saiu.registrar(rodada.estado, rodada.pasta)
     post.pop("lembrado_em", None)
     nota = _devolver_a_fila(rodada, post)
-    return f"{numero}: {post['estado']}, {len(post['enviados'])} de {len(post['partes'])} no ar{nota}"
+    feito = f"{numero}: {post['estado']}, {len(post['enviados'])} de {len(post['partes'])} no ar{nota}"
+    return " ".join(filter(None, (feito, aviso)))
