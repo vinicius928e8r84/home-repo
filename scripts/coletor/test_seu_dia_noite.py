@@ -114,8 +114,8 @@ class Noite(Caso):
         self.assertNotIn("conteudo-privado", self.avisos[0] + registro)
 
     def test_pagina_ilegivel_na_conferencia_tambem_avisa(self):
-        seu_dia.gravar(self.pasta, DIA, {"rodape": [{}]})
-        self.rodar(AGORA)
+        quebrada = mock.Mock(return_value={"resumo": {}, "rodape": [{}]})
+        self.rodar(AGORA, montar=quebrada)
         self.assertIn("a conferência da página (KeyError)", self.avisos[0])
 
     def test_registro_quebrado_e_guardado_de_lado_e_avisa(self):

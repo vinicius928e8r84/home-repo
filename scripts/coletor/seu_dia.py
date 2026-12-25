@@ -96,7 +96,7 @@ def projetos(prs, frases):
         nome = pr["repository"]["name"]
         titulo = PREFIXO.sub("", pr["title"])
         texto = frases.get(f"{nome}#{pr['number']}") or titulo[:1].upper() + titulo[1:]
-        if DINHEIRO.search(texto):
+        if DINHEIRO.search(f"{titulo} {texto}"):
             texto = "Mudança que fala de dinheiro, veja no GitHub."
         grupos.setdefault(nome, []).append({"texto": texto, "url": pr["url"]})
     return [{"nome": nome, "mudancas": mudancas} for nome, mudancas in grupos.items()]

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from datetime import UTC, datetime, timedelta
 
@@ -11,14 +12,7 @@ PEDIDO = (
     "dizendo o que mudou. Use só o que está no título e no texto e não invente. "
     'Responda só com um JSON {"chave": "frase"}.\n\n'
 )
-ERROS = (
-    OSError,
-    ValueError,
-    KeyError,
-    IndexError,
-    TypeError,
-    subprocess.SubprocessError,
-)
+ERROS = (OSError, subprocess.SubprocessError)
 
 
 def _perguntar(pasta, dia, pedido):
@@ -96,12 +90,28 @@ def _texto(dia, hora, faltas, seguida):
     return f"[mesa] «Seu dia» de {dia:%d/%m}: primeira noite sem falha, pronta às {hora} (Fortaleza)."
 
 
+def _noites(arquivo, faltas):
+    try:
+        return {n["dia"]: n for n in seu_dia._ler(arquivo, [])}
+    except Exception as erro:
+        os.replace(arquivo, arquivo.with_suffix(".quebrado"))
+        faltas.append(f"o registro das noites ({type(erro).__name__})")
+        return {}
+
+
+def _tentar(nome, faltas, fazer):
+    try:
+        fazer()
+    except Exception as erro:
+        faltas.append(f"{nome} ({type(erro).__name__})")
+
+
 def _anotar(pasta, agora, faltas, avisar):
     arquivo = pasta / "noites.jsonl"
     local = agora.astimezone(seu_dia.FORTALEZA)
     dia, hora = local.date(), f"{local:%H:%M}"
     hoje, ontem = dia.isoformat(), (dia - timedelta(days=1)).isoformat()
-    noites = {n["dia"]: n for n in seu_dia._ler(arquivo, [])}
+    noites = _noites(arquivo, faltas)
     provado = any(n.get("provado") for n in noites.values())
     seguida = noites.get(ontem, {}).get("faltou") == []
     noites[hoje] = {"dia": hoje, "hora": hora, "faltou": faltas}
@@ -119,15 +129,26 @@ def noite(pasta, agora, perguntar=_perguntar, avisar=_avisar):
     dia = agora.astimezone(seu_dia.FORTALEZA).date()
     ontem = dia - timedelta(days=1)
     faltas = []
+    _tentar(
+        "as frases das mudanças",
+        faltas,
+        lambda: escrever_frases(pasta, dia, seu_dia.mescladas(ontem), perguntar),
+    )
+    _tentar(
+        "a página",
+        faltas,
+        lambda: seu_dia.gravar(pasta, dia, seu_dia.montar(pasta, dia, ontem, agora)),
+    )
+    _tentar(
+        "a conferência da página",
+        faltas,
+        lambda: faltas.extend(_faltando(pasta, dia)),
+    )
     try:
-        escrever_frases(pasta, dia, seu_dia.mescladas(ontem), perguntar)
-    except ERROS:
-        faltas.append("as frases das mudanças")
-    try:
-        seu_dia.gravar(pasta, dia, seu_dia.montar(pasta, dia, ontem, agora))
-    except ERROS:
-        faltas.append("a página")
-    return _anotar(pasta, agora, faltas + _faltando(pasta, dia), avisar)
+        return _anotar(pasta, agora, faltas, avisar)
+    except Exception as erro:
+        texto = f"[mesa] «Seu dia» de {dia:%d/%m}: não consegui anotar a noite ({type(erro).__name__})."
+        return 0 if avisar(texto) else 1
 
 
 if __name__ == "__main__":
