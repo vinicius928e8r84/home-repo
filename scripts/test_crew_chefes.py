@@ -46,7 +46,7 @@ class ChefesCase(VigiaCase):
         for nome in ("chief", *self.chefes.FRENTES):
             self.grava(nome + ".inbox", "")
 
-    def rodar(self, cmd, fn=None, eu=None, worker=None, em_nome_de=None, **campos):
+    def rodar(self, cmd, fn=None, eu=None, worker=None, **campos):
         os.environ.pop("CREW_CHEFE", None)
         os.environ.pop("CREW_AGENT_NAME", None)
         if eu:
@@ -54,7 +54,7 @@ class ChefesCase(VigiaCase):
         if worker:
             os.environ["CREW_AGENT_NAME"] = worker
         try:
-            return self.chefes.rodar(types.SimpleNamespace(cmd=cmd, worker=em_nome_de, **campos), fn or getattr(self.crew, "cmd_" + cmd))
+            return self.chefes.rodar(types.SimpleNamespace(cmd=cmd, worker=campos.pop("em_nome_de", None), **campos), fn or getattr(self.crew, "cmd_" + cmd))
         finally:
             os.environ.pop("CREW_CHEFE", None)
             os.environ.pop("CREW_AGENT_NAME", None)
