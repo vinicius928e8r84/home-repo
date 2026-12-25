@@ -170,6 +170,12 @@ class ExtensaoDeAviso(unittest.TestCase):
         for cobranca in ("[mesa] novo na página do dono: pedido sem estado", "[mesa] na lista do dono sem jeito de sair sozinho: x"):
             self.assertEqual(self.ocupado(["comum", cobranca]), [(cobranca, "followUp"), ("comum", "followUp")])
 
+    def test_erro_que_o_dono_relatou_vem_antes_das_outras_falas(self):
+        comum = "[mesa] (b-1) o dono anotou na página «X»: ficou bom"
+        citada = "[mesa] o dono escreveu na página dele (m-1): copiei (m-9), com ERRO"
+        erros = ["[mesa] (b-2) o dono relatou ERRO e ENCERROU na página «Y»", "[mesa] o dono escreveu na página dele (m-2), com ERRO: não abriu"]
+        self.assertEqual(self.ocupado([comum, citada, "comum", *erros]), [("\n".join([*erros, comum, citada]), "steer"), ("comum", "followUp")])
+
     def test_urgente_automatico_junto_da_fala_continua_no_fim_do_turno(self):
         fala = "[mesa] o dono escreveu na página dele (m-1): oi"
         self.assertEqual(self.ocupado([self.auto(kind="gone", texto="fechou"), fala]),

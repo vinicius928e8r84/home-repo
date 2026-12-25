@@ -72,6 +72,12 @@ function hold(inbox: string, lines: string[]) {
 
 const fromOwnerPage = (line: string) => line.startsWith("[mesa]");
 const saidByOwner = (line: string) => /^\[mesa\] (\([^)]*\) )?(o dono|resposta do dono) /.test(line);
+const reportsError = (line: string) => /^\[mesa\] (\([^)]*\) o dono relatou ERRO|o dono escreveu na página dele \([^)]*\), com ERRO)/.test(line);
+
+function ownerLines(lines: string[]): string {
+  const said = lines.filter(saidByOwner);
+  return [...said.filter(reportsError), ...said.filter(line => !reportsError(line))].join("\n");
+}
 
 type Send = (text: string, triggerTurn?: boolean, deliverAs?: "steer" | "followUp") => Promise<void>;
 
@@ -80,7 +86,7 @@ async function emergencies(inbox: string, send: Send) {
   const pending = fs.readFileSync(inbox, "utf8").split(/\r?\n/);
   if (pending.some(saidByOwner)) {
     const lines = takeLines(inbox);
-    await send(lines.filter(saidByOwner).join("\n"), true, "steer");
+    await send(ownerLines(lines), true, "steer");
     return giveBack(inbox, lines.filter(line => !saidByOwner(line)));
   }
   if (!pending.some(line => fromOwnerPage(line) || batch(line).some(e => urgent.has(e.kind)))) return;
@@ -127,7 +133,7 @@ export default function (pi: any) {
   const deliver = async (inbox: string, comeback: string | undefined, folder: string, idle: () => boolean) => {
     if (!idle()) return emergencies(inbox, send);
     const lines = [...(comeback ? takeLines(comeback) : []), ...takeLines(inbox)];
-    await send(lines.filter(saidByOwner).join("\n"), true, "steer");
+    await send(ownerLines(lines), true, "steer");
     await send(lines.filter(line => fromOwnerPage(line) && !saidByOwner(line)).join("\n"));
     await send(lines.filter(line => line.startsWith(RESUMO)).join("\n"), false);
     await deliverNotices(inbox, folder, lines.filter(line => !fromOwnerPage(line) && !line.startsWith(RESUMO)), idle);
