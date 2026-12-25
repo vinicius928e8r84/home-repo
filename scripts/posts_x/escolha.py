@@ -1,5 +1,5 @@
 from scripts.coletor import guarda
-from scripts.posts_x import fila, marcar, revisar, toque
+from scripts.posts_x import fila, marcar, revisar, robo_pc, toque
 
 CAMINHOS = ("api", "site", "pc", "mao")
 NOMES = {
@@ -11,7 +11,6 @@ NOMES = {
 SEM_AGENTE = "ainda não ligado"
 SEM_PROVA = "ainda não ligado"
 SEM_CONTA = "falta você entrar no X em Conectar"
-SEM_SESSAO = "falta entrar na conta dentro do robô"
 
 
 def _motivo(pasta, caminho):
@@ -21,11 +20,9 @@ def _motivo(pasta, caminho):
         return SEM_AGENTE
     if toque._parado(pasta, caminho):
         return f"parado: {toque._parado(pasta, caminho)}"
-    if not toque.provado(pasta, caminho):
-        return SEM_PROVA
-    if toque.pronto(caminho):
-        return ""
-    return SEM_CONTA if caminho == "api" or not toque.pronto("api") else SEM_SESSAO
+    if caminho == "site":
+        return "" if robo_pc.instalado(pasta) else SEM_PROVA
+    return "" if toque.pronto(caminho) else SEM_CONTA
 
 
 def barrar(pasta, pedido):
@@ -38,7 +35,7 @@ def lista(pasta):
     for caminho in CAMINHOS:
         motivo = _motivo(pasta, caminho)
         item = {"id": caminho, "nome": NOMES[caminho], "pronto": not motivo, "motivo": motivo}
-        itens.append(item | {"agenda": caminho != "mao", "aviso": toque.RISCO if caminho == "site" else ""})
+        itens.append(item | {"agenda": caminho in ("api", "pc"), "aviso": toque.RISCO if caminho == "site" else ""})
     return itens
 
 

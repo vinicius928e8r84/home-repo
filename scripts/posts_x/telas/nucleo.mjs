@@ -48,11 +48,12 @@ export const nomeDia = dia => ({ '-1': 'ontem', 0: 'hoje', 1: 'amanhã' })[(Date
 export const dinheiro = v => `US$ ${v.toFixed(3).replace(/0$/, '').replace('.', ',')}`;
 
 const preso = p => ['enviando', 'duvida'].includes(p.agenda?.estado);
-const saiu = p => p.estado === 'postado' || p.agenda?.estado === 'publicado';
+const saiu = p => p.estado === 'postado' || p.agenda?.estado === 'publicado' || p.robo?.estado === 'saiu';
 const quebrou = p => p.agenda?.estado === 'parado' && (p.agenda.no_ar > 0 || p.estado === 'aprovado');
 const SITUACOES = [
+  ['robo', p => p.robo?.andando],
   ['mao', p => p.postando],
-  ['duvida', preso],
+  ['duvida', p => preso(p) || p.robo?.estado === 'duvida'],
   ['mudando', p => p.estado === 'mudando'],
   ['saiu', saiu],
   ['marcado', p => p.agenda?.estado === 'marcado'],
@@ -64,7 +65,8 @@ export const posts = () => S.dados?.posts ?? [];
 export const post = id => posts().find(p => p.id === id);
 export const parado = () => Boolean(S.dados?.automatico.parado);
 const noLink = p => !S.so || S.so.includes(p.id);
-export const decidir = () => posts().filter(p => situacao(p) === 'decidir' && noLink(p)).sort((a, b) => Boolean(a.aviso_texto) - Boolean(b.aviso_texto));
+const peso = p => (p.estado === 'aprovado' ? 0 : 2) + (p.aviso_texto ? 1 : 0);
+export const decidir = () => posts().filter(p => situacao(p) === 'decidir' && noLink(p)).sort((a, b) => peso(a) - peso(b));
 export const ligadosHoje = () => S.dados.caminhos.filter(c => c.pronto && c.id !== 'mao').map(c => c.nome).join(' e ') || 'nenhum';
 export const oQueMudou = p => p.mudou.split(/\s*Em português:/)[0];
 export const titulo = p => p.partes[0].texto.split('\n')[0];

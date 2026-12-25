@@ -45,18 +45,23 @@ const botaoMao = p => `<button class="leve agora-mao" data-a="mao" data-id="${li
 export function botaoAgora(p, texto = 'Postar agora') {
   if (parado()) return botaoMao(p);
   const trava = travaDoDia(p);
+  if (p.vaga && !p.vaga.agora && p.caminho === 'site') {
+    return `<button class="agora" disabled>${icone('agora')}<span>${texto}<small>espere até ${p.vaga.hora}</small></span></button>`;
+  }
   if (p.vaga && !p.vaga.agora) {
     return `<button class="agora" data-a="marcar" data-id="${limpo(p.id)}" data-dia="${p.vaga.dia}" data-hora="${p.vaga.hora}" ${trava}>${icone('marcar')}<span>Agendar ${p.vaga.hora}<small>${nomeDia(p.vaga.dia)}, agora está ocupado</small></span></button>`;
   }
   return `<button class="agora" data-a="agora" data-id="${limpo(p.id)}" ${trava || semRede()}>${icone('agora')}<span>${texto}<small>${S.semRede ? 'precisa de internet' : 'sai em 5 s'}</small></span></button>`;
 }
 export const travaDoDia = p => (barrado(p) || (p.caminho && !caminhoDe(p).pronto) ? 'disabled' : '');
-export const botaoMarcar = (p, { dia, hora } = alvo(p), verbo = 'Marcar para') => `<button class="marcar" data-a="marcar" data-id="${limpo(p.id)}" data-dia="${dia}" data-hora="${hora}" ${travaDoDia(p)}>${icone('marcar')}<span>${parado() ? 'Só guardar o dia' : verbo}<b>${nomeDia(dia)}, ${hora}</b></span></button>`;
+export const semHora = p => p.caminho === 'site';
+export const botaoMarcar = (p, { dia, hora } = alvo(p), verbo = 'Marcar para') => semHora(p) ? '<p class="nota">Hora marcada: ainda não</p>' : `<button class="marcar" data-a="marcar" data-id="${limpo(p.id)}" data-dia="${dia}" data-hora="${hora}" ${travaDoDia(p)}>${icone('marcar')}<span>${parado() ? 'Só guardar o dia' : verbo}<b>${nomeDia(dia)}, ${hora}</b></span></button>`;
 
 const ACOES_DE = {
-  saiu: p => `${links(p).join('')}${p.saida?.situacao === 'conferido' ? '' : conferirNoX(p)}`,
+  robo: () => '',
+  saiu: p => `${links(p).join('')}${p.robo || p.saida?.situacao === 'conferido' ? '' : conferirNoX(p)}`,
   mao: p => `${botaoLeve('passos', 'Abrir o X de novo', p)}${conferirNoX(p)}${botaoLeve('postei', 'Já postei', p, semRede())}${botaoLeve('liberar', 'Não postei', p, semRede())}`,
-  duvida: p => `<a class="leve" href="${PERFIL}" target="_blank" rel="noopener">Abrir o X</a>${conferirNoX(p)}`,
+  duvida: p => `<a class="leve" href="${PERFIL}" target="_blank" rel="noopener">Abrir o X</a>${p.robo ? '' : conferirNoX(p)}`,
   mudando: p => botaoLeve('mudar', 'Pedir mais', p) + botaoLeve('recusar', 'Recusar', p),
   falhou: p => `${botaoAgora(p, p.agenda.no_ar ? 'Mandar o que falta' : 'Tentar de novo')}${botaoMarcar(p)}`,
 };
@@ -65,7 +70,8 @@ export const acoesDe = p => `<div class="acoes ${situacao(p)}">${ACOES_DE[situac
 const ESTADOS = {
   marcado: p => `${parado() ? 'Parado, era para' : 'Sai'} ${quando(p)}`,
   mao: () => 'Você está postando',
-  duvida: () => 'Não sei, confira',
+  duvida: p => (p.robo?.estado === 'duvida' ? 'NÃO SEI: confira no X' : 'Não sei, confira'),
+  robo: () => 'Robô no seu PC',
   falhou: p => p.saida?.frase ?? `Não saiu ${quando(p)}`,
   mudando: () => 'O agente está mudando',
   saiu: p => `Saiu ${quando(p)}`,
@@ -76,7 +82,8 @@ export const estadoDe = p => ESTADOS[situacao(p)](p);
 const nota = (texto, classe = '') => `<p class="recado ${classe}">${texto}</p>`;
 const RECADOS = {
   mao: p => nota(`Até você responder, nenhum outro caminho envia este post.${p.saida?.falhas?.length ? ` <b>${limpo(p.saida.falhas.join(', '))}.</b>` : ''}`),
-  duvida: p => nota(`<b>Pode já ter saído.</b> A fila inteira espera. ${limpo((p.saida?.falhas ?? []).join(', '))}`, 'ruim'),
+  duvida: p => nota(p.robo?.estado === 'duvida' ? limpo(p.robo.frase) : `<b>Pode já ter saído.</b> A fila inteira espera. ${limpo((p.saida?.falhas ?? []).join(', '))}`, 'ruim'),
+  robo: p => nota(limpo(p.robo.frase)),
   falhou: p => nota(limpo((p.saida?.falhas ?? []).join(', ') || p.agenda.aviso), 'ruim'),
   mudando: p => nota(`<b>Você pediu:</b> ${limpo(p.comentarios.at(-1)?.comentario)}. Ele só sai depois do seu novo sim.`),
   tirando: () => nota('<b>Fora da agenda aqui, mas o servidor ainda não confirmou.</b> Até confirmar, ele ainda pode sair no horário.', 'ruim'),
@@ -85,12 +92,13 @@ const RECADOS = {
 };
 export function recado(p) {
   if (S.trocou?.id === p.id) return nota('<b>O texto mudou enquanto você lia.</b> Leia a parte marcada antes de tocar.', 'aviso-troca');
-  return RECADOS[p.tirando ? 'tirando' : situacao(p)]?.(p) ?? '';
+  const doRobo = p.robo?.estado === 'nao_saiu' && situacao(p) === 'decidir' ? nota(limpo(p.robo.frase), 'ruim') : '';
+  return doRobo + (RECADOS[p.tirando ? 'tirando' : situacao(p)]?.(p) ?? '');
 }
 
 const PRECO = {
   api: p => `${dinheiro(p.custo_usd)} por este post`,
-  site: () => 'Pelo site do X, na VPS. Só a conferência custa',
+  site: () => 'Pelo site do X, no seu PC. Só postar agora',
   pc: () => '',
   mao: () => 'Você toca em Postar no X. Só a conferência custa',
 };

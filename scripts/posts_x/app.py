@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from scripts.coletor import x_entrada
-from scripts.posts_x import checks, conectar, conferir, dono, escolha, fila, gasto, mao, marcar, na_mao, publicar, revisar, toque
+from scripts.posts_x import checks, conectar, conferir, dono, escolha, fila, gasto, mao, marcar, na_mao, publicar, revisar, robo_pc, toque
 
 PORTA = 4490
 MAO_NA_REDE = 8490
@@ -17,6 +17,7 @@ TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 TIPOS |= {".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml"}
 TIPOS |= {".woff2": "font/woff2", ".mjs": TIPOS[".js"]}
 PUBLICA = ("agora", "conferir")
+PRESAS_PELO_ROBO = ("comentar", "editar", "recusar", "agora", "agendar", "mao", "postei")
 
 
 def _url(nome):
@@ -52,7 +53,15 @@ def _da_tela_nova(vista, post, campos):
     novos["checks"] = checks.do_post(vista, post) if vivo else []
     novos["saiu_em"] = conferir.saiu_em(estado, numero)
     novos["saida"] = conferir.saida(estado, numero, campos["a_mao_aberto"])
-    return novos | {"vaga": checks.vaga(vista, numero, partes) if vivo else None}
+    novos["vaga"] = checks.vaga(vista, numero, partes) if vivo else None
+    return novos | _do_robo(vista.pasta, numero, campos["selo"])
+
+
+def _do_robo(pasta, numero, selo):
+    robo = robo_pc.da_tela(pasta, numero, selo)
+    if not robo or robo["estado"] != "saiu":
+        return {"robo": robo}
+    return {"robo": robo, "saiu_em": robo["quando"], "saida": {"links": robo["links"], "falhas": []}}
 
 
 def _post(pasta, estado, post):
@@ -146,7 +155,29 @@ def _da_tela_um_por_vez(pasta, acao, pedido, caminhos):
     return conferir.conferir(pasta, pedido.get("id"), caminhos)
 
 
+def _robo_com_o_post(pasta, acao, pedido):
+    fases = robo_pc.ANDANDO if acao in ("comentar", "editar", "recusar") else (*robo_pc.ANDANDO, "duvida")
+    if acao in PRESAS_PELO_ROBO and robo_pc.prende(pasta, pedido.get("id"), fases):
+        raise revisar.Recusa("o robô está com este post: espere ele terminar, ou confira no X")
+
+
+def _publicar(pasta, acao, pedido, caminhos):
+    if pedido.get("caminho") == "site":
+        escolha.barrar(pasta, pedido)
+        return robo_pc.pelo_app(pasta, acao, pedido)
+    _robo_com_o_post(pasta, acao, pedido)
+    if pedido.get("selo"):
+        escolha.barrar(pasta, pedido)
+        return toque.pelo_app(pasta, acao, pedido, caminhos)
+    if acao == "agora":
+        return marcar.agora(pasta, pedido, caminhos)
+    return marcar.agendar(pasta, pedido)
+
+
 def agir(pasta, acao, pedido, caminhos=None):
+    if acao in ("agora", "agendar"):
+        return _publicar(pasta, acao, pedido, caminhos)
+    _robo_com_o_post(pasta, acao, pedido)
     if acao in ("comentar", "editar", "recusar"):
         return _mudar(acao, pasta, pedido)
     if acao in ("aprovar", "recuperar"):
@@ -155,12 +186,7 @@ def agir(pasta, acao, pedido, caminhos=None):
         return _da_tela_um_por_vez(pasta, acao, pedido, caminhos)
     if acao in ("tirar", "liberar", "terminei", "novos"):
         return _sem_publicar(pasta, acao, pedido)
-    if acao in ("agora", "agendar") and pedido.get("selo"):
-        escolha.barrar(pasta, pedido)
-        return toque.pelo_app(pasta, acao, pedido, caminhos)
-    if acao == "agora":
-        return marcar.agora(pasta, pedido, caminhos)
-    acoes = {"agendar": marcar.agendar, "parar": marcar.parar, "soltar": marcar.soltar}
+    acoes = {"parar": marcar.parar, "soltar": marcar.soltar}
     if acao not in acoes:
         raise revisar.Recusa("não existe")
     return acoes[acao](pasta, pedido)

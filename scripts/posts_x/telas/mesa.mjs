@@ -3,7 +3,7 @@ import {
   caminhoDe, quando, doDia, marcados, semanaToda, vazios, alvo, falhas, barrado, ligadosHoje, mini, xPost, botaoLeve,
 } from './nucleo.mjs';
 import {
-  acoesDe, botaoAgora, estadoDe, recado, travaDoDia,
+  acoesDe, botaoAgora, estadoDe, recado, semHora, travaDoDia,
 } from './folhas.mjs';
 import { fila } from './envio.mjs';
 import { ajustarImagens, proximos, rolarFila } from './pc.mjs';
@@ -12,7 +12,7 @@ export function atual() {
   const visto = post(S.foco);
   if (visto && situacao(visto) !== 'saiu') return visto;
   if (S.so && decidir().length) return decidir()[0];
-  return posts().find(p => ['duvida', 'falhou', 'mao'].includes(situacao(p))) ?? decidir()[0];
+  return posts().find(p => ['robo', 'duvida', 'falhou', 'mao'].includes(situacao(p))) ?? decidir()[0];
 }
 
 const ehDestino = (dia, p) => situacao(p) === 'decidir' && p.caminho !== 'mao' && alvo(p).dia === dia;
@@ -89,7 +89,8 @@ function acoesDaMesa(p) {
   const decide = situacao(p) === 'decidir';
   if (!decide && situacao(p) !== 'marcado') return acoesDe(p);
   if (decide && p.caminho === 'mao') return acoesNaMao(p);
-  return `<div class="pes"><div class="junto">${primeiroBotao(p, decide)}${botaoLeve('quando', decide ? 'Outro dia' : 'Mudar o dia', p)}</div>
+  const marcacao = semHora(p) ? '<div class="junto"><div class="ja"><span>Hora marcada<b>com o Robô: ainda não</b></span></div></div>' : `<div class="junto">${primeiroBotao(p, decide)}${botaoLeve('quando', decide ? 'Outro dia' : 'Mudar o dia', p)}</div>`;
+  return `<div class="pes">${marcacao}
     <div class="trio">${botaoAgora(p)}${botaoLeve('mudar', 'Pedir mudança', p)}${decide ? botaoLeve('recusar', 'Recusar', p) : botaoLeve('tirar', 'Tirar da agenda', p)}</div></div>`;
 }
 
