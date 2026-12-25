@@ -4,6 +4,7 @@ import os
 import sys
 
 NICE = 10
+VAGA_EXTRA = "CREW_PESADO_EXTRA=1"
 
 
 def ler(pid, nome):
@@ -22,7 +23,7 @@ def arvore(raizes):
             filhos.setdefault(resto[1], []).append(pid)
     while fila:
         pid = fila.pop()
-        if pid not in todos:
+        if pid not in todos and VAGA_EXTRA not in ler(pid, "environ").split("\0"):
             todos.add(pid)
             fila += filhos.get(pid, [])
     return todos
