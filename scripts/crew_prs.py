@@ -41,18 +41,31 @@ def decidir(checks):
     return "pronta para merge"
 
 
+def mais_novos(rollup):
+    ultimo = {}
+    for c in rollup:
+        nome, quando = c.get("name") or c.get("context") or "", c.get("startedAt") or ""
+        ultimo[nome] = max(ultimo.get(nome, ""), quando)
+    return [c for c in rollup if (c.get("startedAt") or "") == ultimo[c.get("name") or c.get("context") or ""]]
+
+
+def pelos_checks(checks):
+    return decidir([(c.get("name") or c.get("context") or "", veredito_do_check(c)) for c in checks]) if checks else "espera CI"
+
+
 def estado(pr):
     if pr["state"] != "OPEN":
         return "mesclada" if pr["state"] == "MERGED" else "fechada"
-    checks = pr.get("statusCheckRollup") or []
-    if pr.get("isDraft") or not checks:
-        return "espera CI"
-    return decidir([(c.get("name") or c.get("context") or "", veredito_do_check(c)) for c in checks])
+    return "espera CI" if pr.get("isDraft") else pelos_checks(pr.get("statusCheckRollup") or [])
+
+
+def do_rascunho(pr):
+    return pelos_checks(mais_novos(pr.get("statusCheckRollup") or [])) if pr.get("isDraft") else None
 
 
 def resumir_pr(pr):
     return dict(number=pr["number"], branch=pr["headRefName"], head=pr["headRefOid"], title=pr.get("title", ""),
-                state=pr["state"], estado=estado(pr), freios=any(c.get("name") == "Freios" and c.get("conclusion") == "SUCCESS"
+                state=pr["state"], estado=estado(pr), rascunho=do_rascunho(pr), freios=any(c.get("name") == "Freios" and c.get("conclusion") == "SUCCESS"
                                                               for c in pr.get("statusCheckRollup") or []))
 
 
@@ -65,8 +78,12 @@ def buscar(repo_path):
 
 
 def listar(repo_path, estado_pedido, limite):
+    return gh_json(repo_path, "pr", "list", "--state", estado_pedido, "--limit", limite, "--json", CAMPOS)
+
+
+def gh_json(repo_path, *args):
     try:
-        saida = subprocess.run(["gh", "pr", "list", "--state", estado_pedido, "--limit", limite, "--json", CAMPOS], cwd=repo_path,
+        saida = subprocess.run(["gh", *args], cwd=repo_path,
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Fail("gh", str(e)) from e
@@ -175,7 +192,8 @@ def refresh():
         return
     if anterior:
         avisar((repo, pr) for repo, pr in novidades(anterior, prs) if chave(repo, pr) not in automaticas)
-    dados = dict(t=crew.time.time(), at=crew.now(), prs=prs, visto=lembrar(anterior, prs), lidos=lidos, erros=erros)
+    rascunhos = crew.module("crew_rascunhos").avisar(anterior, prs, lidos)
+    dados = dict(t=crew.time.time(), at=crew.now(), prs=prs, visto=lembrar(anterior, prs), lidos=lidos, erros=erros, rascunhos=rascunhos)
     crew.write_text(arquivo(), json.dumps(dados, ensure_ascii=False))
 
 

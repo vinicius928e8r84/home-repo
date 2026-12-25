@@ -22,6 +22,7 @@ ACORDAM = {
     "PR pronta para revisão": {"pr_ready_review"},
     "Revisão automática": {"revisao_auto"},
     "PR pronta para merge": {"pr_ready_merge"},
+    "Rascunho que passou nas conferências": {"rascunhos_prontos"},
     "branch mesclada": {"merged"},
     "Tarefa esperando Folga": {"fila_espera"},
     "Retomada sem sucesso": {"retomada_esgotada"},
@@ -60,6 +61,7 @@ TEXTOS_COM_DADOS = {
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
+    "rascunhos_prontos": lambda e: "%s, %d: %s" % (e["repo"], e["quantos"], e["texto"]),
     "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM ou de decisão: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
     "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (
