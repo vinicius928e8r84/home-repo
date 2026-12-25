@@ -15,7 +15,7 @@ Medido até 24/12/2026: de 94 perguntas para o dono, o chief respondeu 36 sozinh
 
 ## Perguntar
 
-`python scripts/crew.py ask --para dono --slide caminho.json "a pergunta"`
+`python scripts/crew.py ask --para dono --slide caminho.json --recommend "a opção recomendada" "a pergunta"`
 
 | Campo | Regra |
 |---|---|
