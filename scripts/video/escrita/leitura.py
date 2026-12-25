@@ -12,11 +12,12 @@ FIM_DE_FRASE = re.compile(r"[.!?…]+[\"'”’)]*(?=\s+[\"'“‘(¿]?[A-ZÀ-Þ
 SINAL_DE_LISTA = re.compile(r"^\s*(?:>\s*)*(?:[-*+]\s+|\d+[.)]\s+|#{1,6}\s+)?(?:\[[ xX]\]\s+)?")
 CERCA = re.compile(r"^\s*(?:```|~~~)")
 COMECA_BLOCO = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\|)")
-DESCARTAVEL = re.compile(r"^\s*(?:\||!\[[^\]]*\]\([^)]*\)\s*$|-{3,}\s*$)")
+DESCARTAVEL = re.compile(r"^\s*(?:\||\[[^\]]+\]:\s|!\[[^\]]*\]\([^)]*\)\s*$|-{3,}\s*$)")
 IMAGEM = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 ETIQUETA = re.compile(r"</?[a-zA-Z][^>]*>")
 DO_BLOCO = frozenset("p div li ul ol h1 h2 h3 h4 h5 h6 section article header footer main nav br td th tr button blockquote figcaption label summary dt dd a".split())
+CORRIDO = frozenset({"p", "li", "dd", "td", "blockquote"})
 SEM_TEXTO = frozenset({"head", "script", "style", "svg", "code", "pre", "template"})
 
 
@@ -97,21 +98,26 @@ def blocos_do_markdown(texto, junta_linhas):
 class _Pagina(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.blocos, self.atual, self.comeco, self.mudo = [], "", 0, 0
+        self.blocos, self.atual, self.comeco, self.mudo, self.corrido = [], "", 0, 0, 0
 
     def fechar(self):
         if self.atual.strip():
             self.blocos.append((self.comeco, self.atual))
         self.atual = ""
 
+    def separa(self, tag):
+        return tag in DO_BLOCO and not (tag == "a" and self.corrido)
+
     def handle_starttag(self, tag, attrs):
         self.mudo += tag in SEM_TEXTO
-        if tag in DO_BLOCO:
+        self.corrido += tag in CORRIDO
+        if self.separa(tag):
             self.fechar()
 
     def handle_endtag(self, tag):
         self.mudo -= tag in SEM_TEXTO and self.mudo > 0
-        if tag in DO_BLOCO:
+        self.corrido -= tag in CORRIDO and self.corrido > 0
+        if self.separa(tag):
             self.fechar()
 
     def handle_data(self, data):

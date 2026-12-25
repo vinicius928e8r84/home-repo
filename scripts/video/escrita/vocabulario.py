@@ -18,8 +18,8 @@ EXATAS = {
     "en": {
         "utilization": "use", "purchased": "bought", "purchasing": "buying", "an additional": "another", "a sufficient": "enough", "in order to": "to", "prior to": "before", "additional": "more", "additionally": "also", "numerous": "many",
         "subsequently": "later", "subsequent": "later", "sufficient": "enough", "approximately": "about", "regarding": "about",
-        "furthermore": "also", "therefore": "so", "in the event of": "if there is", "due to the fact that": "because",
-        "with the exception of": "except for", "a number of": "some",
+        "furthermore": "also", "in the event of": "if there is", "due to the fact that": "because",
+        "with the exception of": "except for",
         "in addition": "also", "methodology": "method",
     },
     "pt": {

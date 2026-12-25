@@ -42,7 +42,7 @@ class FraseAtiva(unittest.TestCase):
                 self.assertEqual(melhor(frase, idioma, "ativa"), ativa)
 
     def test_passiva_sem_quem_fez_passa(self):
-        for idioma, frase in (("en", "The file was deleted last night."), ("pt", "O arquivo foi apagado ontem à noite."), ("en", "It was done by hand."), ("pt", "O link foi aberto pelo celular.")):
+        for idioma, frase in (("en", "The file was deleted last night."), ("pt", "O arquivo foi apagado ontem à noite."), ("en", "It was done by hand."), ("en", "A photo is accepted by its type."), ("pt", "O link foi aberto pelo celular.")):
             with self.subTest(frase):
                 self.assertNotIn("ativa", regras_de(frase, idioma))
 
@@ -77,6 +77,9 @@ class FraseSimplesECurta(unittest.TestCase):
             nova = melhor(frase, idioma, "curta")
             self.assertEqual(nova.count(". "), 1)
             self.assertLessEqual(set(re.findall(r"\w+", nova.lower())), set(re.findall(r"\w+", frase.lower())))
+
+    def test_o_corte_nao_parte_enumeracao(self):
+        self.assertIsNone(medidas.cortar("The setup needs three things: (1) it installs alone; (2) it mends itself; (3) it says why", "en"))
 
     def test_o_corte_nao_abre_parentese_nem_deixa_frase_telegrafica(self):
         self.assertIsNone(medidas.cortar("The agent reads the file (it is long; you know that already) today", "en"))
@@ -190,6 +193,12 @@ class Leitura(unittest.TestCase):
     def test_html_le_so_o_que_a_pessoa_ve(self):
         texto = "<head><style>p{}</style></head><p>Oi <b>você</b>.</p>\n<script>x()</script><li>Um</li>"
         self.assertEqual([(f.onde, f.texto) for f in leitura.do_texto(texto, "html")], [("linha 1", "Oi você."), ("linha 2", "Um")])
+
+    def test_html_link_no_meio_da_frase_nao_parte_a_frase(self):
+        self.assertEqual([f.texto for f in leitura.do_texto('<p>Leia a <a href="/x">política</a> hoje.</p><nav><a>Um</a><a>Dois</a></nav>', "html")], ["Leia a política hoje.", "Um", "Dois"])
+
+    def test_markdown_pula_endereco_de_rodape(self):
+        self.assertEqual([f.texto for f in leitura.do_texto("Oi.\n[s1]: https://x.y/z\n")], ["Oi."])
 
     def test_idioma(self):
         self.assertEqual(medidas.idioma_do_texto(LONGA_PT), "pt")

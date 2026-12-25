@@ -21,9 +21,9 @@ def _separar(frase, idioma):
     meio = len(frase) / 2
     pontos = [m.start() for m in medidas.SUBORDINA[idioma].finditer(frase) if m.start() > 0]
     if not pontos:
-        return "uma ideia por frase: ponha um ponto depois da primeira"
+        return "uma ideia por frase: feche a primeira com ponto e comece outra"
     onde = min(pontos, key=lambda p: abs(p - meio))
-    return f"uma ideia por frase: ponha um ponto antes de “{' '.join(frase[onde:].split()[:4])}”"
+    return f"uma ideia por frase: leve para outra frase o trecho que começa em “{' '.join(frase[onde:].split()[:4])}”"
 
 
 def frase_ativa(frase, idioma):

@@ -13,11 +13,11 @@ FEITOS = {
 OBJETO = {"i": "me", "he": "him", "she": "her", "we": "us", "they": "them"}
 SUJEITO = {"me": "I", "him": "he", "her": "she", "us": "we", "them": "they"}
 NAO_FEZ = {
-    "en": r"(?:\w+ing|hand|default|design|accident|mistake|now|then|itself|themselves|far|chance|email|mail|name|\d\S*|the (?:time|end|way|hour|day)|monday|friday|tomorrow|tonight)",
+    "en": r"(?:\w+ing|hand|default|design|accident|mistake|now|then|itself|themselves|far|chance|email|mail|name|its|\d\S*|the (?:time|end|way|hour|day)|monday|friday|tomorrow|tonight)",
     "pt": r"(?:menos|mais|preço|valor|internet|celular|navegador|site|link|e-mail|telefone|nome|caminho|botão|teclado|fato|motivo|lado|metade|primeira|última)",
 }
 FIM_DO_AGENTE = {
-    "en": r"(?=\s+(?:and|but|so|because|when|while|that|which|who|in|on|at|for|with|without|to|before|after|as|if|yesterday|today)\b|[,.;:?!…)]|$)",
+    "en": r"(?=\s+(?:just|right|and|but|so|because|when|while|that|which|who|in|on|at|for|with|without|to|before|after|as|if|yesterday|today)\b|[,.;:?!…)]|$)",
     "pt": r"(?=\s+(?:e|mas|porque|quando|que|em|no|na|nos|nas|para|com|sem|antes|depois|se|ontem|hoje)\b|[,.;:?!…)]|$)",
 }
 VOZ = {

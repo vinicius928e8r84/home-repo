@@ -22,6 +22,7 @@ SUBORDINA = {
 }
 NAO_SUBORDINA = re.compile(r"\b(?:mais|menos|maior|menor|melhor|pior|antes|depois) (?:do )?que\b|\bo que\b(?=\?)|\bpor ?que\b|\bsó que\b|\bdo que\b|\bas what\b|\b(?:what|how|where|when|which|whether) to\b", re.IGNORECASE)
 EM_LISTA = re.compile(r"(?:[,;(]|\b(?:and|or|e|ou|nem))\s*(?:[ao]s?\s+)?$", re.IGNORECASE)
+ENUMERA = re.compile(r"(?:^|\s)\(?\d+\)\s")
 JUNCAO = {
     idioma: re.compile(
         rf"(?:;\s+(?:{LIGACAO[idioma]}\s+)?|:\s+(?={SUJEITO[idioma]}\b)|,\s+{LIGACAO[idioma]}\s+(?={SUJEITO[idioma]}\b|{ARTIGO[idioma]}\b)|\s+{LIGACAO[idioma]}\s+(?={SUJEITO[idioma]}\b))",
@@ -113,7 +114,7 @@ def cortar(frase, idioma):
     for juncao in JUNCAO[idioma].finditer(frase):
         inicio = juncao.start()
         esquerda, direita = frase[:inicio], frase[inicio:].lstrip(",;: ")
-        if _abre_e_nao_fecha(esquerda):
+        if _abre_e_nao_fecha(esquerda) or ENUMERA.search(esquerda):
             continue
         lados = len(palavras(esquerda)), len(palavras(direita))
         if min(lados) >= LADO_MINIMO and (melhor is None or abs(lados[0] - meio) < melhor[0]):
