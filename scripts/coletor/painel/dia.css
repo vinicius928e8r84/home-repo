@@ -6,6 +6,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 li { margin: 0 0 8px; padding: 8px 12px; border: 1px solid #c9c1ae; border-radius: 10px; background: #fffdf6; }
 li p { margin: 4px 0; }
 .texto { white-space: pre-line; }
+.texto + .texto { margin-top: 10px; padding-top: 10px; border-top: 1px solid #c9c1ae; color: #5c574c; }
 summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
 a { color: #1a4f8a; }
 .nota { color: #5c574c; font-size: 15px; }
