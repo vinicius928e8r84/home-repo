@@ -306,6 +306,19 @@ class Hostinger(unittest.TestCase):
         self.assertIn(self.trava.parent.stat().st_ino, [ino for pasta, ino, _ in gravados if pasta])
         self.assertEqual(stat.S_IMODE(self.trava.stat().st_mode), 0o600)
 
+    def test_resposta_cortada_ou_que_nao_e_json_trava_sem_traceback(self):
+        inteira = json.dumps({"id": 1, "subscription_id": "sub1", "status": "completed"}).encode()
+        casos = {"cortada": {"compra": (200, inteira[:20]), "falta": 40}, "html": {"compra": (200, b"<html>ok</html>")}, "fora do utf-8": {"compra": (200, b"\xff\xfe\x00")},
+                 "vazia": {"compra": (200, b"")}, "lista": {"compra": (200, [1])}, "texto": {"compra": (200, "ok")}}
+        for nome, opcoes in casos.items():
+            with self.subTest(nome):
+                self.trava.unlink(missing_ok=True)
+                codigo, saida = self.rodar(*COMPRAR, **opcoes)
+                self.assertNotIn("Traceback", self.erros)
+                self.assertEqual(codigo, 7, saida)
+                self.assertIn("NEVER repeat", saida)
+                self.assertEqual((self.executar(*COMPRAR)[0], len(self.compras())), (9, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
