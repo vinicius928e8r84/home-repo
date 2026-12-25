@@ -15,13 +15,13 @@ const { registerHooks } = await import("node:module");
 registerHooks({ resolve: (nome, ctx, segue) => nome === "@earendil-works/pi-coding-agent"
   ? { url: "data:text/javascript,export const convertToLlm = (m) => m; export const serializeConversation = (m) => JSON.stringify(m);", shortCircuit: true }
   : segue(nome, ctx) });
-const { entradas, falha, sessao, tokens, volta, ocupado, meio, ponte } = JSON.parse(fs.readFileSync(cenario, "utf8"));
+const { entradas, falha, sessao, tokens, volta, ocupado, meio, ponte, corrida } = JSON.parse(fs.readFileSync(cenario, "utf8"));
 const handlers = {};
 const { default: extensao } = await import("file://" + raiz + "/.pi/extensions/crew-troca.ts");
 extensao({ on: (nome, fn) => { handlers[nome] = fn; } });
 const pedidos = [];
 const ramo = [...entradas];
-let compactou, fim, recente = false, volta_atual = 0;
+let compactou, fim, soltar, recente = false, volta_atual = 0;
 const ctx = {
   cwd: raiz,
   isIdle: () => !(ocupado && volta_atual === 0),
@@ -30,7 +30,9 @@ const ctx = {
   modelRegistry: { find: (provedor, nome) => ({ provedor, nome }), complete: async (modelo, pedido) => {
     pedidos.push(pedido.messages[0].content[0].text);
     if (falha) throw new Error("caiu");
-    return { stopReason: "stop", content: [{ type: "text", text: "### Frentes\\nnotas novas" }], usage: {} };
+    const vez = corrida ? ` ${pedidos.length}` : "";
+    if (vez === " 1") await new Promise((resolve) => { soltar = resolve; });
+    return { stopReason: "stop", content: [{ type: "text", text: "### Frentes\\nnotas novas" + vez }], usage: {} };
   } },
   compact: () => { compactou = true; fim?.(); },
 };
@@ -38,6 +40,16 @@ await handlers.session_start({}, ctx);
 const saidas = [];
 const avisadas = [];
 if (ponte) globalThis[Symbol.for("claude-bridge:markRebuildHooks")] = new Set([(sessao) => avisadas.push(sessao)]);
+if (corrida) {
+  await handlers.agent_settled({}, ctx);
+  const feito = await handlers.session_before_compact({ branchEntries: ramo, preparation: { tokensBefore: tokens } }, ctx);
+  const entrada = { type: "compaction", id: "corrida", timestamp: new Date().toISOString(), ...feito.compaction };
+  ramo.push(entrada);
+  await handlers.session_compact({ reason: "threshold", compactionEntry: entrada, fromExtension: true }, ctx);
+  soltar();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  recente = true;
+}
 for (let i = 0; i < meio; i++) {
   const feito = await handlers.turn_end({ outcome: "completed", entries: [] }, ctx);
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -186,6 +198,45 @@ class TrocaDeConversa(unittest.TestCase):
         self.assertIn(RESPOSTA, estado)
         self.assertIn("a nota dois está errada", estado)
 
+    def abertas(self, entradas, *estados):
+        self.ligar()
+        Path(self.pagina, "pedidos.jsonl").write_text("".join(json.dumps(dict(id=i, tipo="estado", estado="feito", hora=hora)) + "\n" for i, hora in estados))
+        estado = self.rodar(entradas)["saidas"][0]["summary"]
+        return estado.split("## Falas do dono")[1].split("## Últimas perguntas")[0]
+
+    def test_pedido_novo_com_o_texto_de_um_ja_feito_continua_aberto(self):
+        ditos = {"t-v1": dict(texto="Sim, pode"), "t-v2": dict(texto="Sim, pode")}
+        Path(self.pagina, "terminal.json").write_text(json.dumps(dict(ditos=ditos)))
+        duas = [usuario("v1", "Sim, pode"), chief("p", "Posso apagar a capa?"), usuario("v2", "Sim, pode")]
+        for feita, aberta in (("v1", "v2"), ("v2", "v1")):
+            abertas = self.abertas(duas, ("t-" + feita, "2100-01-01T00:00:00-03:00"))
+            self.assertIn("[%s:d0]" % aberta, abertas)
+            self.assertNotIn("[%s:d0]" % feita, abertas)
+
+    def test_citar_o_codigo_de_um_pedido_feito_nao_fecha_a_fala(self):
+        feito = ("m-01", "2100-01-01T00:00:00-03:00")
+        self.assertIn("refaça a capa", self.abertas([usuario("u1", "Sobre (m-01): agora refaça a capa em azul")], feito))
+        self.assertIn("refaça a capa", self.abertas([aviso("m1", "[mesa] o dono escreveu na página dele (m-02): sobre (m-01), refaça a capa")], feito))
+        self.assertIn("refaça a capa", self.abertas([aviso("m1", "[mesa] o dono encerrou a revisão: sobre (m-01), refaça a capa")], feito))
+
+    def test_segunda_resposta_ao_mesmo_codigo_so_fecha_com_feito_depois_dela(self):
+        sim, nao = (aviso(i, "[mesa] (r-02) o dono respondeu «Troco a capa?»: " + t) for i, t in (("m1", "Sim"), ("m2", "Não, mudei de ideia")))
+        abertas = self.abertas([sim, dict(sim, id="m3"), nao], ("r-02", "2099-12-24T21:01:30-03:00"))
+        self.assertIn("mudei de ideia", abertas)
+        self.assertNotIn(": Sim", abertas)
+        self.assertIn("nenhuma", self.abertas([sim, nao], ("r-02", "2099-12-24T21:05:00-03:00")))
+
+    def test_primeira_troca_guarda_o_pedido_velho_de_antes_do_ultimo_resumo(self):
+        velho = dict(usuario("v1", "Compre o domínio novo"), timestamp="2020-01-01T00:00:00.000Z")
+        resumo = dict(type="compaction", id="c", summary="resumo que esqueceu", firstKeptEntryId="a1", timestamp="2020-01-02T00:00:00.000Z")
+        self.assertIn("Compre o domínio novo", self.abertas([velho, resumo, *self.conversa()]))
+
+    def test_notas_pedidas_antes_de_uma_troca_nao_valem_depois_dela(self):
+        self.ligar()
+        dados = self.rodar(self.conversa(), corrida=True, ocupado=True, ponte=True, meio=1, volta=0)
+        self.assertEqual(dados["saidas"], [None])
+        self.assertIn("notas novas 2", (self.pasta / "chief.notas.md").read_text())
+
     def test_resumo_antigo_entra_nas_notas_e_fica_guardado(self):
         self.ligar()
         antiga = dict(type="compaction", id="c", summary="RESUMO ANTIGO: limite de R$ 77", firstKeptEntryId="a1")
@@ -231,11 +282,12 @@ class TrocaDeConversa(unittest.TestCase):
     def test_limite_baixo_demais_e_recusado(self):
         self.assertIn("trocaria a cada resposta", self.crew("ligar", "20000"))
 
-    def test_fala_que_chega_no_meio_da_troca_espera_e_entra_uma_vez(self):
-        for fim in ("session_compact", "session_compact_failed"):
+    def test_fala_no_meio_da_troca_so_espera_se_a_troca_esta_ligada(self):
+        for fim, ligada in (("session_compact", False), ("session_compact", True), ("session_compact_failed", True)):
+            self.ligar() if ligada else self.crew("desligar")
             feito = subprocess.run(["node", "--input-type=module", "-e", CAIXA, str(ROOT), str(self.pasta / "chief.inbox"), fim], capture_output=True, text=True,
                                    env=dict(self.env, CREW_AVISO_MS="20"), timeout=60)
             self.assertEqual(feito.returncode, 0, feito.stderr)
             dados = json.loads(feito.stdout)
-            self.assertEqual(dados["durante"], 0)
+            self.assertEqual(dados["durante"], 0 if ligada else 1)
             self.assertEqual(dados["enviadas"], ["[mesa] o dono escreveu na página dele (m-1): no meio da troca"])

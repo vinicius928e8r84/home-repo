@@ -49,7 +49,7 @@ export function montarEstado(pedaco: Pedaco): string {
   const perguntas = pedaco.falas.filter((fala) => fala.tipo === "pergunta" && !fala.fechada).map((fala) => `- [${fala.chave}] ${hora(fala.at)}: ${corta(linha(fala.texto), 500, fala.chave)}`);
   return `# Estado do chief
 
-A conversa anterior foi trocada por este estado. Nada se perdeu: as falas do dono estão inteiras em ${pedaco.pasta}/chief.falas.jsonl.
+A conversa anterior foi trocada por este estado. Nada se perdeu: as falas do dono estão inteiras em ${pedaco.pasta}/chief.falas.jsonl (imagem aparece só como "(imagem)").
 Se faltar algo, procure ali antes de perguntar ao dono. Terminou um pedido dele? Feche: \`python3 scripts/crew.py troca fechar CHAVE "onde ficou"\`.
 
 ## Falas do dono ainda abertas (palavras dele, da mais antiga à mais nova)

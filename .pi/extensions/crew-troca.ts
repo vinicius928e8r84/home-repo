@@ -3,13 +3,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-agent";
 import { corteDe, montarEstado, pedidoDeNotas } from "./lib/chief-estado.ts";
-import { chiefDisse, estadosDaPagina, falasDe, guardarFalas } from "./lib/chief-falas.ts";
+import { chiefDisse, estadosDaPagina, falasDe, guardarFalas, lerFalas } from "./lib/chief-falas.ts";
 import { CHIEF_SESSION, chiefDir, chiefFolder } from "./lib/crew-chief.ts";
 
 const CRESCE = 15000;
 const PRAZO_DAS_NOTAS = 180000;
 const DEPOIS_DA_VOLTA = 300;
-const UM_DIA = 24 * 60 * 60 * 1000;
 const REFAZER_NA_PONTE = Symbol.for("claude-bridge:markRebuildHooks");
 
 type Ligada = { tokens: number; modelo: string; pagina?: string };
@@ -30,10 +29,9 @@ function desdeATroca(entries: any[]): { novas: any[]; resumo: string } {
   return { novas, resumo: entries[n].summary };
 }
 
-function inicioDasFalas(entries: any[], novas: any[]): number {
-  const ontem = new Date(Date.now() - UM_DIA).toISOString();
-  const desde = novas[0]?.timestamp < ontem ? novas[0].timestamp : ontem;
-  return Math.max(0, entries.findIndex((entry) => entry.timestamp >= desde));
+function aindaNaoGuardadas(entries: any[], arquivo: string): any[] {
+  const ultima = lerFalas(arquivo).at(-1)?.at;
+  return ultima ? entries.filter((entry) => entry.timestamp >= ultima) : entries;
 }
 
 export default function (pi: any) {
@@ -42,6 +40,7 @@ export default function (pi: any) {
   let piso: number | undefined = 0;
   let prontas: Prontas | undefined;
   let escrevendo = false;
+  let trocas = 0;
 
   const ligada = (): Ligada | undefined => {
     try { return pasta ? JSON.parse(fs.readFileSync(path.join(pasta, "chief.troca.json"), "utf8")) : undefined; }
@@ -53,7 +52,9 @@ export default function (pi: any) {
   const notasAtuais = (resumo: string) => (fs.existsSync(arquivoDeNotas()) ? fs.readFileSync(arquivoDeNotas(), "utf8") : resumo);
 
   const retrato = () => new Promise<string>((resolve) => {
-    execFile("python3", [path.join(raiz, "scripts", "crew.py"), "troca", "retrato"], { cwd: raiz, timeout: 10000 }, (erro, saida) => resolve(erro ? "" : JSON.parse(saida).texto));
+    execFile("python3", [path.join(raiz, "scripts", "crew.py"), "troca", "retrato"], { cwd: raiz, timeout: 10000 }, (erro, saida) => {
+      try { resolve(erro ? "" : JSON.parse(saida).texto); } catch { resolve(""); }
+    });
   });
 
   const escreverNotas = async (ctx: any, entries: any[], config: Ligada, sinal?: AbortSignal): Promise<Prontas> => {
@@ -89,12 +90,15 @@ export default function (pi: any) {
   const preparar = async (ctx: any, config: Ligada) => {
     if (escrevendo || !passouDoLimite(ctx.getContextUsage()?.tokens, config.tokens)) return;
     const entries = ctx.sessionManager.getBranch();
+    const antes = trocas;
     escrevendo = true;
     try {
-      prontas = await escreverNotas(ctx, entries, config).catch((erro) => {
+      const feitas = await escreverNotas(ctx, entries, config).catch((erro) => {
         registrar({ tipo: "falha", erro: String(erro) });
         return semNotas(entries);
       });
+      if (antes !== trocas) return;
+      prontas = feitas;
     } finally { escrevendo = false; }
     if (ctx.isIdle()) ctx.compact();
   };
@@ -102,10 +106,11 @@ export default function (pi: any) {
 
   const montar = async (entries: any[], usar: Prontas, config: Ligada) => {
     const { novas, resumo } = desdeATroca(entries);
-    const falas = guardarFalas(path.join(pasta!, "chief.falas.jsonl"), falasDe(entries.slice(inicioDasFalas(entries, novas))));
+    const arquivo = path.join(pasta!, "chief.falas.jsonl");
+    const falas = guardarFalas(arquivo, falasDe(aindaNaoGuardadas(entries, arquivo)));
     const lidas = novas.findIndex((entry) => entry.id === usar.ate) + 1;
     const mantidas = corteDe(novas.slice(0, lidas));
-    const summary = montarEstado({ falas, estadoDe: estadosDaPagina(config.pagina), respostas: novas.map(chiefDisse).filter(Boolean), notas: usar.notas, retrato: await retrato(), pasta: pasta! });
+    const summary = montarEstado({ falas, estadoDe: estadosDaPagina(config.pagina, falas), respostas: novas.map(chiefDisse).filter(Boolean), notas: usar.notas, retrato: await retrato(), pasta: pasta! });
     if (resumo && !fs.existsSync(arquivoDeNotas())) gravar(path.join(pasta!, "chief.resumo-antigo.md"), resumo);
     gravar(arquivoDeNotas(), usar.notas);
     gravar(path.join(pasta!, "chief.estado.md"), summary);
@@ -113,6 +118,7 @@ export default function (pi: any) {
   };
 
   const trocou = (motivo: string, antes: number, letras: number, daExtensao: boolean) => {
+    trocas += 1;
     prontas = undefined;
     piso = undefined;
     if (ligada()) registrar({ tipo: "troca", motivo, antes, letras, daExtensao });

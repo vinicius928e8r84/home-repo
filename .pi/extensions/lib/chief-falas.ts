@@ -1,4 +1,3 @@
-import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { classifyFirstmateCurrentOperationalText } from "./fm-operational-input.ts";
@@ -8,6 +7,7 @@ export type Fala = { chave: string; tipo: "dono" | "pergunta"; at: string; texto
 const AVISO = /^\[(?:mesa|time|resumo|rotina)\]/;
 const DA_PAGINA = /^\[mesa\] (?:novo na página do dono|na lista do dono sem jeito)/;
 const INSTRUCAO = / \|\| (?:Para ele ler a resposta|Ao repassar)[^\n]*/g;
+const CODIGO = /^(?:o dono escreveu na página dele )?\(([mr]-\w+)\)/;
 const RESPOSTA_CURTA = 200;
 
 export function textoDe(content: any): string {
@@ -44,16 +44,16 @@ export function falasDe(entries: any[]): Fala[] {
   const falas: Fala[] = [];
   let antes = "";
   for (const entry of entries) {
-    const guarda = (tipo: Fala["tipo"], textos: string[]) => textos.forEach((texto, n) => {
+    const guarda = (tipo: Fala["tipo"], textos: string[], idDe?: (texto: string) => string | undefined) => textos.forEach((texto, n) => {
       const contexto = tipo === "dono" && texto.length < RESPOSTA_CURTA && antes ? { antes } : {};
-      const id = tipo === "dono" ? /\(([mr]-\w+)\)/.exec(texto)?.[1] : undefined;
+      const id = idDe?.(texto);
       falas.push({ chave: `${entry.id}:${tipo[0]}${n}`, tipo, at: entry.timestamp, texto, ...(id ? { id } : {}), ...contexto });
     });
     if (entry.type === "message" && entry.message.role === "user") {
       const texto = textoDe(entry.message.content).trim();
-      if (texto && !classifyFirstmateCurrentOperationalText(texto)) guarda("dono", [texto]);
+      if (texto && !classifyFirstmateCurrentOperationalText(texto)) guarda("dono", [texto], () => `t-${entry.id}`);
     }
-    if (entry.type === "custom_message") guarda("dono", doAviso(textoDe(entry.content)));
+    if (entry.type === "custom_message") guarda("dono", doAviso(textoDe(entry.content)), (texto) => CODIGO.exec(texto)?.[1]);
     guarda("pergunta", perguntasDoChief(entry));
     antes = chiefDisse(entry).slice(-300) || antes;
   }
@@ -86,17 +86,15 @@ export function guardarFalas(arquivo: string, novas: Fala[]): Fala[] {
   return lerFalas(arquivo);
 }
 
-const junto = (texto: string) => texto.replace(/\s+/g, " ").trim();
-const resumoDe = (texto: string) => crypto.createHash("sha1").update(junto(texto)).digest("hex");
-
-export function estadosDaPagina(pasta: string | undefined): (fala: Fala) => { estado?: string; nota?: string } {
+export function estadosDaPagina(pasta: string | undefined, falas: Fala[]): (fala: Fala) => { estado?: string; nota?: string } {
   if (!pasta) return () => ({});
   const estados = new Map<string, any>();
   for (const linha of linhas(path.join(pasta, "pedidos.jsonl"))) if (linha.tipo === "estado") estados.set(linha.id, linha);
-  const doTerminal = new Map<string, string>();
-  try {
-    const ditos = JSON.parse(fs.readFileSync(path.join(pasta, "terminal.json"), "utf8")).ditos ?? {};
-    for (const [id, dito] of Object.entries<any>(ditos)) doTerminal.set(resumoDe(dito.texto), id);
-  } catch { doTerminal.clear(); }
-  return (fala) => estados.get(fala.id ?? doTerminal.get(resumoDe(fala.texto)) ?? "") ?? {};
+  const primeiras = new Map<string, string>();
+  for (const { id, texto } of falas) if (id && !primeiras.has(id)) primeiras.set(id, texto);
+  return (fala) => {
+    const estado = fala.id && estados.get(fala.id);
+    const vale = estado && (primeiras.get(fala.id!) === fala.texto || Date.parse(estado.hora) > Date.parse(fala.at));
+    return vale ? estado : {};
+  };
 }
