@@ -12,6 +12,7 @@ ESPACO = timedelta(minutes=30)
 ATRASO_MAXIMO_DO_MARCADO = timedelta(hours=2)
 POSTS_POR_DIA = 7
 ESPERA_PARA_CONFIAR_NA_AUSENCIA = timedelta(minutes=10)
+ESPERA_DO_PC = timedelta(minutes=30)
 FOLGA_DO_RELOGIO = timedelta(minutes=5)
 PAGINAS_DA_CONTA = 32
 NA_MAO_ABERTO = "você abriu o X para postar este à mão"
@@ -295,8 +296,9 @@ class Rodada:
         numero = ja_saiu
         if not numero:
             tentado = datetime.fromisoformat(anotacao["quando"])
-            if self.agora - tentado < ESPERA_PARA_CONFIAR_NA_AUSENCIA:
-                return "espere 10 minutos da tentativa antes de confiar que não saiu"
+            espera = ESPERA_DO_PC if anotacao.get("caminho") == "pc" else ESPERA_PARA_CONFIAR_NA_AUSENCIA
+            if self.agora - tentado < espera:
+                return f"espere {espera.seconds // 60} minutos da tentativa antes de confiar que não saiu"
             try:
                 if self.sobra() < gasto.USD_DA_LEITURA:
                     return "sem teto para ler a conta: continua em dúvida"
@@ -347,7 +349,7 @@ def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
     with guarda.tranca(pasta / "rodada"):
         with _com_a_fila(pasta, relogio, caminhos) as rodada:
             rodada.avisos += rodada.quedas() + rodada.vencer()
-            if not fila.com(rodada.estado, "duvida"):
+            if not fila.com(rodada.estado, "duvida", "enviando"):
                 rodada.avisos.append(rodada.enviar_o_proximo())
         avisos = rodada.avisos
         if rodada.a_subir:

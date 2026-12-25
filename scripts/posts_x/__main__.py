@@ -110,13 +110,15 @@ def _sininho(_):
 
 
 def _agente(args):
-    passos = {"pegar": lambda: agente.pegar(fila.PASTA), "clicar": lambda: agente.clicar(fila.PASTA, args.ficha)}
-    passos["saiu"] = lambda: agente.saiu(fila.PASTA, args.ficha, args.dado or "")
-    passos["desisti"] = lambda: agente.desisti(fila.PASTA, args.ficha, args.dado or "")
+    ficha, dados = args.ficha, args.dados
+    passos = {"pegar": lambda: agente.pegar(fila.PASTA), "clicar": lambda: agente.clicar(fila.PASTA, ficha, int(dados[0]))}
+    passos["saiu"] = lambda: agente.saiu(fila.PASTA, ficha, (int(dados[0]), dados[1]))
+    passos["desisti"] = lambda: agente.desisti(fila.PASTA, ficha, " ".join(dados))
     resposta = passos[args.passo]()
-    for aviso in resposta.pop("avisos"):
+    avisos = resposta.pop("avisos")
+    print(json.dumps(resposta, ensure_ascii=False), flush=True)
+    for aviso in avisos:
         mao.avisar(aviso)
-    print(json.dumps(resposta, ensure_ascii=False))
 
 
 def _entrar(args):
@@ -150,7 +152,7 @@ def _argumentos():
     minutos = ("--minutos", {"type": int, "default": 60})
     comando("entrar-site", _entrar_no_site)
     passo = ("passo", {"choices": ("pegar", "clicar", "saiu", "desisti")})
-    comando("agente", _agente, passo, ("ficha", {"nargs": "?"}), ("dado", {"nargs": "?"}))
+    comando("agente", _agente, passo, ("ficha", {"nargs": "?"}), ("dados", {"nargs": "*"}))
     comando("entrar", _entrar, ("--volta", {"required": True, "help": "endereço https cadastrado no X"}), porta, minutos)
     return parser
 

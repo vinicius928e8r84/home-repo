@@ -11,6 +11,7 @@ from scripts.posts_x import api, fila, marcar, publicar, revisar
 VISTO = "pc-visto.json"
 LIGADO_HA = timedelta(minutes=3)
 PRAZO = timedelta(minutes=10)
+VALIDADE_DO_CLIQUE_S = 30
 SEM_INSTALAR = "o agente do PC ainda não existe"
 
 
@@ -27,9 +28,8 @@ def desligado(pasta):
 
 
 def _na_fila(pasta, caminhos, passo):
-    agora = marcar.agora_no_fuso(pasta)
     caminhos = (caminhos or {"api": api.Api()}) | {"pc": None}
-    with guarda.tranca(pasta / "rodada"), publicar._com_a_fila(pasta, lambda: agora, caminhos) as rodada:
+    with guarda.tranca(pasta / "rodada"), publicar._com_a_fila(pasta, lambda: marcar.agora_no_fuso(pasta), caminhos) as rodada:
         rodada.avisos += rodada.quedas() + rodada.vencer()
         resposta = passo(rodada)
     return resposta | {"avisos": [a for a in rodada.avisos if a]}
@@ -96,23 +96,34 @@ def _cedo(rodada, post):
     return "outro post saiu há menos de 30 minutos"
 
 
-def _clicar(rodada, ficha):
+def _por_que_nao(rodada, post):
+    if post.get("sim_retirado"):
+        return "você mudou o post depois do seu sim"
+    return rodada.interrompido(post) or _cedo(rodada, post) or rodada.barrado(post)
+
+
+def _clicar(rodada, ficha, parte):
     post = _da_ficha(rodada.estado, ficha)
     if not post:
         return {"pode": False, "motivo": "essa ficha não vale mais"}
+    if parte != len(post["enviados"]):
+        return {"pode": False, "motivo": f"a vez é da parte {len(post['enviados'])}, não da {parte}"}
     if _abertas(rodada.estado, ficha):
         return {"pode": False, "motivo": "já respondi sim para esta parte: não clique de novo"}
-    motivo = rodada.interrompido(post) or _cedo(rodada, post)
-    if motivo:
-        rodada.avisos.append(publicar._parou(post, "parado", motivo))
-        return {"pode": False, "motivo": motivo}
+    motivo = _por_que_nao(rodada, post)
+    aviso = publicar._parou(post, "parado", motivo) if motivo else rodada.ja_na_conta(post)
+    if aviso:
+        rodada.avisos.append(aviso)
+        post.pop("pc", None)
+        return {"pode": False, "motivo": motivo or aviso}
     post["pc"]["ate"] = (rodada.agora + PRAZO).isoformat()
     rodada.anotar(post, "tentando", caminho="pc", ficha=ficha)
-    return {"pode": True, "responder_a": post["enviados"][-1] if post["enviados"] else ""}
+    responder_a = post["enviados"][-1] if post["enviados"] else ""
+    return {"pode": True, "responder_a": responder_a, "validade_s": VALIDADE_DO_CLIQUE_S}
 
 
-def clicar(pasta, ficha, caminhos=None):
-    return _na_fila(pasta, caminhos, lambda rodada: _clicar(rodada, ficha))
+def clicar(pasta, ficha, parte, caminhos=None):
+    return _na_fila(pasta, caminhos, lambda rodada: _clicar(rodada, ficha, parte))
 
 
 def _fechar(rodada, post):
@@ -124,21 +135,32 @@ def _fechar(rodada, post):
         rodada.avisos.append(publicar._parou(post, "parado", "o PC confirmou tarde: falta o resto"))
 
 
-def _saiu(rodada, ficha, numero):
-    abertas = _abertas(rodada.estado, ficha)
-    post = fila.achar(rodada.estado, abertas[-1]["post"]) if abertas else {}
-    if post.get("estado") not in ("enviando", "duvida"):
-        return {"anotado": False, "motivo": "não há clique em aberto para essa ficha"}
-    abertas[-1].update(situacao="saiu", id=numero)
-    publicar._no_ar(post, numero)
-    _fechar(rodada, post)
-    return {"anotado": True, "falta": len(post["partes"]) - len(post["enviados"]), "links": post["links"]}
+def _do_clique(estado, ficha, parte):
+    return next((r for r in reversed(estado["registro"]) if r.get("ficha") == ficha and r["parte"] == parte), None)
 
 
-def saiu(pasta, ficha, numero, caminhos=None):
+def _saiu(rodada, ficha, parte, numero):
+    anotacao = _do_clique(rodada.estado, ficha, parte)
+    if not anotacao:
+        return {"anotado": False, "motivo": "não há clique pedido para essa ficha e essa parte"}
+    if anotacao["situacao"] == "saiu":
+        return {"anotado": anotacao["id"] == numero, "motivo": "essa parte já estava anotada"}
+    tarde = anotacao["situacao"] == "nao_saiu"
+    anotacao.update(situacao="saiu", id=numero)
+    post = next((p for p in rodada.estado["posts"] if p["id"] == anotacao["post"]), None)
+    if tarde:
+        rodada.avisos.append(f"o PC confirmou um post que eu tinha dado como não saído: {numero}. Confira no X")
+    if post and len(post["enviados"]) == parte:
+        publicar._no_ar(post, numero)
+        _fechar(rodada, post)
+    return {"anotado": True}
+
+
+def saiu(pasta, ficha, feito, caminhos=None):
+    parte, numero = feito
     if not re.fullmatch(r"\d{1,25}", numero):
         raise revisar.Recusa("o id do post no X é só número")
-    return _na_fila(pasta, caminhos, lambda rodada: _saiu(rodada, ficha, numero))
+    return _na_fila(pasta, caminhos, lambda rodada: _saiu(rodada, ficha, parte, numero))
 
 
 def _desisti(rodada, ficha, porque):
@@ -149,10 +171,10 @@ def _desisti(rodada, ficha, porque):
     if abertas:
         abertas[-1]["situacao"] = "duvida"
     situacao = "duvida" if abertas else "parado"
-    guarda.trocar(rodada.pasta / "PARADO-pc", porque[:200])
     rodada.avisos.append(publicar._parou(post, situacao, f"o PC desistiu: {porque[:200]}"))
     return {"estado": situacao}
 
 
 def desisti(pasta, ficha, porque, caminhos=None):
+    guarda.trocar(pasta / "PARADO-pc", porque[:200] or "o PC desistiu")
     return _na_fila(pasta, caminhos, lambda rodada: _desisti(rodada, ficha, porque))

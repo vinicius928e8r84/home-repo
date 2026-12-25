@@ -1,9 +1,10 @@
 import base64
 import hashlib
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest import mock
 
+from scripts.coletor import guarda
 from scripts.posts_x import agente, app, conferir, escolha, fila, marcar, publicar, revisar, saiu
 from scripts.posts_x.test_caminhos_e_checks import DoApp
 
@@ -15,8 +16,8 @@ class PcDeMentira:
     def pegar(self):
         return agente.pegar(self.caso.pasta, self.caso.caminhos())
 
-    def clicar(self, ficha):
-        return agente.clicar(self.caso.pasta, ficha, self.caso.caminhos())
+    def clicar(self, ficha, parte=0):
+        return agente.clicar(self.caso.pasta, ficha, parte, self.caso.caminhos())
 
     def postar_no_x(self, parte, responder_a):
         self.cliques += 1
@@ -24,16 +25,16 @@ class PcDeMentira:
         imagem = base64.b64decode(parte.get("imagem", "")) or None
         return x.publicar(parte["texto"], x.subir(imagem) if imagem else None, responder_a or None)
 
-    def confirmar(self, ficha, numero):
-        return agente.saiu(self.caso.pasta, ficha, numero, self.caso.caminhos())
+    def confirmar(self, ficha, numero, parte=0):
+        return agente.saiu(self.caso.pasta, ficha, (parte, numero), self.caso.caminhos())
 
     def tudo(self):
         pego = self.pegar()
-        for parte in pego.get("partes", []):
-            ordem = self.clicar(pego["ficha"])
+        for indice, parte in enumerate(pego.get("partes", [])):
+            ordem = self.clicar(pego["ficha"], indice)
             if not ordem["pode"]:
                 break
-            self.confirmar(pego["ficha"], self.postar_no_x(parte, ordem["responder_a"]))
+            self.confirmar(pego["ficha"], self.postar_no_x(parte, ordem["responder_a"]), indice)
         return pego
 
 
@@ -125,8 +126,8 @@ class Agente(DoApp):
         pego = self.pc.pegar()
         self.pc.clicar(pego["ficha"])
         self.pc.confirmar(pego["ficha"], self.pc.postar_no_x(pego["partes"][0], ""))
-        self.assertEqual(self.pc.clicar(pego["ficha"])["responder_a"], "1")
-        self.assertFalse(self.pc.clicar(pego["ficha"])["pode"])
+        self.assertEqual(self.pc.clicar(pego["ficha"], 1)["responder_a"], "1")
+        self.assertFalse(self.pc.clicar(pego["ficha"], 1)["pode"])
         self.assertEqual(self.post()["estado"], "enviando")
 
     def test_outro_caminho_nao_passa_enquanto_o_pc_esta_com_o_post(self):
@@ -156,7 +157,7 @@ class Agente(DoApp):
         pego = self.pc.pegar()
         self.pc.clicar(pego["ficha"])
         self.pc.postar_no_x(pego["partes"][0], "")
-        publicar.rodar(self.pasta, self.depois(minutes=11), self.caminhos())
+        publicar.rodar(self.pasta, self.depois(minutes=31), self.caminhos())
         self.assertEqual(self.post()["estado"], "duvida")
         self.assertEqual(self.pc.pegar()["ficha"], "")
         conferir.conferir(self.pasta, "a", self.caminhos())
@@ -171,7 +172,7 @@ class Agente(DoApp):
         numero = self.pc.postar_no_x(pego["partes"][0], "")
         publicar.rodar(self.pasta, self.depois(minutes=11), self.caminhos())
         self.assertTrue(self.pc.confirmar(pego["ficha"], numero)["anotado"])
-        self.assertFalse(self.pc.confirmar(pego["ficha"], numero)["anotado"])
+        self.assertTrue(self.pc.confirmar(pego["ficha"], numero)["anotado"])
         self.assertEqual((self.post()["estado"], len(self.x.no_ar), len(saiu.ler(self.pasta))), ("parado", 1, 1))
 
     def test_parar_tudo_depois_de_pegar_nega_o_clique(self):
@@ -211,6 +212,86 @@ class Agente(DoApp):
         self.mandar()
         self.assertTrue(marcar.tirar(self.pasta, "a"))
         self.assertEqual((self.pc.pegar()["ficha"], self.x.no_ar), ("", []))
+
+    def pego(self):
+        self.pc.pegar()
+        self.mandar()
+        return self.pc.pegar()
+
+    def test_o_clique_vale_30_s_e_a_ausencia_so_conta_depois_de_30_min(self):
+        pego = self.pego()
+        self.assertEqual(self.pc.clicar(pego["ficha"])["validade_s"], 30)
+        publicar.rodar(self.pasta, self.depois(minutes=11), self.caminhos())
+        conferir.conferir(self.pasta, "a", self.caminhos())
+        self.assertEqual(self.post()["estado"], "duvida")
+
+    def test_sim_retirado_entre_pegar_e_clicar_nega_o_clique(self):
+        pego = self.pego()
+        estado = fila.ler(self.pasta)
+        estado["posts"][-1]["sim_retirado"] = "Não"
+        fila.gravar(estado, self.pasta)
+        self.assertFalse(self.pc.clicar(pego["ficha"])["pode"])
+        self.assertEqual((self.post()["estado"], self.cliques_pedidos()), ("parado", []))
+
+    def test_postado_direto_no_x_entre_pegar_e_clicar_nega_o_clique(self):
+        pego = self.pego()
+        self.pc.postar_no_x(pego["partes"][0], "")
+        self.assertFalse(self.pc.clicar(pego["ficha"])["pode"])
+        self.assertEqual(len(self.x.no_ar), 1)
+
+    def test_parte_errada_nao_ganha_clique(self):
+        pego = self.pego()
+        self.pc.clicar(pego["ficha"])
+        self.pc.confirmar(pego["ficha"], self.pc.postar_no_x(pego["partes"][0], ""))
+        self.assertFalse(self.pc.clicar(pego["ficha"], 0)["pode"])
+        self.assertEqual(self.post()["estado"], "enviando")
+
+    def test_confirmacao_repetida_nao_marca_a_parte_seguinte(self):
+        pego = self.pego()
+        self.pc.clicar(pego["ficha"])
+        numero = self.pc.postar_no_x(pego["partes"][0], "")
+        self.pc.confirmar(pego["ficha"], numero)
+        self.pc.clicar(pego["ficha"], 1)
+        self.assertTrue(self.pc.confirmar(pego["ficha"], numero)["anotado"])
+        self.assertEqual((self.post()["estado"], self.post()["enviados"]), ("enviando", [numero]))
+
+    def test_confirmacao_depois_de_dado_como_nao_saido_vale_e_avisa(self):
+        pego = self.pego()
+        self.pc.clicar(pego["ficha"])
+        publicar.rodar(self.pasta, self.depois(minutes=31), self.caminhos())
+        conferir.conferir(self.pasta, "a", self.caminhos())
+        resposta = self.pc.confirmar(pego["ficha"], "99")
+        self.assertIn("Confira no X", " ".join(resposta["avisos"]))
+        self.assertEqual((self.post()["enviados"], len(saiu.ler(self.pasta))), (["99"], 1))
+
+    def test_hora_e_lida_depois_da_tranca(self):
+        pego = self.pego()
+        real, ordem = guarda.tranca, []
+
+        def tranca(caminho):
+            ordem.append(caminho.name)
+            return real(caminho)
+
+        def relogio(pasta):
+            ordem.append("relogio")
+            return datetime.now().astimezone()
+
+        with mock.patch.object(guarda, "tranca", tranca), mock.patch.object(marcar, "agora_no_fuso", relogio):
+            self.pc.clicar(pego["ficha"])
+        self.assertEqual(ordem[:3], ["rodada", "posts", "relogio"])
+
+    def test_parar_e_religar_solta_o_post_que_o_pc_tinha(self):
+        pego = self.pego()
+        marcar.parar(self.pasta)
+        marcar.soltar(self.pasta)
+        self.assertFalse(self.pc.clicar(pego["ficha"])["pode"])
+        self.assertEqual(self.post()["estado"], "parado")
+
+    def test_desistir_depois_do_prazo_ainda_desliga_o_caminho(self):
+        pego = self.pego()
+        self.depois(minutes=11)
+        agente.desisti(self.pasta, pego["ficha"], "o X pediu verificação", self.caminhos())
+        self.assertTrue((self.pasta / "PARADO-pc").exists())
 
     def test_tela_diz_se_o_pc_esta_ligado(self):
         self.pc.pegar()

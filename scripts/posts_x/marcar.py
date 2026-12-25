@@ -227,6 +227,13 @@ def parar(pasta, _=None):
     return {}, "x-posts: o dono tocou em PARAR TUDO"
 
 
+def _tirar_do_pc(estado):
+    clicados = {r.get("ficha") for r in estado["registro"] if r["situacao"] == "tentando"}
+    for post in fila.com(estado, "enviando"):
+        if "pc" in post and post["pc"]["ficha"] not in clicados:
+            publicar._parou(post, "parado", "você parou tudo enquanto o PC estava com ele")
+
+
 def soltar(pasta, _=None):
     with guarda.tranca(pasta):
         estado = fila.ler(pasta)
@@ -235,6 +242,7 @@ def soltar(pasta, _=None):
             if post.get("revisao") and fila.momento(post["quando"]) < limite:
                 fila.desfazer(estado, post["id"])
                 post["aviso"] = "o horário passou enquanto estava tudo parado"
+        _tirar_do_pc(estado)
         fila.gravar(estado, pasta)
         (pasta / "PARAR").unlink(missing_ok=True)
     return {}, "x-posts: o dono voltou a LIGAR a fila depois do Parar tudo"

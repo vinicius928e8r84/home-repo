@@ -116,8 +116,10 @@ def _da_mao(rodada, numero):
 
 
 def _resolver_duvida(rodada, item):
-    if "pc" in item:
+    if "pc" in item and not rodada.passou_o_prazo(item):
         return "o seu PC está com este post agora"
+    if "pc" in item:
+        rodada.avisos.append(rodada.pc_calado(item))
     if item["estado"] == "enviando":
         rodada.avisos.append(publicar._parou(item, "duvida", "o processo caiu no meio do envio"))
     if item["estado"] != "duvida":
