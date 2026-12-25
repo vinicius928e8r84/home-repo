@@ -74,6 +74,12 @@ def unidade_de_pe():
     return estado.stdout.strip() in ("active", "activating", "deactivating")
 
 
+def dar_sessao(perfil):
+    cookie = {"name": "auth_token", "value": "de-mentira", "domain": ".x.com", "path": "/", "expires": time.time() + 3600}
+    with site.janela(perfil) as pagina:
+        pagina.context.add_cookies([cookie])
+
+
 def atende(porta):
     with socket.socket() as tentativa:
         return not tentativa.connect_ex(("127.0.0.1", porta))
@@ -121,6 +127,11 @@ class Portoes(Pasta):
             self.setUp()
             self.ligar(nome)
             self.assertIn(nome, self.recusa(entrada_site.conferir))
+
+    def test_conferir_sem_sessao_nao_abre_o_x(self):
+        self.ligar()
+        self.assertIn("sem sessão", self.recusa(entrada_site.conferir))
+        self.assertFalse((self.pasta / site.PARADO).exists())
 
     def test_com_um_envio_em_andamento_nada_abre(self):
         self.ligar()
@@ -249,6 +260,7 @@ class ConferirNoSite(Pasta):
         self.falso = SiteFalso(mock.Mock(publicar=lambda _: "1"))
         self.addCleanup(self.falso.fechar)
         self.ligar()
+        dar_sessao(self.perfil)
 
     def conferir(self):
         return entrada_site.conferir(self.pasta, self.falso.base, self.perfil, 8000)
@@ -345,6 +357,12 @@ class MorreComATelaAberta(ComTailscaleFalso):
 
     def sinal_na_tela(self, sinal):
         subprocess.run(["systemctl", "--user", "kill", f"--signal={sinal}", "--kill-whom=main", UNIDADE_DE_TESTE], check=True)
+
+    def test_parar_pelo_systemctl_nao_vira_entrou(self):
+        processo, porta = self.abrir(600)
+        subprocess.run(["systemctl", "--user", "stop", UNIDADE_DE_TESTE], check=True)
+        self.assertNotEqual(processo.wait(40), 0)
+        self.assertTrue(self.caiu(porta, 30))
 
     def test_morto_com_sinal_e_o_navegador_aberto(self):
         processo, porta = self.abrir(600)
