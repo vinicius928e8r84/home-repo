@@ -1,6 +1,7 @@
 import re
+import sqlite3
 import tempfile
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -81,6 +82,19 @@ def janela(perfil, escondida=True, **opcoes):
             yield contexto.new_page()
         finally:
             contexto.close()
+
+
+def com_sessao(perfil=PERFIL):
+    consulta = "select 1 from cookies where name = 'auth_token' and host_key in ('.x.com', 'x.com')"
+    for banco in (perfil / "Default/Cookies", perfil / "Default/Network/Cookies"):
+        if not banco.exists():
+            continue
+        try:
+            with closing(sqlite3.connect(f"{banco.as_uri()}?mode=ro", uri=True)) as base:
+                return base.execute(consulta).fetchone() is not None
+        except sqlite3.Error:
+            return False
+    return False
 
 
 def _nome_do_anexo(dados):

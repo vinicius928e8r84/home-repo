@@ -27,6 +27,7 @@ UNIDADE = "posts-x-entrada"
 RAIZ = Path(__file__).resolve().parents[2]
 AVISO = "abra "
 MOTIVO = "fechada: "
+ENTROU = "entrou na conta"
 LARGURA, ALTURA = 500, 900
 DO_AMBIENTE = ("HOME", "PATH", "LD_LIBRARY_PATH", "PLAYWRIGHT_BROWSERS_PATH")
 COMPOR = "/compose/post"
@@ -199,6 +200,7 @@ def _na_unidade(pasta, base, perfil, prazo_s):
         with tela() as (display, porta, senha), publicada(porta) as endereco:
             aviso = f"{AVISO}{endereco} e use a senha da tela: {senha} (entre como @{conta.ARROBA}; ela fecha sozinha, ou em {prazo_s // 60} min)"
             _esperar_login((base, perfil), display, prazo_s, aviso)
+            print(ENTROU, flush=True)
 
 
 def _vigia(pasta, base, perfil, tailscale):
@@ -229,19 +231,22 @@ def _vigia(pasta, base, perfil, tailscale):
 def _acompanhar(comando, dizer):
     processo = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     motivo = "o prazo acabou ou o processo morreu; a tela foi fechada"
+    entrou = False
     try:
         for linha in map(str.strip, processo.stdout):
             if linha.startswith(AVISO):
                 dizer(linha)
             elif linha.startswith(MOTIVO):
                 motivo = linha.removeprefix(MOTIVO)
+            elif linha == ENTROU:
+                entrou = True
         processo.wait()
     finally:
         if processo.poll() is None:
             subprocess.run(["systemctl", "--user", "stop", UNIDADE], check=False)
             processo.wait()
         processo.stdout.close()
-    if processo.returncode:
+    if processo.returncode or not entrou:
         raise Recusa(motivo)
 
 
@@ -284,6 +289,8 @@ def _ensaiar(base, perfil, espera):
 def conferir(pasta, base=site.BASE, perfil=site.PERFIL, espera=site.ESPERA_MS):
     with _sem_envio(pasta), guarda.tranca(pasta):
         _exigir(pasta, ("PARAR", site.PARADO))
+        if not site.com_sessao(perfil):
+            raise Recusa("sem sessão do X nesta máquina: nada foi aberto")
         try:
             _ensaiar(base, perfil, espera)
         except Exception as erro:
