@@ -257,6 +257,8 @@ def rodar(frases, args, lembrada):
         try:
             revisao = revisar(lado, "\n".join(f.texto for f in frases), args.modelo, material)
             sys.stdout.write("\n".join(linhas(lado, separar_as_dele(revisao, frases, lembrada), args.modelo, frases)) + "\n")
+            if not revisao.respostas:
+                raise ErroDoRevisor(f"{args.modelo}: nenhuma pergunta teve resposta válida")
         except ErroDoRevisor as erro:
             sys.stderr.write(f"escrita: lado {lado}: {erro}\n")
             inteiro = False

@@ -122,7 +122,7 @@ As [perguntas](revisor/perguntas.md) são de sim ou não, e cada resposta cita a
 
 Duas réguas são do dono (sim dele em 25/12) e moram na [identidade](revisor/identidade.md): a frase que só o canal dele pode dizer, que `p-so-ele` cobra, e nunca falar como quem já sabe tudo, que `p-certeza` cobra.
 
-Cada achado sai com a linha e a regra. O código recusa o que cita frase ou regra que não existe, o "sim" sem prova e a pergunta pulada. Só avisa: sai com 0 mesmo com achados, e com 2 quando o modelo não roda ou está sem cota. Não troca de modelo sozinho. No CI ele não roda, e o comando diz isso.
+Cada achado sai com a linha e a regra. O código recusa o que cita frase ou regra que não existe, o "sim" sem prova e a pergunta pulada. Só avisa: sai com 0 mesmo com achados, e com 2 quando o modelo não roda, está sem cota ou não dá nenhuma resposta válida num dos lados. O pedido vai pela entrada, nunca no argumento, que outros usuários da máquina leem. Não troca de modelo sozinho. No CI ele não roda, e o comando diz isso.
 
 Com `--modelo claude-...`, roda pelo `claude` na assinatura ligada, sem ferramenta e sem a chave de API paga.
 

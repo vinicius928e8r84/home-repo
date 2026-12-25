@@ -16,11 +16,11 @@ class ErroDoNeon(Exception):
 
 
 def _ler(feito):
-    try:
-        dados = json.loads(feito.stdout)
-    except ValueError:
-        return None, feito.stderr or feito.stdout
-    if not isinstance(dados, dict) or dados.get("status") != "SUCCESS":
+    eventos = [agy_contas.evento_da_linha(linha) for linha in feito.stdout.splitlines()]
+    dados = next((e["result"] for e in reversed(eventos) if isinstance(e.get("result"), dict)), None)
+    if dados is None:
+        return None, f"{feito.stderr}\n{feito.stdout}"
+    if dados.get("status") != "SUCCESS":
         return None, f"{json.dumps(dados, ensure_ascii=False)}\n{feito.stderr}"
     return str(dados.get("response") or ""), ""
 
@@ -30,9 +30,10 @@ def perguntar(modelo, pedido):
         raise ErroDoNeon(f"{modelo}: o pedido passa de {BYTES_DO_PEDIDO} bytes; revise o texto em partes")
 
     def tentar(casa):
-        comando = [str(Path(casa, "bin", "agy")), "-p", pedido, "--model", modelo, "--disable-slash-commands", "--output-format", "json"]
+        comando = [str(Path(casa, "bin", "agy")), "--model", modelo, "--disable-slash-commands", "--input-format", "stream-json", "--output-format", "stream-json"]
+        entrada = json.dumps({"event": "user", "message": {"content": pedido}}) + "\n"
         with tempfile.TemporaryDirectory() as vazia:
-            feito = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", timeout=PRAZO_S, cwd=vazia, env=agy_contas.ambiente(casa), stdin=subprocess.DEVNULL, check=False)
+            feito = subprocess.run(comando, input=entrada, capture_output=True, text=True, encoding="utf-8", timeout=PRAZO_S, cwd=vazia, env=agy_contas.ambiente(casa), check=False)
         resposta, erro = _ler(feito)
         return (resposta, erro), erro
 

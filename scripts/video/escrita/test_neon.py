@@ -17,14 +17,14 @@ import json, os, sys
 from pathlib import Path
 aqui = Path(__file__).parent
 with open(aqui / "visto.jsonl", "a", encoding="utf-8") as arquivo:
-    arquivo.write(json.dumps({{"argv": sys.argv[1:], "pasta": os.listdir("."), "casa": os.environ["HOME"]}}) + "\\n")
-pedido = sys.argv[sys.argv.index("-p") + 1]
+    pedido = json.loads(sys.stdin.read())["message"]["content"]
+    arquivo.write(json.dumps({{"argv": sys.argv[1:], "pedido": pedido, "pasta": os.listdir("."), "casa": os.environ["HOME"]}}) + "\\n")
 texto = (aqui / "resposta.json").read_text(encoding="utf-8")
 if texto.startswith("{{"):
     dados = json.loads(texto)
     corpo = json.loads(dados["response"])
     corpo["respostas"] = [r for r in corpo["respostas"] if "| `" + r["pergunta"] + "` |" in pedido]
-    texto = json.dumps({{**dados, "response": json.dumps(corpo)}})
+    texto = json.dumps({{"event": "init"}}) + "\\n" + json.dumps({{"event": "result", "result": {{**dados, "response": json.dumps(corpo)}}}}) + "\\n"
 sys.stdout.write(texto)
 """
 POST = "I baked a loaf and it came out flat\n\nYou should wait ten minutes"
@@ -74,7 +74,7 @@ class RevisorNeon(unittest.TestCase):
         for nome, corpo in (("spec", "Precisa ter: o tempo do forno."), ("falas", "So, you wait, right?")):
             (self.casa / f"{nome}.md").write_text(corpo, encoding="utf-8")
         self.rodar("--spec", str(self.casa / "spec.md"), "--falas", str(self.casa / "falas.md"))
-        da_spec, da_copy, da_funcao = (v["argv"][v["argv"].index("-p") + 1] for v in self.vistos())
+        da_spec, da_copy, da_funcao = (v["pedido"] for v in self.vistos())
         for visto in self.vistos():
             argv = visto["argv"]
             self.assertEqual((visto["pasta"], argv[argv.index("--model") + 1]), ([], neon.MODELO))
@@ -107,6 +107,23 @@ class RevisorNeon(unittest.TestCase):
         self.assertFalse((self.casa / "bin" / "visto.jsonl").exists())
         self.assertEqual(self.rodar("--so-codigo")[0], 0)
 
+    def test_mutante_persona_falas_e_texto_vao_pela_entrada_e_nunca_no_argumento(self):
+        self.rodar()
+        for visto in self.vistos():
+            self.assertIn("Baker, 61.", visto["pedido"])
+            for parte in ("Baker, 61.", "Okay, you bake it.", FRASE):
+                self.assertNotIn(parte, " ".join(visto["argv"]))
+
+    def test_mutante_lado_sem_nenhuma_resposta_valida_e_revisao_incompleta(self):
+        for ditas in ([], [{**r, "frase": "Never said."} for r in respostas()], [r for r in respostas() if r["pergunta"] in revisor.perguntas("copy")]):
+            with self.subTest(ditas=len(ditas)):
+                self.responder(ditas, [{"regra": "unslop", "frase": FRASE, "porque": "soa a manual", "melhor": ""}])
+                codigo, saida = self.rodar()
+                self.assertEqual(codigo, 2)
+                self.assertIn("lado funcao: gemini-4-neon-medium: nenhuma pergunta teve resposta válida", saida)
+                self.assertIn("revisão incompleta", saida)
+                self.assertIn(f"[unslop] {FRASE}", saida)
+
     def test_o_nao_e_o_achado_saem_com_a_linha_e_a_regra(self):
         self.responder(respostas(p_voz={"resposta": "nao"}), [{"regra": "unslop", "frase": FRASE, "porque": "soa a manual", "melhor": ""}])
         saida = self.rodar()[1]
@@ -124,12 +141,14 @@ class RevisorNeon(unittest.TestCase):
     def test_neon_fora_do_ar_ou_sem_cota_sai_com_2_e_nao_troca_de_modelo(self):
         self.responder([], [], status="ERROR")
         self.assertEqual(self.rodar()[0], 2)
-        (self.casa / "bin" / "resposta.json").write_text("RESOURCE_EXHAUSTED Resets in 1h2m3s", encoding="utf-8")
-        with mock.patch.object(agy_contas, "registrar"):
-            codigo, saida = self.rodar()
-        self.assertEqual(codigo, 2)
-        self.assertIn("Gemini sem cota", saida)
-        self.assertNotIn("claude", saida)
+        sem_cota = "RESOURCE_EXHAUSTED Resets in 1h2m3s"
+        for dito in (sem_cota, " " + json.dumps({"event": "result", "result": {"status": "ERROR", "response": "", "error": sem_cota}})):
+            (self.casa / "bin" / "resposta.json").write_text(dito, encoding="utf-8")
+            with self.subTest(dito), mock.patch.object(agy_contas, "registrar"):
+                codigo, saida = self.rodar()
+                self.assertEqual(codigo, 2)
+                self.assertIn("Gemini sem cota", saida)
+                self.assertNotIn("claude", saida)
 
     def test_no_ci_nao_chama_e_pedido_grande_demais_diz_o_motivo(self):
         with mock.patch.dict(os.environ, {"CI": "true"}):

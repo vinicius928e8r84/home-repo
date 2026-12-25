@@ -39,7 +39,8 @@ def item(regra, frase, melhor=""):
 
 
 def resposta_de(itens):
-    return json.dumps({"respostas": [], "achados": itens})
+    ditas = [{"pergunta": p, "resposta": "nao-se-aplica", "frase": "", "porque": "", "melhor": ""} for p in ("p-voz", "p-certeza")]
+    return json.dumps({"respostas": ditas, "achados": itens})
 
 
 class ComClaudeDeMentira(unittest.TestCase):
