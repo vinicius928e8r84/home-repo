@@ -26,6 +26,7 @@ const botao = document.querySelector('#escrever button')
 document.querySelector('[data-testid="reply"]')?.addEventListener('click', () => {
   const janela = document.querySelector('#escrever')
   if (respostaA) janela.insertAdjacentHTML('afterbegin', '<article><a href="/__CONTA__/status/' + respostaA + '">post</a></article>')
+  if (falha === 'resposta_com_outro') janela.insertAdjacentHTML('afterbegin', '<article><a href="/__CONTA__/status/999">outro</a></article>')
   janela.hidden = false
 })
 const anexar = () => document.querySelector('[data-testid="attachments"]').append(document.createElement('img'))

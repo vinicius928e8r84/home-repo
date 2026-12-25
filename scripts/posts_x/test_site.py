@@ -57,7 +57,7 @@ class PeloSite(Base):
         self.assertEqual([envio["respostaA"] for envio in self.falso.enviados], ["", "1", "2"])
 
     def test_parte_do_fio_que_nao_abre_como_resposta_ao_post_certo_nao_sai(self):
-        for falha in ("resposta_solta", "resposta_a_outro"):
+        for falha in ("resposta_solta", "resposta_a_outro", "resposta_com_outro"):
             self.setUp()
             numero = self.por("um", "dois")
             self.falso.falhas = ["", falha]
