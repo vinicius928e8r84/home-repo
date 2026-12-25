@@ -60,9 +60,15 @@ function encurtarCortadaPeloPi(texto: string, inteira?: string): string {
   return `${comecoDe(primeirasLetras(inteira))}\n\n${aviso}\n\n${fimDe(texto)}`;
 }
 
-function encurtar(texto: string, { details: detalhes, isError }: any): string {
+function cortadaPeloPi(texto: string, { details, isError }: any): { inteira?: string } | undefined {
+  if (details?.truncation?.truncated) return { inteira: details.fullOutputPath };
   const rodape = isError ? RODAPE_DO_PI.exec(texto) : null;
-  if (detalhes?.truncation?.truncated || rodape) return encurtarCortadaPeloPi(texto, detalhes?.fullOutputPath ?? rodape?.[1]);
+  return rodape ? { inteira: rodape[1] } : undefined;
+}
+
+function encurtar(texto: string, evento: any): string {
+  const cortada = cortadaPeloPi(texto, evento);
+  if (cortada) return encurtarCortadaPeloPi(texto, cortada.inteira);
   const [comeco, fim] = [comecoDe(texto), fimDe(texto)];
   const faltam = texto.length - comeco.length - fim.length;
   const aviso = `[SAÍDA CORTADA: faltam aqui ${faltam} de ${texto.length} letras, do meio. Inteira em ${guardar(texto)} (fica pelo menos 2 dias): procure com grep ou abra só o trecho com read.]`;
