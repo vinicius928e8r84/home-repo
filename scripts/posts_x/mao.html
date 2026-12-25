@@ -26,6 +26,7 @@ a.botao:not([href]){opacity:.35;cursor:default}
 #estado{font-size:13px;text-align:center;flex:0 0 auto}
 #fim{flex:1 1 0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px}
 @media (pointer:coarse){#antes{font-size:17px}}
+#ir1,#ir2,#de_novo{-webkit-touch-callout:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -59,6 +60,8 @@ const toque = matchMedia('(pointer: coarse)').matches
 const colar = toque ? 'segure o dedo na caixa de texto, toque em Colar' : 'aperte Ctrl V para colar a imagem'
 const intencao = 'https://x.com/intent/tweet?'
 const qual = location.search
+const aparelho = localStorage.getItem('aparelho') || Math.random().toString(36).slice(2)
+localStorage.setItem('aparelho', aparelho)
 let post, passo, chave, semCopia = false, partes = []
 
 async function baixar(nome) {
@@ -124,7 +127,7 @@ function desenhar() {
     $('fim').textContent = post.impedido
     return mostrar(['fim'])
   }
-  if (post.aberto && !passo.aqui) {
+  if (post.aberto && post.aberto !== aparelho) {
     $('titulo').textContent = 'Você já abriu o X para este post'
     $('fim').textContent = 'Se ele já está no X, toque em Já postei. Se não está, volte ao Postar e toque em Não postei, liberar'
     return mostrar(['fim', 'postei'])
@@ -219,12 +222,8 @@ function travar() {
   try {
     pedido.open('POST', 'abri', false)
     pedido.setRequestHeader('X-Na-Mao', '1')
-    pedido.send(JSON.stringify({versao: post.versao, post: new URLSearchParams(qual).get('post')}))
-    if (pedido.status === 200) {
-      passo.aqui = true
-      localStorage.setItem(chave, JSON.stringify(passo))
-      return true
-    }
+    pedido.send(JSON.stringify({versao: post.versao, post: new URLSearchParams(qual).get('post'), aparelho}))
+    if (pedido.status === 200) return true
     dizer('O X não abriu, não poste: ' + JSON.parse(pedido.responseText).erro)
   } catch {
     dizer('O X não abriu porque não travei os outros caminhos. Confira o Tailscale e toque de novo')
@@ -244,6 +243,9 @@ function abrir(evento, n, depois) {
   copia.then(() => { window.open(destino, '_blank', 'noopener'); feito() }, naoCopiou)
 }
 
+for (const id of ['ir1', 'ir2', 'de_novo']) {
+  $(id).onauxclick = $(id).oncontextmenu = $(id).ondragstart = evento => evento.preventDefault()
+}
 $('ir1').onclick = evento => abrir(evento, 1, true)
 $('ir2').onclick = evento => abrir(evento, 2, true)
 $('de_novo').onclick = evento => abrir(evento, Number(evento.currentTarget.dataset.n), false)

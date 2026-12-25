@@ -127,13 +127,12 @@ def _parte(parte, indice, total):
 
 
 def _a_mao(numero, aberto, endereco):
-    if not endereco:
-        return ""
-    destino = html.escape(f"{endereco}?post={quote(numero)}")
+    destino = endereco and html.escape(f"{endereco}?post={quote(numero)}")
     if not aberto:
-        return f'<p><a href="{destino}">Postar à mão (você toca no X)</a></p>'
+        return f'<p><a href="{destino}">Postar à mão (você toca no X)</a></p>' if destino else ""
+    feito = destino and f' <a href="{destino}">Já postei</a>'
     soltar = '<button name="caminho" value="liberar">Não postei, liberar</button>'
-    return f'<p>Você abriu o X para postar este à mão. <a href="{destino}">Já postei</a></p>{soltar}'
+    return f"<p>Você abriu o X para postar este à mão.{feito}</p>{soltar}"
 
 
 def _botoes(pasta, post, tela, marcado):

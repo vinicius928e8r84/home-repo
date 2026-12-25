@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 from datetime import datetime
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -189,16 +190,17 @@ class Pedido(BaseHTTPRequestHandler):
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
         dados |= {"postado": ja_saiu(self.server.pasta, post), "sem_imagem": not imagem}
         dados["impedido"] = marcar.impedimento_a_mao(fila.ler(self.server.pasta), post.get("revisao"))
-        dados["aberto"] = post.get("revisao") in marcar.abertos_a_mao(self.server.pasta)
+        dados["aberto"] = marcar.abertos_a_mao(self.server.pasta).get(post.get("revisao"), "")
         if post.get("resposta"):
             dados["resposta"] = {"texto": post["resposta"]["texto"], "sem_imagem": not post["resposta"]["imagem"]}
         return self._json(200, dados)
 
     def _travar(self, pedido):
-        numero = pedido.get("post")
+        numero, aparelho = pedido.get("post"), str(pedido["aparelho"])
         revisao = numero or carregar(self.server.pasta)[0].get("revisao")
         try:
-            marcar.abrir_a_mao(self.server.pasta, revisao, lambda: porque_nao_abrir(self.server.pasta, numero, pedido.get("versao")))
+            conferir = partial(porque_nao_abrir, self.server.pasta, numero, pedido.get("versao"))
+            marcar.abrir_a_mao(self.server.pasta, revisao, aparelho, conferir)
         except revisar.Recusa as recusa:
             return self._json(409, {"erro": str(recusa)})
         return self._json(200, {})

@@ -253,13 +253,15 @@ def impedimento_a_mao(estado, numero):
     return "Este post saiu pela metade. Confira no X antes de fazer qualquer coisa." if ficha["no_ar"] else ""
 
 
-def abrir_a_mao(pasta, numero, conferir):
+def abrir_a_mao(pasta, numero, aparelho, conferir):
     with guarda.tranca(pasta):
+        abertos = abertos_a_mao(pasta)
         motivo = impedimento_a_mao(fila.ler(pasta), numero) or conferir()
+        if not motivo and abertos.get(numero, aparelho) != aparelho:
+            motivo = "o X já foi aberto para este post em outro aparelho. Toque em Já postei lá, ou libere no Postar"
         if motivo:
             raise revisar.Recusa(motivo)
-        quando = agora_no_fuso(pasta).isoformat(timespec="seconds")
-        guarda.trocar(pasta / ABERTOS, json.dumps(abertos_a_mao(pasta) | {numero: quando}))
+        guarda.trocar(pasta / ABERTOS, json.dumps(abertos | {numero: aparelho}))
 
 
 def soltar_a_mao(pasta, numero):

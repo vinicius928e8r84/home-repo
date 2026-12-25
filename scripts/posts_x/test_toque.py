@@ -193,9 +193,9 @@ class AMao(ComToque):
         except urllib.error.HTTPError as erro:
             return erro.code, json.loads(erro.read())
 
-    def abrir(self, versao=None):
+    def abrir(self, versao=None, aparelho="celular"):
         versao = versao or self.pedir("/post.json?post=a")[1].get("versao")
-        return self.pedir("/abri", {"post": "a", "versao": versao})
+        return self.pedir("/abri", {"post": "a", "versao": versao, "aparelho": aparelho})
 
     def test_o_post_tem_endereco_proprio_e_nao_troca_o_que_esta_na_pagina(self):
         dados = self.pedir("/post.json?post=a")[1]
@@ -241,10 +241,18 @@ class AMao(ComToque):
         self.assertEqual(self.abrir(versao)[0], 409)
         self.assertEqual(marcar.abertos_a_mao(self.pasta), {})
 
-    def test_segundo_aparelho_fica_sabendo_que_o_x_ja_foi_aberto(self):
-        self.assertFalse(self.pedir("/post.json?post=a")[1]["aberto"])
+    def test_segundo_aparelho_nao_abre_o_x_ate_o_dono_liberar(self):
+        self.assertEqual(self.pedir("/post.json?post=a")[1]["aberto"], "")
+        self.assertEqual(self.abrir()[0], 200)
+        self.assertEqual(self.pedir("/post.json?post=a")[1]["aberto"], "celular")
+        self.assertEqual(self.abrir(aparelho="pc")[0], 409)
+        self.assertEqual(self.abrir()[0], 200)
+        self.tocar(caminho="liberar")
+        self.assertEqual(self.abrir(aparelho="pc")[0], 200)
+
+    def test_liberar_aparece_mesmo_sem_endereco_da_pagina(self):
         self.abrir()
-        self.assertTrue(self.pedir("/post.json?post=a")[1]["aberto"])
+        self.assertIn('value="liberar"', toque.pagina(self.pasta, "n"))
 
     def test_tela_so_oferece_a_mao_o_que_pode_ser_postado_a_mao(self):
         def tela():
