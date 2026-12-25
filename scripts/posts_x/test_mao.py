@@ -11,7 +11,7 @@ from scripts.posts_x import mao, saiu
 TEXTO = "I thought this was fake\n\nSo I tested it"
 
 
-class NaMao(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         temporaria = tempfile.TemporaryDirectory()
         self.addCleanup(temporaria.cleanup)
@@ -25,8 +25,8 @@ class NaMao(unittest.TestCase):
         self.addCleanup(self.servidor.server_close)
         self.addCleanup(self.servidor.shutdown)
 
-    def mudar(self, frase):
-        post = {"texto": frase, "imagem": "i.png", "aviso": "esperando sua escolha", "peca": None}
+    def mudar(self, frase, **campos):
+        post = {"texto": frase, "imagem": "i.png", "aviso": "esperando sua escolha", "peca": None} | campos
         (self.pasta / mao.ARQUIVO).write_text(json.dumps(post), encoding="utf-8")
 
     def pedir(self, caminho, corpo=None, cabecalho=True):
@@ -46,6 +46,8 @@ class NaMao(unittest.TestCase):
     def postei(self, versao, **k):
         return self.pedir("/ja-postei", {"versao": versao}, **k)[0]
 
+
+class NaMao(Base):
     def test_mostra_o_texto_a_imagem_e_o_aviso_do_arquivo(self):
         dados = self.post()
         self.assertEqual((dados["texto"], dados["aviso"], dados["postado"]), (TEXTO, "esperando sua escolha", False))
