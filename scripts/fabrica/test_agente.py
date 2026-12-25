@@ -64,6 +64,13 @@ class Fluxo(unittest.TestCase):
         self.assertIn("contents: write", trecho("abrir_pr"))
         self.assertIn("--draft", trecho("abrir_pr"))
 
+    def test_a_pr_do_agente_nasce_com_a_fabrica_rodada_por_dispatch_no_ramo(self):
+        self.assertIn("actions: write", trecho("abrir_pr"))
+        self.assertIn('gh workflow run fabrica.yml --ref "$ramo"', trecho("abrir_pr"))
+        self.assertNotIn("actions: write", trecho("implementar"))
+        self.assertIn("workflow_dispatch:", (RAIZ / "scripts/fabrica/chamada.yml").read_text(encoding="utf-8"))
+        self.assertIn("github.event_name == 'workflow_dispatch' && github.event.repository.default_branch", (RAIZ / ".github/workflows/fabrica.yml").read_text(encoding="utf-8"))
+
     def test_o_agente_roda_sem_token_e_a_issue_entra_como_dado(self):
         bloco = FLUXO[FLUXO.index("      - name: Agente\n"):].split("\n      - ")[0]
         self.assertNotIn("GH_TOKEN", bloco)
