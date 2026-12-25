@@ -41,6 +41,15 @@ def commit_da_etiqueta(etiqueta, rodar_=rodar):
     return next((r["object"]["sha"] for r in refs if r["ref"] == f"refs/tags/{etiqueta}"), None)
 
 
+def exigir_avanco(etiqueta, commit, atual, rodar_=rodar):
+    if atual is None:
+        return
+    situacao = json.loads(rodar_(["gh", "api", f"repos/{DONO_DA_FABRICA}/compare/{atual}...{commit}"]))["status"]
+    if situacao != "ahead":
+        raise Falha(f"{commit[:7]} não vem depois de {atual[:7]}, onde a {etiqueta} está: ela só anda para a frente; "
+                    "para desfazer uma mudança, reverta por PR e rode andar de novo")
+
+
 def mover(etiqueta, commit, atual, rodar_=rodar):
     if atual is None:
         return chamar(("POST", f"repos/{DONO_DA_FABRICA}/git/refs", {"ref": f"refs/tags/{etiqueta}", "sha": commit}), rodar_)

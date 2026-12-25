@@ -71,6 +71,13 @@ class Etiqueta(unittest.TestCase):
         refs = json.dumps([{"ref": "refs/tags/v0-prova", "object": {"sha": SHA}}])
         self.assertIsNone(etiqueta.commit_da_etiqueta("v0", lambda *_, **__: refs))
 
+    def test_nunca_anda_para_tras_nem_para_o_lado(self):
+        for situacao in ("behind", "diverged", "identical"):
+            with self.subTest(situacao), self.assertRaisesRegex(Falha, "só anda para a frente"):
+                etiqueta.exigir_avanco("v0", SHA, VELHO, mock.Mock(return_value=json.dumps({"status": situacao})))
+        etiqueta.exigir_avanco("v0", SHA, VELHO, mock.Mock(return_value='{"status": "ahead"}'))
+        etiqueta.exigir_avanco("v0", SHA, None, mock.Mock(side_effect=AssertionError))
+
     def test_move_sem_forca(self):
         rodar = mock.Mock(return_value="")
         etiqueta.mover("v0", SHA, VELHO, rodar)
@@ -79,7 +86,7 @@ class Etiqueta(unittest.TestCase):
 
 class Andar(unittest.TestCase):
     def andar(self, atual, passa=True):
-        trocas = {"exigir_main": None, "exigir_checks": None, "commit_da_etiqueta": atual, "ensaio_passa": passa}
+        trocas = {"exigir_main": None, "exigir_avanco": None, "exigir_checks": None, "commit_da_etiqueta": atual, "ensaio_passa": passa}
         with contextlib.ExitStack() as pilha:
             for nome, valor in trocas.items():
                 pilha.enter_context(mock.patch.object(comando, nome, return_value=valor))

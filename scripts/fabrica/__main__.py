@@ -3,7 +3,7 @@ import sys
 import tempfile
 
 from scripts.fabrica.ensaio import ensaiar
-from scripts.fabrica.etiqueta import ETIQUETA, commit_da_etiqueta, commit_inteiro, exigir_checks, exigir_main, mover
+from scripts.fabrica.etiqueta import ETIQUETA, commit_da_etiqueta, commit_inteiro, exigir_avanco, exigir_checks, exigir_main, mover
 from scripts.fabrica.ligar import ligar
 from scripts.freios import saida_utf8
 from scripts.freios.de_fora import ler_lista
@@ -45,6 +45,7 @@ def andar(etiqueta, commit):
     if atual == commit:
         print(f"em dia: a {etiqueta} já está em {commit[:7]}, nada mudou")
         return 0
+    exigir_avanco(etiqueta, commit, atual)
     exigir_checks(commit)
     if not ensaio_passa(commit):
         print(f"✗ ensaio reprovado: a {etiqueta} fica em {(atual or 'lugar nenhum')[:12]}")
