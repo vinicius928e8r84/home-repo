@@ -330,14 +330,12 @@ def workers(include_closed=False):
 
 def ilegiveis():
     """The worker folders whose meta.json does not read, for the Mesa, `time` and the board to show as needing attention."""
-    return scan_metas()[1]
+    return scan_metas()[1] + module("crew_registro").fila_ilegivel()
 
 
 def emit(kind, name, **extra):
-    os.makedirs(STATE, exist_ok=True)
     event = dict(at=now(), kind=kind, worker=name, **extra)
-    with open(EVENTS, "a", encoding="utf-8") as f:
-        f.write(json.dumps(event, ensure_ascii=False) + "\n")
+    module("crew_registro").acrescentar(EVENTS, [event])
     return event
 
 
@@ -556,7 +554,7 @@ def jsonl_entries(path, lines):
 
 def jsonl_lines(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             return f.readlines()
     except FileNotFoundError:
         return []
@@ -570,9 +568,7 @@ def decisions():
 
 
 def log_decision(entry):
-    os.makedirs(STATE, exist_ok=True)
-    with open(DECISIONS, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    module("crew_registro").acrescentar(DECISIONS, [entry])
 
 
 def cmd_answer(a):
@@ -660,8 +656,7 @@ def cmd_events(a):
             start = int(f.read().strip() or 0)
     events, bad = jsonl_entries(EVENTS, lines[start:])
     os.makedirs(STATE, exist_ok=True)
-    with open(CURSOR, "w") as f:
-        f.write(str(len(lines)))
+    write_text(CURSOR, str(len(lines)))
     return dict(ok=True, events=events, ilegiveis=bad)
 
 
@@ -777,7 +772,7 @@ def write_text(path, text):
 def read_events():
     out = []
     if os.path.exists(EVENTS):
-        with open(EVENTS, encoding="utf-8") as f:
+        with open(EVENTS, encoding="utf-8", errors="replace") as f:
             for line in f:
                 try:
                     out.append(json.loads(line))
@@ -882,7 +877,7 @@ def watch_loop(a, beat, calar):
             beat(chief)
             name = meta["name"]
             seen_file = os.path.join(STATE, name, "watch.json")
-            old = dict(BASELINE, **file_state(seen_file))
+            old = module("crew_visto").do_worker(name, seen_file)
             new = []
             if snap["turns"] > old["turns"]:
                 new.append(emit("turn_ended", name, turns=snap["turns"]))
@@ -902,7 +897,7 @@ def watch_loop(a, beat, calar):
                 new.append(emit("stopped", name, cause=snap["cause"]))
             if snap["unstarted"] and not old["unstarted"]:
                 new.append(emit("never_started", name, minutes=a.unstarted))
-            write_text(seen_file, json.dumps(snap))
+            module("crew_visto").marcar(seen_file, snap)
             for event in new:
                 print(json.dumps(event, ensure_ascii=False), flush=True)
         beat(chief)
