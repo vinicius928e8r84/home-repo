@@ -65,6 +65,22 @@ class TesteDeFerramentasExternas(unittest.TestCase):
         (self.raiz / "node_modules").mkdir()
         self.assertEqual(len(externos.verificar(self.contexto([item]))), 1)
 
+    def test_no_push_sem_dependencias_recusa_com_o_comando(self):
+        self.configurar()
+        item = {**ferramenta("pass"), "instalado_em": "node_modules", "instalar": "o-comando"}
+        ctx = self.contexto([item], execucao="push")
+        ctx.alvos = [Entrada("a.py")]
+        achados = externos.verificar(ctx)
+        self.assertEqual(len(achados), 1)
+        self.assertIn("rode: o-comando", achados[0].detalhe)
+
+    def test_no_push_sem_arquivo_da_extensao_nao_exige_dependencias(self):
+        self.configurar()
+        item = {**ferramenta("pass"), "instalado_em": "node_modules", "instalar": "o-comando"}
+        ctx = self.contexto([item], execucao="push")
+        ctx.alvos = [Entrada("b.md")]
+        self.assertEqual(externos.verificar(ctx), [])
+
     def test_no_commit_recebe_so_os_arquivos_da_extensao(self):
         self.configurar()
         codigo = "import sys; print(sys.argv[1:]); sys.exit(1)"
