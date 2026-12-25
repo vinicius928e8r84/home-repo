@@ -1,6 +1,5 @@
 import re
-import zipfile
-import zlib
+from collections import defaultdict
 from zoneinfo import ZoneInfo
 
 from scripts.coletor import guarda, whatsapp
@@ -43,12 +42,14 @@ def _nomes(mensagens, eus):
     return {nome for autor in autores for nome in _que_identificam(autor) if len(nome) >= NOME_MINIMO}
 
 
-def _guardados(pasta, conversa):
-    codigo = whatsapp.codigo(conversa)
-    return [registro for registro in guarda.ler(pasta / BRUTO) if registro["conversa"] == codigo]
+def _guardados(pasta):
+    por_conversa = defaultdict(list)
+    for registro in guarda.ler(pasta / BRUTO):
+        por_conversa[registro["conversa"]].append(registro)
+    return por_conversa
 
 
-def _ler(pasta, caminho, conversa):
+def _ler(pasta, caminho, guardados):
     eus = set(linhas(pasta / "eu.txt"))
     mensagens, do_computador = whatsapp.ler_arquivo(caminho), whatsapp.do_computador(caminho)
     autores = {mensagem["autor"] for mensagem in mensagens}
@@ -56,43 +57,46 @@ def _ler(pasta, caminho, conversa):
         eus |= {autor for autor in autores if dobrar(autor) in VOCE}
     if eus & autores:
         return mensagens, eus
-    if do_computador and any(registro["autor"] == "eu" for registro in _guardados(pasta, conversa)):
+    if do_computador and any(registro["autor"] == "eu" for registro in guardados):
         return mensagens, eus
     raise RuntimeError("uma conversa não tem nenhuma mensagem do dono: confira eu.txt")
 
 
-def _da_conversa(pasta, caminho, conversa):
+def _da_conversa(pasta, caminho, conversa, guardados):
     fuso = ZoneInfo(linhas(pasta / "fuso.txt")[0])
-    mensagens, eus = _ler(pasta, caminho, conversa)
+    mensagens, eus = _ler(pasta, caminho, guardados)
     conhecidos = set(linhas(pasta / "terceiros.txt"))
     nomes = _nomes(mensagens, eus)
     if nomes - conhecidos:
         guarda.trocar(pasta / "terceiros.txt", "\n".join(sorted(conhecidos | nomes)) + "\n")
-    registros = whatsapp.registros(conversa, mensagens, eus, fuso)
-    yield from whatsapp.sem_repetir(registros, _guardados(pasta, conversa)) if whatsapp.do_computador(caminho) else registros
+    return whatsapp.registros(conversa, mensagens, eus, fuso)
+
+
+def _novas(pasta, caminho, conversa, guardados):
+    novas = list(whatsapp.sem_repetir(_da_conversa(pasta, caminho, conversa, guardados), guardados))
+    yield from novas
+    guardados += novas
 
 
 def partes(pasta):
-    lista = Lista(pasta / "conversas.txt")
-    return [
-        _da_conversa(pasta, caminho, lista.conversa_do(caminho.stem))
-        for caminho in _arquivos(pasta)
-        if lista.pode_ler(caminho.stem)
-    ]
+    lista, guardados = Lista(pasta / "conversas.txt"), _guardados(pasta)
+    listadas = [(caminho, lista.conversa_do(caminho.stem)) for caminho in _arquivos(pasta) if lista.pode_ler(caminho.stem)]
+    return [_novas(pasta, caminho, conversa, guardados[whatsapp.codigo(conversa)]) for caminho, conversa in listadas]
 
 
 def apagar_guardadas(pasta):
-    lista = Lista(pasta / "conversas.txt")
-    guardados = {registro["id"] for registro in guarda.ler(pasta / BRUTO)}
+    lista, guardados = Lista(pasta / "conversas.txt"), _guardados(pasta)
     apagadas = 0
     for caminho in _arquivos(pasta) if (pasta / "entrada/whatsapp").exists() else []:
         if not lista.pode_ler(caminho.stem):
             continue
+        conversa = lista.conversa_do(caminho.stem)
+        desta = guardados[whatsapp.codigo(conversa)]
         try:
-            lidos = {registro["id"] for registro in _da_conversa(pasta, caminho, lista.conversa_do(caminho.stem))}
-        except (RuntimeError, OSError, ValueError, EOFError, zipfile.BadZipFile, zlib.error):
+            lidos = {(registro["id"], registro["autor"]) for registro in _da_conversa(pasta, caminho, conversa, desta)}
+        except whatsapp.ESTRAGADO:
             continue
-        if lidos <= guardados and whatsapp.so_tem_texto(caminho):
+        if lidos <= {(registro["id"], registro["autor"]) for registro in desta} and whatsapp.so_tem_texto(caminho):
             caminho.unlink()
             apagadas += 1
     return apagadas

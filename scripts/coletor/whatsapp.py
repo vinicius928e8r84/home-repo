@@ -1,7 +1,9 @@
 import re
 import zipfile
+import zlib
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
+from difflib import SequenceMatcher
 from hashlib import sha256
 from itertools import pairwise
 from math import inf
@@ -19,6 +21,8 @@ PRIMEIRO_DIA = re.compile(r"^## \D*(\d{1,2})\b", re.M)
 COMECO_DO_MD = 4000
 RESUMO = "chat.md"
 MESMA_HORA = timedelta(seconds=1)
+PARECIDAS = 0.6
+ESTRAGADO = (RuntimeError, OSError, ValueError, EOFError, zipfile.BadZipFile, zlib.error)
 DO_IPHONE = re.compile(rf"^{MARCA}?\[{DATA}\] (?:- |([^:]+): ?)(.*)$", re.S)
 DO_WINDOWS = re.compile(rf"^{MARCA}?{DATA} - (?:([^:]+): )?(.*)$", re.S)
 MIDIA_NO_FIM = re.compile(rf"\s*(?:{MARCA}(?P<iphone>[^{MARCA}<>\n]{{3,40}})|<(?P<windows>[^<>\n]{{3,40}})>)\s*$")
@@ -179,7 +183,7 @@ def _nomes_no_pacote(caminho):
 def do_computador(caminho):
     try:
         return RESUMO in _nomes_no_pacote(caminho)
-    except zipfile.BadZipFile:
+    except ESTRAGADO:
         return False
 
 
@@ -219,29 +223,32 @@ def registros(conversa, mensagens, eus, fuso):
 
 
 def _lugar(registro):
-    return registro["autor"] == "eu", registro["tipo"]
+    return registro["autor"], registro["tipo"]
 
 
-def _falta_do_outro(guardados, ids):
-    faltam = defaultdict(list)
-    for registro in guardados:
-        if registro["id"] not in ids:
-            faltam[_lugar(registro)].append(momento(registro["data"]))
-    return faltam
+def _mesma(registro, guardado):
+    if abs(momento(registro["data"]) - momento(guardado["data"])) > MESMA_HORA:
+        return False
+    textos = (filtro.dobrar(item["texto"]) for item in (registro, guardado))
+    return SequenceMatcher(None, *textos, autojunk=False).ratio() >= PARECIDAS
 
 
 def sem_repetir(novos, guardados):
     novos = list(novos)
-    conhecidos = {registro["id"] for registro in guardados}
-    faltam = _falta_do_outro(guardados, {registro["id"] for registro in novos})
+    conhecidos, ids = ({registro["id"] for registro in lado} for lado in (guardados, novos))
+    faltam = defaultdict(list)
+    for guardado in guardados:
+        if guardado["id"] not in ids:
+            faltam[_lugar(guardado)].append(guardado)
     for registro in novos:
-        if registro["id"] not in conhecidos:
-            quando, horas = momento(registro["data"]), faltam[_lugar(registro)]
-            igual = next((hora for hora in horas if abs(hora - quando) <= MESMA_HORA), None)
-            if igual is not None:
-                horas.remove(igual)
-                continue
-        yield registro
+        if registro["id"] in conhecidos:
+            continue
+        candidatas = faltam[_lugar(registro)]
+        igual = next((guardado for guardado in candidatas if _mesma(registro, guardado)), None)
+        if igual:
+            candidatas.remove(igual)
+        else:
+            yield registro
 
 
 def _contar(mensagens, eus):

@@ -95,7 +95,7 @@ class Linhas(unittest.TestCase):
 
 
 def guardado(nome, segundo, autor="eu", tipo="texto"):
-    return {"id": nome, "data": f"2026-01-02T10:00:{segundo:02}+00:00", "autor": autor, "tipo": tipo}
+    return {"id": nome, "data": f"2026-01-02T10:00:{segundo:02}+00:00", "autor": autor, "tipo": tipo, "texto": "oi"}
 
 
 class Repeticao(unittest.TestCase):
@@ -110,12 +110,18 @@ class Repeticao(unittest.TestCase):
         for outro in (guardado("g", 10, autor="abc"), guardado("g", 10, tipo="audio")):
             self.assertEqual(self.entram([guardado("n", 10)], [outro]), ["n"])
 
+    def test_texto_diferente_no_mesmo_segundo_e_outra_mensagem(self):
+        guardada = guardado("g", 10) | {"texto": "vou gravar amanhã cedo"}
+        for texto, entra in (("vou gravar amanhã cedo!", []), ("perdi o ônibus", ["n"])):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.entram([guardado("n", 10) | {"texto": texto}], [guardada]), entra)
+
     def test_cada_guardada_so_desconta_uma(self):
         self.assertEqual(self.entram([guardado("n", 10), guardado("m", 10)], [guardado("g", 10)]), ["m"])
 
     def test_a_que_ja_estava_guardada_nao_gasta_o_par_da_outra(self):
         guardados = [guardado("igual", 10), guardado("g", 10)]
-        self.assertEqual(self.entram([guardado("igual", 10), guardado("n", 10)], guardados), ["igual"])
+        self.assertEqual(self.entram([guardado("igual", 10), guardado("n", 10)], guardados), [])
 
 
 class Datas(unittest.TestCase):
