@@ -253,9 +253,9 @@ def impedimento_a_mao(estado, numero):
     return "Este post saiu pela metade. Confira no X antes de fazer qualquer coisa." if ficha["no_ar"] else ""
 
 
-def abrir_a_mao(pasta, numero):
+def abrir_a_mao(pasta, numero, conferir):
     with guarda.tranca(pasta):
-        motivo = impedimento_a_mao(fila.ler(pasta), numero)
+        motivo = impedimento_a_mao(fila.ler(pasta), numero) or conferir()
         if motivo:
             raise revisar.Recusa(motivo)
         quando = agora_no_fuso(pasta).isoformat(timespec="seconds")

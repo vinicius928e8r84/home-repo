@@ -240,7 +240,7 @@ def servidor(pasta, porta, telas, conexao):
     real = pasta.resolve() == fila.PASTA.resolve()
     novo.real, novo.toques, novo.recado, novo.vez = real, deque(maxlen=20), "", threading.Lock()
     novo.caminhos, novo.usados = None, deque(maxlen=20)
-    novo.a_mao = f"https://{urlsplit(conexao.volta).hostname}:{MAO_NA_REDE}/" if conexao else ""
+    novo.a_mao = f"https://{urlsplit(conexao.volta).hostname}:{MAO_NA_REDE}/" if conexao and real else ""
     novo.avisar = mao.avisar if real else lambda aviso: mao.avisar(f"(app em CÓPIA, nada real) {aviso}")
     return novo
 

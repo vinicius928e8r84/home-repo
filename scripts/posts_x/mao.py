@@ -95,6 +95,15 @@ def completar_links(pasta):
         return saiu.completar(pasta, achados)
 
 
+def porque_nao_abrir(pasta, numero, versao):
+    post = carregar(pasta, numero)[0]
+    if post.get("segurado"):
+        return "este post voltou para a revisão. Recarregue a página"
+    if post["versao"] != versao:
+        return "o post mudou. Recarregue a página"
+    return "você já postou este" if ja_saiu(pasta, post) else ""
+
+
 class Pedido(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -180,13 +189,16 @@ class Pedido(BaseHTTPRequestHandler):
         dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
         dados |= {"postado": ja_saiu(self.server.pasta, post), "sem_imagem": not imagem}
         dados["impedido"] = marcar.impedimento_a_mao(fila.ler(self.server.pasta), post.get("revisao"))
+        dados["aberto"] = post.get("revisao") in marcar.abertos_a_mao(self.server.pasta)
         if post.get("resposta"):
             dados["resposta"] = {"texto": post["resposta"]["texto"], "sem_imagem": not post["resposta"]["imagem"]}
         return self._json(200, dados)
 
-    def _travar(self, numero):
+    def _travar(self, pedido):
+        numero = pedido.get("post")
+        revisao = numero or carregar(self.server.pasta)[0].get("revisao")
         try:
-            marcar.abrir_a_mao(self.server.pasta, numero)
+            marcar.abrir_a_mao(self.server.pasta, revisao, lambda: porque_nao_abrir(self.server.pasta, numero, pedido.get("versao")))
         except revisar.Recusa as recusa:
             return self._json(409, {"erro": str(recusa)})
         return self._json(200, {})
@@ -211,7 +223,7 @@ class Pedido(BaseHTTPRequestHandler):
             tamanho = min(int(self.headers.get("Content-Length", 0)), 1000)
             pedido = json.loads(self.rfile.read(tamanho))
             if self.path == "/abri":
-                return self._travar(str(pedido["post"]))
+                return self._travar(pedido)
             versao, numero = pedido["versao"], pedido.get("post")
         except (ValueError, KeyError, TypeError, AttributeError):
             return self._json(400, {"erro": "pedido ilegível"})

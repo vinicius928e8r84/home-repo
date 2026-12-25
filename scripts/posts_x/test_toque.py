@@ -193,13 +193,17 @@ class AMao(ComToque):
         except urllib.error.HTTPError as erro:
             return erro.code, json.loads(erro.read())
 
+    def abrir(self, versao=None):
+        versao = versao or self.pedir("/post.json?post=a")[1].get("versao")
+        return self.pedir("/abri", {"post": "a", "versao": versao})
+
     def test_o_post_tem_endereco_proprio_e_nao_troca_o_que_esta_na_pagina(self):
         dados = self.pedir("/post.json?post=a")[1]
         self.assertEqual((dados["revisao"], dados["postado"], dados["impedido"]), ("a", False, ""))
         self.assertFalse((self.pasta / mao.ARQUIVO).exists())
 
     def test_abrir_o_x_a_mao_trava_a_api_e_o_robo_ate_ele_liberar(self):
-        self.assertEqual(self.pedir("/abri", {"post": "a"})[0], 200)
+        self.assertEqual(self.abrir()[0], 200)
         with self.assertRaises(revisar.Recusa):
             self.tocar()
         self.assertEqual(self.no_ar(), [])
@@ -217,13 +221,51 @@ class AMao(ComToque):
         self.tocar()
         dados = self.pedir("/post.json?post=a")[1]
         self.assertTrue(dados["postado"])
-        self.assertEqual(self.pedir("/abri", {"post": "a"})[0], 409)
+        self.assertEqual(self.abrir()[0], 409)
 
     def test_em_duvida_nao_e_oferecido_a_mao(self):
         self.x.falhas["post"] = ["cai_depois"]
         self.tocar()
         self.assertIn("Não sei", self.pedir("/post.json?post=a")[1]["impedido"])
-        self.assertEqual(self.pedir("/abri", {"post": "a"})[0], 409)
+        self.assertEqual(self.abrir()[0], 409)
+
+    def test_aba_velha_nao_abre_o_x_depois_do_ja_postei(self):
+        versao = self.pedir("/post.json?post=a")[1]["versao"]
+        self.pedir("/ja-postei", {"versao": versao, "post": "a"})
+        self.assertEqual(self.abrir(versao)[0], 409)
+
+    def test_versao_velha_ou_post_de_volta_a_revisao_nao_abre_o_x(self):
+        versao = self.pedir("/post.json?post=a")[1]["versao"]
+        self.assertEqual(self.abrir("outra")[0], 409)
+        self.mexer("mudando")
+        self.assertEqual(self.abrir(versao)[0], 409)
+        self.assertEqual(marcar.abertos_a_mao(self.pasta), {})
+
+    def test_segundo_aparelho_fica_sabendo_que_o_x_ja_foi_aberto(self):
+        self.assertFalse(self.pedir("/post.json?post=a")[1]["aberto"])
+        self.abrir()
+        self.assertTrue(self.pedir("/post.json?post=a")[1]["aberto"])
+
+    def test_tela_so_oferece_a_mao_o_que_pode_ser_postado_a_mao(self):
+        def tela():
+            return toque.pagina(self.pasta, "n", a_mao="https://exemplo.invalid/")
+
+        self.assertIn("Postar à mão", tela())
+        meio_dia = marcar.agora_no_fuso(self.pasta).replace(hour=12, minute=0, second=0, microsecond=0)
+        with mock.patch.object(marcar, "agora_no_fuso", lambda _: meio_dia):
+            self.tocar(hora="13:00")
+        self.assertNotIn("Postar à mão", tela())
+        self.tocar(caminho="tirar")
+        versao = self.pedir("/post.json?post=a")[1]["versao"]
+        self.pedir("/ja-postei", {"versao": versao, "post": "a"})
+        self.assertIn("Já saiu no X.", tela())
+        self.assertNotIn('name="caminho"', tela())
+
+    def test_copia_do_app_nao_aponta_para_a_pagina_real(self):
+        conexao = mock.Mock(volta="https://exemplo.invalid:8491/conectar/volta")
+        copia = app.servidor(self.pasta, 0, self.pasta, conexao)
+        self.addCleanup(copia.server_close)
+        self.assertEqual(copia.a_mao, "")
 
     def test_post_nao_aprovado_nao_aparece_a_mao(self):
         self.mexer("mudando")

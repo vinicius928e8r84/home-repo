@@ -59,7 +59,6 @@ const toque = matchMedia('(pointer: coarse)').matches
 const colar = toque ? 'segure o dedo na caixa de texto, toque em Colar' : 'aperte Ctrl V para colar a imagem'
 const intencao = 'https://x.com/intent/tweet?'
 const qual = location.search
-let semTrava = false
 let post, passo, chave, semCopia = false, partes = []
 
 async function baixar(nome) {
@@ -125,6 +124,11 @@ function desenhar() {
     $('fim').textContent = post.impedido
     return mostrar(['fim'])
   }
+  if (post.aberto && !passo.aqui) {
+    $('titulo').textContent = 'Você já abriu o X para este post'
+    $('fim').textContent = 'Se ele já está no X, toque em Já postei. Se não está, volte ao Postar e toque em Não postei, liberar'
+    return mostrar(['fim', 'postei'])
+  }
   if (passo.n > partes.length) return pronto()
   const n = passo.n, parte = partes[n - 1], abriu = passo['abriu' + n], ids = ['texto']
   $('titulo').textContent = partes.length < 2 ? 'O seu post' : n === 1 ? 'Passo 1 de 2: o post' : 'Passo 2 de 2: a resposta'
@@ -148,10 +152,6 @@ function desenhar() {
   if (n === 2 && passo.semLink) semLink(ids, parte, abriu)
   if (semCopia && parte.imagem) ids.push('salvar')
   mostrar(ids)
-  if (semTrava) {
-    $('aviso').textContent = semTrava
-    $('aviso').hidden = false
-  }
 }
 
 function avisarAntes(ids) {
@@ -214,17 +214,28 @@ function naoCopiou() {
 }
 
 function travar() {
-  if (!post.revisao) return
-  const falta = motivo => { semTrava = motivo; desenhar() }
-  fetch('abri', {method: 'POST', keepalive: true, headers: {'X-Na-Mao': '1'}, body: JSON.stringify({post: post.revisao})})
-    .then(async r => falta(r.ok ? false : 'Não poste: ' + (await r.json()).erro))
-    .catch(() => falta('Não travei os outros caminhos: não toque em Postar pela API nem pelo robô neste post'))
+  if (!post.revisao) return true
+  const pedido = new XMLHttpRequest()
+  try {
+    pedido.open('POST', 'abri', false)
+    pedido.setRequestHeader('X-Na-Mao', '1')
+    pedido.send(JSON.stringify({versao: post.versao, post: new URLSearchParams(qual).get('post')}))
+    if (pedido.status === 200) {
+      passo.aqui = true
+      localStorage.setItem(chave, JSON.stringify(passo))
+      return true
+    }
+    dizer('O X não abriu, não poste: ' + JSON.parse(pedido.responseText).erro)
+  } catch {
+    dizer('O X não abriu porque não travei os outros caminhos. Confira o Tailscale e toque de novo')
+  }
+  return false
 }
 
 function abrir(evento, n, depois) {
   const parte = partes[n - 1], destino = evento.currentTarget.getAttribute('href')
   if (!destino) return
-  travar()
+  if (!travar()) return evento.preventDefault()
   if (semCopia) return void (depois && setTimeout(() => mudar({['abriu' + n]: true}), 400))
   const copia = parte.imagem ? copiarImagem(parte.imagem.blob) : Promise.resolve()
   const feito = () => depois && mudar({['abriu' + n]: true})

@@ -2,7 +2,7 @@ import html
 import subprocess
 from urllib.parse import quote
 
-from scripts.posts_x import conectar, fila, gasto, marcar, publicar, revisar, site, texto
+from scripts.posts_x import conectar, fila, gasto, mao, marcar, publicar, revisar, site, texto
 
 NOMES = {"api": "API", "site": "robô"}
 ROTULOS = {"api": "Postar pela API", "site": "Postar pelo robô"}
@@ -172,9 +172,12 @@ def _cartao(pasta, post, estado, tela):
     partes = marcar.partes_de(versao)
     corpo = "".join(_parte(parte, indice, len(partes)) for indice, parte in enumerate(partes, 1))
     marcado = bool(ficha) and ficha["estado"] == "marcado"
-    acao = "" if _ja_foi(post, ficha) else f"<p>{_custo(partes)}</p>{_botoes(pasta, post, tela, marcado)}"
+    a_mao = not (ficha and ficha["no_ar"]) and mao.ja_saiu(pasta, {"texto": versao["texto"], "peca": post.get("peca")})
+    if marcar.impedimento_a_mao(estado, post["id"]):
+        tela = tela | {"a_mao": ""}
+    acao = "" if a_mao or _ja_foi(post, ficha) else f"<p>{_custo(partes)}</p>{_botoes(pasta, post, tela, marcado)}"
     titulo = f"<h2>{html.escape(post['titulo'])} · versão {versao['n']}</h2>"
-    situacao = _situacao(post, ficha, marcado and _sem_toque(pasta, estado, post["id"]))
+    situacao = "Já saiu no X." if a_mao else _situacao(post, ficha, marcado and _sem_toque(pasta, estado, post["id"]))
     return f"<section id=\"post-{html.escape(post['id'])}\">{titulo}<p><b>{situacao}</b></p>{corpo}{acao}</section>"
 
 
