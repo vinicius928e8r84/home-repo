@@ -308,6 +308,7 @@ class RespostaCujoRetornoSePerde(Repasse):
     def test_responder_de_novo_fecha_a_que_ja_estava_presa(self):
         with self.assertRaises(self.crew.Fail):
             self.responder("postgres")
+        self.retorno_chega = True
         self.assertTrue(self.responder("postgres")["ok"])
         self.assertEqual(self.na_lista(), ("answered", "postgres"))
         self.watch()

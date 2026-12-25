@@ -113,9 +113,10 @@ def repassar(maquina, argv, espera=ESPERA):
 def responder(a):
     entrada = crew.decisions().get(a.id.upper())
     maquina, local = maquina_do_pedido(a.id.upper())
-    if not entrada or entrada.get("status") != "open":
+    if not entrada:
         return a.fn(a)
-    return crew.module("crew_resposta").entregar(maquina, entrada["id"], local, a.answer)
+    _, resposta, repetida = crew.module("crew_conversa").responder_e_levar(entrada["id"], a.answer, lambda _: crew.module("crew_resposta").levar(maquina, entrada["id"], local, a.answer))
+    return dict(resposta or dict(ok=True), id=entrada["id"], na_maquina=local, repetida=repetida)
 
 
 def roteador(a):
