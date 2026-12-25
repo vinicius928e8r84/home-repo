@@ -78,8 +78,12 @@ def buscar(repo_path):
 
 
 def listar(repo_path, estado_pedido, limite):
+    return gh_json(repo_path, "pr", "list", "--state", estado_pedido, "--limit", limite, "--json", CAMPOS)
+
+
+def gh_json(repo_path, *args):
     try:
-        saida = subprocess.run(["gh", "pr", "list", "--state", estado_pedido, "--limit", limite, "--json", CAMPOS], cwd=repo_path,
+        saida = subprocess.run(["gh", *args], cwd=repo_path,
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Fail("gh", str(e)) from e

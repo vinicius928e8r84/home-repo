@@ -951,6 +951,7 @@ def main():
     module("crew_retomada").registrar(sub)
     module("crew_drill").registrar(sub)
     module("crew_fila").registrar(sub)
+    module("crew_rascunhos").registrar(sub)
     module("crew_pesado").registrar(sub)
     module("crew_avise").registrar(sub)
     module("crew_mesclar").registrar(sub)
