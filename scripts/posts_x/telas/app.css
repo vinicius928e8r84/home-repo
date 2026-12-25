@@ -53,10 +53,11 @@ body > #aviso { top: calc(var(--topo, 44px) + 1px); left: var(--esquerda, 12px);
 .miolo > .leve { width: 100%; margin-top: 12px; } .editor textarea { width: 100%; } .editor small { display: block; color: var(--apoio); margin: 2px 0 12px; } .editor .demais { color: var(--ruim); font-weight: 700; }
 .imagens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .imagens button { border: 2px solid #CFD9DE; min-height: 84px; font-weight: 600; } .imagens [aria-pressed=true] { border-color: var(--tinta); box-shadow: 0 0 0 2px var(--tinta); } .imagens img { width: 100%; height: 84px; object-fit: cover; display: block; }
 .versoes button { display: block; width: 100%; text-align: left; border: 2px solid var(--tinta); padding: 10px 12px; margin-bottom: 8px; white-space: pre-line; font-weight: 500; }
-a.leve, a.agora { color: inherit; text-decoration: none; } a.agora { color: #fff; }
+a.leve, a.agora { color: var(--tinta); text-decoration: none; } a.agora { color: #fff; }
 .mesa > .acoes a.leve { min-height: 72px; } .historia .falha { color: var(--ruim); font-weight: 600; margin-bottom: 8px; } .historia .leve { display: inline-flex; margin-right: 8px; } .historia .leve + .leve { margin-left: 0; }
 .pes .marcar:disabled { background: #EFEFEF; color: var(--apoio); } .pes .marcar.cheio { grid-column: 1 / -1; } .pes .duo { grid-template-columns: 1fr 1fr; } .pes .duo > :first-child { border-left: 0; }
 .faixa.parada a { color: #fff; } .carregando { padding: 24px 14px; font-size: 18px; font-weight: 600; }
 .recado button { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .traducao { padding: 8px 14px 14px; font-size: 14px; line-height: 1.4; color: var(--apoio); white-space: pre-line; }
 .pes .junto > * { overflow: hidden; } .checks { position: relative; z-index: 1; background: #fff; }
+.horas { flex-wrap: wrap; } .horas label { flex: 1 0 112px; } .horas input { line-height: 42px; padding: 0 8px; }

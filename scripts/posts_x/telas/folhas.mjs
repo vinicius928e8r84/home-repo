@@ -188,5 +188,5 @@ export function folhaHistoria() {
 
 export const contagem = (p, s) => `<div class="contagem"><p>Vai ao ar no X, ${limpo(caminhoDe(p).nome)}, em</p><strong id="segundos">${s}</strong><p class="qual">${limpo(titulo(p))}</p><button class="parar" data-a="fechar">Não postar</button></div>`;
 export const enviando = p => `<div class="contagem"><p>Postando…</p><p class="qual">${limpo(titulo(p))}</p></div>`;
-export const noAr = (p, enderecos) => `<div class="contagem"><strong>${icone('feito')}</strong><p>No ar</p><p class="qual">${limpo(titulo(p))}. Falta conferir no X</p>${enderecos.map(l => `<a class="leve" href="${limpo(l)}" target="_blank" rel="noopener">Ver no X</a>`).join('')}<button class="parar" data-a="fechar">Pronto</button></div>`;
+export const noAr = (p, enderecos) => `<div class="contagem"><strong>${icone('feito')}</strong><p>No ar</p><p class="qual">${limpo(titulo(p))}</p><p>Falta conferir no X</p>${enderecos.map(l => `<a class="leve" href="${limpo(l)}" target="_blank" rel="noopener">Ver no X</a>`).join('')}<button class="parar" data-a="fechar">Pronto</button></div>`;
 export const pintarConta = html => escrever(html, 'conta');
