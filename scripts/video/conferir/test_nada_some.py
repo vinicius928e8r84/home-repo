@@ -268,6 +268,11 @@ class Congelamento(unittest.TestCase):
         self.assertEqual(lido_.problemas, [])
         self.assertEqual(lido_.ouvidas["a"]["texto"], "my friend. how are")
 
+    def test_congelar_acha_o_video_gravado_com_til(self):
+        ap = SimpleNamespace(edicao={"arquivo": "~/corte.mp4", "sha256": aprovado.sha256_do_arquivo(self.video)})
+        with mock.patch.dict(os.environ, HOME=self.pasta, USERPROFILE=self.pasta):
+            self.assertTrue(os.path.samefile(congelar.video_da_edicao(ap)[0], self.video))
+
     def test_video_com_sha_diferente_do_aprovado_nao_e_congelado(self):
         with open(self.video, "w", encoding="utf-8") as arquivo:
             arquivo.write("outro")
