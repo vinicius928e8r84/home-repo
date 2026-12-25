@@ -105,7 +105,7 @@ def alimentar(nome, trabalhando):
         if tarefa["estado"] == "aberta" and tarefa["pod"] == nome and tarefa["worker"] not in trabalhando:
             anotar_tarefa(tarefa["tarefa"], dict(estado="pronta"))
     proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera"), None)
-    if proxima and len(trabalhando) < estado["agentes"]:
+    if proxima and len(trabalhando) < max(1, estado["agentes"] * estado["pods"][nome].get("nucleos", 16) // 16):
         anotar_tarefa(proxima["tarefa"], abrir(proxima, nome, estado["cota_liberada"]))
 
 

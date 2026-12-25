@@ -11,11 +11,11 @@ import subprocess
 import sys
 import tempfile
 import time
-import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import api  # noqa: E402
 import base  # noqa: E402
+import escada  # noqa: E402
 import relogio  # noqa: E402
 import trabalho  # noqa: E402
 
@@ -23,7 +23,6 @@ SSH_DO_DONO = os.path.expanduser(os.environ.get("PODS_SSH_CONFIG", "~/.ssh/confi
 SABOR, NUCLEOS = "cpu3c", 16
 ANTES_DO_FIM = 600
 COLETA_SEGUNDOS = 240
-SEGURANCA_SEGUNDOS = 600
 OCIOSO_SEGUNDOS = 2400
 LOGIN_DO_CLAUDE = re.compile(r"sk-ant-oat\d\d-[A-Za-z0-9_-]{20,}")
 CLAUDE = os.path.expanduser("~/.local/bin/claude")
@@ -70,21 +69,6 @@ def entrar(_):
     print("\033[2J\033[3J\033[HPronto: testado e guardado. Não precisa repetir a cada pod.")
 
 
-def corpo_do_pod(nome, publica, parada):
-    with open(os.path.join(base.AQUI, "inicio.sh"), encoding="utf-8") as f:
-        inicio = f.read()
-    texto = datetime.datetime.fromtimestamp(parada, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return dict(name=api.PREFIXO + nome, cloud="SECURE", cpu=dict(id=SABOR, vcpuCount=NUCLEOS), image="ubuntu:24.04", disk=base.DISCO_GB,
-                ports=["22/tcp"], entrypoint=["/bin/bash", "-c"], cmd=[inicio], env=dict(CHAVE_PUBLICA=publica), stopAt=texto)
-
-
-def chave_nova():
-    if not os.path.exists(base.caminho("chave")):
-        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "pods-da-noite", "-f", base.caminho("chave")], check=True)
-    with open(base.caminho("chave.pub"), encoding="utf-8") as f:
-        return f.read().strip()
-
-
 def escrever_ssh(estado):
     blocos = ["Host %s\n  HostName %s\n  Port %d\n  User factory\n  IdentityFile %s\n  IdentitiesOnly yes\n  ForwardAgent no\n  HostKeyAlias %s\n"
               "  UserKnownHostsFile %s\n  StrictHostKeyChecking accept-new\n  ConnectTimeout 15\n  ServerAliveInterval 15\n  ServerAliveCountMax 4\n"
@@ -116,7 +100,7 @@ def plano(a):
           % (a.pods, NUCLEOS, NUCLEOS * 2, por_hora, hora_de(time.time() + horas * 3600), horas * por_hora, usado, base.TETO, saldo))
     if saldo < horas * por_hora:
         print("ATENÇÃO: o saldo não paga até o fim; faltam US$ %.2f." % (horas * por_hora - saldo))
-    return fim, preco, por_hora, tarefas
+    return fim, por_hora, tarefas
 
 
 def hora_de(quando):
@@ -127,34 +111,13 @@ def recusar_gasto(estado, por_hora, nomes):
     usado = base.gasto(estado, time.time())
     if usado >= base.RECUSA - 0.25:
         raise SystemExit("recusado: US$ %.2f gastos; o limite é US$ %.2f, para nunca passar de US$ %.2f" % (usado, base.RECUSA, base.TETO))
-    ligados = set(base.vivos(estado))
+    ligados = {nome.removesuffix("b") for nome in base.vivos(estado)}
     if ligados and ligados != set(nomes):
-        ate_a_parada = (estado["fim"] + SEGURANCA_SEGUNDOS - time.time()) / 3600
+        ate_a_parada = (estado["fim"] + base.SEGURANCA_SEGUNDOS - time.time()) / 3600
         if not ligados < set(nomes) or usado + ate_a_parada * por_hora > base.RECUSA:
             raise SystemExit("recusado: com %s no ar, essa quantidade não cabe no limite. Desligue antes" % ", ".join(sorted(ligados)))
     if api.saldo() < por_hora:
         raise SystemExit("recusado: o saldo da Runpod não paga 1 hora (US$ %.2f)" % por_hora)
-
-
-def criar_um(nome, preco, parada):
-    publica = chave_nova()
-    with base.mudar() as estado:
-        pod = estado["pods"].setdefault(nome, {})
-        if pod.get("apagado") or not pod:
-            estado["gasto_anterior"] = base.gasto(dict(gasto_anterior=estado["gasto_anterior"], pods={nome: pod} if pod else {}), time.time())
-            pod = estado["pods"][nome] = dict(criado=time.time(), preco=preco, unica=uuid.uuid4().hex, corpo=corpo_do_pod(nome, publica, parada))
-    if pod.get("id"):
-        return
-    try:
-        feito = api.criar(pod["corpo"], pod["unica"])
-    except api.Recusado as e:
-        if 400 <= e.status < 500:
-            with base.mudar() as estado:
-                estado["pods"].pop(nome)
-        raise
-    with base.mudar() as estado:
-        estado["pods"][nome].update(id=feito["id"], preco=max(preco, feito.get("cost") or 0))
-    base.anotar("%s criado (%s)" % (nome, feito["id"]))
 
 
 def achar_endereco(nome, prazo=600):
@@ -188,7 +151,7 @@ def instalar(nome):
 
 
 def ligar(a):
-    fim, preco, por_hora, tarefas = plano(a)
+    fim, por_hora, tarefas = plano(a)
     if not a.sim_do_dono:
         raise SystemExit("nada foi criado: falta --sim-do-dono")
     nomes = ["pod-%d" % n for n in range(1, a.pods + 1)]
@@ -202,15 +165,13 @@ def ligar(a):
     elif not segredo_vale(base.segredo()):
         raise SystemExit("o Claude recusou o login guardado: rode `pods entrar` de novo. Nada foi criado")
     comeco = time.time()
-    parada = min(fim, comeco + (base.RECUSA - base.gasto(base.ler(), comeco)) / por_hora * 3600) + SEGURANCA_SEGUNDOS
     with base.trancado("andar.lock"):
         with base.mudar() as estado:
             velhas = {t["tarefa"]: t for t in estado["tarefas"]} if base.vivos(estado) else {}
             estado.update(fim=fim, util=time.time(), agentes=a.agentes, cota_liberada=a.cota_liberada,
                           tarefas=[velhas.pop(t["tarefa"], t) for t in tarefas] + list(velhas.values()))
         relogio.ligar_o_relogio()
-        for nome in nomes:
-            criar_um(nome, preco, parada)
+        nomes = escada.ocupar_todas(nomes, fim)
         incluir_no_ssh(True)
     with concurrent.futures.ThreadPoolExecutor() as fila:
         list(fila.map(instalar, nomes))

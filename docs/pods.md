@@ -21,6 +21,8 @@ O gasto é preço por hora vezes tempo de cada pod, somado desde o primeiro uso.
 3. `stopAt`: a própria Runpod para o pod 10 minutos depois da hora ou do teto, mesmo com a VPS fora do ar. Um pod parado assim não foi apagado: a primeira rodada da VPS que voltar o apaga.
 4. Com 40 minutos sem agente trabalhando, tudo é apagado.
 
+Sem estoque, `ligar` desce uma escada: `cpu3c`, `cpu5c`, `cpu3g` e `cpu5g` de 16 núcleos, depois pares de 8 no lugar de cada máquina de 16. Só usa máquinas Secure. Cada degrau tem o preço lido na hora e é pulado se a soma de todos os pods puder passar de US$ 10.
+
 Os dois relógios são do systemd e voltam depois de um reinício da VPS. O total acumulado fica em `~/.local/share/pods/estado.json`, no campo `gasto_anterior`; ao chegar perto de US$ 9, `ligar` recusa até alguém decidir zerá-lo.
 
 ## Login do Claude
@@ -33,4 +35,4 @@ O pod não tem login do GitHub. A VPS busca os commits em `refs/pods/`, envia a 
 
 ## Ensaio sem gastar
 
-O código se divide em `pods.py` (comandos), `base.py` (estado e gasto), `relogio.py` (systemd), `trabalho.py` (tarefas e commits) e `api.py` (Runpod). `scripts/pods/ensaio.py` imita a API da Runpod com um container local e a IA com um servidor de mentira. As variáveis `PODS_*` apontam tudo para uma pasta de teste.
+O código se divide em `pods.py` (comandos), `base.py` (estado e gasto), `relogio.py` (systemd), `escada.py` (criar as máquinas), `trabalho.py` (tarefas e commits) e `api.py` (Runpod). `scripts/pods/ensaio.py` imita a API da Runpod com um container local e a IA com um servidor de mentira. As variáveis `PODS_*` apontam tudo para uma pasta de teste.

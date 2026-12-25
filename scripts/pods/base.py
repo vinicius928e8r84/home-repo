@@ -13,6 +13,7 @@ AQUI = os.path.dirname(os.path.realpath(__file__))
 PASTA = os.path.expanduser(os.environ.get("PODS_DIR", "~/.local/share/pods"))
 CREW = os.environ.get("PODS_CREW", os.path.expanduser("~/home-repo/scripts/crew.py"))
 TETO, RECUSA = 10.0, 9.0
+SEGURANCA_SEGUNDOS = 600
 DISCO_GB, DISCO_HORA = 40, 0.10 / 730
 REPOS = ("home-repo", "PerpetualMiner")
 SEGREDO = os.path.expanduser(os.environ.get("PODS_SEGREDO", "~/.config/pods/claude-token"))

@@ -14,6 +14,7 @@ class Recusado(Exception):
     def __init__(self, status, texto):
         super().__init__("a Runpod respondeu %s: %s" % (status, texto))
         self.status = status
+        self.sem_estoque = status == 400 and "no longer any instances" in texto
 
 
 def chave():
