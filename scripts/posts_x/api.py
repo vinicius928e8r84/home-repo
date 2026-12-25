@@ -58,25 +58,27 @@ class Api:
             resposta = self._chamar(f"/media/upload?{consulta}", cabecalhos)
         raise NaoPublicou("o vídeo não ficou pronto no X a tempo")
 
-    def _anexar(self, anexo, cabecalhos):
-        subir = self._subir_video if eh_video(anexo) else self._subir
-        numero = subir(anexo, cabecalhos)
+    def subir(self, anexo):
+        try:
+            numero = (self._subir_video if eh_video(anexo) else self._subir)(anexo, self.entrar()[1])
+        except NaoPublicou:
+            raise
+        except Exception as erro:
+            raise _antes_de_publicar(erro) from None
         if self.parar():
             raise NaoPublicou("botão de parar")
         return numero
 
-    def publicar(self, parte, anexo=None, resposta_a=None):
+    def publicar(self, parte, midia=None, resposta_a=None):
         corpo = {"text": parte}
         if resposta_a:
             corpo["reply"] = {"in_reply_to_tweet_id": resposta_a}
+        if midia:
+            corpo["media"] = {"media_ids": [midia]}
         try:
             cabecalhos = self.entrar()[1]
-            if anexo is not None:
-                corpo["media"] = {"media_ids": [self._anexar(anexo, cabecalhos)]}
-        except NaoPublicou:
-            raise
         except Exception as erro:
-            raise NaoPublicou(f"parou antes de publicar: {_resumo(erro)}") from None
+            raise _antes_de_publicar(erro) from None
         try:
             return str(self._chamar("/tweets", cabecalhos, corpo)["data"]["id"])
         except urllib.error.HTTPError as erro:
@@ -103,6 +105,10 @@ class Api:
             incompleta.lidos = lidos
             raise incompleta
         return None, lidos, resposta.get("meta", {}).get("next_token")
+
+
+def _antes_de_publicar(erro):
+    return NaoPublicou(f"parou antes de publicar: {_resumo(erro)}")
 
 
 def _resumo(erro):
