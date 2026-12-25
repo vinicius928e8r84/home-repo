@@ -217,7 +217,7 @@ class TrocaDeConversa(unittest.TestCase):
         feito = ("m-01", "2100-01-01T00:00:00-03:00")
         self.assertIn("refaça a capa", self.abertas([usuario("u1", "Sobre (m-01): agora refaça a capa em azul")], feito))
         self.assertIn("refaça a capa", self.abertas([aviso("m1", "[mesa] o dono escreveu na página dele (m-02): sobre (m-01), refaça a capa")], feito))
-        self.assertIn("refaça a capa", self.abertas([aviso("m1", "[mesa] o dono encerrou a revisão: sobre (m-01), refaça a capa")], feito))
+        self.assertIn("o dono encerrou", self.abertas([aviso("m2", "[mesa] o dono encerrou a revisão: sobre (m-01), refaça a capa")], feito))
 
     def test_segunda_resposta_ao_mesmo_codigo_so_fecha_com_feito_depois_dela(self):
         sim, nao = (aviso(i, "[mesa] (r-02) o dono respondeu «Troco a capa?»: " + t) for i, t in (("m1", "Sim"), ("m2", "Não, mudei de ideia")))
