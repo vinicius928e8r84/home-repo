@@ -6,9 +6,9 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conta, fila, publicar
+from scripts.posts_x import agenda, api, conta, fila, mao, publicar
 
-CREW = Path(__file__).resolve().parents[1] / "crew.py"
+CREW = mao.CREW
 
 
 def avisar(mensagem):

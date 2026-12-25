@@ -252,6 +252,9 @@ class Agenda(Base):
         agenda.instalar(self.raiz / "unidades", lambda comando, **_: chamadas.append(comando))
         self.assertEqual(len(list((self.raiz / "unidades").iterdir())), 2)
         self.assertNotIn("LIGADO", str(chamadas))
+        servico = (self.raiz / "unidades/posts-x-publicar.service").read_text(encoding="utf-8")
+        pasta = servico.split("WorkingDirectory=")[1].splitlines()[0]
+        self.assertTrue((Path(pasta) / "scripts/posts_x/publicar.py").is_file())
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 UNIDADES = Path.home() / ".config/systemd/user"
-REPO = Path.home() / "home-repo"
+REPO = Path(__file__).resolve().parents[2]
 HORARIOS = {"publicar": "*-*-* *:0/5:00"}
 
 
