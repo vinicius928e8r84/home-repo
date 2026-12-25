@@ -44,8 +44,12 @@ if not state_file:
 entry = dict(at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), question=args.question, recommend=args.recommend, para=args.para)
 if args.login_mudou:
     entry["login_mudou"] = args.login_mudou
-with open(os.path.join(os.path.dirname(state_file), "asks.jsonl"), "a", encoding="utf-8") as f:
-    f.write(json.dumps(entry, ensure_ascii=False) + "\\n")
+with open(os.path.join(os.path.dirname(state_file), "asks.jsonl"), "a+b") as f:
+    if f.seek(0, os.SEEK_END):
+        f.seek(-1, os.SEEK_END)
+        if f.read(1) != b"\\n":
+            f.write(b"\\n")
+    f.write((json.dumps(entry, ensure_ascii=False) + "\\n").encode("utf-8"))
 print(json.dumps(dict(ok=True, next="keep working on everything that does not depend on this; the answer arrives as a [chief] message")))
 '''
 

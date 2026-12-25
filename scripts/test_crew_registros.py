@@ -3,6 +3,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import types
 import unittest
 from unittest import mock
@@ -55,6 +56,16 @@ class RegistroColadoNaLinhaCortada(CrewCase):
         vistos = len(self.crew.read_events())
         self.crew.emit("stopped", "t-job", cause="disco")
         self.assertEqual([e["kind"] for e in self.crew.read_events()[vistos:]], ["stopped"])
+
+
+    def test_a_pergunta_do_ask_py_depois_de_uma_linha_cortada_e_lida(self):
+        perguntas = os.path.join(self.tmp, "asks.jsonl")
+        self.cortar(perguntas)
+        argv = [sys.executable, "-c", self.crew.module("crew_remote").ASK_SCRIPT, "qual?", "--recommend", "não"]
+        for _ in range(2):
+            subprocess.run(argv, env=dict(os.environ, CREW_STATE_FILE=os.path.join(self.tmp, "state.json"), TIME_STATE_FILE=""), check=True, capture_output=True)
+        lidas, ruins = self.inteiros(perguntas)
+        self.assertEqual(([e["recommend"] for e in lidas], ruins), (["não", "não"], 1))
 
 
 class EventoDaMaquinaColado(Receptor):

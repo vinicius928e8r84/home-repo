@@ -330,7 +330,7 @@ def workers(include_closed=False):
 
 def ilegiveis():
     """The worker folders whose meta.json does not read, for the Mesa, `time` and the board to show as needing attention."""
-    return scan_metas()[1]
+    return scan_metas()[1] + module("crew_registro").fila_ilegivel()
 
 
 def emit(kind, name, **extra):
@@ -656,8 +656,7 @@ def cmd_events(a):
             start = int(f.read().strip() or 0)
     events, bad = jsonl_entries(EVENTS, lines[start:])
     os.makedirs(STATE, exist_ok=True)
-    with open(CURSOR, "w") as f:
-        f.write(str(len(lines)))
+    write_text(CURSOR, str(len(lines)))
     return dict(ok=True, events=events, ilegiveis=bad)
 
 

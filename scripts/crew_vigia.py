@@ -112,7 +112,7 @@ LEMBRETES = {"lembrete": lembretes_do_chief, "prazo": lambda item: crew.module("
 
 PASSOU = {
     "main_verde": lambda _: bool(crew.file_state(arquivo("main_vermelha.json")).get("vermelha")),
-    "fila_espera": lambda e: e["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()},
+    "fila_espera": lambda e: crew.module("crew_registro").saiu_da_fila(e["worker"]),
 }
 
 
