@@ -31,6 +31,7 @@ from scripts.video.juntar import comando as juntar
 from scripts.video.montar.uso import COMANDOS as COMANDOS_DE_MONTAR
 from scripts.video.montar.uso import USO as USO_DE_MONTAR
 from scripts.video.observa import uso as observar_uso
+from scripts.video.publicar import uso as publicar_uso
 from scripts.video.revisar import entrega as entrega_uso
 from scripts.video.revisar import neon as neon_uso
 from scripts.video.revisar import uso as revisar_uso
@@ -38,12 +39,13 @@ from scripts.video.revisar_roteiro import uso as revisar_roteiro_uso
 from scripts.video.tela import nome as nome_na_tela
 
 USO = "python -m scripts.video"
-DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "juntar": juntar, "neon": neon_uso, "nome-na-tela": nome_na_tela, "portao": portao, "rascunho": rascunho, "revisar": revisar_uso, "revisar-roteiro": revisar_roteiro_uso, "rodadas": rodadas}
+DO_LACO = {"mudou": mudou, "comentarios": comentarios, "decisao": decisao, "entregar": entrega_uso, "juntar": juntar, "neon": neon_uso, "nome-na-tela": nome_na_tela, "portao": portao, "publicar": publicar_uso, "rascunho": rascunho, "revisar": revisar_uso, "revisar-roteiro": revisar_roteiro_uso, "rodadas": rodadas}
 AJUDA_DO_LACO = {
     "mudou": "janelas de vídeo e áudio que mudaram de A.mp4 para B.mp4, no tempo de B (mudou --help)",
     "decisao": "o que o garimpo não sabe vai para o dono: confere as perguntas abertas, reaproveita decisão antiga e dá o placar (decisao <pasta>)",
     "comentarios": "comentário do dono numa página de roteiro vira regra candidata (comentarios --help)",
     "portao": "roda o voz no mapa e dá o selo que o votar exige na página de roteiro (portao --help)",
+    "publicar": publicar_uso.AJUDA + " (publicar --help)",
     "rascunho": "rascunho do roteiro a partir da fala do dono e do plano de cenas, com o relatório das travas (rascunho --help)",
     "rodadas": "rodadas e minutos de leitura do roteiro por parte (rodadas --help)",
     "entregar": "confere que a versão nova tem a página revisar certa antes de ir ao dono (entregar --help)",

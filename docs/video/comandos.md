@@ -25,7 +25,7 @@
 | `montar` | A montagem única, pela lista de cortes e pelo padrão de edição |
 | `nome-na-tela` | Lê a tela de uma gravação, uma vez, e diz onde aparece um nome da lista local; só avisa, e é pesado: rode pela fila ([`checks-que-avisam.md`](checks-que-avisam.md#nome-na-tela)) |
 | `conferir` | Transcreve o vídeo pronto de volta, roda as travas da edição e escreve o relatório de prosódia |
-| `publicar` | Confere o arquivo e os textos, e envia ao YouTube no degrau em vigor, com capítulos, legenda e miniatura |
+| `publicar` | `checar`, `entrar`, `canal` e `enviar`: confere o pacote e envia ao YouTube como não listado, com capítulos, legenda e miniatura; o envio está desligado ([`publicar.md`](publicar.md)) |
 | `painel` | Escreve o painel de evolução a partir dos registros |
 
 ## O tempo de cada etapa
