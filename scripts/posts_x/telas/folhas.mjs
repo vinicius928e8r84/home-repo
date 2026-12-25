@@ -186,7 +186,7 @@ export function folhaPost(id) {
   const p = post(id);
   return `${topo(estadoDe(p))}<div class="miolo">${recado(p)}${conferencia(p)}${xPost(p)}</div>${acoesDe(p)}`;
 }
-const conferencia = p => (p.saida ? nota(`<b>${limpo(p.saida.frase)}</b>${p.saida.falhas.length ? `: ${limpo(p.saida.falhas.join(', '))}` : ''}`, p.saida.falhas.length ? 'ruim' : '') : '');
+const conferencia = p => (p.saida?.frase ? nota(`<b>${limpo(p.saida.frase)}</b>${p.saida.falhas.length ? `: ${limpo(p.saida.falhas.join(', '))}` : ''}`, p.saida.falhas.length ? 'ruim' : '') : '');
 
 export function folhaAntes(id) {
   const p = post(id);
