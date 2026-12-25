@@ -56,6 +56,8 @@ class Loja:
             registro = dict(corpo, id=corpo["name"])
             self.dns = [r for r in self.dns if r["id"] != registro["id"]] + [registro]
             return 200, {"success": True, "result": registro}
+        if caminho == CONTA + "domain-check" and sum(c[1] == caminho for c in self.chamadas) > 1:
+            self.opcoes["cloudflare"] = self.opcoes.get("cloudflare_depois", self.opcoes["cloudflare"])
         nosso = "cloudflare" in self.nossos
         item = {"name": D, "registrable": self.opcoes["livre"], "reason": "domain_unavailable", "pricing": {"currency": "USD", "registration_cost": self.opcoes["cloudflare"], "renewal_cost": "9.00"}}
         fixas = {

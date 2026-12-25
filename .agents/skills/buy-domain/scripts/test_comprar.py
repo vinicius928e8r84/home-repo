@@ -80,6 +80,11 @@ class Comprar(ComFalsos):
         self.ligar(hostinger=6000, cloudflare="10.91")
         self.confere(0, [HOSTINGER])
 
+    def test_preco_que_muda_antes_do_envio_nao_compra(self):
+        self.ligar(hostinger=5999, cloudflare_depois="80.00")
+        self.confere(4, [], "NOT SENT")
+        self.assertFalse(self.trava.exists())
+
     def test_dolar_fora_da_faixa_tira_a_cloudflare(self):
         self.ligar(hostinger=6001, dolar="0.50")
         self.confere(12, [], "cotação do dólar fora do esperado")
