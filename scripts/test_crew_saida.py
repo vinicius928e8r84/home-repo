@@ -23,6 +23,10 @@ process.exit(0);
 """
 LONGA = "\n".join("linha %05d" % i for i in range(3000))
 
+LANCADOS = (
+    "timed out after 5 seconds", "aborted", "terminated without an exit code",
+    "timed out after 5 seconds. The shell exited with code 0 after 1 seconds, but background processes it started kept writing output until the timeout.")
+
 
 @unittest.skipUnless(shutil.which("node"), "node não está instalado")
 class SaidaCurta(unittest.TestCase):
@@ -98,9 +102,9 @@ class SaidaCurta(unittest.TestCase):
     def test_cortada_pelo_pi_aponta_para_a_inteira_e_mostra_o_comeco_dela(self):
         log, texto = self.cortada_pelo_pi()
         com_erro = self.cortada_pelo_pi("\n\nCommand exited with code 3")[1]
-        sem_detalhes = self.cortada_pelo_pi("\n\nCommand timed out after 5 seconds")[1]
+        lancados = {fim: dict(texto=self.cortada_pelo_pi("\n\nCommand " + fim)[1], isError=True) for fim in LANCADOS}
         detalhes = dict(truncation=dict(truncated=True), fullOutputPath=log)
-        for nome, caso in dict(certa=dict(texto=texto, details=detalhes), erro=dict(texto=com_erro, details=detalhes), outro_rodape=dict(texto=texto.replace("[Showing", "[Mostrando"), details=detalhes), prazo=dict(texto=sem_detalhes)).items():
+        for nome, caso in dict(certa=dict(texto=texto, details=detalhes), erro=dict(texto=com_erro, details=detalhes), outro_rodape=dict(texto=texto.replace("[Showing", "[Mostrando"), details=detalhes), **lancados).items():
             with self.subTest(nome):
                 curto = self.rodar(**caso)["primeiro"]["content"][0]["text"]
                 self.assertTrue(curto.startswith("ERRO_NO_COMECO\nlinha 00000\n"))
@@ -110,11 +114,26 @@ class SaidaCurta(unittest.TestCase):
                 self.assertLess(len(curto), 8500)
         self.assertEqual(self.saidas(), [])
 
+    def test_rodape_de_outro_comando_nao_troca_a_saida(self):
+        rodape = "\n\n[Showing lines 1-9 of 99. Full output: %s]" % self.cortada_pelo_pi()[0]
+        prazo = rodape + "\n\nCommand timed out after 5 seconds"
+        for fim, erro in ((rodape, False), (rodape, True), (rodape + "\n\nCommand exited with code 3", True), (prazo, False)):
+            with self.subTest(fim=fim[-30:], erro=erro):
+                antes = set(self.saidas())
+                texto = "MEU_COMECO\n" + LONGA + "\nERRO_DAQUI\n" + LONGA + fim
+                curto = self.rodar(texto, isError=erro)["primeiro"]["content"][0]["text"]
+                self.assertTrue(curto.startswith("MEU_COMECO\n"))
+                self.assertNotIn("ERRO_NO_COMECO", curto)
+                guardada, = set(self.saidas()) - antes
+                self.assertEqual(guardada.read_text(encoding="utf-8"), texto)
+                self.assertIn(str(guardada), curto)
+
     def test_cortada_pelo_pi_sem_a_inteira_no_disco_nao_e_cortada_de_novo(self):
-        _, texto = self.cortada_pelo_pi(guardou=False)
-        sumiu = self.cortada_pelo_pi()[1].replace("abc.log", "outro.log")
+        prazo = "\n\nCommand timed out after 5 seconds"
+        _, texto = self.cortada_pelo_pi(prazo, guardou=False)
+        sumiu = self.cortada_pelo_pi(prazo)[1].replace("abc.log", "outro.log")
         detalhes = dict(truncation=dict(truncated=True), fullOutputError="ENOSPC")
-        for caso in (dict(texto=texto, details=detalhes), dict(texto=texto), dict(texto=sumiu)):
+        for caso in (dict(texto=texto, details=detalhes), dict(texto=texto, isError=True), dict(texto=sumiu, isError=True)):
             self.assertIsNone(self.rodar(**caso)["primeiro"])
         self.assertEqual(self.saidas(), [])
 

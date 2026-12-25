@@ -5,7 +5,7 @@ import * as path from "node:path";
 const LIMITE = 10000;
 const COMECO = 5000;
 const FIM = 3000;
-const RODAPE_DO_PI = /\n\n\[Showing [^\n]*(?:Full output: ([^\n]+)|Could not save the full output: [^\n]*)\](?:\n\nCommand [^\n]*)?$/;
+const RODAPE_DO_PI = /\n\n\[Showing [^\n]*(?:Full output: ([^\n]+)|Could not save the full output: [^\n]*)\]\n\nCommand (?:timed out after|aborted|terminated without an exit code)[^\n]*$/;
 const GUARDA_MS = 2 * 24 * 60 * 60 * 1000;
 
 const pastaDasSaidas = () => path.join(os.tmpdir(), `crew-saidas-${os.userInfo().username}`);
@@ -60,8 +60,8 @@ function encurtarCortadaPeloPi(texto: string, inteira?: string): string {
   return `${comecoDe(primeirasLetras(inteira))}\n\n${aviso}\n\n${fimDe(texto)}`;
 }
 
-function encurtar(texto: string, detalhes: any): string {
-  const rodape = RODAPE_DO_PI.exec(texto);
+function encurtar(texto: string, { details: detalhes, isError }: any): string {
+  const rodape = isError ? RODAPE_DO_PI.exec(texto) : null;
   if (detalhes?.truncation?.truncated || rodape) return encurtarCortadaPeloPi(texto, detalhes?.fullOutputPath ?? rodape?.[1]);
   const [comeco, fim] = [comecoDe(texto), fimDe(texto)];
   const faltam = texto.length - comeco.length - fim.length;
@@ -74,7 +74,7 @@ export function encurtarResultado(evento: any): { content: any[] } | undefined {
   const longa = (parte: any) => parte?.type === "text" && parte.text.length > LIMITE;
   if (!evento.content.some(longa)) return undefined;
   try {
-    return { content: evento.content.map((parte: any) => (longa(parte) ? { ...parte, text: encurtar(parte.text, evento.details) } : parte)) };
+    return { content: evento.content.map((parte: any) => (longa(parte) ? { ...parte, text: encurtar(parte.text, evento) } : parte)) };
   } catch {
     return undefined;
   }
