@@ -34,7 +34,7 @@ def _buscar(consulta, inicio, fim, chamar):
             meio = (inicio + (fim - inicio) / 2).replace(microsecond=0)
             return _buscar(consulta, inicio, meio, chamar) | _buscar(consulta, meio, fim, chamar)
         if resposta.get("incomplete_results"):
-            raise RuntimeError("a busca do GitHub veio incompleta: use um --desde mais recente")
+            raise RuntimeError("a busca do GitHub veio incompleta: rode de novo")
         antes = len(itens)
         itens.update((item["html_url"], item) for item in resposta["items"])
         if len(itens) >= resposta["total_count"]:
