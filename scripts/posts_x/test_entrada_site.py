@@ -41,7 +41,11 @@ if sys.argv[1:3] == ["serve", "status"]:
     print("{{}}")
 elif sys.argv[1] == "status":
     print(json.dumps({{"Self": {{"DNSName": "vps.exemplo.ts.net."}}}}))
-elif sys.argv[-1] != "off" and "--bg" not in sys.argv:
+elif sys.argv[-1] == "off":
+    print("error: handler does not exist", file=sys.stderr)
+    print("try `tailscale serve --help` for usage info", file=sys.stderr)
+    sys.exit(1)
+elif "--bg" not in sys.argv:
     time.sleep(3600)
 """
 UNIDADE_DE_TESTE = "posts-x-entrada-teste"

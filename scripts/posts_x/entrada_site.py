@@ -26,6 +26,8 @@ LIMPEZA_S = 15
 UNIDADE = "posts-x-entrada"
 RAIZ = Path(__file__).resolve().parents[2]
 AVISO = "abra "
+MOTIVO = "fechada: "
+LARGURA, ALTURA = 500, 900
 DO_AMBIENTE = ("HOME", "PATH", "LD_LIBRARY_PATH", "PLAYWRIGHT_BROWSERS_PATH")
 COMPOR = "/compose/post"
 LETRAS = string.ascii_letters + string.digits
@@ -91,7 +93,7 @@ def _xvfb(processos):
     leitura, escrita = os.pipe()
     with os.fdopen(leitura) as saida:
         try:
-            comando = ["Xvfb", "-displayfd", str(escrita), "-screen", "0", "1280x900x24", "-nolisten", "tcp"]
+            comando = ["Xvfb", "-displayfd", str(escrita), "-screen", "0", f"{LARGURA}x{ALTURA}x24", "-nolisten", "tcp"]
             processos.append(subprocess.Popen(comando, pass_fds=[escrita], **CALADO))
         finally:
             os.close(escrita)
@@ -165,8 +167,9 @@ def _esperar_login(onde, display, prazo_s, aviso):
 
     base, perfil = onde
     a_conta = re.compile(rf"@{conta.ARROBA}(?!\w)", re.I)
+    janela_inteira = ["--window-position=0,0", f"--window-size={LARGURA},{ALTURA}"]
     try:
-        with site.janela(perfil, escondida=False, env={**os.environ, "DISPLAY": display}, no_viewport=True) as pagina:
+        with site.janela(perfil, escondida=False, env={**os.environ, "DISPLAY": display}, no_viewport=True, args=janela_inteira) as pagina:
             pagina.goto(f"{base}/login")
             print(aviso, flush=True)
             pagina.locator(site.CONTA).filter(has_text=a_conta).wait_for(state="attached", timeout=prazo_s * 1000)
@@ -209,13 +212,13 @@ def _vigia(pasta, base, perfil, tailscale):
 
 def _acompanhar(comando, dizer):
     processo = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    motivo = ""
+    motivo = "o prazo acabou ou o processo morreu; a tela foi fechada"
     try:
         for linha in map(str.strip, processo.stdout):
             if linha.startswith(AVISO):
                 dizer(linha)
-            else:
-                motivo = linha or motivo
+            elif linha.startswith(MOTIVO):
+                motivo = linha.removeprefix(MOTIVO)
         processo.wait()
     finally:
         if processo.poll() is None:
@@ -223,7 +226,7 @@ def _acompanhar(comando, dizer):
             processo.wait()
         processo.stdout.close()
     if processo.returncode:
-        raise Recusa(motivo or "o prazo acabou ou o processo morreu; a tela foi fechada")
+        raise Recusa(motivo)
 
 
 def entrar(pasta, dizer, base=site.BASE, perfil=site.PERFIL):
@@ -279,4 +282,4 @@ if __name__ == "__main__":
     try:
         _na_unidade(Path(pasta_dada), base_dada, Path(perfil_dado), int(prazo_dado))
     except Recusa as erro:
-        sys.exit(str(erro))
+        sys.exit(f"{MOTIVO}{erro}")
