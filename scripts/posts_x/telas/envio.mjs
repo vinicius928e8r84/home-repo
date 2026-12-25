@@ -29,6 +29,13 @@ const EFEITOS = {
   },
 };
 
+const PENDE_NO_ROBO = ['agendar', 'tirar'];
+const doRobo = (p, corpo) => [corpo.caminho, p.caminho].includes('site') || Boolean(p.robo);
+function aplicar(p, acao, corpo, dados) {
+  if (PENDE_NO_ROBO.includes(acao) && doRobo(p, corpo)) p.pendente = { acao, dia: corpo.dia, hora: corpo.hora };
+  else EFEITOS[acao](p, corpo, dados);
+}
+
 export function montar(copia) {
   const dados = structuredClone(copia);
   for (const p of dados.posts) {
@@ -36,7 +43,7 @@ export function montar(copia) {
   }
   for (const { acao, corpo } of fila()) {
     const p = dados.posts.find(o => o.id === corpo.id);
-    if (p) EFEITOS[acao](p, corpo, dados);
+    if (p) aplicar(p, acao, corpo, dados);
   }
   return dados;
 }

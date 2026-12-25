@@ -35,7 +35,7 @@ def lista(pasta):
     for caminho in CAMINHOS:
         motivo = _motivo(pasta, caminho)
         item = {"id": caminho, "nome": NOMES[caminho], "pronto": not motivo, "motivo": motivo}
-        itens.append(item | {"agenda": caminho in ("api", "pc"), "aviso": toque.RISCO if caminho == "site" else ""})
+        itens.append(item | {"agenda": caminho in ("api", "site", "pc"), "aviso": toque.RISCO if caminho == "site" else ""})
     return itens
 
 

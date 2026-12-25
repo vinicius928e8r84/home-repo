@@ -54,6 +54,9 @@ def _da_tela_nova(vista, post, campos):
     novos["saiu_em"] = conferir.saiu_em(estado, numero)
     novos["saida"] = conferir.saida(estado, numero, campos["a_mao_aberto"])
     novos["vaga"] = checks.vaga(vista, numero, partes) if vivo else None
+    marcado = robo_pc.agenda(vista.pasta, numero, campos["selo"])
+    if marcado:
+        novos |= {"agenda": marcado, "caminho": "site"}
     return novos | _do_robo(vista.pasta, numero, campos["selo"])
 
 
@@ -113,10 +116,11 @@ def _repetido(pasta, acao, pedido):
 
 
 def _desmarcar(pasta, numero):
+    do_robo = robo_pc.cancelar(pasta, numero)
     try:
-        return marcar.tirar(pasta, numero)
+        return marcar.tirar(pasta, numero) or do_robo
     except revisar.Recusa:
-        return False
+        return do_robo
 
 
 def _mudar(acao, pasta, pedido):
@@ -135,6 +139,9 @@ def _mudar(acao, pasta, pedido):
 def _sem_publicar(pasta, acao, pedido):
     numero = pedido.get("id")
     if acao == "tirar":
+        if robo_pc.prende(pasta, numero, ("saiu", "duvida")):
+            raise revisar.Recusa("o Robô já postou este, ou não sei se postou: não deu para cancelar. Confira no X")
+        robo_pc.cancelar(pasta, numero, pedido.get("anula"))
         marcar.tirar(pasta, numero, pedido.get("anula"))
         return {}, f"x-posts: o dono TIROU DA AGENDA {numero}"
     if acao == "liberar":
@@ -149,6 +156,8 @@ def _da_tela_um_por_vez(pasta, acao, pedido, caminhos):
     if acao == "caminho":
         return escolha.guardar(pasta, pedido)
     if acao == "mao":
+        if robo_pc.marcada(pasta, pedido.get("id")):
+            raise revisar.Recusa("está marcado para o Robô. Tire da agenda primeiro")
         return na_mao.abrir(pasta, pedido)
     if acao == "postei":
         return na_mao.postei(pasta, pedido.get("id"))
@@ -166,6 +175,12 @@ def _publicar(pasta, acao, pedido, caminhos):
         escolha.barrar(pasta, pedido)
         return robo_pc.pelo_app(pasta, acao, pedido)
     _robo_com_o_post(pasta, acao, pedido)
+    resposta = _por_fora(pasta, acao, pedido, caminhos)
+    robo_pc.cancelar(pasta, pedido.get("id"))
+    return resposta
+
+
+def _por_fora(pasta, acao, pedido, caminhos):
     if pedido.get("selo"):
         escolha.barrar(pasta, pedido)
         return toque.pelo_app(pasta, acao, pedido, caminhos)
@@ -373,4 +388,6 @@ if __name__ == "__main__":
     argumentos.add_argument("--telas", type=Path, default=Path(__file__).with_name("telas"))
     argumentos.add_argument("--pasta", type=Path, default=fila.PASTA)
     opcoes = argumentos.parse_args()
-    servidor(opcoes.pasta, PORTA, opcoes.telas, conectar.Conexao(opcoes.volta)).serve_forever()
+    novo = servidor(opcoes.pasta, PORTA, opcoes.telas, conectar.Conexao(opcoes.volta))
+    threading.Thread(target=robo_pc.relogio, args=(opcoes.pasta,), daemon=True).start()
+    novo.serve_forever()

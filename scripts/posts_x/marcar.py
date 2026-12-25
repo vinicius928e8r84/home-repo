@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timedelta
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila, publicar, revisar, texto
+from scripts.posts_x import fila, marcas_do_robo, publicar, revisar, texto
 
 SUGESTAO = "12:00"
 EM_ANDAMENTO = ("enviando", "duvida", "publicado")
@@ -151,9 +151,10 @@ def marcar(pasta, pedido, quando, toque=None):
 
 
 def conferir_vaga(pasta, numero, quando):
-    for outro in fila.com(fila.ler(pasta), "aprovado"):
-        perto = abs(fila.momento(outro["quando"]) - quando) < publicar.ESPACO
-        if perto and outro.get("revisao") != numero:
+    outros = [(p.get("revisao"), p["quando"]) for p in fila.com(fila.ler(pasta), "aprovado")]
+    outros += [(n, f["quando"]) for n, f in marcas_do_robo.marcadas(pasta).items()]
+    for revisao, hora in outros:
+        if abs(fila.momento(hora) - quando) < publicar.ESPACO and revisao != numero:
             raise revisar.Recusa("já há um post marcado a menos de 30 minutos desse horário")
 
 
