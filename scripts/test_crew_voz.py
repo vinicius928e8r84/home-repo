@@ -63,6 +63,12 @@ class PedidoDeRoteiroCitaAVoz(CrewCase):
         self.assertTrue(self.spawn("roteiro", request="Write it. Read %s first." % VOZ)["ok"])
         self.assertTrue(self.spawn("treino", context=[VOZ])["ok"])
 
+    def test_pasta_com_outro_nome_passa_citando_o_caminho_que_a_recusa_pede(self):
+        outra = Path(self.tmp, "particular")
+        self.pessoal.rename(outra)
+        with unittest.mock.patch.dict(os.environ, HOME_PESSOAL=str(outra)):
+            self.assertTrue(self.spawn("roteiro", request="Read %s first." % (outra / "voz/perfil.md").as_posix())["ok"])
+
     def test_tarefa_de_codigo_que_so_cita_a_palavra_ou_cola_digito_passa(self):
         self.assertTrue(self.spawn("roteiro233-234")["ok"])
         self.assertTrue(self.spawn("roteiros")["ok"])

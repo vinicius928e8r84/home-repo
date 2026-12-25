@@ -18,7 +18,7 @@ O pre-push roda `freios.py --push` em até 5 s: só os arquivos mudados e os tes
 
 ## Wiki
 
-`wiki/index.md` é o ponto de entrada. Consulte antes de perguntar algo ao usuário; o que ele ensinar de duradouro sobre si vai para a pasta pessoal (`scripts/pessoal.py`), fora deste repo.
+`wiki/index.md` é o ponto de entrada. Consulte antes de perguntar algo ao usuário; o que ele ensinar de duradouro sobre si vai para a pasta pessoal (`scripts/pessoal.py`), fora deste repo; depois de gravar lá, rode `python scripts/pessoal.py sincronizar`.
 
 ## Outros repos
 
