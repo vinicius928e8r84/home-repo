@@ -75,11 +75,24 @@ class Conta(CasoHostinger):
                 self.assertEqual(codigo, 7, saida)
                 self.assertIn("%s %s %s" % (nome, tipo, valor), saida)
                 self.assertNotIn("dns: @ and www ->", saida)
+                self.assertEqual([c for c in self.estado.chamadas if c[0] == "PUT"], [])
 
     def test_dns_aceita_registro_que_nao_conflita(self):
         outros = [{"name": "blog", "type": "CNAME", "records": [{"content": "outro.example."}]}, {"name": "@", "type": "TXT", "records": [{"content": "v=spf1"}]}]
         codigo, saida = self.rodar("dns", "ex.shop", "203.0.113.7", zona=outros)
         self.assertEqual(codigo, 0, saida)
+
+    def test_renovacao_que_nao_desligou_falha_alto(self):
+        codigo, saida = self.rodar(*COMPRAR, renovacao_teimosa=True)
+        self.assertEqual(codigo, 7, saida)
+        self.assertIn("auto-renewal: True", saida)
+        self.assertIn("auto-renewal off", saida)
+
+    def test_dns_troca_o_ip_antigo_em_vez_de_somar(self):
+        antigos = [{"name": nome, "type": "A", "records": [{"content": "198.51.100.1"}]} for nome in ("@", "www")]
+        codigo, saida = self.rodar("dns", "ex.shop", "203.0.113.7", zona=antigos)
+        self.assertEqual(codigo, 0, saida)
+        self.assertEqual([z["records"] for z in self.estado.zona if z["type"] == "A"], [[{"content": "203.0.113.7"}]] * 2)
 
 
 if __name__ == "__main__":

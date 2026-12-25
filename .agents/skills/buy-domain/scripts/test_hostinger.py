@@ -7,6 +7,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apoio_hostinger import COMPRA, COMPRAR, PRECO, SCRIPT, CasoHostinger, Estado, Falso  # noqa: E402
 
 
+class Alheio(Falso):
+    def tratar(self, metodo):
+        self.server.recebidos.append(self.headers.get("Authorization"))
+
+
 class Compra(CasoHostinger):
     def test_primeira_rodada_so_mostra_o_preco(self):
         codigo, saida = self.rodar("buy", "ex.shop")
@@ -160,13 +165,13 @@ class Compra(CasoHostinger):
     def test_token_nao_segue_desvio_para_outro_servidor(self):
         for metodo, caminho, esperado in (("GET", "/api/billing/v1/catalog", 0), ("POST", COMPRA, 1)):
             with self.subTest(metodo):
-                recebidos = []
-                alheio = HTTPServer(("127.0.0.1", 0), type("Alheio", (Falso,), {"tratar": lambda pedido, _: recebidos.append(pedido.headers.get("Authorization"))}))
+                alheio = HTTPServer(("127.0.0.1", 0), Alheio)
+                alheio.recebidos = []
                 threading.Thread(target=alheio.serve_forever, daemon=True).start()
                 codigo, saida = self.rodar(*COMPRAR, desviada=(metodo, caminho), desvio="http://127.0.0.1:%d/" % alheio.server_port)
                 alheio.shutdown()
                 alheio.server_close()
-                self.assertEqual((recebidos, codigo, len(self.compras())), ([], 7, esperado), saida)
+                self.assertEqual((alheio.recebidos, codigo, len(self.compras())), ([], 7, esperado), saida)
                 self.assertIn("answered 302", saida)
 
     def test_confirmacao_mostra_a_moeda(self):
@@ -181,6 +186,7 @@ class Compra(CasoHostinger):
         ruins = [{campo: valor} for campo in ("first_period_price", "price") for valor in (None, "abc", "199", 1.99, -1, True, [])]
         for preco in [*ruins, {"currency": None}, {"currency": ""}, {"id": None}]:
             with self.subTest(preco):
+                self.trava.unlink(missing_ok=True)
                 codigo, saida = self.rodar(*COMPRAR, preco=preco)
                 self.assertNotIn("Traceback", self.erros)
                 self.assertEqual((codigo, self.compras()), (7, []), saida)
@@ -192,6 +198,20 @@ class Compra(CasoHostinger):
                 codigo, saida = self.rodar("buy", "ex.shop", "--confirm-price", confirmado)
                 self.assertNotIn("Traceback", self.erros)
                 self.assertEqual((codigo, self.compras()), (4, []), saida)
+
+    def test_preco_confirmado_maior_que_o_do_catalogo_tambem_recusa(self):
+        codigo, _ = self.rodar("buy", "ex.shop", "--confirm-price", "2.99")
+        self.assertEqual((codigo, self.compras()), (4, []))
+
+    def test_dominio_premium_nao_compra(self):
+        codigo, _ = self.rodar(*COMPRAR, premium=True)
+        self.assertEqual((codigo, self.compras()), (2, []))
+
+    def test_cartao_vencido_ou_suspenso_nao_serve(self):
+        for vencido, suspenso in ((True, False), (False, True)):
+            with self.subTest(vencido=vencido, suspenso=suspenso):
+                codigo, saida = self.rodar(*COMPRAR, cartoes=[{"id": 1, "is_expired": vencido, "is_suspended": suspenso}])
+                self.assertEqual((codigo, self.compras()), (8, []), saida)
 
 
 if __name__ == "__main__":
