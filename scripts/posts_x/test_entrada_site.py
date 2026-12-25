@@ -1,11 +1,14 @@
 import contextlib
 import json
+import os
+import re
 import shutil
 import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -27,6 +30,38 @@ with entrada_site.tela() as (_, porta, _):
     print(porta, flush=True)
     time.sleep(60)
 """
+
+
+TAILSCALE_FALSO = f"""#!{sys.executable}
+import json, sys, time
+from pathlib import Path
+with open(Path(__file__).with_name("chamadas"), "a") as registro:
+    registro.write(" ".join(sys.argv[1:]) + chr(10))
+if sys.argv[1:3] == ["serve", "status"]:
+    print("{{}}")
+elif sys.argv[1] == "status":
+    print(json.dumps({{"Self": {{"DNSName": "vps.exemplo.ts.net."}}}}))
+elif sys.argv[-1] != "off" and "--bg" not in sys.argv:
+    time.sleep(3600)
+"""
+UNIDADE_DE_TESTE = "posts-x-entrada-teste"
+ENTRA = f"""
+import sys
+from pathlib import Path
+from scripts.posts_x import entrada_site
+pasta, base, perfil, prazo = sys.argv[1:]
+entrada_site.PRAZO_S, entrada_site.FOLGA_S, entrada_site.UNIDADE = int(prazo), 5, "{UNIDADE_DE_TESTE}"
+entrada_site.fechar_ao_ser_morto()
+entrada_site.entrar(Path(pasta), lambda texto: print(texto, flush=True), base, Path(perfil))
+"""
+
+
+def matar(processo):
+    subprocess.run(["systemctl", "--user", "stop", UNIDADE_DE_TESTE], capture_output=True, check=False)
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(processo.pid, signal.SIGKILL)
+    processo.wait(10)
+    processo.stdout.close()
 
 
 def atende(porta):
@@ -237,6 +272,51 @@ class EntrarPelaTela(Pasta):
                 self.entrar(prazo_s=4)
             self.assertIn("não entrou", str(pego.exception), falhas)
             self.assertFalse(atende(self.portas[-1]), falhas)
+
+
+@unittest.skipUnless(TEM_TELA and navegador_existe(), "sem tela remota ou sem Chromium")
+class MorreComATelaAberta(Pasta):
+    def setUp(self):
+        super().setUp()
+        self.falso = SiteFalso(None)
+        self.addCleanup(self.falso.fechar)
+        self.falso.falhas = ["fica"]
+        self.ligar()
+        self.tailscale = self.pasta.parent / "tailscale"
+        self.tailscale.write_text(TAILSCALE_FALSO)
+        self.tailscale.chmod(0o700)
+
+    def chamadas(self):
+        return self.tailscale.with_name("chamadas").read_text()
+
+    def abrir(self, prazo_s):
+        ambiente = {**os.environ, "PATH": f"{self.tailscale.parent}{os.pathsep}{os.environ['PATH']}"}
+        argumentos = [str(self.pasta), self.falso.base, str(self.perfil), str(prazo_s)]
+        processo = subprocess.Popen([sys.executable, "-c", ENTRA, *argumentos], cwd=RAIZ, env=ambiente, stdout=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(matar, processo)
+        self.assertIn("use a senha", processo.stdout.readline())
+        porta = int(re.search(r"http://127[.]0[.]0[.]1:([0-9]+)", self.chamadas())[1])
+        self.assertTrue(atende(porta))
+        return processo, porta
+
+    def caiu(self, porta, prazo_s):
+        fim = time.monotonic() + prazo_s
+        while time.monotonic() < fim:
+            if not atende(porta) and "serve --https=8497 off" in self.chamadas():
+                return True
+            time.sleep(0.2)
+        return False
+
+    def test_morto_com_sinal_e_o_navegador_aberto(self):
+        processo, porta = self.abrir(600)
+        processo.send_signal(signal.SIGTERM)
+        processo.wait(40)
+        self.assertTrue(self.caiu(porta, 30))
+
+    def test_morto_sem_aviso_cai_por_tempo(self):
+        processo, porta = self.abrir(15)
+        processo.kill()
+        self.assertTrue(self.caiu(porta, 60))
 
 
 if __name__ == "__main__":

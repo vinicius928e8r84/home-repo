@@ -135,6 +135,12 @@ class QuandoLe(Base):
         self.assertEqual((self.leituras, self.ligado()), (1, True))
 
 
+    def test_com_a_tela_de_entrada_aberta_a_leitura_nao_abre_nem_gasta(self):
+        with guarda.tranca(self.pasta / "rodada"):
+            self.assertEqual((self.rodar(), self.leituras), ([], 0))
+        self.assertTrue(self.ligado())
+
+
 class OQueAvisa(Base):
     def avisa(self, *posts):
         self.setUp()
