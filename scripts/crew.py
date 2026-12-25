@@ -968,6 +968,8 @@ def main():
     s.add_argument("--servir", action="store_true", help="serve the page on 127.0.0.1 and deliver each answer to its agent and to the chief")
     s.add_argument("--porta", type=int, default=4390)
     s.add_argument("--origem", action="append", help="the address the page opens at (https://machine:port); any other is refused")
+    s.add_argument("--conversa", metavar="PY", help="the module that serves the chat with the chief and checks that a send comes from the owner")
+    module("crew_decisoes").argumentos_do_comando(s)
     s.set_defaults(fn=lambda a: module("crew_decisoes").comando(a))
     s = sub.add_parser("dono", help="the list of what only the owner can do, shown first on `mesa`: `dono add \"text\"` adds an item, `dono done <id>` marks it done")
     s.add_argument("acao", choices=("add", "done"))

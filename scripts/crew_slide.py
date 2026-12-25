@@ -10,11 +10,16 @@ crew = None
 PALAVRAS_DA_PERGUNTA = 12
 PALAVRAS_DO_MOTIVO = 8
 IMAGEM_MAX = 3_000_000
+VIDEO_MAX = 80_000_000
+PEDACO = 1 << 20
 IMAGENS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 TIPOS = {"gasto": "gastar", "publicar": "publicar", "merge": "juntar ao código principal", "sem-volta": "algo que não volta atrás"}
+VIDEOS = {".mp4": "video/mp4", ".webm": "video/webm"}
+MIDIAS = dict(IMAGENS, **VIDEOS)
+COMPARAVEIS = ("imagem", "video", "texto")
 SESSAO = re.compile(r"/session/([0-9a-f]{8,})")
 VISUAIS = {"numeros": {"itens", "legenda"}, "placar": {"feito", "total", "precisa", "legenda"}, "imagem": {"arquivo"}}
-DA_OPCAO = {"nome", "valor", "nota", "imagem", "aprova"}
+DA_OPCAO = {"nome", "valor", "nota", "aprova", *COMPARAVEIS}
 TEXTOS = ("pergunta", "recomendada", "motivo", "se_errar", "saber", "prazo", "trava", "tipo", "efeito", "pagina")
 CAMPOS = set(TEXTOS) | {"opcoes", "visual"}
 
@@ -36,22 +41,33 @@ def pasta():
     return os.path.join(crew.STATE, "_decisoes", "midia")
 
 
-def guardar_imagem(caminho):
-    tipo = os.path.splitext(caminho)[1].lower() if texto(caminho) else ""
-    exigir(tipo in IMAGENS, "a imagem precisa ser png, jpg ou webp, e veio %r" % caminho)
-    try:
-        with open(caminho, "rb") as f:
-            dados = f.read(IMAGEM_MAX + 1)
-    except OSError as e:
-        recusar("não consegui ler a imagem %s: %s" % (caminho, e.strerror))
-    exigir(len(dados) <= IMAGEM_MAX, "a imagem %s passa de %d bytes" % (caminho, IMAGEM_MAX))
-    nome = hashlib.sha256(dados).hexdigest()[:24] + tipo
+def copiar(origem, destino, teto):
+    soma, total = hashlib.sha256(), 0
+    with open(origem, "rb") as de, open(destino, "wb") as para:
+        while pedaco := de.read(PEDACO):
+            total += len(pedaco)
+            if total > teto:
+                return None
+            soma.update(pedaco)
+            para.write(pedaco)
+    return soma.hexdigest()[:24]
+
+
+def guardar_midia(caminho, tipos, teto):
+    tipo = os.path.splitext(caminho)[1].lower()
+    exigir(tipo in tipos, "o arquivo precisa ser %s, e veio %r" % (", ".join(tipos), caminho))
     os.makedirs(pasta(), exist_ok=True)
-    provisorio = os.path.join(pasta(), "%s.%d" % (nome, os.getpid()))
-    with open(provisorio, "wb") as f:
-        f.write(dados)
-    os.replace(provisorio, os.path.join(pasta(), nome))
-    return nome
+    provisorio = os.path.join(pasta(), "novo.%d" % os.getpid())
+    try:
+        nome = copiar(caminho, provisorio, teto)
+        exigir(nome, "%s passa de %d bytes" % (caminho, teto))
+        os.replace(provisorio, os.path.join(pasta(), nome + tipo))
+    except OSError as e:
+        recusar("não consegui ler %s: %s" % (caminho, e.strerror))
+    finally:
+        if os.path.exists(provisorio):
+            os.remove(provisorio)
+    return nome + tipo
 
 
 def conferir_textos(s):
@@ -72,7 +88,8 @@ def conferir_opcoes(s):
         exigir(o.get("aprova", True) is True, "aprova é true ou não aparece")
     nomes = [o["nome"] for o in opcoes]
     exigir(len(set(nomes)) == len(nomes), "há opções com o mesmo nome")
-    exigir(sum("imagem" in o for o in opcoes) in (0, len(opcoes)), "ou todas as opções têm imagem, ou nenhuma")
+    tipos = [[c for c in COMPARAVEIS if c in o] for o in opcoes]
+    exigir(all(t == tipos[0] for t in tipos) and len(tipos[0]) <= 1, "para comparar, todas as opções levam o mesmo tipo: imagem, video ou texto")
     exigir(s.get("recomendada") in nomes and "motivo" in s, "falta a recomendada (uma das opções) com o motivo")
     exigir("se_errar" in s, "falta o se_errar: dá para voltar atrás?")
 
@@ -86,7 +103,7 @@ def conferir_aprovacao(s):
 def conferir_visual(s):
     visual = s.get("visual")
     if visual is None:
-        exigir("pagina" in s or "imagem" in s["opcoes"][0], "falta o que mostra a diferença: visual, ou uma imagem por opção")
+        exigir("pagina" in s or any(c in s["opcoes"][0] for c in COMPARAVEIS), "falta o que mostra a diferença: visual, ou imagem, video ou texto em cada opção")
         return
     exigir(isinstance(visual, dict) and visual.get("tipo") in VISUAIS and set(visual) - {"tipo"} == VISUAIS[visual["tipo"]], "visual é um de %s" % json.dumps({k: sorted(v) for k, v in VISUAIS.items()}))
     exigir(texto(visual.get("legenda", "-")), "a legenda precisa ser um texto")
@@ -126,9 +143,10 @@ def preparar(caminho):
     if "prazo" in s:
         s["prazo"] = conferir_prazo(s["prazo"])
     for o in s.get("opcoes", []):
-        if "imagem" in o:
-            o["imagem"] = guardar_imagem(os.path.join(os.path.dirname(caminho), o["imagem"]))
+        for campo, tipos, teto in (("imagem", IMAGENS, IMAGEM_MAX), ("video", VIDEOS, VIDEO_MAX)):
+            if campo in o:
+                o[campo] = guardar_midia(os.path.join(os.path.dirname(caminho), o[campo]), tipos, teto)
     if s.get("visual", {}).get("tipo") == "imagem":
-        s["visual"]["arquivo"] = guardar_imagem(os.path.join(os.path.dirname(caminho), s["visual"]["arquivo"]))
+        s["visual"]["arquivo"] = guardar_midia(os.path.join(os.path.dirname(caminho), s["visual"]["arquivo"]), IMAGENS, IMAGEM_MAX)
     s["titulo"] = s.pop("pergunta")
     return s

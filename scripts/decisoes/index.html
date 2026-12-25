@@ -6,21 +6,30 @@
 <link rel="icon" href="data:,">
 <title>Para você decidir</title>
 <link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/recursos.css">
+<link rel="stylesheet" href="/conversa.css">
 </head>
 <body>
 <header>
 <p id="conta"></p>
 <p id="guardado" role="status"></p>
-<button type="button" id="desfazer" hidden>↶ Desfazer</button>
+<button type="button" id="trocar" hidden>Trocar</button>
 </header>
 <p id="falha" role="alert" hidden></p>
 <main id="slide" tabindex="-1"></main>
+<div id="modo" role="status" hidden><p>Toque no que você quer comentar</p><button type="button" id="modo-sair">Cancelar</button></div>
+<div id="pinos"></div>
 <dialog id="folha" aria-labelledby="folha-titulo">
 <h2 id="folha-titulo"></h2>
 <div id="folha-corpo"></div>
 <div class="pe"><button type="button" id="folha-fechar">Fechar</button><button type="button" id="folha-enviar">Enviar</button></div>
 </dialog>
 <script src="/visual.js"></script>
+<script src="/envio.js"></script>
+<script src="/comparar.js"></script>
+<script src="/notas.js"></script>
+<script src="/recibo.js"></script>
+<script src="/conversa.js"></script>
 <script src="/pagina.js"></script>
 </body>
 </html>
