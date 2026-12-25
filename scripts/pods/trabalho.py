@@ -12,6 +12,7 @@ import time
 
 import base
 
+LANCADOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fila_dos_pods.py")
 MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
 REPETICOES, POR_RODADA, ULTIMA_ANTES_DO_FIM = 2, 5, 45 * 60
 PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_CHEIA = 50, 12, 2, 180, 70
@@ -45,7 +46,8 @@ def ler_tarefas(arquivo):
 
 
 def crew(*args, prazo=240):
-    feito = subprocess.run([sys.executable, base.CREW, *args], capture_output=True, text=True, timeout=prazo, check=False)
+    lancador = [LANCADOR] if args[0] == "spawn" else []
+    feito = subprocess.run([sys.executable, *lancador, base.CREW, *args], capture_output=True, text=True, timeout=prazo, check=False)
     try:
         return json.loads(feito.stdout)
     except ValueError:
@@ -131,8 +133,7 @@ def medir(nome):
 
 
 def andar_a_fila():
-    lancador = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fila_dos_pods.py")
-    feito = subprocess.run([sys.executable, lancador, base.CREW], capture_output=True, text=True, timeout=240, check=False)
+    feito = subprocess.run([sys.executable, LANCADOR, base.CREW], capture_output=True, text=True, timeout=240, check=False)
     if feito.returncode:
         base.anotar("a fila do crew não andou: %s" % (feito.stdout + feito.stderr)[-300:])
 

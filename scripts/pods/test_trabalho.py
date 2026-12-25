@@ -131,6 +131,25 @@ class Trabalho(Caso):
         self.assertEqual([fila.recem_abertos(lugar) for lugar in ("pod-1", "pod-2", "vps")], [["w"], [], ["o de sempre"]])
         self.assertEqual(fila.vagas_sem_respiro({}), 5)
 
+    def test_duas_aberturas_juntas_nao_apagam_o_registro_uma_da_outra(self):
+        livro = os.path.join(base.PASTA, "livro.json")
+
+        def modulo():
+            uma = mock.Mock(caminho_do_livro=lambda: livro, ler_livro=lambda: json.load(open(livro, encoding="utf-8")))
+            fila_dos_pods.gravar_sem_perder(uma)
+            return uma
+
+        with open(livro, "w", encoding="utf-8") as f:
+            json.dump({"velha": {"w": 1}, "sai": {}}, f)
+        um, outro = modulo(), modulo()
+        do_um, do_outro = um.ler_livro(), outro.ler_livro()
+        do_um["a"] = {"w": 2}
+        do_outro["velha"]["w"] = 3
+        del do_outro["sai"]
+        um.gravar_livro(do_um)
+        outro.gravar_livro(do_outro)
+        self.assertEqual(um.ler_livro(), {"velha": {"w": 3}, "a": {"w": 2}})
+
     def test_abre_varias_por_rodada_e_nenhuma_no_pod_fechado(self):
         for fechado, esperado in ((False, 5), (True, 0)):
             with base.mudar() as estado:
