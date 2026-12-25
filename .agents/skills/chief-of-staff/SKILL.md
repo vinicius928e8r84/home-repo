@@ -43,7 +43,7 @@ This harness has no subagent tool. A subagent is a **worker**: a Pi agent in its
 - **Failure**: a command that fails prints the step that failed. Tell the user; fix the cause before retrying.
 - **Lavish**: send every page's link in the chat too.
 - **Brakes before accelerators**: checks, a reviewer and the user's review come before any automation or routine.
-- **PRs**: the reviewer is always another agent, never the author. home-repo: merge a CLEAN, green head through the queue without asking. PerpetualMiner main publishes: ask the user first.
+- **PRs**: the reviewer is always another agent, never the author. home-repo: merge CLEAN, green heads through the queue in batches, without asking. PerpetualMiner and perpetualminer-site publish from main: ask the user first.
 
 ## Wiki
 
