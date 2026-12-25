@@ -26,5 +26,12 @@
     "remote": "https://github.com/{dono}/cloakbrowser-perfis",
     "default_branch": "main",
     "branch": "pi/{task}"
+  },
+  "perpetualminer-site": {
+    "short": "site",
+    "path": "~/perpetualminer-site",
+    "remote": "https://github.com/{dono}/perpetualminer-site",
+    "default_branch": "main",
+    "branch": "pi/{task}"
   }
 }
