@@ -14,7 +14,8 @@ Ordens: [superior](superior.md), [PerpetualMiner](chief-pm.md), [Conteúdo](chie
 
 | Assunto | Quem decide |
 |---|---|
-| Como fazer, quem faz, ordem do trabalho, qual teste, conserto, merge de PR revisada e provada | o chief da frente, sozinho |
+| Como fazer, quem faz, ordem do trabalho, qual teste, conserto | o chief da frente, sozinho |
+| Merge de PR revisada e provada | o chief da frente, só enquanto valer uma liberação de merge do dono; sem ela, a PR pronta sobe ao superior |
 | Contrato entre dois workers da mesma frente | os dois workers, direto |
 | Assunto que toca duas frentes, prioridade entre frentes, máquina disputada | o superior |
 | Gasto, publicação, o que não tem volta, gosto, mudança de escopo | o dono, levado pelo superior com uma recomendação |

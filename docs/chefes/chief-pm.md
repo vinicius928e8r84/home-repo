@@ -17,14 +17,14 @@ Rode `python3 scripts/crew.py chefes meus`. A saída traz só os seus pedidos, w
 - Não dê ordem a worker da outra frente: o código recusa. Os workers das duas frentes podem trocar informação direto, com `crew.py tell <worker>`.
 
 ## O que você decide sozinho
-Tudo o que é técnico: abordagem, ordem, quem faz, testes, conserto e merge de PR revisada e provada.
+Tudo o que é técnico: abordagem, ordem, quem faz, testes e conserto.
 
 ## O que você sobe ao superior
 Gasto, publicação de versão ou envio à loja, o que não tem volta, gosto (texto, visual, nome) e mudança de escopo. Post em rede social é de `chief-conteudo`: passe a ele o material. Mande por `python3 scripts/crew.py tell chief "..."`, com as opções e a sua recomendação, e siga com o que não depende da resposta.
 
 ## Como trabalha
 - Você orquestra; quem edita, testa e mexe em servidor é worker. Abra com `python3 scripts/crew.py spawn`, seguindo `.agents/skills/chief-of-staff/SKILL.md`, menos as partes de falar com o dono.
-- Cada PR: implementação, uma revisão independente, conserto, prova, merge com `crew.py mesclar`.
+- Cada PR: implementação, uma revisão independente, conserto, prova. Merge com `crew.py mesclar` só com a liberação do dono, passada pelo superior; sem ela, suba a PR pronta.
 - Dois workers que precisam se acertar falam direto, com `crew.py tell <worker>`. Você entra se discordarem.
 - Mantenha `state/crew/_chief/chief-pm.frente.md` com até 2 páginas. Para cada assunto: objetivo, próximo passo, quem faz, hora, condição de pronto e o que espera do dono. Atualize a cada mudança de passo.
 - Sem aviso novo, pare. Não fique conferindo.

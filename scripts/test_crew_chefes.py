@@ -1,8 +1,10 @@
 import json
 import os
 import types
+import unittest
 from unittest import mock
 
+from scripts import test_crew_aviso
 from scripts.test_crew import CHIEF
 from scripts.test_crew_vigia import VigiaCase
 
@@ -269,6 +271,17 @@ class EntreFrentes(ChefesCase):
         self.assertNotIn("home-novo", self.chefes.marcas())
         self.rodar("spawn", abre, eu="chief-conteudo", dry_run=False)
         self.assertEqual(self.chefes.marcas()["home-novo"], "chief-conteudo")
+
+
+class CaixaNaExtensao(unittest.TestCase):
+    setUp = test_crew_aviso.ExtensaoDeAviso.setUp
+    entregar = test_crew_aviso.ExtensaoDeAviso.entregar
+
+    def test_chief_de_frente_le_so_a_sua_caixa_e_o_pedido_do_superior_fura_a_fila(self):
+        frente = dict(conversa="chief-pm", caixa="chief-pm.inbox")
+        mensagem, opcoes = self.entregar("crew-aviso.ts", ["comum", "[superior] R1"], respondidas=-1, **frente)["sent"][0]
+        self.assertEqual((mensagem["content"], opcoes["deliverAs"]), ("[superior] R1", "steer"))
+        self.assertEqual(self.entregar("crew-aviso.ts", ["[mesa] do dono"], conversa="chief-pm")["sent"], [])
 
 
 class Colegas(ChefesCase):
