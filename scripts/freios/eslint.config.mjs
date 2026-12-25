@@ -5,7 +5,7 @@ import tsParser from '@typescript-eslint/parser';
 const ignorar = JSON.parse(readFileSync(new URL('./excecoes.json', import.meta.url), 'utf8'))
   .eslint.map(item => item.glob);
 
-const correcao = {
+export const correcao = {
   'no-undef': 'error',
   'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }],
   'no-unreachable': 'error',
@@ -30,7 +30,7 @@ const correcao = {
   'no-throw-literal': 'error',
 };
 
-const saude = {
+export const saude = {
   complexity: ['error', 8],
   'max-depth': ['error', 3],
   'max-params': ['error', 4],
@@ -42,7 +42,7 @@ const extensoesDoPi = {
   'no-debugger': 'error',
 };
 
-const opcoes = { noInlineConfig: true };
+export const opcoes = { noInlineConfig: true };
 
 export default [
   { ignores: ['**/node_modules/**', ...ignorar] },

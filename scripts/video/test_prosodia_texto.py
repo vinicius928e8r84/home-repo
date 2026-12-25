@@ -17,7 +17,7 @@ class Descrever(unittest.TestCase):
         frase["pontos_por_medida"] = prosodia.notas_por_medida(frase)
         self.assertEqual(frase["cor"], "vermelha")
         texto = prosodia_texto.descrever(frase)
-        self.assertIn("vermelha: The callers are the files that use it.", texto)
+        self.assertIn("vermelha: The bakers are the people who knead it.", texto)
         self.assertIn("fora: palavra forte saiu em 0 de 1", texto)
         self.assertIn("fora: pausas no lugar 0 de 1 (verde a partir de 80%, amarela de 50%)", texto)
         self.assertIn("amarela de 2.5", texto)

@@ -2,7 +2,7 @@ import unittest
 
 from scripts.video.prototipo_kit import divisao, marcas, montar
 
-LONGA = ["Here_on ~the *left", "~you ~can see", "~the *real f^olders, /", "~an(d) *down here", "_in ~the *t^erminal /", "I've go{t} *Claude Code r^unning. ↘ //"]
+LONGA = ["Up_on ~the *top", "~you ~can see", "~the *fresh l^oaves, /", "~an(d) *over here", "_in ~the *k^itchen /", "I've go{t} *three more b^aking. ↘ //"]
 
 
 def palavras(linhas):

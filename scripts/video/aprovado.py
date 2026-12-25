@@ -51,7 +51,7 @@ def problema_da_fonte(entrada, pasta):
     arquivo = fonte.get("arquivo") if isinstance(fonte, dict) else None
     if not arquivo:
         return "sem fonte: diga o arquivo com a resposta do dono e a data"
-    if not os.path.isfile(os.path.join(pasta, arquivo)):
+    if not os.path.isfile(os.path.join(pasta, os.path.expanduser(arquivo))):
         return f"a fonte {arquivo} não existe"
     return None
 
@@ -123,7 +123,7 @@ def problemas_da_edicao(edicao, pasta):
     for campo in ("arquivo", "sha256"):
         if not edicao.get(campo):
             achados.append(f"edicao_aprovada: falta {campo}")
-    video = edicao.get("arquivo")
+    video = os.path.expanduser(edicao.get("arquivo") or "")
     if video and edicao.get("sha256") and os.path.isfile(video) and sha256_do_arquivo(video) != edicao["sha256"]:
         achados.append(f"edicao_aprovada: {video} mudou depois de aprovada (sha256 diferente do gravado)")
     return achados

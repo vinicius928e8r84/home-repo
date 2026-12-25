@@ -52,7 +52,9 @@
     "altura": 54,
     "quadros": 10,
     "muda": 4.0,
-    "volta": 2.0
+    "volta": 2.0,
+    "relogio_s": 400,
+    "relogio_por_s": 0.6
   },
   "bordas": {
     "tolerancia_s": 0.03,

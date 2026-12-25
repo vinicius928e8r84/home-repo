@@ -5,8 +5,8 @@ from pathlib import Path
 
 import jornada
 
-PARTE_REAL = Path("/home/factory/video-dados/trava212/parte-1-v3.json")
-TOMADA_REAL = Path("/home/factory/gravacoes/2026-12-13-14/2026-12-13_21-23/sf-v3 2026-12-13 21-23-22.mp4")
+PARTE_REAL = Path.home() / "video-dados/trava212/parte-1-v3.json"
+TOMADA_REAL = Path.home() / "gravacoes/2026-12-13-14/2026-12-13_21-23/sf-v3 2026-12-13 21-23-22.mp4"
 DADOS_DE_TESTE = "scripts/video/dados_de_teste/votar/mapa-do-roteiro"
 
 

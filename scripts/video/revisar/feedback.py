@@ -7,7 +7,7 @@ from pathlib import Path
 from scripts.video.revisar import entrega, padrao
 from scripts.video.revisar.entrada import ErroDeRevisao
 
-ESTADO_PADRAO = "/home/factory/home-repo/state/crew/_mesa/lavish"
+ESTADO_PADRAO = os.path.expanduser("~/home-repo/state/crew/_mesa/lavish")
 ETIQUETA = "video-review"
 BLOCO = re.compile(r"```json\n(.*?)\n```", re.S)
 SECOES = (("fix", "Concrete fixes (each becomes a mutant-proven check)"), ("taste", "Taste (prototype options, owner votes)"), ("praise", "Praise"))

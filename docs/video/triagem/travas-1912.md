@@ -12,7 +12,7 @@ Os dados de cada trava estão em [`travas-1912.json`](travas-1912.json) (grupos 
 
 ## De onde vêm os números
 
-- **O conferir da v3, da v4 e da v5** (`/home/factory/edicao-padrao/parte-1-v3-conferir.md`, `parte-1-v4-conferir.md` e as pastas `-conferir/`). A v4 também roda o fundo e a revelação sobre a v3 (`v3-fundo.md`, `v3-revelacao.md`). A v2 não tem conferir: ele nasceu na #207, depois dela.
+- **O conferir da v3, da v4 e da v5** (`~/edicao-padrao/parte-1-v3-conferir.md`, `parte-1-v4-conferir.md` e as pastas `-conferir/`). A v4 também roda o fundo e a revelação sobre a v3 (`v3-fundo.md`, `v3-revelacao.md`). A v2 não tem conferir: ele nasceu na #207, depois dela.
 - **O `montar regras`** de cada versão (`trabalho/parte-1-v3`, `v4` e `v5/regras.md`).
 - **Os achados da v3** (#245, issues #240 a #244) e a triagem que o worker da v4 fez de cada reprovação (`parte-1-v4-conferir.md`, "o que cada reprovação é").
 - **As notas do dono da v2, v3 e v5** (`video-dados/retro-respostas/feedback-dono-parte-1-v*.md`). Um ponto acusado conta como **real** quando o dono o apontou na mesma hora, ou quando o conserto entrou na versão seguinte. Conta como **falso** quando a triagem achou a causa, como o Whisper que ouviu errado ou a demo que conta como mapa. O resto fica **sem confirmação**.

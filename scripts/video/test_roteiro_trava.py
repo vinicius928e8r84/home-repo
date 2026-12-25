@@ -7,7 +7,7 @@ import unittest
 
 from scripts.video import roteiro_trava
 
-DEF = "The callers are the files that use it."
+DEF = "The bakers are the people who knead it."
 
 
 def roteiro(*textos):
@@ -33,14 +33,14 @@ class TesteDoComando(unittest.TestCase):
         self.addCleanup(self.pasta.cleanup)
 
     def test_roteiro_limpo_sai_com_zero(self):
-        termos = {"termos": [{"termo": "callers", "definicao": DEF}]}
-        codigo, texto = rodar(self.pasta.name, roteiro(DEF, "Each caller waits."), termos)
+        termos = {"termos": [{"termo": "bakers", "definicao": DEF}]}
+        codigo, texto = rodar(self.pasta.name, roteiro(DEF, "Each baker waits."), termos)
         self.assertEqual(codigo, 0)
         self.assertIn("2 frases; 1 termos no glossário; ACUSAÇÕES: 0", texto)
 
     def test_cada_acusacao_sai_com_um_e_aparece_na_saida(self):
-        termos = {"termos": [{"termo": "callers", "definicao": DEF}]}
-        dados = roteiro("The callers wait.", DEF, "See part two.")
+        termos = {"termos": [{"termo": "bakers", "definicao": DEF}]}
+        dados = roteiro("The bakers wait.", DEF, "See part two.")
         codigo, texto = rodar(self.pasta.name, dados, termos)
         self.assertEqual(codigo, 1)
         self.assertIn("[termo-antes-da-definicao]", texto)
@@ -49,14 +49,14 @@ class TesteDoComando(unittest.TestCase):
     def test_o_glossario_vem_de_termos_json_ao_lado_ou_do_argumento(self):
         outro = os.path.join(self.pasta.name, "outro.json")
         with open(outro, "w", encoding="utf-8") as arquivo:
-            json.dump({"termos": [{"termo": "callers", "definicao": DEF}]}, arquivo)
+            json.dump({"termos": [{"termo": "bakers", "definicao": DEF}]}, arquivo)
         self.assertEqual(rodar(self.pasta.name, roteiro(DEF), {"termos": []}, ["--termos", outro])[0], 0)
         self.assertIn("0 termos", rodar(self.pasta.name, roteiro(DEF), {"termos": []})[1])
 
     def test_o_glossario_da_propria_parte_vale_mais_que_o_termos_json_da_pasta(self):
         propria = os.path.join(self.pasta.name, "parte-termos.json")
         with open(propria, "w", encoding="utf-8") as arquivo:
-            json.dump({"termos": [{"termo": "callers", "definicao": DEF}]}, arquivo)
+            json.dump({"termos": [{"termo": "bakers", "definicao": DEF}]}, arquivo)
         self.assertIn("1 termos", rodar(self.pasta.name, roteiro(DEF), {"termos": []})[1])
         os.remove(propria)
         self.assertIn("0 termos", rodar(self.pasta.name, roteiro(DEF), {"termos": []})[1])

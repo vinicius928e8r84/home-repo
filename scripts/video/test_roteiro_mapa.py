@@ -8,7 +8,7 @@ PASSOS = roteiro_mapa.ler_passos()
 PASTA = "scripts/video/dados_de_teste/roteiro/"
 FIM = "Step two is done. But there's one thing left."
 SO_METADE = "Step two is done, and we're only halfway there. The next step on the map is making it testable."
-FECHO = "So next, we put a seam in front of it, and an adapter behind it."
+FECHO = "So next, a seam goes in front of it, with an adapter behind."
 
 
 def recap(*falas, nome="Recap"):
@@ -155,7 +155,7 @@ class OutroTema(unittest.TestCase):
 
 class FechoQueNomeiaOProximo(unittest.TestCase):
     def test_mutante_fecho_so_com_seam_reprova_e_diz_adapter(self):
-        achados = roteiro_mapa.conferir(recap("Step two is done.", "So next, we put a seam in front of it."), PASSOS)
+        achados = roteiro_mapa.conferir(recap("Step two is done.", "So next, a seam goes in front of it."), PASSOS)
         self.assertEqual([(a.regra, a.onde) for a in achados], [("fecho-sem-o-proximo", "c1-p2")])
         self.assertIn("não diz adapter", achados[0].detalhe)
 
