@@ -231,6 +231,10 @@ class TrocaDeConversa(unittest.TestCase):
         resumo = dict(type="compaction", id="c", summary="resumo que esqueceu", firstKeptEntryId="a1", timestamp="2020-01-02T00:00:00.000Z")
         self.assertIn("Compre o domínio novo", self.abertas([velho, resumo, *self.conversa()]))
 
+    def test_a_segunda_troca_guarda_a_fala_que_veio_depois_da_primeira(self):
+        self.abertas(self.conversa())
+        self.assertIn("Agora apague a capa velha", self.abertas([*self.conversa(), usuario("u9", "Agora apague a capa velha")]))
+
     def test_notas_pedidas_antes_de_uma_troca_nao_valem_depois_dela(self):
         self.ligar()
         dados = self.rodar(self.conversa(), corrida=True, ocupado=True, ponte=True, meio=1, volta=0)
