@@ -10,7 +10,7 @@ The captain names a domain; one command does the rest and stops where a person i
 scripts/go.py <domain> [--site-dir DIR] [--profile P] [--ip IP] [--confirm-price USD]
 ```
 
-It is resumable: after any stop, fix the cause and rerun the same command. It never repeats a purchase (a zone already on our Cloudflare account skips the buy).
+It is resumable: after a stop, fix the cause and rerun the same command, except once a purchase was sent and its result is unknown (exit 7 saying "NEVER repeat", or exit 9): then follow "Purchase sent, result unknown" below. It never repeats a purchase (a zone already on our Cloudflare account skips the buy).
 
 ## Price first, then the captain's yes
 
@@ -35,7 +35,8 @@ Done when the last line reads `[done] live: https://<domain>/`. Afterwards, chec
 - **4, price to confirm**: see "Price first".
 - **5, no VPS registered**: run `~/.agents/skills/aapanel/scripts/open-register-vps.sh` and set the VPS up with the person (the `aapanel` skill owns that wizard), then rerun.
 - **6, several VPS**: ask which, rerun with `--profile`.
-- **7, a step failed**: the line before it names the step. A 525 on verify means the Cloudflare SSL mode must be Full; set it in the dashboard.
+- **9, purchase already sent**: see "Purchase sent, result unknown".
+- **7, a step failed**: the line before it names the step. If it says "NEVER repeat", see "Purchase sent, result unknown". A 525 on verify means the Cloudflare SSL mode must be Full; set it in the dashboard.
 
 ## After it is live
 
@@ -45,4 +46,14 @@ Individual steps run alone through `scripts/cf_domain.py` (`search`, `check`, `b
 
 ## Hostinger token (for `.shop`)
 
-The owner pastes the token once, hidden, with `python3 -I scripts/hostinger_token.py`. Create it in hPanel > API (https://hpanel.hostinger.com/profile/api, from Hostinger's own API README). The script saves `~/.config/firstmate-secrets/hostinger.env` (mode 600) only after read-only calls accept it, never prints it, and reports how many payment methods and WHOIS profiles the account has. Purchase, DNS and nginx steps come in the next change.
+The owner pastes the token once, hidden, with `python3 -I scripts/hostinger_token.py`. Create it in hPanel > API (https://hpanel.hostinger.com/profile/api, from Hostinger's own API README). The script saves `~/.config/firstmate-secrets/hostinger.env` (mode 600) only after read-only calls accept it, never prints it, and reports how many payment methods and WHOIS profiles the account has. 
+
+`scripts/hostinger.py buy <domain> [--confirm-price X.XX]` buys through the Hostinger API: the first run prints the first-year price, the renewal and the currency (without VAT) and stops (exit 4); it buys only when X.XX equals the live price, after checking a usable payment method and a WHOIS profile for the TLD (exit 8 says which is missing). It then turns privacy on and auto-renewal off and reads both back. A purchase is sent once: a 202, an error or a timeout after sending stop with "never repeat, run `status`". `status <domain>` reads the portfolio, privacy and auto-renewal; `dns <domain> <ip>` sets A for `@` and `www` and keeps the other records (mail). nginx and certificate on this VPS come in the next change.
+
+### Purchase sent, result unknown
+
+Before sending, `hostinger.py buy` writes `hostinger-purchases/<domain>.json` next to the token file. While that record exists and the domain is not in the portfolio, every later `buy` refuses with exit 9 and sends nothing. Only two outcomes remove it by themselves, since nothing was bought: Hostinger refused with 401 or 422, or the connection was never opened. A 202, another HTTP error, a timeout, a cut answer or an order that is not `completed` keep it.
+
+Ask the captain to check hPanel: the domain list, the orders and the card charges. If the order exists, is processing or was charged, finish it in hPanel and run `hostinger.py status <domain>`; once the domain is in the portfolio, rerunning `buy` only fixes privacy and auto-renewal. Only when the captain confirms there is no order and no charge, delete the record with the `rm` line the script printed and buy again. Never delete it on your own judgment.
+
+If it stops with "no subscription was changed", the script could not tell which subscription is the domain's: the captain turns that auto-renewal off in hPanel. If `dns` stops with conflicting records, remove the ones it names in hPanel and rerun `dns`.
