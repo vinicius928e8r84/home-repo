@@ -12,7 +12,7 @@ Retro de como o dono ensaia e grava, não da edição. Pedido dele em 16/12: gra
 
 ## O que foi medido
 
-Código determinístico, sem IA, com `scripts/video` (`fala`, `candidatas`) sobre as transcrições por palavra que a edição já tinha, mais Praat (parselmouth) para altura e energia. Scripts e saídas: `/home/factory/video-dados/retro-gravacao/` na VPS.
+Código determinístico, sem IA, com `scripts/video` (`fala`, `candidatas`) sobre as transcrições por palavra que a edição já tinha, mais Praat (parselmouth) para altura e energia. Scripts e saídas: `~/video-dados/retro-gravacao/` na VPS.
 
 - **Parte 1:** uma gravação de 09/12, 68,7 min; corte `takes-v5/parte-1.json` (87 trechos, 7,5 min).
 - **Parte 2, cenas 1 a 8:** 41 arquivos de 12/12 a 14/12, 101 min; corte `takes/parte-2.json` (43 trechos, 8,4 min).

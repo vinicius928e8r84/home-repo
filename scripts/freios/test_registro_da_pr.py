@@ -22,7 +22,7 @@ from scripts.freios.registro_texto import linhas_que_valem
 
 HEAD = "a" * 40
 OUTRO = "b" * 40
-REPO = "vinicius928e8r84/home-repo"
+REPO = "dono/home-repo"
 ISSUE = f"https://github.com/{REPO}/issues/12"
 FECHA = f"Closes {ISSUE}"
 CATEGORIA = "Categoria: recurso"

@@ -8,7 +8,7 @@ import urllib.request
 
 from scripts.pesquisa import pagina
 
-YTDLP = os.environ.get("PESQUISA_YTDLP", "/home/factory/video-venv/bin/yt-dlp")
+YTDLP = os.environ.get("PESQUISA_YTDLP", os.path.expanduser("~/video-venv/bin/yt-dlp"))
 PAUSA_S = float(os.environ.get("PESQUISA_PAUSA_S", "1.5"))
 ABAS = ("videos", "shorts", "streams")
 TEMPO_LIMITE_S = 900

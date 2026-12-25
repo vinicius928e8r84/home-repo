@@ -26,7 +26,7 @@ def parte(motions=(), coberturas=(), pintar=None, mapa=ASTRA):
 
 
 TELAS = {"camera": {"zoom": "quadro"}, "mapa": {"zoom": "dono"}, "mapa cheio": {"zoom": "nenhum", "conta_como": "mapa"}, "demo": {"zoom": "quadro", "conta_como": "mapa"}, "terminal": {"zoom": "quadro"}}
-EDICAO = Path("/home/factory/edicao-padrao")
+EDICAO = Path("/home/x/edicao-padrao")
 DADOS = Path(__file__).parent / "dados"
 CONGELADAS = {"parte-1-v7.1c-render-3.json"}
 
@@ -44,7 +44,7 @@ def com_mapa(ancoras=(), coberturas=()):
 
 
 def cobertura(cena=2):
-    return {"cena": cena, "de": "You describe", "imagem": "mapas/v5/cena-2.png"}
+    return {"cena": cena, "de": "You measure", "imagem": "mapas/v5/cena-2.png"}
 
 
 class UmaFontePorCena(unittest.TestCase):
@@ -129,28 +129,28 @@ class MapaCobreTodoTrecho(unittest.TestCase):
         self.assertEqual(len(self.achar(com_mapa([(19, 21, 5, 1.0)]), trecho(0, 20.0, 26.5, "mapa cheio"))), 1)
 
     def test_cobertura_do_mapa_pronto_sem_imagem_tapa_o_trecho_como_a_de_imagem(self):
-        lista = [trecho(0, 20, 26, texto="you describe it"), trecho(1, 40, 46, texto="the end")]
-        com_imagem = [{"cena": 2, "de": "You describe", "imagem": "m.png", "ate": "describe it"}]
-        do_mapa = [{"cena": 2, "de": "You describe", "do_mapa": True, "ate": "describe it"}]
+        lista = [trecho(0, 20, 26, texto="you measure it"), trecho(1, 40, 46, texto="the end")]
+        com_imagem = [{"cena": 2, "de": "You measure", "imagem": "m.png", "ate": "measure it"}]
+        do_mapa = [{"cena": 2, "de": "You measure", "do_mapa": True, "ate": "measure it"}]
         self.assertEqual(self.achar(com_mapa(coberturas=com_imagem), *lista), self.achar(com_mapa(coberturas=do_mapa), *lista))
         self.assertEqual(len(self.achar(com_mapa(coberturas=do_mapa), *lista)), 1)
 
     def test_cobertura_so_vale_por_inteiro_vez_e_palavra_inteira(self):
-        lista = [trecho(0, 20, 26, texto="you describe it"), trecho(1, 30, 36, texto="so you describe it again"), trecho(2, 40, 46, texto="then merged now"), trecho(3, 50, 56, texto="the end")]
+        lista = [trecho(0, 20, 26, texto="you measure it"), trecho(1, 30, 36, texto="so you measure it again"), trecho(2, 40, 46, texto="then merged now"), trecho(3, 50, 56, texto="the end")]
 
         def crus(**cob):
-            achados = self.achar(com_mapa(coberturas=[{"cena": 2, "de": "You describe", "imagem": "m.png", **cob}]), *lista)
+            achados = self.achar(com_mapa(coberturas=[{"cena": 2, "de": "You measure", "imagem": "m.png", **cob}]), *lista)
             return sorted(int(a.split("(trecho ")[1].split(",")[0]) for a in achados)
 
         self.assertEqual(crus(), [])
         self.assertEqual(crus(vez=2), [1, 2])
         self.assertEqual(crus(vez=3), [1, 2, 3, 4])
-        self.assertEqual(crus(de="describe it again"), [1, 2])
-        self.assertEqual(crus(de="described"), [1, 2, 3, 4])
+        self.assertEqual(crus(de="measure it again"), [1, 2])
+        self.assertEqual(crus(de="measured"), [1, 2, 3, 4])
         self.assertEqual(crus(ate="then merged"), [3, 4])
         self.assertEqual(crus(ate="merged now"), [4])
         self.assertEqual(crus(ate="nunca dito"), [2, 3, 4])
-        outra = self.achar(com_mapa(coberturas=[{"cena": 3, "de": "You describe", "imagem": "m.png"}]), *lista)
+        outra = self.achar(com_mapa(coberturas=[{"cena": 3, "de": "You measure", "imagem": "m.png"}]), *lista)
         self.assertEqual(len(outra), 4)
 
     def test_mutante_rosto_tela_de_mapa_cena_sem_astra_e_trecho_curto_passam(self):

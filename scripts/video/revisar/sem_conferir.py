@@ -1,10 +1,11 @@
+import os
 import json
 import shlex
 import time
 from pathlib import Path
 
 PRAZO_H = 4
-PYTHON = "/home/factory/video-venv/bin/python"
+PYTHON = os.path.expanduser("~/video-venv/bin/python")
 DE_OUTRA_RODADA = "conferir-experimentais.json"
 
 

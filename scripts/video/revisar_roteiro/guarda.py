@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PORTA = 4389
-PASTA = "/home/factory/video-dados/revisao-de-roteiro"
+PASTA = os.path.expanduser("~/video-dados/revisao-de-roteiro")
 NOME = re.compile(r"/([a-z0-9-]{1,120})")
 TETO = 2_000_000
 ORIGEM_DO_LAVISH = "null"

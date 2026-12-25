@@ -6,7 +6,7 @@ import sys
 import uuid
 
 HOST = "vps" if sys.platform == "win32" else "main-vps-factory"
-INBOX = "FM_HOME=/home/factory/firstmate /home/factory/firstmate/bin/fm-inbox.sh"
+INBOX = "FM_HOME=~/firstmate ~/firstmate/bin/fm-inbox.sh"
 TAG = "[home-repo] "
 USO = """firstmate: talk to the firstmate on the main VPS from the Home Repo.
 

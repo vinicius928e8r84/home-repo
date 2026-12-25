@@ -9,7 +9,7 @@ import time
 
 ETAPAS = ("montar", "juntar", "conferir", "revisar", "entregar")
 HORA = "%Y-%m-%dT%H:%M:%S%z"
-ARQUIVO = os.environ.get("VIDEO_LOG_ETAPAS") or "/home/factory/video-dados/log/etapas.jsonl"
+ARQUIVO = os.environ.get("VIDEO_LOG_ETAPAS") or os.path.expanduser("~/video-dados/log/etapas.jsonl")
 VIGIA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vigia_da_etapa.py")
 ESPERA_DO_VIGIA_S = 5
 extras = {}

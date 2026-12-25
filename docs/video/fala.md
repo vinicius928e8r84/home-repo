@@ -88,4 +88,4 @@ Cada tentativa do ensaio treina e registra um destes padrões:
 
 Toda tentativa vira uma linha do registro, com a fatia, o padrão treinado e a prosódia medida.
 
-O roteiro de cada parte tem um `parte-N-termos.json` (ou `termos.json`) com o glossário, e `python -m scripts.video roteiro` confere que cada termo é explicado antes de usado, que nenhuma explicação se repete e que a fala não cita partes: o vídeo é um só. O `spawn` do `crew.py` recusa o pedido de roteiro, mapa de fala ou treino que não cita `conteudo/voz-vinicius.md`.
+O roteiro de cada parte tem um `parte-N-termos.json` (ou `termos.json`) com o glossário, e `python -m scripts.video roteiro` confere que cada termo é explicado antes de usado, que nenhuma explicação se repete e que a fala não cita partes: o vídeo é um só. O `spawn` do `crew.py` recusa o pedido de roteiro, mapa de fala ou treino que não cita `voz/perfil.md`.

@@ -99,6 +99,18 @@ class TesteDoSincronizar(ComRepositorioPrivado):
         self.assertEqual((self.base / "a.md").read_text(encoding="utf-8"), "daqui\n")
 
 
+class TesteDoDono(unittest.TestCase):
+    def test_o_remote_com_dono_sai_do_origin_e_o_resto_fica(self):
+        origem = subprocess.CompletedProcess([], 0, "git@github.com:alguem/home-repo.git\n", "")
+        repos = {"a": {"remote": "https://github.com/{dono}/a"}, "b": {"remote": "none"}}
+        with mock.patch.object(pessoal, "git", return_value=origem):
+            self.assertEqual(pessoal.completar_remotos(repos), {"a": {"remote": "https://github.com/alguem/a"}, "b": {"remote": "none"}})
+
+    def test_sem_a_pasta_o_dado_cai_no_padrao(self):
+        with mock.patch.dict(os.environ, {pessoal.VARIAVEL: "/nonexistent"}):
+            self.assertEqual(pessoal.dado("host", "localhost"), "localhost")
+
+
 class TesteDoCaminho(unittest.TestCase):
     def test_arquivo_que_falta_sai_com_erro_que_diz_o_caminho(self):
         with tempfile.TemporaryDirectory() as vazia, mock.patch.dict(os.environ, {pessoal.VARIAVEL: vazia}):
