@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revisar posts</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0c0c0e;color:#eee;font:16px/1.35 -apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;padding:12px 0 40px;overflow-x:hidden}
+h1{font-size:20px;padding:0 16px 8px}
+.p{padding:0 16px;margin-top:10px}
+button,a.botao{font:inherit;font-weight:600;color:#eee;background:#1c1d22;border:1px solid #4a4e5a;border-radius:12px;min-height:46px;padding:0 14px;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.forte{background:#eee;color:#000;border-color:#eee;width:100%;min-height:54px;font-size:18px}
+button:disabled{opacity:.45}
+.item{width:100%;justify-content:space-between;gap:10px;text-align:left;margin-bottom:10px;padding:12px}
+.selo{font-size:12px;border-radius:20px;padding:3px 9px;background:#333;white-space:nowrap}
+.mudando{background:#6b5200}.aprovado{background:#0a5c3c}.postado{background:#23456b}
+.faixa{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start}
+.carta{flex:0 0 100%;scroll-snap-align:center;min-width:0}
+.carta>.rotulo,.carta>button,.carta>.img{margin-left:16px;margin-right:16px}
+.carta>button{margin-top:8px}
+.rotulo{font-size:13px;color:#fcc419;font-weight:700;margin-bottom:6px}
+.x{background:#000;border-block:1px solid #2f3336;padding:12px 16px;display:flex;gap:8px;text-align:left}
+.foto{flex:0 0 40px;height:40px;border-radius:50%;background:#2b5d8a;display:grid;place-items:center;font-weight:700}
+.corpo{flex:1 1 0;min-width:0;max-width:310px}
+.corpo small{color:#71767b;font-size:14px}
+.txt p{font-size:15px;line-height:20px;margin-top:12px;white-space:pre-wrap;overflow-wrap:break-word;min-height:20px}
+.txt p:first-child{margin-top:2px}
+.toca span{cursor:pointer}
+.img{position:relative;margin-top:12px}
+.img img{display:block;width:100%;border:1px solid #2f3336;border-radius:14px}
+.pino{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#fcc419;color:#000;font:700 13px/24px system-ui;text-align:center}
+textarea{width:100%;background:#000;color:#fff;border:1px solid #4a4e5a;border-radius:10px;padding:10px;font:16px/1.35 system-ui;min-height:76px}
+.nota{font-size:14px;border-left:3px solid #fcc419;padding:4px 10px;margin-top:8px;white-space:pre-wrap}
+.nota small,.fraco{color:#9298a6;font-size:13px}
+.alerta{color:#ff8f8f;font-size:13px}
+.linha{display:flex;gap:8px}.linha>*{flex:1}
+dialog{margin:auto;width:92vw;max-width:520px;background:#15161a;color:#eee;border:1px solid #4a4e5a;border-radius:14px;padding:14px}
+dialog::backdrop{background:#000b}
+#estado{position:fixed;left:0;right:0;bottom:0;text-align:center;background:#222;padding:8px;font-size:14px}
+#estado:empty{display:none}
+</style>
+</head>
+<body>
+<main id="tela"></main>
+<dialog id="d"><p id="sobre"></p><textarea id="nota"></textarea><div class="linha" style="margin-top:10px"><button id="fechar">Fechar</button><button id="enviar">Enviar comentário</button></div></dialog>
+<div id="estado" role="status"></div>
+<script>
+const $ = id => document.getElementById(id)
+let posts = [], alvo = null
+const guardado = c => { try { return localStorage.getItem(c) || '' } catch { return '' } }
+const guardar = (c, v) => { try { v ? localStorage.setItem(c, v) : localStorage.removeItem(c) } catch {} }
+const dizer = f => { $('estado').textContent = f }
+function el(t, classe, filhos) {
+  const e = document.createElement(t)
+  if (classe) e.className = classe
+  for (const f of [].concat(filhos ?? [])) e.append(f)
+  return e
+}
+function botao(rotulo, acao, classe) { const b = el('button', classe, rotulo); b.type = 'button'; b.onclick = acao; return b }
+function campo(chave, dica) {
+  const c = el('textarea'); c.placeholder = dica; c.value = guardado(chave); c.oninput = () => guardar(chave, c.value); return c
+}
+async function pedir(acao, corpo) {
+  dizer('Enviando…')
+  let r, d
+  try {
+    r = await fetch(acao, {method: 'POST', headers: {'X-Na-Mao': '1'}, body: JSON.stringify(corpo)})
+    d = await r.json()
+  } catch { dizer('Não chegou. Confira o Tailscale e toque de novo'); return null }
+  if (!r.ok) { dizer(d.erro); return null }
+  dizer('')
+  return d
+}
+async function carregar() {
+  posts = (await (await fetch('dados.json')).json()).posts
+  desenhar()
+}
+function cartaoX(v, texto, imagem, toque) {
+  const txt = el('div', 'txt' + (toque ? ' toca' : ''))
+  for (const bloco of texto.split('\n\n')) {
+    const p = el('p')
+    bloco.split('\n').forEach((linha, i) => {
+      if (i) p.append('\n')
+      const s = el('span', '', linha)
+      if (toque) s.onclick = () => comentar({versao: v, alvo: 'texto', trecho: linha}, 'Sobre a frase: ' + linha)
+      p.append(s)
+    })
+    txt.append(p)
+  }
+  const corpo = el('div', 'corpo', [el('b', '', 'Vinicius '), el('small', '', '@fromvinicius'), txt])
+  if (imagem) {
+    const m = el('img'); m.src = 'img/' + imagem; m.alt = 'imagem do post'
+    corpo.append(el('div', 'img', m))
+  }
+  return el('div', 'x', [el('div', 'foto', 'V'), corpo])
+}
+function linhasLongas(raiz) {
+  return [...raiz.querySelectorAll('.txt p')].filter(p => p.offsetHeight > 45).length
+}
+function comentar(dados, sobre) {
+  alvo = dados; $('sobre').textContent = sobre; $('nota').value = guardado('nota'); $('d').showModal()
+}
+$('nota').oninput = () => guardar('nota', $('nota').value)
+$('fechar').onclick = () => $('d').close()
+$('enviar').onclick = async () => {
+  if (!await pedir('comentar', {...alvo, comentario: $('nota').value})) return void ($('sobre').textContent = 'Não chegou: ' + $('estado').textContent)
+  guardar('nota', ''); $('d').close(); await carregar(); dizer('Comentário guardado')
+}
+function lista() {
+  const t = [el('h1', '', 'Revisar posts')]
+  for (const p of posts) t.push(el('div', 'p', botao([el('span', '', p.titulo), el('span', 'selo ' + p.estado.split(' ')[0], p.estado)], () => { location.hash = p.id }, 'item')))
+  return t
+}
+function topo(p, titulo) {
+  return [el('div', 'p', botao('← Voltar', () => { location.hash = titulo ? p.id : '' })), el('h1', 'p', titulo || p.titulo)]
+}
+function verPost(p) {
+  const v = p.versoes.at(-1), antes = p.versoes.at(-2)
+  const atual = cartaoX(v.n, v.texto, v.imagem, true)
+  const figura = atual.querySelector('.img')
+  if (figura) {
+    figura.onclick = e => {
+      const r = figura.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 100), y = Math.round((e.clientY - r.top) / r.height * 100)
+      comentar({id: p.id, versao: v.n, alvo: 'imagem', x, y}, 'Sobre este ponto da imagem')
+    }
+    p.comentarios.forEach((c, i) => {
+      if (c.alvo !== 'imagem' || c.versao !== v.n) return
+      const pino = el('span', 'pino', String(i + 1)); pino.style.left = c.x + '%'; pino.style.top = c.y + '%'; figura.append(pino)
+    })
+  }
+  atual.querySelectorAll('.txt span').forEach(s => { const linha = s.textContent; s.onclick = () => comentar({id: p.id, versao: v.n, alvo: 'texto', trecho: linha}, 'Sobre a frase: ' + linha) })
+  atual.dataset.barraVersao = p.id + '@' + v.n
+  const faixa = el('div', 'faixa', el('div', 'carta', [el('div', 'rotulo', 'Versão ' + v.n + ' (atual)'), atual]))
+  if (antes) faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), cartaoX(antes.n, antes.texto, antes.imagem, false)]))
+  if (antes) faixa.lastChild.dataset.barraVersao = p.id + '@' + antes.n
+  const t = [...topo(p), faixa]
+  t.push(el('p', 'p fraco', 'Toque numa frase ou num ponto da imagem para comentar.' + (antes ? ' Deslize para ver a anterior.' : '')))
+  if (p.marca) t.push(el('p', 'p alerta', p.marca))
+  if (v.mudou) t.push(el('p', 'p nota', 'O que mudou: ' + v.mudou))
+  t.push(el('div', 'p linha', [botao('Trocar texto', () => { location.hash = p.id + '/texto' }), botao('Trocar imagem', () => { location.hash = p.id + '/imagem' })]))
+  const usar = botao('Usar este', async () => {
+    usar.disabled = true
+    const d = await pedir('aprovar', {id: p.id, versao: v.n})
+    if (!d) return void (usar.disabled = false)
+    await carregar(); pronto(d.na_fila)
+  }, 'forte')
+  if (p.estado !== 'postado') t.push(el('div', 'p', usar))
+  if (p.pergunta) t.push(el('p', 'p', p.pergunta), comentarioLivre(p, v.n, 'pergunta', 'Opcional'))
+  t.push(comentarioLivre(p, v.n, 'post', 'Comentário sobre este post'))
+  p.comentarios.forEach((c, i) => t.push(el('div', 'p', el('div', 'nota', [el('small', '', (i + 1) + ' · versão ' + c.versao + ' · ' + (c.trecho || {imagem: 'imagem', pergunta: 'resposta à pergunta'}[c.alvo] || 'post inteiro')), el('div', '', c.comentario)]))))
+  return t
+}
+function comentarioLivre(p, versao, tipo, dica) {
+  const chave = p.id + ':' + tipo, c = campo(chave, dica)
+  return el('div', 'p', [c, botao('Enviar', async () => {
+    if (!await pedir('comentar', {id: p.id, versao, alvo: tipo, comentario: c.value})) return
+    guardar(chave, ''); await carregar(); dizer('Comentário guardado')
+  })])
+}
+function verTexto(p) {
+  const v = p.versoes.at(-1), chave = p.id + ':texto'
+  const c = campo(chave, 'Escreva como você quer'); c.value = guardado(chave) || v.texto; c.rows = 9
+  const previa = el('div', 'carta'), conta = el('p', 'p fraco')
+  const ver = () => {
+    previa.replaceChildren(cartaoX(v.n, c.value.trim(), null, false))
+    requestAnimationFrame(() => {
+      const n = [...c.value.trim()].length, longos = linhasLongas(previa)
+      conta.textContent = n + ' de 280 caracteres' + (n > 280 ? ' (o X não aceita)' : '') + (longos ? ' · ' + longos + ' bloco(s) com mais de 2 linhas' : '')
+      conta.className = 'p ' + (n > 280 || longos ? 'alerta' : 'fraco')
+    })
+  }
+  c.oninput = () => { guardar(chave, c.value); ver() }
+  const faixa = el('div', 'faixa')
+  const carta = (rotulo, texto) => el('div', 'carta', [el('div', 'rotulo', rotulo), cartaoX(v.n, texto, null, false), botao('Quero assim', () => { c.value = texto; c.oninput(); c.scrollIntoView({behavior: 'smooth', block: 'center'}) })])
+  p.opcoes.textos.forEach((o, i) => faixa.append(carta('Opção ' + (i + 1) + ' · ' + o.sentido, o.text)))
+  faixa.append(carta('A atual (versão ' + v.n + ')', v.texto))
+  const salvar = botao('Salvar este texto', async () => {
+    if (!await pedir('salvar', {id: p.id, versao: v.n, texto: c.value})) return
+    guardar(chave, ''); await carregar(); location.hash = p.id
+  }, 'forte')
+  ver()
+  return [...topo(p, 'Texto'), faixa, el('p', 'p', 'Quero assim (escreva por cima):'), el('div', 'p', c), conta, el('div', 'faixa', previa), el('div', 'p', salvar)]
+}
+async function enviarImagem(p, v, arquivo) {
+  const bruta = await createImageBitmap(arquivo), k = Math.min(1, 1600 / Math.max(bruta.width, bruta.height))
+  const tela = el('canvas'); tela.width = Math.round(bruta.width * k); tela.height = Math.round(bruta.height * k)
+  tela.getContext('2d').drawImage(bruta, 0, 0, tela.width, tela.height)
+  if (!await pedir('salvar', {id: p.id, versao: v.n, imagem_nova: tela.toDataURL('image/png').split(',')[1]})) return
+  await carregar(); location.hash = p.id
+}
+function verImagem(p) {
+  const v = p.versoes.at(-1), faixa = el('div', 'faixa')
+  const carta = (rotulo, nome, usar) => {
+    const m = el('img'); m.src = 'img/' + nome; m.alt = rotulo
+    const d = el('div', 'carta', [el('div', 'rotulo', rotulo), el('div', 'img', m)])
+    if (usar) d.append(botao('Usar esta imagem', async () => {
+      if (!await pedir('salvar', {id: p.id, versao: v.n, imagem: nome})) return
+      await carregar(); location.hash = p.id
+    }, 'forte'))
+    return d
+  }
+  p.opcoes.imagens.forEach((nome, i) => faixa.append(carta('Opção ' + (i + 1), nome, nome !== v.imagem)))
+  faixa.append(carta('A atual (versão ' + v.n + ')', v.imagem, false))
+  const escolher = el('input'); escolher.type = 'file'; escolher.accept = 'image/*'
+  escolher.onchange = () => escolher.files[0] && enviarImagem(p, v, escolher.files[0]).catch(() => dizer('Não li essa imagem'))
+  const colar = botao('Colar imagem copiada', async () => {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const tipo = item.types.find(t => t.startsWith('image/'))
+        if (tipo) return await enviarImagem(p, v, await item.getType(tipo))
+      }
+      dizer('Não há imagem copiada')
+    } catch { dizer('Não consegui colar. Escolha o arquivo abaixo') }
+  })
+  return [...topo(p, 'Imagem'), el('p', 'p fraco', 'Deslize para ver as opções.'), faixa, el('div', 'p', colar), el('div', 'p', escolher)]
+}
+function pronto(naFila) {
+  const link = el('a', 'botao', 'Abrir a página de postar'); link.href = '../'
+  const t = [el('h1', 'p', 'Pronto, chegou!'), el('p', 'p', naFila ? 'Aprovado. Fica na fila: a página de postar ainda tem outro post que você não marcou como postado.' : 'Este post já está na página de postar. Nada foi publicado: quem toca em Postar é você.')]
+  if (!naFila) t.push(el('div', 'p', link))
+  t.push(el('div', 'p', botao('Voltar à lista', () => { location.hash = ''; desenhar() })))
+  $('tela').replaceChildren(...t); scrollTo(0, 0)
+}
+function desenhar() {
+  const [id, parte] = location.hash.slice(1).split('/'), p = posts.find(x => x.id === id)
+  const ver = parte === 'texto' ? verTexto : parte === 'imagem' ? verImagem : verPost
+  $('tela').replaceChildren(...(p ? ver(p) : lista()))
+}
+addEventListener('hashchange', () => { dizer(''); desenhar(); scrollTo(0, 0) })
+addEventListener('paste', e => {
+  const [id, parte] = location.hash.slice(1).split('/'), arquivo = e.clipboardData.files[0], p = posts.find(x => x.id === id)
+  if (parte === 'imagem' && arquivo && p) enviarImagem(p, p.versoes.at(-1), arquivo)
+})
+carregar().catch(() => dizer('Não consegui carregar os posts'))
+</script>
+</body>
+</html>

@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila, saiu, texto
+from scripts.posts_x import fila, revisar, saiu, texto
 
 PAGINA = Path(__file__).with_name("mao.html")
 ARQUIVO = "na-mao.json"
@@ -90,8 +90,43 @@ class Pedido(BaseHTTPRequestHandler):
     def _json(self, codigo, dados):
         self._responder(codigo, "application/json; charset=utf-8", json.dumps(dados, ensure_ascii=False).encode())
 
+    def _revisar(self, caminho):
+        if caminho == "/revisar":
+            self.send_response(301)
+            self.send_header("Location", "revisar/")
+            self.end_headers()
+            return None
+        if caminho == "/revisar/":
+            return self._responder(200, "text/html; charset=utf-8", revisar.PAGINA.read_bytes())
+        if caminho == "/revisar/dados.json":
+            return self._json(200, revisar.mostrar(self.server.pasta))
+        nome = caminho.removeprefix("/revisar/img/")
+        imagem = self.server.pasta / "revisar/img" / nome
+        if not revisar.NOME.fullmatch(nome) or not imagem.exists():
+            return self._json(404, {"erro": "não existe"})
+        return self._responder(200, "image/png", imagem.read_bytes())
+
+    def _agir(self):
+        try:
+            tamanho = int(self.headers.get("Content-Length", 0))
+            if not 0 < tamanho <= revisar.MAIOR_PEDIDO:
+                raise revisar.Recusa("pedido grande demais")
+            pedido = json.loads(self.rfile.read(tamanho))
+            if not isinstance(pedido, dict):
+                raise revisar.Recusa("pedido ilegível")
+            resposta, aviso = revisar.agir(self.server.pasta, self.path.removeprefix("/revisar/"), pedido)
+        except revisar.Recusa as recusa:
+            return self._json(409, {"erro": str(recusa)})
+        except ValueError:
+            return self._json(400, {"erro": "pedido ilegível"})
+        if aviso:
+            self.server.avisar(aviso)
+        return self._json(200, resposta)
+
     def do_GET(self):
         caminho = self.path.split("?")[0]
+        if caminho.startswith("/revisar"):
+            return self._revisar(caminho)
         if caminho == "/":
             return self._responder(200, "text/html; charset=utf-8", PAGINA.read_bytes())
         if caminho not in ("/post.json", "/imagem.png"):
@@ -104,6 +139,8 @@ class Pedido(BaseHTTPRequestHandler):
         return self._json(200, dados | {"postado": ja_saiu(self.server.pasta, post)})
 
     def do_POST(self):
+        if self.path.startswith("/revisar/") and self.headers.get(CABECALHO) == "1":
+            return self._agir()
         if self.path != "/ja-postei" or self.headers.get(CABECALHO) != "1":
             return self._json(403, {"erro": "pedido recusado"})
         try:

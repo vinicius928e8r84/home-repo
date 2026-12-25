@@ -1,0 +1,70 @@
+import base64
+import json
+
+from scripts.posts_x import revisar
+from scripts.posts_x.test_mao import NaMao
+
+
+class Revisar(NaMao):
+    def setUp(self):
+        super().setUp()
+        self.imagem = revisar.guardar_imagem(self.pasta, b"\x89PNG dois")
+        post = {"id": "hoje", "titulo": "Hoje", "estado": "para revisar", "versoes": [], "comentarios": [], "peca": None}
+        post["opcoes"] = {"textos": [], "imagens": [self.imagem]}
+        revisar.nova_versao(post, "First line\n\nSecond line", self.imagem, "")
+        revisar.gravar(self.pasta, {"posts": [post, post | {"id": "depois"}]})
+
+    def agir(self, acao, **corpo):
+        codigo, resposta = self.pedir("/revisar/" + acao, {"id": "hoje", "versao": 1} | corpo)
+        return codigo, json.loads(resposta)
+
+    def hoje(self):
+        return json.loads(self.pedir("/revisar/dados.json")[1])["posts"][0]
+
+    def test_comentario_fica_na_versao_e_avisa_uma_vez(self):
+        self.assertEqual(self.agir("comentar", alvo="imagem", x=10, y=20, comentario="too busy")[0], 200)
+        self.agir("comentar", alvo="post", comentario="again")
+        post = self.hoje()
+        self.assertEqual([c["versao"] for c in post["comentarios"]], [1, 1])
+        self.assertEqual((post["estado"], len(self.avisos)), ("mudando", 1))
+
+    def test_editar_cria_versao_e_a_antiga_fica(self):
+        self.assertEqual(self.agir("salvar", texto="Other text"), (200, {"n": 2}))
+        post = self.hoje()
+        self.assertEqual([v["texto"] for v in post["versoes"]], ["First line\n\nSecond line", "Other text"])
+        self.assertEqual(post["versoes"][-1]["mudou"], "você trocou: texto")
+        self.assertEqual(self.agir("salvar", texto="Third")[0], 409)
+
+    def test_colar_imagem_so_aceita_png(self):
+        self.assertEqual(self.agir("salvar", imagem_nova=base64.b64encode(b"<svg>").decode())[0], 409)
+        self.assertEqual(self.agir("salvar", imagem_nova=base64.b64encode(b"\x89PNG tres").decode())[0], 200)
+        nome = self.hoje()["versoes"][-1]["imagem"]
+        self.assertEqual(self.pedir("/revisar/img/" + nome)[1], b"\x89PNG tres")
+        self.assertEqual(self.pedir("/revisar/img/../posts.json")[0], 404)
+
+    def test_usar_este_leva_para_a_pagina_de_postar(self):
+        self.assertEqual(self.agir("aprovar"), (200, {"na_fila": False}))
+        self.assertEqual(self.post()["texto"], "First line\n\nSecond line")
+        self.assertEqual(self.pedir("/imagem.png")[1], b"\x89PNG dois")
+        self.assertEqual(self.hoje()["estado"], "aprovado")
+
+    def test_outro_post_nao_toma_o_lugar_do_que_ainda_nao_saiu(self):
+        self.agir("aprovar")
+        self.assertEqual(self.agir("aprovar", id="depois"), (200, {"na_fila": True}))
+        self.postei(self.post()["versao"])
+        self.assertEqual(self.hoje()["estado"], "postado")
+        self.agir("salvar", id="depois", texto="Next day")
+        self.assertEqual(self.agir("aprovar", id="depois", versao=2), (200, {"na_fila": False}))
+
+    def test_texto_grande_demais_nao_vai_para_postar(self):
+        self.agir("salvar", texto="a " * 200)
+        self.assertEqual(self.agir("aprovar", versao=2)[0], 409)
+        self.assertEqual(self.post()["texto"], "I thought this was fake\n\nSo I tested it")
+
+
+del NaMao
+
+if __name__ == "__main__":
+    import unittest
+
+    unittest.main()
