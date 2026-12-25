@@ -387,7 +387,8 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
     eventos = crew.read_events()
     avisados = crew.notice_cursor(len(eventos))
     sem_pr = sem_pr_esperada()
-    linhas = agrupar(secondmates.para_o_chief([e for e in eventos[avisados:] if e]), sem_pr, ciclo_de_vida(eventos), caixa=True)
+    novos = secondmates.para_o_chief([e for e in eventos[avisados:] if e])
+    linhas = crew.module("crew_calados").avisos(novos, eventos, lambda lista: agrupar(lista, sem_pr, ciclo_de_vida(eventos), caixa=True))
     if linhas and not avisar(chief, linhas):
         return
     crew.write_text(crew.NOTIFIED, str(len(eventos)))
