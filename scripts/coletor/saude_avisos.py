@@ -13,6 +13,7 @@ from scripts.coletor.saude_comum import CORES, ler_texto
 LEMBRAR_VERMELHO = timedelta(hours=24)
 CHIEF = Path("~/home-repo/scripts/crew.py").expanduser()
 UNIDADES = {"coletor": "coletor-diario", "whatsapp": "whatsapp-web-diario"}
+AVISADO_POR_OUTRO = "whatsapp"
 
 
 def _tipo(item):
@@ -32,7 +33,8 @@ def _ja_avisado(item, marca, agora):
 
 def avisar_novos(estado, marcas, agora, avisar):
     novas, textos, seguem = {}, [], {}
-    for item in estado["fontes"] + estado["conversas"]:
+    todos = estado["fontes"] + estado["conversas"]
+    for item in (i for i in todos if not i["chave"].startswith(AVISADO_POR_OUTRO)):
         chave, marca = item["chave"], marcas.get(item["chave"])
         if not item["problema"]:
             if marca and item.get("conferindo"):
