@@ -209,6 +209,7 @@ class Furos(Base):
         self.assertEqual(len(self.enviados()), 2)
 
     def test_retomar_nao_publica_fora_da_janela(self):
+        self.hora -= timedelta(hours=23)
         self.agendar()
         self.x.falhas["post"] = [(403, "no")]
         self.rodar()
