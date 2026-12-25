@@ -47,12 +47,8 @@ def lembrar(pasta, post):
         guarda.trocar(pasta / VERSOES, json.dumps(vistas, ensure_ascii=False))
 
 
-def _selo(post):
-    return texto.selo(post["texto"].strip())
-
-
 def ja_anotado(pasta, post):
-    return saiu.anotado(pasta, datetime.now().astimezone(), _selo(post))
+    return saiu.anotado(pasta, datetime.now().astimezone(), post["texto"])
 
 
 def parecido(pasta, post):
@@ -68,7 +64,7 @@ def anotar(pasta, versao):
         if ja_anotado(pasta, post):
             return False, "já estava anotado"
         agora = datetime.now().astimezone().isoformat(timespec="seconds")
-        saiu.anotar_na_mao(pasta, agora, texto.igual(post["texto"]), post.get("peca"), _selo(post))
+        saiu.anotar_na_mao(pasta, agora, post["texto"], post.get("peca"))
     return True, post["texto"].split("\n")[0]
 
 

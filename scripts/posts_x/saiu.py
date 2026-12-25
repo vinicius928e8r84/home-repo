@@ -2,7 +2,7 @@ import json
 from datetime import timedelta
 
 from scripts.coletor import guarda
-from scripts.posts_x import conta, fila
+from scripts.posts_x import conta, fila, texto
 from scripts.posts_x.caminho import link
 
 ARQUIVO = "saiu.jsonl"
@@ -31,8 +31,12 @@ def repetido(pasta, agora, chaves, peca):
     return any(linha["chave"] in chaves or (peca and linha["peca"] == peca) for linha in _recentes(pasta, agora))
 
 
-def anotado(pasta, agora, selo):
-    return any(linha.get("selo") == selo for linha in _recentes(pasta, agora))
+def _selo(escrito):
+    return texto.selo(escrito.strip())
+
+
+def anotado(pasta, agora, escrito):
+    return any(linha.get("selo") == _selo(escrito) for linha in _recentes(pasta, agora))
 
 
 def _linha(anotacao):
@@ -61,12 +65,12 @@ def _escrever(pasta, conteudo):
     guarda.trocar(pasta / ARQUIVO, conteudo)
 
 
-def anotar_na_mao(pasta, quando, chave, peca, selo):
+def anotar_na_mao(pasta, quando, escrito, peca):
     antes = _texto(pasta)
     if antes and not antes.endswith("\n"):
         antes += "\n"
-    campos = {"quando": quando, "rede": "x", "conta": conta.ARROBA, "peca": peca, "chave": chave}
-    campos |= {"id": None, "link": None, "por": "mao", "selo": selo}
+    campos = {"quando": quando, "rede": "x", "conta": conta.ARROBA, "peca": peca, "chave": texto.igual(escrito)}
+    campos |= {"id": None, "link": None, "por": "mao", "selo": _selo(escrito)}
     _escrever(pasta, antes + json.dumps(campos, ensure_ascii=False) + "\n")
 
 
