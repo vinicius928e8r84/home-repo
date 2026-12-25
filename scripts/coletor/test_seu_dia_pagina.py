@@ -109,6 +109,12 @@ class Pagina(unittest.TestCase):
         self.ver({**CHEIO, "atualizado": "2026-03-10T14:59:00-03:00"})
         self.assertEqual(self.rodadas, [])
 
+    def test_barra_vem_do_arquivo_privado(self):
+        self.assertNotIn("barra.js", self.ver(CHEIO)[1])
+        url = "https://casa.exemplo.invalid/barra.js"
+        (self.pasta / "barra.txt").write_text(url + "\n", encoding="utf-8")
+        self.assertIn(f'<script src="{url}" defer></script>', self.ver(CHEIO)[1])
+
     def test_traducao_rotulada_e_pergunta_no_fim(self):
         _, html = self.ver(CHEIO)
         for trecho in (
