@@ -110,6 +110,13 @@ class VezTest(unittest.TestCase):
         self.terminar("roda0")
         self.assertTrue(crew_pesado.minha_vez(segunda, 4, 5))
 
+    def test_a_passagem_conta_para_todos_os_da_frente(self):
+        self.rodando(3)
+        self.ficha("a", 10, limite=3)
+        self.ficha("b", 11, limite=2)
+        self.assertTrue(crew_pesado.minha_vez(self.ficha("c", 12, limite=4), 4, 5))
+        self.assertEqual([self.ultrapassada("a"), self.ultrapassada("b")], [1, 1])
+
 
 if __name__ == "__main__":
     unittest.main()
