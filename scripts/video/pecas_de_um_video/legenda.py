@@ -11,8 +11,8 @@ from scripts.video.montar.texto import fim_de_frase
 
 LARGURA, ALTURA = 1080, 1920
 AREA_SEGURA = {"x": (120, 940), "y": (250, 1500)}
-TAMANHO = 104
-LARGURA_DA_LINHA = 760
+TAMANHO = 128
+LARGURA_DA_LINHA = 790
 BASE_DA_LEGENDA = 1420
 CENTRO = 530
 
