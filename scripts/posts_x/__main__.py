@@ -1,6 +1,5 @@
 import argparse
 import json
-import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -8,16 +7,10 @@ from pathlib import Path
 from scripts.coletor import guarda
 from scripts.posts_x import agenda, api, conferir, conta, fila, item, mao, publicar, redes, sininho, site
 
-CREW = mao.CREW
-
 
 def avisar(mensagem):
     print(mensagem)
-    comando = [sys.executable, str(CREW), "tell", "chief", mensagem]
-    try:
-        return subprocess.run(comando, capture_output=True, timeout=120, check=False).returncode == 0
-    except subprocess.TimeoutExpired:
-        return False
+    return mao.avisar(mensagem)
 
 
 def _na_fila(acao):

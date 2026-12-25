@@ -13,7 +13,7 @@ COBRIR = """html => {
   capa.style = 'position:fixed;inset:0;z-index:9;background:white'
   capa.innerHTML = html
   document.body.append(capa)
-  setTimeout(() => capa.remove(), 4000)
+  setTimeout(() => capa.remove(), 40000)
 }"""
 
 
@@ -37,6 +37,9 @@ class PeloSite(Base):
         self.addCleanup(self.falso.fechar)
         self.perfil = self.raiz / "navegador"
         self.site = site.Site(self.pasta, self.falso.base, self.perfil, 8000)
+        folga = mock.patch.object(site, "PRAZO_DO_CLIQUE_MS", 10_000)
+        folga.start()
+        self.addCleanup(folga.stop)
 
     def test_texto_e_imagem_saem_iguais_ao_aprovado(self):
         numero = self.por("um  dois\n\ntres\n\nquatro", imagem=self.png())

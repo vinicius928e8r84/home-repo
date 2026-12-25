@@ -23,7 +23,13 @@ PROCURAR_LINK = 1800
 NA_REDE = re.compile(r"([a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net):849[01]")
 
 
+def em_teste():
+    return any(nome.startswith("scripts.posts_x.test_") for nome in sys.modules)
+
+
 def avisar(mensagem, para="chief"):
+    if em_teste():
+        return False
     comando = [sys.executable, str(CREW), "tell", para, mensagem]
     try:
         return subprocess.run(comando, capture_output=True, timeout=120, check=False).returncode == 0
