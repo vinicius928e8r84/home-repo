@@ -76,6 +76,9 @@ class Pedido(unittest.TestCase):
         self.assertIn("aceito pela exceção: ele digita assim", saida)
         self.assertNotIn("[excecao]", saida)
 
+    def test_mutante_excecao_do_pedido_fora_da_linha_da_frase_avisa(self):
+        self.assertEqual(self.acusados(f"{BOM}\n\n<!-- escrita-ok pedido-formal: ele digita assim -->"), ["excecao"])
+
 
 if __name__ == "__main__":
     unittest.main()
