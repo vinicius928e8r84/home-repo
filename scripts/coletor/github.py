@@ -27,10 +27,13 @@ def _buscar(consulta, inicio, fim, chamar):
     while True:
         campos = ("-f", f"q={consulta}:{periodo}", "-f", "sort=created", "-f", "order=asc")
         resposta = chamar("api", "-X", "GET", "search/issues", *campos, "-F", f"per_page={POR_PAGINA}", "-F", f"page={pagina}")
-        if resposta["total_count"] > TETO_DA_BUSCA and fim - inicio > MENOR_PERIODO:
+        if resposta["total_count"] > TETO_DA_BUSCA:
+            if fim - inicio <= MENOR_PERIODO:
+                qual = periodo.replace("..", " e ")
+                raise RuntimeError(f"mais de {TETO_DA_BUSCA} resultados do GitHub entre {qual}, e não dá para dividir mais")
             meio = (inicio + (fim - inicio) / 2).replace(microsecond=0)
             return _buscar(consulta, inicio, meio, chamar) | _buscar(consulta, meio, fim, chamar)
-        if resposta["total_count"] > TETO_DA_BUSCA or resposta.get("incomplete_results"):
+        if resposta.get("incomplete_results"):
             raise RuntimeError("a busca do GitHub veio incompleta: use um --desde mais recente")
         antes = len(itens)
         itens.update((item["html_url"], item) for item in resposta["items"])
