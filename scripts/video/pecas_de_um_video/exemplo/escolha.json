@@ -1,0 +1,76 @@
+{
+  "cortes": [
+    {
+      "nome": "corte-1",
+      "inicio": 793.52,
+      "fim": 842.03,
+      "titulo": "What an astronaut misses most: a sink",
+      "resumo": "No gravity means no running water, no sink and no drain. After almost 7 months on the Space Station, Don Pettit explains why even washing your hands is off the table.",
+      "hashtags": [
+        "astronaut"
+      ],
+      "destaques": [
+        "running",
+        "water",
+        "sink",
+        "drain"
+      ],
+      "centro": null,
+      "textos_revisados": true
+    },
+    {
+      "nome": "corte-2",
+      "inicio": 864.82,
+      "fim": 902.42,
+      "titulo": "Why astronauts don't eat astronaut ice cream",
+      "resumo": "One bite makes hundreds of tiny crumbs. They float, melt and stick to the wall. Don Pettit shares what he was told about freeze-dried ice cream in orbit.",
+      "hashtags": [
+        "icecream"
+      ],
+      "destaques": [
+        "ice",
+        "cream",
+        "crumbs",
+        "mess"
+      ],
+      "centro": null,
+      "textos_revisados": true
+    },
+    {
+      "nome": "corte-3",
+      "inicio": 668.15,
+      "fim": 698.77,
+      "titulo": "Space is not a cruise ship",
+      "resumo": "Plans slip when you live on a frontier. Don Pettit on why nobody in space can count on a train schedule.",
+      "hashtags": [
+        "exploration"
+      ],
+      "destaques": [
+        "frontier",
+        "wilderness",
+        "clockwork"
+      ],
+      "centro": null,
+      "textos_revisados": true
+    },
+    {
+      "nome": "corte-4",
+      "inicio": 505.23,
+      "fim": 546.73,
+      "titulo": "What astronauts remember: laughter and a quiet window",
+      "resumo": "Three different crews, a lot of laughing, and then time alone at a window, looking at Earth and wondering where you fit in.",
+      "hashtags": [
+        "astronaut"
+      ],
+      "destaques": [
+        "crew",
+        "quiet",
+        "Earth",
+        "cosmos"
+      ],
+      "centro": null,
+      "textos_revisados": true
+    }
+  ],
+  "reservas": []
+}

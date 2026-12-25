@@ -53,6 +53,16 @@ def de_legenda(texto):
     return _sem_grito(palavras)
 
 
+def colar_hifen(palavras):
+    saida = []
+    for p in palavras:
+        if saida and re.match(r"-\w", p["palavra"]):
+            saida[-1] = {**saida[-1], "palavra": saida[-1]["palavra"] + p["palavra"], "fim": p["fim"]}
+        else:
+            saida.append(p)
+    return saida
+
+
 def de_json(dados):
     lista = dados.get("palavras") or [p for s in dados.get("segments", []) for p in s.get("words", [])] if isinstance(dados, dict) else dados
     try:
@@ -70,7 +80,7 @@ def ler(caminho):
     palavras = de_json(json.loads(texto)) if str(caminho).endswith(".json") else de_legenda(texto)
     if not palavras:
         raise ErroDePecas(f"{caminho}: não achei nenhuma fala com tempo; use .srt, .vtt ou .json")
-    return sorted(palavras, key=lambda p: p["inicio"])
+    return colar_hifen(sorted(palavras, key=lambda p: p["inicio"]))
 
 
 def ouvir(video, idioma=None, modelo=MODELO_PEQUENO):
@@ -80,10 +90,10 @@ def ouvir(video, idioma=None, modelo=MODELO_PEQUENO):
         from faster_whisper import WhisperModel
     except ImportError as erro:
         raise ErroDePecas("sem --transcricao eu preciso ouvir o vídeo: pip install -r scripts/video/requirements.txt") from erro
-    motor = WhisperModel(modelo, device="cpu", compute_type="int8", cpu_threads=4)
+    motor = WhisperModel(modelo, device="cpu", compute_type="int8", cpu_threads=2)
     with audio.pasta_de_trabalho() as pasta:
         wav = audio.extrair(str(video), os.path.join(pasta, "fala.wav"), faixa=0)
         segmentos, _ = motor.transcribe(
             transcricao.ler_wav(wav), language=idioma, word_timestamps=True, beam_size=1, condition_on_previous_text=False, vad_filter=True, vad_parameters=transcricao.VAD,
         )
-        return [transcricao.palavra_do_modelo(p, 0.0) for s in segmentos for p in (s.words or [])]
+        return colar_hifen([transcricao.palavra_do_modelo(p, 0.0) for s in segmentos for p in (s.words or [])])
