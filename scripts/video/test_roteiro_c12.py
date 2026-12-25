@@ -78,7 +78,7 @@ class ExemploConcreto(unittest.TestCase):
     def test_a_frase_antiga_c12_p3_f1_reprova_e_a_final_passa(self):
         antiga = roteiro_exemplo.exemplos(roteiro_cenas.ler(ANTES))
         self.assertEqual([(a.onde, a.regra) for a in antiga], [("c12-p3-f1", "exemplo-concreto")])
-        self.assertIn("the database, the network, the clock", antiga[0].detalhe)
+        self.assertIn("the disk, the printer, the calendar", antiga[0].detalhe)
         self.assertEqual(roteiro_exemplo.exemplos(roteiro_cenas.ler(FINAL)), [])
 
     def test_o_roteiro_de_outro_tema_padaria_reprova_e_a_final_passa(self):

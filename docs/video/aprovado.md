@@ -21,24 +21,24 @@ Quem edita não tira nada do arquivo. Para tirar uma fala ou uma animação, per
     "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "quando": "2026-12-16"}
   },
   "soltas": [
-    {"id": "what-the-hell", "cena": 2, "texto": "So what the hell is a Software Factory?",
+    {"id": "pergunta-solta", "cena": 2, "texto": "So what is a sample bakery?",
      "original": {"de": 759.30, "ate": 761.22}, "depois_da_frase": 5,
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 2, "quando": "2026-12-16"}}
   ],
   "animacoes": [
-    {"id": "tres-partes-juntas", "cena": 4, "deixa": "The three parts together",
-     "mostra": "Agents + Triggers + Brakes viram Software Factory; sem Brakes, slop cannon",
+    {"id": "tres-ingredientes", "cena": 4, "deixa": "The three ingredients together",
+     "mostra": "Farinha + água + tempo viram pão; sem tempo, massa crua",
      "origem": "corte-3 02:26,2–02:32,6; cenas3.py, juntas()",
      "min_s": 6.4, "assenta_s": 1.5, "materiais": [],
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 11, "quando": "2026-12-16"}}
   ],
   "visuais": [
-    {"id": "logo-perpetualminer", "deixa": "PerpetualMiner", "peca": "logo", "quando": "primeira citação da cena",
+    {"id": "logo-da-marca", "deixa": "SampleBrand", "peca": "logo", "quando": "primeira citação da cena",
      "min_s": 2.0, "materiais": [{"arquivo": "…/icone.svg", "sha256": "…"}],
      "fonte": {"arquivo": "…/feedback-dono-parte-1-v2-1612.md", "ponto": 14, "quando": "2026-12-16"}}
   ],
   "remocoes": [
-    {"alvo": "soltas/what-the-hell", "motivo": "…", "fonte": {"arquivo": "…", "quando": "…"}}
+    {"alvo": "soltas/pergunta-solta", "motivo": "…", "fonte": {"arquivo": "…", "quando": "…"}}
   ]
 }
 ```
