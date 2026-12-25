@@ -72,6 +72,21 @@ class Bloco(unittest.TestCase):
         self.assertEqual([p["palavra"] for p in lidas], ["hello", "world"])
         self.assertTrue(os.listdir(os.path.join(self.pasta, self.bloco.CACHE))[0].startswith("sf-v3_2026-12-25_10-00-00-faixa1-"))
 
+    def args_do_bloco(self, *mais):
+        from scripts.video.gravar import uso
+        video = os.path.join(self.pasta, "a.mp4")
+        open(video, "wb").close()
+        return uso, uso.construir_parser().parse_args(["checar-bloco", video, "--roteiro", self.roteiro, "--cenas", "1", "--saida", os.path.join(self.pasta, "s"), *mais])
+
+    def test_sem_kit_na_linha_de_comando_o_padrao_e_nenhum(self):
+        self.assertIsNone(self.args_do_bloco()[1].kit)
+
+    def test_audio_quebrado_sai_com_2_e_nao_com_erro_de_python(self):
+        from scripts.video.audio import ErroDeAudio
+        uso, args = self.args_do_bloco()
+        with mock.patch.object(self.bloco, "checar", side_effect=ErroDeAudio("quebrado")), mock.patch.object(uso, "escrever"):
+            self.assertEqual(uso.comando_bloco(args), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
