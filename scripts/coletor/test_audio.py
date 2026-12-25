@@ -36,7 +36,7 @@ class Motor:
     def transcribe(self, dito, **_):
         self.ouvidos.append(dito)
         if dito not in self.falas:
-            raise ValueError
+            raise audio.AudioRuim
         return [SimpleNamespace(text=f" {self.falas[dito]} ")], None
 
 
@@ -126,14 +126,17 @@ class Transcricao(Base):
                 self.assertEqual((motor.ouvidos, self.comandos), ([], []))
 
     def test_sem_a_opcao_nao_transcreve(self):
-        self.rodar()
-        self.assertEqual((self.guardados(), self.comandos), ([], []))
+        (self.pasta / "rotina-ligada").touch()
+        for opcoes in ((), ("--rotina",)):
+            with self.subTest(opcoes):
+                self.rodar(*opcoes)
+                self.assertEqual((self.guardados(), self.comandos), ([], []))
 
     def test_um_audio_ruim_nao_derruba_os_outros(self):
         codigo, saida = self.rodar("--audios", motor=Motor({b"dois": "segue"}))
         self.assertEqual(codigo, 1)
         self.assertEqual(self.guardados(), ["segue"])
-        self.assertIn("um áudio não foi lido (ValueError)", saida)
+        self.assertIn("um áudio não foi lido (AudioRuim)", saida)
 
     def test_lote_cheio_devolve_a_vez_e_continua(self):
         falas = {f"{numero}".encode(): f"fala {numero}" for numero in range(5)}
@@ -184,7 +187,7 @@ class NaSaida(Base):
         return json.loads((caminho or self.arquivo()).read_text(encoding="utf-8"))["itens"]
 
     def da_rotina(self):
-        self.assertEqual(self.rodar("--rotina", motor=Motor({b"um": "gravei o roteiro"}))[0], 0)
+        self.assertEqual(self.rodar("--rotina", "--audios", motor=Motor({b"um": "gravei o roteiro"}))[0], 0)
         return sorted(item["texto"] for item in self.itens())
 
     def test_mensagem_fica_fora_da_saida_por_padrao(self):
@@ -204,6 +207,27 @@ class NaSaida(Base):
         self.rodar()
         self.assertEqual(self.itens(antigo), [])
 
+    def test_erro_na_lista_nao_faz_o_entregue_sair_de_novo(self):
+        (self.pasta / "whatsapp-na-saida").touch()
+        self.da_rotina()
+        self.arquivo().rename(self.pasta / "saida/2026-01-01.json")
+        lista = self.pasta / "conversas.txt"
+        lista.write_text("Bia = bia | intma", encoding="utf-8")
+        self.rodar()
+        lista.write_text("Bia = bia", encoding="utf-8")
+        self.assertEqual(self.da_rotina(), [])
+
+    def test_rotina_que_falhou_pode_ser_repetida_no_dia_sem_perder_o_entregue(self):
+        (self.pasta / "whatsapp-na-saida").touch()
+        with mock.patch.object(audio, "_amostras", side_effect=FileNotFoundError("ffmpeg")):
+            self.assertEqual(self.rodar("--rotina", "--audios")[0], 1)
+        self.assertEqual([item["texto"] for item in self.itens() if item["texto"] == "bom dia"], ["bom dia"])
+        texto = self.da_rotina()
+        self.assertIn("bom dia", texto)
+        self.assertIn("gravei o roteiro", texto)
+        self.assertEqual(json.loads(self.arquivo().read_text(encoding="utf-8"))["falhas"], [])
+        self.assertIn("já rodou", self.rodar("--rotina")[1])
+
 
 class QueNaoAbre(Base):
     def setUp(self):
@@ -213,7 +237,7 @@ class QueNaoAbre(Base):
     def rotina(self, falas):
         (self.pasta / f"saida/{date.today()}.json").unlink(missing_ok=True)
         motor = Motor(falas)
-        codigo, _ = self.rodar("--rotina", motor=motor)
+        codigo, _ = self.rodar("--rotina", "--audios", motor=motor)
         return codigo, len(self.avisos), motor.ouvidos
 
     def test_avisa_uma_vez_so(self):
@@ -239,16 +263,83 @@ class QueNaoAbre(Base):
             self.assertEqual(self.rotina({b"1": "um", b"2": "dois"})[:2], (1, 1))
 
 
+class Passageira(Base):
+    def test_sem_o_conversor_num_dia_o_audio_e_ouvido_no_outro(self):
+        with mock.patch.object(audio, "_amostras", side_effect=FileNotFoundError("ffmpeg")):
+            self.assertEqual(self.rodar("--audios")[0], 1)
+        self.assertEqual(self.rodar("--audios")[0], 0)
+        self.assertEqual(len(self.guardados()), 2)
+
+    def test_falta_de_memoria_nao_desiste_do_audio(self):
+        class SemMemoria(Motor):
+            def transcribe(self, dito, **opcoes):
+                raise MemoryError
+
+        self.assertEqual(self.rodar("--audios", motor=SemMemoria())[0], 1)
+        self.assertEqual(self.rodar("--audios")[0], 0)
+        self.assertEqual(len(self.guardados()), 2)
+
+
+class NaoPerde(Base):
+    def test_audio_que_herda_o_numero_de_outro_no_mesmo_minuto_e_ouvido(self):
+        primeiro = f"02/01/2026 10:01 - Dona: {M}a.opus (arquivo anexado)\n"
+        segundo = primeiro.replace("a.opus", "b.opus")
+        self.empacotar("Bia", primeiro + segundo, a=b"a", b=b"bb")
+        self.rodar("--audios", motor=Motor({b"a": "fala a"}))
+        self.empacotar("Bia", segundo, b=b"bb")
+        self.rodar("--audios", "--apagar-audio", motor=Motor({b"bb": "fala b"}))
+        self.assertEqual(sorted(self.guardados()), ["fala a", "fala b"])
+        self.assertEqual(self.membros(), ["conversa.txt"])
+
+    def test_som_citado_por_duas_mensagens_so_sai_com_as_duas_transcritas(self):
+        class SoAPrimeira(Motor):
+            def transcribe(self, dito, **opcoes):
+                if self.ouvidos:
+                    raise MemoryError
+                return super().transcribe(dito, **opcoes)
+
+        linhas = "".join(f"02/01/2026 1{hora}:00 - Dona: {M}um.opus (arquivo anexado)\n" for hora in range(2))
+        self.empacotar("Bia", linhas, um=b"um")
+        self.rodar("--audios", "--apagar-audio", motor=SoAPrimeira())
+        self.assertEqual((len(self.guardados()), self.membros()), (1, ["conversa.txt", "um.opus"]))
+
+    def test_pacote_com_um_audio_estragado_nao_derruba_a_rotina(self):
+        (self.pasta / "rotina-ligada").touch()
+        self.empacotar("Bia", um=b"um", dois=b"dois-som-inteiro")
+        estragado = bytearray(self.pacote.read_bytes())
+        estragado[estragado.index(b"dois-som-inteiro")] ^= 1
+        self.pacote.write_bytes(estragado)
+        codigo, _ = self.rodar("--rotina", "--audios", "--apagar-audio")
+        self.assertEqual((codigo, len(self.avisos)), (1, 1))
+        self.assertTrue((self.pasta / f"saida/{date.today()}.json").exists())
+        self.assertEqual(list(self.pasta.glob(".pacote.novo")), [])
+        self.assertEqual(self.pacote.read_bytes(), bytes(estragado))
+
+
 @unittest.skipUnless(shutil.which("ffmpeg") and importlib.util.find_spec("numpy"), "precisa do ffmpeg e do numpy")
 class Conversao(unittest.TestCase):
-    def test_o_audio_vira_as_amostras_que_o_modelo_recebe(self):
-        tom = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "libopus", "-f", "ogg", "pipe:1"]
-        amostras = audio._amostras(subprocess.run(tom, capture_output=True, check=True).stdout)
-        self.assertAlmostEqual(len(amostras), 16000, delta=800)
-        self.assertTrue(0.01 < abs(amostras).max() <= 1)
+    def som(self, *formato, segundos=60):
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / f"tom.{formato[0]}"
+            tom = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=duration={segundos}", *formato[1:], str(destino)]
+            subprocess.run(tom, capture_output=True, check=True)
+            return destino.read_bytes()
+
+    def test_o_audio_chega_inteiro_ao_modelo(self):
+        for formato in (("ogg", "-c:a", "libopus"), ("m4a", "-c:a", "aac"), ("mp3",)):
+            with self.subTest(formato=formato[0]):
+                amostras = audio._amostras(self.som(*formato))
+                self.assertAlmostEqual(len(amostras), 60 * 16000, delta=1600)
+                self.assertTrue(0.01 < abs(amostras).max() <= 1)
+
+    def test_erro_do_conversor_e_audio_ruim(self):
+        inteiro = self.som("m4a", "-c:a", "aac", segundos=5)
+        for nome, som in (("metade", inteiro[: len(inteiro) // 2]), ("lixo", b"isto nao e audio"), ("vazio", b"")):
+            with self.subTest(nome), self.assertRaises(audio.AudioRuim):
+                audio._amostras(som)
 
     def test_lista_de_arquivos_disfarcada_de_audio_nao_e_seguida(self):
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaises(audio.AudioRuim):
             audio._amostras(b"ffconcat version 1.0\nfile /etc/hostname\n")
 
 

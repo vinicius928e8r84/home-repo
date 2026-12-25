@@ -1,7 +1,10 @@
 import argparse
+import io
 import os
 import subprocess
 import sys
+import tempfile
+import wave
 import zipfile
 from collections import defaultdict
 from pathlib import Path
@@ -14,8 +17,12 @@ BRUTO = "whatsapp-audio"
 LOTE = 50
 SOBRAM = 3
 SOBRAM_COM_FALHA = 4
-SO_PELO_PIPE = ("-protocol_whitelist", "cache,pipe", "-i", "cache:pipe:0")
-CONVERTER_SEM_O_AV = ("ffmpeg", "-v", "error", *SO_PELO_PIPE, "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1")
+SO_PELO_DESCRITOR = ("-protocol_whitelist", "fd", "-i", "fd:")
+CONVERTER_SEM_O_AV = ("ffmpeg", "-v", "error", *SO_PELO_DESCRITOR, "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1")
+
+
+class AudioRuim(Exception):
+    pass
 
 
 def _guardados(pasta):
@@ -26,12 +33,16 @@ def _quais_falharam(pasta):
     return pasta / "bruto" / f"{BRUTO}-falhou.jsonl"
 
 
+def _ja_marcados(registros):
+    return {(registro["id"].removesuffix(f":{registro.get('som')}"), registro.get("som")) for registro in registros}
+
+
 def falharam(pasta):
-    return {registro["id"] for registro in guarda.ler(_quais_falharam(pasta))}
+    return _ja_marcados(guarda.ler(_quais_falharam(pasta)))
 
 
-def _marcar_falha(pasta, registro):
-    marca = {**{campo: registro[campo] for campo in guarda.CAMPOS}, "texto": ""}
+def _marcar_falha(pasta, registro, som):
+    marca = {**{campo: registro[campo] for campo in guarda.CAMPOS}, "id": f"{registro['id']}:{som}", "som": som, "texto": ""}
     return guarda.acrescentar(_quais_falharam(pasta), [marca])
 
 
@@ -39,27 +50,46 @@ def _nos_pacotes(pasta):
     for caminho, conversa in whatsapp_entrada.pacotes(pasta):
         try:
             with zipfile.ZipFile(caminho) as pacote:
-                membros = {Path(nome).name: nome for nome in pacote.namelist()}
+                membros = {Path(item.filename).name: item for item in pacote.infolist()}
             audios = whatsapp_entrada.audios(pasta, caminho, conversa)
         except whatsapp.ESTRAGADO:
             continue
-        yield caminho, [(membros[anexo], registro) for anexo, registro in audios if anexo in membros]
+        achados = [(membros[anexo], registro) for anexo, registro in audios if anexo in membros]
+        yield caminho, [(item.filename, registro, f"{item.CRC:08x}{item.file_size:x}") for item, registro in achados]
 
 
 def pendentes(pasta):
-    vistos = {registro["id"] for registro in guarda.ler(_guardados(pasta))}
+    vistos = _ja_marcados(guarda.ler(_guardados(pasta)))
     for caminho, audios in _nos_pacotes(pasta):
-        for membro, registro in audios:
-            if registro["id"] not in vistos:
-                vistos.add(registro["id"])
-                yield caminho, membro, registro
+        for membro, registro, som in audios:
+            if (registro["id"], som) not in vistos:
+                vistos.add((registro["id"], som))
+                yield caminho, membro, registro, som
 
 
 def _amostras(som):
     import numpy
 
-    bruto = subprocess.run(CONVERTER_SEM_O_AV, input=som, capture_output=True, check=True, timeout=300).stdout
-    return numpy.frombuffer(bruto, dtype=numpy.int16).astype(numpy.float32) / 32768
+    with tempfile.TemporaryFile() as arquivo:
+        arquivo.write(som)
+        arquivo.seek(0)
+        feito = subprocess.run(CONVERTER_SEM_O_AV, stdin=arquivo, capture_output=True, check=False, timeout=300)
+    if feito.returncode < 0:
+        raise OSError("o ffmpeg foi derrubado")
+    if feito.returncode or feito.stderr or not feito.stdout:
+        raise AudioRuim
+    return numpy.frombuffer(feito.stdout, dtype=numpy.int16).astype(numpy.float32) / 32768
+
+
+def _conferir_o_conversor():
+    silencio = io.BytesIO()
+    with wave.open(silencio, "wb") as arquivo:
+        arquivo.setparams((1, 2, 16000, 0, "NONE", "NONE"))
+        arquivo.writeframes(bytes(3200))
+    try:
+        _amostras(silencio.getvalue())
+    except AudioRuim as erro:
+        raise RuntimeError("o ffmpeg daqui não converte áudio") from erro
 
 
 def _ouvir(motor, som):
@@ -67,19 +97,29 @@ def _ouvir(motor, som):
     return " ".join(trecho.text.strip() for trecho in trechos).strip()
 
 
+def _guardar(pasta, registro, som, texto):
+    ocupado = any(numero == registro["id"] for numero, _ in _ja_marcados(guarda.ler(_guardados(pasta))))
+    numero = f"{registro['id']}:{som}" if ocupado else registro["id"]
+    guarda.acrescentar(_guardados(pasta), [{**registro, "id": numero, "som": som, "texto": texto}])
+
+
 def transcrever(pasta, motor, lote=LOTE):
     feitos = falhas = 0
-    for caminho, membro, registro in list(pendentes(pasta)):
+    for caminho, membro, registro, som in list(pendentes(pasta)):
         if feitos == lote:
             return feitos, falhas, True
         try:
             with zipfile.ZipFile(caminho) as pacote:
                 texto = _ouvir(motor, pacote.read(membro))
-        except Exception as erro:
-            falhas += _marcar_falha(pasta, registro)
-            print(f"audios: um áudio não foi lido ({type(erro).__name__})")
+        except AudioRuim:
+            falhas += _marcar_falha(pasta, registro, som)
+            print("audios: um áudio não foi lido (AudioRuim)")
             continue
-        guarda.acrescentar(_guardados(pasta), [{**registro, "texto": pessoa.sem_dado_de_pessoa(texto)}])
+        except Exception as erro:
+            falhas += 1
+            print(f"audios: um áudio ficou para a próxima rodada ({type(erro).__name__})")
+            continue
+        _guardar(pasta, registro, som, pessoa.sem_dado_de_pessoa(texto))
         feitos += 1
     return feitos, falhas, False
 
@@ -93,29 +133,37 @@ def _copiar(origem, destino, fora):
 
 def _sem_os_membros(pasta, caminho, membros):
     novo = pasta / ".pacote.novo"
-    with open(novo, "wb", opener=lambda nome, modos: os.open(nome, modos, 0o600)) as arquivo:
-        _copiar(caminho, arquivo, membros)
-    os.replace(novo, caminho)
+    try:
+        with open(novo, "wb", opener=lambda nome, modos: os.open(nome, modos, 0o600)) as arquivo:
+            _copiar(caminho, arquivo, membros)
+        os.replace(novo, caminho)
+    finally:
+        novo.unlink(missing_ok=True)
 
 
 def apagar(pasta):
-    com_texto = {registro["id"] for registro in guarda.ler(_guardados(pasta)) if registro["texto"]}
-    apagados = 0
+    com_texto = _ja_marcados(registro for registro in guarda.ler(_guardados(pasta)) if registro["texto"])
+    apagados = estragados = 0
     for caminho, audios in list(_nos_pacotes(pasta)):
-        ids = defaultdict(set)
-        for membro, registro in audios:
-            ids[membro].add(registro["id"])
-        lidos = {membro for membro, quais in ids.items() if quais <= com_texto}
+        citado = defaultdict(set)
+        for membro, registro, som in audios:
+            citado[membro].add((registro["id"], som))
+        lidos = {membro for membro, quais in citado.items() if quais <= com_texto}
         if lidos:
-            _sem_os_membros(pasta, caminho, lidos)
+            try:
+                _sem_os_membros(pasta, caminho, lidos)
+            except whatsapp.ESTRAGADO:
+                estragados += 1
+                continue
             apagados += len(lidos)
-    return apagados
+    return apagados, estragados
 
 
 def main(argumentos=None):
     analisador = argparse.ArgumentParser(prog="python -m scripts.coletor.audio", description="chamado pelo coletor, pela fila do pesado")
     analisador.add_argument("pasta", type=Path)
     pasta = analisador.parse_args(argumentos).pasta
+    _conferir_o_conversor()
     feitos, falhas, sobram = transcrever(pasta, modelo.carregar(THREADS))
     print(f"audios: {feitos} transcritos")
     if sobram:

@@ -10,6 +10,7 @@ JANELA = timedelta(days=7)
 CAMPOS = ("id", "fonte", "tipo", "dia", "hora", "texto", "repo", "comentarios")
 PROIBIDOS = "fora-da-saida.txt"
 COM_WHATSAPP = "whatsapp-na-saida"
+ENTREGUES = "entregues.txt"
 USUARIO_DO_PC = re.compile(r"(?i)[\\/]+users[\\/]+([^\\/\s\"'<>:;,)\]]{3,})")
 PASTAS_DE_TODOS = {"public", "shared", "default"}
 NA_DUVIDA_FORA = re.compile(
@@ -71,11 +72,23 @@ def revisar(pasta, passam):
             _gravar(caminho, {**conteudo, "itens": itens})
 
 
+def ja_rodou(pasta, hoje):
+    caminho = arquivo(pasta, hoje)
+    return caminho.exists() and not json.loads(caminho.read_text(encoding="utf-8"))["falhas"]
+
+
 def escrever(pasta, hoje, separados, falhas):
     passam, retidos = separados
-    entregues = {item["id"] for _, conteudo in _anteriores(pasta) for item in conteudo["itens"]}
+    anteriores = _anteriores(pasta)
+    livro = pasta / "saida" / ENTREGUES
+    entregues = set(livro.read_text(encoding="utf-8").split()) if livro.exists() else set()
+    entregues |= {item["id"] for _, conteudo in anteriores for item in conteudo["itens"]}
+    de_hoje = [item for caminho, conteudo in anteriores if caminho == arquivo(pasta, hoje) for item in conteudo["itens"]]
     desde = f"{hoje - JANELA}"
-    itens = [item for chave, item in passam.items() if chave not in entregues and item["dia"] >= desde]
+    novos = [item for chave, item in passam.items() if chave not in entregues and item["dia"] >= desde]
     fora = sum(item["dia"] >= desde for item in retidos.values())
-    _gravar(arquivo(pasta, hoje), {"versao": 1, "dia": f"{hoje}", "falhas": falhas, "fora": fora, "itens": itens})
-    return len(itens), fora
+    conteudo = {"versao": 1, "dia": f"{hoje}", "falhas": falhas, "fora": fora, "itens": de_hoje + novos}
+    _gravar(arquivo(pasta, hoje), conteudo)
+    entregues |= {item["id"] for item in novos}
+    guarda.trocar(livro, "".join(f"{numero}\n" for numero in sorted(entregues)))
+    return len(novos), fora

@@ -204,7 +204,7 @@ def montar(pasta):
 
 def transcrever(pasta):
     ja_falharam = audio.falharam(pasta)
-    if all(registro["id"] in ja_falharam for _, _, registro in audio.pendentes(pasta)):
+    if all((registro["id"], som) in ja_falharam for _, _, registro, som in audio.pendentes(pasta)):
         return True
     comando = [sys.executable, str(CREW), "pesado", "--"]
     comando += [str(PYTHON_DA_VOZ), "-m", "scripts.coletor.audio", str(pasta.resolve())]
@@ -231,9 +231,13 @@ def _avisar_o_chief(falhas):
 
 
 def _audios(opcoes):
-    falhou = (opcoes.audios or opcoes.rotina) and not _transcrever_sem_derrubar(opcoes.pasta)
+    falhou = opcoes.audios and not _transcrever_sem_derrubar(opcoes.pasta)
     if opcoes.apagar_audio:
-        print(f"audios: {audio.apagar(opcoes.pasta)} já transcritos, apagados")
+        apagados, estragados = audio.apagar(opcoes.pasta)
+        print(f"audios: {apagados} já transcritos, apagados")
+        if estragados:
+            print(f"audios: {estragados} pacote(s) estragado(s) ficaram como estavam")
+            falhou = True
     return ["audios"] if falhou else []
 
 
@@ -280,7 +284,7 @@ def main(argumentos=None):
         if opcoes.rotina and not (opcoes.pasta / LIGADA).exists():
             print(COMO_LIGAR)
             return 0
-        if opcoes.rotina and saida.arquivo(opcoes.pasta, date.today()).exists():
+        if opcoes.rotina and saida.ja_rodou(opcoes.pasta, date.today()):
             print("a rotina de hoje já rodou")
             return 0
         return rodar(opcoes)
