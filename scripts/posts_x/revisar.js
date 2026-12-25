@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id)
-let posts = [], alvo = null, pagina = '', mostrada = 0
+let posts = [], pagina = '', mostrada = 0
 const guardado = c => { try { return localStorage.getItem(c) || '' } catch { return '' } }
 const guardar = (c, v) => { try { v ? localStorage.setItem(c, v) : localStorage.removeItem(c) } catch {} }
 const dizer = f => { $('estado').textContent = f }
@@ -19,7 +19,7 @@ function faixaDe(classe, frase, botoes) {
   return faixa
 }
 function falhou(perto, frase, rotulo, denovo) {
-  document.querySelectorAll('main .falha, dialog .falha').forEach(e => e.remove())
+  document.querySelectorAll('main .falha').forEach(e => e.remove())
   const faixa = faixaDe('', frase, denovo ? [botao(rotulo, () => { faixa.remove(); denovo() })] : [])
   perto.after(faixa)
   faixa.scrollIntoView({block: 'nearest'})
@@ -116,21 +116,20 @@ async function espiar() {
 }
 function recebi(p) {
   const c = p.comentarios
-  return c.length ? 'Recebi ' + c.length + ' comentário(s) seu(s), o último às ' + c.at(-1).quando.slice(11, 16) : 'Nenhum comentário seu chegou neste post ainda'
+  const ultimo = new Date(Math.max(...c.map(x => Date.parse(x.quando))))
+  return c.length ? 'Recebi ' + c.length + ' comentário(s) seu(s), o último às ' + ultimo.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) : 'Nenhum comentário seu chegou neste post ainda'
 }
 function trocado(id, n) {
   guardar(id + ':texto', '')
   carregar().catch(() => {}).then(() => { location.hash = id; confirmar('Trocado: versão ' + n) })
 }
-function cartaoX(v, texto, imagem, toque) {
-  const txt = el('div', 'txt' + (toque ? ' toca' : ''))
+function cartaoX(texto, imagem) {
+  const txt = el('div', 'txt')
   for (const bloco of texto.split('\n\n')) {
     const p = el('p')
     bloco.split('\n').forEach((linha, i) => {
       if (i) p.append('\n')
-      const s = el('span', '', linha)
-      if (toque) s.onclick = () => comentar({versao: v, alvo: 'texto', trecho: linha}, 'Sobre a frase: ' + linha)
-      p.append(s)
+      p.append(el('span', '', linha))
     })
     txt.append(p)
   }
@@ -144,26 +143,13 @@ function cartaoX(v, texto, imagem, toque) {
 function linhasLongas(raiz) {
   return [...raiz.querySelectorAll('.txt p')].filter(p => p.offsetHeight > 45).length
 }
-function comentar(dados, sobre) {
-  alvo = {id: aberto().id, ...dados}; $('sobre').textContent = sobre; $('nota').value = guardado('nota:' + alvo.id + alvo.alvo + (alvo.trecho || ''))
-  document.querySelectorAll('dialog .falha').forEach(e => e.remove()); $('d').showModal()
-}
-const chaveDaNota = () => 'nota:' + alvo.id + alvo.alvo + (alvo.trecho || '')
-$('nota').oninput = () => guardar(chaveDaNota(), $('nota').value)
-$('fechar').onclick = () => { document.querySelectorAll('dialog .falha').forEach(e => e.remove()); $('d').close() }
-$('enviar').onclick = async () => {
-  const chave = chaveDaNota(), versao = alvo.versao
-  $('enviar').disabled = true
-  const d = await pedir('comentar', {...alvo, comentario: $('nota').value}, $('enviar').parentElement, () => $('enviar').click())
-  $('enviar').disabled = false
-  if (!d) return
-  guardar(chave, ''); $('nota').value = ''; $('d').close()
-  if (d === 'fila') return
-  await carregar().catch(() => {}); confirmar('Comentário guardado na versão ' + versao)
+function marcado(p, item) {
+  item.dataset.barraVersao = p.id + '@' + p.versoes.at(-1).n
+  return item
 }
 function lista() {
   const t = [el('h1', '', 'Revisar posts')]
-  for (const p of posts) t.push(el('div', 'p', botao([el('span', '', p.titulo), el('span', 'selo ' + p.estado.split(' ')[0], p.estado)], () => { location.hash = p.id }, 'item')))
+  for (const p of posts) t.push(marcado(p, el('div', 'p', botao([el('span', '', p.titulo), el('span', 'selo ' + p.estado.split(' ')[0], p.estado)], () => { location.hash = p.id }, 'item'))))
   return t
 }
 function topo(p, titulo) {
@@ -171,27 +157,22 @@ function topo(p, titulo) {
 }
 function verPost(p) {
   const v = p.versoes.at(-1), antes = p.versoes.at(-2)
-  const atual = cartaoX(v.n, v.texto, v.imagem, true)
+  const atual = cartaoX(v.texto, v.imagem)
   const figura = atual.querySelector('.img')
   if (figura) {
-    figura.onclick = e => {
-      const r = figura.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 100), y = Math.round((e.clientY - r.top) / r.height * 100)
-      comentar({id: p.id, versao: v.n, alvo: 'imagem', x, y}, 'Sobre este ponto da imagem')
-    }
     p.comentarios.forEach((c, i) => {
       if (c.alvo !== 'imagem' || c.versao !== v.n) return
       const pino = el('span', 'pino', String(i + 1)); pino.style.left = c.x + '%'; pino.style.top = c.y + '%'; figura.append(pino)
     })
   }
-  atual.querySelectorAll('.txt span').forEach(s => { const linha = s.textContent; s.onclick = () => comentar({id: p.id, versao: v.n, alvo: 'texto', trecho: linha}, 'Sobre a frase: ' + linha) })
   atual.dataset.barraVersao = p.id + '@' + v.n
   const faixa = el('div', 'faixa', el('div', 'carta', [el('div', 'rotulo', 'Versão ' + v.n + ' (atual)'), atual]))
-  if (antes) faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), cartaoX(antes.n, antes.texto, antes.imagem, false)]))
+  if (antes) faixa.append(el('div', 'carta', [el('div', 'rotulo', 'Versão ' + antes.n + ' (anterior)'), cartaoX(antes.texto, antes.imagem)]))
   if (antes) faixa.lastChild.dataset.barraVersao = p.id + '@' + antes.n
   mostrada = v.n
   const contagem = el('p', 'p fraco', recebi(p)); contagem.id = 'recebi'
   const t = [...topo(p), contagem, faixa]
-  t.push(el('p', 'p fraco', 'Toque numa frase ou num ponto da imagem para comentar.' + (antes ? ' Deslize para ver a anterior.' : '')))
+  t.push(el('p', 'p fraco', 'Para comentar uma frase ou um ponto da imagem, use Anotar na barra.' + (antes ? ' Deslize para ver a anterior.' : '')))
   if (p.marca) t.push(el('p', 'p alerta', p.marca))
   if (v.mudou) t.push(el('p', 'p nota', 'O que mudou: ' + v.mudou))
   t.push(el('div', 'p linha', [botao('Trocar texto', () => { location.hash = p.id + '/texto' }), botao('Trocar imagem', () => { location.hash = p.id + '/imagem' })]))
@@ -203,7 +184,6 @@ function verPost(p) {
   }, 'forte')
   if (p.estado !== 'postado') t.push(el('div', 'p', usar))
   for (const q of p.perguntas || []) t.push(el('p', 'p', q), comentarioLivre(p, v.n, 'pergunta', 'Opcional', q))
-  t.push(comentarioLivre(p, v.n, 'post', 'Comentário sobre este post'))
   if (p.resposta_pronta) t.push(el('p', 'p fraco', 'Resposta pronta, se disserem que o teste é pequeno:'), el('p', 'p nota', p.resposta_pronta))
   p.comentarios.forEach((c, i) => t.push(el('div', 'p', el('div', 'nota', [el('small', '', (i + 1) + ' · versão ' + c.versao + ' · ' + (c.trecho || {imagem: 'imagem'}[c.alvo] || 'post inteiro')), el('div', '', c.comentario)]))))
   return t
@@ -226,7 +206,7 @@ function verTexto(p) {
   const c = campo(chave, 'Escreva como você quer'); c.value = guardado(chave) || v.texto; c.rows = 9
   const previa = el('div', 'carta'), conta = el('p', 'p fraco')
   const ver = () => {
-    previa.replaceChildren(cartaoX(v.n, c.value.trim(), null, false))
+    previa.replaceChildren(cartaoX(c.value.trim()))
     requestAnimationFrame(() => {
       const n = [...c.value.trim()].length, longos = linhasLongas(previa)
       conta.textContent = n + ' de 280 caracteres' + (n > 280 ? ' (o X não aceita)' : '') + (longos ? ' · ' + longos + ' bloco(s) com mais de 2 linhas' : '')
@@ -235,7 +215,7 @@ function verTexto(p) {
   }
   c.oninput = () => { guardar(chave, c.value); ver() }
   const faixa = el('div', 'faixa')
-  const carta = (rotulo, texto) => el('div', 'carta', [el('div', 'rotulo', rotulo), cartaoX(v.n, texto, null, false), botao('Quero assim', () => { c.value = texto; c.oninput(); c.scrollIntoView({behavior: 'smooth', block: 'center'}) })])
+  const carta = (rotulo, texto) => el('div', 'carta', [el('div', 'rotulo', rotulo), cartaoX(texto), botao('Quero assim', () => { c.value = texto; c.oninput(); c.scrollIntoView({behavior: 'smooth', block: 'center'}) })])
   p.opcoes.textos.forEach((o, i) => faixa.append(carta('Opção ' + (i + 1) + ' · ' + o.sentido, o.text)))
   faixa.append(carta('A atual (versão ' + v.n + ')', v.texto))
   const salvar = botao('Salvar este texto', async () => {
@@ -297,8 +277,9 @@ function desenhar() {
   const [id, parte] = location.hash.slice(1).split('/'), p = posts.find(x => x.id === id)
   const ver = parte === 'texto' ? verTexto : parte === 'imagem' ? verImagem : verPost
   $('tela').replaceChildren(...(p ? ver(p) : lista()))
+  if (p) $('tela').dataset.barraVersao = p.id + '@' + p.versoes.at(-1).n
 }
-addEventListener('hashchange', () => { dizer(''); avisos.post = false; desenhar(); avisos(); scrollTo(0, 0) })
+addEventListener('hashchange', () => { delete $('tela').dataset.barraVersao; dizer(''); avisos.post = false; desenhar(); avisos(); scrollTo(0, 0) })
 addEventListener('online', esvaziar)
 addEventListener('visibilitychange', espiar)
 addEventListener('error', e => anotar('pagina ' + e.message))

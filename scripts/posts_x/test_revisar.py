@@ -51,6 +51,18 @@ class Revisar(NaMao):
         self.assertIn("TypeError", linhas)
         self.assertNotIn("private words", linhas)
 
+    def test_barra_do_dono_entra_na_pagina_e_na_contagem(self):
+        notas = self.pasta / "notas.jsonl"
+        nota = {"tipo": "nota", "evento": "a", "texto": "x", "hora": "2026-01-01T10:00:00-03:00"}
+        notas.write_text(json.dumps(nota | {"ponto": {"versao": "hoje@1"}}) + "\n")
+        config = {"script": "https://barra.invalid/barra.js", "notas": str(notas)}
+        (self.pasta / "barra.json").write_text(json.dumps(config))
+        for caminho in ("/", "/revisar/"):
+            self.assertIn(b'<script src="https://barra.invalid/barra.js" defer></script>', self.pedir(caminho)[1])
+        self.assertEqual([c["comentario"] for c in self.hoje()["comentarios"]], ["x"])
+        notas.write_text(notas.read_text() + json.dumps({"tipo": "apagar", "evento": "a"}) + "\n")
+        self.assertEqual(self.hoje()["comentarios"], [])
+
     def test_comentario_fica_na_versao_e_avisa_uma_vez(self):
         self.assertEqual(self.agir("comentar", alvo="imagem", x=10, y=20, comentario="too busy")[0], 200)
         self.agir("comentar", alvo="post", comentario="again")

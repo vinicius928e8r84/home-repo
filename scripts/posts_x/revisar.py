@@ -57,8 +57,47 @@ def mostrar(pasta):
     for post in dados["posts"]:
         if _saiu(pasta, post):
             post["estado"] = "postado"
+    notas = _notas_da_barra(pasta)
+    for post in dados["posts"]:
+        _somar_notas(post, notas)
     fonte = b"".join(arquivo.read_bytes() for arquivo in (PAGINA, PAGINA.with_suffix(".js")) if arquivo.exists())
     return dados | {"pagina": hashlib.sha256(fonte).hexdigest()[:12]}
+
+
+def _barra(pasta):
+    try:
+        return json.loads((pasta / "barra.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
+def com_barra(pasta, pagina):
+    script = _barra(pasta).get("script")
+    if not script:
+        return pagina
+    return pagina.replace(b"</body>", f'<script src="{script}" defer></script>\n</body>'.encode())
+
+
+def _notas_da_barra(pasta):
+    try:
+        linhas = Path(_barra(pasta)["notas"]).read_text(encoding="utf-8").splitlines()
+    except (KeyError, FileNotFoundError):
+        return []
+    ultimas = {}
+    for linha in linhas:
+        nota = json.loads(linha)
+        ultimas[nota.get("evento")] = nota
+    return [nota for nota in ultimas.values() if nota.get("tipo") == "nota"]
+
+
+def _somar_notas(post, notas):
+    for nota in notas:
+        ponto = nota.get("ponto") or {}
+        onde, _, versao = str(ponto.get("versao", "")).partition("@")
+        if onde == post["id"] and versao.isdigit():
+            trecho = ponto.get("imagem") or ponto.get("trecho")
+            item = {"versao": int(versao), "alvo": "barra", "trecho": trecho, "comentario": nota.get("texto")}
+            post["comentarios"].append(item | {"quando": nota.get("hora")})
 
 
 def registrar(pasta, **fato):

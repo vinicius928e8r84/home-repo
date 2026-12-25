@@ -46,6 +46,7 @@ async function carregar() {
   $('texto').replaceChildren(...post.texto.trim().split('\n\n').map(bloco => {
     const p = document.createElement('p'); p.textContent = bloco; return p
   }))
+  document.body.dataset.barraVersao = (post.revisao || 'post') + '@' + post.versao
   $('aviso').hidden = !post.aviso
   $('aviso').textContent = post.aviso || ''
   $('so_texto').href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(post.texto.trim())

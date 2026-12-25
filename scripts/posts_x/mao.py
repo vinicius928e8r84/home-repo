@@ -90,6 +90,10 @@ class Pedido(BaseHTTPRequestHandler):
     def _json(self, codigo, dados):
         self._responder(codigo, "application/json; charset=utf-8", json.dumps(dados, ensure_ascii=False).encode())
 
+    def _pagina(self, arquivo):
+        corpo = revisar.com_barra(self.server.pasta, arquivo.read_bytes())
+        return self._responder(200, "text/html; charset=utf-8", corpo)
+
     def _revisar(self, caminho):
         if caminho == "/revisar":
             self.send_response(301)
@@ -97,7 +101,7 @@ class Pedido(BaseHTTPRequestHandler):
             self.end_headers()
             return None
         if caminho == "/revisar/":
-            return self._responder(200, "text/html; charset=utf-8", revisar.PAGINA.read_bytes())
+            return self._pagina(revisar.PAGINA)
         if caminho == "/revisar/revisar.js":
             return self._responder(200, "text/javascript; charset=utf-8", revisar.PAGINA.with_suffix(".js").read_bytes())
         if caminho == "/revisar/dados.json":
@@ -142,14 +146,14 @@ class Pedido(BaseHTTPRequestHandler):
         if caminho.startswith("/revisar"):
             return self._revisar(caminho)
         if caminho == "/":
-            return self._responder(200, "text/html; charset=utf-8", PAGINA.read_bytes())
+            return self._pagina(PAGINA)
         if caminho not in ("/post.json", "/imagem.png"):
             return self._json(404, {"erro": "não existe"})
         post, imagem = carregar(self.server.pasta)
         if caminho == "/imagem.png":
             return self._responder(200, "image/png", imagem)
         lembrar(self.server.pasta, post)
-        dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao")}
+        dados = {chave: post.get(chave) for chave in ("texto", "aviso", "versao", "revisao")}
         return self._json(200, dados | {"postado": ja_saiu(self.server.pasta, post)})
 
     def do_POST(self):
