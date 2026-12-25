@@ -3,6 +3,7 @@
   {
    "id": "comentario-vira-regra",
    "frase": "Todo comentário dele vira regra escrita, para nunca repetir. Todo feedback do dono gera, na mesma rodada, a linha correspondente.",
+   "mudou_depois": "Em 25/12 o chief decidiu: toda nota ganha um destino escrito na mesma rodada, e só a que se repete vira check (`docs/video/retro.md`).",
    "data": "2026-12-16",
    "fonte": {
     "arquivo": "~/video-dados/retro-respostas/regras-do-dono-1612.md",

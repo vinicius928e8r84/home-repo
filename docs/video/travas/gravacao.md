@@ -13,7 +13,7 @@ Depois de cada tomada, em até 30 s:
 - Prosódia de cada frase contra o mapa, com a cor da frase e a lista das vermelhas para regravar.
 - Articulação: os termos difíceis, e as palavras do roteiro que a máquina ouviu como outra, separadas em consoante final, vogal e terminação.
 - Imagem e som: sem quadro preto nem parado, som e imagem juntos, a tela esperada, o microfone só com a voz do dono.
-- No máximo 3 tomadas por cena. No lado ponto a ponto do teste do jeito de gravar, 3 por ponto.
+- `gravar checar-tomada` ainda conta no máximo 3 tomadas por cena (`--ponto` conta por ponto). Com uma tomada por frase ([`gravacao.md`](../gravacao.md)), o fechamento do dia é o `checar-bloco`; mudar esse limite pede código.
 
 No carimbo da sessão:
 

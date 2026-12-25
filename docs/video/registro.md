@@ -35,7 +35,7 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 | `edicao` | `decisao`, `versao` | o corte, o zoom, a peça revelada, a velocidade; na versão, o arquivo |
 | `revisao` | `comentario` | `nivel` (automática, IA, dono), quem comentou, minutagem, texto, a versão que resolveu ou o motivo da recusa; `repetido`, quando o dono já tinha dito o mesmo numa parte anterior |
 | `publicacao` | `envio`, `numeros` | link, título, miniatura, degrau; depois, os números do YouTube |
-| `retro` | `mudanca`, `regra` | a mudança proposta, a medida que decide, o resultado; o `destino` de cada comentário do dono (trava, estilo ou exercício) e o que nasceu dele |
+| `retro` | `mudanca`, `regra` | a mudança proposta, a medida que decide, o resultado; o `destino` de cada comentário do dono (trava, estilo, exercício ou ainda não) e o que nasceu dele |
 | qualquer | `sessao` | o worker, o modelo, as horas, os tokens (entrada, saída, cache lido, cache escrito), o custo estimado em US$ e R$ e, se houver, a fatia da cota de 7 dias; `horas` é o **tempo ativo de turno** (`minutos` do `metricas.jsonl`, de `crew_medida.Relogio`: só conta do pedido à última resposta), não as horas que o worker ficou aberto |
 | qualquer | `presenca` | uma sessão do dono na etapa: as horas e de onde veio o horário (treino, originais da gravação) |
 | qualquer | `pedido` | o que `assistir` mandou, a que modelo, por que caminho (assinatura ou API), a resposta crua, a cota gasta e o custo em dólar, que pela assinatura é zero |
