@@ -116,6 +116,11 @@ class LinkQueVale(ComRaiz):
         self.ligar("trabalho/p1/camadas/cena-01-abc.tmp/render.py", self.fora / "render.py")
         dentro_da_raiz.conferir(self.parte(), "tudo")
 
+    def test_caminho_que_sai_por_um_link_e_volta_para_a_raiz_por_outro(self):
+        self.ligar("finais", self.fora)
+        (self.fora / "volta").symlink_to(self.raiz)
+        dentro_da_raiz.conferir(self.parte(saida="finais/volta/p1.mp4"), "tudo")
+
     def test_link_em_laco_no_fundo_da_pasta_nao_derruba_a_conferencia(self):
         self.ligar("trabalho/p1/depois/laco", "laco")
         dentro_da_raiz.conferir(self.parte(), "tudo")
