@@ -9,10 +9,10 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import api  # noqa: E402
 import base  # noqa: E402
+import entrega  # noqa: E402
 import escada  # noqa: E402
 import pods  # noqa: E402
 import relogio  # noqa: E402
-import trabalho  # noqa: E402
 from apoio_de_teste import TOKEN, Caso  # noqa: E402
 
 
@@ -42,7 +42,7 @@ class Pods(Caso):
 
     def test_na_hora_apaga_sem_esperar_o_pod(self):
         fim = self.ligar("--sim-do-dono")
-        with mock.patch.object(trabalho, "despedir", side_effect=AssertionError("esperou o pod")), mock.patch("time.time", return_value=fim):
+        with mock.patch.object(entrega, "despedir", side_effect=AssertionError("esperou o pod")), mock.patch("time.time", return_value=fim):
             pods.andar()
         self.assertEqual(self.api.pods, {})
 
@@ -57,12 +57,13 @@ class Pods(Caso):
         fim = self.ligar("--sim-do-dono")
         with mock.patch("time.time", return_value=fim - 599):
             pods.andar()
-        trabalho.coletar.assert_called()
+        entrega.coletar.assert_called()
         self.assertEqual(self.api.pods, {})
 
     def test_sem_conseguir_puxar_espera_ate_a_hora(self):
         fim = self.ligar("--sim-do-dono")
-        with mock.patch.object(trabalho, "coletar", side_effect=OSError("mudo")):
+        self.instalados()
+        with mock.patch.object(entrega, "coletar", side_effect=OSError("mudo")):
             with mock.patch("time.time", return_value=fim - 150):
                 pods.andar()
             self.assertEqual(len(self.api.pods), 2)
@@ -74,7 +75,7 @@ class Pods(Caso):
         self.ligar("--sim-do-dono")
         with base.mudar() as estado:
             estado["esvaziar"] = time.time() + desde
-        with mock.patch.object(trabalho, "despedir", return_value=True) as despedir:
+        with mock.patch.object(entrega, "despedir", return_value=True) as despedir:
             for _ in range(rodadas):
                 for nome in list(base.vivos(base.ler())):
                     pods.esvaziar(nome, trabalhando.get(nome, set()), time.time())
@@ -96,14 +97,15 @@ class Pods(Caso):
         self.ligar("--sim-do-dono")
         with base.mudar() as estado:
             estado["esvaziar"] = 1
-        with mock.patch.object(trabalho, "despedir", return_value=False):
+        with mock.patch.object(entrega, "despedir", return_value=False):
             for _ in range(4):
                 pods.esvaziar("pod-1", set(), time.time())
         self.assertEqual(len(self.api.pods), 2)
 
     def test_desligar_so_apaga_o_que_puxou(self):
         self.ligar("--sim-do-dono")
-        with mock.patch.object(trabalho, "coletar", return_value=False):
+        self.instalados()
+        with mock.patch.object(entrega, "coletar", return_value=False):
             with self.assertRaises(SystemExit):
                 pods.main(["desligar"])
             self.assertEqual(len(self.api.pods), 2)
@@ -180,7 +182,7 @@ class Pods(Caso):
             with mock.patch("time.time", return_value=nasceu + 2 * 3600):
                 pods.andar()
             self.assertEqual(len(self.api.pods), 2)
-            with mock.patch("time.time", return_value=nasceu + 3 * 3600 + 400), mock.patch.object(trabalho, "despedir", side_effect=AssertionError("esperou")):
+            with mock.patch("time.time", return_value=nasceu + 3 * 3600 + 400), mock.patch.object(entrega, "despedir", side_effect=AssertionError("esperou")):
                 pods.andar()
         self.assertEqual(self.api.pods, {})
 
@@ -202,7 +204,7 @@ class Pods(Caso):
                 with base.mudar() as estado:
                     antes = estado[campo]
                     estado[campo] = valor
-                with base.trancado("andar.lock"), mock.patch.object(trabalho, "despedir", side_effect=AssertionError("esperou")):
+                with base.trancado("andar.lock"), mock.patch.object(entrega, "despedir", side_effect=AssertionError("esperou")):
                     pods.matar()
                 self.assertEqual(self.api.pods, {})
                 with base.mudar() as estado:

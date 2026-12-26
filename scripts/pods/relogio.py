@@ -5,7 +5,6 @@ import sys
 
 import base
 
-ARQUIVOS = ("pods.py", "api.py", "base.py", "cerca.py", "escada.py", "fila_dos_pods.py", "relogio.py", "rodar.py", "trabalho.py", "olhar.py", "vigia.py", "inicio.sh", "instalar.sh", "servidor.sh", "so_meu.py", "ambiente.sh", "cercado.sh")
 RELOGIOS = (("pods-da-noite", "andar", 540, "00"), ("pods-morte", "matar", 55, "00/20"), ("pods-vigia", "vigiar", 50, "00/15"))
 
 
@@ -13,10 +12,15 @@ def systemctl(*args, exigir=True):
     return subprocess.run(["systemctl", "--user", *args], check=exigir).returncode == 0
 
 
+def arquivos():
+    so_daqui = ("test_", "apoio_", "ensaio", "prova_")
+    return sorted(nome for nome in os.listdir(base.AQUI) if nome.endswith((".py", ".sh")) and not nome.startswith(so_daqui))
+
+
 def ligar_o_relogio():
     copia = base.caminho("codigo")
     os.makedirs(copia, exist_ok=True)
-    for nome in ARQUIVOS if os.path.realpath(copia) != base.AQUI else ():
+    for nome in arquivos() if os.path.realpath(copia) != base.AQUI else ():
         with open(os.path.join(base.AQUI, nome), encoding="utf-8") as origem, open(os.path.join(copia, nome), "w", encoding="utf-8") as destino:
             destino.write(origem.read())
     if os.environ.get("PODS_SEM_RELOGIO"):

@@ -15,8 +15,11 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import api  # noqa: E402
 import base  # noqa: E402
+import entrega  # noqa: E402
 import escada  # noqa: E402
+import pedidos  # noqa: E402
 import relogio  # noqa: E402
+import retomar  # noqa: E402
 import rodar  # noqa: E402
 import trabalho  # noqa: E402
 import vigia  # noqa: E402
@@ -97,7 +100,7 @@ def incluir_no_ssh(ligar):
 def plano(a):
     fim, preco = fim_de(a.fim), api.preco(SABOR, NUCLEOS)
     por_hora = a.pods * (preco + base.DISCO_GB * base.DISCO_HORA)
-    usado, tarefas, saldo = base.gasto(base.ler(), time.time()), trabalho.ler_tarefas(a.tarefas) if a.tarefas else [], api.saldo()
+    usado, tarefas, saldo = base.gasto(base.ler(), time.time()), pedidos.ler_tarefas(a.tarefas) if a.tarefas else [], api.saldo()
     horas = max(0, min((fim - time.time()) / 3600, (base.RECUSA - usado) / por_hora))
     print("%d máquina(s) de %d núcleos e %d GB, US$ %.2f por hora. Morrem às %s. Custo até lá: US$ %.2f. Já gasto: US$ %.2f de %.0f. Saldo: US$ %.2f."
           % (a.pods, NUCLEOS, NUCLEOS * 2, por_hora, hora_de(time.time() + horas * 3600), horas * por_hora, usado, base.TETO, saldo))
@@ -176,12 +179,21 @@ def ligar(a):
         raise SystemExit("o Claude recusou o login guardado: rode `pods entrar` de novo. Nada foi criado")
     comeco = time.time()
     with base.trancado("andar.lock"):
+        sobras = retomar.sobras_da_ultima_vez({t["tarefa"] for t in tarefas})
         with base.mudar() as estado:
-            velhas = {t["tarefa"]: t for t in estado["tarefas"]} if base.vivos(estado) else {}
+            if not base.vivos(estado):
+                estado.update(tarefas=sobras, cota_avisada=None)
+            velhas = {t["tarefa"]: t for t in estado["tarefas"]}
             estado.update(fim=fim, util=time.time(), agentes=a.agentes, cota_liberada=a.cota_liberada,
                           tarefas=[velhas.pop(t["tarefa"], t) for t in tarefas] + list(velhas.values()))
+        retomar.contar_as_sobras(sobras)
         relogio.ligar_o_relogio()
-        nomes = escada.ocupar_todas(nomes, fim)
+        try:
+            nomes = escada.ocupar_todas(nomes, fim)
+        except (OSError, api.Recusado) as e:
+            if isinstance(e, api.Recusado) and e.status < 500:
+                raise
+            raise SystemExit("a Runpod não respondeu (%r). Rode o mesmo `pods ligar` de novo: ele continua de onde parou" % e) from e
         incluir_no_ssh(True)
     with concurrent.futures.ThreadPoolExecutor() as fila:
         list(fila.map(instalar, nomes))
@@ -213,16 +225,16 @@ def apagar(nome):
 
 def apagar_tudo(com_calma, exigir_coleta=False):
     falhas = []
-    for nome in base.vivos(base.ler()):
-        if com_calma and not trabalho.despedir(nome) and exigir_coleta:
-            falhas.append("%s: não puxei tudo, então não apaguei" % nome)
+    for nome, pod in base.vivos(base.ler()).items():
+        if com_calma and not entrega.despedir(nome) and exigir_coleta and pod.get("instalado"):
+            falhas.append("%s: não salvei ou não puxei tudo, então não apaguei" % nome)
             continue
         try:
             apagar(nome)
         except Exception as e:
             falhas.append("%s: %r" % (nome, e))
     if exigir_coleta and falhas:
-        base.avisar("NÃO APAGUEI TUDO: %s" % "; ".join(falhas))
+        base.avisar_sem_repetir("NÃO APAGUEI TUDO: %s" % "; ".join(falhas))
         return False
     for pod in api.nossos():
         try:
@@ -230,7 +242,7 @@ def apagar_tudo(com_calma, exigir_coleta=False):
         except Exception as e:
             falhas.append("%s: %r" % (pod["id"], e))
     if falhas or api.nossos():
-        base.avisar("NÃO APAGUEI TUDO, tento de novo em 1 minuto: %s" % "; ".join(falhas))
+        base.avisar_sem_repetir("NÃO APAGUEI TUDO, tento de novo em 1 minuto: %s" % "; ".join(falhas))
         return False
     incluir_no_ssh(False)
     relogio.desligar_o_relogio()
@@ -265,8 +277,9 @@ def passo_do_relogio():
         apagar_tudo(com_calma=True, exigir_coleta=True)
         return
     if agora - estado["util"] > OCIOSO_SEGUNDOS:
-        base.avisar("%d min sem agente trabalhando (falta login, tarefa ou cota): vou apagar" % (OCIOSO_SEGUNDOS / 60))
-        apagar_tudo(com_calma=True)
+        apagou = apagar_tudo(com_calma=True, exigir_coleta=True)
+        base.avisar_sem_repetir("%d min sem agente trabalhando (falta login, tarefa ou cota): %s" % (
+            OCIOSO_SEGUNDOS / 60, "apaguei as máquinas" if apagou else "ainda não apaguei; tento de novo em 1 minuto"))
         return
     folgados = sorted(base.vivos(estado).items(), key=lambda par: par[1].get("medida", {}).get("nucleos", 0))
     trabalho.soltar_as_reservas()
@@ -294,8 +307,8 @@ def cuidar(nome, pod, agora):
         if trabalhando:
             estado["util"] = agora
     if agora - pod.get("coletado", 0) > COLETA_SEGUNDOS or prontos - set(base.ler().get("publicadas", {})):
-        if trabalho.coletar(nome):
-            trabalho.publicar_todos(nome, [m for m in metas if m["name"] in prontos])
+        if entrega.coletar(nome):
+            entrega.publicar_todos(nome, [m for m in metas if m["name"] in prontos])
             with base.mudar() as estado:
                 estado["pods"][nome]["coletado"] = agora
     trabalho.cercar_as_pesadas(nome, metas)
@@ -312,7 +325,7 @@ def esvaziar(nome, trabalhando, agora):
         vazio = pod["vazio"]
     if vazio < RODADAS_VAZIO:
         return
-    if trabalho.despedir(nome):
+    if entrega.despedir(nome):
         apagar(nome)
         base.avisar("%s: o último agente acabou; salvei e apaguei a máquina" % nome)
 

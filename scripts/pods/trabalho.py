@@ -4,49 +4,19 @@ import datetime
 import glob
 import json
 import os
-import re
 import shlex
 import subprocess
 import sys
 import time
 
 import base
+import pedidos
 
 LANCADOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fila_dos_pods.py")
 MEMORIA_CHEIA, NUCLEOS_CHEIOS, SUMIU_SEGUNDOS = 25.6e9, 0.8, 600
 REPETICOES, POR_RODADA, ULTIMA_ANTES_DO_FIM = 2, 10, 15 * 60
 PRESSAO_CHEIA, VAGAS_DE_INICIO, MAIS_VAGAS, SUBIDA_SEGUNDOS, COTA_NO_FIM = 90, 12, 2, 180, 85
-NOME_DE_TAREFA = re.compile(r"[a-z0-9][a-z0-9-]{1,24}")
-AVISO_DO_POD = """
-Você roda num pod alugado, que é apagado com hora marcada. Regras daqui, acima do resto do brief:
-- Só código público. Não procure nem peça chave, token ou dado do dono.
-- Não há login do GitHub: nada de push, PR nem `gh`. Faça commits locais e pequenos na sua branch; a VPS os busca sozinha e abre a PR quando você escrever o relatório e parar.
-- Commit a cada passo que funciona: o que não estiver em commit pode se perder.
-- Nada de chamada paga a API de IA. Use os serviços de mentira dos testes.
-- A máquina tem 16 núcleos e 32 GB, divididos com até 19 outros agentes. `free` e `uptime` mostram o servidor inteiro, não o pod: leia `/sys/fs/cgroup/memory.stat` (linha `anon`) e `/sys/fs/cgroup/cpu.pressure`. Suíte inteira, e2e e mutação só com `python3 ~/home-repo/scripts/crew.py pesado -- <comando>`: juntas elas dividem 8 núcleos. Fora disso, rode só o teste do arquivo em que mexe, com no máximo 2 processos.
-- Outros agentes dividem este /tmp. Todo script, cópia e saída seus ficam em `$TMPDIR`, que é só seu; nunca `/tmp/mut.py` e parecidos. Processo só se para pelo PID que você abriu: nada de pkill, killall ou apagar o que você não criou.
-- Esperando um comando de segundo plano, acompanhe a saída dele em vez de dormir às cegas.
-- Escreva o relatório ao terminar, mesmo que não tenha achado nada: é ele que avisa a VPS.
-"""
-PARTIR_DE = """
-Antes de tudo, ponha a sua branch em cima da branch `{0}`: `git fetch origin {0} && git reset --hard FETCH_HEAD`. Não mexa nela. A sua PR será empilhada nela.
-"""
-
-
-def ler_tarefas(arquivo):
-    with open(arquivo, encoding="utf-8") as f:
-        tarefas = json.load(f)
-    for t in tarefas:
-        if t["repo"] not in base.REPOS or not NOME_DE_TAREFA.fullmatch(t["tarefa"]):
-            raise SystemExit("recusado: repo ou nome fora da regra em %r" % t.get("tarefa"))
-        if not t.get("avanca", "pi/").startswith("pi/"):
-            raise SystemExit("recusado: %s só pode avançar uma branch pi/" % t["tarefa"])
-        faltam = [campo for campo in ("tipo", "triagem", "pedido", "pronto") if not t.get(campo)]
-        if faltam:
-            raise SystemExit("recusado: %s sem %s" % (t["tarefa"], ", ".join(faltam)))
-    if len({t["tarefa"] for t in tarefas}) != len(tarefas):
-        raise SystemExit("recusado: nome de tarefa repetido")
-    return [dict(t, estado="espera") for t in tarefas]
+ABRINDO_SEGUNDOS = 300
 
 
 def crew(*args, prazo=240):
@@ -59,31 +29,41 @@ def crew(*args, prazo=240):
 
 
 def branch_ja_existe(tarefa):
-    feito = subprocess.run(["git", "ls-remote", "--heads", "https://github.com/vinicius928e8r84/" + tarefa["repo"], "refs/heads/pi/" + tarefa["tarefa"]],
-                           capture_output=True, text=True, timeout=60, check=False)
-    return feito.returncode != 0 or bool(feito.stdout.strip())
+    try:
+        feito = subprocess.run(["git", "ls-remote", "--heads", "https://github.com/vinicius928e8r84/" + tarefa["repo"], "refs/heads/pi/" + tarefa["tarefa"]],
+                               capture_output=True, text=True, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        return None
+    return None if feito.returncode else bool(feito.stdout.strip())
+
+
+def nome_no_crew(tarefa):
+    return tarefa["tarefa"] + ("-r%d" % tarefa["repetida"] if tarefa.get("repetida") else "")
 
 
 def abrir(tarefa, nome, cota_liberada):
-    nome_no_crew = tarefa["tarefa"] + ("-r%d" % tarefa["repetida"] if tarefa.get("repetida") else "")
-    if branch_ja_existe(dict(tarefa, tarefa=nome_no_crew)):
-        return dict(estado="recusada", motivo="a branch já existe no GitHub, ou ele não respondeu")
+    existe = branch_ja_existe(dict(tarefa, tarefa=nome_no_crew(tarefa)))
+    if existe is None:
+        return dict(estado="espera", motivo="o GitHub não respondeu; tento de novo na próxima rodada")
+    if existe:
+        return dict(estado="recusada", motivo="a branch já existe no GitHub")
     pedido = base.caminho("pedido-%s.md" % tarefa["tarefa"])
     with open(pedido, "w", encoding="utf-8") as f:
-        f.write(tarefa["pedido"].strip() + "\n" + (PARTIR_DE.format(tarefa["base"]) if tarefa.get("base") else "") + AVISO_DO_POD)
-    args = ["spawn", tarefa["repo"], nome_no_crew, "--host", nome, "--type", tarefa["tipo"], "--triagem", tarefa["triagem"],
+        f.write(tarefa["pedido"].strip() + "\n" + (pedidos.PARTIR_DE.format(tarefa["base"]) if tarefa.get("base") else "") + pedidos.AVISO_DO_POD)
+    args = ["spawn", tarefa["repo"], nome_no_crew(tarefa), "--host", nome, "--type", tarefa["tipo"], "--triagem", tarefa["triagem"],
             "--request-file", pedido, "--done", tarefa["pronto"]] + (["--model", tarefa["modelo"]] if tarefa.get("modelo") else []) + (["--revisa", tarefa["revisa"]] if tarefa.get("revisa") else [])
     ensaio = crew(*args, "--dry-run")
     espera = ensaio.get("espera") or ""
     libera = cota_liberada and espera.startswith("cota perto")
     if ensaio.get("queued") and not libera:
         return dict(estado="espera", motivo=espera)
+    comeco = time.time()
     feito = crew(*args)
     if feito.get("queued") and libera:
         crew("fila", "--liberar", feito["name"])
     if not feito.get("ok"):
         return dict(estado="falhou", motivo=str(feito.get("error"))[:300], pod=nome)
-    return dict(estado="aberta", motivo="", pod=nome, worker=feito["name"], desde=time.time())
+    return dict(estado="aberta", motivo="", pod=nome, worker=feito["name"], desde=comeco)
 
 
 def anotar_tarefa(nome_da_tarefa, novo):
@@ -153,9 +133,12 @@ def cota_fechada():
         return False
     acabou = cota.get("status") == "rejected"
     aviso = "acabou" if acabou else "85" if usado >= COTA_NO_FIM else None
-    if aviso and base.ler().get("cota_avisada") != aviso:
+    if base.ler().get("cota_avisada") != aviso:
         with base.mudar() as estado:
             estado["cota_avisada"] = aviso
+    else:
+        aviso = None
+    if aviso:
         base.avisar("%s: %s%% da cota da semana usados" % ("parei de abrir tarefas, o Claude recusou" if acabou else "restam 15% ou menos", usado))
     return acabou
 
@@ -170,9 +153,9 @@ def mortos(nome, metas):
     return set(feito.stdout.split())
 
 
-def relatorio_na_vps(worker):
+def relatorio_na_vps(worker, desde=0):
     arquivo = base.caminho("relatorios/%s.md" % worker)
-    return os.path.exists(arquivo) and os.path.getsize(arquivo) > 0
+    return os.path.exists(arquivo) and os.path.getsize(arquivo) > 0 and os.path.getmtime(arquivo) >= desde
 
 
 def devolver(tarefa, motivo):
@@ -197,16 +180,17 @@ def falha_ao_abrir(worker, desde):
 
 def acertar_as_abertas(nome, metas, prontos):
     no_pod, na_fila, caidos = {m["name"] for m in metas}, na_fila_do_crew(), mortos(nome, metas)
+    saiu_da_fila = {m["name"] for m in do_pod(nome)} - no_pod
     esperando = 0
     for tarefa in [t for t in base.ler()["tarefas"] if t["estado"] == "aberta" and t["pod"] == nome]:
         worker = tarefa["worker"]
         if worker in na_fila:
             esperando += 1
-        elif relatorio_na_vps(worker) and (worker in prontos or worker in caidos or worker not in no_pod):
+        elif relatorio_na_vps(worker, tarefa["desde"]) and (worker in prontos or worker in caidos or worker not in no_pod):
             anotar_tarefa(tarefa["tarefa"], dict(estado="pronta"))
         elif worker in caidos:
             devolver(tarefa, "o agente caiu sem relatório")
-        elif worker not in no_pod:
+        elif worker not in no_pod | saiu_da_fila:
             motivo = falha_ao_abrir(worker, tarefa["desde"])
             if motivo or time.time() - tarefa["desde"] > SUMIU_SEGUNDOS:
                 devolver(tarefa, "não abriu: %s" % (motivo or "sumiu sem relatório"))
@@ -232,34 +216,64 @@ def vagas_do_pod(nome, vivos, cabe):
         return 0 if pod.get("sem_novas") else min(vagas, teto)
 
 
-def reservar(cabe_pesada):
+def reservar(cabe_pesada, pod=None):
     with base.mudar() as estado:
         proxima = next((t for t in estado["tarefas"] if t["estado"] == "espera" and (cabe_pesada or t.get("leve"))), None)
         if proxima:
-            proxima["estado"] = "abrindo"
+            proxima.update(estado="abrindo", pod=pod, reservada=time.time())
         return dict(proxima) if proxima else None
 
 
+def pode_ter_recebido_o_brief(meta):
+    return bool(meta.get("pane")) and (meta.get("error") or {}).get("step") != "agent"
+
+
+def agente_da(tarefa):
+    na_fila = na_fila_do_crew()
+    for pod in base.vivos(base.ler()):
+        for meta in do_pod(pod):
+            if (meta["repo"], meta["task"]) == (tarefa["repo"], nome_no_crew(tarefa)) and pode_ter_recebido_o_brief(meta):
+                return dict(pod=pod, worker=meta["name"], desde=datetime.datetime.fromisoformat(meta["started"]).timestamp())
+    worker = ("%s-%s" % (repos_do_crew()[tarefa["repo"]].get("short", tarefa["repo"].lower()), nome_no_crew(tarefa)))[:32].rstrip("-")
+    return dict(worker=worker, desde=tarefa.get("reservada", time.time())) if worker in na_fila else None
+
+
+def adotar(tarefa, motivo):
+    achado = agente_da(tarefa)
+    if achado:
+        anotar_tarefa(tarefa["tarefa"], dict(achado, estado="aberta", motivo=motivo))
+        base.avisar("%s já existe, então não abri outro (%s). Confira se ele está trabalhando" % (achado["worker"], motivo))
+    return bool(achado)
+
+
 def soltar_as_reservas():
-    with base.mudar() as estado:
-        for tarefa in estado["tarefas"]:
-            if tarefa["estado"] == "abrindo":
-                tarefa["estado"] = "espera"
+    for tarefa in [t for t in base.ler()["tarefas"] if t["estado"] == "abrindo"]:
+        try:
+            achou = adotar(tarefa, "a rodada caiu antes de anotar a abertura")
+        except Exception as e:
+            base.avisar_sem_repetir("%s: não sei se o agente abriu, então não abro outro: %r" % (tarefa["tarefa"], e))
+            continue
+        if not achou and time.time() - tarefa.get("reservada", 0) > ABRINDO_SEGUNDOS:
+            anotar_tarefa(tarefa["tarefa"], dict(estado="espera"))
 
 
 def abrir_a_proxima(nome, cabe_pesada):
-    proxima = reservar(cabe_pesada)
+    proxima = reservar(cabe_pesada, nome)
     if not proxima:
         return False
     try:
         novo = abrir(proxima, nome, base.ler()["cota_liberada"])
     except Exception as e:
         novo = dict(estado="falhou", motivo=repr(e)[:200])
-    if novo["estado"] == "falhou":
-        devolver(proxima, "não abriu: " + novo["motivo"])
-        return False
-    anotar_tarefa(proxima["tarefa"], novo)
-    return True
+    if novo["estado"] != "falhou":
+        anotar_tarefa(proxima["tarefa"], novo)
+        return True
+    try:
+        if not adotar(proxima, "a abertura falhou: " + novo["motivo"]):
+            devolver(proxima, "não abriu: " + novo["motivo"])
+    except Exception as e:
+        base.avisar_sem_repetir("%s: não sei se o agente abriu, então não abro outro: %r" % (proxima["tarefa"], e))
+    return False
 
 
 def alimentar(nome, metas, prontos):
@@ -275,123 +289,10 @@ def alimentar(nome, metas, prontos):
         andar_a_fila()
 
 
-def clone_na_vps(repo):
+def repos_do_crew():
     with open(os.environ.get("CREW_REPOS") or os.path.join(os.path.dirname(os.path.dirname(base.CREW)), "repos.json"), encoding="utf-8") as f:
-        return os.path.expanduser(json.load(f)[repo]["path"])
-
-
-def coletar(nome):
-    certo = True
-    for repo in base.REPOS:
-        ambiente = dict(os.environ, GIT_SSH_COMMAND="ssh -F %s -o BatchMode=yes" % shlex.quote(base.caminho("ssh.config")), GIT_TERMINAL_PROMPT="0")
-        feito = subprocess.run(["git", "-C", clone_na_vps(repo), "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
-                                "%s:%s" % (nome, repo), "+refs/heads/pi/*:refs/pods/%s/*" % nome], env=ambiente, capture_output=True, text=True, timeout=120, check=False)
-        if feito.returncode:
-            certo = False
-            base.anotar("%s: não busquei %s: %s" % (nome, repo, feito.stderr[-200:]))
-    os.makedirs(base.caminho("relatorios"), exist_ok=True)
-    guardadas = {t.get("worker") for t in base.ler()["tarefas"] if t["estado"] == "pronta"}
-    for meta in do_pod(nome):
-        if meta["name"] in guardadas and relatorio_na_vps(meta["name"]):
-            continue
-        lido = base.no_pod(nome, "cat crew-state/%s/report.md" % shlex.quote(meta["name"]), 25)
-        if lido.returncode == 0:
-            with open(base.caminho("relatorios/%s.md" % meta["name"]), "w", encoding="utf-8") as f:
-                f.write(lido.stdout)
-    return certo
-
-
-def git(repo, *args, prazo=120):
-    return subprocess.run(["git", "-C", clone_na_vps(repo), *args], capture_output=True, text=True, errors="replace", timeout=prazo, check=False)
+        return json.load(f)
 
 
 def tarefa_do(worker):
     return next((t for t in base.ler()["tarefas"] if t.get("worker") == worker), {})
-
-
-def fica_na_vps(worker):
-    tarefa = re.sub(r"^(pm|home)-|-r\d+$", "", worker)
-    achadas = [t for t in base.ler()["tarefas"] if worker == t.get("worker") or tarefa == t["tarefa"]]
-    return not achadas or any(t.get("publicar") is False for t in achadas)
-
-
-def motivo_para_segurar(repo, intervalo):
-    mudou = git(repo, "log", "-p", "--no-ext-diff", "--no-textconv", "--text", "--format=%B", intervalo)
-    arquivos = git(repo, "log", "--name-only", "--format=", intervalo)
-    if mudou.returncode or arquivos.returncode:
-        return "não consegui ler os commits"
-    if base.segredo() in mudou.stdout or base.FORMA_DO_SEGREDO.search(mudou.stdout):
-        return "há um segredo nos commits"
-    if any(a.startswith((".github/", '".github/')) for a in arquivos.stdout.splitlines()):
-        return "mexe em .github, que roda com os segredos do GitHub"
-    return None
-
-
-def publicar(nome, meta):
-    repo, branch = meta["repo"], meta["branch"]
-    ref = "refs/pods/%s/%s" % (nome, branch.removeprefix("pi/"))
-    ponta = git(repo, "rev-parse", "--verify", "--quiet", ref).stdout.strip()
-    feitas = base.ler().get("publicadas", {})
-    if repo not in base.REPOS or not ponta or feitas.get(meta["name"]) == ponta:
-        return
-    de_onde = tarefa_do(meta["name"]).get("base", "main")
-    git(repo, "fetch", "--quiet", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (de_onde, de_onde))
-    intervalo = "origin/%s..%s" % (de_onde, ponta)
-    assuntos = git(repo, "log", "--reverse", "--format=%s", intervalo).stdout.splitlines()
-    if not assuntos:
-        return
-    motivo = "a tarefa pede para não publicar" if fica_na_vps(meta["name"]) else motivo_para_segurar(repo, intervalo)
-    if not motivo:
-        motivo = "é um ensaio" if os.environ.get("PODS_API_FALSA") else enviar(repo, (tarefa_do(meta["name"]).get("avanca") or branch, de_onde), ponta, assuntos[0])
-    with base.mudar() as estado:
-        estado.setdefault("publicadas", {})[meta["name"]] = ponta
-    base.avisar("%s: %s" % (meta["name"], "NÃO enviei: %s. Está em %s" % (motivo, ref) if motivo else "branch %s enviada, PR em rascunho" % branch))
-
-
-def enviar(repo, ramos, ponta, titulo):
-    branch, de_onde = ramos
-    enviado = git(repo, "push", "origin", "%s:refs/heads/%s" % (ponta, branch), prazo=300)
-    if enviado.returncode:
-        return "o push falhou: %s" % enviado.stderr[-200:]
-    dono = ["-R", "vinicius928e8r84/" + repo]
-    aberta = subprocess.run(["gh", "pr", "list", *dono, "--head", branch, "--json", "number"], capture_output=True, text=True, timeout=60, check=False)
-    if aberta.returncode == 0 and json.loads(aberta.stdout):
-        return None
-    feita = subprocess.run(["gh", "pr", "create", *dono, "--draft", "--head", branch, "--base", de_onde, "--title", titulo, "--body",
-                            "Feito num pod alugado e enviado pela VPS. Falta conferir: os testes daqui e a revisão."], capture_output=True, text=True, timeout=60, check=False)
-    return None if feita.returncode == 0 else "a branch subiu, mas a PR não abriu: %s" % feita.stderr[-200:]
-
-
-def publicar_todos(nome, metas):
-    for meta in metas:
-        publicar(nome, meta)
-    return True
-
-
-SALVAR = ("cd worktrees 2>/dev/null || exit 0; for p in */; do git -C \"$p\" add -A; git -C \"$p\" diff --cached --quiet || "
-          "git -C \"$p\" commit -q --no-verify -m 'WIP: o pod fechou antes do fim'; done")
-
-
-def fechar_workers(nome):
-    for meta in do_pod(nome):
-        fechado = crew("close", meta["name"], "--force", prazo=90)
-        if not fechado.get("ok"):
-            base.anotar("%s: o crew não fechou %s: %s" % (nome, meta["name"], fechado.get("error")))
-    return True
-
-
-def despedir(nome):
-    metas = do_pod(nome)
-    passos = (("salvar o que faltava", lambda: base.deu_certo(nome, SALVAR, 60)), ("buscar os commits", lambda: coletar(nome)),
-              ("enviar as branches", lambda: publicar_todos(nome, metas)), ("fechar os workers", lambda: fechar_workers(nome)))
-    falhou = []
-    for passo, fazer in passos:
-        try:
-            certo = fazer()
-        except Exception as e:
-            certo = False
-            base.anotar("%s: %s: %r" % (nome, passo, e))
-        if not certo:
-            falhou.append(passo)
-            base.avisar("%s: não consegui %s" % (nome, passo))
-    return not set(falhou) & {"salvar o que faltava", "buscar os commits"}

@@ -7,13 +7,14 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 LOG = logging.getLogger("pods")
 AQUI = os.path.dirname(os.path.realpath(__file__))
 PASTA = os.path.expanduser(os.environ.get("PODS_DIR", "~/.local/share/pods"))
 CREW = os.environ.get("PODS_CREW", os.path.expanduser("~/home-repo/scripts/crew.py"))
 TETO, RECUSA = 10.0, 9.0
-SEGURANCA_SEGUNDOS = 600
+SEGURANCA_SEGUNDOS, REPETE_AVISO_SEGUNDOS = 600, 900
 DISCO_GB, DISCO_HORA = 40, 0.10 / 730
 REPOS = ("home-repo", "PerpetualMiner")
 SEGREDO = os.path.expanduser(os.environ.get("PODS_SEGREDO", "~/.config/pods/claude-token"))
@@ -61,7 +62,19 @@ def anotar(texto):
 
 def avisar(texto):
     anotar(texto)
-    subprocess.run([sys.executable, CREW, "tell", "chief", "pods: " + texto], capture_output=True, timeout=60, check=False)
+    try:
+        subprocess.run([sys.executable, CREW, "tell", "chief", "pods: " + texto], capture_output=True, timeout=60, check=False)
+    except (OSError, subprocess.SubprocessError) as e:
+        anotar("o aviso não chegou ao chief: %s" % type(e).__name__)
+
+
+def avisar_sem_repetir(texto):
+    agora = time.time()
+    with mudar() as estado:
+        recentes = {aviso: quando for aviso, quando in estado.get("avisados", {}).items() if agora - quando < REPETE_AVISO_SEGUNDOS}
+        repetido = texto in recentes
+        estado["avisados"] = dict({texto: agora}, **recentes)
+    (anotar if repetido else avisar)(texto)
 
 
 def vivos(estado):

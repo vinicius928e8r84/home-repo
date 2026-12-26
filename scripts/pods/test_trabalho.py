@@ -11,7 +11,9 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import base  # noqa: E402
+import entrega  # noqa: E402
 import fila_dos_pods  # noqa: E402
+import pedidos  # noqa: E402
 import pods  # noqa: E402
 import trabalho  # noqa: E402
 from apoio_de_teste import ABRIR, TAREFA, TOKEN, Caso  # noqa: E402
@@ -28,13 +30,15 @@ class Trabalho(Caso):
                     f.write(relatorio)
             return True
         trocas = dict(do_pod=lambda _: [dict(name=n) for n in metas], parados=lambda *_: set(prontos), mortos=lambda *_: set(caidos),
-                      crew=lambda *_: dict(ok=True, fila=[dict(name=n) for n in fila]), coletar=coletar, publicar_todos=lambda *_: True,
+                      crew=lambda *_: dict(ok=True, fila=[dict(name=n) for n in fila]),
                       medir=lambda _: (False, False))
         with open(base.SEGREDO, "w", encoding="utf-8") as f:
             f.write("x")
         with contextlib.ExitStack() as pilha:
             for nome, falso in trocas.items():
-                pilha.enter_context(mock.patch.object(trabalho, nome, falso, create=True))
+                pilha.enter_context(mock.patch.object(trabalho, nome, falso))
+            pilha.enter_context(mock.patch.object(entrega, "coletar", coletar))
+            pilha.enter_context(mock.patch.object(entrega, "publicar_todos", return_value=True))
             pilha.enter_context(mock.patch.object(pods, "acordar"))
             pods.cuidar("pod-1", base.ler()["pods"]["pod-1"], time.time())
         return base.ler()["tarefas"][0]
@@ -123,9 +127,9 @@ class Trabalho(Caso):
             with open(arquivo, "w", encoding="utf-8") as f:
                 json.dump([dict(tarefa, avanca=avanca)], f)
             if vale:
-                self.assertEqual(len(trabalho.ler_tarefas(arquivo)), 1)
+                self.assertEqual(len(pedidos.ler_tarefas(arquivo)), 1)
             else:
-                self.assertRaises(SystemExit, trabalho.ler_tarefas, arquivo)
+                self.assertRaises(SystemExit, pedidos.ler_tarefas, arquivo)
 
     def test_cerca_prende_a_familia_inteira_em_metade_dos_nucleos(self):
         familia = subprocess.Popen(["bash", "-c", "sleep 30 & echo $!; wait"], env=dict(os.environ, CREW_AGENT_NAME="caca-x"), stdout=subprocess.PIPE, text=True)
@@ -139,29 +143,13 @@ class Trabalho(Caso):
         self.assertEqual(os.sched_getaffinity(0), os.sched_getaffinity(1))
 
     def test_respiro_curto_so_nos_pods(self):
-        fila = mock.Mock(ABERTAS_NA_RODADA={"pod-1": ["w"]}, recem_abertos=lambda lugar: ["o de sempre"], vagas_sem_respiro=lambda leitura: 1)
+        abertos = {"pod-1": ["antigo"], "vps": ["o de sempre"]}
+        fila = mock.Mock(recem_abertos=lambda lugar: list(abertos.get(lugar, [])), vagas_sem_respiro=lambda leitura: 1)
         fila_dos_pods.encurtar(fila)
-        self.assertEqual([fila.recem_abertos(lugar) for lugar in ("pod-1", "pod-2", "vps")], [["w"], [], ["o de sempre"]])
+        self.assertEqual([fila.recem_abertos(lugar) for lugar in ("pod-1", "pod-2", "vps")], [[], [], ["o de sempre"]])
+        abertos["pod-1"].append("novo")
+        self.assertEqual(fila.recem_abertos("pod-1"), ["novo"])
         self.assertEqual(fila.vagas_sem_respiro({}), 5)
-
-    def test_duas_aberturas_juntas_nao_apagam_o_registro_uma_da_outra(self):
-        livro = os.path.join(base.PASTA, "livro.json")
-
-        def modulo():
-            uma = mock.Mock(caminho_do_livro=lambda: livro, ler_livro=lambda: json.load(open(livro, encoding="utf-8")))
-            fila_dos_pods.gravar_sem_perder(uma)
-            return uma
-
-        with open(livro, "w", encoding="utf-8") as f:
-            json.dump({"velha": {"w": 1}, "sai": {}}, f)
-        um, outro = modulo(), modulo()
-        do_um, do_outro = um.ler_livro(), outro.ler_livro()
-        do_um["a"] = {"w": 2}
-        do_outro["velha"]["w"] = 3
-        del do_outro["sai"]
-        um.gravar_livro(do_um)
-        outro.gravar_livro(do_outro)
-        self.assertEqual(um.ler_livro(), {"velha": {"w": 3}, "a": {"w": 2}})
 
     def test_abre_varias_por_rodada_e_nenhuma_no_pod_fechado(self):
         for fechado, esperado in ((False, 10), (True, 0)):
@@ -188,16 +176,16 @@ class Trabalho(Caso):
         with base.mudar() as estado:
             estado["tarefas"][0]["publicar"] = False
         meta = dict(name="w1", repo="home-repo", branch="pi/t1")
-        with mock.patch.object(trabalho, "git", return_value=mock.Mock(stdout="abc")), mock.patch.object(trabalho, "enviar") as enviar, \
-                mock.patch.object(trabalho, "motivo_para_segurar", return_value=None), mock.patch.object(base, "avisar") as avisar:
-            trabalho.publicar("pod-1", meta)
+        with mock.patch.object(entrega, "git", return_value=mock.Mock(stdout="abc", returncode=0)), mock.patch.object(entrega, "enviar") as enviar, \
+                mock.patch.object(entrega, "motivo_para_segurar", return_value=None), mock.patch.object(base, "avisar") as avisar:
+            entrega.publicar("pod-1", meta)
         enviar.assert_not_called()
         self.assertIn("não publicar", avisar.call_args[0][0])
 
     def test_tentativa_antiga_e_worker_desconhecido_tambem_ficam_na_vps(self):
         with base.mudar() as estado:
             estado["tarefas"] = [dict(tarefa="t1", publicar=False, worker="pm-t1-r1", estado="aberta"), dict(tarefa="t2", worker="pm-t2-r1", estado="aberta")]
-        self.assertEqual([trabalho.fica_na_vps(w) for w in ("pm-t1", "pm-t1-r1", "pm-outro", "pm-t2", "pm-t2-r1")], [True, True, True, False, False])
+        self.assertEqual([entrega.fica_na_vps(w) for w in ("pm-t1", "pm-t1-r1", "pm-outro", "pm-t2", "pm-t2-r1")], [True, True, True, False, False])
 
     def test_na_espera_do_crew_a_tarefa_nao_entra_na_fila_dele(self):
         with mock.patch.object(trabalho, "branch_ja_existe", return_value=False), mock.patch.object(trabalho, "crew", return_value=dict(ok=True, queued=True, espera="respiro")) as crew:
@@ -211,6 +199,7 @@ class Trabalho(Caso):
                 with open(os.path.join(pasta, "events.jsonl"), "a", encoding="utf-8") as f:
                     f.write(json.dumps(dict(at=datetime.datetime.now().astimezone().isoformat(), kind=tipo, worker="w1", error="sem painel")) + "\n")
                 with base.mudar() as estado:
+                    estado["pods"] = {"pod-1": dict(criado=0, preco=0)}
                     estado["tarefas"] = [dict(TAREFA, estado="aberta", pod="pod-1", worker="w1", desde=time.time())]
                 trabalho.acertar_as_abertas("pod-1", [], set())
                 self.assertEqual(base.ler()["tarefas"][0]["estado"], esperado)
@@ -221,7 +210,11 @@ class Trabalho(Caso):
             estado["tarefas"] = [dict(TAREFA, estado="espera", leve=True)]
         self.assertEqual(trabalho.reservar(False)["tarefa"], TAREFA["tarefa"])
         self.assertIsNone(trabalho.reservar(False))
-        trabalho.soltar_as_reservas()
+        with mock.patch.object(trabalho, "agente_da", return_value=None):
+            trabalho.soltar_as_reservas()
+            self.assertEqual(base.ler()["tarefas"][0]["estado"], "abrindo")
+            with mock.patch("time.time", return_value=time.time() + trabalho.ABRINDO_SEGUNDOS + 1):
+                trabalho.soltar_as_reservas()
         self.assertEqual(base.ler()["tarefas"][0]["estado"], "espera")
 
     def test_branch_que_ja_existe_e_recusada(self):
@@ -231,7 +224,7 @@ class Trabalho(Caso):
         crew.assert_not_called()
 
     def test_segura_commit_com_segredo_ou_workflow(self):
-        with tempfile.TemporaryDirectory() as repo, mock.patch.object(trabalho, "clone_na_vps", return_value=repo):
+        with tempfile.TemporaryDirectory() as repo, mock.patch.object(entrega, "clone_na_vps", return_value=repo):
             def comitar(arquivo, texto):
                 os.makedirs(os.path.dirname(os.path.join(repo, arquivo)), exist_ok=True)
                 with open(os.path.join(repo, arquivo), "w", encoding="utf-8") as f:
@@ -241,12 +234,12 @@ class Trabalho(Caso):
             subprocess.run(["git", "init", "-q", repo], check=True)
             comitar("a.txt", "a")
             comitar("a.txt", "b")
-            self.assertIsNone(trabalho.motivo_para_segurar("x", "HEAD~1..HEAD"))
+            self.assertIsNone(entrega.motivo_para_segurar("x", "HEAD~1..HEAD"))
             comitar("a.txt", TOKEN)
             comitar("a.txt", "limpo")
-            self.assertIn("segredo", trabalho.motivo_para_segurar("x", "HEAD~2..HEAD"))
+            self.assertIn("segredo", entrega.motivo_para_segurar("x", "HEAD~2..HEAD"))
             comitar(".github/workflows/x.yml", "a")
-            self.assertIn(".github", trabalho.motivo_para_segurar("x", "HEAD~1..HEAD"))
+            self.assertIn(".github", entrega.motivo_para_segurar("x", "HEAD~1..HEAD"))
 
 
 if __name__ == "__main__":

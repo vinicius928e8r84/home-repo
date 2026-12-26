@@ -65,6 +65,19 @@ def criar_um(nome, maquina, preco, parada):
     base.anotar("%s criado (%s): %s de %d núcleos, US$ %.2f por hora" % (nome, feito["id"], *maquina, preco))
 
 
+def completar_as_sem_id():
+    for nome, pod in base.vivos(base.ler()).items():
+        if pod.get("id"):
+            continue
+        achado = next((p for p in api.nossos() if p["name"] == api.PREFIXO + nome), None)
+        if achado:
+            with base.mudar() as estado:
+                estado["pods"][nome].update(id=achado["id"], preco=max(pod["preco"], achado.get("cost") or 0))
+            base.anotar("%s: a Runpod já tinha criado a máquina (%s)" % (nome, achado["id"]))
+        else:
+            tentar(nome, (pod["corpo"]["cpu"]["id"], pod["nucleos"]), pod["preco"], pod["parada"])
+
+
 def tentar(nome, maquina, preco, parada):
     for vez in range(TENTATIVAS):
         if vez:
@@ -99,6 +112,7 @@ def ocupar(vaga, faltam, fim):
 
 
 def ocupar_todas(vagas, fim):
+    completar_as_sem_id()
     vazias = [vaga for vaga in vagas if not ligados_na_vaga(vaga)]
     for n, vaga in enumerate(vazias):
         if not ocupar(vaga, len(vazias) - n, fim):
