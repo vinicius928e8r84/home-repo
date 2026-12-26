@@ -7,6 +7,7 @@ crew = None
 
 ATRASOS_DA_API = (2, 5, 15, 30)
 TENTATIVAS_COM_CONDICAO = 3
+TEMPO_DA_RODADA_SEGUNDOS = 180
 ESPERA_DO_PI = 90
 ESPERA_DA_MENSAGEM = 20
 SITE_DA_REDE = ("api.anthropic.com", 443)
@@ -149,9 +150,11 @@ def seguir(meta):
 
 
 def rodada():
-    erros = []
+    erros, limite = [], crew.time.time() + TEMPO_DA_RODADA_SEGUNDOS
     for meta in crew.workers():
-        if meta.get("host") or meta.get("closing"):
+        if crew.time.time() > limite:
+            break
+        if meta.get("host") or crew.module("crew_troca").em_troca(meta["name"]):
             continue
         try:
             seguir(meta)
