@@ -46,4 +46,10 @@ export function barra(em) {
   const conta = faltam.length ? `<b>${faltam.length === 1 ? 'Falta' : 'Faltam'} ${faltam.length}</b> · ${tempoDe(faltam)}` : '<b>Ver tudo</b>';
   return `<header class="barra"><p>${em ? `Atualizado ${em}` : ''}</p><button data-a="lista" aria-label="Abrir a lista com tudo">${erros ? `<em>${erros} com erro</em>` : ''}<span>${conta}</span></button></header>`;
 }
-export const levarAoAberto = () => $('.lista [aria-current=true]')?.scrollIntoView({ block: 'center' });
+export function levarAoAberto() {
+  const lista = $('.lista');
+  const item = $('.lista [aria-current=true]');
+  if (!item) return;
+  const longe = item.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+  lista.scrollTop = Math.max(0, longe - lista.clientHeight / 2);
+}

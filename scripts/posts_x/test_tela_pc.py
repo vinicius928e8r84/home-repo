@@ -3,7 +3,7 @@ from scripts.posts_x import revisar, test_tela_pagina, toque
 TELAS = ((1366, 768), (1440, 900), (1920, 1080))
 CURTO = "Short one."
 COMPRIDO = "\n\n".join(f"Line {n} of a long post about my agents." for n in range(1, 7))
-CAIXAS = """() => [...document.querySelectorAll('.pes button, .checks > div, .checks > div > *')].map(b => {
+CAIXAS = """() => [...document.querySelectorAll('.mando button')].map(b => {
   const r = b.getBoundingClientRect();
   return [b.dataset.a ?? b.className, r.x, r.y, r.width, r.height].map(v => (typeof v === 'number' ? Math.round(v) : v));
 })"""
@@ -37,11 +37,11 @@ class PainelNoPC(test_tela_pagina.Tela):
             self.pagina.set_viewport_size({"width": largura, "height": altura})
             medidas = {}
             for numero in formatos:
-                self.tocar("focar", f'[data-id="{numero}"]')
+                self.abrir_o(numero)
                 self.pagina.wait_for_timeout(300)
                 self.cabe(f"30-{numero}-{largura}")
                 medidas[numero] = self.pagina.evaluate(CAIXAS)
-            self.assertEqual(len(medidas["curto-sem"]), 8)
+            self.assertEqual(len(medidas["curto-sem"]), 6)
             for numero in formatos:
                 self.assertEqual(medidas[numero], medidas["curto-sem"], (largura, numero))
 
@@ -51,7 +51,7 @@ class PainelNoPC(test_tela_pagina.Tela):
         for largura, altura in TELAS:
             self.pagina.set_viewport_size({"width": largura, "height": altura})
             for numero in ("curto-com", "longo-com"):
-                self.tocar("focar", f'[data-id="{numero}"]')
+                self.abrir_o(numero)
                 self.pagina.wait_for_timeout(300)
                 medida = self.pagina.evaluate(IMAGEM)
                 self.assertTrue(medida["inteira"] and medida["altura"] >= 199, (largura, numero, medida))
@@ -59,24 +59,24 @@ class PainelNoPC(test_tela_pagina.Tela):
     def test_setas_do_teclado_trocam_de_post_e_nao_atrapalham_a_escrita(self):
         self.formatos()
         self.abrir()
-        self.ve("h1", "1 de 4")
+        self.ve(".papel", CURTO)
         self.pagina.keyboard.press("ArrowRight")
-        self.ve("h1", "2 de 4")
+        self.ve(".papel", CURTO + " Pic.")
         self.pagina.keyboard.press("ArrowLeft")
-        self.ve("h1", "1 de 4")
-        self.tocar("mudar")
+        self.pagina.wait_for_function("!document.querySelector('.papel').textContent.includes('Pic.')")
+        self.pagina.click('.saidas [data-a="anotar"]')
         self.pagina.click("#escrever textarea")
         self.pagina.keyboard.press("ArrowRight")
-        self.ve("h1", "1 de 4")
+        self.assertNotIn("Pic.", self.pagina.text_content(".papel"))
 
     def test_link_com_ids_mostra_so_esses_ate_ver_todos(self):
         self.formatos()
         self.pagina.goto(f"http://127.0.0.1:{self.servidor.server_port}/app/?so=longo-sem,curto-com")
         self.ve(".faixa", "2 para decidir")
-        self.assertEqual(self.pagina.locator(".proximos button").count(), 2)
+        self.quantos("Faltam 2")
         self.cabe("31-so-deste-link")
         self.tocar("verTodos")
-        self.ve("h1", "de 4")
+        self.quantos("Faltam 4")
         self.assertNotIn("so=", self.pagina.url)
 
     def test_o_toque_diz_que_envia_so_este_post(self):
@@ -84,7 +84,7 @@ class PainelNoPC(test_tela_pagina.Tela):
         self.abrir()
         self.tocar("quando")
         self.ve("#folha", toque.SO_ESTE)
-        self.tocar("fechar")
+        self.tocar("usarAgora")
         self.tocar("agora")
         self.ve(".contagem", toque.SO_ESTE)
         self.foto("32-contagem")
@@ -94,6 +94,7 @@ class PainelNoPC(test_tela_pagina.Tela):
     def test_fila_mostra_todos_e_marca_o_aberto(self):
         self.formatos()
         self.abrir()
-        self.assertEqual(self.pagina.locator(".proximos button").count(), 4)
-        self.tocar("focar", '[data-id="longo-sem"]')
-        self.ve('.proximos [aria-current="true"]', "Line 1")
+        self.abrir_o("longo-sem")
+        self.tocar("lista")
+        self.assertEqual(self.pagina.locator('.lista [data-a="focar"]').count(), 4)
+        self.ve('.lista [aria-current="true"]', "Line 1")

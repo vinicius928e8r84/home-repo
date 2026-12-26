@@ -26,7 +26,8 @@ details.recado button { min-height: 44px; font-weight: 680; text-decoration: und
 
 .mando { flex: none; padding: 14px var(--lado) calc(4px + env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--preto); }
 .ordem { margin-bottom: 14px; font-size: 27px; line-height: 1.26; font-weight: 640; letter-spacing: -.03em; }
-.ordem button { display: inline; border-bottom: 3px solid var(--preto); font-weight: 640; line-height: 1.12; }
+.ordem button { position: relative; display: inline; border-bottom: 3px solid var(--preto); font-weight: 640; line-height: 1.12; }
+.ordem button::after { content: ''; position: absolute; inset: -6px 0; }
 .ordem button:active { background: var(--preto); color: var(--amarelo); } .ordem .pede { background: var(--preto); color: var(--amarelo); padding: 0 6px; }
 .ordem .selo { font-weight: 640; }
 .acabou { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px 18px calc(18px + env(safe-area-inset-bottom)); font-size: 21px; }

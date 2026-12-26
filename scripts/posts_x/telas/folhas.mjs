@@ -4,7 +4,7 @@ import {
 } from './nucleo.mjs';
 import { notaEm, rascunho } from './notas.mjs';
 import { xPost } from './post.mjs';
-import { noRobo, nota } from './recados.mjs';
+import { nota } from './recados.mjs';
 
 const { document } = globalThis;
 const HORAS = ['09:00', '12:00', '18:30'];
@@ -41,7 +41,7 @@ export const folhaAberta = () => $('#folha').open;
 export const topo = t => `<div class="cabeca"><h2 tabindex="-1" autofocus>${t}</h2><button class="volta" data-a="${pilha.length > 1 ? 'voltar' : 'fechar'}">Voltar</button></div>`;
 const semRede = () => (S.semRede ? 'disabled' : '');
 const doToque = classe => (S.dados.automatico.aviso_do_toque ? `<p class="${classe}">${limpo(S.dados.automatico.aviso_do_toque)}</p>` : '');
-const comId = (acao, id, texto, classe, outros = '') => `<button class="${classe}" data-a="${acao}" data-id="${limpo(id)}" ${outros}>${texto}</button>`;
+const comId = (...[acao, id, texto, classe, outros = '']) => `<button class="${classe}" data-a="${acao}" data-id="${limpo(id)}" ${outros}>${texto}</button>`;
 
 const CAMINHO = {
   api: p => [`${dinheiro(p.custo_usd)}`, 'Sai direto do servidor, mesmo com o PC desligado.'],
@@ -106,21 +106,27 @@ const PRONTAS = {
   texto: () => ['Muito cara de IA', 'Gancho fraco', 'Não entendi', 'Está errado'],
   imagem: () => ['Outra imagem', 'Muito cara de IA', 'Não entendi', 'Está errado'],
 };
+const SOBRE = {
+  geral: () => '<p>Para uma parte só, volte e toque nela.</p>',
+  texto: trecho => `<blockquote>${limpo(trecho)}</blockquote>`,
+  imagem: () => '',
+};
+const campoDaNota = (id, texto, sai) => `<form id="escrever" data-id="${limpo(id)}"><textarea rows="3" maxlength="2000" aria-label="Sua nota" placeholder="Ou escreva do seu jeito">${limpo(texto)}</textarea>
+      <button class="principal" ${texto.trim() ? '' : 'disabled'}>${sai ? 'Mandar e tirar da agenda' : 'Guardar a nota'}</button></form>`;
 const TITULO = { geral: 'Anotar no post todo', texto: 'Anotar nesta frase', imagem: 'Anotar na imagem' };
 export function folhaAnotar(id) {
   const p = post(id);
   const { alvo: onde, chave, trecho } = F.ponto;
   const sai = situacao(p) === 'marcado';
   const feita = onde === 'geral' ? null : notaEm(p, chave, trecho);
-  const texto = rascunho(`${id}|${chave}`) || (feita?.texto ?? '');
+  const extra = onde === 'geral' ? comId('editar', id, 'Mudar eu mesmo', '', semRede()) : '';
   const pronta = t => `<button type="button" data-a="notaPronta" data-id="${limpo(id)}" data-texto="${t}">${t}</button>`;
   return `${topo(TITULO[onde])}<div class="miolo">
     ${sai ? nota(`<b>Isto tira o post da agenda.</b> Ele perde ${quando(p)}, volta refeito e pede outro sim.`, 'aviso-troca') : ''}
-    ${onde === 'texto' ? `<blockquote>${limpo(trecho)}</blockquote>` : ''}${onde === 'geral' ? '<p>Para uma parte só, volte e toque nela.</p>' : ''}
+    ${SOBRE[onde](trecho)}
     <div class="prontas">${PRONTAS[onde](p).map(pronta).join('')}</div>
-    <form id="escrever" data-id="${limpo(id)}"><textarea rows="3" maxlength="2000" aria-label="Sua nota" placeholder="Ou escreva do seu jeito">${limpo(texto)}</textarea>
-      <button class="principal" ${texto.trim() ? '' : 'disabled'}>${sai ? 'Mandar e tirar da agenda' : 'Guardar a nota'}</button></form>
-    <div class="saidas">${feita ? comId('apagarNota', id, 'Apagar a nota', '', `data-chave="${chave}"`) : ''}${onde === 'geral' ? comId('editar', id, 'Mudar eu mesmo', '', semRede()) : ''}</div></div>`;
+    ${campoDaNota(id, rascunho(`${id}|${chave}`) || (feita?.texto ?? ''), sai)}
+    <div class="saidas">${feita ? comId('apagarNota', id, 'Apagar a nota', '', `data-chave="${chave}"`) : ''}${extra}</div></div>`;
 }
 
 export function folhaComecos(id) {

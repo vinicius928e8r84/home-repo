@@ -187,25 +187,33 @@ function guardarNota(id, texto) {
   pintar();
   if (situacao(p) === 'marcado') mandarNotas(id);
 }
+async function mandarUmaAUma(p, notas) {
+  let ultimo;
+  for (const { alvo, trecho, x = null, y = null, texto, uid, versao } of notas) {
+    ultimo = await pedir('comentar', { id: p.id, versao, alvo, trecho: trecho || null, x, y, comentario: texto, uid });
+    if (ultimo.erro) return ultimo;
+    trocarNotas(p.id, notasDe(p).filter(n => n.uid !== uid));
+  }
+  return ultimo;
+}
+function contarNotas(r, quantas, perde) {
+  if (r.erro) return avisar(r.erro);
+  if (!r.guardado) return avisar(`${quantas > 1 ? `${quantas} notas mandadas` : 'Nota mandada'} ao agente${perde}`);
+  const voltar = () => desfazerGuardado(r.n, 'comentar', () => avisar(JA_FOI));
+  return avisar('Guardado aqui, vai quando a internet voltar', quantas === 1 && voltar);
+}
 async function mandarNotas(id) {
   const p = post(id);
   if (!lido(id)) return;
   const perde = situacao(p) === 'marcado' ? `. Saiu da agenda, perdeu ${quando(p)}` : '';
   const notas = notasDe(p);
-  let ultimo;
   prender();
-  for (const { alvo, trecho, x = null, y = null, texto, uid, versao } of notas) {
-    ultimo = await pedir('comentar', { id, versao, alvo, trecho: trecho || null, x, y, comentario: texto, uid });
-    if (ultimo.erro) break;
-    trocarNotas(id, notasDe(p).filter(n => n.uid !== uid));
-  }
-  if (!ultimo.guardado) await reler();
+  const r = await mandarUmaAUma(p, notas);
+  if (!r.guardado) await reler();
   soltar();
-  S.foco = ultimo.erro ? id : null;
+  S.foco = r.erro ? id : null;
   pintar();
-  if (ultimo.erro) avisar(ultimo.erro);
-  else if (ultimo.guardado) avisar('Notas guardadas aqui, vão quando a internet voltar', notas.length === 1 && (() => desfazerGuardado(ultimo.n, 'comentar', () => avisar(JA_FOI))));
-  else avisar(`${notas.length > 1 ? `${notas.length} notas mandadas` : 'Nota mandada'} ao agente${perde}`);
+  contarNotas(r, notas.length, perde);
 }
 
 const ACOES = {

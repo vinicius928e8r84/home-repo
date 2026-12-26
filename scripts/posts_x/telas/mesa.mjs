@@ -62,12 +62,15 @@ function verboDe(p) {
   if (situacao(p) === 'falhou') return meiaSaida(p) ? 'Mandar o que falta' : 'Tentar de novo';
   return parado() ? 'Só guardar para' : 'Marcar para';
 }
+function comRede(acao, texto, p) {
+  if (S.semRede) return principal(acao, `${acao === 'mao' ? 'Abrir o X' : 'Postar agora'} precisa de internet`, p, 'disabled');
+  return principal(acao, texto, p, travado(p) ? 'disabled' : '');
+}
 function botaoDoSim(p) {
   const e = plano(p);
-  if (p.caminho === 'mao') return principal('mao', S.semRede ? 'Abrir o X precisa de internet' : 'Abrir o X com o texto pronto', p, travado(p) || S.semRede ? 'disabled' : '');
-  if (!e.agora) return principal('marcar', `${verboDe(p)} ${hora(p)}`, p, `data-dia="${e.dia}" data-hora="${e.hora}" ${travado(p) ? 'disabled' : ''}`);
-  const texto = situacao(p) === 'falhou' ? `${verboDe(p)} agora` : 'Postar agora';
-  return principal('agora', S.semRede ? 'Postar agora precisa de internet' : texto, p, travado(p) || S.semRede ? 'disabled' : '');
+  if (p.caminho === 'mao') return comRede('mao', 'Abrir o X com o texto pronto', p);
+  if (e.agora) return comRede('agora', situacao(p) === 'falhou' ? `${verboDe(p)} agora` : 'Postar agora', p);
+  return principal('marcar', `${verboDe(p)} ${hora(p)}`, p, `data-dia="${e.dia}" data-hora="${e.hora}" ${travado(p) ? 'disabled' : ''}`);
 }
 function fraseDoSim(p) {
   if (p.caminho === 'mao') return `Você posta ${parteCaminho(p)}${parteComeco(p)}.`;
@@ -104,7 +107,7 @@ function marcado(p) {
   const deNovo = p.agenda.segura && !ocupada(p, p.agenda.dia, p.agenda.hora);
   const { dia, hora: h } = p.agenda;
   return {
-    frase: parado() ? `Envio parado. Era para ${parteHora(p)} ${parteCaminho(p)}.` : `${selo('marcado')} para ${parteHora(p)} ${parteCaminho(p)}.`,
+    frase: parado() ? `Envio parado. Era para ${parteHora(p)} ${parteCaminho(p)}.` : `${selo('marcado')} para ${parteHora(p)} ${parteCaminho(p)}${parteComeco(p)}.`,
     principal: deNovo ? principal('marcar', `Marcar de novo para ${quando(p)}`, p, `data-dia="${dia}" data-hora="${h}"`) : voltar(p),
     saidas: [anotar(p), botao('tirar', 'Tirar da agenda', p)],
   };

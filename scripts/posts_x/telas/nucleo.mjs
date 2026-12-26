@@ -140,11 +140,15 @@ export function alvo(p) {
 }
 
 const vale = (p, e) => e && (e.agora || !ocupada(p, e.dia, e.hora));
-const jaOuVaga = p => (p.vaga && !p.vaga.agora ? { dia: p.vaga.dia, hora: p.vaga.hora } : { agora: true });
+function jaOuVaga(p) {
+  if (!p.vaga || p.vaga.agora) return { agora: true };
+  return p.vaga.dia ? { dia: p.vaga.dia, hora: p.vaga.hora } : alvo(p);
+}
+const querJa = (p, e) => (e ? e.agora : situacao(p) === 'falhou' && !S.semRede);
 export function plano(p) {
   if (situacao(p) === 'marcado') return alvo(p);
   const e = S.escolhas[p.id];
-  if (!parado() && (e?.agora || (!e && situacao(p) === 'falhou' && !S.semRede))) return jaOuVaga(p);
+  if (!parado() && querJa(p, e)) return jaOuVaga(p);
   return vale(p, e) && !e.agora ? e : alvo(p);
 }
 
