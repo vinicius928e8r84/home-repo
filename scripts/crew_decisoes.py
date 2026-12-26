@@ -18,7 +18,7 @@ AVISO_MAX = 1500
 RECOMENDADO = "Fazer o recomendado"
 TELA_MAX_MS = 3_600_000
 CACHE = {}
-LIMPA = dict(chief_leu_at=None, andamento_at=None, feita_at=None, opcao=None, evento=None, via=None, entrega=None, nota=None, da_pagina=None, complemento=None)
+LIMPA = dict(chief_leu_at=None, andamento_at=None, feita_at=None, opcao=None, evento=None, via=None, entrega=None, nota=None, da_pagina=None, complemento=None, imagens=None)
 
 
 def argumentos_do_comando(s):
@@ -201,7 +201,7 @@ def cartao(d, lavish):
 
 
 def feita(d, lavish, notas):
-    return dict(cartao(d, lavish), resposta=d.get("answer") or "", escolha=d.get("opcao") or "", quando=d["answered_at"], versao=d["answered_at"],
+    return dict(cartao(d, lavish), resposta=(d.get("answer") or "").removesuffix(crew.module("crew_imagens").SO_IMAGEM), escolha=d.get("opcao") or "", imagens=crew.module("crew_imagens").nomes(d.get("imagens")), quando=d["answered_at"], versao=d["answered_at"],
                 notas=crew.module("crew_notas").da_decisao(notas, d["id"]), passos=crew.module("crew_recibo").passos(d, d["answered_at"]))
 
 
@@ -231,7 +231,7 @@ def compor(d, pedido):
     opcao, texto = pedido.get("opcao"), pedido.get("texto") or ""
     if not isinstance(texto, str) or len(texto) > TEXTO_MAX:
         raise Fail("responder", "o texto passou de %d letras" % TEXTO_MAX)
-    texto = " ".join(texto.split())
+    texto = " ".join(texto.split()) or (crew.module("crew_imagens").SO_IMAGEM if pedido.get("imagens") else "")
     if opcao is None and not texto:
         raise Fail("responder", "a resposta veio vazia")
     if opcao is None:
@@ -293,12 +293,12 @@ def confirmar(ident):
 def responder(pedido):
     with trancado():
         d = achar(pedido.get("id"))
-        resposta = compor(d, pedido)
-        if d.get("status") == "answered" and d.get("answer") == resposta:
+        resposta, imagens = compor(d, pedido), pedido.get("imagens") or []
+        if d.get("status") == "answered" and d.get("answer") == resposta and (d.get("imagens") or []) == imagens:
             sincronizar(crew.DECISIONS)
             return confirmar(d["id"])
         nova = dict(LIMPA, id=d["id"], status="answered", answered_at=agora().isoformat(), answer=resposta, opcao=pedido.get("opcao"), evento=pedido.get("evento"),
-                    via="pagina", entrega="pendente", tela_ms=tela_ms(pedido))
+                    via="pagina", entrega="pendente", tela_ms=tela_ms(pedido), imagens=imagens)
         if not pode_trocar(d, pedido):
             conferir_aberta(d, pedido)
         elif d.get("entrega") != "pendente":
@@ -367,17 +367,17 @@ def codigo_de(d):
 
 def entregar_resposta(d):
     anda = lambda **campos: gravar_se(d["id"], "answered_at", d["answered_at"], **campos)
-    nota, mais = d.get("nota"), d.get("complemento")
+    nota, mais, fotos = d.get("nota"), d.get("complemento"), crew.module("crew_imagens").recado(d.get("imagens"))
     if d["entrega"] != "agente":
         if not anda(entrega="indo"):
             return
-        nota = ao_agente(d, "o dono mandou MAIS, depois da resposta: " + mais if mais else d["answer"], aviso=bool(mais))
+        nota = ao_agente(d, "o dono mandou MAIS, depois da resposta: " + mais if mais else d["answer"] + fotos, aviso=bool(mais))
         if not anda(entrega="agente", nota=nota):
             return
         crew.emit("decision_answered", d["worker"], id=d["id"], answer=d["answer"])
     recibo = crew.module("crew_recibo")
     ao_chief("[mesa] o dono %s %s (%s, %s): %s (%s; ele vê na página: marque com `crew.py decisoes %s --andamento` e, no fim, `--feita`)%s" % (
-        "mandou MAIS em" if mais else "respondeu", d["id"], titulo_de(d), d["worker"], curta(d["id"], mais or d["answer"]), recibo.marca(codigo_de(d)), d["id"], " [%s]" % nota if nota else ""))
+        "mandou MAIS em" if mais else "respondeu", d["id"], titulo_de(d), d["worker"], curta(d["id"], mais or d["answer"]) + ("" if mais else fotos), recibo.marca(codigo_de(d)), d["id"], " [%s]" % nota if nota else ""))
     anda(entrega="feita")
 
 

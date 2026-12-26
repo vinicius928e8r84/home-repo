@@ -15,7 +15,7 @@
   }
 
   function rodadaDe(respostas, lista) {
-    return JSON.stringify([respostas.map((r) => [r.id, r.quando || ""]), lista.map((n) => [n.evento, n.texto])]);
+    return JSON.stringify([respostas.map((r) => [r.id, r.quando || ""]), lista.map((n) => [n.evento, n.texto, n.quantas])]);
   }
 
   async function encerrar(onde) {

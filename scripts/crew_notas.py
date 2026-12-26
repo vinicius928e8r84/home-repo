@@ -66,28 +66,28 @@ def mexida(n):
 
 def cartao(n):
     campos = {k: n.get(k) for k in ("evento", "elemento", "opcao", "trecho", "x", "y", "texto")}
-    return dict(campos, passos=crew.module("crew_recibo").passos(n, mexida(n)))
+    return dict(campos, imagens=crew.module("crew_imagens").nomes(n.get("imagens")), passos=crew.module("crew_recibo").passos(n, mexida(n)))
 
 
 def nova(pedido, ident, texto):
     return dict(evento=pedido["evento"], decisao=ident, at=crew.now(), texto=texto, elemento=curto(pedido.get("elemento")) or "tela", opcao=curto(pedido.get("opcao")),
-                trecho=curto(pedido.get("trecho")), x=ponto(pedido.get("x")), y=ponto(pedido.get("y")), entrega="pendente")
+                trecho=curto(pedido.get("trecho")), x=ponto(pedido.get("x")), y=ponto(pedido.get("y")), imagens=pedido.get("imagens") or [], entrega="pendente")
 
 
 def guardar(pedido, ident, texto):
     antiga = ler().get(pedido["evento"])
     if antiga is None:
         gravar(nova(pedido, ident, texto))
-    elif antiga["texto"] == texto:
+    elif antiga["texto"] == texto and (antiga.get("imagens") or []) == (pedido.get("imagens") or []):
         crew.module("crew_decisoes").sincronizar(arquivo())
     else:
         exigir(not antiga.get("apagada_at") and antiga["decisao"] == ident, "essa nota foi apagada")
-        gravar(dict(evento=antiga["evento"], texto=texto, mexida_at=crew.module("crew_decisoes").agora().isoformat(), entrega="pendente", chief_leu_at=None))
+        gravar(dict(evento=antiga["evento"], texto=texto, imagens=pedido.get("imagens") or [], mexida_at=crew.module("crew_decisoes").agora().isoformat(), entrega="pendente", chief_leu_at=None))
 
 
 def anotar(pedido):
     evento, texto = evento_de(pedido), pedido.get("texto")
-    exigir(isinstance(texto, str) and texto.strip() and len(texto) <= TEXTO_MAX, "a nota veio vazia ou passou de %d letras" % TEXTO_MAX)
+    exigir(isinstance(texto, str) and (texto.strip() or pedido.get("imagens")) and len(texto) <= TEXTO_MAX, "a nota veio vazia ou passou de %d letras" % TEXTO_MAX)
     d = crew.module("crew_decisoes").achar(pedido.get("id"))
     with trancado():
         guardar(pedido, d["id"], texto.strip())
@@ -109,18 +109,22 @@ def da_decisao(todas, ident):
 
 def desde(momento):
     quando = crew.module("crew_decisoes").hora
-    return ["nota em %s, %s: %s" % (n["decisao"], onde(n), n["texto"][:200]) for n in ler().values() if not n.get("apagada_at") and quando(mexida(n)) > momento]
+    return ["nota em %s, %s: %s" % (n["decisao"], onde(n), dito(n)[:200]) for n in ler().values() if not n.get("apagada_at") and quando(mexida(n)) > momento]
 
 
 def onde(n):
     return ", ".join(filter(None, (n["elemento"], "opção %s" % n["opcao"] if n["opcao"] else "", "«%s»" % n["trecho"] if n["trecho"] else "")))
 
 
+def dito(n):
+    return " ".join(n["texto"].split()) or crew.module("crew_imagens").SO_IMAGEM
+
+
 def frase(n):
-    texto, dita = " ".join(n["texto"].split()), n.get("dita")
+    texto, dita = dito(n), n.get("dita")
     if n.get("apagada_at"):
         return "APAGOU a nota «%s»" % dita
-    return "em %s: %s%s" % (onde(n), "MUDOU a nota «%s» para: " % dita if dita else "", texto)
+    return "em %s: %s%s" % (onde(n), "MUDOU a nota «%s» para: " % dita if dita else "", texto + crew.module("crew_imagens").recado(n.get("imagens")))
 
 
 def recado(notas, d):
@@ -146,7 +150,7 @@ def entregar(ident, notas):
     d, lote = decisoes.achar(ident), recibo.codigo(ident, *(n["evento"] + mexida(n) + n["texto"] for n in dizer))
     texto = recado(dizer, d)
     for n in dizer:
-        marcar([n], entrega="indo", lote=lote, dita=" ".join(n["texto"].split())[:DITA_MAX])
+        marcar([n], entrega="indo", lote=lote, dita=dito(n)[:DITA_MAX])
     nota = decisoes.ao_agente(d, texto, aviso=True)
     decisoes.ao_chief("[mesa] %s (%s): %s (%s)%s" % (d["id"], d["worker"], texto, recibo.marca(lote), " [%s]" % nota if nota else ""))
     marcar(dizer, entrega="feita")

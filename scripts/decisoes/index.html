@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/estilo.css">
 <link rel="stylesheet" href="/recursos.css">
 <link rel="stylesheet" href="/conversa.css">
+<link rel="stylesheet" href="/anexo.css">
 </head>
 <body>
 <header>
@@ -22,6 +23,7 @@
 <section id="nota" aria-labelledby="nota-onde" hidden>
 <div class="nota-topo"><p id="nota-onde"></p><button type="button" id="nota-apagar">Apagar</button><button type="button" id="nota-pronto">Pronto</button></div>
 <textarea id="nota-texto" maxlength="5000" placeholder="Escreva ou dite" aria-labelledby="nota-onde"></textarea>
+<div id="nota-imagens"></div>
 <div id="nota-recibo"></div>
 </section>
 <dialog id="folha" aria-labelledby="folha-titulo">
@@ -29,6 +31,7 @@
 <div id="folha-corpo"></div>
 <div class="pe"><button type="button" id="folha-fechar">Fechar</button><button type="button" id="folha-enviar">Enviar</button></div>
 </dialog>
+<script src="/anexo.js"></script>
 <script src="/visual.js"></script>
 <script src="/envio.js"></script>
 <script src="/lente.js"></script>

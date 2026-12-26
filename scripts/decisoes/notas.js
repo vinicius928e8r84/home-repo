@@ -37,7 +37,7 @@
     const novas = dela.filter((i) => !jaSalvas.has(i.corpo.evento));
     const juntas = [...salvas, ...novas.map((i) => i.corpo)].map((n) => {
       const item = naFila.get(n.evento);
-      return item ? { ...n, ...item.corpo, pendente: item } : { ...n, id: d.id };
+      return item ? { ...n, ...item.corpo, quantas: item.quantas || 0, pendente: item } : { ...n, quantas: n.imagens?.length || 0, id: d.id };
     });
     return juntas.filter((n) => n.pendente?.tipo !== "apagar");
   }
@@ -68,7 +68,7 @@
     const feito = criar("button", String(i + 1), "pino" + (nota.pendente ? " nao" : ""));
     feito.type = "button";
     feito.dataset.livre = "";
-    feito.setAttribute("aria-label", "Nota " + (i + 1) + ": " + nota.texto);
+    feito.setAttribute("aria-label", "Nota " + (i + 1) + ": " + recibo.comImagens(nota.texto, nota.quantas));
     feito.style.left = lugar.x + "px";
     feito.style.top = lugar.y + "px";
     feito.addEventListener("click", () => abrir(nota, i + 1, lugar));
@@ -87,7 +87,7 @@
     botao.setAttribute("aria-label", "Mudar a nota " + (i + 1));
     botao.addEventListener("click", () => abrir(nota, i + 1));
     const lugar = [nota.elemento, nota.opcao].filter(Boolean).join(" ");
-    feita.append(criar("span", i + 1 + ". " + nota.titulo + " (" + lugar + ")"), criar("b", nota.texto), nota.pendente ? recibo.naoSaiu(nota.pendente) : recibo.passos(nota.passos, true), botao);
+    feita.append(criar("span", i + 1 + ". " + nota.titulo + " (" + lugar + ")"), criar("b", recibo.comImagens(nota.texto, nota.quantas)), nota.pendente ? recibo.naoSaiu(nota.pendente) : recibo.passos(nota.passos, true), botao);
     return feita;
   }
 

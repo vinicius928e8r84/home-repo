@@ -20,7 +20,7 @@ PASTA = os.path.join(AQUI, "decisoes")
 NOMES = ("estilo.css", "recursos.css", "visual.js", "envio.js", "lente.js", "comparar.js", "editor.js", "fim.js", "notas.js", "recibo.js", "pagina.js")
 ARQUIVOS = {"/": ("index.html", "text/html"), **{"/" + n: (n, "text/css" if n.endswith(".css") else "text/javascript") for n in NOMES}}
 CABECALHOS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-              "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
+              "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
 
 
 GUARDAVEL = {"Cache-Control": "private, max-age=604800, immutable"}
@@ -171,6 +171,7 @@ class Porteiro(BaseHTTPRequestHandler):
     def executar(self, acao, pedido):
         try:
             self.so_com_conversa(pedido)
+            pedido["imagens"] = crew.module("crew_imagens").do_pedido(self.server.conversa, pedido)
             self.responder(200, acao(pedido))
         except Fail as e:
             self.recusar(409, e.error)
