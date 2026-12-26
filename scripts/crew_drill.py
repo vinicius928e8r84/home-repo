@@ -15,7 +15,7 @@ import uuid
 Fail = None
 crew = None
 
-MODELO = "claude-bridge/claude-haiku-5-5:low"
+MODELO = "claude-bridge/claude-opus-5-6:low"
 PEDIDO = ("Isto é um teste do drill da Retomada, não um trabalho. Responda apenas `pronto` e espere as mensagens do chief. "
           "Não crie arquivos, não escreva relatório e não rode comandos que o chief não mandou.")
 PRONTO = "Você respondeu `pronto`."
@@ -24,6 +24,9 @@ PERGUNTA = "Qual palavra pedi para você guardar? Responda só com a palavra."
 ESPERA_DO_TURNO = 300
 ESPERA_DO_SERVIDOR = 30
 BATIDA_SEGUNDOS = 10
+TEXTO_FIXO = """const systemPrompt = "Você é o Worker de teste do drill da Retomada. Siga as mensagens do chief e responda curto.";
+export default (pi: any) => pi.on("before_agent_start", async () => ({ systemPrompt }));
+"""
 
 
 def ler(caminho):
@@ -46,6 +49,12 @@ def texto_da(mensagem):
     return " ".join(bloco.get("text", "") for bloco in blocos if isinstance(bloco, dict))
 
 
+def respostas_com_texto(arquivo):
+    sessao = crew.module("crew_sessao")
+    mensagens = [sessao.decodificar(linha).get("message") or {} for linha in sessao.linhas_de(arquivo)]
+    return [mensagem for mensagem in mensagens if mensagem.get("role") == "assistant"]
+
+
 class Drill:
 
     def __init__(self, modelo):
@@ -65,6 +74,9 @@ class Drill:
                         XDG_CONFIG_HOME=os.path.join(self.pasta, "xdg"), SHELL=os.path.join(self.pasta, "shell"))
         self.socket = os.path.join(self.env["XDG_CONFIG_HOME"], "herdr", "sessions", self.sessao, "herdr.sock")
 
+    def pi_dos_paineis(self, pi):
+        return pi
+
     def shell_dos_paineis(self):
         pi, bash = shutil.which("pi", path=self.env.get("PATH")), shutil.which("bash")
         if not pi or not bash:
@@ -72,7 +84,8 @@ class Drill:
         volta = "export XDG_CONFIG_HOME=" + shlex.quote(os.environ["XDG_CONFIG_HOME"]) if "XDG_CONFIG_HOME" in os.environ else "unset XDG_CONFIG_HOME"
         rc = os.path.join(self.pasta, "bashrc")
         with open(rc, "w", encoding="utf-8") as f:
-            f.write('[ -f ~/.bashrc ] && . ~/.bashrc\nexport PATH=%s:"$PATH"\n' % shlex.quote(os.path.dirname(pi)))
+            f.write('[ -f ~/.bashrc ] && . ~/.bashrc\nexport PATH=%s:%s:"$PATH"\n' % (
+                shlex.quote(os.path.dirname(self.pi_dos_paineis(pi))), shlex.quote(os.path.dirname(pi))))
         with open(self.env["SHELL"], "w", encoding="utf-8") as f:
             f.write("#!/bin/sh\n%s\nexec %s --rcfile %s \"$@\"\n" % (volta, shlex.quote(bash), shlex.quote(rc)))
         os.chmod(self.env["SHELL"], 0o755)
@@ -165,7 +178,7 @@ class Drill:
     def respostas(self):
         retomada = crew.module("crew_retomada")
         arquivo = retomada.arquivo_da_conversa(self.meta(), retomada.conversa_de(self.meta()))
-        return retomada.respostas(arquivo) if arquivo else []
+        return respostas_com_texto(arquivo) if arquivo else []
 
     def folga(self, tem, motivo=None):
         maquina = crew.module("crew_recursos").aqui()
@@ -174,7 +187,8 @@ class Drill:
 
     def abrir_pela_fila(self):
         self.folga(False, "memória: forçada pelo drill")
-        pedido = self.crew_py("spawn", "Drill", self.tarefa, "--host", "local", "--model", self.modelo, "--request", PEDIDO, "--done", PRONTO)
+        pedido = self.crew_py("spawn", "Drill", self.tarefa, "--host", "local", "--model", self.modelo, "--request", PEDIDO, "--done", PRONTO,
+                              "--triagem", "fazer: Worker de teste do drill")
         if not pedido.get("queued") or os.path.exists(os.path.join(self.estado, self.nome, "meta.json")):
             raise Fail("drill", "sem Folga o spawn devia pôr a Tarefa na Fila e abriu: %s" % pedido)
         self.crew_py("fila", "--andar")
@@ -182,8 +196,10 @@ class Drill:
             raise Fail("drill", "a Tarefa saiu da Fila com a Folga ainda forçada em falta")
         self.folga(True)
         self.crew_py("fila", "--andar")
-        if self.crew_py("fila")["fila"] or self.meta().get("error"):
-            raise Fail("drill", "a Folga voltou e a Fila não abriu a Tarefa: %s" % self.meta().get("error"))
+        na_fila = self.crew_py("fila")["fila"]
+        erro = na_fila[0]["espera"] if na_fila else self.meta().get("error")
+        if erro:
+            raise Fail("drill", "a Folga voltou e a Fila não abriu a Tarefa: %s" % erro)
 
     def abrir_worker(self):
         self.abrir_pela_fila()
@@ -266,21 +282,36 @@ class Drill:
         crew.write_text(conversa, "\n".join(linhas[:perguntas[-1]]) + "\n")
         open(max(achados, key=lambda par: os.path.getmtime(par[1]))[1], "w", encoding="utf-8").close()
 
+    def fixar_o_texto_de_sistema(self):
+        extensao = os.path.join(self.meta()["worktree"], ".pi", "extensions", "drill-texto-fixo.ts")
+        os.makedirs(os.path.dirname(extensao), exist_ok=True)
+        crew.write_text(extensao, TEXTO_FIXO)
+        self.retomar_e_conferir()
+
+    def erro_do_bridge(self, antes):
+        self.esperar(lambda: len(self.respostas()) > antes and self.estado_do_worker().get("state") == "idle", ESPERA_DO_TURNO, "a primeira resposta depois de quebrar o bridge")
+        primeira = self.respostas()[antes]
+        if not crew.module("crew_retomada").quebrou_de_novo(primeira):
+            raise Fail("drill", "o bridge não quebrou: o Worker respondeu %r (%s)" % (texto_da(primeira)[:120], primeira.get("errorMessage") or "sem erro"))
+        return str(primeira["errorMessage"])[:160]
+
     def quebrar_bridge(self):
+        self.fixar_o_texto_de_sistema()
         pid = self.estado_do_worker().get("pid")
         self.herdr("pane", "close", self.meta()["pane"])
         self.esperar(lambda: not crew.module("crew_causa").vivo(pid), ESPERA_DO_SERVIDOR, "o Pi sair com o painel fechado")
         self.perder_a_ponta()
+        antes = len(self.respostas())
         self.crew_py("retomar", self.nome)
-        self.esperar(lambda: self.estado_do_worker().get("outcome"), ESPERA_DO_TURNO, "o bridge falhar")
-        erro = str(self.estado_do_worker()["outcome"].get("message"))[:160]
+        erro = self.erro_do_bridge(antes)
         feito = self.crew_py("retomar", self.nome)
         if feito["causa"] != "conversa quebrada no bridge":
             raise Fail("drill", "o bridge falhou por %r, não por conversa quebrada" % feito["causa"])
         self.esperar(lambda: self.estado_do_worker().get("state") == "idle", ESPERA_DO_TURNO, "o Worker terminar o turno da volta")
         self.copia = feito["copia"]
-        if feito["copia"] == "funcionou":
-            self.lembra_da_palavra()
+        if feito["copia"] != "funcionou":
+            raise Fail("drill", "o bridge quebrou, mas a cópia da conversa %s não serviu: %s" % (feito["conversa"], feito["copia"]))
+        self.lembra_da_palavra()
         return "o bridge quebrou (%s); a cópia da conversa %s: %s" % (erro, feito["conversa"], feito["copia"])
 
     def apagar_conversas(self):
@@ -322,6 +353,7 @@ class Drill:
             pass
         if self.servidor:
             self.parar_servidor()
+        crew.module("crew_pasta").apagar(os.path.join(os.path.expanduser("~"), "worktrees", "Drill-" + self.tarefa), tolerante=True)
         self.apagar_conversas()
         crew.module("crew_pasta").apagar(self.pasta, tolerante=True)
 

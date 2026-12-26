@@ -107,9 +107,7 @@ def gravadas():
 
 
 def gravar(linha):
-    os.makedirs(os.path.dirname(arquivo()), exist_ok=True)
-    with open(arquivo(), "a", encoding="utf-8") as f:
-        f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    crew.module("crew_registro").acrescentar(arquivo(), [linha])
 
 
 def registrar_prs(numeros):

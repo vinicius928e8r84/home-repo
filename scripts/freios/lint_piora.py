@@ -38,7 +38,7 @@ def contar(ferramenta, saida, raiz):
     return avisos
 
 
-def _renomes(raiz, ponto):
+def renomes_desde(raiz, ponto):
     saida = git(raiz, "diff", "-M", "--name-status", ponto).decode("utf-8", errors="replace")
     partes = [linha.split("\t") for linha in saida.splitlines()]
     return {p[2]: p[1] for p in partes if p[0].startswith("R") and len(p) == 3}
@@ -63,7 +63,7 @@ def medir_a_base(ctx, ferramenta, rodada):
     ponto = ponto_de_comparacao(ctx.raiz, ctx.base)
     if ponto is None:
         raise NaoMedi(f"{ctx.base} não existe aqui")
-    alvos_da_base = _alvos_da_base(ctx, ponto, alvos, _renomes(ctx.raiz, ponto))
+    alvos_da_base = _alvos_da_base(ctx, ponto, alvos, renomes_desde(ctx.raiz, ponto))
     if not alvos_da_base:
         return {}
     with tempfile.TemporaryDirectory(prefix="lint-base-") as pasta:
@@ -81,7 +81,7 @@ def medir_a_base(ctx, ferramenta, rodada):
 def novos(ctx, ferramenta, rodada, atuais):
     ponto = ponto_de_comparacao(ctx.raiz, ctx.base)
     base = medir_a_base(ctx, ferramenta, rodada)
-    renomes = _renomes(ctx.raiz, ponto)
+    renomes = renomes_desde(ctx.raiz, ponto)
     achados = []
     sobra = 0
     for (arquivo, regra), itens in sorted(atuais.items()):

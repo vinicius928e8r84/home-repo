@@ -2,6 +2,8 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { CHIEF_SESSION, chiefDir } from "./lib/crew-chief.ts";
+import { encurtarResultado, limparSaidas } from "./lib/crew-saida.ts";
+import { recusarVarredura } from "./lib/crew-varredura.ts";
 
 function isHomeRepo(cwd: string): boolean {
   return fs.existsSync(path.join(cwd, "scripts", "crew.py"));
@@ -47,8 +49,10 @@ function replaceFile(target: string, text: string): void {
   }
 }
 
+const estadoDoAgente = () => process.env.TIME_STATE_FILE || process.env.CREW_STATE_FILE;
+
 function locate(cwd: string, pane: string | undefined, sessionId: string | undefined): { file?: string; name?: string } {
-  const file = process.env.TIME_STATE_FILE || process.env.CREW_STATE_FILE;
+  const file = estadoDoAgente();
   if (file) return { file, name: process.env.TIME_AGENT_NAME || process.env.CREW_AGENT_NAME };
   if (!pane || !isHomeRepo(cwd) || sessionId !== CHIEF_SESSION) return {};
   return { file: path.join(chiefDir(cwd), "chief.json"), name: "chief" };
@@ -131,8 +135,12 @@ export default function (pi: any) {
     ({ file, name } = locate(ctx?.cwd ?? process.cwd(), pane, ctx?.sessionManager?.getSessionId?.()));
     record.open(file);
     write("idle");
-    if (file) stopBeat = startBeat(() => record.beat());
+    if (!file) return;
+    stopBeat = startBeat(() => record.beat());
+    withoutBreakingTheSession(limparSaidas);
   });
+  pi.on("tool_call", async (event: any) => (file || estadoDoAgente() ? recusarVarredura(event) : undefined));
+  pi.on("tool_result", async (event: any) => (file ? encurtarResultado(event) : undefined));
   pi.on("turn_end", async (event: any) => {
     if (!inert) record.turnEnd(event?.message);
   });

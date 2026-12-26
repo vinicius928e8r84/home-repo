@@ -210,7 +210,7 @@
         ".cjs"
       ],
       "instalado_em": "scripts/freios/node_modules",
-      "instalar": "npm ci --prefix scripts/freios"
+      "instalar": "python scripts/freios/dependencias.py"
     }
   ],
   "funcoes": {

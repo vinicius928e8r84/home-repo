@@ -19,3 +19,16 @@ Quem leva o rascunho de N acusações a 0 é o redator de IA: ele reescreve só 
 **O escritor oficial é o Neon** (decisão do dono em 24/12). Na final às cegas, o Neon levou 2 votos, o Fable 1, e o Opus e o Helium nenhum. No primeiro teste, sem o Neon, o Fable levou 3 de 3.
 
 O dono revisa o roteiro escrito na página [`revisar-roteiro`](revisar-roteiro.md): anota o trecho, aprova a cena, e as notas voltam ao escritor num arquivo.
+
+Quem escreve lê antes os [`padrões de copy`](padroes-de-copy.md). Quem revisa é o Neon em sessão nova, com `escrita --spec`, o mesmo comando dos checks; ele não vê a conversa de quem escreveu.
+
+## Para precisar de menos revisão dele
+
+A meta é 1 rodada do roteiro inteiro e mais 1 curta. Nada aqui dispensa a leitura dele.
+
+1. **Antes de escrever, a folha de decisões.** É a seção "Decisões de fundo" da [spec](revisor/spec-modelo.md), numa página só, para ele responder de uma vez. Ela já chega preenchida com o que ele disse nas notas e nos áudios, com a data: ele confirma ou corrige. Sem a folha respondida, ninguém escreve.
+2. **Antes de ele ler, o ensaio.** Todo pedido ao agente roda numa cópia do projeto, e o roteiro diz o que apareceu na tela. Pedido que não rodou vai marcado na página.
+3. **Depois de mudar, só o que mudou.** `escrita --antes <a versão que ele leu>` avisa o lado `conteudo` só nas cenas novas. Revisões e ensaios de cenas diferentes rodam em paralelo.
+4. **Neon sem cota não para o resto.** Ensaio, checks de código e página seguem. O revisor pode rodar com `--modelo claude-sonnet-5-5`, já medido no lado `conteudo`. Fala nova continua sendo do Neon: agende para quando a cota voltar e avise.
+5. **Ele lê o roteiro inteiro uma vez.** Depois, a página mostra primeiro as cenas que mudaram, e o resto fica como lido.
+6. **Nota que se repete muda algo no mesmo dia.** Se dava para perguntar antes, vira linha da folha. Se dá para ver no texto, vira pergunta do revisor ou check, medido antes de entrar. Check novo se constrói fora do caminho do roteiro: o roteiro não espera por ele.

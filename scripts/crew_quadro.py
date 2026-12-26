@@ -10,7 +10,7 @@ def frentes():
 
 def tarefas_abertas():
     abertas = [dict(nome=m["name"], repo=m["repo"], frente=m.get("frente"), fila=None) for m in crew.workers()]
-    for tarefa in crew.module("crew_fila").ler():
+    for tarefa in crew.module("crew_registro").fila_ou_vazia():
         pedido = tarefa.get("pedido") or {}
         abertas.append(dict(nome=tarefa["name"], repo=pedido.get("repo"), frente=pedido.get("frente"), fila=tarefa.get("espera") or "na Fila"))
     return abertas
@@ -94,8 +94,10 @@ def espera(frente, tarefas, decisoes):
 
 
 def vista(frente, tarefas, decisoes):
+    campos = frente.get("campos")
     return dict(repo=frente["repo"], numero=frente["numero"], titulo=frente["titulo"], tipo=frente["tipo"], aberta=frente["aberta"],
-                url=frente.get("url", ""), estado=estado(frente), proximo=proximo(frente), espera=espera(frente, tarefas, decisoes),
+                url=frente.get("url", ""), estado=estado(frente), proximo=(campos or {}).get("passo") or proximo(frente), espera=espera(frente, tarefas, decisoes),
+                campos=campos, avisos=crew.module("crew_frente_campos").avisos(frente),
                 tarefas=tarefas, abertas=[f for f in trilha(frente) if f["aberta"]])
 
 
@@ -126,14 +128,15 @@ def cabecalho(v):
 
 
 def linhas_das_frentes(vistas, avulsas):
-    erros = frentes().lidas().get("erros", {})
-    out = ["## Frentes (%d)" % len(vistas)]
-    if not frentes().lidas():
-        out.append("- " + FALTA)
+    lidas = frentes().lidas()
+    erros, com_aviso = lidas.get("erros", {}), ["%s#%d" % (v["repo"], v["numero"]) for v in vistas if v["avisos"]]
+    out = ["## Frentes (%d)" % len(vistas), "lidas do GitHub %s" % crew.ago(lidas.get("at")) if lidas else "- " + FALTA]
+    out += ["com aviso: %s" % ", ".join(com_aviso)] if com_aviso else []
     out += ["- sem leitura de %s: %s" % (repo, erro) for repo, erro in sorted(erros.items())]
     for v in vistas:
         out.append("- **%s** %s %s" % (v["titulo"], cabecalho(v), v["estado"]))
         out.append("  - próximo passo: %s · espera: %s" % (v["proximo"], v["espera"]))
+        out += ["  - %s" % linha for linha in crew.module("crew_frente_campos").linhas(v)]
         if v["tarefas"]:
             out.append("  - Tarefas: %s" % ", ".join(nome_da_tarefa(t) for t in v["tarefas"]))
     out += ["", "## Avulsas (%d)" % len(avulsas)] + ["- %s" % nome_da_tarefa(t) for t in avulsas]
@@ -162,7 +165,8 @@ def vista_pedida(texto):
 
 def linhas_do_quadro(v):
     out = ["# Quadro: %s" % v["titulo"], ("%s %s" % (cabecalho(v), v["url"])).strip(), "",
-           "- estado: %s" % v["estado"], "- próximo passo: %s" % v["proximo"], "- espera: %s" % v["espera"], ""]
+           "- estado: %s" % v["estado"], "- próximo passo: %s" % v["proximo"], "- espera: %s" % v["espera"],
+           *["- %s" % linha for linha in crew.module("crew_frente_campos").linhas(v)], "", *crew.module("crew_busca").linhas()]
     out.append("## Abertas (%d)" % len(v["abertas"]))
     out += ["- #%d %s: %s" % (f["numero"], f["titulo"], "bloqueada" if f["bloqueada"] else "pronta") for f in v["abertas"]]
     linhas = {x["nome"]: x["texto"] for x in crew.module("crew_mesa").crew_painel().linhas(crew.workers(), crew.decisions(), crew.STATE)}
@@ -184,8 +188,7 @@ def quadro(a):
 
 
 def mesa(a):
-    crew.ensure_watcher()
-    frentes().refresh()
+    crew.ensure_watcher(puxar=False)
     if getattr(a, "frente", None):
         return quadro(a)
     return crew.module("crew_mesa_texto").texto(a, visao())

@@ -64,6 +64,8 @@ def _verificar_ferramenta(ctx, ferramenta):
         ctx.avisos.append(f"{ferramenta['nome']}: ainda sem configuração no repositório, pulado")
         return []
     if not _instalada(ctx, ferramenta):
+        if ctx.execucao == "push" and _alvos(ctx, ferramenta):
+            return [Achado(ID, "", f"{ferramenta['nome']} não está instalado nesta worktree; rode: {ferramenta['instalar']}")]
         ctx.avisos.append(f"{ferramenta['nome']}: dependências não instaladas, pulado (rode {ferramenta['instalar']})")
         return []
     alvos = _alvos(ctx, ferramenta)

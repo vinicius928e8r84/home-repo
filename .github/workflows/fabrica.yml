@@ -40,11 +40,13 @@ jobs:
         env:
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          ANTES: ${{ github.event_name == 'push' && github.event.before || '' }}
           VERSAO: ${{ job.workflow_sha }}
         run: |
           set -o pipefail
           echo "fábrica no commit $VERSAO"
-          python -I fabrica/scripts/freios/freios.py --tudo --sem-testes --raiz projeto --repo "$REPO" --base "origin/$BASE" 2>&1 | tee "$RUNNER_TEMP/freios.txt"
+          BASE_DO_LINT="${ANTES:-origin/$BASE}"
+          python -I fabrica/scripts/freios/freios.py --tudo --sem-testes --raiz projeto --repo "$REPO" --base "$BASE_DO_LINT" 2>&1 | tee "$RUNNER_TEMP/freios.txt"
       - name: Nenhuma ferramenta pulada
         if: ${{ !cancelled() }}
         working-directory: fabrica

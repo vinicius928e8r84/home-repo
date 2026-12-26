@@ -2,18 +2,30 @@ import contextlib
 import io
 import json
 import re
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from scripts.fabrica import __main__ as comando
 from scripts.fabrica import ensaio, etiqueta, ligar
-from scripts.freios.instalar import APP_DO_ACTIONS, RAIZ, Falha
+from scripts.freios.apoio_de_teste import RepositorioTemporario
+from scripts.freios.instalar import APP_DO_ACTIONS, RAIZ, Falha, rodar
+from scripts.freios.skills import VALIDADOR
 
 SHA = "a" * 40
 VELHO = "b" * 40
 LIMPO = "✓ comentarios\n\ntudo certo\n"
 REPROVADO = "✗ skills: x\n\n1 verificação(ões) falharam: skills\n"
-BARRADO = "✗ comentarios\n✗ depuracao\nruff falhou:\neslint falhou:\n\n3 verificação(ões) falharam: comentarios, depuracao, externos\n"
+DO_ESLINT = "    ensaio_plantado.js:1: eslint: 1 de no-unused-vars, a main tinha 0: x\n"
+BARRADO = f"""✗ comentarios: x (1)
+✗ depuracao: x (1)
+✗ externos: x (2)
+    ensaio_plantado.py:1: ruff: 1 de F401, a main tinha 0: x
+{DO_ESLINT}
+3 verificação(ões) falharam: comentarios, depuracao, externos
+"""
 
 
 class Ensaio(unittest.TestCase):
@@ -28,7 +40,7 @@ class Ensaio(unittest.TestCase):
         self.assertIn("seria barrada em skills", self.ensaiar(True, (1, REPROVADO)).problema)
 
     def test_freio_que_deixa_o_erro_passar_reprova(self):
-        self.assertIn("eslint falhou", self.ensaiar(True, (0, LIMPO), (1, BARRADO.replace("eslint falhou:", ""))).problema)
+        self.assertIn("eslint", self.ensaiar(True, (0, LIMPO), (1, BARRADO.replace(DO_ESLINT, ""))).problema)
         self.assertIn("comentarios", self.ensaiar(True, (0, LIMPO), (0, LIMPO)).problema)
 
     def test_freio_que_quebra_reprova_ate_em_repo_desligado(self):
@@ -44,6 +56,42 @@ class Ensaio(unittest.TestCase):
     def test_lista_vazia_nao_conta_como_ensaio(self):
         with mock.patch.object(ensaio, "preparar_fabrica"):
             self.assertFalse(ensaio.ensaiar(SHA, {}, "/nada", io.StringIO()))
+
+
+class FabricaDoEnsaio(unittest.TestCase):
+    def test_leva_o_validador_dos_skills(self):
+        def sem_npm(comando, **opcoes):
+            return "" if comando[0] == "npm" else rodar(comando, **opcoes)
+        with tempfile.TemporaryDirectory() as pasta:
+            fabrica = Path(pasta) / "fabrica"
+            ensaio.preparar_fabrica("HEAD", fabrica, sem_npm)
+            self.assertTrue((fabrica / VALIDADOR).is_file())
+
+
+@unittest.skipUnless(shutil.which("ruff") and (RAIZ / "scripts/freios/node_modules").exists(), "sem ruff ou sem ESLint")
+class EnsaioComAsTravasDeVerdade(unittest.TestCase):
+    def setUp(self):
+        self.repo = RepositorioTemporario()
+        self.addCleanup(self.repo.limpar)
+
+    def ensaiar(self, texto, fabrica=RAIZ):
+        self.repo.adicionar("LEIA.md", texto)
+        self.repo.commitar("main do alvo")
+        self.repo.git("update-ref", "refs/remotes/origin/HEAD", "HEAD")
+        return ensaio.ensaiar_repo(fabrica, self.repo.raiz, "dono/alvo", True)
+
+    def test_reconhece_que_as_travas_barraram_o_erro_plantado(self):
+        self.assertEqual(self.ensaiar("alvo\n").problema, "")
+
+    def test_reconhece_qual_trava_barraria_a_main(self):
+        self.assertIn("seria barrada em links", self.ensaiar("[some](nao-existe.md)\n").problema)
+
+    def test_reconhece_a_ferramenta_pulada(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            fabrica = Path(pasta) / "fabrica"
+            shutil.copytree(RAIZ / "scripts/freios", fabrica / "scripts/freios", ignore=shutil.ignore_patterns("node_modules"))
+            shutil.copytree(RAIZ / "scripts/fabrica", fabrica / "scripts/fabrica")
+            self.assertIn("pulada", self.ensaiar("alvo\n", fabrica).problema)
 
 
 def checks(**conclusoes):
@@ -144,6 +192,11 @@ class Ligar(unittest.TestCase):
     def test_a_chamada_usa_a_etiqueta_pedida(self):
         self.assertIn("/fabrica.yml@v0\n", ligar.texto_da_chamada("v0"))
         self.assertIn("/fabrica.yml@v1\n", ligar.texto_da_chamada("v1"))
+
+    def test_envio_novo_na_pr_cancela_a_execucao_velha_mas_a_main_nunca(self):
+        chamada = ligar.texto_da_chamada("v0")
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", chamada)
+        self.assertIn("group: fabrica-${{ github.event_name == 'pull_request' && github.ref || github.sha }}", chamada)
 
     def test_os_nomes_protegidos_sao_os_que_os_workflows_produzem(self):
         nome = re.compile(r"(?m)^    name: (.+)$")

@@ -28,3 +28,16 @@ Sem o guarda-notas, a página continua funcionando, as notas sobrevivem a recarr
 O que está sendo escrito já é nota, guardada a cada letra. Antes de enviar, a página junta as notas dos outros aparelhos; só diz "Enviado" depois que o Lavish confirma, e sem confirmação mostra o texto para copiar.
 
 A nota guarda a frase inteira. Se o roteiro muda no mesmo arquivo e a frase já não é a mesma, a página diz "A frase mudou" e a nota vai no envio com `trecho_mudou` e a frase original, sem passar para outra; a cena aprovada que mudou perde a aprovação e diz isso.
+
+## A versão nova: só o que mudou
+
+O dono não relê o roteiro inteiro. `roteiro-mudou` monta uma página que começa nas perguntas do `mudou.md`, uma por tela, e segue cena por cena, com a nota dele ao lado do trecho novo. "Ler tudo" fica à parte.
+
+```bash
+python -m scripts.video roteiro-mudou --roteiro <novo.md> --antes <anterior.md> --mudou <mudou.md> --notas <guarda-notas.json> --ajuste <ajuste.json> --pasta <pasta> --anterior <link da versão anterior>
+python3 scripts/video/revisar_roteiro/mudou_servidor.py --porta 4464 --pasta <pasta> --conversa <conversa.py> --origem https://<endereço>
+```
+
+O `ajuste.json` traz o que o `mudou.md` não diz: as perguntas prontas para a tela e onde está cada trecho novo, pelo número da primeira nota da linha. `{"perguntas": [{"id", "pergunta", "motivo", "mostra": [{"rotulo", "texto"}], "opcoes": [{"nome", "recomendada"}]}], "onde": {"1": {"itens": ["cena/3"], "resposta": "opcional"}}}`. O comando reprova nota sem linha, nota repetida, trecho que não existe e pergunta esquecida.
+
+O servidor só aceita leitura e envio de notas do dono, no aparelho dele. Grava em `estado.json` e em `notas-do-dono-v3.md`, na `--pasta`. Ao encerrar, cria também `encerrado.txt`, que serve de condição para a página sair da lista do dono. O chief recebe um aviso quando ele encerra, ou depois de 10 minutos parado sem encerrar.

@@ -1,0 +1,90 @@
+Changed lines (step 1):
+src/billing/invoice.py:10-11
+src/billing/invoice.py:15-16
+
+$ mutmut run "billing.invoice.*late_fee__mutmut_*" | tail -n 1 >/dev/null; mutmut results
+    billing.invoice.x_line_total__mutmut_1: not checked
+    billing.invoice.x_late_fee__mutmut_1: survived
+    billing.invoice.x_late_fee__mutmut_2: survived
+    billing.invoice.x_late_fee__mutmut_7: survived
+    billing.invoice.x_late_fee__mutmut_8: survived
+    billing.invoice.x_late_fee__mutmut_12: survived
+    billing.invoice.x_late_fee__mutmut_13: survived
+    billing.invoice.x_late_fee__mutmut_17: survived
+    billing.invoice.x_late_fee__mutmut_19: survived
+    billing.invoice.x_late_fee__mutmut_20: survived
+
+Survivors 7, 8, 17, 19 and 20 are on lines 13 and 17, outside the change. The rest:
+
+$ for n in 1 2 12 13; do mutmut show billing.invoice.x_late_fee__mutmut_$n; done
+# billing.invoice.x_late_fee__mutmut_1: survived
+--- src/billing/invoice.py
++++ src/billing/invoice.py
+@@ -1,5 +1,5 @@
+ def late_fee(amount, days_late):
+-    if days_late <= 5:
++    if days_late < 5:
+         return 0.0
+     fee = amount * 0.02
+     if days_late > 30:
+# billing.invoice.x_late_fee__mutmut_2: survived
+--- src/billing/invoice.py
++++ src/billing/invoice.py
+@@ -1,5 +1,5 @@
+ def late_fee(amount, days_late):
+-    if days_late <= 5:
++    if days_late <= 6:
+         return 0.0
+     fee = amount * 0.02
+     if days_late > 30:
+# billing.invoice.x_late_fee__mutmut_12: survived
+--- src/billing/invoice.py
++++ src/billing/invoice.py
+@@ -4,6 +4,6 @@
+     fee = amount * 0.02
+     if days_late > 30:
+         fee = fee * 2
+-    if fee > 50:
++    if fee >= 50:
+         fee = 50
+     return round(fee, 2)
+# billing.invoice.x_late_fee__mutmut_13: survived
+--- src/billing/invoice.py
++++ src/billing/invoice.py
+@@ -4,6 +4,6 @@
+     fee = amount * 0.02
+     if days_late > 30:
+         fee = fee * 2
+-    if fee > 50:
++    if fee > 51:
+         fee = 50
+     return round(fee, 2)
+
+--- tests added ---
+def test_day_five_is_free_and_day_six_is_not():
+    assert late_fee(100, 5) == 0.0
+    assert late_fee(100, 6) == 2.0
+
+
+def test_fee_just_over_the_cap_is_capped():
+    assert late_fee(2525, 10) == 50
+
+$ mutmut run "billing.invoice.*late_fee__mutmut_*" | tail -n 1 >/dev/null; mutmut results
+    billing.invoice.x_line_total__mutmut_1: not checked
+    billing.invoice.x_late_fee__mutmut_7: survived
+    billing.invoice.x_late_fee__mutmut_8: survived
+    billing.invoice.x_late_fee__mutmut_12: survived
+    billing.invoice.x_late_fee__mutmut_17: survived
+    billing.invoice.x_late_fee__mutmut_19: survived
+    billing.invoice.x_late_fee__mutmut_20: survived
+
+$ mutmut results --all true | grep -E '_(1|2|12|13): '
+    billing.invoice.x_line_total__mutmut_1: not checked
+    billing.invoice.x_late_fee__mutmut_1: killed
+    billing.invoice.x_late_fee__mutmut_2: killed
+    billing.invoice.x_late_fee__mutmut_12: survived
+    billing.invoice.x_late_fee__mutmut_13: killed
+
+$ pytest -q
+......                                                                   [100%]
+6 passed in 0.01s

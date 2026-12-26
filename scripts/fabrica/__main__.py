@@ -7,6 +7,7 @@ from scripts.fabrica.etiqueta import (
     ETIQUETA, OFICIAL, commit_da_etiqueta, commit_inteiro, exigir_avanco, exigir_checks, exigir_main, mover, proteger_etiquetas,
 )
 from scripts.fabrica.ligar import ligar
+from scripts.fabrica.ligar_agente import ensaiar_agente
 from scripts.freios import saida_utf8
 from scripts.freios.de_fora import ler_lista
 from scripts.freios.instalar import Falha
@@ -14,6 +15,8 @@ from scripts.freios.instalar import Falha
 USO = """A fábrica do home-repo nos outros repositórios.
 
   ligar <dono/repo>   põe o arquivo de chamada por PR e, depois do merge, protege a main; rodar de novo não muda nada
+  ligar <dono/repo> --agente
+                      só ensaio: mostra o arquivo que ligaria o agente por etiqueta e o que falta no repo; não muda nada
   ensaio              roda as travas de um commit contra todos os repos de lista.json; não muda nada
   andar               confere os checks do commit, faz o ensaio e só então leva a etiqueta até ele, nunca para trás
 
@@ -27,6 +30,7 @@ def ler_argumentos(argv):
     um = comandos.add_parser("ligar")
     um.add_argument("repo")
     um.add_argument("--simular", action="store_true")
+    um.add_argument("--agente", action="store_true", help="ensaia o agente por etiqueta; nunca muda nada")
     um.add_argument("--etiqueta", default=ETIQUETA)
     outro = comandos.add_parser("ensaio")
     outro.add_argument("--commit", default="origin/main")
@@ -62,6 +66,9 @@ def andar(etiqueta, commit):
 def main(argv=None):
     args = ler_argumentos(argv)
     try:
+        if args.comando == "ligar" and args.agente:
+            ensaiar_agente(args.repo, args.etiqueta, sys.stdout)
+            return 0
         if args.comando == "ligar":
             ligar(args.repo, args.etiqueta, args.simular)
             return 0

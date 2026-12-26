@@ -32,7 +32,7 @@ class FakeFail(Exception):
     pass
 
 
-class PesadoTest(unittest.TestCase):
+class PastaTest(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.TemporaryDirectory()
         self.addCleanup(self.pasta.cleanup)
@@ -43,6 +43,8 @@ class PesadoTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+
+class PesadoTest(PastaTest):
     def log(self):
         with open(os.path.join(self.pasta.name, "_log", "pesado.jsonl"), encoding="utf-8") as f:
             return [json.loads(x) for x in f]
@@ -126,6 +128,81 @@ class PesadoTest(unittest.TestCase):
         self.assertIn("MemoryMax=3G", normal)
         self.assertEqual(dono[:3], ["nice", "-n", "5"])
         self.assertIn("CPUWeight=1000", dono)
+
+
+class VagaDaRodadaLongaTest(PastaTest):
+    def setUp(self):
+        super().setUp()
+        self.carga = 5.0
+        patch = mock.patch.object(crew_pesado.os, "getloadavg", lambda: (99.0, self.carga, 99.0))
+        patch.start()
+        self.addCleanup(patch.stop)
+        os.makedirs(os.path.join(self.pasta.name, "_pesado"))
+
+    def rodando(self, *minutos):
+        for i, m in enumerate(minutos):
+            crew_pesado.gravar(dict(self.ficha("r%d" % i), estado="roda", comeco=time.time() - m * 60))
+
+    def ficha(self, nome, prioridade="normal", em=1):
+        return dict(id=nome, pid=os.getpid(), em=em, estado="espera", prioridade=prioridade, comando="x", worker="w")
+
+    def entra(self, maximo=2):
+        return crew_pesado.minha_vez(self.ficha("nova"), maximo, 5)
+
+    def test_duas_curtas_seguram_as_duas_vagas(self):
+        self.rodando(9, 1)
+        self.assertFalse(self.entra())
+
+    def test_a_que_passou_de_10_min_deixa_de_contar(self):
+        self.rodando(11, 1)
+        self.assertTrue(self.entra())
+
+    def test_so_uma_longa_deixa_de_contar(self):
+        self.rodando(50, 40, 30)
+        self.assertFalse(self.entra())
+
+    def test_nunca_passa_de_tres_juntas(self):
+        self.rodando(50, 40)
+        self.assertTrue(self.entra())
+        self.assertFalse(crew_pesado.minha_vez(self.ficha("quarta"), 2, 5))
+
+    def test_carga_no_limite_da_fila_ainda_entra_e_acima_dele_nao(self):
+        self.rodando(50, 1)
+        self.carga = 12.1
+        self.assertFalse(self.entra())
+        self.carga = 12.0
+        self.assertTrue(self.entra())
+
+    def test_carga_alta_nao_tira_as_duas_vagas_de_sempre(self):
+        self.rodando(50)
+        self.carga = 40.0
+        self.assertTrue(self.entra())
+
+    def test_sem_memoria_a_longa_nao_abre_vaga(self):
+        self.rodando(50, 1)
+        with mock.patch.object(crew_pesado, "memoria_livre_gib", lambda: 4.9):
+            self.assertFalse(self.entra())
+
+    def test_a_vaga_da_longa_vai_primeiro_para_o_dono(self):
+        self.rodando(50, 1)
+        crew_pesado.gravar(self.ficha("dono", "dono", em=9))
+        self.assertFalse(self.entra())
+        self.assertTrue(crew_pesado.minha_vez(self.ficha("dono", "dono", em=9), 2, 5))
+
+    def test_quem_pede_uma_por_vez_continua_sozinho(self):
+        self.rodando(50)
+        self.assertFalse(self.entra(maximo=1))
+
+    def test_ficha_antiga_sem_a_hora_do_comeco_conta_como_vaga(self):
+        for nome in ("a", "b"):
+            crew_pesado.gravar(dict(self.ficha(nome), estado="roda"))
+        self.assertFalse(self.entra())
+
+    def test_a_hora_conta_do_comeco_e_nao_da_entrada_na_fila(self):
+        velha = self.ficha("velha", em=time.time() - 3600)
+        self.assertTrue(crew_pesado.minha_vez(velha, 2, 5))
+        self.rodando(1)
+        self.assertFalse(self.entra())
 
 
 if __name__ == "__main__":

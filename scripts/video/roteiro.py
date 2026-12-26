@@ -57,7 +57,8 @@ def trocas(formas_do_roteiro, tomadas):
     for roteiro, dito in pares:
         achadas[categoria_da_troca(roteiro, dito)].append({"roteiro": roteiro, "dito": dito})
     total = sum(len(ditas) for ditas in tomadas)
-    return {"por_mil": round(1000 * len(pares) / total, 1), "n": len(pares), **achadas}
+    por_mil = round(1000 * len(pares) / total, 1) if total else None
+    return {"por_mil": por_mil, "n": len(pares), **achadas}
 
 
 def trecho_dito_de_cada_palavra(formas_do_roteiro, formas_ditas):
