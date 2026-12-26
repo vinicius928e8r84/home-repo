@@ -37,9 +37,9 @@ def gravar(arquivo, ficha):
     crew.write_text(arquivo, json.dumps(ficha, ensure_ascii=False))
 
 
-def gh(ficha, acao, *opcoes):
+def gh(ficha, acao, *opcoes, alvo="pr", numero=None):
     try:
-        return subprocess.run(["gh", "pr", acao, str(ficha["numero"]), "-R", ficha["slug"], *opcoes], capture_output=True, text=True,
+        return subprocess.run(["gh", alvo, acao, str(numero or ficha["numero"]), "-R", ficha["slug"], *opcoes], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Fail(PASSO, "o gh não respondeu (%s)" % e) from e
@@ -55,9 +55,14 @@ def ler(ficha):
         raise Fail(PASSO, "resposta do gh ilegível para a PR %s (%s)" % (ficha["pr"], e)) from e
 
 
+def execucao_de(check):
+    achada = re.search(r"/runs/(\d+)", check.get("detailsUrl") or "")
+    return achada.group(1) if achada else None
+
+
 def nome_da_execucao(check):
-    execucao = re.search(r"/runs/(\d+)", check.get("detailsUrl") or "")
-    return "%s%s" % (check.get("name") or check.get("context"), " (execução %s)" % execucao.group(1) if execucao else "")
+    execucao = execucao_de(check)
+    return "%s%s" % (check.get("name") or check.get("context"), " (execução %s)" % execucao if execucao else "")
 
 
 def checks_por_veredito(pr):
@@ -82,8 +87,27 @@ def fim_da_pr(ficha, pr):
     return {"DIRTY": "NÃO mesclada: tem conflito com a main", "BEHIND": "NÃO mesclada: a branch está atrás da main"}.get(pr["mergeStateStatus"])
 
 
+def registro_velho(pr):
+    prs = crew.module("crew_prs")
+    registros = [c for c in pr.get("statusCheckRollup") or [] if c.get("name") == prs.REGISTRO]
+    verde = max((c.get("completedAt") or "" for c in registros if prs.veredito_do_check(c) == "ok"), default="")
+    return [e for c in registros if prs.veredito_do_check(c) == "falhou" and (c.get("completedAt") or "") < verde and (e := execucao_de(c))]
+
+
+def reexecutar_o_velho(ficha, pr):
+    feitas = ficha.setdefault("reexecutadas", [])
+    nova = next((e for e in registro_velho(pr) if e not in feitas), None)
+    if not nova:
+        return False
+    feitas.append(nova)
+    return gh(ficha, "rerun", alvo="run", numero=nova).returncode == 0
+
+
 def fim_da_espera(ficha, pr, agora):
     por = checks_por_veredito(pr)
+    if "rodando" not in por and reexecutar_o_velho(ficha, pr):
+        ficha["falha_desde"] = None
+        return None
     falhou = por.get("falhou", []) if "rodando" not in por else []
     ficha["falha_desde"] = (ficha.get("falha_desde") or agora) if falhou else None
     if falhou and agora - ficha["falha_desde"] >= FALHA_SEGUNDOS:

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.freios.instalar import RAIZ, Falha, rodar
+from scripts.freios.skills import VALIDADOR
 
 FALHARAM = re.compile(r"^\d+ verificação\(ões\) falharam: (.+)$", re.M)
 PULADA = re.compile(r"^aviso: .*pulado", re.M)
@@ -12,7 +13,7 @@ PLANTADOS = {
     "ensaio_plantado.py": "import os\n\n# comentário\nprint('esquecido')\n",
     "ensaio_plantado.js": "const sobra = 1;\n",
 }
-TEM_DE_BARRAR = ("✗ comentarios", "✗ depuracao", "ruff falhou", "eslint falhou")
+TEM_DE_BARRAR = ("✗ comentarios", "✗ depuracao", "ensaio_plantado.py:1: ruff: ", "ensaio_plantado.js:1: eslint: ")
 
 
 @dataclass
@@ -33,7 +34,8 @@ class Veredito:
 def preparar_fabrica(commit, destino, rodar_=rodar):
     destino.mkdir(parents=True)
     pacote = destino.with_suffix(".tar")
-    rodar_(["git", "archive", "-o", str(pacote), commit, "scripts/__init__.py", "scripts/freios", "scripts/fabrica"], cwd=RAIZ)
+    levados = ("scripts/__init__.py", "scripts/freios", "scripts/fabrica", VALIDADOR)
+    rodar_(["git", "archive", "-o", str(pacote), commit, *levados], cwd=RAIZ)
     rodar_(["tar", "-xf", str(pacote), "-C", str(destino)])
     rodar_(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--prefix", str(destino / "scripts/freios")])
 

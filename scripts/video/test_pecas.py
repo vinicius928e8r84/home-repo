@@ -5,7 +5,7 @@ import unittest
 
 from scripts.video import candidatas, candidatas_divisao, candidatas_limiares, pecas
 
-DADOS = "/home/x/video-dados"
+DADOS = os.path.expanduser("~/video-dados")
 FRASES = [
     {"cena": 1, "id": "a", "frase": "The prompt is not the factory, the repo is."},
     {"cena": 1, "id": "b", "frase": "Brakes keep the garbage out of the repository."},

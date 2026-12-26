@@ -33,6 +33,7 @@ O código ainda usa `watch`/`watcher`; renomear aos poucos.
 
 **Frente**:
 Um trabalho grande com um destino, que pede mais de uma Tarefa e pode cruzar repos. Pode ter um mapa do wayfinder, e todo mapa é de uma Frente; uma Tarefa pertence a uma Frente ou a nenhuma.
+O texto da issue da Frente (ou da spec que sai do mapa, que vale sobre ele) diz, uma por linha, `Próximo passo:`, `Responsável:`, `Hora: AAAA-MM-DD HH:MM` (hora da máquina do Vigia) e `Pronto quando:`. A Mesa e o Vigia avisam quando falta um deles ou a hora venceu; issue sem nenhum é ficha antiga e só a Mesa o diz. Nada privado ali: sem dado pessoal, conta, preço interno ou falha de segurança.
 _Avoid_: projeto, esforço, épico, iniciativa
 
 **Tarefa**:

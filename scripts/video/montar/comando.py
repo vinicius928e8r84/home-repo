@@ -193,6 +193,7 @@ def montar(parte, comando, extras=(), opcoes=None):
     if opcoes.get("o_que_muda"):
         _modulo("o_que_muda").o_que_muda(P)
         return 0
+    _modulo("dentro_da_raiz").conferir(P, comando)
     if comando == "amostra" and len(extras) < 2:
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:

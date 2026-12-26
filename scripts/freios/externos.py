@@ -2,6 +2,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from scripts.freios import lint_piora
 from scripts.freios.contexto import Achado
 
 ID = "externos"
@@ -26,11 +27,7 @@ def _alvos(ctx, ferramenta):
     return [e.caminho for e in ctx.alvos if Path(e.caminho).suffix.lower() in extensoes]
 
 
-def _rodar(ctx, ferramenta, executavel, alvos):
-    comando = [executavel, *ferramenta["comando"][1:], *alvos]
-    resposta = subprocess.run(comando, cwd=ctx.raiz, capture_output=True, check=False)
-    if resposta.returncode == 0:
-        return []
+def _texto_da_falha(ferramenta, resposta):
     saida = (resposta.stdout + b"\n" + resposta.stderr).decode("utf-8", errors="replace")
     linhas = [linha for linha in saida.splitlines() if linha.strip()]
     detalhe = "\n".join(linhas[:LINHAS_DA_SAIDA])
@@ -39,11 +36,36 @@ def _rodar(ctx, ferramenta, executavel, alvos):
     return [Achado(ID, "", f"{ferramenta['nome']} falhou:\n{detalhe}")]
 
 
+def _so_o_que_piorou(ctx, ferramenta, rodada, resposta):
+    try:
+        atuais = lint_piora.contar(ferramenta, resposta.stdout, ctx.raiz)
+        achados, antigos = lint_piora.novos(ctx, ferramenta, rodada, atuais)
+    except lint_piora.NaoMedi as erro:
+        ctx.avisos.append(f"{ferramenta['nome']}: não medi a main ({erro}); sem isso nenhum aviso antigo pode ser perdoado")
+        return _texto_da_falha(ferramenta, resposta)
+    if antigos:
+        ctx.avisos.append(f"{ferramenta['nome']}: {antigos} aviso(s) antigo(s) que a main já tinha, não cobrados")
+    return [Achado(ID, arquivo, detalhe, linha) for arquivo, linha, detalhe in achados]
+
+
+def _rodar(ctx, ferramenta, executavel, alvos):
+    formato = ferramenta.get("formato_json", [])
+    comando = [executavel, *ferramenta["comando"][1:], *formato]
+    resposta = subprocess.run([*comando, *alvos], cwd=ctx.raiz, capture_output=True, check=False)
+    if resposta.returncode == 0:
+        return []
+    if formato and resposta.returncode == 1:
+        return _so_o_que_piorou(ctx, ferramenta, (comando, alvos), resposta)
+    return _texto_da_falha(ferramenta, resposta)
+
+
 def _verificar_ferramenta(ctx, ferramenta):
     if not _configurada(ctx, ferramenta):
         ctx.avisos.append(f"{ferramenta['nome']}: ainda sem configuração no repositório, pulado")
         return []
     if not _instalada(ctx, ferramenta):
+        if ctx.execucao == "push" and _alvos(ctx, ferramenta):
+            return [Achado(ID, "", f"{ferramenta['nome']} não está instalado nesta worktree; rode: {ferramenta['instalar']}")]
         ctx.avisos.append(f"{ferramenta['nome']}: dependências não instaladas, pulado (rode {ferramenta['instalar']})")
         return []
     alvos = _alvos(ctx, ferramenta)

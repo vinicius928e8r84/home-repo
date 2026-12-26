@@ -1,11 +1,14 @@
 import json
 import os
+import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from scripts.video import inventario
 
+SAIDAS_DO_FFPROBE = Path(__file__).parent / "dados_de_teste" / "inventario"
 SONDAS = {
     "sf-v3 a.mp4": (100.0, 1920, 1080),
     "sf-v3 b.mp4": (20.25, 1920, 1080),
@@ -86,6 +89,17 @@ class Resolucao(Base):
     def test_pasta_so_com_originais_bons_nao_tem_problema(self):
         self.assertFalse(inventario.tem_problema(inventario.inventariar(self.pasta)))
 
+    def test_4k_1088_e_vertical_tambem_sao_recusados(self):
+        casos = {"sf-v3 4k.mp4": (3840, 2160), "sf-v3 1088.mp4": (1920, 1088), "sf-v3 vertical.mp4": (1080, 1920)}
+        for nome in casos:
+            self.escrever(f"s3/{nome}", b"x")
+        with mock.patch.dict(SONDAS, {nome: (10.0, *tamanho) for nome, tamanho in casos.items()}):
+            resultado = inventario.inventariar(self.pasta)
+        self.assertEqual({r["arquivo"]: r["resolucao"] for r in resultado["recusados"]},
+                         {os.path.join("s3", nome): f"{largura}x{altura}" for nome, (largura, altura) in casos.items()})
+        self.assertEqual([s["sessao"] for s in resultado["sessoes"]], ["s1", "s2"])
+        self.assertTrue(inventario.tem_problema(resultado))
+
 
 class DuracaoESha(Base):
     def test_sessao_soma_nos_totais(self):
@@ -121,6 +135,22 @@ class DuracaoESha(Base):
     def test_minutos_cortam_no_decimo_em_vez_de_arredondar(self):
         totais = inventario.totais([{"sessao": "x", "duracao_s": 2781.0, "arquivos": []}])
         self.assertEqual(totais["duracao_min"], 46.3)
+
+
+class SaidaRealDoFfprobe(unittest.TestCase):
+    def sondar(self, gravacao, codigo):
+        saida = (SAIDAS_DO_FFPROBE / f"{gravacao}.json").read_text(encoding="utf-8")
+        erros = SAIDAS_DO_FFPROBE / f"{gravacao}.stderr.txt"
+        resposta = subprocess.CompletedProcess([], codigo, saida, erros.read_text(encoding="utf-8") if erros.exists() else "")
+        with mock.patch.object(inventario.subprocess, "run", return_value=resposta):
+            return inventario.sondar("video.mp4")
+
+    def test_video_vertical_da_duracao_largura_e_altura(self):
+        self.assertEqual(self.sondar("ffprobe-vertical", 0), {"duracao_s": 1.235, "largura": 1080, "altura": 1920, "erro": None})
+
+    def test_arquivo_quebrado_da_a_ultima_linha_do_erro(self):
+        self.assertEqual(self.sondar("ffprobe-quebrado", 1), {"duracao_s": None, "largura": None, "altura": None,
+                                                              "erro": "sf-v3 quebrado.mp4: Invalid data found when processing input"})
 
 
 class Copia(Base):

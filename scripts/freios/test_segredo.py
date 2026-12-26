@@ -48,6 +48,10 @@ class TesteDeSegredo(unittest.TestCase):
         achados = self.verificar({".env": "A=1\n", "pasta/chave.pem": "x", "ok.md": "oi"})
         self.assertEqual(sorted(a.arquivo for a in achados), [".env", "pasta/chave.pem"])
 
+    def test_o_conteudo_do_arquivo_proibido_tambem_e_procurado(self):
+        achados = self.verificar({".env.example": "A=1\nOPENAI_API_KEY=sk-" + "z9Y8" * 8 + "\n"})
+        self.assertEqual([a.linha for a in achados], [0, 2])
+
     def test_linha_longa_e_lida_em_janelas(self):
         linha = "a" * 5000 + f" {CHAVE_AWS}"
         self.assertEqual(len(self.verificar({"a.txt": linha})), 1)

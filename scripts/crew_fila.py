@@ -19,11 +19,12 @@ CARGA_LIVRE = 8.0
 CARGA_MAXIMA = 12.0
 MEMORIA_LIVRE_PARALELA_MB = 6 * 1024
 ABERTAS_EM_PARALELO = 3
-ABERTAS_NA_RODADA = {}
 COM_PRIORIDADE = ("merge", "review")
+OPCIONAIS = ("frente", "revisa", "triagem", "etapa", "pr", "outra_revisao_do_dono")
 LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 15
 OCIOSO_MINUTOS = 60
+FECHAR_NAO_RESOLVE = ("processador:", "disco:")
 ESPERA_DA_TRAVA_SEGUNDOS = 30
 CLONES_VALEM_SEGUNDOS = 60
 CLONES_NA_VPS = {}
@@ -67,8 +68,7 @@ def trava():
 
 
 def ler():
-    lida = crew.file_state(arquivo())
-    return lida.get("tarefas", []) if isinstance(lida, dict) else []
+    return crew.module("crew_registro").ler_fila(arquivo())
 
 
 def ler_com_trava():
@@ -107,9 +107,8 @@ def lugar_de(host):
 
 
 def recem_abertos(lugar):
-    recentes = [meta["name"] for meta in crew.workers() if lugar_de(meta.get("host")) == lugar
-                and meta.get("started") and crew.minutes_since(meta["started"]) < RESPIRO_MINUTOS]
-    return recentes + ABERTAS_NA_RODADA.get(lugar, [])
+    return [meta["name"] for meta in crew.workers() if lugar_de(meta.get("host")) == lugar
+            and meta.get("started") and crew.minutes_since(meta["started"]) < RESPIRO_MINUTOS]
 
 
 def carga_de(leitura):
@@ -217,7 +216,7 @@ def escolher(a, repo, tipo, liberada=False):
 
 
 def prioridade(tarefa):
-    return (tarefa["tipo"] not in COM_PRIORIDADE, tarefa["t"])
+    return (bool(tarefa.get("abrindo")), tarefa["tipo"] not in COM_PRIORIDADE, tarefa["t"])
 
 
 def entrar(a, name, request, espera):
@@ -225,13 +224,14 @@ def entrar(a, name, request, espera):
     if a.dry_run:
         return dict(resposta, dry_run=True)
     pedido = dict(repo=a.repo, task=a.task, type=a.type, model=a.model, request=request, done=a.done, context=a.context, host=a.host,
-                  frente=getattr(a, "frente", None), revisa=getattr(a, "revisa", None), start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout)
+                  start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout, **{campo: getattr(a, campo, None) for campo in OPCIONAIS})
     tipo = a.type or crew.load("model_routing.json").get("default")
+    reservas = {"reservas": a.reserva_de_revisao} if getattr(a, "reserva_de_revisao", None) else {}
     with trava():
         tarefas = ler()
         if any(tarefa["name"] == name for tarefa in tarefas):
             raise Fail("name", "worker %r já espera na Fila" % name)
-        tarefas.append(dict(name=name, tipo=tipo, t=crew.time.time(), desde=crew.now(), espera=espera, pedido=pedido))
+        tarefas.append(dict(name=name, tipo=tipo, t=crew.time.time(), desde=crew.now(), espera=espera, pedido=pedido, **reservas))
         gravar(tarefas)
     try:
         ligar_o_vigia()
@@ -257,15 +257,6 @@ def avisar_se_demorou(tarefa):
     tarefa["avisada"] = True
 
 
-def abrir(tarefa, host):
-    pedido = types.SimpleNamespace(**dict(tarefa["pedido"], host=host, dry_run=False, request_file=None, da_fila=True))
-    try:
-        crew.cmd_spawn(pedido)
-    except Exception as e:
-        if not crew.file_state(crew.meta_path(tarefa["name"])).get("error"):
-            crew.emit("spawn_failed", tarefa["name"], step=getattr(e, "step", "fila"), error=getattr(e, "error", repr(e)))
-
-
 def decidir(tarefa):
     pedido = tarefa["pedido"]
     repo = crew.load("repos.json").get(pedido["repo"])
@@ -284,51 +275,56 @@ def ocioso_ha_muito(meta, com_decisao, prs, erros):
     return parado and os.path.exists(meta["report"]) and meta["name"] not in com_decisao and not com_pr_aberta(meta, prs, erros)
 
 
-def fechar_o_mais_antigo():
+def so_falta_memoria(meta, motivos):
+    falta = "sem Folga no %s: memória:" % nome_de(meta.get("host"))
+    return any(falta in motivo and not any(outra in motivo for outra in FECHAR_NAO_RESOLVE) for motivo in motivos)
+
+
+def fechar_o_mais_antigo(motivos):
     com_decisao = {d["worker"] for d in crew.decisions().values() if d.get("status") == "open"}
     lido = crew.file_state(crew.module("crew_prs").arquivo())
     prs, erros = lido.get("prs", {}), lido.get("erros", {})
-    ociosos = [meta for meta in crew.workers() if ocioso_ha_muito(meta, com_decisao, prs, erros)]
-    if ociosos:
-        antigo = max(ociosos, key=lambda meta: crew.minutes_since(crew.file_state(meta["state_file"])["at"]))
-        crew.module("crew_vigia").fechar(antigo["name"], force=True)
+    ociosos = [meta for meta in crew.workers() if so_falta_memoria(meta, motivos) and ocioso_ha_muito(meta, com_decisao, prs, erros)]
+    ociosos.sort(key=lambda meta: crew.minutes_since(crew.file_state(meta["state_file"])["at"]), reverse=True)
+    crew.module("crew_fecha_sozinho").o_primeiro_que_der(ociosos, "a Fila espera memória e ele é o ocioso mais antigo que pode fechar")
 
 
-def anotar_a_rodada(vistas, abertas):
+def anotar_a_rodada(vistas):
     por_nome = {tarefa["name"]: tarefa for tarefa in vistas}
     with trava():
-        lidas = ler()
-        tarefas = [tarefa for tarefa in lidas if tarefa["name"] not in abertas]
+        tarefas = ler()
         for tarefa in tarefas:
             vista = por_nome.get(tarefa["name"], {})
             tarefa["espera"] = vista.get("espera", tarefa.get("espera"))
             tarefa["avisada"] = vista.get("avisada", tarefa.get("avisada", False))
         gravar(tarefas)
-    return {tarefa["name"] for tarefa in lidas} - {tarefa["name"] for tarefa in tarefas}
 
 
 def rodada():
-    tarefas = sorted(ler_com_trava(), key=prioridade)
-    proximas, espera_por_vaga = [], False
-    ABERTAS_NA_RODADA.clear()
-    try:
-        for tarefa in tarefas:
-            host, motivo = decidir(tarefa)
-            tarefa["espera"] = motivo
-            if motivo is None:
-                proximas.append((tarefa, host))
-                ABERTAS_NA_RODADA.setdefault(lugar_de(host), []).append(tarefa["name"])
-            else:
-                avisar_se_demorou(tarefa)
-                espera_por_vaga = espera_por_vaga or not motivo.startswith("cota")
-    finally:
-        ABERTAS_NA_RODADA.clear()
-    tiradas = anotar_a_rodada(tarefas, {tarefa["name"] for tarefa, _ in proximas})
-    for tarefa, host in proximas:
-        if tarefa["name"] in tiradas:
-            abrir(tarefa, host)
-    if not tiradas and espera_por_vaga:
-        fechar_o_mais_antigo()
+    with crew.module("crew_fila_abrir").vez() as livre:
+        if livre:
+            andar()
+
+
+def andar():
+    abridor = crew.module("crew_fila_abrir")
+    tarefas = sorted(abridor.por_abrir(ler_com_trava()), key=prioridade)
+    saiu, motivos, quedas = False, [], {}
+    for tarefa in tarefas:
+        host, motivo = decidir(tarefa)
+        motivos += [motivo] if motivo else []
+        if motivo is None:
+            destino = (host, tarefa["pedido"]["repo"])
+            motivo = abridor.impedimento(host) or quedas.get(destino) or abridor.abrir(tarefa, host)
+            quedas[destino] = None if tarefa.get("falhou") else motivo
+        tarefa["espera"] = motivo
+        if motivo:
+            avisar_se_demorou(tarefa)
+        else:
+            saiu = True
+    anotar_a_rodada(tarefas)
+    if not saiu and motivos:
+        fechar_o_mais_antigo(motivos)
 
 
 def quadro(tarefa):
@@ -346,13 +342,17 @@ def comando(a):
                 raise Fail("fila", "nenhuma Tarefa %r na Fila (veja `fila`)" % a.liberar)
             achada["liberada"] = True
             gravar(tarefas)
+    if getattr(a, "tirar", None):
+        crew.module("crew_fila_abrir").desistir(a.tirar, getattr(a, "motivo", None))
     if a.andar:
         rodada()
     return dict(ok=True, fila=[quadro(tarefa) for tarefa in sorted(ler_com_trava(), key=prioridade)])
 
 
 def registrar(sub):
-    s = sub.add_parser("fila", help="the Tarefas waiting for Folga, with the reason and since when; --liberar lets one open despite the quota warning, --andar runs one round of the Fila now")
+    s = sub.add_parser("fila", help="the Tarefas waiting for Folga, with the reason and since when; --liberar lets one open despite the quota warning, --tirar takes one out, --andar runs one round of the Fila now")
     s.add_argument("--liberar", metavar="NAME", help="open this Tarefa even with the quota near the limit (it still waits for Folga)")
     s.add_argument("--andar", action="store_true", help="run one round of the Fila now, as the watcher does")
+    s.add_argument("--tirar", metavar="NAME", help="take this Tarefa out of the Fila for good; needs --motivo, which is kept in the event log")
+    s.add_argument("--motivo", help="why the Tarefa leaves the Fila")
     s.set_defaults(fn=comando)

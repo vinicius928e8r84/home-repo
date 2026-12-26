@@ -4,6 +4,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+from scripts.fabrica import lista_local
 from scripts.freios.de_fora import ler_lista
 from scripts.freios.instalar import (
     Falha, chamadas_de_protecao, chamar, commitar, descrever, e_privado, preparar_pasta, protecao_atual, rodar,
@@ -83,8 +84,27 @@ def proteger(slug, ramo, simular, saida):
         saida.write(aviso_das_abertas(slug))
 
 
+def com_o_repo(slug, saida, fazer):
+    publico = lista_local.achar(ler_lista()["repos"], slug)
+    privado = None if publico else lista_local.achar(lista_local.ler()["repos"], slug)
+    if publico is not None:
+        exigir_ligado(slug, {"repos": {slug: publico}})
+        return fazer(saida)
+    if privado is None:
+        raise Falha(f"esse repositório não está na lista pública nem na lista local ({lista_local.caminho()}): "
+                    "se é privado, ponha-o só na lista local, nunca na pública")
+    try:
+        exigir_ligado(slug, {"repos": {slug: privado}})
+        return fazer(lista_local.Mascarada(saida, slug))
+    except Falha as erro:
+        raise Falha(lista_local.esconder(str(erro), slug)) from None
+
+
 def ligar(slug, etiqueta, simular=False, saida=sys.stdout):
-    exigir_ligado(slug, ler_lista())
+    return com_o_repo(slug, saida, lambda saida_: _ligar(slug, etiqueta, simular, saida_))
+
+
+def _ligar(slug, etiqueta, simular, saida):
     with tempfile.TemporaryDirectory() as temporaria:
         pasta = Path(temporaria) / "repo"
         ramo = preparar_pasta(slug, pasta, False)

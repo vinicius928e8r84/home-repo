@@ -163,6 +163,10 @@
       "quando_existe": [
         "scripts/freios/ruff.toml"
       ],
+      "formato_json": [
+        "--output-format",
+        "json"
+      ],
       "comando": [
         "ruff",
         "check",
@@ -181,6 +185,10 @@
       "nome": "eslint",
       "quando_existe": [
         "scripts/freios/eslint.config.mjs"
+      ],
+      "formato_json": [
+        "--format",
+        "json"
       ],
       "comando": [
         "npx",
@@ -202,7 +210,7 @@
         ".cjs"
       ],
       "instalado_em": "scripts/freios/node_modules",
-      "instalar": "npm ci --prefix scripts/freios"
+      "instalar": "python scripts/freios/dependencias.py"
     }
   ],
   "funcoes": {

@@ -216,9 +216,9 @@ class Fatias(unittest.TestCase):
         self.assertEqual(pedidos[0][1], ("en-US-AndrewNeural", "-20%"))
 
 
-@unittest.skipUnless(os.path.isfile("/home/x/video-dados/treino-v2/dados.json"), "dados reais só existem na VPS")
+@unittest.skipUnless(os.path.isfile(os.path.expanduser("~/video-dados/treino-v2/dados.json")), "dados reais só existem na VPS")
 class DadosReais(unittest.TestCase):
-    PASTA = "/home/x/video-dados/treino-v2"
+    PASTA = os.path.expanduser("~/video-dados/treino-v2")
 
     def setUp(self):
         try:

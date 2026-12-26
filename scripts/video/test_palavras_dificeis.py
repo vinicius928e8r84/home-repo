@@ -85,7 +85,7 @@ class ListaDeDificeis(unittest.TestCase):
         self.assertEqual(nomes(lista_de(tomadas)), {"seam"})
 
     def test_dados_reais_das_tentativas_do_treino_nao_dao_palavra_dificil(self):
-        pasta = "/home/x/video-dados"
+        pasta = os.path.expanduser("~/video-dados")
         caminhos = [f"{pasta}/treino-v2/tentativas.jsonl", f"{pasta}/treino-v3/tentativas.jsonl"]
         if not all(os.path.isfile(c) for c in caminhos):
             self.skipTest("dados reais do treino só existem na VPS")

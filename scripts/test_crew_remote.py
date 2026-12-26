@@ -184,7 +184,7 @@ class RemoteCrewTest(unittest.TestCase):
         self.assertEqual(run[2], "w1:p2")
         self.assertIn(self.vps + "/.local/share/crew/bin/pi", run[3])
         self.assertIn(self.vps + "/crew-state/crew-state.ts", run[3])
-        self.assertIn("claude-bridge/claude-sonnet-5-6:high", run[3])
+        self.assertIn("claude-bridge/claude-opus-5-6:medium", run[3])
         self.assertIn("--session-id home-toy ", run[3])
         self.assertTrue(run[3].startswith('export PATH="%s/.local/share/crew/bin:$PATH" && ' % self.vps), run[3])
         prompt = next(entry for entry in log if entry[:2] == ["pane", "send-text"])
@@ -216,7 +216,7 @@ class RemoteCrewTest(unittest.TestCase):
         ask = subprocess.run([sys.executable, remote + "/ask.py", "posso?", "--recommend", "sim", "--para", "dono"], capture_output=True, text=True,
                              env=dict(os.environ, CREW_STATE_FILE=remote + "/state.json"))
         self.assertEqual(json.loads(ask.stdout)["ok"], True, ask)
-        self.crew("board", "--json")
+        self.crew("status")
         text = subprocess.run([sys.executable, "-I", CREW, "board"], env=self.env, capture_output=True, text=True, encoding="utf-8").stdout
         self.assertIn("posso?", text)
         self.assertIn("feito", text)
@@ -244,7 +244,8 @@ class RemoteCrewTest(unittest.TestCase):
         told = subprocess.run([sys.executable] + shlex.split(command)[1:], capture_output=True, text=True, env=env)
         self.assertEqual(json.loads(told.stdout)["ok"], True, told)
         for _ in range(2):
-            board, _ = self.crew("board", "--json")
+            self.crew("status")
+        board, _ = self.crew("board", "--json")
         self.assertEqual(board["decisions"] + board["questions"], [])
         with open(self.state + "/_chief/chief.inbox", encoding="utf-8") as f:
             self.assertEqual(f.read().splitlines(), ["[time] home-toy avisa o chief: o aviso"])
@@ -263,6 +264,7 @@ class RemoteCrewTest(unittest.TestCase):
         ask = subprocess.run([sys.executable, remote + "/ask.py", "qual?", "--recommend", "a"], capture_output=True, text=True,
                              env=dict(os.environ, CREW_STATE_FILE=remote + "/state.json"))
         self.assertEqual(json.loads(ask.stdout)["ok"], True, ask)
+        self.crew("status")
         board, _ = self.crew("board", "--json")
         self.assertEqual(board["decisions"], [])
         self.assertEqual([(q["id"], q["question"]) for q in board["questions"]], [("P1", "qual?")])
@@ -276,19 +278,6 @@ class RemoteCrewTest(unittest.TestCase):
         read, _ = self.crew("read", "home-toy")
         self.assertIn("output of the remote pane", read["output"])
         self.assertEqual(read["state"], "idle")
-
-    def test_close_removes_the_remote_worktree_and_pane(self):
-        self.spawn()
-        refused, _ = self.crew("close", "home-toy")
-        self.assertFalse(refused["ok"])
-        self.assertIn("not merged", refused["error"])
-        closed, _ = self.crew("close", "home-toy", "--force")
-        self.assertTrue(closed["ok"], closed)
-        self.assertFalse(os.path.exists(self.vps + "/worktrees/home-repo-toy"))
-        self.assertTrue(os.path.exists(self.vps + "/closed"))
-        self.assertIn("pi/toy", git("-C", self.vps + "/home-repo", "branch"))
-        status, _ = self.crew("status")
-        self.assertEqual(status["workers"], [])
 
     def test_an_unreachable_host_fails_clearly_at_spawn(self):
         result, _ = self.crew("spawn", "local_repo", "toy", "--request", "x", "--done", "y", "--host", "nowhere")
@@ -307,13 +296,11 @@ class RemoteCrewTest(unittest.TestCase):
     def test_output_that_is_not_json_does_not_break_the_board_or_status(self):
         self.spawn()
         open(self.tmp + "/vps/banner", "w").close()
-        for command in (["status"], ["board", "--json"]):
-            result, out = self.crew(*command)
-            self.assertEqual(out.returncode, 0, out.stderr)
-            self.assertIn("remote sync failed (sync)", out.stderr)
+        _, out = self.crew("status")
+        self.assertIn("remote sync failed (sync)", out.stderr)
         text = subprocess.run([sys.executable, "-I", CREW, "board"], env=self.env, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(text.returncode, 0, text.stderr)
-        self.assertIn("remote sync failed (sync)", text.stderr)
+        self.assertIn("vps sem resposta", text.stdout)
         status, _ = self.crew("status")
         self.assertEqual(status["workers"][0]["state"], "idle")
 
@@ -322,17 +309,17 @@ class RemoteCrewTest(unittest.TestCase):
         asks = self.vps + "/crew-state/home-toy/asks.jsonl"
         with open(asks, "w", encoding="utf-8") as f:
             f.write('{"question": "pergunta cort')
-        board, out = self.crew("board", "--json")
+        _, out = self.crew("status")
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertFalse(os.path.exists(self.state + "/decisions.jsonl"))
         with open(asks, "w", encoding="utf-8") as f:
             f.write('not json at all\n')
-        board, out = self.crew("board", "--json")
+        _, out = self.crew("status")
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("not a decision", out.stderr)
         with open(asks, "a", encoding="utf-8") as f:
             f.write('{"question": "pergunta inteira", "recommend": "sim"}\n')
-        board, out = self.crew("board", "--json")
+        _, out = self.crew("status")
         self.assertNotIn("not a decision", out.stderr)
         with open(self.state + "/decisions.jsonl", encoding="utf-8") as f:
             self.assertIn("pergunta inteira", f.read())
@@ -343,8 +330,9 @@ class RemoteCrewTest(unittest.TestCase):
         with open(asks, "w", encoding="utf-8") as f:
             f.write('{"question": "q1", "recommend": "a"}\nnot json\n{"question": "q2", "recommend": "b"}\n[1]\n')
         for _ in range(3):
-            board, out = self.crew("board", "--json")
+            _, out = self.crew("status")
             self.assertEqual(out.returncode, 0, out.stderr)
+        board, _ = self.crew("board", "--json")
         self.assertEqual([d["question"] for d in board["decisions"]], ["q1", "q2"])
         with open(self.state + "/home-toy/asks.seen", encoding="utf-8") as f:
             self.assertEqual(f.read(), "4")

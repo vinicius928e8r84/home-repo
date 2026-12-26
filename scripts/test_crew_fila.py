@@ -6,7 +6,7 @@ import time
 import types
 from unittest import mock
 
-from scripts.test_crew import CHIEF, minutes_ago, utc_minutes_ago
+from scripts.test_crew import CHIEF, git, minutes_ago, utc_minutes_ago
 from scripts.test_crew_vigia import VigiaCase
 
 SEM_MEMORIA = "memória: 1,0 GB livres (mínimo 3)"
@@ -62,6 +62,7 @@ class FilaCase(VigiaCase):
         return [m["name"] for m in self.crew.workers()]
 
     def parado_com_relatorio(self, nome, pane, minutos):
+        git(self.repo, "branch", "-f", "pi/job", "origin/main")
         self.add_worker(name=nome, pane=pane, state="idle", turns=3, at=utc_minutes_ago(minutos))
         with open(os.path.join(self.state, nome, "report.md"), "w", encoding="utf-8") as f:
             f.write("**Resultado**: feito")
@@ -222,13 +223,13 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.watch()
         self.assertEqual(self.nomes_na_fila(), ["t-job"])
 
-    def test_pedido_que_nao_abre_vira_aviso_de_erro_e_sai_da_fila(self):
+    def test_pedido_que_nao_abre_vira_aviso_de_erro_e_fica_na_fila(self):
         self.enfileirar("job")
         with open(os.environ["CREW_REPOS"], "w", encoding="utf-8") as f:
             json.dump({}, f)
         self.recursos()
         self.watch()
-        self.assertEqual(self.fila(), [])
+        self.assertIn("não abriu", self.fila()[0]["espera"])
         self.assertIn("spawn_failed", self.kinds())
         self.assertIn("erro:", self.avisos()[0])
 
