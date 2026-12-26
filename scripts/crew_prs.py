@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 
 Fail = None
@@ -12,6 +13,12 @@ CAMPOS = "number,headRefName,headRefOid,isDraft,state,title,statusCheckRollup"
 REGISTRO = "Registro da PR"
 SEM_FALHA = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 CONTEXTO_PENDENTE = {"PENDING", "EXPECTED"}
+TESTES_OK = "Testes ok"
+E2E_PULADO = re.compile(r"e2e \(\$\{\{.*\}\}/\d+\)")
+E2E_EXIGIDO = re.compile(r"e2e \(\d+/\d+\)")
+FALTA_E2E = "falta o e2e, roda ao sair do rascunho"
+SEM_INICIO = "0001-01-01"
+NA_FILA = "9999"
 AVISAM = {"espera revisão": "pr_ready_review", "pronta para merge": "pr_ready_merge"}
 
 
@@ -41,31 +48,58 @@ def decidir(checks):
     return "pronta para merge"
 
 
+def nome_do_check(check):
+    return check.get("name") or check.get("context") or ""
+
+
+def inicio(check):
+    quando = check.get("startedAt") or ""
+    sem_inicio = not quando or quando.startswith(SEM_INICIO)
+    return NA_FILA if sem_inicio and veredito_do_check(check) == "rodando" else quando
+
+
 def mais_novos(rollup):
     ultimo = {}
     for c in rollup:
-        nome, quando = c.get("name") or c.get("context") or "", c.get("startedAt") or ""
-        ultimo[nome] = max(ultimo.get(nome, ""), quando)
-    return [c for c in rollup if (c.get("startedAt") or "") == ultimo[c.get("name") or c.get("context") or ""]]
+        ultimo[nome_do_check(c)] = max(ultimo.get(nome_do_check(c), ""), inicio(c))
+    return [c for c in rollup if inicio(c) == ultimo[nome_do_check(c)]]
+
+
+def execucao(check):
+    achada = re.search(r"/runs/(\d+)", check.get("detailsUrl") or "")
+    return achada.group(1) if achada else None
+
+
+def so_falta_o_e2e(pr):
+    checks = mais_novos(pr.get("statusCheckRollup") or [])
+    vermelhos = [c for c in checks if nome_do_check(c) != REGISTRO and veredito_do_check(c) == "falhou"]
+    if not pr.get("isDraft") or [(nome_do_check(c), c.get("conclusion")) for c in vermelhos] != [(TESTES_OK, "FAILURE")]:
+        return False
+    da_rodada = [c for c in checks if execucao(c) and execucao(c) == execucao(vermelhos[0])]
+    pulados = [nome_do_check(c) for c in da_rodada if c.get("conclusion") in ("SKIPPED", "NEUTRAL")]
+    return len(pulados) == 1 and bool(E2E_PULADO.fullmatch(pulados[0]))
 
 
 def pelos_checks(checks):
-    return decidir([(c.get("name") or c.get("context") or "", veredito_do_check(c)) for c in checks]) if checks else "espera CI"
+    return decidir([(nome_do_check(c), veredito_do_check(c)) for c in checks]) if checks else "espera CI"
 
 
 def estado(pr):
     if pr["state"] != "OPEN":
         return "mesclada" if pr["state"] == "MERGED" else "fechada"
-    return "espera CI" if pr.get("isDraft") else pelos_checks(pr.get("statusCheckRollup") or [])
+    return "espera CI" if pr.get("isDraft") else pelos_checks(mais_novos(pr.get("statusCheckRollup") or []))
 
 
 def do_rascunho(pr):
-    return pelos_checks(mais_novos(pr.get("statusCheckRollup") or [])) if pr.get("isDraft") else None
+    if not pr.get("isDraft"):
+        return None
+    checks = mais_novos(pr.get("statusCheckRollup") or [])
+    return pelos_checks([c for c in checks if nome_do_check(c) != TESTES_OK] if so_falta_o_e2e(pr) else checks)
 
 
 def resumir_pr(pr):
     return dict(number=pr["number"], branch=pr["headRefName"], head=pr["headRefOid"], title=pr.get("title", ""),
-                state=pr["state"], estado=estado(pr), rascunho=do_rascunho(pr), freios=any(c.get("name") == "Freios" and c.get("conclusion") == "SUCCESS"
+                state=pr["state"], estado=estado(pr), rascunho=do_rascunho(pr), falta_e2e=so_falta_o_e2e(pr), freios=any(c.get("name") == "Freios" and c.get("conclusion") == "SUCCESS"
                                                               for c in pr.get("statusCheckRollup") or []))
 
 

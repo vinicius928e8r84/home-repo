@@ -49,7 +49,8 @@ def fala(pr, textos):
 
 
 def citar(pr, com_titulo):
-    return "#%d «%s»" % (pr["number"], pr["title"]) if com_titulo else "#%d" % pr["number"]
+    citada = "#%d «%s»" % (pr["number"], pr["title"]) if com_titulo else "#%d" % pr["number"]
+    return "%s (%s)" % (citada, crew.module("crew_prs").FALTA_E2E) if pr.get("falta_e2e") else citada
 
 
 def frase(lista, lidos):
