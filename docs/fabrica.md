@@ -12,6 +12,12 @@ O agente por etiqueta está desligado. Para ligar faltam o workflow no repositó
 | 6. Revisão independente | outro agente | check "Registro da PR" |
 | 7. Merge | gente | |
 
+## Nomes globais de cada repositório
+
+- O ESLint da Fábrica conhece os nomes do navegador e do Node. Os outros (por exemplo `chrome`, numa extensão) ficam em `globais_do_eslint`, em `scripts/fabrica/lista.json`: em quais arquivos, quais nomes e o motivo.
+- Só uma PR aqui muda essa lista. O que o repositório avaliado declarar (`eslint.config`, `/* global */` ou uma cópia da lista) não vale.
+- `no-undef` continua ligado: nome que não está na lista reprova, e o nome da lista reprova fora dos arquivos dele.
+
 ## Lugar do revisor Neon
 
 - Entra depois das verificações verdes e antes da revisão independente.
