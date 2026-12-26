@@ -141,6 +141,15 @@ class TelaDoYoutube(unittest.TestCase):
         self.aviso("com a capa 3")
         self.assertEqual(self.posts()[1]["escolha"], {"par": 2, "teste": [2]})
 
+    def test_a_capa_votada_ja_abre_marcada(self):
+        self.mudar(1, capa_votada=self.posts()[1]["capas"][1])
+        self.recarregar()
+        self.focar(1)
+        self.assertIn("Esta", self.pagina.text_content("[data-a=par][data-n='1']"))
+        self.assertIn("Com a capa 2", self.ordem())
+        self.assertIn("Marcar para", self.pagina.text_content("[data-a=marcar]"))
+        self.foto("short-votado")
+
     def test_short_sem_capas_nao_mostra_escolha(self):
         self.focar(2)
         self.assertEqual(self.pagina.locator(".pares").count(), 0)
@@ -233,7 +242,8 @@ class TelaDoYoutube(unittest.TestCase):
         for estado, frase in ditos.items():
             with self.subTest(estado):
                 self.mudar(0, estado=estado, links=["https://youtu.be/x"], aviso="exemplo de falha")
-                self.recarregar()
+                self.contexto.close()
+                self.abrir()
                 self.focar(0)
                 self.assertIn(frase, self.ordem())
                 self.assertEqual(self.pagina.locator("[data-a=marcar]").count(), int(estado == "parado"))

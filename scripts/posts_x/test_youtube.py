@@ -90,6 +90,32 @@ class Escolha(ComYoutube):
             pacote.aprovar(self.pasta, [toque | {"par": 0, "teste": [0]}], AGORA)
         self.assertEqual(self.post(numero)["escolha"]["par"], 1)
 
+    def votado(self, **mais):
+        capas = [capa(n, True) for n in range(3)]
+        return self.incluir(youtube_exemplo.curto(self.raiz / "c.mp4", VIDEO, capas) | mais)
+
+    def test_a_capa_votada_abre_marcada_e_nao_aprova(self):
+        numero = self.votado(capa_votada=1)
+        tela = self.tela(numero)
+        self.assertEqual((tela["estado"], tela["escolha"]), ("decidir", {"par": 1, "teste": [1]}))
+        self.assertEqual(self.post(numero)["estado"], "rascunho")
+        self.assertNotIn("escolha", self.post(numero))
+
+    def test_a_capa_votada_continua_marcada_se_o_conteudo_mudar(self):
+        numero = self.votado(capa_votada=1)
+        self.aprovar(numero, 2, [2])
+        estado = fila.ler(self.pasta)
+        post = next(p for p in estado["posts"] if p["id"] == numero)
+        item.mostrar_de_novo(post, self.pasta)
+        fila.gravar(estado, self.pasta)
+        self.assertNotIn("escolha", self.post(numero))
+        self.assertEqual(self.tela(numero)["escolha"], {"par": 1, "teste": [1]})
+
+    def test_capa_votada_que_nao_esta_na_lista_e_recusada(self):
+        for torta in (3, -1, True, "1", None):
+            with self.subTest(torta), self.assertRaisesRegex(ValueError, "capa_votada"):
+                self.votado(capa_votada=torta)
+
     def test_escolha_que_nao_existe_e_recusada(self):
         numero = self.longo()
         for par, teste in ((3, [3]), (-1, [-1]), (0, [1]), (0, []), (0, [0, 0]), (True, [True]), ("0", ["0"]), (0, "0")):

@@ -144,10 +144,23 @@ def _conteudo(pedido, pasta):
     if not fila.eh_video(dados):
         raise ValueError("para as redes de vídeo o anexo precisa ser .mp4")
     capas = [_guardar_capa(Path(capa), pasta) for capa in pedido.get("capas", ())]
-    return {"anexo": nome} | ({"capas": capas} if capas else {}), Path(nome).stem, pedido["redes"]
+    votada = {"capa_votada": capas[pedido["capa_votada"]]} if "capa_votada" in pedido else {}
+    return {"anexo": nome} | ({"capas": capas} if capas else {}) | votada, Path(nome).stem, pedido["redes"]
+
+
+def _conferir_votada(pedido):
+    votada, quantas = pedido.get("capa_votada", 0), len(pedido.get("capas", ()))
+    if "capa_votada" in pedido and (type(votada) is not int or not 0 <= votada < quantas):
+        raise ValueError("capa_votada é o número da capa na lista, a partir de 0")
+
+
+def par_inicial(post):
+    capas = post.get("capas", ())
+    return capas.index(post["capa_votada"]) if post.get("capa_votada") in capas else 0
 
 
 def _conferir_pedido(pedido):
+    _conferir_votada(pedido)
     if pedido.get("pacote") and set(pedido.get("redes") or ()) != {"youtube"}:
         raise ValueError("o vídeo inteiro com pacote só vai para o YouTube")
     if len(pedido.get("capas", ())) > pacotes.MAXIMO_DE_PARES:

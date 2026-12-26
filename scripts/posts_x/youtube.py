@@ -58,7 +58,8 @@ def _estado(post):
 def _cartao(estado, post, pasta, agora):
     cartao = pacote._cartao(estado, post, pasta, agora) | _conteudo(post)
     todos = list(range(len(cartao["pares"])))
-    padrao = {"par": 0, "teste": todos[:1] if cartao["curto"] else todos}
+    inicial = item.par_inicial(post)
+    padrao = {"par": inicial, "teste": [inicial] if cartao["curto"] and todos else todos}
     link = post["links"][0] if post["estado"] == "publicado" and post.get("links") else ""
     return cartao | {
         "estado": _estado(post), "escolha": post.get("escolha") or padrao, "link": link,
