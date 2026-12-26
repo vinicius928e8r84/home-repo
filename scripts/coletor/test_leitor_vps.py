@@ -15,6 +15,7 @@ from scripts.coletor import (
 )
 
 AGORA = datetime(2026, 12, 27, 9, 30, tzinfo=UTC)
+MONTAR = "scripts.coletor.robo_x_assuntos.montar"
 AVISO = "New post notifications for Ana and 2 others"
 
 
