@@ -1,6 +1,6 @@
 const VERSAO = 'casca';
 const ESPERA = 2500;
-const CASCA = ['./', 'base.css', 'app.css', 'pc.css', 'nucleo.mjs', 'envio.mjs', 'folhas.mjs', 'mesa.mjs', 'pc.mjs', 'app.mjs', 'bricolage.woff2', 'franklin.woff2', 'icone.png', 'manifest.webmanifest'];
+const CASCA = ['./', 'base.css', 'app.css', 'pc.css', 'nucleo.mjs', 'envio.mjs', 'folhas.mjs', 'lista.mjs', 'mesa.mjs', 'notas.mjs', 'pc.mjs', 'post.mjs', 'recados.mjs', 'app.mjs', 'bricolage.woff2', 'franklin.woff2', 'icone.png', 'manifest.webmanifest'];
 const IMAGENS = 'imagens';
 const MAXIMO_DE_IMAGENS = 60;
 const { caches, clients, registration } = globalThis;

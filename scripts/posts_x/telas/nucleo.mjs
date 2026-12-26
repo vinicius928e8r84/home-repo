@@ -4,18 +4,45 @@ const DIA = 864e5;
 const PERTO = 30;
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ICONES = {
-  agora: '<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/>',
-  marcar: '<path d="M4 9h16M8 3v4M16 3v4M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>',
-  antes: '<path d="M15 5l-7 7 7 7"/>',
-  depois: '<path d="M9 5l7 7-7 7"/>',
+  decidir: '<circle cx="12" cy="12" r="8" stroke-dasharray="4 3.2"/>',
+  mudando: '<path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/>',
+  recusado: '<path d="M7 7l10 10M17 7L7 17"/>',
+  marcado: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  robo: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  mao: '<path d="M4 20l1-5L16 4l4 4L9 19l-5 1Z"/>',
+  saiu: '<circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/>',
+  falhou: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+  duvida: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.7M12 16.8v.2"/>',
   feito: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   sem: '<path d="M4 4l16 16M8.5 15.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 4-2.4M19 12a10 10 0 0 0-6-2.9M12 19h.01"/>',
 };
 
 export const $ = (s, r = document) => r.querySelector(s);
-export const S = { dados: null, foco: null, semRede: false, trocou: null, ultimo: null, so: null };
+export const S = { dados: null, foco: null, semRede: false, trocou: null, ultimo: null, so: null, escolhas: {} };
 export const icone = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 export const limpo = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+const NOMES = {
+  decidir: 'Para decidir', mudando: 'Sendo refeito', recusado: 'Recusado', marcado: 'Marcado', robo: 'Saindo', mao: 'À mão', saiu: 'Saiu', falhou: 'Falhou', duvida: 'Não sei',
+};
+export const selo = (estado, texto = NOMES[estado]) => `<span class="selo e-${estado}">${icone(estado)}${texto}</span>`;
+
+const RESPIRO = 400;
+let preso = false;
+let solta;
+export function soltar() {
+  preso = false;
+  clearTimeout(solta);
+  solta = setTimeout(() => { $('#app').inert = preso; }, RESPIRO);
+}
+export function prender() {
+  preso = true;
+  $('#app').inert = true;
+}
+export function respirar() {
+  $('#app').inert = true;
+  if (!preso) soltar();
+}
 
 export function lembrar(chave, valor) {
   try {
@@ -38,6 +65,7 @@ function fuso() {
 const local = ms => new Date(ms + fuso()).toISOString();
 export const hoje = () => local(Date.now()).slice(0, 10);
 export const agoraMesmo = () => local(Date.now()).slice(11, 16);
+export const horaDoMs = ms => local(ms).slice(11, 16);
 export const diaDe = iso => local(Date.parse(iso)).slice(0, 10);
 export const horaDe = iso => local(Date.parse(iso)).slice(11, 16);
 export const mais = (dia, n) => new Date(Date.parse(dia) + n * DIA).toISOString().slice(0, 10);
@@ -47,13 +75,13 @@ export const curto = dia => `${semana(dia)} ${numero(dia)}`;
 export const nomeDia = dia => ({ '-1': 'ontem', 0: 'hoje', 1: 'amanhã' })[(Date.parse(dia) - Date.parse(hoje())) / DIA] ?? curto(dia);
 export const dinheiro = v => `US$ ${v.toFixed(3).replace(/0$/, '').replace('.', ',')}`;
 
-const preso = p => ['enviando', 'duvida'].includes(p.agenda?.estado);
+const naFila = p => ['enviando', 'duvida'].includes(p.agenda?.estado);
 const saiu = p => p.estado === 'postado' || p.agenda?.estado === 'publicado' || p.robo?.estado === 'saiu';
 const quebrou = p => p.agenda?.estado === 'parado' && (p.agenda.no_ar > 0 || p.estado === 'aprovado');
 const SITUACOES = [
   ['robo', p => p.robo?.andando],
   ['mao', p => p.postando],
-  ['duvida', p => preso(p) || p.robo?.estado === 'duvida'],
+  ['duvida', p => naFila(p) || p.robo?.estado === 'duvida'],
   ['mudando', p => p.estado === 'mudando'],
   ['saiu', saiu],
   ['marcado', p => p.agenda?.estado === 'marcado'],
@@ -67,9 +95,18 @@ export const parado = () => Boolean(S.dados?.automatico.parado);
 const noLink = p => !S.so || S.so.includes(p.id);
 const peso = p => (p.estado === 'aprovado' ? 0 : 2) + (p.aviso_texto ? 1 : 0);
 export const decidir = () => posts().filter(p => situacao(p) === 'decidir' && noLink(p)).sort((a, b) => peso(a) - peso(b));
+export const pendentes = () => [...posts().filter(p => situacao(p) === 'falhou' && noLink(p)), ...decidir()];
+const PALAVRAS_POR_SEGUNDO = 4;
+export function tempoDe(lista) {
+  const palavras = p => p.partes.map(t => t.texto).join(' ').split(/\s+/).length;
+  const segundos = lista.reduce((soma, p) => soma + Math.round(8 + palavras(p) / PALAVRAS_POR_SEGUNDO), 0);
+  return segundos < 60 ? `${segundos} s` : `${Math.round(segundos / 60)} min`;
+}
 export const ligadosHoje = () => S.dados.caminhos.filter(c => c.pronto && c.id !== 'mao').map(c => c.nome).join(' e ') || 'nenhum';
 export const oQueMudou = p => p.mudou.split(/\s*Em português:/)[0];
 export const titulo = p => p.partes[0].texto.split('\n')[0];
+const PELO = { api: 'pela API', site: 'pelo Robô', pc: 'pelo Agente', mao: 'à mão' };
+export const pelo = p => PELO[p.caminho] ?? '';
 export const caminhoDe = p => S.dados.caminhos.find(c => c.id === p.caminho);
 
 export function quandoFoi(p) {
@@ -102,20 +139,19 @@ export function alvo(p) {
   return { dia, hora };
 }
 
+const vale = (p, e) => e && (e.agora || !ocupada(p, e.dia, e.hora));
+const jaOuVaga = p => (p.vaga && !p.vaga.agora ? { dia: p.vaga.dia, hora: p.vaga.hora } : { agora: true });
+export function plano(p) {
+  if (situacao(p) === 'marcado') return alvo(p);
+  const e = S.escolhas[p.id];
+  if (!parado() && (e?.agora || (!e && situacao(p) === 'falhou' && !S.semRede))) return jaOuVaga(p);
+  return vale(p, e) && !e.agora ? e : alvo(p);
+}
+
 export const falhas = p => p.checks.filter(c => !c.ok && !(c.id === 'conta' && p.caminho === 'mao'));
 export const barrado = p => falhas(p).some(c => c.bloqueia && c.id !== 'aprovado');
 export const pedeCiencia = p => falhas(p).find(c => c.id === 'duplicado' && !c.bloqueia);
 
 export const nomeDaImagem = url => (url ?? '').split('?')[0].split('/').pop();
 export const mini = p => p.partes[0].imagem ? `<img class="mini" src="${limpo(p.partes[0].imagem)}" alt="">` : '';
-function corpo(p, texto) {
-  const antes = S.trocou?.id === p.id ? S.trocou.antes : null;
-  if (!antes) return limpo(texto);
-  return texto.split('\n\n').map(b => antes.includes(b) ? limpo(b) : `<mark>${limpo(b)}</mark>`).join('\n\n');
-}
-export function xPost(p) {
-  return `<div class="x">${p.partes.map((t, i) => `<article class="${i < p.partes.length - 1 ? 'segue' : ''}">
-    <span class="foto" aria-hidden="true">V</span><div><p class="quem"><b>Vinicius</b> @fromvinicius</p>
-    <p class="texto">${corpo(p, t.texto)}</p>${t.imagem ? `<img src="${limpo(t.imagem)}" alt="Imagem da parte ${i + 1}">` : ''}</div></article>`).join('')}</div>`;
-}
 export const botaoLeve = (a, texto, p, outros = '') => `<button class="leve" data-a="${a}" data-id="${limpo(p?.id)}" ${outros}>${texto}</button>`;
