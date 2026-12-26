@@ -9,6 +9,9 @@ from scripts.video.publicar.api import ErroDeEnvio
 NAO_LISTADO = "unlisted"
 TEXTOS = ("video", "titulo", "descricao", "miniatura", "legenda", "canal", "privacidade")
 CAMPOS = {*TEXTOS, "duracao_s", "para_criancas"}
+PARES = "pares"
+DO_PAR = {"titulo", "miniatura"}
+MAXIMO_DE_PARES = 3
 CAPITULO = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2}) (\S.*)$", re.M)
 TEMPO = r"(\d{2}):(\d{2}):(\d{2}),(\d{3})"
 FALA = re.compile(rf"^{TEMPO} --> {TEMPO}$", re.M)
@@ -51,14 +54,37 @@ def ler(caminho):
         dados = json.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, ValueError) as erro:
         raise ErroDeEnvio(f"não consegui ler o pacote {caminho}") from erro
-    if not isinstance(dados, dict) or set(dados) != CAMPOS:
+    if not isinstance(dados, dict) or set(dados) - {PARES} != CAMPOS:
         raise ErroDeEnvio(f"o pacote precisa ter exatamente: {', '.join(sorted(CAMPOS))}")
     errados = [c for c in TEXTOS if not isinstance(dados[c], str) or not dados[c].strip()]
     if errados:
         raise ErroDeEnvio(f"texto obrigatório no pacote: {', '.join(errados)}")
     if isinstance(dados["duracao_s"], bool) or not isinstance(dados["duracao_s"], (int, float)) or dados["duracao_s"] <= 0:
         raise ErroDeEnvio("duracao_s: a duração esperada, em segundos")
+    _conferir_pares(dados)
     return Pacote(caminho.parent, dados)
+
+
+def _par_inteiro(par):
+    return isinstance(par, dict) and set(par) == DO_PAR and all(isinstance(v, str) and v.strip() for v in par.values())
+
+
+def _conferir_pares(dados):
+    if PARES not in dados:
+        return
+    pares = dados[PARES]
+    if not isinstance(pares, list) or not 1 <= len(pares) <= MAXIMO_DE_PARES or not all(map(_par_inteiro, pares)):
+        raise ErroDeEnvio(f"pares: de 1 a {MAXIMO_DE_PARES}, cada um com título e miniatura")
+    if pares[0] != {campo: dados[campo] for campo in DO_PAR}:
+        raise ErroDeEnvio("o primeiro par precisa ser o título e a miniatura do pacote")
+
+
+def pares(pacote):
+    return pacote.dados.get(PARES) or [{campo: pacote.dados[campo] for campo in DO_PAR}]
+
+
+def com_par(pacote, numero):
+    return pacote._replace(dados=pacote.dados | pares(pacote)[numero])
 
 
 def problemas_das_travas(dados):

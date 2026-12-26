@@ -64,7 +64,7 @@ class YouTube:
     @_com_nossos_erros
     def subir(self, post, arquivo):
         if post.get("pacote"):
-            return self._subir_pacote(pacotes.ler(arquivo))
+            return self._subir_pacote(pacotes.com_par(pacotes.ler(arquivo), post.get("escolha", {}).get("par", 0)))
         corte = Corte(arquivo, {"titulo": post["titulo"], "canal": self.conta}, post["partes"][0].strip())
         with envio.abrir_diario(self.diarios, corte) as diario:
             canal = envio.conferir_canal(self.api, corte)

@@ -16,6 +16,10 @@ CABECA = "=== {}.mp4 ==="
 MARCA_DE_SHORT = " #Shorts"
 
 
+class CapaNoCanal(ValueError):
+    pass
+
+
 def do_item(estado, numero):
     return [post for post in estado["posts"] if post.get("item") == numero]
 
@@ -26,14 +30,40 @@ def arquivo(post, pasta):
 
 def _arquivos(post, pasta):
     if not post.get("pacote"):
-        return [arquivo(post, pasta)]
+        return [arquivo(post, pasta), *(pasta / "anexos" / capa for capa in post.get("capas", ()))]
     lido = pacotes.ler(post["pacote"])
-    return [Path(post["pacote"]), *(lido.arquivo(campo) for campo in ARQUIVOS_DO_PACOTE)]
+    capas = [lido.pasta / par["miniatura"] for par in lido.dados.get(pacotes.PARES, ())]
+    return [Path(post["pacote"]), *(lido.arquivo(campo) for campo in ARQUIVOS_DO_PACOTE), *capas]
+
+
+def pacote_do(post):
+    return pacotes.com_par(pacotes.ler(post["pacote"]), post.get("escolha", {}).get("par", 0))
+
+
+def pares(post):
+    if post.get("pacote"):
+        return pacotes.pares(pacotes.ler(post["pacote"]))
+    return [{"titulo": post["titulo"], "miniatura": capa} for capa in post.get("capas", ())]
+
+
+def escolher(post, par, teste, pasta):
+    quantos = len(pares(post))
+    certo = all(type(n) is int and 0 <= n < quantos for n in (par, *teste)) and len(set(teste)) == len(teste)
+    if not certo or par not in teste or (not post.get("pacote") and teste != [par]):
+        raise ValueError("escolha de capa e título ilegível")
+    antes = post.get("escolha", {}).get("par", 0)
+    if post.get("pacote") and post.get("midia") and par != antes:
+        raise CapaNoCanal(f"o vídeo já subiu com o par {antes + 1}. Para trocar, apague antes a subida no YouTube Studio")
+    post["escolha"] = {"par": par, "teste": sorted(teste)}
+    if post.get("pacote"):
+        post.update(_escrito_do_pacote(pacote_do(post)))
+    post["mostrado"] = selo(post, pasta)
 
 
 def selo(post, pasta):
     somas = [pacotes.sha256(caminho) for caminho in _arquivos(post, pasta)]
     conteudo = [post["rede"], post["titulo"], post["partes"], post["quando"], post["origem"], somas]
+    conteudo += [post["escolha"]] if post.get("escolha") else []
     return hashlib.sha256(json.dumps(conteudo, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -43,11 +73,22 @@ def _escrito_do_pacote(lido):
 
 def _problemas_do_pacote(post):
     try:
-        lido = pacotes.ler(post["pacote"])
+        lido = pacote_do(post)
         outro = any(post[campo] != valor for campo, valor in _escrito_do_pacote(lido).items())
-        return (["o texto do pacote não é o da fila"] if outro else []) + pacotes.problemas(lido)
+        return (["o texto do pacote não é o da fila"] if outro else []) + pacotes.problemas(lido) + _problemas_dos_pares(lido)
     except (ErroDeEnvio, OSError) as erro:
         return [f"o pacote não abriu: {type(erro).__name__}"]
+
+
+def _problemas_dos_pares(lido):
+    from scripts.video.conferir.base import sondar
+    achados = []
+    for numero in range(len(lido.dados.get(pacotes.PARES, ()))):
+        deste = pacotes.com_par(lido, numero)
+        capa = deste.arquivo("miniatura")
+        do_par = pacotes.problemas_dos_textos(deste) + (pacotes.problemas_da_miniatura(capa, sondar) if capa.is_file() else ["falta a capa"])
+        achados += [f"par {numero + 1}: {achado}" for achado in do_par]
+    return achados
 
 
 def problemas(post):
@@ -67,6 +108,7 @@ def problemas(post):
 def mostrar_de_novo(post, pasta):
     post.pop("selo", None)
     post.pop("midia", None)
+    post.pop("escolha", None)
     if post.get("pacote"):
         lido = pacotes.ler(post["pacote"])
         soma = _soma_do_video(lido)
@@ -88,18 +130,28 @@ def _do_pacote(pedido):
     return {"pacote": str(caminho)}, _soma_do_video(lido), {"youtube": escrito}
 
 
+def _guardar_capa(origem, pasta):
+    nome, dados = fila._guardar_anexo(origem, pasta)
+    if not any(dados.startswith(marca) for marca in pacotes.IMAGENS):
+        raise ValueError("a capa precisa ser PNG ou JPEG")
+    return nome
+
+
 def _conteudo(pedido, pasta):
     if pedido.get("pacote"):
         return _do_pacote(pedido)
     nome, dados = fila._guardar_anexo(Path(pedido["anexo"]), pasta)
     if not fila.eh_video(dados):
         raise ValueError("para as redes de vídeo o anexo precisa ser .mp4")
-    return {"anexo": nome}, Path(nome).stem, pedido["redes"]
+    capas = [_guardar_capa(Path(capa), pasta) for capa in pedido.get("capas", ())]
+    return {"anexo": nome} | ({"capas": capas} if capas else {}), Path(nome).stem, pedido["redes"]
 
 
 def _conferir_pedido(pedido):
     if pedido.get("pacote") and set(pedido.get("redes") or ()) != {"youtube"}:
         raise ValueError("o vídeo inteiro com pacote só vai para o YouTube")
+    if len(pedido.get("capas", ())) > pacotes.MAXIMO_DE_PARES:
+        raise ValueError(f"no máximo {pacotes.MAXIMO_DE_PARES} capas")
     if pedido.get("origem") not in fila.ORIGENS:
         raise ValueError(f"falta a origem do rascunho: {' ou '.join(fila.ORIGENS)}")
     if not pedido.get("redes") or set(pedido["redes"]) - set(REDES):

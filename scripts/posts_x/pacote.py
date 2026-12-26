@@ -55,7 +55,7 @@ def _selo(post, pasta):
 
 def _selo_guardado(post, pasta):
     fichas = [(str(caminho), caminho.stat().st_mtime_ns, caminho.stat().st_size) for caminho in _arquivos(post, pasta)]
-    marca = _digesto([post["id"], post.get("titulo"), post["partes"], post["quando"], post["origem"], fichas])
+    marca = _digesto([post["id"], post.get("titulo"), post["partes"], post["quando"], post["origem"], fichas, post.get("escolha")])
     if marca not in _selos:
         _selos[marca] = _selo(post, pasta)
     return _selos[marca]
@@ -162,10 +162,36 @@ def montar(pasta, agora=None):
 def arquivo(pasta, numero, nome):
     post = next((p for p in filter(_na_tela, fila.ler(pasta)["posts"]) if p["id"] == numero), None)
     if post and post.get("pacote") and nome in ("video", "miniatura"):
-        return pacotes.ler(post["pacote"]).arquivo(nome)
+        return item.pacote_do(post).arquivo(nome)
     if post and nome in ANEXOS and post.get(nome):
         return pasta / "anexos" / post[nome]
     return None
+
+
+def refazendo(post):
+    return bool(post.get("refazer")) and post["refazer"] == post.get("mostrado")
+
+
+def _escolher(post, tocado, pasta):
+    if "par" not in tocado:
+        return
+    if fila.rede_de(post) != "youtube" or not isinstance(tocado.get("teste"), list):
+        raise Recusa("pedido ilegível")
+    try:
+        item.escolher(post, tocado["par"], tocado["teste"], pasta)
+    except item.CapaNoCanal as erro:
+        raise Recusa(str(erro)) from erro
+
+
+def _ja_marcado(post, tocado, nome):
+    if "par" in tocado and post.get("escolha") != {"par": tocado["par"], "teste": tocado.get("teste")}:
+        raise Recusa(f"{nome}este vídeo já está marcado com outra escolha. Desfaça antes de trocar")
+    return False
+
+
+def _pode_marcar(post, nome):
+    if refazendo(post):
+        raise Recusa(f"{nome}as suas notas ainda não voltaram refeitas")
 
 
 def _aprovar_um(estado, tocado, pasta, agora):
@@ -174,11 +200,13 @@ def _aprovar_um(estado, tocado, pasta, agora):
     if not post or not (_na_tela(post) or post.get("visto") == tocado.get("visto")):
         raise Recusa(f"{nome}este item não espera mais o seu sim")
     if post.get("visto") == tocado.get("visto") and post["estado"] not in ("rascunho", "parado"):
-        return False
+        return _ja_marcado(post, tocado, nome)
     if post["estado"] == "aprovado" or _visto(post, _selo(post, pasta)) != tocado.get("visto"):
         raise Recusa(f"{nome}o conteúdo ou a hora mudou depois que a tela abriu. Veja o de agora")
     if situacao(estado, post, pasta, agora) != tocado.get("situacao"):
         raise Recusa(f"{nome}mudou se sai já ou depois. Confira de novo")
+    _pode_marcar(post, nome)
+    _escolher(post, tocado, pasta)
     achados = _problemas(post)
     if achados:
         raise Recusa(f"{nome}{', '.join(achados)}")
