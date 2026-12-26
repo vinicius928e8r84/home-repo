@@ -22,19 +22,19 @@
     ]
   },
   "repos": {
-    "vinicius928e8r84/fabrica-teste": {
+    "itsfromvinicius/fabrica-teste": {
       "ligado": true,
       "excecoes": {}
     },
-    "vinicius928e8r84/cloakbrowser-perfis": {
+    "itsfromvinicius/cloakbrowser-perfis": {
       "ligado": false,
       "excecoes": {}
     },
-    "vinicius928e8r84/encenario": {
+    "itsfromvinicius/encenario": {
       "ligado": false,
       "excecoes": {}
     },
-    "vinicius928e8r84/PerpetualMiner": {
+    "itsfromvinicius/PerpetualMiner": {
       "ligado": true,
       "so_erro_novo": true,
       "globais_do_eslint": [

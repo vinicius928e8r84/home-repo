@@ -6,7 +6,7 @@ from scripts.freios import de_fora, principal
 from scripts.freios.apoio_de_teste import RepositorioTemporario
 from scripts.freios.contexto import carregar_json
 
-SLUG = "vinicius928e8r84/PerpetualMiner"
+SLUG = "itsfromvinicius/PerpetualMiner"
 GERADOS = ("docs/design/voz/catalogo-textos.json", "docs/design/voz/catalogo.html")
 TERCEIRO = "docs/design/voz/notas-global.json"
 GRANDE = '{"a": "' + "x " * carregar_json("limites.json")["tamanho"]["bytes_maximos"] + '"}\n'
