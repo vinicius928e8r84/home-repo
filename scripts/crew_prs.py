@@ -2,6 +2,7 @@ import json
 import os
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 Fail = None
 crew = None
@@ -58,11 +59,16 @@ def inicio(check):
     return NA_FILA if sem_inicio and veredito_do_check(check) == "rodando" else quando
 
 
+def origem(check):
+    link = check.get("detailsUrl") or check.get("targetUrl") or ""
+    return nome_do_check(check), check.get("workflowName") or "", urlsplit(link).netloc
+
+
 def mais_novos(rollup):
     ultimo = {}
     for c in rollup:
-        ultimo[nome_do_check(c)] = max(ultimo.get(nome_do_check(c), ""), inicio(c))
-    return [c for c in rollup if inicio(c) == ultimo[nome_do_check(c)]]
+        ultimo[origem(c)] = max(ultimo.get(origem(c), ""), inicio(c))
+    return [c for c in rollup if inicio(c) == ultimo[origem(c)]]
 
 
 def execucao(check):

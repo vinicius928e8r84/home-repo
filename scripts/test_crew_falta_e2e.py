@@ -10,6 +10,13 @@ PRONTA_AS = "2026-12-26T09:20:30Z"
 EXIGIDOS = {"e2e (%d/12)" % n for n in range(1, 13)} | {"Testes rápidos", "Regras de revisão"}
 FALTA = "falta o e2e, roda ao sair do rascunho"
 RODADA = "51926986204"
+CODESCENE = "CodeScene Code Health Review (pi/servico-fatia-3)"
+DA_1359 = [
+    dict(__typename="CheckRun", name=CODESCENE, status="COMPLETED", conclusion="FAILURE", workflowName="", startedAt="2026-12-26T09:40:14Z",
+         detailsUrl="https://codescene.io/projects/88051/delta/results/9063474"),
+    dict(__typename="CheckRun", name=CODESCENE, status="COMPLETED", conclusion="SUCCESS", workflowName="", startedAt="2026-12-26T09:40:15Z",
+         detailsUrl="http://localhost:3003/1/delta-analysis/view/b787032b3db999e2373267ce3e2f717ca15e255a"),
+]
 with open(os.path.join(os.path.dirname(__file__), "test_crew_falta_e2e.json"), encoding="utf-8") as arquivo:
     REAIS = json.load(arquivo)
 
@@ -72,6 +79,12 @@ class FaltaE2e(unittest.TestCase):
     def test_e2e_que_falhou_antes_no_mesmo_commit_continua_recusado(self):
         self.recusa(mais(self.rascunho, check("e2e (3/12)", "FAILURE", "2026-12-26T09:10:00Z", "9")), "e2e (3/12)")
 
+    def test_pronto_pergunta_ao_github_se_e_rascunho(self):
+        def gh(*comando):
+            return json.dumps({campo: self.rascunho[campo] for campo in comando[comando.index("--json") + 1].split(",")})
+        with mock.patch.object(self.pronto, "rodar", gh):
+            self.assertEqual(self.pronto.faltam(self.pronto.ler(1396), EXIGIDOS), [])
+
     def test_qualquer_outro_vermelho_continua_recusado(self):
         for nome in ("Testes rápidos", "Regras do Firestore (emulador)", "Regras de revisão", "e2e com a Conexão real"):
             for conclusao in ("FAILURE", "CANCELLED", "TIMED_OUT"):
@@ -103,7 +116,33 @@ class FaltaE2e(unittest.TestCase):
 
 class SoOMaisNovo(unittest.TestCase):
     def setUp(self):
-        self.prs = crew.module("crew_prs")
+        self.prs, self.pronto = crew.module("crew_prs"), crew.module("crew_pronto")
+
+    def pede_conserto(self, pr, nome):
+        self.assertEqual(self.prs.estado(pr), "espera conserto do CI")
+        with self.assertRaises(crew.Fail) as erro:
+            self.pronto.faltam(pr, set())
+        self.assertIn(nome, erro.exception.error)
+
+    def test_verde_de_outra_origem_nao_esconde_o_vermelho(self):
+        for ordem in (DA_1359, DA_1359[::-1]):
+            self.pede_conserto(mais(real(1261), *ordem), CODESCENE)
+        um, outro = check("Conferir", "FAILURE", "2026-12-26T09:00:00Z"), check("Conferir", "SUCCESS", "2026-12-26T09:01:00Z")
+        self.pede_conserto(mais(real(1261), dict(um, workflowName="A"), dict(outro, workflowName="B")), "Conferir")
+
+    def test_contexto_de_status_tambem_tem_origem(self):
+        def contexto(estado, em, link):
+            return dict(__typename="StatusContext", context="Site", state=estado, startedAt=em, targetUrl=link)
+        vermelho = contexto("FAILURE", "2026-12-26T09:00:00Z", "https://a.example/1")
+        self.pede_conserto(mais(real(1261), vermelho, contexto("SUCCESS", "2026-12-26T09:01:00Z", "https://b.example/1")), "Site")
+        novo = mais(real(1261), vermelho, contexto("SUCCESS", "2026-12-26T09:01:00Z", "https://a.example/2"))
+        self.assertEqual(self.prs.estado(novo), "pronta para merge")
+
+    def test_empate_de_horario_vale_o_vermelho(self):
+        em = "2026-12-26T09:00:00Z"
+        par = [check("Conferir", "FAILURE", em), check("Conferir", "SUCCESS", em)]
+        for ordem in (par, par[::-1]):
+            self.pede_conserto(mais(real(1261), *ordem), "Conferir")
 
     def test_vermelho_antigo_com_verde_novo_nao_pede_conserto(self):
         pronta = dict(real(1396), isDraft=False)

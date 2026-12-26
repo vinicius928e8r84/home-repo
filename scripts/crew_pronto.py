@@ -9,6 +9,7 @@ crew = None
 PASSO = "pronto"
 CAMPOS = "number,title,state,isDraft,headRefOid,statusCheckRollup"
 REGISTRO = "Registro da PR"
+GRAVIDADE = ("ok", "rodando", "falhou")
 SEM_PROTECAO = ("HTTP 404", "Upgrade to GitHub Pro")
 SONDA_SEGUNDOS = 30
 LIMITE_SEGUNDOS = 3600
@@ -53,11 +54,12 @@ def conferir_o_que_foi_enviado(pr):
 
 
 def vereditos(pr):
-    prs, ultimos = crew.module("crew_prs"), {}
-    for check in sorted(pr.get("statusCheckRollup") or [], key=prs.inicio):
-        ultimos[prs.nome_do_check(check)] = prs.veredito_do_check(check)
-    ultimos.pop(REGISTRO, None)
-    return ultimos
+    prs, piores = crew.module("crew_prs"), {}
+    for check in prs.mais_novos(pr.get("statusCheckRollup") or []):
+        nome = prs.nome_do_check(check)
+        piores[nome] = max(piores.get(nome, "ok"), prs.veredito_do_check(check), key=GRAVIDADE.index)
+    piores.pop(REGISTRO, None)
+    return piores
 
 
 def faltam(pr, obrigatorios):
