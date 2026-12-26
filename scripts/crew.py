@@ -486,6 +486,8 @@ def abrir_worker(a):
         else:
             abrir_pi(meta, model, level, a)
     except Fail as e:
+        if getattr(a, "da_fila", False) and not meta.get("pane"):
+            raise
         meta["error"] = dict(step=e.step, error=e.error)
         write_meta(meta)
         emit("spawn_failed", name, step=e.step, error=e.error)
@@ -622,7 +624,7 @@ def cmd_mesa(a):
 def ensure_watcher(puxar=True):
     if puxar:
         sync_remote()
-    if (workers() or module("crew_avise").fichas() or module("crew_mesclar").pedidos()) and not watcher_alive() and os.environ.get("HERDR_PANE_ID"):
+    if not watcher_alive() and os.environ.get("HERDR_PANE_ID") and module("crew_coracao").ha_trabalho():
         try:
             start_watcher(my_pane("watch"))
         except Fail:
@@ -837,6 +839,8 @@ def start_watcher(chief, every=20, stall=20):
 
 
 def cmd_watch(a):
+    if getattr(a, "servico", False):
+        return module("crew_servico").servir(a)
     if not a.chief:
         chief = my_pane("watch")
         if watcher_alive():
@@ -1010,6 +1014,7 @@ def main():
     module("crew_destino").argumentos(sub, cmd_close)
     s = sub.add_parser("watch", help="the hidden background watcher: logs what happens and wakes the chief only for errors, stalls, requests, PRs ready for review or merge and merged branches; the rest goes to state/crew/resumo.md. spawn starts it")
     s.add_argument("--chief", help="pane to notify; given, the watch loop runs in this process")
+    s.add_argument("--servico", action="store_true", help="what the systemd service runs: no Herdr pane needed, waits for its turn and reopens the chief")
     s.add_argument("--every", type=int, default=20, help="seconds between checks")
     s.add_argument("--stall", type=int, default=20, help="minutes without progress (same screen, same commits) before a working worker counts as stalled")
     s.add_argument("--resumo", type=int, default=30, help="minutes between lines of state/crew/resumo.md (what did not wake the chief)")

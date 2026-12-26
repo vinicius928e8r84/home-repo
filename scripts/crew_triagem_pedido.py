@@ -7,6 +7,8 @@ crew = None
 ROTAS = ("fazer", "trava", "nota", "prototipo", "grill", "wayfinder")
 TIPOS = ("implement", "fix", "prototype")
 FORMATO = re.compile(r"^\s*([^\W\d_]+)\s*:\s*(\S.*?)\s*$", re.S)
+NOTA = "\n\n## Triagem do pedido\n\nRota: %s. Motivo: %s"
+NA_NOTA = re.compile(NOTA % (r"(\w+)", r"(\S.*)") + r"\Z", re.S)
 DICA = "--triagem \"<rota>: <por quê>\", com rota em %s (ou \"nao: <por quê>\", que só registra o motivo e não abre worker). Critérios: .agents/skills/triagem-de-pedido/SKILL.md" % "|".join(ROTAS)
 
 
@@ -32,13 +34,17 @@ def chave(nome):
 
 def registrar(nome, rota, motivo):
     uma = crew.module("crew_uma_revisao")
-    livro = uma.ler_livro()
-    livro.setdefault(chave(nome), {})["triagem"] = {"rota": rota, "motivo": motivo, "at": uma.agora()}
-    uma.gravar_livro(livro)
+    with uma.mudar_livro() as livro:
+        livro.setdefault(chave(nome), {})["triagem"] = {"rota": rota, "motivo": motivo, "at": uma.agora()}
 
 
 def ja_registrada(nome):
     return "triagem" in crew.module("crew_uma_revisao").ler_livro().get(chave(nome), {})
+
+
+def da_nota(a):
+    achou = NA_NOTA.search(getattr(a, "request", None) or "") if getattr(a, "da_fila", False) else None
+    return "%s: %s" % achou.groups() if achou else None
 
 
 def conferir(a, nome, tipo):
@@ -46,7 +52,7 @@ def conferir(a, nome, tipo):
         return None
     if getattr(a, "da_fila", False) and ja_registrada(nome):
         return None
-    rota, motivo = ler(getattr(a, "triagem", None))
+    rota, motivo = ler(getattr(a, "triagem", None) or da_nota(a))
     dry = bool(getattr(a, "dry_run", False))
     if not dry:
         registrar(nome, rota, motivo)
@@ -58,6 +64,6 @@ def conferir(a, nome, tipo):
 
 def nota_no_pedido(a, pedido):
     achou = FORMATO.match(getattr(a, "triagem", None) or "")
-    if not achou:
+    if not achou or getattr(a, "da_fila", False):
         return pedido
-    return "%s\n\n## Triagem do pedido\n\nRota: %s. Motivo: %s" % (pedido, sem_acento(achou.group(1)), achou.group(2))
+    return pedido + NOTA % (sem_acento(achou.group(1)), achou.group(2))
