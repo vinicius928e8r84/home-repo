@@ -116,39 +116,53 @@ jobs:
         run: python -m unittest scripts.freios.partes
 
   navegador:
-    name: Testes do X no navegador
+    name: Testes do X no navegador (${{ matrix.parte }} de 3)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: A PR muda algo que estes testes cobrem?
+        id: cobertura
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -m scripts.freios.navegador | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        if: steps.cobertura.outputs.rodar != 'nao'
         with:
           python-version: "3.12"
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        if: steps.cobertura.outputs.rodar != 'nao'
         with:
           node-version: 24
       - name: Instalar o ambiente dos testes
+        if: steps.cobertura.outputs.rodar != 'nao'
         run: |
           python -m pip install --disable-pip-version-check -r scripts/freios/requirements.txt -r scripts/video/requirements-montar.txt
           npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/freios
       - name: Testes do X no navegador, sem nenhum pulado
+        if: steps.cobertura.outputs.rodar != 'nao'
         shell: bash
         env:
           FOTOS_DA_TELA: ${{ runner.temp }}/fotos-da-tela
+          PARTE: ${{ matrix.parte }}/3
         run: |
           python -m pip install --disable-pip-version-check "$(grep '^playwright==' scripts/video/requirements.txt)"
           python -m playwright install --with-deps chromium webkit
-          python -m unittest discover -v -s scripts/posts_x -t . -p 'test_*.py' 2>&1 | tee "$RUNNER_TEMP/posts_x.txt"
+          python -m unittest -v scripts.freios.navegador 2>&1 | tee "$RUNNER_TEMP/posts_x.txt"
           ! grep -E "[.]{3} skipped|skipped=" "$RUNNER_TEMP/posts_x.txt"
       - name: Guardar as fotos da tela dos posts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.cobertura.outputs.rodar != 'nao' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: fotos-da-tela
+          name: fotos-da-tela-${{ matrix.parte }}
           path: ${{ runner.temp }}/fotos-da-tela
           retention-days: 14
 
