@@ -210,12 +210,12 @@ class ModeloVetado(Base):
         self.antigo()
         resultado = self.retomar()
         self.assertIn("--session-id t-job ", self.comando(resultado))
-        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
-        self.assertEqual(resultado["troca"], dict(antes="claude-bridge/claude-sonnet-5-5:high", agora=self.AGORA + ":medium"))
+        self.assertIn("--model %s:low" % self.AGORA, self.comando(resultado))
+        self.assertEqual(resultado["troca"], dict(antes="claude-bridge/claude-sonnet-5-5:high", agora=self.AGORA + ":low"))
         meta = self.crew.read_meta("t-job")
-        self.assertEqual((meta["model"], meta["thinking"]), (self.AGORA, "medium"))
+        self.assertEqual((meta["model"], meta["thinking"]), (self.AGORA, "low"))
         self.assertIn("claude-sonnet-5-5:high", self.mensagens[0][1])
-        self.assertIn("claude-opus-5-6:medium", self.mensagens[0][1])
+        self.assertIn("claude-opus-5-6:low", self.mensagens[0][1])
 
     def test_o_chief_fica_sabendo_uma_vez(self):
         self.antigo()
@@ -225,7 +225,7 @@ class ModeloVetado(Base):
         self.assertEqual(len(avisos), 1)
         vigia = self.crew.module("crew_vigia")
         self.assertEqual(vigia.motivo(avisos[0], set(), {}), "modelo trocado")
-        self.assertIn("claude-opus-5-6:medium", vigia.texto(avisos[0]))
+        self.assertIn("claude-opus-5-6:low", vigia.texto(avisos[0]))
 
     def em_uso(self, modelo, nivel="high"):
         provedor, _, nome = modelo.partition("/")
@@ -240,11 +240,11 @@ class ModeloVetado(Base):
         self.antigo()
         self.em_uso("claude-bridge/claude-sonnet-5-5")
         self.retomar()
-        self.em_uso(self.AGORA, "medium")
+        self.em_uso(self.AGORA, "low")
         resultado = self.retomar()
         self.assertNotIn("--model", self.comando(resultado))
         self.assertNotIn("troca", resultado)
-        self.assertEqual(self.modelo_guardado(), self.AGORA + ":medium")
+        self.assertEqual(self.modelo_guardado(), self.AGORA + ":low")
 
     def test_o_modelo_trocado_a_mao_na_conversa_continua(self):
         self.antigo()
@@ -259,7 +259,7 @@ class ModeloVetado(Base):
         self.antigo(model=self.AGORA, thinking="medium")
         self.em_uso("claude-bridge/claude-opus-5-5", "low")
         resultado = self.retomar()
-        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
+        self.assertIn("--model %s:low" % self.AGORA, self.comando(resultado))
         self.assertEqual(resultado["troca"]["antes"], "claude-bridge/claude-opus-5-5:low")
 
     def test_a_segunda_tentativa_ainda_diz_a_troca_ao_worker(self):
@@ -271,8 +271,8 @@ class ModeloVetado(Base):
             self.retomar()
         self.herdr.handlers[("pane", "run")] = abrir
         resultado = self.retomar()
-        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
-        self.assertIn("Modelo trocado de claude-bridge/claude-sonnet-5-5:high para %s:medium" % self.AGORA, self.mensagens[-1][1])
+        self.assertIn("--model %s:low" % self.AGORA, self.comando(resultado))
+        self.assertIn("Modelo trocado de claude-bridge/claude-sonnet-5-5:high para %s:low" % self.AGORA, self.mensagens[-1][1])
         self.assertEqual(len([e for e in self.events() if e["kind"] == "modelo_trocado"]), 1)
 
     def test_o_aviso_nao_se_perde_quando_a_reabertura_falha(self):
@@ -280,10 +280,10 @@ class ModeloVetado(Base):
         self.herdr.handlers[("pane", "run")] = lambda step, *args: {}
         with self.assertRaises(self.crew.Fail):
             self.retomar()
-        self.assertEqual([e["agora"] for e in self.events() if e["kind"] == "modelo_trocado"], [self.AGORA + ":medium"])
+        self.assertEqual([e["agora"] for e in self.events() if e["kind"] == "modelo_trocado"], [self.AGORA + ":low"])
 
     def test_usa_a_rota_do_tipo_e_a_padrao_quando_o_tipo_nao_tem_rota(self):
-        for tipo, nivel in (("research", "low"), ("fix", "medium"), (None, "medium")):
+        for tipo, nivel in (("research", "low"), ("fix", "low"), (None, "low")):
             with self.subTest(tipo=tipo):
                 self.antigo(type=tipo)
                 self.assertIn("--model %s:%s" % (self.AGORA, nivel), self.comando(self.retomar()))
@@ -294,7 +294,7 @@ class ModeloVetado(Base):
         self.responder = lambda conversa: resposta("stop")
         resultado = self.retomar()
         self.assertIn("--session-id t-job-2 ", self.comando(resultado))
-        self.assertIn("--model %s:medium" % self.AGORA, self.comando(resultado))
+        self.assertIn("--model %s:low" % self.AGORA, self.comando(resultado))
 
     def test_sem_rota_que_sirva_nao_fecha_o_painel(self):
         self.antigo()
