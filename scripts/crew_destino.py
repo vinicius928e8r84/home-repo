@@ -8,6 +8,9 @@ crew = None
 
 CRIAR = "gh pr create"
 LINK = re.compile(r"^https://github\.com/\S+/pull/\d+$", re.M)
+CACHES = {"__pycache__", "node_modules", ".ruff_cache", ".last-run.json"}
+ESTADO_DO_CREW = re.compile(r"state/crew/(_.+|events\.jsonl|agy-\d+\.reset)")
+STASH = re.compile(r"(\S+) (?:WIP on|On) ([^:]+):")
 SAIDAS = ("peça a revisão desse commit (ou conserte o que ela achou), feche a PR (`gh pr close %s`) ou, se outra PR já contém esse commit, "
           "passe `--herdeira <número dela>`. O --force não pula isto: PR sem dono e sem revisão fica esquecida")
 
@@ -117,18 +120,58 @@ def e_worktree(meta):
     return crew.worktree_present(meta) and (bool(meta.get("host")) or os.path.exists(os.path.join(meta["worktree"], ".git")))
 
 
+def descartavel(caminho):
+    return bool(CACHES & set(caminho.split("/")) or ESTADO_DO_CREW.fullmatch(caminho))
+
+
+def ignorados(meta, pasta):
+    linhas = no_git(meta, pasta, "status", "--porcelain", "-z", "--ignored").split("\0")
+    achados = [linha[3:] for linha in linhas if linha.startswith("!! ") and not descartavel(linha[3:])]
+    if not any(achado.endswith("/") for achado in achados):
+        return achados
+    dentro = no_git(meta, pasta, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", *achados).split("\0")
+    return [caminho for caminho in dentro if caminho and not descartavel(caminho)]
+
+
+def commits_soltos(meta, pasta):
+    andou = set(no_git(meta, pasta, "log", "--walk-reflogs", "--format=%H", "HEAD").split())
+    de_branch = andou & set(no_git(meta, pasta, "log", "--walk-reflogs", "--format=%H", "--branches").split())
+    if andou == de_branch:
+        return []
+    return no_git(meta, pasta, "rev-list", *sorted(andou), "--not", "HEAD", "--branches", "--remotes", "--tags", *sorted(de_branch)).split()
+
+
+def no_stash(meta, pasta, atual):
+    feitos = [STASH.match(linha) for linha in no_git(meta, pasta, "stash", "list", "--format=%gd %gs").splitlines()]
+    dele = {atual, *ramos(meta)}
+    return ["o stash %s, feito em %s, fica no clone" % feito.groups() for feito in feitos if feito and feito.group(2) in dele]
+
+
+def da_pasta(meta, pasta, atual):
+    motivos = []
+    fora = atual != meta["branch"] and commits_fora(meta, pasta, "HEAD")
+    if fora:
+        motivos.append("a pasta está em %s, com %s" % (atual, fora))
+    perdidos = commits_soltos(meta, pasta)
+    if perdidos:
+        motivos.append("a pasta tem %s fora de qualquer branch (%s)" % (plural(len(perdidos), "commit"), ", ".join(sha[:10] for sha in perdidos[:3])))
+    soltos = [linha[3:] for linha in no_git(meta, pasta, "status", "--porcelain", "--untracked-files=all").splitlines()]
+    if soltos:
+        motivos.append("a pasta tem %s sem commit (%s)" % (plural(len(soltos), "arquivo"), ", ".join(soltos[:3])))
+    escondidos = ignorados(meta, pasta)
+    if escondidos:
+        motivos.append("fechar apagaria %s que o git ignora (%s)" % (plural(len(escondidos), "arquivo"), ", ".join(escondidos[:3])))
+    return motivos
+
+
 def recusar_com_trabalho(meta):
-    motivos, ramo = [], "refs/heads/" + meta["branch"]
+    motivos, avisos = [], []
     if e_worktree(meta):
         atual = no_git(meta, meta["worktree"], "rev-parse", "--abbrev-ref", "HEAD").strip()
-        fora = atual != meta["branch"] and commits_fora(meta, meta["worktree"], "HEAD")
-        if fora:
-            motivos.append("a pasta está em %s, com %s" % (atual, fora))
-        soltos = [linha[3:] for linha in no_git(meta, meta["worktree"], "status", "--porcelain", "--untracked-files=all").splitlines()]
-        if soltos:
-            motivos.append("a pasta tem %s sem commit (%s)" % (plural(len(soltos), "arquivo"), ", ".join(soltos[:3])))
-    fora = commits_fora(meta, meta["repo_path"], ramo)
+        motivos, avisos = da_pasta(meta, meta["worktree"], atual), no_stash(meta, meta["worktree"], atual)
+    fora = commits_fora(meta, meta["repo_path"], "refs/heads/" + meta["branch"])
     if fora:
         motivos.append("a branch %s tem %s" % (meta["branch"], fora))
     if motivos:
-        raise Fail("close", "%s ainda tem trabalho: %s. Mescle ou guarde isso, ou passe --force para apagar a pasta assim mesmo" % (meta["name"], "; ".join(motivos)))
+        raise Fail("close", "%s ainda tem trabalho: %s. Mescle ou guarde isso, ou passe --force para apagar a pasta assim mesmo" % (meta["name"], "; ".join(motivos + avisos)))
+    return avisos

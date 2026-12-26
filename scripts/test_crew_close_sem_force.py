@@ -62,9 +62,89 @@ class FecharSemForce(CrewCase):
         self.git(self.pasta, "push", "-q", "origin", "HEAD:main")
         self.fechou()
 
-    def test_arquivo_ignorado_nao_segura(self):
-        self.escrever(self.pasta, "cache/lixo.bin")
+    def ignorar(self, *linhas):
+        with open(os.path.join(self.clone, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+            f.write("\n".join(linhas) + "\n")
+
+    def test_cache_conhecido_nao_segura(self):
+        self.ignorar("__pycache__/", "node_modules", ".ruff_cache/", "test-results/")
+        for nome in ("a/__pycache__/x.pyc", "node_modules/y/i.js", ".ruff_cache/z", "e2e/test-results/.last-run.json"):
+            self.escrever(self.pasta, nome)
         self.fechou()
+
+    def test_o_estado_que_o_crew_cria_na_pasta_nao_segura(self):
+        self.ignorar("state/")
+        for nome in ("_cota.json", "_log/pesado.jsonl", "events.jsonl", "agy-1.reset"):
+            self.escrever(self.pasta, "state/crew/" + nome)
+        self.fechou()
+
+    def test_ignorado_que_nao_e_cache_segura_e_diz_qual(self):
+        self.escrever(self.pasta, "cache/dado.bin")
+        self.recusou("fechar apagaria 1 arquivo que o git ignora (cache/dado.bin)")
+
+    def test_relatorio_no_estado_da_pasta_segura_mesmo_com_o_do_crew_ao_lado(self):
+        self.ignorar("state/")
+        self.escrever(self.pasta, "state/crew/_cota.json")
+        self.escrever(self.pasta, "state/crew/t-job/report.md")
+        self.recusou("1 arquivo que o git ignora (state/crew/t-job/report.md)")
+
+    def test_ignorado_com_espaco_e_acento_no_nome_segura(self):
+        self.ignorar("*.guardado", "saida/")
+        self.escrever(self.pasta, "minha nota é.guardado")
+        self.escrever(self.pasta, "saida/x")
+        self.assertIn("minha nota é.guardado", self.recusou("2 arquivos que o git ignora"))
+
+    def test_repositorio_dentro_de_pasta_ignorada_segura(self):
+        self.git(self.tmp, "init", "-q", os.path.join(self.pasta, "cache", "outro"))
+        self.escrever(self.pasta, "cache/outro/feito.txt")
+        self.recusou("cache/outro")
+
+    def commit_solto(self):
+        self.git(self.pasta, "checkout", "-q", "--detach")
+        self.commit(self.pasta, "solto")
+        sha = self.ler_do_git("rev-parse", "HEAD")
+        self.git(self.pasta, "checkout", "-q", "pi/job")
+        return sha
+
+    def ler_do_git(self, *args):
+        return subprocess.run(["git", "-C", self.pasta, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_commit_solto_que_ficou_para_tras_segura_com_o_sha(self):
+        self.recusou("1 commit fora de qualquer branch (%s)" % self.commit_solto()[:10])
+
+    def test_commit_solto_que_ganhou_branch_nao_segura(self):
+        self.git(self.pasta, "branch", "guardado", self.commit_solto())
+        self.fechou()
+
+    def test_commit_refeito_na_branch_nao_segura_porque_o_reflog_dela_fica(self):
+        self.commit(self.pasta, "feito")
+        velho = self.ler_do_git("rev-parse", "HEAD")
+        self.git(self.pasta, "commit", "-q", "--amend", "-m", "refeito")
+        self.git(self.pasta, "push", "-q", "origin", "HEAD:main")
+        self.fechou()
+        self.git(self.clone, "cat-file", "-e", velho)
+        guardados = subprocess.run(["git", "-C", self.clone, "log", "-g", "--format=%H", "pi/job"], check=True, capture_output=True, text=True).stdout
+        self.assertIn(velho, guardados)
+
+    def guardar_no_stash(self):
+        self.escrever(self.pasta, "rascunho.md")
+        self.git(self.pasta, "stash", "push", "-u", "-m", "meu")
+
+    def test_stash_dele_so_e_citado_e_continua_no_clone(self):
+        self.guardar_no_stash()
+        self.assertIn("o stash stash@{0}, feito em pi/job, fica no clone", self.fechar()["notes"])
+        self.git(self.clone, "stash", "show", "stash@{0}")
+
+    def test_stash_dele_aparece_no_motivo_da_recusa_e_o_dos_outros_nao(self):
+        self.guardar_no_stash()
+        self.git(self.pasta, "checkout", "-q", "-b", "pi/outra")
+        with open(os.path.join(self.clone, "inicio.txt"), "a", encoding="utf-8") as f:
+            f.write("y")
+        self.git(self.clone, "stash", "push", "-m", "do vizinho")
+        self.escrever(self.pasta, "nota.md")
+        erro = self.recusou("nota.md")
+        self.assertIn("feito em pi/job", erro)
+        self.assertEqual(erro.count("o stash"), 1)
 
     def test_outra_branch_sem_mesclar_segura_e_diz_qual_commit(self):
         self.git(self.pasta, "checkout", "-q", "-b", "pi/outra")

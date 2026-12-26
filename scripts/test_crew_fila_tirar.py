@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 from unittest import mock
 
 from scripts.test_crew import git
@@ -132,6 +133,92 @@ class TirarDaFila(CasoDaSobra):
         self.morrer_na_rodada(self.crew, "cmd_spawn", lambda pedido: (abrir(pedido), os.kill(os.getpid(), 9)))
         self.assertIn("close", self.recusa("t-um"))
         self.assertEqual(self.abertos(), ["t-um"])
+
+    def falhar_ao_abrir(self, tarefa):
+        self.encher(tarefa)
+        with mock.patch.object(self.crew, "cmd_spawn", side_effect=self.crew.Fail("pane", "o herdr não respondeu")):
+            self.rodadas()
+
+    def sobrou(self):
+        evento, = [e for e in self.events() if e["kind"] == "fila_tirada"]
+        return evento["sobrou"]
+
+    def test_a_que_alguem_abriu_a_mao_depois_da_falha_nao_e_tocada(self):
+        self.falhar_ao_abrir("um")
+        self.spawn("um")
+        self.assertIn("close", self.recusa("t-um"))
+        self.assertTrue(os.path.isdir(self.pasta("um")))
+        self.assertEqual((self.abertos(), self.nomes_na_fila()), (["t-um"], []))
+
+    def test_a_que_esta_sendo_aberta_a_mao_agora_segura_o_tirar(self):
+        self.falhar_ao_abrir("um")
+        abrir, visto = self.crew.abrir_worker, []
+
+        def no_meio(pedido):
+            with mock.patch.object(self.crew.module("crew_fila"), "ESPERA_DA_TRAVA_SEGUNDOS", 0):
+                visto.append(self.recusa("t-um"))
+            return abrir(pedido)
+
+        with mock.patch.object(self.crew, "abrir_worker", side_effect=no_meio):
+            self.spawn("um")
+        self.assertIn("t-um está sendo aberto", visto[0])
+        self.assertEqual(self.abertos(), ["t-um"])
+
+    def test_a_rodada_nao_limpa_a_pasta_de_quem_abriu_depois_que_ela_comecou(self):
+        self.falhar_ao_abrir("um")
+        tarefa, = self.fila_crua()
+        self.spawn("um")
+        self.crew.module("crew_fila_abrir").limpar_antes(tarefa, "local")
+        self.assertTrue(os.path.isdir(self.pasta("um")))
+
+    def fila_crua(self):
+        return self.crew.module("crew_fila").ler_com_trava()
+
+    def test_com_processo_na_pasta_ela_fica(self):
+        self.morrer_com_a_pasta_pronta("um")
+        with subprocess.Popen([sys.executable, "-c", "input()"], cwd=self.pasta("um"), stdin=subprocess.PIPE) as processo:
+            self.tirar("t-um")
+            processo.communicate(b"\n")
+        self.assertIn("há processo rodando nela", self.sobrou())
+        self.assertTrue(os.path.isdir(self.pasta("um")))
+        self.assertEqual(self.nomes_na_fila(), [])
+
+    def test_sem_como_listar_os_processos_ela_fica(self):
+        self.morrer_com_a_pasta_pronta("um")
+        with mock.patch.object(self.crew.module("crew_fila_abrir"), "PASTAS_DOS_PROCESSOS", 'cd "$1" && pwd -P'):
+            self.tirar("t-um")
+        self.assertIn("não consegui listar", self.sobrou())
+        self.assertTrue(os.path.isdir(self.pasta("um")))
+
+    def test_com_o_painel_vivo_ou_o_meta_ilegivel_ela_fica(self):
+        for tarefa, meta, motivo in (("um", json.dumps(dict(name="t-um", closed="x", pane="w4:p1")), "o painel w4:p1"), ("dois", "{", "meta.json")):
+            with self.subTest(motivo):
+                self.morrer_com_a_pasta_pronta(tarefa)
+                self.herdr.panes["w4:p1"] = dict(alive=True, agent="pi")
+                self.crew.write_text(self.crew.meta_path("t-" + tarefa), meta)
+                self.tirar("t-" + tarefa)
+                self.assertIn(motivo, [e for e in self.events() if e["kind"] == "fila_tirada"][-1]["sobrou"])
+                self.assertTrue(os.path.isdir(self.pasta(tarefa)))
+
+    def test_pasta_mais_velha_que_a_tarefa_nao_e_sobra_dela(self):
+        self.morrer_com_a_pasta_pronta("um")
+        self.crew.module("crew_fila_abrir").mudar("t-um", desde="2999-01-01T00:00:00+00:00")
+        self.tirar("t-um")
+        self.assertIn("Test-um", self.sobrou())
+        self.assertTrue(os.path.isdir(self.pasta("um")))
+
+    def test_tirar_a_tarefa_de_merge_devolve_a_pr_para_a_etapa_de_antes(self):
+        uma, pr = self.crew.module("crew_uma_revisao"), "dono/test#7"
+        antes = {pr: dict(etapa="prova", historico=[dict(etapa="prova", worker="chief", antes="review", achou=None, at="x")])}
+        uma.gravar_livro(antes)
+        for maquina in ("pc", "vps"):
+            self.recursos(maquina, folga=False, motivo=SEM_MEMORIA)
+        self.cota("rejected", "rejected")
+        with mock.patch.object(uma, "do_texto", return_value=[uma.Alvo("dono/test", 7, pr)]):
+            self.spawn("junta", type="merge", pr="7")
+        self.assertEqual(uma.ler_livro()[pr]["etapa"], "merge")
+        self.tirar("t-junta")
+        self.assertEqual(uma.ler_livro(), antes)
 
     def test_com_uma_rodada_andando_espera_a_vez_e_recusa(self):
         self.encher("um")

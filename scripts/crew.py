@@ -395,11 +395,12 @@ def worker_name(a):
 
 
 def cmd_spawn(a):
-    try:
-        return abrir_worker(a)
-    except BaseException:
-        module("crew_uma_revisao").liberar(a, worker_name(a)[2])
-        raise
+    with module("crew_fila_abrir").nome_preso(worker_name(a)[2]):
+        try:
+            return abrir_worker(a)
+        except BaseException:
+            module("crew_uma_revisao").liberar(a, worker_name(a)[2])
+            raise
 
 
 def abrir_pi(meta, model, level, a):
@@ -719,9 +720,9 @@ def cmd_close(a):
     meta = read_meta(a.name)
     module("crew_destino").recusar_fechar(meta, getattr(a, "herdeira", None))
     snap = snapshot(meta, True)
-    if not a.force:
-        module("crew_destino").recusar_com_trabalho(meta)
+    avisos = [] if a.force else module("crew_destino").recusar_com_trabalho(meta)
     meta, notes = module("crew_troca").derrubar(a.name, a.force)
+    notes += avisos
     if snap["merged"]:
         module("crew_conversa").fechar_perguntas(meta["name"])
     notes += module("crew_metricas").no_close(meta, snap["merged"])

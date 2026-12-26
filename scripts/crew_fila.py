@@ -229,7 +229,7 @@ def entrar(a, name, request, espera):
         tarefas = ler()
         if any(tarefa["name"] == name for tarefa in tarefas):
             raise Fail("name", "worker %r já espera na Fila" % name)
-        tarefas.append(dict(name=name, tipo=tipo, t=crew.time.time(), desde=crew.now(), espera=espera, pedido=pedido))
+        tarefas.append(dict(name=name, tipo=tipo, t=crew.time.time(), desde=crew.now(), espera=espera, pedido=pedido, reservas=getattr(a, "reserva_de_revisao", [])))
         gravar(tarefas)
     try:
         ligar_o_vigia()
