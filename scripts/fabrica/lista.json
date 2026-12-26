@@ -61,7 +61,18 @@
           "motivo": "background.js é um service worker clássico, e importScripts existe nele"
         }
       ],
-      "excecoes": {}
+      "excecoes": {
+        "tamanho": [
+          {
+            "glob": "docs/design/voz/catalogo-textos.json",
+            "motivo": "gerado por scripts/gerar-catalogo-da-voz.js e conferido por testes/test_voz.js; ninguém o edita à mão"
+          },
+          {
+            "glob": "docs/design/voz/catalogo.html",
+            "motivo": "gerado por scripts/gerar-catalogo-da-voz.js e conferido por testes/test_voz.js; ninguém o edita à mão"
+          }
+        ]
+      }
     }
   }
 }
