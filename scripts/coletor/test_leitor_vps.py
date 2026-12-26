@@ -330,6 +330,22 @@ class Porta(unittest.TestCase):
             self.assertIs(outra, contexto.new_page.return_value)
         outra.close.assert_called_once()
         fixa.close.assert_not_called()
+        salvos = mock.Mock(url="https://x.com/i/history")
+        with vps_chrome._aba(mock.Mock(pages=[salvos]), "i/bookmarks") as aba:
+            self.assertIs(aba, salvos)
+        salvos.goto.assert_not_called()
+        salvos.close.assert_not_called()
+
+    def test_tela_history_so_vale_com_a_aba_bookmarks_escolhida(self):
+        for aba, ok in (("Bookmarks", True), ("Likes", False)):
+            sessao = mock.Mock(aba=mock.Mock(url="https://x.com/i/history"))
+            sessao.abrir.return_value = {"aba": aba}
+            with mock.patch.object(leitor_vps, "_guardar_secao", return_value=(1, True)) as guardar:
+                if ok:
+                    leitor_vps.ler_bookmarks(sessao)
+                else:
+                    self.assertRaises(vps_chrome.Parar, leitor_vps.ler_bookmarks, sessao)
+                    guardar.assert_not_called()
 
 
 if __name__ == "__main__":

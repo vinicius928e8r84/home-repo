@@ -51,6 +51,7 @@ PAGINA = r"""
       || (menu ? '/' + menu.getAttribute('data-testid').slice('UserAvatar-Container-'.length) : ''),
     login: !!de('[data-testid="loginButton"], [data-testid="login"], input[autocomplete="username"]'),
     captcha: !!de('iframe[src*="arkoselabs"], iframe[src*="captcha"]'),
+    aba: de('[role="tab"][aria-selected="true"]')?.innerText.trim() || '',
     vazio: de('[data-testid="emptyState"]')?.textContent || '',
     seguidores: de('a[href$="/verified_followers"], a[href$="/followers"]')?.textContent || '',
     destaques: !!de('[role="tablist"] a[href$="/highlights"]'),

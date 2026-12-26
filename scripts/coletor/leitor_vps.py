@@ -14,6 +14,7 @@ AVISO_DE_POST = re.compile(r"New post notifications? for|Novas? notifica\S+ de p
 ENTRE_SECOES = 60
 TETO_DOS_MEUS = 20
 REABRIR_O_AVISO = timedelta(hours=3)
+ABA_DOS_SALVOS = re.compile(r"bookmarks|itens salvos|salvos|marcadores", re.IGNORECASE)
 ENDERECO_DA_PARTE = {"marcados": "notifications", "bookmarks": "i/bookmarks"}
 
 
@@ -82,7 +83,9 @@ def ler_marcados(sessao):
 
 
 def ler_bookmarks(sessao):
-    sessao.abrir("i/bookmarks")
+    estado = sessao.abrir("i/bookmarks")
+    if "/i/history" in sessao.aba.url and not ABA_DOS_SALVOS.search(estado.get("aba", "")):
+        raise vps_chrome.Parar("tela")
     quantos, visto = _guardar_secao(sessao, "bookmarks")
     if not visto:
         raise vps_chrome.Parar("tela")

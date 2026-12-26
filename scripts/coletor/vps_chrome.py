@@ -17,7 +17,7 @@ from scripts.coletor import guarda, refs_x_pagina
 TRANCA_DO_CHROME = Path.home() / ".local/state/robo-vps/chrome.lock"
 LOGIN_SH = Path.home() / "video-dados/robo-vps/login.sh"
 PORTA = 9227
-ABAS_FIXAS = ("notifications", "i/bookmarks")
+ABAS_FIXAS = {"notifications": "notifications", "i/bookmarks": "i/history"}
 CONTA = "/fromvinicius"
 VOLTAS = 40
 SEM_NOVIDADE = 3
@@ -93,12 +93,12 @@ def _porta():
 @contextmanager
 def _aba(contexto, endereco):
     if endereco in ABAS_FIXAS:
-        alvo = f"https://x.com/{endereco}"
+        alvo = f"https://x.com/{ABAS_FIXAS[endereco]}"
         fixa = next((aba for aba in contexto.pages if aba.url.split("?")[0] == alvo), None)
         if fixa:
             yield fixa
             if fixa.url.split("?")[0] != alvo:
-                fixa.goto(alvo, wait_until="domcontentloaded")
+                fixa.goto(f"https://x.com/{endereco}", wait_until="domcontentloaded")
             return
     with _aba_propria(contexto) as aba:
         yield aba
