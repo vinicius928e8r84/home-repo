@@ -70,20 +70,41 @@ function hold(inbox: string, lines: string[]) {
   append(path.join(path.dirname(inbox), "rotina.jsonl"), lines.flatMap(readable).map(texto => ({ at, texto })));
 }
 
-const owner = (line: string) => line.startsWith("[mesa]");
+const fromOwnerPage = (line: string) => line.startsWith("[mesa]");
+const saidByOwner = (line: string) => /^\[mesa\] (\([^)]*\) )?(o dono|resposta do dono) /.test(line);
+const reportsError = (line: string) => /^\[mesa\] (\([^)]*\) o dono relatou ERRO|o dono escreveu na página dele \([^)]*\), com ERRO)/.test(line);
 
-async function emergencies(inbox: string, send: (text: string) => Promise<void>) {
-  if (!fs.existsSync(inbox)) return;
-  const pending = fs.readFileSync(inbox, "utf8").split(/\r?\n/);
-  if (!pending.some(line => owner(line) || batch(line).some(e => urgent.has(e.kind)))) return;
-  const keep = [], now = [];
-  for (const line of takeLines(inbox)) {
+function ownerLines(lines: string[]): string {
+  const said = lines.filter(saidByOwner);
+  return [...said.filter(reportsError), ...said.filter(line => !reportsError(line))].join("\n");
+}
+
+type Send = (text: string, triggerTurn?: boolean, deliverAs?: "steer" | "followUp") => Promise<void>;
+
+const needsNow = (line: string) => fromOwnerPage(line) || batch(line).some(e => urgent.has(e.kind));
+
+function splitUrgent(lines: string[]) {
+  const keep: string[] = [], now: string[] = [];
+  for (const line of lines) {
     const items = batch(line);
-    if (!items.length) (owner(line) ? now : keep).push(line);
+    if (!items.length) (fromOwnerPage(line) ? now : keep).push(line);
     const rest = items.filter(e => !urgent.has(e.kind));
     now.push(...items.filter(e => urgent.has(e.kind)).map(plain));
     if (rest.length) keep.push(prefix + JSON.stringify(rest));
   }
+  return { keep, now };
+}
+
+async function emergencies(inbox: string, send: Send) {
+  if (!fs.existsSync(inbox)) return;
+  const pending = fs.readFileSync(inbox, "utf8").split(/\r?\n/);
+  if (pending.some(saidByOwner)) {
+    const lines = takeLines(inbox);
+    await send(ownerLines(lines), true, "steer");
+    return giveBack(inbox, lines.filter(line => !saidByOwner(line)));
+  }
+  if (!pending.some(needsNow)) return;
+  const { keep, now } = splitUrgent(takeLines(inbox));
   await send(now.join("\n"));
   if (keep.length) fs.appendFileSync(inbox, keep.join("\n") + "\n");
 }
@@ -102,8 +123,8 @@ function check(folder: string, lines: string[]): Promise<string> {
 export default function (pi: any) {
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const send = async (content: string, triggerTurn = true) => {
-    if (content) await pi.sendMessage({ customType: "time", display: false, content }, { deliverAs: "followUp", triggerTurn });
+  const send: Send = async (content, triggerTurn = true, deliverAs = "followUp") => {
+    if (content) await pi.sendMessage({ customType: "time", display: false, content }, { deliverAs, triggerTurn });
   };
 
   const deliverNotices = async (inbox: string, folder: string, notices: string[], idle: () => boolean) => {
@@ -119,9 +140,10 @@ export default function (pi: any) {
   const deliver = async (inbox: string, comeback: string | undefined, folder: string, idle: () => boolean) => {
     if (!idle()) return emergencies(inbox, send);
     const lines = [...(comeback ? takeLines(comeback) : []), ...takeLines(inbox)];
-    await send(lines.filter(owner).join("\n"));
+    await send(ownerLines(lines), true, "steer");
+    await send(lines.filter(line => fromOwnerPage(line) && !saidByOwner(line)).join("\n"));
     await send(lines.filter(line => line.startsWith(RESUMO)).join("\n"), false);
-    await deliverNotices(inbox, folder, lines.filter(line => !owner(line) && !line.startsWith(RESUMO)), idle);
+    await deliverNotices(inbox, folder, lines.filter(line => !fromOwnerPage(line) && !line.startsWith(RESUMO)), idle);
   };
 
   pi.on("session_start", async (_event: any, ctx: any) => {
