@@ -1,6 +1,7 @@
 import argparse
 import json
 import re
+import subprocess
 import sys
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -8,6 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from scripts.coletor import (
+    audio,
     dia,
     filtro,
     github,
@@ -15,6 +17,7 @@ from scripts.coletor import (
     ia,
     lavish,
     pessoa,
+    saida,
     segredo,
     whatsapp_entrada,
     whatsapp_lista,
@@ -26,6 +29,9 @@ from scripts.coletor import (
 CASA = Path.home()
 SESSOES = CASA / ".local/share/crew/pi-agent/sessions"
 REPO_DA_CONVERSA = "-home-repo--"
+REPO = Path(__file__).resolve().parents[2]
+CREW = CASA / "home-repo/scripts/crew.py"
+PYTHON_DA_VOZ = CASA / "video-venv/bin/python"
 ESTADOS_DO_LAVISH = (
     CASA / ".lavish-axi/state.json",
     CASA / "home-repo/state/crew/_mesa/lavish/state.json",
@@ -140,6 +146,15 @@ def liberar_x(pasta):
     print(f"x: liberado para mais {x_leitura.TETO_DA_RODADA} leituras; este mês já teve {caderno.gasto(mes)}")
 
 
+def remover_post(pasta, post):
+    estava = x_leitura.remover(pasta / "bruto", post)
+    montar(pasta)
+    if estava:
+        print("x: post removido do bruto, do catálogo, das páginas e da saída")
+    else:
+        print("x: esse post não estava guardado; fica marcado para não entrar")
+
+
 def _linhas(caminho):
     return caminho.read_text(encoding="utf-8").split("\n") if caminho.exists() else []
 
@@ -153,7 +168,7 @@ def _tirar_dias_que_sairam(pasta, dias):
 
 def _da_lista(pasta):
     lista = whatsapp_lista.Lista(pasta / "conversas.txt")
-    brutos = [registro for fonte in FONTES for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
+    brutos = [registro for fonte in (*FONTES, audio.BRUTO) for registro in guarda.ler(pasta / "bruto" / f"{fonte}.jsonl")]
     for aviso in lista.avisos(brutos):
         print(f"whatsapp: {aviso}")
     return list(lista.decidir(brutos)), lista.certa()
@@ -162,8 +177,13 @@ def _da_lista(pasta):
 def montar(pasta):
     trocar = filtro.trocador(_linhas(pasta / "terceiros.txt"))
     fuso = next((ZoneInfo(linha.strip()) for linha in _linhas(pasta / "fuso.txt") if linha.strip()), None)
+    x_leitura.expurgar(pasta / "bruto")
     brutos, lista_certa = _da_lista(pasta)
     dias = dia.por_dia(whatsapp_lista.com_os_vizinhos(dia.filtrar(brutos, trocar, fuso)))
+    abertos = [registro for registros in dias.values() for registro in dia.separar(registros)[0]]
+    proibidos = saida.usuarios_do_pc(brutos) | set(_linhas(pasta / saida.PROIBIDOS))
+    passam, retidos = saida.do_dono(abertos, proibidos, (pasta / saida.COM_WHATSAPP).exists())
+    saida.revisar(pasta, passam)
     for data, registros in dias.items():
         abertos, intimos = dia.separar(registros)
         linhas = "".join(json.dumps(registro, ensure_ascii=False) + "\n" for registro in abertos)
@@ -176,7 +196,59 @@ def montar(pasta):
     guarda.trocar(pasta / "catalogo.jsonl", linhas)
     _tirar_dias_que_sairam(pasta, dias)
     print(f"{len(dias)} dias montados")
-    return lista_certa
+    return lista_certa, passam, retidos
+
+
+def transcrever(pasta):
+    ja_falharam = audio.falharam(pasta)
+    if all((registro["id"], som) in ja_falharam for _, _, registro, som in audio.pendentes(pasta)):
+        return True
+    comando = [sys.executable, str(CREW), "pesado", "--"]
+    comando += [str(PYTHON_DA_VOZ), "-m", "scripts.coletor.audio", str(pasta.resolve())]
+    falhou = False
+    while (codigo := subprocess.run(comando, cwd=REPO, check=False).returncode) in (audio.SOBRAM, audio.SOBRAM_COM_FALHA):
+        falhou = falhou or codigo == audio.SOBRAM_COM_FALHA
+    return codigo == 0 and not falhou
+
+
+def _transcrever_sem_derrubar(pasta):
+    try:
+        inteira = transcrever(pasta)
+    except Exception as erro:
+        print(_aviso("audios", erro))
+        return False
+    if not inteira:
+        print("audios: falhou, o que faltou fica para a próxima rodada")
+    return inteira
+
+
+def _audios(opcoes):
+    falhou = opcoes.audios and not _transcrever_sem_derrubar(opcoes.pasta)
+    if opcoes.apagar_audio:
+        apagados, estragados = audio.apagar(opcoes.pasta)
+        print(f"audios: {apagados} já transcritos, apagados")
+        if estragados:
+            print(f"audios: {estragados} pacote(s) estragado(s) ficaram como estavam")
+            falhou = True
+    return ["audios"] if falhou else []
+
+
+def rodar(opcoes):
+    pasta, hoje = opcoes.pasta, date.today()
+    if opcoes.limpar:
+        limpar(pasta)
+    if opcoes.liberar_x:
+        liberar_x(pasta)
+    falhas = coletar(pasta, opcoes.desde) + _audios(opcoes)
+    lista_certa, passam, retidos = montar(pasta)
+    if not lista_certa:
+        falhas.append("conversas.txt")
+    if opcoes.apagar_exportacao:
+        print(f"whatsapp: {whatsapp_entrada.apagar_guardadas(pasta)} exportações já guardadas, apagadas")
+    if opcoes.saida:
+        novos, fora = saida.escrever(pasta, hoje, (passam, retidos), falhas)
+        print(f"saida: {novos} itens novos em {saida.arquivo(pasta, hoje)}, {fora} deixados de fora na dúvida")
+    return 1 if falhas else 0
 
 
 def main(argumentos=None):
@@ -188,17 +260,18 @@ def main(argumentos=None):
     analisador.add_argument(
         "--apagar-exportacao", action="store_true", help="apaga de entrada/whatsapp o que já está inteiro no bruto"
     )
+    analisador.add_argument("--audios", action="store_true", help="transcreve os áudios novos das conversas da lista")
+    analisador.add_argument("--apagar-audio", action="store_true", help="tira do pacote o áudio já transcrito")
+    analisador.add_argument("--saida", action="store_true", help="grava os itens novos do dono em saida/AAAA-MM-DD.json")
+    analisador.add_argument(
+        "--remover-post", type=x_leitura.post_do_x, metavar="LINK_OU_ID", help="só apaga um post do X daqui, sem coletar"
+    )
     opcoes = analisador.parse_args(argumentos)
     with guarda.tranca(opcoes.pasta):
-        if opcoes.limpar:
-            limpar(opcoes.pasta)
-        if opcoes.liberar_x:
-            liberar_x(opcoes.pasta)
-        falhas = coletar(opcoes.pasta, opcoes.desde)
-        lista_certa = montar(opcoes.pasta)
-        if opcoes.apagar_exportacao:
-            print(f"whatsapp: {whatsapp_entrada.apagar_guardadas(opcoes.pasta)} exportações já guardadas, apagadas")
-    return 1 if falhas or not lista_certa else 0
+        if opcoes.remover_post:
+            remover_post(opcoes.pasta, opcoes.remover_post)
+            return 0
+        return rodar(opcoes)
 
 
 if __name__ == "__main__":

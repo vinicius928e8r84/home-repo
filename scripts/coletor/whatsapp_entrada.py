@@ -64,8 +64,28 @@ def _ler(pasta, caminho, guardados):
     raise RuntimeError("uma conversa não tem nenhuma mensagem do dono: confira eu.txt")
 
 
+def _fuso(pasta):
+    return ZoneInfo(linhas(pasta / "fuso.txt")[0])
+
+
+def pacotes(pasta):
+    if not (pasta / "entrada/whatsapp").exists():
+        return []
+    lista = Lista(pasta / "conversas.txt")
+    quais = [caminho for caminho in _arquivos(pasta) if caminho.suffix == ".zip" and lista.pode_ler(caminho.stem)]
+    return [(caminho, lista.conversa_do(caminho.stem)) for caminho in quais]
+
+
+def audios(pasta, caminho, conversa):
+    guardados = _guardados(pasta)[whatsapp.codigo(conversa)]
+    mensagens, eus = _ler(pasta, caminho, guardados)
+    faladas = [mensagem for mensagem in mensagens if mensagem["tipo"] != "sistema"]
+    pares = whatsapp.casar(whatsapp.registros(conversa, faladas, eus, _fuso(pasta)), guardados)
+    return [(mensagem["anexo"], ja_guardado or registro) for mensagem, (registro, ja_guardado) in zip(faladas, pares) if mensagem["anexo"]]
+
+
 def _da_conversa(pasta, caminho, conversa, guardados):
-    fuso = ZoneInfo(linhas(pasta / "fuso.txt")[0])
+    fuso = _fuso(pasta)
     mensagens, eus = _ler(pasta, caminho, guardados)
     conhecidos = set(linhas(pasta / "terceiros.txt"))
     nomes = _nomes(mensagens, eus)

@@ -52,13 +52,14 @@ def _anexo(texto):
     for padrao in ANEXOS:
         achado = padrao.search(texto)
         if achado and (MARCA in achado[0] or ANEXADO.search(filtro.dobrar(achado["rotulo"]))):
-            return _especie(filtro.dobrar(achado["nome"])), texto[: achado.start()] + texto[achado.end() :]
+            resto = texto[: achado.start()] + texto[achado.end() :]
+            return _especie(filtro.dobrar(achado["nome"])), resto, achado["nome"]
     return None
 
 
 def _midia(texto):
     if anexo := _anexo(texto):
-        return anexo
+        return anexo[:2]
     comeco = MIDIA_NO_COMECO.match(texto)
     if comeco and AUSENTE.search(nome := filtro.dobrar(comeco[1])):
         return _especie(nome), texto[comeco.end() :]
@@ -94,7 +95,14 @@ def _data(partes, mes_primeiro=False):
 def _mensagem(achado, quando):
     autor, texto = achado.groups()[7:]
     tipo, limpo = _separar(texto) if autor else ("sistema", "")
-    return {"quando": quando, "autor": INVISIVEIS.sub("", autor or "").strip(), "tipo": tipo, "texto": limpo}
+    anexo = _anexo(texto) if tipo == "audio" else None
+    return {
+        "quando": quando,
+        "autor": INVISIVEIS.sub("", autor or "").strip(),
+        "tipo": tipo,
+        "texto": limpo,
+        "anexo": INVISIVEIS.sub("", anexo[2]).strip() if anexo else "",
+    }
 
 
 def _erros(datas):
@@ -241,7 +249,7 @@ def _perto(registro, faltam):
     return [guardado for passo in (0, -1, 1) for guardado in faltam[quando + passo * MESMA_HORA]]
 
 
-def sem_repetir(novos, guardados):
+def casar(novos, guardados):
     novos = list(novos)
     conhecidos, ids = ({registro["id"] for registro in lado} for lado in (guardados, novos))
     autores = {registro["autor"] for registro in novos}
@@ -251,12 +259,16 @@ def sem_repetir(novos, guardados):
             faltam[momento(guardado["data"])].append(guardado)
     for registro in novos:
         if registro["id"] in conhecidos:
+            yield registro, registro
             continue
         igual = next((guardado for guardado in _perto(registro, faltam) if _mesma(registro, guardado, autores)), None)
         if igual:
             faltam[momento(igual["data"])].remove(igual)
-        else:
-            yield registro
+        yield registro, igual
+
+
+def sem_repetir(novos, guardados):
+    return (registro for registro, ja_guardado in casar(novos, guardados) if not ja_guardado)
 
 
 def _contar(mensagens, eus):
