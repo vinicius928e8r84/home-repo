@@ -1,0 +1,9 @@
+[Unit]
+Description=Uma visita por dia ao X, antes da coleta e de ele acordar
+
+[Timer]
+OnCalendar=*-*-* 05:30:00 America/Fortaleza
+Persistent=false
+
+[Install]
+WantedBy=timers.target

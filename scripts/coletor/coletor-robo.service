@@ -1,0 +1,13 @@
+[Unit]
+Description=Leitura do X pelo Robo: bookmarks, Seguindo e sininho
+
+[Service]
+Type=oneshot
+Nice=10
+UMask=0077
+TimeoutStartSec=30min
+MemoryMax=2G
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PATH=%h/.local/share/crew/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/home/factory/video-dados/mapa-conteudo/painel-coletor/atual
+ExecStart=/usr/bin/python3 -m scripts.coletor.robo_x visitar

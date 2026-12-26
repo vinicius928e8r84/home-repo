@@ -134,6 +134,18 @@ def _voz(dados):
     )
 
 
+def _gancho(gancho):
+    fonte = "Post que você salvou" if gancho["tipo"] == "bookmark" else "Assunto quente no X"
+    links = " · ".join(f'<a href="{escape(link)}">post {n}</a>' for n, link in enumerate(gancho["links"], 1))
+    quando = date.fromisoformat(gancho["data"])
+    return f'<p class="texto">{escape(gancho["pergunta"])}</p><p class="nota">{fonte}, {quando:%d/%m} · {links}</p>'
+
+
+def _ganchos(dados, hoje):
+    valem = [g for g in dados.get("ganchos", []) if g["validade"] >= hoje.isoformat()]
+    return f"<h2>Do seu X</h2>{_lista([_gancho(g) for g in valem])}" if valem else ""
+
+
 def _rodape(fontes):
     linhas = [
         f"<b>{escape(f['nome'])}:</b> {f['veio']} de {f['de']} · {escape(f['nota'])}"
@@ -186,7 +198,7 @@ def _corpo(dados, hoje, ja_quer):
     return (
         f"<h1>Seu dia: {SEMANA[dia.weekday()]}, {dia:%d/%m}</h1>{aviso}{ate}"
         f"{_resumo(dados['resumo'], _titulo(dados, dia))}{_projetos(dados['projetos'])}"
-        f"{_voz(dados)}{_rodape(dados['rodape'])}{_decide(dia, ja_quer)}"
+        f"{_voz(dados)}{_ganchos(dados, hoje)}{_rodape(dados['rodape'])}{_decide(dia, ja_quer)}"
     )
 
 
