@@ -336,13 +336,17 @@ def comando(a):
                 raise Fail("fila", "nenhuma Tarefa %r na Fila (veja `fila`)" % a.liberar)
             achada["liberada"] = True
             gravar(tarefas)
+    if getattr(a, "tirar", None):
+        crew.module("crew_fila_abrir").desistir(a.tirar, getattr(a, "motivo", None))
     if a.andar:
         rodada()
     return dict(ok=True, fila=[quadro(tarefa) for tarefa in sorted(ler_com_trava(), key=prioridade)])
 
 
 def registrar(sub):
-    s = sub.add_parser("fila", help="the Tarefas waiting for Folga, with the reason and since when; --liberar lets one open despite the quota warning, --andar runs one round of the Fila now")
+    s = sub.add_parser("fila", help="the Tarefas waiting for Folga, with the reason and since when; --liberar lets one open despite the quota warning, --tirar takes one out, --andar runs one round of the Fila now")
     s.add_argument("--liberar", metavar="NAME", help="open this Tarefa even with the quota near the limit (it still waits for Folga)")
     s.add_argument("--andar", action="store_true", help="run one round of the Fila now, as the watcher does")
+    s.add_argument("--tirar", metavar="NAME", help="take this Tarefa out of the Fila for good; needs --motivo, which is kept in the event log")
+    s.add_argument("--motivo", help="why the Tarefa leaves the Fila")
     s.set_defaults(fn=comando)

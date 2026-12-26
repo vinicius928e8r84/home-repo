@@ -12,7 +12,7 @@ def morrer(*_):
 
 
 @unittest.skipUnless(hasattr(os, "fork"), "sem fork não há processo do Vigia para matar no meio")
-class OVigiaMorreAbrindo(VpsDeMentira):
+class VigiaQueMorre(VpsDeMentira):
     def folgar(self):
         caminho = self.crew.module("crew_recursos").arquivo("pc")
         leitura = dict(self.crew.file_state(caminho), cpu=dict(carga_5m=1.0), memoria=dict(livre_mb=20000))
@@ -28,6 +28,8 @@ class OVigiaMorreAbrindo(VpsDeMentira):
                 os._exit(0)
         self.assertEqual(os.WTERMSIG(os.waitpid(filho, 0)[1]), signal.SIGKILL)
 
+
+class OVigiaMorreAbrindo(VigiaQueMorre):
     def test_morto_ao_abrir_a_primeira_nao_perde_nenhuma(self):
         self.encher("um", "dois", "tres")
         self.folgar()

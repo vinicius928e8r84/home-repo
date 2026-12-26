@@ -1,12 +1,15 @@
 import contextlib
 import datetime
 import os
+import re
 import shlex
+import time
 import types
 
 Fail = None
 crew = None
 
+ESPERA_DA_VEZ_SEGUNDOS = 30
 DO_AMBIENTE = ("herdr", "fetch", "ssh")
 SEM_PAINEL = "este processo não tem painel do Herdr: a Tarefa local espera o Vigia"
 
@@ -84,11 +87,15 @@ def rodar(host, *comando):
     return crew.run("sobra", list(comando))
 
 
-def sem_trabalho(host, pasta, branch, base):
-    if rodar(host, "git", "-C", pasta, "rev-parse", "--abbrev-ref", "HEAD").strip() != branch:
-        return False
-    sujeira = rodar(host, "git", "-C", pasta, "status", "--porcelain", "--ignored").strip()
-    return not sujeira and rodar(host, "git", "-C", pasta, "rev-list", "--count", base + "..HEAD").strip() == "0"
+def ramo_sem_trabalho(host, pasta, padrao, base):
+    ramo = rodar(host, "git", "-C", pasta, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if not re.fullmatch(padrao, ramo):
+        return None
+    atalho = "!! " + crew.module("freios/dependencias").IGNORAR.lstrip("/")
+    sujeira = [linha for linha in rodar(host, "git", "-C", pasta, "status", "--porcelain", "--ignored").splitlines() if linha != atalho]
+    if sujeira or rodar(host, "git", "-C", pasta, "rev-list", "--count", base + "..HEAD").strip() != "0":
+        return None
+    return ramo
 
 
 def existe(host, pasta):
@@ -97,16 +104,20 @@ def existe(host, pasta):
 
 def limpar_a_sobra(tarefa, host):
     pedido, host = tarefa["pedido"], maquina_remota(host)
-    repo = crew.load("repos.json")[pedido["repo"]]
+    repo, nome, _ = crew.worker_name(types.SimpleNamespace(**pedido))
     casa = rodar(host, "printenv", "HOME").strip() if host else os.path.expanduser("~")
     clone = crew.module("crew_remote").absolute(repo["path"], casa)
-    pasta = "%s/worktrees/%s-%s" % (casa, pedido["repo"], pedido["task"])
-    branch = repo.get("branch", "{task}").format(task=pedido["task"], date=datetime.date.today().strftime("%Y%m%d"))
+    pasta = "%s/worktrees/%s-%s" % (casa, pedido["repo"], nome)
+    molde = repo.get("branch", "{task}")
+    ramo = molde.format(task=nome, date=datetime.date.today().strftime("%Y%m%d"))
     if existe(host, pasta):
-        if not sem_trabalho(host, pasta, branch, "origin/" + repo.get("default_branch", "main")):
-            return
+        ramo = ramo_sem_trabalho(host, pasta, molde.format(task=nome, date=r"\d{8}"), "origin/" + repo.get("default_branch", "main"))
+        if not ramo:
+            return pasta
         rodar(host, "git", "-C", clone, "worktree", "remove", pasta)
-    rodar(host, "git", "-C", clone, "branch", "-d", branch)
+    if rodar(host, "git", "-C", clone, "branch", "--list", ramo).strip():
+        rodar(host, "git", "-C", clone, "branch", "-d", ramo)
+    return None
 
 
 def tentar(tarefa, host):
@@ -130,7 +141,7 @@ def devolver(tarefa, passo, erro):
 
 
 def abrir(tarefa, host):
-    if not mudar(tarefa["name"], abrindo=True):
+    if not mudar(tarefa["name"], abrindo=True, onde=host):
         return None
     try:
         tentar(tarefa, host)
@@ -144,3 +155,41 @@ def abrir(tarefa, host):
     tarefa["falhou"] = None
     tirar(tarefa["name"])
     return None
+
+
+@contextlib.contextmanager
+def esperar_a_vez():
+    limite = time.monotonic() + ESPERA_DA_VEZ_SEGUNDOS
+    while True:
+        with vez() as livre:
+            if livre:
+                yield
+                return
+        if time.monotonic() >= limite:
+            raise Fail("fila", "a Fila está abrindo Tarefas agora; tente de novo daqui a pouco")
+        time.sleep(0.2)
+
+
+def o_que_sobrou(tarefa):
+    if not (tarefa.get("abrindo") or tarefa.get("sobra")):
+        return None
+    try:
+        return limpar_a_sobra(tarefa, tarefa.get("onde") or tarefa["pedido"].get("host"))
+    except Fail as e:
+        return None if e.step == "repo" else "não consegui conferir se ficou pasta: %s" % e.error
+
+
+def desistir(nome, motivo):
+    if not (motivo or "").strip():
+        raise Fail("fila", "diga por que a Tarefa sai: --tirar %s --motivo \"...\"" % nome)
+    with esperar_a_vez():
+        tarefa = next((tarefa for tarefa in fila().ler_com_trava() if tarefa["name"] == nome), None)
+        if not tarefa:
+            raise Fail("fila", "nenhuma Tarefa %r na Fila (veja `fila`)" % nome)
+        if tarefa.get("abrindo") and not por_abrir([tarefa]):
+            raise Fail("fila", "%s já abriu e saiu da Fila; para parar o worker use `close %s`" % (nome, nome))
+        revisao = crew.module("crew_uma_revisao")
+        revisao.liberar(types.SimpleNamespace(reserva_de_revisao=[alvo.chave for alvo in revisao.do_campo(types.SimpleNamespace(**tarefa["pedido"]))]), nome)
+        sobrou = o_que_sobrou(tarefa)
+        tirar(nome)
+    crew.emit("fila_tirada", nome, motivo=motivo.strip(), **(dict(sobrou=sobrou) if sobrou else {}))
