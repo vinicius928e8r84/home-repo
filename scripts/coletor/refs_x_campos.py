@@ -7,11 +7,11 @@ NUMERO = re.compile(r"(\d[\d.,]*)\s*(?:(K|M|B|mil|mi)\b)?")
 PARTE = re.compile(r"^\s*(\d{1,2})/(?:\d{1,2})?(?=\s)")
 MILHARES = {"K": 1_000, "mil": 1_000, "M": 1_000_000, "mi": 1_000_000, "B": 1_000_000_000}
 METRICAS = (
-    ("respostas", re.compile(r"repl|resposta", re.I)),
-    ("reposts", re.compile(r"repost", re.I)),
-    ("curtidas", re.compile(r"like|curtida", re.I)),
-    ("salvos", re.compile(r"bookmark|salvo", re.I)),
-    ("visualizacoes", re.compile(r"view|visualiza", re.I)),
+    ("respostas", re.compile(r"repl|resposta", re.IGNORECASE)),
+    ("reposts", re.compile(r"repost", re.IGNORECASE)),
+    ("curtidas", re.compile(r"like|curtida", re.IGNORECASE)),
+    ("salvos", re.compile(r"bookmark|salvo", re.IGNORECASE)),
+    ("visualizacoes", re.compile(r"view|visualiza", re.IGNORECASE)),
 )
 
 
