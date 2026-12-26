@@ -60,6 +60,8 @@ def inicio(check):
 
 
 def origem(check):
+    if nome_do_check(check) == REGISTRO:
+        return REGISTRO, "", ""
     link = check.get("detailsUrl") or check.get("targetUrl") or ""
     return nome_do_check(check), check.get("workflowName") or "", urlsplit(link).netloc
 
