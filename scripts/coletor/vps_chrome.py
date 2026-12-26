@@ -69,7 +69,12 @@ def chrome():
                 contexto = motor.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}", timeout=20_000).contexts[0]
             except Error as erro:
                 raise Adiar("o Chrome da VPS não respondeu na porta") from erro
-            yield contexto.pages[0] if contexto.pages else contexto.new_page()
+            aba = contexto.new_page()
+            try:
+                yield aba
+            finally:
+                with suppress(Exception):
+                    aba.close()
     finally:
         login_sh("fechar-porta")
 
