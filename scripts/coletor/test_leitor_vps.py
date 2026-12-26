@@ -1,6 +1,4 @@
-import importlib.util
 import json
-import shutil
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -17,8 +15,6 @@ from scripts.coletor import (
 )
 
 AGORA = datetime(2026, 12, 27, 9, 30, tzinfo=UTC)
-NAVEGADOR = shutil.which("google-chrome") if importlib.util.find_spec("playwright") else None
-MONTAR = "scripts.coletor.robo_x_assuntos.montar"
 AVISO = "New post notifications for Ana and 2 others"
 
 
