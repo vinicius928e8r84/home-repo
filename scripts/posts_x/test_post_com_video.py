@@ -1,6 +1,7 @@
 import copy
+import json
+import os
 import shutil
-import subprocess
 import tempfile
 import threading
 import unittest
@@ -226,19 +227,38 @@ class Servido(ComVideo):
             self.assertEqual(erro.exception.code, codigo)
 
 
-@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "precisa do ffmpeg")
-class DeVerdade(unittest.TestCase):
-    def test_mede_e_faz_a_capa_de_um_mp4_real(self):
-        with tempfile.TemporaryDirectory() as pasta:
-            pasta = Path(pasta)
-            arquivo = pasta / "teste.mp4"
-            comando = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=64x80:d=1:r=10", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(arquivo)]
-            subprocess.run(comando, check=True, timeout=60)
-            nome = revisar.guardar_imagem(pasta, arquivo.read_bytes())
-            capa = midia.capa(pasta / "revisar/img", midia.capa_de(nome))
-            self.assertEqual(capa.read_bytes()[:2], b"\xff\xd8")
-            self.assertEqual(midia.tipo(pasta / "revisar/img", {}, [{"imagem": nome}]), "Post com vídeo de 1 s")
-            self.assertEqual(sorted(p.name for p in capa.parent.iterdir()), sorted([nome, capa.name]))
+class Ferramentas(unittest.TestCase):
+    def setUp(self):
+        temporaria = tempfile.TemporaryDirectory()
+        self.addCleanup(temporaria.cleanup)
+        self.pasta = Path(temporaria.name)
+        self.img = self.pasta / "revisar/img"
+        caminho = mock.patch.dict(os.environ, PATH=f"{self.pasta}:{os.environ['PATH']}")
+        caminho.start()
+        self.addCleanup(caminho.stop)
+        self.programa("ffprobe", f"echo '{json.dumps(BOM)}'")
+
+    def programa(self, nome, linhas):
+        arquivo = self.pasta / nome
+        arquivo.write_text(f"#!/bin/sh\n{linhas}\n", encoding="utf-8")
+        arquivo.chmod(0o700)
+
+    def test_mede_pelo_ffprobe_e_a_capa_sai_do_ffmpeg_uma_vez_so(self):
+        self.programa("ffmpeg", f'echo x >> {self.pasta}/vezes\nfor saida; do :; done\nprintf capa > "$saida"')
+        nome = revisar.guardar_imagem(self.pasta, UM)
+        for _ in range(2):
+            self.assertEqual(midia.capa(self.img, midia.capa_de(nome)).read_text(), "capa")
+        self.assertEqual((self.pasta / "vezes").read_text(), "x\n")
+        self.assertEqual(sorted(p.name for p in self.img.iterdir()), sorted([nome, midia.capa_de(nome)]))
+
+    def test_capa_que_falha_nao_deixa_resto_e_medida_que_falha_recusa(self):
+        self.programa("ffmpeg", "exit 1")
+        nome = revisar.guardar_imagem(self.pasta, UM)
+        self.assertFalse(midia.capa(self.img, midia.capa_de(nome)).exists())
+        self.programa("ffprobe", "exit 1")
+        with self.assertRaisesRegex(revisar.Recusa, "não consegui ler"):
+            revisar.guardar_imagem(self.pasta, DOIS)
+        self.assertEqual([p.name for p in self.img.iterdir()], [nome])
 
 
 if __name__ == "__main__":
