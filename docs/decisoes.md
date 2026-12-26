@@ -61,3 +61,4 @@ A última tela lista respostas e notas e tem o botão "Encerrar". Ele só confir
 A página abre só em 127.0.0.1 e sai pela tailnet com `tailscale serve`, nunca por funnel. Com `--conversa`, só o dono responde; sem ela, quem abre a página pela tailnet responde, e o que pede segundo toque é recusado.
 
 Limite: pergunta feita no PC ou no Mac chega só com o texto; o slide é criado nesta máquina.
+
