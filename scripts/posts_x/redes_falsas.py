@@ -2,7 +2,10 @@ import json
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
+
+from scripts.posts_x import limites
 
 PAGINA, TOKEN, CHAVE = "777", "token-da-pagina", "chave-do-buffer"
 
@@ -148,6 +151,11 @@ class Atendente(BaseHTTPRequestHandler):
         post = next(p for p in mundo.posts if p["id"] == numero)
         erro = {"message": "a rede recusou"} if post["status"] == "error" else None
         return 200, {"data": {"post": {"id": numero, "status": post["status"], "externalLink": f"https://rede/{numero}", "error": erro}}}
+
+
+def video_medido(**mais):
+    sonda = limites.Video(**({"segundos": 30.0, "largura": 1080, "altura": 1920, "quadros": 30.0, "tamanho": 1000} | mais))
+    return mock.patch.object(limites, "medir", return_value=sonda)
 
 
 def ligar():

@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta
 
-from scripts.posts_x import fila, item, pacote_tela
+from scripts.posts_x import fila, item, pacote_tela, redes_falsas
 
 CORTE = {"titulo": "A sink on the space station #Shorts", "texto": "No gravity, no sink.\n\nSo how do they wash their hands?\n\n#space"}
 OUTRO = {"titulo": "", "texto": "Ice cream in space does not melt.\n\nIt crumbles."}
@@ -39,7 +39,8 @@ def montar(raiz, agora=None):
     ]
     estado = fila.ler(pasta)
     for quando, pedido in pedidos:
-        item.incluir(estado, pedido | {"origem": "aberta", "quando": quando.isoformat()}, pasta, agora)
+        with redes_falsas.video_medido():
+            item.incluir(estado, pedido | {"origem": "aberta", "quando": quando.isoformat()}, pasta, agora)
     do_x = {"origem": "aberta", "quando": (amanha + timedelta(days=1)).isoformat(), "partes": DO_X, "anexo": str(pacote_tela.TELAS / "exemplo.png")}
     fila.incluir(estado, do_x, pasta, agora)
     fila.gravar(estado, pasta)

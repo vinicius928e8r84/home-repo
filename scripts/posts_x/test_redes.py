@@ -44,6 +44,9 @@ class ComRedes(unittest.TestCase):
         }
         for nome in ("instagram", "tiktok", "linkedin"):
             self.redes[nome] = Buffer(nome, self.segredos / "chave.json", (base + "/graphql", base + "/uploads"), lambda _: None)
+        medido = redes_falsas.video_medido()
+        medido.start()
+        self.addCleanup(medido.stop)
         ligado = mock.patch.object(uso, "ligado", return_value=True)
         ligado.start()
         self.addCleanup(ligado.stop)

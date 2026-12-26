@@ -1,7 +1,7 @@
 import json
 from datetime import timedelta
 
-from scripts.posts_x import fila, item, pacote_tela
+from scripts.posts_x import fila, item, pacote_tela, redes_falsas
 
 TITULOS = ("I let robots water my plants for a month", "My plants have a robot gardener now", "30 days, 12 plants, zero watering")
 DESCRICAO = "00:00 The dry balcony\n00:20 Building the robot\n00:50 One month later\n\nEvery part is in the pinned comment.\n\n#plants"
@@ -41,7 +41,8 @@ def curto(arquivo, video, capas, escrito=CURTO):
 
 def incluir(pasta, pedido, quando, agora):
     estado = fila.ler(pasta)
-    novo = item.incluir(estado, pedido | {"origem": "aberta", "quando": quando.isoformat()}, pasta, agora)
+    with redes_falsas.video_medido():
+        novo = item.incluir(estado, pedido | {"origem": "aberta", "quando": quando.isoformat()}, pasta, agora)
     fila.gravar(estado, pasta)
     return novo[0]["id"]
 
