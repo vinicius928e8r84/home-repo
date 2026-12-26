@@ -129,7 +129,8 @@ class Orfao(unittest.TestCase):
         from scripts.video.conferir import entradas, uso
 
         dormindo = subprocess.Popen(["sleep", "60"], start_new_session=True)
-        self.addCleanup(lambda: dormindo.poll() is None and dormindo.kill())
+        self.addCleanup(dormindo.wait)
+        self.addCleanup(dormindo.kill)
         with mock.patch.object(entradas, "completar"), mock.patch.object(uso, "erro_dos_pedidos", return_value=None), mock.patch.object(uso, "opcoes_do", return_value=mock.Mock(fase="")), \
                 mock.patch.object(neon, "disparar", return_value=dormindo) as disparo, mock.patch.object(uso, "conferir_e_relatar", **resultado):
             try:
