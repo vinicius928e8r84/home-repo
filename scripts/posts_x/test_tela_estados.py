@@ -11,6 +11,22 @@ COMECOS = [
     {"text": "I run eleven agents at home.", "sentido": "número"},
 ]
 
+ATRASADO = """() => {
+  window.atrasados = 0;
+  const alvo = document.querySelector('#app');
+  const olho = new MutationObserver(() => {
+    if (alvo.inert) return;
+    olho.disconnect();
+    for (const antes of [30, 0]) {
+      const toque = new MouseEvent('click', { bubbles: true, cancelable: true });
+      Object.defineProperty(toque, 'timeStamp', { value: performance.now() - antes });
+      document.querySelector('.mando [data-a="recusar"]').dispatchEvent(toque);
+      window.atrasados += 1;
+    }
+  });
+  olho.observe(alvo, { attributes: true, attributeFilter: ['inert'] });
+}"""
+
 
 class Estados(test_tela_pagina.Tela):
     def com_robo(self, falta=""):
@@ -148,6 +164,18 @@ class Estados(test_tela_pagina.Tela):
         self.aviso("Recusado")
         self.pagina.wait_for_timeout(700)
         self.assertEqual([p["id"] for p in app.dados(self.pasta)["recusados"]], ["a"])
+
+    def test_toque_dado_com_a_tela_presa_nao_vale_no_post_seguinte(self):
+        self.abrir()
+        self.pagina.evaluate(ATRASADO)
+        self.tocar("recusar")
+        self.pagina.wait_for_function("window.atrasados === 2")
+        self.pagina.wait_for_timeout(700)
+        self.assertEqual([p["id"] for p in app.dados(self.pasta)["recusados"]], ["a"])
+        self.tocar("recusar")
+        self.aviso("Recusado")
+        self.pagina.wait_for_timeout(500)
+        self.assertEqual([p["id"] for p in app.dados(self.pasta)["recusados"]], ["a", "b"])
 
     def test_pagina_velha_nao_marca_o_que_ja_foi_recusado(self):
         self.lembrar("api")

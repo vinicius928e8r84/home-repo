@@ -29,9 +29,11 @@ export const selo = (estado, texto = NOMES[estado]) => `<span class="selo e-${es
 
 const RESPIRO = 400;
 let preso = false;
+let livre = 0;
 let solta;
 export function soltar() {
   preso = false;
+  livre = globalThis.performance.now() + RESPIRO;
   clearTimeout(solta);
   solta = setTimeout(() => { $('#app').inert = preso; }, RESPIRO);
 }
@@ -43,6 +45,12 @@ export function respirar() {
   $('#app').inert = true;
   if (!preso) soltar();
 }
+document.addEventListener('click', e => {
+  if (e.target.closest('#folha, #aviso') || (!preso && e.timeStamp >= livre)) return;
+  livre = Math.max(livre, e.timeStamp + RESPIRO);
+  e.stopImmediatePropagation();
+  e.preventDefault();
+}, true);
 
 export function lembrar(chave, valor) {
   try {
