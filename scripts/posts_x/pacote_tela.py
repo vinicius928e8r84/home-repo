@@ -7,13 +7,17 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from scripts.posts_x import dono, fila, mao, pacote, revisar
+from scripts.posts_x import dono, fila, mao, pacote, revisar, youtube
 
 TELAS = Path(__file__).with_name("telas_pacote")
 PORTA = 4492
 RAIZ = "/pacote/"
+DO_YOUTUBE = "/youtube/"
+TELAS_DO_YOUTUBE = (Path(__file__).with_name("telas_youtube"), Path(__file__).with_name("telas"))
+FEITOS = {"aprovar": "APROVOU", "desfazer": "DESFEZ o sim de", "anotar": "mandou notas para refazer", "recusar": "RECUSOU", "trazer": "trouxe de volta"}
 TIPOS = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
     ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
     ".gif": "image/gif", ".webp": "image/webp", ".mp4": "video/mp4",
 }
@@ -39,9 +43,9 @@ def resumo(pasta, ids):
 class Pedido(mao.Pedido):
     timeout = 30
 
-    def _midia(self, caminho):
+    def _midia(self, caminho, achar=pacote.arquivo):
         numero, _, nome = caminho.partition("/")
-        arquivo = pacote.arquivo(self.server.pasta, unquote(numero), nome)
+        arquivo = achar(self.server.pasta, unquote(numero), nome)
         if not arquivo or not arquivo.is_file():
             return self._json(404, {"erro": "não existe"})
         tamanho = arquivo.stat().st_size
@@ -72,8 +76,8 @@ class Pedido(mao.Pedido):
                 self.wfile.write(pedaco)
                 inicio += len(pedaco)
 
-    def _estatico(self, nome):
-        arquivo = TELAS / nome
+    def _estatico(self, nome, pastas=(TELAS,)):
+        arquivo = next((pasta / nome for pasta in pastas if (pasta / nome).is_file()), pastas[0] / nome)
         if not NOME.fullmatch(nome) or arquivo.suffix not in TIPOS or not arquivo.is_file():
             return self._json(404, {"erro": "não existe"})
         corpo = arquivo.read_bytes()
@@ -85,6 +89,10 @@ class Pedido(mao.Pedido):
         caminho = urlsplit(self.path).path
         if caminho in ("/", "/pacote"):
             return mao.levar(self, RAIZ)
+        if caminho == DO_YOUTUBE.rstrip("/"):
+            return mao.levar(self, DO_YOUTUBE)
+        if caminho.startswith(DO_YOUTUBE):
+            return self._do_youtube(caminho.removeprefix(DO_YOUTUBE))
         if not caminho.startswith(RAIZ):
             return self._json(404, {"erro": "não existe"})
         nome = caminho.removeprefix(RAIZ)
@@ -94,9 +102,17 @@ class Pedido(mao.Pedido):
             return self._midia(nome.removeprefix("midia/"))
         return self._estatico(nome or "index.html")
 
+    def _do_youtube(self, nome):
+        if nome == "dados.json":
+            return self._json(200, youtube.montar(self.server.pasta) | {"copia": not self.server.real})
+        if nome.startswith("midia/"):
+            return self._midia(nome.removeprefix("midia/"), youtube.arquivo)
+        return self._estatico(nome or "index.html", TELAS_DO_YOUTUBE)
+
     def do_POST(self):
-        acao = self.path.removeprefix(RAIZ)
-        if acao not in ("aprovar", "desfazer") or self.headers.get(mao.CABECALHO) != "1":
+        do_youtube = self.path.startswith(DO_YOUTUBE)
+        acao = self.path.removeprefix(DO_YOUTUBE if do_youtube else RAIZ)
+        if acao not in ("aprovar", "desfazer", *(youtube.ACOES if do_youtube else ())) or self.headers.get(mao.CABECALHO) != "1":
             return self._json(403, {"erro": "pedido recusado"})
         if self.server.real and not dono.e_o_dono(self):
             return self._json(403, {"erro": "só o dono, num aparelho dele"})
@@ -115,10 +131,13 @@ class Pedido(mao.Pedido):
             nomes, aparelho = resumo(self.server.pasta, mexidos), self.headers.get("User-Agent", "")
             resto = f"; não deu para desfazer: {', '.join(ficaram)}" if ficaram else ""
             revisar.registrar(self.server.pasta, acao=f"pacote: {acao}", post=" ".join(mexidos), ok=True, aparelho=aparelho)
-            self.server.avisar(f"posts: o dono {'APROVOU' if acao == 'aprovar' else 'DESFEZ o sim de'} {nomes}{resto}")
+            resto += youtube.recado(self.server.pasta, mexidos, acao)
+            self.server.avisar(f"posts: o dono {FEITOS[acao]} {nomes}{resto}")
         return None
 
     def _agir(self, acao, itens):
+        if acao in youtube.ACOES:
+            return youtube.agir(self.server.pasta, acao, itens), []
         if acao == "aprovar":
             return pacote.aprovar(self.server.pasta, itens), []
         return pacote.desfazer(self.server.pasta, itens)
