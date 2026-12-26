@@ -64,7 +64,7 @@ class ListaLocal(unittest.TestCase):
             self.ligar_simulando("dono/outro")
 
     def test_repo_da_lista_publica_continua_com_o_nome(self):
-        publico = "vinicius928e8r84/fabrica-teste"
+        publico = "itsfromvinicius/fabrica-teste"
         self.assertIn(publico, self.ligar_simulando(publico))
 
     def test_a_lista_local_fica_fora_do_git(self):
