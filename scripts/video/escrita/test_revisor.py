@@ -290,8 +290,8 @@ class JaExplicado(unittest.TestCase):
     def test_mutante_frase_que_traz_muita_coisa_nova_ou_e_muito_pequena_passa(self):
         nova = "The deletion test means you delete the file, run Playwright, open Chrome, read logs and call Maria"
         self.assertEqual(self.regras(self.EXPLICA, nova), [])
-        self.assertEqual(self.regras("Click the red button", "Click the red button"), [])
-        self.assertEqual(self.regras("Click the big red button twice", "Click the big red button twice"), ["repetida"])
+        self.assertEqual(self.regras("Click your red button", "Click your red button"), [])
+        self.assertEqual(self.regras("Click your big red button twice", "Click your big red button twice"), ["repetida"])
 
     def test_mutante_a_regra_tirada_da_tabela_deixa_a_repeticao_passar(self):
         outras = tuple(r for r in tabela.REGRAS if r.id != "repetida")

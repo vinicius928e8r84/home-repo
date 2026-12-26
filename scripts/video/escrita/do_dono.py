@@ -2,13 +2,17 @@ import re
 
 from scripts.video import roteiro_dados, voz_perfil, voz_texto
 from scripts.video import voz_regras as limites
-from scripts.video.escrita import medidas
+from scripts.video.escrita import diretrizes, medidas
 
 GRUPO = {
     "en": re.compile(r"\b(?:(?:you )?(?<!bad )(?<!good )guys|you all|y'all|(?:some|all|most|many) of you|folks|viewers|(?:hey|hi|hello|what's up),? (?:everyone|everybody))\b", re.I),
     "pt": re.compile(r"\b(?:vocês|galera|(?:oi|olá|fala|e aí),? (?:pessoal|gente))\b", re.I),
 }
 UMA_PESSOA = {"en": "fale com uma pessoa só: “you”, “your”", "pt": "fale com uma pessoa só: “você”, “seu”"}
+CONSELHO = {
+    "en": re.compile(r"^(?:so |and |but )?you (?:can(?:'t|not)?|should(?:n't)?|need to|must|have to)\b", re.I),
+    "pt": re.compile(r"^(?:e |mas |então )?você (?:não )?(?:pode|consegue|deve|precisa|tem que)\b", re.I),
+}
 DETALHES = (
     (re.compile(r"\b[a-z][\w-]*\.(?:js|jsx|ts|tsx|mjs|cjs|py|json|ya?ml|css|html|sh)\b"), "nome de arquivo"),
     (re.compile(r"\b(?:lines?|linhas?) \d+\b", re.I), "número de linha"),
@@ -47,6 +51,14 @@ def uma_pessoa(frase, idioma):
     achado = GRUPO[idioma].search(frase)
     if achado:
         yield f"fala com um grupo: “{achado.group()}”", UMA_PESSOA[idioma]
+
+
+def primeira_linha(frases, idioma):
+    abre = " ".join(f.texto for f in frases if f.onde == frases[0].onde)
+    if not diretrizes.COM_QUEM_LE[idioma].search(abre):
+        yield 0, "a primeira linha não fala com quem lê", "abra pelo que está acontecendo com a pessoa: “your agent”, “your tests”"
+    elif CONSELHO[idioma].search(abre) and "?" not in abre:
+        yield 0, "a primeira linha dá uma lei geral, e serve para qualquer um", "troque o conselho pelo que está acontecendo com a pessoa agora, ou pelo que ele viveu"
 
 
 def detalhe_de_codigo(frase, _idioma):

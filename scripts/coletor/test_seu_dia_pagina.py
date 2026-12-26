@@ -158,6 +158,12 @@ class Pagina(unittest.TestCase):
         _, html = self.ver({**CHEIO, "ideias": [{**CHEIO["ideias"][0], "de": ""}]})
         self.assertNotIn("Veio de", html)
 
+    def test_mostra_o_formato_so_quando_tem_o_motivo(self):
+        base = CHEIO["ideias"][0]
+        self.assertNotIn("Formato:", self.ver(CHEIO | {"ideias": [base]})[1])
+        _, html = self.ver(CHEIO | {"ideias": [base | {"formato": "thread", "porque_formato": "a prova <não> cabe"}]})
+        self.assertIn("Formato: thread (a prova &lt;não&gt; cabe)", html)
+
     def test_sem_ideias_nem_aprendizado_avisa(self):
         _, html = self.ver({
             chave: valor

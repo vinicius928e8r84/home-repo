@@ -78,6 +78,18 @@ class SeuDia(Amostra):
             self.rodar("montar")
             self.assertEqual(self.dia()[1]["ideias"], [], ruim)
 
+    def test_o_formato_sugerido_chega_com_o_motivo_e_o_inventado_nao(self):
+        for dito, esperado in (("vídeo de 8 a 15 s", ("vídeo de 8 a 15 s", seu_dia.FORMATOS["vídeo de 8 a 15 s"])), ("carrossel", ("post", None)), (["thread"], ("post", None))):
+            self.posts = [{"n": 1, "en": "Test first.", "pt": "Teste antes.", "formato": dito}]
+            [item] = self.montadas()
+            self.assertEqual((item["formato"], item.get("porque_formato")), esperado, dito)
+
+    def test_o_pedido_manda_falar_com_uma_pessoa_e_diz_quando_cada_formato_serve(self):
+        self.rodar("montar")
+        self.assertIn("UMA pessoa só, que tem aquele problema agora", self.pedidos[0])
+        for nome, quando in seu_dia.FORMATOS.items():
+            self.assertIn(f"- {nome}: {quando}", self.pedidos[0])
+
     def test_ideia_ja_mostrada_em_outro_dia_nao_volta(self):
         self.escrever(self.pasta / "seu-dia/2026-01-01.json", {"dia": "2026-01-01", "ideias": [{"id": "a1", "estado": "nova"}]})
         self.rodar("montar")

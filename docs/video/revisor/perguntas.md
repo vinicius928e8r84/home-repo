@@ -62,6 +62,17 @@ A conversa ganha do corte. Se tirar a frase deixa a fala seca, telegráfica ou c
 | `p-util` | Os 4 U's, útil: a pessoa sabe o que ganha com isto? |
 | `p-especifica` | Os 4 U's, ultraespecífica: o ponto principal traz o detalhe exato, com número, nome, passo ou resultado? |
 
+## Lado volta: este texto pode chegar ao dono?
+
+Um `nao` aqui devolve o texto a quem escreveu, para refazer antes de o dono ver. Um texto bem escrito também recebe `nao` se for genérico. Aqui a dúvida não vira `sim`: em `porque`, escreva primeiro a resposta concreta que cada pergunta pede; se você não consegue escrever, é `nao`. Thread se julga inteira, as partes juntas. `achados` volta vazio.
+
+| Pergunta | O que perguntar ao texto |
+|---|---|
+| `p-agora` | Parece dito a uma pessoa só, que tem este problema agora? Em `porque`, diga quem é ela e qual coisa deu errado no trabalho dela hoje. É `nao` quando o problema é só dele e ela assiste de fora ("I redid my bakery's window"), quando "you" quer dizer qualquer pessoa ("You can tell good bread by the crust"), ou quando é conselho para uma plateia. Resposta curta a alguém: a pessoa é quem escreveu antes |
+| `p-so-ele` | Só ele podia contar isto? Em `porque`, diga o que ele fez ou o que deu errado com ele, com o detalhe que prova. O fato vivido basta: o texto não precisa citar o repo nem a software factory. É `nao` quando outra pessoa assinaria o texto sem mudar nada: tabela de preço, dica conhecida, frase de efeito |
+| `p-espanto` | O fato principal espanta quem já faz isto todo dia? Em `porque`, ponha o número na escala de um dia ("90 loaves in a month" são 3 por dia: `nao`) ou diga o que ela esperava e como foi. É `nao` quando era de se esperar |
+| `p-esconde` | O texto conta o que a primeira linha faz a pessoa querer saber? Em `porque`, diga qual pergunta ela faria e qual resposta o texto dá. É `nao` quando ele esconde o nome que ela quer ("one oven won", sem dizer qual) ou só conta que houve um resultado |
+
 ## Lado pedido: ele pede como pediria a uma pessoa inteligente?
 
 O texto aqui não é fala: são os pedidos que ele digita para o agente no vídeo, e que quem assiste copia. Um pedido abaixo do outro, sem ligação entre eles.

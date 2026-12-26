@@ -111,6 +111,7 @@ REGRAS = (
     Regra("apresentacao", 31, "conversa, não apresentação", "a expressão é de palestra, e ninguém fala assim com um amigo", do_dono.apresentacao),
     Regra("termo-fixo", 32, "o termo que ele escolheu", "um sinônimo confunde quem já aprendeu o termo dele", do_dono.termo_fixo),
     Regra("um-video-so", 33, "o vídeo é um só", "quem assiste não sabe que o roteiro foi feito em partes", do_dono.um_video_so, desligada_no=("post", "pagina")),
+    Regra("primeira-linha", 36, "a primeira linha é sobre quem lê", "sem se achar na primeira linha, a pessoa assiste de fora e passa direto", do_dono.primeira_linha, do_texto=True, desligada_no=("roteiro", "pagina"), ve_a_linha=True),
 )
 DO_PEDIDO = (
     Regra("pedido-formal", 34, "peça como a uma pessoa inteligente", "quem assiste copia o pedido, e ele fala normalmente com o agente", pedido.formal),

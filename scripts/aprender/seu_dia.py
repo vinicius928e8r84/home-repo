@@ -18,15 +18,26 @@ MAIOR_POST = 280
 ABERTOS = ("nova", "proposta")
 NO_APP = "conversa privada"
 JA_NA_FILA = "já está na fila"
+FORMATOS = {
+    "texto sem imagem": "uma coisa que aconteceu e se entende sem ver nada",
+    "texto com imagem": "dois ou mais números ou resultados que o olho compara numa olhada",
+    "vídeo de 8 a 15 s": "algo que se mexe ou muda: a tela, o antes virando o depois",
+    "thread": "a prova só cabe numa segunda parte, e a primeira já vale sozinha",
+    "artigo": "passo a passo ou comparação que a pessoa vai querer guardar",
+}
 PEDIDO = """Escreva um post para o X para cada ideia do material, na voz descrita em "perfil" e em "regras".
+Escreva para UMA pessoa só, que tem aquele problema agora: imagine quem é e qual coisa quebrou no trabalho dela, e fale com ela por "you", no singular. Nunca com uma plateia: nada de "you guys", "everyone", "people", "developers" nem conselho que sirva para todo mundo.
+A primeira linha fala do que acontece com essa pessoa, ou do que ele viveu com o problema dela. Se a ideia compara ferramentas ou IAs e o material traz os nomes, diga os nomes e qual ganhou.
+Escolha em "formato" o que serve melhor à ideia, com estas palavras exatas. Em thread e artigo, "en" é a abertura.
+FORMATOS_AQUI
 Cada post em inglês, com no máximo 280 caracteres, e a tradução fiel em português.
 Fatos só os que vierem em "ideia" ou "frase_dele"; nenhum dado, ferramenta ou experiência a mais.
 Sem nome de pessoa, dado privado, link ou hashtag.
 Não escreva sobre saúde, dinheiro, preço, salário, venda, cliente, contrato, chefe, família, relacionamento, sentimento nem assunto íntimo.
 Se a ideia tocar num desses temas, ou se houver dúvida, não escreva o post dela: deixe o "n" dela fora da resposta.
-Responda só com este JSON: {"posts": [{"n": 1, "en": "...", "pt": "..."}]}
+Responda só com este JSON: {"posts": [{"n": 1, "formato": "texto sem imagem", "en": "...", "pt": "..."}]}
 Material:
-"""
+""".replace("FORMATOS_AQUI", "\n".join(f"- {nome}: {quando}" for nome, quando in FORMATOS.items()))
 
 
 def _ler(arquivo):
@@ -135,6 +146,8 @@ def _posts(escolhidas, escritos, serve):
         if len(textos["en"]) <= MAIOR_POST and all(t and serve(t) and not fora_do_post.fora(t) and not regras.LINK.search(t) for t in textos.values()):
             item = {campo: candidata[campo] for campo in ("id", "formato", "de", "data")}
             item |= {campo: candidata[campo] for campo in ("zap", "anotada") if candidata.get(campo)}
+            if escrito.get("formato") in tuple(FORMATOS):
+                item |= {"formato": escrito["formato"], "porque_formato": FORMATOS[escrito["formato"]]}
             prontos.append(item | textos | {"estado": "nova"})
     return prontos[:QUANTAS]
 
