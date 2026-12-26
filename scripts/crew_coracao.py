@@ -101,8 +101,12 @@ def derrubar_travado(pid, parado):
     registrar(dict(kind="watcher_killed", pid=pid, stuck_minutes=int(parado // 60)))
 
 
+def ha_trabalho():
+    return crew.workers() or crew.module("crew_avise").fichas() or crew.module("crew_mesclar").pedidos() or crew.module("crew_fila").pendentes()
+
+
 def guardar(espera, agora=None):
-    if not (crew.workers() or crew.module("crew_avise").fichas() or crew.module("crew_mesclar").pedidos() or crew.module("crew_frota").abertos_nas_maquinas()) or crew.watcher_alive():
+    if not (ha_trabalho() or crew.module("crew_frota").abertos_nas_maquinas()) or crew.watcher_alive():
         return dict(ok=True, revived=False)
     batida = ultima_batida()
     pid = batida.get("pid")

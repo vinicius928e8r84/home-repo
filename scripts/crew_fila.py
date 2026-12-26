@@ -19,8 +19,8 @@ CARGA_LIVRE = 8.0
 CARGA_MAXIMA = 12.0
 MEMORIA_LIVRE_PARALELA_MB = 6 * 1024
 ABERTAS_EM_PARALELO = 3
-ABERTAS_NA_RODADA = {}
 COM_PRIORIDADE = ("merge", "review")
+OPCIONAIS = ("frente", "revisa", "triagem", "etapa", "pr", "outra_revisao_do_dono")
 LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 15
 OCIOSO_MINUTOS = 60
@@ -106,9 +106,8 @@ def lugar_de(host):
 
 
 def recem_abertos(lugar):
-    recentes = [meta["name"] for meta in crew.workers() if lugar_de(meta.get("host")) == lugar
-                and meta.get("started") and crew.minutes_since(meta["started"]) < RESPIRO_MINUTOS]
-    return recentes + ABERTAS_NA_RODADA.get(lugar, [])
+    return [meta["name"] for meta in crew.workers() if lugar_de(meta.get("host")) == lugar
+            and meta.get("started") and crew.minutes_since(meta["started"]) < RESPIRO_MINUTOS]
 
 
 def carga_de(leitura):
@@ -216,7 +215,7 @@ def escolher(a, repo, tipo, liberada=False):
 
 
 def prioridade(tarefa):
-    return (tarefa["tipo"] not in COM_PRIORIDADE, tarefa["t"])
+    return (bool(tarefa.get("abrindo")), tarefa["tipo"] not in COM_PRIORIDADE, tarefa["t"])
 
 
 def entrar(a, name, request, espera):
@@ -224,7 +223,7 @@ def entrar(a, name, request, espera):
     if a.dry_run:
         return dict(resposta, dry_run=True)
     pedido = dict(repo=a.repo, task=a.task, type=a.type, model=a.model, request=request, done=a.done, context=a.context, host=a.host,
-                  frente=getattr(a, "frente", None), revisa=getattr(a, "revisa", None), start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout)
+                  start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout, **{campo: getattr(a, campo, None) for campo in OPCIONAIS})
     tipo = a.type or crew.load("model_routing.json").get("default")
     with trava():
         tarefas = ler()
@@ -256,15 +255,6 @@ def avisar_se_demorou(tarefa):
     tarefa["avisada"] = True
 
 
-def abrir(tarefa, host):
-    pedido = types.SimpleNamespace(**dict(tarefa["pedido"], host=host, dry_run=False, request_file=None, da_fila=True))
-    try:
-        crew.cmd_spawn(pedido)
-    except Exception as e:
-        if not crew.file_state(crew.meta_path(tarefa["name"])).get("error"):
-            crew.emit("spawn_failed", tarefa["name"], step=getattr(e, "step", "fila"), error=getattr(e, "error", repr(e)))
-
-
 def decidir(tarefa):
     pedido = tarefa["pedido"]
     repo = crew.load("repos.json").get(pedido["repo"])
@@ -293,40 +283,41 @@ def fechar_o_mais_antigo():
         crew.module("crew_vigia").fechar(antigo["name"], force=True)
 
 
-def anotar_a_rodada(vistas, abertas):
+def anotar_a_rodada(vistas):
     por_nome = {tarefa["name"]: tarefa for tarefa in vistas}
     with trava():
-        lidas = ler()
-        tarefas = [tarefa for tarefa in lidas if tarefa["name"] not in abertas]
+        tarefas = ler()
         for tarefa in tarefas:
             vista = por_nome.get(tarefa["name"], {})
             tarefa["espera"] = vista.get("espera", tarefa.get("espera"))
             tarefa["avisada"] = vista.get("avisada", tarefa.get("avisada", False))
         gravar(tarefas)
-    return {tarefa["name"] for tarefa in lidas} - {tarefa["name"] for tarefa in tarefas}
 
 
 def rodada():
-    tarefas = sorted(ler_com_trava(), key=prioridade)
-    proximas, espera_por_vaga = [], False
-    ABERTAS_NA_RODADA.clear()
-    try:
-        for tarefa in tarefas:
-            host, motivo = decidir(tarefa)
-            tarefa["espera"] = motivo
-            if motivo is None:
-                proximas.append((tarefa, host))
-                ABERTAS_NA_RODADA.setdefault(lugar_de(host), []).append(tarefa["name"])
-            else:
-                avisar_se_demorou(tarefa)
-                espera_por_vaga = espera_por_vaga or not motivo.startswith("cota")
-    finally:
-        ABERTAS_NA_RODADA.clear()
-    tiradas = anotar_a_rodada(tarefas, {tarefa["name"] for tarefa, _ in proximas})
-    for tarefa, host in proximas:
-        if tarefa["name"] in tiradas:
-            abrir(tarefa, host)
-    if not tiradas and espera_por_vaga:
+    with crew.module("crew_fila_abrir").vez() as livre:
+        if livre:
+            andar()
+
+
+def andar():
+    abridor = crew.module("crew_fila_abrir")
+    tarefas = sorted(abridor.por_abrir(ler_com_trava()), key=prioridade)
+    saiu, espera_por_vaga, quedas = False, False, {}
+    for tarefa in tarefas:
+        host, motivo = decidir(tarefa)
+        espera_por_vaga = espera_por_vaga or bool(motivo) and not motivo.startswith("cota")
+        if motivo is None:
+            destino = (host, tarefa["pedido"]["repo"])
+            motivo = abridor.impedimento(host) or quedas.get(destino) or abridor.abrir(tarefa, host)
+            quedas[destino] = None if tarefa.get("falhou") else motivo
+        tarefa["espera"] = motivo
+        if motivo:
+            avisar_se_demorou(tarefa)
+        else:
+            saiu = True
+    anotar_a_rodada(tarefas)
+    if not saiu and espera_por_vaga:
         fechar_o_mais_antigo()
 
 
