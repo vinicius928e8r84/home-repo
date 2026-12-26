@@ -20,9 +20,7 @@ O pre-push roda `freios.py --push` em até 5 s: só os arquivos mudados e os tes
 
 `wiki/index.md` é o ponto de entrada. Consulte antes de perguntar algo ao usuário; o que ele ensinar de duradouro sobre si vai para a pasta pessoal (`scripts/pessoal.py`), fora deste repo; depois de gravar lá, rode `python scripts/pessoal.py sincronizar`.
 
-## Post do X
-
-Antes de escrever ou refazer um post, leia `docs/post-do-x.md`: sem uma frase do dono sobre o assunto, o primeiro passo é perguntar a ele.
+Post do X: leia antes `docs/post-do-x.md`.
 
 ## Outros repos
 

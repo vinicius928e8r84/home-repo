@@ -34,11 +34,11 @@ O post chega com 2 ou 3 ganchos de ideias diferentes em "Trocar texto", o melhor
 
 ## 4. Os checks
 
-- `texto.problemas()` de `scripts/posts_x/texto.py` volta vazio (o arquivo chega à `main` com a [PR 547](https://github.com/vinicius928e8r84/home-repo/pull/547)).
-- O [check de escrita](video/escrita.md) roda com `--tipo post`, em cada parte e em cada gancho. Ele tem três partes (`spec`, `copy`, `funcao`): espere o comando terminar e relate as três.
+- `texto.problemas()` de `scripts/posts_x/texto.py` volta vazio (o arquivo chega à `main` com a [PR 590](https://github.com/vinicius928e8r84/home-repo/pull/590)).
+- O [check de escrita](video/escrita.md) roda com `--tipo post`, em cada parte e em cada gancho. Espere o comando terminar e relate todos os lados que ele mostrar (`spec`, `copy`, `funcao`).
 - Uma foto a 390 px mostra no máximo 2 linhas por bloco e imagem legível.
 
-O "sim" ou "não" do Neon na pergunta do gancho (`p-gancho`) não prova nada: em 25/12 ele aceitou 3 ganchos que o dono devolveu e reclamou de um que ele elogiou. Compare com os ganchos que ele aprovou.
+Quem julga o gancho é o dono: a pergunta `p-gancho` [saiu do check de post](video/escrita.md#o-revisor). Antes de entregar, compare o gancho com os que ele aprovou.
 
 ## 5. A fila pesada
 
