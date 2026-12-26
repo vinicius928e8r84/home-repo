@@ -32,6 +32,8 @@ def ferramenta_de_fora(ferramenta, excecoes):
 
 def configuracao_de_fora(slug, base, modo):
     limites = carregar_json("limites.json")
-    excecoes = excecoes_do_repo(slug, ler_lista())
+    lista = ler_lista()
+    excecoes = excecoes_do_repo(slug, lista)
+    limites["so_erro_novo"] = lista["repos"].get(slug, {}).get("so_erro_novo", False)
     limites["ferramentas"] = [ferramenta_de_fora(f, excecoes) for f in limites["ferramentas"]]
     return Configuracao(limites, excecoes, base, modo)
