@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 
-from scripts.aprender import regras, seu_dia
+from scripts.aprender import fora_do_post, regras, seu_dia
 from scripts.aprender.amostra import DIA, Amostra
 from scripts.coletor import ideias
 
@@ -127,6 +127,83 @@ class SeuDia(Amostra):
         ficam = regras.cortar([recusada, *novas])
         self.assertIn(recusada, ficam)
         self.assertEqual(len(ficam), regras.TETOS["pensa"] + 1)
+
+    def da_voz(self, numero, texto="Teste antes do codigo", trecho="o teste falha primeiro", origens=("fala",)):
+        provas = [{"trecho": trecho, "data": f"2026-02-0{n}", "origem": origem, "grupo": "g1"} for n, origem in enumerate(origens, 1)]
+        return {"id": numero, "ideia": texto, "formato": "post", "vezes": 1, "grupos": ["g1"], "provas": provas}
+
+    def banco_da_voz(self, *lidas):
+        self.escrever(self.pasta / "ideias/da-voz.jsonl", list(lidas))
+
+    def montadas(self):
+        for arquivo in (self.pasta / "seu-dia").glob("????-??-??.json"):
+            arquivo.unlink()
+        self.assertEqual(self.rodar("montar")[0], 0)
+        return self.dia()[1].get("ideias", [])
+
+    def test_a_mesma_ideia_nos_dois_bancos_entra_uma_vez_e_descartada_nao_volta(self):
+        self.ideias(ideia("a1", "testar antes de publicar"))
+        self.banco_da_voz(self.da_voz("a1"))
+        self.posts = [{"n": n, "en": f"Post number {n}.", "pt": f"Post numero {n}."} for n in (1, 2)]
+        self.assertEqual([(i["id"], i["de"]) for i in self.montadas()], [("a1", "o teste falha primeiro")])
+        self.ideias(ideia("a1", "testar antes de publicar") | {"estado": "descartada"})
+        self.assertEqual(self.montadas(), [])
+
+    def test_a_data_e_a_do_registro_de_onde_a_ideia_saiu(self):
+        registro = {"id": "ia:x", "fonte": "ia", "data": "2026-02-01T10:00:00+00:00", "texto": "x"}
+        self.escrever(self.pasta / "bruto/ia.jsonl", [registro])
+        [item] = self.montadas()
+        self.assertEqual((item["data"], item.get("anotada"), item.get("zap")), ("2026-02-01", None, None))
+        (self.pasta / "bruto/ia.jsonl").unlink()
+        [item] = self.montadas()
+        self.assertEqual((item["data"], item["anotada"]), (DIA, True))
+
+    def test_numero_em_formato_errado_nao_derruba(self):
+        for numero in ([1], {}, "1"):
+            self.posts = [{"n": numero, "en": "Test first.", "pt": "Teste antes."}]
+            self.assertEqual(self.montadas(), [], numero)
+
+    def test_marca_a_conversa_do_whatsapp_mesmo_que_nao_seja_a_ultima_prova(self):
+        self.ideias()
+        self.banco_da_voz(self.da_voz("v1", origens=("zap", "fala")))
+        [item] = self.montadas()
+        self.assertEqual((item["data"], item["zap"]), ("2026-02-02", "2026-02-01"))
+        self.ideias(ideia("a1", "testar antes de publicar"))
+        self.banco_da_voz()
+        self.escrever(self.pasta / "bruto/whatsapp.jsonl", [{"id": "ia:x", "fonte": "whatsapp", "data": "2026-02-03T10:00:00Z", "texto": "x"}])
+        self.assertEqual(self.montadas()[0]["zap"], "2026-02-03")
+
+    def test_saude_dinheiro_cliente_e_intimo_ficam_fora_na_entrada_e_na_saida(self):
+        ruins = [
+            "minha pressao subiu essa semana", "tomei antibiotico e fui trabalhar", "faturei dez mil esse mes com o app",
+            "meu lucro caiu esse mes", "fechei contrato com uma empresa nova", "estou me sentindo muito sozinho",
+        ]
+        for ruim in ruins:
+            for campos in ({"texto": ruim}, {"trecho": ruim}):
+                self.ideias()
+                self.banco_da_voz(self.da_voz("v1", **campos))
+                self.pedidos = []
+                self.assertEqual((self.montadas(), self.pedidos), ([], []), campos)
+        self.ideias(ideia("a1", "testar antes de publicar"))
+        self.banco_da_voz()
+        for saida in [*ruins, "My blood pressure went up.", "We made $ 900 with it.", "Signed a new client today.", "Feeling lonely lately."]:
+            for lingua in ("en", "pt"):
+                self.posts = [{"n": 1, "en": "Test first.", "pt": "Teste antes."} | {lingua: saida}]
+                self.assertEqual(self.montadas(), [], saida)
+        self.assertIn("se houver dúvida, não escreva", self.pedidos[-1])
+        self.assertFalse(fora_do_post.fora("prefiro escrever o teste antes do codigo"))
+
+    def test_frase_dele_reservada_derruba_a_ideia_limpa(self):
+        self.ideias()
+        self.banco_da_voz(self.da_voz("v1", trecho="a berinjela chegou cedo"))
+        self.assertEqual((self.montadas(), self.pedidos), ([], []))
+
+    def test_no_maximo_tres_e_o_mesmo_dia_nao_pergunta_de_novo(self):
+        self.ideias(*[ideia(f"a{n}", f"testar a parte {n} antes") for n in range(5)])
+        self.posts = [{"n": n, "en": f"Post number {n}.", "pt": f"Post numero {n}."} for n in range(1, 6)]
+        self.assertEqual(len(self.montadas()), 3)
+        self.rodar("montar")
+        self.assertEqual(len(self.pedidos), 1)
 
     def test_id_que_nao_existe(self):
         self.rodar("montar")

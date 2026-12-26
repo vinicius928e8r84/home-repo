@@ -74,6 +74,14 @@ class Pagina(unittest.TestCase):
         codigo, _, corpo = seu_dia_pagina.responder(self.pasta, AGORA, rodar)
         return codigo, corpo.decode()
 
+    def test_cada_ideia_mostra_a_data_da_fonte_e_a_conversa_do_whatsapp(self):
+        base = {"en": "Ship it.", "pt": "Entregue.", "de": "", "estado": "nova", "data": "2026-02-27"}
+        casos = ({"id": "i1"}, {"id": "i2", "anotada": True}, {"id": "i3", "de": "bora", "zap": "2026-01-15"})
+        _, html = self.ver(CHEIO | {"ideias": [base | caso for caso in casos]})
+        for trecho in ("Fonte (27/02)", "Sem fonte datada; ideia anotada (27/02)", "Veio de (27/02): «bora»", "conversa sua no WhatsApp (15/01)"):
+            self.assertIn(trecho, html)
+        self.assertEqual(html.count("WhatsApp ("), 1)
+
     def test_mostra_as_cinco_partes_escapadas(self):
         codigo, html = self.ver(CHEIO)
         self.assertEqual(codigo, 200)
