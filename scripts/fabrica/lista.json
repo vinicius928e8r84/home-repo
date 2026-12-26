@@ -35,7 +35,8 @@
       "excecoes": {}
     },
     "vinicius928e8r84/PerpetualMiner": {
-      "ligado": false,
+      "ligado": true,
+      "so_erro_novo": true,
       "excecoes": {}
     }
   }

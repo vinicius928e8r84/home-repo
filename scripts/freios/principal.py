@@ -3,8 +3,8 @@ import sys
 from pathlib import Path
 
 from scripts.freios import (
-    autoria, binario, catraca, comentarios, dados_pessoais, depuracao, externos, funcoes, ganchos, links, orcamento, segredo,
-    pasta_pessoal, rapidos, sintaxe, skills, tamanho, testes,
+    autoria, binario, catraca, comentarios, dados_pessoais, depuracao, externos, funcoes, ganchos, links, novidade, orcamento,
+    pasta_pessoal, rapidos, segredo, sintaxe, skills, tamanho, testes,
 )
 from scripts.freios.de_fora import configuracao_de_fora
 from scripts.freios.git import montar_contexto, raiz_do_repositorio
@@ -76,6 +76,8 @@ def verificar_com_catraca(ctx, verificacao):
     achados = verificacao.verificar(ctx)
     if achados and verificacao.ID in ctx.limites["catraca"]["verificacoes"]:
         return catraca.aplicar(ctx, verificacao, achados)
+    if achados and novidade.vale_para(ctx, verificacao):
+        return novidade.aplicar(ctx, verificacao, achados)
     return achados, 0
 
 
