@@ -126,7 +126,7 @@ export function folhaAnotar(id) {
     ${SOBRE[onde](trecho)}
     <div class="prontas">${PRONTAS[onde](p).map(pronta).join('')}</div>
     ${campoDaNota(id, rascunho(`${id}|${chave}`) || (feita?.texto ?? ''), sai)}
-    <div class="saidas">${feita ? comId('apagarNota', id, 'Apagar a nota', '', `data-chave="${chave}"`) : ''}${extra}</div></div>`;
+    <div class="saidas">${feita ? comId('apagarNota', id, 'Apagar a nota', '', `data-chave="${chave}" data-uid="${limpo(feita.uid)}"`) : ''}${extra}</div></div>`;
 }
 
 export function folhaComecos(id) {
