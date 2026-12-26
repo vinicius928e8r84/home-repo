@@ -83,6 +83,7 @@ class RevisorNeon(unittest.TestCase):
         self.assertNotIn(revisor.PADROES.read_text(encoding="utf-8"), da_spec)
         self.assertNotIn("o tempo do forno", da_copy + da_funcao + da_volta)
         self.assertIn("| `p-agora` |", da_volta)
+        self.assertFalse([anexo for anexo in ("<PERSONA>", "<FALAS_REAIS>") if anexo in da_volta])
         self.assertIn(revisor.IDENTIDADE.read_text(encoding="utf-8"), da_funcao)
         self.assertNotIn(revisor.PADROES.read_text(encoding="utf-8"), da_funcao)
         for parte in (revisor.PADROES.read_text(encoding="utf-8"), "<FALAS_REAIS>\nSo, you wait, right?\n</FALAS_REAIS>", "frente a frente, com uma pessoa?", FRASE):
@@ -110,8 +111,8 @@ class RevisorNeon(unittest.TestCase):
 
     def test_mutante_persona_falas_e_texto_vao_pela_entrada_e_nunca_no_argumento(self):
         self.rodar()
+        self.assertEqual(["Baker, 61." in visto["pedido"] for visto in self.vistos()], [True, True, False])
         for visto in self.vistos():
-            self.assertIn("Baker, 61.", visto["pedido"])
             for parte in ("Baker, 61.", "Okay, you bake it.", FRASE):
                 self.assertNotIn(parte, " ".join(visto["argv"]))
 

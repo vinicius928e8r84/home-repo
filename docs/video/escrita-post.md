@@ -24,6 +24,8 @@ Medida em 26/12, com duas rodadas nos mesmos 17 posts. O corte de dois "não" sa
 | primeira | 1 de 5 | 10 de 12 |
 | segunda | 2 de 5 | 10 de 12 |
 
+Esse lado recebe só o texto, sem a persona nem as falas, como nessas rodadas. Com os dois anexos, uma terceira rodada devolveu 3 dos 5 aprovados e 9 dos 12 outros.
+
 Falta medir em post novo. Como ele também devolve post bom, a saída existe: se o motivo do "não" for falso, leve o post com esse motivo escrito.
 
 Resposta a alguém também roda com `--tipo post`, mas esse caso não foi medido: ali só o `p-agora` conta, e a pessoa é quem escreveu antes.

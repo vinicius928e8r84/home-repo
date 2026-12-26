@@ -116,7 +116,8 @@ def ler_falas(apontadas=None):
 def instrucao(lado, material):
     partes = [_secao("Como responder"), _do_lado(lado, material.tipo)]
     partes += [arquivo.read_text(encoding="utf-8") for arquivo in DO_LADO[lado]]
-    anexos = (("SPEC", material.spec),) if lado in ("spec", conteudo.LADO) else (("PERSONA", material.persona), ("FALAS_REAIS", material.falas))
+    da_voz = () if lado == VOLTA else (("PERSONA", material.persona), ("FALAS_REAIS", material.falas))
+    anexos = (("SPEC", material.spec),) if lado in ("spec", conteudo.LADO) else da_voz
     partes += [f"<{nome}>\n{corpo.strip()}\n</{nome}>\n" for nome, corpo in anexos if corpo.strip()]
     return "\n".join(partes)
 
