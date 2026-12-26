@@ -1,0 +1,48 @@
+@font-face{font-family:Inter;src:url(FONTE) format("woff2");font-weight:100 900}
+:root{--cor:#00965a;--texto:#101214;--fraco:#626871;--cinza:#bcc0c8;--trilho:#eff0f3}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1350px;background:#fff;color:var(--texto);font-family:Inter;padding:76px 64px 72px;display:flex;flex-direction:column}
+h1{font-size:84px;line-height:1.1;font-weight:700;letter-spacing:-.035em;white-space:nowrap}
+h1 b{display:block;color:var(--cor);font-weight:700}
+.medida{font-size:36px;font-weight:500;color:var(--fraco);margin:24px 0 52px;letter-spacing:-.01em}
+.corpo{flex:1;display:flex;flex-direction:column;min-height:0}
+.barras{gap:30px}
+.linha{flex:1;display:flex;align-items:center}
+.nome{width:236px;font-size:46px;font-weight:700;letter-spacing:-.03em}
+.trilho{flex:1;height:100%;background:var(--trilho);border-radius:18px;display:flex;align-items:center}
+.cheio{height:100%;background:var(--cinza);border-radius:18px;display:flex;align-items:center;justify-content:flex-end;padding-right:32px}
+.n{font-size:76px;font-weight:700;letter-spacing:-.03em}
+.trilho>.n{padding-left:32px;color:var(--fraco)}
+.sim .nome{color:var(--cor)}.sim .cheio{background:var(--cor);color:#fff}
+.gigante{font-size:430px;line-height:.86;font-weight:700;letter-spacing:-.06em;color:var(--cor);margin:4px 0 0 -18px}
+.gigante small{font-size:84px;letter-spacing:-.035em;color:var(--texto);margin-left:34px}
+.partes{display:flex;height:190px;gap:10px;margin-top:62px}
+.partes div{border-radius:18px;background:var(--trilho);padding:0 32px;display:flex;align-items:center;font-size:46px;font-weight:700;letter-spacing:-.03em}
+.partes .sim{background:var(--cor);color:#fff}
+.resto{display:flex;justify-content:space-between;align-items:baseline;margin-top:auto;font-size:46px;font-weight:700;letter-spacing:-.03em}
+.resto .n{color:var(--fraco)}
+.lista{gap:13px}
+.lista .nome{width:92px;font-size:38px;color:var(--fraco)}
+.lista .sim .nome{color:var(--cor)}
+.lista .trilho,.lista .cheio{border-radius:14px}
+.lista .cheio{width:100%;justify-content:flex-start;padding-left:28px;font-size:36px;font-weight:700}
+.lista .vazio{padding-left:28px;font-size:36px;font-weight:500;color:var(--fraco)}
+.calmo{padding:64px 64px 58px}
+.calmo h1{font-size:58px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.calmo .medida{font-size:34px;font-weight:400;margin:10px 0 44px}
+.cedulas{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:22px}
+.vaga{background:var(--trilho);border-radius:12px;min-width:0}
+.cedula{height:100%;background:#fff;border:2.5px solid #c9cdd4;border-radius:12px;padding:16px 16px 20px 18px;display:flex;flex-direction:column;justify-content:space-between}
+.cedula p{display:flex;align-items:center;gap:13px;font-size:29px;font-weight:500;letter-spacing:-.015em;line-height:1;white-space:nowrap}
+.cedula p:first-child{font-weight:700;margin-bottom:4px}
+.caixa{width:29px;height:29px;border:2.5px solid #8b919b;border-radius:5px;position:relative;flex:none}
+.caixa svg{position:absolute;left:-7px;top:-17px;width:48px;height:48px;overflow:visible}
+.caixa path{fill:none;stroke:var(--cor);stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
+.voto .escolha{color:var(--cor);font-weight:700}
+.nula{background:#fafafb;border-color:#e0e2e7;color:#8b919b}
+.nula .caixa{border-color:#d0d3d9}
+.nula p:first-child{color:var(--fraco)}
+.placar{display:flex;flex-direction:column;justify-content:flex-end;padding-left:8px}
+.placar b{font-size:176px;line-height:.8;font-weight:700;letter-spacing:-.05em;color:var(--cor);margin-left:-8px;font-variant-numeric:tabular-nums}
+.placar span{font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.02em;margin-top:26px;white-space:nowrap}
+.rodape{font-size:26px;line-height:1.38;color:var(--fraco);margin-top:38px;letter-spacing:-.005em;text-wrap:pretty}

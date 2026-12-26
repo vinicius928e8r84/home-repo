@@ -43,6 +43,37 @@ O post chega com 2 ou 3 ganchos de ideias diferentes em "Trocar texto", o melhor
 
 Quem julga o gancho é o dono: a pergunta `p-gancho` [saiu do check de post](video/escrita.md#o-revisor). Antes de entregar, compare o gancho com os que ele aprovou.
 
-## 5. A fila pesada
+## 5. A imagem
+
+A referência é o Adam Holter: o dado desenhado com clareza. Vale o jeito, sem copiar o @, a fonte paga ou os textos dele. O estudo, com um exemplo por ponto, fica só na VPS: `~/video-dados/persona/posts/referencias-imagem/estilo.md`.
+
+- **O desenho é o assunto.** Desenhe a coisa contada (cédulas, relógios, telas) antes de pensar em barra.
+- **Uma cor só no que importa**, o resto em cinza, sobre fundo branco e com muito vazio. Sem emoji, ícone de enfeite ou moldura.
+- **Subtítulo cinza com a medida:** o que foi contado e em que escala.
+- **Rodapé cinza com fonte, data e ressalva.** A ressalva é a mais forte contra o próprio dado.
+- **Todo número é conferido na fonte** antes de entrar no desenho.
+
+O molde desenha a partir de um JSON e só grava a imagem que passa:
+
+```bash
+python scripts/crew.py pesado -- ~/video-venv/bin/python -m scripts.imagem_post DADOS.json PASTA
+```
+
+Os tipos são `barras`, `numero`, `lista` e `cedulas`; os campos de cada um estão em `scripts/imagem_post/molde.py`. O check reprova:
+
+- tamanho diferente de 1080x1350;
+- título com mais de 2 linhas, ou texto que passa da área dele;
+- falta do subtítulo, ou da fonte, data ou ressalva no rodapé;
+- letra menor que 28 px (26 no rodapé);
+- fundo que não é branco, falta da cor de destaque ou uma segunda cor.
+
+O check vê se o campo está preenchido. Se a medida, a fonte e a ressalva são verdadeiras, e se o desenho é o assunto, quem confere é você, olhando a imagem a 390 px.
+
+**Em aberto, até o dono escolher a imagem do voto cego:**
+
+- qual das 4 versões vira o exemplo;
+- se o título traz a conclusão, com a segunda linha na cor (A, B e C), ou só diz o que é (D). O molde aceita os dois.
+
+## 6. A fila pesada
 
 Pedido e check de texto são espera de rede: rode direto, um por vez. `crew.py pesado` fica para imagem, vídeo e áudio.
