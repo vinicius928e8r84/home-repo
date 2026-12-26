@@ -3,11 +3,11 @@ import math
 from functools import lru_cache
 from pathlib import Path
 
+from scripts.video.mapa.desenho import mapas_da_serie
 from scripts.video.montar.base import dizer
 from scripts.video.montar.legenda_largura import _medir
 
 ESTILO_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "estilo.json"
-CENAS_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "cenas"
 NA_TELA_DESDE_O_COMECO = ("@inicio", "@fixo")
 
 
@@ -82,7 +82,7 @@ def _igual(a, b):
 
 def titulo_do_mapa_na_tela(P, c, nome):
     arquivo = (P.cenas[c].get("mapa") or {}).get("arquivo")
-    fonte = CENAS_DO_MAPA / f"{Path(arquivo).stem}.json" if arquivo else None
+    fonte = mapas_da_serie() / f"{Path(arquivo).stem}.json" if arquivo else None
     if fonte is None or not fonte.exists():
         return False
     passos = json.loads(fonte.read_text(encoding="utf-8")).get("passos", [])

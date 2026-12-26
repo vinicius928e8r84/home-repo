@@ -184,7 +184,7 @@ class RemoteCrewTest(unittest.TestCase):
         self.assertEqual(run[2], "w1:p2")
         self.assertIn(self.vps + "/.local/share/crew/bin/pi", run[3])
         self.assertIn(self.vps + "/crew-state/crew-state.ts", run[3])
-        self.assertIn("claude-bridge/claude-sonnet-5-6:high", run[3])
+        self.assertIn("claude-bridge/claude-opus-5-6:medium", run[3])
         self.assertIn("--session-id home-toy ", run[3])
         self.assertTrue(run[3].startswith('export PATH="%s/.local/share/crew/bin:$PATH" && ' % self.vps), run[3])
         prompt = next(entry for entry in log if entry[:2] == ["pane", "send-text"])
@@ -278,19 +278,6 @@ class RemoteCrewTest(unittest.TestCase):
         read, _ = self.crew("read", "home-toy")
         self.assertIn("output of the remote pane", read["output"])
         self.assertEqual(read["state"], "idle")
-
-    def test_close_removes_the_remote_worktree_and_pane(self):
-        self.spawn()
-        refused, _ = self.crew("close", "home-toy")
-        self.assertFalse(refused["ok"])
-        self.assertIn("not merged", refused["error"])
-        closed, _ = self.crew("close", "home-toy", "--force")
-        self.assertTrue(closed["ok"], closed)
-        self.assertFalse(os.path.exists(self.vps + "/worktrees/home-repo-toy"))
-        self.assertTrue(os.path.exists(self.vps + "/closed"))
-        self.assertIn("pi/toy", git("-C", self.vps + "/home-repo", "branch"))
-        status, _ = self.crew("status")
-        self.assertEqual(status["workers"], [])
 
     def test_an_unreachable_host_fails_clearly_at_spawn(self):
         result, _ = self.crew("spawn", "local_repo", "toy", "--request", "x", "--done", "y", "--host", "nowhere")

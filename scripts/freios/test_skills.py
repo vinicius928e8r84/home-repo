@@ -1,6 +1,7 @@
 import shutil
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from scripts.freios import skills
 from scripts.freios.apoio_de_teste import RepositorioTemporario, contexto_de_memoria
@@ -59,6 +60,13 @@ class TesteDoValidador(unittest.TestCase):
         repo.adicionar(".agents/skills/writing-for-agents/SKILL.md", SKILL_VALIDA.replace("ola", "writing-for-agents"))
         return montar_contexto(repo.raiz, "tudo", "origin/main")
 
+    def montar_sem_copia(self, conteudo_do_skill):
+        repo = RepositorioTemporario()
+        self.addCleanup(repo.limpar)
+        repo.adicionar(".agents/skills/ola/SKILL.md", conteudo_do_skill)
+        repo.adicionar_link(".claude/skills/ola", LINK + "ola")
+        return montar_contexto(repo.raiz, "tudo", "origin/main")
+
     def test_skill_valido_passa(self):
         self.assertEqual(skills.verificar(self.montar(SKILL_VALIDA)), [])
 
@@ -67,11 +75,31 @@ class TesteDoValidador(unittest.TestCase):
         self.assertEqual([a.arquivo for a in achados], [".agents/skills/ola/SKILL.md"])
         self.assertIn("frontmatter", achados[0].detalhe)
 
-    def test_sem_o_validador_no_repositorio_falha(self):
-        ctx = memoria(["ola"], {".claude/skills/ola": LINK + "ola"})
-        ctx.raiz = Path(".")
-        achados = skills.verificar(ctx)
-        self.assertEqual([a.arquivo for a in achados], [skills.VALIDADOR])
+    def test_skill_valido_passa_com_o_validador_da_fabrica(self):
+        self.assertEqual(skills.verificar(self.montar_sem_copia(SKILL_VALIDA)), [])
+
+    def test_skill_invalido_falha_com_o_validador_da_fabrica(self):
+        achados = skills.verificar(self.montar_sem_copia("sem frontmatter\n"))
+        self.assertEqual([a.arquivo for a in achados], [".agents/skills/ola/SKILL.md"])
+        self.assertIn("frontmatter", achados[0].detalhe)
+
+    def test_a_copia_do_repositorio_vale_mais_que_a_da_fabrica(self):
+        ctx = self.montar("sem frontmatter\n")
+        with mock.patch.object(skills, "RAIZ_PADRAO", Path("/nao-existe")):
+            self.assertEqual([a.arquivo for a in skills.verificar(ctx)], [".agents/skills/ola/SKILL.md"])
+
+    def test_sem_validador_em_lugar_nenhum_falha(self):
+        ctx = self.montar_sem_copia(SKILL_VALIDA)
+        with mock.patch.object(skills, "RAIZ_PADRAO", Path("/nao-existe")):
+            self.assertEqual([a.arquivo for a in skills.verificar(ctx)], [skills.VALIDADOR])
+
+    def test_a_propria_fabrica_nao_passa_com_o_validador_fora_do_git(self):
+        ctx = self.montar_sem_copia(SKILL_VALIDA)
+        solto = ctx.raiz / skills.VALIDADOR
+        solto.parent.mkdir(parents=True)
+        shutil.copy(VALIDADOR_REAL, solto)
+        with mock.patch.object(skills, "RAIZ_PADRAO", ctx.raiz):
+            self.assertEqual([a.arquivo for a in skills.verificar(ctx)], [skills.VALIDADOR])
 
 
 if __name__ == "__main__":

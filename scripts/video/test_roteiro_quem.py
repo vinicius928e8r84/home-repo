@@ -14,7 +14,7 @@ LIMPAS = (
     "You tell your agent to delete it.",
     "Ask your agent to refactor the module and test it.",
     "Even through a good window, you can't taste that from outside.",
-    "Do you delete it or do you deepen it?",
+    "Do you slice it or do you wrap it?",
     "Seen your own list: what to remove, and what to widen.",
     "You watch it fix the codebase.",
     "Imagine you delete it.",

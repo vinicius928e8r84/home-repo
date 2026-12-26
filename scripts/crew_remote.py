@@ -346,6 +346,8 @@ def spawn(a, job):
     try:
         start_pi(a, meta, home, extension)
     except Fail as e:
+        if getattr(a, "da_fila", False) and not meta.get("pane"):
+            raise
         meta["error"] = dict(step=e.step, error=e.error)
         crew.write_meta(meta)
         crew.emit("spawn_failed", name, step=e.step, error=e.error)

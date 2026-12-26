@@ -12,9 +12,9 @@ from scripts.video.montar.exige_numpy import NO_CI, TEM_NUMPY, exige_numpy
 if TEM_NUMPY or NO_CI:
     from scripts.video.montar import motion
 
-CENA_4 = desenho.AQUI / "exemplos" / "parte-1-cena-4.json"
+CENA_4 = desenho.AQUI / "exemplos" / "padaria.json"
 SO_DO_TLDRAW = {"light-blue"}
-CONFIRMADO = "619426061486e522d12f76202194c4a9bc39fce8839803d75e4b32a12f667f4e"
+CONFIRMADO = "386610ed7b73b1c46a3f13b8167a7de5200cdb2f877a63b03635cbc6fa4b190d"
 
 
 def cena_4():
@@ -45,7 +45,7 @@ def marca(documento):
 
 
 class DesenhoDoPadraoMisto(unittest.TestCase):
-    def test_a_cena_4_sai_igual_ao_desenho_que_o_dono_confirmou(self):
+    def test_o_exemplo_sai_com_a_geometria_que_o_dono_confirmou(self):
         documento, sem_medida = desenho.desenhar(cena_4())
         self.assertEqual(sem_medida, [])
         self.assertEqual(len(pecas(documento)), 28)
@@ -88,7 +88,7 @@ class DesenhoDoPadraoMisto(unittest.TestCase):
         documento, _ = desenho.desenhar(cena_4())
         self.assertEqual([r["type"] for r in documento["records"] if r.get("typeName") == "shape" and r["type"] == "frame"], [])
         self.assertEqual({f["parentId"] for f in pecas(documento)}, {desenho.PAGINA})
-        self.assertEqual([r["name"] for r in documento["records"] if r["typeName"] == "page"], ["Scene 4 · the three parts"])
+        self.assertEqual([r["name"] for r in documento["records"] if r["typeName"] == "page"], ["Cena 4 · padaria"])
         css = desenho.css_da_tela()
         self.assertEqual(css.count("rgb(12, 12, 12)"), 3)
         self.assertIn("--tl-color-background: rgb(12, 12, 12)", css)
@@ -111,7 +111,7 @@ class DesenhoDoPadraoMisto(unittest.TestCase):
         self.assertEqual("#%02x%02x%02x" % tuple(estilo["cores"]["light-blue"]), "#4dabf7")
         self.assertEqual("#%02x%02x%02x" % tuple(estilo["recheios"]["light-blue"]), "#2a3642")
         cena = cena_4()
-        cena["partes"][0].update(cor="light-blue", etiquetas=["issue"])
+        cena["partes"][0].update(cor="light-blue", etiquetas=["order"])
         documento, _ = desenho.desenhar(cena)
         self.assertEqual([f["props"]["color"] for f in pecas(documento)[:3]], ["light-blue", "grey", "light-blue"])
 

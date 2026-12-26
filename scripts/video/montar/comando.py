@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from scripts.video import decisao
+from scripts.video.montar import chave_do_mapa
 from scripts.video.montar.base import ErroDeMontagem, dizer
 
 SEM_MATERIAL = ("preparar", "regras", "plano", "lista", "folha", "ritmo")
@@ -147,6 +148,12 @@ def exigir_material(P):
         raise ErroDeMontagem("material-presente: o montar parou antes de montar; falta material e não há substituição:\n  " + "\n  ".join(achados))
 
 
+def exigir_mapas(P):
+    falta = chave_do_mapa.falta_de_fonte(P)
+    if falta:
+        dizer(falta)
+
+
 def _opcoes_validas(comando, opcoes):
     if comando is None and not opcoes.get("o_que_muda"):
         raise ErroDeMontagem("diga o comando (veja --help) ou use --o-que-muda")
@@ -191,6 +198,7 @@ def montar(parte, comando, extras=(), opcoes=None):
         raise ErroDeMontagem("amostra precisa de A e B: os segundos da saida")
     if comando not in SEM_MATERIAL:
         exigir_material(P)
+        exigir_mapas(P)
     if opcoes.get("quantos"):
         _modulo("video").quantos(P)
         return 0

@@ -9,6 +9,7 @@ from scripts.video import roteiro_cenas, roteiro_exemplo, roteiro_sintaxe, rotei
 PASTA = "scripts/video/dados_de_teste/roteiro/"
 ANTES, FINAL, TERMOS = (PASTA + n for n in ("cena-12-antes.json", "cena-12-final.json", "cena-12-termos.json"))
 PADARIA = PASTA + "padaria-antes.json"
+MAPA = ("--mapa", PASTA + "padaria-mapa.json")
 
 
 def cenas_de(*textos):
@@ -22,7 +23,7 @@ def exemplos_de(*textos):
 def rodar(caminho, *extra):
     saida = io.StringIO()
     with contextlib.redirect_stdout(saida):
-        codigo = roteiro_trava.main([caminho, "--termos", TERMOS, *extra])
+        codigo = roteiro_trava.main([caminho, "--termos", TERMOS, *MAPA, *extra])
     return codigo, saida.getvalue()
 
 
@@ -62,13 +63,13 @@ class ExemploConcreto(unittest.TestCase):
         self.assertIn("charging a card", achado.detalhe)
 
     def test_lista_com_a_mesma_preposicao_repetida_e_exemplo_sem_marca(self):
-        self.assertEqual(exemplos_de("It talks to the database, to the network, to the clock."), ["exemplo-concreto"])
-        self.assertEqual(exemplos_de("It talks to the database and to the network."), [])
+        self.assertEqual(exemplos_de("It reacts to the oven, to the fridge, to the window."), ["exemplo-concreto"])
+        self.assertEqual(exemplos_de("It reacts to the oven and to the fridge."), [])
 
     def test_mutante_sem_o_substantivo_de_acao_a_migracao_reprova(self):
-        self.assertEqual(exemplos_de("Some things can't be tested, like a database migration."), [])
+        self.assertEqual(exemplos_de("Some things can't be tasted, like an oven calibration."), [])
         with mock.patch.object(roteiro_exemplo, "acoes", return_value=frozenset()), mock.patch.object(roteiro_exemplo, "SUFIXOS_DE_ACAO", ()):
-            self.assertEqual(exemplos_de("Some things can't be tested, like a database migration."), ["exemplo-concreto"])
+            self.assertEqual(exemplos_de("Some things can't be tasted, like an oven calibration."), ["exemplo-concreto"])
 
     def test_mutante_sem_o_verbo_na_frase_do_item_a_acao_reprova(self):
         with mock.patch.object(roteiro_exemplo, "e_acao", return_value=False):
@@ -78,7 +79,7 @@ class ExemploConcreto(unittest.TestCase):
     def test_a_frase_antiga_c12_p3_f1_reprova_e_a_final_passa(self):
         antiga = roteiro_exemplo.exemplos(roteiro_cenas.ler(ANTES))
         self.assertEqual([(a.onde, a.regra) for a in antiga], [("c12-p3-f1", "exemplo-concreto")])
-        self.assertIn("the disk, the printer, the calendar", antiga[0].detalhe)
+        self.assertIn("the oven, the fridge, the window", antiga[0].detalhe)
         self.assertEqual(roteiro_exemplo.exemplos(roteiro_cenas.ler(FINAL)), [])
 
     def test_o_roteiro_de_outro_tema_padaria_reprova_e_a_final_passa(self):
@@ -106,7 +107,6 @@ class ACena12DoDono(unittest.TestCase):
         codigo, texto = rodar(FINAL)
         self.assertEqual(codigo, 0)
         self.assertTrue(texto.startswith("10 frases; 4 termos no glossário; ACUSAÇÕES: 0\n"))
-        self.assertIn("sem --mapa: usando o mapa da série de código", texto)
 
     def test_o_passo_pode_vir_do_argumento_e_o_mapa_do_outro_arquivo(self):
         self.assertEqual(rodar(FINAL, "--passo", "2")[0], 0)
@@ -115,10 +115,10 @@ class ACena12DoDono(unittest.TestCase):
         self.assertEqual({r for _o, r in regras_da_saida(texto)}, {"proximo-passo-errado"})
 
     def test_o_outro_tema_roda_com_o_mapa_dele(self):
-        codigo, texto = rodar(PADARIA, "--mapa", PASTA + "padaria-mapa.json")
+        codigo, texto = rodar(PADARIA)
         self.assertEqual(codigo, 1)
         self.assertEqual(sorted(r for _o, r in regras_da_saida(texto.partition("experimental")[0])), ["posicao-no-mapa"])
-        self.assertEqual(rodar(PASTA + "padaria-final.json", "--mapa", PASTA + "padaria-mapa.json")[0], 0)
+        self.assertEqual(rodar(PASTA + "padaria-final.json")[0], 0)
 
 
 if __name__ == "__main__":

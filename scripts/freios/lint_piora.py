@@ -38,7 +38,7 @@ def contar(ferramenta, saida, raiz):
     return avisos
 
 
-def _renomes(raiz, ponto):
+def renomes_desde(raiz, ponto):
     saida = git(raiz, "diff", "-M", "--name-status", ponto).decode("utf-8", errors="replace")
     partes = [linha.split("\t") for linha in saida.splitlines()]
     return {p[2]: p[1] for p in partes if p[0].startswith("R") and len(p) == 3}
@@ -58,12 +58,16 @@ def _extrair(raiz, ponto, destino):
         raise NaoMedi(f"não consegui extrair {ponto[:7]}")
 
 
+def ambiente_de(ferramenta):
+    return {**os.environ, **ferramenta.get("ambiente", {})}
+
+
 def medir_a_base(ctx, ferramenta, rodada):
     comando_base, alvos = rodada
     ponto = ponto_de_comparacao(ctx.raiz, ctx.base)
     if ponto is None:
         raise NaoMedi(f"{ctx.base} não existe aqui")
-    alvos_da_base = _alvos_da_base(ctx, ponto, alvos, _renomes(ctx.raiz, ponto))
+    alvos_da_base = _alvos_da_base(ctx, ponto, alvos, renomes_desde(ctx.raiz, ponto))
     if not alvos_da_base:
         return {}
     with tempfile.TemporaryDirectory(prefix="lint-base-") as pasta:
@@ -72,7 +76,8 @@ def medir_a_base(ctx, ferramenta, rodada):
         if modulos and not os.path.isabs(modulos) and (Path(ctx.raiz) / modulos).exists():
             (Path(pasta) / modulos).parent.mkdir(parents=True, exist_ok=True)
             (Path(pasta) / modulos).symlink_to((Path(ctx.raiz) / modulos).resolve())
-        resposta = subprocess.run([*comando_base, *alvos_da_base], cwd=pasta, capture_output=True, check=False)
+        resposta = subprocess.run([*comando_base, *alvos_da_base], cwd=pasta, env=ambiente_de(ferramenta),
+                                  capture_output=True, check=False)
         if resposta.returncode not in CODIGOS_DE_AVISO:
             raise NaoMedi(f"{ferramenta['nome']} não rodou na main ({ponto[:7]}), código {resposta.returncode}")
         return contar(ferramenta, resposta.stdout, pasta) if resposta.stdout.strip() else {}
@@ -81,7 +86,7 @@ def medir_a_base(ctx, ferramenta, rodada):
 def novos(ctx, ferramenta, rodada, atuais):
     ponto = ponto_de_comparacao(ctx.raiz, ctx.base)
     base = medir_a_base(ctx, ferramenta, rodada)
-    renomes = _renomes(ctx.raiz, ponto)
+    renomes = renomes_desde(ctx.raiz, ponto)
     achados = []
     sobra = 0
     for (arquivo, regra), itens in sorted(atuais.items()):

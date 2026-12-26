@@ -8,6 +8,10 @@ const languageOptions = {
   sourceType: 'module',
   globals: { ...globals.browser, ...globals.node },
 };
+const globaisDoRepo = JSON.parse(process.env.FREIOS_ESLINT_GLOBAIS || '[]').map(({ globs, nomes }) => ({
+  files: globs,
+  languageOptions: { globals: Object.fromEntries(nomes.map(nome => [nome, 'readonly'])) },
+}));
 const rules = { ...correcao, ...saude };
 
 export default [
@@ -19,4 +23,5 @@ export default [
     linterOptions: opcoes,
     rules: { ...rules, 'no-undef': 'off' },
   },
+  ...globaisDoRepo,
 ];

@@ -1,30 +1,51 @@
 import json
 from pathlib import Path
 
+from scripts import pessoal
+from scripts.video.mapa.desenho import mapas_da_serie
 from scripts.video.montar.base import caminho_de, norm
 
-CENAS_DO_MAPA = Path(__file__).resolve().parents[1] / "mapa" / "cenas"
+
+def _parte(P):
+    return Path(P.cfg.get("roteiro") or "").stem
 
 
-def _json_da_cena(cena):
-    for f in sorted(CENAS_DO_MAPA.glob("*.json")):
+def _json_da_cena(mapas, parte, cena):
+    for f in [*sorted(mapas.glob(f"{parte}-cena-*.json")), *sorted(mapas.glob(f"so-texto/{parte}-cena-*.json"))]:
         if int(cena) in [int(c) for c in json.loads(f.read_text(encoding="utf-8")).get("cenas", [])]:
             return f
     return None
 
 
+def _fonte(mapas, P, cena):
+    arquivo = P.cenas[cena]["mapa"].get("arquivo")
+    fonte = mapas / f"{Path(arquivo).stem}.json" if arquivo else None
+    return fonte if fonte is not None and fonte.exists() else _json_da_cena(mapas, _parte(P), cena)
+
+
+def falta_de_fonte(P):
+    com_mapa = [c for c in P.cenas if P.cenas[c].get("mapa")]
+    if not com_mapa:
+        return ""
+    mapas, parte = mapas_da_serie(), _parte(P)
+    sem = sorted((c for c in com_mapa if _fonte(mapas, P, c) is None and not any(mapas.glob(f"exemplos/{parte}-cena-{c}.json"))), key=int)
+    if not sem:
+        return ""
+    de = f"de {parte}" if parte else "de parte desconhecida (o spec não tem o campo roteiro)"
+    return f"mapa sem fonte na pasta pessoal: cena(s) {', '.join(map(str, sem))} {de}, sem palavra-chave na legenda; atualize o clone com `git -C {pessoal.pasta()} pull`"
+
+
 def rotulos(P, cena):
-    mapa = P.cenas[cena].get("mapa")
-    if not mapa:
+    if not P.cenas[cena].get("mapa"):
         return set()
-    arquivo = mapa.get("arquivo")
-    fonte = CENAS_DO_MAPA / f"{Path(arquivo).stem}.json" if arquivo else None
-    if fonte is None or not fonte.exists():
-        fonte = _json_da_cena(cena)
-    if fonte is None:
+    arquivo = _fonte(mapas_da_serie(), P, cena)
+    if arquivo is None:
+        return set()
+    fonte = json.loads(arquivo.read_text(encoding="utf-8"))
+    if fonte.get("sem_destaque"):
         return set()
     fracas = set(P.pd.legenda.fracas)
-    palavras = {norm(w) for s in json.loads(fonte.read_text(encoding="utf-8")).get("passos", []) for p in s.get("pecas", [])
+    palavras = {norm(w) for s in fonte.get("passos", []) for p in s.get("pecas", [])
                 if p.get("tipo") in ("figura", "texto") and p.get("texto") for w in p["texto"].split()}
     return {w for w in palavras if w and w not in fracas}
 

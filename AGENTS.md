@@ -20,6 +20,8 @@ O pre-push roda `freios.py --push` em até 5 s: só os arquivos mudados e os tes
 
 `wiki/index.md` é o ponto de entrada. Consulte antes de perguntar algo ao usuário; o que ele ensinar de duradouro sobre si vai para a pasta pessoal (`scripts/pessoal.py`), fora deste repo; depois de gravar lá, rode `python scripts/pessoal.py sincronizar`.
 
+Post do X: leia antes `docs/post-do-x.md`.
+
 ## Outros repos
 
 Antes de trabalhar em um deles, rode `git pull` (o clone local fica atrás do GitHub) e leia o AGENTS.md dele. Os skills de um repo não carregam aqui: quando a tarefa pedir um, leia o `SKILL.md` dele em `.claude/skills/<nome>/` como arquivo e siga-o.

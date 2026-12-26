@@ -35,8 +35,44 @@
       "excecoes": {}
     },
     "vinicius928e8r84/PerpetualMiner": {
-      "ligado": false,
-      "excecoes": {}
+      "ligado": true,
+      "so_erro_novo": true,
+      "globais_do_eslint": [
+        {
+          "globs": [
+            "background.js",
+            "content.js",
+            "bookreader/**/*.js",
+            "lib/**/*.js",
+            "overlay/**/*.js",
+            "painel/**/*.js",
+            "popup/**/*.js",
+            "veio/**/*.js",
+            "e2e/**/*.js",
+            "testes/**/*.js",
+            "scripts/prova/**/*.js"
+          ],
+          "nomes": ["chrome", "PerpetualMiner"],
+          "motivo": "chrome vem do navegador; PerpetualMiner é o objeto que os arquivos da extensão dividem em globalThis"
+        },
+        {
+          "globs": ["background.js"],
+          "nomes": ["importScripts"],
+          "motivo": "background.js é um service worker clássico, e importScripts existe nele"
+        }
+      ],
+      "excecoes": {
+        "tamanho": [
+          {
+            "glob": "docs/design/voz/catalogo-textos.json",
+            "motivo": "gerado por scripts/gerar-catalogo-da-voz.js e conferido por testes/test_voz.js; ninguém o edita à mão"
+          },
+          {
+            "glob": "docs/design/voz/catalogo.html",
+            "motivo": "gerado por scripts/gerar-catalogo-da-voz.js e conferido por testes/test_voz.js; ninguém o edita à mão"
+          }
+        ]
+      }
     }
   }
 }

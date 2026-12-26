@@ -51,7 +51,8 @@ def _so_o_que_piorou(ctx, ferramenta, rodada, resposta):
 def _rodar(ctx, ferramenta, executavel, alvos):
     formato = ferramenta.get("formato_json", [])
     comando = [executavel, *ferramenta["comando"][1:], *formato]
-    resposta = subprocess.run([*comando, *alvos], cwd=ctx.raiz, capture_output=True, check=False)
+    resposta = subprocess.run([*comando, *alvos], cwd=ctx.raiz, env=lint_piora.ambiente_de(ferramenta),
+                              capture_output=True, check=False)
     if resposta.returncode == 0:
         return []
     if formato and resposta.returncode == 1:

@@ -1,13 +1,11 @@
-import contextlib
-import io
 import json
 import os
 import re
-import types
 
 Fail = None
 crew = None
 
+ENSAIO = "CREW_VIGIA_DO_ENSAIO"
 RESUMO_MINUTOS = 30
 TITULO_MAXIMO = 80
 RESPOSTA_MAXIMA = 1500
@@ -28,6 +26,7 @@ ACORDAM = {
     "Retomada sem sucesso": {"retomada_esgotada"},
     "ATRASO NO LEAD": {"atraso_no_lead"},
     "handoff": {"handoff"},
+    "modelo trocado": {"modelo_trocado"},
     "PR em conflito": {"pr_conflito"},
     "checkout do home-repo parado": {"autopull_falhou"},
     "MAIN VERMELHA": {"main_vermelha"},
@@ -54,6 +53,7 @@ RESUMO = {
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
 TEXTOS_COM_DADOS = {
+    "closed": lambda e: "%s: %s" % (e["worker"], e.get("motivo")),
     "stalled": lambda e: "%s: %s" % (e["worker"], "não progride: a tela e os commits não mudam há tempo demais" if not e.get("sem_relatorio") else
                                      "encerrou a vez há mais de %d min sem relatório, sem PR e sem pergunta aberta; %s" % (
                                          e["minutes"], "sua última ordem: «%s»" % e["ordem"] if e.get("ordem") else "nenhuma ordem sua depois da abertura")),
@@ -64,6 +64,7 @@ TEXTOS_COM_DADOS = {
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
     "rascunhos_prontos": lambda e: "%s, %d: %s" % (e["repo"], e["quantos"], e["texto"]),
+    "modelo_trocado": lambda e: "%s: passa a usar %s; estava em %s, que o dono proibiu" % (e["worker"], e["agora"], e["antes"]),
     "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM ou de decisão: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
     "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (
@@ -150,6 +151,8 @@ def motivo(evento, sem_pr, ciclo):
             return None
     if obsoleto(evento, ciclo):
         return None
+    if evento["kind"] == "closed" and evento.get("quem") == "vigia":
+        return "fechado sozinho"
     for nome, tipos in ACORDAM.items():
         if evento["kind"] in tipos:
             return nome
@@ -301,14 +304,6 @@ def resumir(chief, eventos, minutos, sem_pr):
     crew.write_text(caminho, json.dumps(visto))
 
 
-def fechar(nome, force=False):
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            crew.cmd_close(types.SimpleNamespace(name=nome, force=force))
-    except crew.Fail as e:
-        print(json.dumps(dict(ok=False, step="close", worker=nome, error=e.error)), flush=True)
-
-
 def mesclado_com_relatorio(meta):
     visto = crew.file_state(os.path.join(crew.STATE, meta["name"], "watch.json"))
     return visto.get("report") and visto.get("merged") and visto.get("state") != "working"
@@ -316,15 +311,14 @@ def mesclado_com_relatorio(meta):
 
 def fechar_mesclados():
     com_pergunta = {d["worker"] for d in crew.module("crew_prazos").perguntas_do_dono()}
-    prontos = [meta for meta in crew.workers() if meta["name"] not in com_pergunta and mesclado_com_relatorio(meta)]
+    sozinho = crew.module("crew_fecha_sozinho")
+    prontos = [meta for meta in crew.workers() if meta["name"] not in com_pergunta and mesclado_com_relatorio(meta) and sozinho.livre(meta)]
     if not prontos:
         return
-    dono = crew.module("crew_dono")
-    abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
-    paginas = dono.paginas_esperando(" ".join("%s %s" % (d["question"], d.get("recommend") or "") for d in abertas))
+    paginas = sozinho.paginas_do_dono()
     for meta in prontos:
-        if not dono.tem_pagina(meta["worktree"], paginas):
-            fechar(meta["name"])
+        if not crew.module("crew_dono").tem_pagina(meta["worktree"], paginas):
+            sozinho.fechar(meta, "a branch entrou na base e o relatório está pronto")
 
 
 def avisar_erro(passo, erro):
@@ -360,7 +354,27 @@ def rodada_da_maquina():
     avisar_erro("gc", crew.module("crew_gc").refresh())
 
 
+def no_ensaio():
+    return bool(os.environ.get(ENSAIO) and os.environ.get("CREW_STATE_DIR"))
+
+
+def avisar_eventos(chief, minutos):
+    eventos = crew.read_events()
+    avisados = crew.notice_cursor(len(eventos))
+    sem_pr = sem_pr_esperada()
+    novos = crew.module("secondmate_vigia").para_o_chief([e for e in eventos[avisados:] if e])
+    linhas = agrupar(novos, sem_pr, ciclo_de_vida(eventos), caixa=True)
+    if linhas and not avisar(chief, linhas):
+        return None
+    crew.write_text(crew.NOTIFIED, str(len(eventos)))
+    resumir(chief, eventos, minutos, sem_pr)
+    return eventos
+
+
 def rodada(chief, minutos=RESUMO_MINUTOS):
+    if no_ensaio():
+        avisar_eventos(chief, minutos)
+        return
     crew.module("crew_busca").lavish()
     if crew.module("crew_empurrar").destino():
         rodada_da_maquina()
@@ -389,14 +403,9 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
             raise crew.Fail("secondmates", json.dumps(feito.get("falhas"), ensure_ascii=False))
     except (crew.Fail, OSError, ValueError) as e:
         print(json.dumps(dict(ok=False, step="secondmates", error=getattr(e, "error", str(e))), ensure_ascii=False), flush=True)
-    eventos = crew.read_events()
-    avisados = crew.notice_cursor(len(eventos))
-    sem_pr = sem_pr_esperada()
-    linhas = agrupar(secondmates.para_o_chief([e for e in eventos[avisados:] if e]), sem_pr, ciclo_de_vida(eventos), caixa=True)
-    if linhas and not avisar(chief, linhas):
+    eventos = avisar_eventos(chief, minutos)
+    if eventos is None:
         return
-    crew.write_text(crew.NOTIFIED, str(len(eventos)))
-    resumir(chief, eventos, minutos, sem_pr)
     avisar_erro("avise", crew.module("crew_avise").rodada())
     avisar_erro("mesclar", crew.module("crew_mesclar").rodada())
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))

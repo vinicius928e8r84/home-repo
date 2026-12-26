@@ -33,10 +33,17 @@ PEDIDOS = {
     '- "voz": como ele quer que um texto, post ou roteiro soe (palavras, ritmo, tom, formato, o que ele corta).\n'
     '- "pensa": decisões, princípios e aprendizados dele sobre trabalho, produto, código e conteúdo.\n'
     "Ignore pedido de rotina e assunto pessoal (saúde, família, relacionamento, dinheiro).\n",
+    "ditado": "Você aprende com um criador de conteúdo a partir do que ele ditou por voz no computador. Extraia duas classes:\n"
+    '- "voz": como ele explica, argumenta e se expressa (palavras e ordem das ideias) que sirva num texto dele.\n'
+    '- "pensa": decisões, princípios e aprendizados dele sobre trabalho, produto, código e conteúdo.\n'
+    "O ditado tem erro de transcrição: não aprenda palavra trocada, pontuação nem maiúscula. Muito do material é ordem para "
+    "um agente: o jeito de mandar, pedir ou corrigir um agente não é estilo de post, e o pedido em si não é regra. "
+    "Prefira poucas regras que se repetem. No \"trecho\", copie o menor pedaço que prova a regra.\n"
+    "Ignore assunto pessoal (saúde, família, relacionamento, dinheiro) e qualquer outra pessoa.\n",
     "pessoal": "Você organiza o autoconhecimento privado de uma pessoa a partir do que ela mesma disse. Classe \"pessoal\": "
     "o que ela disse e o padrão que se repete. Sem diagnóstico psicológico, sem rótulo, sem conselho.\n",
 }
-CLASSES = {"geral": ("voz", "pensa"), "pessoal": ("pessoal",)}
+CLASSES = {"geral": ("voz", "pensa"), "ditado": ("voz", "pensa"), "pessoal": ("pessoal",)}
 Lote = namedtuple("Lote", "nome unidades")
 LETRAS_POR_CHAMADA = 30_000
 
@@ -173,9 +180,10 @@ def _peso(regra):
 
 
 def cortar(guardadas):
-    ficam = []
+    ficam = [r for r in guardadas if r.get("perfil") == "recusada"]
     for classe, teto in TETOS.items():
-        ficam += sorted((r for r in guardadas if r["classe"] == classe), key=_peso, reverse=True)[:teto]
+        livres = (r for r in guardadas if r["classe"] == classe and r.get("perfil") != "recusada")
+        ficam += sorted(livres, key=_peso, reverse=True)[:teto]
     return ficam
 
 

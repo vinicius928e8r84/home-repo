@@ -146,6 +146,60 @@ class Vazamento(unittest.TestCase):
         self.assertEqual(self.git("merge", "-q", "--no-commit", "--no-ff", "principal").returncode, 0)
         self.aceito(self.git("-c", "core.hooksPath=.githooks", "commit", "-q", "-m", "junta"))
 
+    def test_juntar_branch_mais_velha_so_confere_o_que_a_main_nao_tem(self):
+        self.commitar("de fora", REAL, onde="scripts/outro.md", config=SEM_GANCHO)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "velha", "HEAD~1")
+        self.commitar("nota", INVENTADO, config=SEM_GANCHO)
+        self.git("checkout", "-q", "-b", "nova", "origin/main")
+        self.assertEqual(self.git("merge", "-q", "--no-commit", "--no-ff", "velha").returncode, 0)
+        self.recusado(self.commitar("junta", f"{INVENTADO}\n{REAL}"), "scripts/aprender/nota.md:2: frase de mensagem real")
+        self.aceito(self.commitar("junta", INVENTADO))
+
+    def branch_antiga(self, conteudo, onde="scripts/outro.md"):
+        self.commitar("a main anda", INVENTADO, onde="scripts/aprender/da-main.md", config=SEM_GANCHO)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "velha", "HEAD~1")
+        self.commitar("da velha", conteudo, onde=onde, config=SEM_GANCHO)
+
+    def juntar(self, em, outra):
+        self.git("checkout", "-q", *em)
+        self.git("merge", "-q", "--no-commit", "--no-ff", outra)
+
+    def test_frase_que_so_existe_no_lado_que_chega_e_recusada(self):
+        self.branch_antiga(REAL)
+        self.juntar(("-b", "nova", "origin/main"), "velha")
+        self.recusado(self.commitar("junta", INVENTADO), "scripts/outro.md:1: frase de mensagem real")
+
+    def test_conflito_resolvido_com_a_linha_que_chega_e_recusado(self):
+        self.branch_antiga(REAL, onde="scripts/aprender/da-main.md")
+        self.juntar(("-b", "nova", "origin/main"), "velha")
+        self.recusado(self.commitar("junta", REAL, onde="scripts/aprender/da-main.md"), "scripts/aprender/da-main.md:1: frase de mensagem real")
+
+    def test_sem_origin_main_a_juncao_confere_os_dois_lados(self):
+        self.branch_antiga(REAL)
+        self.juntar(("-b", "nova", "origin/main"), "velha")
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.recusado(self.commitar("junta", INVENTADO), "scripts/outro.md:1: frase de mensagem real")
+
+    def test_trazer_a_main_nao_conta_a_mudanca_dela_como_da_branch(self):
+        self.branch_antiga(REAL)
+        self.juntar(("velha",), "origin/main")
+        self.aceito(self.git("-c", "core.hooksPath=.githooks", "commit", "-q", "-m", "junta"))
+        self.aceito(self.commitar("segue fora da area", INVENTADO, onde="scripts/outro.md"))
+
+    def test_contagem_de_um_digito_nao_e_frase_mas_numero_comprido_e(self):
+        self.escrever(self.persona / "bruto/ia.jsonl", [{"texto": "gavetas 1, 2, 3, 4"}, {"texto": "ramal 55 11 90000 1234"}])
+        self.aceito(self.commitar("c", "parte: [1, 2, 3, 4]"))
+        self.recusado(self.commitar("c", "gavetas 1, 2, 3"), "nota.md:1: frase de mensagem real")
+        self.recusado(self.commitar("c", "55 11 90000 1234"), "nota.md:1: frase de mensagem real")
+
+    def test_linha_ja_publicada_na_branch_que_chega_continua_recusada(self):
+        self.branch_antiga(REAL)
+        self.git("update-ref", "refs/remotes/origin/velha", "velha")
+        self.juntar(("-b", "nova", "origin/main"), "velha")
+        self.recusado(self.commitar("junta", INVENTADO), "scripts/outro.md:1: frase de mensagem real")
+
     def test_sem_os_dados_privados_passa_dizendo_que_nao_conferiu(self):
         shutil.rmtree(self.persona)
         self.aceito(self.commitar("nota", REAL), "não conferido: sem os dados privados")

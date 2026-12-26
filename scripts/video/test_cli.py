@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from types import SimpleNamespace
 from unittest import mock
 
 from scripts.video import cli, inventario, medir, prosodia, registro, voz_congelar
@@ -156,6 +157,19 @@ class Montar(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn("nao achei a lista de takes", erro)
         self.assertIn("takes-v5", erro)
+
+
+    @unittest.skipUnless(TEM_NUMPY, "precisa de numpy")
+    def test_cena_com_mapa_sem_a_pasta_pessoal_para_no_comeco_e_diz_o_que_rodar(self):
+        from scripts.video.montar import comando, dentro_da_raiz
+        cenas = SimpleNamespace(cenas={1: {"mapa": {"arquivo": "a.mp4"}}})
+        with tempfile.NamedTemporaryFile() as parte, mock.patch.dict(os.environ, {"HOME_PESSOAL": "/nao/existe"}), \
+                mock.patch.object(comando, "_abrir", return_value=cenas), mock.patch.object(comando, "exigir_material"), \
+                mock.patch.object(dentro_da_raiz, "conferir"):
+            codigo, _, erro = rodar("montar", parte.name, "video")
+        self.assertEqual(codigo, 2)
+        self.assertEqual(len(erro.strip().splitlines()), 1)
+        self.assertIn("rode `gh repo clone", erro)
 
 
 class Medir(unittest.TestCase):

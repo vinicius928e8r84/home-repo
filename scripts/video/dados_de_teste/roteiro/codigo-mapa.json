@@ -1,0 +1,67 @@
+{
+ "passos": [
+  {
+   "na": "Name the goal",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Name the goal"
+    }
+   ]
+  },
+  {
+   "na": "Clean the code",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Clean the code"
+    }
+   ]
+  },
+  {
+   "na": "Make it testable",
+   "termos": [
+    "seam",
+    "adapter"
+   ],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Make it testable"
+    }
+   ]
+  },
+  {
+   "na": "Small modules",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Small modules"
+    }
+   ]
+  },
+  {
+   "na": "Fast checks",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Fast checks"
+    }
+   ]
+  },
+  {
+   "na": "Ship it",
+   "termos": [],
+   "pecas": [
+    {
+     "tipo": "texto",
+     "texto": "Ship it"
+    }
+   ]
+  }
+ ]
+}

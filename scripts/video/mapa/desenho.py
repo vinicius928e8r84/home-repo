@@ -5,10 +5,14 @@ import struct
 import sys
 from pathlib import Path
 
+from scripts import pessoal
+
 AQUI = Path(__file__).resolve().parent
 PAGINA = "page:mapa"
 DIGITOS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 USO = "python -m scripts.video.mapa.desenho CENA.json SAIDA.tldr"
+MAPAS_DA_SERIE = "videos/serie/mapas"
+LARGURAS_DA_SERIE = "videos/serie/larguras.json"
 
 
 def ler(nome):
@@ -17,6 +21,19 @@ def ler(nome):
 
 def estilo():
     return ler("estilo.json")
+
+
+def mapas_da_serie():
+    return pessoal.caminho(MAPAS_DA_SERIE, Path.is_dir)
+
+
+def larguras_medidas():
+    medidas, serie = ler("larguras.json"), pessoal.pasta() / LARGURAS_DA_SERIE
+    if serie.is_file():
+        privadas = json.loads(serie.read_text(encoding="utf-8"))
+        for chave in ("larguras", "linhas"):
+            medidas[chave] = {**medidas.get(chave, {}), **privadas.get(chave, {})}
+    return medidas
 
 
 def rico(texto):
@@ -129,7 +146,7 @@ def css_da_tela(estilo_do_mapa=None):
 
 
 def desenhar(cena, estilo_do_mapa=None, larguras=None):
-    d = Desenho(estilo_do_mapa or estilo(), larguras or ler("larguras.json"))
+    d = Desenho(estilo_do_mapa or estilo(), larguras or larguras_medidas())
     y, passo = cena.get("y", d.e["coluna"]["y"]), 1
     for parte in cena["partes"]:
         y, passo = d.parte(parte, y, passo)
@@ -145,7 +162,7 @@ def main(argv=None):
     Path(args[1]).write_text(json.dumps(documento, ensure_ascii=False, indent=1), encoding="utf-8")
     Path(args[1]).with_suffix(".css").write_text(css_da_tela(), encoding="utf-8")
     for rotulo in sem_medida:
-        sys.stderr.write(f"aviso: largura de '{rotulo}' estimada; meça no tldraw e ponha em larguras.json\n")
+        sys.stderr.write(f"aviso: largura de '{rotulo}' estimada; rode scripts.video.mapa.fotos para medir\n")
     return 0
 
 
