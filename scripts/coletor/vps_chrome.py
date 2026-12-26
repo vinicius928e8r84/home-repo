@@ -54,6 +54,16 @@ def login_sh(comando):
 
 
 @contextmanager
+def _aba_propria(contexto):
+    aba = contexto.new_page()
+    try:
+        yield aba
+    finally:
+        with suppress(Exception):
+            aba.close()
+
+
+@contextmanager
 def chrome():
     from playwright.sync_api import Error, sync_playwright
 
@@ -69,12 +79,8 @@ def chrome():
                 contexto = motor.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}", timeout=20_000).contexts[0]
             except Error as erro:
                 raise Adiar("o Chrome da VPS não respondeu na porta") from erro
-            aba = contexto.new_page()
-            try:
+            with _aba_propria(contexto) as aba:
                 yield aba
-            finally:
-                with suppress(Exception):
-                    aba.close()
     finally:
         login_sh("fechar-porta")
 
