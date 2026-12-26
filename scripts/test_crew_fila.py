@@ -222,13 +222,13 @@ class QuandoOVigiaAbreAFila(FilaCase):
         self.watch()
         self.assertEqual(self.nomes_na_fila(), ["t-job"])
 
-    def test_pedido_que_nao_abre_vira_aviso_de_erro_e_sai_da_fila(self):
+    def test_pedido_que_nao_abre_vira_aviso_de_erro_e_fica_na_fila(self):
         self.enfileirar("job")
         with open(os.environ["CREW_REPOS"], "w", encoding="utf-8") as f:
             json.dump({}, f)
         self.recursos()
         self.watch()
-        self.assertEqual(self.fila(), [])
+        self.assertIn("não abriu", self.fila()[0]["espera"])
         self.assertIn("spawn_failed", self.kinds())
         self.assertIn("erro:", self.avisos()[0])
 
