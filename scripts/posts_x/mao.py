@@ -11,7 +11,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila, marcar, revisar, saiu, texto
+from scripts.posts_x import fila, marcar, midia, revisar, saiu, texto
+from scripts.posts_x.trecho import entregar
 
 PAGINA = Path(__file__).with_name("mao.html")
 ARQUIVO = "na-mao.json"
@@ -131,6 +132,8 @@ def porque_nao_abrir(pasta, numero, versao):
         return "este post voltou para a revisão. Recarregue a página"
     if post["versao"] != versao:
         return "o post mudou. Recarregue a página"
+    if any(midia.eh_video(parte.get("imagem")) for parte in (post, post.get("resposta") or {})):
+        return "este post tem vídeo: poste pelo app novo, que guarda o vídeo para você anexar"
     return "você já postou este" if ja_anotado(pasta, post) else ""
 
 
@@ -171,7 +174,7 @@ class Pedido(BaseHTTPRequestHandler):
         imagem = self.server.pasta / "revisar/img" / nome
         if not revisar.NOME.fullmatch(nome) or not imagem.exists():
             return self._json(404, {"erro": "não existe"})
-        return self._responder(200, "image/png", imagem.read_bytes())
+        return entregar(self, imagem, "video/mp4" if midia.eh_video(nome) else "image/png")
 
     def _agir(self):
         acao, pedido = self.path.removeprefix("/revisar/"), {}

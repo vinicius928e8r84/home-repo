@@ -71,7 +71,7 @@ function checks(p) {
   if (c && !c.pronto) itens.unshift(nota(`<b>${limpo(c.nome)}: ${limpo(c.motivo)}.</b> Toque em “${pelo(p)}” embaixo e escolha outro`, 'barra'));
   return itens.join('');
 }
-const minhasSoltas = p => notasSoltas(p).map(n => `<p class="minha solta">${limpo(n.texto)}${n.trecho ? `<small>${n.alvo === 'imagem' ? 'na imagem de antes' : `era em “${limpo(n.trecho)}”`}</small>` : ''}</p>`).join('');
+const minhasSoltas = p => notasSoltas(p).map(n => `<p class="minha solta">${limpo(n.texto)}${n.trecho ? `<small>${n.alvo === 'imagem' ? 'na imagem de antes' : n.alvo === 'video' ? 'no vídeo de antes' : `era em “${limpo(n.trecho)}”`}</small>` : ''}</p>`).join('');
 
 export function recado(p) {
   if (S.trocou?.id === p.id) return nota('<b>O texto mudou enquanto você lia.</b> Leia a parte marcada antes de tocar.', 'aviso-troca') + minhasSoltas(p);

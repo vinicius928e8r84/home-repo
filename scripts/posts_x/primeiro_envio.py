@@ -10,6 +10,7 @@ from scripts.coletor import guarda
 from scripts.posts_x import chegada, dono, fila, mao, pacote_tela, revisar, texto
 from scripts.posts_x.caminho import Duvida, NaoPublicou
 from scripts.posts_x.rede_youtube import CANAL
+from scripts.posts_x.trecho import entregar
 from scripts.video.publicar import pacote as pacotes
 from scripts.video.publicar.api import ErroDeEnvio
 
@@ -77,17 +78,7 @@ def subir(pasta, rede):
 class Pedido(pacote_tela.Pedido):
     def _midia(self, _):
         arquivo = Path(ler(self.server.pasta)["video"])
-        tamanho = arquivo.stat().st_size
-        parte = pacote_tela.trecho(self.headers.get("Range"), tamanho)
-        inicio, fim = parte or (0, tamanho - 1)
-        self.send_response(206 if parte else 200)
-        if parte:
-            self.send_header("Content-Range", f"bytes {inicio}-{fim}/{tamanho}")
-        self.send_header("Content-Type", "video/mp4")
-        self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Length", str(max(0, fim - inicio + 1)))
-        self.end_headers()
-        self._mandar(arquivo, inicio, fim + 1)
+        return entregar(self, arquivo, "video/mp4")
 
     def do_GET(self):
         nome = self.path.partition("?")[0].removeprefix("/")

@@ -43,7 +43,7 @@ def _imagem_errada(anexo, item, midias):
     if anexo is None:
         return "saiu com imagem a mais" if juntas else ""
     if not juntas:
-        return "saiu sem a imagem"
+        return "saiu sem o vídeo" if eh_video(anexo) else "saiu sem a imagem"
     if len(juntas) > 1:
         return "saiu com imagem a mais"
     if (juntas[0].get("type") == "video") != eh_video(anexo):

@@ -2,7 +2,7 @@ import html
 import subprocess
 from urllib.parse import quote
 
-from scripts.posts_x import checks, conectar, fila, gasto, mao, marcar, publicar, revisar, site, texto
+from scripts.posts_x import checks, conectar, fila, gasto, mao, marcar, midia, publicar, revisar, site, texto
 
 NOMES = {"api": "API", "site": "robô"}
 POR_ONDE = {"api": "pela API", "site": "pelo robô"}
@@ -10,7 +10,7 @@ ROTULOS = {"api": "Postar pela API", "site": "Postar pelo robô"}
 PROVADO = "PROVADO-site"
 PROVAS = {"texto", "imagem", "thread"}
 FORA = ("publicado", "enviando", "duvida")
-TOPO = """<style>.t{{white-space:pre-wrap;border-left:3px solid #888;padding-left:12px}}img{{max-width:100%;border-radius:8px}}
+TOPO = """<style>.t{{white-space:pre-wrap;border-left:3px solid #888;padding-left:12px}}img,video{{max-width:100%;border-radius:8px}}
 section{{border-top:1px solid #888;margin-top:24px}}.a{{font-size:19px;font-weight:600}}</style>
 <h1>Postar no X como @fromvinicius</h1>
 <p><b>O que é:</b> os posts que você aprovou, exatamente como vão sair.</p>
@@ -95,6 +95,8 @@ def _pode(pasta, pedido, estados=("aprovado",)):
     cru = next((p["estado"] for p in revisar.ler(pasta)["posts"] if p["id"] == numero), None)
     if cru not in estados or _ja_foi(post, marcar.agenda_de(fila.ler(pasta), numero)):
         raise revisar.Recusa("este post não está aprovado, ou já saiu")
+    if caminho == "site" and marcar.tem_video(post["versoes"][-1]):
+        raise revisar.Recusa("o robô ainda não posta vídeo")
     if pedido.get("selo") != marcar.selo_da_tela(pasta, post["versoes"][-1]):
         raise revisar.Recusa("o post mudou depois que a tela abriu. Nada foi enviado, confira de novo")
 
@@ -190,8 +192,14 @@ def _custo(partes):
     return f"Custo pela API: {valor} mais centavos da leitura que confere se já saiu. Pelo robô: só a leitura."
 
 
+def _midia(nome):
+    if midia.eh_video(nome):
+        return f'<video controls playsinline preload="metadata" poster="/app/img/{midia.capa_de(nome)}" src="/app/img/{nome}"></video>'
+    return f'<img src="/app/img/{nome}" alt="">'
+
+
 def _parte(parte, indice, total):
-    imagem = parte["imagem"] and f'<img src="/app/img/{html.escape(parte["imagem"])}" alt="">'
+    imagem = parte["imagem"] and _midia(html.escape(parte["imagem"]))
     titulo = f"<p><b>Parte {indice} de {total}</b></p>" if total > 1 else ""
     return f'{titulo}<p class="t">{html.escape(texto.composto(parte["texto"]))}</p>{imagem or ""}'
 

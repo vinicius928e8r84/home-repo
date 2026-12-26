@@ -3,17 +3,18 @@ import binascii
 import hashlib
 import json
 import re
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila, saiu, texto
+from scripts.posts_x import caminho, fila, midia, saiu, texto
 
 PAGINA = Path(__file__).with_name("revisar.html")
 MAIOR_IMAGEM = 5 * 1024 * 1024
 MAIOR_PEDIDO = 8 * 1024 * 1024
 PNG = b"\x89PNG"
-NOME = re.compile(r"[0-9a-f]{12}\.png")
+NOME = re.compile(r"[0-9a-f]{12}\.(?:png|mp4)")
 
 
 class Recusa(Exception):
@@ -33,9 +34,24 @@ def gravar(pasta, dados):
     guarda.trocar(_arquivo(pasta), json.dumps(dados, ensure_ascii=False, indent=1))
 
 
+def _guardar_video(pasta, conteudo):
+    destino = guarda.pasta_privada(pasta / "revisar/img") / (hashlib.sha256(conteudo).hexdigest()[:12] + midia.VIDEO)
+    with tempfile.TemporaryDirectory(dir=destino.parent) as rascunho:
+        novo = Path(rascunho) / destino.name
+        novo.write_bytes(conteudo)
+        falha = midia.falha(novo)
+        if falha:
+            raise Recusa(f"o vídeo não serve para o X: {falha}")
+        novo.chmod(0o600)
+        novo.replace(destino)
+    return destino.name
+
+
 def guardar_imagem(pasta, conteudo):
+    if caminho.eh_video(conteudo):
+        return _guardar_video(pasta, conteudo)
     if not conteudo.startswith(PNG) or len(conteudo) > MAIOR_IMAGEM:
-        raise Recusa("a imagem precisa ser PNG de até 5 MB")
+        raise Recusa("a imagem precisa ser PNG de até 5 MB, ou vídeo MP4")
     nome = hashlib.sha256(conteudo).hexdigest()[:12] + ".png"
     destino = guarda.pasta_privada(pasta / "revisar/img") / nome
     destino.write_bytes(conteudo)
@@ -215,6 +231,10 @@ def _resposta(base, pedido):
     return {"resposta": antiga | {"texto": frase}}
 
 
+def _nome_da_midia(nova, antiga):
+    return "vídeo" if midia.eh_video(nova or antiga) else "imagem"
+
+
 def _salvar(pasta, post, pedido):
     repetido = _ja_recebido(post["versoes"], pedido.get("uid"))
     if repetido:
@@ -226,7 +246,7 @@ def _salvar(pasta, post, pedido):
         raise Recusa("o texto está vazio ou grande demais")
     imagem = _imagem_do_pedido(pasta, post, pedido) if "imagem" in pedido or "imagem_nova" in pedido else base["imagem"]
     resposta = _resposta(base, pedido)
-    mudancas = (("texto", frase != base["texto"]), ("imagem", imagem != base["imagem"]))
+    mudancas = (("texto", frase != base["texto"]), (_nome_da_midia(imagem, base["imagem"]), imagem != base["imagem"]))
     mudancas += (("resposta", resposta.get("resposta") != base.get("resposta")),)
     trocas = [nome for nome, mudou in mudancas if mudou]
     if not trocas:

@@ -7,7 +7,7 @@ const FOLGA = 24;
 
 export function ajustarImagens() {
   const papel = $('.papel');
-  const imagens = [...document.querySelectorAll('.papel .x img')];
+  const imagens = [...document.querySelectorAll('.papel .x img, .papel .x video')];
   if (!papel || !imagens.length) return;
   for (const img of imagens) img.style.maxHeight = largo.matches ? '0px' : '';
   if (!largo.matches) return;

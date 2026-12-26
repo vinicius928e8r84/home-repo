@@ -1,5 +1,5 @@
 from scripts.coletor import guarda
-from scripts.posts_x import fila, marcar, revisar, robo_pc, toque
+from scripts.posts_x import fila, marcar, midia, revisar, robo_pc, toque
 
 CAMINHOS = ("api", "site", "pc", "mao")
 NOMES = {
@@ -28,6 +28,13 @@ def _motivo(pasta, caminho):
 def barrar(pasta, pedido):
     if pedido.get("caminho") in CAMINHOS and _motivo(pasta, pedido["caminho"]):
         raise revisar.Recusa(f"esse caminho não está pronto: {_motivo(pasta, pedido['caminho'])}")
+
+
+def impede(pasta, post):
+    if midia.eh_artigo(post):
+        return midia.POR_CAMINHO
+    motivo = robo_pc.sem_video(pasta, post["versoes"][-1])
+    return {"site": motivo} if motivo else {}
 
 
 def lista(pasta):

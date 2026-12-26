@@ -20,7 +20,7 @@ const LADOS = {
   saiu: p => `${quando(p)}${p.saida?.falhas?.length ? ` · ${limpo(p.saida.falhas.join(', '))}` : ''}`,
 };
 const lado = p => LADOS[situacao(p)]?.(p) ?? limpo(estadoDe(p));
-const linha = (p, antes = '') => `<li>${mini(p) || '<i aria-hidden="true">Aa</i>'}<button data-a="focar" data-id="${limpo(p.id)}" aria-current="${p.id === S.ultimo}"><b>${limpo(titulo(p))}</b><small class="${ruim(p) ? 'ruim' : ''}">${antes}${lado(p)}</small></button></li>`;
+const linha = (p, antes = '') => `<li>${mini(p) || '<i aria-hidden="true">Aa</i>'}<button data-a="focar" data-id="${limpo(p.id)}" aria-current="${p.id === S.ultimo}"><b>${limpo(titulo(p))}</b><small class="${ruim(p) ? 'ruim' : ''}">${antes}${lado(p)}${p.tipo ? ` · ${limpo(p.tipo)}` : ''}</small></button></li>`;
 const grupo = (estado, lista) => (lista.length ? `<h3>${selo(estado)} ${lista.length}</h3><ul>${lista.map(p => linha(p)).join('')}</ul>` : '');
 
 function dia(d) {

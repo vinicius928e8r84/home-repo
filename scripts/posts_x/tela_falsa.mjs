@@ -80,6 +80,19 @@ function outraAba(id, frase) {
 }
 
 const ROTEIROS = {
+  async comVideo() {
+    await calmo();
+    dizer('mesa', visivel());
+    guardado['um-por-vez:abertos'] = JSON.stringify({ a: 'https://x.com/intent/post' });
+    for (const acao of ['caminhos', 'editar', 'passos']) {
+      disparar('click', toque({ a: acao, id: 'a' }));
+      await calmo();
+      dizer(acao, pecas['#folha'].innerHTML);
+    }
+    pecas['#folha'].open = false;
+    await tocar('lista');
+    dizer('lista', texto());
+  },
   async apagar() {
     await anotar('primeira');
     await teste('versao');

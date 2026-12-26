@@ -1,10 +1,11 @@
 import {
-  $, S, alvo, dinheiro, falhas, hoje, icone, ligadosHoje, limpo, lembrado, mais, nomeDaImagem, nomeDia, numero,
+  $, S, alvo, caminhoDe, daMidia, dinheiro, falhas, hoje, icone, ligadosHoje, limpo, lembrado, mais, nomeDaImagem, nomeDia, numero,
   marcados, ocupada, parado, pelo, plano, post, quando, semana, situacao, titulo,
 } from './nucleo.mjs';
 import { notaEm, rascunho } from './notas.mjs';
 import { xPost } from './post.mjs';
 import { nota } from './recados.mjs';
+import { tocador } from './video.mjs';
 
 const { document } = globalThis;
 const HORAS = ['09:00', '12:00', '18:30'];
@@ -53,7 +54,8 @@ const maiuscula = t => `${t[0].toUpperCase()}${t.slice(1)}`;
 export function folhaCaminhos(id) {
   const p = post(id);
   const preso = c => (c.id === 'mao' && situacao(p) === 'marcado' ? 'tire da agenda primeiro' : c.motivo);
-  const linha = c => {
+  const linha = ({ id: por }) => {
+    const c = caminhoDe(p, por);
     const [custo, como] = CAMINHO[c.id](p);
     const texto = preso(c) ? `<p class="precisa">${limpo(maiuscula(preso(c)))}</p>` : `<p>${como}</p>${c.aviso ? `<p class="precisa">${limpo(maiuscula(c.aviso))}</p>` : ''}`;
     return `<button data-a="escolherCaminho" data-id="${limpo(id)}" data-caminho="${c.id}" aria-pressed="${p.caminho === c.id}" ${c.pronto && !preso(c) ? '' : 'disabled'}><b>${limpo(c.nome)}</b><span>${custo}</span>${texto}</button>`;
@@ -102,18 +104,20 @@ export function folhaOutraHora(id, dia) {
 }
 
 const PRONTAS = {
-  geral: p => ['Mais curto', 'Começo mais forte', 'Mais informal', p.partes[0].imagem ? 'Outra imagem' : 'Pôr uma imagem'],
+  geral: p => ['Mais curto', 'Começo mais forte', 'Mais informal', p.partes[0].capa ? 'Outro vídeo' : p.partes[0].imagem ? 'Outra imagem' : 'Pôr uma imagem'],
   texto: () => ['Muito cara de IA', 'Gancho fraco', 'Não entendi', 'Está errado'],
   imagem: () => ['Outra imagem', 'Muito cara de IA', 'Não entendi', 'Está errado'],
+  video: () => ['Outro vídeo', 'Mais curto', 'Não entendi', 'Está errado'],
 };
 const SOBRE = {
   geral: () => '<p>Para uma parte só, volte e toque nela.</p>',
   texto: trecho => `<blockquote>${limpo(trecho)}</blockquote>`,
   imagem: () => '',
+  video: () => '',
 };
 const campoDaNota = (id, texto, sai) => `<form id="escrever" data-id="${limpo(id)}"><textarea rows="3" maxlength="2000" aria-label="Sua nota" placeholder="Ou escreva do seu jeito">${limpo(texto)}</textarea>
       <button class="principal" ${texto.trim() ? '' : 'disabled'}>${sai ? 'Mandar e tirar da agenda' : 'Guardar a nota'}</button></form>`;
-const TITULO = { geral: 'Anotar no post todo', texto: 'Anotar nesta frase', imagem: 'Anotar na imagem' };
+const TITULO = { geral: 'Anotar no post todo', texto: 'Anotar nesta frase', imagem: 'Anotar na imagem', video: 'Anotar no vídeo' };
 export function folhaAnotar(id) {
   const p = post(id);
   const { alvo: onde, chave, trecho } = F.ponto;
@@ -145,9 +149,10 @@ export function folhaEditar(id) {
   F.edicao ??= { textos: p.partes.map(t => t.texto), imagem: nomeDaImagem(p.partes[0].imagem), versao: p.versao };
   const e = F.edicao;
   const campos = e.textos.map((t, i) => `<label class="campo">${e.textos.length > 1 ? `Parte ${i + 1}` : 'Texto'}<textarea rows="7" data-parte="${i}">${limpo(t)}</textarea></label><small class="${[...t].length > LIMITE ? 'demais' : ''}" id="conta-${i}">${[...t].length} de ${LIMITE}</small>`).join('');
-  const imagens = p.opcoes.imagens.map(o => `<button data-a="usarImagem" data-nome="${limpo(o.nome)}" aria-pressed="${o.nome === e.imagem}" aria-label="${limpo(o.legenda || 'Imagem')}"><img src="${limpo(o.url)}" alt=""></button>`).join('');
+  const imagens = p.opcoes.imagens.map(o => `<button data-a="usarImagem" data-nome="${limpo(o.nome)}" aria-pressed="${o.nome === e.imagem}" aria-label="${limpo(o.legenda || 'Imagem')}"><img src="${limpo(o.capa ?? o.url)}" alt="">${o.capa ? '<b>Vídeo</b>' : ''}</button>`).join('');
+  const video = p.opcoes.imagens.find(o => o.capa && o.nome === e.imagem);
   return `${topo('Mudar eu mesmo')}<div class="miolo editor">${situacao(p) === 'marcado' ? nota(`<b>Guardar tira o post da agenda.</b> Ele perde ${quando(p)}.`, 'aviso-troca') : ''}${campos}
-    ${imagens ? `<h3>Imagem</h3><div class="imagens">${imagens}<button data-a="usarImagem" data-nome="" aria-pressed="${!e.imagem}">Sem imagem</button></div>` : ''}</div>
+    ${imagens ? `<h3>${p.opcoes.imagens.some(o => o.capa) ? 'Imagem ou vídeo' : 'Imagem'}</h3><div class="imagens">${imagens}<button data-a="usarImagem" data-nome="" aria-pressed="${!e.imagem}">Só o texto</button></div>` : ''}${video ? tocador({ imagem: video.url, capa: video.capa }, 'Vídeo escolhido') : ''}</div>
     <div class="pe">${comId('salvar', id, 'Guardar a versão nova', 'principal', semRede())}</div>`;
 }
 
@@ -155,10 +160,10 @@ export function folhaPassos(id) {
   const p = post(id);
   const endereco = lembrado('abertos')?.[id];
   if (!endereco) return `${topo('Aberto em outro aparelho')}<div class="miolo"><p>Você abriu o X para este post em outro aparelho. Termine lá, ou responda aqui se já postou.</p></div>${respostas(id)}`;
-  const imagem = (t, i) => (t.imagem ? `<img src="${limpo(t.imagem)}" alt="Imagem da parte ${i + 1}">${comId('guardarImagem', id, 'Guardar a imagem', 'principal clara', `data-parte="${i}"`)}` : '');
+  const imagem = (t, i) => (t.imagem ? `<img src="${limpo(t.capa ?? t.imagem)}" alt="${t.capa ? 'Capa do vídeo' : 'Imagem'} da parte ${i + 1}">${comId('guardarImagem', id, `Guardar ${daMidia(t)}`, 'principal clara', `data-parte="${i}"`)}` : '');
   const passos = p.partes.map((t, i) => (i
     ? `<li><b>Depois, responda ao seu post com a parte ${i + 1}</b><p class="fala">${limpo(t.texto)}</p>${comId('copiar', id, 'Copiar o texto', 'principal clara', `data-parte="${i}"`)}${imagem(t, i)}</li>`
-    : `${t.imagem ? `<li><b>Guarde a imagem</b>${imagem(t, i)}</li>` : ''}<li><b>Abra o X e toque em Postar lá</b><a class="principal" href="${limpo(endereco)}" target="_blank" rel="noopener">Abrir o X com o texto pronto</a></li>`)).join('');
+    : `${t.imagem ? `<li><b>Guarde ${daMidia(t)}${t.capa ? ' e anexe no X' : ''}</b>${imagem(t, i)}</li>` : ''}<li><b>Abra o X e toque em Postar lá</b><a class="principal" href="${limpo(endereco)}" target="_blank" rel="noopener">Abrir o X com o texto pronto</a></li>`)).join('');
   return `${topo('Postar pelo X')}<div class="miolo"><ol class="passos">${passos}</ol></div>${respostas(id)}`;
 }
 const respostas = id => `<div class="pe saidas">${comId('postei', id, 'Já postei', '', semRede())}${comId('liberar', id, 'Não postei', '', semRede())}</div>`;

@@ -8,6 +8,7 @@ import { barra } from './lista.mjs';
 import { notasDe } from './notas.mjs';
 import { ajustarImagens } from './pc.mjs';
 import { xPost } from './post.mjs';
+import { guardarVideos } from './video.mjs';
 import { esperaServidor, faixas, noRobo, porqueNaoSai, recado } from './recados.mjs';
 
 const PERFIL = 'https://x.com/fromvinicius';
@@ -177,7 +178,7 @@ function desenhar() {
   const novo = p.id === S.ultimo ? '' : 'entra';
   S.ultimo = p.id;
   const curto = p.partes.length === 1 && !p.partes[0].imagem ? 'curto' : '';
-  return `${alto}<section class="mesa"><div class="papel" data-rola="${limpo(p.id)}"><div class="${novo}">${recado(p)}<div class="prova ${curto}">${xPost(p, anotavel(p))}</div></div></div>${mando(p)}</section>`;
+  return `${alto}<section class="mesa"><div class="papel" data-rola="${limpo(p.id)}"><div class="${novo}">${recado(p)}<p class="tipo">${limpo(p.tipo)}</p><div class="prova ${curto}">${xPost(p, anotavel(p))}</div></div></div>${mando(p)}</section>`;
 }
 function voltarAoLugar({ id, y, aberto: estava }) {
   const papel = $('.papel');
@@ -189,7 +190,9 @@ export function pintar() {
   if (!S.dados) return;
   const papel = $('.papel');
   const antes = papel && { id: papel.dataset.rola, y: papel.scrollTop, aberto: Boolean($('details.recado')?.open) };
+  const devolver = guardarVideos();
   $('#app').innerHTML = desenhar();
+  devolver();
   ajustarImagens();
   if (antes) voltarAoLugar(antes);
 }

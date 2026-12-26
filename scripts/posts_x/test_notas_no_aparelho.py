@@ -20,12 +20,7 @@ class ComAtos(app.Pedido):
         return self._json(200, {})
 
 
-@unittest.skipUnless(shutil.which("node"), "precisa do node")
-class NotasNoAparelho(DoApp):
-    def setUp(self):
-        super().setUp()
-        self.pedir("caminho", caminho="api", lembrar=True)
-
+class ComTela:
     def outra_versao(self):
         guardado = revisar.ler(self.pasta)
         post = guardado["posts"][0]
@@ -46,6 +41,13 @@ class NotasNoAparelho(DoApp):
         self.assertEqual(saida.returncode, 0, saida.stderr)
         self.assertEqual(self.enviados(), [])
         return {nome: resto for nome, *resto in map(json.loads, saida.stdout.splitlines())}
+
+
+@unittest.skipUnless(shutil.which("node"), "precisa do node")
+class NotasNoAparelho(ComTela, DoApp):
+    def setUp(self):
+        super().setUp()
+        self.pedir("caminho", caminho="api", lembrar=True)
 
     def test_apagar_uma_nota_deixa_a_da_versao_anterior_e_tem_volta(self):
         disse = self.rodar("apagar")

@@ -48,9 +48,9 @@ function contarEnvio({ recusas, foram, erro }) {
 }
 function guardarParaDepois() {
   if (!navigator.serviceWorker?.controller || S.semRede) return;
-  posts().filter(p => situacao(p) !== 'saiu').flatMap(p => p.partes).filter(t => t.imagem && !baixadas.has(t.imagem)).forEach(t => {
-    baixadas.add(t.imagem);
-    fetch(t.imagem).then(r => r.ok || baixadas.delete(t.imagem), () => baixadas.delete(t.imagem));
+  posts().filter(p => situacao(p) !== 'saiu').flatMap(p => p.partes).map(t => t.capa ?? t.imagem).filter(url => url && !baixadas.has(url)).forEach(url => {
+    baixadas.add(url);
+    fetch(url).then(r => r.ok || baixadas.delete(url), () => baixadas.delete(url));
   });
 }
 async function atualizar() {
@@ -382,7 +382,7 @@ async function guardarImagem(endereco) {
   const a = document.createElement('a');
   Object.assign(a, { href: endereco, download: nomeDaImagem(endereco) });
   a.click();
-  avisar('Imagem guardada nos downloads');
+  avisar(`${nomeDaImagem(endereco).endsWith('.mp4') ? 'Vídeo guardado' : 'Imagem guardada'} nos downloads`);
 }
 
 const POR_CENTO = 100;
