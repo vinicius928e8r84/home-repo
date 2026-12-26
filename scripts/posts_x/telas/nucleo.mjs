@@ -45,7 +45,7 @@ export function respirar() {
   $('#app').inert = true;
   if (!preso) soltar();
 }
-document.addEventListener('click', e => {
+document?.addEventListener('click', e => {
   if (e.target.closest('#folha, #aviso') || (!preso && e.timeStamp >= livre)) return;
   livre = Math.max(livre, e.timeStamp + RESPIRO);
   e.stopImmediatePropagation();
