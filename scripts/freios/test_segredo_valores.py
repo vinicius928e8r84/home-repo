@@ -156,7 +156,7 @@ class TesteDoArquivo(unittest.TestCase):
 
     def test_arquivo_proibido_nao_esconde_os_seguintes(self):
         achados = self.verificar({".env": CHAVE_AWS, "a.md": CHAVE_AWS, "b.dat": b"\0" + CHAVE_AWS.encode()})
-        self.assertEqual([(a.arquivo, a.linha) for a in achados], [(".env", 0), ("a.md", 1), ("b.dat", 0)])
+        self.assertEqual([(a.arquivo, a.linha) for a in achados], [(".env", 0), (".env", 1), ("a.md", 1), ("b.dat", 0)])
 
     def test_arquivo_com_excecao_nao_esconde_os_seguintes(self):
         excecoes = {"segredo": [{"glob": "a.md"}]}
