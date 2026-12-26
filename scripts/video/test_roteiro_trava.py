@@ -2,8 +2,10 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.video import roteiro_trava
 
@@ -31,6 +33,12 @@ class TesteDoComando(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.TemporaryDirectory()
         self.addCleanup(self.pasta.cleanup)
+        self.mapas = os.path.join(self.pasta.name, "videos", "serie", "mapas")
+        os.makedirs(self.mapas)
+        shutil.copy(os.path.join("scripts", "video", "dados_de_teste", "roteiro", "codigo-mapa.json"), os.path.join(self.mapas, "parte-1-cena-9.json"))
+        ambiente = mock.patch.dict(os.environ, {"HOME_PESSOAL": self.pasta.name})
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
 
     def test_roteiro_limpo_sai_com_zero(self):
         termos = {"termos": [{"termo": "bakers", "definicao": DEF}]}
@@ -68,9 +76,18 @@ class TesteDoComando(unittest.TestCase):
         padaria = os.path.join("scripts", "video", "dados_de_teste", "roteiro", "padaria-mapa.json")
         self.assertNotIn("sem --mapa", rodar(self.pasta.name, roteiro("Hello."), {"termos": []}, ("--mapa", padaria))[1])
 
-    def test_pelo_comando_do_pacote(self):
-        from unittest import mock
+    def test_sem_a_pasta_pessoal_pede_o_mapa_e_com_mapa_roda(self):
+        os.remove(os.path.join(self.mapas, "parte-1-cena-9.json"))
+        erros = io.StringIO()
+        with contextlib.redirect_stderr(erros):
+            codigo = rodar(self.pasta.name, roteiro("Hello."), {"termos": []})[0]
+        self.assertEqual(codigo, 2)
+        self.assertIn("parte-1-cena-9.json", erros.getvalue())
+        self.assertIn("passe --mapa", erros.getvalue())
+        padaria = os.path.join("scripts", "video", "dados_de_teste", "roteiro", "padaria-mapa.json")
+        self.assertEqual(rodar(self.pasta.name, roteiro("Hello."), {"termos": []}, ("--mapa", padaria))[0], 0)
 
+    def test_pelo_comando_do_pacote(self):
         from scripts.video import cli
         caminho = os.path.join(self.pasta.name, "parte.json")
         with open(caminho, "w", encoding="utf-8") as arquivo:

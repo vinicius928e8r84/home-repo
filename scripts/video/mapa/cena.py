@@ -4,7 +4,6 @@ from pathlib import Path
 
 from scripts.video.mapa import desenho
 
-CENAS = desenho.AQUI / "cenas"
 TRACO = "l"
 NEUTRA = "grey"
 ESCADA = 0.15
@@ -13,7 +12,7 @@ USO = "python -m scripts.video.mapa.cena CENA.json SAIDA.tldr"
 
 class Cena(desenho.Desenho):
     def __init__(self, dados, estilo_do_mapa=None, medidas=None):
-        super().__init__(estilo_do_mapa or desenho.estilo(), medidas or desenho.ler("larguras.json"))
+        super().__init__(estilo_do_mapa or desenho.estilo(), medidas or desenho.larguras_medidas())
         self.dados, self.chave, self.nome, self.caixas, self.ultima = dados, dados["chave"], dados["nome"], {}, (0, 0, 0, 0)
         self.passos = []
         for passo in dados["passos"]:
@@ -104,10 +103,6 @@ class Cena(desenho.Desenho):
 
 def ler(caminho, medidas=None):
     return Cena(json.loads(Path(caminho).read_text(encoding="utf-8")), None, medidas)
-
-
-def chaves():
-    return sorted(arquivo.stem for arquivo in CENAS.glob("*.json"))
 
 
 def main(argv=None):
