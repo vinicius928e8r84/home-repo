@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import re
@@ -8,6 +9,7 @@ crew = None
 CAUSA_DO_BRIDGE = "conversa quebrada no bridge"
 SEM_CAUSA = "não registrada"
 ESPERA_DA_RESPOSTA = 120
+ESPERA_DO_FECHAMENTO = 5
 SESSOES = "PI_CODING_AGENT_SESSION_DIR"
 AGENTE = "PI_CODING_AGENT_DIR"
 
@@ -113,8 +115,9 @@ def abrir_painel(meta, comando):
     pane = crew.find(aba, ("pane_id",))
     if not pane:
         raise Fail("pane", "Herdr did not return a pane id")
-    meta["pane"] = pane
-    crew.write_meta(meta)
+    if not crew.module("crew_troca").anotar_painel(meta, pane):
+        fechar_painel(dict(meta, pane=pane))
+        raise fechado_no_meio(meta)
     crew.herdr("agent", "pane", "run", pane, comando)
     return pane
 
@@ -137,10 +140,29 @@ def subir(meta, comando, limite):
 
 
 def fechar_painel(meta):
-    try:
+    with contextlib.suppress(Fail):
         crew.herdr("pane", "pane", "close", meta["pane"])
-    except Fail:
-        return
+    prazo = crew.time.time() + ESPERA_DO_FECHAMENTO
+    while crew.pane_alive(meta["pane"]):
+        if crew.time.time() > prazo:
+            raise Fail("retomar", "o Herdr não fechou o painel %s de %s; feche-o à mão e retome de novo" % (meta["pane"], meta["name"]))
+        crew.time.sleep(1)
+
+
+def fechado_no_meio(meta):
+    return Fail("retomar", "worker %s was closed during the Retomada" % meta["name"])
+
+
+def parar_se_fechado(meta):
+    if crew.module("crew_troca").fechado(meta["name"]):
+        fechar_painel(meta)
+        raise fechado_no_meio(meta)
+
+
+def gravar(meta):
+    if not crew.module("crew_troca").anotar(meta):
+        fechar_painel(meta)
+        raise fechado_no_meio(meta)
 
 
 def modelo_de(meta):
@@ -217,6 +239,7 @@ def pela_copia(meta, causa, a, troca):
 
 def refazer(meta, causa, a, troca):
     fechar_painel(meta)
+    parar_se_fechado(meta)
     if causa == CAUSA_DO_BRIDGE:
         return pela_copia(meta, causa, a, troca)
     subir(meta, comando_do_pi(conversa_de(meta), troca and troca["agora"]), a.start_timeout)
@@ -232,21 +255,27 @@ def recusar(meta):
 
 
 def retomar(a):
-    meta = crew.read_meta(a.name)
-    recusar(meta)
-    causa = crew.module("crew_causa").da_parada(crew.file_state(meta["state_file"]))
-    ja_avisado = meta.get("trocou_de")
-    trocado = trocar_vetado(meta)
-    meta["closing"] = crew.now()
-    crew.write_meta(meta)
-    if trocado and not ja_avisado:
-        crew.emit("modelo_trocado", meta["name"], **trocado["troca"])
-    try:
-        feito = refazer(meta, causa, a, trocado.get("troca"))
-        meta.pop("trocou_de", None)
-    finally:
-        meta.pop("closing", None)
-        crew.write_meta(meta)
+    antes = crew.read_meta(a.name)
+    recusar(antes)
+    with crew.module("crew_troca").trancado(a.name, "retomar") as minha:
+        meta = crew.read_meta(a.name)
+        recusar(meta)
+        if not minha or meta.get("pane") != antes.get("pane"):
+            return dict(ok=True, already_running=True, worker=meta["name"], pane=meta.get("pane"))
+        causa = crew.module("crew_causa").da_parada(crew.file_state(meta["state_file"]))
+        ja_avisado = meta.get("trocou_de")
+        trocado = trocar_vetado(meta)
+        gravar(meta)
+        if trocado and not ja_avisado:
+            crew.emit("modelo_trocado", meta["name"], **trocado["troca"])
+        try:
+            feito = refazer(meta, causa, a, trocado.get("troca"))
+        except Fail:
+            parar_se_fechado(meta)
+            raise
+        parar_se_fechado(meta)
+        if meta.pop("trocou_de", None):
+            gravar(meta)
     crew.emit("resumed", meta["name"], causa=causa, **feito)
     return dict(ok=True, worker=meta["name"], pane=meta["pane"], causa=causa, **feito, **trocado)
 
