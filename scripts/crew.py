@@ -720,13 +720,13 @@ def cmd_close(a):
     meta = read_meta(a.name)
     module("crew_destino").recusar_fechar(meta, getattr(a, "herdeira", None))
     snap = snapshot(meta, True)
-    avisos = [] if a.force else module("crew_destino").recusar_com_trabalho(meta)
-    meta, notes = module("crew_troca").derrubar(a.name, a.force)
-    notes += avisos
+    if not a.force:
+        module("crew_destino").recusar_com_trabalho(meta)
+    meta, notes = module("crew_troca").derrubar(a)
     if snap["merged"]:
         module("crew_conversa").fechar_perguntas(meta["name"])
     notes += module("crew_metricas").no_close(meta, snap["merged"])
-    emit("closed", meta["name"], merged=snap["merged"])
+    emit("closed", a.name, merged=snap["merged"], **module("crew_fecha_sozinho").autoria(a))
     return dict(ok=True, worker=meta["name"], merged=snap["merged"], branch_kept=meta["branch"], notes=notes)
 
 

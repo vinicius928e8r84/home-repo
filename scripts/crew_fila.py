@@ -24,6 +24,7 @@ OPCIONAIS = ("frente", "revisa", "triagem", "etapa", "pr", "outra_revisao_do_don
 LEITURA_VELHA_MINUTOS = 10
 ACORDA_APOS_MINUTOS = 15
 OCIOSO_MINUTOS = 60
+FECHAR_NAO_RESOLVE = ("processador:", "disco:")
 ESPERA_DA_TRAVA_SEGUNDOS = 30
 CLONES_VALEM_SEGUNDOS = 60
 CLONES_NA_VPS = {}
@@ -274,14 +275,18 @@ def ocioso_ha_muito(meta, com_decisao, prs, erros):
     return parado and os.path.exists(meta["report"]) and meta["name"] not in com_decisao and not com_pr_aberta(meta, prs, erros)
 
 
-def fechar_o_mais_antigo():
+def so_falta_memoria(meta, motivos):
+    falta = "sem Folga no %s: memória:" % nome_de(meta.get("host"))
+    return any(falta in motivo and not any(outra in motivo for outra in FECHAR_NAO_RESOLVE) for motivo in motivos)
+
+
+def fechar_o_mais_antigo(motivos):
     com_decisao = {d["worker"] for d in crew.decisions().values() if d.get("status") == "open"}
     lido = crew.file_state(crew.module("crew_prs").arquivo())
     prs, erros = lido.get("prs", {}), lido.get("erros", {})
-    ociosos = [meta for meta in crew.workers() if ocioso_ha_muito(meta, com_decisao, prs, erros)]
-    if ociosos:
-        antigo = max(ociosos, key=lambda meta: crew.minutes_since(crew.file_state(meta["state_file"])["at"]))
-        crew.module("crew_vigia").fechar(antigo["name"], force=True)
+    ociosos = [meta for meta in crew.workers() if so_falta_memoria(meta, motivos) and ocioso_ha_muito(meta, com_decisao, prs, erros)]
+    ociosos.sort(key=lambda meta: crew.minutes_since(crew.file_state(meta["state_file"])["at"]), reverse=True)
+    crew.module("crew_fecha_sozinho").o_primeiro_que_der(ociosos, "a Fila espera memória e ele é o ocioso mais antigo que pode fechar")
 
 
 def anotar_a_rodada(vistas):
@@ -304,10 +309,10 @@ def rodada():
 def andar():
     abridor = crew.module("crew_fila_abrir")
     tarefas = sorted(abridor.por_abrir(ler_com_trava()), key=prioridade)
-    saiu, espera_por_vaga, quedas = False, False, {}
+    saiu, motivos, quedas = False, [], {}
     for tarefa in tarefas:
         host, motivo = decidir(tarefa)
-        espera_por_vaga = espera_por_vaga or bool(motivo) and not motivo.startswith("cota")
+        motivos += [motivo] if motivo else []
         if motivo is None:
             destino = (host, tarefa["pedido"]["repo"])
             motivo = abridor.impedimento(host) or quedas.get(destino) or abridor.abrir(tarefa, host)
@@ -318,8 +323,8 @@ def andar():
         else:
             saiu = True
     anotar_a_rodada(tarefas)
-    if not saiu and espera_por_vaga:
-        fechar_o_mais_antigo()
+    if not saiu and motivos:
+        fechar_o_mais_antigo(motivos)
 
 
 def quadro(tarefa):

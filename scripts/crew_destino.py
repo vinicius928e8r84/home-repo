@@ -16,9 +16,9 @@ SAIDAS = ("peça a revisão desse commit (ou conserte o que ela achou), feche a 
 
 
 def argumentos(sub, fazer):
-    s = sub.add_parser("close", help="close the pane and remove the worktree of a worker with nothing left to lose: merged, or no commit outside main and no file without commit")
+    s = sub.add_parser("close", help="close the pane and remove the worktree of a worker with nothing left to lose: stopped, and either merged or with no commit outside main and no file without commit")
     s.add_argument("name")
-    s.add_argument("--force", action="store_true", help="close a worker that still has work outside main, or one whose worktree git cannot remove (the folder is deleted if it is inside ~/worktrees); its branch is kept")
+    s.add_argument("--force", action="store_true", help="close a worker that is still working or has work outside main, or one whose worktree git cannot remove (the folder is deleted if it is inside ~/worktrees); its branch is kept")
     s.add_argument("--herdeira", type=int, metavar="N", help="a PR aberta N, que já contém o commit da PR sem revisão deste worker")
     s.set_defaults(fn=fazer)
 
@@ -164,6 +164,13 @@ def da_pasta(meta, pasta, atual):
     return motivos
 
 
+def em_servico(meta):
+    estado = crew.worker_state(meta)
+    motivos = {"working": ["está trabalhando agora"], "starting": [] if meta.get("error") else ["ainda está começando"]}.get(estado, [])
+    pesados = [ficha for ficha in crew.module("crew_pesado").fichas() if ficha["worker"] == meta["name"]]
+    return motivos + ["tem um comando pesado %s (%s)" % ("rodando" if ficha["estado"] == "roda" else "na fila", ficha["comando"]) for ficha in pesados]
+
+
 def recusar_com_trabalho(meta):
     motivos, avisos = [], []
     if e_worktree(meta):
@@ -174,4 +181,7 @@ def recusar_com_trabalho(meta):
         motivos.append("a branch %s tem %s" % (meta["branch"], fora))
     if motivos:
         raise Fail("close", "%s ainda tem trabalho: %s. Mescle ou guarde isso, ou passe --force para apagar a pasta assim mesmo" % (meta["name"], "; ".join(motivos + avisos)))
+    servico = em_servico(meta)
+    if servico:
+        raise Fail("close", "%s %s. Espere terminar, ou passe --force para fechar assim mesmo" % (meta["name"], " e ".join(servico)))
     return avisos

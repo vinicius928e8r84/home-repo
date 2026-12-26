@@ -8,7 +8,7 @@ from scripts import test_crew_remote as remoto
 from scripts.test_crew import CrewCase
 
 
-class FecharSemForce(CrewCase):
+class CasoDeFechar(CrewCase):
     def setUp(self):
         super().setUp()
         self.clone, self.pasta = os.path.join(self.tmp, "clone"), os.path.join(self.tmp, "arvore")
@@ -20,7 +20,7 @@ class FecharSemForce(CrewCase):
         self.commit(self.clone, "inicio")
         self.git(self.clone, "push", "-q", "origin", "HEAD:main")
         self.git(self.clone, "worktree", "add", "-q", "-b", "pi/job", self.pasta, "origin/main")
-        self.add_worker(repo_path=self.clone, worktree=self.pasta, branch="pi/job", base="origin/main")
+        self.add_worker(repo_path=self.clone, worktree=self.pasta, branch="pi/job", base="origin/main", state="idle")
 
     def git(self, pasta, *args):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", pasta, *args], check=True, capture_output=True)
@@ -53,6 +53,8 @@ class FecharSemForce(CrewCase):
         self.assertFalse(self.crew.read_meta("t-job").get("closed"))
         return falha.exception.error
 
+
+class FecharSemForce(CasoDeFechar):
     def test_quem_nunca_fez_commit_fecha(self):
         self.fechou()
 

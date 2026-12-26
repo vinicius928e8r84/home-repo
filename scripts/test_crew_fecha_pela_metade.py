@@ -9,7 +9,7 @@ from scripts.test_crew_vigia import VigiaCase
 
 class FechaPelaMetade(VigiaCase):
     def worker_mesclado_com_a_pasta_trancada(self):
-        meta = self.add_worker()
+        meta = self.add_worker(state="idle")
         git(self.repo, "worktree", "add", "-q", "-b", meta["branch"], meta["worktree"], "origin/main")
         self.commit(meta["worktree"], "mine")
         git(meta["worktree"], "push", "-q", "origin", "HEAD:main")

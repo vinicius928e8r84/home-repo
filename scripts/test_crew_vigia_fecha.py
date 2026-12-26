@@ -12,7 +12,7 @@ from scripts.test_crew_vigia import VigiaCase, verde_com_registro
 LINK = "http://pc.exemplo:4387/session/aaaa111122223333"
 
 
-class FechaMesclado(VigiaCase):
+class CasoMesclado(VigiaCase):
     def worker_com_branch(self, mesclada, relatorio, commit=True):
         caminho = os.path.join(self.home, "worktrees", "Test-job")
         base = git(self.repo, "rev-parse", "origin/main")
@@ -27,6 +27,8 @@ class FechaMesclado(VigiaCase):
                 f.write("feito")
         return meta
 
+
+class FechaMesclado(CasoMesclado):
     def test_worker_trabalhando_e_mesclado_nao_fecha(self):
         meta = self.worker_com_branch(mesclada=True, relatorio=True)
         with open(meta["state_file"], "w", encoding="utf-8") as f:
@@ -55,13 +57,16 @@ class FechaMesclado(VigiaCase):
         self.assertEqual(self.crew.workers(), [])
         self.assertIn("closed", self.kinds())
 
-    def test_o_fechamento_sozinho_vai_para_o_resumo_e_nao_acorda_o_chief(self):
+    def test_o_fechamento_sozinho_chega_numa_linha_de_rotina(self):
         self.rodada(1)
         self.worker_com_branch(mesclada=True, relatorio=True)
         self.prs = [dict(verde_com_registro(), state="MERGED")]
-        self.assertEqual(self.rodada(31), [])
-        with open(self.state + "/resumo.md", encoding="utf-8") as f:
-            self.assertIn("1 worker fechado", f.read())
+        avisos = self.rodada(31)
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertEqual(self.crew.module("crew_vigia").entregar(avisos).splitlines(), [
+            "[rotina] 1 aviso em lote, sem pedido nem falha:",
+            "[time] aviso automático: fechado sozinho: t-job: a branch entrou na base e o relatório está pronto"])
+        self.assertEqual(self.rodada(), avisos)
 
     def test_pasta_que_ja_nao_e_worktree_fecha_com_um_aviso_so(self):
         meta = self.worker_com_branch(mesclada=True, relatorio=True)
