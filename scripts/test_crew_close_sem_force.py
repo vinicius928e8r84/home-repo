@@ -89,6 +89,11 @@ class FecharSemForce(CrewCase):
         self.commit(self.pasta, "solto")
         self.recusou("a pasta está em HEAD, com 1 commit fora de origin/main")
 
+    def test_recusa_antes_de_fechar_o_painel(self):
+        self.escrever(self.pasta, "nota.md")
+        self.recusou("nota.md")
+        self.assertTrue(self.herdr.panes["w4:p1"]["alive"])
+
     def test_arquivo_novo_segura(self):
         self.escrever(self.pasta, "nota.md")
         self.recusou("a pasta tem 1 arquivo sem commit (nota.md)")

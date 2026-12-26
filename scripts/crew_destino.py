@@ -113,9 +113,13 @@ def commits_fora(meta, pasta, ponta):
     return "%s fora de %s" % (plural(quantos, "commit"), meta["base"]) if quantos else None
 
 
+def e_worktree(meta):
+    return crew.worktree_present(meta) and (bool(meta.get("host")) or os.path.exists(os.path.join(meta["worktree"], ".git")))
+
+
 def recusar_com_trabalho(meta):
     motivos, ramo = [], "refs/heads/" + meta["branch"]
-    if crew.worktree_present(meta):
+    if e_worktree(meta):
         atual = no_git(meta, meta["worktree"], "rev-parse", "--abbrev-ref", "HEAD").strip()
         fora = atual != meta["branch"] and commits_fora(meta, meta["worktree"], "HEAD")
         if fora:
