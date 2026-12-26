@@ -37,6 +37,30 @@
     "vinicius928e8r84/PerpetualMiner": {
       "ligado": true,
       "so_erro_novo": true,
+      "globais_do_eslint": [
+        {
+          "globs": [
+            "background.js",
+            "content.js",
+            "bookreader/**/*.js",
+            "lib/**/*.js",
+            "overlay/**/*.js",
+            "painel/**/*.js",
+            "popup/**/*.js",
+            "veio/**/*.js",
+            "e2e/**/*.js",
+            "testes/**/*.js",
+            "scripts/prova/**/*.js"
+          ],
+          "nomes": ["chrome", "PerpetualMiner"],
+          "motivo": "chrome vem do navegador; PerpetualMiner é o objeto que os arquivos da extensão dividem em globalThis"
+        },
+        {
+          "globs": ["background.js"],
+          "nomes": ["importScripts"],
+          "motivo": "background.js é um service worker clássico, e importScripts existe nele"
+        }
+      ],
       "excecoes": {}
     }
   }

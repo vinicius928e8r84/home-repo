@@ -58,6 +58,10 @@ def _extrair(raiz, ponto, destino):
         raise NaoMedi(f"não consegui extrair {ponto[:7]}")
 
 
+def ambiente_de(ferramenta):
+    return {**os.environ, **ferramenta.get("ambiente", {})}
+
+
 def medir_a_base(ctx, ferramenta, rodada):
     comando_base, alvos = rodada
     ponto = ponto_de_comparacao(ctx.raiz, ctx.base)
@@ -72,7 +76,8 @@ def medir_a_base(ctx, ferramenta, rodada):
         if modulos and not os.path.isabs(modulos) and (Path(ctx.raiz) / modulos).exists():
             (Path(pasta) / modulos).parent.mkdir(parents=True, exist_ok=True)
             (Path(pasta) / modulos).symlink_to((Path(ctx.raiz) / modulos).resolve())
-        resposta = subprocess.run([*comando_base, *alvos_da_base], cwd=pasta, capture_output=True, check=False)
+        resposta = subprocess.run([*comando_base, *alvos_da_base], cwd=pasta, env=ambiente_de(ferramenta),
+                                  capture_output=True, check=False)
         if resposta.returncode not in CODIGOS_DE_AVISO:
             raise NaoMedi(f"{ferramenta['nome']} não rodou na main ({ponto[:7]}), código {resposta.returncode}")
         return contar(ferramenta, resposta.stdout, pasta) if resposta.stdout.strip() else {}
