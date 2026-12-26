@@ -67,8 +67,7 @@ def trava():
 
 
 def ler():
-    lida = crew.file_state(arquivo())
-    return lida.get("tarefas", []) if isinstance(lida, dict) else []
+    return crew.module("crew_registro").ler_fila(arquivo())
 
 
 def ler_com_trava():

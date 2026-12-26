@@ -160,6 +160,10 @@ class TermosETrocas(unittest.TestCase):
         resultado = rodar(["a.mp4", "b.mp4"], opcoes, falar=lambda m, w, d: falas(next(textos)))
         self.assertEqual([a["medidas"]["trocas"]["n"] for a in resultado["arquivos"]], [0, 1])
 
+    def test_fala_transcrita_so_como_pontuacao_nao_divide_por_zero(self):
+        medidas = rodar(["a.mp4"], medir.Opcoes(roteiro=ROTEIRO), falar=dizer("..."))["medidas"]
+        self.assertEqual((medidas["trocas"]["por_mil"], medidas["trocas"]["n"]), (None, 0))
+
     def test_duas_tomadas_iguais_dao_as_mesmas_trocas_por_mil_de_uma(self):
         falado = "Take one. but first but first I want to taste the bikers of this tup"
         opcoes = medir.Opcoes(roteiro=ROTEIRO, termos=("bakers",))

@@ -1,0 +1,14 @@
+{
+    "programs": [
+
+    ],
+    "streams": [
+        {
+            "width": 1080,
+            "height": 1920
+        }
+    ],
+    "format": {
+        "duration": "1.234567"
+    }
+}

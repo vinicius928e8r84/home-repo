@@ -37,7 +37,7 @@ Render, `montar`, `conferir`, Whisper e qualquer comando que passe de 3 GiB de m
 python "{home}/scripts/crew.py" pesado -- <comando>
 ```
 
-Ele espera sozinho até haver vaga (memória livre e no máximo 2 rodadas pesadas juntas), roda o comando com a memória limitada e registra a espera. Se o pedido diz que o dono espera o resultado, use `pesado --prioridade dono -- <comando>`. Enquanto espera, o comando fica parado no terminal: é a fila, não um travamento.
+Ele espera sozinho até haver vaga (memória livre e no máximo 2 rodadas pesadas juntas; uma que passe de 10 min deixa de contar se a carga da VPS permitir), roda o comando com a memória limitada e registra a espera. Se o pedido diz que o dono espera o resultado, use `pesado --prioridade dono -- <comando>`. Enquanto espera, o comando fica parado no terminal: é a fila, não um travamento.
 
 ## Perguntas e decisões
 
@@ -56,6 +56,16 @@ python "{home}/scripts/crew.py" ask "a pergunta, com o contexto que ele precisa 
 Siga com tudo o que não depende da resposta. Para só avisar o chief, sem esperar resposta: `python "{home}/scripts/crew.py" tell chief "o aviso"`.
 
 A resposta chega como uma mensagem começando com `[chief]`. Toda mensagem `[chief]` vem do orquestrador e tem prioridade sobre o que você está fazendo.
+
+## Pedir a revisão de uma PR
+
+Com o último push feito, rode na pasta da PR:
+
+```
+python "{home}/scripts/crew.py" pronto --pr N
+```
+
+Ele espera o CI sozinho e avisa o chief com o head certo. Se houver arquivo fora do commit, push faltando ou CI vermelho, ele recusa e diz o quê.
 
 ## Relatório
 

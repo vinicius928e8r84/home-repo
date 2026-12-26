@@ -21,6 +21,36 @@ echo '{"ok": true}'
 """
 GH_QUE_FALHA = "#!/bin/sh\nexit 1\n"
 JA_EXISTE = "já existe: "
+HERDR_DO_CHIEF = """#!/bin/sh
+echo '{"result": {"pane": {"pane_id": "w1:p1"}}}'
+"""
+VIGIA_ATE_A_BUSCA = """
+import importlib.util, sys, types
+
+spec = importlib.util.spec_from_file_location("crew", sys.argv[1])
+crew = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(crew)
+
+
+class Buscou(BaseException):
+    pass
+
+
+batidas = []
+
+
+def bater(_):
+    batidas.append(1)
+    if len(batidas) == 2:
+        raise Buscou
+
+
+try:
+    crew.watch_loop(types.SimpleNamespace(chief="w1:p1", every=0, stall=20, unstarted=10, rounds=1), bater, lambda: None)
+except Buscou:
+    sys.exit(0)
+sys.exit("o Vigia saiu antes de buscar nas máquinas")
+"""
 
 
 def gravar_estado_de_logins(pasta):
@@ -54,6 +84,7 @@ class ComoOWorkerDeOutraMaquinaPergunta(unittest.TestCase):
         self.falsos = os.path.join(self.tmp, "falsos")
         os.makedirs(self.falsos)
         gravar_executavel(self.falsos, "gh", GH_QUE_FALHA)
+        gravar_executavel(self.falsos, "herdr", HERDR_DO_CHIEF)
         self.env["PATH"] = self.falsos + os.pathsep + self.env["PATH"]
         gravar_estado_de_logins(self.state)
         self.spawn()
@@ -63,7 +94,13 @@ class ComoOWorkerDeOutraMaquinaPergunta(unittest.TestCase):
         return subprocess.run([sys.executable, self.remoto + "/ask.py", pergunta, "--recommend", "sim", "--para", para, *extra],
                               capture_output=True, text=True, encoding="utf-8", env=dict(self.env, CREW_STATE_FILE=self.remoto + "/state.json"))
 
+    def volta_do_vigia(self):
+        saida = subprocess.run([sys.executable, "-c", VIGIA_ATE_A_BUSCA, CREW], env=dict(self.env, HERDR_ENV="1"),
+                               capture_output=True, text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(saida.returncode, 0, saida.stdout + saida.stderr)
+
     def sincronizar(self):
+        self.volta_do_vigia()
         board, saida = self.crew("board", "--json")
         self.assertEqual(saida.returncode, 0, saida.stderr)
         self.assertFalse(os.path.exists(self.state + "/_logins.lock"), "o board abriu a conferência de verdade")
@@ -83,6 +120,12 @@ class ComoOWorkerDeOutraMaquinaPergunta(unittest.TestCase):
         self.assertIn("--login-mudou", avisos[0])
         self.sincronizar()
         self.assertEqual(len(self.recusas_enviadas_ao_worker()), 1)
+
+    def test_a_pergunta_de_outra_maquina_chega_pela_volta_do_vigia_e_nao_pelo_board(self):
+        self.perguntar_pelo_ask_py("Qual banco usamos?")
+        antes, _ = self.crew("board", "--json")
+        self.assertEqual(antes["decisions"], [])
+        self.assertEqual([d["question"] for d in self.sincronizar()["decisions"]], ["Qual banco usamos?"])
 
     def test_ask_py_aceita_login_mudou_e_o_motivo_chega_na_decisao(self):
         pronto = self.perguntar_pelo_ask_py("Preciso do login do Cloudflare", "--login-mudou", "o dono trocou a senha ontem")

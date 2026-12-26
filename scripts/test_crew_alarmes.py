@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import unittest
+from unittest import mock
 
 from scripts.test_crew import CrewCase, minutes_ago, utc_minutes_ago
 
@@ -75,6 +76,64 @@ class Parado(CrewCase):
 
     def test_tela_ilegivel_com_relatorio_continua_parada(self):
         self.assertTrue(self.parado_com_a_tela("", relatorio=True))
+
+
+class ParadoSemRelatorio(CrewCase):
+    def avisos(self, rodadas=1, minutos=31, **campos):
+        meta = self.add_worker(state="idle", turns=3, at=utc_minutes_ago(minutos), **campos)
+        self.watch(rounds=rodadas)
+        return meta, [e for e in self.events() if e["kind"] == "stalled"]
+
+    def test_parado_ha_31_min_avisa_uma_vez_com_a_ultima_ordem(self):
+        for nome, ordem in (("t-job", "primeira"), ("t-job", "sem navegador\naté eu avisar"), ("outro", "de outro")):
+            self.crew.emit("told", nome, message=ordem)
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            _, avisos = self.avisos(rodadas=3)
+        self.assertEqual([(e["minutes"], e["ordem"]) for e in avisos], [(30, "sem navegador até eu avisar")])
+        self.assertIn("«sem navegador até eu avisar»", "".join(self.told_chief()))
+
+    def test_parado_ha_pouco_nao_avisa(self):
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            self.assertEqual(self.avisos(minutos=29)[1], [])
+
+    def test_quem_entregou_relatorio_ou_tem_commit_nao_avisa(self):
+        self.assertEqual(self.avisos()[1], [])
+        meta = self.add_worker(state="idle", turns=3, at=utc_minutes_ago(31))
+        with open(meta["report"], "w") as f:
+            f.write("pronto")
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            self.assertFalse(self.crew.snapshot(meta, False, 20)["stalled"])
+
+    def test_prototipo_com_commit_avisa_porque_o_codigo_sem_pr_nao_olha_para_ele(self):
+        self.assertEqual(len(self.avisos(type="prototype")[1]), 1)
+
+    def test_falha_ao_ler_as_prs_nao_repete_nem_inventa_o_aviso(self):
+        quebrado, inteiro = json.dumps(dict(prs={}, erros={"Test": "sem rede"})), json.dumps(dict(prs={}, erros={}))
+        prs = self.crew.module("crew_prs").arquivo()
+        os.makedirs(os.path.dirname(prs), exist_ok=True)
+        self.crew.write_text(prs, quebrado)
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            self.assertEqual(self.avisos()[1], [])
+            for leitura in (inteiro, quebrado, inteiro, quebrado, inteiro):
+                self.crew.write_text(prs, leitura)
+                self.watch()
+        self.assertEqual(len([e for e in self.events() if e["kind"] == "stalled"]), 1)
+
+    def test_falha_ao_ler_as_prs_de_um_repo_nao_vale_para_outro(self):
+        prs = self.crew.module("crew_prs").arquivo()
+        os.makedirs(os.path.dirname(prs), exist_ok=True)
+        self.crew.write_text(prs, json.dumps(dict(prs={}, erros={"Outro": "sem rede"})))
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            self.assertEqual(len(self.avisos()[1]), 1)
+
+    def test_quem_espera_resposta_ou_tem_pr_nao_avisa(self):
+        meta = self.add_worker(state="idle", turns=3, at=utc_minutes_ago(31))
+        with mock.patch.object(self.crew, "has_own_commit", return_value=False):
+            self.assertTrue(self.crew.snapshot(meta, False, 20)["stalled"])
+            with mock.patch.object(self.crew.module("crew_prs"), "com_pr", return_value={"t-job"}):
+                self.assertFalse(self.crew.snapshot(meta, False, 20)["stalled"])
+            self.crew.log_decision(dict(id="D1", at=minutes_ago(31), worker="t-job", repo="Test", question="q", recommend="r", status="open"))
+            self.assertFalse(self.crew.snapshot(meta, False, 20)["stalled"])
 
 
 class NuncaComecou(CrewCase):

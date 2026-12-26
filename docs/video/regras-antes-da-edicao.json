@@ -180,6 +180,11 @@
      "id": "roteiro-sem-repeticao",
      "issue": 234,
      "teste": "scripts/video/test_roteiro_repete.py::ExplicacaoRepetida.test_mutante_duplicar_a_explicacao_em_outra_cena_reprova_e_diz_os_dois_pontos"
+    },
+    {
+     "id": "escrita",
+     "experimental": true,
+     "teste": "scripts/video/escrita/test_revisor.py::JaExplicado.test_mutante_a_regra_tirada_da_tabela_deixa_a_repeticao_passar"
     }
    ]
   },

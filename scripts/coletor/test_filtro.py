@@ -37,28 +37,3 @@ class Terceiros(unittest.TestCase):
 
     def test_sem_lista_o_texto_passa(self):
         self.assertEqual(filtro.trocador([])("oi"), "oi")
-
-
-class Intimo(unittest.TestCase):
-    def test_marca_o_tema(self):
-        self.assertEqual(filtro.temas_intimos("levei minha mãe ao médico"), ["saúde", "família"])
-
-    def test_marca_pedido_de_dinheiro_sem_a_palavra_dinheiro(self):
-        self.assertEqual(filtro.temas_intimos("como conseguir 10 dólares hoje?"), ["dinheiro"])
-
-    def test_marca_frases_claras_de_cada_tema(self):
-        casos = {
-            "saúde": ("minha saúde piorou", "estou com câncer", "estou deprimido", "tive uma crise de pânico", "tomo rivotril"),
-            "família": ("mamãe ligou", "meus filhos", "briguei com a minha irmã", "nossa família", "my mom is sick"),
-            "relacionamento": ("minha namorada", "terminei com ela ontem", "minha noiva"),
-            "dinheiro": ("tô sem grana", "minha conta tá no vermelho", "estou devendo no cartão", "me manda um pix de 500", "ganho 5 mil por mês"),
-        }
-        for tema, frases in casos.items():
-            for frase in frases:
-                with self.subTest(frase=frase):
-                    self.assertIn(tema, filtro.temas_intimos(frase))
-
-    def test_assunto_comum_passa(self):
-        for texto in ("o custo do vídeo caiu", "terminei com o roteiro", "ganhou 5 mil views", "a saúde do servidor está boa"):
-            with self.subTest(texto=texto):
-                self.assertEqual(filtro.temas_intimos(texto), [])

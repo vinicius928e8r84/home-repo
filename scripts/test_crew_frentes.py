@@ -66,6 +66,7 @@ class FrentesCase(MesaCase):
         self.crew.module("crew_frentes").gh_api = self.github
 
     def texto(self, **campos):
+        self.crew.module("crew_frentes").refresh()
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida):
             resultado = self.crew.cmd_mesa(types.SimpleNamespace(**dict(dict(json=False, frente=None), **campos)))
