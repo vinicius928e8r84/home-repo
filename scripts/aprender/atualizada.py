@@ -14,6 +14,7 @@ NOMES = {
     "post": "notas em posts",
     "roteiro": "respostas de roteiro",
     "ditado": "ditados",
+    "wispr": "ditados do Wispr",
     "barra": "notas nas páginas",
     "fala": "falas",
     "escolha": "decisões em páginas",

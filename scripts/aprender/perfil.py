@@ -41,6 +41,7 @@ def candidatas(guardadas, texto):
     livres = [
         r for r in guardadas
         if r["classe"] == "voz" and regras.estado(r) == "proposta" and not r.get("perfil") and r["texto"] not in texto
+        and all(p["origem"] != "wispr" for p in r["provas"])
     ]
     livres.sort(key=lambda r: (len(r["grupos"]), r["vezes"]), reverse=True)
     return livres[: max(0, min(POR_SEMANA, MAXIMO_NO_PERFIL - _no_perfil(texto)))]
