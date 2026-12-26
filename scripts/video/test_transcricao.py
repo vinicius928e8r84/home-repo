@@ -32,6 +32,14 @@ class ModeloFixo(unittest.TestCase):
         self.assertIn(REVISAO_FIXADA, mensagem)
         self.assertIn("download_model('large-v3-turbo', revision='" + REVISAO_FIXADA + "')", mensagem)
 
+    def test_transcreve_sem_busca_em_feixe_e_sem_sorteio(self):
+        motor = mock.Mock()
+        motor.transcribe.return_value = ([], None)
+        with mock.patch.object(transcricao, "ler_wav"):
+            transcricao.transcrever(motor, "voz.wav")
+        opcoes = motor.transcribe.call_args.kwargs
+        self.assertEqual((opcoes["beam_size"], opcoes["temperature"]), (1, 0.0))
+
     def test_o_resultado_grava_modelo_e_revisao(self):
         resultado = medir.resultado([], medir.Opcoes())
         self.assertEqual((resultado["modelo"], resultado["modelo_revisao"]), ("large-v3-turbo", REVISAO_FIXADA))

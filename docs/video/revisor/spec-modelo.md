@@ -14,6 +14,17 @@ O que só este texto e este canal dão, numa frase tirada de fala dele. Marque "
 
 Uma pessoa: o que ela já sabe, o que a trava hoje.
 
+## Decisões de fundo
+
+A folha que o dono responde antes de alguém escrever. Preencha com o que ele já disse, com a data, e deixe em aberto só o que ele nunca respondeu.
+
+- O que a pessoa leva pronto, onde pega e em troca de quê.
+- De cada skill, arquivo e ferramenta: já existe, nasce na gravação ou só é citado?
+- De cada pedido ao agente: serve em qualquer projeto? Se não, o que quem usa outra ferramenta pede no lugar?
+- O que roda de verdade na gravação, e o que aparece na tela como resultado.
+- O que avisa, o que bloqueia e o que roda sozinho.
+- O que ele não quer citar.
+
 ## Dúvidas para derreter
 
 Cada dúvida que essa pessoa teria e onde o texto responde.
@@ -38,5 +49,5 @@ Promessa que ainda não existe, assunto já explicado antes, palavra que ele cor
 
 Só para roteiro com metáfora, e as duas linhas juntas: depois da última cena, o `escrita` avisa se uma dessas palavras volta. Sem metáfora, apague esta seção.
 
-- Palavras: separadas por vírgula, em inglês
+- Palavras: separadas por vírgula, em inglês; comece pelo objeto principal. Numa metáfora de forno, "oven" vem antes de "tray". Uma forma basta: "plug" também acha "plugs" e "plugged"; palavra de 3 letras só acha o plural
 - Última cena: o título da cena como está no roteiro

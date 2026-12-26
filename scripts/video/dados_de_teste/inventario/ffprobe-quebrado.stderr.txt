@@ -1,0 +1,2 @@
+[mov,mp4,m4a,3gp,3g2,mj2 @ 0x6443d38d07c0] moov atom not found
+sf-v3 quebrado.mp4: Invalid data found when processing input

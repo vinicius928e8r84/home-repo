@@ -26,7 +26,7 @@ O script é idempotente. Rodado na VPS nova, a segunda rodada só confirma o que
 | Herdr 0.9.5 e a ponte do PC | sim | sim | já no script |
 | `quota-axi` | 0.1.60 | 0.1.69 | npm global em `~/.local`; `scripts/crew_cota.py` precisa dele |
 | `ruff` 0.17.6 | sem rastro | instalado | `uv tool install` da versão fixa, com link em `/usr/local/bin`: o freios roda `ruff` do PATH, e um `ssh` sem login ou um serviço não têm `~/.local/bin` nele |
-| ESLint do freios | por checkout | por checkout | `npm ci --prefix scripts/freios` em cada clone; não é global |
+| ESLint do freios | por checkout | por clone | `npm ci --prefix scripts/freios` em cada clone; as worktrees dele usam uma instalação só (`python scripts/freios/dependencias.py --todas` liga as já abertas) |
 | `lavish-axi` | 0.1.98 pelo `npx` | pelo `npx -y` | roda sob demanda, não precisa instalar |
 | `gh-axi`, `tasks-axi`, `chrome-devtools-axi`, `agent-browser` | citados nos docs e no histórico | não instalados | não achei quem dependa deles na VPS; entram em Sugestões |
 | Tailscale | sim (as pontes SSH com o PC e o Mac passam por ele) | sim, com login feito | repositório apt oficial, com a chave assinada; o login é do dono |

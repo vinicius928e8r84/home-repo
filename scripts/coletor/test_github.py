@@ -1,5 +1,6 @@
+import re
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from scripts.coletor import github
 
@@ -37,6 +38,98 @@ def com_segunda_pagina(numeros):
         return resposta
 
     return chamar
+
+
+def datado(numero, momento):
+    data = f"{momento:%Y-%m-%dT%H:%M:%SZ}"
+    return {**item(numero), "created_at": data, "closed_at": data}
+
+
+def espalhados(total, inicio, passo):
+    return [datado(numero, inicio + numero * passo) for numero in range(total)]
+
+
+def _no_periodo(itens, consulta):
+    periodo = consulta.split()[-1].split(":", 1)[1]
+    inicio, _, fim = periodo.removeprefix(">=").partition("..")
+    return [um for um in itens if inicio <= um["created_at"] and (not fim or um["created_at"] <= fim)]
+
+
+def github_de_mentira(itens, incompleta=lambda total: False):
+    base = falso(0)
+
+    def chamar(*argumentos):
+        if "search/issues" not in argumentos:
+            return base(*argumentos)
+        consulta = next(argumento for argumento in argumentos if argumento.startswith("q="))
+        achados = _no_periodo(itens, consulta)
+        fim = int(argumentos[-1].removeprefix("page=")) * github.POR_PAGINA
+        if fim > 1000:
+            raise AssertionError("o GitHub recusa página depois do resultado 1.000")
+        pagina = achados[fim - github.POR_PAGINA : fim]
+        return {"total_count": len(achados), "incomplete_results": incompleta(len(achados)), "items": pagina}
+
+    return chamar
+
+
+class Periodos(unittest.TestCase):
+    def conferir_inteiro(self, achados, total):
+        esperados = {item(numero)["html_url"] for numero in range(total)}
+        for tipo, _, _ in github.BUSCAS:
+            links = [achado["link"] for achado in achados if achado["tipo"] == tipo]
+            self.assertEqual(len(links), total)
+            self.assertEqual(set(links), esperados)
+
+    def test_2500_itens_vem_todos_sem_repetir(self):
+        itens = espalhados(2500, datetime(2026, 1, 1, tzinfo=UTC), timedelta(minutes=7))
+        self.conferir_inteiro(list(github.coletar(date(2026, 1, 1), github_de_mentira(itens))), 2500)
+
+    def test_1000_exatos_cabem_numa_busca_so(self):
+        itens = espalhados(1000, datetime(2026, 1, 1, tzinfo=UTC), timedelta(minutes=7))
+        pedidos = []
+
+        def chamar(*argumentos):
+            pedidos.append(argumentos)
+            return github_de_mentira(itens)(*argumentos)
+
+        self.conferir_inteiro(list(github.coletar(date(2026, 1, 1), chamar)), 1000)
+        self.assertEqual(sum("search/issues" in pedido for pedido in pedidos), 30)
+
+    def test_item_na_fronteira_vem_uma_vez_so(self):
+        meio = datetime(2026, 1, 2, tzinfo=UTC)
+        itens = espalhados(1201, meio - timedelta(minutes=600), timedelta(minutes=1))
+        self.assertEqual(itens[600]["created_at"], "2026-01-02T00:00:00Z")
+        agora = datetime(2026, 1, 3, tzinfo=UTC)
+        self.conferir_inteiro(list(github.coletar(date(2026, 1, 1), github_de_mentira(itens), agora)), 1201)
+
+    def test_desde_no_futuro_nao_inverte_o_periodo(self):
+        consultas = []
+
+        def chamar(*argumentos):
+            consultas.extend(argumento for argumento in argumentos if argumento.startswith("q="))
+            return github_de_mentira([])(*argumentos)
+
+        self.assertEqual(list(github.coletar(date(2026, 1, 2), chamar, datetime(2026, 1, 1, tzinfo=UTC))), [])
+        self.assertTrue(all(consulta.endswith(":2026-01-02T00:00:00Z..2026-01-02T00:00:00Z") for consulta in consultas))
+
+    def test_periodo_que_nao_se_divide_mais_diz_qual_e(self):
+        cheio = [datado(numero, datetime(2026, 1, 2, 10, 0, 30, tzinfo=UTC)) for numero in range(1001)]
+        agora = datetime(2026, 1, 3, tzinfo=UTC)
+        guardados = []
+        with self.assertRaisesRegex(RuntimeError, r"mais de 1000 .* entre \S+Z e \S+Z") as parada:
+            guardados.extend(github.coletar(date(2026, 1, 1), github_de_mentira(cheio), agora))
+        inicio, fim = (datetime.fromisoformat(parte) for parte in re.findall(r"2026-\S+?Z", str(parada.exception)))
+        self.assertTrue(inicio <= datetime(2026, 1, 2, 10, 0, 30, tzinfo=UTC) <= fim)
+        self.assertLessEqual(fim - inicio, timedelta(minutes=1))
+        self.assertEqual(guardados, [])
+
+    def test_metade_incompleta_para_e_manda_rodar_de_novo(self):
+        itens = espalhados(2500, datetime(2026, 1, 1, tzinfo=UTC), timedelta(minutes=7))
+        chamar = github_de_mentira(itens, incompleta=lambda total: 0 < total <= 1000)
+        guardados = []
+        with self.assertRaisesRegex(RuntimeError, "incompleta: rode de novo"):
+            guardados.extend(github.coletar(date(2026, 1, 1), chamar))
+        self.assertEqual(guardados, [])
 
 
 class Coletar(unittest.TestCase):

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from scripts.video import log_etapas, vigia_da_etapa
@@ -120,10 +121,11 @@ class LogEtapasTest(unittest.TestCase):
         codigo = "import os, sys, time; from scripts.video import log_etapas\nwith log_etapas.medindo(['juntar', 'v9.mp4']): time.sleep(0.5); os.kill(os.getpid(), int(sys.argv[1]))"
         subprocess.run([sys.executable, "-c", codigo, str(int(sinal))], env={**os.environ, "VIDEO_LOG_ETAPAS": arquivo}, stderr=subprocess.DEVNULL)
         limite = time.time() + 10
-        while not os.path.exists(arquivo) and time.time() < limite:
+        texto = ""
+        while not texto.endswith("\n") and time.time() < limite:
             time.sleep(0.05)
-        with open(arquivo, encoding="utf-8") as f:
-            return [json.loads(texto) for texto in f]
+            texto = Path(arquivo).read_text(encoding="utf-8") if os.path.exists(arquivo) else ""
+        return [json.loads(linha) for linha in texto.splitlines()]
 
     def test_mutante_etapa_morta_deixa_linha(self):
         for sinal in (signal.SIGKILL, signal.SIGTERM):

@@ -1,0 +1,191 @@
+# 0. What the skill installed
+diff --git a/.dependency-cruiser-known-violations.json b/.dependency-cruiser-known-violations.json
+new file mode 100644
+index 0000000..1b250b1
+--- /dev/null
++++ b/.dependency-cruiser-known-violations.json
+@@ -0,0 +1,16 @@
++[
++  {
++    "type": "dependency",
++    "from": "src/orders/receipt.ts",
++    "to": "src/customers/store.ts",
++    "unresolvedTo": "../customers/store.ts",
++    "dependencyTypes": [
++      "local",
++      "import"
++    ],
++    "rule": {
++      "severity": "error",
++      "name": "module-front-door"
++    }
++  }
++]
+diff --git a/.dependency-cruiser.mjs b/.dependency-cruiser.mjs
+new file mode 100644
+index 0000000..be28f64
+--- /dev/null
++++ b/.dependency-cruiser.mjs
+@@ -0,0 +1,13 @@
++/** @type {import("dependency-cruiser").IConfiguration} */
++export default {
++  forbidden: [
++    {
++      name: "module-front-door",
++      comment: "Import another module only through its index.ts.",
++      severity: "error",
++      from: { path: "^src/([^/]+)" },
++      to: { path: "^src/[^/]+/", pathNot: ["^src/$1/", "^src/[^/]+/index[.]ts$"] },
++    },
++  ],
++  options: { tsPreCompilationDeps: true, tsConfig: { fileName: "tsconfig.json" } },
++};
+diff --git a/.husky/pre-commit b/.husky/pre-commit
+index 72c4429..0eeee2d 100644
+--- a/.husky/pre-commit
++++ b/.husky/pre-commit
+@@ -1 +1,2 @@
+ npm test
++npm run boundaries
+diff --git a/CODING_STANDARDS.md b/CODING_STANDARDS.md
+index 113e460..d7ef6ad 100644
+--- a/CODING_STANDARDS.md
++++ b/CODING_STANDARDS.md
+@@ -2,3 +2,4 @@
+ 
+ - Money is an integer number of cents.
+ - Every module has a test.
++- Import another module only through its front door, `src/<module>/index.ts`. `npm run boundaries` fails on anything deeper.
+diff --git a/package.json b/package.json
+index bcdbd16..d66fa00 100644
+--- a/package.json
++++ b/package.json
+@@ -4,10 +4,12 @@
+   "type": "module",
+   "scripts": {
+     "test": "tsc && node --test 'src/**/*.test.ts'",
+-    "prepare": "husky"
++    "prepare": "husky",
++    "boundaries": "depcruise src --ignore-known"
+   },
+   "devDependencies": {
+     "@types/node": "^26.6.12",
++    "dependency-cruiser": "^18.9.1",
+     "husky": "^9.1.7",
+     "typescript": "^7.1.2"
+   }
+
+# 1. Green
+$ git status --short
+A  .dependency-cruiser-known-violations.json
+A  .dependency-cruiser.mjs
+M  .husky/pre-commit
+M  package-lock.json
+M  package.json
+[exit 0]
+
+$ git hook run pre-commit
+
+> test
+> tsc && node --test 'src/**/*.test.ts'
+
+✔ describes an order (1.119566ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 124.177569
+
+> boundaries
+> depcruise src --ignore-known
+
+
+✔ no dependency violations found (9 modules, 9 dependencies cruised)
+‼ 1 known violations ignored. Run with --no-ignore-known to see them.
+
+[exit 0]
+
+# 2. Red: orders imports billing's inner file
+$ git diff
+diff --git a/src/orders/index.ts b/src/orders/index.ts
+index 477f5e7..9debf0a 100644
+--- a/src/orders/index.ts
++++ b/src/orders/index.ts
+@@ -1,6 +1,8 @@
++import { taxFor } from "../billing/tax.ts";
+ import { totalWithTax } from "../billing/index.ts";
+ import { customerName } from "../customers/index.ts";
+ import { receiptTitle } from "./receipt.ts";
+ 
+ export const describeOrder = (customer: number, cents: number): string =>
+   `${receiptTitle(customer)}: ${customerName(customer)} owes ${totalWithTax(cents)}`;
++export const taxOnly = (cents: number): number => taxFor(cents);
+[exit 0]
+
+$ git hook run pre-commit
+
+> test
+> tsc && node --test 'src/**/*.test.ts'
+
+✔ describes an order (1.019516ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 120.571804
+
+> boundaries
+> depcruise src --ignore-known
+
+
+  error module-front-door: src/orders/index.ts → src/billing/tax.ts
+
+x 1 dependency violations (1 errors, 0 warnings). 9 modules, 10 dependencies cruised.
+‼ 1 known violations ignored. Run with --no-ignore-known to see them.
+
+husky - pre-commit script failed (code 1)
+[exit 1]
+
+# 3. Green again
+$ git restore --staged --worktree src/orders/index.ts
+[exit 0]
+
+$ git hook run pre-commit
+
+> test
+> tsc && node --test 'src/**/*.test.ts'
+
+✔ describes an order (0.670578ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115.102454
+
+> boundaries
+> depcruise src --ignore-known
+
+
+✔ no dependency violations found (9 modules, 9 dependencies cruised)
+‼ 1 known violations ignored. Run with --no-ignore-known to see them.
+
+[exit 0]
+
+$ git status --short
+A  .dependency-cruiser-known-violations.json
+A  .dependency-cruiser.mjs
+M  .husky/pre-commit
+M  package-lock.json
+M  package.json
+[exit 0]
+
+git status is the same as before the shortcut

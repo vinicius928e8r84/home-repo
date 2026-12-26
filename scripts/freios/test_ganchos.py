@@ -85,7 +85,11 @@ class AvisoDosFreios(unittest.TestCase):
         codigo, saida = self.rodar()
         self.assertEqual(codigo, 0)
         self.assertIn(f"aviso: {ganchos.AVISO}", saida)
-        self.assertIn("npm ci --prefix scripts/freios", saida)
+
+    def test_o_comando_do_aviso_liga_os_ganchos_mesmo_com_a_instalacao_so_leitura(self):
+        comando = ganchos.AVISO.rsplit("ligue com ", 1)[1].split()
+        subprocess.run(comando, cwd=self.repo.raiz, check=True)
+        self.assertFalse(ganchos.desligados(self.repo.raiz))
 
     def test_ligados_o_freio_nao_avisa(self):
         self.repo.git("config", "core.hooksPath", ".githooks")
