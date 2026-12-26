@@ -39,6 +39,17 @@ class Pacote(unittest.TestCase):
     def test_pacote_certo_passa(self):
         self.assertEqual(self.problemas(), "")
 
+    def test_curto_sem_capa_so_na_agenda_e_nunca_com_pares(self):
+        caminho = self.pasta / "p.json"
+        dados = self.dados
+        par = {campo: dados[campo] for campo in ("titulo", "miniatura")}
+        curto = {campo: valor for campo, valor in dados.items() if campo not in pacote.DO_LONGO}
+        caminho.write_text(json.dumps(curto))
+        self.assertEqual(pacote.ler(caminho, aceita_curto=True).dados, curto)
+        self.assertRaises(ErroDeEnvio, pacote.ler, caminho)
+        caminho.write_text(json.dumps({**curto, "pares": [par]}))
+        self.assertRaises(ErroDeEnvio, pacote.ler, caminho, aceita_curto=True)
+
     def test_checar_mostra_os_avisos_de_escrita_sem_reprovar(self):
         self.dados["titulo"] = "The test was written by the agent"
         self.assertEqual(self.problemas(), "")

@@ -1,6 +1,7 @@
 import json
 import re
 import threading
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -24,16 +25,23 @@ class Mundo:
                 return item[2]
         return None
 
-    def criar_video(self, sessao):
-        video = f"video{len(self.videos) + 1}"
+    def montar(self, sessao, situacao):
         dados = sessao["recurso"]
-        self.videos[video] = {
-            "id": video, "snippet": {**dados["snippet"], "channelId": CANAL},
-            "status": {"privacyStatus": "public", **dados["status"], "uploadStatus": "processed"},
-            "contentDetails": {"hasCustomThumbnail": False}, "bytes": bytes(sessao["bytes"]),
+        return {
+            "id": sessao["id"], "snippet": {**dados["snippet"], "channelId": CANAL, "publishedAt": sessao["aberta"]},
+            "status": {"privacyStatus": "public", **dados["status"], "uploadStatus": situacao},
+            "contentDetails": {"hasCustomThumbnail": False},
         }
-        sessao["video"] = video
-        return video
+
+    def criar_video(self, sessao):
+        pronto = self.montar(sessao, "processed")
+        self.videos[pronto["id"]] = {**pronto, "bytes": bytes(sessao["bytes"])}
+        sessao["video"] = pronto["id"]
+        return pronto["id"]
+
+    def listados(self):
+        subindo = [self.montar(s, "uploaded") for s in self.sessoes.values() if s["bytes"] and not s["video"]]
+        return {**{v["id"]: v for v in subindo}, **self.videos}
 
 
 class Atendente(BaseHTTPRequestHandler):
@@ -75,12 +83,13 @@ class Atendente(BaseHTTPRequestHandler):
         self.responder(200, {"items": [mundo.canal] if mundo.canal else []})
 
     def rota_playlistItems_get(self, mundo):
-        if not mundo.videos:
+        listados = mundo.listados()
+        if not listados:
             return self.responder(404)
-        self.responder(200, {"items": [{"snippet": {"title": v["snippet"]["title"], "resourceId": {"videoId": k}}} for k, v in mundo.videos.items()]})
+        self.responder(200, {"items": [{"snippet": {"title": v["snippet"]["title"], "resourceId": {"videoId": k}}} for k, v in listados.items()]})
 
     def rota_videos_get(self, mundo):
-        achado = mundo.videos.get(self.consulta["id"])
+        achado = mundo.listados().get(self.consulta["id"])
         self.responder(200, {"items": [{k: v for k, v in achado.items() if k != "bytes"}] if achado else []})
 
     def rota_captions_get(self, mundo):
@@ -88,7 +97,7 @@ class Atendente(BaseHTTPRequestHandler):
 
     def rota_videos_post(self, mundo):
         nome = f"s{len(mundo.sessoes) + 1}"
-        mundo.sessoes[nome] = {"recurso": json.loads(self.corpo), "bytes": bytearray(), "video": None}
+        mundo.sessoes[nome] = {"recurso": json.loads(self.corpo), "bytes": bytearray(), "video": None, "id": f"video{len(mundo.sessoes) + 1}", "aberta": datetime.now(UTC).isoformat()}
         self.responder(200, Location=f"http://{self.headers['Host']}/upload/youtube/v3/videos?upload_id={nome}")
 
     def mudar_video(self, mundo):
