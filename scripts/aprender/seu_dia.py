@@ -49,17 +49,21 @@ def _mostradas_como_ideia(pasta):
     return {item["id"] for arquivo in _arquivos(pasta) for item in _ler(arquivo).get("ideias", [])}
 
 
-def _registros(pasta, procurados):
-    achados = {}
+def _linhas(pasta):
     for arquivo in sorted((pasta / "bruto").glob("*.jsonl")):
         with arquivo.open(encoding="utf-8") as linhas:
-            for linha in linhas:
-                try:
-                    registro = json.loads(linha)
-                except ValueError:
-                    continue
-                for chave in {registro.get("id"), registro.get("link")} & procurados:
-                    achados.setdefault(chave, []).append(registro)
+            yield from linhas
+
+
+def _registros(pasta, procurados):
+    achados = {}
+    for linha in _linhas(pasta):
+        try:
+            registro = json.loads(linha)
+        except ValueError:
+            continue
+        for chave in {registro.get("id"), registro.get("link")} & procurados:
+            achados.setdefault(chave, []).append(registro)
     return achados
 
 
