@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>X falso</title>
+<style>section{display:none}section.atual{display:block}article{border:1px solid;margin:8px;padding:8px}</style>
+<nav>
+  <a href="#inicio">Home</a>
+  <a href="#salvos">Bookmarks</a>
+  <a href="#avisos">Notifications</a>
+  <button data-proibido>Post</button>
+  <button data-proibido>Messages</button>
+</nav>
+<p id="alerta"></p>
+<section id="inicio">
+  <div role="tablist"><button role="tab" data-ir="seguindo">Following</button></div>
+</section>
+<section id="seguindo">
+  <div role="tablist"><button role="tab" data-ir="seguindo" aria-selected="true">Following</button></div>
+  <div role="menu"><button role="menuitem">Recent</button></div>
+</section>
+<section id="salvos"></section>
+<section id="avisos">
+  <p>Someone liked your post</p>
+  <a href="#marcados">New post notifications for Ana and 2 others</a>
+</section>
+<section id="marcados"></section>
+<script>
+const artigo = (autor, n) => `<article><a href="https://x.com/${autor}/status/${n}">1h</a><p>post de ensaio de ${autor}</p>` +
+  ["Reply", "Repost", "Like", "Follow"].map(nome => `<button data-proibido>${nome}</button>`).join("") + "</article>";
+const encher = (id, autores, base) => document.getElementById(id).insertAdjacentHTML("beforeend", autores.map((a, i) => artigo(a, base + BigInt(i))).join(""));
+encher("salvos", ["ana", "bia", "caio"], 2000000000000000000n);
+encher("seguindo", ["ana", "bia", "caio", "duda", "eva"], 2000000000000000100n);
+encher("marcados", ["ana"], 2000000000000000200n);
+const mostrar = id => document.querySelectorAll("section").forEach(s => s.classList.toggle("atual", s.id === id));
+const daBarra = () => mostrar(location.hash.slice(1) || "inicio");
+addEventListener("hashchange", daBarra);
+document.addEventListener("click", e => {
+  if (e.target.dataset.ir) mostrar(e.target.dataset.ir);
+  if (e.target.matches("[data-proibido]")) document.getElementById("alerta").textContent = "captcha: o roteiro tocou no que nao devia";
+  if (e.target.matches("nav a") && e.target.hash === location.hash) daBarra();
+});
+daBarra();
+</script>
+</html>
