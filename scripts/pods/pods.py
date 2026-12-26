@@ -163,6 +163,15 @@ def instalar(nome):
     base.anotar("%s instalado em %d s" % (nome, time.time() - comeco))
 
 
+def criar_as_maquinas(nomes, fim):
+    try:
+        return escada.ocupar_todas(nomes, fim)
+    except (OSError, api.Recusado) as e:
+        if isinstance(e, api.Recusado) and e.status < 500:
+            raise
+        raise SystemExit("a Runpod não respondeu (%r). Rode o mesmo `pods ligar` de novo: ele continua de onde parou" % e) from e
+
+
 def ligar(a):
     fim, por_hora, tarefas = plano(a)
     if not a.sim_do_dono:
@@ -188,12 +197,7 @@ def ligar(a):
                           tarefas=[velhas.pop(t["tarefa"], t) for t in tarefas] + list(velhas.values()))
         retomar.contar_as_sobras(sobras)
         relogio.ligar_o_relogio()
-        try:
-            nomes = escada.ocupar_todas(nomes, fim)
-        except (OSError, api.Recusado) as e:
-            if isinstance(e, api.Recusado) and e.status < 500:
-                raise
-            raise SystemExit("a Runpod não respondeu (%r). Rode o mesmo `pods ligar` de novo: ele continua de onde parou" % e) from e
+        nomes = criar_as_maquinas(nomes, fim)
         incluir_no_ssh(True)
     with concurrent.futures.ThreadPoolExecutor() as fila:
         list(fila.map(instalar, nomes))
