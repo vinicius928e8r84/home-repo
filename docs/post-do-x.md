@@ -4,7 +4,7 @@ Vale para post novo e para refazer um que voltou com nota.
 
 ## 1. A frase dele vem primeiro
 
-Todo pedido de post abre com uma frase literal do dono sobre aquele assunto, com a fonte (nota, áudio, chat, data). O gancho nasce dela. Nota que ele deixou no post vale como frase.
+Todo pedido de post abre com uma frase literal do dono sobre aquele assunto, com a fonte (nota, áudio, chat, data). O gancho nasce dela. Nota que ele deixou no post vale como frase. Siga a ordem das ideias da nota: ele quer o que pensa, não o relato do que o projeto fez.
 
 Sem frase, o post espera: mande ao dono uma pergunta curta, por exemplo "o que você pensou quando viu isso?". Fato e número sustentam o gancho; quem o abre é a frase.
 
