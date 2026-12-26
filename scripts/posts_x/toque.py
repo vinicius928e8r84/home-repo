@@ -118,7 +118,7 @@ def _resultado(pasta, numero):
     if fila.com(estado, "duvida"):
         return "Ainda não saiu: há um post em dúvida e a fila inteira espera a gente conferir."
     regras = "30 minutos entre posts e no máximo 7 partes por dia. Se passar 2 h sem sair, vence"
-    return f"Marcado para as {ficha['hora']}. O relógio tenta a cada 5 minutos, com {regras}."
+    return f"Marcado para as {ficha['hora']}. O relógio confere a hora a cada minuto, com {regras}."
 
 
 def _sem_relogio(pasta, numero):
