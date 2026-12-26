@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import unittest
@@ -60,6 +62,22 @@ class FechaMesclado(VigiaCase):
         self.assertEqual(self.rodada(31), [])
         with open(self.state + "/resumo.md", encoding="utf-8") as f:
             self.assertIn("1 worker fechado", f.read())
+
+    def test_pasta_que_ja_nao_e_worktree_fecha_com_um_aviso_so(self):
+        meta = self.worker_com_branch(mesclada=True, relatorio=True)
+        git(self.repo, "worktree", "remove", "--force", meta["worktree"])
+        os.makedirs(meta["worktree"])
+        solto = os.path.join(meta["worktree"], "solto.txt")
+        with open(solto, "w", encoding="utf-8") as f:
+            f.write("fica")
+        erros = io.StringIO()
+        with contextlib.redirect_stderr(erros):
+            self.rodada()
+            self.rodada()
+        self.assertEqual(self.crew.workers(), [])
+        self.assertEqual(self.kinds().count("closed"), 1)
+        self.assertEqual(erros.getvalue().count("já não é um worktree"), 1, erros.getvalue())
+        self.assertTrue(os.path.isfile(solto))
 
     def test_branch_mesclada_sem_relatorio_nao_fecha(self):
         self.worker_com_branch(mesclada=True, relatorio=False)
