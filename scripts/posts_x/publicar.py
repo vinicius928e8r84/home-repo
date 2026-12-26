@@ -1,0 +1,268 @@
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from scripts.coletor import guarda
+from scripts.posts_x import api, fila, gasto, texto
+from scripts.posts_x.caminho import Duvida, NaoPublicou
+
+ESPACO = timedelta(minutes=30)
+POSTS_POR_DIA = 7
+ESPERA_PARA_CONFIAR_NA_AUSENCIA = timedelta(minutes=10)
+FOLGA_DO_RELOGIO = timedelta(minutes=5)
+PAGINAS_DA_CONTA = 32
+
+
+def caminho_de(estado, post):
+    return post.get("caminho") or estado.get("caminho_padrao", "api")
+
+
+def _link(numero):
+    return f"https://x.com/i/web/status/{numero}"
+
+
+def _no_ar(post, numero):
+    post["enviados"].append(numero)
+    post["links"] = [_link(n) for n in post["enviados"]]
+
+
+def _parou(post, situacao, motivo):
+    post["estado"] = situacao
+    saidas, total = len(post.get("enviados", [])), len(post["partes"])
+    depois = "Não sei se saiu: a fila inteira espera o retomar." if situacao == "duvida" else "Não repito sozinho."
+    return f"post {post['id']} parado ({motivo}): {saidas} de {total} no ar. {depois}"
+
+
+@dataclass
+class Rodada:
+    estado: dict
+    pasta: Path
+    agora: datetime
+    caminhos: dict
+
+    def saidas(self):
+        return [r for r in self.estado["registro"] if r["situacao"] != "nao_saiu"]
+
+    def ligado(self, nome):
+        return (self.pasta / f"LIGADO-{nome}").exists()
+
+    def gravar(self):
+        fila.gravar(self.estado, self.pasta)
+
+    def anotar(self, post, situacao, **mais):
+        indice = len(post["enviados"])
+        anotacao = {"post": post["id"], "parte": indice, "chave": texto.igual(post["partes"][indice])}
+        anotacao |= {"quando": self.agora.isoformat(), "situacao": situacao, **mais}
+        self.estado["registro"].append(anotacao)
+        return anotacao
+
+    def publicado(self, post):
+        post.update(estado="publicado", publicado_em=self.agora.isoformat())
+
+    def vencer(self):
+        avisos = []
+        for post in fila.com(self.estado, "aprovado"):
+            if self.agora - fila.momento(post["quando"]) > fila.VALIDADE:
+                post["estado"] = "rascunho"
+                avisos.append(f"post {post['id']} passou 24 h do horário sem sair: precisa de um novo sim ({fila.nome_do_pedido(post)})")
+        return avisos
+
+    def escolher(self):
+        feitas = [datetime.fromisoformat(r["quando"]) for r in self.saidas()]
+        if feitas and self.agora - max(feitas) < ESPACO:
+            return None
+        hoje = sum(quando.date() == self.agora.date() for quando in feitas)
+        for post in fila.com(self.estado, "aprovado"):
+            nome = caminho_de(self.estado, post)
+            cabe = not hoje or hoje + len(post["partes"]) - len(post["enviados"]) <= POSTS_POR_DIA
+            chegou = fila.momento(post["quando"]) <= self.agora
+            if nome in self.caminhos and self.ligado(nome) and cabe and chegou:
+                return post
+        return None
+
+    def barrado(self, post, imagem):
+        if post.get("origem") not in fila.ORIGENS:
+            return "sem a origem do rascunho"
+        if fila.selo(post["partes"], imagem, post["origem"]) != post.get("selo"):
+            return "o texto ou a imagem não é o que foi aprovado"
+        if any(texto.problemas(parte) for parte in post["partes"]):
+            return "o texto não passa na conferência"
+        if any(map(texto.tem_link, post["partes"])) and post.get("link_liberado") != post["selo"]:
+            return "tem link e falta o seu sim para o link"
+        falta = post["partes"][len(post["enviados"]) :]
+        conhecidos = {texto.igual(r["chave"]) for r in self.saidas()}
+        if any(texto.igual(parte) in conhecidos for parte in falta):
+            return "esse texto já saiu ou pode ter saído"
+        return self.sem_dinheiro(post, imagem)
+
+    def sobra(self):
+        return gasto.resta(self.estado, self.pasta.parent, self.agora)
+
+    def custo_do_envio(self, post, imagem):
+        falta = post["partes"][len(post["enviados"]) :]
+        junto = gasto.USD_POR_IMAGEM if imagem is not None and not post["enviados"] else 0
+        return junto + sum(gasto.de_uma_parte(parte, False) for parte in falta)
+
+    def sem_dinheiro(self, post, imagem):
+        custo = gasto.USD_DA_LEITURA + self.custo_do_envio(post, imagem)
+        try:
+            sobra = self.sobra()
+        except ValueError:
+            return "não consegui ler bruto/x-estado.json, sem o gasto do coletor não envio"
+        if custo > sobra:
+            return f"passaria do teto de US$ {gasto.TETO_DO_CICLO_USD:.2f} no ciclo, somando o coletor"
+        return ""
+
+    def ler_a_conta(self, post, indice, desde):
+        pagina = None
+        for _ in range(PAGINAS_DA_CONTA):
+            try:
+                numero, lidos, pagina = self.caminhos["api"].procurar(post["partes"][indice], desde, indice > 0, pagina)
+            except Duvida as erro:
+                gasto.cobrar_leitura(self.estado, self.agora, getattr(erro, "lidos", []))
+                raise
+            gasto.cobrar_leitura(self.estado, self.agora, lidos)
+            if numero or not pagina:
+                return numero
+            if self.sobra() < gasto.USD_DA_LEITURA + self.custo_do_envio(post, post.get("imagem")):
+                raise Duvida("sem teto para ler o resto da conta")
+        raise Duvida("a conta tem páginas demais")
+
+    def ja_na_conta(self, post):
+        indice = len(post["enviados"])
+        desde = self.agora - fila.VALIDADE
+        if not indice:
+            desde = min(desde, fila.momento(post["criado_em"]))
+        try:
+            numero = self.ler_a_conta(post, indice, desde - FOLGA_DO_RELOGIO)
+        except Exception as erro:
+            return _parou(post, "parado", f"não consegui ler a conta antes de enviar: {type(erro).__name__}")
+        if not numero:
+            return ""
+        self.anotar(post, "saiu", caminho="fora do robô", id=numero)
+        _no_ar(post, numero)
+        if len(post["enviados"]) == len(post["partes"]):
+            self.publicado(post)
+            return f"post {post['id']} já estava na conta, não enviei: {_link(numero)}"
+        return _parou(post, "parado", "essa parte já estava na conta")
+
+    def mandar(self, post, caminho, imagem):
+        post["estado"] = "enviando"
+        for indice in range(len(post["enviados"]), len(post["partes"])):
+            if (self.pasta / "PARAR").exists():
+                return _parou(post, "parado", "botão de parar")
+            parte, anexo = post["partes"][indice], imagem if indice == 0 else None
+            anotacao = self.anotar(post, "tentando", caminho=caminho.nome)
+            gasto.cobrar(self.estado, self.agora, gasto.de_uma_parte(parte, anexo is not None))
+            self.gravar()
+            try:
+                numero = caminho.publicar(parte, anexo, post["enviados"][-1] if post["enviados"] else None)
+            except NaoPublicou as erro:
+                anotacao["situacao"] = "nao_saiu"
+                return _parou(post, "parado", str(erro))
+            except Exception as erro:
+                anotacao["situacao"] = "duvida"
+                return _parou(post, "duvida", str(erro) or type(erro).__name__)
+            anotacao.update(situacao="saiu", id=numero)
+            _no_ar(post, numero)
+            self.gravar()
+        self.publicado(post)
+        return ""
+
+    def lembrar_das_duvidas(self):
+        hoje = self.agora.date().isoformat()
+        avisos = []
+        for post in fila.com(self.estado, "duvida"):
+            if post.setdefault("lembrado_em", hoje) != hoje:
+                post["lembrado_em"] = hoje
+                avisos.append(f"post {post['id']} ainda em dúvida: a fila inteira espera o retomar")
+        return avisos
+
+    def enviar_o_proximo(self):
+        post = self.escolher()
+        if not post:
+            return ""
+        imagem = fila.imagem_de(post, self.pasta)
+        motivo = self.barrado(post, imagem)
+        if motivo:
+            mudou = "não é o que foi aprovado" in motivo and not post["enviados"]
+            return _parou(post, "rascunho" if mudou else "parado", motivo)
+        return self.ja_na_conta(post) or self.mandar(post, self.caminhos[caminho_de(self.estado, post)], imagem)
+
+    def tirar_a_duvida(self, post, ja_saiu):
+        abertas = [r for r in self.estado["registro"] if r["post"] == post["id"] and r["situacao"] in ("tentando", "duvida")]
+        if not abertas:
+            return ""
+        anotacao = abertas[-1]
+        numero = ja_saiu
+        if not numero:
+            tentado = datetime.fromisoformat(anotacao["quando"])
+            if self.agora - tentado < ESPERA_PARA_CONFIAR_NA_AUSENCIA:
+                return "espere 10 minutos da tentativa antes de confiar que não saiu"
+            try:
+                if self.sobra() < gasto.USD_DA_LEITURA:
+                    return "sem teto para ler a conta: continua em dúvida"
+                numero = self.ler_a_conta(post, anotacao["parte"], tentado - FOLGA_DO_RELOGIO)
+            except Exception as erro:
+                return f"não consegui ler a conta ({type(erro).__name__}): continua em dúvida"
+        if numero:
+            anotacao.update(situacao="saiu", id=numero)
+            _no_ar(post, numero)
+        else:
+            anotacao["situacao"] = "nao_saiu"
+        return ""
+
+
+def rodar(pasta=fila.PASTA, agora=None, caminhos=None):
+    agora = (agora or datetime.now().astimezone()).astimezone(fila.fuso(pasta))
+    caminhos = caminhos or {"api": api.Api()}
+    if (pasta / "PARAR").exists() or not any((pasta / f"LIGADO-{nome}").exists() for nome in fila.CAMINHOS):
+        return []
+    with guarda.tranca(pasta):
+        rodada = Rodada(fila.ler(pasta), pasta, agora, caminhos)
+        avisos = [_parou(p, "duvida", "o processo caiu no meio do envio") for p in fila.com(rodada.estado, "enviando")]
+        avisos += rodada.vencer()
+        if not fila.com(rodada.estado, "duvida"):
+            avisos.append(rodada.enviar_o_proximo())
+        avisos += rodada.lembrar_das_duvidas()
+        rodada.gravar()
+    return [aviso for aviso in avisos if aviso]
+
+
+def _sem_o_sim(post, estado):
+    post["estado"] = estado
+    post.pop("selo", None)
+
+
+def _devolver_a_fila(rodada, post):
+    retirado = post.pop("sim_retirado", "")
+    falta_sim = "parado" if post["enviados"] else "rascunho"
+    if len(post["enviados"]) == len(post["partes"]):
+        rodada.publicado(post)
+    elif retirado == "Não":
+        _sem_o_sim(post, "recusado")
+    elif retirado or rodada.agora - datetime.fromisoformat(post["aprovado_em"]) > fila.VALIDADE:
+        _sem_o_sim(post, falta_sim)
+        motivo = "você pediu mudança" if retirado else "o sim tem mais de 24 h"
+        return f", {motivo} e precisa de um novo sim ({fila.nome_do_pedido(post)})"
+    else:
+        post.update(estado="aprovado", quando=rodada.agora.isoformat())
+    return ""
+
+
+def retomar(rodada, numero, ja_saiu=None):
+    post = fila.achar(rodada.estado, numero)
+    if post["estado"] not in ("parado", "duvida"):
+        return f"{numero} está {post['estado']}: não há o que retomar"
+    if ja_saiu in post["enviados"]:
+        return f"{numero}: o id {ja_saiu} já está anotado como no ar, passe o da parte seguinte"
+    if post["estado"] == "duvida":
+        espera = rodada.tirar_a_duvida(post, ja_saiu)
+        if espera:
+            return espera
+    elif ja_saiu:
+        rodada.anotar(post, "saiu", caminho="fora do robô", id=ja_saiu)
+        _no_ar(post, ja_saiu)
+    post.pop("lembrado_em", None)
+    nota = _devolver_a_fila(rodada, post)
+    return f"{numero}: {post['estado']}, {len(post['enviados'])} de {len(post['partes'])} no ar{nota}"

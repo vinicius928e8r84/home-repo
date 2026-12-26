@@ -41,13 +41,13 @@ def _base64_de_url(dados):
     return base64.urlsafe_b64encode(dados).rstrip(b"=").decode()
 
 
-def pedido_de_login(codigos, volta):
+def pedido_de_login(codigos, volta, escopos=ESCOPOS):
     verificador, estado = secrets.token_urlsafe(48), secrets.token_urlsafe(24)
     campos = {
         "response_type": "code",
         "client_id": codigos["client_id"],
         "redirect_uri": volta,
-        "scope": ESCOPOS,
+        "scope": escopos,
         "state": estado,
         "code_challenge": _base64_de_url(sha256(verificador.encode()).digest()),
         "code_challenge_method": "S256",

@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from urllib.parse import urlencode
 
@@ -7,7 +7,10 @@ from scripts.coletor import guarda, x
 from scripts.coletor.x_conta import API, Recusou, http
 
 TETO_DA_RODADA = 1000
-TETO_DO_MES = 3000
+TETO_DO_CICLO = 3000
+DIA_QUE_O_CICLO_VIRA = 20
+TETO_COM_O_PUBLICADOR = 5000
+LEITURAS_POR_USD = 1000
 POR_PAGINA = 100
 MENOR_PAGINA = 5
 PAGINAS_POR_TRECHO = 64
@@ -26,33 +29,56 @@ class GastoAlto(RuntimeError):
     pass
 
 
+def ciclo_de(agora):
+    dia = agora.astimezone(UTC).date()
+    if dia.day < DIA_QUE_O_CICLO_VIRA:
+        dia = dia.replace(day=1) - timedelta(days=1)
+    return dia.replace(day=DIA_QUE_O_CICLO_VIRA).isoformat()
+
+
+def _por_ciclo(por_mes, nos_dois):
+    for mes in [chave for chave in por_mes if len(chave) == len("2026-01")]:
+        valor, inicio = por_mes.pop(mes), f"{mes}-{DIA_QUE_O_CICLO_VIRA}"
+        antes = ciclo_de(datetime.fromisoformat(f"{mes}-01T00:00:00+00:00"))
+        for ciclo in (antes, inicio) if nos_dois else (inicio,):
+            por_mes[ciclo] = por_mes.get(ciclo, 0) + valor
+
+
 class Caderno:
     def __init__(self, pasta):
         self.caminho = pasta / "bruto/x-estado.json"
         self.dados = {"falta": {}, "gasto": {}, "liberado": {}}
         if self.caminho.exists():
             self.dados |= json.loads(self.caminho.read_text(encoding="utf-8"))
+        _por_ciclo(self.dados["gasto"], nos_dois=True)
+        _por_ciclo(self.dados["liberado"], nos_dois=False)
 
     def gravar(self):
         guarda.trocar(self.caminho, json.dumps(self.dados))
 
-    def gasto(self, mes):
-        return self.dados["gasto"].get(mes, 0)
+    def gasto(self, ciclo):
+        return self.dados["gasto"].get(ciclo, 0)
 
-    def gastar(self, mes, leituras):
-        self.dados["gasto"][mes] = self.gasto(mes) + leituras
+    def gastar(self, ciclo, leituras):
+        self.dados["gasto"][ciclo] = self.gasto(ciclo) + leituras
         self.gravar()
 
-    def restam(self, mes):
-        return max(TETO_DO_MES, self.dados["liberado"].get(mes, 0)) - self.gasto(mes)
+    def restam(self, ciclo):
+        cota = max(TETO_DO_CICLO, self.dados["liberado"].get(ciclo, 0))
+        return min(cota, TETO_COM_O_PUBLICADOR - self._do_publicador(ciclo)) - self.gasto(ciclo)
+
+    def _do_publicador(self, ciclo):
+        fila = self.caminho.parent.parent / "posts/fila.json"
+        gastos = json.loads(fila.read_text(encoding="utf-8")).get("gasto", {}) if fila.exists() else {}
+        return round(gastos.get(ciclo, 0) * LEITURAS_POR_USD)
 
     def parar(self):
         self.dados["parado"] = True
         self.gravar()
 
-    def liberar(self, mes):
+    def liberar(self, ciclo):
         self.dados["parado"] = False
-        self.dados["liberado"][mes] = self.gasto(mes) + TETO_DA_RODADA
+        self.dados["liberado"][ciclo] = self.gasto(ciclo) + TETO_DA_RODADA
         self.gravar()
 
     def _anotar(self, fluxo, inicio, fim):
@@ -74,10 +100,6 @@ class Caderno:
         self.gravar()
 
 
-def mes_de(agora):
-    return f"{agora:%Y-%m}"
-
-
 class Leitor:
     def __init__(self, conta, caderno, agora, chamar=http):
         self.usuario, self.cabecalhos = conta
@@ -87,13 +109,14 @@ class Leitor:
         self.lidos = 0
 
     def _cabem(self):
-        mes = mes_de(self.agora)
+        ciclo = ciclo_de(self.agora)
         if self.caderno.dados.get("parado") or TETO_DA_RODADA - self.lidos < MENOR_PAGINA:
             self.caderno.parar()
             raise GastoAlto(f"parou no teto de {TETO_DA_RODADA} leituras por rodada; para seguir de onde parou: {LIBERAR}")
-        if self.caderno.restam(mes) < MENOR_PAGINA:
-            raise GastoAlto(f"o mês já teve {self.caderno.gasto(mes)} leituras; volta no mês que vem, ou agora com {LIBERAR}")
-        return min(POR_PAGINA, TETO_DA_RODADA - self.lidos, self.caderno.restam(mes))
+        if self.caderno.restam(ciclo) < MENOR_PAGINA:
+            gasto = self.caderno.gasto(ciclo)
+            raise GastoAlto(f"o ciclo já teve {gasto} leituras; volta no dia {DIA_QUE_O_CICLO_VIRA}, ou agora com {LIBERAR}")
+        return min(POR_PAGINA, TETO_DA_RODADA - self.lidos, self.caderno.restam(ciclo))
 
     def _pagina(self, lista, campos, extras):
         for posicao, (parametro, texto_longo) in enumerate(NOMES):
@@ -116,7 +139,7 @@ class Leitor:
             resposta = self._pagina(lista, campos, {**extras, "max_results": self._cabem()})
             itens, meta = resposta.get("data", []), resposta.get("meta", {})
             self.lidos += len(itens)
-            self.caderno.gastar(mes_de(self.agora), len(itens))
+            self.caderno.gastar(ciclo_de(self.agora), len(itens))
             seguinte = meta.get("next_token")
             yield itens, len(itens) == meta.get("result_count") and seguinte not in marcadores
             if not seguinte:
