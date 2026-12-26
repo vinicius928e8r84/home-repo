@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR" data-proto="c">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>C · Conversa</title>
+<link rel="stylesheet" href="comum.css">
+<style>
+body { height: var(--alto, 100dvh); display: flex; flex-direction: column; overflow: hidden; background: var(--fundo); }
+#papo { flex: 1; min-height: 0; overflow-y: auto; }
+#papo > div { min-height: 100%; max-width: 640px; margin: 0 auto; padding: 14px 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+.dele, .meu { max-width: 84%; padding: 10px 14px; border-radius: 20px; width: fit-content; overflow-wrap: anywhere; }
+.dele { background: #fff; border-bottom-left-radius: 6px; }
+.dele b { display: block; font-size: 18px; line-height: 1.3; }
+.dele small { font-size: 16px; color: var(--cinza); }
+.passado { display: flex; flex-direction: column; gap: 4px; }
+.passado .dele { background: none; padding: 0 14px; color: var(--cinza); }
+.passado .dele b { font-weight: 500; font-size: 16px; }
+.passado .dele small, .passado .dele.folha span { display: none; }
+.passado .meu { background: #dcebe3; color: #0f5536; padding: 8px 14px; }
+.conta { text-align: center; font-size: 14px; color: var(--cinza); margin-bottom: 8px; }
+.meu { align-self: flex-end; justify-self: flex-end; background: #15543a; color: #fff; border-bottom-right-radius: 6px; margin-top: 6px; }
+.marca { align-self: flex-end; font-size: 14px; color: var(--cinza); margin: 0 6px 18px; display: flex; gap: 10px; align-items: center; }
+.marca span { margin-left: -6px; }
+.marca.guardado { color: #7a4100; }
+.marca button { text-decoration: underline; text-underline-offset: 3px; padding: 8px 0 8px 4px; font-weight: 600; color: var(--tinta); }
+.nova { animation: chega .25s ease-out; }
+@keyframes chega { from { opacity: 0; transform: translateY(14px); } }
+.dele.filme { padding: 0; background: #000; width: 200px; height: 355px; }
+.dele.folha { width: 84%; text-align: left; }
+.dele.folha span { display: block; margin-top: 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.dele p { white-space: pre-line; }
+#pe { flex: none; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
+#rapidas { display: flex; gap: 8px; margin-bottom: 8px; }
+#rapidas button { flex: 1; min-height: 54px; padding: 0 10px; font-size: 17px; }
+#rapidas .fraco { background: #fff; }
+form { display: flex; gap: 8px; }
+#campo { flex: 1; font: inherit; height: 48px; padding: 11px 16px; border-radius: 24px; border: 1.5px solid #c9cbc6; background: #fff; resize: none; }
+form button { display: none; min-height: 48px; border-radius: 24px; }
+form.cheio button { display: block; }
+.sala { width: min(100%, 560px); max-width: none; max-height: none; height: 100dvh; margin: 0 auto; border: 0; padding: 0; color: inherit; }
+.sala[open] { display: flex; flex-direction: column; }
+.sala section { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 20px; }
+.sala h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
+.sala h3 { margin: 20px 0 6px; }
+.sala ul { padding-left: 20px; }
+.sala > button { margin: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+</style>
+<div id="papo"><div></div></div>
+<div id="pe"><div id="rapidas"></div><form><textarea id="campo" rows="1" placeholder="Ou escreva"></textarea><button class="forte">Enviar</button></form></div>
+<script src="itens.js"></script>
+<script src="comum.js"></script>
+<script src="c.js"></script>
+</html>
