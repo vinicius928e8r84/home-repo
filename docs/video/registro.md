@@ -62,6 +62,8 @@ Campos de toda linha: `quando` (com fuso), `serie`, `parte`, `etapa`, `tipo`, `q
 | Gramática | `gramatica` | erros conhecidos do dono, por mil palavras; cobre grammatical endings | caindo a cada parte |
 | Custo | `min_por_min`, `tomada` | minutos gravando por minuto pronto; tomadas por cena | até 4; até 3 |
 
+**Trocas e termos alinham tomada por tomada.** Cada arquivo passado ao `medir` é uma tomada, e as palavras dele são alinhadas sozinhas contra o roteiro inteiro: emendar as tomadas antes faria a repetição parecer palavra trocada ou a mais. Só conta como troca uma palavra do roteiro ouvida como uma outra; palavra que faltou, sobrou ou virou duas não entra. `trocas.n` soma as tomadas e `trocas.por_mil` divide pelo total de palavras ditas nelas (nulo se nenhuma palavra foi ouvida). Cada termo vale o que saiu na primeira tomada, na ordem dos arquivos, em que algo foi ouvido no lugar dele, mesmo que uma tomada depois o diga certo.
+
 "Clareza" é o que uma máquina entendeu. Uma vez por parte o dono ouve 10 trechos de 5 s e marca "claro" ou "não claro"; a diferença entre o ouvido dele e a máquina fica no registro e corrige a leitura do painel.
 
 ## O painel

@@ -52,6 +52,16 @@ class Trocas(unittest.TestCase):
         self.assertEqual(achadas["n"], 0)
 
 
+    def test_uma_palavra_do_roteiro_dita_como_duas_nao_e_troca_e_o_termo_mostra_as_duas(self):
+        previsto, dito = formas("open the codebase now"), formas("open the code base now")
+        self.assertEqual(roteiro.trocas(previsto, [dito])["n"], 0)
+        self.assertEqual(roteiro.termos(previsto, [dito], ["codebase"]), {"codebase": "code base"})
+
+    def test_sem_nenhuma_palavra_dita_o_por_mil_sai_nulo(self):
+        achadas = roteiro.trocas(formas("one two"), [])
+        self.assertEqual((achadas["por_mil"], achadas["n"]), (None, 0))
+
+
 class TrocasComVariasTomadas(unittest.TestCase):
     PREVISTO = formas("See the callers of this lib and the files in the repo now")
 
