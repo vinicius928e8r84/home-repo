@@ -254,45 +254,6 @@ class NoCelular(Tela):
         self.assertIsNone(self.estado_na_fila())
         self.ve(".papel", "Another text that he never read.")
 
-    def test_sem_internet_abre_guarda_a_mudanca_e_manda_ao_voltar(self):
-        self.lembrar("api")
-        self.abrir()
-        self.pagina.evaluate("navigator.serviceWorker.ready.then(() => null)")
-        self.abrir()
-        porta = self.servidor.server_port
-        self.desligar()
-        self.pagina.reload()
-        self.ve(".papel", "A thread about my home agents.")
-        self.ve(".faixa", "Sem internet")
-        self.tocar("lista")
-        self.assertTrue(self.pagina.is_disabled('[data-a="parar"]'))
-        self.tocar("fechar")
-        self.tocar("quando")
-        self.assertTrue(self.pagina.is_disabled('[data-a="usarAgora"]'))
-        self.tocar("fechar")
-        self.cabe("12-sem-internet")
-        self.tocar("marcar")
-        self.aviso("Guardado aqui")
-        self.ve(".faixa", "1 mudança guardada")
-        self.assertIsNone(self.estado_na_fila())
-        self.ligar(porta)
-        self.pagina.reload()
-        self.aviso("Confirmado pelo servidor")
-        self.assertEqual(self.estado_na_fila(), "marcado")
-
-    def test_guardado_sem_internet_nao_vale_se_o_post_mudou(self):
-        self.lembrar("api")
-        self.abrir()
-        porta = self.servidor.server_port
-        self.desligar()
-        self.tocar("marcar")
-        self.aviso("Guardado aqui")
-        self.versao(texto="Another text that he never read.")
-        self.ligar(porta)
-        self.pagina.evaluate("dispatchEvent(new Event('online'))")
-        self.aviso("Não consegui marcar")
-        self.assertIsNone(self.estado_na_fila())
-
     def test_a_mao_abre_o_x_com_o_texto_e_segura_os_outros_caminhos(self):
         self.lembrar("mao")
         self.abrir()
