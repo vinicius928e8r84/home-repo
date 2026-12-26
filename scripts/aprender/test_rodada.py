@@ -277,7 +277,7 @@ class Ideias(Rodada):
 
     def test_sem_ideias_nao_pede_post(self):
         self.falas("o teste falha primeiro")
-        antiga = {"id": "a1", "criada_em": f"{DIA}T10:00:00+00:00", "assunto": "o teste da girafa", "resumo": "girafa turquesa", "fonte": ["ia:x"]}
+        antiga = {"id": "a1", "criada_em": f"{DIA}T10:00:00+00:00", "assunto": "nomes de teste turquesa", "resumo": "um nome que diz o que quebrou", "fonte": ["ia:x"]}
         self.escrever(self.pasta / "ideias.jsonl", [antiga | {"formato_sugerido": "post", "privacidade": "publico", "estado": "nova"}])
         dia = self.rodada_do_dono([], "--sem-ideias")
         self.assertNotIn("ideias", dia)
