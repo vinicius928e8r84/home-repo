@@ -34,7 +34,7 @@ class Texto(unittest.TestCase):
         for marca, cabe in (("#", 30), ("@", 20)):
             self.assertEqual(limites.problemas_do_texto("instagram", f"{marca}um " * cabe), [])
             self.assertIn(f"aceita {cabe}", limites.problemas_do_texto("instagram", f"{marca}um " * (cabe + 1))[0])
-        self.assertEqual(limites.problemas_do_texto("instagram", "eu@casa.com # 1 " * 40), [])
+        self.assertEqual(limites.problemas_do_texto("instagram", "eu@example.com # 1 " * 40), [])
 
     def test_o_x_aceita_280_e_recusa_281(self):
         self.assertFalse([a for a in texto.problemas("a" * 280) if "caracteres" in a])
