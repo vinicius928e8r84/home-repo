@@ -14,7 +14,7 @@ Um assunto por pedido, com estes campos:
 
 ```text
 A PESSOA: uma só, com nome de função, e o que quebrou no trabalho dela agora
-ESTRUTURA: uma das seis da seção 3
+ESTRUTURA: uma das cinco da seção 3
 FRASE DELE (literal, com a fonte):
 NOTA DELE (se o post voltou):
 FATOS (cada um conferido, com a fonte):
@@ -39,7 +39,7 @@ Exemplos reais, só na VPS, em `~/video-dados/persona/posts/tres-2512/neon/`:
 - `t6.pedido.txt`: a escrita, com um post só. Os campos acima mandam: nele falta a FRASE DELE e sobram regras de roteiro.
 - `t3.pedido.txt`: a leitura em voz alta, com vários posts.
 
-## 3. Seis estruturas
+## 3. Cinco estruturas
 
 É a ordem das ideias que se copia, nunca a frase. Os exemplos são inventados; os reais ficam na VPS.
 
@@ -50,9 +50,10 @@ Exemplos reais, só na VPS, em `~/video-dados/persona/posts/tres-2512/neon/`:
 | Dor com número | a cena irritante, com o tempo exato: "You know how annoying it is to wait 40m for one loaf" | o antes e o depois | o que não piorou |
 | Bronca | o defeito que está acontecendo com ela: "Your timer is burning your bread" | por que acontece, em duas linhas | a atitude dele e "do you still...?" |
 | Voto com nomes | quem ganhou, pelo nome | quantos concorreram, como ele julgou, o placar inteiro | a ressalva que enfraquece o dado |
-| Lista para guardar | uma linha que diz por que a lista serve: "You can only order the bread you can name" | 6 a 14 termos, sem explicar | nada, a lista fecha |
 
-As quatro primeiras saíram de posts que ele aprovou. "Voto com nomes" nasceu de uma nota dele num post que escondia os nomes, e "Lista para guardar" veio de um post de outra pessoa que ele trouxe. Essas duas ele ainda não julgou num post dele.
+As quatro primeiras saíram de posts que ele aprovou. "Voto com nomes" nasceu de uma nota dele num post que escondia os nomes, e ele ainda não julgou um post assim.
+
+Lista de termos solta ficou fora: no teste de 26/12 o check a devolveu com quatro "não" de quatro, porque qualquer um assinaria.
 
 ## 4. O formato
 
