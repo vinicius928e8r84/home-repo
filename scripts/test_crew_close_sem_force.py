@@ -82,6 +82,13 @@ class FecharSemForce(CrewCase):
         self.git(self.pasta, "checkout", "-q", "--detach", "origin/main")
         self.recusou("a branch pi/job tem 2 commits fora de origin/main")
 
+    def test_branch_mesclada_nao_dispensa_olhar_a_pasta(self):
+        self.commit(self.pasta, "feito")
+        self.git(self.pasta, "push", "-q", "origin", "HEAD:main")
+        self.git(self.pasta, "checkout", "-q", "--detach")
+        self.commit(self.pasta, "solto")
+        self.recusou("a pasta está em HEAD, com 1 commit fora de origin/main")
+
     def test_arquivo_novo_segura(self):
         self.escrever(self.pasta, "nota.md")
         self.recusou("a pasta tem 1 arquivo sem commit (nota.md)")

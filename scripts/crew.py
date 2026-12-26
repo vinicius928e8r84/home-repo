@@ -719,7 +719,7 @@ def cmd_close(a):
     meta = read_meta(a.name)
     module("crew_destino").recusar_fechar(meta, getattr(a, "herdeira", None))
     snap = snapshot(meta, True)
-    if not snap["merged"] and not a.force:
+    if not a.force:
         module("crew_destino").recusar_com_trabalho(meta)
     meta, notes = module("crew_troca").derrubar(a.name, a.force)
     if snap["merged"]:
