@@ -15,7 +15,8 @@ A exceção do código fica na própria linha, com o motivo:
   <!-- escrita-ok curta: é citação -->        no Markdown, no texto e no HTML
   "escrita_ok": ["curta: é citação"]          no ponto do roteiro em .json
 A última linha diz se a voz do dono foi atualizada hoje; "voz-hoje" mostra só isso.
-Sai com 0 mesmo com avisos; com 2 quando não consegue ler um arquivo ou quando uma parte da revisão não terminou."""
+Em post, dois “não” no lado volta fazem o comando sair com 1: o texto volta para quem escreveu e não chega ao dono.
+Sai com 0 mesmo com os outros avisos; com 2 quando não consegue ler um arquivo ou quando uma parte da revisão não terminou."""
 
 
 def construir_parser():
@@ -53,12 +54,12 @@ def revisao_do_neon(args, frases, lembrada, pedidos):
     if args.so_codigo or os.environ.get("CI") or not (frases or pedidos):
         motivo = "pedido só o código" if args.so_codigo else "não roda no CI" if frases or pedidos else "o texto não tem frase"
         sys.stdout.write(f"revisor: não rodou ({motivo})\n")
-        return True
+        return True, []
     try:
         return revisor.rodar(frases, args, lembrada, pedidos)
     except revisor.ErroDoRevisor as erro:
         sys.stderr.write(f"escrita: {erro}\n")
-        return False
+        return False, []
 
 
 def main(argv):
@@ -74,6 +75,8 @@ def main(argv):
     sys.stdout.write("\n".join([*conferencia.linhas(conferencia.conferir(frases, args.idioma, regras, todas=args.todas)), resumo]) + "\n")
     if pedidos:
         sys.stdout.write("\n".join(conferencia.linhas(conferencia.conferir(pedidos, args.idioma, tabela.DO_PEDIDO), "pedidos ao agente")) + "\n")
-    inteira = revisao_do_neon(args, frases, lembrada, pedidos) and lembrou
+    revisada, volta = revisao_do_neon(args, frases, lembrada, pedidos)
+    inteira = revisada and lembrou
+    sys.stdout.write(f"VOLTA: não leve ao dono; refaça e rode de novo ({', '.join(volta)})\n" if volta else "")
     sys.stdout.write(("" if inteira else "revisão incompleta: uma parte não terminou; o motivo está acima\n") + voz_de_hoje() + "\n")
-    return 0 if inteira else 2
+    return 2 if not inteira else int(bool(volta))

@@ -10,7 +10,7 @@ from unittest import mock
 from scripts.video import cli, voz, voz_congelar, voz_regras
 from scripts.video.escrita import conferencia, invencoes, leitura, medidas, passiva, tabela, vocabulario
 
-LONGA = "The agent opens the folder and reads each file from top to bottom, and the owner waits for the list with a cup of coffee in the kitchen"
+LONGA = "Your agent opens the folder and reads each file from top to bottom, and the owner waits for the list with a cup of coffee in the kitchen"
 LONGA_PT = "O agente abre a pasta e lê cada arquivo do começo ao fim com muita calma, e o dono espera a lista pronta com um café na mesa da cozinha."
 ENCAIXADA = "The file that the agent wrote is the one which breaks when you save."
 ENCAIXADA_PT = "O arquivo que o agente escreveu é aquele que quebra quando você salva."
@@ -150,11 +150,11 @@ class Mutantes(unittest.TestCase):
 class TabelaDeRegras(unittest.TestCase):
     def test_regra_nova_e_uma_entrada_a_mais(self):
         nova = tabela.Regra("grito", 6, "sem grito", "cansa", lambda frase, _idioma: [("grito", frase.lower())] if frase.isupper() else [])
-        avisos = conferencia.conferir([leitura.Frase("x", "BUY IT")], "en", (*tabela.REGRAS, nova)).avisos
-        self.assertEqual([(a.regra, a.melhor) for a in avisos], [("grito", "buy it")])
+        avisos = conferencia.conferir([leitura.Frase("x", "BUY YOUR LOAF")], "en", (*tabela.REGRAS, nova)).avisos
+        self.assertEqual([(a.regra, a.melhor) for a in avisos], [("grito", "buy your loaf")])
 
     def test_regra_desligada_diz_o_motivo_e_so_roda_com_todas(self):
-        frase = [leitura.Frase("x", "The implementation is here")]
+        frase = [leitura.Frase("x", "Your implementation is here")]
         self.assertEqual(conferencia.conferir(frase, "en").avisos, [])
         self.assertEqual([a.regra for a in conferencia.conferir(frase, "en", todas=True).avisos], ["longa"])
         self.assertTrue(all(r.desligada for r in tabela.REGRAS if r.id == "longa"))

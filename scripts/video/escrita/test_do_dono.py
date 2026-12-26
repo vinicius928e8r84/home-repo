@@ -30,6 +30,7 @@ CASOS = {
     "apresentacao": ("post", ("In this video you bake bread",), ("Today you bake bread",)),
     "termo-fixo": ("post", ("It bakes with my agent fleet",), ("It bakes with my software factory",)),
     "um-video-so": ("roteiro", ("Bread is done, end of this part.", "We knead the dough in this part.", "The yeast came up in the first part."), ("The bread is ready at the end.", "This part of the oven stays cold.", "The rolls go in this part of the oven.", "The first part of the loaf burned.", "The salt is in the last part of the recipe.")),
+    "primeira-linha": ("post", ("My bakery sold 90 loaves today", "You can tell good bread by the crust", "You should never open the oven early", "Você precisa deixar a massa descansar"), ("How long did your oven sit empty today?", "Can you smell when your bread is done?", "I thought the baker was lying to you about the flour", "Você acha que o seu forno está quente")),
     "bloco": ("post", ("I baked a loaf\nIt came out flat\nSo I waited more",), ("I baked a loaf\nIt came out flat\n\nSo I waited more", "0:00 Start\n1:10 Dough\n2:20 Oven")),
 }
 

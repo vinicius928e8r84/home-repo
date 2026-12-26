@@ -119,6 +119,8 @@ def _ideia(ideia):
         origem = f'<p class="nota">{rotulo}{quando}</p>' if quando else ""
     if ideia.get("zap"):
         origem += f'<p class="nota">Veio de uma conversa sua no WhatsApp{_quando(ideia["zap"])}</p>'
+    if ideia.get("porque_formato"):
+        origem = f'<p class="nota">Formato: {escape(ideia["formato"])} ({escape(ideia["porque_formato"])})</p>{origem}'
     return (
         f'<p class="texto" lang="en">{escape(ideia["en"])}</p>'
         f'<p class="rotulo">Em português</p><p class="texto pt">{escape(ideia["pt"])}</p>{origem}'
