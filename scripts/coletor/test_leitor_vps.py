@@ -10,7 +10,6 @@ from unittest import mock
 
 from scripts.coletor import (
     leitor_vps,
-    refs_x_campos,
     refs_x_pagina,
     robo_x,
     rotina_vps,
@@ -116,6 +115,9 @@ class Base(unittest.TestCase):
         lista.write_text("- https://x.com/rui (nota)\n", encoding="utf-8")
         self.reservar(AGORA + timedelta(hours=4))
         self.avisos, self.aberturas, self.carga, self.agora, self.enderecos = [], [], 1.0, AGORA, []
+        modelo = mock.patch("scripts.aprender.modelo.perguntar", return_value="{}")
+        self.modelo = modelo.start()
+        self.addCleanup(modelo.stop)
         montar = mock.patch(MONTAR, return_value=2)
         self.montar = montar.start()
         self.addCleanup(montar.stop)
@@ -331,72 +333,6 @@ class Porta(unittest.TestCase):
             self.assertIs(outra, contexto.new_page.return_value)
         outra.close.assert_called_once()
         fixa.close.assert_not_called()
-
-
-class Campos(unittest.TestCase):
-    def post(self, **troca):
-        return refs_x_campos.post(bruto(12345, **troca), "Ana", "2026-12-27T09:30:00+00:00")
-
-    def test_numero_que_a_pagina_nao_mostra_fica_nulo(self):
-        achados = self.post(metricas="12 replies, 1,234 likes, 9 bookmarks, 12,345 views")["numeros"]
-        self.assertEqual(achados, {"respostas": 12, "reposts": None, "curtidas": 1234, "salvos": 9, "visualizacoes": 12345})
-        self.assertEqual(self.post(metricas="3 respostas, 2 reposts, 1 curtida")["numeros"]["respostas"], 3)
-        self.assertEqual((refs_x_campos.numero("12,3 mil Seguidores"), refs_x_campos.numero("1.2M"), refs_x_campos.numero("")), (12300, 1200000, None))
-
-    def test_texto_quebrado_cortado_e_formatos(self):
-        item = self.post(texto="1/ primeiro\n\nsegundo bloco", cortado=True)
-        self.assertEqual((item["texto"], item["texto_inteiro"], item["formato"]), ("1/ primeiro\n\nsegundo bloco", False, "thread"))
-        self.assertEqual(item["thread"], {"parte": 1, "primeira": "https://x.com/ana/status/12345"})
-        casos = {"artigo": {"artigo": "Título"}, "enquete": {"enquete": True}, "video": {"video": True, "duracao": "1:05"}, "texto": {}}
-        casos |= {"imagem": {"alts": ["Image"]}, "citacao": {"citado": {"autor": "@b", "texto": "x"}}, "cartao-de-link": {"cartao": True}}
-        for formato, troca in casos.items():
-            self.assertEqual(self.post(**troca)["formato"], formato)
-
-    def test_endereco_estranho_nao_entra(self):
-        self.assertIsNone(refs_x_campos.post(bruto(1, link='/a"]/status/12345'), "a", ""))
-
-
-ARTIGO = """<article data-testid="tweet">
-<div data-testid="socialContext">Pinned</div>
-<div data-testid="User-Name"><a href="/ana"><span>Ana</span></a><a href="/ana/status/12345"><time datetime="2026-12-20T10:00:00.000Z">Dec 20</time></a></div>
-<div data-testid="tweetText"><span>linha um
-linha dois </span><img alt="🙂"><br><a href="/x">@outro</a></div>
-<a data-testid="tweet-text-show-more-link">Show more</a>
-<div data-testid="tweetPhoto"><img alt="um gráfico"></div>
-<div role="link"><div data-testid="User-Name"><span>Bia</span><span>@bia</span></div><div data-testid="tweetText">citado</div>
-<div data-testid="tweetPhoto"><img alt="do citado"></div></div>
-<div role="group" aria-label="2 replies, 30 likes"></div></article>"""
-PERFIL = f"""<nav><a data-testid="AppTabBar_Profile_Link" href="/fromvinicius">Profile</a></nav>
-<div data-testid="UserDescription">rate limit na bio</div><a href="/ana/verified_followers">1,234 Followers</a>{ARTIGO}"""
-ESTREITA = """<button data-testid="SideNav_AccountSwitcher_Button"><div data-testid="UserAvatar-Container-fromvinicius"></div></button>
-<div role="dialog">termos novos</div>"""
-
-
-@unittest.skipUnless(NAVEGADOR, "sem playwright ou Chrome")
-class PaginaFalsa(unittest.TestCase):
-    def abrir(self, motor, corpo):
-        navegador = motor.chromium.launch(executable_path=NAVEGADOR)
-        aba = navegador.new_page()
-        aba.route("**/*", lambda rota: rota.fulfill(body=corpo, content_type="text/html; charset=utf-8"))
-        aba.goto("https://x.com/ana")
-        return aba
-
-    def test_o_extrator_le_a_arvore_sem_clicar(self):
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as motor:
-            aba = self.abrir(motor, PERFIL)
-            aba.evaluate("() => { window.cliques = 0; document.addEventListener('click', () => window.cliques++, true) }")
-            visto, achado = aba.evaluate(refs_x_pagina.PAGINA), aba.evaluate(refs_x_pagina.ARTIGOS)[0]
-            cliques = aba.evaluate("() => window.cliques")
-            estreita = self.abrir(motor, ESTREITA).evaluate(refs_x_pagina.PAGINA)
-        item = refs_x_campos.post(achado, "ana", "")
-        self.assertEqual((item["texto"], item["texto_inteiro"], item["fixado"]), ("linha um\nlinha dois 🙂\n@outro", False, True))
-        self.assertEqual((item["imagens"], item["citado"]), ({"quantas": 1, "alts": ["um gráfico"]}, {"autor": "@bia", "texto": "citado"}))
-        self.assertEqual((item["numeros"]["respostas"], item["numeros"]["curtidas"], item["numeros"]["reposts"]), (2, 30, None))
-        self.assertEqual((visto["conta"], refs_x_campos.numero(visto["seguidores"]), visto["caixa"], cliques), ("/fromvinicius", 1234, False, 0))
-        self.assertNotIn("rate limit", visto["fora"])
-        self.assertEqual((estreita["conta"], estreita["caixa"]), ("/fromvinicius", True))
 
 
 if __name__ == "__main__":

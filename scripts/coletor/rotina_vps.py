@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from scripts.aprender import modelo
-from scripts.coletor import guarda, leitor_vps, robo_x, vps_chrome
+from scripts.coletor import guarda, leitor_vps, rascunhos_x, robo_x, vps_chrome
 
 DAS, ATE = 7, 23
 NA_VEZ = (("meus", 7, 1), ("bookmarks", 7, 1), ("seguindo", 7, 1), ("meus", 19, 2))
@@ -43,6 +43,13 @@ def _fazer(persona, mundo, parte, relogio):
     _medir(pasta, medida | {"segundos": round(relogio() - inicio), "resultado": "ok", "novos": ficha["posts"]})
 
 
+def _rascunhar(persona, mundo):
+    try:
+        rascunhos_x.lote(persona, mundo.agora())
+    except Exception as erro:  # noqa: BLE001
+        _medir(persona / "robo-coleta", {"dia": leitor_vps.dia_dele(persona, mundo.agora()).date().isoformat(), "parte": "rascunhos", "novos": 0, "segundos": 0, "resultado": f"adiado: modelo ({type(erro).__name__})"})
+
+
 def _rodar_partes(persona, mundo, relogio, agora):
     pasta, dia = persona / "robo-coleta", agora.date().isoformat()
     estado = leitor_vps._ler_json(pasta / "rotina.json")
@@ -71,6 +78,7 @@ def rodada(persona, mundo, desligar=desligar, relogio=time.monotonic):
         leitor_vps.parar(persona, mundo, agora.date().isoformat(), erro)
         desligar()
         return "parou"
+    _rascunhar(persona, mundo)
     return "ok"
 
 
