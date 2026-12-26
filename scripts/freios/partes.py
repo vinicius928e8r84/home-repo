@@ -50,8 +50,41 @@ def pedida(texto):
     return int(achado[1]), int(achado[2])
 
 
+def rastrear():
+    import atexit
+    import subprocess
+    import traceback
+    abrir, soltar, atual, vistos = subprocess.Popen.__init__, subprocess.Popen.__del__, [""], []
+
+    def novo(self, *a, **k):
+        self._onde = (atual[0], "".join(traceback.format_stack(limit=7)[:-1]))
+        abrir(self, *a, **k)
+
+    def fim(self, *a, **k):
+        if getattr(self, "_child_created", False) and self.returncode is None:
+            aberto, pilha = getattr(self, "_onde", ("?", ""))
+            vistos.append((aberto, atual[0], str(self.args)[:160], pilha))
+        soltar(self, *a, **k)
+
+    comeca = unittest.TextTestResult.startTest
+
+    def startTest(self, teste):
+        atual[0] = teste.id()
+        comeca(self, teste)
+
+    def contar():
+        for aberto, solto, args, pilha in vistos:
+            sys.__stderr__.write(f"RASTRO aberto={aberto} solto={solto} args={args}\n")
+            sys.__stderr__.write("".join("RASTRO-PILHA " + linha + "\n" for linha in pilha.splitlines()) if aberto != solto else "")
+        sys.__stderr__.write(f"RASTRO total {len(vistos)}\n")
+
+    subprocess.Popen.__init__, subprocess.Popen.__del__, unittest.TextTestResult.startTest = novo, fim, startTest
+    atexit.register(contar)
+
+
 def load_tests(_carregador, _testes, _padrao):
     qual, quantas = pedida(os.environ.get("PARTE", ""))
+    rastrear()
     carregador = unittest.TestLoader()
     testes = list(achatar(carregador.discover(".")))
     if carregador.errors:
