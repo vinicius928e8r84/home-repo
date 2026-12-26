@@ -1,0 +1,9 @@
+[Unit]
+Description=Leitura do X pela VPS a cada 30 minutos, das 7h as 23h dele (instalar so com ordem)
+
+[Timer]
+OnCalendar=*-*-* 07..22:00/30 America/Fortaleza
+Persistent=false
+
+[Install]
+WantedBy=timers.target
