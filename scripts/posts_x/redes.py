@@ -79,7 +79,7 @@ class Vez:
                 return "o texto, o horário ou o vídeo não é o que foi aprovado" + self.descartar(post)
             return ", ".join(item.problemas(post)) or self.repetido(post)
         except Exception as erro:
-            return f"não consegui conferir antes de publicar: {type(erro).__name__}"
+            return f"não consegui conferir antes de publicar: {item.motivo(erro)}"
 
     def descartar(self, post):
         antiga = post.get("midia")
@@ -87,7 +87,7 @@ class Vez:
             item.mostrar_de_novo(post, self.pasta)
             resto = "; mostre o de agora"
         except Exception as erro:
-            resto = f"; {erro if type(erro) is ValueError else type(erro).__name__}"
+            resto = f"; {item.motivo(erro)}"
         if antiga and self.rede.nome == "youtube":
             resto += f"; antes do novo sim, apague no canal a subida antiga {LINK}{antiga}"
         return resto

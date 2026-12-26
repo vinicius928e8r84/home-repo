@@ -17,7 +17,7 @@ const quando = p => `${p.dia}, ${p.hora}`;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 function horario(p) {
-  if (p.estado === 'aprovado' && p.passou) return p.situacao === 'ja' ? 'Já, em até 5 min' : `Se a rede for ligada até ${p.limite}`;
+  if (p.estado === 'aprovado' && p.passou) return p.situacao === 'ja' ? 'Já, em poucos minutos' : `Se a rede for ligada até ${p.limite}`;
   if (p.passou) return p.situacao === 'ja' ? 'Assim que você aprovar' : `Assim que a rede for ligada, em até ${p.prazo_h} h`;
   return quando(p);
 }
@@ -50,7 +50,7 @@ function botaoDeAprovar(p) {
   const travado = p.problema || S.semRede || S.ocupado ? 'disabled' : '';
   const ja = p.situacao === 'ja';
   const frases = { ja: `Publicar no ${p.nome}`, marcado: 'Aprovar para', desligada: 'Aprovar, com a rede desligada' };
-  const forte = ja ? 'sai em até 5 min' : horario(p);
+  const forte = ja ? 'sai em poucos minutos' : horario(p);
   const figura = ja || p.passou ? icone('agora') : `<b class="num">${p.numero}</b>`;
   return `<button class="aprovar ${ja ? 'ja' : ''}" data-a="aprovar" ${travado}>${figura}<span>${frases[p.situacao]}<b>${forte}</b></span></button>`;
 }
@@ -196,7 +196,7 @@ const ACOES = {
     const fora = faltam().length - itens.length;
     S.lista = itens;
     $('#folha').innerHTML = `<div class="topo"><h2 id="folha-titulo">Aprovar ${itens.length} itens</h2><button class="fechar" data-a="fechar">Voltar</button></div><div class="miolo">
-      ${grupo('ja', `${ja === 1 ? 'Sai' : 'Saem'} em público já`, 'Em até 5 min. Na mesma rede, um a cada 30 min.', de('ja'))}
+      ${grupo('ja', `${ja === 1 ? 'Sai' : 'Saem'} em público já`, 'Em poucos minutos. Na mesma rede, um a cada 30 min.', de('ja'))}
       ${ja ? '' : '<section class="grupo"><h3>Nada sai em público agora</h3></section>'}
       ${grupo('marcado', 'Saem em público na hora marcada', 'Sozinhos, sem outro toque seu.', de('marcado'))}
       ${grupo('desligada', 'Rede desligada', 'Só saem se a rede for ligada até 2 h depois da hora. No X, até 24 h.', de('desligada'))}

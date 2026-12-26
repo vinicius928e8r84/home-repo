@@ -4,7 +4,8 @@ from pathlib import Path
 
 UNIDADES = Path.home() / ".config/systemd/user"
 REPO = Path(__file__).resolve().parents[2]
-HORARIOS = {"publicar": "*-*-* *:0/5:00"}
+HORARIOS = {"publicar": "*-*-* *:*:00"}
+ARGUMENTOS = {"publicar": " --relogio"}
 SININHO = {"sininho": "*-*-* *:2/15:00"}
 
 
@@ -14,11 +15,11 @@ def unidades(repo=REPO, horarios=HORARIOS):
             f"posts-x-{nome}.service",
             f"[Unit]\nDescription=Posts do X: {nome}\n\n[Service]\nType=oneshot\nWorkingDirectory={repo}\n"
             f"Environment=PATH={Path.home()}/.local/share/crew/bin:/usr/local/bin:/usr/bin:/bin\n"
-            f"ExecStart={sys.executable} -m scripts.posts_x {nome}\nTimeoutStartSec=45min\n",
+            f"ExecStart={sys.executable} -m scripts.posts_x {nome}{ARGUMENTOS.get(nome, '')}\nTimeoutStartSec=45min\n",
         )
         yield (
             f"posts-x-{nome}.timer",
-            f"[Unit]\nDescription=Posts do X: {nome}\n\n[Timer]\nOnCalendar={quando}\nPersistent=true\n\n"
+            f"[Unit]\nDescription=Posts do X: {nome}\n\n[Timer]\nOnCalendar={quando}\nAccuracySec=1s\nPersistent=true\n\n"
             "[Install]\nWantedBy=timers.target\n",
         )
 
