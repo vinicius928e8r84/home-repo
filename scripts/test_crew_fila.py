@@ -6,7 +6,7 @@ import time
 import types
 from unittest import mock
 
-from scripts.test_crew import CHIEF, minutes_ago, utc_minutes_ago
+from scripts.test_crew import CHIEF, git, minutes_ago, utc_minutes_ago
 from scripts.test_crew_vigia import VigiaCase
 
 SEM_MEMORIA = "memória: 1,0 GB livres (mínimo 3)"
@@ -62,6 +62,7 @@ class FilaCase(VigiaCase):
         return [m["name"] for m in self.crew.workers()]
 
     def parado_com_relatorio(self, nome, pane, minutos):
+        git(self.repo, "branch", "-f", "pi/job", "origin/main")
         self.add_worker(name=nome, pane=pane, state="idle", turns=3, at=utc_minutes_ago(minutos))
         with open(os.path.join(self.state, nome, "report.md"), "w", encoding="utf-8") as f:
             f.write("**Resultado**: feito")

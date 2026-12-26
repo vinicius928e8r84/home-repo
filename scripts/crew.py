@@ -395,11 +395,12 @@ def worker_name(a):
 
 
 def cmd_spawn(a):
-    try:
-        return abrir_worker(a)
-    except BaseException:
-        module("crew_uma_revisao").liberar(a, worker_name(a)[2])
-        raise
+    with module("crew_fila_abrir").nome_preso(worker_name(a)[2]):
+        try:
+            return abrir_worker(a)
+        except BaseException:
+            module("crew_uma_revisao").liberar(a, worker_name(a)[2])
+            raise
 
 
 def abrir_pi(meta, model, level, a):
@@ -719,13 +720,13 @@ def cmd_close(a):
     meta = read_meta(a.name)
     module("crew_destino").recusar_fechar(meta, getattr(a, "herdeira", None))
     snap = snapshot(meta, True)
-    if not snap["merged"] and not a.force:
-        raise Fail("close", "branch %s is not merged into %s; merge it first or pass --force to drop the worktree anyway" % (meta["branch"], meta["base"]))
-    meta, notes = module("crew_troca").derrubar(a.name, a.force)
+    if not a.force:
+        module("crew_destino").recusar_com_trabalho(meta)
+    meta, notes = module("crew_troca").derrubar(a)
     if snap["merged"]:
         module("crew_conversa").fechar_perguntas(meta["name"])
     notes += module("crew_metricas").no_close(meta, snap["merged"])
-    emit("closed", meta["name"], merged=snap["merged"])
+    emit("closed", a.name, merged=snap["merged"], **module("crew_fecha_sozinho").autoria(a))
     return dict(ok=True, worker=meta["name"], merged=snap["merged"], branch_kept=meta["branch"], notes=notes)
 
 

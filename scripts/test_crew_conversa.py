@@ -53,6 +53,7 @@ class FechamentoEMesa(ConversaCase):
         with self.assertRaisesRegex(self.crew.Fail, "pergunta ao dono sem resposta .D1."):
             self.crew.cmd_close(types.SimpleNamespace(name="t-job", force=False))
         self.crew.cmd_answer(types.SimpleNamespace(id="D1", answer="aprovado"))
+        self.add_worker(state="idle")
         self.crew.cmd_close(types.SimpleNamespace(name="t-job", force=False))
         ds = self.crew.decisions()
         self.assertEqual(ds["P1"]["status"], "closed")

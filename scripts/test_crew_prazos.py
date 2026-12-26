@@ -359,9 +359,10 @@ class FecharComPerguntaAberta(PrazosCase):
 
     def test_vigia_nem_tenta_fechar_o_mesclado_que_espera_o_dono(self):
         vigia, fechados = self.crew.module("crew_vigia"), []
-        vigia.mesclado_com_relatorio, vigia.fechar = lambda meta: True, fechados.append
-        self.add_worker("t-job")
-        self.add_worker("t-livre")
+        vigia.mesclado_com_relatorio = lambda meta: True
+        self.crew.module("crew_fecha_sozinho").fechar = lambda meta, porque: fechados.append(meta["name"])
+        self.add_worker("t-job", state="idle")
+        self.add_worker("t-livre", state="idle")
         self.pergunta()
         vigia.fechar_mesclados()
         self.assertEqual(fechados, ["t-livre"])

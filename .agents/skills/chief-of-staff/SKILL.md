@@ -39,7 +39,7 @@ This harness has no subagent tool. A subagent is a **worker**: a Pi agent in its
 - **Never wait in the foreground**: `python scripts/crew.py avise --nome "what" -- <command>` runs CI, a merge, a suite or a render in the background and wakes you with the result. Go back to the user; do not poll it. `.pi/extensions/crew-trava.ts` refuses waiting commands in your session and cuts any other at 120 seconds; a cut command may be half done, so check before repeating. The notice carries no output: read the log it names. To turn the lock off, remove that file and type `/reload` in your session.
 - **Merge only through the queue**: `python scripts/crew.py mesclar <repo>#N <sha>`. The vigia merges that exact head once every check is green and tells you how it ended. `gh api …/merge` and `--admin` are refused in your session: they skip the branch protection.
 - **Steer**: `tell <name> "message"` reaches a worker mid-turn.
-- **Close**: `close <name>` once the worker's branch is merged.
+- **Close**: `close <name>` once the worker's branch is merged, or when it has no commit outside main and no loose file (a reviewer, a retro). It must be stopped, with no `pesado` running or queued. Otherwise it refuses and says what would be lost. The Vigia closes by the same rule, never with `--force`, and tells you who and why (merged with a report, or the oldest idle when a Tarefa waits for memory). To drop a Tarefa still waiting: `fila --tirar <name> --motivo "..."`.
 - **Failure**: a command that fails prints the step that failed. Tell the user; fix the cause before retrying.
 - **Lavish**: send every page's link in the chat too.
 - **Brakes before accelerators**: checks, a reviewer and the user's review come before any automation or routine.
