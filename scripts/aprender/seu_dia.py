@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
-from scripts.aprender import atualizada, banco, barrar, ditado, fontes, modelo, perfil, regras
+from scripts.aprender import atualizada, banco, barrar, ditado, fontes, fora_do_post, modelo, perfil, regras
 from scripts.coletor import guarda, ideias
 
 CASA = Path.home()
@@ -22,6 +22,8 @@ PEDIDO = """Escreva um post para o X para cada ideia do material, na voz descrit
 Cada post em inglês, com no máximo 280 caracteres, e a tradução fiel em português.
 Fatos só os que vierem em "ideia" ou "frase_dele"; nenhum dado, ferramenta ou experiência a mais.
 Sem nome de pessoa, dado privado, link ou hashtag.
+Não escreva sobre saúde, dinheiro, preço, salário, venda, cliente, contrato, chefe, família, relacionamento, sentimento nem assunto íntimo.
+Se a ideia tocar num desses temas, ou se houver dúvida, não escreva o post dela: deixe o "n" dela fora da resposta.
 Responda só com este JSON: {"posts": [{"n": 1, "en": "...", "pt": "..."}]}
 Material:
 """
@@ -43,20 +45,71 @@ def _decididos(pasta):
     return {numero for numero, estado in estados.items() if estado not in ABERTOS}
 
 
+def _mostradas_como_ideia(pasta):
+    return {item["id"] for arquivo in _arquivos(pasta) for item in _ler(arquivo).get("ideias", [])}
+
+
+def _linhas(pasta):
+    for arquivo in sorted((pasta / "bruto").glob("*.jsonl")):
+        with arquivo.open(encoding="utf-8") as linhas:
+            yield from linhas
+
+
+def _registros(pasta, procurados):
+    achados = {}
+    for linha in _linhas(pasta):
+        try:
+            registro = json.loads(linha)
+        except ValueError:
+            continue
+        for chave in {registro.get("id"), registro.get("link")} & procurados:
+            achados.setdefault(chave, []).append(registro)
+    return achados
+
+
+def _ultima_data(provas):
+    return max((p["data"][:10] for p in provas if p.get("data")), default="")
+
+
+def _do_coletor(pasta):
+    novas = [i for i in ideias.ler(pasta) if i["estado"] == "nova"]
+    registros = _registros(pasta, {f for i in novas for f in i["fonte"]})
+    for ideia in novas:
+        fontes_dela = [r for f in ideia["fonte"] for r in registros.get(f, [])]
+        data = _ultima_data(fontes_dela)
+        yield {
+            "id": ideia["id"],
+            "formato": ideia["formato_sugerido"],
+            "base": f"{ideia['assunto']}. {ideia['resumo']}",
+            "de": "",
+            "data": data or ideia["criada_em"][:10],
+            "anotada": not data,
+            "zap": _ultima_data([r for r in fontes_dela if r.get("fonte") == "whatsapp"]),
+            "publica": ideia["privacidade"] == "publico",
+        }
+
+
+def _da_voz(pasta):
+    for ideia in banco.ler(pasta):
+        ultima = ideia["provas"][-1]
+        zap = _ultima_data([p for p in ideia["provas"] if p["origem"] == "zap"])
+        yield {"id": ideia["id"], "formato": ideia["formato"], "base": ideia["ideia"], "de": ultima["trecho"], "data": ultima["data"], "zap": zap}
+
+
+def _livre(candidata, serve):
+    return all(serve(t) and not fora_do_post.fora(t) for t in (candidata["base"], candidata["de"]) if t)
+
+
 def _candidatas(pasta, serve):
-    da_voz = [
-        {"id": i["id"], "formato": i["formato"], "base": i["ideia"], "de": i["provas"][-1]["trecho"], "data": i["provas"][-1]["data"]}
-        for i in banco.ler(pasta)
-    ]
-    do_coletor = [
-        {"id": i["id"], "formato": i["formato_sugerido"], "base": f"{i['assunto']}. {i['resumo']}", "de": "", "data": i["criada_em"][:10]}
-        | {"publica": i["privacidade"] == "publico"}
-        for i in ideias.ler(pasta)
-        if i["estado"] == "nova"
-    ]
-    fora = _decididos(pasta)
-    todas = sorted([*da_voz, *do_coletor], key=lambda c: (bool(c["de"]), c["data"], c.get("publica", False)), reverse=True)
-    return [c for c in todas if c["id"] not in fora and serve(c["base"]) and (not c["de"] or serve(c["de"]))]
+    fora = _decididos(pasta) | _mostradas_como_ideia(pasta) | {i["id"] for i in ideias.ler(pasta) if i["estado"] != "nova"}
+    todas = {}
+    for candidata in [*_do_coletor(pasta), *_da_voz(pasta)]:
+        if not _livre(candidata, serve):
+            fora.add(candidata["id"])
+        antes = todas.get(candidata["id"], {})
+        todas[candidata["id"]] = candidata | {"zap": max(candidata["zap"], antes.get("zap", ""))}
+    ordem = sorted(todas.values(), key=lambda c: (bool(c["de"]), c["data"], c.get("publica", False)), reverse=True)
+    return [c for c in ordem if c["id"] not in fora]
 
 
 def _voz(pasta, caminho):
@@ -71,15 +124,17 @@ def _redigir(escolhidas, voz, perguntar):
     posts = lida.get("posts") if isinstance(lida, dict) else None
     if not isinstance(posts, list):
         raise ValueError("o modelo não respondeu no formato pedido")
-    return {p.get("n"): p for p in posts if isinstance(p, dict)}
+    return {p["n"]: p for p in posts if isinstance(p, dict) and isinstance(p.get("n"), int)}
 
 
 def _posts(escolhidas, escritos, serve):
     prontos = []
     for n, candidata in enumerate(escolhidas, 1):
-        textos = {lingua: str(escritos.get(n, {}).get(lingua, "")).strip() for lingua in ("en", "pt")}
-        if len(textos["en"]) <= MAIOR_POST and all(t and serve(t) and not regras.LINK.search(t) for t in textos.values()):
+        escrito = escritos.get(n, {})
+        textos = {lingua: str(escrito.get(lingua, "")).strip() for lingua in ("en", "pt")}
+        if len(textos["en"]) <= MAIOR_POST and all(t and serve(t) and not fora_do_post.fora(t) and not regras.LINK.search(t) for t in textos.values()):
             item = {campo: candidata[campo] for campo in ("id", "formato", "de", "data")}
+            item |= {campo: candidata[campo] for campo in ("zap", "anotada") if candidata.get(campo)}
             prontos.append(item | textos | {"estado": "nova"})
     return prontos[:QUANTAS]
 

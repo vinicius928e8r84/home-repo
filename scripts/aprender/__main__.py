@@ -172,10 +172,21 @@ def rodar(opcoes, agora, perguntar_modelo=modelo.perguntar):
         if not novas and not intimas and not ditados:
             avisos.append("nada novo para ler; a coleta trouxe algo?")
         paginas = _paginas(pasta)
-        if opcoes.com_wispr:
+        if opcoes.com_wispr and opcoes.sem_ideias:
             seu_dia.propor(pasta, str(hoje))
+        elif opcoes.com_wispr:
+            avisos += _ideias_do_dia(opcoes, str(hoje), perguntar_modelo)
         mudanca = perfil.propor(voz, opcoes.perfil, paginas, hoje)
     return avisos, mudanca
+
+
+def _ideias_do_dia(opcoes, hoje, perguntar_modelo):
+    perguntar = partial(perguntar_modelo, opcoes.pasta / seu_dia.DIAS, hoje, modelo=opcoes.modelo)
+    try:
+        frase = seu_dia.montar(opcoes.pasta, opcoes.perfil, hoje, perguntar)
+    except (ValueError, OSError, subprocess.SubprocessError) as erro:
+        return [f"o Seu dia ficou sem ideias de post: {type(erro).__name__}"]
+    return ["o Seu dia ficou sem ideias de post: nenhuma nova passou"] if frase.startswith(f"{hoje}: 0 ") else []
 
 
 def argumentos(lista=None):
