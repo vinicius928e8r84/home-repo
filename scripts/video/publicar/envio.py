@@ -4,6 +4,7 @@ import functools
 import hashlib
 import json
 import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from scripts.video.publicar import acesso, pacote as pacotes
@@ -16,6 +17,7 @@ CATEGORIA_TECNOLOGIA = "28"
 VOLTAS_DE_LEITURA = 30
 ESPERA_DA_LEITURA_S = 20
 LINK = "https://youtu.be/"
+FOLGA_DO_RELOGIO = timedelta(minutes=2)
 
 
 class Diario:
@@ -77,12 +79,37 @@ def conferir_canal(api, pacote):
     return canal
 
 
-def recusar_repetido(api, canal, titulo):
+def com_o_titulo(api, canal, titulo):
     lista = canal["contentDetails"]["relatedPlaylists"]["uploads"]
-    for item in api.ler("playlistItems", part="snippet", playlistId=lista, maxResults=50):
-        if item["snippet"]["title"] == titulo:
-            video = item["snippet"]["resourceId"]["videoId"]
-            raise ErroDeEnvio(f"o canal já tem um vídeo com este título ({LINK}{video}); não envio outro")
+    itens = api.ler("playlistItems", part="snippet", playlistId=lista, maxResults=50)
+    return [item["snippet"]["resourceId"]["videoId"] for item in itens if item["snippet"]["title"] == titulo]
+
+
+def recusar(video):
+    raise ErroDeEnvio(f"o canal já tem um vídeo com este título ({LINK}{video}); não envio outro")
+
+
+def recusar_repetido(api, canal, titulo):
+    for video in com_o_titulo(api, canal, titulo):
+        recusar(video)
+
+
+def e_este_envio(api, pacote, diario, video):
+    itens = api.ler("videos", part="snippet,status", id=video)
+    if not itens or not diario.dados.get("aberta_em") or itens[0].get("status", {}).get("uploadStatus") != "uploaded":
+        return False
+    criado = datetime.fromisoformat(itens[0]["snippet"]["publishedAt"])
+    return criado >= datetime.fromisoformat(diario.dados["aberta_em"]) - FOLGA_DO_RELOGIO and not diferencas(itens[0], pacote)
+
+
+def recusar_outro(api, pacote, diario, canal):
+    achados = com_o_titulo(api, canal, pacote.dados["titulo"])
+    fixado = diario.dados.get("chegando") or achados
+    nossos = [video for video in achados if video in fixado and e_este_envio(api, pacote, diario, video)]
+    for video in [video for video in achados if video not in nossos] + nossos[1:]:
+        recusar(video)
+    if nossos:
+        diario.anotar(chegando=nossos)
 
 
 def recurso_do_video(pacote):
@@ -91,7 +118,7 @@ def recurso_do_video(pacote):
             "title": pacote.dados["titulo"], "description": pacote.descricao(), "categoryId": CATEGORIA_TECNOLOGIA,
             "defaultLanguage": IDIOMA, "defaultAudioLanguage": IDIOMA,
         },
-        "status": {"privacyStatus": pacotes.NAO_LISTADO, "selfDeclaredMadeForKids": False},
+        "status": {"privacyStatus": pacotes.privacidade(pacote), "selfDeclaredMadeForKids": False},
     }
 
 
@@ -99,13 +126,13 @@ def abrir_sessao(api, pacote, diario):
     corpo = json.dumps(recurso_do_video(pacote), ensure_ascii=False).encode()
     tamanho = pacote.arquivo("video").stat().st_size
     cabecalhos = (("Content-Type", JSON_UTF8), ("X-Upload-Content-Length", str(tamanho)), ("X-Upload-Content-Type", "video/mp4"))
-    pedido = Pedido("POST", api.endereco(SUBIDA + "videos", uploadType="resumable", part="snippet,status"), corpo, cabecalhos)
+    pedido = Pedido("POST", api.endereco(SUBIDA + "videos", uploadType="resumable", part="snippet,status", notifySubscribers="false"), corpo, cabecalhos)
     resposta = api.insistir(lambda: api.pedir(pedido))
     sessao = resposta.cabecalhos.get("location")
     if resposta.codigo != 200 or not sessao:
         raise ErroDeEnvio(f"o YouTube não abriu o envio: {resposta.motivo()}")
     api.conferir_destino("PUT", sessao)
-    diario.anotar(sessao=sessao, ultimo_pedaco=False)
+    diario.anotar(sessao=sessao, ultimo_pedaco=False, chegando=[], aberta_em=datetime.now(UTC).isoformat())
 
 
 def mandar(api, sessao, faixa, corpo=b""):
@@ -156,15 +183,15 @@ def subir_na_sessao(api, diario, arquivo, conferir):
             return video
         falhas = 0 if posicao < nova < total else falhas + (not perguntar or nova == total)
         if falhas >= TENTATIVAS:
-            raise ErroDeEnvio("o YouTube parou de receber o arquivo; rode de novo para continuar do mesmo ponto")
+            raise FalhaPassageira("o YouTube parou de receber o arquivo; rode de novo para continuar do mesmo ponto")
         posicao, perguntar = nova, nova == total
 
 
 def subir_video(api, pacote, diario, canal):
     caminho = pacote.arquivo("video")
-    conferir = functools.partial(recusar_repetido, api, canal, pacote.dados["titulo"])
+    conferir = functools.partial(recusar_outro, api, pacote, diario, canal)
     if not diario.dados.get("sessao"):
-        conferir()
+        recusar_repetido(api, canal, pacote.dados["titulo"])
         abrir_sessao(api, pacote, diario)
     with open(caminho, "rb") as arquivo:
         video = subir_na_sessao(api, diario, arquivo, conferir)
@@ -174,7 +201,9 @@ def subir_video(api, pacote, diario, canal):
     if video is None:
         diario.anotar(sessao=None)
         raise ErroDeEnvio("a sessão de envio venceu antes do fim; rode de novo para recomeçar, nada ficou no canal")
-    diario.anotar(video=video)
+    diario.anotar(video=video, subiu_em=datetime.now(UTC).isoformat())
+    if diario.dados.get("chegando") not in (None, [], [video]):
+        raise ErroDeEnvio(f"podem existir dois vídeos no canal: {LINK}{video} e {LINK}{diario.dados['chegando'][0]}; confira no Studio")
 
 
 def por_miniatura(api, pacote, diario):
@@ -219,19 +248,19 @@ def diferencas(item, pacote):
         "canal": (texto.get("channelId"), pacote.dados["canal"]),
         "título": (texto.get("title"), pacote.dados["titulo"]),
         "descrição": (texto.get("description"), pacote.descricao()),
-        "privacidade": (situacao.get("privacyStatus"), pacotes.NAO_LISTADO),
+        "privacidade": (situacao.get("privacyStatus"), pacotes.privacidade(pacote)),
         "não é para crianças": (situacao.get("selfDeclaredMadeForKids"), False),
     }
     return [f"{nome}: o YouTube diz {lido!r}, o pacote pede {pedido!r}" for nome, (lido, pedido) in pares.items() if lido != pedido]
 
 
-def pendencias(item, legendas):
+def pendencias(item, legendas, dados):
     espera = []
     if item["status"].get("uploadStatus") != "processed":
         espera.append("o YouTube ainda processa o vídeo")
-    if not item["contentDetails"].get("hasCustomThumbnail"):
+    if "miniatura" in dados and not item["contentDetails"].get("hasCustomThumbnail"):
         espera.append("a miniatura ainda não aparece")
-    if [t.get("status") for t in legendas] != ["serving"]:
+    if "legenda" in dados and [t.get("status") for t in legendas] != ["serving"]:
         espera.append("a legenda ainda não está no ar")
     return espera
 
@@ -246,20 +275,20 @@ def ler_de_volta(api, pacote, video):
         motivo = itens[0]["status"].get("failureReason") or itens[0]["status"].get("rejectionReason")
         erros.append(f"o YouTube recusou o vídeo: {itens[0]['status']['uploadStatus']} {motivo}")
     erros += [f"a legenda falhou: {t.get('failureReason')}" for t in legendas if t.get("status") == "failed"]
-    return erros, pendencias(itens[0], legendas)
+    return erros, pendencias(itens[0], legendas, pacote.dados)
 
 
-def esperar_leitura(api, pacote, video):
-    for volta in range(VOLTAS_DE_LEITURA):
+def esperar_leitura(api, pacote, video, voltas):
+    for volta in range(voltas):
         erros, espera = ler_de_volta(api, pacote, video)
         if erros or not espera:
             break
-        if volta < VOLTAS_DE_LEITURA - 1:
+        if volta < voltas - 1:
             api.dormir(ESPERA_DA_LEITURA_S)
     return erros, espera
 
 
-def enviar(api, pacote, pasta=acesso.PASTA):
+def enviar(api, pacote, pasta=acesso.PASTA, voltas=VOLTAS_DE_LEITURA):
     achados = pacotes.problemas(pacote)
     if achados:
         raise ErroDeEnvio("o pacote foi reprovado:\n  " + "\n  ".join(achados))
@@ -267,9 +296,9 @@ def enviar(api, pacote, pasta=acesso.PASTA):
         canal = conferir_canal(api, pacote)
         if not diario.dados.get("video"):
             subir_video(api, pacote, diario, canal)
-        if not diario.dados.get("miniatura"):
+        if "miniatura" in pacote.dados and not diario.dados.get("miniatura"):
             por_miniatura(api, pacote, diario)
-        if not diario.dados.get("legenda"):
+        if "legenda" in pacote.dados and not diario.dados.get("legenda"):
             por_legenda(api, pacote, diario)
-        erros, espera = esperar_leitura(api, pacote, diario.dados["video"])
+        erros, espera = esperar_leitura(api, pacote, diario.dados["video"], voltas)
         return LINK + diario.dados["video"], erros, espera
