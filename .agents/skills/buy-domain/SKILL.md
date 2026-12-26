@@ -42,3 +42,7 @@ Done when the last line reads `[done] live: https://<domain>/`. Afterwards, chec
 Tell the captain the domain, the price paid, and the expiry date (auto-renew is off, so a reminder is on you). The Cloudflare token needs Registrar Domains (Admin) and Zone DNS (Edit); a missing permission shows as "Authentication error", so ask for that exact one. Revoke or narrow the token when the work ends.
 
 Individual steps run alone through `scripts/cf_domain.py` (`search`, `check`, `buy`, `status`, `dns`, `txt`, `verify`) and `scripts/aa_site.py <profile> ensure|cert|remove <domain>`.
+
+## Hostinger token (for `.shop`)
+
+The owner pastes the token once, hidden, with `python3 -I scripts/hostinger_token.py`. Create it in hPanel > API (https://hpanel.hostinger.com/profile/api, from Hostinger's own API README). The script saves `~/.config/firstmate-secrets/hostinger.env` (mode 600) only after read-only calls accept it, never prints it, and reports how many payment methods and WHOIS profiles the account has. Purchase, DNS and nginx steps come in the next change.
