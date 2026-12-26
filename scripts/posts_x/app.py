@@ -8,7 +8,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from scripts.coletor import x_entrada
-from scripts.posts_x import checks, conectar, conferir, dono, escolha, fila, gasto, mao, marcar, na_mao, publicar, revisar, robo_pc, toque
+from scripts.posts_x import checks, conectar, conferir, dono, escolha, fila, gasto, mao, marcar, midia, na_mao, publicar, revisar, robo_pc, toque
+from scripts.posts_x.trecho import entregar
 
 PORTA = 4490
 MAO_NA_REDE = 8490
@@ -16,6 +17,8 @@ NOME_DE_ARQUIVO = re.compile(r"[\w-]+(?:\.[\w-]+)+")
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 TIPOS |= {".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml"}
 TIPOS |= {".woff2": "font/woff2", ".mjs": TIPOS[".js"]}
+CAPA = re.compile(r"[0-9a-f]{12}\.jpg")
+DA_MIDIA = {".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4"}
 PUBLICA = ("agora", "conferir")
 PRESAS_PELO_ROBO = ("comentar", "editar", "recusar", "agora", "agendar", "mao", "postei")
 
@@ -24,8 +27,12 @@ def _url(nome):
     return nome and f"img/{nome}"
 
 
+def _capa(nome):
+    return {"capa": _url(midia.capa_de(nome))} if midia.eh_video(nome) else {}
+
+
 def _partes(versao):
-    return [{"texto": p["texto"], "imagem": _url(p["imagem"])} for p in (versao, versao.get("resposta")) if p]
+    return [{"texto": p["texto"], "imagem": _url(p["imagem"])} | _capa(p["imagem"]) for p in marcar.partes_de(versao)]
 
 
 def _anterior(post):
@@ -72,10 +79,11 @@ def _post(pasta, estado, post):
     opcoes = post.get("opcoes") or {}
     textos = [{"texto": o["text"], "texto2": o.get("text2"), "sentido": o["sentido"]} for o in opcoes.get("textos", [])]
     legendas = opcoes.get("legendas", {})
-    imagens = [{"nome": n, "url": _url(n), "legenda": legendas.get(n, "")} for n in opcoes.get("imagens", [])]
+    imagens = [{"nome": n, "url": _url(n), "legenda": legendas.get(n, "")} | _capa(n) for n in opcoes.get("imagens", [])]
     campos = {chave: post.get(chave, "") for chave in ("id", "titulo", "estado", "marca", "recado")}
     campos |= {"versao": versao["n"], "mudou": versao.get("mudou", ""), "partes": _partes(versao), "comentarios": post["comentarios"]}
-    campos["anterior"] = _anterior(post)
+    campos["anterior"], campos["impede"] = _anterior(post), escolha.impede(pasta, post)
+    campos["tipo"] = midia.tipo(pasta / "revisar/img", post, marcar.partes_de(versao))
     campos["selo"] = marcar.selo_da_tela(pasta, versao)
     campos["aviso_texto"] = revisar.aviso_texto(versao)
     campos["pt"] = versao.get("pt", "")
@@ -211,11 +219,11 @@ def agir(pasta, acao, pedido, caminhos=None):
 
 def _politica(regras, script):
     if not script:
-        return f"{regras}; img-src 'self'"
+        return f"{regras}; img-src 'self'; media-src 'self'"
     casa = "{0.scheme}://{0.netloc}".format(urlsplit(script))
     fontes = "".join(f"; {tipo}-src {casa}" for tipo in ("script", "connect", "frame"))
     regras = regras.replace("style-src", f"style-src {casa}")
-    return f"{regras}{fontes}; img-src 'self' {casa} data: blob:; media-src {casa} blob:"
+    return f"{regras}{fontes}; img-src 'self' {casa} data: blob:; media-src 'self' {casa} blob:"
 
 
 def _com_copiar(regras):
@@ -254,10 +262,11 @@ class Pedido(mao.Pedido):
         return self._responder(200, TIPOS[arquivo.suffix], corpo)
 
     def _imagem_do_app(self, nome):
-        imagem = self.server.pasta / "revisar/img" / nome
-        if not revisar.NOME.fullmatch(nome) or not imagem.is_file():
+        pasta = self.server.pasta / "revisar/img"
+        imagem = midia.capa(pasta, nome) if CAPA.fullmatch(nome) else pasta / nome
+        if not (CAPA.fullmatch(nome) or revisar.NOME.fullmatch(nome)) or not imagem.is_file():
             return self._json(404, {"erro": "não existe"})
-        return self._responder(200, "image/png", imagem.read_bytes())
+        return entregar(self, imagem, DA_MIDIA[imagem.suffix])
 
     def _tela_de_postar(self):
         nonce = secrets.token_urlsafe(16)

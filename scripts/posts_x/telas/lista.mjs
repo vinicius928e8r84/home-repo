@@ -2,29 +2,37 @@ import {
   $, S, decidir, hoje, limpo, mini, nomeDia, parado, pelo, pendentes, posts, quando, quandoFoi, semana, numero, semanaToda, selo, situacao,
   tempoDe, titulo,
 } from './nucleo.mjs';
-import { estadoDe } from './recados.mjs';
+import { notasDe } from './notas.mjs';
+import { estadoDe, porqueNaoSai } from './recados.mjs';
 import { topo } from './folhas.mjs';
 
 const da = estado => posts().filter(p => situacao(p) === estado);
+const naoSai = p => parado() || Boolean(porqueNaoSai(p));
+function doMarcado(p) {
+  const n = notasDe(p).length;
+  const notas = n && (n > 1 ? `${n} notas não mandadas` : '1 nota não mandada');
+  return [`${p.agenda.hora}, ${pelo(p)}`, naoSai(p) && 'assim não sai', notas].filter(Boolean).join(' · ');
+}
+const ruim = p => p.saida?.falhas?.length || (situacao(p) === 'marcado' && (naoSai(p) || notasDe(p).length));
 const LADOS = {
   decidir: p => (p.estado === 'aprovado' || p.mudou ? `${estadoDe(p)} · ${tempoDe([p])}` : tempoDe([p])),
-  marcado: p => `${p.agenda.hora}, ${pelo(p)}`,
+  marcado: doMarcado,
   saiu: p => `${quando(p)}${p.saida?.falhas?.length ? ` · ${limpo(p.saida.falhas.join(', '))}` : ''}`,
 };
 const lado = p => LADOS[situacao(p)]?.(p) ?? limpo(estadoDe(p));
-const linha = p => `<li>${mini(p) || '<i aria-hidden="true">Aa</i>'}<button data-a="focar" data-id="${limpo(p.id)}" aria-current="${p.id === S.ultimo}"><b>${limpo(titulo(p))}</b><small class="${p.saida?.falhas?.length ? 'ruim' : ''}">${lado(p)}</small></button></li>`;
-const grupo = (estado, lista) => (lista.length ? `<h3>${selo(estado)} ${lista.length}</h3><ul>${lista.map(linha).join('')}</ul>` : '');
+const linha = (p, antes = '') => `<li>${mini(p) || '<i aria-hidden="true">Aa</i>'}<button data-a="focar" data-id="${limpo(p.id)}" aria-current="${p.id === S.ultimo}"><b>${limpo(titulo(p))}</b><small class="${ruim(p) ? 'ruim' : ''}">${antes}${lado(p)}${p.tipo ? ` · ${limpo(p.tipo)}` : ''}</small></button></li>`;
+const grupo = (estado, lista) => (lista.length ? `<h3>${selo(estado)} ${lista.length}</h3><ul>${lista.map(p => linha(p)).join('')}</ul>` : '');
 
 function dia(d) {
   const dele = da('marcado').filter(p => p.agenda.dia === d).sort((a, b) => a.agenda.hora.localeCompare(b.agenda.hora));
   const saidos = da('saiu').filter(p => quandoFoi(p)?.dia === d).length;
   const nome = d === hoje() ? 'Hoje' : `${semana(d)} ${numero(d)}`;
   const resto = [saidos && `${saidos} já saiu`, !saidos && !dele.length && 'vazio'].filter(Boolean).join('');
-  return `<li class="dia"><b>${nome}</b><span>${resto.replace(/^([2-9]|\d\d+) já saiu$/, '$1 já saíram')}</span></li>${dele.map(linha).join('')}`;
+  return `<li class="dia"><b>${nome}</b><span>${resto.replace(/^([2-9]|\d\d+) já saiu$/, '$1 já saíram')}</span></li>${dele.map(p => linha(p)).join('')}`;
 }
 function semanaDaLista() {
   const depois = da('marcado').filter(p => !semanaToda().includes(p.agenda.dia));
-  return `<h3>${selo('marcado', 'Próximos 7 dias')}</h3><ul class="semana">${semanaToda().map(dia).join('')}</ul>${depois.length ? `<h3>Mais para a frente</h3><ul>${depois.map(p => linha(p).replace('<small class="">', `<small class="">${nomeDia(p.agenda.dia)}, `)).join('')}</ul>` : ''}`;
+  return `<h3>${selo('marcado', 'Próximos 7 dias')}</h3><ul class="semana">${semanaToda().map(dia).join('')}</ul>${depois.length ? `<h3>Mais para a frente</h3><ul>${depois.map(p => linha(p, `${nomeDia(p.agenda.dia)}, `)).join('')}</ul>` : ''}`;
 }
 function recusados() {
   const lista = S.dados.recusados;

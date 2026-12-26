@@ -8,7 +8,7 @@ import {
 } from './folhas.mjs';
 import { folhaLista, levarAoAberto } from './lista.mjs';
 import { atual, pintar, vizinho } from './mesa.mjs';
-import { guardarRascunho, notasDe, porNota, trocarNotas } from './notas.mjs';
+import { devolverNotas, guardarRascunho, notasDe, porNota, tirarNotas } from './notas.mjs';
 import { pontoDe } from './post.mjs';
 import { desistir, fila, montar, pedir, sincronizar } from './envio.mjs';
 
@@ -48,9 +48,9 @@ function contarEnvio({ recusas, foram, erro }) {
 }
 function guardarParaDepois() {
   if (!navigator.serviceWorker?.controller || S.semRede) return;
-  posts().filter(p => situacao(p) !== 'saiu').flatMap(p => p.partes).filter(t => t.imagem && !baixadas.has(t.imagem)).forEach(t => {
-    baixadas.add(t.imagem);
-    fetch(t.imagem).then(r => r.ok || baixadas.delete(t.imagem), () => baixadas.delete(t.imagem));
+  posts().filter(p => situacao(p) !== 'saiu').flatMap(p => p.partes).map(t => t.capa ?? t.imagem).filter(url => url && !baixadas.has(url)).forEach(url => {
+    baixadas.add(url);
+    fetch(url).then(r => r.ok || baixadas.delete(url), () => baixadas.delete(url));
   });
 }
 async function atualizar() {
@@ -189,10 +189,11 @@ function guardarNota(id, texto) {
 }
 async function mandarUmaAUma(p, notas) {
   let ultimo;
-  for (const { alvo, trecho, x = null, y = null, texto, uid, versao } of notas) {
+  for (const nota of notas) {
+    const { alvo, trecho, x = null, y = null, texto, uid, versao } = nota;
     ultimo = await pedir('comentar', { id: p.id, versao, alvo, trecho: trecho || null, x, y, comentario: texto, uid });
     if (ultimo.erro) return ultimo;
-    trocarNotas(p.id, notasDe(p).filter(n => n.uid !== uid));
+    tirarNotas(p, [nota]);
   }
   return ultimo;
 }
@@ -202,11 +203,22 @@ function contarNotas(r, quantas, perde) {
   const voltar = () => desfazerGuardado(r.n, 'comentar', () => avisar(JA_FOI));
   return avisar('Guardado aqui, vai quando a internet voltar', quantas === 1 && voltar);
 }
+function apagarNotas(id, notas) {
+  const p = post(id);
+  tirarNotas(p, notas);
+  respirar();
+  pintar();
+  avisar(notas.length > 1 ? 'Notas apagadas' : 'Nota apagada', () => {
+    devolverNotas(p, notas);
+    desfeito(id, notas.length > 1 ? 'Desfeito. As notas voltaram' : 'Desfeito. A nota voltou');
+  });
+}
 async function mandarNotas(id) {
   const p = post(id);
   if (!lido(id)) return;
   const perde = situacao(p) === 'marcado' ? `. Saiu da agenda, perdeu ${quando(p)}` : '';
   const notas = notasDe(p);
+  if (!notas.length) { pintar(); return; }
   prender();
   const r = await mandarUmaAUma(p, notas);
   if (!r.guardado) await reler();
@@ -323,19 +335,12 @@ const ACOES = {
     campo.value = texto;
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   },
-  apagarNota({ id, chave }) {
+  apagarNota({ id, chave, uid }) {
     guardarRascunho(`${id}|${chave}`, '');
-    trocarNotas(id, notasDe(post(id)).filter(n => n.chave !== chave));
     fecharFolha();
-    pintar();
+    apagarNotas(id, notasDe(post(id)).filter(n => n.uid === uid));
   },
-  limparNotas({ id }) {
-    const eram = notasDe(post(id));
-    trocarNotas(id, []);
-    respirar();
-    pintar();
-    avisar(eram.length > 1 ? 'Notas apagadas' : 'Nota apagada', () => { trocarNotas(id, eram); S.foco = id; pintar(); avisar('Desfeito. As notas voltaram'); });
-  },
+  limparNotas({ id }) { apagarNotas(id, notasDe(post(id))); },
   mandarNotas({ id }) { mandarNotas(id); },
   comecos({ id }) { if (lido(id)) abrir(() => folhaComecos(id)); },
   usarComeco({ id, n }) {
@@ -377,7 +382,7 @@ async function guardarImagem(endereco) {
   const a = document.createElement('a');
   Object.assign(a, { href: endereco, download: nomeDaImagem(endereco) });
   a.click();
-  avisar('Imagem guardada nos downloads');
+  avisar(`${nomeDaImagem(endereco).endsWith('.mp4') ? 'Vídeo guardado' : 'Imagem guardada'} nos downloads`);
 }
 
 const POR_CENTO = 100;
@@ -457,6 +462,7 @@ document.addEventListener('visibilitychange', () => {
 });
 globalThis.addEventListener('online', async () => { await atualizar(); if (fila().length) atualizar(); });
 globalThis.addEventListener('offline', () => { S.semRede = true; if (!folhaAberta()) pintar(); });
+globalThis.addEventListener('storage', e => { if (e.key?.endsWith(':notas')) pintar(); });
 setInterval(() => { if (!document.hidden && !S.enviando) atualizar(); }, DE_NOVO);
 
 const soEstes = new URLSearchParams(globalThis.location.search).get('so');

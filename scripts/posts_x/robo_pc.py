@@ -11,11 +11,13 @@ from math import ceil
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import checks, fila, mao, marcar, marcas_do_robo, revisar, sonda_pc
+from scripts.posts_x import checks, fila, mao, marcar, marcas_do_robo, midia, revisar, sonda_pc
 from scripts.posts_x.veredito_do_robo import VALE_ESPERAR, veredito
 
 ROBO = Path.home() / "video-dados" / "robo-pc"
 SIMULADO = "robo-simulado"
+ACEITA = "aceita.txt"
+SEM_VIDEO = "o Robô ainda não posta vídeo"
 TRAVA = "robo-pc.trava"
 REGISTRO = "robo-pc.log"
 PRAZO = timedelta(minutes=10)
@@ -45,6 +47,24 @@ def _robo(pasta):
 
 def instalado(pasta):
     return (_robo(pasta) / "postar.py").exists()
+
+
+def aceita_video(pasta):
+    try:
+        return "video" in (_robo(pasta) / ACEITA).read_text(encoding="utf-8").split()
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def sem_video(pasta, versao):
+    return SEM_VIDEO if marcar.tem_video(versao) and not aceita_video(pasta) else ""
+
+
+def _barrar_tipo(pasta, post):
+    if midia.eh_artigo(post):
+        raise revisar.Recusa(midia.ARTIGO_NAO_SAI)
+    if sem_video(pasta, post["versoes"][-1]):
+        raise revisar.Recusa(f"{SEM_VIDEO}. Escolha outro caminho. Nada foi enviado")
 
 
 def _gravar(pasta, fichas):
@@ -150,6 +170,11 @@ def da_tela(pasta, numero, selo):
     return campos | {"links": ficha.get("links", []), "quando": ficha["batida"]}
 
 
+def _segura(pasta, numero, ficha):
+    versao = revisar._achar(revisar.ler(pasta), numero)["versoes"][-1]
+    return sem_video(pasta, versao) or _barra_mudou(pasta, numero, ficha)
+
+
 def agenda(pasta, numero, selo):
     ficha = ver(pasta, numero)
     if not ficha or ficha["fase"] != "marcado" or ficha["selo"] != selo:
@@ -157,7 +182,7 @@ def agenda(pasta, numero, selo):
     falta = max(ceil((datetime.fromisoformat(ficha["quando"]) - _agora()).total_seconds() / 60), 0)
     campos = {"estado": "marcado", "dia": ficha["dia"], "hora": ficha["hora"], "total": ficha["partes"]}
     campos |= {"em_min": falta if falta <= MOSTRAR_A_CONTAGEM else None, "aviso": ficha.get("falta", "")}
-    return campos | {"no_ar": 0, "links": [], "sai_sozinho": True, "segura": _barra_mudou(pasta, numero, ficha)}
+    return campos | {"no_ar": 0, "links": [], "sai_sozinho": True, "segura": _segura(pasta, numero, ficha)}
 
 
 def _anular(pasta, pedido):
@@ -220,7 +245,7 @@ def _impedido(pasta, numero, ficha):
     post = revisar._achar(revisar.ler(pasta), numero)
     if post["estado"] in ("recusado", "mudando") or marcar.selo_da_tela(pasta, post["versoes"][-1]) != ficha["selo"]:
         return "o post mudou depois do seu toque"
-    return _barra_mudou(pasta, numero, ficha)
+    return sem_video(pasta, post["versoes"][-1]) or _barra_mudou(pasta, numero, ficha)
 
 
 def _ainda_nao(pasta):
@@ -400,6 +425,7 @@ def _conferir_post(pasta, numero, pedido):
     post = revisar._achar(revisar.ler(pasta), numero)
     if post["estado"] not in ("aprovado", "para revisar"):
         raise revisar.Recusa("este post não está aprovado, ou já saiu")
+    _barrar_tipo(pasta, post)
     marcar._conferir_tela(pasta, post["versoes"][-1], pedido["selo"])
     checks.barrar(pasta, numero, pedido.get("ciente") is True)
     return post

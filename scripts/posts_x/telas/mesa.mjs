@@ -8,7 +8,8 @@ import { barra } from './lista.mjs';
 import { notasDe } from './notas.mjs';
 import { ajustarImagens } from './pc.mjs';
 import { xPost } from './post.mjs';
-import { esperaServidor, faixas, noRobo, recado } from './recados.mjs';
+import { guardarVideos } from './video.mjs';
+import { esperaServidor, faixas, noRobo, porqueNaoSai, recado } from './recados.mjs';
 
 const PERFIL = 'https://x.com/fromvinicius';
 const URGENTES = ['robo', 'duvida', 'falhou', 'mao'];
@@ -92,12 +93,15 @@ function esperando(p) {
     saidas: [tira ? '' : botao('tirar', 'Tirar da agenda', p), pendentes().some(o => o !== p) ? '<button data-a="segue">Voltar ao que falta</button>' : ''],
   };
 }
+function marcadoComNota(p, n) {
+  const hoje = parado() || porqueNaoSai(p) ? 'Está marcado para' : 'Vai sair';
+  return `${hoje} ${quando(p)}, sem ${n > 1 ? 'as suas notas' : 'a sua nota'}. Mandar tira da agenda.`;
+}
 const comNotas = p => {
   const n = notasDe(p).length;
   const varias = n > 1 ? `${n} notas` : '1 nota';
-  const agenda = situacao(p) === 'marcado' ? `Perde ${quando(p)}, volta` : 'Volta';
   return {
-    frase: `${agenda} refeito, e só sai com outro toque seu.`,
+    frase: situacao(p) === 'marcado' ? marcadoComNota(p, n) : 'Volta refeito, e só sai com outro toque seu.',
     principal: principal('mandarNotas', `Mandar ${varias} e refazer`, p),
     saidas: [botao('limparNotas', n > 1 ? 'Apagar as notas' : 'Apagar a nota', p), anotar(p, 'Anotar mais')],
   };
@@ -152,12 +156,18 @@ function proximoASair() {
   const [p] = marcados();
   if (!p) return 'Nada marcado.';
   if (parado()) return `Envio parado. Era para ${quando(p)}.`;
+  const motivo = porqueNaoSai(p);
+  if (motivo) return `O próximo está marcado para ${quando(p)}, mas assim não sai: ${limpo(motivo)}.`;
   return `O próximo ${noRobo(p) ? 'está reservado para' : 'sai'} ${quando(p)}, ${pelo(p)}.`;
+}
+function notaEsquecida() {
+  const p = marcados().find(o => notasDe(o).length);
+  return p ? `<p>O post de ${quando(p)} tem nota que você não mandou.</p>${botao('focar', 'Ver o post', p)}` : '';
 }
 function acabou() {
   const n = vazios().length;
   const falta = n ? `${n === 1 ? 'Falta post para 1 dia' : `Faltam posts para ${n} dias`} dos próximos 7.` : 'A semana está cheia.';
-  return `<section class="acabou"><h1>Nada para decidir.</h1><p>${proximoASair()}</p><p>${falta}</p><button class="principal" data-a="novos" ${semRede()}>Pedir 3 posts novos</button></section>`;
+  return `<section class="acabou"><h1>Nada para decidir.</h1><p>${proximoASair()}</p>${notaEsquecida()}<p>${falta}</p><button class="principal" data-a="novos" ${semRede()}>Pedir 3 posts novos</button></section>`;
 }
 function desenhar() {
   const p = atual();
@@ -168,7 +178,7 @@ function desenhar() {
   const novo = p.id === S.ultimo ? '' : 'entra';
   S.ultimo = p.id;
   const curto = p.partes.length === 1 && !p.partes[0].imagem ? 'curto' : '';
-  return `${alto}<section class="mesa"><div class="papel" data-rola="${limpo(p.id)}"><div class="${novo}">${recado(p)}<div class="prova ${curto}">${xPost(p, anotavel(p))}</div></div></div>${mando(p)}</section>`;
+  return `${alto}<section class="mesa"><div class="papel" data-rola="${limpo(p.id)}"><div class="${novo}">${recado(p)}<p class="tipo">${limpo(p.tipo)}</p><div class="prova ${curto}">${xPost(p, anotavel(p))}</div></div></div>${mando(p)}</section>`;
 }
 function voltarAoLugar({ id, y, aberto: estava }) {
   const papel = $('.papel');
@@ -180,7 +190,9 @@ export function pintar() {
   if (!S.dados) return;
   const papel = $('.papel');
   const antes = papel && { id: papel.dataset.rola, y: papel.scrollTop, aberto: Boolean($('details.recado')?.open) };
+  const devolver = guardarVideos();
   $('#app').innerHTML = desenhar();
+  devolver();
   ajustarImagens();
   if (antes) voltarAoLugar(antes);
 }

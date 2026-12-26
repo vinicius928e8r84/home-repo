@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from scripts.posts_x import dono, fila, mao, pacote, revisar
+from scripts.posts_x.trecho import entregar
 
 TELAS = Path(__file__).with_name("telas_pacote")
 PORTA = 4492
@@ -18,17 +19,6 @@ TIPOS = {
     ".gif": "image/gif", ".webp": "image/webp", ".mp4": "video/mp4",
 }
 NOME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")
-TRECHO = re.compile(r"bytes=(\d*)-(\d*)")
-
-
-def trecho(pedido, tamanho):
-    achado = TRECHO.fullmatch(pedido or "")
-    if not achado or achado.groups() == ("", ""):
-        return None
-    inicio, fim = achado.groups()
-    if not inicio:
-        return max(0, tamanho - int(fim)), tamanho - 1
-    return int(inicio), min(int(fim or tamanho - 1), tamanho - 1)
 
 
 def resumo(pasta, ids):
@@ -44,33 +34,7 @@ class Pedido(mao.Pedido):
         arquivo = pacote.arquivo(self.server.pasta, unquote(numero), nome)
         if not arquivo or not arquivo.is_file():
             return self._json(404, {"erro": "não existe"})
-        tamanho = arquivo.stat().st_size
-        parte = trecho(self.headers.get("Range"), tamanho)
-        inicio, fim = parte or (0, tamanho - 1)
-        if inicio > fim:
-            self.send_response(416)
-            self.send_header("Content-Range", f"bytes */{tamanho}")
-            self.send_header("Content-Length", "0")
-            return self.end_headers()
-        self.send_response(206 if parte else 200)
-        if parte:
-            self.send_header("Content-Range", f"bytes {inicio}-{fim}/{tamanho}")
-        for cabecalho, valor in (("Content-Type", TIPOS.get(arquivo.suffix.lower(), "application/octet-stream")), ("Accept-Ranges", "bytes")):
-            self.send_header(cabecalho, valor)
-        self.send_header("Content-Length", str(fim - inicio + 1))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        return self._mandar(arquivo, inicio, fim + 1)
-
-    def _mandar(self, arquivo, inicio, fim):
-        with open(arquivo, "rb") as aberto:
-            aberto.seek(inicio)
-            while inicio < fim:
-                pedaco = aberto.read(min(1 << 20, fim - inicio))
-                if not pedaco:
-                    return
-                self.wfile.write(pedaco)
-                inicio += len(pedaco)
+        return entregar(self, arquivo, TIPOS.get(arquivo.suffix.lower(), "application/octet-stream"))
 
     def _estatico(self, nome):
         arquivo = TELAS / nome

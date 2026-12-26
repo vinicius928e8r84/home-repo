@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timedelta
 
 from scripts.coletor import guarda
-from scripts.posts_x import fila, marcas_do_robo, publicar, revisar, texto
+from scripts.posts_x import fila, marcas_do_robo, midia, publicar, revisar, texto
 
 SUGESTAO = "12:00"
 EM_ANDAMENTO = ("enviando", "duvida", "publicado")
@@ -37,11 +37,15 @@ def partes_de(versao):
     return [parte for parte in (versao, versao.get("resposta")) if parte]
 
 
+def tem_video(versao):
+    return any(midia.eh_video(parte["imagem"]) for parte in partes_de(versao))
+
+
 def selo_da_tela(pasta, versao):
     vistas = [versao["n"]]
     for parte in partes_de(versao):
         arquivo = parte["imagem"] and pasta / "revisar/img" / parte["imagem"]
-        imagem = hashlib.sha256(arquivo.read_bytes()).hexdigest() if arquivo and arquivo.is_file() else parte["imagem"]
+        imagem = midia.sha(arquivo) if arquivo and arquivo.is_file() else parte["imagem"]
         vistas.append([texto.composto(parte["texto"]), imagem])
     return hashlib.sha256(json.dumps(vistas).encode()).hexdigest()
 
@@ -101,6 +105,8 @@ def _entrada(estado, pasta, post, pedido):
 
 
 def _conferir_situacao(pasta, post, toque):
+    if midia.eh_artigo(post):
+        raise revisar.Recusa(midia.ARTIGO_NAO_SAI)
     if post["estado"] == "recusado":
         raise revisar.Recusa("você recusou este post: toque em Recuperar antes")
     if toque and post["estado"] not in ("aprovado", "para revisar"):

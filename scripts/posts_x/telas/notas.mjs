@@ -1,15 +1,20 @@
 import { S, lembrado, lembrar } from './nucleo.mjs';
 
-function todas() {
-  S.notas ??= lembrado('notas') ?? {};
-  return S.notas;
-}
+const todas = () => S.notas ?? lembrado('notas') ?? {};
 export const notasDe = p => todas()[p.id] ?? [];
 export const notaEm = (p, chave, trecho) => notasDe(p).find(n => n.chave === chave && n.trecho === trecho);
 export function trocarNotas(id, lista) {
-  todas()[id] = lista;
-  if (!lista.length) delete S.notas[id];
-  lembrar('notas', S.notas);
+  const { [id]: _, ...outros } = todas();
+  const novas = lista.length ? { ...outros, [id]: lista } : outros;
+  S.notas = lembrar('notas', novas) ? null : novas;
+}
+export function tirarNotas(p, notas) {
+  const fora = notas.map(n => n.uid);
+  trocarNotas(p.id, notasDe(p).filter(n => !fora.includes(n.uid)));
+}
+export function devolverNotas(p, notas) {
+  tirarNotas(p, notas);
+  trocarNotas(p.id, [...notas, ...notasDe(p)]);
 }
 export function porNota(p, nota) {
   const outras = notasDe(p).filter(n => nota.alvo === 'geral' || n.chave !== nota.chave || n.trecho !== nota.trecho);

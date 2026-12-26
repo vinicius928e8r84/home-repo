@@ -2,11 +2,10 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import cached_property, lru_cache
-from hashlib import sha256
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import conectar, conta, fila, marcar, marcas_do_robo, publicar, revisar, saiu, texto
+from scripts.posts_x import conectar, conta, fila, marcar, marcas_do_robo, midia, publicar, revisar, saiu, texto
 
 PARECIDO = 0.8
 MENOR_COMPARACAO = 4
@@ -111,12 +110,16 @@ def _imagem(pasta, partes):
     for indice, parte in enumerate(partes, 1):
         if not parte["imagem"]:
             continue
-        arquivo = pasta / "revisar/img" / parte["imagem"]
+        arquivo, video = pasta / "revisar/img" / parte["imagem"], midia.eh_video(parte["imagem"])
+        nome = "o vídeo" if video else "a imagem"
         if not arquivo.is_file():
-            return _check("imagem", f"Falta a imagem da parte {indice}")
-        dados = arquivo.read_bytes()
-        if sha256(dados).hexdigest()[:12] != arquivo.stem or len(dados) > revisar.MAIOR_IMAGEM:
-            return _check("imagem", f"A imagem da parte {indice} não é a que foi guardada")
+            return _check("imagem", f"Falta {nome} da parte {indice}")
+        grande = not video and arquivo.stat().st_size > revisar.MAIOR_IMAGEM
+        if midia.sha(arquivo)[:12] != arquivo.stem or grande:
+            return _check("imagem", f"{nome.capitalize()} da parte {indice} não é {nome[0]} que foi guardad{nome[0]}")
+        falha = video and midia.falha(arquivo)
+        if falha:
+            return _check("imagem", f"O vídeo da parte {indice} não serve para o X: {falha}")
     return _check("imagem")
 
 
@@ -143,6 +146,8 @@ def _horario(estado, item):
 
 
 def do_post(vista, post):
+    if midia.eh_artigo(post):
+        return [_check("artigo", midia.ARTIGO_NAO_SAI)]
     pasta, estado = vista.pasta, vista.estado
     versao, item = post["versoes"][-1], marcar.da_revisao(estado, post["id"])
     ja = len(item["enviados"]) if item else 0

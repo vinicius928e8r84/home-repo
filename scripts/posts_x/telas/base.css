@@ -38,6 +38,8 @@ svg { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColo
 .x button.linha:active { background: rgb(255 214 10 / .4); } .x .linha[data-tem] { background: var(--amarelo); }
 .x .foto { display: block; position: relative; width: fit-content; max-width: 100%; margin-top: 10px; }
 .x .foto img { border-radius: 14px; height: auto; }
+video.filme { display: block; width: auto; max-width: 100%; max-height: 70vh; margin-top: 10px; border-radius: 14px; background: #000; }
+.x .no-video { display: block; min-height: 44px; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }
 .x .foto i { position: absolute; width: 30px; height: 30px; margin: -15px; border: 5px solid #c3210f; border-radius: 50%; background: #fff; }
 .minha { display: block; margin: 4px 0 8px; color: #c3210f; font: 660 16px/1.25 Bricolage; overflow-wrap: anywhere; } .minha::before { content: '↳ '; }
 .minha.solta { color: var(--vermelho); } .minha small { display: block; color: var(--preto); font-weight: 450; font-size: 15px; }

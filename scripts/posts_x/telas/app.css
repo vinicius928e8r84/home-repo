@@ -11,6 +11,7 @@
 .mesa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .papel { flex: 1; min-height: 0; overflow: auto; padding: 2px 14px 18px; overscroll-behavior: contain; }
 .prova { padding: 18px 14px 20px; background: #fff; box-shadow: 0 1px 0 rgb(0 0 0 / .2), 0 14px 30px -18px rgb(70 50 0 / .5); }
+.tipo { margin: 0 0 6px; font-size: 15px; font-weight: 640; color: var(--preto); }
 .curto { padding-block: 26px 34px; } .curto .x { font-size: 22px; }
 .entra .prova { animation: chega .32s cubic-bezier(.23, 1, .32, 1); }
 @keyframes chega { from { translate: 46px 0; rotate: 1.4deg; opacity: 0; } }
@@ -53,7 +54,7 @@ blockquote { padding-left: 12px; border-left: 4px solid var(--amarelo); font: 40
 .comecos hr { width: 100%; border: 0; border-top: 2px solid var(--linha); }
 .fala { font: 400 17px/1.36 -apple-system, Franklin, sans-serif; white-space: pre-line; overflow-wrap: anywhere; }
 .editor small { color: var(--suave); } .editor .demais { color: var(--vermelho); font-weight: 700; }
-.imagens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .imagens button { min-height: 88px; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 2px var(--linha); font-weight: 640; text-align: center; } .imagens img { width: 100%; height: 88px; object-fit: cover; } .imagens [aria-pressed=true] { outline: 4px solid var(--preto); outline-offset: -4px; }
+.imagens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .imagens button { min-height: 88px; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 2px var(--linha); font-weight: 640; text-align: center; } .imagens b { display: block; padding: 6px; } .imagens img { width: 100%; height: 88px; object-fit: cover; } .imagens [aria-pressed=true] { outline: 4px solid var(--preto); outline-offset: -4px; }
 .passos { display: grid; gap: 20px; } .passos li { display: grid; gap: 10px; } .passos img { max-height: 180px; border-radius: 12px; } .passos .fala { padding: 12px 14px; border-radius: 12px; background: #f1eee6; }
 
 .lista { gap: 0; } .lista h3 { padding: 18px 0 8px; font-size: 18px; }

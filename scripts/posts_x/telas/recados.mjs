@@ -40,6 +40,11 @@ function reserva(p) {
   const falta = aviso ? ` <b>Agora falta: ${limpo(aviso)}.</b>` : '';
   return nota(`<b>Reservado: ${quando(p)}, pelo Robô, no seu PC.</b> ${min === null || min === undefined ? '' : comeca(min)}PC ligado e desbloqueado nessa hora, com o X aberto no Opera e sem ninguém mexendo.${falta}`, aviso ? 'ruim' : '');
 }
+export function porqueNaoSai(p) {
+  if (p.guardado) return 'está guardado só neste aparelho';
+  if (p.agenda.segura) return p.agenda.segura;
+  return p.agenda.sai_sozinho ? '' : p.agenda.aviso || 'o envio está desligado ou a fila está travada';
+}
 function semSaida(p) {
   if (p.guardado) return nota('<b>Guardado só neste aparelho.</b> Vale quando a internet voltar.');
   return p.agenda.sai_sozinho || parado() ? '' : nota(`<b>Marcado, mas ainda não sai sozinho.</b> ${limpo(p.agenda.aviso || 'O envio está desligado ou a fila está travada.')}`, 'ruim');
@@ -66,7 +71,7 @@ function checks(p) {
   if (c && !c.pronto) itens.unshift(nota(`<b>${limpo(c.nome)}: ${limpo(c.motivo)}.</b> Toque em “${pelo(p)}” embaixo e escolha outro`, 'barra'));
   return itens.join('');
 }
-const minhasSoltas = p => notasSoltas(p).map(n => `<p class="minha solta">${limpo(n.texto)}${n.trecho ? `<small>${n.alvo === 'imagem' ? 'na imagem de antes' : `era em “${limpo(n.trecho)}”`}</small>` : ''}</p>`).join('');
+const minhasSoltas = p => notasSoltas(p).map(n => `<p class="minha solta">${limpo(n.texto)}${n.trecho ? `<small>${n.alvo === 'imagem' ? 'na imagem de antes' : n.alvo === 'video' ? 'no vídeo de antes' : `era em “${limpo(n.trecho)}”`}</small>` : ''}</p>`).join('');
 
 export function recado(p) {
   if (S.trocou?.id === p.id) return nota('<b>O texto mudou enquanto você lia.</b> Leia a parte marcada antes de tocar.', 'aviso-troca') + minhasSoltas(p);

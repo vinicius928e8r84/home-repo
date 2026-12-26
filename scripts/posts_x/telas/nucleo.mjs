@@ -115,7 +115,11 @@ export const oQueMudou = p => p.mudou.split(/\s*Em português:/)[0];
 export const titulo = p => p.partes[0].texto.split('\n')[0];
 const PELO = { api: 'pela API', site: 'pelo Robô', pc: 'pelo Agente', mao: 'à mão' };
 export const pelo = p => PELO[p.caminho] ?? '';
-export const caminhoDe = p => S.dados.caminhos.find(c => c.id === p.caminho);
+export const caminhoDe = (p, id = p.caminho) => {
+  const c = S.dados.caminhos.find(o => o.id === id);
+  const motivo = c && (c.motivo || p.impede?.[id]);
+  return motivo ? { ...c, pronto: false, motivo } : c;
+};
 
 export function quandoFoi(p) {
   if (p.saiu_em) return { dia: diaDe(p.saiu_em), hora: horaDe(p.saiu_em) };
@@ -165,5 +169,6 @@ export const barrado = p => falhas(p).some(c => c.bloqueia && c.id !== 'aprovado
 export const pedeCiencia = p => falhas(p).find(c => c.id === 'duplicado' && !c.bloqueia);
 
 export const nomeDaImagem = url => (url ?? '').split('?')[0].split('/').pop();
-export const mini = p => p.partes[0].imagem ? `<img class="mini" src="${limpo(p.partes[0].imagem)}" alt="">` : '';
+export const mini = p => p.partes[0].imagem ? `<img class="mini" src="${limpo(p.partes[0].capa ?? p.partes[0].imagem)}" alt="">` : '';
+export const daMidia = parte => (parte.capa ? 'o vídeo' : 'a imagem');
 export const botaoLeve = (a, texto, p, outros = '') => `<button class="leve" data-a="${a}" data-id="${limpo(p?.id)}" ${outros}>${texto}</button>`;
