@@ -196,8 +196,10 @@ class Drill:
             raise Fail("drill", "a Tarefa saiu da Fila com a Folga ainda forçada em falta")
         self.folga(True)
         self.crew_py("fila", "--andar")
-        if self.crew_py("fila")["fila"] or self.meta().get("error"):
-            raise Fail("drill", "a Folga voltou e a Fila não abriu a Tarefa: %s" % self.meta().get("error"))
+        na_fila = self.crew_py("fila")["fila"]
+        erro = na_fila[0]["espera"] if na_fila else self.meta().get("error")
+        if erro:
+            raise Fail("drill", "a Folga voltou e a Fila não abriu a Tarefa: %s" % erro)
 
     def abrir_worker(self):
         self.abrir_pela_fila()
@@ -351,6 +353,7 @@ class Drill:
             pass
         if self.servidor:
             self.parar_servidor()
+        crew.module("crew_pasta").apagar(os.path.join(os.path.expanduser("~"), "worktrees", "Drill-" + self.tarefa), tolerante=True)
         self.apagar_conversas()
         crew.module("crew_pasta").apagar(self.pasta, tolerante=True)
 
