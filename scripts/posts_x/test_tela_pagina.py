@@ -123,6 +123,7 @@ class Tela(DoApp):
         return ficha and ficha["estado"]
 
     def medir(self):
+        self.pagina.wait_for_function("!document.querySelector('#app').inert")
         return self.pagina.evaluate(
             """async () => {
               await Promise.all(document.getAnimations().filter(a => ['chega', 'sobe'].includes(a.animationName)).map(a => a.finished.catch(() => null)));
