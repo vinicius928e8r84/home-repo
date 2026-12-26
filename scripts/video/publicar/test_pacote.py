@@ -81,6 +81,27 @@ class Pacote(unittest.TestCase):
             with self.subTest(texto=texto[:9]), mock.patch.dict(self.textos, {"l.srt": texto}):
                 self.assertIn("legenda", self.problemas())
 
+    def test_short_pede_capa_em_pe_e_dispensa_capitulos(self):
+        self.textos["d.txt"] = "Intro"
+        quadro = self.sonda["streams"][0]
+        quadro.update(width=2160, height=3840)
+        self.assertEqual(self.problemas(), "")
+        quadro.update(width=720, height=1280)
+        self.assertIn("miniatura 720x1280, pedido 9:16", self.problemas())
+
+    def test_mutante_a_capa_segue_o_formato_do_video(self):
+        capa, video = ({"streams": [{"width": 2160, "height": 3840}]}, {"streams": [{"width": 1280, "height": 720}]})
+        for short, certa, errada in ((True, capa, video), (False, video, capa)):
+            with self.subTest(short=short):
+                self.assertEqual(pacote.problemas_da_miniatura(self.pasta / "m.png", mock.Mock(return_value=certa), short), [])
+                self.assertIn("pedido", pacote.problemas_da_miniatura(self.pasta / "m.png", mock.Mock(return_value=errada), short)[0])
+
+    def test_o_tamanho_do_video_em_pe(self):
+        lim = compressao.LIMITES["compressao"]
+        fluxo = {"codec_type": "video", "codec_name": lim["codec"], "profile": lim["perfil"], "r_frame_rate": str(lim["quadros"]), "width": 1080, "height": 1920}
+        self.assertEqual(compressao.problemas_da_imagem({"streams": [fluxo]}, em_pe=True), [])
+        self.assertEqual(compressao.problemas_da_imagem({"streams": [fluxo]}), ["1080x1920, pedido 1920x1080"])
+
     def test_mutante_arquivos(self):
         self.assertIn("ruim", self.problemas(["ruim"]))
         self.sonda["format"]["duration"] = "30"

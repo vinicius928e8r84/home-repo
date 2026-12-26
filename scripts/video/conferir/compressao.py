@@ -35,7 +35,7 @@ def taxa_do_som(sonda, caminho):
     return None
 
 
-def problemas_da_imagem(sonda):
+def problemas_da_imagem(sonda, em_pe=False):
     lim = LIMITES["compressao"]
     v = fluxo(sonda, "video")
     if v is None:
@@ -45,8 +45,9 @@ def problemas_da_imagem(sonda):
         achados.append(f"imagem {v.get('codec_name')}, pedido {lim['codec']}")
     if v.get("profile") != lim["perfil"]:
         achados.append(f"perfil {v.get('profile')}, pedido {lim['perfil']}")
-    if (v.get("width"), v.get("height")) != (lim["largura"], lim["altura"]):
-        achados.append(f"{v.get('width')}x{v.get('height')}, pedido {lim['largura']}x{lim['altura']}")
+    largura, altura = (lim["altura"], lim["largura"]) if em_pe else (lim["largura"], lim["altura"])
+    if (v.get("width"), v.get("height")) != (largura, altura):
+        achados.append(f"{v.get('width')}x{v.get('height')}, pedido {largura}x{altura}")
     fps = Fraction(v.get("r_frame_rate", "0/1"))
     if fps != lim["quadros"]:
         achados.append(f"{float(fps):.3f} quadros por segundo, pedido {lim['quadros']}")
