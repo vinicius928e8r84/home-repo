@@ -1,0 +1,84 @@
+{
+  "cortes": [
+    {
+      "nome": "corte-1",
+      "inicio": 793.52,
+      "fim": 842.03,
+      "titulo": "What an astronaut misses most: a sink",
+      "resumo": "No gravity means no running water, no sink and no drain. After almost 7 months on the Space Station, Don Pettit explains why even washing your hands is off the table.",
+      "hashtags": [
+        "astronaut"
+      ],
+      "destaques": [
+        "running",
+        "water",
+        "sink",
+        "drain"
+      ],
+      "centro": null,
+      "textos_revisados": true,
+      "abre": "Of course, you want to see your family and your loved ones, but the thing I miss most from Earth that we do not have up here, and that's running water, a sink, and a drain.",
+      "fecha": "You don't have a drain."
+    },
+    {
+      "nome": "corte-2",
+      "inicio": 864.82,
+      "fim": 902.42,
+      "titulo": "Why astronauts don't eat astronaut ice cream",
+      "resumo": "One bite makes hundreds of tiny crumbs. They float, melt and stick to the wall. Don Pettit shares what he was told about freeze-dried ice cream in orbit.",
+      "hashtags": [
+        "icecream"
+      ],
+      "destaques": [
+        "ice",
+        "cream",
+        "crumbs",
+        "mess"
+      ],
+      "centro": null,
+      "textos_revisados": true,
+      "abre": "What I've heard is the freeze-dried ice cream was only flown on a couple of shuttle missions and it's no longer on any of the flight menu items, and the reason I was told is that freeze-dried ice cream when you bite into it makes hundreds of little tiny crumbs, and in weightlessness they float all over and ice cream quickly absorbs water, and it turns back into melted ice cream, and then it sticks all over the wall and everything and it makes a mess.",
+      "fecha": "What I've heard is the freeze-dried ice cream was only flown on a couple of shuttle missions and it's no longer on any of the flight menu items, and the reason I was told is that freeze-dried ice cream when you bite into it makes hundreds of little tiny crumbs, and in weightlessness they float all over and ice cream quickly absorbs water, and it turns back into melted ice cream, and then it sticks all over the wall and everything and it makes a mess."
+    },
+    {
+      "nome": "corte-3",
+      "inicio": 668.15,
+      "fim": 698.77,
+      "titulo": "Space is not a cruise ship",
+      "resumo": "Plans slip when you live on a frontier. Don Pettit on why nobody in space can count on a train schedule.",
+      "hashtags": [
+        "exploration"
+      ],
+      "destaques": [
+        "frontier",
+        "wilderness",
+        "clockwork"
+      ],
+      "centro": null,
+      "textos_revisados": true,
+      "abre": "You have to remember that space is a frontier.",
+      "fecha": "So when you go to space, you have to accommodate the fact that this is not going on a tour on a cruise ship."
+    },
+    {
+      "nome": "corte-4",
+      "inicio": 505.23,
+      "fim": 546.73,
+      "titulo": "What astronauts remember: laughter and a quiet window",
+      "resumo": "Three different crews, a lot of laughing, and then time alone at a window, looking at Earth and wondering where you fit in.",
+      "hashtags": [
+        "astronaut"
+      ],
+      "destaques": [
+        "crew",
+        "quiet",
+        "Earth",
+        "cosmos"
+      ],
+      "centro": null,
+      "textos_revisados": true,
+      "abre": "There's several facets to memorable moments.",
+      "fecha": "And then you have quiet time when you're by yourself, maybe looking out a window, looking at Earth, looking at the cosmos, and contemplating such philosophical things as where do I fit in this picture."
+    }
+  ],
+  "reservas": []
+}
