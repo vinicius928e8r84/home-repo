@@ -7,8 +7,9 @@ Fail = None
 crew = None
 
 PASSO = "pronto"
-CAMPOS = "number,title,state,headRefOid,statusCheckRollup"
+CAMPOS = "number,title,state,isDraft,headRefOid,statusCheckRollup"
 REGISTRO = "Registro da PR"
+GRAVIDADE = ("ok", "rodando", "falhou")
 SEM_PROTECAO = ("HTTP 404", "Upgrade to GitHub Pro")
 SONDA_SEGUNDOS = 30
 LIMITE_SEGUNDOS = 3600
@@ -53,15 +54,19 @@ def conferir_o_que_foi_enviado(pr):
 
 
 def vereditos(pr):
-    ultimos = {}
-    for check in sorted(pr.get("statusCheckRollup") or [], key=lambda c: c.get("startedAt") or ""):
-        ultimos[check.get("name") or check.get("context") or ""] = crew.module("crew_prs").veredito_do_check(check)
-    ultimos.pop(REGISTRO, None)
-    return ultimos
+    prs, piores = crew.module("crew_prs"), {}
+    for check in prs.mais_novos(pr.get("statusCheckRollup") or []):
+        nome = prs.nome_do_check(check)
+        piores[nome] = max(piores.get(nome, "ok"), prs.veredito_do_check(check), key=GRAVIDADE.index)
+    piores.pop(REGISTRO, None)
+    return piores
 
 
 def faltam(pr, obrigatorios):
-    por_nome = vereditos(pr)
+    prs, por_nome = crew.module("crew_prs"), vereditos(pr)
+    if prs.so_falta_o_e2e(pr):
+        por_nome.pop(prs.TESTES_OK)
+        obrigatorios = {nome for nome in obrigatorios if not prs.E2E_EXIGIDO.fullmatch(nome)}
     falhou = sorted(nome for nome, v in por_nome.items() if v == "falhou")
     if falhou:
         raise Fail(PASSO, "o CI falhou em %s: conserte antes de pedir a revisão" % ", ".join(falhou))
@@ -88,7 +93,9 @@ def comando(a):
         raise Fail(PASSO, "é o worker que pede a revisão, do painel dele")
     pr = esperar(a.pr)
     alvo = "%s#%d" % (crew.read_meta(nome)["repo"], pr["number"])
-    crew.module("crew_conversa").notice(nome, "PRONTA PARA REVISÃO: %s no head %s, CI verde e nada fora do commit. %s" % (alvo, pr["headRefOid"], pr["title"]))
+    prs = crew.module("crew_prs")
+    ci = "CI verde, mas %s" % prs.FALTA_E2E if prs.so_falta_o_e2e(pr) else "CI verde"
+    crew.module("crew_conversa").notice(nome, "PRONTA PARA REVISÃO: %s no head %s, %s; nada fora do commit. %s" % (alvo, pr["headRefOid"], ci, pr["title"]))
     return dict(ok=True, pr=alvo, head=pr["headRefOid"], next="a revisão foi pedida: não mude este head até o veredito")
 
 
