@@ -11,7 +11,7 @@ from scripts.coletor import guarda
 PASTA = Path.home() / "video-dados/persona"
 ARQUIVO = "voz/atualizada.json"
 NOMES = {
-    "post": "revisões de post",
+    "post": "notas em posts",
     "roteiro": "respostas de roteiro",
     "ditado": "ditados",
     "barra": "notas nas páginas",
@@ -37,6 +37,10 @@ def hora_do_dono(pasta, agora):
     return agora.astimezone(fuso).isoformat(timespec="minutes")
 
 
+def dia_do_dono(pasta, agora):
+    return datetime.fromisoformat(hora_do_dono(pasta, agora)).date()
+
+
 def comecar(pasta, quando):
     _gravar(pasta, _ler(pasta) | {"tentativa": quando})
 
@@ -58,7 +62,7 @@ def _de_hoje(boa, parada):
     mudadas = boa["regras_mudadas"]
     contadas = "1 regra mudou" if mudadas == 1 else f"{mudadas} regras mudaram"
     fontes = ", ".join(f"{n} {NOMES.get(origem, origem)}" for origem, n in boa["fontes"].items()) or "nenhum trecho novo"
-    depois = f"; uma tentativa depois, em {_dia(parada)}, não terminou" if parada else ""
+    depois = f"; uma tentativa depois, em {_dia(parada)}, ficou incompleta" if parada else ""
     return f"Voz atualizada hoje, {_dia(boa['quando'])}: {contadas}; fontes: {fontes}{depois}."
 
 
@@ -69,7 +73,7 @@ def conferir(pasta=PASTA, agora=None):
         return True, _de_hoje(boa, parada)
     ultima = f"última atualização boa em {_dia(boa['quando'])}" if boa else "nunca houve uma atualização boa"
     if parada:
-        return False, f"Voz desatualizada: a rodada de {_dia(parada)} não terminou; {ultima}."
+        return False, f"Voz desatualizada: a rodada de {_dia(parada)} ficou incompleta; {ultima}."
     if boa:
         return False, f"Voz desatualizada: {ultima}."
     return False, "Voz nunca atualizada: a rotina ainda não rodou."

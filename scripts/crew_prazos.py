@@ -107,7 +107,8 @@ def ja_avisados():
 
 def itens(avisados, erros=None):
     erros = [] if erros is None else erros
-    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio(avisados, erros), **finais_sem_conferir(avisados, erros)}
+    return {**discos(avisados), **perguntas_velhas(), **parados_com_relatorio(avisados, erros), **finais_sem_conferir(avisados, erros),
+            **crew.module("crew_frente_campos").itens()}
 
 
 def rodada(chief):

@@ -1,0 +1,111 @@
+Changed lines (step 1):
+stock.go:13-30
+
+$ gremlins unleash --diff "HEAD~1" --output-diff-statuses l
+Starting...
+Warning: --diff without --fail-on: the run can pass while changed mutants time out or error
+Gathering files diff...
+go: no module dependencies to download
+Gathering coverage... done in 1.029212476s
+Mapping the tests of 1 packages to the code they execute...
+Running up to 8 of a package's tests at a time
+Mapped 3 of 3 tests in 1.155833143s (0 reused from the cache)
+   NOT COVERED CONDITIONALS_NEGATION at stock.go:26:12 [stock.go:Backorder:CONDITIONALS_NEGATION#1]
+       SKIPPED CONDITIONALS_BOUNDARY at stock.go:8:12 [stock.go:Restock:CONDITIONALS_BOUNDARY#1]
+       SKIPPED ARITHMETIC_BASE at stock.go:4:16 [stock.go:Available:ARITHMETIC_BASE#1]
+       SKIPPED CONDITIONALS_NEGATION at stock.go:8:12 [stock.go:Restock:CONDITIONALS_NEGATION#1]
+       SKIPPED ARITHMETIC_BASE at stock.go:9:17 [stock.go:Restock:ARITHMETIC_BASE#1]
+   NOT COVERED CONDITIONALS_BOUNDARY at stock.go:26:12 [stock.go:Backorder:CONDITIONALS_BOUNDARY#1]
+   NOT COVERED ARITHMETIC_BASE at stock.go:27:17 [stock.go:Backorder:ARITHMETIC_BASE#1]
+        KILLED CONDITIONALS_NEGATION at stock.go:15:19 [stock.go:NeedsReorder:CONDITIONALS_NEGATION#1]
+        KILLED CONDITIONALS_NEGATION at stock.go:19:15 [stock.go:MaxOrder:CONDITIONALS_NEGATION#1]
+         LIVED CONDITIONALS_BOUNDARY at stock.go:15:19 [stock.go:NeedsReorder:CONDITIONALS_BOUNDARY#1]
+           not caught by: example.com/stock.TestNeedsReorder
+          }
+          
+          func NeedsReorder(available, reorderPoint int) bool {
+         -	return available <= reorderPoint
+         +	return available < reorderPoint
+          }
+          
+          func MaxOrder(available, limit int) int {
+         LIVED CONDITIONALS_BOUNDARY at stock.go:19:15 [stock.go:MaxOrder:CONDITIONALS_BOUNDARY#1]
+           not caught by: example.com/stock.TestMaxOrder
+          }
+          
+          func MaxOrder(available, limit int) int {
+         -	if available < limit {
+         +	if available <= limit {
+          		return available
+          	}
+          	return limit
+
+Mutation testing completed in 896 milliseconds 372 microseconds
+Killed: 2, Lived: 2, Not covered: 3
+Timed out: 0, Run timed out: 0, Not viable: 0, Skipped: 4, Errored: 0
+Test efficacy: 50.00% (2/4)
+Mutator coverage: 57.14% (4/7)
+
+--- tests added ---
+func TestNeedsReorderAtExactlyTheReorderPoint(t *testing.T) {
+	if !NeedsReorder(5, 5) {
+		t.Error("stock equal to the reorder point should need a reorder")
+	}
+}
+
+func TestBackorder(t *testing.T) {
+	if got := Backorder(3, 10); got != 7 {
+		t.Errorf("Backorder(3, 10) = %d, want 7", got)
+	}
+	if got := Backorder(10, 3); got != 0 {
+		t.Errorf("Backorder(10, 3) = %d, want 0", got)
+	}
+}
+
+$ gremlins unleash --diff "HEAD~1" --output-diff-statuses l
+Starting...
+Warning: --diff without --fail-on: the run can pass while changed mutants time out or error
+Gathering files diff...
+go: no module dependencies to download
+Gathering coverage... done in 488.913701ms
+Mapping the tests of 1 packages to the code they execute...
+Running up to 8 of a package's tests at a time
+Mapped 5 of 5 tests in 1.011858836s (3 reused from the cache)
+       SKIPPED CONDITIONALS_NEGATION at stock.go:8:12 [stock.go:Restock:CONDITIONALS_NEGATION#1]
+       SKIPPED ARITHMETIC_BASE at stock.go:4:16 [stock.go:Available:ARITHMETIC_BASE#1]
+       SKIPPED CONDITIONALS_BOUNDARY at stock.go:8:12 [stock.go:Restock:CONDITIONALS_BOUNDARY#1]
+       SKIPPED ARITHMETIC_BASE at stock.go:9:17 [stock.go:Restock:ARITHMETIC_BASE#1]
+        KILLED CONDITIONALS_BOUNDARY at stock.go:15:19 [stock.go:NeedsReorder:CONDITIONALS_BOUNDARY#1]
+        KILLED CONDITIONALS_NEGATION at stock.go:19:15 [stock.go:MaxOrder:CONDITIONALS_NEGATION#1]
+         LIVED CONDITIONALS_BOUNDARY at stock.go:26:12 [stock.go:Backorder:CONDITIONALS_BOUNDARY#1]
+           not caught by: example.com/stock.TestBackorder
+          }
+          
+          func Backorder(available, wanted int) int {
+         -	if wanted > available {
+         +	if wanted >= available {
+          		return wanted - available
+          	}
+          	return 0
+        KILLED ARITHMETIC_BASE at stock.go:27:17 [stock.go:Backorder:ARITHMETIC_BASE#1]
+        KILLED CONDITIONALS_NEGATION at stock.go:26:12 [stock.go:Backorder:CONDITIONALS_NEGATION#1]
+         LIVED CONDITIONALS_BOUNDARY at stock.go:19:15 [stock.go:MaxOrder:CONDITIONALS_BOUNDARY#1]
+           not caught by: example.com/stock.TestMaxOrder
+          }
+          
+          func MaxOrder(available, limit int) int {
+         -	if available < limit {
+         +	if available <= limit {
+          		return available
+          	}
+          	return limit
+        KILLED CONDITIONALS_NEGATION at stock.go:15:19 [stock.go:NeedsReorder:CONDITIONALS_NEGATION#1]
+
+Mutation testing completed in 1 second 183 milliseconds
+Killed: 5, Lived: 2, Not covered: 0
+Timed out: 0, Run timed out: 0, Not viable: 0, Skipped: 4, Errored: 0
+Test efficacy: 71.43% (5/7)
+Mutator coverage: 100.00% (7/7)
+
+$ go test ./...
+ok  	example.com/stock	0.005s

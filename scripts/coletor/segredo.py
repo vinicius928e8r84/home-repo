@@ -44,6 +44,7 @@ COMUNS = {"obrigatoria", "temporaria", "esquecida", "compartilhada", "desnecessa
 COMUNS |= {"required", "missing", "optional", "invalida", "atualizada"}
 
 SOLTA = re.compile(r"(?<![\w/.+-])(?!//)[\w+/-]{32,}")
+DOCUMENTO = re.compile(r"(?<![\w.-])(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{4}[ .-]?\d{4}[ .-]?\d{4}[ .-]?\d{4})(?![\w-])")
 SEPARADOR = re.compile(r"[-_/+]")
 TROCAS_MINIMAS = {True: 0.35, False: 0.2}
 PARTE_MINIMA = {True: 12, False: 20}
@@ -86,4 +87,4 @@ def sem_segredo(texto):
     for padrao in (PARAMETRO, ENTRE_ASPAS, DE_VARIAVEL, COM_NUMERO, SENHA_DITA):
         texto = padrao.sub(rf"\1{FORA}", texto)
     texto = SENHA_SO_DE_LETRAS.sub(_tirar_senha_de_letras, texto)
-    return SOLTA.sub(_tirar_solta, texto)
+    return DOCUMENTO.sub("[documento]", SOLTA.sub(_tirar_solta, texto))
