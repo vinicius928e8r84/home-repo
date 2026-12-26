@@ -739,6 +739,10 @@ def take_down(meta, force):
         try:
             run("worktree", cmd)
         except Fail as e:
+            if not force and not meta.get("host") and not os.path.exists(os.path.join(meta["worktree"], ".git")):
+                aviso = "pasta %s já não é um worktree: fica onde está e o worker conta como fechado" % posix(meta["worktree"])
+                print(json.dumps(dict(ok=True, step="close", worker=meta["name"], aviso=aviso), ensure_ascii=False), file=sys.stderr, flush=True)
+                return notes + [aviso]
             if not force or meta.get("host"):
                 raise
             notes.append("worktree: " + e.error)
