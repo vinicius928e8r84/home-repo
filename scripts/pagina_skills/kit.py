@@ -30,7 +30,7 @@ class ListaKit:
 
     def adicionar(self, inscricao: Inscricao) -> None:
         pessoa = {"email_address": inscricao.email}
-        self._mandar("/v4/subscribers", {**pessoa, "state": "inactive"})
+        self._mandar("/v4/subscribers", pessoa)
         origem = urlencode({"utm_source": inscricao.origem})
         veio_de = {"referrer": f"{self.endereco}/{inscricao.pagina}?{origem}"}
         self._mandar(f"/v4/forms/{self.formulario}/subscribers", pessoa | veio_de)

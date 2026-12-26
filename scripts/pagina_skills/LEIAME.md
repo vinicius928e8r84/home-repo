@@ -13,10 +13,10 @@ A foto fica fora do repo, que é público: `--foto` diz onde ela está, e o serv
 ## Antes de publicar
 
 - As skills `module-boundaries` e `mutation-testing` precisam estar na `main`. Sem isso, o comando, os links e a frase "Both skills are in my public repo" são falsos.
-- Teste a confirmação com a conta de verdade do Kit: o Kit falso só imita a documentação.
+- Teste uma inscrição com a conta de verdade do Kit: o Kit falso só imita a documentação.
 - O `noindex` só vai na lista falsa. A página pública pode aparecer na busca.
 - Veja se a resposta aos emails chega numa caixa do Vinicius. A página promete apagar o email de quem pedir: pare o servidor, apague no Kit e no `kit.db`, e só então ligue de novo.
-- Ponha no formulário do Kit o texto do email de confirmação aprovado, e confira o link de sair.
+- No formulário do Kit, "Send confirmation email" fica desligado e "Auto-confirm new subscribers" ligado.
 
 ## Como um email anda
 
@@ -52,11 +52,13 @@ Aponte o DNS para o servidor só na hora de `ligar`, e tire o registro depois de
 
 A cada 5 minutos, `vigia.py` avisa o chief se um email espera há mais de 15 minutos, se entraram mais de 300 emails em uma hora ou se a página não responde, no servidor ou no endereço público. O aviso não traz email nenhum.
 
-## Depois do clique no email
+## Uma confirmação só
 
-`/skills/confirmed` diz que o email está confirmado e entrega as skills de novo. O Kit só leva para lá se o formulário tiver esse endereço em Settings > Confirmation Email > "After confirming redirect to". Sem isso, ele mostra a página padrão dele.
+Quem manda o email já está inscrito: recebe as skills na própria página e não precisa clicar em nada no email. O Kit não manda email de confirmação.
 
-Troque esse campo só com a página no ar. Antes de tirar a página do ar, volte o campo ao padrão, ou o clique cai num endereço que não responde.
+`/skills/confirmed` ficou sem uso, porque só um email de confirmação levava até lá. A rota continua no ar com as skills.
+
+Sem a confirmação, qualquer pessoa pode inscrever o email de outra, ou um email digitado errado. O link de sair de cada email e o limite por visitante são o que sobra contra isso.
 
 ## Ligar o Kit
 
@@ -66,7 +68,7 @@ O formulário do Kit se chama `skills`; o servidor acha o número dele pelo nome
 
 Sem a chave, a página funciona igual e os emails esperam no `kit.db`. Quando a chave chega, eles vão sozinhos.
 
-São duas chamadas por email: criar a pessoa como `inactive` e pôr no formulário. É o formulário que manda a confirmação, então deixe "Send confirmation email" ligado e "Auto-confirm new subscribers" desligado. A origem vai no `referrer`, como `utm_source`.
+São duas chamadas por email: criar a pessoa, que entra como `active` (o padrão do Kit), e pôr no formulário. A origem vai no `referrer`, como `utm_source`. Pela documentação, a API não muda o estado de quem já existe: quem estava `inactive` continua assim. Não provamos o que o Kit faz com quem saiu da lista e se inscreve de novo.
 
 Email que o Kit diz ser inválido sai da espera. Qualquer outra falha deixa o email na espera. O envio leva até 50 por vez, em ordem sorteada para um email travado não segurar os outros. Ele espera 1,1 segundo entre um email e outro, porque o Kit aceita 120 chamadas por minuto. Se o Kit pedir para esperar (429) ou não responder, o servidor para e volta no minuto seguinte.
 

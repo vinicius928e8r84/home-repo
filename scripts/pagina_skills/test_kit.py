@@ -30,19 +30,17 @@ class ComKit(unittest.TestCase):
 
 
 class Adicionando(ComKit):
-    def test_entra_sem_confirmar_com_a_origem_e_recebe_uma_confirmacao(self):
+    def test_entra_ja_confirmado_com_a_origem_sem_duplicar(self):
         self.lista.adicionar(ANA)
         self.lista.adicionar(ANA)
-        self.assertEqual(self.kit.pessoas, {ANA.email: "inactive"})
+        self.assertEqual(self.kit.pessoas, {ANA.email: "active"})
         veio_de = "https://site.test/skills?utm_source=youtube"
         self.assertEqual(self.kit.no_formulario, {ANA.email: veio_de})
-        self.assertEqual(self.kit.confirmacoes, [ANA.email])
 
-    def test_quem_ja_confirmou_continua_confirmado(self):
-        self.kit.pessoas[ANA.email] = "active"
+    def test_nao_muda_o_estado_de_quem_ja_existe(self):
+        self.kit.pessoas[ANA.email] = "cancelled"
         self.lista.adicionar(ANA)
-        self.assertEqual(self.kit.pessoas[ANA.email], "active")
-        self.assertEqual(self.kit.confirmacoes, [])
+        self.assertEqual(self.kit.pessoas[ANA.email], "cancelled")
 
     def test_falhas_do_servico_nao_culpam_o_email(self):
         for falha in (302, 401, 422, 429, 500, 503):
@@ -130,7 +128,7 @@ class Ligacao(ComKit):
         guardar_ajustes(self.pasta, {"KIT_API_KEY": "chave-falsa"})
         self.kit.formularios = {41: "Skills"}
         self.assertEqual(recepcao.reenviar(), 1)
-        self.assertEqual(self.kit.confirmacoes, [ANA.email])
+        self.assertEqual(self.kit.pessoas, {ANA.email: "active"})
         self.assertEqual(guarda.na_espera(), [])
         self.assertEqual(ler_ajustes(self.pasta)["KIT_FORM_ID"], "41")
 

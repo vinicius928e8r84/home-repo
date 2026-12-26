@@ -10,7 +10,6 @@ class KitFalso(ThreadingHTTPServer):
         self.chave, self.formulario = chave, formulario
         self.pessoas: dict[str, str] = {}
         self.no_formulario: dict[str, str] = {}
-        self.confirmacoes: list[str] = []
         self.recusados: set[str] = set()
         self.falha: int | None = None
         self.sem_email = 422
@@ -49,8 +48,6 @@ class KitFalso(ThreadingHTTPServer):
         if email in self.no_formulario:
             return 200
         self.no_formulario[email] = veio_de
-        if self.pessoas[email] == "inactive":
-            self.confirmacoes.append(email)
         return 201
 
 
