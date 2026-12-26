@@ -19,6 +19,9 @@ IDENTIDADE = PERGUNTAS.with_name("identidade.md")
 CHAVE_DA_PERSONA = "persona_da_copy"
 CHAVE_DAS_FALAS = "falas_da_copy"
 LADOS = ("spec", "copy", "funcao")
+VOLTA = "volta"
+VOLTA_NO_TIPO = ("post",)
+VOLTA_A_PARTIR_DE = 2
 PEDIDO = "pedido"
 LINHA_DA_REGRA = re.compile(r"^\| `([a-z0-9-]+)` \|", re.M)
 CAMPOS = {"regra", "frase", "porque", "melhor"}
@@ -26,8 +29,8 @@ CAMPOS_DA_RESPOSTA = {"pergunta", "resposta", "frase", "porque", "melhor"}
 RESPOSTAS = ("sim", "nao", "nao-se-aplica")
 PRAZO_S = 300
 DA_API_PAGA = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
-DO_LADO = {"spec": (), "copy": (PADROES,), "funcao": (IDENTIDADE,), "volta": (IDENTIDADE,), PEDIDO: (), conteudo.LADO: ()}
-FORA_DO_TIPO = {"post": frozenset({"p-gancho"})}
+DO_LADO = {"spec": (), "copy": (PADROES,), "funcao": (IDENTIDADE,), VOLTA: (IDENTIDADE,), PEDIDO: (), conteudo.LADO: ()}
+FORA_DO_TIPO = {"post": frozenset({"p-gancho", "p-so-ele"})}
 SEM_TROCA = frozenset({"p-ferramenta"})
 FICA = "frase ditada ou aprovada por ele: fica"
 SEM_PERSONA = "persona: rodou sem persona"
@@ -241,7 +244,7 @@ def _bloco(onde, titulo, item):
 
 def linhas(lado, revisao, modelo, frases=()):
     contagem = ", ".join(f"{sum(r.resposta == qual for r in revisao.respostas)} {qual}" for qual in RESPOSTAS)
-    saida = [f"lado {lado} ({modelo}, {revisao.segundos:.0f} s): perguntas: {contagem}; {len(revisao.achados)} achados; só avisa, não barra"]
+    saida = [f"lado {lado} ({modelo}, {revisao.segundos:.0f} s): perguntas: {contagem}; {len(revisao.achados)} achados; {'com 2 “não”, volta para refazer' if lado == VOLTA else 'só avisa, não barra'}"]
     for r in revisao.respostas:
         if r.resposta == "nao":
             saida += _bloco(_onde(r.frase, frases), f"{r.pergunta}: não", r)
@@ -249,6 +252,10 @@ def linhas(lado, revisao, modelo, frases=()):
         saida += _bloco(_onde(a.frase, frases), a.regra, a)
     saida += [f"  {_onde(a.frase, frases)}: [{a.regra}] {FICA}: {a.frase}" for a in revisao.dele]
     return saida + [f"  recusado: {motivo}" for motivo in (*revisao.recusados, *revisao.sem_prova)]
+
+
+def volta_para_quem_escreveu(respostas):
+    return [r.pergunta for r in respostas if r.resposta == "nao" and r.melhor != FICA]
 
 
 def rodar(frases, args, lembrada, pedidos=()):
@@ -267,7 +274,10 @@ def rodar(frases, args, lembrada, pedidos=()):
 
     do_lado = [(lado, frases) for lado in (LADOS if args.spec else LADOS[1:])] if frases else []
     feitos = [do_revisor(lado, suas) for lado, suas in [*do_lado, *([(PEDIDO, pedidos)] if pedidos else [])]]
-    return all([*feitos, _conteudo(args, material)])
+    julgado = do_revisor(VOLTA, frases) if frases and args.tipo in VOLTA_NO_TIPO else ()
+    nao = volta_para_quem_escreveu(julgado or ())
+    inteira = all([*(r is not None for r in (*feitos, julgado)), _conteudo(args, material)])
+    return inteira, nao if len(nao) >= VOLTA_A_PARTIR_DE else []
 
 
 def _um_lado(lado, modelo, pedir, separar):
@@ -276,12 +286,12 @@ def _um_lado(lado, modelo, pedir, separar):
         revisao = pedir()
         limpa, frases = separar(revisao)
         sys.stdout.write("\n".join(linhas(lado, limpa, modelo, frases)) + "\n")
-        if not revisao.respostas:
-            raise ErroDoRevisor(f"{modelo}: nenhuma pergunta teve resposta válida")
+        if not revisao.respostas or (lado == VOLTA and len(revisao.respostas) < len(perguntas(VOLTA))):
+            raise ErroDoRevisor(f"{modelo}: {'faltou resposta válida' if revisao.respostas else 'nenhuma pergunta teve resposta válida'}")
     except ErroDoRevisor as erro:
         sys.stderr.write(f"escrita: lado {lado}: {erro}\n")
-        return False
-    return True
+        return None
+    return limpa.respostas
 
 
 def _conteudo(args, material):
@@ -292,4 +302,4 @@ def _conteudo(args, material):
     if not novas:
         sys.stdout.write("lado conteudo: não rodou, nenhuma cena mudou\n")
         return True
-    return _um_lado(conteudo.LADO, args.modelo, partial(revisar, conteudo.LADO, conteudo.sem_traducao(texto), args.modelo, material), lambda r: (conteudo.so_das_que_mudaram(r, texto, novas), conteudo.frases(texto)))
+    return None is not _um_lado(conteudo.LADO, args.modelo, partial(revisar, conteudo.LADO, conteudo.sem_traducao(texto), args.modelo, material), lambda r: (conteudo.so_das_que_mudaram(r, texto, novas), conteudo.frases(texto)))

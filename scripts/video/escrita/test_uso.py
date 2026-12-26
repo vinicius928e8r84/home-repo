@@ -12,7 +12,7 @@ from scripts.video import cli
 from scripts.video.escrita import invencoes, revisor
 
 TEXTO = "The test was written by the agent."
-RESPONDEU = json.dumps({"respostas": [{"pergunta": p, "resposta": "nao-se-aplica", "frase": "", "porque": "", "melhor": ""} for p in ("p-voz", "p-certeza")], "achados": []})
+RESPONDEU = json.dumps({"respostas": [{"pergunta": p, "resposta": "nao-se-aplica", "frase": "", "porque": "", "melhor": ""} for p in ("p-voz", "p-certeza", *revisor.perguntas(revisor.VOLTA))], "achados": []})
 
 
 class UmComandoSo(unittest.TestCase):
@@ -29,7 +29,7 @@ class UmComandoSo(unittest.TestCase):
 
     def test_sem_opcao_nenhuma_roda_o_codigo_e_depois_o_revisor(self):
         codigo, texto, chamadas = self.rodar(return_value=RESPONDEU)
-        self.assertEqual((codigo, chamadas), (0, 2))
+        self.assertEqual((codigo, chamadas), (0, 3))
         self.assertLess(texto.index("[ativa]"), texto.index("lado copy"))
         self.assertIn("lado funcao", texto)
 
