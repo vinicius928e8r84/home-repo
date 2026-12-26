@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.request
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
@@ -16,6 +17,7 @@ from scripts.coletor import guarda, refs_x_pagina
 TRANCA_DO_CHROME = Path.home() / ".local/state/robo-vps/chrome.lock"
 LOGIN_SH = Path.home() / "video-dados/robo-vps/login.sh"
 PORTA = 9227
+ABAS_FIXAS = ("notifications", "i/bookmarks")
 CONTA = "/fromvinicius"
 VOLTAS = 40
 SEM_NOVIDADE = 3
@@ -63,26 +65,56 @@ def _aba_propria(contexto):
             aba.close()
 
 
-@contextmanager
-def chrome():
-    from playwright.sync_api import Error, sync_playwright
+def porta_aberta():
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORTA}/json/version", timeout=2):
+            return True
+    except OSError:
+        return False
 
+
+@contextmanager
+def _porta():
     estado = login_sh("estado")
-    if "logado no X: sim" not in estado:
-        raise Adiar("o X ainda não está logado no Chrome da VPS")
     if "página: inactive" not in estado:
         raise Adiar("a página de login está ligada")
+    if "logado no X: sim" not in estado:
+        raise Parar("login")
+    if porta_aberta():
+        yield
+        return
     try:
         login_sh("abrir-porta")
-        with sync_playwright() as motor:
-            try:
-                contexto = motor.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}", timeout=20_000).contexts[0]
-            except Error as erro:
-                raise Adiar("o Chrome da VPS não respondeu na porta") from erro
-            with _aba_propria(contexto) as aba:
-                yield aba
+        yield
     finally:
         login_sh("fechar-porta")
+
+
+@contextmanager
+def _aba(contexto, endereco):
+    if endereco in ABAS_FIXAS:
+        alvo = f"https://x.com/{endereco}"
+        fixa = next((aba for aba in contexto.pages if aba.url.split("?")[0] == alvo), None)
+        if fixa:
+            yield fixa
+            if fixa.url.split("?")[0] != alvo:
+                fixa.goto(alvo, wait_until="domcontentloaded")
+            return
+    with _aba_propria(contexto) as aba:
+        yield aba
+
+
+@contextmanager
+def chrome(endereco=""):
+    from playwright.sync_api import Error, sync_playwright
+
+    with _porta(), sync_playwright() as motor:
+        try:
+            contexto = motor.chromium.connect_over_cdp(f"http://127.0.0.1:{PORTA}", timeout=20_000).contexts[0]
+        except Error as erro:
+            raise Adiar("o Chrome da VPS não respondeu na porta") from erro
+        with _aba(contexto, endereco) as aba:
+            yield aba
 
 
 def ao_chief(texto):
@@ -193,19 +225,23 @@ class Sessao(NamedTuple):
         return estado
 
 
-@contextmanager
-def vez(persona, mundo):
-    for _ in range(ESPERA_DA_VEZ // 60):
+def _esperar_a_vez(persona, mundo, espera):
+    for minuto in range(espera // 60, -1, -1):
         motivo = _motivo_para_esperar(persona, mundo)
         if not motivo:
-            break
-        mundo.dormir(60)
-    else:
-        raise Adiar(motivo)
+            return
+        if minuto:
+            mundo.dormir(60)
+    raise Adiar(motivo)
+
+
+@contextmanager
+def vez(persona, mundo, endereco="", espera=ESPERA_DA_VEZ):
+    _esperar_a_vez(persona, mundo, espera)
     with _chrome_livre(mundo.tranca) as livre:
         if not livre:
             raise Adiar("o Chrome está em uso para postar")
-        with mundo.navegador() as aba:
+        with mundo.navegador(endereco) as aba:
             limitado = []
             aba.on("response", lambda r: limitado.append(r.url) if r.status == 429 and "x.com/" in r.url else None)
             yield Sessao(aba, persona, mundo, limitado)

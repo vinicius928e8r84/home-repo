@@ -1,7 +1,9 @@
 import argparse
+import hashlib
 import json
 import re
 import sys
+from datetime import timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -11,10 +13,18 @@ from scripts.coletor import refs_x_campos as campos
 AVISO_DE_POST = re.compile(r"New post notifications? for|Novas? notifica\S+ de posts?", re.IGNORECASE)
 ENTRE_SECOES = 60
 TETO_DOS_MEUS = 20
+REABRIR_O_AVISO = timedelta(hours=3)
+ENDERECO_DA_PARTE = {"marcados": "notifications", "bookmarks": "i/bookmarks"}
 
 
-def _guardar_secao(sessao, secao, conhecidos):
+def _conhecidos(persona, secao):
+    registros = guarda.ler(persona / "bruto/x-robo.jsonl")
+    return {r["id"].rsplit(":", 1)[1] for r in registros if r.get("secao") == secao}
+
+
+def _guardar_secao(sessao, secao):
     achados, teto = {}, robo_x.TETOS[secao]
+    conhecidos, encontrados = _conhecidos(sessao.persona, secao), []
 
     def colhe(brutos):
         novos = 0
@@ -22,7 +32,8 @@ def _guardar_secao(sessao, secao, conhecidos):
             item = campos.post(bruto, "", sessao.mundo.agora().isoformat())
             if not item or bruto["anuncio"] or item["id"] in achados:
                 continue
-            if item["id"].split(":")[1] in conhecidos:
+            if secao != "seguindo" and item["id"].split(":")[1] in conhecidos:
+                encontrados.append(item["id"])
                 return novos, True
             if len(achados) >= teto:
                 break
@@ -40,7 +51,14 @@ def _guardar_secao(sessao, secao, conhecidos):
         item.pop("perfil"), item.pop("repost")
         registros.append(item | campos_da_secao | {"texto": item["texto"][:2000]})
     guarda.acrescentar(sessao.persona / "bruto/x-robo.jsonl", registros)
-    return len(registros), bool(achados or estado["vazio"])
+    return len(registros), bool(achados or encontrados or estado["vazio"])
+
+
+def _aviso_ja_lido(sessao, marca):
+    lido = _ler_json(sessao.persona / "robo-coleta/sininho.json")
+    if lido.get("marca") != marca:
+        return False
+    return sessao.mundo.agora() - guarda.momento(lido["aberto_em"]) < REABRIR_O_AVISO
 
 
 def ler_marcados(sessao):
@@ -51,20 +69,22 @@ def ler_marcados(sessao):
         if not avisos.count():
             raise vps_chrome.Parar("tela")
         return {"posts": 0, "nota": "sem aviso de post novo na página de notificações"}
+    marca = hashlib.sha256(aviso.first.inner_text().encode()).hexdigest()
+    if _aviso_ja_lido(sessao, marca):
+        return {"posts": 0, "nota": "sem novidade"}
     aviso.first.get_by_text(AVISO_DE_POST).first.click(timeout=10_000)
     sessao.esperar_tela()
-    quantos, visto = _guardar_secao(sessao, "marcados", set())
+    quantos, visto = _guardar_secao(sessao, "marcados")
     if not visto:
         raise vps_chrome.Parar("tela")
+    _trocar_json(sessao.persona / "robo-coleta/sininho.json", {"marca": marca, "aberto_em": sessao.mundo.agora().isoformat()})
     return {"posts": quantos}
 
 
 def ler_bookmarks(sessao):
     sessao.abrir("i/bookmarks")
-    registros = guarda.ler(sessao.persona / "bruto/x-robo.jsonl")
-    conhecidos = {r["id"].rsplit(":", 1)[1] for r in registros if r.get("secao") == "bookmarks"}
-    quantos, visto = _guardar_secao(sessao, "bookmarks", conhecidos)
-    if not visto and not conhecidos:
+    quantos, visto = _guardar_secao(sessao, "bookmarks")
+    if not visto:
         raise vps_chrome.Parar("tela")
     return {"posts": quantos}
 
@@ -86,7 +106,7 @@ def ler_seguindo(sessao):
         raise vps_chrome.Parar("tela")
     _clicar(sessao, *aba_seguindo)
     recente = _clicar(sessao, "menuitem", r"^(Recent|Recentes)$")
-    quantos, visto = _guardar_secao(sessao, "seguindo", set())
+    quantos, visto = _guardar_secao(sessao, "seguindo")
     if not visto:
         raise vps_chrome.Parar("tela")
     return {"posts": quantos, "ordem": "recente" if recente else "como estava"}
@@ -123,8 +143,8 @@ def _trocar_json(caminho, dados):
     guarda.trocar(caminho, json.dumps(dados, ensure_ascii=False, indent=1))
 
 
-def _ler_passo(passo, persona, mundo):
-    with vps_chrome.vez(persona, mundo) as sessao:
+def ler_passo(passo, persona, mundo, espera=vps_chrome.ESPERA_DA_VEZ):
+    with vps_chrome.vez(persona, mundo, ENDERECO_DA_PARTE.get(passo, ""), espera) as sessao:
         if not passo.startswith("perfil:"):
             return SECOES[passo](sessao)
         perfil = passo.partition(":")[2]
@@ -154,7 +174,7 @@ def _visitar(persona, mundo, dia):
     for passo in _passos(persona):
         if passo in estado["feitas"]:
             continue
-        estado["feitas"][passo] = _ler_passo(passo, persona, mundo)
+        estado["feitas"][passo] = ler_passo(passo, persona, mundo)
         _trocar_json(pasta / "leitura-vps.json", estado)
         mundo.dormir(ENTRE_SECOES)
     _trocar_json(pasta / "leitura-vps.json", estado | {"fim": True})
@@ -170,12 +190,25 @@ def _fechar_visita(persona, mundo, feitas):
     mundo.avisar(f"coletor-audio: leitura do X pela VPS terminou: {_resumo(feitas)}; ganchos {ganchos}.")
 
 
+def parar(persona, mundo, dia, erro):
+    codigo = str(erro) if isinstance(erro, vps_chrome.Parar) else "erro"
+    motivo = vps_chrome.PAREI[codigo]
+    if codigo == "erro":
+        motivo += f" ({type(erro).__name__})"
+    guarda.trocar(persona / "robo-coleta/PARADO", f"{dia}: {motivo}\n")
+    mundo.avisar(f"coletor-audio: a leitura do X pela VPS parou e não tenta de novo: {motivo}.")
+
+
+def dia_dele(persona, agora):
+    fuso = ZoneInfo((persona / "fuso.txt").read_text(encoding="utf-8").strip())
+    return agora.astimezone(fuso)
+
+
 def ler(persona, mundo):
     pasta = guarda.pasta_privada(persona / "robo-coleta")
     if (pasta / "PARADO").exists():
         return "parado até alguém olhar"
-    fuso = ZoneInfo((persona / "fuso.txt").read_text(encoding="utf-8").strip())
-    dia = mundo.agora().astimezone(fuso).date().isoformat()
+    dia = dia_dele(persona, mundo.agora()).date().isoformat()
     try:
         with guarda.tranca(pasta):
             resultado, feitas = _visitar(persona, mundo, dia)
@@ -183,12 +216,7 @@ def ler(persona, mundo):
         mundo.avisar(f"coletor-audio: a leitura do X pela VPS não terminou e pode ser retomada: {motivo}.")
         return "adiado"
     except Exception as erro:  # noqa: BLE001
-        codigo = str(erro) if isinstance(erro, vps_chrome.Parar) else "erro"
-        motivo = vps_chrome.PAREI[codigo]
-        if codigo == "erro":
-            motivo += f" ({type(erro).__name__})"
-        guarda.trocar(pasta / "PARADO", f"{dia}: {motivo}\n")
-        mundo.avisar(f"coletor-audio: a leitura do X pela VPS parou e não tenta de novo: {motivo}.")
+        parar(persona, mundo, dia, erro)
         return "parou"
     if resultado == "ok":
         _fechar_visita(persona, mundo, feitas)

@@ -1,0 +1,14 @@
+[Unit]
+Description=Leitura do X pelo Chrome da VPS: sininho e o que estiver na vez
+
+[Service]
+Type=oneshot
+Nice=15
+CPUQuota=100%
+MemoryMax=1G
+UMask=0077
+TimeoutStartSec=25min
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PATH=%h/.local/share/crew/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/home/factory/video-dados/mapa-conteudo/painel-coletor/atual
+ExecStart=/home/factory/video-venv/bin/python -m scripts.coletor.rotina_vps rodar

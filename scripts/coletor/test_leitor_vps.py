@@ -8,7 +8,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from scripts.coletor import leitor_vps, refs_x_campos, refs_x_pagina, robo_x, vps_chrome
+from scripts.coletor import (
+    leitor_vps,
+    refs_x_campos,
+    refs_x_pagina,
+    robo_x,
+    rotina_vps,
+    vps_chrome,
+)
 
 AGORA = datetime(2026, 12, 27, 9, 30, tzinfo=UTC)
 NAVEGADOR = shutil.which("google-chrome") if importlib.util.find_spec("playwright") else None
@@ -44,6 +51,9 @@ class Alvo:
     def get_by_text(self, _):
         return self
 
+    def inner_text(self):
+        return self.aba.texto_do_aviso
+
     def click(self, **_):
         self.aba.cliques.append(self.nome)
         if self.nome == "aviso":
@@ -57,6 +67,7 @@ class Aba:
     def __init__(self, telas=None, estado=None, tem_aviso=True):
         self.telas = telas if telas is not None else dia_comum()
         self.estado, self.tem_aviso = estado or {}, tem_aviso
+        self.texto_do_aviso = AVISO
         self.url, self.onde, self.visitas, self.cliques, self.ouvintes, self.mouse = "", "", [], [], [], self
 
     def on(self, _, ouvinte):
@@ -104,7 +115,7 @@ class Base(unittest.TestCase):
         lista.parent.mkdir(parents=True)
         lista.write_text("- https://x.com/rui (nota)\n", encoding="utf-8")
         self.reservar(AGORA + timedelta(hours=4))
-        self.avisos, self.aberturas, self.carga, self.agora = [], [], 1.0, AGORA
+        self.avisos, self.aberturas, self.carga, self.agora, self.enderecos = [], [], 1.0, AGORA, []
         montar = mock.patch(MONTAR, return_value=2)
         self.montar = montar.start()
         self.addCleanup(montar.stop)
@@ -115,7 +126,8 @@ class Base(unittest.TestCase):
 
     def mundo(self, aba):
         @contextmanager
-        def navegador():
+        def navegador(endereco):
+            self.enderecos.append(endereco)
             self.aberturas.append("abriu")
             try:
                 yield aba
@@ -233,13 +245,92 @@ class Travas(Base):
         self.assertEqual((self.ler(aba), aba.visitas[0]), ("ok", "i/bookmarks"))
 
 
+class Rotina(Base):
+    def setUp(self):
+        super().setUp()
+        self.agora = AGORA.replace(hour=13)
+        self.reservar(AGORA + timedelta(days=2))
+
+    def rodada(self, aba):
+        self.desligados = getattr(self, "desligados", [])
+        return rotina_vps.rodada(self.persona, self.mundo(aba), lambda: self.desligados.append("timer"), lambda: 0.0)
+
+    def test_sininho_toda_vez_e_o_resto_um_por_rodada(self):
+        partes = []
+        for minutos in (0, 30, 60, 90, 120):
+            self.agora = AGORA.replace(hour=10) + timedelta(minutes=minutos)
+            antes = len(self.enderecos)
+            self.assertEqual(self.rodada(Aba()), "ok")
+            partes.append(len(self.enderecos) - antes)
+        self.assertEqual(partes, [2, 2, 2, 1, 1])
+        self.assertEqual(rotina_vps.devidas({"meus": 1, "bookmarks": 1, "seguindo": 1}, 19), ["marcados", "meus"])
+        self.assertEqual(rotina_vps.devidas({"meus": 2, "bookmarks": 1, "seguindo": 1}, 22), ["marcados"])
+        self.assertEqual((self.avisos, self.montar.call_count, self.jsonl("referencias-x/posts.jsonl")), ([], 0, []))
+
+    def test_sem_novidade_nao_abre_mais_nada(self):
+        self.rodada(Aba())
+        self.agora += timedelta(minutes=30)
+        aba = Aba()
+        self.rodada(aba)
+        self.assertNotIn("aviso", aba.cliques)
+        self.agora += timedelta(minutes=30)
+        aba = Aba()
+        aba.texto_do_aviso = "New post notifications for Bia"
+        self.rodada(aba)
+        self.assertIn("aviso", aba.cliques)
+
+    def test_aviso_igual_e_reaberto_depois_de_tres_horas_e_para_no_conhecido(self):
+        self.rodada(Aba())
+        telas = dia_comum()
+        telas["marcados"] = [bruto(100009, "ana"), bruto(100001), bruto(100010, "bia")]
+        self.agora += timedelta(hours=3)
+        aba = Aba(telas)
+        self.rodada(aba)
+        novos = [r["id"] for r in self.jsonl("bruto/x-robo.jsonl") if r["secao"] == "marcados"]
+        self.assertEqual(novos, ["x-robo:marcados:100001", "x-robo:marcados:100002", "x-robo:marcados:100009"])
+
+    def test_aviso_na_tela_desliga_a_rotina_e_nao_tenta_de_novo(self):
+        self.assertEqual(self.rodada(Aba(estado={"captcha": True})), "parou")
+        aba = Aba()
+        self.assertEqual((self.rodada(aba), aba.visitas, self.desligados, len(self.avisos)), ("parado até alguém olhar", [], ["timer"], 1))
+
+    def test_post_perto_sai_da_frente_calado_e_de_noite_nada(self):
+        self.reservar(self.agora + timedelta(minutes=5), "robo-pc.json")
+        self.assertEqual((self.rodada(Aba()), self.avisos, self.aberturas), ("adiado", [], []))
+        self.agora = AGORA.replace(hour=3)
+        self.assertEqual(self.rodada(Aba()), "fora do horário")
+        self.assertIn("marcados: 0 visitas, 0 s cada, 0.0 novos por visita, 1 adiadas", rotina_vps.resumo(self.persona))
+
+
 class Porta(unittest.TestCase):
-    def test_sem_login_ou_com_a_pagina_ligada_nem_abre_a_porta(self):
-        for estado in ("logado no X: não\npágina: inactive", "logado no X: sim\npágina: active"):
-            with mock.patch.object(vps_chrome, "login_sh", return_value=estado) as login:
-                with self.assertRaises(vps_chrome.Adiar), vps_chrome.chrome():
-                    pass
-                login.assert_called_once_with("estado")
+    def entrar(self, estado, aberta):
+        porta = mock.patch.object(vps_chrome, "porta_aberta", return_value=aberta)
+        with mock.patch.object(vps_chrome, "login_sh", return_value=estado) as login, porta, vps_chrome._porta():
+            pass
+        return [chamada.args[0] for chamada in login.call_args_list]
+
+    def test_sem_login_para_e_com_a_pagina_ligada_adia_sem_abrir(self):
+        with self.assertRaises(vps_chrome.Adiar):
+            self.entrar("logado no X: sim\npágina: active", False)
+        with self.assertRaises(vps_chrome.Parar):
+            self.entrar("logado no X: não\npágina: inactive", False)
+
+    def test_so_fecha_a_porta_que_ele_mesmo_abriu(self):
+        estado = "logado no X: sim\npágina: inactive"
+        self.assertEqual(self.entrar(estado, True), ["estado"])
+        self.assertEqual(self.entrar(estado, False), ["estado", "abrir-porta", "fechar-porta"])
+
+    def test_usa_a_aba_fixa_sem_fechar_e_devolve_ao_lugar(self):
+        fixa = mock.Mock(url="https://x.com/notifications")
+        contexto = mock.Mock(pages=[fixa])
+        with vps_chrome._aba(contexto, "notifications") as aba:
+            self.assertIs(aba, fixa)
+            fixa.url = "https://x.com/i/timeline"
+        fixa.goto.assert_called_once_with("https://x.com/notifications", wait_until="domcontentloaded")
+        with vps_chrome._aba(contexto, "") as outra:
+            self.assertIs(outra, contexto.new_page.return_value)
+        outra.close.assert_called_once()
+        fixa.close.assert_not_called()
 
 
 class Campos(unittest.TestCase):
