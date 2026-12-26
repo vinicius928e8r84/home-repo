@@ -84,11 +84,11 @@ const comQual = p => {
   return p.curto ? `Com a capa ${escolha(p).par + 1}, abre` : `Sobe com o par ${escolha(p).par + 1} e abre`;
 };
 function aHora(p) {
-  if (p.situacao === 'ja') return 'para todos <b>já, em até 5 min</b>';
+  if (p.situacao === 'ja') return 'para todos <b>já, em poucos minutos</b>';
   if (p.situacao === 'desligada') return `para todos <b>só se o YouTube for ligado aqui, até ${limpo(p.limite)}</b>`;
   return `para todos <b>${quando(p)}</b>`;
 }
-const VERBOS = { ja: () => 'Publicar em até 5 min', marcado: p => `Marcar para ${quando(p)}`, desligada: () => 'Marcar, com o YouTube desligado' };
+const VERBOS = { ja: () => 'Publicar em poucos minutos', marcado: p => `Marcar para ${quando(p)}`, desligada: () => 'Marcar, com o YouTube desligado' };
 const doTeste = p => (!p.curto && escolha(p).teste.length > 1 ? `<small>Teste A/B com os pares ${quais(escolha(p).teste)}${S.dados.teste_liberado ? '' : ', quando o canal liberar'}</small>` : '');
 
 const segue = () => `<button class="principal" data-a="segue">${pendentes().length ? 'Ver o que falta' : 'Voltar'}</button>`;

@@ -141,7 +141,7 @@ async function mandarIds(acao, p, pronto) {
 }
 const deVolta = (id, frase) => { const p = item(id); if (p) fazer('trazer', p, {}, () => voltarA(id, frase)); };
 
-const FRASES = { ja: () => 'Publicando: abre para todos em até 5 min', marcado: p => `Marcado: abre ${quando(p)}`, desligada: () => 'Marcado, com o YouTube desligado' };
+const FRASES = { ja: () => 'Publicando: abre para todos em poucos minutos', marcado: p => `Marcado: abre ${quando(p)}`, desligada: () => 'Marcado, com o YouTube desligado' };
 function marcar(p) {
   const { par, teste } = escolha(p);
   const comPar = p.pares.length > 0 ? { par, teste } : {};
