@@ -718,7 +718,7 @@ def cmd_close(a):
     module("crew_destino").recusar_fechar(meta, getattr(a, "herdeira", None))
     snap = snapshot(meta, True)
     if not snap["merged"] and not a.force:
-        raise Fail("close", "branch %s is not merged into %s; merge it first or pass --force to drop the worktree anyway" % (meta["branch"], meta["base"]))
+        module("crew_destino").recusar_com_trabalho(meta)
     meta, notes = module("crew_troca").derrubar(a.name, a.force)
     if snap["merged"]:
         module("crew_conversa").fechar_perguntas(meta["name"])

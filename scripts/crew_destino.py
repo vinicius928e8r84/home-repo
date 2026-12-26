@@ -13,9 +13,9 @@ SAIDAS = ("peça a revisão desse commit (ou conserte o que ela achou), feche a 
 
 
 def argumentos(sub, fazer):
-    s = sub.add_parser("close", help="close the pane and remove the worktree of a merged worker")
+    s = sub.add_parser("close", help="close the pane and remove the worktree of a worker with nothing left to lose: merged, or no commit outside main and no file without commit")
     s.add_argument("name")
-    s.add_argument("--force", action="store_true", help="close an unmerged worker, or one whose worktree git cannot remove (the folder is deleted if it is inside ~/worktrees); its branch is kept")
+    s.add_argument("--force", action="store_true", help="close a worker that still has work outside main, or one whose worktree git cannot remove (the folder is deleted if it is inside ~/worktrees); its branch is kept")
     s.add_argument("--herdeira", type=int, metavar="N", help="a PR aberta N, que já contém o commit da PR sem revisão deste worker")
     s.set_defaults(fn=fazer)
 
@@ -94,3 +94,37 @@ def recusar_sem_destino(meta, herdeira):
 def recusar_fechar(meta, herdeira=None):
     crew.module("crew_prazos").recusar_fechar(meta)
     recusar_sem_destino(meta, herdeira)
+
+
+def no_git(meta, pasta, *argumentos_do_git):
+    saida = rodar([*crew.git_argv(dict(meta, repo_path=pasta)), *argumentos_do_git], None)
+    if saida.returncode != 0:
+        raise Fail("close", "não consegui conferir se %s tem trabalho fora de %s (%s); tente de novo ou passe --force" % (
+            meta["name"], meta["base"], (saida.stderr or saida.stdout).strip()[:300]))
+    return saida.stdout
+
+
+def plural(quantos, nome):
+    return "%d %s%s" % (quantos, nome, "" if quantos == 1 else "s")
+
+
+def commits_fora(meta, pasta, ponta):
+    quantos = int(no_git(meta, pasta, "rev-list", "--count", "%s..%s" % (meta["base"], ponta)))
+    return "%s fora de %s" % (plural(quantos, "commit"), meta["base"]) if quantos else None
+
+
+def recusar_com_trabalho(meta):
+    motivos, ramo = [], "refs/heads/" + meta["branch"]
+    if crew.worktree_present(meta):
+        atual = no_git(meta, meta["worktree"], "rev-parse", "--abbrev-ref", "HEAD").strip()
+        fora = atual != meta["branch"] and commits_fora(meta, meta["worktree"], "HEAD")
+        if fora:
+            motivos.append("a pasta está em %s, com %s" % (atual, fora))
+        soltos = [linha[3:] for linha in no_git(meta, meta["worktree"], "status", "--porcelain", "--untracked-files=all").splitlines()]
+        if soltos:
+            motivos.append("a pasta tem %s sem commit (%s)" % (plural(len(soltos), "arquivo"), ", ".join(soltos[:3])))
+    fora = commits_fora(meta, meta["repo_path"], ramo)
+    if fora:
+        motivos.append("a branch %s tem %s" % (meta["branch"], fora))
+    if motivos:
+        raise Fail("close", "%s ainda tem trabalho: %s. Mescle ou guarde isso, ou passe --force para apagar a pasta assim mesmo" % (meta["name"], "; ".join(motivos)))
