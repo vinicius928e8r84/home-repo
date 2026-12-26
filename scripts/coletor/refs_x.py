@@ -108,18 +108,27 @@ def _impedimento(persona, mundo):
     return ""
 
 
+def _motivo_para_esperar(persona, mundo):
+    motivo = _impedimento(persona, mundo)
+    if motivo:
+        return motivo
+    with _chrome_livre(mundo.tranca) as livre:
+        return "" if livre else "o Chrome está em uso para postar"
+
+
 @contextmanager
 def vez(persona, mundo):
     for _ in range(ESPERA_DA_VEZ // 60):
-        motivo = _impedimento(persona, mundo)
+        motivo = _motivo_para_esperar(persona, mundo)
         if not motivo:
-            with _chrome_livre(mundo.tranca) as livre:
-                if livre:
-                    yield
-                    return
-            motivo = "o Chrome está em uso para postar"
+            break
         mundo.dormir(60)
-    raise Adiar(motivo)
+    else:
+        raise Adiar(motivo)
+    with _chrome_livre(mundo.tranca) as livre:
+        if not livre:
+            raise Adiar("o Chrome está em uso para postar")
+        yield
 
 
 def conferir(aba, limitado):
