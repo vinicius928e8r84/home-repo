@@ -8,6 +8,7 @@ import types
 Fail = None
 crew = None
 
+ENSAIO = "CREW_VIGIA_DO_ENSAIO"
 RESUMO_MINUTOS = 30
 TITULO_MAXIMO = 80
 RESPOSTA_MAXIMA = 1500
@@ -22,11 +23,13 @@ ACORDAM = {
     "PR pronta para revisão": {"pr_ready_review"},
     "Revisão automática": {"revisao_auto"},
     "PR pronta para merge": {"pr_ready_merge"},
+    "Rascunho que passou nas conferências": {"rascunhos_prontos"},
     "branch mesclada": {"merged"},
     "Tarefa esperando Folga": {"fila_espera"},
     "Retomada sem sucesso": {"retomada_esgotada"},
     "ATRASO NO LEAD": {"atraso_no_lead"},
     "handoff": {"handoff"},
+    "modelo trocado": {"modelo_trocado"},
     "PR em conflito": {"pr_conflito"},
     "checkout do home-repo parado": {"autopull_falhou"},
     "MAIN VERMELHA": {"main_vermelha"},
@@ -39,7 +42,6 @@ TIPOS_SEM_PR = {"review", "research", "prova", "prototype"}
 TEXTOS = {
     "gone": "o painel fechou",
     "spawn_failed": "não conseguiu abrir",
-    "stalled": "não progride: a tela e os commits não mudam há tempo demais",
     "never_started": "o painel abriu mas o Pi nunca começou (0 turnos)",
     "merged": "a branch entrou na base",
     "report_written": "escreveu o relatório e não tem PR",
@@ -54,12 +56,17 @@ RESUMO = {
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
 TEXTOS_COM_DADOS = {
+    "stalled": lambda e: "%s: %s" % (e["worker"], "não progride: a tela e os commits não mudam há tempo demais" if not e.get("sem_relatorio") else
+                                     "encerrou a vez há mais de %d min sem relatório, sem PR e sem pergunta aberta; %s" % (
+                                         e["minutes"], "sua última ordem: «%s»" % e["ordem"] if e.get("ordem") else "nenhuma ordem sua depois da abertura")),
     "revisao_auto": lambda e: "%s: %s" % (e["worker"], e["resultado"]),
     "fila_espera": lambda e: "%s: espera na Fila há %d min (%s)" % (e["worker"], e.get("minutos", 0), e.get("motivo")),
     "stopped": lambda e: "%s: parou, causa: %s" % (e["worker"], e.get("cause")),
     "retomada_esgotada": lambda e: "%s: a Retomada automática não funcionou depois de %d tentativas (causa: %s)" % (
         e["worker"], e.get("tentativas", 0), e.get("causa")),
     "handoff": lambda e: e["worker"],
+    "rascunhos_prontos": lambda e: "%s, %d: %s" % (e["repo"], e["quantos"], e["texto"]),
+    "modelo_trocado": lambda e: "%s: passa a usar %s; estava em %s, que o dono proibiu" % (e["worker"], e["agora"], e["antes"]),
     "pr_conflito": lambda e: "%d PRs em conflito precisam de LLM ou de decisão: %s" % (
         len(e["prs"]), "; ".join("%s#%s (%s)" % (p["repo"], p["pr"], ", ".join(p["arquivos"])) for p in e["prs"])),
     "main_vermelha": lambda e: "o Freios da main falhou em \"%s\" (primeiro teste que falhou: %s): %s" % (
@@ -112,7 +119,7 @@ LEMBRETES = {"lembrete": lembretes_do_chief, "prazo": lambda item: crew.module("
 
 PASSOU = {
     "main_verde": lambda _: bool(crew.file_state(arquivo("main_vermelha.json")).get("vermelha")),
-    "fila_espera": lambda e: e["worker"] not in {tarefa["name"] for tarefa in crew.module("crew_fila").ler()},
+    "fila_espera": lambda e: crew.module("crew_registro").saiu_da_fila(e["worker"]),
 }
 
 
@@ -356,7 +363,28 @@ def rodada_da_maquina():
     avisar_erro("gc", crew.module("crew_gc").refresh())
 
 
+def no_ensaio():
+    return bool(os.environ.get(ENSAIO) and os.environ.get("CREW_STATE_DIR"))
+
+
+def avisar_eventos(chief, minutos):
+    eventos = crew.read_events()
+    avisados = crew.notice_cursor(len(eventos))
+    sem_pr = sem_pr_esperada()
+    novos = crew.module("secondmate_vigia").para_o_chief([e for e in eventos[avisados:] if e])
+    linhas = agrupar(novos, sem_pr, ciclo_de_vida(eventos), caixa=True)
+    if linhas and not avisar(chief, linhas):
+        return None
+    crew.write_text(crew.NOTIFIED, str(len(eventos)))
+    resumir(chief, eventos, minutos, sem_pr)
+    return eventos
+
+
 def rodada(chief, minutos=RESUMO_MINUTOS):
+    if no_ensaio():
+        avisar_eventos(chief, minutos)
+        return
+    crew.module("crew_busca").lavish()
     if crew.module("crew_empurrar").destino():
         rodada_da_maquina()
         return
@@ -384,14 +412,9 @@ def rodada(chief, minutos=RESUMO_MINUTOS):
             raise crew.Fail("secondmates", json.dumps(feito.get("falhas"), ensure_ascii=False))
     except (crew.Fail, OSError, ValueError) as e:
         print(json.dumps(dict(ok=False, step="secondmates", error=getattr(e, "error", str(e))), ensure_ascii=False), flush=True)
-    eventos = crew.read_events()
-    avisados = crew.notice_cursor(len(eventos))
-    sem_pr = sem_pr_esperada()
-    linhas = agrupar(secondmates.para_o_chief([e for e in eventos[avisados:] if e]), sem_pr, ciclo_de_vida(eventos), caixa=True)
-    if linhas and not avisar(chief, linhas):
+    eventos = avisar_eventos(chief, minutos)
+    if eventos is None:
         return
-    crew.write_text(crew.NOTIFIED, str(len(eventos)))
-    resumir(chief, eventos, minutos, sem_pr)
     avisar_erro("avise", crew.module("crew_avise").rodada())
     avisar_erro("mesclar", crew.module("crew_mesclar").rodada())
     crew.module("crew_acorda").rodada(chief, eventos, ciclo_de_vida(eventos))

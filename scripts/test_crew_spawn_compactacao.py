@@ -8,7 +8,7 @@ from scripts.test_crew import CrewCase
 from scripts.test_crew_compactacao import janelas_do_pi
 from scripts import test_crew_remote
 
-SONNET = "claude-bridge/claude-sonnet-5-6"
+DA_ROTA = "claude-bridge/claude-opus-5-6"
 FORA_DO_ROTEAMENTO = "outro/modelo-de-400k"
 JANELA_PEQUENA = "outro/modelo-de-128k"
 
@@ -41,13 +41,13 @@ class SpawnLocal(CrewCase):
         self.escrever(json.dumps(dict(theme="dark", skills=["a"])))
         result = self.spawn()
         self.assertTrue(result["ok"])
-        self.assertIn(SONNET, result["compactacao"])
+        self.assertIn(DA_ROTA, result["compactacao"])
         settings = json.loads(self.ler())
         self.assertEqual((settings["theme"], settings["skills"]), ("dark", ["a"]))
-        self.assertEqual(settings["compaction"]["modelOverrides"][SONNET], dict(reserveTokens=850000))
+        self.assertEqual(settings["compaction"]["modelOverrides"][DA_ROTA], dict(reserveTokens=850000))
 
     def test_nao_diz_nada_quando_o_override_ja_existe(self):
-        antes = json.dumps(dict(compaction=dict(modelOverrides={SONNET: dict(reserveTokens=850000)})))
+        antes = json.dumps(dict(compaction=dict(modelOverrides={DA_ROTA: dict(reserveTokens=850000)})))
         self.escrever(antes)
         result = self.spawn()
         self.assertNotIn("compactacao", result)
@@ -102,13 +102,13 @@ class SpawnRemoto(unittest.TestCase):
     def test_grava_o_override_na_pasta_do_crew_do_host_e_guarda_o_resto(self):
         self.escrever(json.dumps(dict(packages=["npm:pi-claude-bridge"])))
         resultado = self.spawn()
-        self.assertIn(SONNET, resultado["compactacao"])
+        self.assertIn(DA_ROTA, resultado["compactacao"])
         settings = json.loads(self.ler())
         self.assertEqual(settings["packages"], ["npm:pi-claude-bridge"])
-        self.assertEqual(settings["compaction"]["modelOverrides"][SONNET], dict(reserveTokens=850000))
+        self.assertEqual(settings["compaction"]["modelOverrides"][DA_ROTA], dict(reserveTokens=850000))
 
     def test_nao_diz_nada_quando_o_override_ja_existe(self):
-        antes = json.dumps(dict(compaction=dict(modelOverrides={SONNET: dict(reserveTokens=850000)})))
+        antes = json.dumps(dict(compaction=dict(modelOverrides={DA_ROTA: dict(reserveTokens=850000)})))
         self.escrever(antes)
         self.assertNotIn("compactacao", self.spawn())
         self.assertEqual(self.ler(), antes)

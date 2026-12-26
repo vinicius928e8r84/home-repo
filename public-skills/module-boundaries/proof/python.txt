@@ -1,0 +1,146 @@
+# 0. What the skill installed
+diff --git a/.pre-commit-config.yaml b/.pre-commit-config.yaml
+index 72d9c4f..ff92fa2 100644
+--- a/.pre-commit-config.yaml
++++ b/.pre-commit-config.yaml
+@@ -6,3 +6,8 @@ repos:
+         entry: pytest -q
+         language: system
+         pass_filenames: false
++      - id: boundaries
++        name: module boundaries
++        entry: lint-imports --no-logo
++        language: system
++        pass_filenames: false
+diff --git a/AGENTS.md b/AGENTS.md
+index c0bf817..c5c3ae5 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,3 +1,5 @@
+ # py-shop
+ 
+ Run `pytest -q` before you finish.
++
++Read `CODING_STANDARDS.md` before you write code.
+diff --git a/CODING_STANDARDS.md b/CODING_STANDARDS.md
+new file mode 100644
+index 0000000..6ad6e9d
+--- /dev/null
++++ b/CODING_STANDARDS.md
+@@ -0,0 +1,3 @@
++# Coding standards
++
++- Import another module only through its package, `from shop.<module> import ...`. `lint-imports` fails on anything deeper.
+diff --git a/pyproject.toml b/pyproject.toml
+index cecdb95..55d49ea 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -8,4 +8,26 @@ requires = ["setuptools>=77"]
+ build-backend = "setuptools.build_meta"
+ 
+ [dependency-groups]
+-dev = ["pytest", "pre-commit"]
++dev = ["pytest", "pre-commit", "import-linter"]
++
++[tool.importlinter]
++root_package = "shop"
++
++# One contract per module: add one here when you add a module.
++[[tool.importlinter.contracts]]
++name = "Import billing only through its front door"
++type = "protected"
++protected_modules = ["shop.billing.*"]
++allowed_importers = ["shop.billing"]
++
++[[tool.importlinter.contracts]]
++name = "Import customers only through its front door"
++type = "protected"
++protected_modules = ["shop.customers.*"]
++allowed_importers = ["shop.customers"]
++
++[[tool.importlinter.contracts]]
++name = "Import orders only through its front door"
++type = "protected"
++protected_modules = ["shop.orders.*"]
++allowed_importers = ["shop.orders"]
+
+# 1. Green
+$ git status --short
+M  .pre-commit-config.yaml
+M  pyproject.toml
+[exit 0]
+
+$ git hook run pre-commit
+tests....................................................................Passed
+module boundaries........................................................Passed
+[exit 0]
+
+# 2. Red: orders imports billing's inner file
+$ git diff
+diff --git a/src/shop/orders/__init__.py b/src/shop/orders/__init__.py
+index adaf51c..fe81213 100644
+--- a/src/shop/orders/__init__.py
++++ b/src/shop/orders/__init__.py
+@@ -1,6 +1,11 @@
++from shop.billing.tax import tax_for
+ from shop.billing import total_with_tax
+ from shop.customers import customer_name
+ 
+ 
+ def describe_order(customer: int, cents: int) -> str:
+     return f"{customer_name(customer)} owes {total_with_tax(cents)}"
++
++
++def tax_only(cents: int) -> int:
++    return tax_for(cents)
+[exit 0]
+
+$ git hook run pre-commit
+tests....................................................................Passed
+module boundaries........................................................Failed
+- hook id: boundaries
+- exit code: 1
+
+---------
+Contracts
+---------
+
+Analyzed 6 files, 5 dependencies.
+---------------------------------
+
+Import billing only through its front door BROKEN
+Import customers only through its front door KEPT
+Import orders only through its front door KEPT
+
+Contracts: 2 kept, 1 broken.
+
+
+----------------
+Broken contracts
+----------------
+
+Import billing only through its front door
+------------------------------------------
+
+Illegal imports of protected package shop.billing.tax
+(via shop.billing.* expression):
+
+- shop.orders -> shop.billing.tax (l.1)
+
+[exit 1]
+
+# 3. Green again
+$ git restore --staged --worktree src/shop/orders/__init__.py
+[exit 0]
+
+$ git hook run pre-commit
+tests....................................................................Passed
+module boundaries........................................................Passed
+[exit 0]
+
+$ git status --short
+M  .pre-commit-config.yaml
+M  pyproject.toml
+[exit 0]
+
+git status is the same as before the shortcut

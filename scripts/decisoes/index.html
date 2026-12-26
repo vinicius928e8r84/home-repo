@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Para você decidir</title>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/recursos.css">
+<link rel="stylesheet" href="/conversa.css">
+</head>
+<body>
+<header>
+<p id="conta"></p>
+<p id="guardado" role="status"></p>
+<button type="button" id="trocar" hidden>Trocar</button>
+<button type="button" id="anotar" data-livre aria-pressed="false">Anotar</button>
+</header>
+<p id="falha" role="alert" hidden></p>
+<main id="slide" tabindex="-1"></main>
+<div id="pinos"></div>
+<section id="nota" aria-labelledby="nota-onde" hidden>
+<div class="nota-topo"><p id="nota-onde"></p><button type="button" id="nota-apagar">Apagar</button><button type="button" id="nota-pronto">Pronto</button></div>
+<textarea id="nota-texto" maxlength="5000" placeholder="Escreva ou dite" aria-labelledby="nota-onde"></textarea>
+<div id="nota-recibo"></div>
+</section>
+<dialog id="folha" aria-labelledby="folha-titulo">
+<h2 id="folha-titulo"></h2>
+<div id="folha-corpo"></div>
+<div class="pe"><button type="button" id="folha-fechar">Fechar</button><button type="button" id="folha-enviar">Enviar</button></div>
+</dialog>
+<script src="/visual.js"></script>
+<script src="/envio.js"></script>
+<script src="/lente.js"></script>
+<script src="/comparar.js"></script>
+<script src="/recibo.js"></script>
+<script src="/notas.js"></script>
+<script src="/editor.js"></script>
+<script src="/fim.js"></script>
+<script src="/conversa.js"></script>
+<script src="/pagina.js"></script>
+</body>
+</html>

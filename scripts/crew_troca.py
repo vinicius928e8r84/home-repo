@@ -46,13 +46,17 @@ def meta_trancado(nome):
     return crew.module("crew_fila").trancar(crew.meta_path(nome), "meta", "o meta.json de %s está trancado" % nome)
 
 
-def anotar_painel(meta, pane):
+def anotar(meta, **novo):
     with meta_trancado(meta["name"]):
         if fechado(meta["name"]):
             return False
-        meta["pane"] = pane
+        meta.update(novo)
         crew.write_meta(meta)
     return True
+
+
+def anotar_painel(meta, pane):
+    return anotar(meta, pane=pane)
 
 
 def derrubar(nome, force):

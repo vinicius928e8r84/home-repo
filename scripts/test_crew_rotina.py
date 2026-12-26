@@ -28,7 +28,7 @@ class PodeEsperar(unittest.TestCase):
 
     def test_so_a_lista_fechada_espera(self):
         tipos = set().union(*vigia.ACORDAM.values()) | {"report_written", "lembrete", "prazo", "tipo_novo"}
-        self.assertEqual({t for t in tipos if rotina.pode_esperar(dict(kind=t, texto="x"))}, {"merged", "main_verde", "handoff", "pr_ready_review"})
+        self.assertEqual({t for t in tipos if rotina.pode_esperar(dict(kind=t, texto="x"))}, {"merged", "main_verde", "handoff", "pr_ready_review", "rascunhos_prontos"})
 
     def test_fila_parada_acorda_por_qualquer_motivo(self):
         for motivo in ("cota ilegível: tudo espera a leitura voltar", "o repo não está clonado", "disco: 13 GB livres", "respiro"):

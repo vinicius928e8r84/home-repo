@@ -228,6 +228,25 @@ class FechadoDurante(Defeitos):
         self.uma_vez_ao(("pane", "send-keys"), self.fechar)
         self.confere_fechado()
 
+    def test_fechado_na_hora_de_trocar_o_modelo_continua_fechado(self):
+        self.parado(type="implement", model="claude-bridge/claude-sonnet-5-5", thinking="high")
+        retomada = self.crew.module("crew_retomada")
+        original = retomada.trocar_vetado
+
+        def fechar_e_trocar(meta):
+            self.fechar()
+            return original(meta)
+
+        with mock.patch.object(retomada, "trocar_vetado", fechar_e_trocar):
+            self.confere_fechado()
+        self.assertNotIn("modelo_trocado", self.tipos())
+        self.assertEqual(self.crew.read_meta("t-job")["model"], "claude-bridge/claude-sonnet-5-5")
+
+    def test_troca_de_modelo_que_deu_certo_nao_fica_pendente(self):
+        self.parado(type="implement", model="claude-bridge/claude-sonnet-5-5", thinking="high")
+        self.assertIn("troca", self.retomar())
+        self.assertNotIn("trocou_de", self.crew.read_meta("t-job"))
+
     def test_segundo_close_com_o_primeiro_em_andamento_e_recusado(self):
         self.parado()
         troca = self.crew.module("crew_troca")

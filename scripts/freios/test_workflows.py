@@ -50,7 +50,16 @@ class WorkflowFreios(unittest.TestCase):
 
     def test_roda_o_comando_unico_dos_freios_e_os_testes(self):
         self.assertIn("python scripts/freios/freios.py --tudo --sem-testes 2>&1 | tee", self.texto)
-        self.assertIn("run: python -m unittest discover\n", self.texto)
+        self.assertIn("PARTE: ${{ matrix.parte }}/4\n        run: python -m unittest scripts.freios.partes\n", self.texto)
+        self.assertIn("parte: [1, 2, 3, 4]\n", self.texto)
+        self.assertIn("fail-fast: false", self.texto)
+
+    def test_o_check_exigido_so_passa_com_as_regras_e_todas_as_partes(self):
+        exigido = self.texto[self.texto.index("  freios:\n") : self.texto.index("\n  regras:\n")]
+        self.assertIn("    name: Freios\n    if: always()\n    needs: [regras, testes]\n", exigido)
+        self.assertIn('test "$REGRAS" = success && test "$TESTES" = success', exigido)
+        self.assertIn("REGRAS: ${{ needs.regras.result }}", exigido)
+        self.assertIn("TESTES: ${{ needs.testes.result }}", exigido)
 
     def test_instala_ruff_e_as_dependencias_do_eslint_antes_dos_freios(self):
         antes = self.texto[: self.texto.index("- name: Freios\n")]
