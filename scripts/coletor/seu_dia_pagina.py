@@ -107,11 +107,12 @@ def _escolha(item, parado, botoes):
 
 
 def _ideia(ideia):
-    origem = (
-        f'<p class="nota">Veio de: «{escape(ideia["de"])}»</p>'
-        if ideia.get("de")
-        else ""
-    )
+    data = ideia.get("data", "")
+    quando = f" ({escape(data[8:10])}/{escape(data[5:7])})" if len(data) >= 10 else ""
+    if ideia.get("de"):
+        origem = f'<p class="nota">Veio de{quando}: «{escape(ideia["de"])}»</p>'
+    else:
+        origem = f'<p class="nota">Fonte{quando}</p>' if quando else ""
     return (
         f'<p class="texto" lang="en">{escape(ideia["en"])}</p>'
         f'<p class="rotulo">Em português</p><p class="texto pt">{escape(ideia["pt"])}</p>{origem}'

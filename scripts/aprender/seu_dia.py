@@ -43,6 +43,10 @@ def _decididos(pasta):
     return {numero for numero, estado in estados.items() if estado not in ABERTOS}
 
 
+def _mostradas_como_ideia(pasta):
+    return {item["id"] for arquivo in _arquivos(pasta) for item in _ler(arquivo).get("ideias", [])}
+
+
 def _candidatas(pasta, serve):
     da_voz = [
         {"id": i["id"], "formato": i["formato"], "base": i["ideia"], "de": i["provas"][-1]["trecho"], "data": i["provas"][-1]["data"]}
@@ -54,7 +58,7 @@ def _candidatas(pasta, serve):
         for i in ideias.ler(pasta)
         if i["estado"] == "nova"
     ]
-    fora = _decididos(pasta)
+    fora = _decididos(pasta) | _mostradas_como_ideia(pasta)
     todas = sorted([*da_voz, *do_coletor], key=lambda c: (bool(c["de"]), c["data"], c.get("publica", False)), reverse=True)
     return [c for c in todas if c["id"] not in fora and serve(c["base"]) and (not c["de"] or serve(c["de"]))]
 

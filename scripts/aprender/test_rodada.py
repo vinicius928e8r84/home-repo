@@ -243,6 +243,29 @@ class Ideias(Rodada):
         ]
         self.assertEqual(self.rodar_com_ideias(self.responder(*ruins)), [])
 
+    def rodada_do_dono(self, posts):
+        def perguntar(pasta, dia, pedido, modelo):
+            self.pedidos.append(pedido)
+            if pedido.startswith("Escreva um post"):
+                return json.dumps({"posts": posts})
+            return self.responder(self.ideia("Teste antes do código", "o teste falha primeiro"))(pedido)
+
+        opcoes = ["--pasta", str(self.pasta), "--videos", str(self.videos), "--barra", str(self.barra)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            servico.main([*opcoes, "--sessoes", str(self.videos), "--perfil", str(self.perfil), "--com-wispr"], perguntar)
+        return json.loads(next((self.pasta / "seu-dia").glob("*.json")).read_text(encoding="utf-8"))
+
+    def test_a_rodada_do_dono_poe_no_seu_dia_a_ideia_com_a_data(self):
+        self.falas("o teste falha primeiro")
+        dia = self.rodada_do_dono([{"n": 1, "en": "Write the failing test first.", "pt": "Escreva antes o teste que falha."}])
+        self.assertEqual([(i["en"], i["data"], i["estado"]) for i in dia["ideias"]], [("Write the failing test first.", DIA, "nova")])
+        self.assertFalse([a for a in self.avisos if "sem ideias" in a])
+
+    def test_seu_dia_sem_ideia_vira_aviso(self):
+        self.falas("o teste falha primeiro")
+        self.assertEqual(self.rodada_do_dono([]).get("ideias"), [])
+        self.assertIn("sem ideias de post", self.avisos[-1])
+
 
 class Ranking(Amostra):
     def test_cada_tipo_mostra_a_amostra_e_o_aviso_quando_e_pequena(self):

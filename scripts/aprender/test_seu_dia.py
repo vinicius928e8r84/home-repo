@@ -78,6 +78,13 @@ class SeuDia(Amostra):
             self.rodar("montar")
             self.assertEqual(self.dia()[1]["ideias"], [], ruim)
 
+    def test_ideia_ja_mostrada_em_outro_dia_nao_volta(self):
+        self.escrever(self.pasta / "seu-dia/2026-01-01.json", {"dia": "2026-01-01", "ideias": [{"id": "a1", "estado": "nova"}]})
+        self.rodar("montar")
+        hoje = max((self.pasta / "seu-dia").glob("????-??-??.json"))
+        self.assertEqual(json.loads(hoje.read_text(encoding="utf-8")).get("ideias", []), [])
+        self.assertEqual(self.pedidos, [])
+
     def test_preserva_o_que_o_painel_escreveu(self):
         self.rodar("montar")
         arquivo, dados = self.dia()
