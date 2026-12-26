@@ -18,6 +18,8 @@ MIB = 1024 * 1024
 FOLGA_DA_DURACAO_S = 0.5
 FOLGA_DO_CAPITULO_S = 2.0
 CAPITULO_MINIMO_S = 10
+DEITADA = (16, 9, 1280)
+EM_PE = (9, 16, 1080)
 
 
 class Pacote(NamedTuple):
@@ -121,22 +123,37 @@ def problemas_dos_capitulos(lista, tempos, duracao):
     return achados
 
 
-def problemas_da_miniatura(caminho, sondar):
+def quadro(sonda):
+    video = next((s for s in sonda["streams"] if s.get("width")), {})
+    return video.get("width", 0), video.get("height", 0)
+
+
+def e_short(caminho):
+    from scripts.video.conferir.base import ErroDeConferencia, sondar
+    try:
+        largura, altura = quadro(sondar(caminho))
+    except ErroDeConferencia as erro:
+        raise ErroDeEnvio(f"não consegui medir o vídeo {caminho}") from erro
+    return altura > largura
+
+
+def problemas_da_miniatura(caminho, sondar, short=False):
     if tipo_da_imagem(caminho) is None:
         return ["a miniatura precisa ser PNG ou JPEG"]
     if caminho.stat().st_size > 50 * MIB:
         return ["a miniatura passa de 50 MiB"]
-    imagem = sondar(caminho)["streams"][0]
-    largura, altura = imagem["width"], imagem["height"]
-    return [] if largura >= 1280 and largura * 9 == altura * 16 else [f"miniatura {largura}x{altura}, pedido 16:9 com 1280 ou mais de largura"]
+    largura, altura = quadro(sondar(caminho))
+    lado, outro, minima = EM_PE if short else DEITADA
+    certa = largura >= minima and largura * outro == altura * lado
+    return [] if certa else [f"miniatura {largura}x{altura}, pedido {lado}:{outro} com {minima} ou mais de largura"]
 
 
-def problemas_do_video(caminho, duracao, sondar):
+def problemas_do_video(caminho, duracao, sondar, short=False):
     from scripts.video.conferir import compressao
     sonda = sondar(caminho)
     medida = float(sonda["format"]["duration"])
     achados = [] if abs(medida - duracao) <= FOLGA_DA_DURACAO_S else [f"o vídeo tem {medida:.1f} s, esperado {duracao:.1f} s"]
-    return achados + compressao.problemas_da_imagem(sonda) + compressao.problemas_do_x264(caminho) + compressao.problemas_do_som(sonda, caminho)
+    return achados + compressao.problemas_da_imagem(sonda, em_pe=short) + compressao.problemas_do_x264(caminho) + compressao.problemas_do_som(sonda, caminho)
 
 
 def problemas(pacote):
@@ -149,9 +166,11 @@ def problemas(pacote):
     try:
         tempos = falas(pacote.arquivo("legenda").read_text(encoding="utf-8"))
         achados += problemas_dos_textos(pacote)
-        achados += problemas_da_legenda(tempos, duracao) + problemas_dos_capitulos(capitulos(pacote.descricao()), tempos, duracao)
-        achados += problemas_da_miniatura(pacote.arquivo("miniatura"), sondar)
-        achados += problemas_do_video(pacote.arquivo("video"), duracao, sondar)
-    except (ErroDeConferencia, UnicodeDecodeError) as erro:
+        short = e_short(pacote.arquivo("video"))
+        achados += problemas_da_legenda(tempos, duracao)
+        achados += [] if short else problemas_dos_capitulos(capitulos(pacote.descricao()), tempos, duracao)
+        achados += problemas_da_miniatura(pacote.arquivo("miniatura"), sondar, short)
+        achados += problemas_do_video(pacote.arquivo("video"), duracao, sondar, short)
+    except (ErroDeConferencia, ErroDeEnvio, UnicodeDecodeError) as erro:
         achados.append(str(erro))
     return achados

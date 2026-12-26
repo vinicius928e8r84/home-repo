@@ -30,6 +30,7 @@ class Mundo:
         self.videos[video] = {
             "id": video, "snippet": {**dados["snippet"], "channelId": CANAL},
             "status": {"privacyStatus": "public", **dados["status"], "uploadStatus": "processed"},
+            "processingDetails": {"processingStatus": "succeeded"},
             "contentDetails": {"hasCustomThumbnail": False}, "bytes": bytes(sessao["bytes"]),
         }
         sessao["video"] = video

@@ -8,6 +8,7 @@ from scripts.video.publicar import acesso, envio, pacote, youtube_falso
 from scripts.video.publicar.api import Api, ErroDeEnvio, FalhaPassageira, Pedido
 
 VIDEOS = "/upload/youtube/v3/videos"
+CAPAS = "/upload/youtube/v3/thumbnails/set"
 LEGENDAS = "/upload/youtube/v3/captions"
 SRT = "1\n00:00:00,000 --> 00:00:02,000\nHi\n"
 
@@ -26,7 +27,11 @@ class ComServidor(unittest.TestCase):
         self.conteudo = bytes(range(250)) * 10
         self.pacote = self.fazer_pacote()
         self.esperas = []
-        for alvo in (mock.patch.object(pacote, "problemas", return_value=[]), mock.patch.object(envio, "PEDACO", 1000)):
+        self.short = False
+        for alvo in (
+            mock.patch.object(pacote, "problemas", return_value=[]), mock.patch.object(envio, "PEDACO", 1000),
+            mock.patch.object(pacote, "e_short", side_effect=lambda _caminho: self.short),
+        ):
             alvo.start()
             self.addCleanup(alvo.stop)
 
@@ -190,6 +195,71 @@ class Envio(ComServidor):
     def test_dois_processos_nao_enviam_o_mesmo_video(self):
         with envio.abrir_diario(self.pasta, self.pacote):
             self.recusa("outro processo")
+
+
+class CapaDoShort(ComServidor):
+    def setUp(self):
+        super().setUp()
+        self.short, original = True, self.mundo.criar_video
+
+        def criar(sessao):
+            video = original(sessao)
+            self.mundo.videos[video]["processingDetails"]["processingStatus"] = "processing"
+            self.mundo.videos[video]["status"]["uploadStatus"] = "uploaded"
+            return video
+
+        self.mundo.criar_video = criar
+
+    def andamento(self, processamento, envio_do_video):
+        video = self.mundo.videos["video1"]
+        video["processingDetails"]["processingStatus"], video["status"]["uploadStatus"] = processamento, envio_do_video
+
+    def capas(self):
+        return self.mundo.pedidos.count(("POST", CAPAS))
+
+    def dormir(self, segundos):
+        self.assertEqual(self.capas(), 0)
+        self.esperas.append(segundos)
+        if len(self.esperas) == 3:
+            self.andamento(*self.depois)
+
+    def enviar(self):
+        api = Api(acesso.Credencial(self.pasta, self.base + "/token"), self.base, self.dormir)
+        return envio.enviar(api, self.pacote, self.pasta)
+
+    def test_mutante_a_capa_so_vai_depois_de_processar(self):
+        for andamento in ("succeeded", "terminated"):
+            with self.subTest(andamento=andamento):
+                self.depois = (andamento, "processed")
+                self.assertEqual(self.enviar(), ("https://youtu.be/video1", [], []))
+                self.assertEqual((len(self.esperas), self.capas()), (3, 1))
+            self.mundo.videos.clear()
+            self.mundo.legendas.clear()
+            self.mundo.pedidos.clear()
+            self.esperas.clear()
+            for diario in (self.pasta / "envios").glob("*.json"):
+                diario.unlink()
+
+    def test_ainda_processando_a_capa_fica_para_a_proxima_vez(self):
+        self.depois = ("processing", "uploaded")
+        _, erros, espera = self.enviar()
+        self.assertEqual((erros, self.capas(), len(self.esperas)), ([], 0, envio.VOLTAS_DE_LEITURA - 1))
+        self.assertIn("a miniatura ainda não aparece", espera)
+        self.andamento("succeeded", "processed")
+        self.assertEqual(self.enviar()[1:], ([], []))
+        self.assertEqual((self.capas(), len(self.mundo.videos)), (1, 1))
+
+    def test_video_recusado_nao_recebe_capa(self):
+        self.depois = ("failed", "failed")
+        self.assertIn("recusou", self.enviar()[1][0])
+        self.assertEqual((self.capas(), len(self.esperas)), (0, 3))
+
+    def test_o_video_longo_nao_espera(self):
+        self.short = False
+        self.depois = ("succeeded", "processed")
+        with mock.patch.object(envio, "esperar_leitura", return_value=([], [])):
+            self.enviar()
+        self.assertEqual((self.capas(), self.esperas), (1, []))
 
 
 class Recusas(ComServidor):

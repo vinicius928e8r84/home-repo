@@ -60,7 +60,7 @@ def comando_enviar(args):
     dizer(f"não listado: {link}", *erros, *espera)
     if erros:
         return 1
-    dizer("rode de novo mais tarde: só falta a leitura" if espera else "tudo lido de volta e igual ao pacote")
+    dizer("rode de novo mais tarde para terminar" if espera else "tudo lido de volta e igual ao pacote")
     return 3 if espera else 0
 
 
