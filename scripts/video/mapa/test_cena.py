@@ -5,6 +5,7 @@ import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 
+from scripts import pessoal
 from scripts.video.mapa import cena, desenho, formas, travas_desenho
 
 MEDIDAS = {"letra_px": 100, "larguras": {}}
@@ -18,20 +19,23 @@ def passo_de(forma):
     return forma["meta"]["passo"]
 
 
-class CenasDaParte1(unittest.TestCase):
-    def test_toda_cena_guardada_passa_nas_travas_do_desenho(self):
-        self.assertEqual(cena.chaves(), [f"parte-1-cena-{n}" for n in (1, 2, 3, 5, 6, 7, 8, 9)])
-        for chave in cena.chaves():
-            feita = cena.ler(cena.CENAS / f"{chave}.json")
-            self.assertEqual(travas_desenho.conferir(feita.documento(feita.nome), desenho.estilo()), [], chave)
-            self.assertEqual(feita.sem_medida, [], chave)
+def cenas_da_serie():
+    pasta = pessoal.pasta() / desenho.MAPAS_DA_SERIE
+    return sorted(pasta.glob("*.json"))
 
-    def test_toda_cena_guardada_cabe_no_teto_de_tamanho(self):
-        for arquivo in cena.CENAS.glob("*.json"):
-            self.assertLess(arquivo.stat().st_size, 20000, arquivo.name)
 
-    def test_as_cenas_9_e_10_usam_o_mesmo_mapa(self):
-        self.assertEqual(json.loads((cena.CENAS / "parte-1-cena-9.json").read_text(encoding="utf-8"))["cenas"], [9, 10])
+@unittest.skipUnless(cenas_da_serie(), "sem os mapas da série na pasta pessoal")
+class CenasDaSerie(unittest.TestCase):
+    def test_toda_cena_guardada_passa_nas_travas_tem_largura_medida_e_respeita_o_canto_do_dono(self):
+        for arquivo in cenas_da_serie():
+            with self.subTest(cena=arquivo.stem):
+                feita = cena.ler(arquivo)
+                documento = feita.documento(feita.nome)
+                self.assertEqual(travas_desenho.conferir(documento, desenho.estilo()), [])
+                self.assertEqual(feita.sem_medida, [])
+                if "dono" in feita.dados:
+                    canto = {**desenho.estilo(), "canto_da_camera": [[*feita.dados["dono"], 1920, 1080]]}
+                    self.assertEqual(travas_desenho.fora_da_camera(documento, canto), [])
 
 
 class Passos(unittest.TestCase):

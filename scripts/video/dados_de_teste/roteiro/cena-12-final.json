@@ -1,129 +1,128 @@
 {
  "cena": 12,
- "tela": "Sample map, “Next: make it testable”.",
+ "tela": "Bakery board, “Next: proof it”.",
  "figura": "mapa",
- "onde": "Sample map on screen.",
- "antes": "Sample map, complete from the kit link.",
- "entre": "Reset the map.",
+ "onde": "Bakery board on screen.",
+ "antes": "Bakery board, filled in from the recipe link.",
+ "entre": "Clear the board.",
  "cobrir": [
   {
    "id": "c12-k1",
    "ponto": "c12-p1",
-   "texto": "Recap: four ideas"
+   "texto": "Recap: four words"
   },
   {
    "id": "c12-k2",
    "ponto": "c12-p2",
-   "texto": "Halfway there"
+   "texto": "Two boxes down"
   },
   {
    "id": "c12-k3",
    "ponto": "c12-p3",
-   "texto": "Seam and adapter"
+   "texto": "Banneton and proofing"
   }
  ],
  "pontos": [
   {
    "id": "c12-p1",
-   "titulo": "What we did",
-   "ideia": "A short recap of the sample session.",
+   "titulo": "What we baked",
+   "ideia": "A short recap of the sample morning.",
    "rosto": "canto",
    "ancoras": [
     "step two",
-    "run the skill"
+    "the starter"
    ],
    "faz": "Nothing to press.",
-   "mostra": "The first two boxes, checked.",
-   "aponta": "Mouse on the second box.",
+   "mostra": "Flour and dough, ticked.",
+   "aponta": "Mouse on the dough box.",
    "frases": [
     {
      "id": "c12-p1-f1",
      "linhas": [
-      "So that *closes step *two, / §1 ~and",
-      "*here is what it l^eft you. ↘ / §2"
+      "With that, *step *two is d^one. / §1",
+      "~Look at the *bread it g^ave you. ↘ / §2"
      ]
     },
     {
      "id": "c12-p1-f2",
      "linhas": [
-      "*First, you met four *ideas: /",
-      "*m^odule, ↗ *^interface, ↗ *d^epth, ↗",
-      "~and the del^etion *test. ↘ /"
+      "*To begin, you heard four *words: /",
+      "*fl^our, ↗ *w^ater, ↗ *st^arter, ↗",
+      "~and the p^oke *test. ↘ /"
      ]
     },
     {
      "id": "c12-p1-f3",
      "linhas": [
-      "Then you *saw me",
-      "*run the skill",
-      "on a sample *proj^ect, /",
+      "After that you *watched me",
+      "*feed the starter",
+      "in a glass *j^ar, /",
       "and you saw",
-      "the *options it f^ound. ↘ /"
+      "the *bubbles it m^ade. ↘ /"
      ]
     },
     {
      "id": "c12-p1-f4",
      "linhas": [
-      "And if you *followed along, /",
-      "you have *probably run it",
-      "on your *own pr^oject by now, /",
-      "and seen your own *list: /",
-      "what to *rem^ove, ↗",
-      "and what to *w^iden. ↘ //"
+      "Maybe you *tried it at home, /",
+      "and you have *seen your own",
+      "little jar *cl^imb, /",
+      "with a sour *sm^ell, ↗",
+      "a domed *t^op, ↗",
+      "and a *web of h^oles. ↘ //"
      ]
     }
    ]
   },
   {
    "id": "c12-p2",
-   "titulo": "How the project ends up",
-   "ideia": "Fewer thin files, one small interface each.",
+   "titulo": "What changes on the shelf",
+   "ideia": "Fewer flat loaves on the shelf.",
    "rosto": "canto",
    "ancoras": [
-    "agent",
-    "single folder"
+    "baker",
+    "one shelf"
    ],
    "faz": "Mouse still.",
-   "mostra": "The third box, in blue.",
+   "mostra": "The dough box, in brown.",
    "aponta": "Talk to the camera.",
    "frases": [
     {
      "id": "c12-p2-f1",
      "linhas": [
-      "So *once your ^agent",
-      "cleans those *up, /",
-      "your pr^oject ends up",
-      "with *fewer thin f^iles, /",
-      "each with a small *^interface",
-      "and *tests on it. ↘ //"
+      "When the ^baker",
+      "folds that *dough, /",
+      "the loaves come *t^aller, /",
+      "with a *thinner *cr^ust",
+      "and an *^open crumb. ↘ //"
      ]
     },
     {
      "id": "c12-p2-f2",
      "linhas": [
-      "And the ^agent",
-      "^opens a *single f^older, /",
-      "not a *dozen p^apers. ↘ //"
+      "And the ^baker",
+      "reaches for *one sh^elf, /",
+      "not a *stack of tr^ays. ↘ //"
      ]
     },
     {
      "id": "c12-p2-f3",
      "linhas": [
-      "That is a *big step, /",
-      "but we are *only h^alfway there. ↘ /",
+      "Two boxes are *done, /",
+      "and four are *still ah^ead. ↘ /",
       "The *next step on the map is",
-      "*m^aking it *t^estable. ↘ // §3"
+      "*pr^oofing *^it. ↘ // §3"
      ]
     }
    ]
   },
   {
    "id": "c12-p3",
-   "titulo": "Next: make it testable",
-   "ideia": "Some code cannot be checked from outside.",
+   "titulo": "Next: proof it",
+   "ideia": "Dough needs time and a place to rest.",
    "rosto": "grande",
    "ancoras": [
-    "seam"
+    "banneton"
    ],
    "faz": "Say the last word slowly.",
    "mostra": "The arrow “next”.",
@@ -132,31 +131,30 @@
     {
      "id": "c12-p3-f1",
      "linhas": [
-      "Because some of your code",
-      "touches things you *cannot",
-      "safely *repeat in a test: /",
-      "sending an *^email, ↗",
-      "charging a *c^ard, ↗",
-      "deleting a *rec^ord. ↘ /"
+      "Since some of the work",
+      "cannot be *hurried",
+      "or *redone before l^unch: /",
+      "laminating the *b^utter, ↗",
+      "scoring a *cr^ust, ↗",
+      "freezing a *b^atch. ↘ /"
      ]
     },
     {
      "id": "c12-p3-f2",
      "linhas": [
-      "Even a *good",
-      "^interface does not *let you",
-      "check that from *outs^ide. ↘ //"
+      "A *patient",
+      "^oven does not *rescue",
+      "dough that rose *b^adly. ↘ //"
      ]
     },
     {
      "id": "c12-p3-f3",
      "linhas": [
       "So *next, /",
-      "we put a *seam",
-      "in front of *each one, /",
-      "and an *ad^apter behind it, /",
-      "and *every part of",
-      "your pr^oject gets *t^estable. ↘ // §4"
+      "every loaf *rests",
+      "in its own *b^anneton, /",
+      "where the *pr^oofing",
+      "happens in the *c^old. ↘ // §4"
      ]
     }
    ]

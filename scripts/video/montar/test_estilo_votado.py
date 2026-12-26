@@ -1,10 +1,12 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from scripts import pessoal
 from scripts.video.montar.exige_numpy import exige_numpy
 from scripts.video.montar.test_portadas import _padrao
 
@@ -39,7 +41,7 @@ class RodapeVotado(unittest.TestCase):
 
     def test_o_rodape_vai_para_o_lugar_que_o_mapa_deixa_livre(self):
         from scripts.video.montar import rodape, rodape_lugar
-        with mock.patch.object(rodape_lugar, "lugar", return_value=(700, 60)) as lugar:
+        with mock.patch.object(rodape_lugar, "lugar", return_value=(700, 60)) as lugar, mock.patch.object(rodape, "mapas_da_serie", return_value=FONTES):
             ev = rodape.etiquetas(self._P("The three parts", "mapas/x/sem-fonte.mp4"), {1: 0.0}, lambda P, t: t)
         self.assertEqual(lugar.call_count, 1)
         self.assertIn("\\pos(700,156)", ev[0])
@@ -66,7 +68,7 @@ class RodapeSemTituloRepetido(unittest.TestCase):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
         Path(pasta.name, "parte-1-cena-3.json").write_text(json.dumps({"passos": passos}), encoding="utf-8")
-        return mock.patch("scripts.video.montar.rodape.CENAS_DO_MAPA", Path(pasta.name))
+        return mock.patch("scripts.video.montar.rodape.mapas_da_serie", return_value=Path(pasta.name))
 
     def test_titulo_igual_na_tela_desde_o_comeco_tira_o_rodape(self):
         from scripts.video.montar import rodape
@@ -85,11 +87,17 @@ class RodapeSemTituloRepetido(unittest.TestCase):
 
     def test_sem_fonte_do_mapa_o_rodape_fica(self):
         from scripts.video.montar import rodape
-        self.assertFalse(rodape.titulo_do_mapa_na_tela(self._P("A", "mapas/x/nao-existe.mp4"), 1, "A"))
+        with self._com_fonte([]):
+            self.assertFalse(rodape.titulo_do_mapa_na_tela(self._P("A", "mapas/x/nao-existe.mp4"), 1, "A"))
 
-    def test_cena_3_da_parte_1_tem_o_titulo_do_mapa_igual_ao_rodape(self):
-        from scripts.video.montar import rodape
-        self.assertTrue(rodape.titulo_do_mapa_na_tela(self._P("What it isn't"), 1, "What it isn't"))
+    def test_sem_a_pasta_pessoal_a_cena_com_mapa_diz_o_que_falta(self):
+        from scripts.video.montar import chave_do_mapa, rodape
+        P = self._P("A")
+        P.cenas[1]["mapa"]["arquivo"] = "mapas/x/parte-1-cena-3.mp4"
+        with mock.patch.dict(os.environ, {"HOME_PESSOAL": "/nao/existe"}):
+            for chamada in (lambda: rodape.titulo_do_mapa_na_tela(P, 1, "A"), lambda: chave_do_mapa.rotulos(P, 1)):
+                with self.assertRaisesRegex(pessoal.Falta, "videos/serie/mapas"):
+                    chamada()
 
 
 @exige_numpy

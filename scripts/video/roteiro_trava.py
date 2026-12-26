@@ -2,6 +2,7 @@ import argparse
 import os
 import sys
 
+from scripts import pessoal
 from scripts.freios import saida_utf8
 from scripts.video import (
     regras,
@@ -61,10 +62,14 @@ def main(argv=None):
     analisador = argparse.ArgumentParser(prog="roteiro", description=USO, formatter_class=argparse.RawDescriptionHelpFormatter)
     analisador.add_argument("roteiro", help="roteiro/parte-N.json (cenas, falas) ou mapa_fala.json")
     analisador.add_argument("--termos", help="glossário da parte (termos.json)")
-    analisador.add_argument("--mapa", help="o mapa dos passos da série (padrão: The six steps, mapa/cenas/parte-1-cena-9.json)")
+    analisador.add_argument("--mapa", help="o mapa dos passos da série (padrão: o mapa da série, na pasta pessoal)")
     analisador.add_argument("--passo", type=int, help="o passo do mapa que a cena fecha, quando ela não diz 'step N'")
     argumentos = analisador.parse_args(argv)
-    mapa = argumentos.mapa or roteiro_mapa.MAPA_PADRAO
+    try:
+        mapa = argumentos.mapa or roteiro_mapa.mapa_padrao()
+    except pessoal.Falta as erro:
+        sys.stderr.write(f"{erro}\nPara outro tema, passe --mapa.\n")
+        return 2
     cenas = roteiro_cenas.ler(argumentos.roteiro)
     entradas = glossario(argumentos)
     achados, experimentais = separar(cenas, entradas, roteiro_mapa.ler_passos(mapa), argumentos.passo)
@@ -76,7 +81,7 @@ def main(argv=None):
     if not roteiro_sintaxe.disponivel():
         sys.stdout.write("spaCy ou en_core_web_sm ausente: quem-faz e exemplo-concreto não rodaram (pip install -r scripts/video/requirements-montar.txt)\n")
     if not argumentos.mapa:
-        sys.stdout.write(f"sem --mapa: usando o mapa da série de código, {os.path.relpath(mapa)} (para outro tema, passe --mapa)\n")
+        sys.stdout.write(f"sem --mapa: usando o mapa da série de código, {mapa} (para outro tema, passe --mapa)\n")
     return 1 if achados else 0
 
 

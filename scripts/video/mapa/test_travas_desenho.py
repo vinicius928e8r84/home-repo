@@ -4,7 +4,7 @@ import unittest
 
 from scripts.video.mapa import desenho, formas, travas_desenho
 
-CENA_4 = desenho.AQUI / "exemplos" / "parte-1-cena-4.json"
+CENA_4 = desenho.AQUI / "exemplos" / "padaria.json"
 PAGINA = desenho.PAGINA
 
 
@@ -65,18 +65,18 @@ class MutantesDoDesenho(unittest.TestCase):
     def test_mutante_paleta_cor_recheio_letra_e_cor_de_cada_parte(self):
         trava = "paleta-do-mapa"
         self.assertEqual(self.achados(trava), [])
-        self.um(self.achados(trava, self.com("Who does the work.", ("props", "color"), "yellow")), "'Who does the work.'", "cor 'yellow' fora da paleta")
-        self.assertEqual(self.achados(trava, self.com("Agents", ("props", "color"), "light-blue")), [])
-        self.assertIn("cor 'light-violet' fora da paleta", self.achados(trava, self.com("Agents", ("props", "color"), "light-violet"))[0])
-        self.um(self.achados(trava, self.com("Who does the work.", ("props", "font"), "sans")), "letra 'sans'")
-        self.um(self.achados(trava, self.com("Who does the work.", ("props", "size"), "xxl")), "tamanho 'xxl'")
-        self.um(self.achados(trava, self.com("Who does the work.", ("props", "color"), "green")), "sub em 'green'", "'grey'")
-        self.um(self.achados(trava, self.com("Agents", ("props", "color"), "black")), "'Agents'", "título em 'black'")
-        self.um(self.achados(trava, self.com("Agents", ("props", "color"), "grey")), "título em 'grey'")
-        self.um(self.achados(trava, self.com("checks", ("props", "color"), "grey")), "rotulo em 'grey'", "'black'")
-        repetida = self.achados(trava, self.com("Triggers", ("props", "color"), "violet"))
+        self.um(self.achados(trava, self.com("Who bakes the day.", ("props", "color"), "yellow")), "'Who bakes the day.'", "cor 'yellow' fora da paleta")
+        self.assertEqual(self.achados(trava, self.com("Bakers", ("props", "color"), "light-blue")), [])
+        self.assertIn("cor 'light-violet' fora da paleta", self.achados(trava, self.com("Bakers", ("props", "color"), "light-violet"))[0])
+        self.um(self.achados(trava, self.com("Who bakes the day.", ("props", "font"), "sans")), "letra 'sans'")
+        self.um(self.achados(trava, self.com("Who bakes the day.", ("props", "size"), "xxl")), "tamanho 'xxl'")
+        self.um(self.achados(trava, self.com("Who bakes the day.", ("props", "color"), "green")), "sub em 'green'", "'grey'")
+        self.um(self.achados(trava, self.com("Bakers", ("props", "color"), "black")), "'Bakers'", "título em 'black'")
+        self.um(self.achados(trava, self.com("Bakers", ("props", "color"), "grey")), "título em 'grey'")
+        self.um(self.achados(trava, self.com("taste", ("props", "color"), "grey")), "rotulo em 'grey'", "'black'")
+        repetida = self.achados(trava, self.com("Requests", ("props", "color"), "violet"))
         self.assertEqual(len(repetida), 6, repetida)
-        self.assertIn("'Triggers': a cor 'violet' já é de outra parte", repetida[0])
+        self.assertIn("'Requests': a cor 'violet' já é de outra parte", repetida[0])
         self.um(self.achados(trava, lambda d: etiquetas(d, "brakes")[2]["props"].update(color="orange")), "etiqueta em 'orange'", "'green'")
         self.um(self.achados(trava, lambda d: etiquetas(d, "brakes")[2]["props"].update(fill="pattern")), "recheio 'pattern'")
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {"fill": "solid"})), [])
@@ -89,30 +89,30 @@ class MutantesDoDesenho(unittest.TestCase):
         self.um(self.achados(trava, lambda d: etiquetas(d, "brakes")[0]["props"].update(scale=1.0)), "draw em (250, 781)", "traço de 3.0 px", "4.0 px")
         self.assertEqual(self.achados(trava, lambda d: etiquetas(d, "brakes")[0]["props"].update(scale=4 / 3)), [])
         self.um(self.achados(trava, lambda d: etiquetas(d, "brakes")[0]["props"].update(scale=1.33)), "traço de 4.0 px")
-        self.um(self.achados(trava, self.com("Who does the work.", ("props", "scale"), 21 / 36)), "'Who does the work.'", "letra de 21.0 px", "26.0 px")
-        self.assertEqual(self.achados(trava, self.com("checks", ("props", "scale"), 26 / 24)), [])
-        self.um(self.achados(trava, self.com("checks", ("props", "scale"), 25.9 / 24)), "'checks'", "letra de 25.9 px")
+        self.um(self.achados(trava, self.com("Who bakes the day.", ("props", "scale"), 21 / 36)), "'Who bakes the day.'", "letra de 21.0 px", "26.0 px")
+        self.assertEqual(self.achados(trava, self.com("taste", ("props", "scale"), 26 / 24)), [])
+        self.um(self.achados(trava, self.com("taste", ("props", "scale"), 25.9 / 24)), "'taste'", "letra de 25.9 px")
         self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {"size": "m"})), "traço de 3.5 px")
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {"size": "l"})), [])
         self.um(self.achados(trava, lambda d: nova(d, "arrow", (1300, 100, 300, 0), {"size": "s"})), "arrow em (1300, 100)", "traço de 2.0 px")
-        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {"richText": desenho.rico("CI"), "scale": 0.9})), "'CI'", "letra de 23.4 px")
+        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {"richText": desenho.rico("OV"), "scale": 0.9})), "'OV'", "letra de 23.4 px")
 
     def test_mutante_contraste_do_texto_e_do_titulo(self):
         trava = "mapa-contraste"
         self.assertEqual(self.achados(trava), [])
-        self.um(self.achados(trava, self.com("Who does the work.", ("props", "color"), "violet")), "'Who does the work.'", "contraste de 4.04", "4.5 para texto")
-        self.um(self.achados(trava, self.com("Agents", ("props", "scale"), 39.9 / 44)), "'Agents'", "4.5 para texto")
-        self.assertEqual(self.achados(trava, self.com("Agents", ("props", "scale"), 40 / 44)), [])
-        self.um(self.achados(trava, self.com("checks", ("props", "color"), "green")), "'checks'", "contraste de 3.37")
-        self.assertEqual(self.achados(trava, self.com("checks", ("props", "color"), "grey")), [])
+        self.um(self.achados(trava, self.com("Who bakes the day.", ("props", "color"), "violet")), "'Who bakes the day.'", "contraste de 4.04", "4.5 para texto")
+        self.um(self.achados(trava, self.com("Bakers", ("props", "scale"), 39.9 / 44)), "'Bakers'", "4.5 para texto")
+        self.assertEqual(self.achados(trava, self.com("Bakers", ("props", "scale"), 40 / 44)), [])
+        self.um(self.achados(trava, self.com("taste", ("props", "color"), "green")), "'taste'", "contraste de 3.37")
+        self.assertEqual(self.achados(trava, self.com("taste", ("props", "color"), "grey")), [])
         self.assertEqual(self.achados(trava, lambda d: etiquetas(d, "brakes")[0]["props"].update(fill="none")), [])
-        self.um(self.achados(trava, lambda d: (etiquetas(d, "brakes")[0]["props"].update(fill="none"), peca(d, "checks")["props"].update(color="red"))), "contraste de 4.33")
-        rotulo = {"richText": desenho.rico("CI"), "fill": "solid", "color": "orange", "labelColor": "orange", "scale": 1.5}
-        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), rotulo)), "'CI'", "contraste de 4.29", "4.5 para texto")
+        self.um(self.achados(trava, lambda d: (etiquetas(d, "brakes")[0]["props"].update(fill="none"), peca(d, "taste")["props"].update(color="red"))), "contraste de 4.33")
+        rotulo = {"richText": desenho.rico("OV"), "fill": "solid", "color": "orange", "labelColor": "orange", "scale": 1.5}
+        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), rotulo)), "'OV'", "contraste de 4.29", "4.5 para texto")
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {**rotulo, "size": "xl"})), [])
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {**rotulo, "fill": "none"})), [])
         roxo = {**rotulo, "color": "violet", "labelColor": "violet", "size": "xl"}
-        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), roxo)), "'CI'", "contraste de 2.85", "3.0 para título")
+        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), roxo)), "'OV'", "contraste de 2.85", "3.0 para título")
         cinza = formas.contraste(self.estilo["cores"]["grey"], self.estilo["fundo"]["rgb"])
         self.assertEqual(travas_desenho.contraste(self.certo, dict(self.estilo, minimos=dict(self.estilo["minimos"], contraste_leitura=cinza))), [])
         self.assertEqual(len(travas_desenho.contraste(self.certo, dict(self.estilo, minimos=dict(self.estilo["minimos"], contraste_leitura=cinza + 0.01)))), 3)
@@ -153,9 +153,9 @@ class MutantesDoDesenho(unittest.TestCase):
         self.assertEqual(len(com_raio(0.23)), 11)
         self.assertEqual(com_raio(0.29), [])
         self.assertEqual(com_raio(0.25), [])
-        rotulo = {"richText": desenho.rico("CI"), "fill": "solid"}
-        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 120, 56), rotulo)), "'CI'", "canto de 0%", "o retângulo do tldraw sai quadrado")
-        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 90), rotulo)), "'CI'")
+        rotulo = {"richText": desenho.rico("OV"), "fill": "solid"}
+        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 120, 56), rotulo)), "'OV'", "canto de 0%", "o retângulo do tldraw sai quadrado")
+        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 90), rotulo)), "'OV'")
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 91), rotulo)), [])
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 120, 56), {"geo": "ellipse"})), [])
         self.um(self.achados(trava, lambda d: etiquetas(d, "brakes")[0]["props"].update(scaleY=0.7)), "draw em (250, 781)")
@@ -169,24 +169,24 @@ class MutantesDoDesenho(unittest.TestCase):
                 self.um(self.achados(trava, lambda d, r=ret: nova(d, "geo", r, {})), "10 px para fora da tela de 1920 x 1080")
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (1820, 1030, 100, 50), {})), [])
         self.assertEqual(self.achados(trava, lambda d: nova(d, "geo", (0, 0, 100, 50), {})), [])
-        self.um(self.achados(trava, self.com("Agents", ("x",), 1712)), "'Agents'", "10 px para fora")
-        self.um(self.achados(trava, self.com("Agents", ("x",), 1703)), "'Agents'", "1 px para fora")
-        self.assertEqual(self.achados(trava, self.com("Agents", ("x",), 1702)), [])
+        self.um(self.achados(trava, self.com("Bakers", ("x",), 1712)), "'Bakers'", "10 px para fora")
+        self.um(self.achados(trava, self.com("Bakers", ("x",), 1703)), "'Bakers'", "1 px para fora")
+        self.assertEqual(self.achados(trava, self.com("Bakers", ("x",), 1702)), [])
 
         def frame(documento, quantas=0):
-            moldura = nova(documento, "frame", (0, 0, 1920, 1080), {"name": "Scene 4"})
+            moldura = nova(documento, "frame", (0, 0, 1920, 1080), {"name": "Cena 4"})
             for forma in formas.pecas(documento)[:quantas]:
                 forma["parentId"] = moldura["id"]
 
         self.um(self.achados(trava, frame), "1 frame(s) no mapa", "aparecem as duas", "tire o frame")
         com_pecas = self.achados(trava, lambda d: frame(d, 28))
         self.assertEqual(len(com_pecas), 2, com_pecas)
-        self.assertIn("28 peça(s) dentro de um frame ou de um grupo: 'Agents', 'Who does the work.', 'Triggers' e mais 25.", com_pecas[1])
-        self.assertIn("1 peça(s) dentro de um frame ou de um grupo: 'Agents'.", self.achados(trava, lambda d: frame(d, 1))[1])
-        self.assertIn("3 peça(s) dentro de um frame ou de um grupo: 'Agents', 'Who does the work.', 'Triggers'.", self.achados(trava, lambda d: frame(d, 3))[1])
+        self.assertIn("28 peça(s) dentro de um frame ou de um grupo: 'Bakers', 'Who bakes the day.', 'Requests' e mais 25.", com_pecas[1])
+        self.assertIn("1 peça(s) dentro de um frame ou de um grupo: 'Bakers'.", self.achados(trava, lambda d: frame(d, 1))[1])
+        self.assertIn("3 peça(s) dentro de um frame ou de um grupo: 'Bakers', 'Who bakes the day.', 'Requests'.", self.achados(trava, lambda d: frame(d, 3))[1])
         self.assertEqual(len(self.achados(trava, lambda d: (frame(d), frame(d)))), 1)
-        self.um(self.achados(trava, self.com("Agents", ("parentId",), "page:outra")), "1 peça(s) dentro de um frame ou de um grupo: 'Agents'.")
-        self.um(self.achados(trava, lambda d: frame(d, 1) or peca(d, "Agents").update(x=1712))[1:], "1 peça(s) dentro")
+        self.um(self.achados(trava, self.com("Bakers", ("parentId",), "page:outra")), "1 peça(s) dentro de um frame ou de um grupo: 'Bakers'.")
+        self.um(self.achados(trava, lambda d: frame(d, 1) or peca(d, "Bakers").update(x=1712))[1:], "1 peça(s) dentro")
 
     def test_mutante_peca_do_mapa_embaixo_da_camera_do_rosto(self):
         trava = "peca-fora-da-camera"
@@ -205,28 +205,28 @@ class MutantesDoDesenho(unittest.TestCase):
         self.assertEqual(self.achados(trava, lambda d: nova(d, "arrow", (1167, 800, 0, 100), {})), [])
         self.um(self.achados(trava, lambda d: nova(d, "arrow", (1300, 698, 100, 0), {})), "100 x 1 px")
         self.assertEqual(self.achados(trava, lambda d: nova(d, "arrow", (1300, 697, 100, 0), {})), [])
-        sub = "What keeps the garbage out: checks, automated review, human review."
+        sub = "What holds the stale loaf out: taste, careful weigh, final weigh."
         self.assertEqual(peca(self.certo, sub)["meta"]["caixa"], [895, 82])
         self.assertEqual(self.achados(trava, self.com(sub, ("x",), 273)), [])
-        self.um(self.achados(trava, self.com(sub, ("x",), 274)), "'What keeps the garbage out", "1 x 68 px embaixo da câmera")
+        self.um(self.achados(trava, self.com(sub, ("x",), 274)), "'What holds the stale loaf out", "1 x 68 px embaixo da câmera")
         self.um(self.achados(trava, lambda d: peca(d, sub)["meta"].pop("caixa")), "82 x 68 px")
-        self.um(self.achados(trava, self.com("human review", ("x",), 1100)), "'human review'")
+        self.um(self.achados(trava, self.com("final weigh", ("x",), 1100)), "'final weigh'")
         duas = dict(self.estilo, canto_da_camera=[[1168, 698, 1920, 1080], [0, 0, 400, 150]])
-        self.um(travas_desenho.fora_da_camera(self.certo, duas), "'Agents'", "(0, 0)")
+        self.um(travas_desenho.fora_da_camera(self.certo, duas), "'Bakers'", "(0, 0)")
 
     def test_mutante_dois_nomes_novos_no_mesmo_passo(self):
         trava = "um-passo-por-revelacao"
         self.assertEqual(self.achados(trava), [])
-        self.um(self.achados(trava, self.com("Triggers", ("meta", "passo"), 1)), "passo 1: revela 2 peças com nome", "'Agents', 'Triggers'")
-        self.um(self.achados(trava, self.com("CD", ("meta", "passo"), 15)), "passo 15", "'CI', 'CD'")
+        self.um(self.achados(trava, self.com("Requests", ("meta", "passo"), 1)), "passo 1: revela 2 peças com nome", "'Bakers', 'Requests'")
+        self.um(self.achados(trava, self.com("FR", ("meta", "passo"), 15)), "passo 15", "'OV', 'FR'")
         self.assertEqual(self.achados(trava, lambda d: [nova(d, "geo", (1300, 100 + 80 * i, 60, 60), {}) for i in range(3)]), [])
         self.assertEqual(self.achados(trava, lambda d: [e["meta"].update(passo=3) for e in etiquetas(d, "brakes")]), [])
-        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {"richText": desenho.rico("Slop")})), "'Agents', 'Slop'")
+        self.um(self.achados(trava, lambda d: nova(d, "geo", (1300, 100, 300, 200), {"richText": desenho.rico("Slop")})), "'Bakers', 'Slop'")
         for ruim in (None, 0, -1, "2", True, 1.5):
-            self.um(self.achados(trava, self.com("Brakes", ("meta", "passo"), ruim)), "1 peça(s) sem passo de revelação: 'Brakes'.")
-        self.um(self.achados(trava, lambda d: peca(d, "Brakes")["meta"].pop("passo")), "1 peça(s) sem passo de revelação: 'Brakes'.")
+            self.um(self.achados(trava, self.com("Guards", ("meta", "passo"), ruim)), "1 peça(s) sem passo de revelação: 'Guards'.")
+        self.um(self.achados(trava, lambda d: peca(d, "Guards")["meta"].pop("passo")), "1 peça(s) sem passo de revelação: 'Guards'.")
         self.um(self.achados(trava, lambda d: etiquetas(d, "brakes")[0].pop("meta")), "1 peça(s) sem passo de revelação: draw em (250, 781).")
-        self.um(self.achados(trava, lambda d: [f.pop("meta") for f in formas.pecas(d)]), "28 peça(s) sem passo de revelação: 'Agents', 'Who does the work.', 'Triggers' e mais 25.")
+        self.um(self.achados(trava, lambda d: [f.pop("meta") for f in formas.pecas(d)]), "28 peça(s) sem passo de revelação: 'Bakers', 'Who bakes the day.', 'Requests' e mais 25.")
 
 
 if __name__ == "__main__":
