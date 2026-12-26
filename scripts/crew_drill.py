@@ -49,6 +49,12 @@ def texto_da(mensagem):
     return " ".join(bloco.get("text", "") for bloco in blocos if isinstance(bloco, dict))
 
 
+def respostas_com_texto(arquivo):
+    sessao = crew.module("crew_sessao")
+    mensagens = [sessao.decodificar(linha).get("message") or {} for linha in sessao.linhas_de(arquivo)]
+    return [mensagem for mensagem in mensagens if mensagem.get("role") == "assistant"]
+
+
 class Drill:
 
     def __init__(self, modelo):
@@ -172,7 +178,7 @@ class Drill:
     def respostas(self):
         retomada = crew.module("crew_retomada")
         arquivo = retomada.arquivo_da_conversa(self.meta(), retomada.conversa_de(self.meta()))
-        return retomada.respostas(arquivo) if arquivo else []
+        return respostas_com_texto(arquivo) if arquivo else []
 
     def folga(self, tem, motivo=None):
         maquina = crew.module("crew_recursos").aqui()
