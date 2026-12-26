@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.coletor import guarda
-from scripts.posts_x import agenda, api, conferir, conta, fila, item, mao, publicar, redes, sininho, site
+from scripts.posts_x import agenda, api, batida, conferir, conta, fila, item, mao, publicar, redes, sininho, site
 
 
 def avisar(mensagem):
@@ -94,7 +94,9 @@ def _conferir_o_que_saiu():
         return [f"não consegui conferir o que saiu no X ({type(erro).__name__})"]
 
 
-def _publicar(_):
+def _publicar(args):
+    if args.relogio and not batida.e_hora(fila.PASTA):
+        return
     avisos, quebras = [], []
     for nome, rodar in (("do X", lambda: publicar.rodar() + _conferir_o_que_saiu()), ("das outras redes", redes.rodar)):
         try:
@@ -153,7 +155,7 @@ def _argumentos():
     comando("caminho", _caminho, ("nome", {"choices": fila.CAMINHOS}), ("id", {"nargs": "?"}))
     comando("retomar", _retomar, ("id", {}), ("--ja-saiu", {"help": "id no X, se a parte em dúvida saiu"}))
     comando("estado", _estado)
-    comando("publicar", _publicar)
+    comando("publicar", _publicar, ("--relogio", {"action": "store_true", "help": "só roda se chegou a hora de um post ou se passaram 5 min"}))
     comando("parar", _parar)
     comando("agendar", lambda _: print(agenda.instalar()))
     comando("sininho", _sininho)
