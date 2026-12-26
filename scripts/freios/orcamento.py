@@ -66,11 +66,11 @@ def verificar(ctx):
     if usados > config["tokens_dos_arquivos"]:
         lista = ", ".join(config["arquivos"])
         detalhe = f"{lista} somam ~{usados} tokens, acima do teto de {config['tokens_dos_arquivos']}"
-        achados.append(Achado(ID, config["arquivos"][0], detalhe))
+        achados.append(Achado(ID, config["arquivos"][0], detalhe, medida=usados))
     usados = _tokens_das_descricoes(ctx)
     if usados > config["tokens_das_descricoes"]:
         detalhe = (
             f"as descrições dos skills somam ~{usados} tokens, acima do teto de {config['tokens_das_descricoes']}"
         )
-        achados.append(Achado(ID, PASTA_DOS_SKILLS, detalhe))
+        achados.append(Achado(ID, PASTA_DOS_SKILLS, detalhe, medida=usados))
     return achados

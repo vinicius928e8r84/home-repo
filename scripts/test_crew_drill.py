@@ -70,6 +70,7 @@ class Drill(CrewCase):
         relatorio = self.rodar()
         self.assertFalse(relatorio["ok"])
         self.assertEqual([p["nome"] for p in relatorio["passos"] if not p["ok"]], ["abrir o Worker de teste"])
+        self.assertIn("a Fila não abriu a Tarefa: não abriu (", relatorio["passos"][-1]["detalhe"])
 
     def test_the_command_fails_with_the_failed_step_in_the_error(self):
         with self.assertRaises(self.crew.Fail) as caught:

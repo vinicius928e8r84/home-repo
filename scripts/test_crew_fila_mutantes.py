@@ -49,5 +49,5 @@ class Fila(FilaCase):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
         self.spawn()
         antes = self.fila()[0]["espera"]
-        self.crew.module("crew_fila").anotar_a_rodada([], set())
+        self.crew.module("crew_fila").anotar_a_rodada([])
         self.assertEqual(self.fila()[0]["espera"], antes)

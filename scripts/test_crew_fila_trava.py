@@ -79,7 +79,7 @@ class QuandoOSpawnEOVigiaGravamJuntos(FilaCase):
 
 
 class QuandoUmaTarefaSaiDaFila(FilaCase):
-    def test_pedido_que_quebra_sem_ser_falha_do_spawn_deixa_o_evento(self):
+    def test_pedido_que_quebra_sem_ser_falha_do_spawn_deixa_o_evento_e_fica(self):
         self.recursos(folga=False, motivo=SEM_MEMORIA)
         self.spawn()
         self.recursos()
@@ -89,7 +89,7 @@ class QuandoUmaTarefaSaiDaFila(FilaCase):
 
         self.crew.cmd_spawn = quebrar
         self.watch()
-        self.assertEqual(self.fila(), [])
+        self.assertEqual(self.nomes_na_fila(), ["t-job"])
         [evento] = [e for e in self.events() if e["kind"] == "spawn_failed"]
         self.assertEqual(evento["worker"], "t-job")
         self.assertIn("disco cheio", evento["error"])
