@@ -18,7 +18,7 @@ def saida(texto, parada="stop"):
     return json.dumps({"type": "message_end", "message": mensagem})
 
 
-class Rodada(Amostra):
+class ComModelo(Amostra):
     def setUp(self):
         super().setUp()
         self.avisos = []
@@ -40,6 +40,7 @@ class Rodada(Amostra):
         with contextlib.redirect_stdout(io.StringIO()):
             return servico.main([*opcoes, "--sessoes", str(self.videos), "--perfil", str(self.perfil), "--sem-ideias", *extra], perguntar)
 
+class Rodada(ComModelo):
     def test_resposta_vazia_avisa_e_fica_pendente(self):
         self.falas("o teste falha primeiro")
         self.assertEqual(self.rodar(lambda pedido: '{"regras": []}'), 0)

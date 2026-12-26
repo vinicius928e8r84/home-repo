@@ -65,3 +65,7 @@ systemctl --user daemon-reload
 `python3 -m scripts.aprender.seu_dia montar` escreve em `persona/seu-dia/AAAA-MM-DD.json` até 3 posts em inglês com tradução (`ideias`) e até 3 propostas de regra (`aprendi`), sem tocar nas outras chaves do arquivo. O modelo tem teto de tokens próprio, separado da leitura diária.
 
 A página responde com `guardar <id>` (entra como rascunho na fila de `scripts.posts_x`, sem aprovar nem agendar), `descartar <id>`, `sim <id>` e `nao <id>`. Só o `sim` numa regra de voz muda o `perfil.md`.
+
+## Ditados do Wispr
+
+A opção `--com-wispr` acrescenta os arquivos `ficaram-*.jsonl` de `persona/wispr`. Antes de qualquer envio, `ditado.py` filtra de novo (padrões em `persona/ditado.json`) e ignora os ids de `apagados.txt`. O limite é de 3 lotes por dia, sob o teto de tokens da leitura. O resultado são regras propostas em "Seu dia", fora da proposta semanal do perfil. A cópia dos aparelhos roda antes, e aparelho desligado não interrompe nada.
