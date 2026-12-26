@@ -35,7 +35,8 @@ class CasoComPod(Caso):
         self.escrever("ssh.config", "")
         self.comandos, self.avisos, self.fila = [], [], set()
         ambiente = dict(AUTOR, MENTIRA=self.raiz, CREW_STATE_DIR=self.crew_state, PATH=self.onde("bin") + ":" + os.environ["PATH"], GIT_CONFIG_GLOBAL="/dev/null")
-        for troca in (mock.patch.dict(os.environ, ambiente), mock.patch.object(base, "REPOS", ("home-repo",)), mock.patch.object(base, "avisar", self.avisos.append),
+        for troca in (mock.patch.dict(os.environ, ambiente), mock.patch.object(base, "CREW", os.path.join(os.path.dirname(base.AQUI), "crew.py")),
+                      mock.patch.object(base, "REPOS", ("home-repo",)), mock.patch.object(base, "avisar", self.avisos.append),
                       mock.patch.object(trabalho, "crew", self.crew), mock.patch.object(entrega, "coletar", COLETAR), mock.patch.object(entrega, "ESPERA_ENVIO", 0),
                       mock.patch.object(entrega, "clone_na_vps", lambda _: self.onde("vps"))):
             troca.start()
