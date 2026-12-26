@@ -59,13 +59,22 @@ def anotar_painel(meta, pane):
     return anotar(meta, pane=pane)
 
 
-def derrubar(nome, force):
+def recusar_de_novo(a, meta):
+    avisos = [] if a.force else crew.module("crew_destino").recusar_com_trabalho(meta)
+    if getattr(a, "sozinho", None):
+        crew.module("crew_fecha_sozinho").recusar(meta)
+    return avisos
+
+
+def derrubar(a):
+    nome = a.name
     with trancado(nome, "close") as minha:
         if not minha:
             raise Fail("close", "o worker %s já está sendo fechado por outro processo" % nome)
         with meta_trancado(nome):
             meta = crew.read_meta(nome)
-        notas = crew.take_down(meta, force)
+        avisos = recusar_de_novo(a, meta)
+        notas = crew.take_down(meta, a.force) + avisos
         meta["closed"] = crew.now()
         with meta_trancado(nome):
             crew.write_meta(meta)

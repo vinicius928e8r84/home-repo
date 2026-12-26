@@ -8,14 +8,17 @@ crew = None
 
 CRIAR = "gh pr create"
 LINK = re.compile(r"^https://github\.com/\S+/pull/\d+$", re.M)
+CACHES = {"__pycache__", "node_modules", ".ruff_cache", ".last-run.json"}
+ESTADO_DO_CREW = re.compile(r"state/crew/(_.+|events\.jsonl|agy-\d+\.reset)")
+STASH = re.compile(r"(\S+) (?:WIP on|On) ([^:]+):")
 SAIDAS = ("peça a revisão desse commit (ou conserte o que ela achou), feche a PR (`gh pr close %s`) ou, se outra PR já contém esse commit, "
           "passe `--herdeira <número dela>`. O --force não pula isto: PR sem dono e sem revisão fica esquecida")
 
 
 def argumentos(sub, fazer):
-    s = sub.add_parser("close", help="close the pane and remove the worktree of a merged worker")
+    s = sub.add_parser("close", help="close the pane and remove the worktree of a worker with nothing left to lose: stopped, and either merged or with no commit outside main and no file without commit")
     s.add_argument("name")
-    s.add_argument("--force", action="store_true", help="close an unmerged worker, or one whose worktree git cannot remove (the folder is deleted if it is inside ~/worktrees); its branch is kept")
+    s.add_argument("--force", action="store_true", help="close a worker that is still working or has work outside main, or one whose worktree git cannot remove (the folder is deleted if it is inside ~/worktrees); its branch is kept")
     s.add_argument("--herdeira", type=int, metavar="N", help="a PR aberta N, que já contém o commit da PR sem revisão deste worker")
     s.set_defaults(fn=fazer)
 
@@ -94,3 +97,91 @@ def recusar_sem_destino(meta, herdeira):
 def recusar_fechar(meta, herdeira=None):
     crew.module("crew_prazos").recusar_fechar(meta)
     recusar_sem_destino(meta, herdeira)
+
+
+def no_git(meta, pasta, *argumentos_do_git):
+    saida = rodar([*crew.git_argv(dict(meta, repo_path=pasta)), *argumentos_do_git], None)
+    if saida.returncode != 0:
+        raise Fail("close", "não consegui conferir se %s tem trabalho fora de %s (%s); tente de novo ou passe --force" % (
+            meta["name"], meta["base"], (saida.stderr or saida.stdout).strip()[:300]))
+    return saida.stdout
+
+
+def plural(quantos, nome):
+    return "%d %s%s" % (quantos, nome, "" if quantos == 1 else "s")
+
+
+def commits_fora(meta, pasta, ponta):
+    quantos = int(no_git(meta, pasta, "rev-list", "--count", "%s..%s" % (meta["base"], ponta)))
+    return "%s fora de %s" % (plural(quantos, "commit"), meta["base"]) if quantos else None
+
+
+def e_worktree(meta):
+    return crew.worktree_present(meta) and (bool(meta.get("host")) or os.path.exists(os.path.join(meta["worktree"], ".git")))
+
+
+def descartavel(caminho):
+    return bool(CACHES & set(caminho.split("/")) or ESTADO_DO_CREW.fullmatch(caminho))
+
+
+def ignorados(meta, pasta):
+    linhas = no_git(meta, pasta, "status", "--porcelain", "-z", "--ignored").split("\0")
+    achados = [linha[3:] for linha in linhas if linha.startswith("!! ") and not descartavel(linha[3:])]
+    if not any(achado.endswith("/") for achado in achados):
+        return achados
+    dentro = no_git(meta, pasta, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", *achados).split("\0")
+    return [caminho for caminho in dentro if caminho and not descartavel(caminho)]
+
+
+def commits_soltos(meta, pasta):
+    andou = set(no_git(meta, pasta, "log", "--walk-reflogs", "--format=%H", "HEAD").split())
+    de_branch = andou & set(no_git(meta, pasta, "log", "--walk-reflogs", "--format=%H", "--branches").split())
+    if andou == de_branch:
+        return []
+    return no_git(meta, pasta, "rev-list", *sorted(andou), "--not", "HEAD", "--branches", "--remotes", "--tags", *sorted(de_branch)).split()
+
+
+def no_stash(meta, pasta, atual):
+    feitos = [STASH.match(linha) for linha in no_git(meta, pasta, "stash", "list", "--format=%gd %gs").splitlines()]
+    dele = {atual, *ramos(meta)}
+    return ["o stash %s, feito em %s, fica no clone" % feito.groups() for feito in feitos if feito and feito.group(2) in dele]
+
+
+def da_pasta(meta, pasta, atual):
+    motivos = []
+    fora = atual != meta["branch"] and commits_fora(meta, pasta, "HEAD")
+    if fora:
+        motivos.append("a pasta está em %s, com %s" % (atual, fora))
+    perdidos = commits_soltos(meta, pasta)
+    if perdidos:
+        motivos.append("a pasta tem %s fora de qualquer branch (%s)" % (plural(len(perdidos), "commit"), ", ".join(sha[:10] for sha in perdidos[:3])))
+    soltos = [linha[3:] for linha in no_git(meta, pasta, "status", "--porcelain", "--untracked-files=all").splitlines()]
+    if soltos:
+        motivos.append("a pasta tem %s sem commit (%s)" % (plural(len(soltos), "arquivo"), ", ".join(soltos[:3])))
+    escondidos = ignorados(meta, pasta)
+    if escondidos:
+        motivos.append("fechar apagaria %s que o git ignora (%s)" % (plural(len(escondidos), "arquivo"), ", ".join(escondidos[:3])))
+    return motivos
+
+
+def em_servico(meta):
+    estado = crew.worker_state(meta)
+    motivos = {"working": ["está trabalhando agora"], "starting": [] if meta.get("error") else ["ainda está começando"]}.get(estado, [])
+    pesados = [ficha for ficha in crew.module("crew_pesado").fichas() if ficha["worker"] == meta["name"]]
+    return motivos + ["tem um comando pesado %s (%s)" % ("rodando" if ficha["estado"] == "roda" else "na fila", ficha["comando"]) for ficha in pesados]
+
+
+def recusar_com_trabalho(meta):
+    motivos, avisos = [], []
+    if e_worktree(meta):
+        atual = no_git(meta, meta["worktree"], "rev-parse", "--abbrev-ref", "HEAD").strip()
+        motivos, avisos = da_pasta(meta, meta["worktree"], atual), no_stash(meta, meta["worktree"], atual)
+    fora = commits_fora(meta, meta["repo_path"], "refs/heads/" + meta["branch"])
+    if fora:
+        motivos.append("a branch %s tem %s" % (meta["branch"], fora))
+    if motivos:
+        raise Fail("close", "%s ainda tem trabalho: %s. Mescle ou guarde isso, ou passe --force para apagar a pasta assim mesmo" % (meta["name"], "; ".join(motivos + avisos)))
+    servico = em_servico(meta)
+    if servico:
+        raise Fail("close", "%s %s. Espere terminar, ou passe --force para fechar assim mesmo" % (meta["name"], " e ".join(servico)))
+    return avisos

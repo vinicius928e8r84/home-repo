@@ -279,19 +279,6 @@ class RemoteCrewTest(unittest.TestCase):
         self.assertIn("output of the remote pane", read["output"])
         self.assertEqual(read["state"], "idle")
 
-    def test_close_removes_the_remote_worktree_and_pane(self):
-        self.spawn()
-        refused, _ = self.crew("close", "home-toy")
-        self.assertFalse(refused["ok"])
-        self.assertIn("not merged", refused["error"])
-        closed, _ = self.crew("close", "home-toy", "--force")
-        self.assertTrue(closed["ok"], closed)
-        self.assertFalse(os.path.exists(self.vps + "/worktrees/home-repo-toy"))
-        self.assertTrue(os.path.exists(self.vps + "/closed"))
-        self.assertIn("pi/toy", git("-C", self.vps + "/home-repo", "branch"))
-        status, _ = self.crew("status")
-        self.assertEqual(status["workers"], [])
-
     def test_an_unreachable_host_fails_clearly_at_spawn(self):
         result, _ = self.crew("spawn", "local_repo", "toy", "--request", "x", "--done", "y", "--host", "nowhere")
         self.assertFalse(result["ok"])

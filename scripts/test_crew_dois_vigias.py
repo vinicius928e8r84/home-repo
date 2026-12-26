@@ -65,8 +65,8 @@ class CadaWorkerTemUmVigiaSo(DoisVigias):
         self.assertEqual(sorted(self.retomados), [("pc", "pc-job"), ("vps", "vps-job")])
 
     def test_worker_mesclado_e_fechado_uma_vez_pelo_vigia_da_maquina_dele(self):
-        self.add_worker("pc-job")
-        self.worker_da_vps("vps-job")
+        for meta in (self.add_worker("pc-job"), self.worker_da_vps("vps-job")):
+            self.gravar(meta, dict(state="idle", turns=1, at=self.agora()))
         self.mesclados = {"pc-job", "vps-job"}
         self.os_dois()
         self.assertEqual(sorted(self.fechados), [("pc", "pc-job"), ("vps", "vps-job")])

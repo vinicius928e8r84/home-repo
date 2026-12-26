@@ -1,9 +1,6 @@
-import contextlib
-import io
 import json
 import os
 import re
-import types
 
 Fail = None
 crew = None
@@ -56,6 +53,7 @@ RESUMO = {
     "report_written": ("relatório de worker com PR ou de revisão de PR", "relatórios de worker com PR ou de revisão de PR"),
 }
 TEXTOS_COM_DADOS = {
+    "closed": lambda e: "%s: %s" % (e["worker"], e.get("motivo")),
     "stalled": lambda e: "%s: %s" % (e["worker"], "não progride: a tela e os commits não mudam há tempo demais" if not e.get("sem_relatorio") else
                                      "encerrou a vez há mais de %d min sem relatório, sem PR e sem pergunta aberta; %s" % (
                                          e["minutes"], "sua última ordem: «%s»" % e["ordem"] if e.get("ordem") else "nenhuma ordem sua depois da abertura")),
@@ -153,6 +151,8 @@ def motivo(evento, sem_pr, ciclo):
             return None
     if obsoleto(evento, ciclo):
         return None
+    if evento["kind"] == "closed" and evento.get("quem") == "vigia":
+        return "fechado sozinho"
     for nome, tipos in ACORDAM.items():
         if evento["kind"] in tipos:
             return nome
@@ -304,14 +304,6 @@ def resumir(chief, eventos, minutos, sem_pr):
     crew.write_text(caminho, json.dumps(visto))
 
 
-def fechar(nome, force=False):
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            crew.cmd_close(types.SimpleNamespace(name=nome, force=force))
-    except crew.Fail as e:
-        print(json.dumps(dict(ok=False, step="close", worker=nome, error=e.error)), flush=True)
-
-
 def mesclado_com_relatorio(meta):
     visto = crew.file_state(os.path.join(crew.STATE, meta["name"], "watch.json"))
     return visto.get("report") and visto.get("merged") and visto.get("state") != "working"
@@ -319,15 +311,14 @@ def mesclado_com_relatorio(meta):
 
 def fechar_mesclados():
     com_pergunta = {d["worker"] for d in crew.module("crew_prazos").perguntas_do_dono()}
-    prontos = [meta for meta in crew.workers() if meta["name"] not in com_pergunta and mesclado_com_relatorio(meta)]
+    sozinho = crew.module("crew_fecha_sozinho")
+    prontos = [meta for meta in crew.workers() if meta["name"] not in com_pergunta and mesclado_com_relatorio(meta) and sozinho.livre(meta)]
     if not prontos:
         return
-    dono = crew.module("crew_dono")
-    abertas = [d for d in crew.decisions().values() if d.get("status") == "open"]
-    paginas = dono.paginas_esperando(" ".join("%s %s" % (d["question"], d.get("recommend") or "") for d in abertas))
+    paginas = sozinho.paginas_do_dono()
     for meta in prontos:
-        if not dono.tem_pagina(meta["worktree"], paginas):
-            fechar(meta["name"])
+        if not crew.module("crew_dono").tem_pagina(meta["worktree"], paginas):
+            sozinho.fechar(meta, "a branch entrou na base e o relatório está pronto")
 
 
 def avisar_erro(passo, erro):

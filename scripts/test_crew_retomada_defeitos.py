@@ -251,7 +251,7 @@ class FechadoDurante(Defeitos):
         self.parado()
         troca = self.crew.module("crew_troca")
         with troca.trancado("t-job", "close"), self.assertRaises(self.crew.Fail) as falha:
-            troca.derrubar("t-job", True)
+            troca.derrubar(types.SimpleNamespace(name="t-job", force=True))
         self.assertEqual(falha.exception.step, "close")
         self.assertFalse(self.crew.read_meta("t-job").get("closed"))
 
