@@ -225,11 +225,12 @@ def entrar(a, name, request, espera):
     pedido = dict(repo=a.repo, task=a.task, type=a.type, model=a.model, request=request, done=a.done, context=a.context, host=a.host,
                   start_timeout=a.start_timeout, prompt_timeout=a.prompt_timeout, **{campo: getattr(a, campo, None) for campo in OPCIONAIS})
     tipo = a.type or crew.load("model_routing.json").get("default")
+    reservas = {"reservas": a.reserva_de_revisao} if getattr(a, "reserva_de_revisao", None) else {}
     with trava():
         tarefas = ler()
         if any(tarefa["name"] == name for tarefa in tarefas):
             raise Fail("name", "worker %r já espera na Fila" % name)
-        tarefas.append(dict(name=name, tipo=tipo, t=crew.time.time(), desde=crew.now(), espera=espera, pedido=pedido, reservas=getattr(a, "reserva_de_revisao", [])))
+        tarefas.append(dict(name=name, tipo=tipo, t=crew.time.time(), desde=crew.now(), espera=espera, pedido=pedido, **reservas))
         gravar(tarefas)
     try:
         ligar_o_vigia()

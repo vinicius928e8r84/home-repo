@@ -116,6 +116,18 @@ class FecharSemForce(CrewCase):
         self.git(self.pasta, "branch", "guardado", self.commit_solto())
         self.fechou()
 
+    def test_commit_solto_debaixo_de_uma_branch_feita_em_outra_pasta_nao_segura(self):
+        self.git(self.clone, "checkout", "-q", "--detach", self.commit_solto())
+        self.commit(self.clone, "seguinte")
+        self.git(self.clone, "branch", "guardado")
+        self.fechou()
+
+    def test_do_commit_refeito_e_do_solto_so_o_solto_e_contado(self):
+        self.commit(self.pasta, "feito")
+        self.git(self.pasta, "commit", "-q", "--amend", "-m", "refeito")
+        self.git(self.pasta, "push", "-q", "origin", "HEAD:main")
+        self.recusou("1 commit fora de qualquer branch (%s)" % self.commit_solto()[:10])
+
     def test_commit_refeito_na_branch_nao_segura_porque_o_reflog_dela_fica(self):
         self.commit(self.pasta, "feito")
         velho = self.ler_do_git("rev-parse", "HEAD")
